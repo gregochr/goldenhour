@@ -27,7 +27,7 @@ printf '<link href="photocast.css">\n' > "$ORIGIN/landing/index.html"
 echo 'body {}' > "$ORIGIN/landing/photocast.css"
 echo '<p>guide</p>' > "$ORIGIN/landing/guide/index.html"
 printf 'COPY index.html /x/\nCOPY photocast.css /x/\nCOPY guide/ /x/guide/\n' > "$ORIGIN/landing/Dockerfile"
-printf 'services:\n  landing:\n    sysctls:\n      - net.ipv4.ip_unprivileged_port_start=0\n' \
+printf 'services:\n  landing:\n    sysctls:\n      # - net.ipv4.ip_unprivileged_port_start=1024\n      - net.ipv4.ip_unprivileged_port_start=0\n' \
     > "$ORIGIN/landing/docker-compose.yml"
 git -C "$ORIGIN" add -A && git -C "$ORIGIN" commit -qm one
 mkdir -p "$FAKE_HOME" "$CASE/bin"
@@ -63,8 +63,8 @@ run_release() {
 refused() {
     run_release
     assert_eq "$1: fails" 1 "$RC"
-    assert_contains "$1: says why" "$OUT" "cannot let an unprivileged process in a container listen on port 80"
-    assert_contains "$1: says nothing changed" "$OUT" "Nothing was changed"
+    assert_contains "$1: says why" "$OUT" "$2"
+    assert_contains "$1: says the site is untouched" "$OUT" "running site and its configuration are untouched"
     assert_not_contains "$1: offers no rollback" "$OUT" "Roll back with"
     assert_eq "$1: the host's files are as they were" "body {}" "$(cat "$FAKE_HOME/goldenhour/landing/photocast.css")"
     assert_not_contains "$1: nothing built or started" "$EV" "docker compose"
@@ -72,12 +72,13 @@ refused() {
 
 echo "-- the engine refuses the sysctl"
 export STUB_PREFLIGHT_RC=125 STUB_PORT_FLOOR=""
-refused "refused"
+refused "refused" "Could not check whether fake@host"
+assert_not_contains "a failed run does not blame the engine" "$OUT" "fake@host cannot"
 assert_contains "tried the compose file's own sysctl" "$EV" \
     "docker run --rm --sysctl=net.ipv4.ip_unprivileged_port_start=0 --entrypoint cat alpine"
 echo "-- the floor is not 0"
 export STUB_PREFLIGHT_RC=0 STUB_PORT_FLOOR=1024
-refused "floor 1024"
+refused "floor 1024" "fake@host cannot let an unprivileged process in a container listen on port 80"
 echo "-- the floor is 0: the deploy goes ahead"
 export STUB_PORT_FLOOR=0
 run_release

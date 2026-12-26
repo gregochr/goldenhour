@@ -96,7 +96,8 @@ check_unprivileged() {
 
 # The sysctl each compose file states for its web service, so that deleting or breaking it shows here.
 compose_sysctl() {
-  grep -oE 'net\.ipv4\.ip_unprivileged_port_start=[0-9]+' "$1" | head -n 1 || true
+  grep -v '^[[:space:]]*#' "$1" \
+    | grep -oE 'net\.ipv4\.ip_unprivileged_port_start=[0-9]+' | head -n 1 || true
 }
 SYSCTL="$(compose_sysctl "$ROOT/docker-compose.yml")"
 LANDING_SYSCTL="$(compose_sysctl "$ROOT/landing/docker-compose.yml")"

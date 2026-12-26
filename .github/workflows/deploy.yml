@@ -217,18 +217,25 @@ jobs:
             # AFTER the old container is removed, leaving port 80 dead. So try it here, before anything is
             # written or pulled: nothing to put back, and :latest still names the running images. The sysctl is a
             # matter for the engine, not the image, so alpine (which the PGDATA guard below uses too) will do.
-            SYSCTL="$(git show "${RELEASE_VERSION}:docker-compose.yml" \
+            SYSCTL="$(git show "${RELEASE_VERSION}:docker-compose.yml" | grep -v '^[[:space:]]*#' \
                       | grep -oE 'net\.ipv4\.ip_unprivileged_port_start=[0-9]+' | head -n 1 || true)"
             SYSCTL_OPT=""
             [ -z "$SYSCTL" ] || SYSCTL_OPT="--sysctl=${SYSCTL}"
             # [ ], not [[ ]]: the login shell that runs this may be sh.
             # ${SYSCTL_OPT:+...} passes no argument at all when there is nothing to pass.
-            if ! PORT_FLOOR="$(timeout 180 docker run --rm ${SYSCTL_OPT:+"$SYSCTL_OPT"} --entrypoint cat alpine \
-                               /proc/sys/net/ipv4/ip_unprivileged_port_start)" || [ "$PORT_FLOOR" != "0" ]; then
-              echo "ERROR: this host cannot let an unprivileged process in a container listen on port 80." >&2
-              echo "       Wanted net.ipv4.ip_unprivileged_port_start to read 0, got '${PORT_FLOOR}' (Docker's error, if any, is above)." >&2
-              echo "       Nothing was changed: no file written, no image pulled, the running site is untouched." >&2
-              echo "       Upgrade Docker (20.10 or later, Linux 4.11 or later), then re-run this job." >&2
+            PORT_FLOOR="$(timeout 180 docker run --rm ${SYSCTL_OPT:+"$SYSCTL_OPT"} --entrypoint cat alpine \
+                          /proc/sys/net/ipv4/ip_unprivileged_port_start)" || PORT_FLOOR=""
+            if [ "$PORT_FLOOR" != "0" ]; then
+              if [ -z "$PORT_FLOOR" ]; then
+                echo "ERROR: could not check whether this host lets an unprivileged process in a container listen on port 80." >&2
+                echo "       Docker's error is above (none means it timed out). If it names ip_unprivileged_port_start," >&2
+                echo "       upgrade Docker (20.10 or later, Linux 4.11 or later); otherwise fix that, then re-run this job." >&2
+              else
+                echo "ERROR: this host cannot let an unprivileged process in a container listen on port 80." >&2
+                echo "       Wanted net.ipv4.ip_unprivileged_port_start to read 0, got '${PORT_FLOOR}'." >&2
+                echo "       Upgrade Docker (20.10 or later, Linux 4.11 or later), then re-run this job." >&2
+              fi
+              echo "       The running site and its configuration are untouched: nothing was pulled or started." >&2
               echo "       See docs/engineering/reference/platform.md, 'The web containers run nginx unprivileged'." >&2
               exit 1
             fi

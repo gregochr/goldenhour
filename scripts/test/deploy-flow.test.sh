@@ -37,7 +37,7 @@ new_case() {
     echo "OLD nginx" > "$CASE/home/goldenhour/nginx.conf"
     echo "OLD compose" > "$CASE/home/goldenhour/docker-compose.yml"
     echo "NEW nginx" > "$CASE/tagfiles/nginx.conf"
-    printf 'services:\n  goldenhour-db:\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n  goldenhour-frontend:\n    sysctls:\n      - net.ipv4.ip_unprivileged_port_start=0\n' > "$CASE/tagfiles/docker-compose.yml"
+    printf 'services:\n  goldenhour-db:\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n  goldenhour-frontend:\n    sysctls:\n      # - net.ipv4.ip_unprivileged_port_start=1024\n      - net.ipv4.ip_unprivileged_port_start=0\n' > "$CASE/tagfiles/docker-compose.yml"
     cp "$REPO/scripts/lib/release-manifest.sh" "$CASE/fixture/scripts/lib/"
     printf '#!/bin/bash\necho "the tag copy"\n' > "$CASE/fixture/scripts/rollback.sh"
     mkdir "$CASE/home/goldenhour/scripts"
@@ -188,7 +188,8 @@ refused() {
     export SMOKE_ENFORCE=true
     run_deploy
     assert_eq "$1: the job fails" 1 "$RC"
-    assert_contains "$1: says why" "$OUT" "cannot let an unprivileged process in a container listen on port 80"
+    assert_contains "$1: says why" "$OUT" "$2"
+    assert_contains "$1: says the site is untouched" "$OUT" "running site and its configuration are untouched"
     assert_eq "$1: nginx.conf not written" "OLD nginx" "$(cat "$HOME/goldenhour/nginx.conf")"
     assert_eq "$1: compose file not written" "OLD compose" "$(cat "$HOME/goldenhour/docker-compose.yml")"
     assert_not_contains "$1: no pull or up" "$EV" "docker compose"
@@ -197,11 +198,13 @@ refused() {
 echo "-- a failure BEFORE up: the engine refuses the sysctl"
 new_case
 export STUB_PREFLIGHT_RC=125 STUB_PORT_FLOOR=""
-refused "refused"
+refused "refused" "could not check whether this host"
+assert_not_contains "a failed run does not blame the engine" "$OUT" "ERROR: this host cannot"
 echo "-- a failure BEFORE up: the engine accepts the run but the floor is not 0"
 new_case
 export STUB_PORT_FLOOR=1024
-refused "floor 1024"
+refused "floor 1024" "this host cannot let an unprivileged process in a container listen on port 80"
+assert_contains "names the value" "$OUT" "got '1024'"
 
 echo "-- a failure BEFORE up: a rollback pin is in place"
 new_case
