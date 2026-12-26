@@ -1,6 +1,6 @@
 # Plan: should storm surge and big seas move the coastal star?
 
-**Status: dry run done 2026-12-26. Recommendation: do not build; awaiting the owner's decision.** Follows
+**Status: CLOSED 2026-12-26: measured, and the owner agreed not to build it.** Follows
 `tide-water-level-plan.md`, which is built and scores the astronomical tide only.
 
 The owner's question: should storm surge and big seas be part of the coastal score, not only shown beside it?
