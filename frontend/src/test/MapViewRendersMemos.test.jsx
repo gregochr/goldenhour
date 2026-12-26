@@ -12,91 +12,19 @@
  */
 import React from 'react';
 import {
+  phoneState, resetPhoneState, mountsOf, reportBounds, tidalLocation, tideHeatProp, TIDE_DAYS,
+  TODAY, SPOT, IN_VIEW_BOUNDS, AWAY_BOUNDS,
+} from './mapViewPhoneMocks.jsx';
+import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { setRewind } from '../utils/rewind.js';
 import { tideIndexOf } from './tideFactsFixture.js';
 import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
 import { getAuroraForecastAvailableDates } from '../api/auroraApi.js';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-/** Every handlers object any `useMapEvents` caller registered this render — the same
- * collect-as-a-list pattern `MapViewMobilePeekSheet.test.jsx`/`MapViewBackgroundClick.test.jsx`
- * already use. `BoundsTracker`'s own handlers object is the one carrying `moveend` — `ZoomTracker`'s
- * own `zoomend`-only object is never mistaken for it, since a `moveend` fired at ZoomTracker's
- * handlers would dereference a `getZoom` that is not there. */
-let mapEventHandlers = [];
-/** In-view by default: `.pad(...).contains(...)` always true, so the fixture's one coastal spot
- * starts inside the padded viewport — the pulse's own "armed on the first bounds-backed
- * evaluation" rule needs a REAL (non-null) bounds report to have landed before any transition can
- * be measured, and this is that first report. */
-const IN_VIEW_BOUNDS = { pad: () => ({ contains: () => true }) };
-const AWAY_BOUNDS = { pad: () => ({ contains: () => false }) };
-let mockMapBounds = IN_VIEW_BOUNDS;
-const mockMapInstance = {
-  getZoom: () => 9,
-  getBounds: () => mockMapBounds,
-};
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: (handlers) => {
-    mapEventHandlers.push(handlers);
-    return mockMapInstance;
-  },
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500, offsetWidth: 800, parentElement: document.body }),
-    getZoom: () => 9,
-    getBounds: () => mockMapBounds,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    panInside: () => {},
-    getSize: () => ({ x: 390, y: 844 }),
-    latLngToContainerPoint: () => ({ x: 195, y: 400 }),
-  }),
-}));
-
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'ADMIN' }) }));
-
-let mockIsMobile = true;
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-
-let mockAuroraStatus = null;
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: mockAuroraStatus }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
-vi.mock('../components/map/MapCallout.jsx', () => ({
-  default: ({ location }) => (location ? <div data-testid="mock-callout">{location.name}</div> : null),
-}));
-// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
-vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 vi.mock('../components/map/MapPeekTideSection.jsx', () => ({ default: () => <div data-testid="mock-tide-section" /> }));
 // The gate's own claim, surfaced directly: `spot.tideTier`, never a stub's own guess at one.
 const counters = { labels: 0, events: [], verdicts: [] };
@@ -119,94 +47,15 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
     );
   },
 }));
-vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
 
-const TODAY = '2026-01-15';
-
-const SPOT = {
-  id: 1, name: 'Bamburgh', lat: 55.61, lng: -1.71, rid: 'North East', regionName: 'North East',
-};
-
-function makeLocation() {
-  return {
-    id: SPOT.id,
-    name: SPOT.name,
-    lat: SPOT.lat,
-    lon: SPOT.lng,
-    regionName: SPOT.rid,
-    bortleClass: 4,
-    locationType: ['LANDSCAPE'],
-    // Coastal-and-tidal (`isCoastalTidalLocation`): a non-empty `tideType` set.
-    tideType: ['HIGH'],
-    forecastsByDate: new Map([[TODAY, {
-      sunrise: { rating: 1, solarEventTime: `${TODAY}T08:24:00`, fierySkyPotential: 20, goldenHourPotential: 15 },
-      sunset: { rating: 4, solarEventTime: `${TODAY}T16:12:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-    }]]),
-  };
-}
-
-/** The one `days` fixture both `buildRegionVerdictIndex` and `buildTideAlignmentIndex` read — a
- * Poor sunrise and a Worth-it sunset, both for the SAME coastal location, both served ALIGNED —
- * so a Poor window's own `data-tide` disappearing is provably the tide-visibility rule's doing,
- * never a coincidental "nothing to show" from the alignment fact itself. */
-const DAYS = [{
-  date: TODAY,
-  eventSummaries: [
-    {
-      targetType: 'SUNRISE',
-      regions: [{
-        regionName: SPOT.rid,
-        meanRating: 1.2,
-        displayVerdict: 'STAND_DOWN',
-        slots: [{
-          canopy: false, locationId: SPOT.id, locationName: SPOT.name, tideState: 'HIGH', tideAligned: true,
-        }],
-      }],
-    },
-    {
-      targetType: 'SUNSET',
-      regions: [{
-        regionName: SPOT.rid,
-        meanRating: 4.4,
-        displayVerdict: 'WORTH_IT',
-        slots: [{
-          canopy: false, locationId: SPOT.id, locationName: SPOT.name, tideState: 'HIGH', tideAligned: true,
-        }],
-      }],
-    },
-  ],
-}];
-
-function heatProp() {
-  return {
-    enabled: true,
-    hasHome: false,
-    spots: [SPOT],
-    areaSpots: [SPOT],
-    pointsByKey: new Map(),
-    windows: [
-      {
-        key: `${TODAY}:SUNRISE`, date: TODAY, targetType: 'SUNRISE', label: 'This morning', time: '08:24',
-        bestRating: 1, conf: 1, tide: { state: 'HIGH', direction: null, locationName: SPOT.name },
-      },
-      {
-        key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET', label: 'Tonight sunset', time: '16:12',
-        bestRating: 4, conf: 1, tide: { state: 'HIGH', direction: null, locationName: SPOT.name },
-      },
-    ],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [55.7, -1.3]],
-  };
-}
-
 /** Props App holds stable between renders; fresh ones per render would defeat any memo. */
 const STABLE = {
-  locations: [makeLocation()],
-  verdictIndex: buildRegionVerdictIndex(DAYS),
-  tideIndex: tideIndexOf(DAYS),
+  locations: [tidalLocation()],
+  verdictIndex: buildRegionVerdictIndex(TIDE_DAYS),
+  tideIndex: tideIndexOf(TIDE_DAYS),
 };
 
 function mapElement(props = {}) {
@@ -215,7 +64,7 @@ function mapElement(props = {}) {
       locations={STABLE.locations}
       date={TODAY}
       autoEventType="SUNSET"
-      heat={heatProp()}
+      heat={tideHeatProp()}
       regionVerdictIndex={STABLE.verdictIndex}
       tideAlignmentIndex={STABLE.tideIndex}
       {...props}
@@ -223,39 +72,10 @@ function mapElement(props = {}) {
   );
 }
 
-async function renderMap(props = {}) {
-  let result;
-  await act(async () => {
-    result = render(mapElement(props));
-  });
-  return result;
-}
-
-async function rerenderMap(result, props = {}) {
-  await act(async () => {
-    result.rerender(mapElement(props));
-  });
-}
-
-/** Fires `moveend` at BoundsTracker's own handlers object (the one carrying `moveend`), reporting
- * the given bounds — the same shape a real Leaflet pan/zoom report takes. Also updates the shared
- * `mockMapBounds` the `useMap()` mock's own `getBounds` reads: `BoundsTracker`'s mount effect keys
- * on `[map, onBounds]`, and the mock's `useMap()` returns a fresh object every render, so that
- * effect re-fires on every subsequent render and would otherwise silently REPORT THE OLD BOUNDS
- * AGAIN, undoing this call's own `moveend` a render later. */
-async function reportBounds(bounds) {
-  mockMapBounds = bounds;
-  const handlers = mapEventHandlers.find((h) => typeof h.moveend === 'function');
-  await act(async () => {
-    handlers.moveend({ target: { getBounds: () => bounds } });
-  });
-}
+const { renderMap, rerenderMap } = mountsOf(mapElement);
 
 beforeEach(() => {
-  mockIsMobile = true;
-  mockMapBounds = IN_VIEW_BOUNDS;
-  mockAuroraStatus = null;
-  mapEventHandlers = [];
+  resetPhoneState({ isMobile: true, bounds: IN_VIEW_BOUNDS });
   counters.labels = 0;
   counters.events = [];
   counters.verdicts = [];
@@ -300,7 +120,7 @@ describe('P4d: a pan that changes nothing derived does not re-render MapView', (
   });
 
   it('desktop: a same-answer pan renders nothing, and chips keep their tide tier whatever the viewport', async () => {
-    mockIsMobile = false;
+    phoneState.isMobile = false;
     await renderMap({ mapTideMode: 'auto' });
     const before = counters.labels;
     await reportBounds(ALSO_IN_VIEW_BOUNDS);
@@ -316,8 +136,8 @@ describe('P4d: a pan that changes nothing derived does not re-render MapView', (
     const NORTH_ONLY = { pad: () => ({ contains: ([lat]) => lat >= 55 }) };
     const result = await renderMap({ mapTideMode: 'auto' });
     expect(screen.getByTestId('wf-map-peek-btn-tide')).toBeInTheDocument();
-    mockMapBounds = NORTH_ONLY;
-    const moved = [{ ...makeLocation(), lat: 50 }];
+    phoneState.bounds = NORTH_ONLY;
+    const moved = [{ ...tidalLocation(), lat: 50 }];
     await rerenderMap(result, { mapTideMode: 'auto', locations: moved });
     expect(screen.queryByTestId('wf-map-peek-btn-tide')).not.toBeInTheDocument();
     expect(screen.getByTestId('probe-spot')).not.toHaveAttribute('data-tide');
@@ -347,7 +167,7 @@ describe('P4e: the event memos hit, and time is an input', () => {
   it('identical props keep Object.is on mapEvents and evVerdicts across re-renders', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(`${TODAY}T07:00:00Z`));
-    const heat = heatProp();
+    const heat = tideHeatProp();
     const result = await renderMap({ heat });
     const events1 = latest(counters.events);
     const verdicts1 = latest(counters.verdicts);
@@ -397,7 +217,7 @@ describe('P4e: the event memos hit, and time is an input', () => {
       })],
     ])('when %s', async (_how, change) => {
       atSeven();
-      const props = { heat: heatProp(), forecastDates: [TODAY, TOMORROW] };
+      const props = { heat: tideHeatProp(), forecastDates: [TODAY, TOMORROW] };
       const result = await renderMap(props);
       const before = rows();
       const renders = counters.events.length;
@@ -411,7 +231,7 @@ describe('P4e: the event memos hit, and time is an input', () => {
     it('when the past window of a passed morning arrives', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date(`${TODAY}T10:00:00Z`));
-      const heat = heatProp();
+      const heat = tideHeatProp();
       heat.windows = heat.windows.filter((w) => w.targetType === 'SUNSET');
       const props = { heat, forecastDates: [TODAY] };
       const result = await renderMap(props);
@@ -429,13 +249,13 @@ describe('P4e: the event memos hit, and time is an input', () => {
       atSeven();
       getAstroAvailableDates.mockResolvedValue(['2026-01-14']);
       getAstroConditions.mockResolvedValue([{ locationName: SPOT.name, stars: 4 }]);
-      mockAuroraStatus = { currentNightDate: '2026-01-14' };
+      phoneState.auroraStatus = { currentNightDate: '2026-01-14' };
       const props = {
-        heat: heatProp(), forecastDates: ['2026-01-14', TODAY], date: '2026-01-14', autoEventType: 'ASTRO',
+        heat: tideHeatProp(), forecastDates: ['2026-01-14', TODAY], date: '2026-01-14', autoEventType: 'ASTRO',
       };
       const result = await renderMap(props);
       // The night ends while the reader is on it: its row stays, so the pill still has something to name.
-      mockAuroraStatus = { currentNightDate: TODAY };
+      phoneState.auroraStatus = { currentNightDate: TODAY };
       await rerenderMap(result, { ...props, ...anotherRender() });
       const onScreen = rows();
       const renders = counters.events.length;
@@ -449,8 +269,8 @@ describe('P4e: the event memos hit, and time is an input', () => {
     it('when the day has turned by the next render, with no timer run', async () => {
       atSeven();
       // The served night is held still, so the civil date is the only thing that moves.
-      mockAuroraStatus = { currentNightDate: TODAY };
-      const props = { heat: heatProp(), forecastDates: [TODAY, TOMORROW] };
+      phoneState.auroraStatus = { currentNightDate: TODAY };
+      const props = { heat: tideHeatProp(), forecastDates: [TODAY, TOMORROW] };
       const result = await renderMap(props);
       const before = rows();
       vi.setSystemTime(new Date(`${TOMORROW}T07:00:00Z`));
@@ -464,13 +284,13 @@ describe('P4e: the event memos hit, and time is an input', () => {
 
     it('when the served current night moves on', async () => {
       atSeven();
-      const props = { heat: heatProp(), forecastDates: [TODAY] };
+      const props = { heat: tideHeatProp(), forecastDates: [TODAY] };
       getAstroAvailableDates.mockResolvedValue(['2026-01-14']);
       getAstroConditions.mockResolvedValue([{ locationName: SPOT.name, stars: 4 }]);
-      mockAuroraStatus = { currentNightDate: '2026-01-14' };
+      phoneState.auroraStatus = { currentNightDate: '2026-01-14' };
       const result = await renderMap(props);
       const before = rows();
-      mockAuroraStatus = { currentNightDate: TODAY };
+      phoneState.auroraStatus = { currentNightDate: TODAY };
 
       const renders = counters.events.length;
 
@@ -485,7 +305,7 @@ describe('P4e: the event memos hit, and time is an input', () => {
       let landConditions;
       getAstroAvailableDates.mockReset().mockReturnValue(new Promise((resolve) => { landDates = resolve; }));
       getAstroConditions.mockReset().mockReturnValue(new Promise((resolve) => { landConditions = resolve; }));
-      await renderMap({ heat: heatProp(), forecastDates: [TODAY] });
+      await renderMap({ heat: tideHeatProp(), forecastDates: [TODAY] });
       const before = rows();
       const undated = counters.events.length;
 
@@ -503,7 +323,7 @@ describe('P4e: the event memos hit, and time is an input', () => {
       atSeven();
       let land;
       getAuroraForecastAvailableDates.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
-      await renderMap({ heat: heatProp(), forecastDates: [TODAY] });
+      await renderMap({ heat: tideHeatProp(), forecastDates: [TODAY] });
       const before = rows();
       const renders = counters.events.length;
 
@@ -521,7 +341,7 @@ describe('P4e: the event memos hit, and time is an input', () => {
     const DATES = [TODAY];
 
     function propsNoSunrise() {
-      const heat = heatProp();
+      const heat = tideHeatProp();
       heat.windows = heat.windows.filter((w) => w.targetType === 'SUNSET');
       return { heat, pastSolarWindows: PAST, forecastDates: DATES };
     }
@@ -554,7 +374,7 @@ describe('P4e: the event memos hit, and time is an input', () => {
 
     it('a lent tide\'s own instant is a boundary: the list is rebuilt when it passes', async () => {
       useClock(`${TODAY}T08:30:00Z`);
-      const heat = { ...heatProp(), tideByWindow: new Map([[`${TODAY}:SUNRISE`, { eventTime: PAST[0].earliestEventTime }]]) };
+      const heat = { ...tideHeatProp(), tideByWindow: new Map([[`${TODAY}:SUNRISE`, { eventTime: PAST[0].earliestEventTime }]]) };
       await renderMap({ heat, forecastDates: DATES });
       const before = latest(counters.events);
 
