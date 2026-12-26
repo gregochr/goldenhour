@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  isWriteOut, resetTravelWrites, subscribeTravelWrites, trackWrite, travelWrites,
+  isWriteOut, reportRefusal, resetTravelWrites, subscribeTravelWrites, trackWrite, travelWrites,
 } from '../utils/travelWrites.js';
 import { deferred } from './travelCalendarHarness.jsx';
 
@@ -27,5 +27,13 @@ describe('the travel writes that are out', () => {
     await write.settled;
     expect(listener).not.toHaveBeenCalled();
     unsubscribe();
+  });
+
+  it('keeps one refusal for each thing, the latest', () => {
+    reportRefusal({ kind: 'save', id: 1, message: 'first' });
+    reportRefusal({ kind: 'save', id: 2, message: 'other range' });
+    reportRefusal({ kind: 'add', id: null, message: 'an add' });
+    reportRefusal({ kind: 'save', id: 1, message: 'second' });
+    expect(travelWrites().refusals.map((refusal) => refusal.message)).toEqual(['other range', 'an add', 'second']);
   });
 });
