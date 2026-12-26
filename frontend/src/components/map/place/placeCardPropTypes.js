@@ -7,6 +7,8 @@ import PropTypes from 'prop-types';
 export const placeCardPropTypes = {
   /** The selected hot topics marking the place ({@code topicMarksFor}'s entry). */
   topicMarks: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string.isRequired, name: PropTypes.string })),
+  /** The served hot topics by window key ({@code buildTopicIndex}): which badges apply at this place. */
+  topicIndex: PropTypes.instanceOf(Map),
   /** The night the aurora alert describes, and its level: that night's aurora chips follow the level. */
   chipAlertNight: PropTypes.string,
   chipAlertLevel: PropTypes.string,

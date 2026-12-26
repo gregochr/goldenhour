@@ -16,9 +16,10 @@
  * `autoEventType` — a real, pre-existing `MapView` prop that already sets `eventType` with no
  * date implication (Plan-tab event-type handoffs use it the same way) — is the faithful stand-in.
  */
+import { aurora, mockUseAuth, renderMapView } from './mapViewAuroraChromeMocks.jsx';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, act, fireEvent } from '@testing-library/react';
+import { screen, fireEvent } from '@testing-library/react';
 import { mockOpenGuide } from './guideContextMock.js';
 
 // ── Leaflet / react-leaflet stubs ────────────────────────────────────────────
@@ -57,69 +58,9 @@ vi.mock('react-leaflet', () => ({
 
 // ── App dependencies ─────────────────────────────────────────────────────────
 
-const mockUseAuth = vi.fn().mockReturnValue({ role: 'ADMIN' });
-vi.mock('../context/AuthContext.jsx', () => ({
-  useAuth: (...args) => mockUseAuth(...args),
-}));
-
-vi.mock('../hooks/useIsMobile.js', () => ({
-  useIsMobile: () => false,
-}));
-
-// Stable references — avoids infinite re-render from useEffect dependency checks.
-const { stableAuroraStatus, stableViewline, viewlineHookCalls } = vi.hoisted(() => ({
-  // Forecast-triggered with a Kp, so the wiring test below can see that NEITHER reaches the viewline
-  // hook any more: the hook fetches both endpoints itself. Nothing else in this file reads them.
-  stableAuroraStatus: { level: 'MODERATE', active: true, kpIndex: 5.0, triggerType: 'forecast', forecastKp: 6.67 },
-  viewlineHookCalls: [],
-  stableViewline: {
-    points: [
-      { longitude: -5, latitude: 54 },
-      { longitude: 0, latitude: 55 },
-    ],
-    summary: 'Visible as far south as northern England',
-    southernmostLatitude: 54,
-    forecastTime: '2026-04-01T22:00:00Z',
-    active: true,
-  },
-}));
-
-// The Pro-shaped status, and the LITE reader's role-free alert (null unless a test sets it).
-let mockLiteAlert = null;
-vi.mock('../hooks/useAuroraStatus.js', () => ({
-  useAuroraStatus: () => ({ status: stableAuroraStatus, liteAlert: mockLiteAlert }),
-}));
-
-vi.mock('../hooks/useAuroraViewline.js', () => ({
-  // Records what it is handed. Every other consumer test mocks this hook and ignores its arguments,
-  // so what MapView passes it was pinned nowhere.
-  useAuroraViewline: (...args) => {
-    viewlineHookCalls.push(args);
-    return { viewline: stableViewline };
-  },
-}));
-
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue(['2026-04-01']),
-}));
-
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-
-vi.mock('../api/settingsApi.js', () => ({}));
-
-// Stub heavy child components
-vi.mock('../components/BottomSheet.jsx', () => ({
-  default: ({ children }) => <div>{children}</div>,
-}));
-vi.mock('../components/InfoTip.jsx', () => ({
-  default: ({ text }) => <span data-testid="infotip-text">{text}</span>,
-}));
+// Stable references — avoids infinite re-render from useEffect dependency checks. Forecast-triggered with a Kp, so
+// the wiring test below can see that NEITHER reaches the viewline hook: the hook fetches both endpoints itself.
+const AURORA_STATUS = { level: 'MODERATE', active: true, kpIndex: 5.0, triggerType: 'forecast', forecastKp: 6.67 };
 
 // The place panel is mocked to what it hands the Lite offer: on tablet and desktop the chip lives above the panel's
 // actions (Fell F5g), so it shows only while a place is selected. The chip itself is the real one.
@@ -132,15 +73,6 @@ vi.mock('../components/map/MapPlacePanel.jsx', async () => {
   };
 });
 
-// Render-visible mock so we can assert presence/absence
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({
-  default: ({ viewline }) =>
-    viewline ? <div data-testid="aurora-viewline-overlay" /> : null,
-}));
-
-// ── Import under test ────────────────────────────────────────────────────────
-
-import MapView from '../components/MapView.jsx';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -170,20 +102,10 @@ function makeLocations() {
   ];
 }
 
-/**
- * Renders `MapView` and returns a `rerender`-with-the-same-base-props helper alongside it — see
- * `selectEventType` below, which needs to reapply every prop the test already set, not merely the
- * one it changes (`rerender` replaces the whole element rather than merging into it).
- */
-async function renderMap(overrides = {}) {
-  const props = { locations: makeLocations(), date: TODAY, autoEventType: null, ...overrides };
-  let result;
-  await act(async () => { result = render(<MapView {...props} />); });
-  const withProps = async (nextOverrides) => {
-    await act(async () => { result.rerender(<MapView {...props} {...nextOverrides} />); });
-  };
-  return { ...result, props, withProps };
-}
+/** Renders `MapView` on today; see `renderMapView` for `withProps`. */
+const renderMap = (overrides = {}) => renderMapView({
+  locations: makeLocations(), date: TODAY, autoEventType: null, ...overrides,
+});
 
 /**
  * Switches event type — a pure kind switch, exactly what the removed mocked selector's buttons
@@ -200,6 +122,9 @@ async function selectEventType(rendered, eventType) {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(FROZEN_NOW);
+  aurora.status = AURORA_STATUS;
+  aurora.liteAlert = null;
+  aurora.availableDates = ['2026-04-01'];
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -267,7 +192,7 @@ describe('what MapView hands the viewline hook', () => {
   beforeEach(() => {
     localStorage.clear();
     mockUseAuth.mockReturnValue({ role: 'ADMIN' });
-    viewlineHookCalls.length = 0;
+    aurora.viewlineCalls.length = 0;
   });
   afterEach(() => { localStorage.clear(); });
 
@@ -275,7 +200,7 @@ describe('what MapView hands the viewline hook', () => {
     await renderMap();
     // The status is forecast-triggered at Kp 6.67 (see the hoisted fixture). The forecast endpoint
     // reads NOAA's live forecast per request, so the alert's trigger and Kp are not the hook's input.
-    expect(viewlineHookCalls.at(-1)).toEqual([true]);
+    expect(aurora.viewlineCalls.at(-1)).toEqual([true]);
   });
 });
 
@@ -295,9 +220,9 @@ describe('MapView viewline upsell door', () => {
   beforeEach(() => {
     localStorage.clear();
     mockUseAuth.mockReturnValue({ role: 'LITE_USER' });
-    mockLiteAlert = { ...ALERT };
+    aurora.liteAlert = { ...ALERT };
   });
-  afterEach(() => { localStorage.clear(); mockLiteAlert = null; });
+  afterEach(() => { localStorage.clear(); aurora.liteAlert = null; });
 
   it('shows a Viewline Pro door for a LITE reader on an alert, on any event type', async () => {
     await renderMap(SELECTED);
@@ -351,13 +276,13 @@ describe('MapView viewline upsell door', () => {
     ['ended', { ...ALERT, currentNightEndsAt: '2020-01-01T00:00:00Z' }],
     ['overcast, not STRONG', { ...ALERT, allOvercast: true }],
   ])('a LITE reader with %s sees nothing', async (_name, alert) => {
-    mockLiteAlert = alert;
+    aurora.liteAlert = alert;
     await renderMap(SELECTED);
     expect(screen.queryByTestId('viewline-upsell-chip')).not.toBeInTheDocument();
   });
 
   it('a STRONG alert shows even when every dark-sky site is overcast', async () => {
-    mockLiteAlert = { ...ALERT, level: 'STRONG', allOvercast: true };
+    aurora.liteAlert = { ...ALERT, level: 'STRONG', allOvercast: true };
     await renderMap(SELECTED);
     expect(screen.getByTestId('viewline-upsell-chip')).toBeInTheDocument();
   });
@@ -366,7 +291,7 @@ describe('MapView viewline upsell door', () => {
     const rendered = await renderMap(SELECTED);
     fireEvent.click(screen.getByTestId('viewline-upsell-trigger'));
     expect(screen.getByTestId('viewline-upsell-popover').contains(document.activeElement)).toBe(true);
-    mockLiteAlert = null;
+    aurora.liteAlert = null;
     await rendered.withProps({ autoEventType: 'SUNRISE' });
     expect(screen.queryByTestId('viewline-upsell-chip')).not.toBeInTheDocument();
     expect(document.activeElement).toBe(document.querySelector('.wf-map-tab'));

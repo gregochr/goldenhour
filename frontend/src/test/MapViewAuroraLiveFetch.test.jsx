@@ -63,20 +63,12 @@ vi.mock('../api/settingsApi.js', () => ({}));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
-// `MapLabels` needs a real Leaflet pane to place a chip (its own test's job). What THIS file reads is
-// the `spots` array `MapView` hands it: one spot per place drawn on the map.
-const labelSpotsSeen = { last: null };
-vi.mock('../components/map/MapLabels.jsx', () => ({
-  default: ({ spots }) => {
-    labelSpotsSeen.last = spots;
-    return <div data-testid="map-labels-stub" />;
-  },
-}));
 
 import './mapViewLeafletMocks.jsx';
 import { rosterHeat } from './rosterHeat.js';
 import { deferred } from './askFixtures.js';
 import { focusPastGap } from './pollGap.js';
+import { labelSpotsSeen } from './labelSpotsMocks.jsx';
 import MapView from '../components/MapView.jsx';
 import { AuroraStatusProvider } from '../context/AuroraStatusContext.jsx';
 import {
@@ -206,6 +198,21 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/**
+ * Opens the map on the alert's first answer, then escalates so that the refetch is out and unanswered; returns that
+ * refetch's deferred, for the test to resolve or reject.
+ */
+async function escalateWithPendingRefresh() {
+  const refresh = deferred();
+  getAuroraLocations
+    .mockResolvedValueOnce(EARLIER)
+    .mockReturnValueOnce(refresh.promise);
+  await openMap();
+  await waitFor(() => expect(drawn()).toBe(1));
+  await escalate();
+  return refresh;
+}
+
 describe('the live aurora scores answer for the latest alert state', () => {
   it('asks nothing again for a re-poll of the same alert — the status did not change', async () => {
     getAuroraLocations.mockResolvedValue(EARLIER);
@@ -299,15 +306,7 @@ describe('the live aurora scores answer for the latest alert state', () => {
     // change because the reader's selection has moved and the old value no longer answers for it;
     // here a re-run is the same alert re-polled, so a clear would blank every reader of the live
     // scores for a round trip every five minutes and on every focus.
-    const refresh = deferred();
-    getAuroraLocations
-      .mockResolvedValueOnce(EARLIER)
-      .mockReturnValueOnce(refresh.promise);
-
-    await openMap();
-    await waitFor(() => expect(drawn()).toBe(1));
-
-    await escalate();
+    const refresh = await escalateWithPendingRefresh();
     // The refresh really is out...
     expect(getAuroraLocations).toHaveBeenCalledTimes(2);
     // ...and the alert's last answer is still drawn for the round trip. Cleared, both would be gone.
@@ -324,15 +323,7 @@ describe('the live aurora scores answer for the latest alert state', () => {
     // ⚠️ Pins the other half of that decision: the `.catch` writes nothing. A failed refetch of a
     // running alert leaves its last answer standing, as the status provider and the viewline both
     // do for their own failed polls.
-    const refresh = deferred();
-    getAuroraLocations
-      .mockResolvedValueOnce(EARLIER)
-      .mockReturnValueOnce(refresh.promise);
-
-    await openMap();
-    await waitFor(() => expect(drawn()).toBe(1));
-
-    await escalate();
+    const refresh = await escalateWithPendingRefresh();
     expect(getAuroraLocations).toHaveBeenCalledTimes(2);
     await land(() => refresh.reject(new Error('503 from /api/aurora/locations')));
 

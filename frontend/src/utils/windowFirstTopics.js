@@ -356,7 +356,21 @@ export function windowTopics(key, badges, topicIndex, scopeNames) {
 }
 
 /**
- * Topic tags filtered to a LOCATION (plan §3 P9: "tide topics only where {@code coastalTidal}").
+ * Topic tags filtered to a LOCATION: the place card's "hot topics here" (plan §3 P9, extended by place).
+ *
+ * <p>Per badge, in order:
+ * <ol>
+ *   <li>A tide type ({@link DAY_SCOPED_TOPIC_TYPES}) shows only at a coastal-tidal place.</li>
+ *   <li>A whole-sky type ({@link isWholeSkyTopic}, fail-open for unknown types) is always kept.</li>
+ *   <li>Any other type is joined to the window's served topics by exact type and label, over ALL matches (two topics
+ *       of one type and label can share a window). It is kept when some match names this place byte-identically in
+ *       {@code locationNames}, and also when there is no match or a match states no places (null, non-array or
+ *       empty): no information never hides a badge.</li>
+ * </ol>
+ *
+ * <p>By place, not region: Cheviot shares Low Hauxley's region, and only Cheviot has the snow. The backend narrows
+ * inversion (the strongest tier of the day) and bluebell (the top two regions) lists, so a lesser qualifying place
+ * loses that topic on its card, as it does in the map's topic marks.
  *
  * <p>Reads {@link DAY_SCOPED_TOPIC_TYPES} rather than authoring a second "which types are tide
  * types" list — this module's own warning against a fork applies here as much as it does to the
@@ -365,15 +379,26 @@ export function windowTopics(key, badges, topicIndex, scopeNames) {
  * <p>Lives here rather than in `mapCallout.js`, where it was written: the card applies it, and `locationSheet.js` importing
  * `mapCallout.js` would close a cycle. `mapCallout` re-exports it under its original name.
  *
- * @param {Array<{type: ?string}>} badges the window's served badges
+ * @param {Array<{type: ?string, label: ?string}>} badges the window's served badges
  * @param {boolean} coastalTidal whether the location is coastal-and-tidal
  *        ({@code mapCallout.isCoastalTidalLocation}, or the sheet's own local copy)
+ * @param {?Array<object>} [topics] the window's served topics ({@link buildTopicIndex}'s entry)
+ * @param {?string} [placeName] the place's name; without it, or without topics, nothing is filtered by place
  * @returns {Array<object>} the badges to show
  */
-export function filterCalloutTopics(badges, coastalTidal) {
+export function filterCalloutTopics(badges, coastalTidal, topics, placeName) {
   return (Array.isArray(badges) ? badges : []).filter((badge) => {
     const type = String(badge?.type || '').toUpperCase();
-    if (!DAY_SCOPED_TOPIC_TYPES.has(type)) return true;
-    return coastalTidal;
+    if (DAY_SCOPED_TOPIC_TYPES.has(type)) return coastalTidal;
+    if (isWholeSkyTopic(type) || !placeName) return true;
+    return badgeNamesPlace(badge, topics, placeName);
   });
+}
+
+/** Whether a badge's topics leave room for this place: one names it, one names nobody, or none was found. */
+function badgeNamesPlace(badge, topics, placeName) {
+  const matches = (topics ?? []).filter((t) => t?.type === badge.type && t?.label === badge.label);
+  if (matches.length === 0) return true;
+  return matches.some((t) => !Array.isArray(t.locationNames) || t.locationNames.length === 0
+    || t.locationNames.includes(placeName));
 }

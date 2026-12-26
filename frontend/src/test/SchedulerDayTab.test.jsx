@@ -5,23 +5,8 @@ import { setRewind } from '../utils/rewind.js';
 import { NIGHTLY, catalogue, jobDetail, solarJob, summaryFor, tideJob, pollingJob } from './schedulerFixtures.js';
 import { dayData, dayFire, dayJob, dayRepeatingJob } from './schedulerDayFixtures.js';
 
-vi.mock('../api/schedulerApi', () => ({
-  fetchSchedulerDay: vi.fn(),
-  fetchSchedulerJobs: vi.fn(),
-  fetchSchedulerSummary: vi.fn(),
-  fetchJobDetail: vi.fn(),
-  updateJobSchedule: vi.fn(),
-  pauseJob: vi.fn(),
-  resumeJob: vi.fn(),
-  triggerJob: vi.fn(),
-  fetchSolarPreview: vi.fn(),
-  switchScheduleType: vi.fn(),
-  previewSchedule: vi.fn(),
-}));
-vi.mock('../api/skyRatingEvalApi', () => ({
-  getSkyRatingEvalSchedule: vi.fn(),
-  setSkyRatingEvalScheduled: vi.fn(),
-}));
+vi.mock('../api/schedulerApi', async () => (await import('./schedulerApiMocks.js')).schedulerApiMock());
+vi.mock('../api/skyRatingEvalApi', async () => (await import('./schedulerApiMocks.js')).skyEvalScheduleMock());
 vi.mock('../api/modelsApi', () => ({ getAvailableModels: vi.fn() }));
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));

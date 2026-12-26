@@ -44,6 +44,16 @@ function EscapeInMountCommit(props) {
   return <Modal label="Test" {...props}><p>Content</p></Modal>;
 }
 
+/** A dialog holding one chip, which `stacked` covers with another layer and uncovers again. */
+function ChipHost({ stacked }) {
+  return (
+    <Modal label="Under" stacked={stacked} data-testid="under">
+      <button type="button" data-testid="chip">Chip</button>
+    </Modal>
+  );
+}
+ChipHost.propTypes = { stacked: PropTypes.bool.isRequired };
+
 describe('Modal', () => {
   it('renders children', () => {
     render(<Modal label="Test"><p>Hello</p></Modal>);
@@ -279,26 +289,19 @@ describe('Modal', () => {
       // jsdom does not implement `inert`, so it cannot reproduce the blur — the blur is simulated
       // here, which is what makes this a test of the REMEDY (does the dialog remember for itself?)
       // rather than of the environment.
-      const Host = ({ stacked }) => (
-        <Modal label="Under" stacked={stacked} data-testid="under">
-          <button type="button" data-testid="chip">Chip</button>
-        </Modal>
-      );
-      Host.propTypes = { stacked: PropTypes.bool.isRequired };
-
-      const { rerender } = render(<Host stacked={false} />);
+      const { rerender } = render(<ChipHost stacked={false} />);
       const chip = screen.getByTestId('chip');
       chip.focus();
       expect(document.activeElement).toBe(chip);
 
       // Stack something over it, and blur exactly as `inert` would in a browser.
-      rerender(<Host stacked />);
+      rerender(<ChipHost stacked />);
       expect(screen.getByTestId('under')).toHaveAttribute('inert');
       chip.blur();
       expect(document.activeElement).toBe(document.body);
 
       // Unstack: the layer underneath restores its own last-focused control.
-      rerender(<Host stacked={false} />);
+      rerender(<ChipHost stacked={false} />);
       await act(async () => {});
       expect(document.activeElement).toBe(chip);
     });
@@ -313,20 +316,13 @@ describe('Modal', () => {
       //
       // Simulated by firing `pointerDown` WITHOUT a focus event, which is exactly what that engine
       // does — and which is why this cannot be folded into the test above.
-      const Host = ({ stacked }) => (
-        <Modal label="Under" stacked={stacked} data-testid="under">
-          <button type="button" data-testid="chip">Chip</button>
-        </Modal>
-      );
-      Host.propTypes = { stacked: PropTypes.bool.isRequired };
-
-      const { rerender } = render(<Host stacked={false} />);
+      const { rerender } = render(<ChipHost stacked={false} />);
       const chip = screen.getByTestId('chip');
       fireEvent.pointerDown(chip);
       expect(document.activeElement).not.toBe(chip);
 
-      rerender(<Host stacked />);
-      rerender(<Host stacked={false} />);
+      rerender(<ChipHost stacked />);
+      rerender(<ChipHost stacked={false} />);
       expect(document.activeElement).toBe(chip);
     });
 
@@ -334,14 +330,7 @@ describe('Modal', () => {
       // `pointerdown` fires for the scrim as well, and the scrim's job is to CLOSE. Recording it
       // would make the restore focus a `role="presentation"` div — a focus target that announces
       // nothing and that a reader cannot leave by any route they would guess.
-      const Host = ({ stacked }) => (
-        <Modal label="Under" stacked={stacked} data-testid="under">
-          <button type="button" data-testid="chip">Chip</button>
-        </Modal>
-      );
-      Host.propTypes = { stacked: PropTypes.bool.isRequired };
-
-      const { rerender } = render(<Host stacked={false} />);
+      const { rerender } = render(<ChipHost stacked={false} />);
       const chip = screen.getByTestId('chip');
       fireEvent.pointerDown(chip);
       // The press that must not overwrite it. Asserted as "the chip is still what comes back"
@@ -350,8 +339,8 @@ describe('Modal', () => {
       // to focus it — measured.
       fireEvent.pointerDown(screen.getByTestId('under-backdrop'));
 
-      rerender(<Host stacked />);
-      rerender(<Host stacked={false} />);
+      rerender(<ChipHost stacked />);
+      rerender(<ChipHost stacked={false} />);
       expect(document.activeElement).toBe(chip);
     });
 
@@ -361,14 +350,7 @@ describe('Modal', () => {
       // restored, so an uncovered dialog puts focus on its own container rather than on the chip the
       // reader was on: a weaker form of the exact defect this effect exists to fix, and one no other
       // test could see.
-      const Host = ({ stacked }) => (
-        <Modal label="Under" stacked={stacked} data-testid="under">
-          <button type="button" data-testid="chip">Chip</button>
-        </Modal>
-      );
-      Host.propTypes = { stacked: PropTypes.bool.isRequired };
-
-      const { rerender } = render(<Host stacked={false} />);
+      const { rerender } = render(<ChipHost stacked={false} />);
       const chip = screen.getByTestId('chip');
       chip.focus();
       // The root takes focus AFTER the control, which is the real ordering on a fast pointer route:
@@ -376,10 +358,10 @@ describe('Modal', () => {
       // moved focus to a control inside.
       screen.getByTestId('under').focus();
 
-      rerender(<Host stacked />);
+      rerender(<ChipHost stacked />);
       // `inert` blurs whatever inside had focus; jsdom does not implement it, so it is simulated.
       document.activeElement.blur();
-      rerender(<Host stacked={false} />);
+      rerender(<ChipHost stacked={false} />);
       expect(document.activeElement).toBe(chip);
     });
 
@@ -517,24 +499,17 @@ describe('Modal', () => {
       // anything inside reaches it on any engine; on macOS and iOS Safari, which do not focus a
       // `<button>` on click, the ordinary POINTER route reaches it too, because nothing inside is
       // ever recorded there.
-      const Host = ({ stacked }) => (
-        <Modal label="Under" stacked={stacked} data-testid="under">
-          <button type="button" data-testid="chip">Chip</button>
-        </Modal>
-      );
-      Host.propTypes = { stacked: PropTypes.bool.isRequired };
-
-      const { rerender } = render(<Host stacked={false} />);
+      const { rerender } = render(<ChipHost stacked={false} />);
       // The dialog opens onto its own root — which `onFocus` deliberately refuses to record, so
       // `lastInside` is still null. Settled rather than assumed; see the sibling below on why.
       await waitFor(() => expect(screen.getByTestId('under')).toHaveFocus());
 
-      rerender(<Host stacked />);
+      rerender(<ChipHost stacked />);
       // `inert` blurs whatever inside had focus; jsdom does not implement it, so it is simulated.
       document.activeElement.blur();
       expect(document.activeElement).toBe(document.body);
 
-      rerender(<Host stacked={false} />);
+      rerender(<ChipHost stacked={false} />);
       // ⚠️ BY ROLE AND NAME, not by test-id. The justification for landing here is that the thing
       // taking focus announces itself, so the test has to pin that it CAN: queried by test-id this
       // passes just as happily against a dialog whose `aria-label` has been dropped, which would

@@ -224,6 +224,8 @@ describe('CostChangeTable in all time', () => {
     expect(onSelect).toHaveBeenCalledWith('OVERNIGHT,SKY_EVAL');
     expect(screen.getByTestId('runs-cost-row-sky_eval-toggle')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('runs-cost-row-overnight-toggle')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('runs-cost-row-sky_eval')).toHaveClass('bg-on/8');
+    expect(screen.getByTestId('runs-cost-row-overnight')).not.toHaveClass('bg-on/8');
     expect(screen.getByTestId('runs-cost-row-sky_eval-last')).toHaveTextContent('so far');
     expect(screen.getByTestId('runs-cost-total-last')).toHaveTextContent('so far');
   });

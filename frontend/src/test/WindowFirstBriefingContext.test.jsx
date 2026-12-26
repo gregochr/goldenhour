@@ -317,6 +317,14 @@ const renderProviderWithLocations = (locations) => render(
   <WindowFirstBriefingProvider locations={locations}><Consumer /></WindowFirstBriefingProvider>,
 );
 
+/** Mounts with one spot 66 minutes out, past the Tuesday's 45-minute default, and lets the fetches land. */
+async function renderWithFarSpot() {
+  getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
+  getReach.mockResolvedValue([{ locationId: 7, driveMinutes: 66, distanceMiles: 47 }]);
+  renderProvider();
+  await act(async () => {});
+}
+
 describe('WindowFirstBriefingProvider', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -928,11 +936,7 @@ describe('WindowFirstBriefingProvider', () => {
     it('gates a spot beyond the day-derived tier, and marks nothing that survives it', async () => {
       // The frozen clock is a Tuesday, so the default is 45 min. This is the gate running for
       // real, end to end: the lens the provider derives reaching the cards it builds.
-      getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
-      getReach.mockResolvedValue([{ locationId: 7, driveMinutes: 66, distanceMiles: 47 }]);
-      renderProvider();
-
-      await act(async () => {});
+      await renderWithFarSpot();
       expect(screen.getByTestId('lens-tier')).toHaveTextContent('45');
       expect(screen.getByTestId('spots')).toHaveTextContent('none');
       expect(screen.getByTestId('reach-total')).toHaveTextContent('1');
@@ -941,10 +945,7 @@ describe('WindowFirstBriefingProvider', () => {
     it('marks a spot the widened lens let through as beyond today\'s reach', async () => {
       // The pairing that makes the `far` mark meaningful: at the default nothing past it is on
       // screen, so the tint appears exactly when the user has widened to see it.
-      getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
-      getReach.mockResolvedValue([{ locationId: 7, driveMinutes: 66, distanceMiles: 47 }]);
-      renderProvider();
-      await act(async () => {});
+      await renderWithFarSpot();
 
       fireEvent.click(screen.getByRole('button', { name: 'Any' }));
 
@@ -957,11 +958,7 @@ describe('WindowFirstBriefingProvider', () => {
       // half that is only observable from the provider — `role` enters the arm here and nowhere
       // below it.
       auth.role = 'LITE_USER';
-      getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
-      getReach.mockResolvedValue([{ locationId: 7, driveMinutes: 66, distanceMiles: 47 }]);
-      renderProvider();
-
-      await act(async () => {});
+      await renderWithFarSpot();
       expect(screen.getByTestId('lens-locked')).toHaveTextContent('true');
       expect(screen.getByTestId('lens-tier')).toHaveTextContent('any');
       expect(screen.getByTestId('spots')).toHaveTextContent('Bamburgh');
@@ -1141,6 +1138,18 @@ describe('WindowFirstBriefingProvider', () => {
       summary: 'Colour building.',
     });
 
+    /** Two windows, with the roster's Bamburgh scored in the second only. */
+    const renderWithSecondWindowScored = () => {
+      const payload = multiDayPayload(TODAY, 2);
+      const scored = payload.renderedEvents[1];
+      getDailyBriefing.mockResolvedValue(payload);
+      getAllEvaluationScores.mockResolvedValue([{
+        ...scoreRow(7, 'Bamburgh', 4), date: scored.date, targetType: scored.targetType,
+      }]);
+      renderProviderWithLocations(ROSTER);
+      return { payload, scored };
+    };
+
     it('joins the roster to the scores response, one score per rendered window', async () => {
       getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
       getAllEvaluationScores.mockResolvedValue([
@@ -1220,14 +1229,8 @@ describe('WindowFirstBriefingProvider', () => {
       // single-event fixture is dangerous: with one window, a hard-coded count of 1 — or of 6 —
       // reads identically, and a substring assertion cannot tell which window a name landed in.
       // Bamburgh is scored at Thursday's sunrise only; Alnmouth at neither.
-      const payload = multiDayPayload(TODAY, 2);
       // The SECOND rendered window, so a point landing in the first (or in all of them) fails.
-      const scored = payload.renderedEvents[1];
-      getDailyBriefing.mockResolvedValue(payload);
-      getAllEvaluationScores.mockResolvedValue([{
-        ...scoreRow(7, 'Bamburgh', 4), date: scored.date, targetType: scored.targetType,
-      }]);
-      renderProviderWithLocations(ROSTER);
+      const { payload, scored } = renderWithSecondWindowScored();
 
       // Every rendered window has an entry, in render order; only the scored one carries a
       // point. Left in, an unscored spot would have its absent score read as ZERO by the kernel
@@ -1240,14 +1243,18 @@ describe('WindowFirstBriefingProvider', () => {
       expect(payload.renderedEvents.length).toBeGreaterThan(1);
     });
 
-    it('publishes NO unrated sets while the scores are pending, and none after a failed fetch', async () => {
-      // Codex P1 on #1284: with `scoreRows` empty every sky place reads unrated, which would hatch
-      // the whole map under a briefing that already rates the window.
+    // The first is Codex P1 on #1284: with `scoreRows` empty every sky place reads unrated, which would hatch the
+    // whole map under a briefing that already rates the window. The stood ground's gate is defensive.
+    it.each([
+      ['publishes NO unrated sets while the scores are pending, and none after a failed fetch', 'heat-unrated'],
+      ['documents a DEFENSIVE gate: no stood ground while scores are in flight or failed (equivalent to the evidence gate by construction)',
+        'heat-stood'],
+    ])('%s', async (_title, testId) => {
       getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
       getAllEvaluationScores.mockReturnValue(new Promise(() => {}));
       renderProviderWithLocations(ROSTER);
       expect(await screen.findByText('Worth it')).toBeInTheDocument();
-      expect(screen.getByTestId('heat-unrated').textContent).toBe('none');
+      expect(screen.getByTestId(testId).textContent).toBe('none');
 
       cleanup();
       getAllEvaluationScores.mockRejectedValue(new Error('502'));
@@ -1255,7 +1262,7 @@ describe('WindowFirstBriefingProvider', () => {
       expect(await screen.findByText('Worth it')).toBeInTheDocument();
       await act(async () => {});
       expect(getAllEvaluationScores).toHaveBeenCalled();
-      expect(screen.getByTestId('heat-unrated').textContent).toBe('none');
+      expect(screen.getByTestId(testId).textContent).toBe('none');
     });
 
     it('hatches nothing when the scores response is SUCCESSFUL but EMPTY under a rated briefing', async () => {
@@ -1274,13 +1281,7 @@ describe('WindowFirstBriefingProvider', () => {
       // Thin-sample F2. Bamburgh is rated in the SECOND window only, so it is unrated in the first
       // and absent from the second's set; Alnmouth is unrated in both. A typo in the context key
       // would leave the Consumer with `undefined.entries()`.
-      const payload = multiDayPayload(TODAY, 2);
-      const scored = payload.renderedEvents[1];
-      getDailyBriefing.mockResolvedValue(payload);
-      getAllEvaluationScores.mockResolvedValue([{
-        ...scoreRow(7, 'Bamburgh', 4), date: scored.date, targetType: scored.targetType,
-      }]);
-      renderProviderWithLocations(ROSTER);
+      const { payload, scored } = renderWithSecondWindowScored();
 
       const expected = payload.renderedEvents
         // The first window has no rated or stood spot, so no evidence: it hatches nothing.
@@ -1305,21 +1306,6 @@ describe('WindowFirstBriefingProvider', () => {
       ]);
       renderProviderWithLocations(ROSTER);
       await waitFor(() => expect(screen.getByTestId('heat-scores')).toHaveTextContent('4'));
-      expect(screen.getByTestId('heat-stood').textContent).toBe('none');
-    });
-
-    it('documents a DEFENSIVE gate: no stood ground while scores are in flight or failed (equivalent to the evidence gate by construction)', async () => {
-      getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
-      getAllEvaluationScores.mockReturnValue(new Promise(() => {}));
-      renderProviderWithLocations(ROSTER);
-      expect(await screen.findByText('Worth it')).toBeInTheDocument();
-      expect(screen.getByTestId('heat-stood').textContent).toBe('none');
-
-      cleanup();
-      getAllEvaluationScores.mockRejectedValue(new Error('502'));
-      renderProviderWithLocations(ROSTER);
-      expect(await screen.findByText('Worth it')).toBeInTheDocument();
-      await act(async () => {});
       expect(screen.getByTestId('heat-stood').textContent).toBe('none');
     });
 
@@ -1357,10 +1343,10 @@ describe('WindowFirstBriefingProvider', () => {
    * it, on the line that becomes a departure time.
    */
   describe('WindowFirstBriefingProvider — the origin', () => {
-    const withScores = async () => {
+    const withScores = async (matrix = { 3: { 7: 12 } }) => {
       getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
       getReach.mockResolvedValue([{ locationId: 7, driveMinutes: 41, distanceMiles: 19 }]);
-      fetchRegionDriveTimes.mockResolvedValue({ 3: { 7: 12 } });
+      fetchRegionDriveTimes.mockResolvedValue(matrix);
       renderProvider();
       await screen.findByText(`${TODAY}T12:00:00`);
     };
@@ -1478,14 +1464,10 @@ describe('WindowFirstBriefingProvider', () => {
     });
 
     it('carries the base-measured drive onto the spot cards of the origin\'s own region', async () => {
-      getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
-      getReach.mockResolvedValue([{ locationId: 7, driveMinutes: 41, distanceMiles: 19 }]);
       // The origin IS the payload's region here, so the scope keeps the spot and the assertion is
       // about the number on it rather than about the filter.
       fetchRegions.mockResolvedValue([PAYLOAD_REGION]);
-      fetchRegionDriveTimes.mockResolvedValue({ 1: { 7: 25 } });
-      renderProvider();
-      await screen.findByText(`${TODAY}T12:00:00`);
+      await withScores({ 1: { 7: 25 } });
       await waitFor(() => expect(screen.getByTestId('spot-reach')).toHaveTextContent('41/19'));
 
       fireEvent.click(screen.getByTestId('go-payload-region'));
@@ -1505,11 +1487,7 @@ describe('WindowFirstBriefingProvider', () => {
     });
 
     it('leaves the drive UNKNOWN for a location the matrix has no row for', async () => {
-      getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
-      getReach.mockResolvedValue([{ locationId: 7, driveMinutes: 41, distanceMiles: 19 }]);
-      fetchRegionDriveTimes.mockResolvedValue({ 3: {} });
-      renderProvider();
-      await screen.findByText(`${TODAY}T12:00:00`);
+      await withScores({ 3: {} });
       await waitFor(() => expect(screen.getByTestId('origin-drive')).toHaveTextContent('7=41/19'));
 
       fireEvent.click(screen.getByTestId('go-lakes'));

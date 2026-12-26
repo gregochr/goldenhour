@@ -23,6 +23,8 @@ import {
 import { withFavourites } from './favouritesKit.jsx';
 
 let currentMap = null;
+import { CHEVIOT, LOW_HAUXLEY, SNOW_EVENT, SNOW_INDEX } from './placeTopicsByPlaceKit.js';
+
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 let mockIsMobile = false;
@@ -702,5 +704,17 @@ describe('MapPlacePanel, the ring clears a stale pixel (review G)', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('MapPlacePanel — topics by place', () => {
+  it.each([
+    [CHEVIOT, true],
+    [LOW_HAUXLEY, false],
+  ])('lists fresh snow only at a place the topic names ($name)', async (location, hasSnow) => {
+    await mount({ location, event: SNOW_EVENT, topicIndex: SNOW_INDEX });
+    const topics = screen.getByTestId('map-callout-topics');
+    expect(topics).toHaveTextContent('Meteor peak');
+    expect(within(topics).queryByText(/Fresh snow/) != null).toBe(hasSnow);
   });
 });
