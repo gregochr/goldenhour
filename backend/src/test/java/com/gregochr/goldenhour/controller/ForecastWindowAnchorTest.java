@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.controller;
 
+import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.service.warnings.WarningOverlay;
 import com.gregochr.goldenhour.service.UserSubRegionService;
 import com.gregochr.goldenhour.service.LitePickShaper;
@@ -104,7 +105,7 @@ class ForecastWindowAnchorTest {
                 progressTracker, Runnable::run, LATE_BST_EVENING,
                 asOfEventResolver, solarEventFreshness,
                 new LitePickShaper(mock(UserSubRegionService.class), new SubRegionProperties()),
-                WarningOverlay.disabled());
+                WarningOverlay.disabled(), mock(PaidWork.class));
         briefingEvaluationController = new BriefingEvaluationController(
                 briefingEvaluationService, evaluationViewService, LATE_BST_EVENING,
                 new LitePickShaper(mock(UserSubRegionService.class), new SubRegionProperties()));

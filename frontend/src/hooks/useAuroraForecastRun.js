@@ -1,9 +1,17 @@
 import { useState, useEffect } from 'react';
 import { getAuroraForecastPreview, runAuroraForecast } from '../api/auroraApi';
 import { compareText } from '../utils/compareText.js';
-import { AURORA_FORECAST_RUN, claimPaidRun, releasePaidRun } from '../utils/paidRuns.js';
-import { BUSY_MESSAGE } from '../utils/startRunOptions.js';
+import { AURORA_FORECAST_RUN, claimPaidRun, keepRunAnswer, releasePaidRun, runSession } from '../utils/paidRuns.js';
+import { noAnswer } from '../utils/noAnswer.js';
+import { BUSY_MESSAGE, UNANSWERED_START } from '../utils/startRunOptions.js';
+import useOnScreen from './useOnScreen.js';
 import usePaidRunOut from './usePaidRunOut.js';
+
+/** What a failed forecast says. */
+function failureLine(err) {
+  if (err?.response?.status === 409) return BUSY_MESSAGE;
+  return noAnswer(err) ? UNANSWERED_START : 'Aurora forecast run failed. Check the logs for details.';
+}
 
 /**
  * The aurora forecast dialog's state: reads the 3-night preview once, pre-selects the recommended nights, and runs
@@ -24,6 +32,7 @@ export default function useAuroraForecastRun({ onClose, onComplete }) {
   const runOut = usePaidRunOut(AURORA_FORECAST_RUN);
   const running = runOut || done;
   const [error, setError] = useState(null);
+  const isHere = useOnScreen();
 
   // Fetch the 3-night preview on mount. loading/error already start at their
   // pending values (true/null), so no synchronous reset is needed here.
@@ -63,6 +72,7 @@ export default function useAuroraForecastRun({ onClose, onComplete }) {
   async function handleRun() {
     if (done || selectedNights.size === 0 || !claimPaidRun(AURORA_FORECAST_RUN)) return;
     setError(null);
+    const sentIn = runSession();
     try {
       const nights = Array.from(selectedNights).sort(compareText);
       const result = await runAuroraForecast(nights);
@@ -72,7 +82,10 @@ export default function useAuroraForecastRun({ onClose, onComplete }) {
     } catch (err) {
       // What follows a run can throw after `done` is set; the dialog must not stay on "Running…".
       setDone(false);
-      setError(err?.response?.status === 409 ? BUSY_MESSAGE : 'Aurora forecast run failed. Check the logs for details.');
+      const message = failureLine(err);
+      setError(message);
+      // With the dialog gone, no one else would say it: the Start a run panel does.
+      if (!isHere()) keepRunAnswer({ option: 'aurora-forecast', type: 'error', message }, sentIn);
     } finally {
       releasePaidRun(AURORA_FORECAST_RUN);
     }

@@ -25,6 +25,7 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
 import MapCallout from '../components/map/MapCallout.jsx';
 import { openFullView } from './sheetKit.js';
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 
 const scoreIndex = buildScoreIndex([scoreRow()]);
 const regionGlossIndex = buildRegionGlossIndex([{
@@ -131,10 +132,7 @@ describe('"Why it\'s the best bet" on the docked panel', () => {
 
 describe('"Why it\'s the best bet" on the phone card', () => {
   it('opens with the best place when the reader opens it', async () => {
-    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 286 });
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 260 });
+    const restoreLayout = withMeasuredLayout(286, 260);
     try {
       await act(async () => { render(<MapCallout {...panelProps({ pick: PICK })} />); });
       openFullView();
@@ -142,10 +140,7 @@ describe('"Why it\'s the best bet" on the phone card', () => {
       expect(screen.getByTestId('map-callout-bestbet-head')).toHaveTextContent('Why it’s the best bet');
       expect(screen.getByTestId('map-callout-bestbet-why')).toBeInTheDocument();
     } finally {
-      if (width) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', width);
-      else delete HTMLElement.prototype.offsetWidth;
-      if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
-      else delete HTMLElement.prototype.offsetHeight;
+      restoreLayout();
     }
   });
 });
