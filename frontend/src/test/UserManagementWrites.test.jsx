@@ -7,14 +7,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import {
   getUsers, createUser, resetUserPassword, updateUserEmail, updateUserRole, updateUserEnabled, deleteUser,
-  getUserSubRegions,
+  getUserSubRegions, saveUserSubRegions, optOutUserMarketing, resendVerification, clearUserSubRegionLock,
 } from '../api/userApi.js';
 import { getSubRegionPolicy } from '../api/subRegionPolicyApi.js';
 import UserManagementView from '../components/UserManagementView.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import {
-  POLICY, makeUser, makeState, fixtureUsers, rowFor, renderList, openReader, deferred, refusal,
+  POLICY, PICKS, SECRET, makeUser, makeState, fixtureUsers, rowFor, renderList, openReader, deferred, refusal,
+  openAdd, fillAdd, pressCreate, confirm,
 } from './userViewKit.jsx';
 
 vi.mock('../api/userApi.js', async () => (await import('./userApiMock.js')).userApiMock());
@@ -22,7 +23,6 @@ vi.mock('../api/subRegionPolicyApi.js', async () => (await import('./userApiMock
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 
-const SECRET = ' Tp-9x!q ';
 const JANE = makeUser({ id: 8, username: 'jane', email: 'jane@example.com', role: 'PRO_USER' });
 
 const spies = [];
@@ -66,20 +66,6 @@ function expectClosedAndReadAgain() {
   expect(reads()).toBe(2);
 }
 
-function openAdd() {
-  fireEvent.click(screen.getByRole('button', { name: 'Add user' }));
-  return byTestId('user-add-panel');
-}
-
-function fillAdd({ username = 'jane', email = 'jane@example.com', password = SECRET, role = 'PRO_USER' } = {}) {
-  const panel = byTestId('user-add-panel');
-  fireEvent.change(within(panel).getByLabelText('Username'), { target: { value: username } });
-  fireEvent.change(within(panel).getByLabelText('Email'), { target: { value: email } });
-  fireEvent.change(within(panel).getByLabelText('Password'), { target: { value: password } });
-  fireEvent.change(within(panel).getByLabelText('Role'), { target: { value: role } });
-}
-
-const pressCreate = () => fireEvent.click(byTestId('create-user'));
 const pressClose = () => fireEvent.click(screen.getByRole('button', { name: /^Close / }));
 
 describe('Add user: the request', () => {
@@ -155,16 +141,21 @@ describe('Add user: the request', () => {
 });
 
 describe('Add user: after the server has made the account', () => {
-  it('reads the list again first, then opens the new account and says so, leaving no password behind', async () => {
+  /** Add user is pressed and the server has answered; the read of the list is still out. */
+  async function createAndHoldTheRead() {
     createUser.mockResolvedValue(JANE);
     await renderList();
     openAdd();
     fillAdd();
     const reload = deferred();
     getUsers.mockReturnValueOnce(reload.promise);
-
     pressCreate();
     await waitFor(() => expect(reads()).toBe(2));
+    return reload;
+  }
+
+  it('reads the list again first, then opens the new account and says so, leaving no password behind', async () => {
+    const reload = await createAndHoldTheRead();
 
     expect(byTestId('user-add-panel')).toBeInTheDocument();
     expect(window.location.hash).toBe('#manage/users');
@@ -182,19 +173,30 @@ describe('Add user: after the server has made the account', () => {
     expectNoTrace(SECRET);
   });
 
-  it('today lets a second press during that read send a second POST: the button is already back', async () => {
-    createUser.mockResolvedValue(JANE);
+  it('stays busy until the panel closes, so a second press during that read sends nothing', async () => {
+    const reload = await createAndHoldTheRead();
+    await settle();
+
+    expect(byTestId('create-user')).toBeDisabled();
+    pressCreate();
+    expect(createUser).toHaveBeenCalledTimes(1);
+
+    await act(async () => reload.resolve([...fixtureUsers(), JANE]));
+    expect(screen.queryByTestId('user-add-panel')).toBeNull();
+  });
+
+  it('is one POST for two presses that arrive before the form has redrawn', async () => {
+    createUser.mockReturnValue(deferred().promise);
     await renderList();
     openAdd();
     fillAdd();
-    getUsers.mockReturnValue(deferred().promise);
-    pressCreate();
-    await waitFor(() => expect(byTestId('create-user')).toBeEnabled());
 
-    createUser.mockReturnValue(deferred().promise);
-    pressCreate();
+    act(() => {
+      pressCreate();
+      pressCreate();
+    });
 
-    expect(createUser).toHaveBeenCalledTimes(2);
+    expect(createUser).toHaveBeenCalledTimes(1);
   });
 
   it('closes the form and says so for an answer with no id or name', async () => {
@@ -225,24 +227,44 @@ describe('Add user: after the server has made the account', () => {
     expect(screen.queryByTestId('users-load-error')).toBeNull();
   });
 
-  it('today opens the new account over another reader if the form was left before the answer', async () => {
+  async function addThen(meanwhile) {
     const post = deferred();
     createUser.mockReturnValue(post.promise);
     await renderList();
     openAdd();
     fillAdd();
     pressCreate();
-    await openReader('anna_r');
+    await meanwhile();
     getUsers.mockResolvedValue([...fixtureUsers(), JANE]);
+    return post;
+  }
+
+  it('leaves a reader opened meanwhile alone, lists the new account and says so', async () => {
+    const post = await addThen(() => openReader('anna_r'));
 
     await act(async () => post.resolve(JANE));
 
-    await waitFor(() => expect(heading('jane')).toBeInTheDocument());
-    expect(window.location.hash).toBe('#manage/users/8');
+    expect(heading('anna_r')).toBeInTheDocument();
+    expect(window.location.hash).toBe('#manage/users/1');
+    expect(rowFor('jane')).toBeInTheDocument();
     expect(toast()).toHaveTextContent('Added jane.');
   });
 
-  it('says nothing about a refusal that arrives after the form was left', async () => {
+  it('leaves a second Add form, opened meanwhile, as it is', async () => {
+    const post = await addThen(async () => {
+      pressClose();
+      openAdd();
+      fillAdd({ username: 'next_one' });
+    });
+
+    await act(async () => post.resolve(JANE));
+
+    expect(screen.getByLabelText('Username')).toHaveValue('next_one');
+    expect(window.location.hash).toBe('#manage/users');
+    expect(toast()).toHaveTextContent('Added jane.');
+  });
+
+  it('says in a toast, naming them, what was refused after the form was left', async () => {
     const post = deferred();
     createUser.mockReturnValue(post.promise);
     await renderList();
@@ -253,7 +275,8 @@ describe('Add user: after the server has made the account', () => {
 
     await act(async () => post.reject(refusal('Username already exists')));
 
-    expect(screen.queryByText('Username already exists')).toBeNull();
+    expect(toast()).toHaveTextContent("Couldn't add jane: Username already exists");
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(heading('anna_r')).toBeInTheDocument();
     expect(reads()).toBe(1);
     expectNoTrace(SECRET);
@@ -386,29 +409,208 @@ describe('Edit account: an answer that arrives after switching reader', () => {
     await openEdit('bea.holy');
   }
 
-  it('today closes the other reader\'s Edit form, reads the list and shows the server message', async () => {
+  it('leaves the other reader\'s Edit form open, reads the list and shows the server message', async () => {
     const put = deferred();
     await saveThenSwitch(put);
 
     await act(async () => put.resolve({ message: 'Verification re-sent.' }));
 
-    expect(editing()).toBeNull();
-    expect(heading('bea.holy')).toBeInTheDocument();
+    expect(editing()).toHaveTextContent('Edit bea.holy');
     expect(window.location.hash).toBe('#manage/users/2');
     expect(reads()).toBe(2);
     expect(toast()).toHaveTextContent('Verification re-sent.');
   });
 
-  it('keeps a refusal off the other reader\'s form', async () => {
+  async function openPicks() {
+    fireEvent.click(await screen.findByTestId('change-picks'));
+    return byTestId('user-change-picks');
+  }
+
+  it.each([
+    ['their Change picks', 'user-change-picks', openPicks],
+    ['a fresh Edit form', 'user-edit-account',
+      async () => fireEvent.click(await screen.findByTestId('edit-user-1'))],
+  ])('leaves %s open when the same reader was reopened that way', async (_name, testId, reopen) => {
+    const put = deferred();
+    await saveThenSwitch(put);
+    await openReader('anna_r');
+    await reopen();
+
+    await act(async () => put.resolve({}));
+
+    expect(byTestId(testId)).toBeInTheDocument();
+  });
+
+  it('leaves another reader\'s Edit form open when a save of picks answers late', async () => {
+    const put = deferred();
+    saveUserSubRegions.mockReturnValue(put.promise);
+    await renderList();
+    await openReader('anna_r');
+    await openPicks();
+    fireEvent.click(byTestId('save-picks'));
+    await openEdit('bea.holy');
+
+    await act(async () => put.resolve(makeState()));
+
+    expect(editing()).toHaveTextContent('Edit bea.holy');
+    expect(toast()).toHaveTextContent("Saved anna_r's picks.");
+  });
+
+  it('keeps a refusal off the other reader\'s form and says it in a toast', async () => {
     const put = deferred();
     await saveThenSwitch(put);
 
     await act(async () => put.reject(refusal('That address is taken')));
 
-    expect(screen.queryByText('That address is taken')).toBeNull();
+    expect(toast()).toHaveTextContent("Couldn't save anna_r: That address is taken");
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(editing()).toHaveTextContent('Edit bea.holy');
     expect(screen.getByLabelText('Email')).toHaveValue('bea@example.com');
     expect(reads()).toBe(1);
+  });
+});
+
+describe('a form reopened while a save is out', () => {
+  const box = (name) => within(byTestId('user-change-picks')).getByRole('checkbox', { name });
+  const pickBox = () => box(/Berwick & Holy Island/);
+  const withEmail = (email) => fixtureUsers().map((u) => (u.id === 1 ? { ...u, email } : u));
+  const openPicks = async () => fireEvent.click(await screen.findByTestId('change-picks'));
+  const onePick = () => makeState({ picks: [PICKS[1]] });
+
+  async function saveOnePickLess() {
+    const put = deferred();
+    saveUserSubRegions.mockReturnValue(put.promise);
+    await renderList();
+    await openReader('anna_r');
+    await openPicks();
+    fireEvent.click(pickBox());
+    fireEvent.click(byTestId('save-picks'));
+    return put;
+  }
+
+  /** Anna's save is out, and her Edit form has been left and opened again. */
+  async function saveThenReopen(write, typed) {
+    const put = deferred();
+    write.mockReturnValue(put.promise);
+    await renderList();
+    await openEdit();
+    change(typed);
+    pressSave();
+    fireEvent.click(rowFor('anna_r'));
+    fireEvent.click(await screen.findByTestId('edit-user-1'));
+    return put;
+  }
+
+  it('follows the account, and sends no old email with a change of role', async () => {
+    updateUserRole.mockResolvedValue({});
+    const put = await saveThenReopen(updateUserEmail, { email: 'new@example.com' });
+    getUsers.mockResolvedValue(fixtureUsers().map((u) => (u.id === 1 ? { ...u, email: 'new@example.com' } : u)));
+
+    await act(async () => put.resolve({}));
+
+    expect(screen.getByLabelText('Email')).toHaveValue('new@example.com');
+    change({ role: 'PRO_USER' });
+    await act(async () => pressSave());
+    expect(updateUserEmail).toHaveBeenCalledTimes(1);
+    expect(updateUserRole.mock.calls).toEqual([[1, 'PRO_USER']]);
+  });
+
+  it('stays open when the same reader\'s Edit was left with Escape and opened again', async () => {
+    const put = deferred();
+    updateUserEmail.mockReturnValue(put.promise);
+    await renderList();
+    await openEdit();
+    change({ email: 'new@example.com' });
+    pressSave();
+    fireEvent.keyDown(screen.getByRole('heading', { name: 'Edit anna_r' }), { key: 'Escape' });
+    fireEvent.click(await screen.findByTestId('edit-user-1'));
+
+    await act(async () => put.resolve({}));
+
+    expect(editing()).not.toBeNull();
+  });
+
+  it('does not restore a pick the save has removed', async () => {
+    const put = await saveOnePickLess();
+    fireEvent.click(rowFor('anna_r'));
+    await openPicks();
+    getUserSubRegions.mockResolvedValue(onePick());
+
+    await act(async () => put.resolve(onePick()));
+
+    expect(pickBox()).not.toBeChecked();
+  });
+
+  it('reads the sub-regions again for a reader reopened before the save answered', async () => {
+    const put = await saveOnePickLess();
+    await openReader('bea.holy');
+    await openReader('anna_r');
+    expect(await screen.findByTestId('panel-pick-count')).toHaveTextContent('2 of 3');
+    getUserSubRegions.mockResolvedValue(onePick());
+
+    await act(async () => put.resolve(onePick()));
+
+    expect(byTestId('panel-pick-count')).toHaveTextContent('1 of 3');
+  });
+
+  it('keeps a pick another save stored, and leaves the choice to the admin past the limit', async () => {
+    const put = deferred();
+    saveUserSubRegions.mockReturnValue(put.promise);
+    await renderList();
+    await openReader('anna_r');
+    await openPicks();
+    fireEvent.click(box(/Alnwick & the Coquet Coast/));
+    fireEvent.click(byTestId('save-picks'));
+    fireEvent.click(rowFor('anna_r'));
+    await openPicks();
+    fireEvent.click(box(/Bamburgh to Howick/));
+    const alnwick = { areaId: 12, name: 'Alnwick & the Coquet Coast', regionName: 'Northumberland & Tyneside' };
+
+    const stored = makeState({ picks: [...PICKS, alnwick] });
+    getUserSubRegions.mockResolvedValue(stored);
+
+    await act(async () => put.resolve(stored));
+
+    expect(box(/Alnwick & the Coquet Coast/)).toBeChecked();
+    expect(box(/Bamburgh to Howick/)).toBeChecked();
+    expect(screen.getByText('4 of 3 chosen')).toBeInTheDocument();
+    expect(byTestId('save-picks')).toBeDisabled();
+  });
+
+  it('follows the account again once what was typed is back to the saved address', async () => {
+    updateUserRole.mockResolvedValue({});
+    const put = await saveThenReopen(updateUserEmail, { email: 'new@example.com' });
+    change({ email: 'anna.r@example.comx' });
+    change({ email: 'anna.r@example.com' });
+    getUsers.mockResolvedValue(withEmail('new@example.com'));
+
+    await act(async () => put.resolve({}));
+    change({ role: 'PRO_USER' });
+    await act(async () => pressSave());
+
+    expect(updateUserEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the role a late save stored, and does not write the old one back', async () => {
+    updateUserEmail.mockResolvedValue({});
+    const put = await saveThenReopen(updateUserRole, { role: 'PRO_USER' });
+    getUsers.mockResolvedValue(fixtureUsers().map((u) => (u.id === 1 ? { ...u, role: 'PRO_USER' } : u)));
+
+    await act(async () => put.resolve({}));
+    expect(screen.getByLabelText('Role')).toHaveValue('PRO_USER');
+    change({ email: 'new@example.com' });
+    await act(async () => pressSave());
+
+    expect(updateUserRole).toHaveBeenCalledTimes(1);
+  });
+
+  it('says in a toast that a save of picks was refused after moving on', async () => {
+    const put = await saveOnePickLess();
+    await openReader('bea.holy');
+
+    await act(async () => put.reject(refusal('Choose at most 3 sub-regions')));
+
+    expect(toast()).toHaveTextContent("Couldn't save anna_r: Choose at most 3 sub-regions");
   });
 });
 
@@ -459,11 +661,6 @@ describe('an address that names a reader', () => {
   });
 });
 
-async function confirm(testId, label) {
-  fireEvent.click(await screen.findByTestId(testId));
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: label }));
-}
-
 async function startDelete() {
   const del = deferred();
   deleteUser.mockReturnValue(del.promise);
@@ -480,35 +677,144 @@ async function deleteThenSwitch() {
 }
 
 describe('Delete', () => {
-  it('sends one DELETE, then closes the panel, then reads the list', async () => {
+  const withoutAnna = () => fixtureUsers().filter((u) => u.id !== 1);
+
+  it('sends one DELETE, reads the list, then closes the panel and puts focus on the search box', async () => {
     const del = await startDelete();
+    const button = byTestId('delete-user-1');
 
     expect(deleteUser.mock.calls).toEqual([[1]]);
     expect(reads()).toBe(1);
-    expect(heading('anna_r')).toBeInTheDocument();
-    getUsers.mockReturnValue(deferred().promise);
+    expect(button).toHaveTextContent('Deleting…');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const reload = deferred();
+    getUsers.mockReturnValueOnce(reload.promise);
 
     await act(async () => del.resolve({}));
 
+    expect(reads()).toBe(2);
+    expect(heading('anna_r')).toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+
+    await act(async () => reload.resolve(withoutAnna()));
+
     expectClosedAndReadAgain();
+    expect(screen.getByRole('searchbox')).toHaveFocus();
     expect(deleteUser).toHaveBeenCalledTimes(1);
   });
 
-  it('today closes whoever is open when the answer arrives after switching reader', async () => {
+  it('is one DELETE for two confirms that arrive before the dialog has gone', async () => {
+    deleteUser.mockReturnValue(deferred().promise);
+    await renderList();
+    await openReader('anna_r');
+    fireEvent.click(await screen.findByTestId('delete-user-1'));
+    const yes = within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete account' });
+
+    act(() => {
+      fireEvent.click(yes);
+      fireEvent.click(yes);
+    });
+
+    expect(deleteUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('can be pressed again after a refusal', async () => {
+    deleteUser.mockRejectedValue(refusal('Cannot delete'));
+    await renderList();
+    await openReader('anna_r');
+    await confirm('delete-user-1', 'Delete account');
+    await screen.findByText('Cannot delete');
+    expect(byTestId('delete-user-1')).toHaveTextContent('Delete');
+    expect(byTestId('delete-user-1')).not.toHaveAttribute('aria-disabled');
+
+    await confirm('delete-user-1', 'Delete account');
+
+    expect(deleteUser).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves another reader open when the answer arrives after switching', async () => {
     const del = await deleteThenSwitch();
+    getUsers.mockResolvedValue(withoutAnna());
+
+    await act(async () => del.resolve({}));
+
+    expect(heading('bea.holy')).toBeInTheDocument();
+    expect(window.location.hash).toBe('#manage/users/2');
+    expect(reads()).toBe(2);
+  });
+
+  it('closes the deleted reader\'s panel when they were reopened and the list could not be read', async () => {
+    const del = await deleteThenSwitch();
+    await openReader('anna_r');
+    getUsers.mockRejectedValue(new Error('down'));
 
     await act(async () => del.resolve({}));
 
     expectClosedAndReadAgain();
   });
 
-  it('keeps a late refusal off the other reader', async () => {
+  it('keeps a late refusal off the other reader and says it in a toast', async () => {
     const del = await deleteThenSwitch();
 
     await act(async () => del.reject(refusal('Cannot delete')));
 
-    expect(screen.queryByText('Cannot delete')).toBeNull();
+    expect(toast()).toHaveTextContent("Couldn't delete anna_r: Cannot delete");
+    expect(screen.queryByTestId('panel-action-error')).toBeNull();
     expect(heading('bea.holy')).toBeInTheDocument();
+  });
+});
+
+describe('an answer that arrives after the screen has gone', () => {
+  it.each([
+    ['an add', createUser, async () => {
+      openAdd();
+      fillAdd();
+      pressCreate();
+    }],
+    ['a delete', deleteUser, async () => {
+      await openReader('anna_r');
+      await confirm('delete-user-1', 'Delete account');
+    }],
+  ])('leaves the address alone after %s', async (_name, write, start) => {
+    const answer = deferred();
+    write.mockReturnValue(answer.promise);
+    getUsers.mockResolvedValue(fixtureUsers());
+    const { unmount } = render(<UserManagementView />);
+    await screen.findByTestId('users');
+    await start();
+    unmount();
+    window.location.hash = '#manage/runs';
+
+    await act(async () => answer.resolve(JANE));
+
+    expect(window.location.hash).toBe('#manage/runs');
+  });
+});
+
+describe('an account action refused after moving to another reader', () => {
+  const users = () => fixtureUsers().map((u) => (u.id === 1 ? { ...u, marketingEmailOptIn: true } : u));
+
+  it.each([
+    ['reset', resetUserPassword, 'anna_r', () => confirm('reset-password-1', 'Reset password')],
+    ['disable', updateUserEnabled, 'anna_r', () => confirm('disable-user-1', 'Disable')],
+    ['enable', updateUserEnabled, 'stormchaser', async () => fireEvent.click(await screen.findByTestId('enable-user-7'))],
+    ['opt out', optOutUserMarketing, 'anna_r', () => confirm('marketing-opt-out-1', 'Opt out')],
+    ['clear the lock of', clearUserSubRegionLock, 'bea.holy', () => confirm('clear-lock', 'Clear lock')],
+    ['resend to', resendVerification, 'hollie.w', async () => fireEvent.click(await screen.findByTestId('resend-verify-4'))],
+  ])('says, naming them, that the %s was refused', async (what, write, username, press) => {
+    const answer = deferred();
+    write.mockReturnValue(answer.promise);
+    await renderList(users());
+    await openReader(username, makeState({ status: 'LOCKED', nextChangeOn: '2026-11-14' }));
+    await press();
+    await openReader('mkphoto');
+
+    await act(async () => answer.reject(refusal('Not today')));
+
+    expect(toast()).toHaveTextContent(`Couldn't ${what} ${username}: Not today`);
   });
 });
 
@@ -548,6 +854,86 @@ describe('the temporary password window', () => {
     expectNoTrace(TEMP);
     expect(resetUserPassword.mock.calls).toEqual([[1]]);
     expect(reads()).toBe(1);
+  });
+
+  /** Both readers are reset; bea's password is on screen and anna's has answered behind it. */
+  async function resetTwoReaders() {
+    const first = deferred();
+    resetUserPassword.mockReturnValueOnce(first.promise).mockResolvedValue({ temporaryPassword: SECRET });
+    await renderList();
+    await openReader('anna_r');
+    await confirm('reset-password-1', 'Reset password');
+    await openReader('bea.holy');
+    await confirm('reset-password-2', 'Reset password');
+    await screen.findByTestId('temp-password-modal');
+    await act(async () => first.resolve({ temporaryPassword: TEMP }));
+  }
+
+  it('shows the next password after Done, so that neither is lost', async () => {
+    await resetTwoReaders();
+
+    expect(modal()).toHaveTextContent('Temporary password for bea.holy');
+    fireEvent.click(byTestId('close-temp-password-modal'));
+    expect(modal()).toHaveTextContent('Temporary password for anna_r');
+    expect(byTestId('temp-password-value')).toHaveTextContent(TEMP);
+    fireEvent.click(byTestId('close-temp-password-modal'));
+    expect(modal()).toBeNull();
+    expectNoTrace(TEMP);
+  });
+
+  it('gives the next password a window of its own, so a repeated key press cannot dismiss it', async () => {
+    await resetTwoReaders();
+    const done = byTestId('close-temp-password-modal');
+    done.focus();
+
+    fireEvent.click(done);
+
+    expect(byTestId('close-temp-password-modal')).not.toBe(done);
+    expect(byTestId('close-temp-password-modal')).not.toHaveFocus();
+  });
+
+  it('keeps a second password for the same reader, reset again with the window open', async () => {
+    resetUserPassword.mockResolvedValueOnce({ temporaryPassword: TEMP }).mockResolvedValue({ temporaryPassword: SECRET });
+    await renderList();
+    await openReader('anna_r');
+    await confirm('reset-password-1', 'Reset password');
+    await screen.findByTestId('temp-password-modal');
+    // The window holds no focus trap, so a keyboard can still reach Reset behind it.
+    fireEvent.click(byTestId('reset-password-1'));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Reset password' })));
+
+    fireEvent.click(byTestId('close-temp-password-modal'));
+
+    expect(byTestId('temp-password-value').textContent).toBe(SECRET);
+  });
+
+  it('keeps Reset busy while a delete is confirmed over it', async () => {
+    resetUserPassword.mockReturnValue(deferred().promise);
+    deleteUser.mockReturnValue(deferred().promise);
+    await renderList();
+    await openReader('anna_r');
+    await confirm('reset-password-1', 'Reset password');
+
+    await confirm('delete-user-1', 'Delete account');
+
+    expect(byTestId('reset-password-1')).toBeDisabled();
+  });
+
+  it('puts focus on the panel title after Done', async () => {
+    await renderList();
+    await openReader('anna_r');
+    const press = (button) => {
+      button.focus();
+      fireEvent.click(button);
+    };
+    press(byTestId('reset-password-1'));
+    press(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset password' }));
+    const done = await screen.findByTestId('close-temp-password-modal');
+    done.focus();
+
+    fireEvent.click(done);
+
+    expect(screen.getByRole('heading', { name: 'anna_r' })).toHaveFocus();
   });
 
   it('names the reader it was reset for when the answer arrives after switching', async () => {

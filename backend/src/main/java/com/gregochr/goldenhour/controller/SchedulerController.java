@@ -33,6 +33,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Admin-only REST endpoints for managing dynamically scheduled jobs.
@@ -354,17 +355,13 @@ public class SchedulerController {
                 Map.entry("id", config.getId()),
                 Map.entry("jobKey", config.getJobKey()),
                 Map.entry("displayName", config.getDisplayName()),
-                Map.entry("description",
-                        config.getDescription() != null ? config.getDescription() : ""),
-                Map.entry("scheduleType",
-                        config.getScheduleTypeRaw() != null ? config.getScheduleTypeRaw() : ""),
+                Map.entry("description", orEmpty(config.getDescription())),
+                Map.entry("scheduleType", orEmpty(config.getScheduleTypeRaw())),
                 Map.entry("timeZone",
                         config.getTimeZone() != null && !config.getTimeZone().isBlank()
                                 ? config.getTimeZone() : "UTC"),
-                Map.entry("cronExpression",
-                        config.getCronExpression() != null ? config.getCronExpression() : ""),
-                Map.entry("solarEvent",
-                        config.getSolarEventRaw() != null ? config.getSolarEventRaw() : ""),
+                Map.entry("cronExpression", orEmpty(config.getCronExpression())),
+                Map.entry("solarEvent", orEmpty(config.getSolarEventRaw())),
                 Map.entry("solarOffsetMinutes",
                         config.getSolarOffsetMinutes() != null
                                 ? config.getSolarOffsetMinutes() : 0),
@@ -373,17 +370,16 @@ public class SchedulerController {
                 Map.entry("initialDelayMs",
                         config.getInitialDelayMs() != null ? config.getInitialDelayMs() : 0),
                 Map.entry("status", config.getStatus().name()),
-                Map.entry("lastFireTime",
-                        config.getLastFireTime() != null
-                                ? config.getLastFireTime().toString() : ""),
-                Map.entry("lastCompletionTime",
-                        config.getLastCompletionTime() != null
-                                ? config.getLastCompletionTime().toString() : ""),
-                Map.entry("nextFireTime",
-                        nextFireTime != null ? nextFireTime.toString() : ""),
-                Map.entry("configSource",
-                        config.getConfigSource() != null ? config.getConfigSource() : ""),
+                Map.entry("lastFireTime", orEmpty(config.getLastFireTime())),
+                Map.entry("lastCompletionTime", orEmpty(config.getLastCompletionTime())),
+                Map.entry("nextFireTime", orEmpty(nextFireTime)),
+                Map.entry("configSource", orEmpty(config.getConfigSource())),
                 Map.entry("updatedAt", config.getUpdatedAt().toString())
         );
+    }
+
+    /** The value as text, or an empty string where there is none. */
+    private static String orEmpty(Object value) {
+        return Objects.toString(value, "");
     }
 }

@@ -2,7 +2,7 @@
  * The admin Users screen's fixtures and row helpers, shared by its suites. No mocks live here: each suite
  * declares its own `vi.mock` calls, which Vitest hoists per file.
  */
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { getUsers, getUserSubRegions } from '../api/userApi.js';
 import UserManagementView from '../components/UserManagementView.jsx';
 
@@ -133,3 +133,27 @@ export function deferred() {
 
 /** A refusal as axios gives it, carrying the server's words. */
 export const refusal = (message) => ({ response: { data: { error: message } } });
+
+/** The password the Add user suites type, spaces included: it must be sent exactly as typed. */
+export const SECRET = ' Tp-9x!q ';
+
+export function openAdd() {
+  fireEvent.click(screen.getByRole('button', { name: 'Add user' }));
+  return screen.getByTestId('user-add-panel');
+}
+
+export function fillAdd({ username = 'jane', email = 'jane@example.com', password = SECRET, role = 'PRO_USER' } = {}) {
+  const panel = screen.getByTestId('user-add-panel');
+  fireEvent.change(within(panel).getByLabelText('Username'), { target: { value: username } });
+  fireEvent.change(within(panel).getByLabelText('Email'), { target: { value: email } });
+  fireEvent.change(within(panel).getByLabelText('Password'), { target: { value: password } });
+  fireEvent.change(within(panel).getByLabelText('Role'), { target: { value: role } });
+}
+
+export const pressCreate = () => fireEvent.click(screen.getByTestId('create-user'));
+
+/** Presses a panel action and then its confirm dialog's button. */
+export async function confirm(testId, label) {
+  fireEvent.click(await screen.findByTestId(testId));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: label }));
+}

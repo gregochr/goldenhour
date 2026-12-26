@@ -150,6 +150,18 @@ class ForceEvalHeadlineSelectorTest {
     }
 
     @Test
+    @DisplayName("good-by-level slots count towards the tide tiebreak")
+    void goodByLevelCountsInTheTiebreak() {
+        BriefingSlot.TideInfo byLevel = new BriefingSlot.TideInfo("MID", false, null, null, false, false,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, 80, true);
+
+        assertThat(new ForceEvalHeadlineSelector(1, CLOCK).selectForceEvalKeys(briefing(
+                day(2, TargetType.SUNSET, region(go("Plain"))),
+                day(3, TargetType.SUNSET, region(slot("Level", Verdict.GO, byLevel))))))
+                .containsExactly(key("Level", 3, TargetType.SUNSET));
+    }
+
+    @Test
     @DisplayName("a GO slot with no tide info is counted with zero tide alignment")
     void nullTide_countsAsNotAligned() {
         ForceEvalHeadlineSelector sel = new ForceEvalHeadlineSelector(10, CLOCK);
