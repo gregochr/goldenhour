@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useHeatCanvas } from './useHeatCanvas.js';
-import { useIsMobile } from './useIsMobile.js';
 
 /**
  * The strip's own measurement floor, handed to {@link useHeatCanvas}.
@@ -26,9 +25,12 @@ import { useIsMobile } from './useIsMobile.js';
  */
 const MIN_THUMB_PX = 26;
 
-/** The strip's canvas host and its two extra repaints. Their effects stay in this one file, after the canvas hook's. */
+/**
+ * The strip's canvas host and its two extra repaints: on a width-branch flip and on a fold change. Their effects stay
+ * in this one file, after the canvas hook's.
+ */
 export function useHeatStripPaint({
-  cards, measureKey, frameAspect, paint, quietDates, quietOpen,
+  cards, measureKey, frameAspect, paint, isMobile, quietOpen, quietKey,
 }) {
   const {
     attachFrame, canvasRef, geoFailed, repaintNow,
@@ -41,12 +43,6 @@ export function useHeatStripPaint({
     minPx: MIN_THUMB_PX,
     paint,
   });
-
-  // The row-rails restructure (matrix-axis plan §6, D3): one structure for a tablet/desktop reader
-  // (day tiles + two rails, both sticky), the phone's own single day-major grid for the other. The
-  // same 639px query the phone CSS block already keys on, so the JS branch and the CSS flip
-  // together — see `useIsMobile`'s own doc.
-  const isMobile = useIsMobile();
 
   /**
    * Forces a repaint on the branch flip itself, rather than depending on the resize/RO events that
@@ -77,7 +73,6 @@ export function useHeatStripPaint({
 
   // Opening a fold (or a day ceasing to be quiet) gives its hidden cards a layout box for the first time: repaint them,
   // since the hook's own repaint triggers compare only the frame's width. Not on the first commit (the mount paints).
-  const quietKey = [...quietDates].sort((a, b) => a.localeCompare(b)).join('|');
   const quietPaintedRef = useRef(false);
   useLayoutEffect(() => {
     if (!quietPaintedRef.current) {
@@ -87,7 +82,5 @@ export function useHeatStripPaint({
     repaintNow();
   }, [quietOpen, quietKey, repaintNow]);
 
-  return {
-    attachFrame, canvasRef, geoFailed, isMobile, quietKey,
-  };
+  return { attachFrame, canvasRef, geoFailed };
 }

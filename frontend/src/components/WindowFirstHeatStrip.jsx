@@ -6,6 +6,7 @@ import { useHeatThumbFrames } from '../hooks/useHeatThumbFrames.js';
 import { useHeatStripModel } from '../hooks/useHeatStripModel.js';
 import { useDayTileHeight } from '../hooks/useDayTileHeight.js';
 import { useHeatStripPaint } from '../hooks/useHeatStripPaint.js';
+import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useStripFocusRescue } from '../hooks/useStripFocusRescue.js';
 import { useAskHighlightScroll } from '../hooks/useAskHighlightScroll.js';
 import { useWatchHome, useLaneEntryIds } from '../hooks/useHeatStripWatch.js';
@@ -242,11 +243,16 @@ export default function WindowFirstHeatStrip(props) {
     framed, scopeNames, origin, homeCoords, shaped, groundSets, matrix, quietDates, quietOpen,
   });
 
-  // The canvas host, the grid's width branch and the two extra repaints (hooks/useHeatStripPaint.js).
-  const {
-    attachFrame, canvasRef, geoFailed, isMobile, quietKey,
-  } = useHeatStripPaint({
-    cards, measureKey, frameAspect, paint, quietDates, quietOpen,
+  // The row-rails restructure (matrix-axis plan §6, D3): one structure for a tablet/desktop reader
+  // (day tiles + two rails, both sticky), the phone's own single day-major grid for the other. The
+  // same 639px query the phone CSS block already keys on, so the JS branch and the CSS flip
+  // together — see `useIsMobile`'s own doc.
+  const isMobile = useIsMobile();
+  // The quiet days as one string: what the fold repaint and the focus rescue re-run on.
+  const quietKey = [...quietDates].sort((a, b) => a.localeCompare(b)).join('|');
+  // The canvas host and the two extra repaints (hooks/useHeatStripPaint.js).
+  const { attachFrame, canvasRef, geoFailed } = useHeatStripPaint({
+    cards, measureKey, frameAspect, paint, isMobile, quietOpen, quietKey,
   });
   const setDhrowNode = useDayTileHeight();
 
