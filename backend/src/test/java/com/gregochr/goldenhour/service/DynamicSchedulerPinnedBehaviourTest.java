@@ -16,6 +16,7 @@ import com.gregochr.goldenhour.entity.SolarEvent;
 import com.gregochr.goldenhour.exception.JobDisabledByConfigException;
 import com.gregochr.goldenhour.repository.SchedulerFireLogRepository;
 import com.gregochr.goldenhour.repository.SchedulerJobConfigRepository;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -26,6 +27,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.TaskScheduler;
+import org.springframework.scheduling.support.CronTrigger;
+import org.springframework.scheduling.support.SimpleTriggerContext;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -37,7 +40,6 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -62,6 +64,7 @@ class DynamicSchedulerPinnedBehaviourTest {
     private final List<Runnable> scheduled = new ArrayList<>();
     private final Map<String, RuntimeException> failures = new HashMap<>();
     private final Map<String, Integer> updateCounts = new HashMap<>();
+    private final List<Object> triggers = new ArrayList<>();
     private int futures;
 
     private final AuroraProperties aurora = new AuroraProperties();
@@ -101,6 +104,7 @@ class DynamicSchedulerPinnedBehaviourTest {
         taskScheduler = mock(TaskScheduler.class, call -> {
             record("scheduler." + call.getMethod().getName(), new Object[0]);
             scheduled.add(call.getArgument(0));
+            triggers.add(call.getArgument(1));
             return future(++futures);
         });
         aurora.setEnabled(true);
@@ -157,6 +161,19 @@ class DynamicSchedulerPinnedBehaviourTest {
                 "job",
                 "repo.updateLastCompletionTime(" + KEY + ", " + NOW + ")",
                 "log.complete(7, " + NOW + ", " + outcome + ")");
+    }
+
+    @Test
+    @DisplayName("a fire on an already interrupted thread runs, is recorded and stays interrupted")
+    void fire_onInterruptedThread() {
+        Runnable fire = scheduled(() -> journal.add("job"));
+        Thread.currentThread().interrupt();
+
+        fire.run();
+
+        assertThat(Thread.interrupted()).isTrue();
+        assertThat(journal).contains("job").last()
+                .isEqualTo("log.complete(7, " + NOW + ", SUCCEEDED, null, null)");
     }
 
     static Stream<Throwable> thrown() {
@@ -457,6 +474,22 @@ class DynamicSchedulerPinnedBehaviourTest {
     }
 
     @Test
+    @DisplayName("a switch installs the new trigger in the job's own cron zone")
+    void switch_keepsTheZone() {
+        SchedulerJobConfigEntity config = row(1, NIGHTLY, ScheduleType.CRON, SchedulerJobStatus.ACTIVE);
+        config.setTimeZone("Europe/London");
+        rows.put(NIGHTLY, config);
+        service.registerJobTarget(NIGHTLY, () -> { });
+
+        service.switchScheduleType(NIGHTLY, ScheduleType.CRON, null, null);
+
+        CronTrigger installed = (CronTrigger) triggers.getFirst();
+        Instant summer = Instant.parse("2031-06-02T00:00:00Z");
+        assertThat(installed.nextExecution(new SimpleTriggerContext(Clock.fixed(summer, ZoneOffset.UTC))))
+                .isEqualTo(Instant.parse("2031-06-02T01:00:00Z"));
+    }
+
+    @Test
     @DisplayName("a switch that writes no row throws, and does not stamp or install")
     void switch_notWritten() {
         rows.put(NIGHTLY, row(1, NIGHTLY, ScheduleType.CRON, SchedulerJobStatus.ACTIVE));
@@ -621,7 +654,7 @@ class DynamicSchedulerPinnedBehaviourTest {
                 .cronExpression(CRON).fixedDelayMs(60_000L).status(status).build();
     }
 
-    private List<org.assertj.core.groups.Tuple> logged() {
+    private List<Tuple> logged() {
         return appender.list.stream().map(e -> tuple(e.getLevel(), e.getFormattedMessage())).toList();
     }
 
@@ -645,14 +678,12 @@ class DynamicSchedulerPinnedBehaviourTest {
     }
 
     private ScheduledFuture<?> future(int number) {
-        AtomicBoolean cancelled = new AtomicBoolean();
         return mock(ScheduledFuture.class, call -> {
             if ("cancel".equals(call.getMethod().getName())) {
                 journal.add("future" + number + ".cancel(" + call.getArgument(0) + ")");
-                cancelled.set(true);
                 return true;
             }
-            return call.getMethod().getReturnType() == boolean.class ? cancelled.get() : null;
+            return null;
         });
     }
 

@@ -66,7 +66,7 @@ already stored). `received_at` is the poller's real clock.
   itself. Time-driven transitions (`valid_from` reached, `valid_to` passed) never bump; they lag by at most the 30 s
   briefing memo. (The W1b overlay is what makes the epoch matter; the Ask answer is under "The serve-time overlay".)
 - Unknown weather types are **kept** and counted in memory (`WarningPollStatus.unknownTypeCounts()`).
-- The scheduler gate: `DynamicSchedulerService.configGateFor` now also recognises `photocast.warnings.enabled`
+- The scheduler gate: `ConfigGatedJobs.configGateFor` now also recognises `photocast.warnings.enabled`
   (it was only the literal `aurora.enabled`); it now reads `isActive()`, so the V224-seeded `DISABLED_BY_CONFIG` row becomes `ACTIVE`
   at startup once a key is set and stays disabled otherwise (no migration). A flag or key change needs a restart (the status syncs at startup).
   `DynamicSchedulerService` keeps its old 7-argument constructor (warnings off) for the many tests that build it;
