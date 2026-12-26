@@ -102,7 +102,7 @@ final class CycleGuardWait {
             return false;
         }
         String jobKey = ForecastCycleJobs.jobKeyOf(cycleType);
-        if (!dynamicSchedulerService.isJobActive(jobKey)) {
+        if (!activeOrUnreadable(jobKey)) {
             return false;
         }
         Optional<Long> unfinished = unfinishedRun(cycleType);
@@ -130,6 +130,16 @@ final class CycleGuardWait {
     private static boolean timetabled() {
         SchedulerFireTrigger trigger = SchedulerFireOutcome.currentTrigger();
         return trigger == SchedulerFireTrigger.SCHEDULED || trigger == SchedulerFireTrigger.CATCH_UP;
+    }
+
+    /** An unreadable job counts as active: waiting ends in an email, going on would be dropped without one. */
+    private boolean activeOrUnreadable(String jobKey) {
+        try {
+            return dynamicSchedulerService.readJobActive(jobKey);
+        } catch (RuntimeException e) {
+            LOG.warn("Could not read the status of job '{}', waiting as if it were active", jobKey, e);
+            return true;
+        }
     }
 
     private Optional<Long> unfinishedRun(CycleType cycleType) {
@@ -228,7 +238,7 @@ final class CycleGuardWait {
     }
 
     private String stopReason(Wait wait) {
-        if (!dynamicSchedulerService.isJobActive(wait.jobKey())) {
+        if (!dynamicSchedulerService.readJobActive(wait.jobKey())) {
             return "the job is paused or switched off";
         }
         if (wait.cycleType() == CycleType.EVENING && !ukToday().equals(wait.ukDay())) {

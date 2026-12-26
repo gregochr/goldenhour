@@ -737,6 +737,16 @@ public class DynamicSchedulerService {
     }
 
     /**
+     * As {@link #isJobActive}, but a row that cannot be read throws.
+     *
+     * @param jobKey the job key
+     * @return {@code true} when the job's row exists and is {@code ACTIVE}
+     */
+    public boolean readJobActive(String jobKey) {
+        return questions.readJobActive(jobKey);
+    }
+
+    /**
      * The key of another forecast cycle job whose next fire is no more than {@code window} away.
      *
      * @param jobKey the job to leave out of the search

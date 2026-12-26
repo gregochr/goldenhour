@@ -60,6 +60,7 @@ class PipelineGuardWaitTest {
     private boolean guardHeld;
     private int failingReads;
     private boolean failingWrites;
+    private final List<String> submittedWith = new ArrayList<>();
     private boolean takenAfterTheCheck;
     private WeatherPrefetchReport abort;
     private PipelineOrchestrator orchestrator;
@@ -132,6 +133,8 @@ class PipelineGuardWaitTest {
         when(batches.submitForecastBatchForPipelineRun(anyLong(), any(), any(), anyBoolean(), any()))
                 .thenAnswer(call -> {
                     boolean dropped = guardHeld || takenAfterTheCheck;
+                    submittedWith.add(call.getArgument(1).getClass().getSimpleName() + " "
+                            + call.getArgument(2).getClass().getSimpleName() + " " + call.getArgument(3));
                     submissions.add(dropped ? "dropped" : FREE);
                     if (dropped) {
                         return ForecastBatchSubmissionOutcome.dropped();
@@ -692,5 +695,55 @@ class PipelineGuardWaitTest {
 
         assertThat(world.armed).hasSize(waits ? 1 : 0);
         assertThat(failures).hasSize(waits ? 0 : 1);
+    }
+
+    @ParameterizedTest(name = "{0} goes ahead with its own candidates and policy")
+    @CsvSource({"NIGHTLY, Nightly, false", "INTRADAY, Intraday, true", "EVENING, Evening, true"})
+    void reFiresItsOwnCycle(CycleType cycleType, String prefix, boolean ephemeral) {
+        world.add(ForecastCycleJobs.jobKeyOf(cycleType), SchedulerJobStatus.ACTIVE);
+        guardHeld = true;
+        switch (cycleType) {
+            case NIGHTLY -> orchestrator.runNightlyCycle();
+            case INTRADAY -> orchestrator.runIntradayCycle();
+            case EVENING -> orchestrator.runEveningCycle();
+        }
+        guardHeld = false;
+
+        tryAgain();
+
+        assertThat(runs).containsExactly(cycleType);
+        assertThat(submittedWith).containsExactly(prefix + "CandidateCollectionStrategy " + prefix
+                + "EligibilityPolicy " + ephemeral);
+    }
+
+    @Test
+    @DisplayName("a job row that cannot be read at the fire is waited for, not sent on to be dropped")
+    void unreadableJobAtTheFire() {
+        world.add(NIGHTLY, SchedulerJobStatus.ACTIVE);
+        guardHeld = true;
+        world.failOn("findByJobKey");
+
+        orchestrator.runNightlyCycle();
+
+        assertThat(world.armed).hasSize(1);
+        assertThat(submissions).isEmpty();
+        assertThat(runs).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a job row that cannot be read at a try is not a paused job: the next try is armed")
+    void unreadableJobAtATry() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        guardHeld = false;
+        world.failOn("findByJobKey");
+
+        assertThat(tryAgain()).isTrue();
+        assertThat(submissions).isEmpty();
+        assertThat(tryAgain()).isTrue();
+
+        assertThat(submissions).containsExactly(FREE);
+        assertThat(alerts).isEmpty();
     }
 }
