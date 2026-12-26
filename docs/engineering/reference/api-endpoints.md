@@ -122,7 +122,7 @@ They were ADMIN-only backtesting tools with no frontend caller. They are no long
 > handed to the executor, so there is no accepted-but-not-started gap. Two overlapping refreshes both
 > paid WorldTides for the same window, and the slower one's inserts could collide on
 > `uq_tide_extreme`. A refused schedule fire or Run Now is only logged — Run Now still shows
-> "Triggered ✓", because `triggerNow` queues before the guard is consulted. The backfill is not guarded.
+> "Triggered ✓", because `triggerNow` queues before the guard is consulted. The backfill has its own guard (below).
 
 > **Paid runs (`PaidWork`): a press is refused with 409 while paid work of that kind is unfinished; a timetabled,
 > catch-up or retry fire is not.** It covers `POST /api/admin/scheduler/jobs/{key}/trigger` for
@@ -132,13 +132,24 @@ They were ADMIN-only backtesting tools with no frontend caller. They are no long
 > `SUBMITTED` `AURORA` batch; sky-rating work is a `RUNNING` `sky_rating_eval_run` with a batch id; an earlier press that has stored nothing yet holds an in-memory claim. Rows started
 > more than 24 hours ago are ignored. The body is `{"error": "A forecast run started at 14:05 is still going. Its
 > results will arrive by themselves."}` ("An aurora run …", "A weekly sky-rating check …"; " yesterday" after the time when it started the day
-> before, UK time). There is no override (`/reset-guards` forgets only the in-memory claim of a submission that hangs). **One timetabled fire is skipped too: the weekly sky-rating check's**, recorded SKIPPED with the same sentence, because it is only a test. The owner's manual check (`POST /api/admin/sky-rating-eval/check` and `/run`) is separate: it neither blocks the weekly run nor is blocked by it. A timetabled aurora fire that is still choosing places has no row and no claim, so a press then answers 200 and is logged SKIPPED; nothing is paid twice. Run Now on any other job answers 200 as before.
+> before, UK time). There is no override (`/reset-guards` forgets only the in-memory claim of a forecast, aurora or sky-check submission that hangs). **One timetabled fire is skipped too: the weekly sky-rating check's**, recorded SKIPPED with the same sentence, because it is only a test. The owner's manual check (`POST /api/admin/sky-rating-eval/check` and `/run`) is separate: it neither blocks the weekly run nor is blocked by it. A timetabled aurora fire that is still choosing places has no row and no claim, so a press then answers 200 and is logged SKIPPED; nothing is paid twice. Run Now on any other job answers 200 as before.
+>
+> **`POST /api/forecast/run/tide/backfill` and `POST /api/aurora/admin/enrich-bortle` answer 409 while an earlier
+> one is running** (`PaidWork`, claim only, in memory: both die with the process). The body is `{"error": "A tide
+> history backfill started at 14:05 is still going. Its results will arrive by themselves."}` ("A light pollution
+> run …"). `/reset-guards` leaves these claims. The light pollution 409 opens no job run. The backfill and the
+> tide refresh do not refuse each other: they meet only in the backfill's last chunk, and a refusal would drop the
+> weekly refresh for a week.
 >
 > **`POST /api/admin/scheduler/jobs/sky_rating_eval/trigger` answers 409 while that job is running**, by hand or on
 > its timetable (`registerOneAtATimeJobTarget`, `OneAtATimeTarget`, in memory). A timetabled fire that meets a manual
 > run is recorded SKIPPED "Already running — skipped". On the batched path the job ends once the batch is submitted;
 > from then on *Paid runs* above refuses the press. `sky_rating_eval_batch_poll` runs one at a time in the same way
-> (two ticks over one ended batch would write its results twice). Other jobs keep their own
+> (two ticks over one ended batch would write its results twice). A batch that
+> has ended but whose results cannot be collected is retried each tick until all its runs are twice
+> `photocast.eval.batch.poll-timeout-seconds` old and collection has also been failing for an hour (held in memory,
+> so a restart starts the hour again); they are then FAILED with "Results could not be collected: …", their
+> partly saved result rows are deleted, and the tick counts that batch as failed. Other jobs keep their own
 > guards and the trigger endpoint answers 200 for them.
 
 ### Locations & Regions (Bearer / ADMIN for writes)
@@ -173,6 +184,17 @@ They were ADMIN-only backtesting tools with no frontend caller. They are no long
 > the base **discards** that region's stored drive times rather than leaving figures that measure a
 > journey from the old town — unknown is safe, wrong is not — and the nightly
 > `region_drive_time_refresh` job refills them.
+
+### Access notes (ADMIN; access-notes-plan A1)
+`GET|PUT|DELETE /api/admin/location-notes/{locationId}` (**ADMIN** `@PreAuthorize`; 403 for Pro and Lite, 401
+anonymous; never ETag-shared, `no-store`). No other payload carries a note. `GET` answers 200 with
+`{locationId, beforeText, parkingText, otherHoursText, tideText, source, checkedOn, statusLine, updatedAt}`, or **204**
+when there is none. `statusLine` is the server's wording of `checkedOn`: "Not checked by PhotoCast yet" or "Checked by
+PhotoCast, 14 March 2027". `PUT` takes `{beforeText, parkingText, otherHoursText, tideText, source, checkedOn}` and
+creates or replaces the whole note (200 with it as stored; last write wins): text is trimmed and a blank is null; 400
+names the field for a section over 600 characters or a source over 200, for a note with no section filled, and for a
+`checkedOn` after today (the UK date). `DELETE` answers 204, also when there was none. All three are 404 for an unknown
+location.
 
 ### Sub-region pick limit (ADMIN)
 `GET /api/admin/sub-region-policy[?candidate=n]` (`{liteLimit, maxLimit, liteUsersOverLimit, candidateLimit, updatedAt, updatedBy}`; `maxLimit` is the number of sub-regions, at most 24; `liteUsersOverLimit` counts Lite readers holding more picks than `candidate`, or than the saved limit when none is asked about, so the Operations control can warn BEFORE a lowered value is saved) | `PUT /api/admin/sub-region-policy` `{liteLimit}` (400 unless 1..`maxLimit`; answers the same body with the count against the new limit; readers over it keep their picks until they next change).
@@ -211,7 +233,10 @@ Proven on Postgres only in CI (`AccountDeletionIntegrationTest`).
 > `GET /api/admin/build-info` (`AdminBuildInfoController`),
 > `POST /api/admin/batches/force-submit` and `GET /api/admin/batches/force-result/{batchId}`
 > (`POST /api/admin/batches/submit-jfdi` stays and is the way to force a batch; it and `/submit-scheduled` answer
-> 409 with a sentence while a forecast run is unfinished, see *Paid runs* above),
+> 409 with a sentence while a forecast run is unfinished, see *Paid runs* above. `/submit-scheduled` sends inland then
+> coastal: an ordinary failure of one is logged and the other still goes (200 with the batch that was accepted,
+> inland preferred; 422 if neither). A batch sent but not recorded (`OrphanedBatchException`) answers 409 naming the
+> batch id and saying not to submit again; if it was the inland one, coastal is not sent),
 > `GET /api/locations/grid-cells`, `GET /api/user/settings/drive-times`
 > (`POST /api/user/settings/drive-times/refresh` and `GET /api/user/settings/reach` stay) and
 > `GET /api/admin/sky-rating-eval/runs/{id}/results` (the run list, single run, trend and `POST /run` stay).

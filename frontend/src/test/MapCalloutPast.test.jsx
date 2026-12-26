@@ -20,41 +20,9 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
 import { openFullView } from './sheetKit.js';
+import { makeCalloutMap } from './calloutMapKit.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
-
-function withMeasuredCard(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
-
-function makeMap() {
-  // The card portals into the container's PARENT (`chromeRoot`), so the container needs one that is
-  // not `<body>` itself — the same wrap `MapCallout.test.jsx`'s own `makeMap` builds.
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  Object.defineProperty(container, 'offsetWidth', { value: 800, configurable: true });
-  return {
-    zoom: 9,
-    getZoom() { return this.zoom; },
-    getSize: () => ({ x: 800, y: 500 }),
-    getContainer: () => container,
-    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 100, y: (56 - lat) * 100 }),
-    panInside() {},
-    flyTo() {},
-    on() {},
-    off() {},
-  };
-}
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 
 const YESTERDAY = '2026-06-14';
 
@@ -108,8 +76,8 @@ beforeEach(() => {
   originalCancel = global.cancelAnimationFrame;
   global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
   global.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
-  currentMap = makeMap();
-  restore = withMeasuredCard(286, 260);
+  currentMap = makeCalloutMap();
+  restore = withMeasuredLayout(286, 260);
 });
 afterEach(() => {
   restore();

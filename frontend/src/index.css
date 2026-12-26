@@ -9162,6 +9162,59 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-size: var(--fs-row);
   color: var(--color-ink);
 }
+/* The access note (access-notes-plan A2), ADMIN only. */
+.wf-place-access {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-ctl);
+}
+.wf-place-access p,
+.wf-place-access-head,
+.wf-place-access-failed p {
+  margin: 0;
+}
+.wf-place-access-head {
+  font-size: var(--fs-read);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.wf-place-access-label {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+.wf-place-access-text {
+  font-size: var(--side-prose, var(--fs-row));
+  line-height: 1.5;
+  color: var(--color-ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.wf-place-access-status {
+  margin: 0;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+.wf-place-access-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+/* Try again takes the docked panel's control height: 44px, or 34px for a mouse. */
+.wf-place-panel .wf-place-access-failed .wf-btn {
+  min-height: var(--side-ctl-h);
+}
+/* Holds focus after a retry. */
+.wf-place-access-slot:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--r-ctl);
+}
 .wf-place-panel .wf-place-breakdown,
 .wf-place-panel .wf-place-light,
 .wf-place-panel .wf-place-topline,
@@ -12762,6 +12815,8 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   font-size: 10px;
   color: var(--color-ink-2);
 }
+/* The footer's facts (the briefing time, the allowance) are unrelated, so they sit further apart than a fact row's. */
+.wf-ask-foot .wf-fact-row { column-gap: 14px; }
 .wf-ask-notice {
   margin: 0;
   font-size: var(--fs-ctl);

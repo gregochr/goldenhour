@@ -16,35 +16,15 @@
  * layers that need a real Leaflet pane.
  */
 import './mapViewQuietMocks.jsx';
+import { fakeMap } from './mapViewLeafletMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => ({ getZoom: () => 9 }),
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    fitBounds: () => {},
-    getZoom: () => 9,
-    flyTo: () => {},
-    panInside: () => {},
-  }),
-}));
+fakeMap.events = () => ({ getZoom: () => 9 });
+fakeMap.extras = { getContainer: () => ({ clientHeight: 500 }), panInside: () => {} };
 
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div data-testid="map-heat-layer" /> }));
 vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => <div /> }));

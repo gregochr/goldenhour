@@ -7,76 +7,29 @@
  * popover mocked to probes.
  */
 import './mapViewQuietMocks.jsx';
+import { mountCorner, removeCorner } from './mapViewCornerMocks.js';
+import { camera } from './mapViewCameraMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, cleanup, render, screen, fireEvent } from '@testing-library/react';
 
-let cornerEl;
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-
-  class Control {
-    constructor(options = {}) { this.options = options; }
-
-    addTo(map) {
-      this._container = this.onAdd(map);
-      this._container.classList.add('leaflet-control');
-      map._corner.appendChild(this._container);
-      return this;
-    }
-
-    remove() {
-      this._container?.remove();
-      return this;
-    }
-  }
-
-  const DomEvent = {
-    disableClickPropagation: () => {},
-    disableScrollPropagation: () => {},
-  };
-  // `latLngBounds` for `FitBoundsController` (the `focusPoints` door fits through it).
-  const latLngBounds = (points) => ({ points });
-  const L = { icon, divIcon, point, Control, DomEvent, latLngBounds };
-  return { default: L, ...L };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: (...args) => { flyToCalls.push(args); },
-    // A flat projection (100 px per degree at every zoom), enough to read where a fly is aimed.
-    project: ([lat, lon]) => ({ x: lon * 100, y: lat * 100 }),
-    unproject: ([x, y]) => ({ lat: y / 100, lng: x / 100 }),
-    fitBounds: (bounds, options) => { fitBoundsCalls.push(bounds); fitBoundsOptions.push(options); },
-    getSize: () => ({ x: 1000, y: 600 }),
-    addControl: () => {},
-    _corner: cornerEl,
-  }),
-}));
+// A flat projection (100 px per degree at every zoom), enough to read where a fly is aimed.
+camera.extras = {
+  project: ([lat, lon]) => ({ x: lon * 100, y: lat * 100 }),
+  unproject: ([x, y]) => ({ lat: y / 100, lng: x / 100 }),
+  getSize: () => ({ x: 1000, y: 600 }),
+};
 
 /** Every `map.flyTo` call - the camera a LOCATION door flies, read off the map. */
-const flyToCalls = [];
+const flyToCalls = camera.flyTo;
 
 /** Every `map.fitBounds` call - what the `focusPoints` door's camera does, read off the map. */
-const fitBoundsCalls = [];
+const fitBoundsCalls = camera.fitBounds;
 
 /** The options each `fitBounds` call carried (padding), parallel to `fitBoundsCalls`. */
-const fitBoundsOptions = [];
+const fitBoundsOptions = camera.fitOptions;
 
 /** The field, recording the points it is handed - the lens is asserted on what the kernel gets. */
 const heatLayerCalls = [];
@@ -228,14 +181,12 @@ beforeEach(() => {
   escapeRegistered.mockClear();
   stepRegistered.mockClear();
   focusTitle.mockClear();
-  cornerEl = document.createElement('div');
-  cornerEl.className = 'leaflet-bottom leaflet-right';
-  document.body.appendChild(cornerEl);
+  mountCorner();
 });
 
 afterEach(() => {
   localStorage.clear();
-  cornerEl.remove();
+  removeCorner();
   vi.clearAllMocks();
 });
 

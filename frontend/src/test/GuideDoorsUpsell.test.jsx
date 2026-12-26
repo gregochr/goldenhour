@@ -22,7 +22,6 @@ describe('Ask empty state', () => {
     render(
       <AskEmptyState
         questions={[]}
-        runLabel={null}
         ask={ask({ loaded: true, enabled: true, left: 2, limit: 3, typedAvailable: true })}
         onOpen={vi.fn()}
       />,
