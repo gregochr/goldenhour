@@ -2,6 +2,8 @@ import { render, screen, act, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AuthProvider, useAuth } from '../context/AuthContext.jsx';
 import * as AuthApi from '../api/authApi.js';
+import apiClient from '../api/axiosClient.js';
+import { modelSavesOut, sendModelSave } from '../utils/modelSaves.js';
 import { shareWhileOut, writesStillOut } from '../api/sharedWrites.js';
 import {
   reportRefusal, setRemovalRefused, trackWrite, travelWrites,
@@ -264,6 +266,17 @@ describe('AuthContext.logout', () => {
     await click('do-logout');
 
     expect(travelWrites()).toMatchObject({ out: [], refusals: [], failed: [] });
+  });
+
+  it('forgets the model saves still out, so the next account is held by none of them', async () => {
+    const put = vi.spyOn(apiClient, 'put').mockReturnValue(new Promise(() => {}));
+    sendModelSave('ASK', 'OPUS');
+    renderProbe();
+
+    await click('do-logout');
+
+    expect(modelSavesOut()).toEqual([]);
+    put.mockRestore();
   });
 
   it('restores the marketing default to opted-in', async () => {

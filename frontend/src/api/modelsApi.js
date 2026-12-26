@@ -1,5 +1,8 @@
 import apiClient from './axiosClient.js';
 
+/** How long a model save is waited for before the screen says it may still have been made. */
+export const MODEL_SAVE_TIMEOUT_MS = 90_000;
+
 /**
  * Fetch the Model Config data: the selectable models, the active model per run type, and the
  * measured cost of each tab (admin only).
@@ -39,7 +42,7 @@ export async function getAvailableModels() {
  */
 export async function setActiveModel(runType, model) {
   try {
-    const response = await apiClient.put('/api/models/active', { runType, model });
+    const response = await apiClient.put('/api/models/active', { runType, model }, { timeout: MODEL_SAVE_TIMEOUT_MS });
     return response.data;
   } catch (error) {
     console.error('Failed to set active model:', error);
