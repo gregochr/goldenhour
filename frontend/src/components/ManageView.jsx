@@ -6,7 +6,7 @@ import ManageTabBars from './manage/ManageTabBars.jsx';
 import ManagePane from './manage/ManagePane.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useIsWide } from '../hooks/useIsWide.js';
-import { useManageTab, useFollowManageHash } from '../hooks/useManageTab.js';
+import { useManageTab, useFollowManageHash, useHeldManageLinks } from '../hooks/useManageTab.js';
 import { useManageCounts } from '../hooks/useManageCounts.js';
 
 /**
@@ -33,6 +33,7 @@ export default function ManageView({ onComplete }) {
   });
   // After the counts' effects, as the listener was added before the split.
   useFollowManageHash(setActiveGroup, setActiveTabState);
+  useHeldManageLinks(rootRef);
 
   let navigation = (
     <ManageTabBars
