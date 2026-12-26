@@ -188,14 +188,6 @@
       "count": 1
     }
   },
-  "src/components/users/UserReaderPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/hooks/useSchedulerDay.js": {
     "max-lines-per-function": {
       "count": 1

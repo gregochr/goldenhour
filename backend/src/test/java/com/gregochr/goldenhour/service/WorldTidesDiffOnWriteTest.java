@@ -21,7 +21,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -50,7 +50,7 @@ class WorldTidesDiffOnWriteTest {
     private static final List<String> FORWARD_REASONS = List.of(
             TideFetchEntity.SEED, TideFetchEntity.RESEED, TideFetchEntity.TAIL, TideFetchEntity.POINT_CHANGE);
 
-    private static final LocalDateTime START_OF_DAY = LocalDate.now(ZoneOffset.UTC).atStartOfDay();
+    private static final LocalDateTime START_OF_DAY = LocalDateTime.of(2027, 3, 5, 0, 0);
     private static final LocalDateTime HORIZON = START_OF_DAY.plusDays(97);
     private static final LocalDateTime FRONTIER = START_OF_DAY.plusDays(90);
     private static final LocalDateTime TAIL_FROM = FRONTIER.minusDays(7);
@@ -81,7 +81,8 @@ class WorldTidesDiffOnWriteTest {
         server = MockRestServiceServer.bindTo(builder).build();
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
         service = new WorldTidesIngestionService(builder.build(), tideExtremeRepository, tideFetchRepository,
-                tideFetchRecorder, worldTidesProperties, jobRunService);
+                tideFetchRecorder, worldTidesProperties, jobRunService, locationId -> { },
+                Clock.fixed(START_OF_DAY.plusHours(9).toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
     }
 
     private static LocationEntity location() {
