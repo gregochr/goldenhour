@@ -13,8 +13,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -158,17 +163,16 @@ public class ScheduledForecastService {
 
     private void doRefreshTideExtremes() {
         JobRunEntity jobRun = jobRunService.startRun(RunType.TIDE, false, null);
-        List<LocationEntity> coastal = locationService.findAllEnabled().stream()
+        List<LocationEntity> coastal = shortestReachFirst(locationService.findAllEnabled().stream()
                 .filter(loc -> loc.getLocationType().contains(LocationType.SEASCAPE))
                 .filter(locationService::isCoastal)
-                .toList();
+                .toList());
         LOG.info("Weekly tide refresh started — {} SEASCAPE coastal location(s)", coastal.size());
         int succeeded = 0;
         int failed = 0;
         int refreshed = 0;
         int unchanged = 0;
         int notConfigured = 0;
-        int fetchFailed = 0;
         int notFetched = 0;
         List<TideSourceChange> changes = new ArrayList<>();
 
@@ -180,15 +184,21 @@ public class ScheduledForecastService {
                     changes.add(result.change());
                 }
                 switch (result.status()) {
-                    case STORED -> refreshed++;
-                    case UNCHANGED -> unchanged++;
-                    case FAILED -> fetchFailed++;
-                    case NOT_CONFIGURED -> notConfigured++;
+                    case STORED -> {
+                        refreshed++;
+                        succeeded++;
+                    }
+                    case UNCHANGED -> {
+                        unchanged++;
+                        succeeded++;
+                    }
+                    case NOT_CONFIGURED -> {
+                        notConfigured++;
+                        succeeded++;
+                    }
+                    case FAILED -> failed++;
                     case ACCOUNT_REFUSED -> notFetched = coastal.size() - i;
                     default -> throw new IllegalStateException("Unhandled tide fetch status " + result.status());
-                }
-                if (notFetched == 0) {
-                    succeeded++;
                 }
             } catch (Exception e) {
                 LOG.error("Tide refresh failed for {}: {}", location.getName(), e.getMessage(), e);
@@ -208,8 +218,31 @@ public class ScheduledForecastService {
         alertTideSourceChanges(changes);
         LOG.info("Weekly tide refresh complete — {} succeeded, {} failed",
                 succeeded, failed + notFetched);
-        reportTideRefresh(refreshed, unchanged, fetchFailed + failed, notFetched, notConfigured);
+        reportTideRefresh(refreshed, unchanged, failed, notFetched, notConfigured);
         runGaugeCheck();
+    }
+
+    /**
+     * Orders the places so that the ones whose stored tides end soonest are asked for first: those with
+     * none, then by the date of their latest stored tide. A refusal stops the run, so a fixed order
+     * would serve the same places every week and starve the rest. The sort is stable, so places that
+     * reach the same date keep the incoming name order. If the reach cannot be read, the name order
+     * stands.
+     */
+    private List<LocationEntity> shortestReachFirst(List<LocationEntity> places) {
+        try {
+            Map<Long, LocalDateTime> reach =
+                    tideService.storedTideReach(places.stream().map(LocationEntity::getId).toList());
+            return places.stream()
+                    .sorted(Comparator.comparing((LocationEntity place) -> Optional
+                            .ofNullable(reach.get(place.getId()))
+                            .map(LocalDateTime::toLocalDate)
+                            .orElse(LocalDate.MIN)))
+                    .toList();
+        } catch (RuntimeException e) {
+            LOG.warn("Could not read how far stored tides reach — refreshing in name order", e);
+            return places;
+        }
     }
 
     /**

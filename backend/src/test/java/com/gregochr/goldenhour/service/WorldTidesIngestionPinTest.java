@@ -494,7 +494,7 @@ class WorldTidesIngestionPinTest {
 
         service().fetchAndStoreTideExtremesWithOutcome(location(), JobRunEntity.builder().id(9L).build());
 
-        assertThat(calls()).anyMatch(c -> c.startsWith("logApiCall(9, WORLD_TIDES, 429 "))
+        assertThat(calls()).anyMatch(c -> c.startsWith("logMeteredApiCall(9, WORLD_TIDES, 429 "))
                 .noneMatch(c -> c.startsWith("delete") || c.startsWith("saveAll"));
     }
 

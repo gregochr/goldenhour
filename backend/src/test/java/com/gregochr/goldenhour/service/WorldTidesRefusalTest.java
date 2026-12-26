@@ -110,6 +110,21 @@ class WorldTidesRefusalTest {
         assertThat(worldTides.requestCount()).isEqualTo(CHUNKS);
     }
 
+    @Test
+    @DisplayName("a chunk whose tides are saved is not a failure, though what follows throws")
+    void backfill_savedChunkIsNotAFailure() {
+        when(worldTidesProperties.getApiKey()).thenReturn("test-key");
+        WorldTidesIngestionService service = new WorldTidesIngestionService(worldTides.client(),
+                tideExtremeRepository, tideFetchRepository, tideFetchRecorder, worldTidesProperties,
+                jobRunService, id -> {
+                    throw new IllegalStateException("evict");
+                }, Clock.fixed(Instant.parse("2027-03-05T09:00:00Z"), ZoneOffset.UTC));
+
+        assertThat(service.backfillTideExtremesWithOutcome(location(), null))
+                .isEqualTo(TideFetchResult.stored(null));
+        assertThat(worldTides.requestCount()).isEqualTo(CHUNKS);
+    }
+
     @ParameterizedTest(name = "HTTP {0}")
     @ValueSource(ints = {401, 402, 403, 429})
     @DisplayName("a forward fetch refused on the account says so, in the status or inside a 200")

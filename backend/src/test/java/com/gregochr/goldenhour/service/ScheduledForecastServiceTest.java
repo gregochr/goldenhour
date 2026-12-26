@@ -1,5 +1,11 @@
 package com.gregochr.goldenhour.service;
 
+import java.util.Map;
+import java.time.LocalDateTime;
+import org.slf4j.LoggerFactory;
+import ch.qos.logback.core.read.ListAppender;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.Logger;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RunType;
@@ -443,6 +449,74 @@ class ScheduledForecastServiceTest {
                 org.mockito.ArgumentMatchers.isNull());
         assertThat(locCaptor.getAllValues()).extracting(LocationEntity::getName)
                 .containsExactly("Loc1", "Loc2");
+    }
+
+    private LocationEntity placed(long id, String name) {
+        LocationEntity location = coastalLocation(name);
+        location.setId(id);
+        return location;
+    }
+
+    /** Runs a refresh in which every place reports unchanged, and returns the names in the order asked. */
+    private List<String> refreshOrder(LocationEntity... places) {
+        when(locationService.findAllEnabled()).thenReturn(List.of(places));
+        List<String> asked = new ArrayList<>();
+        for (LocationEntity place : places) {
+            when(tideService.fetchAndStoreTideExtremesWithOutcome(place, null)).thenAnswer(invocation -> {
+                asked.add(place.getName());
+                return TideFetchResult.unchanged();
+            });
+        }
+        scheduledForecastService.refreshTideExtremes();
+        return asked;
+    }
+
+    @Test
+    @DisplayName("places with no stored tide come first, then the shortest reach; one date keeps name order")
+    void refreshTideExtremes_asksShortestReachFirst() {
+        when(tideService.storedTideReach(List.of(1L, 2L, 3L, 4L))).thenReturn(Map.of(
+                1L, LocalDateTime.of(2027, 6, 9, 23, 0),
+                2L, LocalDateTime.of(2027, 6, 9, 1, 0),
+                3L, LocalDateTime.of(2027, 6, 2, 12, 0)));
+
+        assertThat(refreshOrder(placed(1, "Alnmouth"), placed(2, "Bamburgh"), placed(3, "Craster"),
+                placed(4, "Druridge")))
+                .containsExactly("Druridge", "Craster", "Alnmouth", "Bamburgh");
+    }
+
+    @Test
+    @DisplayName("if the stored reach cannot be read, the refresh runs in name order and says so")
+    void refreshTideExtremes_fallsBackToNameOrder() {
+        when(tideService.storedTideReach(List.of(1L, 2L))).thenThrow(new IllegalStateException("db"));
+
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        Logger logger = (Logger) LoggerFactory.getLogger(ScheduledForecastService.class);
+        logger.addAppender(logs);
+        try {
+            assertThat(refreshOrder(placed(1, "Alnmouth"), placed(2, "Bamburgh")))
+                    .containsExactly("Alnmouth", "Bamburgh");
+        } finally {
+            logger.detachAppender(logs);
+        }
+        assertThat(logs.list).extracting(ILoggingEvent::getFormattedMessage)
+                .contains("Could not read how far stored tides reach — refreshing in name order");
+    }
+
+    @Test
+    @DisplayName("a failed place counts as failed on the job run, not as succeeded")
+    void refreshTideExtremes_countsAFailedFetchAsFailed() {
+        LocationEntity alnmouth = coastalLocation("Alnmouth");
+        LocationEntity bamburgh = coastalLocation("Bamburgh");
+        when(locationService.findAllEnabled()).thenReturn(List.of(alnmouth, bamburgh));
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(alnmouth, null))
+                .thenReturn(TideFetchResult.failed());
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(bamburgh, null))
+                .thenReturn(TideFetchResult.stored(null));
+
+        scheduledForecastService.refreshTideExtremes();
+
+        verify(jobRunService).completeRun(null, 1, 1);
     }
 
     private SchedulerFireOutcome.Report refreshReport() {

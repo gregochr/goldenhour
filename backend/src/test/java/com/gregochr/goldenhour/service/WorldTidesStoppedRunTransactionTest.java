@@ -183,6 +183,38 @@ class WorldTidesStoppedRunTransactionTest {
     }
 
     @Test
+    @DisplayName("a rate limit hitting every run still reaches every place, week after week")
+    void recurringRefusalStarvesNoPlace() {
+        ScheduledForecastService scheduled = scheduledService(location(1), location(2), location(3),
+                location(4), location(5), location(6));
+        int first = worldTides.requestCount();
+        worldTides.answer(uri -> (worldTides.requestCount() - first) % 4 == 0
+                ? FakeWorldTides.http(429) : FakeWorldTides.tides(uri));
+
+        for (int week = 0; week < 15; week++) {
+            clock.now = MORNING.plus(Duration.ofDays(7L * week));
+            scheduled.refreshTideExtremes();
+        }
+
+        LocalDateTime threeWeeksShort = LocalDateTime.ofInstant(clock.now, ZoneOffset.UTC).plusDays(97 - 21);
+        assertThat(tideService.storedTideReach(List.of(1L, 2L, 3L, 4L, 5L, 6L)))
+                .hasSize(6)
+                .allSatisfy((id, reach) -> assertThat(reach).isAfter(threeWeeksShort));
+    }
+
+    @Test
+    @DisplayName("a refused account still stops the fetch when the metrics table refuses the failed call")
+    void refusalSurvivesAFailingMetricsWrite() {
+        JobRunEntity run = jobRunService.startRun(RunType.TIDE, false, null);
+        jdbc.execute("ALTER TABLE api_call_log ADD CONSTRAINT chk_no_metrics CHECK (status_code <> 429)");
+        worldTides.answer(uri -> FakeWorldTides.http(429));
+
+        TideFetchResult result = tideService.fetchAndStoreTideExtremesWithOutcome(location(1), run);
+
+        assertThat(result).isEqualTo(TideFetchResult.accountRefused());
+    }
+
+    @Test
     @DisplayName("a refresh refused at the second place asks no further; the next run fetches the rest")
     void refusedRefreshIsPickedUpNextRun() {
         ScheduledForecastService scheduled = scheduledService(location(1), location(2), location(3));

@@ -409,9 +409,10 @@ public class WorldTidesIngestionService {
             LocationEntity.TidePoint point, JobRunEntity jobRun, long durationMs, Exception e) {
         String errorMsg = SecretRedactor.redactKeys(
                 e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
-        recordMetrics(jobRun, location, runId -> jobRunService.logApiCall(runId, ServiceName.WORLD_TIDES,
+        // The metered method, with no credit count, for its own transaction.
+        recordMetrics(jobRun, location, runId -> jobRunService.logMeteredApiCall(runId, ServiceName.WORLD_TIDES,
                 HttpExchange.get("https://" + WORLDTIDES_HOST + "/api/v3", durationMs, getStatusCode(e)),
-                CallOutcome.failed(errorMsg)));
+                CallOutcome.failed(errorMsg), null));
         LOG.warn("Failed to fetch tide extremes for {}: {}", location.getName(), errorMsg);
         recordFetch(location, window, point, null, false, 0, null);
         return failedResult(getStatusCode(e));
@@ -725,21 +726,27 @@ public class WorldTidesIngestionService {
 
             List<TideExtremeEntity> entities = toExtremeEntities(location.getId(), response);
             tideExtremeRepository.saveAll(entities);
-            onExtremesWritten.accept(location.getId());
             stored = true;
             recordFetch(location, window, point, response, true, entities.size(), null);
 
             recordMetrics(jobRun, location, runId -> jobRunService.logApiCall(runId,
                     ServiceName.WORLD_TIDES, HttpExchange.get(tideUrl, durationMs, 200), CallOutcome.ok()));
+            // Last, so that if it throws, the stored chunk already has its success row and metrics.
+            onExtremesWritten.accept(location.getId());
 
             LOG.info("Backfill {} {} — {} extremes stored",
                     location.getName(), chunkStart, entities.size());
             return ChunkOutcome.STORED;
 
         } catch (Exception e) {
+            if (stored) {
+                // The tides are saved: nothing was lost, so this is not a failed request.
+                LOG.warn("Backfill {} {} stored, but what followed failed", location.getName(), chunkStart, e);
+                return ChunkOutcome.STORED;
+            }
             long durationMs = System.currentTimeMillis() - callStartMs;
             backfillFailed(location, window, point, jobRun, tideUrl, durationMs, e);
-            return stored ? ChunkOutcome.STORED : failedChunk(getStatusCode(e));
+            return failedChunk(getStatusCode(e));
         }
     }
 

@@ -31,6 +31,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -347,6 +349,17 @@ public class TideService {
      */
     public TideFetchResult backfillTideExtremesWithOutcome(LocationEntity location, JobRunEntity jobRun) {
         return ingestionService.backfillTideExtremesWithOutcome(location, jobRun);
+    }
+
+    /**
+     * How far each location's stored tides reach: the time of its latest stored extreme.
+     *
+     * @param locationIds the locations asked about
+     * @return the latest time by location id; a location with no stored tide is absent
+     */
+    public Map<Long, LocalDateTime> storedTideReach(List<Long> locationIds) {
+        return tideExtremeRepository.findLatestEventTimes(locationIds).stream()
+                .collect(Collectors.toMap(row -> (Long) row[0], row -> (LocalDateTime) row[1]));
     }
 
     /**

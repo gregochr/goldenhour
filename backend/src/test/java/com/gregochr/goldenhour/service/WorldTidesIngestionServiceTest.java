@@ -113,11 +113,12 @@ class WorldTidesIngestionServiceTest {
 
         service.fetchAndStoreTideExtremes(location(), JobRunEntity.builder().id(9L).build());
 
-        verify(jobRunService).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
+        verify(jobRunService).logMeteredApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
                 argThat(e -> "GET".equals(e.requestMethod()) && e.requestUrl() != null
                         && e.requestBody() == null && Integer.valueOf(503).equals(e.statusCode())
                         && e.responseBody() == null),
-                argThat(o -> !o.succeeded() && o.errorMessage() != null && o.errorType() == null));
+                argThat(o -> !o.succeeded() && o.errorMessage() != null && o.errorType() == null),
+                isNull());
     }
 
     // -------------------------------------------------------------------------
@@ -189,11 +190,11 @@ class WorldTidesIngestionServiceTest {
 
         org.mockito.ArgumentCaptor<CallOutcome> outcome =
                 org.mockito.ArgumentCaptor.forClass(CallOutcome.class);
-        verify(jobRunService).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
+        verify(jobRunService).logMeteredApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
                 argThat(e -> "GET".equals(e.requestMethod()) && e.requestUrl() != null
                         && e.requestBody() == null && e.statusCode() == null
                         && e.responseBody() == null),
-                outcome.capture());
+                outcome.capture(), isNull());
         assertThat(outcome.getValue().succeeded()).isFalse();
         assertThat(outcome.getValue().errorMessage()).doesNotContain("SECRETKEY").contains("key=***");
     }
