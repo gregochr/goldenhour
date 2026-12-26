@@ -158,7 +158,7 @@ public interface ForecastRunDispositionRepository
      * row exists only for a slot whose task reached submission at all — meaning tonight's own
      * fresh-weather triage looked at it and PASSED it (it started life as {@code EVALUATED}/
      * {@code FORCE_EVALUATED} and was rewritten after the batch failed to reach Anthropic; see
-     * {@code ScheduledBatchEvaluationService#applySubmissionFailures}). That is a real, newer,
+     * {@code SubmissionDispositions#applySubmissionFailures}). That is a real, newer,
      * slot-specific fact — tonight's triage disagreed with an older {@code SKIPPED_TRIAGED} row —
      * and it must be read exactly like a bare {@code EVALUATED} row: the latest decision for the
      * slot, and NOT triaged. The first cut of this method excluded {@code SUBMISSION_FAILED} on
@@ -229,7 +229,7 @@ public interface ForecastRunDispositionRepository
      * {@code forecast_batch}, and it does NOT accept {@code EVALUATED}/{@code FORCE_EVALUATED}.</b>
      * Both were found wrong against production on 2026-09-29 (pipeline run 249): every one of that
      * intraday cycle's three Anthropic batch submissions failed (HTTP 500), so
-     * {@code ScheduledBatchEvaluationService#persistCycleDispositions} anchored its 589 dispositions
+     * {@code SubmissionDispositions#persistCycleDispositions} anchored its 589 dispositions
      * — 510 {@code EVALUATED}, 76 {@code SKIPPED_TRIAGED}, 3 {@code SKIPPED_UNKNOWN_LOCATION} — to a
      * disposition-only "anchor run" job_run with NO {@code forecast_batch} row at all. Two
      * consequences: (1) a three-entity join through {@code forecast_batch} cannot see any
