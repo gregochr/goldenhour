@@ -11,14 +11,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntFunction;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 /**
- * {@link PointSnowpack#compute} pinned to the raw bits of its two sums: the recorded weather of nine real points at
+ * {@link PointSnowpack#compute} pinned to its two sums: the recorded weather of nine real points at
  * several slots, the same with made-up wind and sunshine (so every melt rate runs), and hand-built series on the
  * edges of the missing-hour, settling and melt rules.
  */
-class PointSnowpackBitsTest {
+class PointSnowpackGoldenTest {
 
     private static final String FIXTURE = "/snow/2026-11-24-best-match-past7.json";
     private static final int[] SLOTS = {-1, 0, 166, 167, 168, 176, 200, 224, 248, 272, 296, 320, 335, 336};
@@ -27,7 +25,7 @@ class PointSnowpackBitsTest {
     static List<String> lines() throws IOException {
         List<String> lines = new ArrayList<>();
         JsonNode root;
-        try (InputStream in = PointSnowpackBitsTest.class.getResourceAsStream(FIXTURE)) {
+        try (InputStream in = PointSnowpackGoldenTest.class.getResourceAsStream(FIXTURE)) {
             root = new ObjectMapper().readTree(in);
         }
         for (JsonNode point : root.get("points")) {
@@ -97,16 +95,15 @@ class PointSnowpackBitsTest {
 
     private static void add(List<String> lines, String label, List<PointSnowpack.Hour> series, int[] slots) {
         for (int slot : slots) {
-            lines.add(label + " @" + slot + " " + PointSnowpack.compute(series, slot)
-                    .map(r -> Long.toHexString(Double.doubleToRawLongBits(r.snowWaterMm())) + " "
-                            + Long.toHexString(Double.doubleToRawLongBits(r.snowfall24hCm())))
+            lines.add(label + " @" + slot + " | " + PointSnowpack.compute(series, slot)
+                    .map(r -> r.snowWaterMm() + " " + r.snowfall24hCm())
                     .orElse("none"));
         }
     }
 
     @Test
-    @DisplayName("every series and slot returns the same bits, or the same absence")
-    void sameBits() throws IOException {
-        assertThat(lines()).containsExactlyElementsOf(GoldenLines.read("point-snowpack.txt"));
+    @DisplayName("every series and slot returns the same sums, or the same absence")
+    void sameSums() throws IOException {
+        GoldenLines.assertMatches(lines(), "point-snowpack.txt");
     }
 }

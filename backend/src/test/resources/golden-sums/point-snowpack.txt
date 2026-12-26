@@ -1,826 +1,826 @@
-Rydal-Water calm @-1 none
-Rydal-Water calm @0 none
-Rydal-Water calm @166 none
-Rydal-Water calm @167 0 0
-Rydal-Water calm @168 0 0
-Rydal-Water calm @176 0 0
-Rydal-Water calm @200 0 0
-Rydal-Water calm @224 0 0
-Rydal-Water calm @248 0 0
-Rydal-Water calm @272 0 0
-Rydal-Water calm @296 0 0
-Rydal-Water calm @320 0 0
-Rydal-Water calm @335 0 0
-Rydal-Water calm @336 none
-Rydal-Water breezy @-1 none
-Rydal-Water breezy @0 none
-Rydal-Water breezy @166 none
-Rydal-Water breezy @167 0 0
-Rydal-Water breezy @168 0 0
-Rydal-Water breezy @176 0 0
-Rydal-Water breezy @200 0 0
-Rydal-Water breezy @224 0 0
-Rydal-Water breezy @248 0 0
-Rydal-Water breezy @272 0 0
-Rydal-Water breezy @296 0 0
-Rydal-Water breezy @320 0 0
-Rydal-Water breezy @335 0 0
-Rydal-Water breezy @336 none
-Rydal-Water gaps16 @-1 none
-Rydal-Water gaps16 @0 none
-Rydal-Water gaps16 @166 none
-Rydal-Water gaps16 @167 0 0
-Rydal-Water gaps16 @168 0 0
-Rydal-Water gaps16 @176 0 0
-Rydal-Water gaps16 @200 0 0
-Rydal-Water gaps16 @224 0 0
-Rydal-Water gaps16 @248 0 0
-Rydal-Water gaps16 @272 0 0
-Rydal-Water gaps16 @296 0 0
-Rydal-Water gaps16 @320 0 0
-Rydal-Water gaps16 @335 0 0
-Rydal-Water gaps16 @336 none
-Rydal-Water gaps17 @-1 none
-Rydal-Water gaps17 @0 none
-Rydal-Water gaps17 @166 none
-Rydal-Water gaps17 @167 0 0
-Rydal-Water gaps17 @168 0 0
-Rydal-Water gaps17 @176 0 0
-Rydal-Water gaps17 @200 0 0
-Rydal-Water gaps17 @224 0 0
-Rydal-Water gaps17 @248 0 0
-Rydal-Water gaps17 @272 0 0
-Rydal-Water gaps17 @296 0 0
-Rydal-Water gaps17 @320 0 0
-Rydal-Water gaps17 @335 none
-Rydal-Water gaps17 @336 none
-Grasmere calm @-1 none
-Grasmere calm @0 none
-Grasmere calm @166 none
-Grasmere calm @167 0 0
-Grasmere calm @168 0 0
-Grasmere calm @176 0 0
-Grasmere calm @200 0 0
-Grasmere calm @224 0 0
-Grasmere calm @248 0 0
-Grasmere calm @272 0 0
-Grasmere calm @296 0 0
-Grasmere calm @320 0 0
-Grasmere calm @335 0 0
-Grasmere calm @336 none
-Grasmere breezy @-1 none
-Grasmere breezy @0 none
-Grasmere breezy @166 none
-Grasmere breezy @167 0 0
-Grasmere breezy @168 0 0
-Grasmere breezy @176 0 0
-Grasmere breezy @200 0 0
-Grasmere breezy @224 0 0
-Grasmere breezy @248 0 0
-Grasmere breezy @272 0 0
-Grasmere breezy @296 0 0
-Grasmere breezy @320 0 0
-Grasmere breezy @335 0 0
-Grasmere breezy @336 none
-Grasmere gaps16 @-1 none
-Grasmere gaps16 @0 none
-Grasmere gaps16 @166 none
-Grasmere gaps16 @167 0 0
-Grasmere gaps16 @168 0 0
-Grasmere gaps16 @176 0 0
-Grasmere gaps16 @200 0 0
-Grasmere gaps16 @224 0 0
-Grasmere gaps16 @248 0 0
-Grasmere gaps16 @272 0 0
-Grasmere gaps16 @296 0 0
-Grasmere gaps16 @320 0 0
-Grasmere gaps16 @335 0 0
-Grasmere gaps16 @336 none
-Grasmere gaps17 @-1 none
-Grasmere gaps17 @0 none
-Grasmere gaps17 @166 none
-Grasmere gaps17 @167 0 0
-Grasmere gaps17 @168 0 0
-Grasmere gaps17 @176 0 0
-Grasmere gaps17 @200 0 0
-Grasmere gaps17 @224 0 0
-Grasmere gaps17 @248 0 0
-Grasmere gaps17 @272 0 0
-Grasmere gaps17 @296 0 0
-Grasmere gaps17 @320 0 0
-Grasmere gaps17 @335 none
-Grasmere gaps17 @336 none
-Scafell-Pike calm @-1 none
-Scafell-Pike calm @0 none
-Scafell-Pike calm @166 none
-Scafell-Pike calm @167 404f019999999997 0
-Scafell-Pike calm @168 404f019999999997 0
-Scafell-Pike calm @176 404c0e6666666663 4006f5c28f5c28f5
-Scafell-Pike calm @200 4043f9999999999c 402a99999999999d
-Scafell-Pike calm @224 403719999999999b 0
-Scafell-Pike calm @248 403b99999999999c 4009333333333333
-Scafell-Pike calm @272 4041f33333333337 40173d70a3d70a3b
-Scafell-Pike calm @296 40430ce452172a25 3ffcd9191a58ce59
-Scafell-Pike calm @320 40426b4ab87d908b 3fdae147ae147ae2
-Scafell-Pike calm @335 4041f34ab87d908b 0
-Scafell-Pike calm @336 none
-Scafell-Pike breezy @-1 none
-Scafell-Pike breezy @0 none
-Scafell-Pike breezy @166 none
-Scafell-Pike breezy @167 404e3ddddddddddd 0
-Scafell-Pike breezy @168 404e3ddddddddddd 0
-Scafell-Pike breezy @176 404b4aaaaaaaaaa8 4006f5c28f5c28f5
-Scafell-Pike breezy @200 404341999999999d 402a99999999999d
-Scafell-Pike breezy @224 403719999999999b 0
-Scafell-Pike breezy @248 403b99999999999c 4009333333333333
-Scafell-Pike breezy @272 4041f33333333337 40173d70a3d70a3b
-Scafell-Pike breezy @296 4042f1b11ee3f6f1 3ffcd9191a58ce59
-Scafell-Pike breezy @320 4041b78efcc1d4ce 3fdae147ae147ae2
-Scafell-Pike breezy @335 40410ac22ff50802 0
-Scafell-Pike breezy @336 none
-Scafell-Pike gaps16 @-1 none
-Scafell-Pike gaps16 @0 none
-Scafell-Pike gaps16 @166 none
-Scafell-Pike gaps16 @167 404e5fffffffffff 0
-Scafell-Pike gaps16 @168 404e5fffffffffff 0
-Scafell-Pike gaps16 @176 404b6ccccccccccb 4006f5c28f5c28f5
-Scafell-Pike gaps16 @200 40435e6666666669 402a99999999999d
-Scafell-Pike gaps16 @224 403719999999999b 0
-Scafell-Pike gaps16 @248 403b4ccccccccccf 4007851eb851eb85
-Scafell-Pike gaps16 @272 4041733333333337 401547ae147ae145
-Scafell-Pike gaps16 @296 40425017854a5d57 3ffbba60c86d493a
-Scafell-Pike gaps16 @320 4041134ab87d908a 3fd1eb851eb851eb
-Scafell-Pike gaps16 @335 4040934ab87d9089 0
-Scafell-Pike gaps16 @336 none
-Scafell-Pike gaps17 @-1 none
-Scafell-Pike gaps17 @0 none
-Scafell-Pike gaps17 @166 none
-Scafell-Pike gaps17 @167 404df77777777777 0
-Scafell-Pike gaps17 @168 404df77777777777 0
-Scafell-Pike gaps17 @176 404b044444444443 4006f5c28f5c28f5
-Scafell-Pike gaps17 @200 4042f0888888888c 402a75c28f5c28f9
-Scafell-Pike gaps17 @224 4037000000000001 0
-Scafell-Pike gaps17 @248 403b333333333335 4007851eb851eb85
-Scafell-Pike gaps17 @272 4041666666666669 401547ae147ae145
-Scafell-Pike gaps17 @296 4042434ab87d9089 3ffbba60c86d493a
-Scafell-Pike gaps17 @320 4040d128965b6e66 3fd1eb851eb851eb
-Scafell-Pike gaps17 @335 none
-Scafell-Pike gaps17 @336 none
-Helvellyn calm @-1 none
-Helvellyn calm @0 none
-Helvellyn calm @166 none
-Helvellyn calm @167 4041e409eba09140 0
-Helvellyn calm @168 4041e409eba09140 0
-Helvellyn calm @176 40414a705206f7a4 4000cccccccccccc
-Helvellyn calm @200 40428969849ac64e 40359fd7c1b035cd
-Helvellyn calm @224 4040a6f93293cea9 0
-Helvellyn calm @248 40414d5f98fa3510 3fed1eb851eb851e
-Helvellyn calm @272 4042e6f93293ceac 4001eb851eb851ed
-Helvellyn calm @296 404296f93293ceaa 3fcae147ae147ae1
-Helvellyn calm @320 4040f55f98fa350f 0
-Helvellyn calm @335 403f7abf31f46a1d 0
-Helvellyn calm @336 none
-Helvellyn breezy @-1 none
-Helvellyn breezy @0 none
-Helvellyn breezy @166 none
-Helvellyn breezy @167 40404fc5a75c4cfa 0
-Helvellyn breezy @168 40404fc5a75c4cfa 0
-Helvellyn breezy @176 403f6c581b8566c7 4000cccccccccccc
-Helvellyn breezy @200 4040d969849ac64d 40359fd7c1b035cd
-Helvellyn breezy @224 4040891b54b5f0ca 0
-Helvellyn breezy @248 40412f81bb1c5731 3fed1eb851eb851e
-Helvellyn breezy @272 4042c91b54b5f0cd 4001eb851eb851ed
-Helvellyn breezy @296 4042380a43a4dfbb 3fcae147ae147ae1
-Helvellyn breezy @320 403f778bfec136ee 0
-Helvellyn breezy @335 403b9ce154168c42 0
-Helvellyn breezy @336 none
-Helvellyn gaps16 @-1 none
-Helvellyn gaps16 @0 none
-Helvellyn gaps16 @166 none
-Helvellyn gaps16 @167 4040ba705206f7a8 0
-Helvellyn gaps16 @168 4040ba705206f7a8 0
-Helvellyn gaps16 @176 404020d6b86d5e0d 4000cccccccccccc
-Helvellyn gaps16 @200 40411b031e345fe6 40359fd7c1b035cd
-Helvellyn gaps16 @224 4040622c65c701db 0
-Helvellyn gaps16 @248 4040fbc5ff609b75 3feae147ae147ae1
-Helvellyn gaps16 @272 40426ef93293ceaa 40003d70a3d70a3e
-Helvellyn gaps16 @296 4041cd5f98fa350f 3fcae147ae147ae1
-Helvellyn gaps16 @320 403f7125985ad084 0
-Helvellyn gaps16 @335 403bfdf265279d50 0
-Helvellyn gaps16 @336 none
-Helvellyn gaps17 @-1 none
-Helvellyn gaps17 @0 none
-Helvellyn gaps17 @166 none
-Helvellyn gaps17 @167 403f7f8b4eb899f5 0
-Helvellyn gaps17 @168 403f7f8b4eb899f5 0
-Helvellyn gaps17 @176 403e4c581b8566c5 4000cccccccccccc
-Helvellyn gaps17 @200 40406092cc2d6842 40359fd7c1b035cd
-Helvellyn gaps17 @224 40405de82182bd97 0
-Helvellyn gaps17 @248 4040f781bb1c5731 3feae147ae147ae1
-Helvellyn gaps17 @272 40426ab4ee4f8a66 40003d70a3d70a3e
-Helvellyn gaps17 @296 4041c3c5ff609b76 3fcae147ae147ae1
-Helvellyn gaps17 @320 403e3df265279d54 0
-Helvellyn gaps17 @335 none
-Helvellyn gaps17 @336 none
-Windy-Gyle calm @-1 none
-Windy-Gyle calm @0 none
-Windy-Gyle calm @166 none
-Windy-Gyle calm @167 0 0
-Windy-Gyle calm @168 0 0
-Windy-Gyle calm @176 3fe8cccccccccccd 3fe1eb851eb851eb
-Windy-Gyle calm @200 4006db0a47eaa31f 40105458140d00c6
-Windy-Gyle calm @224 0 0
-Windy-Gyle calm @248 3ff3333333333333 3feae147ae147ae1
-Windy-Gyle calm @272 4014333333333332 4005d70a3d70a3d9
-Windy-Gyle calm @296 3fed33333333332e 0
-Windy-Gyle calm @320 0 0
-Windy-Gyle calm @335 0 0
-Windy-Gyle calm @336 none
-Windy-Gyle breezy @-1 none
-Windy-Gyle breezy @0 none
-Windy-Gyle breezy @166 none
-Windy-Gyle breezy @167 0 0
-Windy-Gyle breezy @168 0 0
-Windy-Gyle breezy @176 3fe8444444444445 3fe1eb851eb851eb
-Windy-Gyle breezy @200 3fe6e3a0972203f1 40105458140d00c6
-Windy-Gyle breezy @224 0 0
-Windy-Gyle breezy @248 3ff3333333333333 3feae147ae147ae1
-Windy-Gyle breezy @272 4014333333333332 4005d70a3d70a3d9
-Windy-Gyle breezy @296 0 0
-Windy-Gyle breezy @320 0 0
-Windy-Gyle breezy @335 0 0
-Windy-Gyle breezy @336 none
-Windy-Gyle gaps16 @-1 none
-Windy-Gyle gaps16 @0 none
-Windy-Gyle gaps16 @166 none
-Windy-Gyle gaps16 @167 0 0
-Windy-Gyle gaps16 @168 0 0
-Windy-Gyle gaps16 @176 3fe8cccccccccccd 3fe1eb851eb851eb
-Windy-Gyle gaps16 @200 3fbe947c308796e0 40105458140d00c6
-Windy-Gyle gaps16 @224 0 0
-Windy-Gyle gaps16 @248 3ff3333333333333 3feae147ae147ae1
-Windy-Gyle gaps16 @272 40130ccccccccccc 400428f5c28f5c2b
-Windy-Gyle gaps16 @296 0 0
-Windy-Gyle gaps16 @320 0 0
-Windy-Gyle gaps16 @335 0 0
-Windy-Gyle gaps16 @336 none
-Windy-Gyle gaps17 @-1 none
-Windy-Gyle gaps17 @0 none
-Windy-Gyle gaps17 @166 none
-Windy-Gyle gaps17 @167 0 0
-Windy-Gyle gaps17 @168 0 0
-Windy-Gyle gaps17 @176 3fe8444444444445 3fe1eb851eb851eb
-Windy-Gyle gaps17 @200 3fd13eb8a5bb7f62 40105458140d00c6
-Windy-Gyle gaps17 @224 0 0
-Windy-Gyle gaps17 @248 3ff3333333333333 3feae147ae147ae1
-Windy-Gyle gaps17 @272 4012f33333333332 400428f5c28f5c2b
-Windy-Gyle gaps17 @296 0 0
-Windy-Gyle gaps17 @320 0 0
-Windy-Gyle gaps17 @335 none
-Windy-Gyle gaps17 @336 none
-Harbottle-Hills calm @-1 none
-Harbottle-Hills calm @0 none
-Harbottle-Hills calm @166 none
-Harbottle-Hills calm @167 0 0
-Harbottle-Hills calm @168 0 0
-Harbottle-Hills calm @176 3fe6666666666666 3fdf5c28f5c28f5b
-Harbottle-Hills calm @200 0 3feae147ae147ae1
-Harbottle-Hills calm @224 0 0
-Harbottle-Hills calm @248 3ff999999999999a 3ff1eb851eb851eb
-Harbottle-Hills calm @272 40217fffffffffff 401470a3d70a3d71
-Harbottle-Hills calm @296 4016d99999999998 3fd1eb851eb851eb
-Harbottle-Hills calm @320 0 0
-Harbottle-Hills calm @335 0 0
-Harbottle-Hills calm @336 none
-Harbottle-Hills breezy @-1 none
-Harbottle-Hills breezy @0 none
-Harbottle-Hills breezy @166 none
-Harbottle-Hills breezy @167 0 0
-Harbottle-Hills breezy @168 0 0
-Harbottle-Hills breezy @176 3fe6666666666666 3fdf5c28f5c28f5b
-Harbottle-Hills breezy @200 0 3feae147ae147ae1
-Harbottle-Hills breezy @224 0 0
-Harbottle-Hills breezy @248 3ff999999999999a 3ff1eb851eb851eb
-Harbottle-Hills breezy @272 40217fffffffffff 401470a3d70a3d71
-Harbottle-Hills breezy @296 4009dddddddddddc 3fd1eb851eb851eb
-Harbottle-Hills breezy @320 0 0
-Harbottle-Hills breezy @335 0 0
-Harbottle-Hills breezy @336 none
-Harbottle-Hills gaps16 @-1 none
-Harbottle-Hills gaps16 @0 none
-Harbottle-Hills gaps16 @166 none
-Harbottle-Hills gaps16 @167 0 0
-Harbottle-Hills gaps16 @168 0 0
-Harbottle-Hills gaps16 @176 3fe6666666666666 3fdf5c28f5c28f5b
-Harbottle-Hills gaps16 @200 0 3feae147ae147ae1
-Harbottle-Hills gaps16 @224 0 0
-Harbottle-Hills gaps16 @248 3ff999999999999a 3ff1eb851eb851eb
-Harbottle-Hills gaps16 @272 4020266666666667 40127ae147ae147b
-Harbottle-Hills gaps16 @296 40024cccccccccd0 3fd1eb851eb851eb
-Harbottle-Hills gaps16 @320 0 0
-Harbottle-Hills gaps16 @335 0 0
-Harbottle-Hills gaps16 @336 none
-Harbottle-Hills gaps17 @-1 none
-Harbottle-Hills gaps17 @0 none
-Harbottle-Hills gaps17 @166 none
-Harbottle-Hills gaps17 @167 0 0
-Harbottle-Hills gaps17 @168 0 0
-Harbottle-Hills gaps17 @176 3fe6666666666666 3fdf5c28f5c28f5b
-Harbottle-Hills gaps17 @200 0 3feae147ae147ae1
-Harbottle-Hills gaps17 @224 0 0
-Harbottle-Hills gaps17 @248 3ff999999999999a 3ff1eb851eb851eb
-Harbottle-Hills gaps17 @272 401ff77777777778 40127ae147ae147b
-Harbottle-Hills gaps17 @296 400191111111110e 3fd1eb851eb851eb
-Harbottle-Hills gaps17 @320 0 0
-Harbottle-Hills gaps17 @335 none
-Harbottle-Hills gaps17 @336 none
-High-Force calm @-1 none
-High-Force calm @0 none
-High-Force calm @166 none
-High-Force calm @167 0 0
-High-Force calm @168 0 0
-High-Force calm @176 3fe8666666666666 3fe1eb851eb851eb
-High-Force calm @200 0 3fd4b9ca21bb7a04
-High-Force calm @224 0 0
-High-Force calm @248 3fe999999999999a 3fe1eb851eb851eb
-High-Force calm @272 401e0ccccccccccd 401351eb851eb851
-High-Force calm @296 401cf6a1b37aa823 4013f59a26986b79
-High-Force calm @320 0 0
-High-Force calm @335 0 0
-High-Force calm @336 none
-High-Force breezy @-1 none
-High-Force breezy @0 none
-High-Force breezy @166 none
-High-Force breezy @167 0 0
-High-Force breezy @168 0 0
-High-Force breezy @176 3fe7999999999999 3fe1eb851eb851eb
-High-Force breezy @200 0 3fd4b9ca21bb7a04
-High-Force breezy @224 0 0
-High-Force breezy @248 3fe999999999999a 3fe1eb851eb851eb
-High-Force breezy @272 401deaaaaaaaaaaa 401351eb851eb851
-High-Force breezy @296 400328ff22b10c08 4013f59a26986b79
-High-Force breezy @320 0 0
-High-Force breezy @335 0 0
-High-Force breezy @336 none
-High-Force gaps16 @-1 none
-High-Force gaps16 @0 none
-High-Force gaps16 @166 none
-High-Force gaps16 @167 0 0
-High-Force gaps16 @168 0 0
-High-Force gaps16 @176 3fe7333333333333 3fe1eb851eb851eb
-High-Force gaps16 @200 0 3fd4b9ca21bb7a04
-High-Force gaps16 @224 0 0
-High-Force gaps16 @248 3fe999999999999a 3fe1eb851eb851eb
-High-Force gaps16 @272 401b333333333333 40115c28f5c28f5b
-High-Force gaps16 @296 0 400fea7a437a3520
-High-Force gaps16 @320 0 0
-High-Force gaps16 @335 0 0
-High-Force gaps16 @336 none
-High-Force gaps17 @-1 none
-High-Force gaps17 @0 none
-High-Force gaps17 @166 none
-High-Force gaps17 @167 0 0
-High-Force gaps17 @168 0 0
-High-Force gaps17 @176 3fe7333333333333 3fe1eb851eb851eb
-High-Force gaps17 @200 0 3fd4b9ca21bb7a04
-High-Force gaps17 @224 0 0
-High-Force gaps17 @248 3fe999999999999a 3fe1eb851eb851eb
-High-Force gaps17 @272 401adddddddddddd 40115c28f5c28f5b
-High-Force gaps17 @296 0 400fea7a437a3520
-High-Force gaps17 @320 0 0
-High-Force gaps17 @335 none
-High-Force gaps17 @336 none
-Durham calm @-1 none
-Durham calm @0 none
-Durham calm @166 none
-Durham calm @167 0 0
-Durham calm @168 0 0
-Durham calm @176 0 0
-Durham calm @200 0 0
-Durham calm @224 0 0
-Durham calm @248 0 0
-Durham calm @272 0 0
-Durham calm @296 0 0
-Durham calm @320 0 0
-Durham calm @335 0 0
-Durham calm @336 none
-Durham breezy @-1 none
-Durham breezy @0 none
-Durham breezy @166 none
-Durham breezy @167 0 0
-Durham breezy @168 0 0
-Durham breezy @176 0 0
-Durham breezy @200 0 0
-Durham breezy @224 0 0
-Durham breezy @248 0 0
-Durham breezy @272 0 0
-Durham breezy @296 0 0
-Durham breezy @320 0 0
-Durham breezy @335 0 0
-Durham breezy @336 none
-Durham gaps16 @-1 none
-Durham gaps16 @0 none
-Durham gaps16 @166 none
-Durham gaps16 @167 0 0
-Durham gaps16 @168 0 0
-Durham gaps16 @176 0 0
-Durham gaps16 @200 0 0
-Durham gaps16 @224 0 0
-Durham gaps16 @248 0 0
-Durham gaps16 @272 0 0
-Durham gaps16 @296 0 0
-Durham gaps16 @320 0 0
-Durham gaps16 @335 0 0
-Durham gaps16 @336 none
-Durham gaps17 @-1 none
-Durham gaps17 @0 none
-Durham gaps17 @166 none
-Durham gaps17 @167 0 0
-Durham gaps17 @168 0 0
-Durham gaps17 @176 0 0
-Durham gaps17 @200 0 0
-Durham gaps17 @224 0 0
-Durham gaps17 @248 0 0
-Durham gaps17 @272 0 0
-Durham gaps17 @296 0 0
-Durham gaps17 @320 0 0
-Durham gaps17 @335 none
-Durham gaps17 @336 none
-Tynemouth calm @-1 none
-Tynemouth calm @0 none
-Tynemouth calm @166 none
-Tynemouth calm @167 0 0
-Tynemouth calm @168 0 0
-Tynemouth calm @176 0 0
-Tynemouth calm @200 0 0
-Tynemouth calm @224 0 0
-Tynemouth calm @248 0 0
-Tynemouth calm @272 0 0
-Tynemouth calm @296 0 0
-Tynemouth calm @320 0 0
-Tynemouth calm @335 0 0
-Tynemouth calm @336 none
-Tynemouth breezy @-1 none
-Tynemouth breezy @0 none
-Tynemouth breezy @166 none
-Tynemouth breezy @167 0 0
-Tynemouth breezy @168 0 0
-Tynemouth breezy @176 0 0
-Tynemouth breezy @200 0 0
-Tynemouth breezy @224 0 0
-Tynemouth breezy @248 0 0
-Tynemouth breezy @272 0 0
-Tynemouth breezy @296 0 0
-Tynemouth breezy @320 0 0
-Tynemouth breezy @335 0 0
-Tynemouth breezy @336 none
-Tynemouth gaps16 @-1 none
-Tynemouth gaps16 @0 none
-Tynemouth gaps16 @166 none
-Tynemouth gaps16 @167 0 0
-Tynemouth gaps16 @168 0 0
-Tynemouth gaps16 @176 0 0
-Tynemouth gaps16 @200 0 0
-Tynemouth gaps16 @224 0 0
-Tynemouth gaps16 @248 0 0
-Tynemouth gaps16 @272 0 0
-Tynemouth gaps16 @296 0 0
-Tynemouth gaps16 @320 0 0
-Tynemouth gaps16 @335 0 0
-Tynemouth gaps16 @336 none
-Tynemouth gaps17 @-1 none
-Tynemouth gaps17 @0 none
-Tynemouth gaps17 @166 none
-Tynemouth gaps17 @167 0 0
-Tynemouth gaps17 @168 0 0
-Tynemouth gaps17 @176 0 0
-Tynemouth gaps17 @200 0 0
-Tynemouth gaps17 @224 0 0
-Tynemouth gaps17 @248 0 0
-Tynemouth gaps17 @272 0 0
-Tynemouth gaps17 @296 0 0
-Tynemouth gaps17 @320 0 0
-Tynemouth gaps17 @335 none
-Tynemouth gaps17 @336 none
-flat -3.0 -1.0 0.0 @167 0 0
-flat -3.0 -1.0 0.0 @169 0 0
-flat -3.0 -1.0 55.0 @167 0 0
-flat -3.0 -1.0 55.0 @169 0 0
-flat -3.0 -1.0 95.0 @167 0 0
-flat -3.0 -1.0 95.0 @169 0 0
-flat -3.0 -1.0 120.0 @167 0 0
-flat -3.0 -1.0 120.0 @169 0 0
-flat -3.0 0.0 0.0 @167 0 0
-flat -3.0 0.0 0.0 @169 0 0
-flat -3.0 0.0 55.0 @167 0 0
-flat -3.0 0.0 55.0 @169 0 0
-flat -3.0 0.0 95.0 @167 0 0
-flat -3.0 0.0 95.0 @169 0 0
-flat -3.0 0.0 120.0 @167 0 0
-flat -3.0 0.0 120.0 @169 0 0
-flat -3.0 0.3 0.0 @167 4049333333333322 401428f5c28f5c27
-flat -3.0 0.3 0.0 @169 4049333333333322 401428f5c28f5c27
-flat -3.0 0.3 55.0 @167 4049333333333322 401428f5c28f5c27
-flat -3.0 0.3 55.0 @169 4049333333333322 401428f5c28f5c27
-flat -3.0 0.3 95.0 @167 4049333333333322 401428f5c28f5c27
-flat -3.0 0.3 95.0 @169 4049333333333322 401428f5c28f5c27
-flat -3.0 0.3 120.0 @167 4049333333333322 401428f5c28f5c27
-flat -3.0 0.3 120.0 @169 4049333333333322 401428f5c28f5c27
-flat -3.0 2.0 0.0 @167 4075000000000000 4040cccccccccccc
-flat -3.0 2.0 0.0 @169 4075000000000000 4040cccccccccccc
-flat -3.0 2.0 55.0 @167 4075000000000000 4040cccccccccccc
-flat -3.0 2.0 55.0 @169 4075000000000000 4040cccccccccccc
-flat -3.0 2.0 95.0 @167 4075000000000000 4040cccccccccccc
-flat -3.0 2.0 95.0 @169 4075000000000000 4040cccccccccccc
-flat -3.0 2.0 120.0 @167 4075000000000000 4040cccccccccccc
-flat -3.0 2.0 120.0 @169 4075000000000000 4040cccccccccccc
-flat -3.0 40.0 0.0 @167 40ba400000000000 4085000000000000
-flat -3.0 40.0 0.0 @169 40ba400000000000 4085000000000000
-flat -3.0 40.0 55.0 @167 40ba400000000000 4085000000000000
-flat -3.0 40.0 55.0 @169 40ba400000000000 4085000000000000
-flat -3.0 40.0 95.0 @167 40ba400000000000 4085000000000000
-flat -3.0 40.0 95.0 @169 40ba400000000000 4085000000000000
-flat -3.0 40.0 120.0 @167 40ba400000000000 4085000000000000
-flat -3.0 40.0 120.0 @169 40ba400000000000 4085000000000000
-flat 0.0 -1.0 0.0 @167 0 0
-flat 0.0 -1.0 0.0 @169 0 0
-flat 0.0 -1.0 55.0 @167 0 0
-flat 0.0 -1.0 55.0 @169 0 0
-flat 0.0 -1.0 95.0 @167 0 0
-flat 0.0 -1.0 95.0 @169 0 0
-flat 0.0 -1.0 120.0 @167 0 0
-flat 0.0 -1.0 120.0 @169 0 0
-flat 0.0 0.0 0.0 @167 0 0
-flat 0.0 0.0 0.0 @169 0 0
-flat 0.0 0.0 55.0 @167 0 0
-flat 0.0 0.0 55.0 @169 0 0
-flat 0.0 0.0 95.0 @167 0 0
-flat 0.0 0.0 95.0 @169 0 0
-flat 0.0 0.0 120.0 @167 0 0
-flat 0.0 0.0 120.0 @169 0 0
-flat 0.0 0.3 0.0 @167 4049333333333322 401428f5c28f5c27
-flat 0.0 0.3 0.0 @169 4049333333333322 401428f5c28f5c27
-flat 0.0 0.3 55.0 @167 4049333333333322 401428f5c28f5c27
-flat 0.0 0.3 55.0 @169 4049333333333322 401428f5c28f5c27
-flat 0.0 0.3 95.0 @167 4049333333333322 401428f5c28f5c27
-flat 0.0 0.3 95.0 @169 4049333333333322 401428f5c28f5c27
-flat 0.0 0.3 120.0 @167 4049333333333322 401428f5c28f5c27
-flat 0.0 0.3 120.0 @169 4049333333333322 401428f5c28f5c27
-flat 0.0 2.0 0.0 @167 4075000000000000 4040cccccccccccc
-flat 0.0 2.0 0.0 @169 4075000000000000 4040cccccccccccc
-flat 0.0 2.0 55.0 @167 4075000000000000 4040cccccccccccc
-flat 0.0 2.0 55.0 @169 4075000000000000 4040cccccccccccc
-flat 0.0 2.0 95.0 @167 4075000000000000 4040cccccccccccc
-flat 0.0 2.0 95.0 @169 4075000000000000 4040cccccccccccc
-flat 0.0 2.0 120.0 @167 4075000000000000 4040cccccccccccc
-flat 0.0 2.0 120.0 @169 4075000000000000 4040cccccccccccc
-flat 0.0 40.0 0.0 @167 40ba400000000000 4085000000000000
-flat 0.0 40.0 0.0 @169 40ba400000000000 4085000000000000
-flat 0.0 40.0 55.0 @167 40ba400000000000 4085000000000000
-flat 0.0 40.0 55.0 @169 40ba400000000000 4085000000000000
-flat 0.0 40.0 95.0 @167 40ba400000000000 4085000000000000
-flat 0.0 40.0 95.0 @169 40ba400000000000 4085000000000000
-flat 0.0 40.0 120.0 @167 40ba400000000000 4085000000000000
-flat 0.0 40.0 120.0 @169 40ba400000000000 4085000000000000
-flat 0.1 -1.0 0.0 @167 0 0
-flat 0.1 -1.0 0.0 @169 0 0
-flat 0.1 -1.0 55.0 @167 0 0
-flat 0.1 -1.0 55.0 @169 0 0
-flat 0.1 -1.0 95.0 @167 0 0
-flat 0.1 -1.0 95.0 @169 0 0
-flat 0.1 -1.0 120.0 @167 0 0
-flat 0.1 -1.0 120.0 @169 0 0
-flat 0.1 0.0 0.0 @167 0 0
-flat 0.1 0.0 0.0 @169 0 0
-flat 0.1 0.0 55.0 @167 0 0
-flat 0.1 0.0 55.0 @169 0 0
-flat 0.1 0.0 95.0 @167 0 0
-flat 0.1 0.0 95.0 @169 0 0
-flat 0.1 0.0 120.0 @167 0 0
-flat 0.1 0.0 120.0 @169 0 0
-flat 0.1 0.3 0.0 @167 404773333333331b 401428f5c28f5c27
-flat 0.1 0.3 0.0 @169 404773333333331b 401428f5c28f5c27
-flat 0.1 0.3 55.0 @167 404773333333331b 401428f5c28f5c27
-flat 0.1 0.3 55.0 @169 404773333333331b 401428f5c28f5c27
-flat 0.1 0.3 95.0 @167 404773333333331b 401428f5c28f5c27
-flat 0.1 0.3 95.0 @169 404773333333331b 401428f5c28f5c27
-flat 0.1 0.3 120.0 @167 40471999999999a1 401428f5c28f5c27
-flat 0.1 0.3 120.0 @169 40471999999999a1 401428f5c28f5c27
-flat 0.1 2.0 0.0 @167 4074c80000000005 4040cccccccccccc
-flat 0.1 2.0 0.0 @169 4074c80000000005 4040cccccccccccc
-flat 0.1 2.0 55.0 @167 4074c80000000005 4040cccccccccccc
-flat 0.1 2.0 55.0 @169 4074c80000000005 4040cccccccccccc
-flat 0.1 2.0 95.0 @167 4074c80000000005 4040cccccccccccc
-flat 0.1 2.0 95.0 @169 4074c80000000005 4040cccccccccccc
-flat 0.1 2.0 120.0 @167 4074bcccccccccd4 4040cccccccccccc
-flat 0.1 2.0 120.0 @169 4074bcccccccccd4 4040cccccccccccc
-flat 0.1 40.0 0.0 @167 40ba3c8000000010 4085000000000000
-flat 0.1 40.0 0.0 @169 40ba3c8000000010 4085000000000000
-flat 0.1 40.0 55.0 @167 40ba3c8000000010 4085000000000000
-flat 0.1 40.0 55.0 @169 40ba3c8000000010 4085000000000000
-flat 0.1 40.0 95.0 @167 40ba3c8000000010 4085000000000000
-flat 0.1 40.0 95.0 @169 40ba3c8000000010 4085000000000000
-flat 0.1 40.0 120.0 @167 40ba3bcccccccce0 4085000000000000
-flat 0.1 40.0 120.0 @169 40ba3bcccccccce0 4085000000000000
-flat 1.0 -1.0 0.0 @167 0 0
-flat 1.0 -1.0 0.0 @169 0 0
-flat 1.0 -1.0 55.0 @167 0 0
-flat 1.0 -1.0 55.0 @169 0 0
-flat 1.0 -1.0 95.0 @167 0 0
-flat 1.0 -1.0 95.0 @169 0 0
-flat 1.0 -1.0 120.0 @167 0 0
-flat 1.0 -1.0 120.0 @169 0 0
-flat 1.0 0.0 0.0 @167 0 0
-flat 1.0 0.0 0.0 @169 0 0
-flat 1.0 0.0 55.0 @167 0 0
-flat 1.0 0.0 55.0 @169 0 0
-flat 1.0 0.0 95.0 @167 0 0
-flat 1.0 0.0 95.0 @169 0 0
-flat 1.0 0.0 120.0 @167 0 0
-flat 1.0 0.0 120.0 @169 0 0
-flat 1.0 0.3 0.0 @167 402eccccccccccd2 401428f5c28f5c27
-flat 1.0 0.3 0.0 @169 402eccccccccccd2 401428f5c28f5c27
-flat 1.0 0.3 55.0 @167 402eccccccccccd2 401428f5c28f5c27
-flat 1.0 0.3 55.0 @169 402eccccccccccd2 401428f5c28f5c27
-flat 1.0 0.3 95.0 @167 4020ccccccccccc6 401428f5c28f5c27
-flat 1.0 0.3 95.0 @169 4020ccccccccccc6 401428f5c28f5c27
-flat 1.0 0.3 120.0 @167 0 40092e82589bb19c
-flat 1.0 0.3 120.0 @169 0 40092e82589bb19c
-flat 1.0 2.0 0.0 @167 4072d00000000000 4040cccccccccccc
-flat 1.0 2.0 0.0 @169 4072d00000000000 4040cccccccccccc
-flat 1.0 2.0 55.0 @167 4072d00000000000 4040cccccccccccc
-flat 1.0 2.0 55.0 @169 4072d00000000000 4040cccccccccccc
-flat 1.0 2.0 95.0 @167 4072600000000000 4040cccccccccccc
-flat 1.0 2.0 95.0 @169 4072600000000000 4040cccccccccccc
-flat 1.0 2.0 120.0 @167 4064fb1d1c4cd901 4034fc1749d713ff
-flat 1.0 2.0 120.0 @169 4064fb1d1c4cd901 4034fc1749d713ff
-flat 1.0 40.0 0.0 @167 40ba1d0000000010 4085000000000000
-flat 1.0 40.0 0.0 @169 40ba1d0000000010 4085000000000000
-flat 1.0 40.0 55.0 @167 40ba1d0000000010 4085000000000000
-flat 1.0 40.0 55.0 @169 40ba1d0000000010 4085000000000000
-flat 1.0 40.0 95.0 @167 40ba160000000000 4085000000000000
-flat 1.0 40.0 95.0 @169 40ba160000000000 4085000000000000
-flat 1.0 40.0 120.0 @167 40b03af231b007a9 407a3b1d1c4cd905
-flat 1.0 40.0 120.0 @169 40b03af231b007a9 407a3b1d1c4cd905
-flat 1.1 -1.0 0.0 @167 0 0
-flat 1.1 -1.0 0.0 @169 0 0
-flat 1.1 -1.0 55.0 @167 0 0
-flat 1.1 -1.0 55.0 @169 0 0
-flat 1.1 -1.0 95.0 @167 0 0
-flat 1.1 -1.0 95.0 @169 0 0
-flat 1.1 -1.0 120.0 @167 0 0
-flat 1.1 -1.0 120.0 @169 0 0
-flat 1.1 0.0 0.0 @167 0 0
-flat 1.1 0.0 0.0 @169 0 0
-flat 1.1 0.0 55.0 @167 0 0
-flat 1.1 0.0 55.0 @169 0 0
-flat 1.1 0.0 95.0 @167 0 0
-flat 1.1 0.0 95.0 @169 0 0
-flat 1.1 0.0 120.0 @167 0 0
-flat 1.1 0.0 120.0 @169 0 0
-flat 1.1 0.3 0.0 @167 0 0
-flat 1.1 0.3 0.0 @169 0 0
-flat 1.1 0.3 55.0 @167 0 0
-flat 1.1 0.3 55.0 @169 0 0
-flat 1.1 0.3 95.0 @167 0 0
-flat 1.1 0.3 95.0 @169 0 0
-flat 1.1 0.3 120.0 @167 0 0
-flat 1.1 0.3 120.0 @169 0 0
-flat 1.1 2.0 0.0 @167 4072980000000002 4040cccccccccccc
-flat 1.1 2.0 0.0 @169 4072980000000002 4040cccccccccccc
-flat 1.1 2.0 55.0 @167 4072980000000002 4040cccccccccccc
-flat 1.1 2.0 55.0 @169 4072980000000002 4040cccccccccccc
-flat 1.1 2.0 95.0 @167 0 0
-flat 1.1 2.0 95.0 @169 0 0
-flat 1.1 2.0 120.0 @167 0 0
-flat 1.1 2.0 120.0 @169 0 0
-flat 1.1 40.0 0.0 @167 40ba197ffffffff0 4085000000000000
-flat 1.1 40.0 0.0 @169 40ba197ffffffff0 4085000000000000
-flat 1.1 40.0 55.0 @167 40ba197ffffffff0 4085000000000000
-flat 1.1 40.0 55.0 @169 40ba197ffffffff0 4085000000000000
-flat 1.1 40.0 95.0 @167 40b88b5da608cbd4 4083c7a7142fff28
-flat 1.1 40.0 95.0 @169 40b88b5da608cbd4 4083c7a7142fff28
-flat 1.1 40.0 120.0 @167 40ab23f0b2628d71 40760045ad6d8fe4
-flat 1.1 40.0 120.0 @169 40ab23f0b2628d71 40760045ad6d8fe4
-flat 2.0 -1.0 0.0 @167 0 0
-flat 2.0 -1.0 0.0 @169 0 0
-flat 2.0 -1.0 55.0 @167 0 0
-flat 2.0 -1.0 55.0 @169 0 0
-flat 2.0 -1.0 95.0 @167 0 0
-flat 2.0 -1.0 95.0 @169 0 0
-flat 2.0 -1.0 120.0 @167 0 0
-flat 2.0 -1.0 120.0 @169 0 0
-flat 2.0 0.0 0.0 @167 0 0
-flat 2.0 0.0 0.0 @169 0 0
-flat 2.0 0.0 55.0 @167 0 0
-flat 2.0 0.0 55.0 @169 0 0
-flat 2.0 0.0 95.0 @167 0 0
-flat 2.0 0.0 95.0 @169 0 0
-flat 2.0 0.0 120.0 @167 0 0
-flat 2.0 0.0 120.0 @169 0 0
-flat 2.0 0.3 0.0 @167 0 0
-flat 2.0 0.3 0.0 @169 0 0
-flat 2.0 0.3 55.0 @167 0 0
-flat 2.0 0.3 55.0 @169 0 0
-flat 2.0 0.3 95.0 @167 0 0
-flat 2.0 0.3 95.0 @169 0 0
-flat 2.0 0.3 120.0 @167 0 0
-flat 2.0 0.3 120.0 @169 0 0
-flat 2.0 2.0 0.0 @167 4070a00000000009 4040cccccccccccc
-flat 2.0 2.0 0.0 @169 4070a00000000009 4040cccccccccccc
-flat 2.0 2.0 55.0 @167 4070a00000000009 4040cccccccccccc
-flat 2.0 2.0 55.0 @169 4070a00000000009 4040cccccccccccc
-flat 2.0 2.0 95.0 @167 0 0
-flat 2.0 2.0 95.0 @169 0 0
-flat 2.0 2.0 120.0 @167 0 0
-flat 2.0 2.0 120.0 @169 0 0
-flat 2.0 40.0 0.0 @167 40b9f9fffffffff1 4085000000000000
-flat 2.0 40.0 0.0 @169 40b9f9fffffffff1 4085000000000000
-flat 2.0 40.0 55.0 @167 40b9f9fffffffff1 4085000000000000
-flat 2.0 40.0 55.0 @169 40b9f9fffffffff1 4085000000000000
-flat 2.0 40.0 95.0 @167 0 0
-flat 2.0 40.0 95.0 @169 0 0
-flat 2.0 40.0 120.0 @167 0 0
-flat 2.0 40.0 120.0 @169 0 0
-flat 2.1 -1.0 0.0 @167 0 0
-flat 2.1 -1.0 0.0 @169 0 0
-flat 2.1 -1.0 55.0 @167 0 0
-flat 2.1 -1.0 55.0 @169 0 0
-flat 2.1 -1.0 95.0 @167 0 0
-flat 2.1 -1.0 95.0 @169 0 0
-flat 2.1 -1.0 120.0 @167 0 0
-flat 2.1 -1.0 120.0 @169 0 0
-flat 2.1 0.0 0.0 @167 0 0
-flat 2.1 0.0 0.0 @169 0 0
-flat 2.1 0.0 55.0 @167 0 0
-flat 2.1 0.0 55.0 @169 0 0
-flat 2.1 0.0 95.0 @167 0 0
-flat 2.1 0.0 95.0 @169 0 0
-flat 2.1 0.0 120.0 @167 0 0
-flat 2.1 0.0 120.0 @169 0 0
-flat 2.1 0.3 0.0 @167 0 0
-flat 2.1 0.3 0.0 @169 0 0
-flat 2.1 0.3 55.0 @167 0 0
-flat 2.1 0.3 55.0 @169 0 0
-flat 2.1 0.3 95.0 @167 0 0
-flat 2.1 0.3 95.0 @169 0 0
-flat 2.1 0.3 120.0 @167 0 0
-flat 2.1 0.3 120.0 @169 0 0
-flat 2.1 2.0 0.0 @167 0 0
-flat 2.1 2.0 0.0 @169 0 0
-flat 2.1 2.0 55.0 @167 0 0
-flat 2.1 2.0 55.0 @169 0 0
-flat 2.1 2.0 95.0 @167 0 0
-flat 2.1 2.0 95.0 @169 0 0
-flat 2.1 2.0 120.0 @167 0 0
-flat 2.1 2.0 120.0 @169 0 0
-flat 2.1 40.0 0.0 @167 0 0
-flat 2.1 40.0 0.0 @169 0 0
-flat 2.1 40.0 55.0 @167 0 0
-flat 2.1 40.0 55.0 @169 0 0
-flat 2.1 40.0 95.0 @167 0 0
-flat 2.1 40.0 95.0 @169 0 0
-flat 2.1 40.0 120.0 @167 0 0
-flat 2.1 40.0 120.0 @169 0 0
-flat 6.0 -1.0 0.0 @167 0 0
-flat 6.0 -1.0 0.0 @169 0 0
-flat 6.0 -1.0 55.0 @167 0 0
-flat 6.0 -1.0 55.0 @169 0 0
-flat 6.0 -1.0 95.0 @167 0 0
-flat 6.0 -1.0 95.0 @169 0 0
-flat 6.0 -1.0 120.0 @167 0 0
-flat 6.0 -1.0 120.0 @169 0 0
-flat 6.0 0.0 0.0 @167 0 0
-flat 6.0 0.0 0.0 @169 0 0
-flat 6.0 0.0 55.0 @167 0 0
-flat 6.0 0.0 55.0 @169 0 0
-flat 6.0 0.0 95.0 @167 0 0
-flat 6.0 0.0 95.0 @169 0 0
-flat 6.0 0.0 120.0 @167 0 0
-flat 6.0 0.0 120.0 @169 0 0
-flat 6.0 0.3 0.0 @167 0 0
-flat 6.0 0.3 0.0 @169 0 0
-flat 6.0 0.3 55.0 @167 0 0
-flat 6.0 0.3 55.0 @169 0 0
-flat 6.0 0.3 95.0 @167 0 0
-flat 6.0 0.3 95.0 @169 0 0
-flat 6.0 0.3 120.0 @167 0 0
-flat 6.0 0.3 120.0 @169 0 0
-flat 6.0 2.0 0.0 @167 0 0
-flat 6.0 2.0 0.0 @169 0 0
-flat 6.0 2.0 55.0 @167 0 0
-flat 6.0 2.0 55.0 @169 0 0
-flat 6.0 2.0 95.0 @167 0 0
-flat 6.0 2.0 95.0 @169 0 0
-flat 6.0 2.0 120.0 @167 0 0
-flat 6.0 2.0 120.0 @169 0 0
-flat 6.0 40.0 0.0 @167 0 0
-flat 6.0 40.0 0.0 @169 0 0
-flat 6.0 40.0 55.0 @167 0 0
-flat 6.0 40.0 55.0 @169 0 0
-flat 6.0 40.0 95.0 @167 0 0
-flat 6.0 40.0 95.0 @169 0 0
-flat 6.0 40.0 120.0 @167 0 0
-flat 6.0 40.0 120.0 @169 0 0
-melts to nothing @167 3fe9999999999999 3fe1eb851eb851eb
-melts to nothing @169 3fefffffffffffff 3fe6666666666665
+Rydal-Water calm @-1 | none
+Rydal-Water calm @0 | none
+Rydal-Water calm @166 | none
+Rydal-Water calm @167 | 0.0 0.0
+Rydal-Water calm @168 | 0.0 0.0
+Rydal-Water calm @176 | 0.0 0.0
+Rydal-Water calm @200 | 0.0 0.0
+Rydal-Water calm @224 | 0.0 0.0
+Rydal-Water calm @248 | 0.0 0.0
+Rydal-Water calm @272 | 0.0 0.0
+Rydal-Water calm @296 | 0.0 0.0
+Rydal-Water calm @320 | 0.0 0.0
+Rydal-Water calm @335 | 0.0 0.0
+Rydal-Water calm @336 | none
+Rydal-Water breezy @-1 | none
+Rydal-Water breezy @0 | none
+Rydal-Water breezy @166 | none
+Rydal-Water breezy @167 | 0.0 0.0
+Rydal-Water breezy @168 | 0.0 0.0
+Rydal-Water breezy @176 | 0.0 0.0
+Rydal-Water breezy @200 | 0.0 0.0
+Rydal-Water breezy @224 | 0.0 0.0
+Rydal-Water breezy @248 | 0.0 0.0
+Rydal-Water breezy @272 | 0.0 0.0
+Rydal-Water breezy @296 | 0.0 0.0
+Rydal-Water breezy @320 | 0.0 0.0
+Rydal-Water breezy @335 | 0.0 0.0
+Rydal-Water breezy @336 | none
+Rydal-Water gaps16 @-1 | none
+Rydal-Water gaps16 @0 | none
+Rydal-Water gaps16 @166 | none
+Rydal-Water gaps16 @167 | 0.0 0.0
+Rydal-Water gaps16 @168 | 0.0 0.0
+Rydal-Water gaps16 @176 | 0.0 0.0
+Rydal-Water gaps16 @200 | 0.0 0.0
+Rydal-Water gaps16 @224 | 0.0 0.0
+Rydal-Water gaps16 @248 | 0.0 0.0
+Rydal-Water gaps16 @272 | 0.0 0.0
+Rydal-Water gaps16 @296 | 0.0 0.0
+Rydal-Water gaps16 @320 | 0.0 0.0
+Rydal-Water gaps16 @335 | 0.0 0.0
+Rydal-Water gaps16 @336 | none
+Rydal-Water gaps17 @-1 | none
+Rydal-Water gaps17 @0 | none
+Rydal-Water gaps17 @166 | none
+Rydal-Water gaps17 @167 | 0.0 0.0
+Rydal-Water gaps17 @168 | 0.0 0.0
+Rydal-Water gaps17 @176 | 0.0 0.0
+Rydal-Water gaps17 @200 | 0.0 0.0
+Rydal-Water gaps17 @224 | 0.0 0.0
+Rydal-Water gaps17 @248 | 0.0 0.0
+Rydal-Water gaps17 @272 | 0.0 0.0
+Rydal-Water gaps17 @296 | 0.0 0.0
+Rydal-Water gaps17 @320 | 0.0 0.0
+Rydal-Water gaps17 @335 | none
+Rydal-Water gaps17 @336 | none
+Grasmere calm @-1 | none
+Grasmere calm @0 | none
+Grasmere calm @166 | none
+Grasmere calm @167 | 0.0 0.0
+Grasmere calm @168 | 0.0 0.0
+Grasmere calm @176 | 0.0 0.0
+Grasmere calm @200 | 0.0 0.0
+Grasmere calm @224 | 0.0 0.0
+Grasmere calm @248 | 0.0 0.0
+Grasmere calm @272 | 0.0 0.0
+Grasmere calm @296 | 0.0 0.0
+Grasmere calm @320 | 0.0 0.0
+Grasmere calm @335 | 0.0 0.0
+Grasmere calm @336 | none
+Grasmere breezy @-1 | none
+Grasmere breezy @0 | none
+Grasmere breezy @166 | none
+Grasmere breezy @167 | 0.0 0.0
+Grasmere breezy @168 | 0.0 0.0
+Grasmere breezy @176 | 0.0 0.0
+Grasmere breezy @200 | 0.0 0.0
+Grasmere breezy @224 | 0.0 0.0
+Grasmere breezy @248 | 0.0 0.0
+Grasmere breezy @272 | 0.0 0.0
+Grasmere breezy @296 | 0.0 0.0
+Grasmere breezy @320 | 0.0 0.0
+Grasmere breezy @335 | 0.0 0.0
+Grasmere breezy @336 | none
+Grasmere gaps16 @-1 | none
+Grasmere gaps16 @0 | none
+Grasmere gaps16 @166 | none
+Grasmere gaps16 @167 | 0.0 0.0
+Grasmere gaps16 @168 | 0.0 0.0
+Grasmere gaps16 @176 | 0.0 0.0
+Grasmere gaps16 @200 | 0.0 0.0
+Grasmere gaps16 @224 | 0.0 0.0
+Grasmere gaps16 @248 | 0.0 0.0
+Grasmere gaps16 @272 | 0.0 0.0
+Grasmere gaps16 @296 | 0.0 0.0
+Grasmere gaps16 @320 | 0.0 0.0
+Grasmere gaps16 @335 | 0.0 0.0
+Grasmere gaps16 @336 | none
+Grasmere gaps17 @-1 | none
+Grasmere gaps17 @0 | none
+Grasmere gaps17 @166 | none
+Grasmere gaps17 @167 | 0.0 0.0
+Grasmere gaps17 @168 | 0.0 0.0
+Grasmere gaps17 @176 | 0.0 0.0
+Grasmere gaps17 @200 | 0.0 0.0
+Grasmere gaps17 @224 | 0.0 0.0
+Grasmere gaps17 @248 | 0.0 0.0
+Grasmere gaps17 @272 | 0.0 0.0
+Grasmere gaps17 @296 | 0.0 0.0
+Grasmere gaps17 @320 | 0.0 0.0
+Grasmere gaps17 @335 | none
+Grasmere gaps17 @336 | none
+Scafell-Pike calm @-1 | none
+Scafell-Pike calm @0 | none
+Scafell-Pike calm @166 | none
+Scafell-Pike calm @167 | 62.01249999999998 0.0
+Scafell-Pike calm @168 | 62.01249999999998 0.0
+Scafell-Pike calm @176 | 56.112499999999976 2.8699999999999997
+Scafell-Pike calm @200 | 39.95000000000002 13.300000000000006
+Scafell-Pike calm @224 | 23.100000000000005 0.0
+Scafell-Pike calm @248 | 27.60000000000001 3.15
+Scafell-Pike calm @272 | 35.90000000000003 5.809999999999998
+Scafell-Pike calm @296 | 38.10071779376111 1.803002455632756
+Scafell-Pike calm @320 | 36.83821779376111 0.42000000000000004
+Scafell-Pike calm @335 | 35.90071779376111 0.0
+Scafell-Pike calm @336 | none
+Scafell-Pike breezy @-1 | none
+Scafell-Pike breezy @0 | none
+Scafell-Pike breezy @166 | none
+Scafell-Pike breezy @167 | 60.48333333333333 0.0
+Scafell-Pike breezy @168 | 60.48333333333333 0.0
+Scafell-Pike breezy @176 | 54.583333333333314 2.8699999999999997
+Scafell-Pike breezy @200 | 38.512500000000024 13.300000000000006
+Scafell-Pike breezy @224 | 23.100000000000005 0.0
+Scafell-Pike breezy @248 | 27.60000000000001 3.15
+Scafell-Pike breezy @272 | 35.90000000000003 5.809999999999998
+Scafell-Pike breezy @296 | 37.88821779376111 1.803002455632756
+Scafell-Pike breezy @320 | 35.434051127094435 0.42000000000000004
+Scafell-Pike breezy @335 | 34.08405112709444 0.0
+Scafell-Pike breezy @336 | none
+Scafell-Pike gaps16 @-1 | none
+Scafell-Pike gaps16 @0 | none
+Scafell-Pike gaps16 @166 | none
+Scafell-Pike gaps16 @167 | 60.74999999999999 0.0
+Scafell-Pike gaps16 @168 | 60.74999999999999 0.0
+Scafell-Pike gaps16 @176 | 54.84999999999999 2.8699999999999997
+Scafell-Pike gaps16 @200 | 38.73750000000002 13.300000000000006
+Scafell-Pike gaps16 @224 | 23.100000000000005 0.0
+Scafell-Pike gaps16 @248 | 27.300000000000008 2.94
+Scafell-Pike gaps16 @272 | 34.90000000000003 5.319999999999998
+Scafell-Pike gaps16 @296 | 36.625717793761105 1.733002455632756
+Scafell-Pike gaps16 @320 | 34.1507177937611 0.27999999999999997
+Scafell-Pike gaps16 @335 | 33.150717793761096 0.0
+Scafell-Pike gaps16 @336 | none
+Scafell-Pike gaps17 @-1 | none
+Scafell-Pike gaps17 @0 | none
+Scafell-Pike gaps17 @166 | none
+Scafell-Pike gaps17 @167 | 59.93333333333333 0.0
+Scafell-Pike gaps17 @168 | 59.93333333333333 0.0
+Scafell-Pike gaps17 @176 | 54.033333333333324 2.8699999999999997
+Scafell-Pike gaps17 @200 | 37.87916666666669 13.230000000000006
+Scafell-Pike gaps17 @224 | 23.000000000000004 0.0
+Scafell-Pike gaps17 @248 | 27.200000000000006 2.94
+Scafell-Pike gaps17 @272 | 34.80000000000002 5.319999999999998
+Scafell-Pike gaps17 @296 | 36.525717793761096 1.733002455632756
+Scafell-Pike gaps17 @320 | 33.63405112709442 0.27999999999999997
+Scafell-Pike gaps17 @335 | none
+Scafell-Pike gaps17 @336 | none
+Helvellyn calm @-1 | none
+Helvellyn calm @0 | none
+Helvellyn calm @166 | none
+Helvellyn calm @167 | 35.781552747156184 0.0
+Helvellyn calm @168 | 35.781552747156184 0.0
+Helvellyn calm @176 | 34.58155274715617 2.0999999999999996
+Helvellyn calm @200 | 37.0735326534019 21.624385934372004
+Helvellyn calm @224 | 33.304479906245724 0.0
+Helvellyn calm @248 | 34.60447990624573 0.9099999999999999
+Helvellyn calm @272 | 37.804479906245746 2.2400000000000007
+Helvellyn calm @296 | 37.17947990624573 0.21
+Helvellyn calm @320 | 33.91697990624572 0.0
+Helvellyn calm @335 | 31.479479906245718 0.0
+Helvellyn calm @336 | none
+Helvellyn breezy @-1 | none
+Helvellyn breezy @0 | none
+Helvellyn breezy @166 | none
+Helvellyn breezy @167 | 32.62321941382284 0.0
+Helvellyn breezy @168 | 32.62321941382284 0.0
+Helvellyn breezy @176 | 31.42321941382286 2.0999999999999996
+Helvellyn breezy @200 | 33.69853265340189 21.624385934372004
+Helvellyn breezy @224 | 33.07114657291238 0.0
+Helvellyn breezy @248 | 34.37114657291239 0.9099999999999999
+Helvellyn breezy @272 | 37.571146572912404 2.2400000000000007
+Helvellyn breezy @296 | 36.437813239579064 0.21
+Helvellyn breezy @320 | 31.466979906245733 0.0
+Helvellyn breezy @335 | 27.61281323957906 0.0
+Helvellyn breezy @336 | none
+Helvellyn gaps16 @-1 | none
+Helvellyn gaps16 @0 | none
+Helvellyn gaps16 @166 | none
+Helvellyn gaps16 @167 | 33.456552747156195 0.0
+Helvellyn gaps16 @168 | 33.456552747156195 0.0
+Helvellyn gaps16 @176 | 32.256552747156185 2.0999999999999996
+Helvellyn gaps16 @200 | 34.21103265340189 21.624385934372004
+Helvellyn gaps16 @224 | 32.766979906245716 0.0
+Helvellyn gaps16 @248 | 33.96697990624572 0.84
+Helvellyn gaps16 @272 | 36.86697990624573 2.0300000000000002
+Helvellyn gaps16 @296 | 35.60447990624572 0.21
+Helvellyn gaps16 @320 | 31.44197990624572 0.0
+Helvellyn gaps16 @335 | 27.991979906245717 0.0
+Helvellyn gaps16 @336 | none
+Helvellyn gaps17 @-1 | none
+Helvellyn gaps17 @0 | none
+Helvellyn gaps17 @166 | none
+Helvellyn gaps17 @167 | 31.49821941382284 0.0
+Helvellyn gaps17 @168 | 31.49821941382284 0.0
+Helvellyn gaps17 @176 | 30.298219413822853 2.0999999999999996
+Helvellyn gaps17 @200 | 32.75447990624572 21.624385934372004
+Helvellyn gaps17 @224 | 32.733646572912384 0.0
+Helvellyn gaps17 @248 | 33.93364657291239 0.84
+Helvellyn gaps17 @272 | 36.8336465729124 2.0300000000000002
+Helvellyn gaps17 @296 | 35.529479906245726 0.21
+Helvellyn gaps17 @320 | 30.24197990624573 0.0
+Helvellyn gaps17 @335 | none
+Helvellyn gaps17 @336 | none
+Windy-Gyle calm @-1 | none
+Windy-Gyle calm @0 | none
+Windy-Gyle calm @166 | none
+Windy-Gyle calm @167 | 0.0 0.0
+Windy-Gyle calm @168 | 0.0 0.0
+Windy-Gyle calm @176 | 0.775 0.5599999999999999
+Windy-Gyle calm @200 | 2.8569532030563916 4.082367242139474
+Windy-Gyle calm @224 | 0.0 0.0
+Windy-Gyle calm @248 | 1.2 0.84
+Windy-Gyle calm @272 | 5.049999999999999 2.730000000000001
+Windy-Gyle calm @296 | 0.9124999999999994 0.0
+Windy-Gyle calm @320 | 0.0 0.0
+Windy-Gyle calm @335 | 0.0 0.0
+Windy-Gyle calm @336 | none
+Windy-Gyle breezy @-1 | none
+Windy-Gyle breezy @0 | none
+Windy-Gyle breezy @166 | none
+Windy-Gyle breezy @167 | 0.0 0.0
+Windy-Gyle breezy @168 | 0.0 0.0
+Windy-Gyle breezy @176 | 0.7583333333333334 0.5599999999999999
+Windy-Gyle breezy @200 | 0.7152865363897246 4.082367242139474
+Windy-Gyle breezy @224 | 0.0 0.0
+Windy-Gyle breezy @248 | 1.2 0.84
+Windy-Gyle breezy @272 | 5.049999999999999 2.730000000000001
+Windy-Gyle breezy @296 | 0.0 0.0
+Windy-Gyle breezy @320 | 0.0 0.0
+Windy-Gyle breezy @335 | 0.0 0.0
+Windy-Gyle breezy @336 | none
+Windy-Gyle gaps16 @-1 | none
+Windy-Gyle gaps16 @0 | none
+Windy-Gyle gaps16 @166 | none
+Windy-Gyle gaps16 @167 | 0.0 0.0
+Windy-Gyle gaps16 @168 | 0.0 0.0
+Windy-Gyle gaps16 @176 | 0.775 0.5599999999999999
+Windy-Gyle gaps16 @200 | 0.11945320305639084 4.082367242139474
+Windy-Gyle gaps16 @224 | 0.0 0.0
+Windy-Gyle gaps16 @248 | 1.2 0.84
+Windy-Gyle gaps16 @272 | 4.762499999999999 2.520000000000001
+Windy-Gyle gaps16 @296 | 0.0 0.0
+Windy-Gyle gaps16 @320 | 0.0 0.0
+Windy-Gyle gaps16 @335 | 0.0 0.0
+Windy-Gyle gaps16 @336 | none
+Windy-Gyle gaps17 @-1 | none
+Windy-Gyle gaps17 @0 | none
+Windy-Gyle gaps17 @166 | none
+Windy-Gyle gaps17 @167 | 0.0 0.0
+Windy-Gyle gaps17 @168 | 0.0 0.0
+Windy-Gyle gaps17 @176 | 0.7583333333333334 0.5599999999999999
+Windy-Gyle gaps17 @200 | 0.26945320305639175 4.082367242139474
+Windy-Gyle gaps17 @224 | 0.0 0.0
+Windy-Gyle gaps17 @248 | 1.2 0.84
+Windy-Gyle gaps17 @272 | 4.737499999999999 2.520000000000001
+Windy-Gyle gaps17 @296 | 0.0 0.0
+Windy-Gyle gaps17 @320 | 0.0 0.0
+Windy-Gyle gaps17 @335 | none
+Windy-Gyle gaps17 @336 | none
+Harbottle-Hills calm @-1 | none
+Harbottle-Hills calm @0 | none
+Harbottle-Hills calm @166 | none
+Harbottle-Hills calm @167 | 0.0 0.0
+Harbottle-Hills calm @168 | 0.0 0.0
+Harbottle-Hills calm @176 | 0.7 0.48999999999999994
+Harbottle-Hills calm @200 | 0.0 0.84
+Harbottle-Hills calm @224 | 0.0 0.0
+Harbottle-Hills calm @248 | 1.6 1.1199999999999999
+Harbottle-Hills calm @272 | 8.749999999999998 5.11
+Harbottle-Hills calm @296 | 5.712499999999999 0.27999999999999997
+Harbottle-Hills calm @320 | 0.0 0.0
+Harbottle-Hills calm @335 | 0.0 0.0
+Harbottle-Hills calm @336 | none
+Harbottle-Hills breezy @-1 | none
+Harbottle-Hills breezy @0 | none
+Harbottle-Hills breezy @166 | none
+Harbottle-Hills breezy @167 | 0.0 0.0
+Harbottle-Hills breezy @168 | 0.0 0.0
+Harbottle-Hills breezy @176 | 0.7 0.48999999999999994
+Harbottle-Hills breezy @200 | 0.0 0.84
+Harbottle-Hills breezy @224 | 0.0 0.0
+Harbottle-Hills breezy @248 | 1.6 1.1199999999999999
+Harbottle-Hills breezy @272 | 8.749999999999998 5.11
+Harbottle-Hills breezy @296 | 3.2333333333333325 0.27999999999999997
+Harbottle-Hills breezy @320 | 0.0 0.0
+Harbottle-Hills breezy @335 | 0.0 0.0
+Harbottle-Hills breezy @336 | none
+Harbottle-Hills gaps16 @-1 | none
+Harbottle-Hills gaps16 @0 | none
+Harbottle-Hills gaps16 @166 | none
+Harbottle-Hills gaps16 @167 | 0.0 0.0
+Harbottle-Hills gaps16 @168 | 0.0 0.0
+Harbottle-Hills gaps16 @176 | 0.7 0.48999999999999994
+Harbottle-Hills gaps16 @200 | 0.0 0.84
+Harbottle-Hills gaps16 @224 | 0.0 0.0
+Harbottle-Hills gaps16 @248 | 1.6 1.1199999999999999
+Harbottle-Hills gaps16 @272 | 8.075000000000001 4.62
+Harbottle-Hills gaps16 @296 | 2.2875000000000014 0.27999999999999997
+Harbottle-Hills gaps16 @320 | 0.0 0.0
+Harbottle-Hills gaps16 @335 | 0.0 0.0
+Harbottle-Hills gaps16 @336 | none
+Harbottle-Hills gaps17 @-1 | none
+Harbottle-Hills gaps17 @0 | none
+Harbottle-Hills gaps17 @166 | none
+Harbottle-Hills gaps17 @167 | 0.0 0.0
+Harbottle-Hills gaps17 @168 | 0.0 0.0
+Harbottle-Hills gaps17 @176 | 0.7 0.48999999999999994
+Harbottle-Hills gaps17 @200 | 0.0 0.84
+Harbottle-Hills gaps17 @224 | 0.0 0.0
+Harbottle-Hills gaps17 @248 | 1.6 1.1199999999999999
+Harbottle-Hills gaps17 @272 | 7.991666666666667 4.62
+Harbottle-Hills gaps17 @296 | 2.195833333333332 0.27999999999999997
+Harbottle-Hills gaps17 @320 | 0.0 0.0
+Harbottle-Hills gaps17 @335 | none
+Harbottle-Hills gaps17 @336 | none
+High-Force calm @-1 | none
+High-Force calm @0 | none
+High-Force calm @166 | none
+High-Force calm @167 | 0.0 0.0
+High-Force calm @168 | 0.0 0.0
+High-Force calm @176 | 0.7625 0.5599999999999999
+High-Force calm @200 | 0.0 0.32383969587490946
+High-Force calm @224 | 0.0 0.0
+High-Force calm @248 | 0.8 0.5599999999999999
+High-Force calm @272 | 7.5125 4.829999999999999
+High-Force calm @296 | 7.240851215707184 4.9898458509950325
+High-Force calm @320 | 0.0 0.0
+High-Force calm @335 | 0.0 0.0
+High-Force calm @336 | none
+High-Force breezy @-1 | none
+High-Force breezy @0 | none
+High-Force breezy @166 | none
+High-Force breezy @167 | 0.0 0.0
+High-Force breezy @168 | 0.0 0.0
+High-Force breezy @176 | 0.7374999999999999 0.5599999999999999
+High-Force breezy @200 | 0.0 0.32383969587490946
+High-Force breezy @224 | 0.0 0.0
+High-Force breezy @248 | 0.8 0.5599999999999999
+High-Force breezy @272 | 7.479166666666666 4.829999999999999
+High-Force breezy @296 | 2.3950178823738533 4.9898458509950325
+High-Force breezy @320 | 0.0 0.0
+High-Force breezy @335 | 0.0 0.0
+High-Force breezy @336 | none
+High-Force gaps16 @-1 | none
+High-Force gaps16 @0 | none
+High-Force gaps16 @166 | none
+High-Force gaps16 @167 | 0.0 0.0
+High-Force gaps16 @168 | 0.0 0.0
+High-Force gaps16 @176 | 0.725 0.5599999999999999
+High-Force gaps16 @200 | 0.0 0.32383969587490946
+High-Force gaps16 @224 | 0.0 0.0
+High-Force gaps16 @248 | 0.8 0.5599999999999999
+High-Force gaps16 @272 | 6.8 4.339999999999999
+High-Force gaps16 @296 | 0.0 3.98949101177881
+High-Force gaps16 @320 | 0.0 0.0
+High-Force gaps16 @335 | 0.0 0.0
+High-Force gaps16 @336 | none
+High-Force gaps17 @-1 | none
+High-Force gaps17 @0 | none
+High-Force gaps17 @166 | none
+High-Force gaps17 @167 | 0.0 0.0
+High-Force gaps17 @168 | 0.0 0.0
+High-Force gaps17 @176 | 0.725 0.5599999999999999
+High-Force gaps17 @200 | 0.0 0.32383969587490946
+High-Force gaps17 @224 | 0.0 0.0
+High-Force gaps17 @248 | 0.8 0.5599999999999999
+High-Force gaps17 @272 | 6.716666666666666 4.339999999999999
+High-Force gaps17 @296 | 0.0 3.98949101177881
+High-Force gaps17 @320 | 0.0 0.0
+High-Force gaps17 @335 | none
+High-Force gaps17 @336 | none
+Durham calm @-1 | none
+Durham calm @0 | none
+Durham calm @166 | none
+Durham calm @167 | 0.0 0.0
+Durham calm @168 | 0.0 0.0
+Durham calm @176 | 0.0 0.0
+Durham calm @200 | 0.0 0.0
+Durham calm @224 | 0.0 0.0
+Durham calm @248 | 0.0 0.0
+Durham calm @272 | 0.0 0.0
+Durham calm @296 | 0.0 0.0
+Durham calm @320 | 0.0 0.0
+Durham calm @335 | 0.0 0.0
+Durham calm @336 | none
+Durham breezy @-1 | none
+Durham breezy @0 | none
+Durham breezy @166 | none
+Durham breezy @167 | 0.0 0.0
+Durham breezy @168 | 0.0 0.0
+Durham breezy @176 | 0.0 0.0
+Durham breezy @200 | 0.0 0.0
+Durham breezy @224 | 0.0 0.0
+Durham breezy @248 | 0.0 0.0
+Durham breezy @272 | 0.0 0.0
+Durham breezy @296 | 0.0 0.0
+Durham breezy @320 | 0.0 0.0
+Durham breezy @335 | 0.0 0.0
+Durham breezy @336 | none
+Durham gaps16 @-1 | none
+Durham gaps16 @0 | none
+Durham gaps16 @166 | none
+Durham gaps16 @167 | 0.0 0.0
+Durham gaps16 @168 | 0.0 0.0
+Durham gaps16 @176 | 0.0 0.0
+Durham gaps16 @200 | 0.0 0.0
+Durham gaps16 @224 | 0.0 0.0
+Durham gaps16 @248 | 0.0 0.0
+Durham gaps16 @272 | 0.0 0.0
+Durham gaps16 @296 | 0.0 0.0
+Durham gaps16 @320 | 0.0 0.0
+Durham gaps16 @335 | 0.0 0.0
+Durham gaps16 @336 | none
+Durham gaps17 @-1 | none
+Durham gaps17 @0 | none
+Durham gaps17 @166 | none
+Durham gaps17 @167 | 0.0 0.0
+Durham gaps17 @168 | 0.0 0.0
+Durham gaps17 @176 | 0.0 0.0
+Durham gaps17 @200 | 0.0 0.0
+Durham gaps17 @224 | 0.0 0.0
+Durham gaps17 @248 | 0.0 0.0
+Durham gaps17 @272 | 0.0 0.0
+Durham gaps17 @296 | 0.0 0.0
+Durham gaps17 @320 | 0.0 0.0
+Durham gaps17 @335 | none
+Durham gaps17 @336 | none
+Tynemouth calm @-1 | none
+Tynemouth calm @0 | none
+Tynemouth calm @166 | none
+Tynemouth calm @167 | 0.0 0.0
+Tynemouth calm @168 | 0.0 0.0
+Tynemouth calm @176 | 0.0 0.0
+Tynemouth calm @200 | 0.0 0.0
+Tynemouth calm @224 | 0.0 0.0
+Tynemouth calm @248 | 0.0 0.0
+Tynemouth calm @272 | 0.0 0.0
+Tynemouth calm @296 | 0.0 0.0
+Tynemouth calm @320 | 0.0 0.0
+Tynemouth calm @335 | 0.0 0.0
+Tynemouth calm @336 | none
+Tynemouth breezy @-1 | none
+Tynemouth breezy @0 | none
+Tynemouth breezy @166 | none
+Tynemouth breezy @167 | 0.0 0.0
+Tynemouth breezy @168 | 0.0 0.0
+Tynemouth breezy @176 | 0.0 0.0
+Tynemouth breezy @200 | 0.0 0.0
+Tynemouth breezy @224 | 0.0 0.0
+Tynemouth breezy @248 | 0.0 0.0
+Tynemouth breezy @272 | 0.0 0.0
+Tynemouth breezy @296 | 0.0 0.0
+Tynemouth breezy @320 | 0.0 0.0
+Tynemouth breezy @335 | 0.0 0.0
+Tynemouth breezy @336 | none
+Tynemouth gaps16 @-1 | none
+Tynemouth gaps16 @0 | none
+Tynemouth gaps16 @166 | none
+Tynemouth gaps16 @167 | 0.0 0.0
+Tynemouth gaps16 @168 | 0.0 0.0
+Tynemouth gaps16 @176 | 0.0 0.0
+Tynemouth gaps16 @200 | 0.0 0.0
+Tynemouth gaps16 @224 | 0.0 0.0
+Tynemouth gaps16 @248 | 0.0 0.0
+Tynemouth gaps16 @272 | 0.0 0.0
+Tynemouth gaps16 @296 | 0.0 0.0
+Tynemouth gaps16 @320 | 0.0 0.0
+Tynemouth gaps16 @335 | 0.0 0.0
+Tynemouth gaps16 @336 | none
+Tynemouth gaps17 @-1 | none
+Tynemouth gaps17 @0 | none
+Tynemouth gaps17 @166 | none
+Tynemouth gaps17 @167 | 0.0 0.0
+Tynemouth gaps17 @168 | 0.0 0.0
+Tynemouth gaps17 @176 | 0.0 0.0
+Tynemouth gaps17 @200 | 0.0 0.0
+Tynemouth gaps17 @224 | 0.0 0.0
+Tynemouth gaps17 @248 | 0.0 0.0
+Tynemouth gaps17 @272 | 0.0 0.0
+Tynemouth gaps17 @296 | 0.0 0.0
+Tynemouth gaps17 @320 | 0.0 0.0
+Tynemouth gaps17 @335 | none
+Tynemouth gaps17 @336 | none
+flat -3.0 -1.0 0.0 @167 | 0.0 0.0
+flat -3.0 -1.0 0.0 @169 | 0.0 0.0
+flat -3.0 -1.0 55.0 @167 | 0.0 0.0
+flat -3.0 -1.0 55.0 @169 | 0.0 0.0
+flat -3.0 -1.0 95.0 @167 | 0.0 0.0
+flat -3.0 -1.0 95.0 @169 | 0.0 0.0
+flat -3.0 -1.0 120.0 @167 | 0.0 0.0
+flat -3.0 -1.0 120.0 @169 | 0.0 0.0
+flat -3.0 0.0 0.0 @167 | 0.0 0.0
+flat -3.0 0.0 0.0 @169 | 0.0 0.0
+flat -3.0 0.0 55.0 @167 | 0.0 0.0
+flat -3.0 0.0 55.0 @169 | 0.0 0.0
+flat -3.0 0.0 95.0 @167 | 0.0 0.0
+flat -3.0 0.0 95.0 @169 | 0.0 0.0
+flat -3.0 0.0 120.0 @167 | 0.0 0.0
+flat -3.0 0.0 120.0 @169 | 0.0 0.0
+flat -3.0 0.3 0.0 @167 | 50.39999999999988 5.039999999999998
+flat -3.0 0.3 0.0 @169 | 50.39999999999988 5.039999999999998
+flat -3.0 0.3 55.0 @167 | 50.39999999999988 5.039999999999998
+flat -3.0 0.3 55.0 @169 | 50.39999999999988 5.039999999999998
+flat -3.0 0.3 95.0 @167 | 50.39999999999988 5.039999999999998
+flat -3.0 0.3 95.0 @169 | 50.39999999999988 5.039999999999998
+flat -3.0 0.3 120.0 @167 | 50.39999999999988 5.039999999999998
+flat -3.0 0.3 120.0 @169 | 50.39999999999988 5.039999999999998
+flat -3.0 2.0 0.0 @167 | 336.0 33.599999999999994
+flat -3.0 2.0 0.0 @169 | 336.0 33.599999999999994
+flat -3.0 2.0 55.0 @167 | 336.0 33.599999999999994
+flat -3.0 2.0 55.0 @169 | 336.0 33.599999999999994
+flat -3.0 2.0 95.0 @167 | 336.0 33.599999999999994
+flat -3.0 2.0 95.0 @169 | 336.0 33.599999999999994
+flat -3.0 2.0 120.0 @167 | 336.0 33.599999999999994
+flat -3.0 2.0 120.0 @169 | 336.0 33.599999999999994
+flat -3.0 40.0 0.0 @167 | 6720.0 672.0
+flat -3.0 40.0 0.0 @169 | 6720.0 672.0
+flat -3.0 40.0 55.0 @167 | 6720.0 672.0
+flat -3.0 40.0 55.0 @169 | 6720.0 672.0
+flat -3.0 40.0 95.0 @167 | 6720.0 672.0
+flat -3.0 40.0 95.0 @169 | 6720.0 672.0
+flat -3.0 40.0 120.0 @167 | 6720.0 672.0
+flat -3.0 40.0 120.0 @169 | 6720.0 672.0
+flat 0.0 -1.0 0.0 @167 | 0.0 0.0
+flat 0.0 -1.0 0.0 @169 | 0.0 0.0
+flat 0.0 -1.0 55.0 @167 | 0.0 0.0
+flat 0.0 -1.0 55.0 @169 | 0.0 0.0
+flat 0.0 -1.0 95.0 @167 | 0.0 0.0
+flat 0.0 -1.0 95.0 @169 | 0.0 0.0
+flat 0.0 -1.0 120.0 @167 | 0.0 0.0
+flat 0.0 -1.0 120.0 @169 | 0.0 0.0
+flat 0.0 0.0 0.0 @167 | 0.0 0.0
+flat 0.0 0.0 0.0 @169 | 0.0 0.0
+flat 0.0 0.0 55.0 @167 | 0.0 0.0
+flat 0.0 0.0 55.0 @169 | 0.0 0.0
+flat 0.0 0.0 95.0 @167 | 0.0 0.0
+flat 0.0 0.0 95.0 @169 | 0.0 0.0
+flat 0.0 0.0 120.0 @167 | 0.0 0.0
+flat 0.0 0.0 120.0 @169 | 0.0 0.0
+flat 0.0 0.3 0.0 @167 | 50.39999999999988 5.039999999999998
+flat 0.0 0.3 0.0 @169 | 50.39999999999988 5.039999999999998
+flat 0.0 0.3 55.0 @167 | 50.39999999999988 5.039999999999998
+flat 0.0 0.3 55.0 @169 | 50.39999999999988 5.039999999999998
+flat 0.0 0.3 95.0 @167 | 50.39999999999988 5.039999999999998
+flat 0.0 0.3 95.0 @169 | 50.39999999999988 5.039999999999998
+flat 0.0 0.3 120.0 @167 | 50.39999999999988 5.039999999999998
+flat 0.0 0.3 120.0 @169 | 50.39999999999988 5.039999999999998
+flat 0.0 2.0 0.0 @167 | 336.0 33.599999999999994
+flat 0.0 2.0 0.0 @169 | 336.0 33.599999999999994
+flat 0.0 2.0 55.0 @167 | 336.0 33.599999999999994
+flat 0.0 2.0 55.0 @169 | 336.0 33.599999999999994
+flat 0.0 2.0 95.0 @167 | 336.0 33.599999999999994
+flat 0.0 2.0 95.0 @169 | 336.0 33.599999999999994
+flat 0.0 2.0 120.0 @167 | 336.0 33.599999999999994
+flat 0.0 2.0 120.0 @169 | 336.0 33.599999999999994
+flat 0.0 40.0 0.0 @167 | 6720.0 672.0
+flat 0.0 40.0 0.0 @169 | 6720.0 672.0
+flat 0.0 40.0 55.0 @167 | 6720.0 672.0
+flat 0.0 40.0 55.0 @169 | 6720.0 672.0
+flat 0.0 40.0 95.0 @167 | 6720.0 672.0
+flat 0.0 40.0 95.0 @169 | 6720.0 672.0
+flat 0.0 40.0 120.0 @167 | 6720.0 672.0
+flat 0.0 40.0 120.0 @169 | 6720.0 672.0
+flat 0.1 -1.0 0.0 @167 | 0.0 0.0
+flat 0.1 -1.0 0.0 @169 | 0.0 0.0
+flat 0.1 -1.0 55.0 @167 | 0.0 0.0
+flat 0.1 -1.0 55.0 @169 | 0.0 0.0
+flat 0.1 -1.0 95.0 @167 | 0.0 0.0
+flat 0.1 -1.0 95.0 @169 | 0.0 0.0
+flat 0.1 -1.0 120.0 @167 | 0.0 0.0
+flat 0.1 -1.0 120.0 @169 | 0.0 0.0
+flat 0.1 0.0 0.0 @167 | 0.0 0.0
+flat 0.1 0.0 0.0 @169 | 0.0 0.0
+flat 0.1 0.0 55.0 @167 | 0.0 0.0
+flat 0.1 0.0 55.0 @169 | 0.0 0.0
+flat 0.1 0.0 95.0 @167 | 0.0 0.0
+flat 0.1 0.0 95.0 @169 | 0.0 0.0
+flat 0.1 0.0 120.0 @167 | 0.0 0.0
+flat 0.1 0.0 120.0 @169 | 0.0 0.0
+flat 0.1 0.3 0.0 @167 | 46.89999999999983 5.039999999999998
+flat 0.1 0.3 0.0 @169 | 46.89999999999983 5.039999999999998
+flat 0.1 0.3 55.0 @167 | 46.89999999999983 5.039999999999998
+flat 0.1 0.3 55.0 @169 | 46.89999999999983 5.039999999999998
+flat 0.1 0.3 95.0 @167 | 46.89999999999983 5.039999999999998
+flat 0.1 0.3 95.0 @169 | 46.89999999999983 5.039999999999998
+flat 0.1 0.3 120.0 @167 | 46.20000000000005 5.039999999999998
+flat 0.1 0.3 120.0 @169 | 46.20000000000005 5.039999999999998
+flat 0.1 2.0 0.0 @167 | 332.5000000000003 33.599999999999994
+flat 0.1 2.0 0.0 @169 | 332.5000000000003 33.599999999999994
+flat 0.1 2.0 55.0 @167 | 332.5000000000003 33.599999999999994
+flat 0.1 2.0 55.0 @169 | 332.5000000000003 33.599999999999994
+flat 0.1 2.0 95.0 @167 | 332.5000000000003 33.599999999999994
+flat 0.1 2.0 95.0 @169 | 332.5000000000003 33.599999999999994
+flat 0.1 2.0 120.0 @167 | 331.8000000000004 33.599999999999994
+flat 0.1 2.0 120.0 @169 | 331.8000000000004 33.599999999999994
+flat 0.1 40.0 0.0 @167 | 6716.500000000015 672.0
+flat 0.1 40.0 0.0 @169 | 6716.500000000015 672.0
+flat 0.1 40.0 55.0 @167 | 6716.500000000015 672.0
+flat 0.1 40.0 55.0 @169 | 6716.500000000015 672.0
+flat 0.1 40.0 95.0 @167 | 6716.500000000015 672.0
+flat 0.1 40.0 95.0 @169 | 6716.500000000015 672.0
+flat 0.1 40.0 120.0 @167 | 6715.8000000000175 672.0
+flat 0.1 40.0 120.0 @169 | 6715.8000000000175 672.0
+flat 1.0 -1.0 0.0 @167 | 0.0 0.0
+flat 1.0 -1.0 0.0 @169 | 0.0 0.0
+flat 1.0 -1.0 55.0 @167 | 0.0 0.0
+flat 1.0 -1.0 55.0 @169 | 0.0 0.0
+flat 1.0 -1.0 95.0 @167 | 0.0 0.0
+flat 1.0 -1.0 95.0 @169 | 0.0 0.0
+flat 1.0 -1.0 120.0 @167 | 0.0 0.0
+flat 1.0 -1.0 120.0 @169 | 0.0 0.0
+flat 1.0 0.0 0.0 @167 | 0.0 0.0
+flat 1.0 0.0 0.0 @169 | 0.0 0.0
+flat 1.0 0.0 55.0 @167 | 0.0 0.0
+flat 1.0 0.0 55.0 @169 | 0.0 0.0
+flat 1.0 0.0 95.0 @167 | 0.0 0.0
+flat 1.0 0.0 95.0 @169 | 0.0 0.0
+flat 1.0 0.0 120.0 @167 | 0.0 0.0
+flat 1.0 0.0 120.0 @169 | 0.0 0.0
+flat 1.0 0.3 0.0 @167 | 15.40000000000001 5.039999999999998
+flat 1.0 0.3 0.0 @169 | 15.40000000000001 5.039999999999998
+flat 1.0 0.3 55.0 @167 | 15.40000000000001 5.039999999999998
+flat 1.0 0.3 55.0 @169 | 15.40000000000001 5.039999999999998
+flat 1.0 0.3 95.0 @167 | 8.399999999999988 5.039999999999998
+flat 1.0 0.3 95.0 @169 | 8.399999999999988 5.039999999999998
+flat 1.0 0.3 120.0 @167 | 0.0 3.1477095530046437
+flat 1.0 0.3 120.0 @169 | 0.0 3.1477095530046437
+flat 1.0 2.0 0.0 @167 | 301.0 33.599999999999994
+flat 1.0 2.0 0.0 @169 | 301.0 33.599999999999994
+flat 1.0 2.0 55.0 @167 | 301.0 33.599999999999994
+flat 1.0 2.0 55.0 @169 | 301.0 33.599999999999994
+flat 1.0 2.0 95.0 @167 | 294.0 33.599999999999994
+flat 1.0 2.0 95.0 @169 | 294.0 33.599999999999994
+flat 1.0 2.0 120.0 @167 | 167.84730353364287 20.98473035336428
+flat 1.0 2.0 120.0 @169 | 167.84730353364287 20.98473035336428
+flat 1.0 40.0 0.0 @167 | 6685.000000000015 672.0
+flat 1.0 40.0 0.0 @169 | 6685.000000000015 672.0
+flat 1.0 40.0 55.0 @167 | 6685.000000000015 672.0
+flat 1.0 40.0 55.0 @169 | 6685.000000000015 672.0
+flat 1.0 40.0 95.0 @167 | 6678.0 672.0
+flat 1.0 40.0 95.0 @169 | 6678.0 672.0
+flat 1.0 40.0 120.0 @167 | 4154.946070672865 419.694607067286
+flat 1.0 40.0 120.0 @169 | 4154.946070672865 419.694607067286
+flat 1.1 -1.0 0.0 @167 | 0.0 0.0
+flat 1.1 -1.0 0.0 @169 | 0.0 0.0
+flat 1.1 -1.0 55.0 @167 | 0.0 0.0
+flat 1.1 -1.0 55.0 @169 | 0.0 0.0
+flat 1.1 -1.0 95.0 @167 | 0.0 0.0
+flat 1.1 -1.0 95.0 @169 | 0.0 0.0
+flat 1.1 -1.0 120.0 @167 | 0.0 0.0
+flat 1.1 -1.0 120.0 @169 | 0.0 0.0
+flat 1.1 0.0 0.0 @167 | 0.0 0.0
+flat 1.1 0.0 0.0 @169 | 0.0 0.0
+flat 1.1 0.0 55.0 @167 | 0.0 0.0
+flat 1.1 0.0 55.0 @169 | 0.0 0.0
+flat 1.1 0.0 95.0 @167 | 0.0 0.0
+flat 1.1 0.0 95.0 @169 | 0.0 0.0
+flat 1.1 0.0 120.0 @167 | 0.0 0.0
+flat 1.1 0.0 120.0 @169 | 0.0 0.0
+flat 1.1 0.3 0.0 @167 | 0.0 0.0
+flat 1.1 0.3 0.0 @169 | 0.0 0.0
+flat 1.1 0.3 55.0 @167 | 0.0 0.0
+flat 1.1 0.3 55.0 @169 | 0.0 0.0
+flat 1.1 0.3 95.0 @167 | 0.0 0.0
+flat 1.1 0.3 95.0 @169 | 0.0 0.0
+flat 1.1 0.3 120.0 @167 | 0.0 0.0
+flat 1.1 0.3 120.0 @169 | 0.0 0.0
+flat 1.1 2.0 0.0 @167 | 297.5000000000001 33.599999999999994
+flat 1.1 2.0 0.0 @169 | 297.5000000000001 33.599999999999994
+flat 1.1 2.0 55.0 @167 | 297.5000000000001 33.599999999999994
+flat 1.1 2.0 55.0 @169 | 297.5000000000001 33.599999999999994
+flat 1.1 2.0 95.0 @167 | 0.0 0.0
+flat 1.1 2.0 95.0 @169 | 0.0 0.0
+flat 1.1 2.0 120.0 @167 | 0.0 0.0
+flat 1.1 2.0 120.0 @169 | 0.0 0.0
+flat 1.1 40.0 0.0 @167 | 6681.499999999985 672.0
+flat 1.1 40.0 0.0 @169 | 6681.499999999985 672.0
+flat 1.1 40.0 55.0 @167 | 6681.499999999985 672.0
+flat 1.1 40.0 55.0 @169 | 6681.499999999985 672.0
+flat 1.1 40.0 95.0 @167 | 6283.365814733279 632.956581473326
+flat 1.1 40.0 95.0 @169 | 6283.365814733279 632.956581473326
+flat 1.1 40.0 120.0 @167 | 3473.97011096932 352.01701109693226
+flat 1.1 40.0 120.0 @169 | 3473.97011096932 352.01701109693226
+flat 2.0 -1.0 0.0 @167 | 0.0 0.0
+flat 2.0 -1.0 0.0 @169 | 0.0 0.0
+flat 2.0 -1.0 55.0 @167 | 0.0 0.0
+flat 2.0 -1.0 55.0 @169 | 0.0 0.0
+flat 2.0 -1.0 95.0 @167 | 0.0 0.0
+flat 2.0 -1.0 95.0 @169 | 0.0 0.0
+flat 2.0 -1.0 120.0 @167 | 0.0 0.0
+flat 2.0 -1.0 120.0 @169 | 0.0 0.0
+flat 2.0 0.0 0.0 @167 | 0.0 0.0
+flat 2.0 0.0 0.0 @169 | 0.0 0.0
+flat 2.0 0.0 55.0 @167 | 0.0 0.0
+flat 2.0 0.0 55.0 @169 | 0.0 0.0
+flat 2.0 0.0 95.0 @167 | 0.0 0.0
+flat 2.0 0.0 95.0 @169 | 0.0 0.0
+flat 2.0 0.0 120.0 @167 | 0.0 0.0
+flat 2.0 0.0 120.0 @169 | 0.0 0.0
+flat 2.0 0.3 0.0 @167 | 0.0 0.0
+flat 2.0 0.3 0.0 @169 | 0.0 0.0
+flat 2.0 0.3 55.0 @167 | 0.0 0.0
+flat 2.0 0.3 55.0 @169 | 0.0 0.0
+flat 2.0 0.3 95.0 @167 | 0.0 0.0
+flat 2.0 0.3 95.0 @169 | 0.0 0.0
+flat 2.0 0.3 120.0 @167 | 0.0 0.0
+flat 2.0 0.3 120.0 @169 | 0.0 0.0
+flat 2.0 2.0 0.0 @167 | 266.0000000000005 33.599999999999994
+flat 2.0 2.0 0.0 @169 | 266.0000000000005 33.599999999999994
+flat 2.0 2.0 55.0 @167 | 266.0000000000005 33.599999999999994
+flat 2.0 2.0 55.0 @169 | 266.0000000000005 33.599999999999994
+flat 2.0 2.0 95.0 @167 | 0.0 0.0
+flat 2.0 2.0 95.0 @169 | 0.0 0.0
+flat 2.0 2.0 120.0 @167 | 0.0 0.0
+flat 2.0 2.0 120.0 @169 | 0.0 0.0
+flat 2.0 40.0 0.0 @167 | 6649.999999999986 672.0
+flat 2.0 40.0 0.0 @169 | 6649.999999999986 672.0
+flat 2.0 40.0 55.0 @167 | 6649.999999999986 672.0
+flat 2.0 40.0 55.0 @169 | 6649.999999999986 672.0
+flat 2.0 40.0 95.0 @167 | 0.0 0.0
+flat 2.0 40.0 95.0 @169 | 0.0 0.0
+flat 2.0 40.0 120.0 @167 | 0.0 0.0
+flat 2.0 40.0 120.0 @169 | 0.0 0.0
+flat 2.1 -1.0 0.0 @167 | 0.0 0.0
+flat 2.1 -1.0 0.0 @169 | 0.0 0.0
+flat 2.1 -1.0 55.0 @167 | 0.0 0.0
+flat 2.1 -1.0 55.0 @169 | 0.0 0.0
+flat 2.1 -1.0 95.0 @167 | 0.0 0.0
+flat 2.1 -1.0 95.0 @169 | 0.0 0.0
+flat 2.1 -1.0 120.0 @167 | 0.0 0.0
+flat 2.1 -1.0 120.0 @169 | 0.0 0.0
+flat 2.1 0.0 0.0 @167 | 0.0 0.0
+flat 2.1 0.0 0.0 @169 | 0.0 0.0
+flat 2.1 0.0 55.0 @167 | 0.0 0.0
+flat 2.1 0.0 55.0 @169 | 0.0 0.0
+flat 2.1 0.0 95.0 @167 | 0.0 0.0
+flat 2.1 0.0 95.0 @169 | 0.0 0.0
+flat 2.1 0.0 120.0 @167 | 0.0 0.0
+flat 2.1 0.0 120.0 @169 | 0.0 0.0
+flat 2.1 0.3 0.0 @167 | 0.0 0.0
+flat 2.1 0.3 0.0 @169 | 0.0 0.0
+flat 2.1 0.3 55.0 @167 | 0.0 0.0
+flat 2.1 0.3 55.0 @169 | 0.0 0.0
+flat 2.1 0.3 95.0 @167 | 0.0 0.0
+flat 2.1 0.3 95.0 @169 | 0.0 0.0
+flat 2.1 0.3 120.0 @167 | 0.0 0.0
+flat 2.1 0.3 120.0 @169 | 0.0 0.0
+flat 2.1 2.0 0.0 @167 | 0.0 0.0
+flat 2.1 2.0 0.0 @169 | 0.0 0.0
+flat 2.1 2.0 55.0 @167 | 0.0 0.0
+flat 2.1 2.0 55.0 @169 | 0.0 0.0
+flat 2.1 2.0 95.0 @167 | 0.0 0.0
+flat 2.1 2.0 95.0 @169 | 0.0 0.0
+flat 2.1 2.0 120.0 @167 | 0.0 0.0
+flat 2.1 2.0 120.0 @169 | 0.0 0.0
+flat 2.1 40.0 0.0 @167 | 0.0 0.0
+flat 2.1 40.0 0.0 @169 | 0.0 0.0
+flat 2.1 40.0 55.0 @167 | 0.0 0.0
+flat 2.1 40.0 55.0 @169 | 0.0 0.0
+flat 2.1 40.0 95.0 @167 | 0.0 0.0
+flat 2.1 40.0 95.0 @169 | 0.0 0.0
+flat 2.1 40.0 120.0 @167 | 0.0 0.0
+flat 2.1 40.0 120.0 @169 | 0.0 0.0
+flat 6.0 -1.0 0.0 @167 | 0.0 0.0
+flat 6.0 -1.0 0.0 @169 | 0.0 0.0
+flat 6.0 -1.0 55.0 @167 | 0.0 0.0
+flat 6.0 -1.0 55.0 @169 | 0.0 0.0
+flat 6.0 -1.0 95.0 @167 | 0.0 0.0
+flat 6.0 -1.0 95.0 @169 | 0.0 0.0
+flat 6.0 -1.0 120.0 @167 | 0.0 0.0
+flat 6.0 -1.0 120.0 @169 | 0.0 0.0
+flat 6.0 0.0 0.0 @167 | 0.0 0.0
+flat 6.0 0.0 0.0 @169 | 0.0 0.0
+flat 6.0 0.0 55.0 @167 | 0.0 0.0
+flat 6.0 0.0 55.0 @169 | 0.0 0.0
+flat 6.0 0.0 95.0 @167 | 0.0 0.0
+flat 6.0 0.0 95.0 @169 | 0.0 0.0
+flat 6.0 0.0 120.0 @167 | 0.0 0.0
+flat 6.0 0.0 120.0 @169 | 0.0 0.0
+flat 6.0 0.3 0.0 @167 | 0.0 0.0
+flat 6.0 0.3 0.0 @169 | 0.0 0.0
+flat 6.0 0.3 55.0 @167 | 0.0 0.0
+flat 6.0 0.3 55.0 @169 | 0.0 0.0
+flat 6.0 0.3 95.0 @167 | 0.0 0.0
+flat 6.0 0.3 95.0 @169 | 0.0 0.0
+flat 6.0 0.3 120.0 @167 | 0.0 0.0
+flat 6.0 0.3 120.0 @169 | 0.0 0.0
+flat 6.0 2.0 0.0 @167 | 0.0 0.0
+flat 6.0 2.0 0.0 @169 | 0.0 0.0
+flat 6.0 2.0 55.0 @167 | 0.0 0.0
+flat 6.0 2.0 55.0 @169 | 0.0 0.0
+flat 6.0 2.0 95.0 @167 | 0.0 0.0
+flat 6.0 2.0 95.0 @169 | 0.0 0.0
+flat 6.0 2.0 120.0 @167 | 0.0 0.0
+flat 6.0 2.0 120.0 @169 | 0.0 0.0
+flat 6.0 40.0 0.0 @167 | 0.0 0.0
+flat 6.0 40.0 0.0 @169 | 0.0 0.0
+flat 6.0 40.0 55.0 @167 | 0.0 0.0
+flat 6.0 40.0 55.0 @169 | 0.0 0.0
+flat 6.0 40.0 95.0 @167 | 0.0 0.0
+flat 6.0 40.0 95.0 @169 | 0.0 0.0
+flat 6.0 40.0 120.0 @167 | 0.0 0.0
+flat 6.0 40.0 120.0 @169 | 0.0 0.0
+melts to nothing @167 | 0.7999999999999999 0.5599999999999999
+melts to nothing @169 | 0.9999999999999999 0.6999999999999998

@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.client;
 import com.gregochr.goldenhour.client.OpenRouteServiceClient.RouteProbe;
 import com.gregochr.goldenhour.config.OrsProperties;
 import com.gregochr.goldenhour.util.CapturedWarnings;
+import com.gregochr.goldenhour.util.RestClientMocks;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -11,12 +12,13 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-import java.util.Arrays;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -57,10 +59,6 @@ class OpenRouteServiceClientProbeShapeTest {
         return result;
     }
 
-    private void assertWarned(String... messages) {
-        assertThat(logged.lines()).containsExactly(Arrays.stream(messages).map("WARN "::concat)
-                .toArray(String[]::new));
-    }
 
     @Test
     @DisplayName("a short row and a null row are no answer, each warning with its size")
@@ -69,7 +67,7 @@ class OpenRouteServiceClientProbeShapeTest {
         assertThat(probe("{\"durations\":[[]]}")).isEmpty();
         assertThat(probe("{\"durations\":[null,[0.0,1.0,2.0]]}")).isEmpty();
 
-        assertWarned("ORS probe row size 2 < expected 3", "ORS probe row size 0 < expected 3",
+        logged.assertWarned("ORS probe row size 2 < expected 3", "ORS probe row size 0 < expected 3",
                 "ORS probe row size 0 < expected 3");
     }
 
@@ -111,6 +109,21 @@ class OpenRouteServiceClientProbeShapeTest {
     }
 
     @Test
+    @DisplayName("the durations handed back are a copy of the answer's row, not a view of it")
+    void durationsAreACopy() {
+        List<Double> row = new ArrayList<>(List.of(0.0, 1.0, 2.0));
+        RestClient mocked = mock(RestClient.class);
+        RestClientMocks.stubPost(mocked, OpenRouteServiceClient.OrsMatrixResponse.class,
+                new OpenRouteServiceClient.OrsMatrixResponse(List.of(row)));
+        OpenRouteServiceClient overMock = new OpenRouteServiceClient(mocked, properties, new OrsRateLimiter());
+
+        RouteProbe result = overMock.probe(54.6, -3.1, TWO, Duration.ofSeconds(2)).orElseThrow();
+        row.set(1, 99.0);
+
+        assertThat(result.durations()).containsExactly(1.0, 2.0);
+    }
+
+    @Test
     @DisplayName("an unconfigured service warns; an empty destination list is silent; neither calls out")
     void guards() {
         assertThat(client.probe(54.6, -3.1, List.of(), Duration.ofSeconds(2))).isEmpty();
@@ -118,6 +131,6 @@ class OpenRouteServiceClientProbeShapeTest {
         assertThat(client.probe(54.6, -3.1, TWO, Duration.ofSeconds(2))).isEmpty();
 
         server.verify();
-        assertWarned("ORS not configured — skipping routability probe");
+        logged.assertWarned("ORS not configured — skipping routability probe");
     }
 }

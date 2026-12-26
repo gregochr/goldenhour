@@ -11,9 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.ResponseCreator;
-import org.springframework.web.client.RestClient;
 
-import java.util.Arrays;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,9 +40,9 @@ class OpenMeteoArchiveClientChunkTest {
 
     @BeforeEach
     void setUp() {
-        RestClient.Builder builder = RestClient.builder().baseUrl("https://archive-api.open-meteo.com");
-        server = MockRestServiceServer.bindTo(builder).build();
-        client = new OpenMeteoArchiveClient(new ObjectMapper(), builder.build(), pauses::add);
+        MockArchive archive = new MockArchive();
+        server = archive.server();
+        client = new OpenMeteoArchiveClient(new ObjectMapper(), archive.restClient(), pauses::add);
         logged = new CapturedWarnings(OpenMeteoArchiveClient.class);
     }
 
@@ -76,10 +74,6 @@ class OpenMeteoArchiveClientChunkTest {
         return result;
     }
 
-    private void assertWarned(String... messages) {
-        assertThat(logged.lines()).containsExactly(Arrays.stream(messages).map("WARN "::concat)
-                .toArray(String[]::new));
-    }
 
     private static String failed(int count, String text) {
         return "Open-Meteo archive chunk failed (" + count + " coords, 2026-03-07): " + text;
@@ -138,7 +132,7 @@ class OpenMeteoArchiveClientChunkTest {
 
         assertThat(result.responses()).containsExactly(null, null);
         assertThat(result.quotaExhaustedReason()).isEqualTo("Daily API request limit exceeded");
-        assertWarned(failed(2, "429 " + DAILY));
+        logged.assertWarned(failed(2, "429 " + DAILY));
     }
 
     @Test
@@ -165,7 +159,7 @@ class OpenMeteoArchiveClientChunkTest {
         assertThat(result.responses().subList(LIMIT, 2 * LIMIT)).containsOnlyNulls();
         assertThat(result.responses().subList(2 * LIMIT, 4 * LIMIT)).doesNotContainNull();
         assertThat(result.quotaExhaustedReason()).isNull();
-        assertWarned(failed(LIMIT, "429 slow down"));
+        logged.assertWarned(failed(LIMIT, "429 slow down"));
     }
 
     @Test
@@ -179,6 +173,6 @@ class OpenMeteoArchiveClientChunkTest {
         assertThat(result.responses()).hasSize(4 * LIMIT + 1);
         assertThat(result.responses().subList(LIMIT, 4 * LIMIT + 1)).containsOnlyNulls();
         assertThat(result.quotaExhaustedReason()).isEqualTo("Daily API request limit exceeded");
-        assertWarned(failed(LIMIT, "502 bad"), failed(LIMIT, "429 " + DAILY));
+        logged.assertWarned(failed(LIMIT, "502 bad"), failed(LIMIT, "429 " + DAILY));
     }
 }

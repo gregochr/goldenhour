@@ -40,9 +40,9 @@ class OpenMeteoArchiveClientRequestTest {
 
     @BeforeEach
     void setUp() {
-        RestClient.Builder builder = RestClient.builder().baseUrl("https://archive-api.open-meteo.com");
-        server = MockRestServiceServer.bindTo(builder).build();
-        client = new OpenMeteoArchiveClient(new ObjectMapper(), builder.build());
+        MockArchive archive = new MockArchive();
+        server = archive.server();
+        client = new OpenMeteoArchiveClient(new ObjectMapper(), archive.restClient());
     }
 
     @AfterEach

@@ -10,13 +10,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 /**
- * {@link EclipseCalculator#circumstances} pinned to the raw bits of every figure it returns, for every catalogued
+ * {@link EclipseCalculator#circumstances} pinned to every figure it returns, for every catalogued
  * eclipse over places that see all of it, part of it (cut by sunrise or sunset) and none of it.
  */
-class EclipseCalculatorBitsTest {
+class EclipseCalculatorGoldenTest {
 
     /** {@code name, latitude, longitude} (east positive). */
     private record Place(String name, double latitude, double longitude) {
@@ -44,7 +42,7 @@ class EclipseCalculatorBitsTest {
         List<String> lines = new ArrayList<>();
         for (EclipseCatalog.Eclipse eclipse : EclipseCatalog.all()) {
             for (Place place : PLACES) {
-                lines.add(eclipse.date() + " " + place.name() + " " + describe(EclipseCalculator.circumstances(
+                lines.add(eclipse.date() + " " + place.name() + " | " + describe(EclipseCalculator.circumstances(
                         eclipse.elements(), place.latitude(), place.longitude())));
             }
         }
@@ -52,18 +50,14 @@ class EclipseCalculatorBitsTest {
     }
 
     private static String describe(Optional<EclipseCircumstances> result) {
-        return result.map(c -> String.join(" ", bits(c.magnitude()), bits(c.obscuration()),
+        return result.map(c -> String.join(" ", Double.toString(c.magnitude()), Double.toString(c.obscuration()),
                 c.firstContactUtc().toString(), c.maximumUtc().toString(), c.lastContactUtc().toString(),
-                bits(c.sunAltitudeDeg()), bits(c.sunAzimuthDeg()))).orElse("none");
-    }
-
-    private static String bits(double value) {
-        return Long.toHexString(Double.doubleToRawLongBits(value));
+                Double.toString(c.sunAltitudeDeg()), Double.toString(c.sunAzimuthDeg()))).orElse("none");
     }
 
     @Test
-    @DisplayName("every eclipse at every place returns the same bits and instants")
-    void sameBits() throws IOException {
-        assertThat(lines()).containsExactlyElementsOf(GoldenLines.read("eclipse-circumstances.txt"));
+    @DisplayName("every eclipse at every place returns the same figures and instants")
+    void sameFigures() throws IOException {
+        GoldenLines.assertMatches(lines(), "eclipse-circumstances.txt");
     }
 }
