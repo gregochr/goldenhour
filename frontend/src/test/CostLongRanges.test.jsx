@@ -1,16 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import {
+  act, render, renderHook, screen, fireEvent, within,
+} from '@testing-library/react';
 import DailySpendChart from '../components/runs/cost/DailySpendChart.jsx';
 import CostChangeTable from '../components/runs/cost/CostChangeTable.jsx';
 import RunsCostView from '../components/runs/cost/RunsCostView.jsx';
 import {
   allTimeBody, allTimeHeadline, bucketSeries, sinceLabel,
 } from '../utils/runsCost.js';
+import { useRunsCost } from '../hooks/useRunsServed.js';
+import { fetchRunCost } from '../api/runsApi.js';
 import { costAllTime, costDays, costResponse } from './runsCostTimingFixtures.js';
 
 // The Cost view's 7, 90 and All time ranges (cost-chart-long-ranges-plan.md): the chart's labels and bar geometry, the
 // all-time verdict, the all-time table and its bucketed sparkline, and the phone's short period labels.
 
+vi.mock('../api/runsApi.js', () => ({ fetchRunCost: vi.fn(), fetchRunTiming: vi.fn() }));
 const measured = vi.hoisted(() => ({ width: 0 }));
 vi.mock('../hooks/useMeasuredWidth.js', () => ({ default: () => [null, measured.width] }));
 const mobile = vi.hoisted(() => ({ value: false }));
@@ -229,5 +234,159 @@ describe('CostChangeTable in all time', () => {
     expect(rects).toHaveLength(28);
     expect(rects[0].getAttribute('opacity')).toBe('0.35');
     expect(rects[27].getAttribute('opacity')).toBe('1');
+  });
+});
+
+describe('a change of period', () => {
+  const view = (cost) => <RunsCostView cost={cost} {...props()} range={14} onSelect={vi.fn()} />;
+  const answered = { data: costResponse(), loading: false, error: null, refresh: vi.fn() };
+
+  it.each([
+    ['loading', { data: null, loading: true, error: null }, 'runs-cost-loading'],
+    ['failed', { data: null, loading: false, error: 'down' }, 'runs-cost-error'],
+  ])('keeps the pressed button, with focus, while the next period is %s', (_label, next, testId) => {
+    const { rerender } = render(view(answered));
+    const button = screen.getByTestId('runs-cost-range-30');
+    button.focus();
+    rerender(view({ ...next, refresh: vi.fn() }));
+    expect(screen.getByTestId('runs-cost-range-30')).toBe(button);
+    expect(button).toHaveFocus();
+    expect(screen.getByTestId(testId)).toBeInTheDocument();
+    expect(screen.queryByTestId('runs-cost-svg')).toBeNull();
+    expect(screen.queryByTestId('runs-cost-verdict')).toBeNull();
+    rerender(view(answered));
+    expect(button).toHaveFocus();
+    expect(screen.getByTestId('runs-cost-svg')).toBeInTheDocument();
+  });
+
+  it('shows the whole skeleton before anything has been answered', () => {
+    render(view({ data: null, loading: true, error: null, refresh: vi.fn() }));
+    expect(screen.getByTestId('runs-cost-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('runs-cost-range')).toBeNull();
+  });
+});
+
+describe('on a narrow card', () => {
+  it.each([212, 266])('leaves every date label its own room at %ipx', (width) => {
+    measured.width = width;
+    render(<DailySpendChart {...props({ data: costResponse({ rangeDays: 30, days: costDays(30) }), range: 30 })} />);
+    const xs = [...screen.getByTestId('runs-cost-svg').querySelectorAll('text')]
+      .filter((t) => /^\d+ [A-Z][a-z]{2}/.test(t.textContent)).map((t) => Number(t.getAttribute('x')));
+    expect(xs.length).toBeGreaterThan(1);
+    // "27 Nov" is some 34px wide at this size.
+    expect(Math.min(...xs.slice(1).map((x, i) => x - xs[i]))).toBeGreaterThanOrEqual(36);
+  });
+
+  it('gives the period buttons less side padding on a phone', () => {
+    render(<DailySpendChart {...props()} />);
+    expect(screen.getByTestId('runs-cost-range-all')).toHaveClass('max-[639px]:px-2');
+  });
+});
+
+describe('the loading and failed states of a change of period', () => {
+  const view = (cost) => <RunsCostView cost={cost} {...props()} range={14} onSelect={vi.fn()} />;
+  const answered = { data: costResponse(), loading: false, error: null, refresh: vi.fn() };
+  const loading = { data: null, loading: true, error: null, refresh: vi.fn() };
+  const failed = { data: null, loading: false, error: 'down', refresh: vi.fn() };
+
+  it('marks a loading period busy, with a skeleton under the buttons', () => {
+    const { rerender } = render(view(answered));
+    rerender(view(loading));
+    const root = screen.getByTestId('runs-cost-loading');
+    expect(root).toHaveAttribute('aria-busy', 'true');
+    expect(within(root).getByText('Loading…')).toBeInTheDocument();
+    expect(screen.getByTestId('runs-cost-chart-card').lastElementChild).toHaveClass('animate-pulse');
+  });
+
+  it('does not mark a failed period as loading', () => {
+    const { rerender } = render(view(answered));
+    rerender(view(failed));
+    expect(screen.queryByTestId('runs-cost-loading')).toBeNull();
+    expect(screen.getByTestId('runs-cost-view')).not.toHaveAttribute('aria-busy');
+    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(document.querySelector('.animate-pulse')).toBeNull();
+  });
+
+  it('holds the heights it had while the next period loads, and lets them go after', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(84);
+    const { rerender } = render(view(answered));
+    const root = screen.getByTestId('runs-cost-view');
+    const above = root.firstElementChild;
+    rerender(view(loading));
+    expect(above.style.height).toBe('84px');
+    expect(root.style.minHeight).toBe('84px');
+    rerender(view(answered));
+    expect(above.style.height).toBe('');
+    expect(root.style.minHeight).toBe('');
+    height.mockRestore();
+  });
+
+  it.each([['a failed period', failed], ['a stale answer', { ...answered, error: 'down', refresh: vi.fn() }]])(
+    'puts focus on the pressed period button after a Retry that works, from %s', (_label, broken) => {
+      const { rerender } = render(view(answered));
+      rerender(view(broken));
+      const retry = screen.getByRole('button', { name: 'Retry' });
+      retry.focus();
+      fireEvent.click(retry);
+      expect(broken.refresh).toHaveBeenCalledTimes(1);
+      rerender(view({ ...answered, data: costResponse() }));
+      expect(screen.getByTestId('runs-cost-range-14')).toHaveFocus();
+    },
+  );
+
+  it.each([
+    ['a Retry has failed', async () => fireEvent.click(screen.getByRole('button', { name: 'Retry' })), 'body'],
+    ['none was pressed', async () => {}, 'body'],
+    ['the reader moved on while one was out', async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      screen.getByTestId('runs-cost-range-7').focus();
+    }, 'runs-cost-range-7'],
+  ])('moves no focus at a later answer where %s', async (_label, press, focused) => {
+    const { rerender } = render(view(answered));
+    // The press that is meant to fail resolves false; the one still out has not answered when the data comes.
+    const refresh = focused === 'body' ? () => Promise.resolve(false) : () => new Promise(() => {});
+    rerender(view({ ...failed, refresh }));
+    await act(press);
+    if (focused === 'body') document.activeElement.blur();
+    rerender(view({ ...answered, data: costResponse() }));
+    expect(focused === 'body' ? document.body : screen.getByTestId(focused)).toHaveFocus();
+  });
+});
+
+describe('a read of the cost figures', () => {
+  it('says whether it worked, so a Retry that failed can be told from one that did', async () => {
+    fetchRunCost.mockResolvedValue(costResponse());
+    const { result } = renderHook(() => useRunsCost(14));
+    await act(async () => {});
+    await act(async () => expect(await result.current.refresh()).toBe(true));
+    fetchRunCost.mockRejectedValue(new Error('down'));
+    await act(async () => expect(await result.current.refresh()).toBe(false));
+  });
+});
+
+describe('the last date label on a narrow chart', () => {
+  const labels = () => [...screen.getByTestId('runs-cost-svg').querySelectorAll('text')]
+    .filter((t) => /^\d+ [A-Z][a-z]{2}/.test(t.textContent));
+  const draw = (lastDay, width) => {
+    measured.width = width;
+    render(<DailySpendChart {...props({ data: costResponse({ rangeDays: 30, days: costDays(30, lastDay) }), range: 30 })} />);
+    return labels();
+  };
+
+  // A label of 36px of text, or of 66px where it carries a year.
+  it.each([['this year', undefined, 36], ['another year', '2001-11-01', 66]])(
+    'ends at the plot\'s edge, clear of the one before, for a date from %s', (_label, lastDay, textW) => {
+      const found = draw(lastDay, 266);
+      const last = found.at(-1);
+      expect(last).toHaveAttribute('text-anchor', 'end');
+      expect(Number(last.getAttribute('x'))).toBe(266 - 8);
+      const before = Number(found.at(-2).getAttribute('x')) + textW / 2;
+      expect(Number(last.getAttribute('x')) - textW - before).toBeGreaterThanOrEqual(4);
+      expect(found.at(-2)).toHaveAttribute('text-anchor', 'middle');
+    },
+  );
+
+  it('stays centred on its day where there is room', () => {
+    expect(draw(undefined, 1000).at(-1)).toHaveAttribute('text-anchor', 'middle');
   });
 });
