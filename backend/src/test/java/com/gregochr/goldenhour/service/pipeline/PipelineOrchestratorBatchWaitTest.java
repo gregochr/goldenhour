@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.service.pipeline;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.AppenderBase;
 import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
@@ -41,6 +42,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -82,6 +84,8 @@ class PipelineOrchestratorBatchWaitTest {
 
     private PipelineRunEntity run;
 
+    private Duration nightlyBudget = BUDGET;
+
     private Logger logger;
 
     private Level oldLevel;
@@ -118,9 +122,10 @@ class PipelineOrchestratorBatchWaitTest {
         appender = new AppenderBase<>() {
             @Override
             protected void append(ILoggingEvent event) {
-                String thrown = event.getThrowableProxy() == null ? ""
-                        : " !" + event.getThrowableProxy().getClassName() + ": "
-                                + event.getThrowableProxy().getMessage();
+                StringBuilder thrown = new StringBuilder();
+                for (IThrowableProxy t = event.getThrowableProxy(); t != null; t = t.getCause()) {
+                    thrown.append(" !").append(t.getClassName()).append(": ").append(t.getMessage());
+                }
                 journal.add(event.getLevel() + " " + event.getFormattedMessage() + thrown);
             }
         };
@@ -181,7 +186,8 @@ class PipelineOrchestratorBatchWaitTest {
         });
         return new PipelineOrchestrator(runs, journalled(ScheduledBatchEvaluationService.class),
                 journalled(BriefingService.class), batches, new JournalClock(), Runnable::run, pollInterval,
-                BUDGET, null, retry, journalled(AdminAlertService.class), journalled(LocationFailureService.class));
+                BUDGET, null, retry, journalled(AdminAlertService.class), journalled(LocationFailureService.class),
+                null, null, Map.of(CycleType.NIGHTLY, nightlyBudget));
     }
 
     private synchronized List<ForecastBatchEntity> nextPoll() {
@@ -263,7 +269,12 @@ class PipelineOrchestratorBatchWaitTest {
     }
 
     private static List<String> tailFailed(String type, String message) {
-        return List.of("ERROR Pipeline run 42: wait/brief tail failed — " + message + " !" + type + ": " + message,
+        return tailFailed(type, message, "");
+    }
+
+    private static List<String> tailFailed(String type, String message, String cause) {
+        return List.of("ERROR Pipeline run 42: wait/brief tail failed — " + message + " !" + type + ": " + message
+                        + cause,
                 "PipelineRunService.failRun(42, Wait/brief tail failed: " + message + ")",
                 "LocationFailureService.sweepUnsettledRuns()");
     }
@@ -407,7 +418,8 @@ class PipelineOrchestratorBatchWaitTest {
         assertJournal(joined(opening(PipelinePhase.FORECAST_BATCH_WAIT, T0),
                 List.of("clock " + T0, "PipelineRunService.updateWaitingOn(42, forecast batch set "
                         + "(0 of 1 complete))"),
-                tailFailed("java.lang.IllegalStateException", "Interrupted during batch wait")));
+                tailFailed("java.lang.IllegalStateException", "Interrupted during batch wait",
+                        " !java.lang.InterruptedException: sleep interrupted")));
     }
 
     private static RetrySelection oneFailure() {
@@ -450,6 +462,26 @@ class PipelineOrchestratorBatchWaitTest {
                     "PipelineRunService.completePhase(42, RETRY_FAILED, " + detail + ")"));
         }
         assertJournal(joined(expected, briefingTail()));
+    }
+
+    @Test
+    @DisplayName("the retry is budgeted by the cycle type's own wait budget, not the safety timeout")
+    void retryUsesTheCycleTypesBudget() {
+        selection = oneFailure();
+        nightlyBudget = Duration.ofMinutes(60);
+        Instant read = T0.plus(Duration.ofMinutes(55));
+        now = read;
+        poll(null, batch(BatchStatus.COMPLETED, T0));
+
+        resume();
+
+        String detail = "1 failed — NOT retried: only 5 min of the 60 min cycle budget left (minimum 10)";
+        assertJournal(joined(opening(PipelinePhase.FORECAST_BATCH_WAIT, read),
+                waitComplete("1 of 1 batches reached a terminal status"), retrySubmitted(),
+                List.of("clock " + read, "ForecastBatchRepository.findByPipelineRunId(42)",
+                        "INFO Pipeline run 42: RETRY_FAILED — " + detail,
+                        "PipelineRunService.completePhase(42, RETRY_FAILED, " + detail + ")"),
+                briefingTail()));
     }
 
     @Test
