@@ -13,9 +13,10 @@ const POLL_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
  * Only fetches when `enabled` is true (PRO/ADMIN user with aurora active at MODERATE or STRONG
  * level). When it is, both `GET /viewline` (the OVATION nowcast's 5% contour) and
  * `GET /viewline/forecast` (the Kp rule, drawn for the highest Kp NOAA forecasts for the rest of
- * tonight) are asked on mount and again every 5 minutes. The forecast endpoint reads the live
- * forecast per request, so the forecast line follows NOAA's revisions with no help from the alert
- * state: this hook no longer needs the trigger type or the alert's Kp.
+ * tonight) are asked on mount and again every 5 minutes. The forecast endpoint reads the server's
+ * kept copy of NOAA's forecast (refreshed in the background), so the forecast line follows NOAA's
+ * revisions with no help from the alert state: this hook no longer needs the trigger type or the
+ * alert's Kp.
  *
  * The line on offer is the live one when it is drawable ({@code viewlineDrawable}: active, with
  * points), else the forecast one when that is drawable, else null. {@code source} says which, so a
@@ -32,7 +33,7 @@ const POLL_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
  * @param {object} [options]
  * @param {boolean} [options.includeForecast=true] ask the forecast endpoint too. A caller whose
  *   copy is about the live OVATION line alone passes false, so the forecast is neither asked for
- *   (the endpoint reads NOAA's forecast per request) nor ever offered to it. (The banner did, until
+ *   (the endpoint answers from the server's kept copy) nor ever offered to it. (The banner did, until
  *   its redesign dropped the viewline sentence; no production caller passes it today.)
  * @returns {{ viewline: object|null, source: 'live'|'forecast'|null }}
  */
