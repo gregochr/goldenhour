@@ -8,7 +8,7 @@
  * minimises it, a chip that opens the pick's callout over the line, a ✕ that clears it — and that the camera is told what the sheet
  * covers, at each step.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -18,6 +18,8 @@ import {
 import {
   astroRow, nightPick, NOW, ownResponse, pick, readyResponse, SALTBURN, settings, WHITBY,
 } from './askFixtures.js';
+import { AskProvider } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
 import {
   context, LOCATIONS, TODAY, TOMORROW,
 } from './askMapFixtures.js';
@@ -163,16 +165,7 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 }));
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
-import { AskProvider, useAsk } from '../context/AskContext.jsx';
 import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
-
-/** What the conversation holds, so a test can drive it and read what it published. */
-let ask$;
-function Capture() {
-  const value = useAsk();
-  useEffect(() => { ask$ = value; });
-  return null;
-}
 
 let selectedDates;
 /** A parent that owns the date, as `App` does — a pick moves the window only if the parent follows. */
@@ -257,7 +250,6 @@ beforeEach(() => {
   restoreLayout = withMeasuredLayout(90, 22);
   localStorage.clear();
   selectedDates = [];
-  ask$ = undefined;
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
 });

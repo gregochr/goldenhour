@@ -256,14 +256,16 @@ function addReach(spot, reach, farOverMinutes) {
  *
  * <p>Coastal is `tideState != null` — the server's own "coastal with a derivable answer"
  * predicate (tide-plan-card-plan.md §1 #1, §4 #8, §5 #5), and the only locations that have a
- * fact at all. `tideAligned` is keyed off `tideState` so an inland spot reads `null` ("no fit
- * answer"), never `false` ("a mismatch nobody has a want for"). `tideQuality` is null except
+ * fact at all. `tideAligned` and `tideGood` are keyed off `tideState` so an inland spot reads `null`
+ * ("no fit answer"), never `false` ("a mismatch nobody has a want for"). `tideQuality` is null except
  * on an aligned fact (`@JsonInclude(NON_NULL)`), and `meanQuality` below already treats a
  * matched spot's quality as optional.
  */
 function addTide(spot, fact) {
   spot.tideState = fact?.tideState ?? null;
   spot.tideAligned = fact?.tideState == null ? null : fact.tideAligned ?? null;
+  // Good water, with the one fallback for a payload that serves no `tideGood`.
+  spot.tideGood = fact?.tideState == null ? null : fact.tideGood ?? fact.tideAligned ?? null;
   spot.tideQuality = fact?.tideAlignmentQuality ?? null;
 }
 

@@ -7,8 +7,10 @@ import Modal from '../shared/Modal.jsx';
  * @param {object} props
  * @param {{username: string, password: string}} props.tempPassword whose password, and the password
  * @param {() => void} props.onClose discards it
+ * @param {() => HTMLElement|null|undefined} props.restoreFocusFallback where focus goes on close when the button
+ *   that opened this cannot take it back
  */
-export default function TempPasswordModal({ tempPassword, onClose }) {
+export default function TempPasswordModal({ tempPassword, onClose, restoreFocusFallback }) {
   return (
     <Modal
       label="Temporary password"
@@ -17,6 +19,7 @@ export default function TempPasswordModal({ tempPassword, onClose }) {
       back="block"
       // Nor does a press on the scrim: only the explicit Close button discards it.
       closeOnBackdrop={false}
+      restoreFocusFallback={restoreFocusFallback}
       data-testid="temp-password-modal"
     >
       <p className="text-sm font-semibold text-ink">
@@ -57,4 +60,5 @@ TempPasswordModal.propTypes = {
     password: PropTypes.string.isRequired,
   }).isRequired,
   onClose: PropTypes.func.isRequired,
+  restoreFocusFallback: PropTypes.func.isRequired,
 };
