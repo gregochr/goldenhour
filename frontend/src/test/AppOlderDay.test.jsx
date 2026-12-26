@@ -1,3 +1,6 @@
+import './appApiMocks.js';
+import './appViewStubMocks.jsx';
+import './appHealthStubMock.js';
 import { openMapWhenOffered } from './shellMapDoor.js';
 import React from 'react';
 import {
@@ -9,6 +12,10 @@ import {
 import App from '../App.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { ukDateStrOffset } from '../utils/mapDates.js';
+import {
+  DERWENTWATER, emptyBriefingContext, noHomeSettings, seedAuth, solarRows, stubAppData,
+} from './appFixtures.js';
+import { fetchForecastsForDate } from '../api/forecastApi.js';
 
 /**
  * The older-day fetch at the app root (outcome-rating-plan.md §2 #2, §3 O3b): `App` owns
@@ -22,53 +29,6 @@ import { ukDateStrOffset } from '../utils/mapDates.js';
  * payload KEEPS the loaded day; and a flagged pick of the loaded date is then accepted where it was
  * refused before.
  */
-
-vi.mock('../api/forecastApi.js', () => ({
-  fetchForecasts: vi.fn(),
-  fetchForecastsForDate: vi.fn(),
-  fetchLocations: vi.fn(),
-  clearForecastDetailCache: vi.fn(),
-}));
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({
-  getSettings: vi.fn(),
-  getReach: vi.fn(),
-  lookupPostcode: vi.fn(),
-  saveHome: vi.fn(),
-  refreshDriveTimes: vi.fn(),
-  markComingUpSeen: vi.fn(),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraStatus: vi.fn(),
-  getAuroraAlert: vi.fn().mockResolvedValue(null),
-}));
-vi.mock('../api/nlcApi.js', () => ({ getNlcSighting: vi.fn() }));
-vi.mock('../api/astroApi.js', () => ({ getAstroConditions: vi.fn() }));
-vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(), ALMANAC_DAYS: 90 }));
-vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
-vi.mock('../api/authApi.js', () => ({
-  login: vi.fn(),
-  logout: vi.fn(),
-  changePassword: vi.fn(),
-  refreshAccessToken: vi.fn(),
-  register: vi.fn(),
-  resendVerification: vi.fn(),
-  verifyEmail: vi.fn(),
-  setPasswordForNewUser: vi.fn(),
-  submitWaitlist: vi.fn(),
-}));
-vi.mock('../components/MapView.jsx', () => ({
-  default: () => <div data-testid="overlay-map-stub" />,
-}));
-vi.mock('../hooks/useHealthStatus.js', () => ({
-  useHealthStatus: () => ({ status: 'UP', degraded: false, services: [], checkedAt: null }),
-}));
-vi.mock('../components/ManageView.jsx', () => ({
-  default: () => <div data-testid="manage-stub" />,
-}));
 
 /** The dates the stub pane's buttons send; filled in once the clock-relative dates exist. */
 const mockDates = { older: '' };
@@ -93,61 +53,16 @@ vi.mock('../components/WindowFirstMapPane.jsx', () => ({
   ),
 }));
 
-import {
-  fetchForecasts, fetchForecastsForDate, fetchLocations,
-} from '../api/forecastApi.js';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getSettings, getReach } from '../api/settingsApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { getAuroraStatus } from '../api/auroraApi.js';
-import { getNlcSighting } from '../api/nlcApi.js';
-import { getAstroConditions } from '../api/astroApi.js';
-import { getAlmanac } from '../api/almanacApi.js';
-import { getTodaysLight } from '../api/lightApi.js';
-
 const YESTERDAY = ukDateStrOffset(-1);
 const TOMORROW = ukDateStrOffset(1);
 const OLDER = ukDateStrOffset(-3);
 mockDates.older = OLDER;
-
-const LOCATION_META = [{
-  id: 1, name: 'Derwentwater', lat: 54.58, lon: -3.14, enabled: true,
-  locationType: ['LANDSCAPE'], tideType: [], solarEventType: ['SUNRISE', 'SUNSET'],
-  bortleClass: 3, region: { name: 'Lake District' },
-}];
-const row = (targetDate, targetType) => ({
-  locationName: 'Derwentwater', locationLat: '54.58', locationLon: '-3.14',
-  targetDate, targetType, forecastRunAt: '2026-01-01T06:00:00', rating: 3,
-});
 /** The list: yesterday and tomorrow only, so OLDER is not in the forecast domain until it is fetched. */
-const FORECASTS = [YESTERDAY, TOMORROW].flatMap((d) => [row(d, 'SUNRISE'), row(d, 'SUNSET')]);
-const SETTINGS = {
-  role: 'ADMIN', homePostcode: null, homePlaceName: null, homeLatitude: null,
-  homeLongitude: null, driveTimesCalculatedAt: null,
-  comingUpLastSeenDate: null,
-};
-const LENS = {
-  tier: { id: '45', limitMinutes: 45, label: '45 min' }, tierId: '45',
-  defaultTier: { id: '45', limitMinutes: 45, label: '45 min' }, defaultTierId: '45',
-  weekend: false, overridden: false, locked: false, selectTier: vi.fn(), resetToDefault: vi.fn(),
-};
-const ctx = () => ({
-  briefing: { generatedAt: '2026-08-14T12:00:00', days: [] },
-  loading: false, windowCards: [], paneItems: [], upcomingEvents: [], travelDayDates: new Set(),
-  reachById: new Map(), effectiveReachById: new Map(), isPro: true, isLiteUser: false,
-  evaluationScores: new Map(), scoresLoaded: true, scoreRows: [], scoreIndex: new Map(),
-  heatStripCards: [], heatSpots: [], heatPointSets: new Map(), regionSeries: new Map(),
-  todayStr: '2026-08-14', tomorrowStr: '2026-08-15', reachLens: LENS,
-  ratingLens: { floor: { id: 'any', min: null, label: 'Any rating' }, floorId: 'any', minRating: null, selectFloor: vi.fn() },
-  homePlace: null, origin: null, setOrigin: vi.fn(), regions: [],
-  comingUpLastSeenDate: '2026-08-14', setComingUpLastSeenAt: vi.fn(),
-});
+const FORECASTS = solarRows(DERWENTWATER, [YESTERDAY, TOMORROW]);
 
 async function openMapTab() {
-  localStorage.setItem('goldenhour_token', 'test-token');
-  localStorage.setItem('goldenhour_role', 'ADMIN');
-  vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx());
+  seedAuth('ADMIN');
+  vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(emptyBriefingContext());
   render(<App />);
   await openMapWhenOffered();
   return screen.findByTestId('map-pane-stub');
@@ -160,19 +75,10 @@ const press = async (name) => {
 describe('App — the Map pane\'s older-day fetch', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    fetchForecasts.mockResolvedValue(FORECASTS);
-    fetchForecastsForDate.mockResolvedValue([row(OLDER, 'SUNRISE'), row(OLDER, 'SUNSET')]);
-    fetchLocations.mockResolvedValue(LOCATION_META);
-    getDailyBriefing.mockResolvedValue(null);
-    getAllEvaluationScores.mockResolvedValue([]);
-    getSettings.mockResolvedValue(SETTINGS);
-    getReach.mockResolvedValue({ reach: [] });
-    fetchTravelDayRanges.mockResolvedValue([]);
-    getAuroraStatus.mockResolvedValue(null);
-    getNlcSighting.mockResolvedValue(null);
-    getAstroConditions.mockResolvedValue(null);
-    getAlmanac.mockResolvedValue({ entries: [], bands: null });
-    getTodaysLight.mockResolvedValue(null);
+    stubAppData({
+      forecasts: FORECASTS, locations: DERWENTWATER, settings: noHomeSettings('ADMIN'), reach: { reach: [] },
+    });
+    fetchForecastsForDate.mockResolvedValue(solarRows(DERWENTWATER, [OLDER]));
   });
 
   afterEach(() => {

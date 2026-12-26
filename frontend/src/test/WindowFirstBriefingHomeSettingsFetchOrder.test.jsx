@@ -51,28 +51,20 @@
  * prints exactly the value this fetch writes, so which answer is on screen is legible without
  * rendering a tab. The API modules are mocked at the boundary the frontend test standards prescribe.
  */
+import { deferred } from './homeLookupFixtures.js';
+import { auth } from './briefingProviderMocks.js';
+import {
+  resetProviderApi, land,
+} from './briefingProviderFixtures.jsx';
+import { getDailyBriefing } from '../api/briefingApi.js';
+import { getReach, getSettings } from '../api/settingsApi.js';
 import React from 'react';
 import {
-  describe, it, expect, vi, beforeEach,
+  describe, it, expect, beforeEach,
 } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn(), getSettings: vi.fn() }));
-vi.mock('../api/regionApi.js', () => ({
-  fetchRegions: vi.fn(),
-  fetchRegionDriveTimes: vi.fn(),
-}));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { getReach, getSettings } from '../api/settingsApi.js';
-import { fetchRegions, fetchRegionDriveTimes } from '../api/regionApi.js';
 
 /** The one location every reach answer below measures (Bamburgh). */
 const LOCATION_ID = 7;
@@ -96,26 +88,6 @@ const REACH_FROM_MORPETH = reachAnswer(41, 19);
 /** Just after a move: the backend clears stored drive times, so only the distance is known. */
 const REACH_KESWICK_BEFORE_RECALCULATION = reachAnswer(null, 104);
 const REACH_FROM_KESWICK = reachAnswer(138, 104);
-
-/** A request the test settles by hand, so the test — not the scheduler — decides which lands first. */
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
-}
-
-/**
- * Settles a hand-held request inside an AWAITED `act`, which is what makes a negative safe to
- * assert: the provider's `.then` — or its `.catch`, a link further down the chain — has run and its
- * update has committed before the test resumes, so an answer that is not on screen afterwards was
- * dropped, not merely still on its way. Every positive control below settles through this same
- * helper, so a helper that stopped flushing would fail at the control rather than let a negative
- * pass (frontend test standards, "A late response is only 'dropped' once it has landed").
- */
-async function land(settle) {
-  await act(async () => { settle(); });
-}
 
 /** A probe rather than a real consumer — see the file comment for why. It prints the reach map. */
 function Probe() {
@@ -161,12 +133,11 @@ beforeEach(() => {
   // every answer it expects and asserts how many requests went out, so an unexpected one fails the
   // test rather than landing silently.
   getDailyBriefing.mockReset().mockResolvedValue(null);
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
+  resetProviderApi();
+  // No default answer: each test queues the ones it expects.
   getReach.mockReset();
   getSettings.mockReset();
-  fetchRegions.mockReset().mockResolvedValue([]);
-  fetchRegionDriveTimes.mockReset().mockResolvedValue({});
+  auth.role = 'PRO_USER';
 });
 
 describe('WindowFirstBriefingProvider — reach answers the newest request, not the last to land', () => {
