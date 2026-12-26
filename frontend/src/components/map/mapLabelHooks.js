@@ -99,7 +99,7 @@ function useLabelPaint(args) {
   return useCallback(() => {
     if (typeof map?.getSize !== 'function') return;
     const container = map.getContainer?.();
-    // Same guard `MapHeatLayer.measure` uses: a hidden shell panel still reports a cached Leaflet size, so this
+    // Same guard `MapHeatLayer`'s `measureMap` uses: a hidden shell panel still reports a cached Leaflet size, so this
     // is the only reliable "am I actually on screen" check.
     if (container && !container.offsetWidth) return;
     const size = map.getSize();
@@ -137,7 +137,8 @@ function useLabelPaint(args) {
 }
 
 /**
- * The rAF-guarded throttle/settle pair, mirroring `MapHeatLayer.jsx`'s own — "never their own listener storm"
+ * The rAF-guarded throttle/settle pair, mirroring the heat field's own (`useHeatCanvas.js`, with its settle rule in
+ * `useHeatGesture.js`) — "never their own listener storm"
  * (map-tab-v2-plan.md §3 P8) — and the repaint that follows every input the map's own events cannot see.
  *
  * @param {object} args the map, the pane, the paint callback, the painted-zoom ref and the repaint keys

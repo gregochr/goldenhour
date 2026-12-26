@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { computeAutoSelection, colourForecastDates } from '../utils/conversions.js';
-import { ukDateStr, ukDateStrOffset, resolveAuroraNight, resolveMapDate } from '../utils/mapDates.js';
+import { ukDateStr, ukDateStrOffset, nextUkMidnightMs, resolveAuroraNight, resolveMapDate } from '../utils/mapDates.js';
 import { auroraTabOffered } from '../utils/auroraTab.js';
 import { appNow } from '../utils/rewind.js';
 import { lastPlanDateStr } from '../utils/comingUpHandoff.js';
 import { preloadMapChunk } from '../utils/mapChunk.js';
 import { useAuroraStatus } from './useAuroraStatus.js';
+import { useClockBoundary } from './useClockBoundary.js';
 
 /**
  * The Map's date domain (shell-app-split-plan.md, step A7): the selection and its two provenance flags, the visible
@@ -15,7 +16,8 @@ import { useAuroraStatus } from './useAuroraStatus.js';
  * below that slot.
  *
  * <p>{@code selectDate} is memoised on no dependencies and is the selection's only writer; the memos keep their
- * exact bodies and dependencies; {@code todayStr}, {@code tomorrowStr}, {@code auroraNightStr}, {@code auroraTabOn},
+ * exact bodies and dependencies; {@code todayStr} and {@code tomorrowStr} (from one clock read), {@code auroraNightStr},
+ * {@code auroraTabOn},
  * {@code mapOffered} and {@code effectiveDate} are plain expressions, recomputed every render as before.
  *
  * @param {object} options
@@ -83,6 +85,15 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
     [sortedLocations],
   );
 
+  // Today and tomorrow on the UK calendar, which is the one every forecast date on the wire is keyed to. These were
+  // UTC (a day behind for an hour after UK midnight under BST), then the browser's own zone (a day out all day for a
+  // reader outside the UK). `ukDateStr` records both measurements.
+  //
+  // One read of the app clock for every date this hook derives, so a render straddling midnight cannot hold D and D+2.
+  const now = appNow();
+  const todayStr = ukDateStr(now);
+  const tomorrowStr = ukDateStrOffset(1, now);
+
   // All dates with a sunrise or sunset forecast for any visible (enabled) location, sorted — the
   // map's forecast-date domain. ⚠️ Not simply every `forecastsByDate` key: a wildlife hide's hourly
   // comfort rows reach a day further than the colour pipeline evaluates, and a date holding only
@@ -94,12 +105,14 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
   // Past dates are kept, exactly as before: past windows and the older-day loader live below today. The
   // date is read from the app clock (Rewind-safe) and is a dependency, so a tab left open across UK
   // midnight widens by itself. Night rows are not built from this list and are untouched.
-  const lastPlanDate = lastPlanDateStr(ukDateStr());
   //
   // ⚠️ The cut never drops a date the briefing SERVES a window for (`servedDates`, lifted by
   // `AppScreen`'s `ServedDatesReporter`): the server's rendered set is the authority, and a device whose UK date is
   // behind the server's would otherwise list the server's T+3 as a Map row `resolveMapDate` refuses.
   const [servedDates, setServedDates] = useState([]);
+  // The template literal tells the React Compiler this is a string nothing later can change; without it the memo
+  // below is rejected, because `todayStr` is also handed on further down.
+  const lastPlanDate = `${lastPlanDateStr(todayStr)}`;
   const allDates = useMemo(() => {
     const served = new Set(servedDates);
     return colourForecastDates(visibleLocations).filter((d) => d <= lastPlanDate || served.has(d));
@@ -121,14 +134,6 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
     [visibleLocations],
   );
 
-  // Default to today (or the nearest future date) when data loads.
-  //
-  // The UK calendar, which is the one every forecast date on the wire is keyed to. These were UTC
-  // (a day behind for an hour after UK midnight under BST), then the browser's own zone (a day out
-  // all day for a reader outside the UK). `ukDateStr` records both measurements.
-  const todayStr = ukDateStr();
-  const tomorrowStr = ukDateStrOffset(1);
-
   // The night aurora results are stored under, which in the small hours is YESTERDAY's date — a
   // night runs dusk-to-dawn, so it is not a calendar question and the backend answers it. Only the
   // aurora paths in `App` use it; the colour map keeps its calendar default, because at 02:00 a
@@ -145,6 +150,18 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
   // The map chunk, fetched once the browser is idle after first paint, for a reader with something to map
   // (one-screen-plan.md D10). The pane itself mounts on the first open of the view; this makes that open instant.
   const mapOffered = hasForecastData || auroraTabOn;
+  // The one "the UK day has changed" redraw: `App` calls this hook, so the whole tree names its days again at UK
+  // midnight (or on waking past it) without waiting for a poll to bring something new. Inert under Rewind. Down here
+  // because a hook between the memos above and their inputs stops the compiler keeping them.
+  useClockBoundary(nextUkMidnightMs(now.getTime()));
+  // A draw begun just before midnight whose effects run after it leaves the hook above nothing to wait for, so that
+  // one draw is asked for again here. It runs only when the drawn day changes, and Rewind's frozen clock never differs.
+  const [, setLateDraws] = useState(0);
+  useEffect(() => {
+    if (ukDateStr() === todayStr) return undefined;
+    const timer = setTimeout(() => setLateDraws((n) => n + 1), 0);
+    return () => clearTimeout(timer);
+  }, [todayStr]);
   useEffect(() => (streamsReady && mapOffered ? preloadMapChunk() : undefined), [streamsReady, mapOffered]);
 
   // ⚠️ Never a PAST date on ANY branch — `resolveMapDate` owns the whole precedence and records
