@@ -35,6 +35,7 @@ final class LocationRequests {
         private String driveName;
         private Double driveLat;
         private Double driveLon;
+        private Integer elevation;
 
         private Add(String name, double lat, double lon) {
             this.name = name;
@@ -74,8 +75,13 @@ final class LocationRequests {
             return this;
         }
 
+        Add elevation(Integer value) {
+            elevation = value;
+            return this;
+        }
+
         AddLocationRequest build() {
-            return new AddLocationRequest(name, lat, lon, solar, types, tides, regionId, null, null, null, null,
+            return new AddLocationRequest(name, lat, lon, solar, types, tides, regionId, null, null, elevation, null,
                     null, null, null, null, subRegionId, driveName, driveLat, driveLon);
         }
     }
