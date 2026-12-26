@@ -422,6 +422,16 @@ describe('UK midnight with the page open', () => {
     expect(asked()).toEqual(['2026-11-01']);
   });
 
+  it('asks for nothing at midnight for a reader on another day whose answer never came', async () => {
+    vi.setSystemTime(new Date('2026-11-03T23:59:40Z'));
+    const { result } = await mountHook();
+    fetchSchedulerDay.mockReturnValue(deferred().promise);
+    act(() => { result.current.goPrev(); });
+    await settle();
+    await elapse(60_000);
+    expect(asked()).toEqual([null, '2026-11-02']);
+  });
+
   it('clears a stale error at midnight', async () => {
     vi.setSystemTime(new Date('2026-11-03T23:59:40Z'));
     window.history.replaceState(null, '', `${BARE}&date=2026-11-01`);

@@ -152,6 +152,22 @@ describe('which of the failures speaks', () => {
     expect(toast()).toBeNull();
   });
 
+  it('a row pressed after a failed load adds no history entry', async () => {
+    fetchSchedulerJobs.mockRejectedValue(new Error('down'));
+    await mount(BARE_DAY);
+    const entries = window.history.length;
+    await press(`scheduler-row-${NIGHTLY}`);
+    expect(window.history.length).toBe(entries);
+  });
+
+  it('keeps a key the address is moved to after a failed load on All jobs', async () => {
+    fetchSchedulerJobs.mockRejectedValue(new Error('down'));
+    await mount(BARE_ALL);
+    goToHash('#manage/scheduler/nothing?view=all');
+    await settle();
+    expect(window.location.hash).toBe('#manage/scheduler/nothing?view=all');
+  });
+
   it('a later read that fails keeps the rows, shows the banner and lets a row open', async () => {
     await mount(BARE_DAY);
     fetchSchedulerJobs.mockRejectedValue(new Error('down'));
@@ -216,6 +232,13 @@ describe('the filters', () => {
     expect(rows()).toEqual(['tide_refresh']);
     await press('scheduler-search-clear');
     expect(rows()).toHaveLength(3);
+  });
+
+  it.each(['paused', 'claude', 'failed', 'fixed-delay'])('the %s chip closes the open job it hides', async (chip) => {
+    await mount(BARE_ALL);
+    await press(chip === 'failed' ? 'scheduler-row-tide_refresh' : `scheduler-row-${NIGHTLY}`);
+    await press(`scheduler-chip-${chip}`);
+    expect(panel()).toBeNull();
   });
 
   it('keeps the filters over a tab change', async () => {
@@ -345,10 +368,11 @@ describe('answers out of order, and late ones', () => {
   });
 
   it('keeps the last summary when a later one fails', async () => {
+    fetchSchedulerSummary.mockResolvedValue(summaryFor(JOBS, { total: 9 }));
     await mount(BARE_ALL);
     fetchSchedulerSummary.mockRejectedValue(new Error('down'));
     await elapse(30_000);
-    expect(meta()).toContain('3 jobs');
+    expect(meta()).toContain('9 jobs');
   });
 
   it('counts the header from the list when the summary is empty', async () => {
