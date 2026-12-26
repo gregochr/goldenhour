@@ -17,6 +17,7 @@ function stub(name) {
 
 vi.mock('../components/map/AskCameraController.jsx', () => ({ default: (p) => stub('ask-camera')(p) }));
 vi.mock('../components/map/AttributionToggle.jsx', () => ({ default: (p) => stub('attribution')(p) }));
+vi.mock('../components/map/controllers/MapName.jsx', () => ({ default: (p) => stub('map-name')(p) }));
 vi.mock('../components/map/controllers/ZoomTracker.jsx', () => ({ default: (p) => stub('zoom-tracker')(p) }));
 vi.mock('../components/map/controllers/ZoomControlPositioner.jsx', () => ({
   default: (p) => stub('zoom-positioner')(p),
@@ -76,7 +77,7 @@ describe('ChromeControllers', () => {
     const { container } = render(<ChromeControllers chrome={chrome} isMobile />);
 
     expect(testIds(container)).toEqual([
-      'zoom-tracker', 'centre-home', 'zoom-positioner', 'attribution', 'bounds-tracker',
+      'map-name', 'zoom-tracker', 'centre-home', 'zoom-positioner', 'attribution', 'bounds-tracker',
     ]);
   });
 
