@@ -152,6 +152,19 @@ describe('the tooltip on a phone', () => {
     expect(box.style.getPropertyValue('--tip-x')).toBe(left);
   });
 
+  it.each([
+    ['narrowed, goes above by the height it drew at', 280, '0px'],
+    ['at its usual width, keeps below by the estimate', 600, '34px'],
+  ])('%s', (_, edge, top) => {
+    const tall = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(130);
+    try {
+      render(<DayTooltip tip={tip(100)} width={700} height={150} compact edge={edge} />);
+      expect(screen.getByRole('tooltip').style.getPropertyValue('--tip-y')).toBe(top);
+    } finally {
+      tall.mockRestore();
+    }
+  });
+
   it('is told where the scroller cuts the picture off', async () => {
     useIsMobile.mockReturnValue(true);
     const widthOf = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);

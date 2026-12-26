@@ -101,6 +101,12 @@ function tipSpan(x, width, compact, edge) {
   return { maxWidth, left: room == null ? left : Math.min(left, edge - TIP_EDGE - maxWidth) };
 }
 
+/** The box's top: below its anchor, or above it where it would run off the bottom of the plot. */
+function topFor(y, boxHeight, height) {
+  const below = y + TIP_GAP;
+  return below + boxHeight <= height ? below : Math.max(0, y - TIP_GAP - boxHeight);
+}
+
 /**
  * The tooltip, an HTML layer over the plot (never inside the {@code aria-hidden} SVG): name, status, time and duration,
  * the one-line note, the watchdog window and its event, and the plain alias. {@code role="tooltip"}; a focused row
@@ -121,15 +127,16 @@ export default function DayTooltip({ tip, width, height, compact = false, edge =
   const lines = linesOf(content);
   const estimate = TIP_BASE_HEIGHT + TIP_LINE_HEIGHT * (lines.length + (content.watchdogEvent ? 1 : 0));
   const { maxWidth, left } = tipSpan(tip.x, width, compact, edge);
-  const below = tip.y + TIP_GAP;
-  const top = below + estimate <= height ? below : Math.max(0, tip.y - TIP_GAP - estimate);
+  // A narrowed box wraps taller than the estimate from its lines, so it is placed by the height it drew at.
+  const narrowed = compact && maxWidth < TIP_MAX_WIDTH_PHONE;
 
   // The position rides two CSS variables (the classes read them), so the markup carries no inline style prop.
   useLayoutEffect(() => {
     ref.current?.style.setProperty('--tip-x', `${left}px`);
-    ref.current?.style.setProperty('--tip-y', `${top}px`);
     if (compact) ref.current?.style.setProperty('--tip-w', `${maxWidth}px`);
-  }, [left, top, compact, maxWidth]);
+    const tall = (narrowed && ref.current?.offsetHeight) || estimate;
+    ref.current?.style.setProperty('--tip-y', `${topFor(tip.y, tall, height)}px`);
+  });
 
   const meta = [content.time, content.duration].filter(Boolean).join(' · ');
   return (
