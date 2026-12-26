@@ -1,18 +1,15 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { rampFor } from '../../utils/scoreRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
-import GuideLink, { GuideWhy } from '../guide/GuideLink.jsx';
-import InfoTip from '../InfoTip.jsx';
 import BottomSheet from '../BottomSheet.jsx';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useFitToFrame } from '../../hooks/useFitToFrame.js';
-import Caret from '../shared/Caret.jsx';
-
-/** What can take focus in the panel; a disabled control cannot. */
-const FIRST_CONTROL = 'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])';
+import { useClearFocus } from '../../hooks/useClearFocus.js';
+import FiltersChip from './FiltersChip.jsx';
+import FiltersRows from './FiltersRows.jsx';
 
 /**
  * The Map tab's filters popover — map-tab-v2-plan.md §3 P7,
@@ -34,15 +31,15 @@ const FIRST_CONTROL = 'button:not(:disabled), input:not(:disabled), [tabindex]:n
  * with each other by construction.
  *
  * <p>Purely presentational and fully controlled: every value and every setter is a prop, and this
- * component holds no filter state of its own. It owns exactly two things — its own open/close
- * plumbing (click-outside, `Escape`) and the row markup.
+ * component holds no filter state of its own. It owns its own open/close plumbing (click-outside,
+ * `Escape`) and the wrapper; the rows are {@code FiltersRows}.
  *
  * <h2>Phone: the same rows, in a {@code BottomSheet} (map-tab-v2-plan.md §3 P12)</h2>
  *
  * <p>README "Responsive" table: the 318px popover becomes a bottom sheet under the app's own
  * {@code useIsMobile} breakpoint (≤639px — reconciled from the design bundle's 390px iPhone
  * viewport, per the plan's own note that {@code useIsMobile} is the breakpoint to carry, not the
- * bundle's literal figure). The row markup below is shared byte-for-byte between the two shapes —
+ * bundle's literal figure). {@code FiltersRows} is shared byte-for-byte between the two shapes —
  * only the OUTER wrapper changes — so a filter row can never drift between viewports. `modal={false}`
  * on the sheet: this is `FiltersPopover`'s own disclosure widget, exactly like the desktop popover
  * beside it (no `aria-modal` there either, and `useDialogFocus` never traps focus either way), not
@@ -52,17 +49,9 @@ const FIRST_CONTROL = 'button:not(:disabled), input:not(:disabled), [tabindex]:n
  * live on a phone would close the sheet on the FIRST tap inside it.
  */
 export default function FiltersPopover({
-  open, onOpenChange,
-  minStars, onSelectMinStars,
-  activeTypeFilters, onToggleType, subjectChips, seasonalFeatures, role,
-  driveTimeFilter, onSelectDriveTime, driveLocked = false, driveUnmeasured = false,
-  darkSkyFilter, onToggleDarkSky, darkSkyThreshold,
-  hasHome, heatArea, onSelectScope, areaLabel,
-  isAuroraMode, isAstroMode,
-  showAdminRow, showStandDown, onToggleStandDown, hasStandDown,
-  showUnrated, onToggleUnrated, hasUnrated,
-  activeCount, filteredCount, scopeCount, onClearAll,
-  chipHidden = false, restoreFallback = null, picksScope = null, doorLens = null,
+  open, onOpenChange, activeCount, onClearAll,
+  chipHidden = false, restoreFallback = null, doorLens = null,
+  ...rows
 }) {
   // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
   const ramp = rampFor(useTheme());
@@ -71,30 +60,10 @@ export default function FiltersPopover({
   const chipRef = useRef(null);
   const isMobile = useIsMobile();
 
-  // Both Clears unmount the control that was pressed: hand focus to the panel's first control, or to the chip when
-  // the panel is gone, never to <body> and never away from the open panel.
-  const focusFirstControl = useCallback(() => {
-    const first = panelRef.current?.querySelector(FIRST_CONTROL);
-    (first ?? chipRef.current)?.focus({ preventScroll: true });
-  }, []);
-
-  const doorClearedRef = useRef(false);
-  const hasDoorLens = Boolean(doorLens);
-  useEffect(() => {
-    if (hasDoorLens || !doorClearedRef.current) return;
-    doorClearedRef.current = false;
-    focusFirstControl();
-  }, [hasDoorLens, focusFirstControl]);
-
-  // "Clear all" goes once nothing is active. Only a focus actually lost is moved: were the button to stay (something
-  // still active), a later toggle turning it off must keep the focus the reader has by then.
-  const allClearedRef = useRef(false);
   const showClear = activeCount > 0;
-  useEffect(() => {
-    if (showClear || !allClearedRef.current) return;
-    allClearedRef.current = false;
-    if (document.activeElement === document.body) focusFirstControl();
-  }, [showClear, focusFirstControl]);
+  const { clearDoorLens, clearAll } = useClearFocus({
+    panelRef, chipRef, doorLens, showClear, onClearAll,
+  });
 
   // The desktop/tablet panel must fit the map frame it opens in (owner report, 2026-10-08) — see
   // `useFitToFrame`. The phone's `BottomSheet` scrolls its own body, so the hook stands down there.
@@ -136,266 +105,17 @@ export default function FiltersPopover({
     }
   }
 
-  // The rows themselves — identical on every viewport (class doc's phone section). Only the
-  // wrapper around this fragment differs: a positioned popover `<div>` on desktop/tablet, a
-  // `BottomSheet` on the phone.
+  // The rows themselves — identical on every viewport (class doc's phone section). Only the wrapper around them
+  // differs: a positioned popover `<div>` on desktop/tablet, a `BottomSheet` on the phone.
   const panelBody = (
-    <>
-      {/* What the Plan door narrowed the map by (Fell F5f: the old lens note's words, now listed here, with its one
-          control that lifts exactly what the door applied). Door-sourced only. */}
-      {doorLens && (
-        <div className="wf-filters-row wf-filters-door" data-testid="wf-filters-door-lens">
-          <span className="wf-filters-key">From the Plan</span>
-          <span data-testid="wf-filters-door-lens-text" className="tabular-nums">{doorLens.text}</span>
-          <button
-            type="button"
-            data-testid="wf-filters-door-lens-clear"
-            className="wf-filters-clear"
-            onClick={() => { doorClearedRef.current = true; doorLens.onClear(); }}
-          >
-            Clear
-          </button>
-        </div>
-      )}
-      {/* ── Minimum rating — a true "this and above" threshold, not the mock's Any/2+/3+/4+/5
-          segment (plan §3 P7: "keep the persisted mapFilterMinStars default"). ── */}
-      <div className="wf-filters-row">
-        <span className="wf-filters-key">Minimum rating</span>
-        <div className="wf-seg" role="group" aria-label="Minimum rating">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <button
-              key={`star-${star}`}
-              type="button"
-              data-testid={`star-filter-${star}`}
-              aria-pressed={star >= minStars}
-              title={`Show ${star}★ and above`}
-              className={`wf-seg-btn${star >= minStars ? ' on' : ''}`}
-              onClick={() => onSelectMinStars(star)}
-            >
-              <span aria-hidden="true" className="wf-filters-dot" style={{ width: 8, height: 8, backgroundColor: ramp.hex(star) }} />
-              {star}&#9733;{star < 5 ? '+' : ''}
-            </button>
-          ))}
-        </div>
-        {showAdminRow && (
-          <div className="wf-filters-admin-row">
-            <span className="wf-filters-admin-tag">Admin</span>
-            <button
-              type="button"
-              onClick={onToggleStandDown}
-              disabled={!hasStandDown}
-              data-testid="star-filter-standdown"
-              title={!hasStandDown
-                ? 'No stand-down locations in view'
-                : showStandDown ? 'Hide stand-down locations' : 'Show stand-down locations'}
-              className={`wf-filters-chip-btn${showStandDown ? ' on' : ''}${!hasStandDown ? ' disabled' : ''}`}
-            >
-              {/* The same hatch swatch the Legend panel keys stand-down with: the map paints stand-down as
-                  that hatch, and no longer as a per-location colour. */}
-              <span aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-standdown" />
-              &mdash; stand-down
-            </button>
-            <button
-              type="button"
-              onClick={onToggleUnrated}
-              disabled={!hasUnrated}
-              data-testid="star-filter-unrated"
-              title={!hasUnrated ? 'No unknown-state locations in view' : 'Toggle locations with no evaluation'}
-              className={`wf-filters-chip-btn${showUnrated ? ' on' : ''}${!hasUnrated ? ' disabled' : ''}`}
-            >
-              <span
-                aria-hidden="true"
-                className="wf-filters-dot"
-                style={{ width: 8, height: 8, backgroundColor: 'transparent', border: '1px dashed var(--color-ink-3)' }}
-              />
-              ? unknown
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* ── Subject — hidden in Aurora/Astro modes, matching the old drawer's own gate. ── */}
-      {!isAuroraMode && !isAstroMode && (
-        <div className="wf-filters-row">
-          <span className="wf-filters-key">Subject</span>
-          <div className="wf-filters-chips">
-            {subjectChips.map(([type, { label, emoji }]) => (
-              <button
-                key={type}
-                type="button"
-                data-testid={`location-type-filter-${type}`}
-                onClick={() => onToggleType(type)}
-                className={`wf-filters-chip-btn${activeTypeFilters.has(type) ? ' on' : ''}`}
-              >
-                <span aria-hidden="true">{emoji}</span> {label}
-              </button>
-            ))}
-            {seasonalFeatures.includes('BLUEBELL') && (
-              <button
-                key="BLUEBELL"
-                type="button"
-                data-testid="location-type-filter-BLUEBELL"
-                onClick={() => (role !== 'LITE_USER' ? onToggleType('BLUEBELL') : undefined)}
-                disabled={role === 'LITE_USER'}
-                className={`wf-filters-chip-btn${activeTypeFilters.has('BLUEBELL') ? ' on' : ''}${role === 'LITE_USER' ? ' disabled' : ''}`}
-                title={role === 'LITE_USER' ? 'Bluebell filter is part of Pro' : undefined}
-              >
-                🌸 Bluebell
-              </button>
-            )}
-            {seasonalFeatures.includes('BLUEBELL') && role === 'LITE_USER' && (
-              <GuideWhy section="mapFilters" testId="guide-why-bluebell" />
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ── Drive time — the mock's three named tiers, segmented (plan §3 P7). ── */}
-      <div className="wf-filters-row">
-        <span className="wf-filters-key">Drive time</span>
-        {(() => {
-          const seg = (
-            <div
-              className={`wf-seg${driveLocked ? ' wf-lens-locked' : ''}`}
-              role="group"
-              aria-label="Maximum drive time"
-              data-testid="drive-time-filter-group"
-            >
-              {DRIVE_TIME_TIERS.map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  // A real `disabled` as well as the wrapper's `pointer-events: none`: that does not stop a keyboard.
-                  disabled={driveLocked || driveUnmeasured}
-                  data-testid={`drive-time-filter-${value}`}
-                  aria-pressed={driveTimeFilter === value}
-                  className={`wf-seg-btn${driveTimeFilter === value ? ' on' : ''}`}
-                  onClick={() => onSelectDriveTime(value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          );
-          // Wrapped only when locked (the tide segment's wrapper), so the Pro DOM is unchanged.
-          return driveLocked ? (
-            <div className="wf-filters-drive-lock">
-              <div className="wf-lens-controls">
-                {seg}
-                <span data-testid="drive-time-filter-upsell" className="wf-lens-pro">Pro</span>
-              </div>
-              {/* On its own line under the segments, so the four buttons keep their single row. */}
-              <GuideWhy section="mapFilters" testId="guide-why-drive" />
-            </div>
-          ) : (driveUnmeasured ? (
-            // The reader has no measured drive time, so no tier can act (reach-scoped-card-plan R3): the buttons are
-            // disabled and say why, rather than showing a tier pressed that filters nothing.
-            <div className="wf-filters-drive-lock">
-              {seg}
-              <span className="wf-filters-hint" data-testid="drive-time-filter-unmeasured">
-                No drive times yet: set your home in Settings
-              </span>
-            </div>
-          ) : seg);
-        })()}
-      </div>
-
-      {/* ── Sky — dark-sky-only toggle, hidden in Aurora/Astro (the old drawer's own gate:
-          those modes already narrow to a dark-sky-relevant roster by construction). ── */}
-      {!isAuroraMode && !isAstroMode && (
-        <div className="wf-filters-row">
-          <span className="wf-filters-key">Sky</span>
-          <div className="wf-filters-chips">
-            <button
-              type="button"
-              onClick={onToggleDarkSky}
-              data-testid="dark-sky-filter-toggle"
-              title={`Show only locations with a light pollution rating of ${darkSkyThreshold} or lower — suitable for aurora, astrophotography, and stargazing.`}
-              className={`wf-filters-chip-btn wf-filters-chip-btn--dark${darkSkyFilter ? ' on' : ''}`}
-            >
-              🔭 Dark sky only
-            </button>
-            <InfoTip text={`Shows locations with a light pollution rating of ${darkSkyThreshold} or lower — suitable for aurora, astrophotography, and stargazing.${role === 'ADMIN' ? '\n\nRun 🌌 Refresh Light Pollution in Location Management to populate ratings.' : ''}`} />
-          </div>
-        </div>
-      )}
-
-      {/* ── Scope — absent entirely without a home (heat.hasHome), matching the old toolbar's
-          own rule (field-geography-glyphs-plan.md's coherence rule, NOT map-tab-v2-plan.md's
-          D-6, which is the unrelated maxZoom-16 decision): with no postcode "My area" and
-          "Everywhere" frame the same box over the same spots, and a control whose every
-          press does nothing is banned outright. ── */}
-      {/* Sub-regions S5a-2: for a body the server shaped by the reader's picks, with allowed places to frame, a
-          second scope row. A reader with a home (or an away origin) keeps the My area / Everywhere row below as
-          it always was. CAMERA ONLY: this one fits the allowed places or the roster, touches neither `heatArea`
-          nor any count, and is pressed only after the reader presses it (`view` null: neither). */}
-      {picksScope && (
-        <div className="wf-filters-row" data-testid="wf-filters-picks-scope">
-          <span className="wf-filters-key">Scope</span>
-          <div className="wf-seg" role="group" aria-label="Map area">
-            <button
-              type="button"
-              data-testid="wf-filters-scope-picks"
-              aria-pressed={picksScope.view === 'picks'}
-              className={`wf-seg-btn${picksScope.view === 'picks' ? ' on' : ''}`}
-              onClick={() => picksScope.onSelect('picks')}
-            >
-              Your sub-regions
-            </button>
-            <button
-              type="button"
-              data-testid="wf-filters-scope-everywhere"
-              aria-pressed={picksScope.view === 'all'}
-              className={`wf-seg-btn${picksScope.view === 'all' ? ' on' : ''}`}
-              onClick={() => picksScope.onSelect('all')}
-            >
-              Everywhere
-            </button>
-          </div>
-        </div>
-      )}
-      {hasHome && (
-        <div className="wf-filters-row">
-          <span className="wf-filters-key">Scope</span>
-          <div className="wf-seg" role="group" aria-label="Map area">
-            <button
-              type="button"
-              data-testid="wf-filters-scope-home"
-              aria-pressed={heatArea}
-              className={`wf-seg-btn${heatArea ? ' on' : ''}`}
-              onClick={() => onSelectScope(true)}
-            >
-              <span aria-hidden="true">◎ </span>
-              {areaLabel || 'My area'}
-            </button>
-            <button
-              type="button"
-              data-testid="wf-filters-scope-all"
-              aria-pressed={!heatArea}
-              className={`wf-seg-btn${heatArea ? '' : ' on'}`}
-              onClick={() => onSelectScope(false)}
-            >
-              Everywhere
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="wf-filters-foot">
-        <span><b>{filteredCount}</b> of {scopeCount} shown</span>
-        {showClear && (
-          <button
-            type="button"
-            data-testid="clear-all-filters"
-            className="wf-filters-clear"
-            onClick={() => { allClearedRef.current = true; onClearAll(); }}
-          >
-            Clear all
-          </button>
-        )}
-        <GuideLink section="mapFilters" label="How the map filters work" />
-      </div>
-    </>
+    <FiltersRows
+      {...rows}
+      ramp={ramp}
+      doorLens={doorLens}
+      onClearDoorLens={clearDoorLens}
+      showClear={showClear}
+      onClearAll={clearAll}
+    />
   );
 
   return (
@@ -404,26 +124,7 @@ export default function FiltersPopover({
       {/* ⚠️ Withheld, not merely hidden, on the phone Layers section's host mount
           (map-mobile-sheet-plan.md §3 M2 task 6) — see `RegionsJump`'s identical note. */}
       {!chipHidden && (
-        <button
-          ref={chipRef}
-          type="button"
-          data-testid="wf-filters-chip"
-          className={`wf-filters-chip${activeCount > 0 ? ' active' : ''}`}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-controls="wf-filters-panel"
-          onClick={() => onOpenChange(!open)}
-        >
-          Filters
-          {activeCount > 0 && (
-            <>
-              {' '}
-              {/* The name is the content, "Filters N", which is what is drawn (WCAG 2.5.3). */}
-              <span className="wf-filters-badge" data-testid="wf-filters-badge">{activeCount}</span>
-            </>
-          )}
-          <Caret />
-        </button>
+        <FiltersChip chipRef={chipRef} open={open} onOpenChange={onOpenChange} activeCount={activeCount} />
       )}
 
       {isMobile ? (
@@ -450,19 +151,7 @@ export default function FiltersPopover({
   );
 }
 
-/**
- * The design's three named drive-time tiers (README §4) — 45 min / 1h 30 / 2h 30 — replacing the
- * old drawer's six-option `<select>`. Distinct from `RING_TIERS`' 25/50-mile pair (field-geography
- * §5.2, `field-geography-glyphs-plan.md`): rings are a distance drawn on the field, this is a
- * minutes-based pool filter, and the two answer different questions even where their numbers are
- * close.
- */
-export const DRIVE_TIME_TIERS = [
-  [0, 'Any'],
-  [45, '45 min'],
-  [90, '1h 30'],
-  [150, '2h 30'],
-];
+export { DRIVE_TIME_TIERS } from '../../utils/driveTimeTiers.js';
 
 FiltersPopover.propTypes = {
   open: PropTypes.bool.isRequired,
