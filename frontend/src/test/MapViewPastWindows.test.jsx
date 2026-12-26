@@ -29,17 +29,7 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'ADMIN' }
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 
-// What `MapView` hands `MapLabels` is the other end of the wire for a rating: its `rating` becomes
-// the chip's `N★` and `isStandDown` the stand-down vocabulary. Placing a chip needs a real Leaflet
-// pane (MapLabels.test.jsx's job), so a stub records the spots.
-const labelSpotsSeen = { last: null };
-vi.mock('../components/map/MapLabels.jsx', () => ({
-  default: ({ spots }) => {
-    labelSpotsSeen.last = spots;
-    return <div data-testid="map-labels-stub" />;
-  },
-}));
-
+import { labelSpotsSeen } from './labelSpotsMocks.jsx';
 import MapView from '../components/MapView.jsx';
 import { buildPastSolarWindows } from '../utils/mapEvents.js';
 
