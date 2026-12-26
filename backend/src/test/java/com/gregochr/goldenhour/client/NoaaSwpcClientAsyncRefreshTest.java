@@ -3,7 +3,6 @@ package com.gregochr.goldenhour.client;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.model.KpReading;
 import com.gregochr.goldenhour.util.RestClientMocks;
-import com.gregochr.goldenhour.util.Rewind;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -134,75 +133,14 @@ class NoaaSwpcClientAsyncRefreshTest {
     }
 
     @Test
-    @DisplayName("a poller that finds a reader's request failing does not ask a second time")
-    void joinedFailureIsNotAskedAgain() throws Exception {
-        CountDownLatch release = holdThenFail();
-        client.getOrRefreshAsyncKp();
-        assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
-        AtomicReference<List<KpReading>> polled = new AtomicReference<>();
-        Thread poller = Thread.startVirtualThread(() -> polled.set(client.fetchKp()));
-        await().atMost(5, TimeUnit.SECONDS).until(() -> poller.getState() == Thread.State.WAITING);
-
-        release.countDown();
-
-        assertThat(poller.join(Duration.ofSeconds(5))).isTrue();
-        assertThat(polled.get()).isEmpty();
-        assertThat(httpCalls).hasValue(1);
-    }
-
-    @Test
-    @DisplayName("a poller that shared a refresh which never asked NOAA then asks for itself")
-    void pollerAsksWhenTheSharedRefreshDidNot() throws Exception {
-        List<Runnable> waiting = new ArrayList<>();
-        NoaaSwpcClient held = new NoaaSwpcClient(restClient, new AuroraProperties(), new ObjectMapper(), clock,
-                waiting::add);
-        held.getOrRefreshAsyncKp();
-        AtomicReference<List<KpReading>> polled = new AtomicReference<>();
-        Thread poller = Thread.startVirtualThread(() -> polled.set(held.fetchKp()));
-        await().atMost(5, TimeUnit.SECONDS).until(() -> poller.getState() == Thread.State.WAITING);
-
-        // A rewound request never asks: the refresh finishes without a request of its own.
-        Rewind.set(clock.instant());
-        try {
-            waiting.get(0).run();
-        } finally {
-            Rewind.clear();
-        }
-
-        assertThat(poller.join(Duration.ofSeconds(5))).isTrue();
-        assertThat(polled.get()).extracting(KpReading::kp).containsExactly(3.33);
-        assertThat(httpCalls).hasValue(1);
-    }
-
-    @Test
-    @DisplayName("fetchKp stays synchronous: a stale cache is refreshed on the calling thread")
-    void fetchKpStillSynchronous() {
+    @DisplayName("fetchKp and fetchAll wait for NOAA's answer")
+    void fetchStillWaitsForTheAnswer() {
         client.fetchKp();
         clock.advanceMinutes(16);
-        AtomicReference<Thread> fetchedOn = new AtomicReference<>();
-        answerWith(() -> {
-            fetchedOn.set(Thread.currentThread());
-            return KP_JSON_B;
-        });
+        answerWith(() -> KP_JSON_B);
 
-        List<KpReading> fresh = client.fetchKp();
-
-        assertThat(fetchedOn.get()).isSameAs(Thread.currentThread());
-        assertThat(fresh.get(0).kp()).isEqualTo(5.67);
-    }
-
-    @Test
-    @DisplayName("fetchAll still fetches on the calling thread")
-    void fetchAllStillSynchronous() {
-        AtomicReference<Thread> fetchedOn = new AtomicReference<>();
-        answerWith(() -> {
-            fetchedOn.compareAndSet(null, Thread.currentThread());
-            return KP_JSON_A;
-        });
-
-        client.fetchAll();
-
-        assertThat(fetchedOn.get()).isSameAs(Thread.currentThread());
+        assertThat(client.fetchKp()).extracting(KpReading::kp).containsExactly(5.67);
+        assertThat(client.fetchAll().recentKp()).extracting(KpReading::kp).containsExactly(5.67);
     }
 
     /** Makes every request signal {@link #entered} and then wait for the returned latch. */

@@ -26,6 +26,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.LongSupplier;
 
 /**
  * Fetches and caches real-time space weather data from NOAA SWPC public endpoints.
@@ -71,6 +72,9 @@ public class NoaaSwpcClient {
 
     private static final double BACK_OFF_MULTIPLIER = 2.0;
 
+    /** The library's own smallest interval. */
+    private static final Duration SHORTEST_WAIT = Duration.ofMillis(10);
+
     /*
      * How old a value may be and still be served while newer replies fail or hold nothing. Without a
      * limit an old value could hold an alert for as long as the feed stayed bad, and raise it again.
@@ -113,11 +117,12 @@ public class NoaaSwpcClient {
     private final NoaaSwpcParser parser;
     private final Clock clock;
     private final Executor refresher;
+    private final LongSupplier ticker;
 
     private final NoaaFeed<List<KpReading>> kp;
     private final NoaaFeed<List<KpForecast>> kpForecast;
-    private final NoaaFeed<OvationReading> ovation;
-    private final NoaaFeed<AuroraViewlineResponse> viewline;
+    /** One reply of the grid serves the alert probability and the viewline. */
+    private final NoaaFeed<OvationGrid> ovation;
     private final NoaaFeed<List<SolarWindReading>> solarWind;
     private final NoaaFeed<List<SpaceWeatherAlert>> alerts;
 
@@ -132,20 +137,13 @@ public class NoaaSwpcClient {
     @Autowired
     public NoaaSwpcClient(RestClient restClient, AuroraProperties properties,
             ObjectMapper mapper, Clock clock) {
-        this(restClient, properties, mapper, clock, Thread::startVirtualThread);
+        this(restClient, properties, mapper, clock, Thread::startVirtualThread, System::nanoTime);
     }
 
-    /**
-     * As above, choosing where a reader's background refresh runs.
-     *
-     * @param restClient shared HTTP client
-     * @param properties aurora configuration (NOAA endpoint URLs and back-off)
-     * @param mapper     Jackson object mapper
-     * @param clock      clock backing the cache age checks
-     * @param refresher  runs a reader's refresh; it must not wait for the caller
-     */
-    public NoaaSwpcClient(RestClient restClient, AuroraProperties properties,
-            ObjectMapper mapper, Clock clock, Executor refresher) {
+    /** As above, choosing where a request runs and what times its limit: for tests. */
+    NoaaSwpcClient(RestClient restClient, AuroraProperties properties,
+            ObjectMapper mapper, Clock clock, Executor refresher, LongSupplier ticker) {
+        this.ticker = ticker;
         this.refresher = refresher;
         this.restClient = restClient;
         this.properties = properties;
@@ -153,25 +151,33 @@ public class NoaaSwpcClient {
         this.clock = clock;
         AuroraProperties.NoaaConfig noaa = properties.getNoaa();
         IntervalFunction backOff = IntervalFunction.ofExponentialBackoff(
-                noaa.getBackOffInitial(), BACK_OFF_MULTIPLIER, noaa.getBackOffMax());
+                requireWait(noaa.getBackOffInitial(), "aurora.noaa.back-off-initial"), BACK_OFF_MULTIPLIER,
+                requireWait(noaa.getBackOffMax(), "aurora.noaa.back-off-max"));
         this.kp = feed("Kp", KP_TTL_MINUTES, KP_KEEP_MINUTES, backOff, this::askKp);
         this.kpForecast = feed("Kp forecast", KP_TTL_MINUTES, KP_FORECAST_KEEP_MINUTES, backOff,
                 this::askKpForecast);
         this.ovation = feed("OVATION", OVATION_TTL_MINUTES, OVATION_KEEP_MINUTES, backOff,
                 this::askOvation);
-        this.viewline = feed("viewline", OVATION_TTL_MINUTES, OVATION_KEEP_MINUTES, backOff,
-                this::askViewline);
         // A spacecraft gap is a real, empty answer: kept, but a reason to leave the feed alone.
         this.solarWind = new NoaaFeed<>("solar wind", clock, Duration.ofMinutes(SOLAR_WIND_TTL_MINUTES),
-                null, backOff, this::askSolarWind, List::isEmpty, refresher);
+                null, backOff, this::askSolarWind, List::isEmpty, refresher, ticker);
         this.alerts = new NoaaFeed<>("alerts", clock, Duration.ofMinutes(ALERTS_TTL_MINUTES),
-                null, backOff, this::askAlerts, rows -> false, refresher);
+                null, backOff, this::askAlerts, rows -> false, refresher, ticker);
     }
 
     private <T> NoaaFeed<T> feed(String name, int ttlMinutes, int keepMinutes, IntervalFunction backOff,
             NoaaFeed.Source<T> source) {
         return new NoaaFeed<>(name, clock, Duration.ofMinutes(ttlMinutes), Duration.ofMinutes(keepMinutes),
-                backOff, source, value -> false, refresher);
+                backOff, source, value -> false, refresher, ticker);
+    }
+
+    /** A wait the back-off can use, else a refusal that names the setting. */
+    private static Duration requireWait(Duration wait, String key) {
+        if (wait == null || wait.compareTo(SHORTEST_WAIT) < 0) {
+            throw new IllegalArgumentException(key + " must be a duration of at least "
+                    + SHORTEST_WAIT.toMillis() + "ms, not " + wait);
+        }
+        return wait;
     }
 
     /**
@@ -230,16 +236,33 @@ public class NoaaSwpcClient {
      * @return the OVATION reading, or {@code null} when there is none to serve
      */
     public OvationReading getOrRefreshAsyncOvation() {
-        return ovation.latest();
+        OvationGrid grid = ovation.latest();
+        return grid != null ? grid.reading() : null;
     }
 
     /**
-     * The live viewline for a reader's request; see {@link #fetchViewline()}.
+     * Returns the live aurora viewline (southernmost visible aurora boundary) for UK longitudes,
+     * the OVATION nowcast's 5% probability contour, unchanged.
+     *
+     * <p>Nothing clamps it. A Kp-to-latitude cap used to override the contour on every path (it could
+     * only move the line north, and it fed on a published Kp that lags the running block); OVATION is
+     * the better product for "now", so the contour is served as parsed.
+     *
+     * <p>For a reader's request: the line of the kept grid, at once, the grid refreshed off this thread
+     * (the same reply serves {@link #fetchOvation()}, so the ~900 KB download is shared and the poller
+     * keeps the line current). Returns an inactive response if there is no grid to serve, or if no
+     * aurora probability above threshold exists in the UK longitude range.
      *
      * @return viewline response, never {@code null}
      */
     public AuroraViewlineResponse getOrRefreshAsyncViewline() {
-        return orUnavailable(viewline.latest());
+        OvationGrid grid = ovation.latest();
+        if (grid != null) {
+            return grid.viewline();
+        }
+        return new AuroraViewlineResponse(
+                List.of(), "Aurora viewline unavailable", 90.0,
+                ZonedDateTime.now(ZoneOffset.UTC), false, false);
     }
 
     /**
@@ -280,7 +303,8 @@ public class NoaaSwpcClient {
      * @return aurora probability reading, or {@code null} when there is none to serve
      */
     public OvationReading fetchOvation() {
-        return ovation.fetch();
+        OvationGrid grid = ovation.fetch();
+        return grid != null ? grid.reading() : null;
     }
 
     /**
@@ -303,33 +327,6 @@ public class NoaaSwpcClient {
      */
     public List<SpaceWeatherAlert> fetchAlerts() {
         return orEmpty(alerts.fetch());
-    }
-
-    /**
-     * Returns the live aurora viewline (southernmost visible aurora boundary) for UK longitudes,
-     * the OVATION nowcast's 5% probability contour, unchanged.
-     *
-     * <p>Nothing clamps it. A Kp-to-latitude cap used to override the contour on every path (it could
-     * only move the line north, and it fed on a published Kp that lags the running block); OVATION is
-     * the better product for "now", so the contour is served as parsed.
-     *
-     * <p>Cached for 5 minutes, and kept and backed off apart from {@link #fetchOvation()}. Returns an
-     * inactive response if there is no grid to serve, or if no aurora probability above threshold exists
-     * in the UK longitude range.
-     *
-     * @return viewline response, never {@code null}
-     */
-    public AuroraViewlineResponse fetchViewline() {
-        return orUnavailable(viewline.fetch());
-    }
-
-    private AuroraViewlineResponse orUnavailable(AuroraViewlineResponse line) {
-        if (line != null) {
-            return line;
-        }
-        return new AuroraViewlineResponse(
-                List.of(), "Aurora viewline unavailable", 90.0,
-                ZonedDateTime.now(ZoneOffset.UTC), false, false);
     }
 
     // -------------------------------------------------------------------------
@@ -355,18 +352,12 @@ public class NoaaSwpcClient {
         return new NoaaFeed.Reply<>(json, requireBlocksAhead(parseKpForecasts(json)), null);
     }
 
-    private NoaaFeed.Reply<OvationReading> askOvation() throws Exception {
+    private NoaaFeed.Reply<OvationGrid> askOvation() throws Exception {
         String json = body(properties.getNoaa().getOvationUrl());
         OvationReading reading = parseOvation(json, OVATION_TARGET_LAT);
         requireOvationPoint(json);
-        return new NoaaFeed.Reply<>(json, reading, gridTime(json));
-    }
-
-    private NoaaFeed.Reply<AuroraViewlineResponse> askViewline() throws Exception {
-        String json = body(properties.getNoaa().getOvationUrl());
-        AuroraViewlineResponse line = parseViewline(json, VIEWLINE_THRESHOLD);
-        requireOvationPoint(json);
-        return new NoaaFeed.Reply<>(json, line, gridTime(json));
+        OvationGrid grid = new OvationGrid(reading, parseViewline(json, VIEWLINE_THRESHOLD));
+        return new NoaaFeed.Reply<>(json, grid, gridTime(json));
     }
 
     private Instant gridTime(String json) {
@@ -485,5 +476,9 @@ public class NoaaSwpcClient {
 
     private static <T> List<T> orEmpty(List<T> rows) {
         return rows != null ? rows : List.of();
+    }
+
+    /** What one OVATION grid reply holds. */
+    private record OvationGrid(OvationReading reading, AuroraViewlineResponse viewline) {
     }
 }

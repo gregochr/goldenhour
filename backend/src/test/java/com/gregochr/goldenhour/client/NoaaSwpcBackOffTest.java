@@ -1,7 +1,6 @@
 package com.gregochr.goldenhour.client;
 
 import com.gregochr.goldenhour.config.AuroraProperties;
-import com.gregochr.goldenhour.model.AuroraViewlineResponse;
 import com.gregochr.goldenhour.model.OvationReading;
 import com.gregochr.goldenhour.service.MutableTestClock;
 import com.gregochr.goldenhour.util.Rewind;
@@ -18,7 +17,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
-import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -31,6 +29,7 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
@@ -77,7 +76,7 @@ class NoaaSwpcBackOffTest {
     }
 
     private NoaaSwpcClient client(AuroraProperties properties) {
-        return new NoaaSwpcClient(restClient, properties, new ObjectMapper(), clock, Runnable::run);
+        return NoaaSwpcTestClients.inline(restClient, properties, clock);
     }
 
     private int asked(String url) {
@@ -246,7 +245,7 @@ class NoaaSwpcBackOffTest {
         replies.put(NOAA.getOvationUrl(), grid(START.minus(Duration.ofMinutes(minutesOld)), 30));
 
         assertThat(client.fetchOvation() != null).isEqualTo(accepted);
-        assertThat(client.fetchViewline().active()).isEqualTo(accepted);
+        assertThat(NoaaSwpcTestClients.viewline(client).active()).isEqualTo(accepted);
     }
 
     @Test
@@ -258,6 +257,65 @@ class NoaaSwpcBackOffTest {
         clock.advance(Duration.ofMinutes(2));
 
         assertThat(client.fetchOvation().probabilityAtLatitude()).isEqualTo(40.0);
+    }
+
+    @Test
+    @DisplayName("a value fetched before the clock came back is not fresh, and its first sight is not kept")
+    void clockThatJumpedAheadAndBack() {
+        replies.put(NOAA.getOvationUrl(), "{\"coordinates\":[[0,55,30]]}");
+        clock.advance(Duration.ofDays(2));
+        client.fetchOvation();
+        clock.advance(Duration.ofDays(-2));
+
+        client.fetchOvation();
+        assertThat(asked(NOAA.getOvationUrl())).isEqualTo(2);
+        replies.remove(NOAA.getOvationUrl());
+        clock.advance(Duration.ofMinutes(61));
+        assertThat(client.fetchOvation()).isNull();
+    }
+
+    @Test
+    @DisplayName("a wait set before the clock came back does not leave the feed alone for days")
+    void backOffSetBeforeTheClockCameBack() {
+        clock.advance(Duration.ofDays(2));
+        client.getOrRefreshAsyncKp();
+        clock.advance(Duration.ofDays(-2));
+
+        client.getOrRefreshAsyncKp();
+
+        assertThat(asked(NOAA.getKpUrl())).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("alerts are kept for five minutes")
+    void alertsAreKeptFiveMinutes() {
+        replies.put(NOAA.getAlertsUrl(), "[]");
+        client.fetchAlerts();
+        clock.advance(Duration.ofMinutes(5).minusSeconds(1));
+        client.fetchAlerts();
+        assertThat(asked(NOAA.getAlertsUrl())).isEqualTo(1);
+        clock.advance(Duration.ofSeconds(1));
+        client.fetchAlerts();
+
+        assertThat(asked(NOAA.getAlertsUrl())).isEqualTo(2);
+    }
+
+    @ParameterizedTest(name = "{0}={1}")
+    @CsvSource({"back-off-initial, 0", "back-off-initial, -60", "back-off-initial, ", "back-off-max, 0",
+        "back-off-max, -60", "back-off-max, "})
+    @DisplayName("a back-off that cannot be used stops the start, naming its key")
+    void unusableBackOffNamesItsKey(String key, Long seconds) {
+        AuroraProperties properties = new AuroraProperties();
+        Duration value = seconds == null ? null : Duration.ofSeconds(seconds);
+        if (key.endsWith("initial")) {
+            properties.getNoaa().setBackOffInitial(value);
+        } else {
+            properties.getNoaa().setBackOffMax(value);
+        }
+
+        assertThatThrownBy(() -> client(properties))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("aurora.noaa." + key + " must be a duration");
     }
 
     @Test
@@ -282,8 +340,7 @@ class NoaaSwpcBackOffTest {
         }
         clock.advance(Duration.ofMinutes(5));
         assertThat(client.fetchOvation()).isNull();
-        AuroraViewlineResponse line = client.fetchViewline();
-        assertThat(line.active()).isTrue();
+        assertThat(client.getOrRefreshAsyncViewline().points()).as("the line is the same reply").isEmpty();
 
         replies.put(url, "{\"coordinates\":[[0,55,31]]}");
         assertThat(client.fetchOvation().probabilityAtLatitude()).isEqualTo(31.0);

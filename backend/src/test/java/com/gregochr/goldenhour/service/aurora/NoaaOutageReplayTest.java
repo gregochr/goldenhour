@@ -1,25 +1,33 @@
 package com.gregochr.goldenhour.service.aurora;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
+import com.gregochr.goldenhour.client.NoaaSwpcTestClients;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.model.TonightWindow;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.ModelSelectionService;
 import com.gregochr.goldenhour.service.MutableTestClock;
 import com.gregochr.goldenhour.service.evaluation.EvaluationService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
+import org.slf4j.LoggerFactory;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.web.client.ExpectedCount;
-import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.mock.http.client.MockClientHttpRequest;
+import org.springframework.mock.http.client.MockClientHttpResponse;
 import org.springframework.web.client.RestClient;
-import tools.jackson.databind.ObjectMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -34,9 +42,6 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /**
  * Outages of NOAA replayed minute by minute through the real client, orchestrator and state machine:
@@ -44,7 +49,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
  * the outage until half an hour after it; then the sky is quiet. A night is 17:00 to 07:00 here.
  */
 @ExtendWith(MockitoExtension.class)
-@Timeout(120)
+@Timeout(10)
 class NoaaOutageReplayTest {
 
     private static final AuroraProperties PROPERTIES = new AuroraProperties();
@@ -67,6 +72,19 @@ class NoaaOutageReplayTest {
     private final MutableTestClock clock = new MutableTestClock(START);
     private final Map<String, Integer> outageRequests = new HashMap<>();
 
+    /** A week of failures is thousands of warnings, and writing them was most of the test's time. */
+    private final Logger clientLog = (Logger) LoggerFactory.getLogger(NoaaSwpcClient.class);
+
+    @BeforeEach
+    void quietTheClient() {
+        clientLog.setLevel(Level.ERROR);
+    }
+
+    @AfterEach
+    void restoreTheLog() {
+        clientLog.setLevel(null);
+    }
+
     @ParameterizedTest(name = "{0} storm, {1} minutes down")
     @CsvSource(delimiter = '|', value = {
         // The oval's alert stands while its grid is kept (an hour), then ends; recovery raises a new one.
@@ -86,23 +104,24 @@ class NoaaOutageReplayTest {
         Instant outageTo = OUTAGE_FROM.plus(Duration.ofMinutes(minutesDown));
         Instant stormTo = outageTo.plus(Duration.ofMinutes(30));
         Instant end = stormTo.plus(Duration.ofMinutes(100));
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).ignoreExpectOrder(true).build();
-        for (String url : List.of(NOAA.getKpUrl(), NOAA.getKpForecastUrl(), NOAA.getOvationUrl(),
-                NOAA.getSolarWindUrl(), NOAA.getSolarWindPlasmaUrl(), NOAA.getAlertsUrl())) {
-            server.expect(ExpectedCount.manyTimes(), requestTo(url)).andRespond(request -> {
+        RestClient restClient = RestClient.builder().requestFactory((uri, method) -> new MockClientHttpRequest(
+                method, uri) {
+            @Override
+            protected ClientHttpResponse executeInternal() {
+                String url = getURI().toString();
                 Instant now = clock.instant();
-                boolean down = !now.isBefore(OUTAGE_FROM) && now.isBefore(outageTo);
-                if (down) {
+                if (!now.isBefore(OUTAGE_FROM) && now.isBefore(outageTo)) {
                     outageRequests.merge(url, 1, Integer::sum);
-                    return withServerError().createResponse(request);
+                    return new MockClientHttpResponse(new byte[0], HttpStatus.INTERNAL_SERVER_ERROR);
                 }
-                return withSuccess(reply(url, storm, now.isBefore(stormTo), now), MediaType.APPLICATION_JSON)
-                        .createResponse(request);
-            });
-        }
-        NoaaSwpcClient client = new NoaaSwpcClient(builder.build(), PROPERTIES, new ObjectMapper(), clock,
-                Runnable::run);
+                MockClientHttpResponse response = new MockClientHttpResponse(
+                        reply(url, storm, now.isBefore(stormTo), now).getBytes(StandardCharsets.UTF_8),
+                        HttpStatus.OK);
+                response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+                return response;
+            }
+        }).build();
+        NoaaSwpcClient client = NoaaSwpcTestClients.inline(restClient, PROPERTIES, clock);
         AuroraStateCache stateCache = new AuroraStateCache(clock);
         AuroraOrchestrator orchestrator = new AuroraOrchestrator(client, weatherTriage, stateCache,
                 locationRepository, PROPERTIES, evaluationService, modelSelectionService, snapshotStore, clock);
@@ -133,7 +152,6 @@ class NoaaOutageReplayTest {
                 .allMatch(e -> e.getValue() <= mostPerFeed)).as("%s", outageRequests).isTrue();
         // The oval and the viewline are two feeds of one address.
         assertThat(outageRequests.getOrDefault(NOAA.getOvationUrl(), 0)).isLessThanOrEqualTo(2 * mostPerFeed);
-        System.out.println("REPLAY " + storm + " " + minutesDown + " " + outageRequests.values());
     }
 
     private static AuroraPollOutcome poll(AuroraOrchestrator orchestrator, ZonedDateTime now) {

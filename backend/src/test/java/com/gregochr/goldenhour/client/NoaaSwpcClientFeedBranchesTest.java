@@ -329,7 +329,8 @@ class NoaaSwpcClientFeedBranchesTest {
             assertThat(failingClient.getOrRefreshAsyncKp()).isSameAs(cached);
             assertThat(failing.virtualReads.get()).isGreaterThanOrEqualTo(2);
         });
-        assertThat(httpCalls).hasValue(1);
+        // The request itself goes out; it is storing its answer that fails, and the next call asks again.
+        await().atMost(5, TimeUnit.SECONDS).untilAsserted(() -> assertThat(httpCalls).hasValueGreaterThan(2));
     }
 
     // ── tolerant parsing ─────────────────────────────────────────────────────

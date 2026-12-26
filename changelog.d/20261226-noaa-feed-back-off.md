@@ -6,3 +6,5 @@
 - A reader's page no longer waits for NOAA: it shows the kept figure, or none, while a refresh runs behind it.
 - A kept figure's age now counts from NOAA's own time, or from when that reply was first seen, so a feed that
   keeps repeating an old map runs out like a dead one.
+- No request to NOAA is waited for longer than 45 seconds, and a reader's failed or hung request no longer
+  stands in for the alert poller's own. The oval and the viewline are now one request and one kept value.
