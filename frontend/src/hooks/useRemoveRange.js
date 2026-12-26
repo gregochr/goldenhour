@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { deleteTravelDay } from '../api/travelDayApi.js';
 import useTravelWrites from './useTravelWrites.js';
 import {
-  isWriteOut, setRemovalRefused, setRemoved, trackWrite,
+  isWriteOut, reportGone, setRemovalRefused, setRemoved, trackWrite,
 } from '../utils/travelWrites.js';
 
 /**
@@ -15,11 +15,14 @@ import {
  * @param {number} id the range's id
  * @param {object} args
  * @param {boolean} args.held whether an earlier view's removal of this range is still to be read back
- * @param {() => void} args.onRemoved called after the range was removed (not awaited)
+ * @param {{startDate: string, endDate: string}} args.days the range's days, to name one found already removed
+ * @param {() => void} args.onRemoved called after the range was removed, or found gone (not awaited)
  * @param {(saving: boolean) => void} args.onSavingChange told when the remove starts and ends
  * @returns {{removing: boolean, removeError: string, remove: () => Promise<void>}} the state and the action
  */
-export default function useRemoveRange(id, { held, onRemoved, onSavingChange }) {
+export default function useRemoveRange(id, {
+  held, days, onRemoved, onSavingChange,
+}) {
   const { out, failed } = useTravelWrites();
   const holdsSavingRef = useRef(false);
   const removing = held || out.some((write) => write.kind === 'remove' && write.id === id);
@@ -40,8 +43,13 @@ export default function useRemoveRange(id, { held, onRemoved, onSavingChange }) 
       await trackWrite('remove', id, deleteTravelDay(id));
       setRemoved(id);
       void onRemoved();
-    } catch {
-      setRemovalRefused(id, true);
+    } catch (err) {
+      if (err?.response?.status === 404) {
+        reportGone(id, days);
+        void onRemoved();
+      } else {
+        setRemovalRefused(id, true);
+      }
     } finally {
       if (holdsSavingRef.current) {
         holdsSavingRef.current = false;

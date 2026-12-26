@@ -1,0 +1,176 @@
+import { screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
+import { ADD_UNANSWERED, SAVE_UNANSWERED } from '../utils/travelDays.js';
+import {
+  LONDON, MADE, SINGLE, TAKEN, addTravelDay, allById, byId, deleteTravelDay, draftDays, fetchTravelDays, fillAdd, held,
+  leave, mount, openRow, pinViewWorld, pressId, settle, updateTravelDay,
+} from './travelViewKit.jsx';
+
+vi.mock('../api/travelDayApi', () => import('./travelDayApiStub.js'));
+vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
+
+// Refusals, lost answers and ranges removed elsewhere: what is said, and where focus is left.
+
+/** A request sent and never answered, as axios gives it. */
+const lost = () => Object.assign(new Error('Network Error'), { request: {} });
+const NOT_THERE = { response: { status: 404, data: { error: 'No travel range with id 1' } } };
+const OTHER = { startDate: '2026-11-24', endDate: '2026-11-25' };
+
+/** Presses a button as a reader does, focus on it, then drops focus as a browser does when it is disabled. */
+function pressAndDrop(id) {
+  byId(id).focus();
+  pressId(id);
+  document.activeElement.blur();
+}
+
+async function openEditor(id = 1) {
+  await mount();
+  openRow(id);
+  pressId('travel-panel-edit');
+}
+
+pinViewWorld();
+beforeEach(() => useIsSplitLayout.mockReturnValue(true));
+
+describe('two adds refused after the reader has left', () => {
+  it('says both on return', async () => {
+    const view = await mount();
+    const bar = held(addTravelDay);
+    draftDays();
+    pressId('travel-draft-add');
+    const panel = held(addTravelDay);
+    pressId('travel-day-add-open');
+    fillAdd(OTHER);
+    pressId('travel-day-add');
+    leave(view);
+    await settle(() => bar.reject(TAKEN));
+    await settle(() => panel.reject(TAKEN));
+    await mount();
+    expect(allById('travel-notice')).toEqual([
+      'Wed 18 Nov → Thu 19 Nov was not added: Those days are taken.',
+      'Tue 24 Nov → Wed 25 Nov was not added: Those days are taken.',
+    ]);
+  });
+});
+
+describe('focus after a refused add or save', () => {
+  it.each([
+    ['names no field', { response: { status: 500 } }, 'travel-day-add'],
+    ['names the end date', { response: { status: 400, data: { error: 'endDate must not be before startDate' } } },
+      'travel-day-end'],
+  ])('goes, when the message %s, to what it is about', async (_label, refusal, target) => {
+    await mount();
+    const request = held(addTravelDay);
+    pressId('travel-day-add-open');
+    fillAdd();
+    pressAndDrop('travel-day-add');
+    await settle(() => request.reject(refusal));
+    expect(byId(target)).toHaveFocus();
+  });
+
+  it('goes to Save after a refused save', async () => {
+    await openEditor();
+    const request = held(updateTravelDay);
+    pressAndDrop('travel-edit-save');
+    await settle(() => request.reject({ response: { status: 500 } }));
+    expect(byId('travel-edit-save')).toHaveFocus();
+  });
+
+  it('stays where the reader moved it', async () => {
+    await openEditor();
+    const request = held(updateTravelDay);
+    pressAndDrop('travel-edit-save');
+    byId('travel-day-add-open').focus();
+    await settle(() => request.reject({ response: { status: 500 } }));
+    expect(byId('travel-day-add-open')).toHaveFocus();
+  });
+});
+
+describe('a write that had no answer', () => {
+  let current;
+  const mounted = async () => { current = await mount(); };
+  it.each([
+    ['the Add panel', () => { pressId('travel-day-add-open'); fillAdd(); pressId('travel-day-add'); }, 'travel-add-error'],
+    ['the draft bar', () => { draftDays(); pressId('travel-draft-add'); }, 'travel-draft-error'],
+  ])('from %s says it may have been added, and reads the list again', async (_label, add, where) => {
+    await mount();
+    const request = held(addTravelDay);
+    add();
+    fetchTravelDays.mockClear();
+    await settle(() => request.reject(lost()));
+    expect(byId(where)).toHaveTextContent(ADD_UNANSWERED);
+    expect(fetchTravelDays).toHaveBeenCalledTimes(1);
+  });
+
+  it('from a save says it may have been saved, and reads the list again', async () => {
+    await openEditor();
+    const request = held(updateTravelDay);
+    pressId('travel-edit-save');
+    fetchTravelDays.mockClear();
+    await settle(() => request.reject(lost()));
+    expect(byId('travel-edit-error').textContent).toBe(SAVE_UNANSWERED);
+    expect(fetchTravelDays).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['an add', async () => {
+      await mounted();
+      const request = held(addTravelDay);
+      draftDays();
+      pressId('travel-draft-add');
+      return request;
+    }, `Wed 18 Nov → Thu 19 Nov: ${ADD_UNANSWERED}`],
+    ['a panel add', async () => {
+      await mounted();
+      const request = held(addTravelDay);
+      pressId('travel-day-add-open');
+      fillAdd();
+      pressId('travel-day-add');
+      return request;
+    }, `Wed 18 Nov → Thu 19 Nov: ${ADD_UNANSWERED}`],
+    ['a save', async () => {
+      await mounted();
+      openRow(1);
+      pressId('travel-panel-edit');
+      const request = held(updateTravelDay);
+      pressId('travel-edit-save');
+      return request;
+    }, `Changes to Wed 4 Nov → Fri 6 Nov: ${SAVE_UNANSWERED}`],
+  ])('does not say %s left behind was not made', async (_label, send, said) => {
+    const request = await send();
+    leave(current);
+    await settle(() => request.reject(lost()));
+    await mount();
+    expect(allById('travel-notice')).toEqual([said]);
+  });
+});
+
+describe('a range removed elsewhere', () => {
+  const GONE = 'Wed 4 Nov → Fri 6 Nov has gone: it was removed somewhere else.';
+
+  it.each([
+    ['Remove', async () => { await mount(); openRow(1); return [held(deleteTravelDay), 'travel-day-delete-1']; }],
+    ['Save', async () => { await openEditor(); return [held(updateTravelDay), 'travel-edit-save']; }],
+  ])('is said to have gone when %s finds it so, and the list is read again', async (_label, ready) => {
+    const [request, button] = await ready();
+    pressId(button);
+    // The read fails, so only the 404 can have taken the row away.
+    fetchTravelDays.mockClear().mockRejectedValue(new Error('down'));
+    await settle(() => request.reject(NOT_THERE));
+    expect(allById('travel-notice')).toEqual([GONE]);
+    expect(screen.queryByTestId('travel-days-row-1')).toBeNull();
+    expect(screen.queryByTestId('travel-panel-title')).toBeNull();
+    expect(fetchTravelDays).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops being said at the next Add', async () => {
+    await mount([LONDON, SINGLE, MADE]);
+    const request = held(deleteTravelDay);
+    openRow(1);
+    pressId('travel-day-delete-1');
+    await settle(() => request.reject(NOT_THERE));
+    fireEvent.click(byId('travel-day-add-open'));
+    expect(screen.queryByTestId('travel-notice')).toBeNull();
+  });
+});

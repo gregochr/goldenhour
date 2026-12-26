@@ -4,14 +4,12 @@ import {
   toggleSimulation,
   toggleTopicType,
 } from '../api/hotTopicSimulationApi.js';
+import { isLost, NO_ANSWER } from '../utils/noAnswer.js';
 
 const LOAD_FAILED = { type: null, text: 'Failed to load simulation state' };
-const NO_ANSWER = 'No answer came back';
 /** The switches still on their way, held outside the panel: one goes on when the reader leaves. */
 const out = new Set();
 
-/** A request that was sent and never answered: it may or may not have been applied. */
-const isLost = (err) => Boolean(err?.request) && !err.response;
 
 /**
  * The hot topic simulation as the server holds it, and the two switches that change it. Each write answers with

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
 import PanelSection from '../data/PanelSection.jsx';
@@ -7,13 +7,14 @@ import TravelRangeForm from './TravelRangeForm.jsx';
 import useTravelRangeForm from '../../hooks/useTravelRangeForm.js';
 import useRemoveRange from '../../hooks/useRemoveRange.js';
 import useTravelWrites from '../../hooks/useTravelWrites.js';
-import { reportRefusal, trackWrite } from '../../utils/travelWrites.js';
+import useRefusedFocus from '../../hooks/useRefusedFocus.js';
+import { reportGone, reportRefusal, trackWrite } from '../../utils/travelWrites.js';
 import { BUSY_BUTTON } from '../../utils/busyButton.js';
 import { updateTravelDay } from '../../api/travelDayApi.js';
 import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
 import { textButtonClass } from '../users/userFormClasses.js';
 import {
-  formatDay, lengthText, rangeText, whenText,
+  SAVE_UNANSWERED, formatDay, lengthText, rangeText, whenText,
 } from '../../utils/travelDays.js';
 
 /**
@@ -21,23 +22,38 @@ import {
  * saying whether this form is still shown; a refusal shows under its field (or under the form when it names none).
  */
 function RangeEditPanel({
-  range, title, meta, held, onSaved, onCancel, onClose, onSavingChange,
+  range, title, meta, held, onSaved, onGone, onCancel, onClose, onSavingChange, onUnanswered,
 }) {
   // Its own save may still be out, sent before this panel was opened; a second must not join it.
   const { out } = useTravelWrites();
   const busy = held || out.some((write) => write.kind === 'save' && write.id === range.id);
   const served = { startDate: range.startDate, endDate: range.endDate, note: range.note ?? '' };
+  // Set when the save found the range already removed, which is not a save.
+  const gone = useRef(false);
   const {
-    form, errors, formError, saving, set, follow, submit, isShown,
+    form, errors, formError, saving, set, follow, submit, isShown, refused,
   } = useTravelRangeForm(
     served,
-    async (payload) => { await trackWrite('save', range.id, updateTravelDay(range.id, payload)); },
+    async (payload) => {
+      try {
+        await trackWrite('save', range.id, updateTravelDay(range.id, payload));
+      } catch (err) {
+        if (err?.response?.status !== 404) throw err;
+        gone.current = true;
+        reportGone(range.id, { startDate: range.startDate, endDate: range.endDate });
+        void onGone();
+      }
+    },
     'Failed to save travel range',
     onSavingChange,
-    (message, days) => reportRefusal({
-      kind: 'save', id: range.id, days, message,
-    }),
+    {
+      onUnseenRefusal: (message, days, unanswered) => reportRefusal({
+        kind: 'save', id: range.id, days, message, unanswered,
+      }),
+      lost: { text: SAVE_UNANSWERED, read: onUnanswered },
+    },
   );
+  useRefusedFocus(refused, 'travel-edit', 'travel-edit-save');
   // The range can change under an open form (an earlier save read back): each field not typed in follows it.
   const [seen, setSeen] = useState(served);
   if (Object.keys(served).some((field) => served[field] !== seen[field])) {
@@ -47,7 +63,7 @@ function RangeEditPanel({
   }
   async function handleSave() {
     if (busy) return;
-    if (await submit()) onSaved(isShown());
+    if (await submit() && !gone.current) onSaved(isShown());
   }
   const footer = (
     <div className="flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4">
@@ -96,9 +112,11 @@ RangeEditPanel.propTypes = {
   meta: PropTypes.string.isRequired,
   held: PropTypes.bool.isRequired,
   onSaved: PropTypes.func.isRequired,
+  onGone: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
   onSavingChange: PropTypes.func.isRequired,
+  onUnanswered: PropTypes.func.isRequired,
 };
 
 /**
@@ -155,7 +173,8 @@ RemoveRangeRow.propTypes = {
  * @param {() => void} props.onEditStart opens the editor
  * @param {() => void} props.onEditCancel closes it without saving
  * @param {() => void} props.onSaved called after a save, to reload the ranges and close the editor
- * @param {() => void} props.onRemoved called after the range was removed
+ * @param {() => void} props.onRemoved called after the range was removed, here or (as a write found) elsewhere
+ * @param {() => void} props.onUnanswered reads the list again after a save that had no answer
  * @param {boolean} [props.saveHeld] whether an earlier view's save of this range is still to be read back
  * @param {boolean} [props.removeHeld] the same for its removal
  * @param {() => void} props.onClose closes the panel
@@ -163,10 +182,10 @@ RemoveRangeRow.propTypes = {
  */
 export default function TravelRangePanel({
   range, now, editing, onEditStart, onEditCancel, onSaved, onRemoved, saveHeld = false, removeHeld = false,
-  onClose, onSavingChange,
+  onClose, onSavingChange, onUnanswered,
 }) {
   const { removing, removeError, remove } = useRemoveRange(range.id, {
-    held: removeHeld, onRemoved, onSavingChange,
+    held: removeHeld, days: { startDate: range.startDate, endDate: range.endDate }, onRemoved, onSavingChange,
   });
   const removeHeadingId = useId();
 
@@ -180,6 +199,8 @@ export default function TravelRangePanel({
         meta={meta}
         held={saveHeld}
         onSaved={onSaved}
+        onGone={onRemoved}
+        onUnanswered={onUnanswered}
         onCancel={onEditCancel}
         onClose={onClose}
         onSavingChange={onSavingChange}
@@ -249,4 +270,5 @@ TravelRangePanel.propTypes = {
   removeHeld: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
   onSavingChange: PropTypes.func.isRequired,
+  onUnanswered: PropTypes.func.isRequired,
 };

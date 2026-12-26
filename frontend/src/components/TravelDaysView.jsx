@@ -18,8 +18,9 @@ import {
   clearAddRefusals, reportRefusal, trackWrite, travelWrites,
 } from '../utils/travelWrites.js';
 import {
-  draftSpan, isPastRange, monthOf, placeServerError, rangeText,
+  ADD_UNANSWERED, draftSpan, isPastRange, monthOf, placeServerError, rangeText,
 } from '../utils/travelDays.js';
+import { isLost } from '../utils/noAnswer.js';
 
 /** The Manage tab key; the hash adds the open range's numeric id ({@code #manage/traveldays/12}). */
 const TAB = 'traveldays';
@@ -37,13 +38,15 @@ function refusalNotices({
     ...ranges.filter((range) => failed.includes(range.id) && range.id !== ownId)
       .map((range) => `Failed to remove travel range: ${rangeText(range, new Date())}`),
     ...refusals.flatMap(({
-      kind, id, days, message,
+      kind, id, days, message, unanswered,
     }) => {
-      if (kind === 'add') return [`${rangeText(days, new Date())} was not added: ${message}`];
+      if (kind === 'gone') return [`${rangeText(days, new Date())} has gone: it was removed somewhere else.`];
+      // With no answer it may have been made, so nothing says it was not.
+      if (kind === 'add') return [`${rangeText(days, new Date())}${unanswered ? ':' : ' was not added:'} ${message}`];
       // A range that has left the list is named by the days sent; not while the list is loading, or it is named twice.
       const range = ranges.find((other) => other.id === id) ?? (loading ? null : days);
       if (!range) return [];
-      return [`Changes to ${rangeText(range, new Date())} were not saved: ${message}`];
+      return [`Changes to ${rangeText(range, new Date())}${unanswered ? ':' : ' were not saved:'} ${message}`];
     }),
   ];
 }
@@ -318,12 +321,15 @@ export default function TravelDaysView() {
         }, { yielding: true });
       }
     } catch (err) {
-      const { message } = placeServerError(err, 'Failed to add travel range');
+      const unanswered = isLost(err);
+      const message = unanswered ? ADD_UNANSWERED : placeServerError(err, 'Failed to add travel range').message;
+      // It may have been made. A view that has gone is read back by the one that took its place.
+      if (unanswered && addKeyRef.current !== undefined) void load();
       // With the Add panel open there is no bar to say it under.
       if (addKeyRef.current === undefined) {
         const days = { startDate: posted.start, endDate: posted.end };
         reportRefusal({
-          kind: 'add', id: null, days, message,
+          kind: 'add', id: null, days, message, unanswered,
         });
       } else if (addKeyRef.current === null) setDraftError(message);
       else setAddRefusal(message);
@@ -331,7 +337,7 @@ export default function TravelDaysView() {
       draftPosting.current = false;
       setDraftSaving(false);
     }
-  }, [draft, addHeld, loadWith, select, setCellSelectId, press]);
+  }, [draft, addHeld, load, loadWith, select, setCellSelectId, press]);
 
   // Only the removed range's own panel is closed: if the reader has since opened another, it stays.
   const handleRemoved = useCallback(async (removedId) => {
@@ -357,6 +363,7 @@ export default function TravelDaysView() {
         onClose={closePanel}
         onCreated={(created) => handleCreated(created, adding.key)}
         onSavingChange={handleSavingChange}
+        onUnanswered={load}
       />
     );
   } else if (selectedRange) {
@@ -379,6 +386,7 @@ export default function TravelDaysView() {
         removeHeld={isBehind('remove', selectedRange.id) && !failed.includes(selectedRange.id)}
         onClose={closePanel}
         onSavingChange={handleSavingChange}
+        onUnanswered={() => void readSaved(selectedRange.id)}
       />
     );
   }

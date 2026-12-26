@@ -87,16 +87,29 @@ export function setRemoved(id) {
   publish();
 }
 
+/** Whether two refusals are of the same thing. Adds have no id, so theirs are told apart by their days. */
+function sameRefusal(a, b) {
+  if (a.kind !== b.kind || a.id !== b.id) return false;
+  return a.id !== null || (a.days.startDate === b.days.startDate && a.days.endDate === b.days.endDate);
+}
+
 /** Keeps a refused add ({@code id} null) or save for the list to say, naming its {@code days}. */
 export function reportRefusal(refusal) {
-  refusals = [...refusals.filter((other) => other.kind !== refusal.kind || other.id !== refusal.id), refusal];
+  refusals = [...refusals.filter((other) => !sameRefusal(other, refusal)), refusal];
   publish();
 }
 
-/** Drops the refused adds the list is saying. */
+/** Records a range a write found already removed elsewhere, for the list to say. */
+export function reportGone(id, days) {
+  setRemoved(id);
+  reportRefusal({ kind: 'gone', id, days });
+}
+
+/** Drops the refused adds, and the ranges found gone, that the list is saying. */
 export function clearAddRefusals() {
-  if (!refusals.some((refusal) => refusal.kind === 'add')) return;
-  refusals = refusals.filter((refusal) => refusal.kind !== 'add');
+  const stays = refusals.filter((refusal) => refusal.kind !== 'add' && refusal.kind !== 'gone');
+  if (stays.length === refusals.length) return;
+  refusals = stays;
   publish();
 }
 
