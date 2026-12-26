@@ -183,19 +183,22 @@ describe('ManageView shell: what moves a count', () => {
     expect(tabWords('wide', 'runs')).toBe('Runs1 running');
   });
 
-  it.each([
-    ['nothing', undefined],
-    ['no count', {}],
-    ['a null count', { runningCount: null }],
-  ])('a poll answering with %s clears the count', async (_name, answer) => {
-    api.fetchRuns.mockResolvedValueOnce({ runningCount: 2 }).mockResolvedValue(answer);
-    loadAt('#manage/scheduler');
-    render(<ManageView onComplete={vi.fn()} />);
-    await settle();
-    expect(tabWords('wide', 'runs')).toBe('Runs2 running');
-    await act(async () => { window.dispatchEvent(new Event('focus')); });
-    // The focus came within the minute, so nothing was asked again.
-    expect(api.fetchRuns).toHaveBeenCalledTimes(1);
+  it('a later poll that finds nothing running clears the count', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    try {
+      api.fetchRuns.mockResolvedValueOnce({ runningCount: 2 }).mockResolvedValue({ runningCount: 0 });
+      loadAt('#manage/scheduler');
+      render(<ManageView onComplete={vi.fn()} />);
+      await settle();
+      expect(tabWords('wide', 'runs')).toBe('Runs2 running');
+      // Focus within the minute asks nothing again.
+      await act(async () => { window.dispatchEvent(new Event('focus')); });
+      expect(api.fetchRuns).toHaveBeenCalledTimes(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(tabWords('wide', 'runs')).toBe('Runs');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('polls every minute off the Runs tab, not on it, and asks for waitlist and locations once', async () => {
