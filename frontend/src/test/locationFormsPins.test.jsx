@@ -349,7 +349,7 @@ describe('the Add form errors', () => {
     await screen.findByText('No.');
     const node = expectError('location-add-error', 'No.', 'add-region');
     expect(node.parentElement.lastElementChild).toBe(node);
-    expect(scrolled()).toEqual([['location-add-error', 'No.', { block: 'nearest' }]]);
+    await waitFor(() => expect(scrolled()).toEqual([['location-add-error', 'No.', { block: 'nearest' }]]));
     press('location-add-submit');
     await waitFor(() => expect(screen.queryByText('No.')).not.toBeInTheDocument());
   });
@@ -383,7 +383,7 @@ describe('the Add form errors', () => {
     const node = expectError('location-add-error', 'No road.');
     expect(byId('location-add-drive-point').parentElement).toContainElement(node);
     expect(byId('location-add-drive-point')).toHaveAttribute('data-required', 'true');
-    expect(scrolled()).toEqual([['location-add-error', 'No road.', { block: 'nearest' }]]);
+    await waitFor(() => expect(scrolled()).toEqual([['location-add-error', 'No road.', { block: 'nearest' }]]));
   });
 
   it('keeps the drive point shown once required, even with the coordinates emptied', async () => {
@@ -514,11 +514,11 @@ describe('the Edit form errors and late answers', () => {
     const node = expectError('location-edit-error', 'No.');
     expect(node).toBe(node.closest('[data-panel-edit-form]').lastElementChild);
     expect(node.className).toBe('px-[18px] pb-4 text-xs text-danger max-[639px]:px-4');
-    expect(scrolled()).toEqual([['location-edit-error', 'No.', { block: 'nearest' }]]);
+    await waitFor(() => expect(scrolled()).toEqual([['location-edit-error', 'No.', { block: 'nearest' }]]));
     type('location-edit-name', '  ');
     press('location-edit-save');
     await screen.findByText('Name cannot be blank.');
-    expect(scrolled().map((c) => c[1])).toEqual(['No.', 'Name cannot be blank.']);
+    await waitFor(() => expect(scrolled().map((c) => c[1])).toEqual(['No.', 'Name cannot be blank.']));
   });
 
   it('shows a network failure in its own words', async () => {
