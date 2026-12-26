@@ -271,6 +271,34 @@ describe('the Map tab, when the alert ends while it is in aurora mode', () => {
     return panel;
   }
 
+  it('says that the alert has ended and what the map shows now', async () => {
+    await openInAurora('Filters');
+    expect(screen.getByTestId('map-status').textContent).toBe('');
+
+    await endAlert();
+
+    expect(screen.getByTestId('map-status').textContent).toBe('The aurora alert has ended: now showing sunset.');
+  });
+
+  it('says nothing where no alert was running: a stored night left by a door to tomorrow\'s sunrise', async () => {
+    serverStatus = ALL_CLEAR;
+    getAuroraForecastAvailableDates.mockResolvedValue([THE_NIGHT]);
+    const view = await openMap(tab());
+
+    await act(async () => {
+      view.rerender(
+        <AuroraStatusProvider>
+          {tab({
+            date: FORECAST_DATES[1],
+            planHandoff: { source: 'plan', nonce: 2, date: FORECAST_DATES[1], eventType: 'SUNRISE', locationName: null },
+          })}
+        </AuroraStatusProvider>,
+      );
+    });
+
+    expect(screen.getByTestId('map-status').textContent).toBe('');
+  });
+
   describe('on a saved 4★+ floor', () => {
     beforeEach(() => { localStorage.setItem('mapFilterMinStars', SAVED_FLOOR); });
 

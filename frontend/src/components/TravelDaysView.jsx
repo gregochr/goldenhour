@@ -15,7 +15,7 @@ import useReturnToDay from '../hooks/useReturnToDay.js';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import TravelNotices from './traveldays/TravelNotices.jsx';
 import {
-  clearAddRefusals, reportRefusal, trackWrite, travelWrites,
+  clearAddRefusals, dropRefusal, reportRefusal, setRemovalRefused, trackWrite, travelWrites,
 } from '../utils/travelWrites.js';
 import {
   draftSpan, isPastRange, monthOf, placeServerError, rangeText,
@@ -27,24 +27,38 @@ const TAB = 'traveldays';
 /** Past starts collapsed; Upcoming open. */
 const INITIAL_GROUPS = { upcoming: true, past: false };
 
+/** One refusal, as the banner takes it. */
+const notice = (key, about, message, onDismiss) => ({ key, about, message, onDismiss });
+
+/** A refused add or save from an earlier form; none while its range is still unnamed. */
+function lateRefusal({
+  kind, id, days, message,
+}, ranges, loading) {
+  const drop = () => dropRefusal(kind, id);
+  if (kind === 'add') {
+    const about = rangeText(days, new Date());
+    return [notice('add', about, `${about} was not added: ${message}`, drop)];
+  }
+  // A range that has left the list is named by the days sent; not while the list is loading, or it is named twice.
+  const range = ranges.find((other) => other.id === id) ?? (loading ? null : days);
+  if (!range) return [];
+  const about = rangeText(range, new Date());
+  return [notice(`${kind}-${id}`, about, `Changes to ${about} were not saved: ${message}`, drop)];
+}
+
 /** Said once: a panel says its own refusal, and these are the rest. */
 function refusalNotices({
-  adding, selectedRange, addRefusal, ranges, failed, refusals, loading,
+  adding, selectedRange, addRefusal, dismissAddRefusal, ranges, failed, refusals, loading,
 }) {
   const ownId = adding ? null : selectedRange?.id;
   return [
-    ...(addRefusal && !adding ? [addRefusal] : []),
-    ...ranges.filter((range) => failed.includes(range.id) && range.id !== ownId)
-      .map((range) => `Failed to remove travel range: ${rangeText(range, new Date())}`),
-    ...refusals.flatMap(({
-      kind, id, days, message,
-    }) => {
-      if (kind === 'add') return [`${rangeText(days, new Date())} was not added: ${message}`];
-      // A range that has left the list is named by the days sent; not while the list is loading, or it is named twice.
-      const range = ranges.find((other) => other.id === id) ?? (loading ? null : days);
-      if (!range) return [];
-      return [`Changes to ${rangeText(range, new Date())} were not saved: ${message}`];
+    ...(addRefusal && !adding ? [notice('bar-add', 'the new range', addRefusal, dismissAddRefusal)] : []),
+    ...ranges.filter((range) => failed.includes(range.id) && range.id !== ownId).map((range) => {
+      const about = rangeText(range, new Date());
+      return notice(`remove-${range.id}`, about, `Failed to remove travel range: ${about}`,
+        () => setRemovalRefused(range.id, false));
     }),
+    ...refusals.flatMap((refusal) => lateRefusal(refusal, ranges, loading)),
   ];
 }
 
@@ -55,6 +69,11 @@ function refusalNotices({
 function placeNotices(notices, covered, barError) {
   if (!covered) return { inList: notices, abovePanel: null };
   return { inList: [], abovePanel: barError ? [barError, ...notices] : notices };
+}
+
+/** The draft bar's own refusal as a notice, for when the panel covers the bar; null when it has none. */
+function barNotice(message, onDismiss) {
+  return message ? notice('bar', 'the new range', message, onDismiss) : null;
 }
 
 /** The open panel as the layout takes it, with the refusals it covers above it; null when nothing is open. */
@@ -384,11 +403,12 @@ export default function TravelDaysView() {
   }
 
   const notices = refusalNotices({
-    adding, selectedRange, addRefusal, ranges, failed, refusals, loading,
+    adding, selectedRange, addRefusal, dismissAddRefusal: () => setAddRefusal(''), ranges, failed, refusals, loading,
   });
   // The bar, and what it says, are behind the panel below the split width.
   const covered = panel != null && !split;
-  const { inList, abovePanel } = placeNotices(notices, covered, adding ? '' : draftError);
+  const bar = barNotice(adding ? '' : draftError, () => setDraftError(''));
+  const { inList, abovePanel } = placeNotices(notices, covered, bar);
 
   const { selectionKey, focusKey, panelLabel, backLabel } = panelNaming(adding, selectedRange, editing);
 

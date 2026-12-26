@@ -24,11 +24,11 @@ describe('areaApi', () => {
     ['updateArea', () => updateArea(3, { name: 'B' }), 'put', '/api/areas/3', { name: 'B' }],
     ['setAreaLocations', () => setAreaLocations(3, [1, 2]), 'put', '/api/areas/3/locations', { locationIds: [1, 2] }],
     ['setLocationAliases', () => setLocationAliases(8, ['x', 'y']), 'put', '/api/locations/8/aliases',
-      { aliases: ['x', 'y'] }],
-  ])('%s uses %s %s with the expected body and returns the data', async (_n, call, verb, url, body) => {
+      { aliases: ['x', 'y'] }, { timeout: 90_000 }],
+  ])('%s uses %s %s with the expected body and returns the data', async (_n, call, verb, url, ...sent) => {
     expect(await call()).toBe('body');
     const args = apiClient[verb].mock.calls[0];
-    expect(args).toEqual(body === undefined ? [url] : [url, body]);
+    expect(args).toEqual([url, ...sent].filter((arg) => arg !== undefined));
   });
 
   it('deleteArea DELETEs the area and resolves to nothing', async () => {

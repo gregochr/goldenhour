@@ -189,9 +189,9 @@ describe('a save and what it may still touch', () => {
     hold(updateLocation);
     const { result } = setup();
     const one = start(() => result.current.save());
-    // A second save of the same draft is refused while the first is out, so the newer save is another draft's.
+    // A second save of the same place is refused while the first is out, so the newer save is another place's.
     act(() => result.current.cancel());
-    act(() => result.current.start(LOC));
+    act(() => result.current.start(OTHER));
     start(() => result.current.save());
 
     await settle(first, 'reject', NO_ROUTE, one);
@@ -242,7 +242,7 @@ describe('a save and what it may still touch', () => {
     expect(result.current.aliasDetail).toBe('');
   });
 
-  it('reports a failed re-read after failed names as the save\'s own failure', async () => {
+  it('reports the failed names, not the failed re-read, when both fail after a good save', async () => {
     updateLocation.mockResolvedValue({});
     setLocationAliases.mockRejectedValue(new Error('names'));
     const { result } = setup({ refreshLocations: vi.fn().mockRejectedValue(new Error('list down')) });
@@ -250,9 +250,9 @@ describe('a save and what it may still touch', () => {
 
     await act(async () => { await result.current.save(); });
 
-    expect(result.current.error).toBe('list down');
-    expect(result.current.errorField).toBeNull();
-    expect(props.onLocationsChanged).not.toHaveBeenCalled();
+    expect(result.current.error).toBe('Location saved; its other names were not');
+    expect(result.current.errorField).toBe('aliases');
+    expect(props.onLocationsChanged).toHaveBeenCalledTimes(1);
   });
 });
 

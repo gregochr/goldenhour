@@ -18,7 +18,7 @@ export function useMapFind({
   findPick, findOpen, paneVisible, locations, heat, heatArea, selectedLocationName, setSelectedLocationName,
   focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
   setActiveTypeFilters, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor, setDriveRelaxedFor,
-  getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky,
+  getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky, arrivalOpenNameRef,
 }) {
   /**
    * What the last Find pick relaxed so its place could be seen — `{name, text}`, or null. Shown only while that
@@ -124,6 +124,8 @@ export function useMapFind({
       if (plan.outsideArea) jumpToRegion(loc.regionName, false);
       else setFlyTarget({ lat: loc.lat, lon: loc.lon });
       const { relaxed } = plan;
+      // The reader chose this place, even if the arrival had opened it already: Escape closes it before the view.
+      arrivalOpenNameRef.current = null;
       setSelectedLocationName(loc.name);
       if (relaxed.length > 0) {
         const text = `Showing ${loc.name}: ${relaxed.join(', ')} relaxed for it.`;

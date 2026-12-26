@@ -175,6 +175,7 @@ The browser or phone Back button closes the top dialog, where Escape closes it t
 - **block:** `temp-password-modal` (a generated password cannot be shown again; absorbing Back is best-effort on Chrome, and
   a scrim press no longer closes it either: `Modal`'s `closeOnBackdrop={false}`),
   Settings while the drive-times spinner is up or a delete is in flight.
+- **close, phone only:** the map's Regions and Filters sheets (`RegionsJump`, `FiltersPopover`: their `BottomSheet`s), so Back closes the sheet and leaves the map view. Over the map view that is depth 2, the same rung Escape closes; the sheet's scrim covers the header, so nothing stacks on it.
 - **never registered:** menus and popovers, the docked Ask panel and guide, the Map callout / peek sheet / drilldown panels,
   and Operations `#manage/...` panels or their in-panel confirm steps: those already push hash entries, so Back would answer twice (the Operations view itself, `OperationsScreen`, is not a layer either).
 
