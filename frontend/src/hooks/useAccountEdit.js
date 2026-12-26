@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { updateUserEmail, updateUserRole } from '../api/userApi.js';
-import { emailProblem } from '../utils/userAdmin.js';
+import { emailProblem, unansweredAct } from '../utils/userAdmin.js';
 import useLateRefusal from './useLateRefusal.js';
+import { noAnswer } from '../utils/placeSentences.js';
 
 /** A refused save, as the form says it and as the toast does once the form has gone. */
 function saveRefusal(err, username) {
@@ -67,7 +68,8 @@ export default function useAccountEdit({ user, onSaved, onPartial, onToast }) {
       }
       onSaved(message);
     } catch (err) {
-      refused(setError, ...saveRefusal(err, user.username));
+      const [message, toast] = saveRefusal(err, user.username);
+      refused(setError, message, noAnswer(err) ? unansweredAct(`save ${user.username}`) : toast, user.username);
     } finally {
       setSaving(false);
     }

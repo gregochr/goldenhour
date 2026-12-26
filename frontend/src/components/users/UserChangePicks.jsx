@@ -7,6 +7,8 @@ import useConfirmDialog from '../../hooks/useConfirmDialog.js';
 import { saveUserSubRegions } from '../../api/userApi.js';
 import { apiErrorMessage } from '../../utils/apiError.js';
 import useLateRefusal from '../../hooks/useLateRefusal.js';
+import { noAnswer } from '../../utils/placeSentences.js';
+import { unansweredAct } from '../../utils/userAdmin.js';
 
 /**
  * Change picks (handoff B4): the panel body becomes the shared {@code SubRegionPicker} in edit mode at the
@@ -49,8 +51,9 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
       onSaved(next, toast);
     } catch (err) {
       const fallback = `Couldn't save ${user.username}'s picks. Try again.`;
-      const toast = `Couldn't save ${user.username}: ${apiErrorMessage(err, 'try again.')}`;
-      refused(setError, apiErrorMessage(err, fallback), toast);
+      const toast = noAnswer(err) ? unansweredAct(`save ${user.username}'s picks`)
+        : `Couldn't save ${user.username}: ${apiErrorMessage(err, 'try again.')}`;
+      refused(setError, apiErrorMessage(err, fallback), toast, user.username);
     } finally {
       setSaving(false);
     }

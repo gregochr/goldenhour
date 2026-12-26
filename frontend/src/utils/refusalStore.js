@@ -44,10 +44,10 @@ export default function createRefusalStore() {
       supersede(key);
       return { key, n: tries.get(key), session };
     },
-    keep(token, message) {
+    keep(token, message, about) {
       if (!isNewest(token)) return;
       const { key } = token;
-      publish([...kept.filter((one) => one.key !== key), { key, message, said: false }]);
+      publish([...kept.filter((one) => one.key !== key), { key, message, about, said: false }]);
     },
     markSaid() {
       if (kept.some((one) => !one.said)) publish(kept.map((one) => ({ ...one, said: true })));

@@ -10,3 +10,5 @@
 - A refused Run now, Pause or Resume that answers after you left the Scheduler is shown when you return.
 - The day picture's tooltip stays inside the picture on a phone.
 - A list that failed to load on Users or Scheduler has a Retry.
+- A change that fails after you left the Users screen is announced once, can be dismissed, and says when no answer came back rather than that it couldn't.
+- A refused Run now is no longer lost when Pause is pressed after it, and two refusals are both shown.

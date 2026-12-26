@@ -510,3 +510,72 @@ it('does not read a reader again for another reader\'s lock clear', async () => 
 
   expect(getUserSubRegions.mock.calls.length).toBe(reads);
 });
+
+describe('the notices', () => {
+  const lost = () => Object.assign(new Error('Network Error'), { request: {}, code: 'ERR_NETWORK' });
+  const alerts = () => screen.queryAllByRole('alert').map((node) => node.textContent);
+  const keep = () => keepUserRefusal(beginUserWrite('disable:1'), "Couldn't disable tom_h: Not now", 'tom_h');
+
+  it('is announced once, and stays until dismissed', async () => {
+    keep();
+    await renderList([makeUser()]);
+    expect(alerts()).toEqual(["Couldn't disable tom_h: Not now"]);
+    cleanup();
+
+    await renderList([makeUser()]);
+
+    expect(notices()).toEqual(["Couldn't disable tom_h: Not now"]);
+    expect(alerts()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss the message about tom_h' }));
+    expect(notices()).toEqual([]);
+    expect(userRefusals()).toEqual([]);
+  });
+
+  it('says no answer came back when the connection was lost, rather than that it could not', async () => {
+    const out = deferred();
+    updateUserEnabled.mockReturnValue(out.promise);
+    await onReader();
+    await confirm('disable-user-1', 'Disable');
+    cleanup();
+    await act(async () => { out.reject(lost()); });
+
+    await renderList([makeUser()]);
+
+    expect(notices()).toEqual(['No answer came back to “disable tom_h”, so it may have gone through. Check before trying again.']);
+  });
+});
+
+describe('a reader read that lands late', () => {
+  it('does not undo what the read after a lock clear has shown', async () => {
+    const first = deferred();
+    const clear = deferred();
+    shareWhileOut('lock:1', () => clear.promise);
+    await renderList([makeUser()]);
+    getUserSubRegions.mockReturnValueOnce(first.promise);
+    await openReader('tom_h', makeState());
+    await act(async () => { clear.resolve({}); });
+
+    await act(async () => { first.resolve(LOCKED); });
+
+    expect(screen.queryByTestId('clear-lock')).toBeNull();
+  });
+
+  it('does not put old picks back over a save', async () => {
+    const reread = deferred();
+    const clear = deferred();
+    shareWhileOut('lock:1', () => clear.promise);
+    await onReader();
+    getUserSubRegions.mockReturnValue(reread.promise);
+    await act(async () => { clear.resolve({}); });
+    const empty = makeState({ picks: [] });
+    saveUserSubRegions.mockResolvedValue(empty);
+    fireEvent.click(screen.getByRole('button', { name: /^Change/ }));
+    fireEvent.click(screen.getByTestId('save-picks'));
+    await settle();
+    expect(screen.queryByTestId('clear-lock')).toBeNull();
+
+    await act(async () => { reread.resolve(LOCKED); });
+
+    expect(screen.queryByTestId('clear-lock')).toBeNull();
+  });
+});

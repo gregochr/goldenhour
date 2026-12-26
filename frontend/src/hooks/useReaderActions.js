@@ -6,6 +6,8 @@ import {
   clearUserSubRegionLock, deleteUser, optOutUserMarketing, resendVerification, resetUserPassword, updateUserEnabled,
 } from '../api/userApi.js';
 import { apiErrorMessage } from '../utils/apiError.js';
+import { noAnswer } from '../utils/placeSentences.js';
+import { unansweredAct } from '../utils/userAdmin.js';
 
 /** The words of each account action that asks first, given the reader's username. */
 const DIALOGS = {
@@ -148,8 +150,9 @@ export default function useReaderActions({ user, loadSub, onUsersChanged, onTemp
     try {
       await send({ user, loadSub, onUsersChanged, onTempPassword, onToast, onDeleted });
     } catch (err) {
-      const toast = `Couldn't ${verb} ${user.username}: ${apiErrorMessage(err, 'try again.')}`;
-      refused(setActionError, refusal(err, user.username), toast);
+      const toast = noAnswer(err) ? unansweredAct(`${verb} ${user.username}`)
+        : `Couldn't ${verb} ${user.username}: ${apiErrorMessage(err, 'try again.')}`;
+      refused(setActionError, refusal(err, user.username), toast, user.username);
     } finally {
       sending.current.delete(action);
       setBusy(new Set(sending.current));

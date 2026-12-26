@@ -1,16 +1,28 @@
-import { useSyncExternalStore } from 'react';
-import ErrorBanner from '../shared/ErrorBanner.jsx';
-import { subscribeUserRefusals, userRefusals } from '../../utils/userRefusals.js';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import Notices from '../shared/Notices.jsx';
+import { dropUserRefusal, subscribeUserRefusals, userRefusals } from '../../utils/userRefusals.js';
 
-/** Refusals that answered after the screen that sent them had gone, announced as they appear. */
+/** The refusals that have been on screen once: still shown, and not announced again. */
+const heard = new WeakSet();
+
+/** Refusals that answered after the screen that sent them had gone, each announced once and kept until dismissed. */
 export default function UserNotices() {
   const refusals = useSyncExternalStore(subscribeUserRefusals, userRefusals);
-  if (refusals.length === 0) return null;
+  const [before] = useState(() => new Set(userRefusals().filter((one) => heard.has(one))));
+  useEffect(() => {
+    refusals.forEach((one) => heard.add(one));
+  }, [refusals]);
   return (
-    <div role="alert" className="flex flex-col gap-2 p-4 pb-0">
-      {refusals.map(({ key, message }) => (
-        <ErrorBanner key={key} message={message} data-testid="users-notice" />
-      ))}
-    </div>
+    <Notices
+      notices={refusals.map((one) => ({
+        key: one.key,
+        about: one.about,
+        message: one.message,
+        quiet: before.has(one),
+        onDismiss: () => dropUserRefusal(one.key),
+      }))}
+      testId="users-notice"
+      className="m-4 mb-0"
+    />
   );
 }

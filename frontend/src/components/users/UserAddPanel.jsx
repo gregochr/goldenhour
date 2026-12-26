@@ -2,10 +2,11 @@ import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
 import { createUser } from '../../api/userApi.js';
-import { ROLE_OPTIONS, emailProblem } from '../../utils/userAdmin.js';
+import { ROLE_OPTIONS, emailProblem, unansweredAct } from '../../utils/userAdmin.js';
 import { EMAIL_PATTERN } from '../../utils/emailPattern.js';
 import { inputClass, labelClass, selectClass } from './userFormClasses.js';
 import useLateRefusal from '../../hooks/useLateRefusal.js';
+import { noAnswer } from '../../utils/placeSentences.js';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,30}$/;
 
@@ -92,7 +93,8 @@ NewPasswordField.propTypes = { value: PropTypes.string.isRequired, onChange: Pro
 /** A refused add: what the form says, what is said elsewhere, and its key. */
 function addRefusal(username, err) {
   const reason = err?.response?.data?.error;
-  return [reason ?? 'Failed to create user.', `Couldn't add ${username}: ${reason ?? 'try again.'}`];
+  const elsewhere = noAnswer(err) ? unansweredAct(`add ${username}`) : `Couldn't add ${username}: ${reason ?? 'try again.'}`;
+  return [reason ?? 'Failed to create user.', elsewhere, username];
 }
 
 /**

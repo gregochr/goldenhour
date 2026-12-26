@@ -10,9 +10,9 @@ import { beginUserWrite, isNewestUserWrite, keepUserRefusal } from '../utils/use
  *
  * @param {(message: string) => void} [onToast] shows a one-line message; without it a form that has gone always
  *   leaves the refusal for the Users screen's notices
- * @returns {(key: string) => (show: (message: string) => void, message: string, toast: string) => void} called as a
+ * @returns {(key: string) => (show: (message: string) => void, message: string, toast: string, about: string) => void} called as a
  *   write is sent with what is tried; returns what to call if it is refused, with the form's own setter, the message
- *   for it and the message for elsewhere
+ *   for it, the message for elsewhere and what it is about (for its notice's Dismiss)
  */
 export default function useLateRefusal(onToast) {
   const here = useOnScreen();
@@ -20,9 +20,9 @@ export default function useLateRefusal(onToast) {
   const addRefusal = useContext(RefusalToastContext);
   return useCallback((key) => {
     const token = beginUserWrite(key);
-    return (show, message, toast) => {
+    return (show, message, toast, about) => {
       if (here()) show(message);
-      else if (!onToast || !onScreen()) keepUserRefusal(token, toast);
+      else if (!onToast || !onScreen()) keepUserRefusal(token, toast, about);
       else if (isNewestUserWrite(token)) (addRefusal ?? onToast)(toast);
     };
   }, [here, onToast, onScreen, addRefusal]);

@@ -871,6 +871,10 @@
   padding-bottom: var(--safe-b);
 }
 
+/* While notices are pinned at the head of Locations or Regions (`hooks/useClearOfNotices`) the page's scroll padding
+   already clears them, so a message's own room for the phone's back bar would be counted twice. */
+:root[data-notices-up] [role='alert'] { scroll-margin-top: 8px; }
+
 @layer base {
   body {
     @apply bg-bg text-ink min-h-screen;

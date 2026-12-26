@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getUserSubRegions } from '../api/userApi.js';
 import { writesStillOut } from '../api/sharedWrites.js';
+import readOrder from '../utils/readOrder.js';
 
 /**
  * One reader's sub-region standing on the admin Users panel, read when the panel opens and again when the reader, their
- * role or the Lite limit changes.
+ * role or the Lite limit changes. Reads are numbered ({@code utils/readOrder.js}), so an older one never lands over a
+ * newer one, or over what a save answered with.
  *
  * @param {number} userId the reader
  * @param {string} role their role; a change of it reads again
@@ -16,26 +18,35 @@ import { writesStillOut } from '../api/sharedWrites.js';
 export default function useReaderSubRegions(userId, role, policyVersion) {
   const [sub, setSub] = useState({ loading: true, state: null, error: false });
 
+  const [order] = useState(readOrder);
+
   const loadSub = useCallback(async () => {
+    const lands = order.start();
     try {
       const state = await getUserSubRegions(userId);
-      setSub({ loading: false, state, error: false });
+      if (lands()) setSub({ loading: false, state, error: false });
     } catch {
-      setSub({ loading: false, state: null, error: true });
+      if (lands()) setSub({ loading: false, state: null, error: true });
     }
-  }, [userId]);
+  }, [userId, order]);
+
+  const saved = useCallback((next) => {
+    order.overtake();
+    setSub(next);
+  }, [order]);
 
   useEffect(() => {
     let live = true;
+    const lands = order.start();
     getUserSubRegions(userId)
-      .then((state) => { if (live) setSub({ loading: false, state, error: false }); })
+      .then((state) => { if (live && lands()) setSub({ loading: false, state, error: false }); })
       .catch(() => {
         // A refetch that fails keeps what is already loaded (a Change picks draft lives on it); only the
         // first load, with nothing to keep, clears the state.
-        if (live) setSub((prev) => ({ loading: false, state: prev.state, error: true }));
+        if (live && lands()) setSub((prev) => ({ loading: false, state: prev.state, error: true }));
       });
     return () => { live = false; };
-  }, [userId, role, policyVersion]);
+  }, [userId, role, policyVersion, order]);
 
   // A lock clear sent from an earlier opening of this reader is still out: read again once it answers.
   useEffect(() => {
@@ -45,5 +56,5 @@ export default function useReaderSubRegions(userId, role, policyVersion) {
     return () => { live = false; };
   }, [userId, loadSub]);
 
-  return { sub, setSub, loadSub };
+  return { sub, setSub: saved, loadSub };
 }

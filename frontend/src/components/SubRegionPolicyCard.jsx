@@ -4,6 +4,8 @@ import { getSubRegionPolicy, saveSubRegionPolicy } from '../api/subRegionPolicyA
 import { apiErrorMessage } from '../utils/apiError.js';
 import ErrorBanner from './shared/ErrorBanner.jsx';
 import useLateRefusal from '../hooks/useLateRefusal.js';
+import { noAnswer } from '../utils/placeSentences.js';
+import { unansweredAct } from '../utils/userAdmin.js';
 
 /**
  * Parses the number box: a whole number from 1 to `max`, or null when it is not one.
@@ -99,7 +101,9 @@ function useSubRegionPolicy({ onSaved }) {
       if (onSaved) onSaved(saved);
     } catch (err) {
       const message = apiErrorMessage(err, 'Could not save the sub-region limit.');
-      refused(setSaveError, message, `Couldn't save the Lite limit: ${apiErrorMessage(err, 'try again.')}`);
+      const toast = noAnswer(err) ? unansweredAct('save the Lite limit')
+        : `Couldn't save the Lite limit: ${apiErrorMessage(err, 'try again.')}`;
+      refused(setSaveError, message, toast, 'the Lite limit');
     } finally {
       setSaving(false);
     }
