@@ -545,6 +545,48 @@ describe('the notices', () => {
   });
 });
 
+describe('a lost connection, from each form', () => {
+  it.each([
+    ["save tom_h's picks", saveUserSubRegions, async () => {
+      await onReader();
+      fireEvent.click(screen.getByRole('button', { name: /^Change/ }));
+      fireEvent.click(screen.getByTestId('save-picks'));
+    }],
+    ['save tom_h', updateUserEmail, async () => {
+      await onReader();
+      fireEvent.click(screen.getByTestId('edit-user-1'));
+      fireEvent.change(screen.getByTestId('edit-email-1'), { target: { value: 'new@example.com' } });
+      fireEvent.click(screen.getByTestId('save-edit-1'));
+    }],
+    ['add jane', createUser, async () => {
+      await renderList([makeUser()]);
+      openAdd();
+      fillAdd();
+      pressCreate();
+    }],
+    ['save the Lite limit', saveSubRegionPolicy, async () => {
+      await renderList([makeUser()]);
+      fireEvent.click(screen.getByTestId('lite-limit-btn'));
+      fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value: '5' } });
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    }],
+  ])('says no answer came back to "%s"', async (act_, api, send) => {
+    const out = deferred();
+    api.mockReturnValue(out.promise);
+    await send();
+    cleanup();
+
+    await act(async () => {
+      out.reject(Object.assign(new Error('Network Error'), { request: {}, code: 'ERR_NETWORK' }));
+    });
+
+    expect(userRefusals().map((one) => one.message)).toEqual([
+      `No answer came back to “${act_}”, so it may have gone through. Check before trying again.`,
+    ]);
+  });
+});
+
 describe('a reader read that lands late', () => {
   it('does not undo what the read after a lock clear has shown', async () => {
     const first = deferred();
