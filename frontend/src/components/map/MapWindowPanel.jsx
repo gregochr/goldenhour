@@ -12,6 +12,7 @@ import VerdictWord from '../shared/VerdictWord.jsx';
 import { countWord } from '../../utils/pickGeography.js';
 import { verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
 import CloseButton from '../shared/CloseButton.jsx';
+import PickMedallion from './PickMedallion.jsx';
 
 /** The EV row this panel is about — `utils/mapEvents.js`'s own shape. */
 const ROW_SHAPE = PropTypes.shape({
@@ -49,11 +50,9 @@ const REGION_SHAPE = PropTypes.shape({
   hasPicks: PropTypes.bool,
   outsideCount: PropTypes.number,
 });
-const ROWS_SHAPE = PropTypes.arrayOf(REGION_SHAPE);
 
-/** The title bar: the window, its time, confidence and pick, the window's verdict, and the close. */
-function WindowPanelHead({ row, verdict, onClose }) {
-  const isSolar = row?.kind === 'solar';
+/** The line under the window's name: its time, its confidence and the pick, when it has them. */
+function WindowPanelMeta({ row }) {
   // ⚠️ The app's own three-band label, NOT the spec's "confidence percentage". The only number this
   // app has is `confidenceScalar` — a FILL OPACITY the heat kernel hazes with — so rendering it as
   // "82% confidence" would print a probability nothing computes (map-landing-plan.md §4 #23).
@@ -65,46 +64,51 @@ function WindowPanelHead({ row, verdict, onClose }) {
   // than the solar forecast". This surface is the first anywhere to render an EV row's confidence,
   // so there is no precedent to inherit, and refusing the spec's fake percentage while printing a
   // fake tier one row over would have been the same defect in a quieter font.
-  const confidence = isSolar && row?.confidence ? confidenceTreatment(row.confidence).label : null;
+  const confidence = row?.kind === 'solar' && row?.confidence ? confidenceTreatment(row.confidence).label : null;
   const pick = row?.pickKind ? PICK_TEXT[row.pickKind] : null;
+  return (
+    <span className="wf-win-panel-meta" data-testid="wf-win-panel-meta">
+      {row?.time}
+      {row?.time && confidence ? ' · ' : ''}
+      {confidence}
+      {pick && (
+        <>
+          {' · '}
+          <PickMedallion kind={row.pickKind} testId="wf-win-panel-pick" />
+        </>
+      )}
+    </span>
+  );
+}
+
+/** The window's verdict word, with the reach it was judged within when it has one. */
+function WindowPanelVerdict({ verdict }) {
+  return (
+    <span className="wf-win-panel-verdict" data-tier={verdict.tier} data-testid="wf-win-panel-verdict">
+      {VERDICT_LABEL[verdict.tier] || VERDICT_LABEL.AWAITING}
+      {/* A verdict taken from the drive tier's answer says so (reach-scoped-card-plan R3, D6): printed short,
+          spoken long, like the pill's. The rows below are each region as a whole, which the note says. */}
+      {verdictScopeText(verdict.scope) && (
+        <>
+          <span aria-hidden="true" className="wf-win-panel-verdict-scope" data-testid="wf-win-panel-verdict-scope">
+            {verdictScopeText(verdict.scope)}
+          </span>
+          <span className="sr-only">{`, ${verdictScopeSpoken(verdict.scope)}`}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/** The title bar: the window, its time, confidence and pick, the window's verdict, and the close. */
+function WindowPanelHead({ row, verdict, onClose }) {
   return (
     <div className="wf-win-panel-head">
       <div className="wf-win-panel-title">
         <b data-testid="wf-win-panel-window">{row?.label ?? ''}</b>
-        <span className="wf-win-panel-meta" data-testid="wf-win-panel-meta">
-          {row?.time}
-          {row?.time && confidence ? ' · ' : ''}
-          {confidence}
-          {pick && (
-            <>
-              {' · '}
-              <span className="wf-land-pick" data-pick={row.pickKind} data-testid="wf-win-panel-pick">
-                <i aria-hidden="true" className="wf-land-pick-glyph">{pick.glyph}</i>
-                {' '}
-                {/* The ≤400px escape hatch, missed at L5 and added with the region panel's — the
-                    medallion's other mount (`WindowControl`) carries it,
-                    and one of two would have been the odd behaviour to explain. */}
-                <span className="wf-land-pick-words">{pick.words}</span>
-              </span>
-            </>
-          )}
-        </span>
+        <WindowPanelMeta row={row} />
       </div>
-      {isSolar && verdict && (
-        <span className="wf-win-panel-verdict" data-tier={verdict.tier} data-testid="wf-win-panel-verdict">
-          {VERDICT_LABEL[verdict.tier] || VERDICT_LABEL.AWAITING}
-          {/* A verdict taken from the drive tier's answer says so (reach-scoped-card-plan R3, D6): printed short,
-              spoken long, like the pill's. The rows below are each region as a whole, which the note says. */}
-          {verdictScopeText(verdict.scope) && (
-            <>
-              <span aria-hidden="true" className="wf-win-panel-verdict-scope" data-testid="wf-win-panel-verdict-scope">
-                {verdictScopeText(verdict.scope)}
-              </span>
-              <span className="sr-only">{`, ${verdictScopeSpoken(verdict.scope)}`}</span>
-            </>
-          )}
-        </span>
-      )}
+      {row?.kind === 'solar' && verdict && <WindowPanelVerdict verdict={verdict} />}
       {/* ⚠️ `.wf-win-panel-x` places the ✕ in its own column: this head has three, and grid auto-placement
           would seat it in the MIDDLE, between the title and the verdict word. */}
       <CloseButton
@@ -120,15 +124,37 @@ function WindowPanelHead({ row, verdict, onClose }) {
 /** The sentence above the rows, with the lead region's name in bold where the body names one. */
 function WindowPanelNote({ note, noteStrong }) {
   return (
-      <p className="wf-win-panel-note" data-testid="wf-win-panel-note">
-        {noteStrong && note.includes(noteStrong) ? (
-          <>
-            {note.slice(0, note.indexOf(noteStrong))}
-            <b>{noteStrong}</b>
-            {note.slice(note.indexOf(noteStrong) + noteStrong.length)}
-          </>
-        ) : note}
-      </p>
+    <p className="wf-win-panel-note" data-testid="wf-win-panel-note">
+      {noteStrong && note.includes(noteStrong) ? (
+        <>
+          {note.slice(0, note.indexOf(noteStrong))}
+          <b>{noteStrong}</b>
+          {note.slice(note.indexOf(noteStrong) + noteStrong.length)}
+        </>
+      ) : note}
+    </p>
+  );
+}
+
+/** A row's last column: the Pro pill, "not scored", or the best rating with its swatch. */
+function BestRating({ region, ramp }) {
+  // An explicit branch (S5a-2, decision 14): a plain Pro pill, a label rather than a door, never "not scored" for a
+  // place the reader has no ratings for.
+  if (region.shaped && !region.hasPicks) return <span className="wf-lens-pro" data-testid="wf-win-panel-pro">Pro</span>;
+  if (region.bestRating == null) return <span className="wf-win-panel-unscored">not scored</span>;
+  return (
+    <>
+      <i
+        aria-hidden="true"
+        data-testid="wf-win-panel-swatch"
+        className="wf-win-panel-swatch"
+        style={{ background: ramp.hex(region.bestRating) }}
+      />
+      {' '}
+      {region.bestRating}
+      <span aria-hidden="true">★ best</span>
+      <span className="sr-only"> stars, the best here</span>
+    </>
   );
 }
 
@@ -205,26 +231,7 @@ function WindowPanelRow({ region, ramp, rowRef, onSelectRegion }) {
       </span>
       {' '}
       <span className="wf-win-panel-best" data-testid="wf-win-panel-best">
-        {region.shaped && !region.hasPicks ? (
-          // An explicit branch (S5a-2, decision 14): a plain Pro pill, a label rather than a door,
-          // never "not scored" for a place the reader has no ratings for.
-          <span className="wf-lens-pro" data-testid="wf-win-panel-pro">Pro</span>
-        ) : region.bestRating == null ? (
-          <span className="wf-win-panel-unscored">not scored</span>
-        ) : (
-          <>
-            <i
-              aria-hidden="true"
-              data-testid="wf-win-panel-swatch"
-              className="wf-win-panel-swatch"
-              style={{ background: ramp.hex(region.bestRating) }}
-            />
-            {' '}
-            {region.bestRating}
-            <span aria-hidden="true">★ best</span>
-            <span className="sr-only"> stars, the best here</span>
-          </>
-        )}
+        <BestRating region={region} ramp={ramp} />
       </span>
     </button>
   );
@@ -233,18 +240,18 @@ function WindowPanelRow({ region, ramp, rowRef, onSelectRegion }) {
 /** Why there are no rows. */
 function WindowPanelEmpty({ isSolar, scopeIsArea, eventType }) {
   return (
-      <p className="wf-win-panel-empty" data-testid="wf-win-panel-empty">
-        {/* ⚠️ Three different silences, and they must not share a sentence. A NIGHT window has no
-            per-region rollup on the wire at all (O-16) — that is a fact about the payload, not
-            about the reader's area. An empty SCOPE is a fact about the scope. Only the third case
-            is genuinely "nothing here is answered yet", and even then `scopeIsArea` is false when
-            the scope is empty, so the first cut said "no region in the catalogue" about a
-            catalogue it had not looked at. */}
-        {!isSolar
-          ? 'Astro and aurora carry no per-region verdict, so there is nothing to rank here.'
-          : `No region in ${scopeIsArea ? 'your area' : 'the map’s current scope'} has a `
-            + `${eventWord(eventType)} answer for this window yet.`}
-      </p>
+    <p className="wf-win-panel-empty" data-testid="wf-win-panel-empty">
+      {/* ⚠️ Three different silences, and they must not share a sentence. A NIGHT window has no
+          per-region rollup on the wire at all (O-16) — that is a fact about the payload, not
+          about the reader's area. An empty SCOPE is a fact about the scope. Only the third case
+          is genuinely "nothing here is answered yet", and even then `scopeIsArea` is false when
+          the scope is empty, so the first cut said "no region in the catalogue" about a
+          catalogue it had not looked at. */}
+      {!isSolar
+        ? 'Astro and aurora carry no per-region verdict, so there is nothing to rank here.'
+        : `No region in ${scopeIsArea ? 'your area' : 'the map’s current scope'} has a `
+          + `${eventWord(eventType)} answer for this window yet.`}
+    </p>
   );
 }
 
@@ -376,7 +383,7 @@ MapWindowPanel.propTypes = {
   note: PropTypes.string.isRequired,
   /** The lead region's bare name, set in bold inside the note (shaped body only). */
   noteStrong: PropTypes.string,
-  rows: ROWS_SHAPE.isRequired,
+  rows: PropTypes.arrayOf(REGION_SHAPE).isRequired,
   scopeIsArea: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
   /** Opens the region panel — required since L6 built it; the rows are its only entry. */
@@ -388,7 +395,13 @@ MapWindowPanel.propTypes = {
   focusRegion: PropTypes.string,
 };
 
+WindowPanelMeta.propTypes = { row: ROW_SHAPE };
+WindowPanelVerdict.propTypes = { verdict: VERDICT_SHAPE.isRequired };
 WindowPanelHead.propTypes = { row: ROW_SHAPE, verdict: VERDICT_SHAPE, onClose: PropTypes.func.isRequired };
+BestRating.propTypes = {
+  region: REGION_SHAPE.isRequired,
+  ramp: PropTypes.shape({ hex: PropTypes.func.isRequired }).isRequired,
+};
 WindowPanelNote.propTypes = { note: PropTypes.string.isRequired, noteStrong: PropTypes.string };
 WindowPanelRow.propTypes = {
   region: REGION_SHAPE.isRequired,

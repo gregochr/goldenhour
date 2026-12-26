@@ -12,6 +12,7 @@ import TideWave from './TideWave.jsx';
 import { countWord } from '../../utils/pickGeography.js';
 import CloseButton from '../shared/CloseButton.jsx';
 import Chevron from '../shared/Chevron.jsx';
+import PickMedallion from './PickMedallion.jsx';
 
 /** A shaped region's outside list collapses only past this many places (sub-regions-plan D11: n > 4). */
 export const OUTSIDE_COLLAPSE_OVER = 4;
@@ -63,7 +64,6 @@ const SPOT_SHAPE = PropTypes.shape({
    * alongside `tideTier: 'match'`, to letter the glyph with the water it matched. */
   tideState: PropTypes.oneOf(['HIGH', 'MID', 'LOW']),
 });
-const LOCATIONS_SHAPE = PropTypes.arrayOf(SPOT_SHAPE);
 const OUTSIDE_SHAPE = PropTypes.shape({
   id: PropTypes.any, name: PropTypes.string, subRegionId: PropTypes.any, subRegionName: PropTypes.string,
 });
@@ -125,16 +125,7 @@ function RegionPanelHead({ row, region, onBack, onClose }) {
           {pick && (
             <>
               {' · '}
-              <span className="wf-land-pick" data-pick={row.pickKind} data-testid="wf-reg-panel-pick">
-                <i aria-hidden="true" className="wf-land-pick-glyph">{pick.glyph}</i>
-                {' '}
-                {/* ⚠️ `.wf-land-pick-words` is not decoration — it is the ≤400px escape hatch the
-                    window panel and the pill both carry, and this head has a FOURTH track that
-                    takes 33px from the title, so the pressure it relieves is worse here than
-                    anywhere. Without it the meta line wrapped to four lines at 375–400px, where
-                    the rule was already active and would have removed the wrap outright. */}
-                <span className="wf-land-pick-words">{pick.words}</span>
-              </span>
+              <PickMedallion kind={row.pickKind} testId="wf-reg-panel-pick" />
             </>
           )}
         </span>
@@ -282,7 +273,7 @@ function RegionPlaceRow({ spot, ramp, onSelectLocation }) {
   );
 }
 
-/** The reader's places elsewhere in a region, collapsed past four. The choice to show all stays in the panel. */
+/** The region's places outside the reader's sub-regions, collapsed past four. The panel keeps the show-all choice. */
 function OutsidePlaces({ outside, showAll, onToggle, onSelectLocation }) {
   const outsideSubCount = new Set(outside.filter((p) => p.subRegionName).map((p) => p.subRegionId ?? p.subRegionName)).size;
   const collapsible = outside.length > OUTSIDE_COLLAPSE_OVER;
@@ -503,7 +494,7 @@ export default function MapRegionPanel({
 MapRegionPanel.propTypes = {
   row: ROW_SHAPE,
   region: REGION_SHAPE.isRequired,
-  locations: LOCATIONS_SHAPE.isRequired,
+  locations: PropTypes.arrayOf(SPOT_SHAPE).isRequired,
   /** This region's served narrative for this window — `regionGloss.buildRegionGlossIndex`. */
   gloss: GLOSS_SHAPE,
   onBack: PropTypes.func.isRequired,
