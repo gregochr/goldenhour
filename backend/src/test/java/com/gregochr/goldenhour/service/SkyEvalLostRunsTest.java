@@ -133,6 +133,8 @@ class SkyEvalLostRunsTest {
         SkyRatingEvalRunEntity sent = world.eval.startRun(EvaluationModel.SONNET,
                 SkyRatingEvalTrigger.SCHEDULED, 1);
         sent.setBatchId("msgbatch_9");
+        SkyRatingEvalRunEntity weekly = world.eval.startRun(EvaluationModel.OPUS,
+                SkyRatingEvalTrigger.SCHEDULED, 1);
         SkyRatingEvalRunEntity done = world.eval.startRun(EvaluationModel.OPUS, SkyRatingEvalTrigger.MANUAL, 1);
         done.setStatus(SkyRatingEvalStatus.COMPLETED);
 
@@ -142,6 +144,9 @@ class SkyEvalLostRunsTest {
             assertThat(run.getStatus()).isEqualTo(SkyRatingEvalStatus.FAILED);
             assertThat(run.getErrorMessage()).isEqualTo("Interrupted by a restart");
         });
+        assertThat(weekly.getStatus()).isEqualTo(SkyRatingEvalStatus.FAILED);
+        assertThat(weekly.getErrorMessage()).isEqualTo(
+                "Interrupted by a restart. A batch may already have been sent: look before pressing again");
         assertThat(sent.getStatus()).isEqualTo(SkyRatingEvalStatus.RUNNING);
         assertThat(done.getStatus()).isEqualTo(SkyRatingEvalStatus.COMPLETED);
     }
