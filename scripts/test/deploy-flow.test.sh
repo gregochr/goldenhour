@@ -40,6 +40,7 @@ new_case() {
     echo "NEW nginx" > "$CASE/tagfiles/nginx.conf"
     printf 'services:\n  goldenhour-db:\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n' > "$CASE/tagfiles/docker-compose.yml"
     cp "$REPO/scripts/lib/release-manifest.sh" "$CASE/fixture/scripts/lib/"
+    cp "$REPO/scripts/put-back-config.sh" "$CASE/fixture/scripts/"
     printf '#!/bin/bash\necho "the tag copy"\n' > "$CASE/fixture/scripts/rollback.sh"
     mkdir "$CASE/home/goldenhour/scripts"
     printf '#!/bin/bash\necho "months old"\n' > "$CASE/home/goldenhour/scripts/rollback.sh"
@@ -53,6 +54,7 @@ EOF
     cat > "$CASE/fixture/scripts/prod-health.sh" <<'EOF'
 #!/bin/bash
 echo "health $*" >> "$EVENTS"
+: > "$CASE_DIR/checked"
 exit "${STUB_HEALTH_RC:-0}"
 EOF
     cat > "$CASE/fixture/scripts/post-deploy-smoke.sh" <<'EOF'
@@ -92,25 +94,42 @@ if [ "$1" = inspect ]; then
     [ -f "$CASE_DIR/upped" ] || id=old
     echo "inspect $3 $name" >> "$CASE_DIR/inspect.log"
     [ "${STUB_INSPECT_FAIL:-0}" = 1 ] && { echo "Error: No such object: $name" >&2; exit 1; }
+    # A daemon that is restarting: no answer between `up` and the checks.
+    if [ "${STUB_DOWN_UNTIL_CHECKS:-0}" = 1 ] && [ -f "$CASE_DIR/upped" ] && [ ! -f "$CASE_DIR/checked" ]; then
+        printf '\n'; echo "Cannot connect to the Docker daemon" >&2; exit 1
+    fi
+    # A stop that Docker finishes only after the first look.
+    [ "${STUB_STOPS_LATE:-0}" != 1 ] || [ ! -f "$CASE_DIR/checked" ] || id=stopped
+    case "$name" in *backend) made="${STUB_CREATED_BACKEND:-}" ;; *) made="${STUB_CREATED_FRONTEND:-}" ;; esac
     status=running
     case "$id" in stopped) id=old; status=exited ;; new) status="${STUB_NEW_STATUS:-running}" ;; esac
     case "$3" in
         '{{.Id}}') echo "$id-$name" ;;
         '{{.Id}} {{.State.Status}}') echo "$id-$name $status" ;;
         '{{.State.Status}} {{.State.Error}}') echo "$status stub-error-of-$name" ;;
-        '{{.Created}}') echo "${STUB_CREATED:-2026-01-01T09:00:00.123456789Z}" ;;
+        '{{.Created}}') echo "${made:-${STUB_CREATED:-2026-01-01T09:00:00.123456789Z}}" ;;
         *) echo "unexpected inspect $3" >&2; exit 99 ;;
     esac
     exit 0
 fi
 echo "docker $1 $2" >> "$EVENTS"
 if [ "$1" = run ]; then exit 1; fi
-if [ "$1 $2" = "compose up" ]; then : > "$CASE_DIR/upped"; exit "${STUB_UP_RC:-0}"; fi
+if [ "$1 $2" = "compose up" ]; then
+    : > "$CASE_DIR/upped"
+    [ "${STUB_UP_HANGS:-0}" != 1 ] || exec /bin/sleep 30
+    exit "${STUB_UP_RC:-0}"
+fi
+if [ "$1 $2" = "ps -a" ]; then printf '%s\n' ${STUB_NAMES:-}; fi
+if [ "$1 $2" = "compose pull" ]; then exit "${STUB_PULL_RC:-0}"; fi
 if [ "$1 $2" = "compose ps" ]; then
     [ "${STUB_PS_FAIL:-0}" = 1 ] && { echo "ps is broken" >&2; exit 1; }
     echo "STUB PS $3"
 fi
 exit 0
+EOF
+    cat > "$CASE/bin/sleep" <<'EOF'
+#!/bin/bash
+echo "sleep $1" >> "$EVENTS"
 EOF
     # The script makes /home/gregochr/... which a CI runner cannot; everything else goes to the real mkdir.
     cat > "$CASE/bin/mkdir" <<'EOF'
@@ -131,7 +150,7 @@ EOF
     export CASE_DIR="$CASE" EVENTS="$CASE/events.log" HOME="$CASE/home" RELEASE_VERSION=v9
     export PATH="$CASE/bin:$ORIGINAL_PATH"
     export SMOKE_DEPLOY_PASSWORD="$SECRET"
-    unset STUB_UP_RC STUB_BACKEND STUB_FRONTEND STUB_NEW_STATUS STUB_INSPECT_FAIL STUB_PS_FAIL STUB_CREATED STUB_ROLLBACK_PIN BACKUP_DIR
+    unset STUB_NAMES STUB_PULL_RC STUB_UP_HANGS STUB_DOWN_UNTIL_CHECKS STUB_STOPS_LATE STUB_CREATED_BACKEND STUB_CREATED_FRONTEND STUB_UP_RC STUB_BACKEND STUB_FRONTEND STUB_NEW_STATUS STUB_INSPECT_FAIL STUB_PS_FAIL STUB_CREATED STUB_ROLLBACK_PIN BACKUP_DIR
     unset STUB_BACKUP_RC STUB_HEALTH_RC STUB_SMOKE_RC STUB_ROLLBACK_RC STUB_ARCHIVE_FAIL SMOKE_ENFORCE SMOKE_LOGIN_REQUIRED
 }
 
@@ -472,7 +491,7 @@ for row in "0 0" "1 0" "0 1" "0 4"; do
     assert_not_contains "$label: not recorded" "$EV" "record"
     assert_eq "$label: nginx.conf put back" "OLD nginx" "$(conf)"
     assert_eq "$label: compose file put back" "OLD compose" "$(compose)"
-    assert_contains "$label: says so" "$OUT" "Put back the outgoing nginx.conf"
+    assert_contains "$label: says so" "$OUT" "goldenhour/nginx.conf (from v9.nginx.conf)"
     assert_contains "$label: says to re-run" "$OUT" "re-run this Deploy job"
     assert_not_contains "$label: no bare up suggested" "$OUT" "$RETRY"
 done
@@ -516,7 +535,7 @@ write_point
 rm "$HOME/goldenhour-backups/pre-release/v9.nginx.conf"
 export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old
 run_deploy
-assert_contains "warns" "$OUT" "could not put back the outgoing nginx.conf"
+assert_contains "warns" "$OUT" "no saved copy of nginx.conf"
 assert_eq "compose still put back" "OLD compose" "$(compose)"
 
 # Partial: anything recreated, or an old container no longer running, is NOT "nothing recreated".
@@ -533,6 +552,101 @@ for row in "new old" "old new" "stopped old" "old stopped"; do
     assert_eq "$label: config left for auto-rollback.sh" "NEW nginx" "$(conf)"
 done
 
+echo "-- the daemon is away as up fails and back for the checks: the untouched release is not rolled back"
+new_case
+write_point
+export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old STUB_DOWN_UNTIL_CHECKS=1 STUB_SMOKE_RC=1 SMOKE_ENFORCE=true
+run_deploy
+assert_eq "exit 3" 3 "$RC"
+assert_not_contains "no rollback" "$EV" "rollback"
+assert_eq "put back" "OLD nginx" "$(conf)"
+assert_contains "one readable line" "$OUT" "goldenhour-backend: could not inspect:  Cannot connect to the Docker daemon"
+
+echo "-- an old container that stops after the first look is not 'nothing recreated'"
+new_case
+write_point
+export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old STUB_STOPS_LATE=1 STUB_HEALTH_RC=1 SMOKE_ENFORCE=true
+run_deploy
+assert_eq "exit 1" 1 "$RC"
+assert_contains "rolled back" "$EV" "rollback v9"
+
+for newer in BACKEND FRONTEND; do
+    echo "-- nothing recreated but only the $newer container is newer than the point: not put back"
+    new_case
+    write_point
+    export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old "STUB_CREATED_$newer=2026-07-01T00:00:00Z"
+    run_deploy
+    assert_eq "$newer newer: left alone" "NEW nginx" "$(conf)"
+    assert_contains "$newer newer: says so" "$OUT" "Configuration NOT put back"
+done
+
+echo "-- a put-back that leaves a file cut short: says it may be incomplete and gives the command"
+new_case
+write_point
+# shellcheck disable=SC2016 # the stub expands its own variables
+printf '#!/bin/bash\n[[ "${@: -1}" != */goldenhour/nginx.conf ]] || { printf O > "${@: -1}"; exit 1; }\nexec /bin/cp "$@"\n' > "$CASE/bin/cp"
+chmod +x "$CASE/bin/cp"
+export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old
+run_deploy
+assert_eq "exit 3" 3 "$RC"
+assert_contains "incomplete" "$OUT" "$HOME/goldenhour/nginx.conf may be incomplete"
+assert_contains "do not restart" "$OUT" "Do not restart anything"
+assert_contains "the exact command" "$OUT" "cp $HOME/goldenhour-backups/pre-release/v9.nginx.conf $HOME/goldenhour/nginx.conf"
+assert_not_contains "no claim that it is the new one" "$OUT" "is still v9's"
+
+echo "-- a cp that says it worked but wrote something else is caught too"
+new_case
+write_point
+# shellcheck disable=SC2016 # the stub expands its own variables
+printf '#!/bin/bash\n[[ "${@: -1}" != */goldenhour/nginx.conf ]] || { printf O > "${@: -1}"; exit 0; }\nexec /bin/cp "$@"\n' > "$CASE/bin/cp"
+chmod +x "$CASE/bin/cp"
+export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old
+run_deploy
+assert_contains "incomplete" "$OUT" "may be incomplete"
+
+for enforce in "" true; do
+    echo "-- the pull fails, SMOKE_ENFORCE=${enforce:-unset}: put back, red with the pull's code, nothing else"
+    new_case
+    write_point
+    export STUB_PULL_RC=18 STUB_BACKEND=old STUB_FRONTEND=old SMOKE_ENFORCE="$enforce"
+    run_deploy
+    assert_eq "pull fails: exit" 18 "$RC"
+    assert_eq "pull fails: nginx.conf put back" "OLD nginx" "$(conf)"
+    assert_eq "pull fails: compose put back" "OLD compose" "$(compose)"
+    assert_not_contains "pull fails: no up" "$EV" "compose up"
+    assert_not_contains "pull fails: no checks" "$EV" "health"
+    assert_not_contains "pull fails: no rollback" "$EV" "rollback"
+done
+
+echo "-- up hangs: stopped at the limit, a settle wait, then the checks and the rollback"
+new_case
+sed -i 's/^UP_LIMIT_SECONDS=.*/UP_LIMIT_SECONDS=1/' "$CASE/deploy-script.sh"
+export STUB_UP_HANGS=1 STUB_HEALTH_RC=1 SMOKE_ENFORCE=true
+started=$SECONDS
+run_deploy
+assert_eq "cut off by the limit, not by the stub finishing" 1 "$((SECONDS - started < 20 ? 1 : 0))"
+assert_eq "exit 1 (rolled back)" 1 "$RC"
+assert_contains "says the limit" "$OUT" "did not finish within 1 s"
+assert_eq "waits 60 s, longer than the 40 s stop, before it looks" "sleep 60" "$(grep -B1 '^docker compose ps$' <<<"${EV//docker compose ps -a/docker compose ps}" | head -n 1)"
+assert_contains "rolled back" "$EV" "rollback v9"
+assert_contains "the limit in the real script" "$(cat "$REPO/.github/workflows/deploy.yml")" "UP_LIMIT_SECONDS=180"
+
+echo "-- half-made replacements are removed before the rollback, and nothing else is"
+new_case
+export STUB_UP_RC=1 STUB_HEALTH_RC=1 SMOKE_ENFORCE=true
+export STUB_NAMES="0123456789ab_goldenhour-backend ba9876543210_goldenhour-frontend goldenhour-backend 0123456789ab_goldenhour-db other"
+run_deploy
+assert_contains "backend leftover" "$EV" "docker rm 0123456789ab_goldenhour-backend"
+assert_contains "frontend leftover" "$EV" "docker rm ba9876543210_goldenhour-frontend"
+assert_eq "only those two" 2 "$(grep -c '^docker rm ' "$EVENTS")"
+assert_eq "before the checks and the rollback" 1 "$([[ "$(grep -n '^docker rm ' "$EVENTS" | tail -n 1 | cut -d: -f1)" -lt "$(grep -n '^health ' "$EVENTS" | head -n 1 | cut -d: -f1)" ]] && echo 1 || echo 0)"
+
+echo "-- an up that fails on its own does not wait"
+new_case
+export STUB_UP_RC=1
+run_deploy
+assert_not_contains "no settle wait" "$EV" "sleep"
+
 echo "-- the rollback's own up fails (exit 2, pin left): the exact next command"
 new_case
 export STUB_UP_RC=1 STUB_HEALTH_RC=1 SMOKE_ENFORCE=true STUB_ROLLBACK_RC=2 STUB_ROLLBACK_PIN=1
@@ -540,6 +654,12 @@ run_deploy
 assert_eq "exit 2" 2 "$RC"
 assert_contains "names it" "$OUT" "cd ~/goldenhour && $PINNED_RETRY"
 assert_not_contains "not the unpinned one" "$OUT" "$RETRY"
+
+echo "-- and a replacement the rollback left half-made is removed before that command is given"
+new_case
+export STUB_UP_RC=1 STUB_HEALTH_RC=1 SMOKE_ENFORCE=true STUB_ROLLBACK_RC=2 STUB_ROLLBACK_PIN=1 STUB_NAMES=0123456789ab_goldenhour-backend
+run_deploy
+assert_contains "removed after the rollback" "${EV#*rollback v9}" "docker rm 0123456789ab_goldenhour-backend"
 
 echo "-- the rollback refuses (exit 2, no pin) after a failed up: how to start the release"
 new_case

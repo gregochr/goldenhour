@@ -254,7 +254,33 @@ jobs:
               echo "PGDATA verified at ${PGDATA_SRC}"
             fi
 
-            docker compose pull goldenhour-backend goldenhour-frontend
+            # Puts back the outgoing nginx.conf and docker-compose.yml over the ones written above, for when the
+            # containers that were already running are still the ones running (scripts/put-back-config.sh says how).
+            put_back_config() {
+              COMPOSE_DIR="$HOME/goldenhour" bash "${RELEASE_SCRIPTS}/put-back-config.sh" "${RELEASE_VERSION}" >&2 \
+                || echo "WARNING: the configuration was not all put back: read the lines above before restarting anything." >&2
+            }
+
+            # A Compose that was stopped or failed while recreating can leave the half-made replacement behind, named
+            # '<12 hex digits>_goldenhour-backend'. The next `up` adopts it and never starts it, so the rollback, or a
+            # retry by hand, would leave that service down.
+            remove_half_made_containers() {
+              for c in $(docker ps -a --filter status=created --format '{{.Names}}' 2>/dev/null \
+                         | grep -E '^[0-9a-f]{12}_goldenhour-(backend|frontend)$' || true); do
+                echo "Removing ${c}, a replacement that was never finished." >&2
+                docker rm "$c" >/dev/null \
+                  || echo "WARNING: could not remove ${c}: remove it by hand before any 'docker compose up'." >&2
+              done
+            }
+
+            # A failed pull starts nothing, so it ends here as red as ever: no checks and never a rollback.
+            pull_rc=0
+            docker compose pull goldenhour-backend goldenhour-frontend || pull_rc=$?
+            if [ "$pull_rc" -ne 0 ]; then
+              echo "::error::docker compose pull failed (exit ${pull_rc}). Nothing was started." >&2
+              put_back_config
+              exit "$pull_rc"
+            fi
 
             # Which containers are serving now, so that a failed `up` can tell "nothing was touched" from "half done".
             BACKEND_ID_BEFORE="$(docker inspect -f '{{.Id}}' goldenhour-backend 2>/dev/null)" || BACKEND_ID_BEFORE=""
@@ -263,63 +289,32 @@ jobs:
             # Never a bare command: when `up` fails, Compose may already have removed an old container and left the
             # new one 'Created' (which `restart: always` never starts), so it must still reach the checks below and,
             # when they say so, the rollback.
+            #
+            # The time limit keeps a hanging `up` inside the job's 30 minutes (command_timeout), which would end it
+            # with no checks and no message: about 4 min for backup and pull, 3 + 1 here, 7 for the checks and 15
+            # for a rollback (auto-rollback.sh's deadline). The slowest normal stop is the backend's 40 s.
+            UP_LIMIT_SECONDS=180
             up_rc=0
-            docker compose up -d --no-deps goldenhour-backend goldenhour-frontend || up_rc=$?
+            timeout --kill-after=10 "$UP_LIMIT_SECONDS" \
+              docker compose up -d --no-deps goldenhour-backend goldenhour-frontend || up_rc=$?
 
-            # True when NAME is still the container ID_BEFORE, and running.
-            untouched() {
-              [ -n "$2" ] && [ "$(docker inspect -f '{{.Id}} {{.State.Status}}' "$1" 2>/dev/null)" = "$2 running" ]
-            }
-
-            # Puts back the outgoing nginx.conf and docker-compose.yml that pre-release-backup.sh saved, over the ones
-            # written above, so that a restart does not meet files the running containers were not started with.
-            # Copied INTO the existing files: nginx.conf is a single-file bind mount and must keep its inode.
-            # A re-run of a tag keeps the first run's rollback point, whose copies are older than containers that
-            # first run started: they are used only if both containers already existed when the point was taken.
-            put_back_outgoing_config() {
-              MANIFEST="${BACKUP_DIR:-$HOME/goldenhour-backups}/pre-release/${RELEASE_VERSION}.json"
-              taken=""
-              if [ -f "$MANIFEST" ]; then
-                # shellcheck source=/dev/null
-                . "${RELEASE_SCRIPTS}/lib/release-manifest.sh"
-                taken="$(field taken_at)"
-              fi
-              taken="${taken%Z}"
-              for c in goldenhour-backend goldenhour-frontend; do
-                created="$(docker inspect -f '{{.Created}}' "$c" 2>/dev/null)" || created=""
-                created="${created%%.*}"
-                created="${created%Z}"
-                if [ -z "$taken" ] || [ -z "$created" ] \
-                   || [ "$(printf '%s\n%s\n' "$created" "$taken" | LC_ALL=C sort | tail -n 1)" != "$taken" ]; then
-                  echo "Configuration NOT put back: cannot tell that the copies saved for ${RELEASE_VERSION} are what ${c} was started with." >&2
-                  echo "nginx.conf and docker-compose.yml in ~/goldenhour are ${RELEASE_VERSION}'s. Compare them before restarting anything." >&2
-                  return 0
-                fi
-              done
-              for pair in nginx_conf:nginx.conf compose_file:docker-compose.yml; do
-                saved="$(field "${pair%%:*}")"
-                file="${pair#*:}"
-                if [ -n "$saved" ] && cp "$(dirname "$MANIFEST")/${saved}" "$file"; then
-                  echo "Put back the outgoing ${file} (from ${saved})." >&2
-                else
-                  echo "WARNING: could not put back the outgoing ${file}: ${RELEASE_VERSION}'s copy is still in ~/goldenhour." >&2
-                fi
-              done
-            }
-
-            NOTHING_RECREATED=false
             if [ "$up_rc" -ne 0 ]; then
-              echo "::error::docker compose up failed (exit ${up_rc}). What is there now:" >&2
+              echo "::error::docker compose up failed (exit ${up_rc})." >&2
+              # 124 or 137: the time limit. Docker finishes a stop it has begun even though Compose is gone, so an old
+              # container can still read 'running' for a while: wait longer than its 40 s before looking.
+              if [ "$up_rc" -eq 124 ] || [ "$up_rc" -eq 137 ]; then
+                echo "It did not finish within ${UP_LIMIT_SECONDS} s. Waiting 60 s for Docker to finish what it had begun." >&2
+                sleep 60
+              fi
+              echo "What is there now:" >&2
               docker compose ps -a >&2 || true
               for c in goldenhour-backend goldenhour-frontend; do
                 state="$(docker inspect -f '{{.State.Status}} {{.State.Error}}' "$c" 2>&1)" || state="could not inspect: ${state}"
+                # One line, also when the daemon is down and the answer starts with an empty one.
+                state="$(printf '%s' "$state" | tr '\n' ' ')"
                 echo "  ${c}: ${state}" >&2
               done
-              if untouched goldenhour-backend "$BACKEND_ID_BEFORE" && untouched goldenhour-frontend "$FRONTEND_ID_BEFORE"; then
-                NOTHING_RECREATED=true
-                echo "Nothing was recreated: the containers that were running before \`up\` are still running." >&2
-                put_back_outgoing_config || echo "WARNING: putting the outgoing configuration back failed: look in ~/goldenhour." >&2
-              fi
+              remove_half_made_containers
             fi
 
             # ---- From `up` itself onwards: only a failed `up` or these checks can lead to a rollback. ----
@@ -368,11 +363,21 @@ jobs:
             check_rc=0
             post_up_checks || check_rc=$?
 
-            # A failed `up` is never a pass. When nothing was recreated the checks looked at the OLD release, which
-            # is still serving (and fails the smoke's running-build probe): never a reason to roll it back.
+            # True when NAME is still the container ID_BEFORE, and running.
+            untouched() {
+              [ -n "$2" ] && [ "$(docker inspect -f '{{.Id}} {{.State.Status}}' "$1" 2>/dev/null)" = "$2 running" ]
+            }
+
+            # A failed `up` is never a pass. Asked AFTER the checks, when a daemon that was restarting answers again:
+            # if nothing was recreated, the checks looked at the release that was already running (which fails the
+            # smoke's running-build probe), and that is never a reason to roll it back.
+            NOTHING_RECREATED=false
             if [ "$up_rc" -ne 0 ]; then
-              if [ "$NOTHING_RECREATED" = true ]; then
-                echo "The checks answered ${check_rc} about the previous release, which is still serving: treating this as 3." >&2
+              if untouched goldenhour-backend "$BACKEND_ID_BEFORE" && untouched goldenhour-frontend "$FRONTEND_ID_BEFORE"; then
+                NOTHING_RECREATED=true
+                echo "Nothing was recreated: the containers that were running before \`up\` are still running." >&2
+                put_back_config
+                echo "The checks answered ${check_rc} about the release that was already running: treating this as 3." >&2
                 check_rc=3
               elif [ "$check_rc" -eq 0 ]; then
                 echo "The checks passed, but \`docker compose up\` failed, so this is not a pass: treating this as 3." >&2
@@ -384,7 +389,7 @@ jobs:
             next_command_after_failed_up() {
               [ "$up_rc" -ne 0 ] || return 0
               if [ "$NOTHING_RECREATED" = true ]; then
-                echo "NEXT: fix the cause of the \`up\` error, then re-run this Deploy job (a bare 'docker compose up' here could start the new images with the old configuration)." >&2
+                echo "NEXT: fix the cause of the \`up\` error, then re-run this Deploy job (do not run a bare 'docker compose up' here: it could start other images than the running ones, with a configuration they were not started with)." >&2
               else
                 echo "NEXT: fix the cause of the \`up\` error, then start ${RELEASE_VERSION} again:" >&2
                 echo "    cd ~/goldenhour && docker compose up -d --no-deps goldenhour-backend goldenhour-frontend" >&2
@@ -415,6 +420,7 @@ jobs:
               [ "$rollback_rc" -ne 0 ] || rollback_rc=2
               # Exit 2 with a pin: the previous build was not verified (its own `up` may have failed).
               if [ "$rollback_rc" -eq 2 ] && [ -f docker-compose.override.yml ]; then
+                remove_half_made_containers
                 echo "NEXT: production is pinned to the previous images. After reading the banner above, start them with:" >&2
                 echo "    cd ~/goldenhour && docker compose up -d --no-deps --force-recreate goldenhour-backend goldenhour-frontend" >&2
               elif [ "$rollback_rc" -eq 2 ]; then
