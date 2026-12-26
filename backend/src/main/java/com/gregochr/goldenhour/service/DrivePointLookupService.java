@@ -28,7 +28,7 @@ public class DrivePointLookupService {
      * Furthest a named match may be from the location. A drive point is the nearest reachable place, so it is close
      * by definition; 25 km catches a Glenridding in another county from a summit on the boundary while keeping a
      * same-named village across the country out of the list. The same figure bounds a tide point
-     * ({@code LocationService.MAX_TIDE_POINT_DISTANCE_KM}).
+     * ({@code LocationFields.MAX_TIDE_POINT_DISTANCE_KM}).
      */
     static final double MAX_DISTANCE_KM = com.gregochr.goldenhour.model.DrivePoint.MAX_DISTANCE_KM;
 

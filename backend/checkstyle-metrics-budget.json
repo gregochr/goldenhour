@@ -1,16 +1,9 @@
 {
-  "com/gregochr/goldenhour/service/AuthenticationService.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/BriefingService.java": {
     "FileLength": 1
   },
   "com/gregochr/goldenhour/service/EvaluationViewService.java": {
     "ClassFanOutComplexity": 1,
-    "FileLength": 1
-  },
-  "com/gregochr/goldenhour/service/LocationService.java": {
     "FileLength": 1
   },
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
