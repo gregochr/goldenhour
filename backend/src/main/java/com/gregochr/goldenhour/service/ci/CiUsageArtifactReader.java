@@ -125,6 +125,9 @@ public class CiUsageArtifactReader {
         } catch (IOException e) {
             throw new InvalidArtifactException("the JSON does not match the schema");
         }
+        if (doc == null) {
+            throw new InvalidArtifactException("the JSON does not match the schema");
+        }
         return validate(doc, suite, apiRunId, apiRunAttempt);
     }
 

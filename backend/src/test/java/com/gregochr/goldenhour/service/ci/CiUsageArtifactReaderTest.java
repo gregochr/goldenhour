@@ -180,6 +180,13 @@ class CiUsageArtifactReaderTest {
         assertRejected(skyZip(content), "does not match the schema");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"null", " null\n"})
+    @DisplayName("a file that is only the word null is rejected like any other unusable file")
+    void rejectsANullDocument(String content) {
+        assertRejected(skyZip(content), "does not match the schema");
+    }
+
     @Test
     @DisplayName("an unknown top-level field is rejected by the strict read")
     void rejectsUnknownField() {
