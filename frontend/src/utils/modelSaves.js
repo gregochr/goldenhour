@@ -1,4 +1,5 @@
 import { setActiveModel } from '../api/modelsApi.js';
+import { CONFIG_TABS } from '../components/modelSelection/modelConfig.js';
 import { noAnswer } from './noAnswer.js';
 
 /**
@@ -14,9 +15,10 @@ let session = 0;
 
 /** What a save that failed is said as: no answer is no refusal, the switch may have been made. */
 function failureOf(runType, error) {
+  const name = CONFIG_TABS.find((tab) => tab.key === runType)?.label || runType;
   return noAnswer(error)
-    ? `No answer came back, so the switch for ${runType} may have been made`
-    : `Failed to switch model for ${runType}`;
+    ? `No answer came back, so the switch for ${name} may have been made`
+    : `Failed to switch model for ${name}`;
 }
 
 /**

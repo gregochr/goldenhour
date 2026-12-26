@@ -6,6 +6,7 @@ import {
   LONDON, MADE, SINGLE, addTravelDay, allById, byId, deleteTravelDay, draftDays, fetchTravelDays, fillAdd, held,
   leave, mount, openRow, pinViewWorld, pressId, settle, updateTravelDay,
 } from './travelViewKit.jsx';
+import { tap } from './travelCalendarHarness.jsx';
 
 vi.mock('../api/travelDayApi', () => import('./travelDayApiStub.js'));
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
@@ -303,5 +304,64 @@ describe('Save after a lost save', () => {
     expect(byId('travel-edit-save')).toHaveAttribute('aria-disabled', 'true');
     await settle(() => read.resolve([LONDON, SINGLE]));
     expect(byId('travel-edit-save')).not.toHaveAttribute('aria-disabled');
+  });
+});
+
+describe('sending an add while an earlier one has just been refused', () => {
+  /** A screen whose bar add is still out, left and opened again. */
+  async function leftWithABarAddOut() {
+    const view = await mount();
+    const request = held(addTravelDay);
+    draftDays();
+    pressId('travel-draft-add');
+    leave(view);
+    await mount();
+    return request;
+  }
+  const FIRST = 'Wed 18 Nov → Thu 19 Nov was not added: Those days are taken.';
+
+  it('from the Add panel leaves that refusal for other days', async () => {
+    const first = await leftWithABarAddOut();
+    pressId('travel-day-add-open');
+    await settle(() => first.reject(TAKEN));
+    held(addTravelDay);
+    fillAdd(OTHER);
+    pressId('travel-day-add');
+    expect(allById('travel-notice')).toEqual([FIRST]);
+  });
+
+  it('from the calendar bar leaves that refusal for other days', async () => {
+    const first = await leftWithABarAddOut();
+    tap(OTHER.startDate);
+    tap(OTHER.endDate);
+    await settle(() => first.reject(TAKEN));
+    held(addTravelDay);
+    pressId('travel-draft-add');
+    expect(allById('travel-notice')).toEqual([FIRST]);
+  });
+});
+
+describe('a removal with no answer, its panel still open', () => {
+  it('is said once, in the panel', async () => {
+    await mount();
+    const request = held(deleteTravelDay);
+    openRow(1);
+    pressId('travel-day-delete-1');
+    await settle(() => request.reject(lost()));
+    expect(byId('travel-remove-error').textContent).toBe(UNANSWERED_REMOVE);
+    expect(screen.queryByTestId('travel-notice')).toBeNull();
+  });
+});
+
+describe('the bar, when its days prove taken and focus was not on Add range', () => {
+  it('leaves focus where it is', async () => {
+    await mount();
+    const request = held(addTravelDay);
+    draftDays();
+    pressId('travel-draft-add');
+    fetchTravelDays.mockResolvedValue([LONDON, SINGLE, MADE]);
+    await settle(() => request.reject(lost()));
+    expect(byId('travel-draft-add')).toBeDisabled();
+    expect(byId('travel-draft-clear')).not.toHaveFocus();
   });
 });

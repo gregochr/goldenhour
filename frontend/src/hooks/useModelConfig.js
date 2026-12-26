@@ -143,6 +143,20 @@ function useServedModels({
 }
 
 /**
+ * After a failed save the server may hold the new model all the same: reads the list again and takes it, unless the
+ * screen has gone or a newer save has been sent since. A failed read leaves what is shown.
+ */
+async function readAfterFailure(goneRef, setServed) {
+  const sent = modelSavesSent();
+  try {
+    const data = await getAvailableModels();
+    if (!goneRef.current && sent === modelSavesSent()) setServed(fromPayload(data));
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+/**
  * The Model Config payload, loaded once, and the save of a run type's active model.
  *
  * @returns {object} the served data, the loading, error, success and switching flags, the run types {@code held} by a
@@ -186,6 +200,7 @@ export default function useModelConfig() {
       if (!goneRef.current) {
         modelFailureSaid(entry);
         setError(entry.failure);
+        void readAfterFailure(goneRef, setServed);
       }
       console.error(err);
     } finally {
