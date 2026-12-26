@@ -1,24 +1,14 @@
-import React, { useEffect } from 'react';
+import { auth } from './briefingProviderMocks.js';
+import {
+  resetProviderApi, latest, renderProvider,
+} from './briefingProviderFixtures.jsx';
+import { getDailyBriefing } from '../api/briefingApi.js';
+import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, render, act, screen } from '@testing-library/react';
-import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import MapWindowPanel from '../components/map/MapWindowPanel.jsx';
 import MapRegionPanel from '../components/map/MapRegionPanel.jsx';
 import WindowControl from '../components/map/WindowControl.jsx';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getReach, getSettings } from '../api/settingsApi.js';
-import { fetchRegions, fetchRegionDriveTimes } from '../api/regionApi.js';
-
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn(), getSettings: vi.fn() }));
-vi.mock('../api/regionApi.js', () => ({ fetchRegions: vi.fn(), fetchRegionDriveTimes: vi.fn() }));
-
-let mockRole = 'LITE_USER';
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
 
 /**
  * The best-bets lock (docs/engineering/pro-features-gate-plan.md §3, §7.1, P1).
@@ -74,37 +64,18 @@ function briefingWithPick() {
   };
 }
 
-const latest = { current: null };
-function Probe() {
-  const ctx = useWindowFirstBriefing();
-  useEffect(() => { latest.current = ctx; });
-  return null;
-}
-
 function resetMocks() {
   localStorage.clear();
   latest.current = null;
-  getDailyBriefing.mockReset();
+  resetProviderApi();
   getDailyBriefing.mockResolvedValue(briefingWithPick());
-  fetchTravelDayRanges.mockReset();
-  fetchTravelDayRanges.mockResolvedValue([]);
-  getAllEvaluationScores.mockReset();
-  getAllEvaluationScores.mockResolvedValue([]);
-  getReach.mockReset();
-  getReach.mockResolvedValue([]);
-  getSettings.mockReset();
-  getSettings.mockResolvedValue({ homePostcode: null, homePlaceName: null });
-  fetchRegions.mockReset();
-  fetchRegions.mockResolvedValue([]);
-  fetchRegionDriveTimes.mockReset();
-  fetchRegionDriveTimes.mockResolvedValue({});
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(NOON_ISH);
 }
 
 async function mount(role) {
-  mockRole = role;
-  render(<WindowFirstBriefingProvider><Probe /></WindowFirstBriefingProvider>);
+  auth.role = role;
+  renderProvider();
   await act(async () => { await vi.advanceTimersByTimeAsync(10); });
 }
 

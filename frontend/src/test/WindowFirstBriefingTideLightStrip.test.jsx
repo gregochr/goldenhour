@@ -1,21 +1,10 @@
-import React, { useEffect } from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, render, act } from '@testing-library/react';
-import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
+import { auth } from './briefingProviderMocks.js';
+import {
+  resetProviderApi, latest, renderProvider,
+} from './briefingProviderFixtures.jsx';
 import { getDailyBriefing } from '../api/briefingApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getReach, getSettings } from '../api/settingsApi.js';
-import { fetchRegions, fetchRegionDriveTimes } from '../api/regionApi.js';
-
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn(), getSettings: vi.fn() }));
-vi.mock('../api/regionApi.js', () => ({ fetchRegions: vi.fn(), fetchRegionDriveTimes: vi.fn() }));
-
-let mockRole = 'LITE_USER';
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { cleanup, act } from '@testing-library/react';
 
 /**
  * The structured tide-at-the-light strip (docs/engineering/tide-light-pro-plan.md F1, step 2).
@@ -72,30 +61,11 @@ function briefing() {
   };
 }
 
-const latest = { current: null };
-function Probe() {
-  const ctx = useWindowFirstBriefing();
-  useEffect(() => { latest.current = ctx; });
-  return null;
-}
-
 describe('WindowFirstBriefingProvider — the tide-at-the-light strip', () => {
   beforeEach(() => {
     localStorage.clear();
     latest.current = null;
-    getDailyBriefing.mockReset();
-    fetchTravelDayRanges.mockReset();
-    fetchTravelDayRanges.mockResolvedValue([]);
-    getAllEvaluationScores.mockReset();
-    getAllEvaluationScores.mockResolvedValue([]);
-    getReach.mockReset();
-    getReach.mockResolvedValue([]);
-    getSettings.mockReset();
-    getSettings.mockResolvedValue({ homePostcode: null, homePlaceName: null });
-    fetchRegions.mockReset();
-    fetchRegions.mockResolvedValue([]);
-    fetchRegionDriveTimes.mockReset();
-    fetchRegionDriveTimes.mockResolvedValue({});
+    resetProviderApi();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(NOON_ISH);
   });
@@ -106,12 +76,12 @@ describe('WindowFirstBriefingProvider — the tide-at-the-light strip', () => {
   });
 
   async function load() {
-    render(<WindowFirstBriefingProvider><Probe /></WindowFirstBriefingProvider>);
+    renderProvider();
     await act(async () => { await vi.advanceTimersByTimeAsync(10); });
   }
 
   it('strips only the offset, the spring/king badge sentence and clock, and the big-seas alignment for Lite', async () => {
-    mockRole = 'LITE_USER';
+    auth.role = 'LITE_USER';
     getDailyBriefing.mockResolvedValue(briefing());
     await load();
 
@@ -146,7 +116,7 @@ describe('WindowFirstBriefingProvider — the tide-at-the-light strip', () => {
   });
 
   it.each(['PRO_USER', 'ADMIN'])('hands %s the very object that was fetched (identity, no strip)', async (role) => {
-    mockRole = role;
+    auth.role = role;
     const payload = briefing();
     getDailyBriefing.mockResolvedValue(payload);
     await load();
@@ -160,7 +130,7 @@ describe('WindowFirstBriefingProvider — the tide-at-the-light strip', () => {
   });
 
   it('tolerates a briefing with no window, no badges and no bigSeas', async () => {
-    mockRole = 'LITE_USER';
+    auth.role = 'LITE_USER';
     getDailyBriefing.mockResolvedValue({
       generatedAt: `${TODAY}T12:00:00`,
       days: [{ date: TODAY, eventSummaries: [{ targetType: 'SUNSET', regions: [], unregioned: [] }], peak: null }],

@@ -4,6 +4,7 @@
  * <p>What breaks if these fail: home's minute prints under an away origin whose light is loading or has failed; a base
  * is asked for twice; the strip's thumbnails and the cards disagree.
  */
+import { auth } from './briefingProviderMocks.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -20,13 +21,7 @@ import { fetchRegions, fetchRegionDriveTimes } from '../api/regionApi.js';
 import { getTodaysLight } from '../api/lightApi.js';
 import { clearSwrCache } from '../utils/swrCache.js';
 
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn(), getSettings: vi.fn() }));
-vi.mock('../api/regionApi.js', () => ({ fetchRegions: vi.fn(), fetchRegionDriveTimes: vi.fn() }));
 vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
 
 const NOW = new Date('2026-01-15T05:00:00Z');
 const TODAY = '2026-01-15';
@@ -80,6 +75,7 @@ const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(0); });
 const text = (id) => screen.getByTestId(id).textContent;
 
 beforeEach(() => {
+  auth.role = 'PRO_USER';
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(NOW);
   clearSwrCache();

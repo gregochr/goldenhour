@@ -1,3 +1,12 @@
+import { auth } from './briefingProviderMocks.js';
+import {
+  resetProviderApi,
+} from './briefingProviderFixtures.jsx';
+import { getDailyBriefing } from '../api/briefingApi.js';
+import { fetchTravelDayRanges } from '../api/travelDayApi.js';
+import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
+import { getReach, getSettings } from '../api/settingsApi.js';
+import { fetchRegions, fetchRegionDriveTimes } from '../api/regionApi.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -8,27 +17,10 @@ import {
 import { focusPastGap } from './pollGap.js';
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import WindowFirstLensBar from '../components/WindowFirstLensBar.jsx';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getReach, getSettings } from '../api/settingsApi.js';
-import { fetchRegions, fetchRegionDriveTimes } from '../api/regionApi.js';
 import { clearSwrCache, storageKey, writeSwrCache } from '../utils/swrCache.js';
 import { setRewind } from '../utils/rewind.js';
 import { PLAN_RATING_KEY } from '../utils/ratingLens.js';
 import { PLAN_REACH_KEY } from '../utils/reachLens.js';
-
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn(), getSettings: vi.fn() }));
-vi.mock('../api/regionApi.js', () => ({
-  fetchRegions: vi.fn(),
-  fetchRegionDriveTimes: vi.fn(),
-}));
-
-let mockRole = 'PRO_USER';
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
 
 const CACHE_KEY = 'briefing:PRO_USER';
 
@@ -328,20 +320,9 @@ const renderProviderWithLocations = (locations) => render(
 describe('WindowFirstBriefingProvider', () => {
   beforeEach(() => {
     localStorage.clear();
-    mockRole = 'PRO_USER';
-    getDailyBriefing.mockReset();
-    fetchTravelDayRanges.mockReset();
-    fetchTravelDayRanges.mockResolvedValue([]);
-    getAllEvaluationScores.mockReset();
-    getAllEvaluationScores.mockResolvedValue([]);
-    getReach.mockReset();
-    getReach.mockResolvedValue([]);
-    getSettings.mockReset();
-    getSettings.mockResolvedValue({ homePostcode: null, homePlaceName: null });
-    fetchRegions.mockReset();
+    auth.role = 'PRO_USER';
+    resetProviderApi();
     fetchRegions.mockResolvedValue([LAKES_REGION, BASELESS_REGION]);
-    fetchRegionDriveTimes.mockReset();
-    fetchRegionDriveTimes.mockResolvedValue({});
     heatIdentities.length = 0;
     heatPointIdentities.length = 0;
     freezeClock();
@@ -975,7 +956,7 @@ describe('WindowFirstBriefingProvider', () => {
       // Plan §7 gates the bar; `useReachLens` decides what the gate then DOES, and this is the
       // half that is only observable from the provider — `role` enters the arm here and nowhere
       // below it.
-      mockRole = 'LITE_USER';
+      auth.role = 'LITE_USER';
       getDailyBriefing.mockResolvedValue(payloadFor(TODAY));
       getReach.mockResolvedValue([{ locationId: 7, driveMinutes: 66, distanceMiles: 47 }]);
       renderProvider();
@@ -1364,7 +1345,6 @@ describe('WindowFirstBriefingProvider', () => {
       expect(heatPointIdentities[heatPointIdentities.length - 1]).toBe(settledPoints);
     });
   });
-
 
   /**
    * The origin (plan §4.8, P7) — the provider's own wiring, not the pure module's.

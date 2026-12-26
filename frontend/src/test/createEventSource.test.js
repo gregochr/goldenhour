@@ -1,57 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import createEventSourceUntracked from '../utils/createEventSource.js';
-
-const encoder = new TextEncoder();
-
-// One scripted server response. `push` and `end` feed the body the way a socket would, so a test
-// controls exactly where the chunk boundaries fall.
-function openStream({ status = 200, contentType = 'text/event-stream; charset=utf-8' } = {}) {
-  let controller;
-  const body = new ReadableStream({
-    start(c) {
-      controller = c;
-    },
-  });
-  const response = new Response(status === 204 ? null : body, {
-    status,
-    headers: contentType ? { 'Content-Type': contentType } : {},
-  });
-  return {
-    response,
-    // Browsers error the body with an AbortError when the request's signal aborts.
-    attach: (signal) => {
-      signal.addEventListener('abort', () => {
-        try {
-          controller.error(new DOMException('aborted', 'AbortError'));
-        } catch {
-          // already closed
-        }
-      });
-    },
-    push: (chunk) => controller.enqueue(typeof chunk === 'string' ? encoder.encode(chunk) : chunk),
-    end: () => controller.close(),
-    fail: (error) => controller.error(error),
-  };
-}
+import {
+  closeConnections, createEventSource, encoder, openStream, settle, stubScriptedFetch,
+} from './eventSourceKit.js';
 
 function failure(status, contentType = 'application/json') {
   return { response: new Response('{}', { status, headers: { 'Content-Type': contentType } }) };
-}
-
-// Lets the awaits inside the connection (fetch, each read) run to completion on the fake clock.
-async function settle() {
-  await vi.advanceTimersByTimeAsync(0);
-}
-
-// Every test opens its connections through this wrapper so `afterEach` can close them. The cleanup
-// `createEventSource` returns is the only handle on a connection's retry timer and its visibility
-// listeners. Calling the import directly opens a connection nothing will close.
-const openConnections = [];
-
-function createEventSource(...args) {
-  const close = createEventSourceUntracked(...args);
-  openConnections.push(close);
-  return close;
 }
 
 describe('createEventSource', () => {
@@ -71,25 +24,12 @@ describe('createEventSource', () => {
     // over (a real 5 s retry once outlived `afterEach` and failed a whole run with every test
     // passing).
     vi.useFakeTimers();
-    scripted = [];
-    fetchMock = vi.fn((requestUrl, requestInit) => {
-      const next = scripted.shift();
-      if (next) {
-        next.attach?.(requestInit.signal);
-        return Promise.resolve(next.response);
-      }
-      // Unscripted: a connection that never answers, until aborted.
-      return new Promise((resolve, reject) => {
-        requestInit.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
-      });
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    vi.stubGlobal('localStorage', { getItem: vi.fn(() => 'test-token') });
+    ({ fetchMock, scripted } = stubScriptedFetch());
   });
 
   afterEach(() => {
     // Close every connection the test opened, whether it passed or threw.
-    for (const close of openConnections.splice(0)) close();
+    closeConnections();
     // Then check nothing was missed. A cleanup aborts its connection and a reconnect aborts the one
     // it replaces, so a signal still live belongs to a connection nothing released; a timer still
     // pending is a retry nothing cancelled. Each check sees a leak the other cannot.
