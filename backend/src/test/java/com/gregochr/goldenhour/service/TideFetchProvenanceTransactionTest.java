@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
@@ -64,6 +66,10 @@ class TideFetchProvenanceTransactionTest {
         }
     }
 
+    /** Inside the window a fetch asks for, by the wall clock the service under test reads. */
+    private static final long TOMORROW = LocalDate.now(ZoneOffset.UTC).plusDays(1).atStartOfDay()
+            .toEpochSecond(ZoneOffset.UTC);
+
     @Autowired
     private TideService tideService;
 
@@ -98,11 +104,11 @@ class TideFetchProvenanceTransactionTest {
         response.setCallCount(2);
         response.setAtlas(atlas);
         WorldTidesResponse.Extreme high = new WorldTidesResponse.Extreme();
-        high.setDt(1_790_000_000L);
+        high.setDt(TOMORROW);
         high.setHeight(1.5);
         high.setType("High");
         WorldTidesResponse.Extreme low = new WorldTidesResponse.Extreme();
-        low.setDt(1_790_022_000L);
+        low.setDt(TOMORROW + 22_000L);
         low.setHeight(0.2);
         low.setType("Low");
         response.setExtremes(List.of(high, low));

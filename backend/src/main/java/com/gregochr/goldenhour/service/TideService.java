@@ -211,7 +211,8 @@ public class TideService {
      * preserving historical data.
      *
      * <p>If the WorldTides API key is not configured, or if the API call fails or returns
-     * a non-200 status, no rows are deleted or written — the existing data is preserved.
+     * a non-200 status, no rows are deleted or written — the existing data is preserved, except after
+     * a tide point move of more than 2 km, when the tides stored for the old point are deleted.
      *
      * <p>Delegates to {@link WorldTidesIngestionService#fetchAndStoreTideExtremes(LocationEntity)}.
      *
@@ -244,7 +245,8 @@ public class TideService {
      * preserving historical data. Optionally tracks the API call in a job run.
      *
      * <p>If the WorldTides API key is not configured, or if the API call fails or returns
-     * a non-200 status, no rows are deleted or written — the existing data is preserved.
+     * a non-200 status, no rows are deleted or written — the existing data is preserved, except after
+     * a tide point move of more than 2 km, when the tides stored for the old point are deleted.
      *
      * <p>Delegates to
      * {@link WorldTidesIngestionService#fetchAndStoreTideExtremes(LocationEntity, JobRunEntity)}.
