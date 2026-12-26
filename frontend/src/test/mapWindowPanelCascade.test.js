@@ -1,6 +1,5 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { flattenRules, readCssNoComments, rulesInMedia } from './cssTestKit.js';
 
 /**
  * The window panel's placement, asserted against the real `index.css`
@@ -30,56 +29,16 @@ import { describe, it, expect } from 'vitest';
  * stylesheet at all.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
-/** `index.css` with comments stripped — they carry both braces and the class names. */
-function readCss() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
-  return readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-}
-
-/**
- * Every top-level `{selector, bodyInner}` block in source order, an at-rule carrying its nested
- * rules verbatim. The same brace-depth scanner the sibling cascade files each carry — duplicated
- * rather than shared, as they already are, because each file's needles and media split differ.
- */
-function sliceTopLevelBlocks(css) {
-  const blocks = [];
-  let depth = 0;
-  let selectorStart = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        blocks.push({
-          selector: css.slice(selectorStart, blockStart).trim(),
-          bodyInner: css.slice(blockStart + 1, i),
-        });
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return blocks;
-}
+const readCss = () => readCssNoComments();
 
 /** The declarations of the LAST top-level rule whose selector list contains `selector` exactly. */
 function ruleFor(selector, { inQuery = null } = {}) {
-  const blocks = sliceTopLevelBlocks(readCss());
-  const scope = inQuery
-    ? sliceTopLevelBlocks(
-      blocks.filter((b) => b.selector.startsWith('@media') && b.selector.includes(inQuery))
-        .map((b) => b.bodyInner).join('\n'),
-    )
-    : blocks.filter((b) => !b.selector.startsWith('@'));
+  const scope = inQuery ? rulesInMedia(readCss(), inQuery) : flattenRules(readCss());
   const hit = scope.filter(
     (b) => b.selector.split(',').map((s) => s.trim()).includes(selector),
   );
   expect(hit.length, `no rule for \`${selector}\`${inQuery ? ` inside ${inQuery}` : ''}`).toBeGreaterThan(0);
-  return hit[hit.length - 1].bodyInner;
+  return hit[hit.length - 1].body;
 }
 
 /** One declaration's value, or null. */
@@ -101,7 +60,7 @@ function decl(body, prop) {
  * L5 blocking defect this file exists to prevent.
  */
 function orderOf(selector) {
-  const blocks = sliceTopLevelBlocks(readCss()).filter((b) => !b.selector.startsWith('@'));
+  const blocks = flattenRules(readCss());
   const at = blocks.map((b, i) => [b, i])
     .filter(([b]) => b.selector.split(',').map((x) => x.trim()).includes(selector))
     .map(([, i]) => i);

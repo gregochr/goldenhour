@@ -1,6 +1,5 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { flattenRules, readCssNoComments, rulesInMedia, topLevelBlocks } from './cssTestKit.js';
 
 /**
  * The stand-down key, label and footer count, asserted against the real `index.css` (big-seas-plan.md
@@ -10,46 +9,13 @@ import { describe, it, expect } from 'vitest';
  * backgrounds and box-shadows are dropped there.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
-function readCss() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
-  return readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-}
-
-/** Every top-level `{selector, bodyInner}` block, an at-rule carrying its nested rules verbatim. */
-function topLevelBlocks(css) {
-  const blocks = [];
-  let depth = 0;
-  let selectorStart = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        blocks.push({
-          selector: css.slice(selectorStart, blockStart).trim(),
-          bodyInner: css.slice(blockStart + 1, i),
-        });
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return blocks;
-}
+const readCss = () => readCssNoComments();
 
 /** Declarations of the last rule whose selector list holds `selector`, optionally inside a media query. */
 function ruleFor(selector, mediaNeedle = null) {
-  const blocks = topLevelBlocks(readCss());
-  const scope = mediaNeedle
-    ? blocks.filter((b) => b.selector.startsWith('@media') && b.selector.includes(mediaNeedle))
-      .flatMap((b) => topLevelBlocks(b.bodyInner))
-    : blocks.filter((b) => !b.selector.startsWith('@'));
+  const scope = mediaNeedle ? rulesInMedia(readCss(), mediaNeedle) : flattenRules(readCss());
   const hits = scope.filter((b) => b.selector.split(',').map((s) => s.trim()).includes(selector));
-  return hits.length ? hits.at(-1).bodyInner : null;
+  return hits.length ? hits.at(-1).body : null;
 }
 
 describe('the stand-down tokens (big-seas plan F3)', () => {
@@ -59,7 +25,7 @@ describe('the stand-down tokens (big-seas plan F3)', () => {
     ['--color-standdown-count', '#C9D2E4'],
   ])('%s is %s in @theme', (token, value) => {
     const theme = topLevelBlocks(readCss()).find((b) => b.selector.endsWith('@theme'));
-    expect(theme.bodyInner).toMatch(new RegExp(`${token}:\\s*${value}`, 'i'));
+    expect(theme.body).toMatch(new RegExp(`${token}:\\s*${value}`, 'i'));
   });
 
   it('the label, cause line and footer count read the tokens, with no raw hex', () => {
@@ -124,9 +90,9 @@ describe('the stand-down swatch', () => {
   it('forced colours: the dotted rule comes after the base swatch rule inside the @media', () => {
     const media = topLevelBlocks(readCss())
       .find((b) => b.selector.startsWith('@media') && b.selector.includes('forced-colors')
-        && b.bodyInner.includes('.wf-legend-swatch-standdown'));
-    expect(media.bodyInner.indexOf('.wf-legend-swatch-standdown'))
-      .toBeGreaterThan(media.bodyInner.indexOf('.wf-legend-swatch {'));
+        && b.body.includes('.wf-legend-swatch-standdown'));
+    expect(media.body.indexOf('.wf-legend-swatch-standdown'))
+      .toBeGreaterThan(media.body.indexOf('.wf-legend-swatch {'));
   });
 
   it('the stand-down rule sits after the base swatch, so its background wins the cascade', () => {
@@ -149,7 +115,7 @@ describe('the stood-down place label (stood-down-place-labels-plan.md)', () => {
     const css = readCss();
     const rules = topLevelBlocks(css).filter((b) => b.selector.includes('wf-maplab-stood'));
     expect(rules.length).toBeGreaterThan(3);
-    for (const rule of rules) expect(rule.bodyInner).not.toMatch(/opacity/);
+    for (const rule of rules) expect(rule.body).not.toMatch(/opacity/);
   });
 
   it('wears a dotted hairline in place of the solid ring, and the hover and selected ring returns', () => {

@@ -1,12 +1,12 @@
 import React from 'react';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll, afterEach,
 } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import WindowComingUpEntry from '../components/WindowComingUpEntry.jsx';
-import { injectRealTokens, themeTokens, tokenColor } from './cssTestKit.js';
+import { injectRealTokens, sliceRules, themeTokens, tokenColor } from './cssTestKit.js';
 
 /**
  * What the Coming up day-chip rules resolve to, asserted against the real `index.css`
@@ -22,31 +22,8 @@ import { injectRealTokens, themeTokens, tokenColor } from './cssTestKit.js';
  */
 const CSS_PATH = resolve(process.cwd(), 'src/index.css');
 
-/** Every rule whose selector mentions the day chip, comments stripped, brace-depth aware. */
-function extractDayRules() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH}`).toBe(true);
-  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (/\.wf-cu-day|\.wf-cu-coin-name/.test(selector)) {
-          rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        }
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules.join('\n');
-}
+/** Every rule whose selector mentions the day chip. */
+const extractDayRules = () => sliceRules((selector) => /\.wf-cu-day|\.wf-cu-coin-name/.test(selector));
 
 let styleEl;
 let tokenEl;

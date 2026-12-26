@@ -1,21 +1,21 @@
 import React from 'react';
 import {
-  describe, it, expect, vi, beforeEach, afterEach,
+  describe, it, expect, vi, afterEach,
 } from 'vitest';
 import {
   act, cleanup, fireEvent, render, screen,
 } from '@testing-library/react';
 
 const setPosition = vi.fn();
-vi.mock('leaflet', () => {
-  const DomUtil = { setPosition: (...args) => setPosition(...args) };
-  return { default: { DomUtil }, DomUtil };
-});
+vi.mock('leaflet', async () => (await import('./mapLabelsKit.js')).leafletMock((...args) => setPosition(...args)));
 
 let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import MapLabels from './mapLabelsHost.jsx';
+import {
+  MOUSE, TOUCH, THREE_SPOTS as SPOTS, makeStubMap, setupFrameHarness,
+} from './mapLabelsKit.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { labelInNameResult } from './labelInNameCheck.js';
 import { withFavourites } from './favouritesKit.jsx';
@@ -42,100 +42,33 @@ const rampHex = rampFor('dark').hex;
  * stub it per-element with `vi.spyOn`.
  */
 
-function withMeasuredLabels(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
+const h = setupFrameHarness();
+afterEach(() => { currentMap = null; });
+
+/** This suite's map: 10 px per degree and a shifted layer origin, which some tests move. */
+function makeFullMap({ onScreen = true, ...opts } = {}) {
+  const size = opts.size ?? { x: 800, y: 500 };
+  const map = makeStubMap({
+    scale: 10, width: onScreen ? size.x : 0, ...opts,
+  });
+  map.offset = { x: -40, y: -25 };
+  map.containerPointToLayerPoint = function toLayer(p) {
+    return { x: this.offset.x + p[0], y: this.offset.y + p[1] };
   };
+  return map;
 }
 
-/**
- * A Leaflet map stubbed to what this layer touches. Distinct from `MapHeatLayer.test.jsx`'s own
- * `makeMap` (this layer reads `getBounds`/`getContainer().parentElement` neither of which that
- * file's stub carries), but the same shape otherwise.
- */
-function makeMap({
-  zoom = 9, size = { x: 800, y: 500 }, onScreen = true, boundsContainsAll = true,
-} = {}) {
-  const handlers = new Map();
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  Object.defineProperty(container, 'offsetWidth', { value: onScreen ? size.x : 0, configurable: true });
-  return {
-    zoom,
-    handlers,
-    wrap,
-    container,
-    getZoom() { return this.zoom; },
-    getSize: () => size,
-    getContainer: () => container,
-    // Read by `radiusFor` (`utils/heatField.js`) whenever a ring's px radius is computed.
-    getCenter: () => ({ lat: 55, lng: -2 }),
-    getBounds: () => ({ contains: () => boundsContainsAll }),
-    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 10, y: (56 - lat) * 10 }),
-    offset: { x: -40, y: -25 },
-    containerPointToLayerPoint(p) { return { x: this.offset.x + p[0], y: this.offset.y + p[1] }; },
-    on(events, fn) { for (const e of events.split(' ')) handlers.set(e, [...(handlers.get(e) || []), fn]); },
-    off(events, fn) {
-      for (const e of events.split(' ')) {
-        handlers.set(e, (handlers.get(e) || []).filter((h) => h !== fn));
-      }
-    },
-    fire(event, data) { for (const fn of handlers.get(event) || []) fn(data); },
-  };
+/** The same map without pane support. */
+function makeMap(opts) {
+  const map = makeFullMap(opts);
+  delete map.getPane;
+  delete map.createPane;
+  return map;
 }
-
-const SPOTS = [
-  {
-    name: 'Bamburgh', lat: 55.6, lng: -1.7, rid: 'North East', rating: 5, bortleClass: 4, driveMinutes: 90,
-  },
-  {
-    name: 'Whitby', lat: 54.5, lng: -0.6, rid: 'North East', rating: 3, bortleClass: 5, driveMinutes: 120,
-  },
-  {
-    name: 'Buttermere', lat: 54.5, lng: -3.1, rid: 'The Lakes', rating: 4, bortleClass: 3, driveMinutes: null,
-  },
-];
 
 const HOME = { lat: 54.9, lon: -1.4 };
 
-let frames = [];
-let restoreMeasure;
-// Saved and restored, matching `MapHeatLayer.test.jsx`. Symmetry, not a live fix: `isolate: true`
-// keeps this out of every other file and `beforeEach` reinstalls the queue for every test in this one.
-let originalRaf;
-let originalCancel;
-
-beforeEach(() => {
-  frames = [];
-  originalRaf = global.requestAnimationFrame;
-  originalCancel = global.cancelAnimationFrame;
-  global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
-  global.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
-});
-
-afterEach(() => {
-  global.requestAnimationFrame = originalRaf;
-  global.cancelAnimationFrame = originalCancel;
-  currentMap = null;
-  if (restoreMeasure) { restoreMeasure(); restoreMeasure = null; }
-  document.body.innerHTML = '';
-  vi.clearAllMocks();
-});
-
-const runFrames = () => {
-  const due = frames;
-  frames = [];
-  for (const cb of due) if (cb) cb();
-};
+const runFrames = () => h.frames.flush();
 
 async function mount(props = {}, wrap = (node) => node) {
   let result;
@@ -145,34 +78,49 @@ async function mount(props = {}, wrap = (node) => node) {
   return result;
 }
 
-/** A map stub that also supports Leaflet panes, for every test that needs the layer to render. */
-function makeFullMap(opts = {}) {
-  const base = makeMap(opts);
-  const panes = {};
-  return {
-    ...base,
-    getPane: (name) => panes[name] || null,
-    createPane: (name) => {
-      const el = document.createElement('div');
-      panes[name] = el;
-      base.container.appendChild(el);
-      return el;
-    },
-    panes,
-  };
-}
-
-// jsdom's PointerEvent honours `pointerType`, which is what the tooltip's guard reads. A real touch
-// tap also emits compatibility mouse events (no leave until the next tap), so TOUCH stands for the
-// pointer half of that sequence.
-const MOUSE = { pointerType: 'mouse' };
-const TOUCH = { pointerType: 'touch' };
-
 /** The tooltip card's position, read back from its ref-written CSS transform (performance review F21). */
 const tipXY = (el) => {
   const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(el.style.transform);
   return { x: Number.parseFloat(m[1]), y: Number.parseFloat(m[2]) };
 };
+
+const chipWith = (text) => [...document.querySelectorAll('[data-testid="map-label-chip"]')]
+  .find((el) => el.textContent.includes(text));
+
+/** Mounts and runs the frame that paints. */
+async function mountPainted(props, wrap) {
+  const view = await mount(props, wrap);
+  await act(async () => { runFrames(); });
+  return view;
+}
+
+/** Zoomed to 13 (location chips), every label 50 x 14, mounted and painted. */
+async function zoomedIn(props, wrap) {
+  h.measure(50, 14);
+  currentMap = makeFullMap({ zoom: 13 });
+  return mountPainted(props, wrap);
+}
+
+/** Zoomed to 9 with every label 30 x 14, painted once; returns the projection spy with its calls cleared. */
+async function painted() {
+  h.measure(30, 14);
+  currentMap = makeFullMap({ zoom: 9 });
+  const projectSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
+  // No spots and no home would leave `paint()` nothing to project; home alone gives exactly one call per paint.
+  await mountPainted({ spots: [], homeCoords: HOME });
+  projectSpy.mockClear();
+  return projectSpy;
+}
+
+const stubRect = (el, rect) => vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(rect);
+/** The map's own 800 x 500 frame, and a box that covers all of it however far a label is nudged. */
+const WHOLE_FRAME = { left: 0, top: 0, width: 800, height: 500 };
+const EVERYTHING = { left: -1000, top: -1000, width: 5000, height: 5000 };
+
+/** A Bamburgh spot rated five; {@code over} replaces or adds fields. */
+const bamburgh = (over) => ({
+  name: 'Bamburgh', lat: 55.6, lng: -1.7, rid: 'North East', rating: 5, ...over,
+});
 
 describe('MapLabels — mounting', () => {
   it('renders nothing when the map cannot make a pane', async () => {
@@ -217,10 +165,9 @@ describe('MapLabels — mounting', () => {
   });
 
   it('marks the layer data-placed once the placement pass has measured it, and again after a repaint (the E2E settled signal)', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap();
-    await mount();
-    await act(async () => { runFrames(); });
+    await mountPainted();
     const layer = currentMap.panes['wf-labels'].querySelector('[data-testid="map-labels"]');
     expect(layer).toHaveAttribute('data-placed', 'true');
     // The chips it vouches for are placed boxes, not the parked off-screen candidates.
@@ -242,10 +189,9 @@ describe('MapLabels — mounting', () => {
 
 describe('MapLabels — home marker', () => {
   it('renders below the zoom gate (13), positioned at the home point', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap({ zoom: 9 });
-    await mount({ homeCoords: HOME });
-    await act(async () => { runFrames(); });
+    await mountPainted({ homeCoords: HOME });
     const home = document.querySelector('[data-testid="map-label-home"]');
     expect(home).not.toBeNull();
     expect(home).toHaveTextContent('Home');
@@ -260,18 +206,16 @@ describe('MapLabels — home marker', () => {
   });
 
   it('is absent at/above the zoom gate', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap({ zoom: 13 });
-    await mount({ homeCoords: HOME });
-    await act(async () => { runFrames(); });
+    await mountPainted({ homeCoords: HOME });
     expect(document.querySelector('[data-testid="map-label-home"]')).toBeNull();
   });
 
   it('is absent with no home coordinates', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap({ zoom: 9 });
-    await mount();
-    await act(async () => { runFrames(); });
+    await mountPainted();
     expect(document.querySelector('[data-testid="map-label-home"]')).toBeNull();
   });
 });
@@ -294,67 +238,60 @@ describe('MapLabels — ring labels', () => {
   }
 
   it('states a DISTANCE by default, a DURATION only under reachMeasured', async () => {
-    restoreMeasure = withMeasuredLabels(40, 12);
+    h.measure(40, 12);
     currentMap = makeRingFriendlyMap();
-    await mount({ homeCoords: HOME, rings: true, reachMeasured: false });
-    await act(async () => { runFrames(); });
+    await mountPainted({ homeCoords: HOME, rings: true, reachMeasured: false });
     const texts = [...document.querySelectorAll('[data-testid="map-label-ring"]')].map((n) => n.textContent);
     expect(texts).toEqual(expect.arrayContaining(['25 mi', '50 mi']));
   });
 
   it('switches to duration text when reachMeasured is true', async () => {
-    restoreMeasure = withMeasuredLabels(40, 12);
+    h.measure(40, 12);
     currentMap = makeRingFriendlyMap();
-    await mount({ homeCoords: HOME, rings: true, reachMeasured: true });
-    await act(async () => { runFrames(); });
+    await mountPainted({ homeCoords: HOME, rings: true, reachMeasured: true });
     const texts = [...document.querySelectorAll('[data-testid="map-label-ring"]')].map((n) => n.textContent);
     expect(texts).toEqual(expect.arrayContaining(['45 min', '1h 30min']));
   });
 
   it('is absent when the rings toggle is off, even with home present', async () => {
-    restoreMeasure = withMeasuredLabels(40, 12);
+    h.measure(40, 12);
     currentMap = makeFullMap({ zoom: 9 });
-    await mount({ homeCoords: HOME, rings: false });
-    await act(async () => { runFrames(); });
+    await mountPainted({ homeCoords: HOME, rings: false });
     expect(document.querySelectorAll('[data-testid="map-label-ring"]')).toHaveLength(0);
   });
 
   it('is absent at/above the ring zoom gate (10.6)', async () => {
-    restoreMeasure = withMeasuredLabels(40, 12);
+    h.measure(40, 12);
     currentMap = makeFullMap({ zoom: 11 });
-    await mount({ homeCoords: HOME, rings: true });
-    await act(async () => { runFrames(); });
+    await mountPainted({ homeCoords: HOME, rings: true });
     expect(document.querySelectorAll('[data-testid="map-label-ring"]')).toHaveLength(0);
   });
 
   it('honours the shared RING_MIN_PX floor — an illegibly small ring gets no label either', async () => {
-    restoreMeasure = withMeasuredLabels(40, 12);
+    h.measure(40, 12);
     currentMap = makeFullMap({ zoom: 9 });
     // 0.1px per degree of latitude: 25mi and 50mi both project under RING_MIN_PX (18).
     currentMap.latLngToContainerPoint = ([lat]) => ({ x: 400, y: 400 - (lat - HOME.lat) * 0.1 });
-    await mount({ homeCoords: HOME, rings: true });
-    await act(async () => { runFrames(); });
+    await mountPainted({ homeCoords: HOME, rings: true });
     expect(document.querySelectorAll('[data-testid="map-label-ring"]')).toHaveLength(0);
   });
 
   it('honours the off-frame ceiling — a ring bigger than 1.15× the frame gets no label either', async () => {
-    restoreMeasure = withMeasuredLabels(40, 12);
+    h.measure(40, 12);
     currentMap = makeFullMap({ zoom: 9, size: { x: 100, y: 80 } });
     // 1000px per degree of latitude against a tiny 100×80 frame: both tiers land far past the
     // off-frame ceiling (1.15 × 100 = 115).
     currentMap.latLngToContainerPoint = ([lat]) => ({ x: 400, y: 400 - (lat - HOME.lat) * 1000 });
-    await mount({ homeCoords: HOME, rings: true });
-    await act(async () => { runFrames(); });
+    await mountPainted({ homeCoords: HOME, rings: true });
     expect(document.querySelectorAll('[data-testid="map-label-ring"]')).toHaveLength(0);
   });
 });
 
 describe('MapLabels — region names', () => {
   it('one label per distinct region, marking the hottest', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
-    await mount();
-    await act(async () => { runFrames(); });
+    await mountPainted();
     const regions = [...document.querySelectorAll('[data-testid="map-label-region"]')];
     expect(regions.map((r) => r.textContent).sort()).toEqual(['North East', 'The Lakes']);
     // North East's mean (5,3)=4 beats The Lakes' single 4 — a tie-break case is not what this
@@ -364,18 +301,16 @@ describe('MapLabels — region names', () => {
   });
 
   it('is absent at/above the region zoom gate (11.2)', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 12 });
-    await mount();
-    await act(async () => { runFrames(); });
+    await mountPainted();
     expect(document.querySelectorAll('[data-testid="map-label-region"]')).toHaveLength(0);
   });
 
   it('marks itself tiny under a 430px frame, for CSS truncation', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9, size: { x: 400, y: 500 } });
-    await mount();
-    await act(async () => { runFrames(); });
+    await mountPainted();
     const regions = [...document.querySelectorAll('[data-testid="map-label-region"]')];
     expect(regions.length).toBeGreaterThan(0);
     for (const r of regions) expect(r.dataset.tiny).toBe('true');
@@ -384,12 +319,8 @@ describe('MapLabels — region names', () => {
 
 describe('MapLabels — location chips: ink, click, tooltip', () => {
   it('the star numeral is --ink (the app\'s --color-ink), the square is rampHex at the whole star — never ramp ink on the numeral', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount();
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    await zoomedIn();
+    const chip = chipWith('Bamburgh');
     expect(chip).toBeTruthy();
     const square = chip.querySelector('.wf-maplab-chip-m');
     const star = chip.querySelector('.wf-maplab-chip-r');
@@ -410,29 +341,23 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   });
 
   it('omitUnrated gives an unrated spot no chip, and by default it keeps one', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
+    h.measure(50, 14);
     currentMap = makeFullMap({ zoom: 13 });
     const spots = [...SPOTS, {
       name: 'Zzz Unrated', lat: 55.0, lng: -1.0, rid: 'North East', rating: null,
     }];
-    const { unmount } = await mount({ spots, omitUnrated: true });
-    await act(async () => { runFrames(); });
+    const { unmount } = await mountPainted({ spots, omitUnrated: true });
     const has = () => [...document.querySelectorAll('[data-testid="map-label-chip"]')]
       .some((el) => el.textContent.includes('Zzz Unrated'));
     expect(has()).toBe(false);
     unmount();
-    await mount({ spots });
-    await act(async () => { runFrames(); });
+    await mountPainted({ spots });
     expect(has()).toBe(true);
   });
 
   it('takes its swatch from an injected rampHex (aurora), leaving the numeral and name alone', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({ rampHex: () => '#c2ffec' });
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    await zoomedIn({ rampHex: () => '#c2ffec' });
+    const chip = chipWith('Bamburgh');
     const probe = document.createElement('div');
     probe.style.background = '#c2ffec';
     expect(chip.querySelector('.wf-maplab-chip-m').style.background).toBe(probe.style.background);
@@ -443,24 +368,17 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     // The heat/pins canvas is `aria-hidden` (`MapHeatLayer.test.jsx`'s own pin); a location chip is
     // this layer's own interactive surface, and its `aria-label` — not merely visible text inside
     // an `aria-hidden` ancestor — is what a screen reader actually announces for it.
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount();
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    await zoomedIn();
+    const chip = chipWith('Bamburgh');
     expect(chip).toHaveAttribute('aria-label', 'Bamburgh, 5 star');
   });
 
   it('names an unrated chip by its bare name — no false star claim in the accessible name', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({
+    await zoomedIn({
       spots: [{
         name: 'Unrated', lat: 55, lng: -2, rid: 'X', rating: null,
       }],
     });
-    await act(async () => { runFrames(); });
     const chip = document.querySelector('[data-testid="map-label-chip"]');
     expect(chip).toHaveAttribute('aria-label', 'Unrated');
   });
@@ -471,10 +389,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     });
 
     it('wears a small grey dot and its name, and is named "outside your sub-regions" — never "not rated"', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
-      currentMap = makeFullMap({ zoom: 13 });
-      await mount({ spots: [gatedSpot()] });
-      await act(async () => { runFrames(); });
+      await zoomedIn({ spots: [gatedSpot()] });
 
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       expect(chip).toHaveAttribute('aria-label', 'Craster, outside your sub-regions');
@@ -492,11 +407,10 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     });
 
     it('is still the tap target: pressing the chip selects the place, as ever', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
+      h.measure(50, 14);
       currentMap = makeFullMap({ zoom: 13 });
       const onSelect = vi.fn();
-      await mount({ spots: [gatedSpot()], onSelect });
-      await act(async () => { runFrames(); });
+      await mountPainted({ spots: [gatedSpot()], onSelect });
 
       fireEvent.click(document.querySelector('[data-testid="map-label-chip"]'));
 
@@ -504,10 +418,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     });
 
     it('does not fall through to the reader\'s own outcome-rating clause on a past window', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
-      currentMap = makeFullMap({ zoom: 13 });
-      await mount({ spots: [gatedSpot({ myRating: 'NOT_SEEN' })] });
-      await act(async () => { runFrames(); });
+      await zoomedIn({ spots: [gatedSpot({ myRating: 'NOT_SEEN' })] });
 
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       expect(chip).toHaveAttribute('aria-label', 'Craster, outside your sub-regions');
@@ -515,13 +426,9 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     });
 
     it('leaves a place that is not marked exactly as it was: the ramp swatch and the star in its name', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
-      currentMap = makeFullMap({ zoom: 13 });
-      await mount();
-      await act(async () => { runFrames(); });
+      await zoomedIn();
 
-      const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-        .find((el) => el.textContent.includes('Bamburgh'));
+      const chip = chipWith('Bamburgh');
       expect(chip).not.toHaveAttribute('data-gated');
       expect(chip.querySelector('[data-testid="map-label-chip-outside"]')).toBeNull();
       expect(chip.querySelector('.wf-maplab-chip-m').getAttribute('style')).toContain('background');
@@ -529,37 +436,28 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   });
 
   it('clicking a chip calls onSelect with the location name', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
+    h.measure(50, 14);
     currentMap = makeFullMap({ zoom: 13 });
     const onSelect = vi.fn();
-    await mount({ onSelect });
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    await mountPainted({ onSelect });
+    const chip = chipWith('Bamburgh');
     fireEvent.click(chip);
     expect(onSelect).toHaveBeenCalledWith('Bamburgh');
   });
 
   it('the selected location carries data-selected and is always among the chips', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({ selectedName: 'Buttermere' });
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Buttermere'));
+    await zoomedIn({ selectedName: 'Buttermere' });
+    const chip = chipWith('Buttermere');
     expect(chip).toBeTruthy();
     expect(chip).toHaveAttribute('data-selected', 'true');
   });
 
   it('a spot with no rating for this window renders no star segment, and an unrated ink square', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({
+    await zoomedIn({
       spots: [{
         name: 'Unrated', lat: 55, lng: -2, rid: 'X', rating: null,
       }],
     });
-    await act(async () => { runFrames(); });
     const chip = document.querySelector('[data-testid="map-label-chip"]');
     expect(chip).toBeTruthy();
     expect(chip.querySelector('.wf-maplab-chip-r')).toBeNull();
@@ -567,14 +465,9 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
 
   describe('the tide-fit glyph (tide-window-plan.md §3 T4) — the chip now answers the preference axis', () => {
     it('a MATCH renders the plain glyph, data-tide="match", and extends the aria-label', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
-      currentMap = makeFullMap({ zoom: 13 });
-      await mount({
-        spots: [{
-          name: 'Bamburgh', lat: 55.6, lng: -1.7, rid: 'North East', rating: 5, tideTier: 'match',
-        }],
+      await zoomedIn({
+        spots: [bamburgh({ tideTier: 'match' })],
       });
-      await act(async () => { runFrames(); });
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       expect(chip).toHaveAttribute('data-tide', 'match');
       const glyph = chip.querySelector('[data-testid="map-label-chip-tide"]');
@@ -592,15 +485,9 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       ['MID', 'mid tide'],
       ['LOW', 'low water'],
     ])('a %s match letters the glyph and the chip passes axe label-in-name (the letter is a path, WCAG 2.5.3; tide-window-plan.md §4 #21)', async (tideState, words) => {
-      restoreMeasure = withMeasuredLabels(50, 14);
-      currentMap = makeFullMap({ zoom: 13 });
-      await mount({
-        spots: [{
-          name: 'Bamburgh', lat: 55.6, lng: -1.7, rid: 'North East', rating: 4,
-          tideTier: 'match', tideState,
-        }],
+      await zoomedIn({
+        spots: [bamburgh({ rating: 4, tideTier: 'match', tideState })],
       });
-      await act(async () => { runFrames(); });
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       expect(chip).toHaveAttribute('data-tide', 'match');
       const glyph = chip.querySelector('[data-testid="map-label-chip-tide"]');
@@ -613,15 +500,9 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     });
 
     it('a match that is good but not timed draws the plain wave and says good water here', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
-      currentMap = makeFullMap({ zoom: 13 });
-      await mount({
-        spots: [{
-          name: 'Bamburgh', lat: 55.6, lng: -1.7, rid: 'North East', rating: 5,
-          tideTier: 'match', tideState: 'MID', tideTimed: false,
-        }],
+      await zoomedIn({
+        spots: [bamburgh({ tideTier: 'match', tideState: 'MID', tideTimed: false })],
       });
-      await act(async () => { runFrames(); });
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       const glyph = chip.querySelector('[data-testid="map-label-chip-tide"]');
       expect(glyph).not.toHaveAttribute('data-wide');
@@ -629,20 +510,9 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     });
 
     it('a MISS wanting HIGHER water draws the up-arrow variant and the matching aria clause', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
-      currentMap = makeFullMap({ zoom: 13 });
-      await mount({
-        spots: [{
-          name: 'Bamburgh',
-          lat: 55.6,
-          lng: -1.7,
-          rid: 'North East',
-          rating: 5,
-          tideTier: 'miss',
-          tideShortfall: 'HIGHER',
-        }],
+      await zoomedIn({
+        spots: [bamburgh({ tideTier: 'miss', tideShortfall: 'HIGHER' })],
       });
-      await act(async () => { runFrames(); });
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       expect(chip).toHaveAttribute('data-tide', 'miss');
       const glyph = chip.querySelector('[data-testid="map-label-chip-tide"]');
@@ -654,20 +524,9 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     });
 
     it('a MISS wanting LOWER water draws the down-arrow variant', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
-      currentMap = makeFullMap({ zoom: 13 });
-      await mount({
-        spots: [{
-          name: 'Bamburgh',
-          lat: 55.6,
-          lng: -1.7,
-          rid: 'North East',
-          rating: 5,
-          tideTier: 'miss',
-          tideShortfall: 'LOWER',
-        }],
+      await zoomedIn({
+        spots: [bamburgh({ tideTier: 'miss', tideShortfall: 'LOWER' })],
       });
-      await act(async () => { runFrames(); });
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       const glyph = chip.querySelector('[data-testid="map-label-chip-tide"]');
       expect(glyph.querySelectorAll('path')[1]).toHaveAttribute('d', expect.stringContaining('M17.5 1.2V6.8'));
@@ -675,20 +534,9 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     });
 
     it('⚠️ a MISS with no served shortfall (a straddling want) draws the PLAIN wave, never a guessed arrow', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
-      currentMap = makeFullMap({ zoom: 13 });
-      await mount({
-        spots: [{
-          name: 'Bamburgh',
-          lat: 55.6,
-          lng: -1.7,
-          rid: 'North East',
-          rating: 5,
-          tideTier: 'miss',
-          tideShortfall: null,
-        }],
+      await zoomedIn({
+        spots: [bamburgh({ tideTier: 'miss', tideShortfall: null })],
       });
-      await act(async () => { runFrames(); });
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       expect(chip).toHaveAttribute('data-tide', 'miss');
       const glyph = chip.querySelector('[data-testid="map-label-chip-tide"]');
@@ -698,14 +546,9 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     });
 
     it('the star numeral is drawn on a miss chip — dimming is a container opacity, never a re-colour (§7 check 12)', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
-      currentMap = makeFullMap({ zoom: 13 });
-      await mount({
-        spots: [{
-          name: 'Bamburgh', lat: 55.6, lng: -1.7, rid: 'North East', rating: 3, tideTier: 'miss',
-        }],
+      await zoomedIn({
+        spots: [bamburgh({ rating: 3, tideTier: 'miss' })],
       });
-      await act(async () => { runFrames(); });
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       const star = chip.querySelector('.wf-maplab-chip-r');
       expect(star).toHaveTextContent('3★');
@@ -725,14 +568,9 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     });
 
     it('renders no glyph and no data-tide attribute when there is no served tide fact at all (inland, or no stored extremes)', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
-      currentMap = makeFullMap({ zoom: 13 });
-      await mount({
-        spots: [{
-          name: 'Bamburgh', lat: 55.6, lng: -1.7, rid: 'North East', rating: 5, tideTier: null,
-        }],
+      await zoomedIn({
+        spots: [bamburgh({ tideTier: null })],
       });
-      await act(async () => { runFrames(); });
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       expect(chip).not.toHaveAttribute('data-tide');
       expect(chip.querySelector('[data-testid="map-label-chip-tide"]')).toBeNull();
@@ -740,14 +578,11 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     });
 
     it('extends an UNRATED chip\'s aria-label with the tide clause too — the two clauses are independent', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
-      currentMap = makeFullMap({ zoom: 13 });
-      await mount({
+      await zoomedIn({
         spots: [{
           name: 'Alnmouth', lat: 55.4, lng: -1.6, rid: 'North East', rating: null, tideTier: 'match',
         }],
       });
-      await act(async () => { runFrames(); });
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       expect(chip).toHaveAttribute('aria-label', 'Alnmouth, tide right here');
     });
@@ -758,9 +593,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       // each independently, so a coupling bug (e.g. the glyph/aria clause only appearing alongside
       // a star) would slip past every OTHER test in this file, which always pairs a miss with a
       // real rating.
-      restoreMeasure = withMeasuredLabels(50, 14);
-      currentMap = makeFullMap({ zoom: 13 });
-      await mount({
+      await zoomedIn({
         spots: [{
           name: 'Bamburgh',
           lat: 55.6,
@@ -771,7 +604,6 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
           tideShortfall: 'LOWER',
         }],
       });
-      await act(async () => { runFrames(); });
       const chip = document.querySelector('[data-testid="map-label-chip"]');
       expect(chip.querySelector('.wf-maplab-chip-r')).toBeNull();
       expect(chip).toHaveAttribute('data-tide', 'miss');
@@ -782,12 +614,8 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   });
 
   it('hover shows the tooltip with name, event, rating+verdict, and region · drive · sky Bortle', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({ eventLabel: 'Sunset · Tonight 19:58' });
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    await zoomedIn({ eventLabel: 'Sunset · Tonight 19:58' });
+    const chip = chipWith('Bamburgh');
     fireEvent.pointerEnter(chip, MOUSE);
     const tip = document.querySelector('[data-testid="map-label-tip"]');
     expect(tip).not.toBeNull();
@@ -802,23 +630,15 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   });
 
   it('asks an event-label function for the hovered place\'s own line', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({ eventLabel: (hover) => `Sunset ${hover.name === 'Bamburgh' ? '16:07' : ''}`.trim() });
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    await zoomedIn({ eventLabel: (hover) => `Sunset ${hover.name === 'Bamburgh' ? '16:07' : ''}`.trim() });
+    const chip = chipWith('Bamburgh');
     fireEvent.pointerEnter(chip, MOUSE);
     expect(screen.getByTestId('map-label-tip')).toHaveTextContent('Sunset 16:07');
   });
 
   it('a TOUCH pointerenter never shows the tooltip — a tap must not leave one stuck over the callout it opens', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({});
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    await zoomedIn({});
+    const chip = chipWith('Bamburgh');
     fireEvent.pointerEnter(chip, TOUCH);
     expect(screen.queryByTestId('map-label-tip')).toBeNull();
     // ...nor does a touch pointermove position-and-reveal one.
@@ -827,12 +647,8 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   });
 
   it('the compatibility mouseenter a tap emits no longer shows the tooltip on its own', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({});
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    await zoomedIn({});
+    const chip = chipWith('Bamburgh');
     fireEvent.mouseEnter(chip);
     fireEvent.mouseMove(chip, { clientX: 50, clientY: 50 });
     expect(screen.queryByTestId('map-label-tip')).toBeNull();
@@ -840,12 +656,8 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
 
   it('a click hides a tooltip that is already showing, and still selects the location', async () => {
     const onSelect = vi.fn();
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({ onSelect });
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    await zoomedIn({ onSelect });
+    const chip = chipWith('Bamburgh');
     fireEvent.pointerEnter(chip, MOUSE);
     expect(screen.getByTestId('map-label-tip')).toBeInTheDocument();
     fireEvent.click(chip);
@@ -855,14 +667,11 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
 
   /** Mounts one Bamburgh spot with these tide fields, hovers its chip and returns the tip's tide line, or null. */
   async function hoverTideLine(fields) {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({
+    await zoomedIn({
       spots: [{
         name: 'Bamburgh', lat: 55.6, lng: -1.7, rid: 'North East', ...fields,
       }],
     });
-    await act(async () => { runFrames(); });
     fireEvent.pointerEnter(document.querySelector('[data-testid="map-label-chip"]'), MOUSE);
     return document.querySelector('[data-testid="map-label-tip-tide"]');
   }
@@ -920,12 +729,8 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   });
 
   it('omits the drive segment from the tooltip when this location has no measured drive time', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount();
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Buttermere'));
+    await zoomedIn();
+    const chip = chipWith('Buttermere');
     fireEvent.pointerEnter(chip, MOUSE);
     const tip = document.querySelector('[data-testid="map-label-tip"]');
     expect(tip.textContent).not.toMatch(/\bmin\b/);
@@ -938,12 +743,8 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     // layer's own pane at 650) can never outrank real chrome outside that context regardless of
     // its own number. The tooltip's z1400 is only meaningful once it lives OUTSIDE the pane, in
     // the same wrapper `MapView` renders the chrome siblings into.
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount();
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    await zoomedIn();
+    const chip = chipWith('Bamburgh');
     fireEvent.pointerEnter(chip, MOUSE);
     const tip = document.querySelector('[data-testid="map-label-tip"]');
     expect(tip).not.toBeNull();
@@ -953,20 +754,14 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   });
 
   it('clamps the tooltip horizontally against the frame edge, and never above y=6', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount();
-    await act(async () => { runFrames(); });
+    await zoomedIn();
     // `positionTip` measures `map.getContainer()`'s OWN rect (PR #733 review) — the label layer's
     // root has no width/height of its own (every child is absolutely positioned, so nothing
     // contributes to its box), and stubbing THAT element used to mask the exact bug this test now
     // exists to catch. The container is glued to the same origin, so its rect is the correct
     // (and, in a real browser, the only non-zero) source for this clamp.
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    stubRect(currentMap.container, WHOLE_FRAME);
+    const chip = chipWith('Bamburgh');
     // Hover right at the frame's own right edge — with no clamp, `clientX - left + 13` would push
     // the card's left edge past `width - tipWidth - 8`.
     fireEvent.pointerEnter(chip, { ...MOUSE, clientX: 795, clientY: 250 });
@@ -983,11 +778,9 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   });
 
   it('moves the tooltip without re-rendering MapLabels, and writes once per frame however many moves arrive (F21)', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
+    h.measure(50, 14);
     currentMap = makeFullMap({ zoom: 13 });
-    const rect = vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
+    const rect = stubRect(currentMap.container, WHOLE_FRAME);
     const commits = vi.fn();
     await act(async () => {
       render(
@@ -997,20 +790,19 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       );
     });
     await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    const chip = chipWith('Bamburgh');
     fireEvent.pointerEnter(chip, { ...MOUSE, clientX: 100, clientY: 100 });
     const tip = document.querySelector('[data-testid="map-label-tip"]');
     expect(tipXY(tip)).toEqual({ x: 113, y: 90 });
 
     commits.mockClear();
     rect.mockClear();
-    frames = [];
+    h.frames.clear();
     fireEvent.pointerMove(chip, { ...MOUSE, clientX: 200, clientY: 120 });
     fireEvent.pointerMove(chip, { ...MOUSE, clientX: 250, clientY: 130 });
     fireEvent.pointerMove(chip, { ...MOUSE, clientX: 300, clientY: 140 });
     // Nothing is written until the frame fires, and exactly one frame was requested.
-    expect(frames.filter(Boolean)).toHaveLength(1);
+    expect(h.frames.pending()).toHaveLength(1);
     expect(rect).not.toHaveBeenCalled();
     expect(tipXY(tip)).toEqual({ x: 113, y: 90 });
     runFrames();
@@ -1020,7 +812,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   });
 
   it('clamps a wider chip B against its OWN width after a batched A-to-B swap (F21)', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
+    h.measure(50, 14);
     const base = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
       configurable: true,
@@ -1030,13 +822,9 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       },
     });
     currentMap = makeFullMap({ zoom: 13 });
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
-    await mount();
-    await act(async () => { runFrames(); });
-    const chipOf = (n) => [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes(n));
+    stubRect(currentMap.container, WHOLE_FRAME);
+    await mountPainted();
+    const chipOf = (n) => chipWith(n);
     fireEvent.pointerEnter(chipOf('Bamburgh'), { ...MOUSE, clientX: 795, clientY: 250 });
     expect(tipXY(document.querySelector('[data-testid="map-label-tip"]')).x).toBe(742);
     act(() => {
@@ -1049,18 +837,14 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   });
 
   it('ignores touch moves and drops the tooltip on leave, as before (F21)', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount();
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    await zoomedIn();
+    const chip = chipWith('Bamburgh');
     expect(document.querySelector('[data-testid="map-label-tip"]')).toBeNull();
     fireEvent.pointerEnter(chip, { ...MOUSE, clientX: 10, clientY: 50 });
     expect(document.querySelector('[data-testid="map-label-tip"]')).not.toBeNull();
-    frames = [];
+    h.frames.clear();
     fireEvent.pointerMove(chip, { ...TOUCH, clientX: 400, clientY: 400 });
-    expect(frames.filter(Boolean)).toHaveLength(0);
+    expect(h.frames.pending()).toHaveLength(0);
     fireEvent.pointerLeave(chip, MOUSE);
     expect(document.querySelector('[data-testid="map-label-tip"]')).toBeNull();
   });
@@ -1074,15 +858,11 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     // reading the label layer's rect instead, `wrapRect.width` would be 0, the clamp would compute
     // `0 - tipWidth - 8` (a large negative number), and the assertion below — which requires the
     // tooltip to land INSIDE the container's real bounds — would fail.
-    restoreMeasure = withMeasuredLabels(50, 14);
+    h.measure(50, 14);
     currentMap = makeFullMap({ zoom: 13 });
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
-    await mount();
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Bamburgh'));
+    stubRect(currentMap.container, WHOLE_FRAME);
+    await mountPainted();
+    const chip = chipWith('Bamburgh');
     fireEvent.pointerEnter(chip, { ...MOUSE, clientX: 400, clientY: 250 });
     const tip = document.querySelector('[data-testid="map-label-tip"]');
     const left = tipXY(tip).x;
@@ -1129,10 +909,9 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
 
   /** Mounts on Saturday and rests the pointer on Bamburgh's chip — the one hover every case makes. */
   async function hoverBamburgh(spots = SPOTS) {
-    restoreMeasure = withMeasuredLabels(50, 14);
+    h.measure(50, 14);
     currentMap = makeSpreadMap();
-    const result = await mount({ spots, eventLabel: SAT });
-    await act(async () => { runFrames(); });
+    const result = await mountPainted({ spots, eventLabel: SAT });
     const chip = screen.getByRole('button', { name: /^Bamburgh, 5 star/ });
     fireEvent.pointerEnter(chip, MOUSE);
     expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ Worth it`);
@@ -1242,10 +1021,9 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
     const rateCraster = (rating) => COUNTY.map((s) => (s.name === 'Craster' ? { ...s, rating } : s));
 
     it('closes when a window step re-ranks the chip out of the zoom budget', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
+      h.measure(50, 14);
       currentMap = makeSpreadMap({ zoom: 8.6 });
-      const result = await mount({ spots: rateCraster(5), eventLabel: SAT });
-      await act(async () => { runFrames(); });
+      const result = await mountPainted({ spots: rateCraster(5), eventLabel: SAT });
       const chip = screen.getByRole('button', { name: 'Craster, 5 star' });
       fireEvent.pointerEnter(chip, MOUSE);
       expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 5★ Worth it`);
@@ -1259,10 +1037,9 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
     });
 
     it('does not reopen when a step back re-ranks the chip into the budget — the pointer may have moved on since', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
+      h.measure(50, 14);
       currentMap = makeSpreadMap({ zoom: 8.6 });
-      const result = await mount({ spots: rateCraster(5), eventLabel: SAT });
-      await act(async () => { runFrames(); });
+      const result = await mountPainted({ spots: rateCraster(5), eventLabel: SAT });
       fireEvent.pointerEnter(screen.getByRole('button', { name: 'Craster, 5 star' }), MOUSE);
       await showWindow(result, rateCraster(1), SUN);
       expect(screen.queryByTestId('map-label-tip')).toBeNull();
@@ -1277,11 +1054,10 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
     });
 
     it('closes when a zoom-out shrinks the budget under a resting pointer', async () => {
-      restoreMeasure = withMeasuredLabels(50, 14);
+      h.measure(50, 14);
       // Street-level zoom: a budget of 54, so all seven places are chipped — Craster, at 1★, last.
       currentMap = makeSpreadMap({ zoom: 13 });
-      await mount({ spots: rateCraster(1), eventLabel: SAT });
-      await act(async () => { runFrames(); });
+      await mountPainted({ spots: rateCraster(1), eventLabel: SAT });
       const chip = screen.getByRole('button', { name: 'Craster, 1 star' });
       fireEvent.pointerEnter(chip, MOUSE);
       expect(screen.getByTestId('map-label-tip')).toHaveTextContent(`${SAT} · 1★ Poor`);
@@ -1299,7 +1075,7 @@ describe('MapLabels — the hover tooltip answers for the window on screen, not 
 
 describe('MapLabels — obstacle seeding from the live chrome', () => {
   it('drops a label whose only nudge lands under a live chrome obstacle', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap({ zoom: 9 });
     // A chrome sibling the component queries for (`OBSTACLE_SELECTOR`), placed as a SIBLING of the
     // Leaflet container inside the SAME wrapper `MapView` renders both into.
@@ -1312,15 +1088,10 @@ describe('MapLabels — obstacle seeding from the live chrome', () => {
 
     // The container itself sits at a stubbed (0,0) origin; cover the whole frame with the
     // "chrome" obstacle so every nudge for every candidate collides with it.
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
-    vi.spyOn(chrome, 'getBoundingClientRect').mockReturnValue({
-      left: -1000, top: -1000, width: 5000, height: 5000,
-    });
+    stubRect(currentMap.container, WHOLE_FRAME);
+    stubRect(chrome, EVERYTHING);
 
-    await mount({ homeCoords: HOME });
-    await act(async () => { runFrames(); });
+    await mountPainted({ homeCoords: HOME });
     // The home label had a candidate box and was measured (30x14, non-zero), but every rung — the
     // whole MAP_NUDGES × mapDxOffsets ladder — sits inside the obstacle's padded box, so it must
     // be DROPPED rather than rendered at some fallback position. Dropped is `display:none`, not
@@ -1354,19 +1125,14 @@ describe('MapLabels — obstacle seeding from the live chrome', () => {
     // child of it (unlike the desktop mount, already covered via that entry), so it needs its own.
     ['the tide strip', 'wf-tide-strip'],
   ])('seeds %s as an obstacle', async (_label, testid) => {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap({ zoom: 9 });
     const chrome = document.createElement('div');
     chrome.setAttribute('data-testid', testid);
     currentMap.wrap.appendChild(chrome);
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
-    vi.spyOn(chrome, 'getBoundingClientRect').mockReturnValue({
-      left: -1000, top: -1000, width: 5000, height: 5000,
-    });
-    await mount({ homeCoords: HOME });
-    await act(async () => { runFrames(); });
+    stubRect(currentMap.container, WHOLE_FRAME);
+    stubRect(chrome, EVERYTHING);
+    await mountPainted({ homeCoords: HOME });
     const home = document.querySelector('[data-testid="map-label-home"]');
     expect(home.style.display).toBe('none');
   });
@@ -1374,19 +1140,14 @@ describe('MapLabels — obstacle seeding from the live chrome', () => {
   it('⚠️ a pass run while a menu covers the frame hides every chip, and closing the menu re-places them when `chromeKey` moves', async () => {
     // The Filters popover is an obstacle (`wf-filters-panel`); a repaint that lands while it is open (a roster change
     // from Clear) leaves no chip a box, and nothing moves the map when it closes. Only the key can repaint it.
-    restoreMeasure = withMeasuredLabels(50, 14);
+    h.measure(50, 14);
     currentMap = makeFullMap({ zoom: 13 });
     const panel = document.createElement('div');
     panel.setAttribute('data-testid', 'wf-filters-panel');
     currentMap.wrap.appendChild(panel);
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
-    vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({
-      left: -1000, top: -1000, width: 5000, height: 5000,
-    });
-    const { rerender } = await mount({ spots: SPOTS, homeCoords: HOME, chromeKey: 'filters|0' });
-    await act(async () => { runFrames(); });
+    stubRect(currentMap.container, WHOLE_FRAME);
+    stubRect(panel, EVERYTHING);
+    const { rerender } = await mountPainted({ spots: SPOTS, homeCoords: HOME, chromeKey: 'filters|0' });
     const chips = () => [...document.querySelectorAll('[data-testid="map-label-chip"]')];
     expect(chips().length).toBeGreaterThan(0);
     expect(chips().every((c) => c.style.display === 'none')).toBe(true);
@@ -1401,7 +1162,7 @@ describe('MapLabels — obstacle seeding from the live chrome', () => {
   });
 
   it('seeds Leaflet\'s OWN bottom-right corner (zoom + ⌂) — a CHILD of the container, not a sibling', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap({ zoom: 9 });
     // Unlike the React-rendered chrome above, Leaflet's own zoom control and `CentreOnHomeControl`
     // are appended INSIDE `map.getContainer()`, both sharing one `.leaflet-bottom.leaflet-right`
@@ -1410,14 +1171,9 @@ describe('MapLabels — obstacle seeding from the live chrome', () => {
     const corner = document.createElement('div');
     corner.className = 'leaflet-bottom leaflet-right';
     currentMap.container.appendChild(corner);
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
-    vi.spyOn(corner, 'getBoundingClientRect').mockReturnValue({
-      left: -1000, top: -1000, width: 5000, height: 5000,
-    });
-    await mount({ homeCoords: HOME });
-    await act(async () => { runFrames(); });
+    stubRect(currentMap.container, WHOLE_FRAME);
+    stubRect(corner, EVERYTHING);
+    await mountPainted({ homeCoords: HOME });
     const home = document.querySelector('[data-testid="map-label-home"]');
     expect(home.style.display).toBe('none');
   });
@@ -1431,13 +1187,10 @@ describe('MapLabels — the peek sheet as an obstacle while an answer\'s picks a
   const HIGH_HOME = { lat: 52, lon: -1.4 };
 
   async function placed(props) {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap({ zoom: 9 });
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
-    await mount(props);
-    await act(async () => { runFrames(); });
+    stubRect(currentMap.container, WHOLE_FRAME);
+    await mountPainted(props);
     return document.querySelector('[data-testid="map-label-home"]');
   }
 
@@ -1459,13 +1212,10 @@ describe('MapLabels — the peek sheet as an obstacle while an answer\'s picks a
   });
 
   it('re-places when the inset changes — the sheet growing under labels that were already placed', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap({ zoom: 9 });
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
-    const { rerender } = await mount({ homeCoords: LOW_HOME, bottomInset: 112 });
-    await act(async () => { runFrames(); });
+    stubRect(currentMap.container, WHOLE_FRAME);
+    const { rerender } = await mountPainted({ homeCoords: LOW_HOME, bottomInset: 112 });
     expect(document.querySelector('[data-testid="map-label-home"]').style.display).not.toBe('none');
 
     await act(async () => { rerender(<MapLabels spots={SPOTS} homeCoords={LOW_HOME} bottomInset={470} />); });
@@ -1483,15 +1233,7 @@ describe('MapLabels — re-paints on the same rAF-guarded cadence as the field',
   // that leaves familiar-looking output). Counting the underlying projection call is what
   // `MapHeatLayer.test.jsx` does too, via its own spied `drawTiles`.
   it('coalesces a burst of resize/viewreset events into one paint, on the next frame', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
-    currentMap = makeFullMap({ zoom: 9 });
-    const projectSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    // No spots and no home: the ONLY thing left for `paint()` to call the projection for is
-    // nothing at all, so a bare per-paint invocation count would be zero either way — home alone
-    // gives exactly one call per paint, an unambiguous signal.
-    await mount({ spots: [], homeCoords: HOME });
-    await act(async () => { runFrames(); });
-    projectSpy.mockClear();
+    const projectSpy = await painted();
 
     await act(async () => {
       currentMap.fire('resize');
@@ -1505,21 +1247,11 @@ describe('MapLabels — re-paints on the same rAF-guarded cadence as the field',
   });
 
   describe('P4c / F18 (D7): no repaint mid-gesture', () => {
-    async function painted() {
-      restoreMeasure = withMeasuredLabels(30, 14);
-      currentMap = makeFullMap({ zoom: 9 });
-      const projectSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-      await mount({ spots: [], homeCoords: HOME });
-      await act(async () => { runFrames(); });
-      projectSpy.mockClear();
-      return projectSpy;
-    }
-
     it('a `move` at the painted zoom neither paints nor requests a frame', async () => {
       const projectSpy = await painted();
-      frames = [];
+      h.frames.clear();
       await act(async () => { currentMap.fire('move'); currentMap.fire('move'); });
-      expect(frames.filter(Boolean)).toHaveLength(0);
+      expect(h.frames.pending()).toHaveLength(0);
       await act(async () => { runFrames(); });
       expect(projectSpy).not.toHaveBeenCalled();
     });
@@ -1574,10 +1306,9 @@ describe('MapLabels — re-paints on the same rAF-guarded cadence as the field',
     });
 
     it('unmount clears the hidden class (the pane is reused)', async () => {
-      restoreMeasure = withMeasuredLabels(30, 14);
+      h.measure(30, 14);
       currentMap = makeFullMap({ zoom: 9 });
-      const { unmount } = await mount({ spots: [], homeCoords: HOME });
-      await act(async () => { runFrames(); });
+      const { unmount } = await mountPainted({ spots: [], homeCoords: HOME });
       const pane = currentMap.panes['wf-labels'];
       await act(async () => { currentMap.fire('zoom', { pinch: true }); });
       expect(pane.classList.contains('invisible')).toBe(true);
@@ -1586,11 +1317,10 @@ describe('MapLabels — re-paints on the same rAF-guarded cadence as the field',
     });
 
     it('M1: a re-render with no paint keeps the root glued to the PAINTED origin; the next paint moves it', async () => {
-      restoreMeasure = withMeasuredLabels(30, 14);
+      h.measure(30, 14);
       currentMap = makeFullMap({ zoom: 9 });
       const none = [];
-      const { rerender } = await mount({ spots: none, homeCoords: HOME });
-      await act(async () => { runFrames(); });
+      const { rerender } = await mountPainted({ spots: none, homeCoords: HOME });
       const lastPos = () => setPosition.mock.calls.at(-1)[1];
       expect(lastPos()).toEqual({ x: -40, y: -25 });
       currentMap.offset = { x: -140, y: -75 };
@@ -1612,12 +1342,11 @@ describe('MapLabels — re-paints on the same rAF-guarded cadence as the field',
     });
 
     it('before any paint, `move` falls back to the throttled repaint', async () => {
-      restoreMeasure = withMeasuredLabels(30, 14);
+      h.measure(30, 14);
       // On screen is false at mount, so the first paint bails; it then becomes visible.
       currentMap = makeFullMap({ zoom: 9, onScreen: false });
       const projectSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-      await mount({ spots: [], homeCoords: HOME });
-      await act(async () => { runFrames(); });
+      await mountPainted({ spots: [], homeCoords: HOME });
       Object.defineProperty(currentMap.container, 'offsetWidth', { value: 800, configurable: true });
       projectSpy.mockClear();
       await act(async () => { currentMap.fire('move'); });
@@ -1627,12 +1356,7 @@ describe('MapLabels — re-paints on the same rAF-guarded cadence as the field',
   });
 
   it('paints immediately on moveend/zoomend, in the calling tick', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
-    currentMap = makeFullMap({ zoom: 9 });
-    const projectSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    await mount({ spots: [], homeCoords: HOME });
-    await act(async () => { runFrames(); });
-    projectSpy.mockClear();
+    const projectSpy = await painted();
     await act(async () => { currentMap.fire('moveend'); });
     expect(projectSpy).toHaveBeenCalledTimes(1);
   });
@@ -1641,12 +1365,11 @@ describe('MapLabels — re-paints on the same rAF-guarded cadence as the field',
     // The key is the MapView's `useChromeTlHeight` nonce. Nothing else here changes (stable `spots` and
     // `homeCoords`), so a repaint on the key alone can only come from the key being in the repaint
     // effect's dependencies. The same-key rerender is the control: it must NOT repaint.
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap({ zoom: 9 });
     const projectSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
     const none = [];
-    const { rerender } = await mount({ spots: none, homeCoords: HOME, chromeKey: 0 });
-    await act(async () => { runFrames(); });
+    const { rerender } = await mountPainted({ spots: none, homeCoords: HOME, chromeKey: 0 });
     projectSpy.mockClear();
 
     await act(async () => { rerender(<MapLabels spots={none} homeCoords={HOME} chromeKey={0} />); });
@@ -1659,10 +1382,9 @@ describe('MapLabels — re-paints on the same rAF-guarded cadence as the field',
   });
 
   it('stops listening on unmount', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap({ zoom: 9 });
-    const { unmount } = await mount({ homeCoords: HOME });
-    await act(async () => { runFrames(); });
+    const { unmount } = await mountPainted({ homeCoords: HOME });
     await act(async () => { unmount(); });
     // No throw on a post-unmount event is the assertion — the listeners were removed.
     expect(() => currentMap.fire('moveend')).not.toThrow();
@@ -1686,10 +1408,9 @@ describe('MapLabels — the "you rated this" badge (outcome-rating-plan.md §2 #
   const topOf = (el) => Number.parseFloat(el.style.top);
 
   async function place(spots) {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap({ zoom: 12 });
-    await mount({ spots });
-    await act(async () => { runFrames(); });
+    await mountPainted({ spots });
   }
 
   it('draws N★ on a chip carrying the reader\'s rating — aria-hidden, with the spoken clause in the name', async () => {
@@ -1712,7 +1433,6 @@ describe('MapLabels — the "you rated this" badge (outcome-rating-plan.md §2 #
     await place([A]);
     const bareAt = [leftOf(chipNamed('Aa')), topOf(chipNamed('Aa'))];
     cleanup();
-    restoreMeasure();
     await place([{ ...A, myRating: 4 }]);
     expect([leftOf(chipNamed('Aa')), topOf(chipNamed('Aa'))]).toEqual(bareAt);
   });
@@ -1724,7 +1444,6 @@ describe('MapLabels — the "you rated this" badge (outcome-rating-plan.md §2 #
     expect(bareB).toBe(50);
     expect(bareB).toBeLessThan(leftOf(chipNamed('Aa')) + 30 + 9);
     cleanup();
-    restoreMeasure();
 
     await place([{ ...A, myRating: 4 }, B]);
     const a = chipNamed('Aa');
@@ -1743,12 +1462,11 @@ describe('MapLabels — the "you rated this" badge (outcome-rating-plan.md §2 #
   });
 
   it('keeps a badged chip\'s badge on screen: a chip near the top edge is nudged down, never clipped', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap({ zoom: 12 });
     // y = (56 - 55.2) * 10 = 8: a bare chip's box would start at y = 1, flush with the edge inset;
     // with a badge 7px more is reserved above it.
-    await mount({ spots: [{ ...A, lat: 55.2, myRating: 4 }] });
-    await act(async () => { runFrames(); });
+    await mountPainted({ spots: [{ ...A, lat: 55.2, myRating: 4 }] });
     expect(topOf(chipNamed('Aa')) - 7).toBeGreaterThanOrEqual(1);
   });
 
@@ -1773,10 +1491,9 @@ describe('MapLabels — a stood-down region\'s label (big-seas plan F3)', () => 
   }];
 
   it('replaces that region\'s ordinary label with its name over "stood down · cause"', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
-    await mount({ standRegions: STOOD_REGIONS });
-    await act(async () => { runFrames(); });
+    await mountPainted({ standRegions: STOOD_REGIONS });
     const regions = [...document.querySelectorAll('[data-testid="map-label-region"]')];
     expect(regions).toHaveLength(2);
     const stood = regions.find((r) => r.dataset.standdown);
@@ -1791,18 +1508,16 @@ describe('MapLabels — a stood-down region\'s label (big-seas plan F3)', () => 
   });
 
   it('is absent at or above the region zoom gate, like every region label', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 12 });
-    await mount({ standRegions: STOOD_REGIONS });
-    await act(async () => { runFrames(); });
+    await mountPainted({ standRegions: STOOD_REGIONS });
     expect(document.querySelectorAll('[data-testid="map-label-region"]')).toHaveLength(0);
   });
 
   it('changes nothing without the prop', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
-    await mount();
-    await act(async () => { runFrames(); });
+    await mountPainted();
     expect(document.querySelector('[data-standdown]')).toBeNull();
   });
 });
@@ -1816,10 +1531,7 @@ describe('MapLabels — the places a selected hot topic rings (topic-ring-names-
   });
 
   it('writes data-topic-mark on a ringed chip only', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({ spots: [...SPOTS, ringed()] });
-    await act(async () => { runFrames(); });
+    await zoomedIn({ spots: [...SPOTS, ringed()] });
     const chips = [...document.querySelectorAll('[data-testid="map-label-chip"]')];
     const mark = (name) => chips.find((el) => el.textContent.includes(name));
     expect(mark('Marked').getAttribute('data-topic-mark')).toBe('true');
@@ -1827,33 +1539,28 @@ describe('MapLabels — the places a selected hot topic rings (topic-ring-names-
   });
 
   it('omitUnrated keeps an unrated ringed place, as it keeps an Ask pick', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({
+    await zoomedIn({
       spots: [...SPOTS, ringed(), {
         name: 'Plain unrated', lat: 55.1, lng: -1.1, rid: 'North East', rating: null,
       }],
       omitUnrated: true,
     });
-    await act(async () => { runFrames(); });
     expect(chipNames()).toContain('Marked');
     expect(chipNames()).not.toContain('Plain unrated');
   });
 
   it('⚠️ an appended ringed place adds no region label and moves no region: regions read the filtered pool', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
-    await mount();
-    await act(async () => { runFrames(); });
+    await mountPainted();
     const regionsOf = () => [...document.querySelectorAll('[data-testid="map-label-region"]')]
       .map((r) => `${r.textContent}|${r.dataset.hot}`).sort();
     const before = regionsOf();
     cleanup();
     currentMap = makeFullMap({ zoom: 9 });
-    await mount({
+    await mountPainted({
       spots: [...SPOTS, ringed({ rid: 'Appended region', rating: 5, topicMarkAdded: true })],
     });
-    await act(async () => { runFrames(); });
     expect(regionsOf()).toEqual(before);
     expect(chipNames()).toContain('Marked');
   });
@@ -1865,10 +1572,9 @@ describe('MapLabels — the region labels of a body shaped by the reader\'s pick
   const nameOf = (label) => regionsOf().find((r) => r.textContent.startsWith(label));
 
   it('adds a third line: the count of picked sub-regions, singular at one, and "outside your sub-regions" at none', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
-    await mount({ regionPicks: new Map([['North East', 1], ['The Lakes', 0]]) });
-    await act(async () => { runFrames(); });
+    await mountPainted({ regionPicks: new Map([['North East', 1], ['The Lakes', 0]]) });
 
     expect(lineOf(nameOf('North East'))).toHaveTextContent('1 sub-region picked');
     expect(lineOf(nameOf('North East'))).toHaveAttribute('data-picked', 'true');
@@ -1877,19 +1583,17 @@ describe('MapLabels — the region labels of a body shaped by the reader\'s pick
   });
 
   it('prints the plural at two or more', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
-    await mount({ regionPicks: new Map([['North East', 3]]) });
-    await act(async () => { runFrames(); });
+    await mountPainted({ regionPicks: new Map([['North East', 3]]) });
 
     expect(lineOf(nameOf('North East'))).toHaveTextContent('3 sub-regions picked');
   });
 
   it('keeps it plain text in the aria-hidden label: no button, no link', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
-    await mount({ regionPicks: new Map([['North East', 2], ['The Lakes', 0]]) });
-    await act(async () => { runFrames(); });
+    await mountPainted({ regionPicks: new Map([['North East', 2], ['The Lakes', 0]]) });
 
     regionsOf().forEach((label) => {
       expect(label).toHaveAttribute('aria-hidden', 'true');
@@ -1898,18 +1602,17 @@ describe('MapLabels — the region labels of a body shaped by the reader\'s pick
   });
 
   it('treats a region the picks map does not name as having none', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
-    await mount({ regionPicks: new Map() });
-    await act(async () => { runFrames(); });
+    await mountPainted({ regionPicks: new Map() });
 
     regionsOf().forEach((label) => expect(lineOf(label)).toHaveTextContent('outside your sub-regions'));
   });
 
   it('lets a stood-down label win: it keeps its two lines and carries no picks line', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
-    await mount({
+    await mountPainted({
       regionPicks: new Map([['North East', 2], ['The Lakes', 0]]),
       standRegions: [{
         rid: 'North East',
@@ -1917,7 +1620,6 @@ describe('MapLabels — the region labels of a body shaped by the reader\'s pick
         points: [{ lat: 55.0, lng: -1.5, rid: 'North East' }, { lat: 55.2, lng: -1.7, rid: 'North East' }],
       }],
     });
-    await act(async () => { runFrames(); });
 
     const stood = regionsOf().find((r) => r.dataset.standdown);
     expect(stood.querySelector('.wf-maplab-standdown-cause')).toHaveTextContent('stood down · rain');
@@ -1928,10 +1630,9 @@ describe('MapLabels — the region labels of a body shaped by the reader\'s pick
   });
 
   it('draws the labels exactly as before without the prop (Pro, Admin, flag off)', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 9 });
-    await mount();
-    await act(async () => { runFrames(); });
+    await mountPainted();
 
     expect(document.querySelector('[data-testid="map-label-region-picks"]')).toBeNull();
     regionsOf().forEach((label) => expect(label).not.toHaveAttribute('data-picks'));
@@ -1939,10 +1640,9 @@ describe('MapLabels — the region labels of a body shaped by the reader\'s pick
   });
 
   it('draws no third line at or above the region zoom gate, with the labels themselves', async () => {
-    restoreMeasure = withMeasuredLabels(60, 12);
+    h.measure(60, 12);
     currentMap = makeFullMap({ zoom: 12 });
-    await mount({ regionPicks: new Map([['North East', 2]]) });
-    await act(async () => { runFrames(); });
+    await mountPainted({ regionPicks: new Map([['North East', 2]]) });
 
     expect(regionsOf()).toHaveLength(0);
   });
@@ -1951,27 +1651,18 @@ describe('MapLabels — the region labels of a body shaped by the reader\'s pick
 describe('MapLabels — the place chip satisfies WCAG 2.5.3 (label in name)', () => {
   const RATED = [{
     name: 'Simonside Ridge', lat: 55.3, lng: -2.0, rid: 'North East', rating: 4,
-  }, {
-    name: 'Bamburgh', lat: 55.6, lng: -1.7, rid: 'North East', rating: 5, tideTier: 'match',
-  }];
+  }, bamburgh({ tideTier: 'match' })];
 
   it('keeps a space between the name and the star rating, so they do not glue', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({ spots: RATED });
-    await act(async () => { runFrames(); });
-    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
-      .find((el) => el.textContent.includes('Simonside'));
+    await zoomedIn({ spots: RATED });
+    const chip = chipWith('Simonside');
     expect(chip.textContent.trim().split(/\s+/).join(' ')).toBe('Simonside Ridge 4★');
     expect(chip.textContent).toContain('Ridge 4★');
     expect(chip).toHaveAttribute('aria-label', 'Simonside Ridge, 4 star');
   });
 
   it("passes axe's own label-content-name-mismatch check on a rated chip and a tide-glyph chip", async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({ spots: RATED });
-    await act(async () => { runFrames(); });
+    await zoomedIn({ spots: RATED });
     const chips = document.querySelectorAll('[data-testid="map-label-chip"]');
     expect(chips).toHaveLength(2);
     for (const chip of chips) {
@@ -1986,7 +1677,7 @@ describe('MapLabels — Your places marks (find-and-favourites-plan.md F4)', () 
     .find((el) => el.textContent.includes(name));
 
   it('⚠️ starring a place repaints the layer so the wider chip is re-measured and re-placed', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
+    h.measure(50, 14);
     currentMap = makeFullMap({ zoom: 13 });
     const project = vi.spyOn(currentMap, 'latLngToContainerPoint');
     const ui = (places) => withFavourites(<MapLabels spots={IDENTIFIED} />, { places });
@@ -2002,10 +1693,7 @@ describe('MapLabels — Your places marks (find-and-favourites-plan.md F4)', () 
   });
 
   it('marks a bookmarked place\'s chip with the mark and says "bookmarked"; an unbookmarked chip is untouched', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({ spots: IDENTIFIED }, (node) => withFavourites(node, { places: [1] }));
-    await act(async () => { runFrames(); });
+    await zoomedIn({ spots: IDENTIFIED }, (node) => withFavourites(node, { places: [1] }));
     const bookmarked = chipFor('Bamburgh');
     expect(bookmarked.querySelector('[data-testid="favourite-mark"]')).not.toBeNull();
     expect(bookmarked.getAttribute('aria-label')).toContain('bookmarked');
@@ -2017,10 +1705,7 @@ describe('MapLabels — Your places marks (find-and-favourites-plan.md F4)', () 
   });
 
   it('draws no mark without a provider', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({ spots: IDENTIFIED });
-    await act(async () => { runFrames(); });
+    await zoomedIn({ spots: IDENTIFIED });
     expect(document.querySelector('[data-testid="favourite-mark"]')).toBeNull();
   });
 });
@@ -2029,14 +1714,11 @@ describe('MapLabels chip mark — the unrated ring and the gated dot (Fell F3a)'
   const chipFor = (name) => [...document.querySelectorAll('[data-testid="map-label-chip"]')]
     .find((el) => el.textContent.includes(name));
   it('a rating-less place draws a hollow ring, not gated, and its accessible name is the name alone', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({
+    await zoomedIn({
       spots: [{
         name: 'Unrated Point', lat: 55.47, lng: -1.59, rid: 'North East', rating: null,
       }],
     });
-    await act(async () => { runFrames(); });
     const chip = chipFor('Unrated Point');
     expect(chip).toBeTruthy();
     const ring = chip.querySelector('[data-testid="map-label-chip-unrated"]');
@@ -2053,10 +1735,9 @@ describe('a focused chip that the selection moves', () => {
   afterEach(() => { restoreFocus(); });
 
   it('keeps focus when its callout closes and it goes back to its rank', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap();
-    const { rerender } = await mount({ selectedName: 'Buttermere' });
-    await act(async () => { runFrames(); });
+    const { rerender } = await mountPainted({ selectedName: 'Buttermere' });
     const chip = currentMap.panes['wf-labels'].querySelector('[aria-label^="Buttermere"]');
     act(() => { chip.focus(); });
     const chipBefore = chip.previousElementSibling?.matches('[data-testid="map-label-chip"]') ?? false;
@@ -2075,12 +1756,11 @@ describe('MapLabels — the placement pass hides the chip that has focus', () =>
   const cover = () => coverTheFrame(currentMap.wrap, currentMap.container);
 
   it('hands focus to the map rather than leaving it on a hidden button', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap();
     currentMap.container.className = 'leaflet-container';
     currentMap.container.tabIndex = 0;
-    await mount();
-    await act(async () => { runFrames(); });
+    await mountPainted();
     const chip = [...currentMap.panes['wf-labels'].querySelectorAll('[data-testid="map-label-chip"]')]
       .find((el) => el.style.display !== 'none');
     chip.focus();
@@ -2095,13 +1775,12 @@ describe('MapLabels — the placement pass hides the chip that has focus', () =>
   });
 
   it('leaves focus alone when it was not on a label', async () => {
-    restoreMeasure = withMeasuredLabels(30, 14);
+    h.measure(30, 14);
     currentMap = makeFullMap();
     currentMap.container.className = 'leaflet-container';
     currentMap.container.tabIndex = 0;
     const other = document.body.appendChild(document.createElement('button'));
-    await mount();
-    await act(async () => { runFrames(); });
+    await mountPainted();
     other.focus();
 
     cover();

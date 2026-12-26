@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  describe, it, expect, vi, beforeEach, afterEach,
+  describe, it, expect, vi, afterEach,
 } from 'vitest';
 import {
   act, cleanup, fireEvent, render, screen,
@@ -10,15 +10,15 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const setPosition = vi.fn();
-vi.mock('leaflet', () => {
-  const DomUtil = { setPosition: (...args) => setPosition(...args) };
-  return { default: { DomUtil }, DomUtil };
-});
+vi.mock('leaflet', async () => (await import('./mapLabelsKit.js')).leafletMock((...args) => setPosition(...args)));
 
 let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import MapLabels from './mapLabelsHost.jsx';
+import {
+  MOUSE, TOUCH, THREE_SPOTS as SPOTS, makeStubMap, setupFrameHarness,
+} from './mapLabelsKit.js';
 import { bigSeasChipItems } from '../utils/mapLabels.js';
 import { SATURDAY } from './bigSeasFixtures.js';
 
@@ -33,92 +33,12 @@ import { SATURDAY } from './bigSeasFixtures.js';
  * `MapViewBigSeasChips.test.jsx`. Saturday 24 Oct 2026, still BST: 14:30Z is 15:30 on the UK clock.
  */
 
-function withMeasuredLabels(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
+const h = setupFrameHarness();
+afterEach(() => { currentMap = null; });
 
-/** A Leaflet map stubbed to what the layer touches, with panes. */
-function makeFullMap({ zoom = 9, size = { x: 800, y: 500 } } = {}) {
-  const handlers = new Map();
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  Object.defineProperty(container, 'offsetWidth', { value: size.x, configurable: true });
-  const panes = {};
-  return {
-    zoom,
-    getZoom() { return this.zoom; },
-    getSize: () => size,
-    getContainer: () => container,
-    getCenter: () => ({ lat: 55, lng: -2 }),
-    getBounds: () => ({ contains: () => true }),
-    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 10, y: (56 - lat) * 10 }),
-    containerPointToLayerPoint: (p) => ({ x: p[0], y: p[1] }),
-    on(events, fn) { for (const e of events.split(' ')) handlers.set(e, [...(handlers.get(e) || []), fn]); },
-    off(events, fn) {
-      for (const e of events.split(' ')) {
-        handlers.set(e, (handlers.get(e) || []).filter((h) => h !== fn));
-      }
-    },
-    getPane: (name) => panes[name] || null,
-    createPane: (name) => {
-      const el = document.createElement('div');
-      panes[name] = el;
-      container.appendChild(el);
-      return el;
-    },
-  };
-}
+const makeFullMap = (opts) => makeStubMap({ scale: 10, ...opts });
 
-const SPOTS = [
-  {
-    name: 'Bamburgh', lat: 55.6, lng: -1.7, rid: 'North East', rating: 5, bortleClass: 4, driveMinutes: 90,
-  },
-  {
-    name: 'Whitby', lat: 54.5, lng: -0.6, rid: 'North East', rating: 3, bortleClass: 5, driveMinutes: 120,
-  },
-  {
-    name: 'Buttermere', lat: 54.5, lng: -3.1, rid: 'The Lakes', rating: 4, bortleClass: 3, driveMinutes: null,
-  },
-];
-
-let frames = [];
-let restoreMeasure;
-let originalRaf;
-let originalCancel;
-
-beforeEach(() => {
-  frames = [];
-  originalRaf = global.requestAnimationFrame;
-  originalCancel = global.cancelAnimationFrame;
-  global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
-  global.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
-});
-
-afterEach(() => {
-  global.requestAnimationFrame = originalRaf;
-  global.cancelAnimationFrame = originalCancel;
-  currentMap = null;
-  if (restoreMeasure) { restoreMeasure(); restoreMeasure = null; }
-  document.body.innerHTML = '';
-  vi.clearAllMocks();
-});
-
-const runFrames = () => {
-  const due = frames;
-  frames = [];
-  for (const cb of due) if (cb) cb();
-};
+const runFrames = () => h.frames.flush();
 
 async function mount(props = {}) {
   let result;
@@ -128,8 +48,14 @@ async function mount(props = {}) {
   return result;
 }
 
-const MOUSE = { pointerType: 'mouse' };
-const TOUCH = { pointerType: 'touch' };
+/** A big-seas chip is 300 px wide and everything else 40. */
+const bscWideElseNarrow = (el) => (el.className.includes('wf-bsc') ? 300 : 40);
+
+/** A big-seas chip 300 px wide, a region name 100, an ordinary chip 40. */
+function bscRegionOrdinaryWidth(el) {
+  if (el.className.includes('wf-bsc')) return 300;
+  return el.className.includes('wf-maplab-region') ? 100 : 40;
+}
 
 describe('MapLabels — big-seas chips', () => {
   // None of these places is in the label pool (`spots`): the chip comes from the roster, which is the
@@ -151,7 +77,7 @@ describe('MapLabels — big-seas chips', () => {
   }
 
   async function mountSeas(props = {}) {
-    restoreMeasure = withMeasuredLabels(70, 17);
+    h.measure(70, 17);
     currentMap = spreadMap();
     const result = await mount({ bigSeasChips: chipsFor(), ...props });
     await act(async () => { runFrames(); });
@@ -303,7 +229,7 @@ describe('MapLabels — big-seas chips', () => {
   }
 
   it('pressing a big-seas chip keeps it mounted and focused, selected, and Escape\'s focus target finds it', async () => {
-    restoreMeasure = withMeasuredLabels(70, 17);
+    h.measure(70, 17);
     currentMap = spreadMap();
     await act(async () => { render(<Selecting bigSeasChips={chipsFor()} />); });
     await act(async () => { runFrames(); });
@@ -357,19 +283,7 @@ describe('MapLabels — big-seas chips', () => {
     // The chrome covers the left of the frame; the big-seas chip (300 wide) cannot clear it, the
     // ordinary chip (40 wide) can. A prediction pass blind to the chrome would call the big-seas chip
     // placed and withhold the ordinary one, leaving the place with no label.
-    const widths = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-    const heights = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
-      configurable: true,
-      get() { return this.className.includes('wf-bsc') ? 300 : 40; },
-    });
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 17 });
-    restoreMeasure = () => {
-      if (widths) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', widths);
-      else delete HTMLElement.prototype.offsetWidth;
-      if (heights) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', heights);
-      else delete HTMLElement.prototype.offsetHeight;
-    };
+    h.measure(bscWideElseNarrow, 17);
     currentMap = makeFullMap({ zoom: 11.5, size: { x: 320, y: 24 } });
     currentMap.latLngToContainerPoint = () => ({ x: 160, y: 12 });
     // The group's CHILD ROW is the obstacle (Fell F5j T3), never the group's own box.
@@ -394,7 +308,7 @@ describe('MapLabels — big-seas chips', () => {
 
   /** A frame with room for exactly one 300px box: every candidate is anchored on its one point. */
   async function mountContested(zoom, props) {
-    restoreMeasure = withMeasuredLabels(300, 17);
+    h.measure(300, 17);
     currentMap = makeFullMap({ zoom, size: { x: 320, y: 24 } });
     currentMap.latLngToContainerPoint = () => ({ x: 160, y: 12 });
     await mount(props);
@@ -413,26 +327,12 @@ describe('MapLabels — big-seas chips', () => {
     expect(document.querySelector('[data-testid="map-label-chip"]:not([data-kind])').style.display).toBe('none');
   });
 
-  it('a big-seas chip that cannot be placed gives its place\'s ordinary chip back, so the place keeps a label', async () => {
-    // Room for one box where it counts: a region name (100 wide) holds the left, the big-seas chip
-    // (300 wide) fits nowhere in a 320px frame, and the structure's ordinary chip (40 wide), withheld
-    // while its big-seas chip stood for it, is eligible again and takes the free air at its anchor.
-    const widths = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-    const heights = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
-      configurable: true,
-      get() {
-        if (this.className.includes('wf-bsc')) return 300;
-        return this.className.includes('wf-maplab-region') ? 100 : 40;
-      },
-    });
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 17 });
-    restoreMeasure = () => {
-      if (widths) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', widths);
-      else delete HTMLElement.prototype.offsetWidth;
-      if (heights) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', heights);
-      else delete HTMLElement.prototype.offsetHeight;
-    };
+  /**
+   * A 320 x 24 frame where a region name (100 wide) holds the left, the big-seas chip (300 wide) fits nowhere, and the
+   * ordinary chips (40 wide) are placed by longitude. {@code props} adds to what is mounted.
+   */
+  async function mountNarrow(props) {
+    h.measure(bscRegionOrdinaryWidth, 17);
     currentMap = makeFullMap({ zoom: 9, size: { x: 320, y: 24 } });
     currentMap.latLngToContainerPoint = ([, lng]) => ({ x: 160 + (lng + 1.5) * 100, y: 12 });
     await mount({
@@ -441,8 +341,16 @@ describe('MapLabels — big-seas chips', () => {
         { name: 'Anchor', lat: 55, lng: -3.2, rid: 'R', rating: 4 },
       ],
       bigSeasChips: [{ ...chipsFor()[0], lat: 55, lng: -1.5, name: 'Stood' }],
+      ...props,
     });
     await act(async () => { runFrames(); });
+  }
+
+  it('a big-seas chip that cannot be placed gives its place\'s ordinary chip back, so the place keeps a label', async () => {
+    // Room for one box where it counts: a region name (100 wide) holds the left, the big-seas chip
+    // (300 wide) fits nowhere in a 320px frame, and the structure's ordinary chip (40 wide), withheld
+    // while its big-seas chip stood for it, is eligible again and takes the free air at its anchor.
+    await mountNarrow();
     const shown = (el) => el.style.display !== 'none';
     expect(shown(document.querySelector('[data-testid="map-label-region"][data-testid]'))).toBe(true);
     expect(seasChips().filter(shown)).toHaveLength(0);
@@ -452,33 +360,7 @@ describe('MapLabels — big-seas chips', () => {
   });
 
   it('a selected big-seas chip that fails placement does not carry data-selected; its visible replacement does', async () => {
-    const widths = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-    const heights = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
-      configurable: true,
-      get() {
-        if (this.className.includes('wf-bsc')) return 300;
-        return this.className.includes('wf-maplab-region') ? 100 : 40;
-      },
-    });
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 17 });
-    restoreMeasure = () => {
-      if (widths) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', widths);
-      else delete HTMLElement.prototype.offsetWidth;
-      if (heights) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', heights);
-      else delete HTMLElement.prototype.offsetHeight;
-    };
-    currentMap = makeFullMap({ zoom: 9, size: { x: 320, y: 24 } });
-    currentMap.latLngToContainerPoint = ([, lng]) => ({ x: 160 + (lng + 1.5) * 100, y: 12 });
-    await mount({
-      spots: [
-        { name: 'Stood', lat: 55, lng: -1.5, rid: 'R', rating: 3 },
-        { name: 'Anchor', lat: 55, lng: -3.2, rid: 'R', rating: 4 },
-      ],
-      bigSeasChips: [{ ...chipsFor()[0], lat: 55, lng: -1.5, name: 'Stood' }],
-      selectedName: 'Stood',
-    });
-    await act(async () => { runFrames(); });
+    await mountNarrow({ selectedName: 'Stood' });
     const shown = (el) => el.style.display !== 'none';
     const hiddenSeas = seasChips()[0];
     expect(shown(hiddenSeas)).toBe(false);
