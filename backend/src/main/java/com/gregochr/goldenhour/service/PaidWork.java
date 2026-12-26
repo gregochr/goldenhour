@@ -130,21 +130,36 @@ public class PaidWork {
         }
     }
 
+    /**
+     * Forgets every claim, for the admin's reset of a submission that hangs. The stored rows still refuse, and a
+     * claim dropped here frees nothing later when its owner closes it.
+     */
+    public void reset() {
+        claims.clear();
+    }
+
     /** The start of the oldest unfinished work of this kind since {@code cutoff}, or null. */
     private Instant unfinishedSince(Kind kind, Instant cutoff) {
-        BatchType type = kind == Kind.FORECAST ? BatchType.FORECAST : BatchType.AURORA;
-        Stream<Instant> submitted = batches.findByStatusOrderBySubmittedAtDesc(BatchStatus.SUBMITTED).stream()
-                .filter(batch -> batch.getBatchType() == type)
-                .map(ForecastBatchEntity::getSubmittedAt);
-        Stream<Instant> running = kind == Kind.FORECAST
-                ? runs.findByStatusOrderByTriggerTimeDesc(PipelineRunStatus.RUNNING).stream()
-                        .map(PipelineRunEntity::getTriggerTime)
-                : Stream.empty();
-        return Stream.concat(submitted, running)
+        Stream<Instant> started = switch (kind) {
+            case FORECAST -> Stream.concat(submitted(BatchType.FORECAST), runningRuns());
+            case AURORA -> submitted(BatchType.AURORA);
+        };
+        return started
                 .filter(Objects::nonNull)
-                .filter(started -> !started.isBefore(cutoff))
+                .filter(start -> !start.isBefore(cutoff))
                 .min(Instant::compareTo)
                 .orElse(null);
+    }
+
+    private Stream<Instant> submitted(BatchType type) {
+        return batches.findByStatusOrderBySubmittedAtDesc(BatchStatus.SUBMITTED).stream()
+                .filter(batch -> batch.getBatchType() == type)
+                .map(ForecastBatchEntity::getSubmittedAt);
+    }
+
+    private Stream<Instant> runningRuns() {
+        return runs.findByStatusOrderByTriggerTimeDesc(PipelineRunStatus.RUNNING).stream()
+                .map(PipelineRunEntity::getTriggerTime);
     }
 
     private RunInProgressException refusal(Kind kind, Instant since) {

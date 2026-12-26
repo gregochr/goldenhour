@@ -132,7 +132,7 @@ They were ADMIN-only backtesting tools with no frontend caller. They are no long
 > `SUBMITTED` `AURORA` batch; an earlier press that has stored nothing yet holds an in-memory claim. Rows started
 > more than 24 hours ago are ignored. The body is `{"error": "A forecast run started at 14:05 is still going. Its
 > results will arrive by themselves."}` ("An aurora run …"; " yesterday" after the time when it started the day
-> before, UK time). There is no override. Run Now on any other job answers 200 as before.
+> before, UK time). There is no override (`/reset-guards` forgets only the in-memory claim of a submission that hangs). A timetabled aurora fire that is still choosing places has no row and no claim, so a press then answers 200 and is logged SKIPPED; nothing is paid twice. Run Now on any other job answers 200 as before.
 >
 > **`POST /api/admin/scheduler/jobs/sky_rating_eval/trigger` answers 409 while that job is running**, by hand or on
 > its timetable (`registerOneAtATimeJobTarget`, `OneAtATimeTarget`, in memory). A timetabled fire that meets a manual
@@ -210,7 +210,7 @@ Proven on Postgres only in CI (`AccountDeletionIntegrationTest`).
 > `GET /api/admin/build-info` (`AdminBuildInfoController`),
 > `POST /api/admin/batches/force-submit` and `GET /api/admin/batches/force-result/{batchId}`
 > (`POST /api/admin/batches/submit-jfdi` stays and is the way to force a batch; it and `/submit-scheduled` answer
-> 409 with a sentence while a forecast run is unfinished, see *Paid runs* below),
+> 409 with a sentence while a forecast run is unfinished, see *Paid runs* above),
 > `GET /api/locations/grid-cells`, `GET /api/user/settings/drive-times`
 > (`POST /api/user/settings/drive-times/refresh` and `GET /api/user/settings/reach` stay) and
 > `GET /api/admin/sky-rating-eval/runs/{id}/results` (the run list, single run, trend and `POST /run` stay).

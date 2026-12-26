@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
 import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
 import com.gregochr.goldenhour.repository.PipelineRunRepository;
+import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.service.batch.BatchSubmitResult;
@@ -49,6 +50,9 @@ class BatchAdminControllerTest extends AbstractControllerTest {
 
     @Autowired
     private PipelineRunRepository pipelineRunRepository;
+
+    @Autowired
+    private PaidWork paidWork;
 
     @Test
     @WithMockUser(roles = {"ADMIN"})
@@ -752,6 +756,21 @@ class BatchAdminControllerTest extends AbstractControllerTest {
                 pipelineRunRepository.delete(cycle);
             }
             verify(forceSubmitBatchService, never()).submitJfdiBatch(List.of(2L));
+        }
+
+        @Test
+        @DisplayName("resetting the guards frees a claim a hung submission still holds")
+        void resetGuardsFreesTheClaim() throws Exception {
+            noBatchSubmittedYet();
+            when(forceSubmitBatchService.submitJfdiBatch(List.of(2L)))
+                    .thenReturn(new BatchSubmitResult(1L, "batch-1", 2));
+            try (PaidWork.Claim hung = paidWork.begin(PaidWork.Kind.FORECAST)) {
+                expectBusy(JFDI);
+
+                submit("/api/admin/batches/reset-guards").andExpect(status().isOk());
+
+                submit(JFDI).andExpect(status().isOk());
+            }
         }
 
         @Test

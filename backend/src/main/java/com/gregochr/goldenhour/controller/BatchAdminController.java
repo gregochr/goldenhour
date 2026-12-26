@@ -93,7 +93,8 @@ public class BatchAdminController {
      * <p>This is an emergency escape hatch. Under normal operation the guards are always
      * cleared by the {@code finally} block in each submit method, so this endpoint should
      * never be needed. Call it when a guard appears stuck and new batch submissions are being
-     * silently rejected.
+     * silently rejected. It also forgets the claims of {@link PaidWork}, so a press is no longer refused
+     * because of a submission that hangs; a stored unfinished run or batch still refuses.
      *
      * @return 200 with {@code {"forecastReset": true, "auroraReset": true}}
      */
@@ -101,6 +102,7 @@ public class BatchAdminController {
     @PreAuthorize("hasRole('ADMIN')")
     public Map<String, Boolean> resetBatchGuards() {
         batchEvaluationService.resetBatchGuards();
+        paidWork.reset();
         return Map.of("forecastReset", true, "auroraReset", true);
     }
 
@@ -169,15 +171,12 @@ public class BatchAdminController {
      */
     private ResponseEntity<BatchSubmitResult> submitUnlessRunning(BatchSubmitRequest request,
             Function<List<Long>, BatchSubmitResult> submit) {
-        PaidWork.Claim claim = paidWork.begin(PaidWork.Kind.FORECAST);
-        try {
+        try (PaidWork.Claim claim = paidWork.begin(PaidWork.Kind.FORECAST)) {
             BatchSubmitResult result = submit.apply(request != null ? request.regionIds() : null);
             if (result == null) {
                 return ResponseEntity.unprocessableContent().build();
             }
             return ResponseEntity.ok(result);
-        } finally {
-            claim.close();
         }
     }
 }

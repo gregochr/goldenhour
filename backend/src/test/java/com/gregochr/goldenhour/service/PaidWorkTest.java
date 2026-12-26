@@ -120,6 +120,15 @@ class PaidWorkTest {
     }
 
     @Test
+    @DisplayName("just after UK midnight a run started before it is yesterday's")
+    void justAfterUkMidnight() {
+        rows.run(Instant.parse("2031-06-11T22:50:00Z"), PipelineRunStatus.RUNNING);
+
+        refused(rows.gate(Clock.fixed(Instant.parse("2031-06-11T23:05:00Z"), ZoneOffset.UTC)),
+                PaidWork.Kind.FORECAST, "A forecast run started at 23:50 yesterday" + STILL);
+    }
+
+    @Test
     @DisplayName("a claim refuses a second press before anything is stored, and closing it frees it once")
     void claim() {
         PaidWork work = rows.gate(CLOCK);

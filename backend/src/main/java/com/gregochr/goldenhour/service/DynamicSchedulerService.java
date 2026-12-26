@@ -690,7 +690,7 @@ public class DynamicSchedulerService {
     }
 
     /** Queues a claimed run, freeing the claim when the fire ends or the queue does not take it. */
-    private static void queueClaimed(Runnable fire, Runnable free, Consumer<Runnable> queue) {
+    static void queueClaimed(Runnable fire, Runnable free, Consumer<Runnable> queue) {
         boolean queued = false;
         try {
             queue.accept(() -> {

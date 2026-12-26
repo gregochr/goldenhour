@@ -57,20 +57,6 @@ final class OneAtATimeTarget implements Consumer<Boolean> {
         if (!running.compareAndSet(false, true)) {
             throw new RunInProgressException("This job is already running. Wait for it to finish.");
         }
-        boolean queued = false;
-        try {
-            queue.accept(() -> {
-                try {
-                    fire.run();
-                } finally {
-                    running.set(false);
-                }
-            });
-            queued = true;
-        } finally {
-            if (!queued) {
-                running.set(false);
-            }
-        }
+        DynamicSchedulerService.queueClaimed(fire, () -> running.set(false), queue);
     }
 }
