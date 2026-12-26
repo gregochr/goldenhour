@@ -39,6 +39,16 @@ const dust = () => [{
   locationNames: names(), detail: 'Dust detail', priority: 1,
 }];
 
+/** The Map after a door that names a topic it has not been sent yet. */
+const renderWithWaitingDoor = async () => {
+  const view = await renderMap();
+  const planHandoff = {
+    source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, nonce: 3, topicType: 'DUST',
+  };
+  await view.again({ planHandoff });
+  return { view, planHandoff };
+};
+
 describe('Escape, two layers at once', () => {
   it('takes the selected topic first and the warning lens on the next press', async () => {
     await renderMap({ hotTopics: dust() });
@@ -57,11 +67,7 @@ describe('Escape, two layers at once', () => {
   });
 
   it('spends a topic door still waiting for its topics', async () => {
-    const view = await renderMap();
-    const planHandoff = {
-      source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, nonce: 3, topicType: 'DUST',
-    };
-    await view.again({ planHandoff });
+    const { view, planHandoff } = await renderWithWaitingDoor();
     await escape();
     await view.again({ planHandoff, hotTopics: dust() });
 
@@ -150,11 +156,7 @@ describe('Escape, one rung at a time', () => {
   });
 
   it('leaves a waiting topic door standing when the press closed an earlier layer', async () => {
-    const view = await renderMap();
-    const planHandoff = {
-      source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, nonce: 3, topicType: 'DUST',
-    };
-    await view.again({ planHandoff });
+    const { view, planHandoff } = await renderWithWaitingDoor();
     await click(get('wf-filters-chip'));
     await escape();
     await view.again({ planHandoff, hotTopics: dust() });
