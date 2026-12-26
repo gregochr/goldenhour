@@ -265,3 +265,94 @@ describe('answers out of order, and after leaving', () => {
     expect(byId('travel-edit-save')).not.toHaveAttribute('aria-disabled');
   });
 });
+
+describe('the edges of the read back, the month and the notices', () => {
+  const inPanel = () => [...byId('travel-split-panel').querySelectorAll('[data-testid="travel-notice"]')];
+
+  /** A save of London sent by an earlier view, then this one opened. */
+  async function earlierSave() {
+    const view = await mount();
+    const request = held(updateTravelDay);
+    openRow(1);
+    pressId('travel-panel-edit');
+    pressId('travel-edit-save');
+    leave(view);
+    await comeBack([LONDON, SINGLE]);
+    return request;
+  }
+
+  it('keeps Save held after that save answers, until the list has been read again', async () => {
+    const request = await earlierSave();
+    const read = held(fetchTravelDays);
+    await settle(() => request.resolve({}));
+    openRow(1);
+    pressId('travel-panel-edit');
+    expect(byId('travel-edit-save')).toHaveAttribute('aria-disabled', 'true');
+    await settle(() => read.resolve([LONDON, SINGLE]));
+    expect(byId('travel-edit-save')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('holds only that range', async () => {
+    await earlierSave();
+    openRow(2);
+    pressId('travel-panel-edit');
+    expect(byId('travel-edit-save')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('goes to the month a range starts in, not the one it ends in', async () => {
+    const across = { id: 5, startDate: '2026-11-28', endDate: '2026-12-02', note: null };
+    await mount([LONDON, across]);
+    pressId('travel-calendar-next');
+    openRow(5);
+    await goTo('#manage/traveldays');
+    pressId('travel-calendar-next');
+    await goTo('#manage/traveldays/5');
+    expect(monthHeading()).toBe('November 2026');
+  });
+
+  it('forgets the day once focus has been put back on it', async () => {
+    await mount();
+    tap('2026-11-05');
+    escape();
+    await onDay('2026-11-05');
+    byId('travel-day-add-open').focus();
+    await goTo('#manage/traveldays/2');
+    escape();
+    expect(screen.queryByTestId('travel-panel')).not.toBeInTheDocument();
+    expect(grid()).not.toHaveFocus();
+  });
+
+  /** London's removal refused while the single day's panel is open. */
+  async function refusedRemoval() {
+    await mount();
+    const request = held(deleteTravelDay);
+    openRow(1);
+    pressId('travel-day-delete-1');
+    openRow(2);
+    await settle(() => request.reject(new Error('down')));
+  }
+
+  it('leaves a refusal in the list at the split width', async () => {
+    await refusedRemoval();
+    expect(allById('travel-notice')).toHaveLength(1);
+    expect(inPanel()).toEqual([]);
+  });
+
+  it('says it before the panel where the panel covers the list', async () => {
+    useIsSplitLayout.mockReturnValue(false);
+    await refusedRemoval();
+    const [notice] = inPanel();
+    expect(notice.compareDocumentPosition(byId('travel-panel')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('does not say the bar\'s refusal over an Add panel opened after it', async () => {
+    useIsSplitLayout.mockReturnValue(false);
+    await mount();
+    addTravelDay.mockRejectedValue(new Error('down'));
+    tap('2026-11-18');
+    tap('2026-11-19');
+    await settle(() => pressId('travel-draft-add'));
+    pressId('travel-day-add-open');
+    expect(allById('travel-notice')).toEqual([]);
+  });
+});
