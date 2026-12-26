@@ -165,7 +165,12 @@ function useStarWrites({ sessionRef, bodyRef, setBody, watchHomeRef, show }) {
     const run = chainRef.current.then(async () => {
       // The session this press belongs to has ended (sign-out, a different reader): the request must never go out,
       // because the shared HTTP client would send it with whoever is signed in NOW.
-      if (mySession !== sessionRef.current) return false;
+      if (mySession !== sessionRef.current) {
+        // Never sent, so counted down here: left counted, no later re-read or answer would be taken. The writes are
+        // serialised, so an ended session's have all counted down before the next one's answers.
+        pendingRef.current -= 1;
+        return false;
+      }
       let next = null;
       let error = null;
       try {

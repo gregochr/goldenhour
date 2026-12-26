@@ -2,7 +2,7 @@ import {
   useCallback, useEffect, useRef, useState, useSyncExternalStore,
 } from 'react';
 import { fetchLocationNote, removeLocationNote, saveLocationNote } from '../api/locationNotesApi.js';
-import { noAnswer } from '../utils/placeSentences.js';
+import { noAnswer } from '../utils/noAnswer.js';
 
 /*
  * A version of "the notes", held by the module so that a save in one place (Operations) is seen by every other

@@ -313,10 +313,10 @@ describe('ModelSelectionView tabs', () => {
     await act(async () => {
       fireEvent.click(screen.getByTestId('switch-AURORA_EVALUATION-OPUS'));
     });
-    expect(screen.getByText('Failed to switch model for AURORA_EVALUATION')).toBeInTheDocument();
+    expect(screen.getByText('Failed to switch model for Aurora')).toBeInTheDocument();
     expect(screen.getByTestId('switch-AURORA_EVALUATION-OPUS')).not.toHaveAttribute('aria-disabled');
     fireEvent.click(screen.getByTestId('switch-AURORA_EVALUATION-OPUS'));
-    expect(screen.queryByText('Failed to switch model for AURORA_EVALUATION')).not.toBeInTheDocument();
+    expect(screen.queryByText('Failed to switch model for Aurora')).not.toBeInTheDocument();
     await act(async () => last.resolve({ runType: 'AURORA_EVALUATION', active: 'OPUS' }));
   });
 

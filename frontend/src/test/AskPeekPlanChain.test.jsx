@@ -1,3 +1,4 @@
+import './mapViewQuietMocks.jsx';
 import { Suspense, lazy } from 'react';
 import { AskApiError } from '../api/askApi.js';
 import { SETTLE_REFIT_MS } from '../components/map/AskCameraController.jsx';
@@ -124,25 +125,9 @@ vi.mock('../components/BottomSheet.jsx', async (importOriginal) => {
   const { default: Sheet } = await importOriginal();
   return { default: (props) => (mockRealSheet ? <Sheet {...props} /> : <div>{props.children}</div>) };
 });
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
 let mockIsMobile = true;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 vi.mock('../api/askApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getReady: vi.fn(),
@@ -162,7 +147,6 @@ import { shellCtx } from './askShellHarness.jsx';
 import {
   briefing, NOW, ownResponse, pick, readyResponse, SALTBURN, settings, WHITBY,
 } from './askFixtures.js';
-
 
 import { AskProvider } from '../context/AskContext.jsx';
 import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
