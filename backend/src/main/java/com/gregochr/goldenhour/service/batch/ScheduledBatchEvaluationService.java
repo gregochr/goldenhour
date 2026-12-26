@@ -266,6 +266,15 @@ public class ScheduledBatchEvaluationService {
     }
 
     /**
+     * Whether a forecast submission holds the guard now. Only a hint: the guard may be taken or freed at once.
+     *
+     * @return {@code true} while a forecast submission is running
+     */
+    public boolean isForecastSubmissionRunning() {
+        return forecastBatchRunning.get();
+    }
+
+    /**
      * Submits a forecast batch filtered to the given region IDs, using the same triage
      * and stability gates as the overnight scheduled job.
      *

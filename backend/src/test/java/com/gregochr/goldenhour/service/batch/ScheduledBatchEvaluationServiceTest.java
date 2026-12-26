@@ -1842,6 +1842,21 @@ class ScheduledBatchEvaluationServiceTest {
     }
 
     @Test
+    @DisplayName("isForecastSubmissionRunning answers the forecast guard, not the aurora one")
+    void isForecastSubmissionRunning_answersTheForecastGuard() throws Exception {
+        Field forecastField = ScheduledBatchEvaluationService.class.getDeclaredField("forecastBatchRunning");
+        forecastField.setAccessible(true);
+        Field auroraField = ScheduledBatchEvaluationService.class.getDeclaredField("auroraBatchRunning");
+        auroraField.setAccessible(true);
+        ((AtomicBoolean) auroraField.get(service)).set(true);
+        assertThat(service.isForecastSubmissionRunning()).isFalse();
+
+        ((AtomicBoolean) forecastField.get(service)).set(true);
+
+        assertThat(service.isForecastSubmissionRunning()).isTrue();
+    }
+
+    @Test
     @DisplayName("submitAuroraBatch skips when guard already held")
     void submitAuroraBatch_guardAlreadyHeld_skips() throws Exception {
         Field auroraField = ScheduledBatchEvaluationService.class
