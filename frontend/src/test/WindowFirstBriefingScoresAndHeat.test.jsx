@@ -29,6 +29,7 @@ const answer = vi.hoisted(() => (name) => () => {
   return typeof queued === 'function' ? queued() : Promise.resolve(queued);
 });
 
+// Own mocks, not `briefingProviderMocks.js`: every read here is answered by this suite's own network stand-in.
 vi.mock('../api/briefingApi.js', async () => ({ getDailyBriefing: answer('briefing') }));
 vi.mock('../api/briefingEvaluationApi.js', async () => ({ getAllEvaluationScores: answer('scores') }));
 vi.mock('../api/travelDayApi.js', async () => ({ fetchTravelDayRanges: answer('travel') }));

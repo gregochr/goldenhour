@@ -8,6 +8,7 @@ import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
 import { getReach, getSettings, getReachVerdicts } from '../api/settingsApi.js';
 import { fetchRegions, fetchRegionDriveTimes } from '../api/regionApi.js';
 
+// Own mocks, not `briefingProviderMocks.js`: this suite's settings API serves reach verdicts and its reader has a username.
 vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
 vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
