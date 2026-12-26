@@ -261,3 +261,34 @@ describe('MapTopLeftChrome', () => {
     expect(ref.current).toBe(screen.getByTestId('wf-map-chrome-tl'));
   });
 });
+
+describe('MapTopLeftChrome — clearing Find\'s area row', () => {
+  const area = { name: 'Northumberland' };
+  const draw = (onClearArea = vi.fn()) => render(
+    <>
+      <button type="button" data-testid="map-screen-find">Find</button>
+      <MapTopLeftChrome {...props({ find: { ...FIND, area, onClearArea } })} />
+    </>,
+  );
+
+  it('hands focus to Find before the row goes with it', () => {
+    let heldAtClear = null;
+    const onClearArea = vi.fn(() => { heldAtClear = document.activeElement; });
+    draw(onClearArea);
+    const clear = screen.getByTestId('map-find-area-clear');
+    clear.focus();
+
+    fireEvent.click(clear);
+
+    expect(onClearArea).toHaveBeenCalledOnce();
+    expect(heldAtClear).toBe(screen.getByTestId('map-screen-find'));
+  });
+
+  it('moves nothing when the button did not hold focus', () => {
+    draw();
+
+    fireEvent.click(screen.getByTestId('map-find-area-clear'));
+
+    expect(document.activeElement).toBe(document.body);
+  });
+});

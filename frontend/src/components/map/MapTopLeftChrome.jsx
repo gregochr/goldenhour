@@ -18,6 +18,14 @@ const NO_SKY_CHIPS = [];
  * spoken through the tab's one status region (`topicAnnounce`), so this is the sighted half.
  */
 function FindAreaRow({ area, onClear }) {
+  // The row goes with its button: if focus is on it, hand it to Find (which made the row), else the window control.
+  const clear = (event) => {
+    if (document.activeElement === event.currentTarget) {
+      (document.querySelector('[data-testid="map-screen-find"]')
+        ?? document.querySelector('[data-testid="wf-win-pull"]'))?.focus({ preventScroll: true });
+    }
+    onClear();
+  };
   return (
     <div data-testid="map-find-area" className="wf-map-key flex-wrap !rounded-xl leading-snug max-w-full">
       <span>{`Showing ${area.name}`}</span>
@@ -25,7 +33,7 @@ function FindAreaRow({ area, onClear }) {
         type="button"
         data-testid="map-find-area-clear"
         className="tabular-nums px-1 text-ink-3 hover:text-ink"
-        onClick={onClear}
+        onClick={clear}
       >
         · clear
       </button>
