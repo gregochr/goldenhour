@@ -602,6 +602,29 @@ assert_file_exists "a hand-made one stays" "$D/goldenhour_mine.sql.gz.partial"
 assert_file_exists "another's stays" "$D/other.partial"
 assert_file_exists "one in a subfolder stays" "$D/archive/goldenhour_2026-10-01.sql.gz.partial"
 
+# --- A full disk -----------------------------------------------------------------------------------------------
+# /dev/full takes an open and refuses every write, as a full disk does.
+echo "-- the log cannot be written: the off-box copy and the prune still happen"
+new_case
+seed_old
+ln -s /dev/full "$BACKUP_DIR/backup.log"
+export OFFBOX_DEST="someone@mac:backups/"
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_eq "copied off-box" 1 "$(grep -c '^rsync' "$CALL_LOG")"
+assert_eq "pruned" 7 "$(find "$D" -type f | wc -l)"
+assert_contains "still says it on stderr" "$ERR" "Backup job complete"
+
+echo "-- the log cannot be written and pg_dump fails: still exit 1"
+new_case
+seed_old
+ln -s /dev/full "$BACKUP_DIR/backup.log"
+export DUMP_MODE=partway
+run_backup
+assert_eq "exit 1" 1 "$RC"
+assert_contains "the reason is on stderr" "$ERR" "pg_dump failed"
+assert_eq "marker not moved" "2026-10-10T02:00:00Z" "$(cat "$MARK")"
+
 # --- Off-box copy ----------------------------------------------------------------------------------------------
 echo "-- off-box copy works"
 new_case

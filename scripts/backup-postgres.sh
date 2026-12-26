@@ -77,8 +77,8 @@ mkdir -p "$DAILY_DIR" "$WEEKLY_DIR"
 
 # Logs to stderr, not stdout, so that a function which both logs and returns a
 # value via echo (rotate(), below) does not have its log lines swallowed into
-# the caller's command substitution.
-log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" | tee -a "$LOG_FILE" >&2; }
+# the caller's command substitution. A log line that cannot be written (a full disk) must not end the run.
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" | tee -a "$LOG_FILE" >&2 || true; }
 
 # FAILURES: every early exit goes through here, so a failure is always recorded
 # in the log with a reason and always leaves a non-zero exit status for systemd.
@@ -106,7 +106,9 @@ command -v docker >/dev/null 2>&1 \
 [[ "$(docker inspect "$PG_CONTAINER" --format='{{.State.Running}}' 2>/dev/null)" = "true" ]] \
     || die "Container ${PG_CONTAINER} is not running here. This is exactly how the 2026-03-16 gap happened: the job kept running on a host that could not see the database. Install the timer on the Docker host."
 
-# One run at a time: two would share one .partial. The lock goes when this process ends, however it ends.
+# One run at a time: two would share one .partial. The commands this script starts (docker exec, gzip and so on)
+# inherit the lock, so it goes when this process AND any of them still running have ended: after a kill -9 while
+# docker exec hangs, the next run is turned away until that command ends.
 exec 9>"${BACKUP_DIR}/.lock"
 flock -n 9 || die "another backup is running."
 
