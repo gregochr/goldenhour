@@ -11,6 +11,7 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import MapWindowPanel from '../components/map/MapWindowPanel.jsx';
+import { plantForeignModal, removeForeignModal, pressEscape } from './panelEscape.js';
 
 const ROW = {
   id: 'solar:2026-01-15:SUNSET',
@@ -51,20 +52,7 @@ function renderPanel(props = {}) {
   return { ...result, onClose, onSelectRegion };
 }
 
-let foreignModal = null;
-afterEach(() => {
-  // Torn down here, not on the last line of a test: an assertion that threw first would leave an
-  // `[aria-modal]` in the body and stand every later Escape case in this file down silently.
-  foreignModal?.remove();
-  foreignModal = null;
-});
-
-const plantForeignModal = () => {
-  foreignModal = document.createElement('div');
-  foreignModal.setAttribute('role', 'dialog');
-  foreignModal.setAttribute('aria-modal', 'true');
-  document.body.appendChild(foreignModal);
-};
+afterEach(removeForeignModal);
 
 describe('MapWindowPanel — the header', () => {
   it('names the window, its time, its confidence and its pick', () => {
@@ -329,8 +317,7 @@ describe('MapWindowPanel — its own dismissal routes', () => {
     // direction reads as if it pins the ordering and does not.
     renderPanel();
 
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-    screen.getByTestId('wf-win-panel').dispatchEvent(event);
+    const event = pressEscape(screen.getByTestId('wf-win-panel'));
 
     expect(event.defaultPrevented).toBe(true);
   });
@@ -342,8 +329,7 @@ describe('MapWindowPanel — its own dismissal routes', () => {
     renderPanel();
     plantForeignModal();
 
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-    screen.getByTestId('wf-win-panel').dispatchEvent(event);
+    const event = pressEscape(screen.getByTestId('wf-win-panel'));
 
     expect(event.defaultPrevented).toBe(false);
   });

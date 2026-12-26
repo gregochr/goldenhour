@@ -20,35 +20,21 @@ import {
 } from '../utils/windowSpotBrowse.js';
 import CloseButton from './shared/CloseButton.jsx';
 import Facts from './shared/Facts.jsx';
+import SegmentButtons from './shared/SegmentButtons.jsx';
 
 /** One segmented control. The bar's own markup, so a chip reads the same wherever it sits. */
 function Segment({ id, label, options, value, disabled, onSelect, segClassName = '' }) {
   return (
     <div className="wf-lens-controls">
       <span className="wf-lens-k" id={`${id}-label`}>{label}</span>
-      <div
-        className={`wf-seg${segClassName ? ` ${segClassName}` : ''}`}
-        role="group"
-        aria-labelledby={`${id}-label`}
-        data-testid={id}
-      >
-        {options.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            data-testid={`${id}-option`}
-            data-option={option.id}
-            // `aria-pressed` rather than a radiogroup, matching the lens bar: these are toggle
-            // buttons in a labelled group, not form inputs.
-            aria-pressed={option.id === value}
-            disabled={disabled}
-            onClick={() => onSelect(option.id)}
-            className={`wf-seg-btn${option.id === value ? ' on' : ''}`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <SegmentButtons
+        id={id}
+        options={options}
+        value={value}
+        disabled={disabled}
+        onSelect={onSelect}
+        segClassName={segClassName}
+      />
     </div>
   );
 }

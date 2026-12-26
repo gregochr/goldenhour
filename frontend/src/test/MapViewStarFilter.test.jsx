@@ -224,37 +224,13 @@ describe('MapView star filter — localStorage persistence', () => {
       }
     });
 
-    it('defaults to the 3★+ threshold when localStorage is empty (3/4/5 highlighted)', () => {
-      renderMap();
-      expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-3').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
-    });
-
-    it('pre-selects the saved minimum from localStorage on mount — highlights that star and all above', () => {
-      localStorage.setItem('mapFilterMinStars', '3');
-      renderMap();
-      expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-3').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
-    });
-
-    it('ignores invalid localStorage values and falls back to the default 3★+ threshold', () => {
-      localStorage.setItem('mapFilterMinStars', 'banana');
-      renderMap();
-      expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-3').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
-    });
-
-    it('ignores out-of-range localStorage values and falls back to the default 3★+ threshold', () => {
-      localStorage.setItem('mapFilterMinStars', '9');
+    it.each([
+      ['defaults to the 3★+ threshold when localStorage is empty (3/4/5 highlighted)', null],
+      ['pre-selects the saved minimum from localStorage on mount — highlights that star and all above', '3'],
+      ['ignores invalid localStorage values and falls back to the default 3★+ threshold', 'banana'],
+      ['ignores out-of-range localStorage values and falls back to the default 3★+ threshold', '9'],
+    ])('%s', (_name, stored) => {
+      if (stored !== null) localStorage.setItem('mapFilterMinStars', stored);
       renderMap();
       expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
       expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);

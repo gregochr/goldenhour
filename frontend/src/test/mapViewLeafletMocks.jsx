@@ -14,7 +14,8 @@ vi.mock('leaflet', () => {
   const icon = () => ({});
   const divIcon = (options) => ({ options });
   const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
+  const svg = (options) => ({ options });
+  return { default: { icon, divIcon, point, svg }, icon, divIcon, point, svg };
 });
 vi.mock('leaflet/dist/leaflet.css', () => ({}));
 vi.mock('react-leaflet', () => ({

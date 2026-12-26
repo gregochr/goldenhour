@@ -785,7 +785,7 @@ override the build notes above where they differ.
   the code (`rc=0; check || rc=$?`), then branches on it. The rollback's 1 or 2 is passed through with
   `exit "$rc"`.
 - **R5. The time limit.**
-  - Set `command_timeout: 30m` on the SSH action.
+  - Set `command_timeout: 30m` on the SSH action. (40m since 2026-12-26, with limits on `pull` and `up`.)
   - Give the smoke script an overall deadline: `SMOKE_DEADLINE_SECONDS`, default 120.
   - Give `auto-rollback.sh` one overall deadline too, and print the banner even when it is reached.
 - **R6. Configuration rolls back with the images.**
