@@ -144,6 +144,8 @@ Set `OFFBOX_DEST` in the service unit to keep a second copy on separate hardware
 
 **A deploy does not update the backup script on the host.** The service runs `/home/gregochr/goldenhour/scripts/backup-postgres.sh`; a deploy installs only `rollback.sh` there, and the host's checkout is old, with a copy of this script that had been edited by hand (seen 2026-09-05). To update it, after the change is on `main` (and not around 02:00, when it runs), paste **one block at a time** and read what it says before the next.
 
+**Never run the backup script with `sudo`.** It would leave a root-owned `.lock` in the backup folder, every later night would then fail, and the reason would show only in the systemd journal (`journalctl -u goldenhour-backup`). (`sudo systemctl start` below is fine: the service runs the script as `gregochr`.)
+
 ```bash
 ssh gregochr@100.76.73.16
 ```
