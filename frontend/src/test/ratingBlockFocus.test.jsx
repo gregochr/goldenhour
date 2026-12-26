@@ -286,6 +286,30 @@ describe.each(SURFACES)('focus and nodes on the %s', (surface) => {
     await press(change());
     await waitFor(() => expect(focused()).toBe(stars()[2]));
     expect(server.puts).toHaveLength(1);
+    await press(stars()[4]);
+    await landPut(server, 1);
+    await waitFor(() => expect(block().dataset.state).toBe('rated'));
     view.unmount();
+  });
+
+  it('a tag pressed while a star save is out sends nothing, then or later', async () => {
+    const server = ratingServer(api, { mine: [served()] });
+    await mount({ surface, userRole: 'PRO_USER' });
+    await press(change());
+    await press(stars()[0]);
+    await press(chip('MIST'));
+    await landPut(server);
+    await waitFor(() => expect(block().dataset.state).toBe('rated'));
+    expect(server.puts).toHaveLength(1);
+  });
+
+  it('forgets a focus handoff it skipped because the reader had moved on', async () => {
+    const { server } = await savingOneStar(surface);
+    act(() => q('[data-testid="map-callout-close"]').focus());
+    await landPut(server);
+    expect(focused()).toBe(q('[data-testid="map-callout-close"]'));
+    act(() => focused().blur());
+    await press(chip('MIST'));
+    expect(focused()).toBe(document.body);
   });
 });
