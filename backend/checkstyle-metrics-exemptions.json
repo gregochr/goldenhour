@@ -33,9 +33,8 @@
   {
     "file": "com/gregochr/goldenhour/service/SkyRatingEvalOverviewService.java",
     "limit": "ClassFanOutComplexity",
-    "ceiling": 44,
-    "reason": "Its constructor alone names most of the types.",
-    "lowerIn": "B7"
+    "ceiling": 29,
+    "reason": "Its constructor alone names most of the types."
   },
   {
     "file": "com/gregochr/goldenhour/service/ask/AskService.java",

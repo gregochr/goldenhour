@@ -6,6 +6,9 @@ import com.gregochr.goldenhour.entity.SchedulerJobStatus;
 import com.gregochr.goldenhour.entity.SkyRatingEvalRunEntity;
 import com.gregochr.goldenhour.entity.SkyRatingEvalStatus;
 import com.gregochr.goldenhour.entity.SkyRatingEvalTrigger;
+import com.gregochr.goldenhour.eval.SkyRatingEvalFixtures;
+import com.gregochr.goldenhour.model.skyeval.SkyRatingEvalFirstSeen;
+import com.gregochr.goldenhour.model.skyeval.SkyRatingEvalFixtureAggregate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -81,6 +84,39 @@ class SkyRatingEvalOverviewGoldenTest {
         redated.setGitCommitMessage("  ");
 
         assertGolden("edges", world.run().text());
+    }
+
+    @Test
+    @DisplayName("which shared fixture set prices a model, and rows no query should return")
+    void ratioTiesAndOddRows() throws IOException {
+        SkyEvalOverviewWorld world = new SkyEvalOverviewWorld();
+        world.headSha = HEAD;
+        world.rateRecorded = true;
+        world.bases.put(RunType.BATCH_NEAR_TERM, new RunCostProfileService.LaneBasis(1_000, 200, 400, 4_000, 100));
+        LocalDateTime when = LocalDateTime.of(2031, 10, 28, 9, 0);
+        // set "a" holds the newest run, but it is the other model's; set "b" holds the lane model's newest
+        measured(world, EvaluationModel.OPUS, when.plusHours(1), "a", 3_000, 300);
+        measured(world, EvaluationModel.SONNET_55, when.plusHours(3), "a", 1_000, 100);
+        measured(world, EvaluationModel.OPUS, when.plusHours(2), "b", 7_000, 700);
+        SkyRatingEvalRunEntity last = measured(world, EvaluationModel.SONNET_55, when, "b", 1_000, 100);
+        world.aggregates.add(new SkyRatingEvalFixtureAggregate(last.getId(),
+                SkyRatingEvalFixtures.ALL.get(0).name(), 2L, 0L, 0L, 0L, 0L, 5L, null, null));
+        String fixture = SkyRatingEvalFixtures.ALL.get(1).name();
+        world.firstSeen.add(new SkyRatingEvalFirstSeen(fixture, when));
+        world.firstSeen.add(new SkyRatingEvalFirstSeen(fixture, when.minusDays(1)));
+
+        assertGolden("ratio-ties", world.run().text());
+    }
+
+    private static SkyRatingEvalRunEntity measured(SkyEvalOverviewWorld world, EvaluationModel model,
+            LocalDateTime start, String fixtureNames, long promptPer, long outputPer) {
+        SkyRatingEvalRunEntity run = world.add(model, SkyRatingEvalTrigger.MANUAL, SkyRatingEvalStatus.COMPLETED,
+                start, HEAD);
+        run.setFixtureNames(fixtureNames);
+        run.setBilledAttempts(8);
+        run.setPromptTokens(8 * promptPer);
+        run.setOutputTokens(8 * outputPer);
+        return run;
     }
 
     @Test
