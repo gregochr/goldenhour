@@ -270,6 +270,14 @@ describe('useModelConfig', () => {
       expect(result.current.error).toBe('No answer came back, so the switch for Ask may have been made');
     });
 
+    it('names a run type the screen has no tab for by its key', async () => {
+      getAvailableModels.mockResolvedValue(served('HAIKU'));
+      const { result } = await open();
+      setActiveModel.mockRejectedValue(new Error('no'));
+      await act(async () => { await result.current.handleModelSwitch('SOMETHING_NEW', 'OPUS'); });
+      expect(result.current.error).toBe('Failed to switch model for SOMETHING_NEW');
+    });
+
     it('names the run type as the screen does', async () => {
       getAvailableModels.mockResolvedValue(served('HAIKU'));
       const { result } = await open();
