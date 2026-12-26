@@ -54,7 +54,8 @@ EOT
 #!/bin/bash
 case "$*" in
     "+%Y-%m-%d") echo "$FAKE_DATE" ;;
-    "+%u") if [ -n "${FAKE_DOW+x}" ]; then printf '%s\n' "$FAKE_DOW"; else "$REAL_DATE" -d "$FAKE_DATE" +%u; fi ;;
+    "-d "*" +%u") if [ -n "${FAKE_DOW+x}" ]; then printf '%s\n' "$FAKE_DOW"; else "$REAL_DATE" "$@"; fi ;;
+    "+%u") echo "${NEXT_DAY_DOW:-$("$REAL_DATE" -d "$FAKE_DATE" +%u)}" ;;
     "+%Y-%m-%d %H:%M:%S") echo "$FAKE_DATE 02:00:00" ;;
     "-u +%Y-%m-%dT%H:%M:%SZ") echo "${FAKE_DATE}T02:00:00Z" ;;
     "-d "*" days ago +%Y-%m-%d") "$REAL_DATE" "$@" ;;
@@ -71,7 +72,7 @@ EOT
     export DONE="-- PostgreSQL database dump complete"
     export PATH="$CASE/bin:$ORIGINAL_PATH"
     export CALL_LOG="$CASE/calls.log" BACKUP_DIR="$CASE/backups" FAKE_DATE=2026-11-02
-    unset FAKE_DOW RUNNING INSPECT_RC DUMP_MODE RSYNC_RC OFFBOX_DEST PG_CONTAINER PG_DB PG_USER
+    unset NEXT_DAY_DOW FAKE_DOW RUNNING INSPECT_RC DUMP_MODE RSYNC_RC OFFBOX_DEST PG_CONTAINER PG_DB PG_USER
     D="$BACKUP_DIR/daily"
     W="$BACKUP_DIR/weekly"
     MARK="$BACKUP_DIR/last-success"
@@ -201,6 +202,14 @@ day 2026-12-28 daily    # Monday
 day 2026-12-31 daily    # Thursday, year end
 day 2027-01-01 daily
 day 2027-01-03 weekly   # the first Sunday of the year
+
+# Asked a second time, the clock may already be on the next day.
+echo "-- a run that crosses midnight takes its weekday from the date it started with"
+new_case
+export FAKE_DATE=2026-10-31 NEXT_DAY_DOW=7
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_eq "Saturday's run makes no weekly" "" "$(listing "$W")"
 
 echo "-- a weekly that already exists is left alone"
 new_case

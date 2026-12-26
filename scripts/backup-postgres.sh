@@ -60,7 +60,7 @@ WEEKLY_DIR="${BACKUP_DIR}/weekly"
 DAILY_KEEP=7
 WEEKLY_KEEP=4
 DATE=$(date +%Y-%m-%d)
-DAY_OF_WEEK=$(date +%u)  # 1=Monday, 7=Sunday
+DAY_OF_WEEK=$(date -d "$DATE" +%u)  # 1=Monday, 7=Sunday; of DATE, so midnight cannot come between the two
 LOG_FILE="${BACKUP_DIR}/backup.log"
 # Written only on a fully successful run — a human-readable "when did this last
 # work end to end". Note that backup-verify.yml does NOT key off this: it checks
