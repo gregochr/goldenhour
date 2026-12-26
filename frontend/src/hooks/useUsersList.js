@@ -8,7 +8,8 @@ import { writesStillOut } from '../api/sharedWrites.js';
  * list already shown is dropped, so that a deleted row does not come back. An add or delete still out when the screen
  * is opened (sent before it was left) has the list read once more when it lands.
  *
- * @returns {{users: Array<object>, loading: boolean, loadError: string, refreshUsers: () => Promise<void>}}
+ * @returns {{users: Array<object>, loading: boolean, loadError: string, refreshUsers: () => Promise<void>,
+ *   retry: () => Promise<void>}} {@code retry} reads again after a failed first read; the failure stays until it does
  */
 export default function useUsersList() {
   const [users, setUsers] = useState([]);
@@ -39,6 +40,20 @@ export default function useUsersList() {
     }
   }, [read, show]);
 
+  const retrying = useRef(false);
+  const retry = useCallback(async () => {
+    if (retrying.current) return;
+    retrying.current = true;
+    try {
+      show(await read());
+      setLoadError('');
+    } catch {
+      // The message and its Retry stay.
+    } finally {
+      retrying.current = false;
+    }
+  }, [read, show]);
+
   useEffect(() => {
     let live = true;
     const stillOut = writesStillOut(['add:', 'delete:']);
@@ -50,5 +65,5 @@ export default function useUsersList() {
     return () => { live = false; };
   }, [read, show, refreshUsers]);
 
-  return { users, loading, loadError, refreshUsers };
+  return { users, loading, loadError, refreshUsers, retry };
 }

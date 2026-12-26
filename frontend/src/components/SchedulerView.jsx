@@ -86,7 +86,7 @@ export default function SchedulerView() {
   const { view, changeView, dayWord, setDayWord } = useSchedulerTab();
 
   // Run now, Pause and Resume, held per job so a guard survives leaving the panel and coming back.
-  const actions = useSchedulerActions(reload);
+  const actions = useSchedulerActions(reload, selectedKey, say);
 
   const failures = useScheduleFailures();
 
@@ -250,6 +250,7 @@ export default function SchedulerView() {
             preview={preview}
             loading={loading}
             error={error}
+            onRetry={reload}
             search={search}
             onSearch={setSearch}
             filters={filters}
@@ -264,6 +265,7 @@ export default function SchedulerView() {
           <DayJobsTab
             jobs={jobs}
             jobsError={error}
+            onRetryJobs={reload}
             selectedKey={openKey}
             onSelect={selectJob}
             onDayWord={setDayWord}

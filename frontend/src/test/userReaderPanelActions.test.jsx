@@ -324,16 +324,28 @@ describe('while the write is out', () => {
     expect(deleteUser).toHaveBeenCalledTimes(2);
   });
 
-  it.each(['disable', 'opt out', 'clear lock', 'enable'])(
-    'has no busy state for %s, so a second go sends a second write', async (name) => {
-      const action = BY_NAME[name];
-      await open(action);
-      action.api.mockReturnValue(deferred().promise);
-      run(action);
-      expect(screen.getByTestId(action.button)).toBeEnabled();
-      run(action);
-      expect(action.api).toHaveBeenCalledTimes(2);
-    });
+  it.each([
+    ['disable', 'Disabling…'], ['opt out', 'Opting out…'], ['clear lock', 'Clearing…'], ['enable', 'Enabling…'],
+  ])('holds %s busy, with its button focusable, so a second go sends nothing', async (name, words) => {
+    const action = BY_NAME[name];
+    await open(action);
+    const out = deferred();
+    action.api.mockReturnValueOnce(out.promise).mockReturnValue(deferred().promise);
+    const button = screen.getByTestId(action.button);
+    run(action);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toBeEnabled();
+    expect(button).toHaveTextContent(words);
+    fireEvent.click(button);
+    expect(dialog()).toBeNull();
+    expect(action.api).toHaveBeenCalledTimes(1);
+    out.reject(new Error('boom'));
+    await settle();
+    expect(button).not.toHaveAttribute('aria-disabled');
+    expect(button).not.toHaveTextContent(words);
+    run(action);
+    expect(action.api).toHaveBeenCalledTimes(2);
+  });
 
   it('leaves Reset free while a delete is out, and Delete free while a reset is out', async () => {
     await open(BY_NAME.delete);
@@ -385,11 +397,12 @@ describe('Escape and Back with a dialog open, on the Users screen', () => {
     await browser.settle();
   };
 
-  it('leaves the dialog and the panel on Escape', async () => {
+  it('cancels the dialog on Escape, keeping the panel and sending nothing', async () => {
     await openDisable();
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(dialog()).toHaveAttribute('aria-label', 'Disable tom_h?');
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(dialog()).toBeNull();
     expect(screen.getByTestId('user-reader-panel')).toBeInTheDocument();
+    expect(updateUserEnabled).not.toHaveBeenCalled();
   });
 
   it('cancels the dialog on Back, keeping the panel and sending nothing', async () => {

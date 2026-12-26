@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { updateUserEmail, updateUserRole } from '../api/userApi.js';
 import { emailProblem } from '../utils/userAdmin.js';
 import useLateRefusal from './useLateRefusal.js';
+import { dropUserRefusal } from '../utils/userRefusals.js';
 
 /** A refused save, as the form says it and as the toast does once the form has gone. */
 function saveRefusal(err, username) {
@@ -45,6 +46,7 @@ export default function useAccountEdit({ user, onSaved, onPartial, onToast }) {
     }
     setError('');
     setSaving(true);
+    dropUserRefusal(`edit:${user.id}`);
     try {
       let message = null;
       let emailSaved = false;
@@ -66,7 +68,7 @@ export default function useAccountEdit({ user, onSaved, onPartial, onToast }) {
       }
       onSaved(message);
     } catch (err) {
-      report(setError, ...saveRefusal(err, user.username));
+      report(setError, ...saveRefusal(err, user.username), `edit:${user.id}`);
     } finally {
       setSaving(false);
     }

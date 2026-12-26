@@ -7,6 +7,7 @@ import useConfirmDialog from '../../hooks/useConfirmDialog.js';
 import { saveUserSubRegions } from '../../api/userApi.js';
 import { apiErrorMessage } from '../../utils/apiError.js';
 import useLateRefusal from '../../hooks/useLateRefusal.js';
+import { dropUserRefusal } from '../../utils/userRefusals.js';
 
 /**
  * Change picks (handoff B4): the panel body becomes the shared {@code SubRegionPicker} in edit mode at the
@@ -43,12 +44,14 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
   async function persist(areaIds, toast) {
     setSaving(true);
     setError('');
+    dropUserRefusal(`picks:${user.id}`);
     try {
       const next = await saveUserSubRegions(user.id, areaIds);
       onSaved(next, toast);
     } catch (err) {
       const fallback = `Couldn't save ${user.username}'s picks. Try again.`;
-      report(setError, apiErrorMessage(err, fallback), `Couldn't save ${user.username}: ${apiErrorMessage(err, 'try again.')}`);
+      const toast = `Couldn't save ${user.username}: ${apiErrorMessage(err, 'try again.')}`;
+      report(setError, apiErrorMessage(err, fallback), toast, `picks:${user.id}`);
     } finally {
       setSaving(false);
     }
@@ -118,7 +121,11 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
         footer={footer}
       >
         <div className="flex flex-col gap-3 px-[18px] py-4 max-[639px]:px-4">
-          <ErrorBanner message={error} data-testid="change-picks-error" />
+          {error && (
+            <div role="alert">
+              <ErrorBanner message={error} data-testid="change-picks-error" />
+            </div>
+          )}
           <SubRegionPicker
             options={state.options ?? []}
             value={value}

@@ -3,7 +3,7 @@ import DataGrid from '../data/DataGrid.jsx';
 import StatusDot from '../data/StatusDot.jsx';
 import { Chip, ChipDivider, ChipGroup, ChipRow } from '../data/Chips.jsx';
 import { DataSearch, DataTools } from '../data/DataTools.jsx';
-import ErrorBanner from '../shared/ErrorBanner.jsx';
+import RetryError from '../shared/RetryError.jsx';
 import {
   SCHEDULE_CRON,
   SCHEDULE_FIXED_DELAY,
@@ -301,6 +301,7 @@ JobFilters.propTypes = {
  * @param {object|null} props.preview the solar preview (today's sun-relative fire time), or null
  * @param {boolean} props.loading true until the first answer
  * @param {string|null} [props.error] the load error, if any
+ * @param {() => void} props.onRetry reads the jobs again
  * @param {string} props.search the search text
  * @param {(text: string) => void} props.onSearch sets the search text
  * @param {{type: string, status: string|null, claude: boolean, failed: boolean}} props.filters the chips
@@ -312,7 +313,7 @@ JobFilters.propTypes = {
  * @param {(job: object) => void} props.onSelect called when a row is activated
  */
 export default function AllJobsTab({
-  allJobs, jobs, summary = null, preview = null, loading, error = null, search, onSearch, filters, onType, onStatus,
+  allJobs, jobs, summary = null, preview = null, loading, error = null, onRetry, search, onSearch, filters, onType, onStatus,
   onFlag, onAll, selectedKey = null, onSelect,
 }) {
   const counts = chipCounts(allJobs, summary);
@@ -353,7 +354,13 @@ export default function AllJobsTab({
 
   return (
     <div className="@container flex flex-col gap-4" data-testid="scheduler-all-jobs">
-      <ErrorBanner message={error} data-testid="scheduler-error" />
+      <RetryError
+        message={error}
+        onRetry={onRetry}
+        testId="scheduler-error"
+        within='[data-testid="scheduler-view"]'
+        landOn='[data-testid="scheduler-heading"]'
+      />
 
       {!loading && allJobs.length > 0 && (
         <JobFilters
@@ -380,6 +387,7 @@ AllJobsTab.propTypes = {
   preview: PropTypes.object,
   loading: PropTypes.bool.isRequired,
   error: PropTypes.string,
+  onRetry: PropTypes.func.isRequired,
   search: PropTypes.string.isRequired,
   onSearch: PropTypes.func.isRequired,
   filters: FILTERS_SHAPE.isRequired,

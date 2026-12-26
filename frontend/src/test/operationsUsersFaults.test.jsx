@@ -1,0 +1,282 @@
+/**
+ * Faults fixed on Operations → Users: a confirmation that Escape did not close, refusals nobody was told of or that a
+ * screen reader did not hear, focus lost with the button that held it, a failed list with no Retry and a slow read
+ * over a newer number.
+ */
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
+import {
+  getUsers, getUserSubRegions, createUser, resetUserPassword, updateUserEmail, updateUserEnabled, optOutUserMarketing,
+  deleteUser, resendVerification, clearUserSubRegionLock, saveUserSubRegions,
+} from '../api/userApi.js';
+import { getSubRegionPolicy, saveSubRegionPolicy } from '../api/subRegionPolicyApi.js';
+import UserManagementView from '../components/UserManagementView.jsx';
+import LiteLimitButton from '../components/users/LiteLimitButton.jsx';
+import ConfirmDialog from '../components/shared/ConfirmDialog.jsx';
+import { useIsMobile } from '../hooks/useIsMobile.js';
+import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
+import { AuthProvider, useAuth } from '../context/AuthContext.jsx';
+import { forgetUserRefusals, userRefusals } from '../utils/userRefusals.js';
+import {
+  POLICY, makeUser, makeState, deferred, refusal, renderList, openReader, openAdd, fillAdd, pressCreate, confirm,
+} from './userViewKit.jsx';
+
+vi.mock('../api/userApi.js', async () => (await import('./userApiMock.js')).userApiMock());
+vi.mock('../api/subRegionPolicyApi.js', async () => (await import('./userApiMock.js')).policyApiMock());
+vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
+vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
+
+const settle = () => act(async () => {});
+const press = async (testId) => { fireEvent.click(await screen.findByTestId(testId)); };
+const notices = () => screen.queryAllByTestId('users-notice').map((node) => node.textContent);
+const LOCKED = makeState({ status: 'LOCKED', nextChangeOn: '2026-11-14' });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  forgetUserRefusals();
+  window.location.hash = '';
+  useIsMobile.mockReturnValue(false);
+  useIsSplitLayout.mockReturnValue(false);
+  getSubRegionPolicy.mockResolvedValue(POLICY);
+  getUserSubRegions.mockResolvedValue(makeState());
+});
+
+async function onReader(user = {}, state = makeState()) {
+  await renderList([makeUser(user)]);
+  await openReader(user.username ?? 'tom_h', state);
+  await settle();
+}
+
+/** Leaves the Users screen with the write still out, then has the server refuse it. */
+async function leaveThenRefuse(out) {
+  cleanup();
+  await act(async () => { out.reject(refusal('Not now')); });
+}
+
+/** Every write of the screen: how it is sent, and what a refusal that nobody saw says on return. */
+const WRITES = [
+  ['reset', {}, makeState(), resetUserPassword, () => confirm('reset-password-1', 'Reset password'), "Couldn't reset tom_h: Not now"],
+  ['disable', {}, makeState(), updateUserEnabled, () => confirm('disable-user-1', 'Disable'), "Couldn't disable tom_h: Not now"],
+  ['enable', { enabled: false }, makeState(), updateUserEnabled, () => press('enable-user-1'), "Couldn't enable tom_h: Not now"],
+  ['opt out', { marketingEmailOptIn: true }, makeState(), optOutUserMarketing, () => confirm('marketing-opt-out-1', 'Opt out'), "Couldn't opt out tom_h: Not now"],
+  ['delete', {}, makeState(), deleteUser, () => confirm('delete-user-1', 'Delete account'), "Couldn't delete tom_h: Not now"],
+  ['clear lock', {}, LOCKED, clearUserSubRegionLock, () => confirm('clear-lock', 'Clear lock'), "Couldn't clear the lock of tom_h: Not now"],
+  ['resend', { enabled: false, awaitingVerification: true }, makeState(), resendVerification, () => press('resend-verify-1'), "Couldn't resend to tom_h: Not now"],
+];
+
+describe('a refusal that answers after the Users screen was left', () => {
+  it.each(WRITES)('is told on return, announced, for %s', async (...[, user, state, api, send, told]) => {
+    await onReader(user, state);
+    const out = deferred();
+    api.mockReturnValueOnce(out.promise);
+    await send();
+    await leaveThenRefuse(out);
+
+    await renderList([makeUser(user)]);
+
+    expect(notices()).toEqual([told]);
+    expect(screen.getByRole('alert')).toContainElement(screen.getByTestId('users-notice'));
+  });
+
+  it('is told on a Users screen that was already back when it answered, and goes when the act is tried again', async () => {
+    await onReader();
+    const out = deferred();
+    updateUserEnabled.mockReturnValueOnce(out.promise).mockReturnValue(deferred().promise);
+    await confirm('disable-user-1', 'Disable');
+    cleanup();
+    await onReader();
+    await act(async () => { out.reject(refusal('Not now')); });
+    expect(notices()).toEqual(["Couldn't disable tom_h: Not now"]);
+
+    await confirm('disable-user-1', 'Disable');
+
+    expect(notices()).toEqual([]);
+  });
+
+  it('is told for an added account', async () => {
+    await renderList([makeUser()]);
+    const out = deferred();
+    createUser.mockReturnValueOnce(out.promise);
+    openAdd();
+    fillAdd();
+    pressCreate();
+    await leaveThenRefuse(out);
+
+    await renderList([makeUser()]);
+
+    expect(notices()).toEqual(["Couldn't add jane: Not now"]);
+  });
+
+  it('is told for a saved email', async () => {
+    await onReader();
+    const out = deferred();
+    updateUserEmail.mockReturnValueOnce(out.promise);
+    fireEvent.click(screen.getByTestId('edit-user-1'));
+    fireEvent.change(screen.getByTestId('edit-email-1'), { target: { value: 'new@example.com' } });
+    fireEvent.click(screen.getByTestId('save-edit-1'));
+    await leaveThenRefuse(out);
+
+    await renderList([makeUser()]);
+
+    expect(notices()).toHaveLength(1);
+    expect(notices()[0]).toContain('tom_h');
+  });
+
+  it('is told for changed picks', async () => {
+    await onReader();
+    const out = deferred();
+    saveUserSubRegions.mockReturnValueOnce(out.promise);
+    fireEvent.click(screen.getByRole('button', { name: /^Change/ }));
+    fireEvent.click(screen.getByTestId('save-picks'));
+    await leaveThenRefuse(out);
+
+    await renderList([makeUser()]);
+
+    expect(notices()).toHaveLength(1);
+    expect(notices()[0]).toContain('tom_h');
+  });
+
+  it('is told for the Lite limit, saved from a dialog since closed', async () => {
+    await renderList([makeUser()]);
+    const out = deferred();
+    saveSubRegionPolicy.mockReturnValueOnce(out.promise);
+    fireEvent.click(screen.getByTestId('lite-limit-btn'));
+    fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value: '5' } });
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    fireEvent.click(screen.getByTestId('lite-limit-close'));
+
+    await act(async () => { out.reject(refusal('Not now')); });
+
+    expect(notices()).toEqual(["Couldn't save the Lite limit: Not now"]);
+  });
+
+  it('is dropped at sign-out, along with one still to answer', async () => {
+    await onReader();
+    const kept = deferred();
+    const out = deferred();
+    updateUserEnabled.mockReturnValueOnce(kept.promise);
+    deleteUser.mockReturnValueOnce(out.promise);
+    await confirm('disable-user-1', 'Disable');
+    await confirm('delete-user-1', 'Delete account');
+    await leaveThenRefuse(kept);
+    expect(userRefusals()).toHaveLength(1);
+
+    function Out() {
+      const { logout } = useAuth();
+      return <button type="button" onClick={logout}>out</button>;
+    }
+    render(<AuthProvider><Out /></AuthProvider>);
+    await act(async () => { fireEvent.click(screen.getByText('out')); });
+    await act(async () => { out.reject(refusal('Not now')); });
+
+    expect(userRefusals()).toEqual([]);
+  });
+});
+
+describe('a refusal in the panel', () => {
+  it('is announced', async () => {
+    await onReader({ enabled: false });
+    updateUserEnabled.mockRejectedValueOnce(refusal('Not now'));
+    await press('enable-user-1');
+    await settle();
+    expect(screen.getByRole('alert')).toContainElement(screen.getByTestId('panel-action-error'));
+  });
+
+  it('is announced for changed picks', async () => {
+    await onReader();
+    saveUserSubRegions.mockRejectedValueOnce(refusal('Not now'));
+    fireEvent.click(screen.getByRole('button', { name: /^Change/ }));
+    fireEvent.click(screen.getByTestId('save-picks'));
+    await settle();
+    expect(screen.getByRole('alert')).toContainElement(screen.getByTestId('change-picks-error'));
+  });
+});
+
+describe('focus, when the button that held it goes', () => {
+  it.each([
+    {
+      name: 'Opt out', user: { marketingEmailOptIn: true }, state: makeState(), api: optOutUserMarketing,
+      button: 'marketing-opt-out-1', after: makeUser(), stateAfter: makeState(),
+    },
+    {
+      name: 'Clear lock', user: {}, state: LOCKED, api: clearUserSubRegionLock,
+      button: 'clear-lock', after: makeUser(), stateAfter: makeState(),
+    },
+  ])('goes to the panel title after $name', async ({ name, user, state, api, button, after, stateAfter }) => {
+    await onReader(user, state);
+    api.mockResolvedValue({});
+    getUsers.mockResolvedValue([after]);
+    getUserSubRegions.mockResolvedValue(stateAfter);
+    screen.getByTestId(button).focus();
+
+    await confirm(button, name);
+    await settle();
+
+    expect(screen.queryByTestId(button)).toBeNull();
+    const title = screen.getByTestId('user-reader-panel').querySelector('[data-panel-title]');
+    expect(document.activeElement).toBe(title);
+  });
+});
+
+describe('the list that could not load', () => {
+  const failed = async () => {
+    getUsers.mockRejectedValueOnce(new Error('down'));
+    render(<UserManagementView />);
+    await settle();
+    return screen.getByRole('button', { name: 'Retry' });
+  };
+
+  it('is read again by Retry, with focus moved to the search when the error goes', async () => {
+    const retry = await failed();
+    getUsers.mockResolvedValue([makeUser()]);
+    retry.focus();
+    fireEvent.click(retry);
+    fireEvent.click(retry);
+    await settle();
+
+    expect(getUsers).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('users-load-error')).toBeNull();
+    expect(screen.getByTestId('users')).toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'));
+  });
+
+  it('keeps its Retry when the read fails again', async () => {
+    const retry = await failed();
+    getUsers.mockRejectedValueOnce(new Error('down'));
+    fireEvent.click(retry);
+    await settle();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+});
+
+describe('the Lite limit button', () => {
+  it('keeps a saved limit when the read made on opening answers late', async () => {
+    const mountRead = deferred();
+    getSubRegionPolicy.mockReturnValueOnce(mountRead.promise);
+    saveSubRegionPolicy.mockResolvedValue({ ...POLICY, liteLimit: 5 });
+    render(<LiteLimitButton />);
+    fireEvent.click(screen.getByTestId('lite-limit-btn'));
+    fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value: '5' } });
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    await settle();
+
+    await act(async () => { mountRead.resolve(POLICY); });
+
+    expect(screen.getByTestId('lite-limit-btn')).toHaveTextContent('Lite limit: 5');
+  });
+});
+
+describe('a confirmation and Escape', () => {
+  it.each([
+    ['closes an idle one', false, 1],
+    ['leaves one whose write is out', true, 0],
+  ])('%s', (_, busy, times) => {
+    const onCancel = vi.fn();
+    render(<ConfirmDialog title="Sure?" message="m" confirmLabel="Yes" busy={busy} onConfirm={vi.fn()} onCancel={onCancel} />);
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledTimes(times);
+  });
+});

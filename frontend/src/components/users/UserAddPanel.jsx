@@ -6,6 +6,7 @@ import { ROLE_OPTIONS, emailProblem } from '../../utils/userAdmin.js';
 import { EMAIL_PATTERN } from '../../utils/emailPattern.js';
 import { inputClass, labelClass, selectClass } from './userFormClasses.js';
 import useLateRefusal from '../../hooks/useLateRefusal.js';
+import { dropUserRefusal } from '../../utils/userRefusals.js';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,30}$/;
 
@@ -87,6 +88,15 @@ function NewPasswordField({ value, onChange }) {
 
 NewPasswordField.propTypes = { value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired };
 
+/** The notices' key for a refused add. */
+const addKey = (username) => `add:${username}`;
+
+/** A refused add: what the form says, what is said elsewhere, and its key. */
+function addRefusal(username, err) {
+  const reason = err?.response?.data?.error;
+  return [reason ?? 'Failed to create user.', `Couldn't add ${username}: ${reason ?? 'try again.'}`, addKey(username)];
+}
+
 /**
  * Add user, opened in the panel so the list stays where it is (handoff B7). The same fields and checks as the
  * screen it replaces; the role options read Lite, Pro and Admin while the values stay {@code LITE_USER} and so on.
@@ -131,12 +141,12 @@ export default function UserAddPanel({ onClose, onCreated, onToast }) {
     sending.current = true;
     setError('');
     setSaving(true);
+    dropUserRefusal(addKey(trimmedUsername));
     try {
       const created = await createUser({ username: trimmedUsername, password, email: trimmedEmail, role });
       await onCreated(created);
     } catch (err) {
-      const reason = err?.response?.data?.error;
-      report(setError, reason ?? 'Failed to create user.', `Couldn't add ${trimmedUsername}: ${reason ?? 'try again.'}`);
+      report(setError, ...addRefusal(trimmedUsername, err));
     } finally {
       sending.current = false;
       setSaving(false);

@@ -5,6 +5,8 @@ import { compareText } from '../utils/compareText.js';
 import {
   claimPaidRun, isPaidRunOut, paidRunsVersion, releasePaidRun, schedulerRunKey, subscribePaidRuns,
 } from '../utils/paidRuns.js';
+import useLateSchedulerRefusals from './useLateSchedulerRefusals.js';
+import useLateRefusalToast from './useLateRefusalToast.js';
 
 /** How long Run now says "Started" before it is ready again. */
 export const TRIGGER_CONFIRM_MS = 2000;
@@ -38,11 +40,16 @@ function runNowFailure(job, err) {
  * unmounts it before any timer exists, and a timer armed afterwards would belong to nothing. An effect never runs after
  * unmount, and its cleanup clears the timers.
  *
+ * <p>A failure that answers after the screen was left is kept in {@code utils/schedulerRefusals.js}, and the Scheduler
+ * come back to shows it with its job.
+ *
  * @param {() => Promise<void>} reload re-reads the jobs after a pause or resume
+ * @param {string|null} selectedKey the job whose panel is open
+ * @param {(message: string) => void} say shows the toast
  * @returns {{stateOf: (jobKey: string) => object, runNow: (job: object) => Promise<void>,
  *   pause: (job: object) => Promise<void>, resume: (job: object) => Promise<void>}}
  */
-export default function useSchedulerActions(reload) {
+export default function useSchedulerActions(reload, selectedKey, say) {
   const [state, setState] = useState({});
   const stateRef = useRef(state);
   const guards = useRef(new Set());
@@ -54,6 +61,10 @@ export default function useSchedulerActions(reload) {
   const patch = useCallback((jobKey, changes) => {
     setState((prev) => ({ ...prev, [jobKey]: { ...(prev[jobKey] ?? IDLE_ACTIONS), ...changes } }));
   }, []);
+
+  const showError = useCallback((jobKey, message) => patch(jobKey, { error: message }), [patch]);
+  const { late, begin } = useLateSchedulerRefusals(showError);
+  useLateRefusalToast(late, selectedKey, say);
 
   const triggeredKeys = Object.keys(state).filter((key) => state[key].triggered).sort(compareText).join('|');
   useEffect(() => {
@@ -74,32 +85,34 @@ export default function useSchedulerActions(reload) {
     if (guards.current.has(guard) || !claimPaidRun(run)) return;
     guards.current.add(guard);
     patch(job.jobKey, { error: null });
+    const refused = begin(job.jobKey);
     try {
       await triggerJob(job.jobKey);
       patch(job.jobKey, { triggered: true, triggeredAt: Date.now() });
     } catch (err) {
       guards.current.delete(guard);
-      patch(job.jobKey, { error: runNowFailure(job, err) });
+      refused(runNowFailure(job, err));
     } finally {
       releasePaidRun(run);
     }
-  }, [patch]);
+  }, [patch, begin]);
 
   const change = useCallback(async (job, call, failure) => {
     const guard = `change:${job.jobKey}`;
     if (guards.current.has(guard)) return;
     guards.current.add(guard);
     patch(job.jobKey, { busy: true, error: null });
+    const refused = begin(job.jobKey);
     try {
       await call(job.jobKey);
       await reload();
     } catch {
-      patch(job.jobKey, { error: failure });
+      refused(failure);
     } finally {
       guards.current.delete(guard);
       patch(job.jobKey, { busy: false });
     }
-  }, [patch, reload]);
+  }, [patch, begin, reload]);
 
   const pause = useCallback(
     (job) => change(job, pauseJob, `Couldn't pause ${job.displayName}.`),
@@ -113,6 +126,7 @@ export default function useSchedulerActions(reload) {
   useSyncExternalStore(subscribePaidRuns, paidRunsVersion);
   const stateOf = (jobKey) => ({
     ...(state[jobKey] ?? IDLE_ACTIONS),
+    error: state[jobKey]?.error ?? late[jobKey]?.message ?? null,
     pending: isPaidRunOut(schedulerRunKey(jobKey)),
   });
 

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
-import ErrorBanner from './shared/ErrorBanner.jsx';
 import DataSplitLayout from './data/DataSplitLayout.jsx';
 import SubRegionToast from './subregions/SubRegionToast.jsx';
+import UsersScreen from './users/UsersScreen.jsx';
 import UserListPane from './users/UserListPane.jsx';
 import LiteLimitButton from './users/LiteLimitButton.jsx';
 import UserReaderPanel from './users/UserReaderPanel.jsx';
@@ -27,7 +27,7 @@ import { panelNaming } from '../utils/userAdmin.js';
  * back from Change picks or Edit to the reader, then closes the panel; an open dialog keeps the key.
  */
 export default function UserManagementView() {
-  const { users, loading, loadError, refreshUsers } = useUsersList();
+  const { users, loading, loadError, refreshUsers, retry } = useUsersList();
   const { current: tempPassword, show: showTempPassword, dismiss: dismissTempPassword } = useTempPasswords();
   const [toast, setToast] = useState(null);
   const clearToast = useCallback(() => setToast(null), []);
@@ -68,10 +68,7 @@ export default function UserManagementView() {
   const { panelLabel, backLabel, inSubMode, selectionKey, focusKey } = panelNaming({ adding, selectedUser, mode });
 
   return (
-    <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="user-management">
-      {loading && <p className="p-4 text-sm text-ink-3 animate-pulse">Loading users...</p>}
-      <ErrorBanner message={loadError} className="m-4" data-testid="users-load-error" />
-
+    <UsersScreen loading={loading} loadError={loadError} onRetry={retry}>
       {!loading && !loadError && (
         <DataSplitLayout
           list={(
@@ -109,6 +106,6 @@ export default function UserManagementView() {
         />
       )}
       <SubRegionToast message={toast} onDone={clearToast} />
-    </div>
+    </UsersScreen>
   );
 }

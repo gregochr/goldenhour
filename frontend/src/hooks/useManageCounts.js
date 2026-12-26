@@ -28,36 +28,53 @@ export function useManageCounts({ activeTab, initialTab, rootRef }) {
   useEffect(() => {
     activeTabRef.current = activeTab;
   }, [activeTab]);
-  const handleLiveCount = useCallback((count) => setRunningCount(count), []);
+  // Counts the view's own reports: a poll's answer is older than any made since it was sent.
+  const liveReports = useRef(0);
+  const handleLiveCount = useCallback((count) => {
+    liveReports.current += 1;
+    setRunningCount(count);
+  }, []);
   const liveCountLoaded = useRef(false);
   const pollLiveCount = useCallback(() => {
     // On the Runs tab the Runs view reports the count on its own refreshes: a second request would only race it.
     if (activeTabRef.current === 'runs') return;
     // The pane stays mounted, hidden, on the Map and Plan tabs: no polling there once a count is in hand.
     if (liveCountLoaded.current && rootRef.current?.closest('[hidden]')) return;
+    const sentAt = liveReports.current;
     fetchRuns({ size: 1 })
       .then((page) => {
         liveCountLoaded.current = true;
-        setRunningCount(page?.runningCount ?? 0);
+        if (sentAt === liveReports.current) setRunningCount(page?.runningCount ?? 0);
       })
       .catch(() => { /* the count stays as it was */ });
   }, [rootRef]);
   useVisiblePoll(pollLiveCount, LIVE_COUNT_POLL_MS);
-  const handleWaitlistCount = useCallback((count) => setWaitlistCount(count), []);
+  // Once a view has reported its own count, the one asked for when Operations opened is older and is dropped.
+  const waitlistReported = useRef(false);
+  const attentionReported = useRef(false);
+  const handleWaitlistCount = useCallback((count) => {
+    waitlistReported.current = true;
+    setWaitlistCount(count);
+  }, []);
   // How many locations need attention (failing, or turned off by the failure tracking), for the Locations sub-tab.
   // Read once here so the count shows before the tab is opened; the Locations view keeps it current while it is open.
   const [attentionCount, setAttentionCount] = useState(null);
-  const handleAttentionCount = useCallback((count) => setAttentionCount(count), []);
+  const handleAttentionCount = useCallback((count) => {
+    attentionReported.current = true;
+    setAttentionCount(count);
+  }, []);
 
   useEffect(() => {
     getWaitlist()
-      .then((list) => setWaitlistCount(list.length))
+      .then((list) => { if (!waitlistReported.current) setWaitlistCount(list.length); })
       .catch(() => { /* badge stays hidden on failure */ });
     // On the Locations tab the view reports the count itself once it has read the list, so a second read would only
     // race it.
     if (initialTab !== 'locations') {
       fetchLocations()
-        .then((list) => setAttentionCount(list.filter(needsAttention).length))
+        .then((list) => {
+          if (!attentionReported.current) setAttentionCount(list.filter(needsAttention).length);
+        })
         .catch(() => { /* badge stays hidden on failure */ });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
