@@ -8,9 +8,8 @@
   {
     "file": "com/gregochr/goldenhour/service/BriefingService.java",
     "limit": "ClassFanOutComplexity",
-    "ceiling": 50,
-    "reason": "It wires the briefing build together.",
-    "lowerIn": "C5"
+    "ceiling": 49,
+    "reason": "It wires the briefing build together."
   },
   {
     "file": "com/gregochr/goldenhour/service/ForecastDataAugmentor.java",
