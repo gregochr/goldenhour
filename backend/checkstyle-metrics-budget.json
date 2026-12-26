@@ -8,8 +8,5 @@
   },
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "FileLength": 1
-  },
-  "com/gregochr/goldenhour/service/pipeline/PipelineOrchestrator.java": {
-    "FileLength": 1
   }
 }
