@@ -678,10 +678,13 @@ public class DynamicSchedulerService {
         Runnable fire = wrapTarget(jobKey, target, SchedulerFireTrigger.MANUAL);
         Consumer<Runnable> queue = task -> taskScheduler.schedule(task, Instant.now());
         Supplier<Runnable> claim = paidClaims.get(jobKey);
+        if (claim != null) {
+            Consumer<Runnable> unclaimed = queue;
+            queue = task -> queueClaimed(task, claim.get(), unclaimed);
+        }
+        // A job that is both one at a time and paid is refused by either: the job's own claim is asked first.
         if (target instanceof OneAtATimeTarget once) {
             once.submit(fire, queue);
-        } else if (claim != null) {
-            queueClaimed(fire, claim.get(), queue);
         } else {
             queue.accept(fire);
         }

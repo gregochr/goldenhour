@@ -211,19 +211,37 @@ public class SkyRatingEvalService {
     }
 
     /**
-     * Gives up the claim of a started run that will never be executed (its dispatch was refused).
+     * Gives up the claim of a started run that will never be executed (its dispatch was refused), and marks it
+     * FAILED.
      * {@link #executeRun(Long)} gives up its own.
      *
      * @param runId the run's id
      */
     public void releaseManualClaim(Long runId) {
         claims.releaseRun(runId);
+        runRepository.findById(runId)
+                .filter(run -> run.getStatus() == SkyRatingEvalStatus.RUNNING)
+                .ifPresent(run -> abandon(run, "Never started: it could not be handed to the background"));
     }
 
     private List<SkyRatingEvalRunEntity> startClaimed(List<EvaluationModel> models, int runsPerFixture,
             List<String> fixtureNames) {
-        return claims.start(models, runsPerFixture, fixtureNames,
-                model -> startRun(model, SkyRatingEvalTrigger.MANUAL, runsPerFixture, fixtureNames));
+        List<SkyRatingEvalRunEntity> created = new ArrayList<>();
+        boolean allStarted = false;
+        try {
+            List<SkyRatingEvalRunEntity> runs = claims.start(models, runsPerFixture, fixtureNames, model -> {
+                SkyRatingEvalRunEntity run = startRun(model, SkyRatingEvalTrigger.MANUAL, runsPerFixture,
+                        fixtureNames);
+                created.add(run);
+                return run;
+            });
+            allStarted = true;
+            return runs;
+        } finally {
+            if (!allStarted) {
+                created.forEach(run -> abandon(run, "Never started: another run of the same check failed to start"));
+            }
+        }
     }
 
     private static String truncate(String text, int max) {
@@ -240,15 +258,31 @@ public class SkyRatingEvalService {
     }
 
     /**
-     * Records the Anthropic batch id a run's requests were submitted under, so a restart-surviving
-     * reconciler can later match the batch's results back to this run.
+     * Records the Anthropic batch id that runs were sent under, so a restart-surviving reconciler can later match
+     * the batch's results back to them. One write for all of them: all get the id or none does.
      *
-     * @param run     the just-submitted run
+     * @param runs    the just-sent runs
      * @param batchId the Anthropic message-batch id
      */
-    public void attachBatchId(SkyRatingEvalRunEntity run, String batchId) {
-        run.setBatchId(batchId);
-        runRepository.save(run);
+    public void attachBatchId(List<SkyRatingEvalRunEntity> runs, String batchId) {
+        runRepository.attachBatchId(runs.stream().map(SkyRatingEvalRunEntity::getId).toList(), batchId);
+        runs.forEach(run -> run.setBatchId(batchId));
+    }
+
+    /**
+     * Marks a run that will not be carried out FAILED. A failure to do so is logged, never thrown, so that it
+     * cannot hide the error that is being handled.
+     *
+     * @param run    the run
+     * @param reason why it will not be carried out
+     */
+    void abandon(SkyRatingEvalRunEntity run, String reason) {
+        try {
+            finalise(run, new Aggregate(), SkyRatingEvalStatus.FAILED, reason,
+                    run.getStartedAt().toInstant(ZoneOffset.UTC).toEpochMilli());
+        } catch (RuntimeException e) {
+            LOG.error("Sky-rating eval run {} could not be marked FAILED ({})", run.getId(), reason, e);
+        }
     }
 
     /**

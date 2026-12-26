@@ -61,7 +61,7 @@ class SkyRatingEvalBatchServiceBranchTest {
         parser = mock(SunsetEvaluationParser.class);
         objectMapper = mock(ObjectMapper.class);
         service = new SkyRatingEvalBatchService(evalService, batchClient, batchRequestFactory, scheduler, parser,
-                objectMapper, true, POLL_TIMEOUT_SECONDS);
+                objectMapper, mock(PaidWork.class), true, POLL_TIMEOUT_SECONDS);
     }
 
     private static SkyRatingEvalRunEntity run(long id, String batchId, LocalDateTime startedAt) {
@@ -81,7 +81,8 @@ class SkyRatingEvalBatchServiceBranchTest {
     @DisplayName("with batching off the weekly job target is the synchronous eval run")
     void registerJob_batchingOff_registersTheSynchronousRun() {
         SkyRatingEvalBatchService synchronous = new SkyRatingEvalBatchService(evalService, batchClient,
-                batchRequestFactory, scheduler, parser, objectMapper, false, POLL_TIMEOUT_SECONDS);
+                batchRequestFactory, scheduler, parser, objectMapper, mock(PaidWork.class), false,
+                POLL_TIMEOUT_SECONDS);
 
         synchronous.registerJob();
 
@@ -117,7 +118,7 @@ class SkyRatingEvalBatchServiceBranchTest {
         assertThat(report.summary()).isEqualTo("Batch submitted for 1 model");
         assertThat(runs.get()).containsExactly(started);
         assertThat(submitted.getValue()).hasSize(FIXTURES * RUNS).containsOnly(request);
-        verify(evalService).attachBatchId(started, "batch-1");
+        verify(evalService).attachBatchId(List.of(started), "batch-1");
     }
 
     @Test

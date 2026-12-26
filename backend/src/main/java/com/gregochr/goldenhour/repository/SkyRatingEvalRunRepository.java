@@ -3,6 +3,10 @@ package com.gregochr.goldenhour.repository;
 import com.gregochr.goldenhour.entity.SkyRatingEvalRunEntity;
 import com.gregochr.goldenhour.entity.SkyRatingEvalStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -64,10 +68,22 @@ public interface SkyRatingEvalRunRepository extends JpaRepository<SkyRatingEvalR
             org.springframework.data.domain.Pageable pageable);
 
     /**
+     * Records the batch several runs were sent in, in one write: all of them or none.
+     *
+     * @param ids     the runs
+     * @param batchId the Anthropic batch id
+     * @return the number of runs written
+     */
+    @Modifying
+    @Transactional
+    @Query("UPDATE SkyRatingEvalRunEntity r SET r.batchId = :batchId WHERE r.id IN :ids")
+    int attachBatchId(@Param("ids") List<Long> ids, @Param("batchId") String batchId);
+
+    /**
      * The timestamp of the earliest eval run, for the earliest day the Runs view offers.
      *
      * @return the earliest timestamp (naive UTC), or null when there are none
      */
-    @org.springframework.data.jpa.repository.Query("SELECT MIN(r.runTimestamp) FROM SkyRatingEvalRunEntity r")
+    @Query("SELECT MIN(r.runTimestamp) FROM SkyRatingEvalRunEntity r")
     java.time.LocalDateTime findEarliestRunTimestamp();
 }

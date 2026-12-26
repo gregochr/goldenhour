@@ -2,13 +2,15 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import PropTypes from 'prop-types';
 import { login as apiLogin, logout as apiLogout, changePassword as apiChangePassword } from '../api/authApi.js';
 import {
-  isReadablyOtherAccount, mayBeSameAccount, renewSession, SESSION_KEYS,
+  hasResendableRenewal, isReadablyOtherAccount, mayBeSameAccount, renewSession, SESSION_KEYS,
 } from '../api/sessionRenewal.js';
 import { clearSwrCache } from '../utils/swrCache.js';
 import { clearForecastDetailCache } from '../api/forecastApi.js';
 import { noSessionError, requireSession } from '../utils/sessionAnswer.js';
 import { forgetSharedWrites } from '../api/sharedWrites.js';
 import { forgetTravelWrites } from '../utils/travelWrites.js';
+import { forgetUserRefusals } from '../utils/userRefusals.js';
+import { forgetSchedulerRefusals } from '../utils/schedulerRefusals.js';
 import { forgetPlaceWrites } from '../utils/placeWrites.js';
 import { forgetModelSaves } from '../utils/modelSaves.js';
 
@@ -76,6 +78,8 @@ function clearAccountCaches() {
   clearForecastDetailCache();
   forgetSharedWrites();
   forgetTravelWrites();
+  forgetUserRefusals();
+  forgetSchedulerRefusals();
   forgetPlaceWrites();
   forgetModelSaves();
 }
@@ -249,11 +253,12 @@ function useAuthActions(session, endedSessionsRef) {
     setPostcodePromptSuppressed(true);
   }, [setPostcodePromptSuppressed]);
 
-  const refreshSession = useCallback(async () => {
+  const refreshSession = useCallback(async ({ keepUnlessRefused = false } = {}) => {
     const stored = readStorage(REFRESH_KEY);
     if (!stored) return;
     const endedBefore = endedSessionsRef.current;
-    const data = await renewSession(stored, { abandoned: () => endedSessionsRef.current !== endedBefore });
+    const data = await renewSession(stored,
+      { abandoned: () => endedSessionsRef.current !== endedBefore, keepUnlessRefused });
     if (!data) return;
     if (data.refreshExpiresAt) setRefreshExpiresAt(data.refreshExpiresAt);
     // From storage: empty if the new tokens could not be written, which signs this browser out.
@@ -366,6 +371,10 @@ export function AuthProvider({ children }) {
     suppressPostcodePrompt, refreshSession,
   } = useAuthActions(session, endedSessionsRef);
   useSessionEvents(session, endedSessionsRef);
+  // A page that went away mid-renewal is finished now, while the server still allows it. Never awaited.
+  useEffect(() => {
+    void hasResendableRenewal().then((left) => (left ? refreshSession({ keepUnlessRefused: true }) : null)).catch(() => {});
+  }, [refreshSession]);
 
   const {
     token, refreshToken, role, username, mustChangePassword, sessionDaysRemaining, marketingEmailOptIn,

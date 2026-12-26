@@ -65,7 +65,16 @@ export default function DayPicture({
   const tips = pictureTips(layout, day.isToday === true);
   // A row label's tooltip sits at the left edge of the part of the plot that is visible: the sticky label column covers
   // the first scrolled-off pixels, so on a phone that is the scroller's scrollLeft, not 0.
-  const showAtLabel = (id) => tooltip.show(id, (scrollerRef.current?.scrollLeft ?? 0) + LABEL_TIP_X);
+  const showAtLabel = (id) => {
+    const scroller = scrollerRef.current;
+    const x = (scroller?.scrollLeft ?? 0) + LABEL_TIP_X;
+    // On a phone the scroller cuts the plot off on the right: say where, in the plot's own px, and how wide it shows.
+    const span = isMobile ? scroller?.clientWidth : 0;
+    const clip = span
+      ? { edge: scroller.getBoundingClientRect().right - plotRef.current.getBoundingClientRect().left, span }
+      : null;
+    tooltip.show(id, x, clip);
+  };
   const labelHandlers = (id) => ({
     onFocus: () => showAtLabel(id),
     onBlur: () => tooltip.hide(id),
@@ -115,6 +124,7 @@ export default function DayPicture({
               width={width}
               height={layout.height}
               compact={isMobile}
+              clip={tooltip.clip}
             />
           )}
         </div>
