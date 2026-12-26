@@ -89,6 +89,9 @@ class PipelineGuardWaitTest {
                         run.setId((long) runs.size());
                         return run;
                     }
+                    if ("findRunning".equals(call.getMethod().getName())) {
+                        return List.of();
+                    }
                     if ("findById".equals(call.getMethod().getName())) {
                         return Optional.empty();
                     }
@@ -474,6 +477,37 @@ class PipelineGuardWaitTest {
         tryAgain();
 
         assertThat(runs).containsExactly(CycleType.NIGHTLY);
+    }
+
+    @Test
+    @DisplayName("a Run now that goes ahead during the wait ends it")
+    void runNowDuringTheWait() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        Runnable queued = world.armed.get(world.armed.size() - 1).task();
+        guardHeld = false;
+        world.service.triggerNow(NIGHTLY);
+        world.armed.get(world.armed.size() - 1).task().run();
+
+        queued.run();
+
+        assertThat(runs).containsExactly(CycleType.NIGHTLY);
+        assertThat(lastEnd()).isEqualTo("end SKIPPED Stopped waiting — another NIGHTLY cycle has started");
+    }
+
+    @Test
+    @DisplayName("a restart during the wait finds no run to resume and arms nothing")
+    void restartDuringTheWait() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        int armed = world.armed.size();
+
+        orchestrator.resumeRunningCyclesOnStartup();
+
+        assertThat(runs).isEmpty();
+        assertThat(world.armed).hasSize(armed);
     }
 
     @Test
