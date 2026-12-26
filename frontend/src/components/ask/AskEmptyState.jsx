@@ -5,7 +5,7 @@ import AskSuggestion from './AskSuggestion.jsx';
 import GuideLink from '../guide/GuideLink.jsx';
 
 /**
- * "N of M left today" — the server's figures, or nothing at all before they are known. Ask is Pro-only: a
+ * "N of M questions left today" — the server's figures, or nothing at all before they are known. Ask is Pro-only: a
  * reader who is not PRO or ADMIN sees it locked and never reaches this state.
  */
 function AllowanceLine({ ask }) {
@@ -13,21 +13,21 @@ function AllowanceLine({ ask }) {
   if (!allowance.loaded || allowance.enabled === false) return null;
   const { left, limit } = allowance;
   return (
-    <p className="wf-ask-usage" data-testid="ask-allowance">{`${left} of ${limit} left today`}</p>
+    <p className="wf-ask-usage" data-testid="ask-allowance">{`${left} of ${limit} questions left today`}</p>
   );
 }
 
 AllowanceLine.propTypes = { ask: PropTypes.object.isRequired };
 
 /** State 1 — the suggestions, then the allowance. */
-export default function AskEmptyState({ questions, runLabel, ask, onOpen }) {
+export default function AskEmptyState({ questions, ask, onOpen }) {
   const headingId = useId();
   return (
     <>
       {questions.length > 0 && (
         <div role="group" aria-labelledby={headingId} data-testid="ask-ready-list">
           <p className="wf-ask-k wf-ask-ready-h" id={headingId}>
-            <Facts items={[runLabel ? `Ready from the ${runLabel} run` : 'Ready questions', 'free']} />
+            <Facts items={['Ready questions', 'free']} />
           </p>
           <div className="wf-ask-sugs">
             {questions.map((q) => (
@@ -52,7 +52,6 @@ export default function AskEmptyState({ questions, runLabel, ask, onOpen }) {
 
 AskEmptyState.propTypes = {
   questions: PropTypes.arrayOf(PropTypes.object).isRequired,
-  runLabel: PropTypes.string,
   ask: PropTypes.object.isRequired,
   onOpen: PropTypes.func.isRequired,
 };
