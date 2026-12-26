@@ -43,7 +43,7 @@ function tideIndex(entries) {
   const byName = new Map();
   for (const e of entries) {
     const tail = `${e.date}|${e.eventType}`;
-    const value = { aligned: e.aligned, state: e.state ?? null };
+    const value = { aligned: e.aligned, good: 'good' in e ? e.good : e.aligned, state: e.state ?? null };
     if (e.id != null) byId.set(`${e.id}|${tail}`, value);
     if (e.name != null) byName.set(`${e.name}|${tail}`, value);
   }
@@ -114,10 +114,10 @@ describe('coastalInView (map-mobile-sheet-plan.md §3 M5 task 1)', () => {
 
 describe('F0 — a missing match is unknown, never a miss', () => {
   it('tierOf reads aligned null/undefined as null, and false as miss', () => {
-    expect(tierOf({ aligned: null })).toBeNull();
+    expect(tierOf({ good: null })).toBeNull();
     expect(tierOf({ state: 'LOW' })).toBeNull();
-    expect(tierOf({ aligned: false })).toBe('miss');
-    expect(tierOf({ aligned: true })).toBe('match');
+    expect(tierOf({ good: false })).toBe('miss');
+    expect(tierOf({ good: true })).toBe('match');
   });
 
   it('nextAlignedRow finds nothing when the fact carries no match', () => {
@@ -129,11 +129,11 @@ describe('F0 — a missing match is unknown, never a miss', () => {
 
 describe('tierOf', () => {
   it('reads match off an aligned fact', () => {
-    expect(tierOf({ aligned: true })).toBe('match');
+    expect(tierOf({ good: true })).toBe('match');
   });
 
   it('reads miss off a served, non-aligned fact', () => {
-    expect(tierOf({ aligned: false })).toBe('miss');
+    expect(tierOf({ good: false })).toBe('miss');
   });
 
   it('reads null for no fact — not a coastal slot with a served tide state, never a guessed miss', () => {

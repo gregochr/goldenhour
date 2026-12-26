@@ -42,7 +42,7 @@ check_logs() {
   return "$ok"
 }
 
-if [ "${1:-}" = "--check-logs" ]; then
+if [[ "${1:-}" = "--check-logs" ]]; then
   check_logs "$2" "$3"
   exit $?
 fi
@@ -53,14 +53,14 @@ PORT="$3"
 SEC_HEADERS="${4:-}"
 
 MOUNTS=(-v "$CONF:/etc/nginx/nginx.conf:ro")
-if [ -n "$SEC_HEADERS" ]; then
+if [[ -n "$SEC_HEADERS" ]]; then
   MOUNTS+=(-v "$SEC_HEADERS:/etc/nginx/security-headers.conf:ro")
 fi
 
 WORK="$(mktemp -d)"
 CID=""
 cleanup() {
-  if [ -n "$CID" ]; then
+  if [[ -n "$CID" ]]; then
     docker rm -f "$CID" >/dev/null 2>&1 || true
   fi
   rm -rf "$WORK"
@@ -79,7 +79,7 @@ for _ in $(seq 1 20); do
   fi
   sleep 0.5
 done
-if [ "$ready" -ne 1 ]; then
+if [[ "$ready" -ne 1 ]]; then
   echo "FAIL: nginx did not answer on $BASE; container log follows" >&2
   docker logs "$CID" >&2 || true
   exit 1
@@ -87,7 +87,7 @@ fi
 
 curl -sS -o /dev/null --max-time 10 "$BASE/verify?token=CANARY1"
 curl -sS -o /dev/null --max-time 10 "$BASE/reset?token=CANARY2"
-if [ "$MODE" = "api" ]; then
+if [[ "$MODE" = "api" ]]; then
   # 502 is expected and fine: there is no upstream in the container.
   curl -sS -o /dev/null --max-time 10 "$BASE/api/status/stream?token=CANARY3"
 fi
@@ -104,7 +104,7 @@ for _ in $(seq 1 20); do
   fi
   sleep 0.5
 done
-if [ "$seen" -ne 1 ]; then
+if [[ "$seen" -ne 1 ]]; then
   echo "FAIL: the access log never showed the last request" >&2
   cat "$WORK/out.log" >&2
   exit 1
