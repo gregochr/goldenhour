@@ -19,6 +19,32 @@ export const BIG_SEAS_CHIP_MAX_ZOOM = 13;
 /** No chips: one stable identity, so a default prop never repaints a label pass. */
 export const NO_BIG_SEAS_CHIPS = Object.freeze([]);
 
+/** Whether this row at this zoom draws chips at all: solar or High water, not past, short of street level. */
+function drawsChips(evRow, zoom) {
+  const onRow = evRow?.kind === 'solar' || evRow?.kind === 'hw';
+  return onRow && !evRow.past && zoom < BIG_SEAS_CHIP_MAX_ZOOM;
+}
+
+/** One served structure as a chip, placed at its roster location. */
+function chipOf(structure, loc, day, { onHighWater, onAlignedEvent }) {
+  return {
+    key: `bs:${structure.locationId}`,
+    locationId: structure.locationId,
+    name: loc.name,
+    label: structure.label || loc.name,
+    lat: loc.lat,
+    lng: loc.lon,
+    heightM: Number(structure.waveHeightM),
+    // Ringed only when the row on screen is the day's aligned event AND this structure's OWN high
+    // water is the one that lands on the light (the served per-structure `aligned`).
+    ringed: onHighWater || (onAlignedEvent && structure.aligned === true),
+    day,
+    structure,
+    regionName: loc.regionName || '',
+    driveMinutes: Number.isFinite(loc.driveMinutes) ? loc.driveMinutes : null,
+  };
+}
+
 /**
  * The chips for one full big-seas day on one EV row.
  *
@@ -44,31 +70,17 @@ export const NO_BIG_SEAS_CHIPS = Object.freeze([]);
 export function bigSeasChipItems(day, locationsById, zoom, evRow) {
   // Solar and the daylight High-water row ('hw') only. On the High-water row every structure is ringed:
   // high water is the event (hot-topics-by-day-plan §3 M3).
-  if (!day || !evRow || (evRow.kind !== 'solar' && evRow.kind !== 'hw') || evRow.past) return NO_BIG_SEAS_CHIPS;
-  if (!(zoom < BIG_SEAS_CHIP_MAX_ZOOM)) return NO_BIG_SEAS_CHIPS;
+  if (!day || !drawsChips(evRow, zoom)) return NO_BIG_SEAS_CHIPS;
   const structures = Array.isArray(day.structures) ? day.structures : [];
-  const onHighWater = evRow.kind === 'hw';
-  const onAlignedEvent = Boolean(day.alignedEvent) && evRow.eventType === day.alignedEvent;
+  const rings = {
+    onHighWater: evRow.kind === 'hw',
+    onAlignedEvent: Boolean(day.alignedEvent) && evRow.eventType === day.alignedEvent,
+  };
   const items = [];
   for (const structure of structures) {
     const loc = locationsById?.get(structure.locationId);
     if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lon)) continue;
-    items.push({
-      key: `bs:${structure.locationId}`,
-      locationId: structure.locationId,
-      name: loc.name,
-      label: structure.label || loc.name,
-      lat: loc.lat,
-      lng: loc.lon,
-      heightM: Number(structure.waveHeightM),
-      // Ringed only when the row on screen is the day's aligned event AND this structure's OWN high
-      // water is the one that lands on the light (the served per-structure `aligned`).
-      ringed: onHighWater || (onAlignedEvent && structure.aligned === true),
-      day,
-      structure,
-      regionName: loc.regionName || '',
-      driveMinutes: Number.isFinite(loc.driveMinutes) ? loc.driveMinutes : null,
-    });
+    items.push(chipOf(structure, loc, day, rings));
   }
   return items.length === 0 ? NO_BIG_SEAS_CHIPS : items;
 }

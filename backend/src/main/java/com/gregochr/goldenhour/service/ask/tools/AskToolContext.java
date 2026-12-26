@@ -221,7 +221,7 @@ public final class AskToolContext {
         Optional<BriefingWindow.PickKind> kind = pickKind(c);
         return new SpotInfo(s.locationId(), s.name(), c.region().name(), c.window().id(),
                 s.rating(), s.verdict() == null ? null : s.verdict().name(), s.tideState(),
-                s.coastal() ? s.tideAligned() : null, s.tideFitPhrase(),
+                s.coastal() ? s.tideGood() : null, s.tideFitPhrase(),
                 cap(s.headline(), HEADLINE_CAP), kind.map(Enum::name).orElse(null), minutes,
                 user.hasUser() ? s.fierySky() : null, user.hasUser() ? s.goldenHour() : null,
                 marks && user.isFavourite(s.locationId()) ? Boolean.TRUE : null,

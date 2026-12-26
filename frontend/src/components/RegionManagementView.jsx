@@ -10,6 +10,7 @@ import RegionListPane from './regions/RegionListPane.jsx';
 import RegionPanelSlot from './regions/RegionPanelSlot.jsx';
 import useHashSelection from '../hooks/useHashSelection.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
+import useSettledPress from '../hooks/useSettledPress.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 import { buildRegionRows } from '../utils/regionAdmin.js';
 import {
@@ -77,11 +78,14 @@ function usePanelActions({ state, hash, setRegions, panelOpen, panelRef }) {
   const { adding, setAdding, mode, setMode } = state;
   const { select, clear } = hash;
 
-  const closePanel = useCallback(() => {
+  // Each press changes the panel and the address together, so after a closing dialog both wait.
+  const press = useSettledPress();
+
+  const closePanel = useCallback((how) => press(() => {
     setAdding(false);
     setMode('view');
     clear();
-  }, [clear, setAdding, setMode]);
+  }, how), [clear, press, setAdding, setMode]);
 
   // Esc steps back from a form to the panel first, then closes it. The hook leaves the key alone when a dialog is
   // open, when focus is in a text field outside the panel's form, and when the Operations pane is hidden.
@@ -92,24 +96,29 @@ function usePanelActions({ state, hash, setRegions, panelOpen, panelRef }) {
   });
 
   function selectRegion(region) {
-    setAdding(false);
-    setMode('view');
-    select(region.id);
+    press(() => {
+      setAdding(false);
+      setMode('view');
+      select(region.id);
+    });
   }
 
   function startAdd() {
-    setAdding(true);
-    clear();
+    press(() => {
+      setAdding(true);
+      clear();
+    });
   }
 
   async function handleSaved(saved) {
     if (adding) {
-      setAdding(false);
-      if (saved?.id != null) {
-        // The re-read may have failed; make sure the new region is known so the selection does not look dangling.
-        setRegions((current) => withSavedRegion(current, saved));
-        select(saved.id);
-      }
+      // The re-read may have failed; make sure the new region is known so the selection does not look dangling.
+      if (saved?.id != null) setRegions((current) => withSavedRegion(current, saved));
+      // An answer, not a press: it never takes away one that is waiting.
+      press(() => {
+        setAdding(false);
+        if (saved?.id != null) select(saved.id);
+      }, { yielding: true });
       return;
     }
     setMode('view');

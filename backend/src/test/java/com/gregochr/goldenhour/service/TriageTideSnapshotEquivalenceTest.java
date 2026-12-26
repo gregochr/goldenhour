@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -100,7 +101,7 @@ class TriageTideSnapshotEquivalenceTest {
         tideService = new TideService(restClient, repo, tideFetchRepository, tideFetchRecorder,
                 worldTidesProperties, jobRunService);
         augmentor = new ForecastDataAugmentor(null, solarService, tideService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService),
+                new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class)),
                 null, null, null,
                 new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"));
 

@@ -28,7 +28,6 @@ describe('settingsApi', () => {
   });
 
   it.each([
-    ['lookupPostcode', () => lookupPostcode('NE1 1AA'), 'post', `${BASE}/home/lookup`, { postcode: 'NE1 1AA' }],
     ['reverseLookupPostcode', () => reverseLookupPostcode(54.9, -1.6), 'post', `${BASE}/home/reverse`,
       { latitude: 54.9, longitude: -1.6 }],
     ['saveMapTideMode', () => saveMapTideMode('PREFERENCE'), 'put', `${BASE}/map-tide-mode`,
@@ -36,6 +35,13 @@ describe('settingsApi', () => {
   ])('%s sends the wrapped body and returns the data', async (_n, call, verb, url, body) => {
     expect(await call()).toBe('body');
     expect(apiClient[verb]).toHaveBeenCalledWith(url, body);
+  });
+
+  describe('lookupPostcode', () => {
+    it('sends the wrapped postcode, gives up only after 45 s and returns the data', async () => {
+      expect(await lookupPostcode('NE1 1AA')).toBe('body');
+      expect(apiClient.post).toHaveBeenCalledWith(`${BASE}/home/lookup`, { postcode: 'NE1 1AA' }, { timeout: 45000 });
+    });
   });
 
   describe('saveHome', () => {

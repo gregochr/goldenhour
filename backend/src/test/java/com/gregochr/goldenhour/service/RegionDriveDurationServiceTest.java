@@ -406,6 +406,49 @@ class RegionDriveDurationServiceTest {
         verifyNoInteractions(driveTimeWriter);
     }
 
+    @Test
+    @DisplayName("a reply longer than the roster writes the roster only, and counts as complete")
+    void refreshForRegion_longRow_ignoresTheExtras() {
+        when(orsProperties.isConfigured()).thenReturn(true);
+        when(locationRepository.findAll()).thenReturn(List.of(location(11L, 54.52, -3.30)));
+        when(orsClient.fetchDurations(eq(BASE_LAT), eq(BASE_LON), argThat(d -> d.size() == 1)))
+                .thenReturn(List.of(1500.5, 99.0));
+        writerAccepts(true, 11L);
+
+        assertThat(service.refreshForRegion(based())).isEqualTo(1);
+
+        assertThat(verifyStored(true).getValue()).singleElement()
+                .extracting(RegionDriveTimeEntity::getDriveDurationSeconds).isEqualTo(1501);
+    }
+
+    @Test
+    @DisplayName("an ORS failure reaches the caller unchanged and nothing is written")
+    void refreshForRegion_orsThrows_propagates() {
+        when(orsProperties.isConfigured()).thenReturn(true);
+        when(locationRepository.findAll()).thenReturn(List.of(location(11L, 54.52, -3.30)));
+        IllegalStateException failure = new IllegalStateException("429");
+        when(orsClient.fetchDurations(eq(BASE_LAT), eq(BASE_LON), argThat(d -> d.size() == 1)))
+                .thenThrow(failure);
+
+        assertThatThrownBy(() -> service.refreshForRegion(based())).isSameAs(failure);
+
+        verifyNoInteractions(driveTimeWriter);
+    }
+
+    @Test
+    @DisplayName("a write failure reaches the caller unchanged")
+    void refreshForRegion_writerThrows_propagates() {
+        when(orsProperties.isConfigured()).thenReturn(true);
+        when(locationRepository.findAll()).thenReturn(List.of(location(11L, 54.52, -3.30)));
+        when(orsClient.fetchDurations(eq(BASE_LAT), eq(BASE_LON), argThat(d -> d.size() == 1)))
+                .thenReturn(List.of(1500.0));
+        IllegalStateException failure = new IllegalStateException("db down");
+        when(driveTimeWriter.storeIfBaseUnchanged(eq(REGION_ID), eq(BASE_LAT), eq(BASE_LON),
+                argThat(rows -> rows.size() == 1), eq(NOW), eq(true))).thenThrow(failure);
+
+        assertThatThrownBy(() -> service.refreshForRegion(based())).isSameAs(failure);
+    }
+
     // --- getMatrix: the serve shape ---
 
     @Test

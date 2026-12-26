@@ -1,6 +1,6 @@
 import { lookupForWindow } from './locationSheet.js';
 import { EVENT_KIND } from './mapEvents.js';
-import { windowKey } from './windowKeys.js';
+import { windowKey, windowsOf } from './windowKeys.js';
 import { STATE_WORD } from './windowFirstRows.js';
 
 /**
@@ -8,11 +8,13 @@ import { STATE_WORD } from './windowFirstRows.js';
  * tide-window increment (`docs/engineering/tide-window-plan.md` T3, §1 #12).
  *
  * <p>CLAUDE.md's Backend-heavy bullet licenses two classes of client derivation: per-user joins,
- * and filter/map/select over served facts. Everything below is the second class — a viewport
+ * and filter/map/select over served facts. A match is the served {@code tideGood} (falling back to
+ * {@code tideAligned}, done where the fact is read); {@code tideAligned} alone means the water is timed
+ * to the light. Everything below is the second class — a viewport
  * filter for the strip's visibility and counts (the same shape `MapLabels`' own in-view set
  * already uses), a tally of served {@code tideType} values over the dimmed in-view locations, a
- * forward scan over served per-window {@code tideAligned} booleans (and, for the strip, the served
- * {@code tideState} beside them), and {@code tier = aligned ?
+ * forward scan over served per-window booleans (and, for the strip, the served
+ * {@code tideState} beside them), and {@code tier = good ?
  * 'match' : 'miss'} — a served boolean read. ⚠️ <b>Nothing here reads a height, a minute offset or
  * a threshold to decide anything</b> — {@code TideCurveCalculator} and {@code TideWording} own
  * that maths, server-side; a change here that starts comparing a number against a threshold has
@@ -82,20 +84,17 @@ export function tideViewSignature(bounds, gatePool, stripPool) {
  */
 export function buildWindowTideIndex(days, formatTime = () => '') {
   const index = new Map();
-  for (const day of Array.isArray(days) ? days : []) {
-    if (!day?.date) continue;
-    for (const summary of day.eventSummaries ?? []) {
-      const tide = summary?.window?.tide;
-      if (!summary?.targetType || !tide) continue;
-      const eventTime = summary.window.eventTime ?? null;
-      index.set(windowKey(day.date, summary.targetType), {
-        tide,
-        // The window's own served instant (UTC-naive) — what the elapsed test reads — and its
-        // clock time formatted by the caller with the formatter served rows use. Null stays null.
-        eventTime,
-        time: eventTime ? (formatTime(eventTime) || null) : null,
-      });
-    }
+  for (const { date, summary } of windowsOf(days)) {
+    const tide = summary.window?.tide;
+    if (!tide) continue;
+    const eventTime = summary.window.eventTime ?? null;
+    index.set(windowKey(date, summary.targetType), {
+      tide,
+      // The window's own served instant (UTC-naive) — what the elapsed test reads — and its
+      // clock time formatted by the caller with the formatter served rows use. Null stays null.
+      eventTime,
+      time: eventTime ? formatTime(eventTime) || null : null,
+    });
   }
   return index;
 }
@@ -110,12 +109,25 @@ export function buildWindowTideIndex(days, formatTime = () => '') {
  * coastal slot with a served tide state" (inland, or no stored extremes near this event) — a
  * different claim from a served miss, so it reads {@code null} rather than guessing {@code 'miss'}.
  *
- * @param {?{aligned: ?boolean}} fact
+ * @param {?{good: ?boolean}} fact
  * @returns {'match'|'miss'|null}
  */
 export function tierOf(fact) {
-  if (!fact || fact.aligned == null) return null;
-  return fact.aligned ? 'match' : 'miss';
+  if (!fact || fact.good == null) return null;
+  return fact.good ? 'match' : 'miss';
+}
+
+/**
+ * The state a match may be lettered with: only where the water is timed to the light. A place with good
+ * water that is not timed can be in a state it does not ask for, so it draws the plain wave.
+ *
+ * @param {?('match'|'miss')} tier
+ * @param {?('HIGH'|'MID'|'LOW')} state the served state at the light
+ * @param {boolean} [timed=true] false only for a match that is good but not timed to the light
+ * @returns {?('HIGH'|'MID'|'LOW')} null for a miss, or when the letter would claim too much
+ */
+export function matchState(tier, state, timed = true) {
+  return tier === 'match' && timed !== false ? (state ?? null) : null;
 }
 
 /**
@@ -147,12 +159,16 @@ export function tierOf(fact) {
  * the light here". A match is unchanged. {@code assessed} defaults to true so a caller that does not
  * know keeps the pre-existing wording.
  *
+ * <p>A match that is good but not timed to the light reads "Good water at the light": it must not say the
+ * tide lands on the light.
+ *
  * @param {?('match'|'miss')} tier
  * @param {boolean} [assessed=true] whether a sky or combined rating exists for this window
+ * @param {boolean} [timed=true] false only for a match that is good but not timed to the light
  * @returns {?string} null when there is no tier to head (no served tide fact at all)
  */
-export function tideTierHeading(tier, assessed = true) {
-  if (tier === 'match') return 'Tide lands on the light';
+export function tideTierHeading(tier, assessed = true, timed = true) {
+  if (tier === 'match') return timed === false ? 'Good water at the light' : 'Tide lands on the light';
   if (tier === 'miss') return assessed ? 'Wrong water, not wrong light' : 'Tide misses the light here';
   return null;
 }
@@ -169,15 +185,18 @@ export function tideTierHeading(tier, assessed = true) {
  * reuses {@code STATE_WORD} — the SAME lexical table {@code windowFirstRows.js}'s strip header and
  * this file's own {@link wantPhrase} already read — rather than a third copy of "high water"/"mid
  * tide"/"low water". A match with no state (should not happen for a served match, but this stays
- * defensive) reads the old, state-free clause.
+ * defensive) reads the old, state-free clause. A match that is good but not timed reads "good water
+ * here" and names no state.
  *
  * @param {?('match'|'miss')} tier
  * @param {?('HIGHER'|'LOWER')} [shortfall] only read when `tier === 'miss'`
  * @param {?('HIGH'|'MID'|'LOW')} [state] only read when `tier === 'match'`
+ * @param {boolean} [timed=true] false only for a match that is good but not timed to the light
  * @returns {?string} null when there is no served tide fact at all (inland, or no stored extremes)
  */
-export function tideAccessibleClause(tier, shortfall = null, state = null) {
+export function tideAccessibleClause(tier, shortfall = null, state = null, timed = true) {
   if (tier === 'match') {
+    if (timed === false) return 'good water here';
     const word = state ? STATE_WORD[state] : null;
     return word ? `${word}, right here` : 'tide right here';
   }
@@ -234,7 +253,21 @@ export function wantPhrase(tideTypes) {
 }
 
 /**
- * The first later SOLAR row in the EV list where the given location is served {@code tideAligned},
+ * Whether one served window fact is a fit. With no water named the question is "does the tide suit this
+ * spot", which is {@code good}. With one named the sentence says that water lands on the light, so it
+ * stays on timing: {@code aligned} and that state.
+ *
+ * @param {?{aligned: ?boolean, good: ?boolean, state: ?string}} fact the fact {@link lookupForWindow} found, or null
+ * @param {?string} want HIGH, MID, LOW, or null for any water
+ * @returns {boolean}
+ */
+function isFit(fact, want) {
+  if (want == null) return Boolean(fact?.good);
+  return Boolean(fact?.aligned) && fact.state === want;
+}
+
+/**
+ * The first later SOLAR row in the EV list where the given location's tide fits (see {@link isFit}),
  * scanning forward from {@code fromIndex + 1} — a lookup over the served per-window facts index,
  * never a formula over a single anchor's curve (tide-window-plan.md §4 #7: the spec's own
  * {@code nextFitEv} scans one station's cosine, which for a coast 40–60 minutes wide can name a
@@ -250,8 +283,8 @@ export function wantPhrase(tideTypes) {
  * @param {number} fromIndex the scan starts at {@code fromIndex + 1} — the row at this position is
  *   never itself a candidate, current or past
  * @param {?('HIGH'|'MID'|'LOW')} [want] when given, the alignment must be to THIS water: the fact's
- *   served {@code state} must equal it. ⚠️ Without it, {@code aligned} alone answers "does the
- *   tide fit ANY of this spot's wants" — right for the callout's own jump, wrong for the strip's,
+ *   served {@code state} must equal it and the water must be timed to the light. ⚠️ Without it,
+ *   {@code good} alone answers "does the tide suit this spot" — right for the callout's own jump, wrong for the strip's,
  *   whose sentence names one water. A spot wanting {@code {HIGH, LOW}} is {@code aligned} in a LOW
  *   window too, so "Next high water on the light" scanned on the bare flag jumped to low water
  *   (a Codex P1 on #878). Null or omitted keeps the any-want reading.
@@ -265,15 +298,12 @@ export function nextAlignedRow(
   evRows, idx, locationKey, fromIndex, want = null, requireTide = false,
 ) {
   if (!Array.isArray(evRows)) return -1;
+  const { id = null, name = null } = locationKey ?? {};
   for (let i = fromIndex + 1; i < evRows.length; i += 1) {
     const row = evRows[i];
     if (row?.kind !== EVENT_KIND.SOLAR) continue;
     if (requireTide && row.tide == null) continue;
-    const fact = lookupForWindow(
-      idx, locationKey?.id ?? null, locationKey?.name ?? null, row.date, row.eventType,
-    );
-    if (!fact?.aligned) continue;
-    if (want != null && fact.state !== want) continue;
+    if (!isFit(lookupForWindow(idx, id, name, row.date, row.eventType), want)) continue;
     return row;
   }
   return -1;

@@ -187,7 +187,8 @@ class BriefingServiceTest {
         LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
         BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                 solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                        mock(TideLevelIndex.class)), verdictEvaluator,
                         new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
         briefingService = new BriefingService(
                 locationService, weatherLoader(),
@@ -618,7 +619,8 @@ class BriefingServiceTest {
             LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                    new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                            mock(TideLevelIndex.class)), verdictEvaluator,
                             new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             BriefingService freshService = new BriefingService(
                     locationService, weatherLoader(),
@@ -675,7 +677,8 @@ class BriefingServiceTest {
             BriefingVerdictEvaluator verdictEvaluator = new BriefingVerdictEvaluator();
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService),
+                    new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService,
+                            mock(TideLevelIndex.class)),
                     verdictEvaluator, new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             BriefingService restored = new BriefingService(
                     locationService, weatherLoader(), jobRunService, briefingCacheRepository, mapper,
@@ -950,7 +953,8 @@ class BriefingServiceTest {
         LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
         BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                 solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                        mock(TideLevelIndex.class)), verdictEvaluator,
                         new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
         BriefingService freshService = new BriefingService(
                 locationService, weatherLoader(),
@@ -983,7 +987,8 @@ class BriefingServiceTest {
         LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
         BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                 solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                        mock(TideLevelIndex.class)), verdictEvaluator,
                         new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
         BriefingService freshService = new BriefingService(
                 locationService, weatherLoader(),
@@ -1010,7 +1015,8 @@ class BriefingServiceTest {
         LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
         BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                 solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                        mock(TideLevelIndex.class)), verdictEvaluator,
                         new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
         BriefingService freshService = new BriefingService(
                 locationService, weatherLoader(),
@@ -1551,7 +1557,8 @@ class BriefingServiceTest {
             LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                    new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                            mock(TideLevelIndex.class)), verdictEvaluator,
                             new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             BriefingService freshService = new BriefingService(
                     locationService, weatherLoader(),
@@ -1730,7 +1737,8 @@ class BriefingServiceTest {
             LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                    new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                            mock(TideLevelIndex.class)), verdictEvaluator,
                     new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             briefingService = new BriefingService(
                     locationService, weatherLoader(),
@@ -4094,7 +4102,8 @@ class BriefingServiceTest {
             BriefingVerdictEvaluator verdictEvaluator = new BriefingVerdictEvaluator();
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService),
+                    new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService,
+                            mock(TideLevelIndex.class)),
                     verdictEvaluator, new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             return new BriefingService(
                     locationService, weatherLoader(), jobRunService, briefingCacheRepository,

@@ -6,6 +6,8 @@ import com.gregochr.goldenhour.entity.SeenTag;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.repository.OutcomeRatingRepository;
 import com.gregochr.goldenhour.service.OutcomeRatingStore.RatedRun;
+import com.gregochr.goldenhour.service.OutcomeRatingStore.RatingWrite;
+import com.gregochr.goldenhour.service.OutcomeRatingStore.Write;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -72,7 +74,7 @@ class OutcomeRatingStoreTest {
     @Test
     @DisplayName("a first rating inserts one row carrying every column, created and updated at the same instant")
     void firstRating_insertsEveryColumn() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 4, EVENT, RUN, T1);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 4, null, Write.BOTH, EVENT, RUN, T1));
 
         List<OutcomeRatingEntity> rows = repository.findAll();
         assertThat(rows).hasSize(1);
@@ -95,7 +97,8 @@ class OutcomeRatingStoreTest {
     @Test
     @DisplayName("'didn't see it' and a slot with no forecast behind it store NULLs, not zeros")
     void notSeen_withNoForecast_storesNulls() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNSET, null, EVENT, RatedRun.NONE, T1);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNSET, null, null, Write.BOTH, EVENT,
+                RatedRun.NONE, T1));
 
         OutcomeRatingEntity row = repository.findAll().getFirst();
         assertThat(row.getRating()).isNull();
@@ -111,8 +114,9 @@ class OutcomeRatingStoreTest {
     @Test
     @DisplayName("V187: a first rating stores its seen tag; a rating without one stores NULL")
     void firstRating_storesTheSeenTag() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.MIST, EVENT, RUN, T1);
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNSET, 3, EVENT, RUN, T1);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.MIST, Write.BOTH, EVENT,
+                RUN, T1));
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNSET, 3, null, Write.BOTH, EVENT, RUN, T1));
 
         assertThat(repository.findAll()).extracting(OutcomeRatingEntity::getEventType,
                 OutcomeRatingEntity::getSeen).containsExactlyInAnyOrder(
@@ -123,12 +127,14 @@ class OutcomeRatingStoreTest {
     @Test
     @DisplayName("V187: a re-rate writes the tag it is given - replacing one, or clearing it with null")
     void reRate_writesTheGivenTag() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.MIST, EVENT, RUN, T1);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.MIST, Write.BOTH, EVENT,
+                RUN, T1));
 
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.INVERSION, EVENT, RUN, T2);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.INVERSION, Write.BOTH,
+                EVENT, RUN, T2));
         assertThat(repository.findAll().getFirst().getSeen()).isEqualTo(SeenTag.INVERSION);
 
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 4, null, EVENT, RUN, T2);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 4, null, Write.BOTH, EVENT, RUN, T2));
         assertThat(repository.findAll().getFirst().getSeen()).isNull();
         assertThat(repository.count()).isEqualTo(1);
     }
@@ -136,8 +142,8 @@ class OutcomeRatingStoreTest {
     @Test
     @DisplayName("V187: 'didn't see it' stores NOT_SEEN with no star")
     void notSeen_storesNotSeen() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, null, SeenTag.NOT_SEEN, EVENT,
-                RatedRun.NONE, T1);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, null, SeenTag.NOT_SEEN, Write.BOTH,
+                EVENT, RatedRun.NONE, T1));
 
         OutcomeRatingEntity row = repository.findAll().getFirst();
         assertThat(row.getRating()).isNull();
@@ -148,10 +154,10 @@ class OutcomeRatingStoreTest {
     @DisplayName("a second rating replaces the first in place: one row, every changeable column new, "
             + "created_at kept")
     void secondRating_replacesInPlace() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 4, EVENT, RUN, T1);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 4, null, Write.BOTH, EVENT, RUN, T1));
 
-        new OutcomeRatingStore(repository, new AppBuild("v2.29.0")).upsert(USER, LOCATION, DAY,
-                TargetType.SUNRISE, null, EVENT.plusSeconds(60), RatedRun.NONE, T2);
+        new OutcomeRatingStore(repository, new AppBuild("v2.29.0")).upsert(new RatingWrite(USER, LOCATION, DAY,
+                TargetType.SUNRISE, null, null, Write.BOTH, EVENT.plusSeconds(60), RatedRun.NONE, T2));
 
         assertThat(repository.count()).isEqualTo(1);
         OutcomeRatingEntity row = repository.findAll().getFirst();
@@ -169,11 +175,14 @@ class OutcomeRatingStoreTest {
     @Test
     @DisplayName("another user, another location, the other event type and another date are other rows")
     void otherKeys_areOtherRows() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 4, EVENT, RUN, T1);
-        store().upsert(USER + 1, LOCATION, DAY, TargetType.SUNRISE, 2, EVENT, RUN, T1);
-        store().upsert(USER, LOCATION + 1, DAY, TargetType.SUNRISE, 3, EVENT, RUN, T1);
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNSET, 5, EVENT, RUN, T1);
-        store().upsert(USER, LOCATION, DAY.minusDays(1), TargetType.SUNRISE, 1, EVENT, RUN, T1);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 4, null, Write.BOTH, EVENT, RUN, T1));
+        store().upsert(new RatingWrite(USER + 1, LOCATION, DAY, TargetType.SUNRISE, 2, null, Write.BOTH, EVENT, RUN,
+                T1));
+        store().upsert(new RatingWrite(USER, LOCATION + 1, DAY, TargetType.SUNRISE, 3, null, Write.BOTH, EVENT, RUN,
+                T1));
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNSET, 5, null, Write.BOTH, EVENT, RUN, T1));
+        store().upsert(new RatingWrite(USER, LOCATION, DAY.minusDays(1), TargetType.SUNRISE, 1, null, Write.BOTH,
+                EVENT, RUN, T1));
 
         assertThat(repository.findAll()).extracting(OutcomeRatingEntity::getRating)
                 .containsExactlyInAnyOrder(4, 2, 3, 5, 1);
@@ -187,12 +196,11 @@ class OutcomeRatingStoreTest {
     @DisplayName("TAG write: sets the tag and leaves the stored star, provenance and build alone, even when "
             + "the request carries a different star")
     void tagWrite_neverWritesTheStar() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 5, EVENT, RUN, T1);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 5, null, Write.BOTH, EVENT, RUN, T1));
 
         // The reader's stale screen says 3; the stored star is 5.
-        new OutcomeRatingStore(repository, new AppBuild("v2.30.0")).upsert(USER, LOCATION, DAY,
-                TargetType.SUNRISE, 3, SeenTag.MIST, OutcomeRatingStore.Write.TAG, EVENT.plusSeconds(99),
-                RatedRun.NONE, T2);
+        new OutcomeRatingStore(repository, new AppBuild("v2.30.0")).upsert(new RatingWrite(USER, LOCATION, DAY,
+                TargetType.SUNRISE, 3, SeenTag.MIST, Write.TAG, EVENT.plusSeconds(99), RatedRun.NONE, T2));
 
         OutcomeRatingEntity row = row();
         assertThat(row.getSeen()).isEqualTo(SeenTag.MIST);
@@ -208,11 +216,10 @@ class OutcomeRatingStoreTest {
     @Test
     @DisplayName("TAG write: null clears the tag, and still leaves the star alone")
     void tagWrite_nullClears() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.COLOUR, OutcomeRatingStore.Write.BOTH,
-                EVENT, RUN, T1);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.COLOUR, Write.BOTH, EVENT,
+                RUN, T1));
 
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 1, null, OutcomeRatingStore.Write.TAG, EVENT,
-                RUN, T2);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 1, null, Write.TAG, EVENT, RUN, T2));
 
         assertThat(row().getSeen()).isNull();
         assertThat(row().getRating()).isEqualTo(4);
@@ -222,11 +229,11 @@ class OutcomeRatingStoreTest {
     @DisplayName("RATING write: sets the star and leaves a compatible tag alone - whatever tag the request "
             + "object carried")
     void ratingWrite_keepsACompatibleTag() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.MIST, OutcomeRatingStore.Write.BOTH,
-                EVENT, RUN, T1);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.MIST, Write.BOTH, EVENT,
+                RUN, T1));
 
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 2, SeenTag.FLAT,
-                OutcomeRatingStore.Write.RATING, EVENT, RUN, T2);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 2, SeenTag.FLAT, Write.RATING, EVENT,
+                RUN, T2));
 
         assertThat(row().getRating()).isEqualTo(2);
         assertThat(row().getSeen()).as("a RATING write never writes the tag it is handed")
@@ -236,11 +243,11 @@ class OutcomeRatingStoreTest {
     @Test
     @DisplayName("RATING write: a sighting tag does not survive 'didn't see it'")
     void ratingWrite_dropsASightingBesideNoStar() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.COLOUR, OutcomeRatingStore.Write.BOTH,
-                EVENT, RUN, T1);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.COLOUR, Write.BOTH, EVENT,
+                RUN, T1));
 
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, null, null, OutcomeRatingStore.Write.RATING,
-                EVENT, RUN, T2);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, null, null, Write.RATING, EVENT, RUN,
+                T2));
 
         assertThat(row().getRating()).isNull();
         assertThat(row().getSeen()).isNull();
@@ -249,11 +256,10 @@ class OutcomeRatingStoreTest {
     @Test
     @DisplayName("RATING write: NOT_SEEN does not survive a star")
     void ratingWrite_dropsNotSeenBesideAStar() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, null, SeenTag.NOT_SEEN,
-                OutcomeRatingStore.Write.BOTH, EVENT, RatedRun.NONE, T1);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, null, SeenTag.NOT_SEEN, Write.BOTH,
+                EVENT, RatedRun.NONE, T1));
 
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 4, null, OutcomeRatingStore.Write.RATING,
-                EVENT, RUN, T2);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 4, null, Write.RATING, EVENT, RUN, T2));
 
         assertThat(row().getRating()).isEqualTo(4);
         assertThat(row().getSeen()).isNull();
@@ -262,16 +268,15 @@ class OutcomeRatingStoreTest {
     @Test
     @DisplayName("RATING write: NOT_SEEN stays beside a new 'didn't see it', and an untagged row stays untagged")
     void ratingWrite_keepsNotSeenBesideNoStarAndNullStaysNull() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, null, SeenTag.NOT_SEEN,
-                OutcomeRatingStore.Write.BOTH, EVENT, RatedRun.NONE, T1);
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, null, null, OutcomeRatingStore.Write.RATING,
-                EVENT, RatedRun.NONE, T2);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, null, SeenTag.NOT_SEEN, Write.BOTH,
+                EVENT, RatedRun.NONE, T1));
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, null, null, Write.RATING, EVENT,
+                RatedRun.NONE, T2));
         assertThat(row().getSeen()).isEqualTo(SeenTag.NOT_SEEN);
 
         repository.deleteAll();
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 4, EVENT, RUN, T1);
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 5, null, OutcomeRatingStore.Write.RATING,
-                EVENT, RUN, T2);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 4, null, Write.BOTH, EVENT, RUN, T1));
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 5, null, Write.RATING, EVENT, RUN, T2));
         assertThat(row().getSeen()).isNull();
         assertThat(row().getRating()).isEqualTo(5);
     }
@@ -279,11 +284,11 @@ class OutcomeRatingStoreTest {
     @Test
     @DisplayName("BOTH write: 'didn't see it' and its tag land in one statement")
     void bothWrite_notSeenAndItsTag() {
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.MIST, OutcomeRatingStore.Write.BOTH,
-                EVENT, RUN, T1);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 4, SeenTag.MIST, Write.BOTH, EVENT,
+                RUN, T1));
 
-        store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, null, SeenTag.NOT_SEEN,
-                OutcomeRatingStore.Write.BOTH, EVENT, RatedRun.NONE, T2);
+        store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, null, SeenTag.NOT_SEEN, Write.BOTH,
+                EVENT, RatedRun.NONE, T2));
 
         assertThat(row().getRating()).isNull();
         assertThat(row().getSeen()).isEqualTo(SeenTag.NOT_SEEN);
@@ -298,8 +303,8 @@ class OutcomeRatingStoreTest {
         when(mocked.updateSeen(anyLong(), anyLong(), any(), any(), any(), any()))
                 .thenThrow(new DataIntegrityViolationException("ck_outcome_rating_seen_pairs_rating"));
 
-        assertThatThrownBy(() -> new OutcomeRatingStore(mocked, new AppBuild(BUILD)).upsert(USER, LOCATION,
-                DAY, TargetType.SUNRISE, 3, SeenTag.MIST, OutcomeRatingStore.Write.TAG, EVENT, RUN, T1))
+        assertThatThrownBy(() -> new OutcomeRatingStore(mocked, new AppBuild(BUILD)).upsert(new RatingWrite(USER,
+                LOCATION, DAY, TargetType.SUNRISE, 3, SeenTag.MIST, Write.TAG, EVENT, RUN, T1)))
                 .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, e -> {
                     assertThat(e.getStatusCode().value()).isEqualTo(409);
                     assertThat(e.getReason()).isEqualTo("The rating changed \u2014 reload and try again");
@@ -317,8 +322,8 @@ class OutcomeRatingStoreTest {
         when(mocked.updateRating(anyLong(), anyLong(), any(), any(), any(), anyBoolean(), any(), any(), any(),
                 any(), any(), any(), any())).thenThrow(failure);
 
-        assertThatThrownBy(() -> new OutcomeRatingStore(mocked, new AppBuild(BUILD)).upsert(USER, LOCATION,
-                DAY, TargetType.SUNRISE, 3, null, OutcomeRatingStore.Write.RATING, EVENT, RUN, T1))
+        assertThatThrownBy(() -> new OutcomeRatingStore(mocked, new AppBuild(BUILD)).upsert(new RatingWrite(USER,
+                LOCATION, DAY, TargetType.SUNRISE, 3, null, Write.RATING, EVENT, RUN, T1)))
                 .isSameAs(failure);
     }
 
@@ -334,7 +339,8 @@ class OutcomeRatingStoreTest {
             Instant at = T1.plusSeconds(i);
             futures.add(pool.submit(() -> {
                 start.await();
-                store().upsert(USER, LOCATION, DAY, TargetType.SUNRISE, rating, EVENT, RUN, at);
+                store().upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, rating, null, Write.BOTH,
+                        EVENT, RUN, at));
                 return null;
             }));
         }
@@ -359,7 +365,7 @@ class OutcomeRatingStoreTest {
                 any(), any(), any(), any())).thenThrow(fk);
 
         assertThatThrownBy(() -> new OutcomeRatingStore(mocked, new AppBuild(BUILD))
-                .upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 3, EVENT, RUN, T1))
+                .upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 3, null, Write.BOTH, EVENT, RUN, T1)))
                 .isSameAs(fk);
         verify(mocked, never()).updateRow(anyLong(), anyLong(), any(), any(), any(), any(), any(), any(),
                 any(), any(), any(), any(), any());
@@ -377,7 +383,7 @@ class OutcomeRatingStoreTest {
                 any(), any(), any(), any())).thenReturn(1);
 
         new OutcomeRatingStore(mocked, new AppBuild(BUILD))
-                .upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 3, EVENT, RUN, T1);
+                .upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 3, null, Write.BOTH, EVENT, RUN, T1));
 
         verify(mocked, times(1)).updateRow(USER, LOCATION, DAY, TargetType.SUNRISE, 3, EVENT, 7L, RUN_AT,
                 99L, 4, BUILD, T1, null);
@@ -393,7 +399,7 @@ class OutcomeRatingStoreTest {
                 any(), any(), any(), any())).thenReturn(0);
 
         assertThatThrownBy(() -> new OutcomeRatingStore(mocked, new AppBuild(BUILD))
-                .upsert(USER, LOCATION, DAY, TargetType.SUNRISE, 3, EVENT, RUN, T1))
+                .upsert(new RatingWrite(USER, LOCATION, DAY, TargetType.SUNRISE, 3, null, Write.BOTH, EVENT, RUN, T1)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("rating of location 22");
     }

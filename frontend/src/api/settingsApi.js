@@ -12,12 +12,19 @@ export async function getSettings() {
 }
 
 /**
+ * How long a typed lookup may take. The server allows itself 10 s to connect to the postcode service and 30 s to
+ * read its answer, so anything shorter would call a good, slow answer a failure.
+ */
+const LOOKUP_TIMEOUT_MS = 45000;
+
+/**
  * Looks up a UK postcode, returning coordinates and place name.
  * @param {string} postcode
  * @returns {Promise<Object>} PostcodeLookupResult
  */
 export async function lookupPostcode(postcode) {
-  const response = await apiClient.post(`${BASE_URL}/home/lookup`, { postcode });
+  // Bounded: axios has no default timeout, and a lookup that never settled would stay "Looking up…".
+  const response = await apiClient.post(`${BASE_URL}/home/lookup`, { postcode }, { timeout: LOOKUP_TIMEOUT_MS });
   return response.data;
 }
 

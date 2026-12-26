@@ -86,7 +86,10 @@ describe('useRegisterForm', () => {
 
     await submitHook(result);
 
-    expect(register).toHaveBeenCalledWith('alice', 'a@b.co', 'tok', true, true, 'inv');
+    expect(register).toHaveBeenCalledWith({
+      username: 'alice', email: 'a@b.co', turnstileToken: 'tok', marketingEmailOptIn: true, termsAccepted: true,
+      inviteToken: 'inv',
+    });
     expect(props.setError.mock.calls).toEqual([['']]);
     expect(props.setStep).toHaveBeenCalledWith('CHECK_EMAIL');
     expect(props.setLoading.mock.calls).toEqual([[true], [false]]);

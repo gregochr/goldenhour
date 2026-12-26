@@ -318,7 +318,9 @@ describe('the scoped keys', () => {
   });
 
   it('leaves focus on a stepper when an arrow is pressed there, in either direction', () => {
-    render(controlElement({ activeIndex: 1, betterNext: BETTER }));
+    // Mid-list: a step onto an end row disables the stepper, and focus moves to the pill instead.
+    const events = [...EVENTS, { ...SECOND, id: 'fourth' }, { ...THIRD, id: 'fifth' }];
+    render(controlElement({ events, activeIndex: 2, betterNext: BETTER }));
     const prev = screen.getByTestId('wf-win-prev');
     act(() => prev.focus());
     fireEvent.keyDown(prev, { key: 'ArrowLeft' });

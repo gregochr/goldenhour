@@ -44,19 +44,19 @@ describe('AskContext — a late response is dropped only once it has landed', ()
   });
 
   /** Starts a question and leaves it out; returns once it is pending. */
-  const start = (q) => act(async () => { ctx.askTyped(q, { view: 'plan' }); });
+  const start = (q) => act(async () => { ctx.current.askTyped(q, { view: 'plan' }); });
   const settle = (i, body) => act(async () => { pending[i].resolve(body); });
   const fail = (i, error) => act(async () => { pending[i].reject(error); });
 
   it('drops an answer that lands after clear()', async () => {
     await renderAsk();
     await start('Where is good?');
-    act(() => ctx.clear());
-    expect(ctx.phase).toBe('empty');
+    act(() => ctx.current.clear());
+    expect(ctx.current.phase).toBe('empty');
 
     await settle(0, ownResponse());
 
-    expect(ctx.phase).toBe('empty');
+    expect(ctx.current.phase).toBe('empty');
     expect(screen.queryByTestId('ask-summary')).toBeNull();
   });
 
@@ -71,7 +71,7 @@ describe('AskContext — a late response is dropped only once it has landed', ()
     await settle(0, ownResponse({ summary: 'The first answer, late.' }));
 
     expect(screen.getByTestId('ask-summary')).toHaveTextContent('The second answer.');
-    expect(ctx.question).toBe('second?');
+    expect(ctx.current.question).toBe('second?');
   });
 
   it('drops the older answer when it lands BEFORE the newer one, too', async () => {
@@ -81,7 +81,7 @@ describe('AskContext — a late response is dropped only once it has landed', ()
 
     await settle(0, ownResponse({ summary: 'The first answer.' }));
 
-    expect(ctx.phase).toBe('busy');
+    expect(ctx.current.phase).toBe('busy');
     expect(screen.queryByTestId('ask-summary')).toBeNull();
     await settle(1, ownResponse({ summary: 'The second answer.' }));
     expect(screen.getByTestId('ask-summary')).toHaveTextContent('The second answer.');
@@ -95,19 +95,19 @@ describe('AskContext — a late response is dropped only once it has landed', ()
 
     await fail(0, refusal(502, 'ENGINE_FAILED', 'Couldn’t answer just now. No question used.'));
 
-    expect(ctx.phase).toBe('answer');
+    expect(ctx.current.phase).toBe('answer');
     expect(screen.getByTestId('ask-summary')).toHaveTextContent('The second answer.');
   });
 
   it('drops a late refusal too: it neither blocks typed questions nor writes a sentence', async () => {
     await renderAsk();
     await start('first?');
-    act(() => ctx.clear());
+    act(() => ctx.current.clear());
 
     await fail(0, refusal(429, 'ALLOWANCE_EXHAUSTED', 'You’ve used today’s questions.'));
 
-    expect(ctx.typedDisabled).toBe(false);
-    expect(ctx.inputError).toBeNull();
+    expect(ctx.current.typedDisabled).toBe(false);
+    expect(ctx.current.inputError).toBeNull();
   });
 
   it('drops a typed answer when a Ready answer was opened after it was asked', async () => {
@@ -126,7 +126,7 @@ describe('AskContext — a late response is dropped only once it has landed', ()
     await screen.findByTestId('ask-allowance');
     const baseline = getAskSettings.mock.calls.length;
     await start('first?');
-    act(() => ctx.clear());
+    act(() => ctx.current.clear());
 
     // The re-read is left pending, so the only thing that could move the count before it lands is the
     // dropped response's own figure.
@@ -134,19 +134,19 @@ describe('AskContext — a late response is dropped only once it has landed', ()
     await settle(0, ownResponse({ allowanceLeft: 0, allowanceLimit: 3 }));
 
     await waitFor(() => expect(getAskSettings).toHaveBeenCalledTimes(baseline + 1));
-    expect(ctx.allowance.left).toBe(3);
-    expect(ctx.typedDisabled).toBe(false);
+    expect(ctx.current.allowance.left).toBe(3);
+    expect(ctx.current.typedDisabled).toBe(false);
   });
 
   it('a Ready answer still opening is cancelled by clear(): it never lands', async () => {
     await renderAsk();
     await tapReady('BEST_NEXT');
-    expect(ctx.phase).toBe('busy');
+    expect(ctx.current.phase).toBe('busy');
 
-    act(() => ctx.clear());
+    act(() => ctx.current.clear());
     await act(async () => { await vi.advanceTimersByTimeAsync(READY_OPEN_MS * 3); });
 
-    expect(ctx.phase).toBe('empty');
+    expect(ctx.current.phase).toBe('empty');
     expect(screen.queryByTestId('ask-summary')).toBeNull();
   });
 
@@ -158,11 +158,11 @@ describe('AskContext — a late response is dropped only once it has landed', ()
 
     // The first answer's own 400 ms ends here. If its timer were still armed it would land now.
     await act(async () => { await vi.advanceTimersByTimeAsync(250); });
-    expect(ctx.phase).toBe('busy');
+    expect(ctx.current.phase).toBe('busy');
     expect(screen.queryByTestId('ask-summary')).toBeNull();
 
     await act(async () => { await vi.advanceTimersByTimeAsync(150); });
-    expect(ctx.question).toBe('Sunrise or sunset tomorrow?');
+    expect(ctx.current.question).toBe('Sunrise or sunset tomorrow?');
     expect(screen.getByTestId('ask-summary')).toHaveTextContent('Tomorrow’s sunrise at Whitby');
   });
 
@@ -173,8 +173,8 @@ describe('AskContext — a late response is dropped only once it has landed', ()
     await start('Where is good?');
     await act(async () => { await vi.advanceTimersByTimeAsync(READY_OPEN_MS * 2); });
 
-    expect(ctx.phase).toBe('busy');
-    expect(ctx.kind).toBe('own');
+    expect(ctx.current.phase).toBe('busy');
+    expect(ctx.current.kind).toBe('own');
     expect(screen.queryByTestId('ask-summary')).toBeNull();
     await settle(0, ownResponse({ summary: 'The typed answer.' }));
     expect(screen.getByTestId('ask-summary')).toHaveTextContent('The typed answer.');
@@ -188,8 +188,8 @@ describe('AskContext — a late response is dropped only once it has landed', ()
       briefing: null, reachById: new Map(), isPro: true, todayStr: '2026-10-05', tomorrowStr: '2026-10-06',
     });
     const view = render(<AskProvider><Capture /></AskProvider>);
-    await waitFor(() => expect(ctx).toBeDefined());
-    act(() => ctx.openReady(readyResponse().questions[0]));
+    await waitFor(() => expect(ctx.current).toBeDefined());
+    act(() => ctx.current.openReady(readyResponse().questions[0]));
     expect(vi.getTimerCount()).toBe(1);
 
     view.unmount();

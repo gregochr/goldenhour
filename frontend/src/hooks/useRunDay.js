@@ -29,7 +29,7 @@ const keyOf = (date) => date ?? 'today';
  *   refresh: () => void}}
  */
 export default function useRunDay(date, {
-  enabled = true, isPaused = undefined, onClamp = undefined, runningCount = undefined,
+  enabled = true, isPaused, onClamp, runningCount,
 } = {}) {
   const key = keyOf(date);
   const [state, setState] = useState({ key: null, data: null, error: null, updatedAt: null });

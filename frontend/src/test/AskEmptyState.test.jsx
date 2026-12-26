@@ -159,7 +159,7 @@ describe('AskConversation — the empty state', () => {
       await renderAsk();
 
       expect(await screen.findByTestId('ask-typed-off')).toHaveTextContent(/unavailable right now/);
-      await waitFor(() => expect(ctx.typedDisabled).toBe(true));
+      await waitFor(() => expect(ctx.current.typedDisabled).toBe(true));
       expect(screen.getByTestId('ask-ready-BEST_NEXT')).toBeEnabled();
     });
   });
@@ -187,7 +187,7 @@ describe('AskConversation — the empty state', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Remove Mon sunset from the question' }));
 
       expect(screen.queryByTestId('ask-chip-window')).toBeNull();
-      expect(ctx.removedWindow).toBe('2026-10-05_sunset');
+      expect(ctx.current.removedWindow).toBe('2026-10-05_sunset');
       await askTyped('What about Sunday?', { windowId: '2026-10-05_sunset', regionIds: [3], view: 'map' });
       expect(ask).toHaveBeenCalledWith({ question: 'What about Sunday?', regionIds: [3], view: 'map' });
     });
@@ -199,12 +199,12 @@ describe('AskConversation — the empty state', () => {
         mapContext: mapCtx({ windowLabel: 'Mon sunset', windowId: '2026-10-05_sunset' }),
       });
       fireEvent.click(screen.getByTestId('ask-chip-window-remove'));
-      expect(ctx.removedWindow).toBe('2026-10-05_sunset');
+      expect(ctx.current.removedWindow).toBe('2026-10-05_sunset');
 
-      act(() => ctx.restoreContextWindow());
+      act(() => ctx.current.restoreContextWindow());
 
       expect(screen.getByTestId('ask-chip-window')).toBeInTheDocument();
-      expect(ctx.removedWindow).toBeNull();
+      expect(ctx.current.removedWindow).toBeNull();
     });
 
     it('brings the chip back by itself when a DIFFERENT window arrives — a removal is of that window only', async () => {

@@ -5,6 +5,539 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.14] - 2026-12-25
+
+### Refactor — weather words and Operations helpers split into smaller functions
+
+The forecast badges and footer, the comfort sentences, the warning order and guards, the job panel's rows, the Runs
+address reader and the scheduler tooltips are now built from small named functions. Nothing reads differently.
+
+### Changed — the tide almanac, tide facts and storm surge code is split into smaller methods
+
+No behaviour change. `TideAlmanacSource`, `TideFactDeriver`, `StormSurgeFactsBuilder` and `SurgeCurveService`
+now do their work in named private methods, clearing their seven code-metrics findings (budget sum 112 to 105).
+New tests pin the almanac event's JSON, the tide height tests, the surge fact line and which coastal sites are
+reported as missing surge parameters.
+
+### Changed — sub-region settings logic moved into hooks
+
+First of two parts splitting the Settings "Your sub-regions" section: the read, draft and picker state is now
+`useSubRegionState`, saving is `useSubRegionSave`, and what the section shows is worked out by the pure
+`utils/subRegionFacts.js`. No change to what the screen does.
+
+### Fixed — the weekly frontend mutation run can start again
+
+Every first letter of a `src/utils` file name now has a shard, so a new file (the first was
+`withDefaults.js`) no longer stops the run, and a test runs the workflow's shard check on every pull
+request. Stryker no longer rewrites `index.html` during a run, which had failed the first test pass of
+three shards on the boot script's security hash.
+New tests pin module tables and behaviour the run found unguarded in shards 2, 6, 8 and 9, and two
+guards in `warnings.js` that could never fire are gone. All four shards are expected back over their floors.
+
+### Changed — Start a run and its aurora dialogs are split into smaller parts
+
+`StartRunPanel` keeps the chosen option and the two dialogs. Its locations and regions, the sending of each run, the
+options, the simulation row, the status line and the footer are now their own hooks and components, and the two aurora
+dialogs are cut into smaller parts. Nothing you see or send has changed.
+
+### Changed — the sign-in provider is split into named hooks
+
+`AuthContext.jsx` now holds its state, its actions and its window listeners in three hooks. No behaviour change.
+
+### Changed — reader screens, hooks and helpers: 51 SonarCloud findings
+
+Batches F2 and F3 of the SonarCloud backlog plan. Promises that are meant to run alone now say so with
+`void`; the sorts name their order with a shared `compareText` (the same order as before, not a locale
+sort); `parseFloat`, `parseInt`, `isNaN` and `NaN` are read off `Number`; and two slow text patterns
+(region names, the map's day labels) were rewritten to run in linear time, pinned by lists of what they
+do and do not accept. No behaviour changes.
+
+### Changed — Operations screens cleared of SonarCloud findings
+
+No behaviour changes. Promises that are meant to run alone now say so with `void`, the global number functions are
+written as `Number.*`, and the two user panels share one email pattern that accepts exactly what the old one did
+without its slow backtracking (`utils/emailPattern.js`).
+
+### Changed — SonarCloud housekeeping: mock-ups, the pipeline page, an unused Dockerfile, research scripts
+
+SonarCloud no longer analyses the design mock-ups under `docs/design/` and `docs/engineering/design/`. That hides
+every finding in them, and anything put there later.
+
+The headings in `docs/pipeline-reference.html` are now buttons, so its sections open from the keyboard. It looks
+the same.
+
+The root `Dockerfile` is deleted: nothing built or ran it (the release builds `backend/Dockerfile` and
+`frontend/Dockerfile`). The landing image now fingerprints its assets with SHA-256, so every asset URL changes
+once at the next landing release. A CSS declaration that had no effect is gone from the home page.
+
+Small fixes in the research scripts, with the same results from the same inputs. The map-frame measurement
+(`scripts/measurements/p4a-map-frames/measure.mjs`) now needs `ADMIN_PASSWORD` set.
+
+### Changed — test-only clean-up of SonarCloud findings
+
+A test assertion that checked nothing now states what is true, two tests with no assertion have one,
+the test scanners' slow patterns are rewritten to find the same things, and the Ask test harness no
+longer exports a mutable variable. No product code changed.
+
+### Changed — CI and research scripts use `[[`, and a bad Maven retry setting is refused
+
+SonarCloud's `[` findings are cleared in the CI, smoke-test and far-cloud research scripts. The one count read back
+from a log (`run_option_a.sh`) is read as decimal, so a leading zero cannot turn it into octal.
+
+One behaviour change, in `mvn-retry.sh`: `MVN_RETRY_ATTEMPTS` must now be digits and at least 1, and
+`MVN_RETRY_DELAY` digits (0 allowed). Anything else is refused with exit 2 before the command runs. Before, a
+non-numeric attempts limit was never reached, so a transient failure was retried for ever. A value with a space or a
+`+` sign, which was accepted before, is now refused too. Unset or empty still means 3 and 60.
+
+### Changed — eight small components brought under the complexity limit
+
+Batch N1 of the frontend debt plan. `WindowComingUpWarning`, `WindowWarningsBody`, `PasswordInput` and `CloseButton`
+lose no-op `= undefined` defaults; `AskField`, `ScoreBar`, `NlcSightingBanner` and `ComingUpOutsideDoor` each move a
+few choices into a small helper or a constant word set. Nothing is drawn, announced or behaves differently, and new
+tests pin the choices that moved. Eight lint suppression rows are gone.
+
+### Changed — the Sky Eval view is split into smaller parts
+
+The overview load and poll, and the Run a check submit, are now their own hooks, and the header, sub-line and tab bar
+their own components. No change to what the page does. Two entries leave the ESLint suppressions baseline.
+
+### Changed — Sky Eval's tables and run panel split into smaller parts
+
+The fixtures grid, the lane cards, the Run a check panel and the version comparison (Operations, Sky Eval;
+admins only) are now built from smaller pieces. Nothing looks or behaves differently, and a check is
+started with the same request as before. Five old size-limit exceptions are gone.
+
+### Fixed — A late password change or session refresh no longer signs you back in
+
+If you pressed "Sign out" while a password change, or the "Refresh session" button, was still waiting for the
+server, the late answer signed you back in. That answer is now ignored, and the session it carried is cancelled.
+This does not yet cover the automatic refresh that runs in the background.
+
+### Changed — The Scheduler's lists, marks and job panel are split into smaller parts
+
+A refactor with no change to what is shown or how it behaves (`docs/engineering/frontend-debt-plan.md`, batch O6).
+The search and chips of All jobs, the Day tab's controls, its row model and its focus return, the picture's arrows,
+mark styles and problem ticks, and the job panel's plain-English blocks and Claude cost figure each have their own
+function or hook. Nine size and complexity suppressions are gone.
+
+### Changed — the Runs timing view's code is split into smaller parts
+
+No behaviour change. In Operations → Runs → Timing, the duration histogram, the "is it getting slower?" scatter, the
+sunset planner, the ready-by card and the view around them are now built from smaller pieces, clearing their six
+code-size findings. New tests pin the empty, one-run and no-suggestion states, and the order the charts are drawn in.
+
+### Changed — the Runs cycle, job-run and progress panels are in smaller pieces
+
+Batch O4 of `docs/engineering/frontend-debt-plan.md`, with no behaviour change. `RunProgressPanel` follows its
+stream through `useRunProgress` and takes its figures from `utils/runProgressFigures.js`; `subscribeToRunProgress`
+now takes the run id and one object of handlers; `CyclePanel` and `JobRunPanel` share the loading and error line
+(`PanelStateText`). Eight entries leave `eslint-suppressions.json`.
+
+### Refactor — the Runs day view's code is in smaller parts
+
+The calendar, run list, 24-hour strip, summary, external-calls table and day view under Operations, Runs are split
+into smaller components and helpers. Nothing you see or press changes. Tests for the calendar and strip keys were
+added first.
+
+### Changed — the Runs cost chart and table are split into smaller pieces
+
+No behaviour change. `DailySpendChart` is now a header, a legend and a drawing made of named parts (grid, stacked
+bars, day targets, tooltip), and the cost table's testing suite row is its own component.
+
+### Fixed — undoing a rollback no longer destroys data without asking
+
+The undo now runs the same code as the rollback: it says what will be lost, needs the version typed, checks its
+dump first, takes a fresh safety dump and restores in one transaction, putting back any image pin that was there
+before. It is refused once production is no longer pinned by that rollback, and a record of an unfinished run is ignored once the
+application has been started since. The application is now stopped before
+the safety dump, so nothing written is left out of it, and is started again if a run ends before the restore. A
+dump without pg_dump's completion line is refused by the rollback, the undo and the pre-release backup, even
+inside a valid gzip. A dump or restore gives up after 60 s on a held lock, two runs cannot overlap, and a dropped
+SSH session no longer stops a run half way. A release that deployed successfully and was then rolled back by hand
+takes a fresh backup when it is deployed again.
+
+### Fixed — the manual rollback and the image ledger no longer fail silently
+
+`rollback.sh` now pins the previous images as soon as the database is restored, and starts them only if the
+restored schema version can be read and matches the manifest. Once the application containers are stopped, any
+early exit says what state the database and the site are in and what to run next. Listing the rollback points
+no longer stops at a manifest with a missing field. `record-deployed-images.sh` now records one container when
+the other cannot be read, keeping the other's earlier entry, and shows its warnings.
+
+### Fixed — the manual rollback puts the previous configuration back, and the server's copy of it stays current
+
+`rollback.sh` now restores the outgoing `nginx.conf` and `docker-compose.yml` saved before the release, and its undo
+restores the pair that was there before the rollback. A saved compose file that does not name the data directory the
+database is running on is never restored. The deploy installs each release's `rollback.sh` in `~/goldenhour/scripts`.
+An undo is refused while another version's rollback is unfinished; an undo whose start half failed now prints the
+`up` command; printed commands carry non-default settings; and a deleted saved pin or an empty pin file is explained.
+
+### Fixed — the manual rollback can undo any release, and a cut restore changes nothing
+
+`rollback.sh` now replaces the whole `public` schema and commits only if the whole dump was read, so a release
+that added tables with foreign keys can be rolled back, its tables do not survive, and a killed or disconnected
+restore leaves the database as it was. It writes its reports beside the dumps, generates an undo script, never
+advises `docker compose start` once a run has reached the restore, and accepts a wrong manifest schema only with
+`ACCEPT_SCHEMA`. A re-run of a successfully deployed release now keeps that release's rollback point, and a
+corrupt dump is raised as a warning on the deploy run.
+
+### Fixed — a corrupt pre-release dump no longer counts as a rollback point
+
+Retention counted a point as usable if its dump existed, so a corrupt dump took one of the kept places and pushed
+a good one out. Each older dump is now tested with `gzip -t`. One that fails is warned about and is neither
+counted nor deleted.
+
+### Changed — the shared sheet, tooltip and Pro door are smaller
+
+`BottomSheet`, `InfoTip` and the Pro upsell door (`ProUpsellDoor`) were cut into smaller functions in the
+same files: the sheet's Escape, sizing and scroller; the tooltip's open state and position; the door's two
+effects, its unmount hand-off and its popover. Nothing is drawn, announced or behaves differently. New tests
+pin what the cuts could have lost (the sheet stays one node, the listeners come off again, focus on unmount).
+
+### Changed — the home postcode form is now in smaller pieces
+
+The form that asks for your home postcode, at sign-up and on first sign-in, has been split into smaller parts so
+that it is easier to change. It looks and behaves as it did.
+
+### Fixed — the home postcode box no longer gets ahead of you
+
+On the sign-up and sign-in postcode screens: "Change" now waits while your postcode is being saved. Typing, or
+looking up a postcode, stops an earlier "Use my location" request, so it can no longer overwrite what you typed,
+leave "Locating…" on screen or replace a newer message with an old one. And if you edit the postcode while a lookup
+is running, the answer about the old text is ignored.
+Skipping or leaving the screen also stops that request, so your location isn't sent after you've gone. You can look
+up a corrected postcode straight away, without waiting for the first answer, and a lookup that gets no answer now
+gives up after 45 seconds. If a search fails after you have moved on to something else, it no longer
+pulls you back to the box.
+
+### Changed — Your places, the spot list and a warning's regions are split into smaller parts
+
+A tidy-up with nothing to see: the Your places line, the drill-down's spot list and its cards, and a
+warning's "Where, in PhotoCast" section are each built from smaller pieces, and the one-time hint and
+the row ordering live in their own files. The lint exceptions for those four files are gone.
+
+### Fixed — the place card keeps its place and its focus
+
+The docked panel no longer jumps back to the top of its write-up when Ask (or the guide) closes under it. On both place
+cards, keyboard focus no longer drops to the page when the control holding it goes, for example after moving to another
+place.
+
+### Changed — the release workflow runs only pinned third-party code
+
+The Docker and SSH actions in the release workflow, and the metadata action in the Dependabot workflow, are now
+named by full commit SHA (the same commits the last release ran), and the program the SSH action downloads at run
+time is pinned to the version it was already fetching. Dependabot now proposes action updates, and none of them
+merges by itself: auto-merge is limited to PRs that change only the Maven and npm manifests. CI also installs Chromium with
+the locked Playwright, installs `diff-cover` from wheels only, and ShellChecks the remaining script folders.
+
+### Refactor — the sign-in and password pages share their parts
+
+The sign-in, forced password change, forgot-password and reset pages are each split into a hook and a short
+view. The human check, the labelled password field and the password rules are now written once and used by
+registration and the waitlist too. Nothing on screen or on the wire changes; four size-limit suppressions go.
+
+### Changed — the Model Config screen is split into smaller pieces
+
+No change to what the screen shows or saves. The tabs, cards, notes and cost table are now components in
+`components/modelSelection/`, the copy and money formatting are in `modelConfig.js` there, and loading and saving are in
+`hooks/useModelConfig.js`.
+
+### Changed — two code-metrics limits are loosened, and what is already over a limit can only grow a little
+
+Two backend limits counted things nobody can remove, so they are looser now. File length counts code lines only, not
+comments or blank lines (the hard Checkstyle gate makes Javadoc compulsory, and the old rule then counted it): the
+limit stays 500. Fan-out no longer counts annotations or `java.*` types (a few nested JDK names still count): the limit
+stays 25. A third change is in the same direction: a `switch` counts as one decision, so a switch used as a table no
+longer breaks the branch limit of 12. The findings fall from 208 to 146 with no source change.
+
+34 of the 146 are kept for good in `backend/checkstyle-metrics-exemptions.json`, each with a reason and a ceiling; the
+budget holds the other 112. New: `checkstyle-metrics-sizes.json` records how big each of those is. A file or method
+length or fan-out may reach 10% above its record; path count, branch count and parameters may not grow. CI warns when
+a pull request adds an exemption or raises a ceiling or a record.
+
+### Refactor — MapView split, step M22
+
+The map's side of Find (picks, the area lens and the note) now lives in its own hook. No change in behaviour.
+
+### Refactor — the plan door's landing and night follow live in their own hooks
+
+`usePlanDoor` and `useNightDoor` hold what a door does when it lands on the map. No behaviour change.
+
+### Internal — MapView split M20b: the map's selection
+
+The map's selected place moved out of `MapView.jsx` into `hooks/useMapSelection.js`: its state and what remembers
+how it was chosen, and what selects, closes, steps back to Ask and returns focus. No behaviour change.
+
+### Internal — MapView split M20a: Ask on the map
+
+Ask PhotoCast's part of `MapView.jsx` moved into `hooks/useMapAsk.js` (the newest choice, the published context,
+following a chosen pick, the pick's press) and `utils/mapAsk.js` (place name, camera choice and covers, "Pick n of
+N"). No behaviour change.
+
+### Tests — the map's plan door is pinned before it moves
+
+What lifting a door's lens keeps of the reader's own filters, what its note goes on saying, the window a place door with
+none of its own leaves the map on, and a door arriving on top of other things. No source change.
+
+### Changed — the map's window helpers walk the briefing once
+
+`windowsOf` now lives in `utils/windowKeys.js` (still exported from `locationSheet.js`) and serves the region gloss,
+region best-rating and tide-window indexes, which each had their own copy of the walk. A few long conditions in the
+stand-down, thin-sample, map-address and tide-fit helpers have names now. Clears eight old lint rows. No behaviour
+change.
+
+### Fixed — the map's window arrows keep working from the keyboard
+
+Stepping onto the last window (or the oldest), or choosing or dismissing a window from the menu, could drop focus off
+the page, where the arrow keys did nothing. Focus now goes to the window pill, on the phone too, and a held Enter
+does not go on to press the pill.
+Also two code-quality tidies in the same file, with no change in behaviour.
+
+### Changed — the map's row, label and panel helpers are split into smaller functions
+
+Seven pure helpers (`mapTopics`, `mapDrilldown`, `mapLabels`, `mapVerdict`, `mapMotion`, `mapCallout`,
+`skyCondition`) no longer exceed the size and complexity limits, so eleven suppressions are gone (debt plan batch
+N3). Nothing is drawn differently and every export keeps its name and shape.
+
+### Fixed — the map says when an older day fails to load
+
+Pressing ‹ or "Load" for an earlier day and getting no answer showed nothing. The map now says "Couldn't load Tue 22.
+Try again." to a screen reader, beside the window pill (desktop and tablet) or on the map under the other lines (phone),
+and in the window menu or the phone's sheet. It goes on a retry, another window, or closing the map.
+
+### Fixed — a night door no longer shows a passed window or "No forecast" while its night loads
+
+The aurora banner and a night's own address moved the map's date before that night's row had arrived. The
+map now stays on the window it has until the row is there, then moves to the night. If no row ever comes, it stays put.
+
+- The aurora banner names the night current when it is pressed, not the one current when the page last drew (a phone or
+  laptop just woken).
+- A map of wildlife hides only, leaving aurora mode, goes to the date's astro night where one is stored, not to an empty
+  sunset.
+- Keyboard focus no longer drops off the window arrows when the map leaves aurora mode.
+
+### Changed — the admin Locations add, edit and lookup hooks are split into smaller parts
+
+No change in behaviour. `useLocationAdd`, `useLocationEditor` and `DrivePointField` are now made of named hooks
+(the add form, the place lookup, the edit draft, the valley floor, the drive-point lookup) and one results list, and
+the add and edit saves read a refusal through one shared `locationSaveFailure`. New tests pin the race guards first.
+
+### Refactor — the lens bar is split into its parts
+
+`WindowFirstLensBar` now draws the override marks, the drive control, the rating floor and the verdict readout from four
+small components in the same file, and clears its two size and complexity suppressions. Nothing drawn, announced or
+pressable changes.
+
+### Fixed — a slow sign-in renewal could undo a sign-out or disturb the next reader
+
+If you signed out while the app was quietly renewing your sign-in, the late answer could sign you
+back in. If somebody else had signed in on the same browser by then, the app could send their
+requests as you, or sign them out. A late answer is now ignored, and any sign-in it brought is
+cancelled on the server.
+
+### Changed — the reader settings and slot ratings hooks are smaller
+
+Batch R8 of the frontend debt plan. The map's tide mode moved into its own hook inside
+`useReaderSettings.js`, the reducer's recalculation branch and the ratings' row mapping into
+module functions. No behaviour change. Three rows left `eslint-suppressions.json`.
+
+### Changed — favourites and guide providers split into smaller pieces
+
+Frontend debt plan, batch R12. `FavouritesProvider` now composes a session hook, a list hook and a writes hook,
+`GuideProvider` a doors hook and a follow hook, and `FavouriteToggle` takes its words and its pressed state from
+module helpers. `setStar` takes `{ undo, group, focusBack }` as one object. No behaviour change; five lint
+suppressions are gone.
+
+### Changed — the controls scanner and two Ask test files are smaller
+
+Test code only. The controls guard's scanner now reads each kind of syntax node in its own named function, and the
+places, cards and briefing context that `AskMapLinkage` and `AskPeekChain` each carried live once in
+`askMapFixtures.js`. Five findings leave the ESLint suppressions list.
+
+### Refactor — origin, reach and conflict helpers split (frontend debt N6)
+
+`planConflicts`, `planOrigin`, `pickGeography` and `heatSpots` are cut into smaller functions, which clears five
+size and complexity suppressions. No behaviour changes: every export keeps its name and shape, and new tests pin
+the guard order, result shapes and identity.
+
+### Internal — big-seas, day-tile and Coming up helpers cut into named steps
+
+Debt batch N4 (`docs/engineering/frontend-debt-plan.md`). `bigSeas`, `bigSeasChips`, `fourDayTiles` and
+`comingUpFeed` are split into smaller functions. Nothing a reader sees changes; eight lint suppressions are gone.
+
+### Changed — the API client and the sign-up call are smaller
+
+No behaviour change. `axiosClient`'s 401 handling now has the single-flight refresh, the text error body parsing and the
+password-change check as named functions, and `authApi.register` takes one object instead of six arguments. Two rows
+leave the ESLint suppressions list.
+
+### Changed — the masthead menu, health indicator and Find split into smaller pieces
+
+No visible change. `HealthIndicator`, `MastheadMenu` and `PlanSearch` now come under the size and complexity
+limits, which clears six lint suppression rows (batch R2 of the frontend debt plan).
+
+### Changed — heat strip and spot-list builders split into smaller functions
+
+Batch N5 of the frontend debt plan. The fold that builds each This week card and the builder behind every
+place list are now named groups, with no change to what they return: the same keys in the same order, the
+same absent keys and the same values. New tests pin the whole shape of a card and of a spot, and both files
+leave the size and complexity baseline. Nothing is drawn differently.
+
+### Fixed — a favourites test that could fail on a slow CI runner
+
+The test probes for the favourites context copied its value in a passive effect, so a test waiting for the DOM to
+say "ready" could read the copy before it was updated. They now copy in a layout effect. Test code only.
+
+### Fixed — account emails state their language
+
+The nine email templates now say `lang="en-GB"`, so a screen reader set to another language reads them
+as English. No wording changed.
+
+### Fixed — a badly written smoke or rollback deadline, or an unreadable clock, can no longer pass or roll back a release
+
+Writing a seconds setting with a leading zero used to break the deploy scripts. With `SMOKE_RETRY_SECONDS=08`
+the post-deploy smoke check sent nothing and reported success. With `SMOKE_DEADLINE_SECONDS=09` it reported the
+release as broken, which can roll a good release back. With `ROLLBACK_DEADLINE_SECONDS=08` the automatic rollback
+put back the old `nginx.conf` and `docker-compose.yml` and wrote the image pin, then stopped before
+`docker compose up` and asked for manual action. `08` now means 8. A value with too many digits to hold is
+refused. The rollback refuses a deadline it cannot use with its usual banner and error annotation.
+
+If `date +%s` does not answer with a number, the smoke check now ends as inconclusive (unless it has already reported
+the release broken) and the rollback refuses to start. A rollback already under way is finished, timed by the
+shell's own count, but it cannot be verified without a clock, so it ends asking for manual action. The smoke check also no longer passes when a probe started but never reported, or when no
+request was sent.
+
+`scripts/prod-health.sh` had the same fault: a clock it could not read made it report the release as broken, or
+poll for ever. It now ends at once as inconclusive, and its polling stops even if the clock stands still.
+Its own `HEALTH_TIMEOUT` is still not checked: a value such as `08` ends it as broken. The deploy does not pass one.
+
+`post-deploy-smoke.sh`, `auto-rollback.sh`, `test/auto-rollback.test.sh`, `test/deploy-yml.test.sh`,
+`test/extract-deploy-script.sh` and `test/post-deploy-smoke.test.sh` (all under `scripts/`) now test with `[[` where
+they used `[`. Other scripts and the deploy job itself still use `[`.
+
+### Docs — plans for clearing the technical debt
+
+Three plans, each with a verdict for every file or finding and the batches in order: SonarCloud
+(`docs/engineering/sonar-backlog-plan.md`), the backend's size limits (`backend-debt-plan.md`) and the
+frontend's (`frontend-debt-plan.md`). No code changes.
+
+### Fixed — Coming up stays on the page when a tide lookup fails
+
+If the database could not answer one of the tide questions, the whole Coming up list could go missing,
+meteor showers and eclipses included. Now only the tide card shows less, and if a full list is already
+up for the day it stays until the lookup works again or until midnight. A shortened list is tried again
+after five minutes.
+
+### Changed — the briefing provider's fetching and reach side are hooks of their own
+
+`WindowFirstBriefingProvider` now takes its briefing, ratings and travel days from `useBriefingFeeds`, its drive times
+from `useHomeReach` and its regions and origin from `useRegionOrigin`. The requests, their order and everything the
+context serves are unchanged; new tests pin the request order.
+
+### Changed — the release backup and rollback scripts use `[[`
+
+`pre-release-backup.sh`, `rollback.sh` and `record-deployed-images.sh` now test with `[[` rather than `[`.
+`PRE_RELEASE_KEEP` is now read explicitly as a decimal number, because inside `[[` a leading zero would mean
+octal and a plain conversion would have deleted every older rollback point for `08`. New shell tests pin the
+retention count, `record-deployed-images.sh` and a whole manual rollback against a stub Docker.
+
+### Changed — the Ask snapshot builder is split in three
+
+`AskSnapshotBuilder` was 503 lines of code. The night forecasts now live in `AskNightsBuilder` and the later (tide-only)
+windows in `LaterWindows`, both package-private helpers built inside the builder's constructor. Nothing about the
+snapshot changes: new golden JSON tests, written on the old code, pass unchanged. The size budget falls from 112 to 111.
+
+### Changed — Ask PhotoCast's Claude engine is split into smaller pieces
+
+`ClaudeAskEngine` keeps the conversation loop and its cost guards. The facts it states about a
+question's windows moved to `QuestionWindows`, and answering one tool call moved to `AskToolCalls`.
+Nothing behaves differently: the requests sent to Claude are the same, byte for byte.
+
+### Changed — Coming up: the code that builds a tide run's entry has its own class
+
+No behaviour change. The tide half of `ComingUpAssembler` (a spring or king run's score, figures, day
+ranges, fact rows, "biggest until" and threshold lines) moved into `TideEntryEnricher`, and what the
+assembler, the merger and the tide code all read from an event moved into `EventFacts`. Second of
+three splits of that class. New tests pin the warning lines and the edges of the tide wording.
+
+### Changed — Coming up: the code that joins a tide run and a supermoon has its own class
+
+No behaviour change. The part of the Coming up feed that merges a tide run and a supermoon into one
+card moved out of `ComingUpAssembler` into `CoincidenceMerger`, with the working entry (`StagedEntry`)
+beside it. First of three splits of that class. A new test records the whole feed as JSON, so the
+later two splits have something to be checked against.
+
+### Changed — the batch result processor is split into three classes
+
+`BatchResultProcessor` was one long file. The forecast batch loop is now `ForecastBatchPass`, and
+reading a result's id, choosing its lane and finding its location is now `BatchResultRouter`. The
+code was moved, not changed: the same results are written, the same failures are recorded and the
+log lines come from the same logger. A new test pins that two bluebell results for one region are
+both kept.
+
+### Internal — the batch-building methods are shorter (backend debt A9)
+
+`BatchSubmissionService`, `ForceEvalHeadlineSelector`, `ForceSubmitBatchService`,
+`SupersedingDispositionService` and `AuroraResultHandler` moved steps into named private methods.
+No behaviour change; eight code-metrics findings cleared (112 to 104).
+
+### Changed — the region and rule methods are smaller
+
+Batch A8 of the backend clean-up: seven long methods in `RegionService`, `NameNamespaceGuard`, `CoverageReasons`,
+`AsOfEventResolver`, `CycleLocationOutcomeResolver`, `BluebellConditionService` and `BriefingEvaluationService` are
+split into named private methods and small records. Nothing they do changes; tests were added first, on the old
+code. The size budget falls from 55 to 45.
+
+### Internal — the refresh jobs are split into smaller methods
+
+The snow state, wildlife comfort and grid cell jobs, the solar-time trigger, the meteor calendar reader and the
+region drive time service now do their work in shorter methods. Nothing they do has changed. New tests cover a
+failed fetch, a failed write and a short reply.
+
+### Refactored — big seas and marine refresh split into smaller methods (backend debt A6)
+
+`BigSeasBuilder`, `MarineClient` and `MarineWaveRefreshService` are split into named private methods, with one
+private record for one pass over the sunrise and sunset rows. Behaviour is unchanged; new characterisation
+tests pin it. The code-metrics budget falls from 60 to 55.
+
+### Changed — tidier saving of Ready answers
+
+The code that saves a Ready answer now takes one named record instead of a list of eight values, so two of them
+cannot easily be mixed up. What is saved is the same.
+
+### Refactored — Ask rules split into named steps
+
+Six Ask classes (`AskCompanionLine`, `AskReadyFreshness`, `CaffeineAskAnswerCache`, `KeywordAskIntentMatcher`,
+`ReadyIntentRules`, `PlaceMatching`) had long methods moved into named private methods, with no behaviour change.
+New tests pin the order of the stale reasons, that a personal answer is only ever kept under its asker's key,
+and place matching. The code-metrics budget falls from 112 findings to 102.
+
+### Changed — the Runs screen's backend code is split into smaller methods
+
+Five classes behind Operations → Runs and Run Config now do their work in smaller named steps: building the Runs
+list, loading each cycle's runs, the sky eval rows, the fires still to run today, and sorting logged Claude calls
+into Run Config tabs. Nothing you see changes. New tests cover the sky eval rows and the order of the Runs list's
+database queries.
+
+### Changed — the weather warning code is split into smaller methods
+
+Five weather warning classes (reading the Met Office feed, polling it, showing warnings on places and regions, and
+adding them to Coming up) now do each step in its own method. Nothing changes for anyone using the app. New tests
+were written against the old code first, including the case where the full list of warnings fails to load and a
+later update succeeds.
+
+### Refactored — Ask PhotoCast's box, conversation, dock and plan view split into smaller parts
+
+Four of the Ask screens' largest pieces (the question box, the conversation, the docked column and the
+"Plan this" view) are now made of smaller named parts. Nothing you see or do changes. New tests pin what
+the question box keeps: the letters you type while it is opening, your half-typed question, and focus
+when you remove a suggestion chip.
+
+### Refactor — Ask model and conversation reducer split into smaller functions
+
+The Ask reducer's longer cases and the pick-card builders are now small named functions. Nothing is drawn or
+answered differently, and an action that changes nothing still returns the same conversation.
+
 ## [v2.45.13] - 2026-12-25
 
 ### Docs — Upwind-alone ceiling measured after the Copt Hill Christmas sunrise: no change

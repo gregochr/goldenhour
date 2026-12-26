@@ -8,23 +8,13 @@ const CARD_HEADING_CLASS = 'mb-1.5 block text-kicker font-semibold';
 const CARD_BODY_CLASS = 'block whitespace-normal text-row leading-[1.52] text-ink-2';
 
 /**
- * Tap/click-to-reveal info popover. Replaces hover-only title attributes
- * so the help text is accessible on touch devices.
+ * Whether the popover is open, and where it stands: beside its trigger, re-measured on every scroll and resize
+ * while open, and closed by a press outside both.
  *
- * The popover uses `position: fixed` so it escapes any `overflow: hidden`
- * ancestor (e.g. collapsible filter panels).
- *
- * @param {object} props
- * @param {string} props.text - The help text to display.
- * @param {string} [props.className] - Optional extra classes on the wrapper.
- * @param {'above'|'below'} [props.position='above'] - Preferred placement.
- * @param {string} [props.heading] - Optional card heading; when set, renders the accent-card variant
- *   (sentence-case heading + body) instead of the plain popover.
- * @param {string} [props.accentColor] - Accent colour for the card heading, left border, and trigger.
+ * @param {'above'|'below'} position - preferred placement
+ * @returns {{open: boolean, toggle: Function, triggerRef: object, popoverRef: object, popoverStyle: object}}
  */
-export default function InfoTip({
-  text, className = '', position = 'above', heading = null, accentColor = null,
-}) {
+function useTipPopover(position) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState({ top: 0, left: 0 });
   const triggerRef = useRef(null);
@@ -40,7 +30,7 @@ export default function InfoTip({
     const rawLeft = rect.left;
     const clampedLeft = Math.min(
       Math.max(rawLeft, 8),
-      window.innerWidth - popoverWidth - 8,
+      globalThis.innerWidth - popoverWidth - 8,
     );
 
     const top = position === 'below'
@@ -66,26 +56,52 @@ export default function InfoTip({
 
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('touchstart', handleClickOutside);
-    window.addEventListener('scroll', handleScroll, true);
-    window.addEventListener('resize', computePosition);
+    globalThis.addEventListener('scroll', handleScroll, true);
+    globalThis.addEventListener('resize', computePosition);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('touchstart', handleClickOutside);
-      window.removeEventListener('scroll', handleScroll, true);
-      window.removeEventListener('resize', computePosition);
+      globalThis.removeEventListener('scroll', handleScroll, true);
+      globalThis.removeEventListener('resize', computePosition);
     };
   }, [open, computePosition]);
 
   // After paint, shift 'above' popover up by its own height
   const popoverStyle = coords.above
-    ? { position: 'fixed', top: 'auto', bottom: window.innerHeight - coords.triggerTop + 6, left: coords.left, zIndex: 9999 }
+    ? { position: 'fixed', top: 'auto', bottom: globalThis.innerHeight - coords.triggerTop + 6, left: coords.left, zIndex: 9999 }
     : { position: 'fixed', top: coords.triggerBottom + 6, left: coords.left, zIndex: 9999 };
+
+  const toggle = () => setOpen((prev) => !prev);
+  return { open, toggle, triggerRef, popoverRef, popoverStyle };
+}
+
+/**
+ * Tap/click-to-reveal info popover. Replaces hover-only title attributes
+ * so the help text is accessible on touch devices.
+ *
+ * The popover uses `position: fixed` so it escapes any `overflow: hidden`
+ * ancestor (e.g. collapsible filter panels).
+ *
+ * @param {object} props
+ * @param {string} props.text - The help text to display.
+ * @param {string} [props.className] - Optional extra classes on the wrapper.
+ * @param {'above'|'below'} [props.position='above'] - Preferred placement.
+ * @param {string} [props.heading] - Optional card heading; when set, renders the accent-card variant
+ *   (sentence-case heading + body) instead of the plain popover.
+ * @param {string} [props.accentColor] - Accent colour for the card heading, left border, and trigger.
+ */
+export default function InfoTip({
+  text, className = '', position = 'above', heading = null, accentColor = null,
+}) {
+  const {
+    open, toggle, triggerRef, popoverRef, popoverStyle,
+  } = useTipPopover(position);
 
   return (
     <span ref={triggerRef} className={`relative inline-flex items-center ${className}`}>
       <button
         type="button"
-        onClick={(e) => { e.stopPropagation(); setOpen((prev) => !prev); }}
+        onClick={(e) => { e.stopPropagation(); toggle(); }}
         style={accentColor ? { color: accentColor } : undefined}
         className={`relative inline-flex items-center justify-center w-4 h-4 rounded-full text-kicker leading-none font-bold border border-current transition-opacity cursor-pointer before:content-[''] before:absolute before:-inset-1 max-[639px]:before:-inset-y-[15px] ${accentColor ? 'opacity-80 hover:opacity-100' : 'opacity-50 hover:opacity-80'}`}
         aria-label="More info"

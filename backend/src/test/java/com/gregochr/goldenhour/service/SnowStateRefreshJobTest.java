@@ -609,6 +609,27 @@ class SnowStateRefreshJobTest {
         verify(jobRunService, org.mockito.Mockito.times(1)).startRun(RunType.SNOW_STATE, false, null);
     }
 
+    @Test
+    @DisplayName("today's usage is logged once after a written run, and not when the fetch or the write failed")
+    void usageIsLoggedOnlyAfterAWrite() {
+        when(jobRunService.startRun(RunType.SNOW_STATE, false, null)).thenReturn(jobRun);
+        stubPlaces(place(5L, 59));
+        when(openMeteoClient.fetchSnowStateBatch(argThat(
+                points -> points != null && points.size() == SUMMITS + 1)))
+                .thenThrow(new IllegalStateException("limiter"))
+                .thenReturn(nulls(SUMMITS + 1));
+        when(writer.write(List.of(), TODAY, NOW_UTC))
+                .thenThrow(new IllegalStateException("db down"))
+                .thenReturn(0);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+        SchedulerFireOutcome.capture(() -> job.run(false));
+        verify(openMeteoClient, never()).logUsageToday();
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        verify(openMeteoClient, times(1)).logUsageToday();
+    }
+
     /** Matches a body-less {@code GET} exchange for the URL and status with a non-negative duration. */
     private static HttpExchange getCall(String url, Integer status) {
         return argThat(e -> e != null && "GET".equals(e.requestMethod()) && url.equals(e.requestUrl())

@@ -117,7 +117,7 @@ public class SkyRatingEvalBatchService {
     @PostConstruct
     void registerJob() {
         Runnable target = batchEnabled ? this::runScheduledBatched : evalService::runScheduled;
-        dynamicSchedulerService.registerJobTarget(SkyRatingEvalService.JOB_KEY, target);
+        dynamicSchedulerService.registerOneAtATimeJobTarget(SkyRatingEvalService.JOB_KEY, target);
         dynamicSchedulerService.registerJobTarget(POLL_JOB_KEY, this::reconcilePendingBatches);
         LOG.info("Sky-rating eval weekly job registered ({} path); batch reconciler registered",
                 batchEnabled ? "batched" : "synchronous");
@@ -197,24 +197,17 @@ public class SkyRatingEvalBatchService {
             return;
         }
 
-        int failures = 0;
-        int orphans = 0;
+        List<SkyRatingEvalRunEntity> unsubmitted = new ArrayList<>();
         Map<String, List<SkyRatingEvalRunEntity>> byBatch = new LinkedHashMap<>();
         for (SkyRatingEvalRunEntity run : running) {
             String batchId = run.getBatchId();
             if (batchId == null || batchId.isBlank()) {
-                orphans++;
-                try {
-                    reclaimOrphanWithoutBatch(run);
-                } catch (RuntimeException e) {
-                    LOG.error("Sky-rating eval reconciler: reclaiming orphan run {} failed; "
-                            + "will retry next tick", run.getId(), e);
-                    failures++;
-                }
+                unsubmitted.add(run);
             } else {
                 byBatch.computeIfAbsent(batchId, k -> new ArrayList<>()).add(run);
             }
         }
+        int failures = reclaimOrphans(unsubmitted);
         for (Map.Entry<String, List<SkyRatingEvalRunEntity>> entry : byBatch.entrySet()) {
             try {
                 reconcileBatch(entry.getKey(), entry.getValue());
@@ -224,13 +217,40 @@ public class SkyRatingEvalBatchService {
                 failures++;
             }
         }
-        int checked = byBatch.size();
-        int units = checked + orphans;
-        String summary = checked + (checked == 1 ? " batch checked" : " batches checked")
+        reportTick(byBatch.size(), unsubmitted.size(), failures);
+    }
+
+    /**
+     * Reclaims each RUNNING run that has no batch id, one failing reclaim never stopping the rest.
+     *
+     * @return how many reclaims threw
+     */
+    private int reclaimOrphans(List<SkyRatingEvalRunEntity> unsubmitted) {
+        int failures = 0;
+        for (SkyRatingEvalRunEntity run : unsubmitted) {
+            try {
+                reclaimOrphanWithoutBatch(run);
+            } catch (RuntimeException e) {
+                LOG.error("Sky-rating eval reconciler: reclaiming orphan run {} failed; "
+                        + "will retry next tick", run.getId(), e);
+                failures++;
+            }
+        }
+        return failures;
+    }
+
+    /** Reports the tick to the scheduler: batches checked, and how many of the units (batches, orphans) failed. */
+    private static void reportTick(int batches, int orphans, int failures) {
+        String summary = batches + (batches == 1 ? " batch checked" : " batches checked")
                 + (failures > 0 ? " · " + failures + " failed" : "");
-        SchedulerFireOutcome.report(failures == 0 ? SchedulerFireStatus.SUCCEEDED
-                : (failures >= units ? SchedulerFireStatus.FAILED : SchedulerFireStatus.PARTIAL),
-                summary);
+        SchedulerFireOutcome.report(tickStatus(failures, batches + orphans), summary);
+    }
+
+    private static SchedulerFireStatus tickStatus(int failures, int units) {
+        if (failures == 0) {
+            return SchedulerFireStatus.SUCCEEDED;
+        }
+        return failures >= units ? SchedulerFireStatus.FAILED : SchedulerFireStatus.PARTIAL;
     }
 
     /** Checks one batch's status and either finalises (ENDED) or fails-past-deadline its runs. */
@@ -325,8 +345,8 @@ public class SkyRatingEvalBatchService {
                 failed++;
                 continue;
             }
-            evalService.persistResult(ctx.run(), fixture, ref.runIndex(), eval,
-                    outcome.tokenUsage(), null, true, ctx.agg());
+            evalService.persistResult(ctx.run(), fixture, ref.runIndex(),
+                    new SkyEvalReply(eval, outcome.tokenUsage(), null, true), ctx.agg());
             parsedOk++;
         }
 

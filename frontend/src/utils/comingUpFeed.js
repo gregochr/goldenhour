@@ -1,6 +1,7 @@
 import { isNewEntry } from './comingUpArrivals.js';
 import { lastPlanDateStr } from './comingUpHandoff.js';
 import { isWarningEntry } from './comingUpWarnings.js';
+import { compareText } from './compareText.js';
 
 /**
  * The "Coming up" chronology's presentation layer — {@code ComingUpEntry[]} from
@@ -323,6 +324,67 @@ function inclusiveSpanDays(startDate, endDate) {
 }
 
 /**
+ * The span that gets chips, with the entry's {@code dayMarks} (null when it serves none), or null when the entry does
+ * not get them: the door kind, both dates, the length cap, and a day to call the peak.
+ */
+function chipSpan(entry, action) {
+  if (!CHIP_ACTION_KINDS.includes(action.kind)) return null;
+  const { startDate, endDate } = entry;
+  if (!startDate || !endDate) return null;
+  const span = inclusiveSpanDays(startDate, endDate);
+  const dayMarks = Array.isArray(entry.dayMarks) && entry.dayMarks.length > 0 ? entry.dayMarks : null;
+  if (!(span >= 1 && span <= (dayMarks ? MAX_MARKED_CHIP_DAYS : MAX_CHIP_DAYS))) return null;
+  // A dateless single-day action keeps its single line: there is no served day to call the peak.
+  if (span === 1 && !action.date) return null;
+  return { startDate, endDate, dayMarks };
+}
+
+/**
+ * The first day of the walk and its length. The walk covers the EXTENDED span: a served shoulder day (a near miss
+ * just outside the run) sits before the first or after the last run day. The chip-count caps count run days only.
+ */
+function walkSpan(ranges, startDate, endDate) {
+  const shoulderDates = ranges
+    .filter((r) => r.shoulder === true)
+    .map((r) => r.date)
+    .sort(compareText);
+  const walkStart = shoulderDates.length > 0 && shoulderDates[0] < startDate ? shoulderDates[0] : startDate;
+  const lastShoulder = shoulderDates.at(-1);
+  const walkEnd = lastShoulder !== undefined && lastShoulder > endDate ? lastShoulder : endDate;
+  return { walkStart, walkDays: inclusiveSpanDays(walkStart, walkEnd) };
+}
+
+/** One drawn day's chip; {@code served} is its {@code dayRanges} row, if any. */
+function dayChip(date, served, monthWord, {
+  peakDate, dayMarks, todayStr, forecastDates,
+}) {
+  const gone = date < todayStr;
+  const known = Array.isArray(forecastDates);
+  return {
+    date,
+    dow: weekday(date),
+    day: dayNum(date),
+    monthWord,
+    dateLabel: `${weekday(date)} ${dayNum(date)} ${monthName(date)}`,
+    today: date === todayStr,
+    gone,
+    peak: date === peakDate,
+    marks: dayMarks
+      ? dayMarks.filter((m) => m.date === date).map(({ label, family }) => ({ label, family }))
+      : null,
+    // Served per-day tidal range (supermoon-tide-run-plan S4); `rangePeak` is the server's.
+    rangeMetres: typeof served?.rangeMetres === 'number' ? served.rangeMetres : null,
+    rangePeak: Boolean(served?.peak),
+    // A near-miss day beside the run (tide-source-integrity-plan.md P3): drawn outlined, never ranked
+    // as a peak, and never one of the run's days.
+    shoulder: served?.shoulder === true,
+    // Served rank of the day's range among the past year's (tide-range-rank-plan R1), or null.
+    rangePercentile: Number.isInteger(served?.rangePercentile) ? served.rangePercentile : null,
+    live: !gone && (!known || forecastDates.includes(date)),
+  };
+}
+
+/**
  * The per-day door chips for a dated entry, or null when the entry does not get them. The rule is
  * keyed on the door KIND, never on the family: any {@code coastal-spots}, {@code dark-sky-spots} or
  * {@code plan} entry whose span is at most {@link MAX_CHIP_DAYS} days. A single-day entry (a meteor
@@ -350,27 +412,14 @@ function inclusiveSpanDays(startDate, endDate) {
  * @returns {?Array<object>}
  */
 function buildDayChips(entry, action, todayStr, forecastDates) {
-  if (!CHIP_ACTION_KINDS.includes(action.kind)) return null;
-  const { startDate, endDate } = entry;
-  if (!startDate || !endDate) return null;
-  const span = inclusiveSpanDays(startDate, endDate);
-  const dayMarks = Array.isArray(entry.dayMarks) && entry.dayMarks.length > 0 ? entry.dayMarks : null;
-  if (!(span >= 1 && span <= (dayMarks ? MAX_MARKED_CHIP_DAYS : MAX_CHIP_DAYS))) return null;
-  // A dateless single-day action keeps its single line: there is no served day to call the peak.
-  if (span === 1 && !action.date) return null;
-
-  const known = Array.isArray(forecastDates);
+  const span = chipSpan(entry, action);
+  if (span === null) return null;
+  const { startDate, endDate, dayMarks } = span;
   const ranges = Array.isArray(entry.dayRanges) ? entry.dayRanges : [];
-  // The walk covers the EXTENDED span: a served shoulder day (a near miss just outside the run) sits
-  // before the first or after the last run day. The chip-count caps above counted run days only.
-  const shoulderDates = ranges
-    .filter((r) => r.shoulder === true)
-    .map((r) => r.date)
-    .sort();
-  const walkStart = shoulderDates.length > 0 && shoulderDates[0] < startDate ? shoulderDates[0] : startDate;
-  const lastShoulder = shoulderDates[shoulderDates.length - 1];
-  const walkEnd = lastShoulder !== undefined && lastShoulder > endDate ? lastShoulder : endDate;
-  const walkDays = inclusiveSpanDays(walkStart, walkEnd);
+  const { walkStart, walkDays } = walkSpan(ranges, startDate, endDate);
+  const context = {
+    peakDate: action.date, dayMarks, todayStr, forecastDates,
+  };
   const chips = [];
   let previousMonth = null;
   for (let i = 0; i < walkDays; i += 1) {
@@ -386,30 +435,8 @@ function buildDayChips(entry, action, todayStr, forecastDates) {
     if (!shoulder && (date < startDate || date > endDate)) continue;
     const month = monthName(date);
     const crossed = previousMonth !== null && month !== previousMonth;
-    const gone = date < todayStr;
     previousMonth = month;
-    chips.push({
-      date,
-      dow: weekday(date),
-      day: dayNum(date),
-      monthWord: crossed ? month : null,
-      dateLabel: `${weekday(date)} ${dayNum(date)} ${month}`,
-      today: date === todayStr,
-      gone,
-      peak: date === action.date,
-      marks: dayMarks
-        ? dayMarks.filter((m) => m.date === date).map(({ label, family }) => ({ label, family }))
-        : null,
-      // Served per-day tidal range (supermoon-tide-run-plan S4); `rangePeak` is the server's.
-      rangeMetres: typeof served?.rangeMetres === 'number' ? served.rangeMetres : null,
-      rangePeak: Boolean(served?.peak),
-      // A near-miss day beside the run (tide-source-integrity-plan.md P3): drawn outlined, never ranked
-      // as a peak, and never one of the run's days.
-      shoulder,
-      // Served rank of the day's range among the past year's (tide-range-rank-plan R1), or null.
-      rangePercentile: Number.isInteger(served?.rangePercentile) ? served.rangePercentile : null,
-      live: !gone && (known ? forecastDates.includes(date) : true),
-    });
+    chips.push(dayChip(date, served, crossed ? month : null, context));
   }
   return chips;
 }
@@ -453,6 +480,24 @@ function buildRangeScale(dayChips, average) {
 export function rangeBarHeight(value, scale) {
   if (scale.hi === scale.lo) return RANGE_BAR_FLAT_PX;
   return Math.round(RANGE_BAR_FLOOR_PX + ((value - scale.lo) / (scale.hi - scale.lo)) * RANGE_BAR_SPAN_PX);
+}
+
+/**
+ * The card's single door. With chips each day carries its own state, so the single-door gate does not apply: it
+ * serves only a map entry over the cap (the months-long NLC season, or a run longer than its cap) or one with no
+ * served date.
+ */
+function singleDoor(action, dayChips, forecastDates) {
+  const actionWithheld = dayChips === null
+    && MAP_ACTION_KINDS.includes(action.kind)
+    && Array.isArray(forecastDates)
+    && !forecastDates.includes(action.date);
+  return {
+    interactive: dayChips === null && INTERACTIVE_ACTION_KINDS.includes(action.kind) && !actionWithheld,
+    doorNoun: dayChips === null ? null : DOOR_NAMES[action.kind],
+    actionWithheld,
+    actionNote: actionWithheld ? withheldNote(action.kind, action.date) : null,
+  };
 }
 
 /**
@@ -513,13 +558,7 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
   const action = entry.action ?? { label: '', kind: null, date: entry.startDate };
   const dayChips = buildDayChips(entry, action, todayStr, forecastDates);
   const rangeAverage = typeof entry.rangeAverageMetres === 'number' ? entry.rangeAverageMetres : null;
-  // With chips each day carries its own state, so the single-door gate does not apply. It now
-  // serves only a map entry over the cap (the months-long NLC season, or a run longer than its cap)
-  // or one with no served date.
-  const actionWithheld = dayChips === null
-    && MAP_ACTION_KINDS.includes(action.kind)
-    && Array.isArray(forecastDates)
-    && !forecastDates.includes(action.date);
+  const door = singleDoor(action, dayChips, forecastDates);
   return {
     id: entry.id,
     type: entry.type,
@@ -541,13 +580,13 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
     facts: entry.facts ?? [],
     threshold: entry.threshold ?? null,
     action,
-    interactive: dayChips === null && INTERACTIVE_ACTION_KINDS.includes(action.kind) && !actionWithheld,
+    interactive: door.interactive,
     dayChips,
     rangeAverage,
     rangeScale: buildRangeScale(dayChips, rangeAverage),
-    doorNoun: dayChips === null ? null : DOOR_NAMES[action.kind],
-    actionWithheld,
-    actionNote: actionWithheld ? withheldNote(action.kind, action.date) : null,
+    doorNoun: door.doorNoun,
+    actionWithheld: door.actionWithheld,
+    actionNote: door.actionNote,
     // Tide entries only (P2); the sparkline (plan §6b) and the coincidence card (D10) are both
     // straight passthroughs — nothing here is derived, only placed.
     tide: entry.tide ?? null,

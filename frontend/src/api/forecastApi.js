@@ -3,9 +3,10 @@ import apiClient from './axiosClient.js';
 const BASE_URL = '/api';
 
 /**
- * How long an add may be out. The server does its checks in one request: a road-route check (up to a 5 s wait for a
- * permit plus a round trip), the save, and for a coastal place a tide-data fetch (30 s read limit). Past this the
- * request has been lost on the way, and without a ceiling (axios has none) the form would stay on "Adding…" for ever.
+ * How long an add, or an edit's save, may be out. The server does its checks in one request: a road-route check (up
+ * to a 5 s wait for a permit plus a round trip), the save, and for a coastal place a tide-data fetch (30 s read
+ * limit). Past this the request has been lost on the way, and without a ceiling (axios has none) the form would stay
+ * on "Adding…" for ever.
  */
 export const ADD_LOCATION_TIMEOUT_MS = 90_000;
 
@@ -156,7 +157,7 @@ export async function addLocation(data) {
  * @returns {Promise<object>} The updated location entity.
  */
 export async function updateLocation(id, data) {
-  const response = await apiClient.put(`${BASE_URL}/locations/${id}`, data);
+  const response = await apiClient.put(`${BASE_URL}/locations/${id}`, data, { timeout: ADD_LOCATION_TIMEOUT_MS });
   return response.data;
 }
 
@@ -246,8 +247,8 @@ export async function geocodePlace(placeName) {
     throw new Error('No results found for "' + placeName + '"');
   }
   return {
-    lat: parseFloat(results[0].lat),
-    lon: parseFloat(results[0].lon),
+    lat: Number.parseFloat(results[0].lat),
+    lon: Number.parseFloat(results[0].lon),
     displayName: results[0].display_name,
   };
 }
