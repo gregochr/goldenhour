@@ -36,34 +36,37 @@ GoLink.propTypes = {
   }).isRequired,
 };
 
+/** Extends the scroller's observed area far upward, so a node above the view still counts as reached. */
+const REACHED_MARGIN = '100000px 0px 0px 0px';
+
 /**
- * Whether the node is on screen in the panel's scroller: null until the observer first answers, and false where there is
- * no {@code IntersectionObserver}.
+ * Whether the reader has reached the node in the panel's scroller (it is in view, or already above it): null until the
+ * observer first answers, and false where there is no {@code IntersectionObserver}.
  */
-function useInView(node) {
+function useReached(node) {
   const supported = typeof IntersectionObserver === 'function';
   const [answer, setAnswer] = useState(null);
   useEffect(() => {
     if (!node || !supported) return undefined;
     const observer = new IntersectionObserver(
-      (entries) => setAnswer({ node, inView: entries[entries.length - 1].isIntersecting }),
-      { root: node.closest('.wf-place-scroll') },
+      (entries) => setAnswer({ node, reached: entries[entries.length - 1].isIntersecting }),
+      { root: node.closest('.wf-place-scroll'), rootMargin: REACHED_MARGIN },
     );
     observer.observe(node);
     return () => observer.disconnect();
   }, [node, supported]);
   if (!supported) return false;
-  return answer && answer.node === node ? answer.inView : null;
+  return answer && answer.node === node ? answer.reached : null;
 }
 
 /**
- * The panel's way down to the access note, directly above the go action. Hidden while the note's title is on screen,
+ * The panel's way down to the access note, directly above the go action. Hidden once the note's title has been reached,
  * except while it holds focus, so that scrolling cannot drop a keyboard reader.
  */
 function SignpostButton({ words, title }) {
   const [focused, setFocused] = useState(false);
-  const inView = useInView(title);
-  if (!focused && inView !== false) return null;
+  const reached = useReached(title);
+  if (!focused && reached !== false) return null;
   return (
     <button
       type="button"
@@ -71,7 +74,8 @@ function SignpostButton({ words, title }) {
       data-testid="map-callout-signpost"
       aria-label={`${words}: open the access note`}
       onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
+      // A window blur (Alt-Tab) leaves the button the active element; unmounting it then would drop focus to the body.
+      onBlur={(event) => { if (document.activeElement !== event.currentTarget) setFocused(false); }}
       onClick={() => focusAtTop(title)}
     >
       {words}

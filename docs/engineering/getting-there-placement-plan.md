@@ -110,7 +110,7 @@ after a failure. The accessible name adds ": open the access note" (it starts wi
   the full view, brings the note's title to the top of the scroller (instantly) and focuses it (`tabIndex={-1}`). The
   focus moves before `useFocusKeptInside` looks for the button that has gone. The full view has the toggle alone.
 - **Panel.** One text button directly above the go button: 13/600, no border, `--side-ctl-h` high. Pressing it scrolls to
-  the note's title and focuses it. It is hidden while the title is visible in the panel's scroller (an
+  the note's title and focuses it. It is hidden once the title has been reached in the panel's scroller (an
   `IntersectionObserver`). It is not drawn until the observer first answers, and always drawn where there is no
   `IntersectionObserver`. While it holds focus it stays, so scrolling cannot drop a keyboard reader on Close. The title is
   held by a callback ref (it remounts when a past window gives way to a live one). It lives in `MapPlaceActions`

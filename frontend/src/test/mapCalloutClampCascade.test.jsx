@@ -82,6 +82,13 @@ describe('the phone place sheet\'s two views (one-place-card-plan.md section 4)'
     expect(declared('.wf-psheet[data-view=\'first\'] .wf-psheet-foot', 'min-height')).toBe('44px');
   });
 
+  it('passes a swipe on from the inner scrollers to the body, which alone contains it for the map', () => {
+    expect(declared('.wf-callout-body', 'overscroll-behavior')).toBe('contain');
+    ['full\'] .wf-psheet-scroll', 'first\'] .wf-psheet-first', 'first\'] .wf-psheet-foot'].forEach((tail) => {
+      expect(declared(`.wf-psheet[data-view='${tail}`, 'overscroll-behavior')).toBeNull();
+    });
+  });
+
   it('fights no scroll or pan: only the grabber and head claim the touch', () => {
     expect(declared('.wf-psheet-grab', 'touch-action')).toBe('none');
     expect(declared('.wf-psheet-head', 'touch-action')).toBe('none');

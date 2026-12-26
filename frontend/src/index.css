@@ -8388,6 +8388,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-psheet-scroll {
   display: contents;
 }
+/* The sheet's inner scrollers do not contain their overscroll: a swipe that reaches their end must pass on to the body
+   when the body itself has to scroll. The body contains it, so the map still never pans. */
 /* In the full view the wrapper is the scroller and everything above the action scrolls together. Both attribute
    selectors, because `.wf-callout-body > * { flex: none }` comes later at lower specificity. */
 .wf-psheet[data-view='full'] .wf-psheet-scroll {
@@ -8397,7 +8399,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   flex: 1 1 auto;
   min-height: 88px;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .wf-psheet-scroll > * {
   flex: none;
@@ -8407,14 +8408,12 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   flex: 1 1000 auto;
   min-height: 44px;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 /* The rating and the toggle: never shorter than the toggle. */
 .wf-psheet[data-view='first'] .wf-psheet-foot {
   flex: 0 1 auto;
   min-height: 44px;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 /* A live window's foot is the toggle row alone: it keeps its whole height at any text size (the body scrolls instead).
    Only a past window's rating block is squeezed and scrolls. */

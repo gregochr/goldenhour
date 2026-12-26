@@ -254,7 +254,8 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   note has that section, else "Getting there"; the accessible name adds ": open the access note"). Phone first view: a
   second button in the 44px "More" row, which then reads "More" (still named "More about this place"); pressing it opens
   the full view, scrolls the title to the top and focuses it. Panel: one text button directly above the go button
-  (`MapPlaceActions`), hidden while the title is visible in the scroller (`IntersectionObserver`; not drawn until it
+  (`MapPlaceActions`), hidden once the title has been reached (in view, or scrolled above: `IntersectionObserver` with a very large top
+  `rootMargin`; not drawn until it
   first answers, always drawn without one, kept while it holds focus). `utils/focusAtTop.js` does the scroll and focus.
 - The bookmark is `FavouriteToggle`'s `icon` form: the mark alone, the words ("Bookmark <name>" / "Remove bookmark
   <name>") in `sr-only`, **no `aria-pressed`**, lilac only when set; a Lite reader's icon keeps its Pro pill and the worded

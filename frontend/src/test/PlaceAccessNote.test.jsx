@@ -508,6 +508,8 @@ describe('the panel\'s signpost', () => {
     expect(signpost()).toBeNull();
     expect(observers[0].node).toBe(screen.getByRole('heading', { name: 'Getting there' }));
     expect(observers[0].options.root).toBe(screen.getByTestId('map-callout-scroll'));
+    // Reaches far above the scroller, so a title scrolled past still counts as seen.
+    expect(observers[0].options.rootMargin).toBe('100000px 0px 0px 0px');
     await see(false);
     expect(signpost()).toBeInTheDocument();
     await see(true);
@@ -523,6 +525,18 @@ describe('the panel\'s signpost', () => {
     expect(signpost()).toBeInTheDocument();
     act(() => signpost().blur());
     expect(signpost()).toBeNull();
+  });
+
+  it('stays through a window blur, which leaves it the active element', async () => {
+    watch();
+    await mount(panel());
+    await see(false);
+    act(() => signpost().focus());
+    await see(true);
+    // Alt-Tab: the button gets a focusout but document.activeElement does not move.
+    fireEvent.focusOut(signpost());
+    expect(signpost()).toBeInTheDocument();
+    expect(document.activeElement).toBe(signpost());
   });
 
   it('forgets focus when another place takes the signpost away', async () => {
