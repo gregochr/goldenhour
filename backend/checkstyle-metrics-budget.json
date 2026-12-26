@@ -1,8 +1,4 @@
 {
-  "com/gregochr/goldenhour/client/NoaaSwpcClient.java": {
-    "FileLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/client/OpenRouteServiceClient.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
@@ -24,10 +20,6 @@
   "com/gregochr/goldenhour/service/BriefingSlotBuilder.java": {
     "ClassFanOutComplexity": 1
   },
-  "com/gregochr/goldenhour/service/CloudPointCacheReader.java": {
-    "MethodLength": 1,
-    "ParameterNumber": 1
-  },
   "com/gregochr/goldenhour/service/DynamicSchedulerService.java": {
     "FileLength": 1
   },
@@ -43,9 +35,6 @@
   },
   "com/gregochr/goldenhour/service/OpenMeteoResponseParser.java": {
     "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/OpenMeteoService.java": {
-    "ParameterNumber": 2
   },
   "com/gregochr/goldenhour/service/SkyRatingEvalBatchService.java": {
     "CyclomaticComplexity": 1,
