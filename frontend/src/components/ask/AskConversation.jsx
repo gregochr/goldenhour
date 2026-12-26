@@ -15,7 +15,7 @@ import AskThreadReset from './AskThreadReset.jsx';
 import { objectRefShape, planActionsShape } from './askShapes.js';
 import { scrollToTopOfScroller } from '../../utils/askScroll.js';
 import {
-  KIND, newestRunLabel, questionsForView, readyBusyLine, TYPED_BUSY_LINE,
+  KIND, questionsForView, readyBusyLine, TYPED_BUSY_LINE,
 } from '../../utils/askModel.js';
 
 /** One shared empty list, so a Ready answer opened over the whole catalogue records the same array every time. */
@@ -335,7 +335,7 @@ export default function AskConversation({
       )}
       <AskBusyLine busy={phase === 'busy'} text={busyText} />
       {phase === 'empty' && (
-        <AskEmptyState questions={offered} runLabel={newestRunLabel(offered)} ask={ask} onOpen={openReady} />
+        <AskEmptyState questions={offered} ask={ask} onOpen={openReady} />
       )}
       {planCard && (
         // Outside the live region on purpose: the whole view is not news, its name is (focus lands on it).
