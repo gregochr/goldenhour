@@ -7,14 +7,6 @@
       "count": 1
     }
   },
-  "src/components/MapHeatLayer.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/MapScreen.jsx": {
     "complexity": {
       "count": 1
@@ -211,14 +203,6 @@
     }
   },
   "src/components/users/UserReaderPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/hooks/useHeatCanvas.js": {
     "complexity": {
       "count": 1
     },
