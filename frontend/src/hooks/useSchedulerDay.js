@@ -5,6 +5,7 @@ import { ukDateStr, shiftDateStr } from '../utils/mapDates.js';
 import { DAY_RANGE_DAYS, dayInRange } from '../utils/schedulerDay.js';
 import { dropInvalidDate, isSchedulerHash, readSchedulerQuery, writeSchedulerQuery } from '../utils/schedulerQuery.js';
 import useSettledPress from './useSettledPress.js';
+import followAddress from '../utils/followAddress.js';
 
 /** The note shown when midnight moves the oldest day out of the window and the reader is moved on. */
 export const OUTSIDE_WINDOW_NOTE = 'That day is now outside the 7-day window. Showing the oldest day.';
@@ -42,6 +43,8 @@ function hasRolledOver(data, following, clockMs) {
  */
 export default function useSchedulerDay(rootRef) {
   const [chosen, setDate] = useState(() => readSchedulerQuery().date);
+  // The hash as first rendered, so that a move made before the listening starts is still followed.
+  const [seenHash] = useState(() => window.location.hash);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [offsetMs, setOffsetMs] = useState(0);
@@ -85,9 +88,8 @@ export default function useSchedulerDay(rootRef) {
       setDate(readSchedulerQuery().date);
     };
     if (isSchedulerHash()) dropInvalidDate();
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+    return followAddress(seenHash, onHashChange);
+  }, [seenHash]);
 
   const resetToToday = useCallback(() => {
     writeSchedulerQuery({ date: null });
