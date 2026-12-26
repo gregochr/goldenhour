@@ -76,7 +76,7 @@ describe('LoginPage', () => {
 
   it('shows error message when login fails', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'login').mockRejectedValue(new Error('Invalid credentials'));
+    vi.spyOn(AuthApi, 'login').mockRejectedValue({ response: { status: 401, data: '' } });
     renderWithAuth(<LoginPage />);
 
     await user.type(screen.getByTestId('login-username'), 'baduser');
@@ -132,7 +132,7 @@ describe('LoginPage', () => {
     });
 
     expect(screen.getByTestId('session-expired-message')).toBeInTheDocument();
-    expect(screen.getByText('Your session expired. Please sign in again.')).toBeInTheDocument();
+    expect(screen.getByText('You have been signed out. Please sign in again.')).toBeInTheDocument();
   });
 
   describe('visual foundation (login-registration-plan.md §2 #9)', () => {

@@ -177,6 +177,24 @@ export function ukDateStrOffset(days, now = appNow()) {
 }
 
 /**
+ * The first instant after {@code nowMs} whose UK civil date differs (bisection; the date is monotonic, so it holds on
+ * the 23- and 25-hour days too).
+ *
+ * @param {number} nowMs epoch ms
+ * @returns {number} epoch ms
+ */
+export function nextUkMidnightMs(nowMs) {
+  const today = ukDateStr(new Date(nowMs));
+  let lo = nowMs;
+  let hi = nowMs + 26 * 60 * 60 * 1000;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (ukDateStr(new Date(mid)) === today) lo = mid; else hi = mid;
+  }
+  return hi;
+}
+
+/**
  * An ISO date shifted by {@code days} calendar days, as {@code YYYY-MM-DD} — pure string arithmetic
  * on the date itself (UTC noon, so no zone or DST boundary can move it), for a caller that already
  * holds the date and needs its neighbour (the Map tab's older-day fetch asks for "the day before the

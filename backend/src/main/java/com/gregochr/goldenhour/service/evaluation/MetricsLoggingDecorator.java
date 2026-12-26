@@ -77,8 +77,8 @@ public class MetricsLoggingDecorator implements EvaluationStrategy {
                     detail.evaluation().goldenHourPotential(), detail.durationMs(),
                     detail.tokenUsage().totalTokens());
 
-            logApiCall(detail.durationMs(), 200, null, null, true, detail.tokenUsage(), data,
-                    detail.cacheDiagnostics(), null);
+            logApiCall(new CallReport(detail.durationMs(), 200, new CallOutcome(true, null, null, null),
+                    detail.tokenUsage(), detail.cacheDiagnostics()), data);
             return detail;
         } catch (WeatherDataFetchException e) {
             LOG.error("Skipping Anthropic evaluation — weather data unavailable: {}",
@@ -120,22 +120,25 @@ public class MetricsLoggingDecorator implements EvaluationStrategy {
         } else {
             LOG.error("Anthropic evaluation failed: {}", e.getMessage(), e);
         }
-        logApiCall(0, statusCode, EvaluationFailure.errorTypeOf(e), errorMessage, false,
-                TokenUsage.EMPTY, data, null, requestId);
+        CallOutcome outcome = new CallOutcome(false, errorMessage, EvaluationFailure.errorTypeOf(e), requestId);
+        logApiCall(new CallReport(0, statusCode, outcome, TokenUsage.EMPTY, null), data);
     }
 
     /**
      * Records an API call to the metrics store.
      */
-    private void logApiCall(long durationMs, Integer statusCode, String errorType, String errorMessage,
-            boolean succeeded, TokenUsage tokenUsage, AtmosphericData data,
-            CacheDiagnostics cacheDiagnostics, String requestId) {
+    private void logApiCall(CallReport call, AtmosphericData data) {
         if (jobRun != null && jobRunService != null) {
             jobRunService.logAnthropicApiCall(jobRun.getId(),
-                    durationMs, statusCode, errorMessage,
-                    new CallOutcome(succeeded, errorMessage, errorType, requestId),
-                    ModelUsage.live(getEvaluationModel(), tokenUsage, cacheDiagnostics),
+                    call.durationMs(), call.statusCode(), call.outcome().errorMessage(),
+                    call.outcome(),
+                    ModelUsage.live(getEvaluationModel(), call.tokenUsage(), call.cacheDiagnostics()),
                     new TargetEvent(data.solarEventTime().toLocalDate(), data.targetType()));
         }
+    }
+
+    /** How one call went: its timing, HTTP status, outcome and what it consumed. */
+    private record CallReport(long durationMs, Integer statusCode, CallOutcome outcome, TokenUsage tokenUsage,
+            CacheDiagnostics cacheDiagnostics) {
     }
 }

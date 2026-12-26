@@ -1,20 +1,4 @@
 {
-  "src/components/ManageView.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/MapHeatLayer.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/MapScreen.jsx": {
     "complexity": {
       "count": 1
@@ -38,20 +22,6 @@
     }
   },
   "src/components/SchedulerView.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
-      "count": 1
-    }
-  },
-  "src/components/TideManagementView.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -89,32 +59,6 @@
     }
   },
   "src/components/WindowFirstShell.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/locations/LocationAddForm.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/locations/LocationEditForm.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/locations/LocationListPane.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/locations/LocationPanel.jsx": {
     "complexity": {
       "count": 1
     },
@@ -169,14 +113,6 @@
       "count": 1
     }
   },
-  "src/components/map/OutcomeRatingBlock.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/map/RegionsJump.jsx": {
     "complexity": {
       "count": 1
@@ -187,24 +123,6 @@
   },
   "src/components/map/TideWave.jsx": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/regions/RegionForm.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/regions/RegionListPane.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/regions/RegionPanel.jsx": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -223,49 +141,12 @@
       "count": 1
     }
   },
-  "src/components/tides/TideStatsPanel.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/users/UserChangePicks.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
   },
-  "src/components/users/UserListPane.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/users/UserReaderPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/hooks/useHeatCanvas.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/hooks/usePlaceBodyState.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/hooks/useSchedulerDay.js": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }

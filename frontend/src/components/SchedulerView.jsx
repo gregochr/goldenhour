@@ -1,37 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  fetchSchedulerJobs,
-  fetchSchedulerSummary,
-  updateJobSchedule,
-  fetchSolarPreview,
-} from '../api/schedulerApi.js';
+import { updateJobSchedule } from '../api/schedulerApi.js';
 import DataSplitLayout from './data/DataSplitLayout.jsx';
 import AllJobsTab from './scheduler/AllJobsTab.jsx';
 import DayJobsTab from './scheduler/day/DayJobsTab.jsx';
 import SchedulerTabs, { SCHEDULER_PANEL_ID, schedulerTabId } from './scheduler/SchedulerTabs.jsx';
 import SchedulerJobPanel from './scheduler/SchedulerJobPanel.jsx';
+import SchedulerHeading from './scheduler/SchedulerHeading.jsx';
 import { ScheduleSwitchDialog } from './SolarScheduleControls.jsx';
 import SubRegionToast from './subregions/SubRegionToast.jsx';
 import useCloseWhenFilteredOut from '../hooks/useCloseWhenFilteredOut.js';
 import useSchedulerActions from '../hooks/useSchedulerActions.js';
+import useSchedulerData from '../hooks/useSchedulerData.js';
+import useSchedulerFilters from '../hooks/useSchedulerFilters.js';
+import useSchedulerTab from '../hooks/useSchedulerTab.js';
+import useSchedulerToast from '../hooks/useSchedulerToast.js';
 import useScheduleFailures from '../hooks/useScheduleFailures.js';
 import useHashSelection from '../hooks/useHashSelection.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
 import { useVisiblePoll } from '../hooks/useVisiblePoll.js';
-import {
-  SCHEDULE_CRON,
-  SCHEDULE_FIXED_DELAY,
-  STATUS_PAUSED,
-  describeCron,
-  formatClock,
-  getUKTimezoneLabel,
-  jobMatchesFilters,
-  jobMatchesSearch,
-} from '../utils/schedulerView.js';
-import { savedMessage } from '../utils/schedulerEdit.js';
-import { isSchedulerHash, readSchedulerQuery, writeSchedulerQuery } from '../utils/schedulerQuery.js';
-import { dayInRange, dayWord as wordForDay } from '../utils/schedulerDay.js';
-import { ukDateStr } from '../utils/mapDates.js';
+import { SCHEDULE_CRON, SCHEDULE_FIXED_DELAY, describeCron } from '../utils/schedulerView.js';
 
 /** Polling interval for refreshing job statuses, the summary and the solar preview. */
 const POLL_INTERVAL_MS = 30_000;
@@ -54,33 +41,15 @@ const formatSchedulerHash = (jobKey) => jobKey;
 /** {@code keepQuery}: opening and closing a panel must keep {@code ?view=&date=}. */
 const HASH_OPTIONS = { parse: parseSchedulerHash, format: formatSchedulerHash, keepQuery: true };
 
-/** The default filters: every job, no chip on. */
-const NO_FILTERS = { type: 'all', status: null, claude: false, failed: false };
-
 /** What a row click says when the job list never loaded, so no panel can open. */
 const NO_JOB_DETAILS = "Couldn't load job details.";
-
-/**
- * The Day tab's sub-label for the date in the address: "Today" with none, or one outside the reach of the navigation
- * (which the tab replaces with today), else the date's word ("Tomorrow", "Fri 30 Oct"). The real clock (R-D7).
- */
-function dayWordFromHash() {
-  const date = readSchedulerQuery().date;
-  const today = ukDateStr(new Date());
-  return date != null && date !== today && dayInRange(date, today) ? wordForDay(date, today) : 'Today';
-}
 
 /** An open job's key for the close-when-filtered check; module-level so the hook's dependencies stay stable. */
 const jobId = (job) => job.jobKey;
 
-/** The page meta line: "{n} jobs · UK time (GMT) · {n} paused · next scheduled: {name} at {HH:MM}". */
-function metaText(jobs, summary) {
-  const total = summary?.total ?? jobs.length;
-  const paused = summary?.byStatus?.[STATUS_PAUSED] ?? jobs.filter((job) => job.status === STATUS_PAUSED).length;
-  const parts = [`${total} ${total === 1 ? 'job' : 'jobs'}`, `UK time (${getUKTimezoneLabel()})`, `${paused} paused`];
-  const next = summary?.nextScheduled;
-  if (next) parts.push(`next scheduled: ${next.displayName} at ${formatClock(next.at)}`);
-  return parts.join(' · ');
+/** The count beside All jobs: the served one, else the loaded list's, else none yet. */
+function tabTotal(summary, loaded, jobs) {
+  return summary?.total ?? (loaded ? jobs.length : null);
 }
 
 /**
@@ -92,127 +61,35 @@ function metaText(jobs, summary) {
  * <p>The server serves each job's status, next fire, catalogue entry, last fire and next fires, plus a summary
  * (counts and the soonest scheduled fire). The solar preview feeds the panel's Next fires and the list's "today" time.
  * All three are re-read every 30 seconds, and a poll tick is skipped while the Operations pane is hidden (the pane
- * stays mounted when the reader is on the Map or Plan tab). Each loader numbers its requests and applies only the
- * latest one issued: a slow earlier response (a poll still in flight when a switch reloads) must not overwrite a
- * newer one. Every clock read in this view is the real clock (R-D7).
+ * stays mounted when the reader is on the Map or Plan tab). {@code useSchedulerData} holds them, and
+ * {@code useSchedulerFilters} the All jobs search and chips. Every clock read in this view is the real clock (R-D7).
  */
 export default function SchedulerView() {
-  const [jobs, setJobs] = useState([]);
-  const [summary, setSummary] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState(null);
-  const [preview, setPreview] = useState(null);
-  const [previewFailed, setPreviewFailed] = useState(false);
+  const rootRef = useRef(null);
+  const {
+    jobs, summary, loading, loaded, error, preview, previewFailed,
+    loadJobs, loadPreview, reload, registerDayReload, refresh,
+  } = useSchedulerData(rootRef);
   // The open editor, as { jobKey, n }: a new one, numbered, on each press of Edit, so a save knows the opening it came from.
   const [editingJob, setEditingJob] = useState(null);
   const openings = useRef(0);
-  const [toast, setToast] = useState({ message: null, nonce: 0 });
+  const { toast, say, showSaved, clearToast } = useSchedulerToast();
   const [switchingJob, setSwitchingJob] = useState(null);
-  const [filters, setFilters] = useState(NO_FILTERS);
-  const [search, setSearch] = useState('');
-  const [view, setView] = useState(() => readSchedulerQuery().view);
-  const [dayWord, setDayWord] = useState(dayWordFromHash);
-
-  const jobsRequest = useRef(0);
-  const summaryRequest = useRef(0);
-  const previewRequest = useRef(0);
-  const rootRef = useRef(null);
+  const {
+    filters, search, setSearch, visibleJobs, filterKey, handleType, handleAll, handleStatus, handleFlag,
+  } = useSchedulerFilters(jobs);
   const panelRef = useRef(null);
-  const loadedOnce = useRef(false);
-  // The mounted Day tab's day reload, so a change to a job re-reads the picture too (null when the tab is not mounted).
-  const dayReload = useRef(null);
 
   const { selectedId: selectedKey, select, clear } = useHashSelection(TAB, HASH_OPTIONS);
 
-  // Back, Forward or a pasted link can change the tab in the address; follow it (only for this tab's own addresses).
-  useEffect(() => {
-    const onHashChange = () => {
-      if (!isSchedulerHash()) return;
-      setView(readSchedulerQuery().view);
-      setDayWord(dayWordFromHash());
-    };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
-
-  const changeView = useCallback((next) => {
-    setView(next);
-    writeSchedulerQuery({ view: next });
-  }, []);
-
-  const loadPreview = useCallback(async () => {
-    const id = ++previewRequest.current;
-    try {
-      const data = await fetchSolarPreview();
-      if (id !== previewRequest.current) return;
-      setPreview(data);
-      setPreviewFailed(false);
-    } catch {
-      if (id !== previewRequest.current) return;
-      setPreviewFailed(true);
-    }
-  }, []);
-
-  // The summary is chrome (the meta line and the chip counts): a failed read keeps the last one and says nothing.
-  const loadSummary = useCallback(async () => {
-    const id = ++summaryRequest.current;
-    try {
-      const data = await fetchSchedulerSummary();
-      if (id !== summaryRequest.current) return;
-      setSummary(data ?? null);
-    } catch {
-      // Keep what is on screen.
-    }
-  }, []);
-
-  const loadJobs = useCallback(async () => {
-    const id = ++jobsRequest.current;
-    try {
-      const data = await fetchSchedulerJobs();
-      if (id !== jobsRequest.current) return data;
-      setJobs(data);
-      setError(null);
-      loadedOnce.current = true;
-      setLoaded(true);
-      return data;
-    } catch {
-      if (id !== jobsRequest.current) return null;
-      setError('Failed to load scheduler jobs');
-      return null;
-    } finally {
-      if (id === jobsRequest.current) setLoading(false);
-    }
-  }, []);
-
-  // A change to a job (Run now, Pause, Resume, a save) re-reads the summary too: its counts and next fire move.
-  // It resolves with the re-read jobs (null when that read failed), which a save's toast quotes the next fire from.
-  // The Day picture's day is re-read as well, whichever date it shows: its fires and statuses move with the change.
-  const reload = useCallback(
-    async () => (await Promise.all([loadJobs(), loadSummary(), dayReload.current?.()]))[0],
-    [loadJobs, loadSummary],
-  );
-  const registerDayReload = useCallback((fn) => { dayReload.current = fn; }, []);
-
-  const say = useCallback((message) => setToast((t) => ({ message, nonce: t.nonce + 1 })), []);
-  // The save toast (D16): "Tide Refresh: Saved. Next fire Tomorrow 12:27.", read from the job as re-read after the save.
-  const showSaved = useCallback((reloaded, job) => {
-    const fresh = reloaded?.find((j) => j.jobKey === job.jobKey) ?? null;
-    say(`${job.displayName}: ${savedMessage(fresh)}`);
-  }, [say]);
-  const clearToast = useCallback(() => setToast((t) => ({ ...t, message: null })), []);
+  // Its hashchange listener is added after the selection's.
+  const { view, changeView, dayWord, setDayWord } = useSchedulerTab();
 
   // Run now, Pause and Resume, held per job so a guard survives leaving the panel and coming back.
   const actions = useSchedulerActions(reload);
 
   const failures = useScheduleFailures();
 
-  // The poll tick, and the first load: skipped only for a tick on a screen already loaded, while the Operations pane
-  // is hidden.
-  const refresh = useCallback(async () => {
-    if (loadedOnce.current && rootRef.current?.closest('[hidden]') != null) return;
-    await Promise.all([loadJobs(), loadSummary(), loadPreview()]);
-  }, [loadJobs, loadSummary, loadPreview]);
   useVisiblePoll(refresh, POLL_INTERVAL_MS);
 
   const selectedJob = useMemo(
@@ -240,34 +117,29 @@ export default function SchedulerView() {
     setEditingJob(null);
   }
 
-  const visibleJobs = useMemo(
-    () => jobs.filter((job) => jobMatchesFilters(job, filters) && jobMatchesSearch(job, search)),
-    [jobs, filters, search],
-  );
-
   const closePanel = useCallback(() => clear(), [clear]);
   // A row can be pressed before the job list arrives (the panel then opens when it does); if the list failed there is
   // nothing to open, and the reader is told rather than left with a dead row.
   const selectJob = useCallback((jobKey) => {
     if (!loaded && error != null) {
-      setToast((t) => ({ message: NO_JOB_DETAILS, nonce: t.nonce + 1 }));
+      say(NO_JOB_DETAILS);
       return;
     }
     select(jobKey);
-  }, [select, loaded, error]);
+  }, [select, loaded, error, say]);
 
   // A panel asked for before the list loaded, and the list then failed, can never open: leave the address clean.
   useEffect(() => {
     if (view === 'day' && !loaded && error != null && selectedKey != null) {
       clear({ replace: true });
-      void (async () => setToast((t) => ({ message: NO_JOB_DETAILS, nonce: t.nonce + 1 })))();
+      void (async () => say(NO_JOB_DETAILS))();
     }
-  }, [view, loaded, error, selectedKey, clear]);
+  }, [view, loaded, error, selectedKey, clear, say]);
   useCloseWhenFilteredOut({
     selectedId: selectedKey,
     items: visibleJobs,
     getId: jobId,
-    filterKey: `${filters.type}|${filters.status}|${filters.claude}|${filters.failed}|${search}`,
+    filterKey,
     onClose: closePanel,
   });
 
@@ -275,12 +147,6 @@ export default function SchedulerView() {
   const cancelEdit = useCallback(() => setEditingJob(null), []);
   // Esc steps back from the editor first, then closes the panel; with a save out it closes the panel.
   usePanelEscape({ active: panelOpen, panelRef, onEscape: editing ? cancelEdit : closePanel, onEscapeSaving: closePanel });
-
-  // A type chip pressed again turns itself off; All (no chip on) clears every chip.
-  const handleType = (type) => setFilters((f) => ({ ...f, type: f.type === type ? 'all' : type }));
-  const handleAll = () => setFilters(NO_FILTERS);
-  const handleStatus = (status) => setFilters((f) => ({ ...f, status: f.status === status ? null : status }));
-  const handleFlag = (flag) => setFilters((f) => ({ ...f, [flag]: !f[flag] }));
 
   // A save's answer closes only the editor it was sent from: another may have been opened while it was out.
   const closeSentEditor = (jobKey) => {
@@ -327,6 +193,8 @@ export default function SchedulerView() {
   const previewFor = (jobKey) => preview?.jobs?.find((p) => p.jobKey === jobKey) ?? null;
   const switchTarget = switchingJob ? jobs.find((j) => j.jobKey === switchingJob) : null;
 
+  const openKey = selectedJob?.jobKey ?? null;
+
   const panel = selectedJob ? (
     <SchedulerJobPanel
       key={selectedJob.jobKey}
@@ -358,25 +226,12 @@ export default function SchedulerView() {
 
   const list = (
     <div className="flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="scheduler-list-pane">
-      <div className="flex min-w-0 flex-col gap-1">
-        <h2
-          tabIndex={-1}
-          className="text-[26px] font-extrabold leading-tight text-ink focus-visible:outline-2 focus-visible:outline-focus"
-          data-testid="scheduler-heading"
-        >
-          Scheduler
-        </h2>
-        {(loaded || summary != null) && (
-          <p className="tabular-nums text-meta text-ink-3" data-testid="scheduler-meta">
-            {metaText(jobs, summary)}
-          </p>
-        )}
-      </div>
+      <SchedulerHeading jobs={jobs} summary={summary} loaded={loaded} />
 
       <SchedulerTabs
         view={view}
         onChange={changeView}
-        total={summary?.total ?? (loaded ? jobs.length : null)}
+        total={tabTotal(summary, loaded, jobs)}
         dayWord={dayWord}
       />
 
@@ -402,14 +257,14 @@ export default function SchedulerView() {
             onStatus={handleStatus}
             onFlag={handleFlag}
             onAll={handleAll}
-            selectedKey={selectedJob?.jobKey ?? null}
+            selectedKey={openKey}
             onSelect={(job) => select(job.jobKey)}
           />
         ) : (
           <DayJobsTab
             jobs={jobs}
             jobsError={error}
-            selectedKey={selectedJob?.jobKey ?? null}
+            selectedKey={openKey}
             onSelect={selectJob}
             onDayWord={setDayWord}
             registerReload={registerDayReload}
@@ -433,7 +288,7 @@ export default function SchedulerView() {
         panelLabel={selectedJob ? `${selectedJob.displayName} job` : 'Job'}
         backLabel="Scheduler"
         panelRef={panelRef}
-        selectionKey={selectedJob?.jobKey ?? null}
+        selectionKey={openKey}
         rowTestIdPrefix="scheduler"
         testId="scheduler-split"
       />

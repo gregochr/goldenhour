@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import { pluralLocations } from './StartRunScope.jsx';
 import { START_GROUPS, isBatchOption } from '../../utils/startRunOptions.js';
 import { textButtonClass } from '../users/userFormClasses.js';
+import { ignoreHeldKey } from '../../utils/paidRuns.js';
 
 /** The footer's scope: regions and locations for a batch, the location count for a tide option, nothing otherwise. */
 function footerScope(selected, coverage) {
@@ -43,6 +44,7 @@ export default function StartRunFooter({ selected, coverage, disabled, onCancel,
         type="button"
         className="btn-primary text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-on max-[639px]:min-h-11"
         onClick={onStart}
+        onKeyDown={ignoreHeldKey}
         aria-disabled={disabled}
         data-testid="start-run-submit"
       >

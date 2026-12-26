@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import PanelSection from '../data/PanelSection.jsx';
 import { isCycleJob } from '../../utils/schedulerSolar.js';
+import { ignoreHeldKey } from '../../utils/paidRuns.js';
 import { STATUS_ACTIVE, STATUS_OFF, configRequirementSuffix } from '../../utils/schedulerView.js';
 
 /** What Run now says it does: a cycle job starts a cycle and tonight's still runs; any other just runs. */
@@ -42,6 +43,7 @@ export function RunNowButton({ jobKey, disabled, pending, triggered, description
       <button
         type="button"
         onClick={() => { if (!blocked) onRun(); }}
+        onKeyDown={ignoreHeldKey}
         className={BUTTON}
         disabled={disabled}
         aria-disabled={blocked || undefined}

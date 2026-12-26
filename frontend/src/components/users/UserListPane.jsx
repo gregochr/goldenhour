@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
-import Pagination from '../Pagination.jsx';
-import DataGrid from '../data/DataGrid.jsx';
+import NoMatch from '../data/NoMatch.jsx';
+import PagedDataGrid from '../data/PagedDataGrid.jsx';
 import { Chip, ChipDivider, ChipGroup, ChipRow, SortChip } from '../data/Chips.jsx';
 import { DataSearch, DataTools } from '../data/DataTools.jsx';
 import StatusDot from '../data/StatusDot.jsx';
@@ -12,7 +12,6 @@ import {
   NO_FILTERS, STATUS, STATUS_LABELS, USER_SORT_ACCESSORS, applyUserFilters, chipCounts, formatJoined,
   formatLastActive, roleLabel, statusOf, subRegionsCell,
 } from '../../utils/userAdmin.js';
-import { textButtonClass } from './userFormClasses.js';
 
 const ROLE_CHIPS = [
   { value: 'ALL', label: 'All', count: 'all' },
@@ -171,6 +170,81 @@ const COLUMNS = [
 ];
 
 /**
+ * The search, the role and standing chips (hidden while a panel is open) and the sort chip a card list shows. The
+ * filters themselves stay with the pane, which outlives the chips.
+ */
+function UserListTools({ counts, filters, setFilters, panelOpen, sort }) {
+  const toggle = (key) => setFilters((f) => ({ ...f, [key]: !f[key] }));
+  return (
+    <DataTools testId="user-tools">
+      <DataSearch
+        value={filters.search}
+        onChange={(search) => setFilters((f) => ({ ...f, search }))}
+        placeholder="Search username or email"
+        testId="user-search"
+      />
+      {!panelOpen && (
+        <ChipRow>
+          <ChipGroup label="Role">
+            {ROLE_CHIPS.map((chip) => (
+              <Chip
+                key={chip.value}
+                label={chip.label}
+                count={counts[chip.count]}
+                on={filters.role === chip.value}
+                onClick={() => setFilters((f) => ({ ...f, role: chip.value }))}
+                testId={`chip-role-${chip.value}`}
+              />
+            ))}
+          </ChipGroup>
+          <ChipDivider />
+          <ChipGroup label="Status">
+            {STATUS_CHIPS.map((chip) => (
+              <Chip
+                key={chip.key}
+                label={chip.label}
+                count={counts[chip.key]}
+                on={filters[chip.key]}
+                onClick={() => toggle(chip.key)}
+                testId={`chip-${chip.key}`}
+              />
+            ))}
+          </ChipGroup>
+          <ChipDivider />
+          <ChipGroup label="Sub-regions">
+            {SUB_REGION_CHIPS.map((chip) => (
+              <Chip
+                key={chip.key}
+                label={chip.label}
+                count={counts[chip.key]}
+                on={filters[chip.key]}
+                onClick={() => toggle(chip.key)}
+                testId={`chip-${chip.key}`}
+              />
+            ))}
+          </ChipGroup>
+        </ChipRow>
+      )}
+      <SortChip
+        options={SORT_OPTIONS}
+        sortKey={sort.sortKey}
+        sortDir={sort.sortDir}
+        onChange={sort.setSort}
+        testId="user-sort-chip"
+      />
+    </DataTools>
+  );
+}
+
+UserListTools.propTypes = {
+  counts: PropTypes.object.isRequired,
+  filters: PropTypes.object.isRequired,
+  setFilters: PropTypes.func.isRequired,
+  panelOpen: PropTypes.bool.isRequired,
+  sort: PropTypes.object.isRequired,
+};
+
+/**
  * The Users list on the shared Data grid (handoff B2): one search box over username or email, the chip filters with
  * their counts, sortable columns, and rows that hold no buttons: the whole row is the target, opened by click, Enter
  * or Space. Which columns show is the grid's container query: with the panel open the list narrows and drops Status,
@@ -205,7 +279,6 @@ export default function UserListPane({
   const anyFilter = filters.search !== '' || filters.role !== 'ALL' || STATUS_CHIPS.some((c) => filters[c.key])
     || SUB_REGION_CHIPS.some((c) => filters[c.key]);
 
-  const toggle = (key) => setFilters((f) => ({ ...f, [key]: !f[key] }));
   const clear = () => setFilters(NO_FILTERS);
 
   return (
@@ -230,76 +303,15 @@ export default function UserListPane({
         </div>
       </div>
 
-      <DataTools testId="user-tools">
-        <DataSearch
-          value={filters.search}
-          onChange={(search) => setFilters((f) => ({ ...f, search }))}
-          placeholder="Search username or email"
-          testId="user-search"
-        />
-        {!panelOpen && (
-          <ChipRow>
-            <ChipGroup label="Role">
-              {ROLE_CHIPS.map((chip) => (
-                <Chip
-                  key={chip.value}
-                  label={chip.label}
-                  count={counts[chip.count]}
-                  on={filters.role === chip.value}
-                  onClick={() => setFilters((f) => ({ ...f, role: chip.value }))}
-                  testId={`chip-role-${chip.value}`}
-                />
-              ))}
-            </ChipGroup>
-            <ChipDivider />
-            <ChipGroup label="Status">
-              {STATUS_CHIPS.map((chip) => (
-                <Chip
-                  key={chip.key}
-                  label={chip.label}
-                  count={counts[chip.key]}
-                  on={filters[chip.key]}
-                  onClick={() => toggle(chip.key)}
-                  testId={`chip-${chip.key}`}
-                />
-              ))}
-            </ChipGroup>
-            <ChipDivider />
-            <ChipGroup label="Sub-regions">
-              {SUB_REGION_CHIPS.map((chip) => (
-                <Chip
-                  key={chip.key}
-                  label={chip.label}
-                  count={counts[chip.key]}
-                  on={filters[chip.key]}
-                  onClick={() => toggle(chip.key)}
-                  testId={`chip-${chip.key}`}
-                />
-              ))}
-            </ChipGroup>
-          </ChipRow>
-        )}
-        <SortChip
-          options={SORT_OPTIONS}
-          sortKey={sort.sortKey}
-          sortDir={sort.sortDir}
-          onChange={sort.setSort}
-          testId="user-sort-chip"
-        />
-      </DataTools>
+      <UserListTools counts={counts} filters={filters} setFilters={setFilters} panelOpen={panelOpen} sort={sort} />
 
       {sorted.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-8 text-center" data-testid="user-empty">
-          <p className="text-sm text-ink-2">No users match.</p>
-          {anyFilter && (
-            <button type="button" className={`${textButtonClass} underline`} onClick={clear} data-testid="clear-filters">
-              Clear filters
-            </button>
-          )}
+          <NoMatch message="No users match." onClear={anyFilter ? clear : null} clearTestId="clear-filters" />
         </div>
       ) : (
         <div>
-          <DataGrid
+          <PagedDataGrid
             columns={COLUMNS}
             rows={pageItems}
             getRowId={userId}
@@ -307,20 +319,10 @@ export default function UserListPane({
             selectedId={selectedId}
             onSelect={onSelect}
             isOff={(user) => statusOf(user) === STATUS.DISABLED}
-            sort={{ key: sort.sortKey, dir: sort.sortDir }}
-            onSort={sort.handleSort}
             testIdPrefix="users"
-          />
-          <Pagination
-            page={pagination.page}
-            totalPages={pagination.totalPages}
-            pageSize={pagination.pageSize}
+            sort={sort}
+            pagination={pagination}
             totalItems={sorted.length}
-            onNextPage={pagination.nextPage}
-            onPrevPage={pagination.prevPage}
-            onFirstPage={pagination.firstPage}
-            onLastPage={pagination.lastPage}
-            onSetPageSize={pagination.setPageSize}
           />
         </div>
       )}

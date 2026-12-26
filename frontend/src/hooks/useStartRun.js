@@ -1,8 +1,10 @@
+import { useRef } from 'react';
 import { refreshTideData, backfillTideData } from '../api/forecastApi';
 import { enrichBortle } from '../api/auroraApi';
 import { submitScheduledBatch, submitJfdiBatch } from '../api/batchApi';
 import { runBriefing } from '../api/briefingApi.js';
 import { BUSY_MESSAGE } from '../utils/startRunOptions.js';
+import { apiErrorMessage } from '../utils/apiError.js';
 
 /**
  * Starts the runs that need no further choice (all but the aurora forecast). A start raises the option's in-flight
@@ -20,14 +22,19 @@ export default function useStartRun({ runState, onRunStarted, onFinished }) {
   const {
     runningTide, setRunningTide, runningBackfill, setRunningBackfill, runningLightPollution, setRunningLightPollution,
     runningBriefing, setRunningBriefing, runningScheduledBatch, setRunningScheduledBatch, runningJfdiBatch,
-    setRunningJfdiBatch, setRunStatus,
+    setRunningJfdiBatch, setRunStatus, runningAuroraForecast,
   } = runState;
+  // Two presses in one tick both see the flags still down; this is set before either can be sent twice.
+  const sending = useRef(false);
 
   const anyRunning = runningTide || runningBackfill || runningLightPollution || runningBriefing
-    || runningScheduledBatch || runningJfdiBatch;
+    || runningScheduledBatch || runningJfdiBatch || Boolean(runningAuroraForecast);
 
-  const execute = async (setRunning, call, failure, noIdMessage = (result) => result?.status || 'Started.') => {
-    if (anyRunning) return;
+  const execute = async (
+    setRunning, call, failure, noIdMessage = (result) => result?.status || 'Started.', busy = () => BUSY_MESSAGE,
+  ) => {
+    if (anyRunning || sending.current) return;
+    sending.current = true;
     setRunning(true);
     setRunStatus(null);
     try {
@@ -38,9 +45,10 @@ export default function useStartRun({ runState, onRunStarted, onFinished }) {
         onFinished(noIdMessage(result));
       }
     } catch (err) {
-      const message = err?.response?.status === 409 ? BUSY_MESSAGE : failure(err);
+      const message = err?.response?.status === 409 ? busy(err) : failure(err);
       setRunStatus({ type: 'error', message });
     } finally {
+      sending.current = false;
       setRunning(false);
     }
   };
@@ -55,6 +63,8 @@ export default function useStartRun({ runState, onRunStarted, onFinished }) {
       (result) => (result?.batchId
         ? `${label} submitted: ${result.requestCount} request(s), batch ${result.batchId}.`
         : 'Started.'),
+      // A batch refused while another is being sent says so in the server's words.
+      (err) => apiErrorMessage(err, BUSY_MESSAGE),
     );
   };
 
