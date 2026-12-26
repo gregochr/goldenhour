@@ -7,8 +7,8 @@ import com.gregochr.goldenhour.model.KpForecast;
 import com.gregochr.goldenhour.model.KpReading;
 import com.gregochr.goldenhour.model.OvationReading;
 import com.gregochr.goldenhour.model.SpaceWeatherAlert;
-import com.gregochr.goldenhour.service.aurora.AuroraViewlineRule;
 import com.gregochr.goldenhour.model.SolarWindReading;
+import com.gregochr.goldenhour.service.aurora.AuroraViewlineRule;
 import com.gregochr.goldenhour.util.RestClientMocks;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -48,7 +48,7 @@ class NoaaSwpcClientTest {
 
     @BeforeEach
     void setUp() {
-        clock = new MutableClock(Instant.parse("2026-07-17T12:00:00Z"));
+        clock = new MutableClock(Instant.parse("2025-08-01T00:00:00Z"));
         client = new NoaaSwpcClient(restClient, new AuroraProperties(), new ObjectMapper(), clock);
     }
 
@@ -765,8 +765,8 @@ class NoaaSwpcClientTest {
         AuroraViewlineResponse result = client.buildForecastViewline(6.67);
 
         assertThat(result.points()).hasSize(17);
-        assertThat(result.points().get(0).longitude()).isEqualTo(NoaaSwpcClient.VIEWLINE_LON_WEST);
-        assertThat(result.points().get(16).longitude()).isEqualTo(NoaaSwpcClient.VIEWLINE_LON_EAST);
+        assertThat(result.points().get(0).longitude()).isEqualTo(AuroraViewlineRule.LON_WEST_DEG);
+        assertThat(result.points().get(16).longitude()).isEqualTo(AuroraViewlineRule.LON_EAST_DEG);
         assertThat(result.points().get(10).longitude()).isEqualTo(-2.0);
         assertThat(result.points().get(10).latitude()).isBetween(46.2, 47.2);
         // southernmost is the rule at the reference longitude (-2), NOT the curve's west-end minimum.
