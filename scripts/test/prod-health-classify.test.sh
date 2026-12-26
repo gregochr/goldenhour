@@ -179,6 +179,7 @@ HEALTH_TIMEOUT=soon run_bounded --deploy
 assert_contains "says what it used" "$OUT" "HEALTH_TIMEOUT='soon' is not a whole number of seconds; using 180"
 echo "-- 010 is ten seconds, not eight"
 export BE_HEALTH=unhealthy
+# shellcheck disable=SC2016
 printf '#!/bin/bash\nn=$(( $(cat "%s" 2>/dev/null || echo 0) + 100 ))\necho "$n" | tee "%s"\n' "$BIN/tick" "$BIN/tick" > "$BIN/date"
 chmod +x "$BIN/date"
 HEALTH_TIMEOUT=010 run_bounded --deploy --classify
