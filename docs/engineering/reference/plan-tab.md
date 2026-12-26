@@ -227,6 +227,45 @@ sheet must not settle for the stand-in, which has Ask's role and name (`findAskS
 Tests: `backDialogsPlan.test.jsx` (the shell, over the fake history) and `smoke/back.spec.js` (the Plan surfaces). See "Back
 (dialog history)" in `dev-and-testing.md`.
 
+**A press just after a dialog closes waits for the history (`hooks/useSettledPress.js`).** A closed dialog's entry
+comes off with a `go(-1)` issued one task later, and a hash written (or an entry rewritten) while that is waiting or
+in flight is undone when it lands: the press is lost. So every press that writes the address inside Operations goes
+through `useSettledPress()`, which runs the state change and the write together: at once when the engine is idle
+(`isSettled()`, the test `whenSettled()` makes; same task, so nothing changes in the ordinary case), otherwise after
+`whenSettled()`. A caller holds its **whole** press, so a waiting one never leaves the screen half changed (a tab
+highlighted over the old page, an edit form gone from a panel that has not moved): the Users, Locations and Regions
+panels wrap their own state with the selection. Travel Days does not yet (its row, Add and Close presses change their
+own state at once and the selection a few milliseconds later). One press waits and the last one wins: two DIFFERENT
+presses in one wait keep only the second. It is dropped if its component unmounted, if the reader went to another
+address, or if a second `popstate` arrived (the reader's Back). A rewrite of the current entry goes through
+`utils/addressWrite.js` `replaceAddress` and is not a move. Sign-out unmounts the Operations screens and so drops their
+presses; Operations' own open and close are held by the App, which stays mounted. If the engine never settles, the
+press runs after about 2 s and until then the screen does not move. Wired: `ManageView`'s tabs, menu and `#manage`
+links (the links are only intercepted while the history is busy, and a modified or middle click never; `useManageTab` /
+`useHeldManageLinks`),
+`useHashSelection` (`select` / `clear`, except `replace` writes), `useOperationsRoute` (`open` / `close`), and the
+presses that rewrite the current entry (`useRunsAddress`, except `handleDateChange`, the view's own date clamp;
+Scheduler view and day, `useSchedulerTab` / `useSchedulerDay`; Model Config tab). **A new press that writes the address uses the hook.**
+
+**What follows from a server's answer or an effect is not a press** and passes `{yielding: true}`, so it does nothing
+when a reader's press is waiting: a new user, region or location selected after its add, a deleted user's
+panel closed, a started run opened or its Start panel closed, and a panel closed because a filter left its item out
+(`useCloseWhenFilteredOut`). **A new caller of that kind passes it too.** Travel Days' two after-add selects do not
+yet. Writes no reader presses (token strips,
+redirects, tidying a vanished selection) are made at once. The Start a run panel may therefore still be on screen
+after its run has come back: it says the run has started and keeps Start off until another run is chosen
+(`taken`, held in `useStartRunState` and reset when the panel opens, so closing and reopening cannot lose it and an
+answer that arrived while it was closed does not leave Start off). The aurora forecast marks only the panel that sent
+it, if still standing: a later opening is offered Start, which there only opens the night selector. While such a run
+is out, the paid-run guard (`utils/paidRuns.js`) keeps Start off with its own busy line. That guards this panel only, not every route to a
+paid run. Not covered: a native Back made while the engine's own `go` is in flight is a second traversal, not a write,
+and a rewrite made at once while the closed dialog's entry is still current is undone by the landing. A press made
+just after such a rewrite is lost (the landing restores the address from before it, which the press reads as a move).
+A panel whose item a filter has left out can stay open if Back follows a waiting press: the close gave way to the
+press, and Back then dropped the press. Tests:
+`pressAfterDialogClose*.test.jsx` on the fake history (`test/addressBrowser.js` stands `window.location` on it; jsdom
+cannot show the loss).
+
 ## Every door opens the Map (glance-to-map-plan.md G2a, 2026-11-20)
 
 A Glance card, a lane's tap-through (`tapTopic`'s window route and `tapWarning`) and Find's window pick no longer open the window popup: they select that window on the Map tab. The card, the lanes and the shell's `onOpenLaneOnMap` / `onOpenWindow` props all call `openWindowOnMap(key, topicType?)` (`hooks/useShellFindDoors.js`), which raises the existing `showOnMap({kind: 'event', date, eventType, topicType?})` door (so the live rating floor and reach tier ride it, and `openMapTabFromPlan` writes `minRating`, which persists to `mapFilterMinStars`: "the same lens" is partly true, the drive tier and floor carry over and the floor is written). Find (`pickFindWindow`) does the same from Plan and Coming up, and selects in place on the Map. A past or travel-day card stays a non-button `div`. `openMapDoor` no longer closes the popup (`openWindow(null)` is gone); the aurora banner's `closeShellDialogs` stays. Coming up entries name a date only (`action: {kind: 'plan', date}`), never a window, so there is no Coming up window door to repoint. The window popup and pick dialog were deleted in G2b; G2c removed what they left behind.

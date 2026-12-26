@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import useSettledPress from './useSettledPress.js';
 
 /** The default address Operations opens on: the Runs landing. */
 const DEFAULT_OPERATIONS_HASH = 'manage/runs';
@@ -39,6 +40,7 @@ function barePath() {
 export default function useOperationsRoute({ allowed }) {
   const [onManageHash, setOnManageHash] = useState(() => isManageHash(window.location.hash));
   const allowedRef = useRef(allowed);
+  const press = useSettledPress();
   useEffect(() => { allowedRef.current = allowed; });
 
   useEffect(() => {
@@ -67,15 +69,17 @@ export default function useOperationsRoute({ allowed }) {
   const open = useCallback((hash = DEFAULT_OPERATIONS_HASH) => {
     if (!allowed) return;
     // Setting the hash is the navigation: it adds the history entry and fires `hashchange`, which `sync` reads.
-    window.location.hash = hash;
-  }, [allowed]);
+    press(() => { window.location.hash = hash; });
+  }, [allowed, press]);
 
   const close = useCallback(() => {
     // One new entry for the bare path, so Back from the screen returns into Operations (as Back past the first
     // `#manage` entry leaves it). `null` state: the entry belongs to no dialog layer. `pushState` fires no event.
-    window.history.pushState(null, '', barePath());
-    setOnManageHash(false);
-  }, []);
+    press(() => {
+      window.history.pushState(null, '', barePath());
+      setOnManageHash(false);
+    });
+  }, [press]);
 
   return { isOpen: allowed && onManageHash, open, close };
 }

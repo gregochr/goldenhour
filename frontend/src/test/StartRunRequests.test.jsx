@@ -37,7 +37,7 @@ function liftedState(overrides = {}) {
     runningBriefing: false, setRunningBriefing: vi.fn(),
     runningScheduledBatch: false, setRunningScheduledBatch: vi.fn(),
     runningJfdiBatch: false, setRunningJfdiBatch: vi.fn(),
-    runStatus: null, setRunStatus: vi.fn(),
+    runStatus: null, setRunStatus: vi.fn(), taken: false, setTaken: vi.fn(),
     ...overrides,
   };
 }

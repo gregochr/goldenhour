@@ -8,8 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * @param {boolean} args.starting whether the Start a run panel is open
  * @param {(jobRunId: number) => void} args.onActiveRunChange sets the run whose progress is followed
  * @param {() => void} args.refreshAll reloads the live head and the view
- * @param {(selection: object) => void} args.select opens a panel
- * @param {() => void} args.closePanel closes the open one
+ * @param {(selection: object, how: {yielding: boolean}) => void} args.select opens a panel
+ * @param {(how: {yielding: boolean}) => void} args.closePanel closes the open one
  * @param {{current: HTMLElement|null}} args.rootRef the view's root, to tell whether its pane is hidden
  * @returns {{handleRunStarted: (jobRunId: number) => void, handleStartFinished: (message: string) => void,
  *   toast: ({text: string, count: number}|null), clearToast: () => void}}
@@ -34,7 +34,8 @@ export default function useRunsStartOutcome({
     // A late answer after the reader left Runs: the run is still followed, but nobody is moved and nothing is read.
     if (!rootRef.current) return;
     refreshAll();
-    if (startingRef.current) select({ type: 'job', id: jobRunId });
+    // An answer, not a press: it gives way to one that is waiting for the history.
+    if (startingRef.current) select({ type: 'job', id: jobRunId }, { yielding: true });
   };
 
   // A start with no id (and the aurora forecast, once its modal finishes): reload the head, toast the line, and close
@@ -49,7 +50,7 @@ export default function useRunsStartOutcome({
       toastCountRef.current += 1;
       setToast({ text: message, count: toastCountRef.current });
     }
-    if (startingRef.current) closePanel();
+    if (startingRef.current) closePanel({ yielding: true });
   };
 
   return { handleRunStarted, handleStartFinished, toast, clearToast };
