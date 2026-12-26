@@ -20,6 +20,8 @@ import { buildRegionGlossIndex } from '../utils/mapCallout.js';
 import { withFavourites } from './favouritesKit.jsx';
 
 let currentMap = null;
+import { CHEVIOT, LOW_HAUXLEY, SNOW_EVENT, SNOW_INDEX } from './placeTopicsByPlaceKit.js';
+
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 // Mutable per-test, `FiltersPopover.test.jsx`'s own pattern — defaults to desktop/tablet (286px),
@@ -1224,3 +1226,19 @@ describe('MapCallout, what "More about this place" says it controls', () => {
   });
 });
 
+
+describe('MapCallout — topics by place', () => {
+  let restore;
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); mockIsMobile = true; });
+  afterEach(() => restore());
+
+  it.each([
+    [CHEVIOT, true],
+    [LOW_HAUXLEY, false],
+  ])('lists fresh snow on the phone sheet only at a place the topic names ($name)', async (location, hasSnow) => {
+    await mount({ location, event: SNOW_EVENT, topicIndex: SNOW_INDEX });
+    const topics = screen.getByTestId('map-callout-topics');
+    expect(topics).toHaveTextContent('Meteor peak');
+    expect(within(topics).queryByText(/Fresh snow/) != null).toBe(hasSnow);
+  });
+});

@@ -7,6 +7,7 @@ import {
 import { act, render, screen } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
+import { shellContext } from './shellContextFixtures.js';
 
 /**
  * The chrome model: the lens bar is the pane's ONE sticky element and it anchors at the top of the
@@ -74,42 +75,7 @@ const TODAY = '2026-08-08';
 /** Heights by class, so the two measured elements can be told apart in a layout-free DOM. */
 const HEIGHTS = { 'wf-mast': 118, 'wf-lens': 54 };
 
-const ctx = () => ({
-  briefing: { generatedAt: `${TODAY}T12:00:00`, hotTopics: [] },
-  loading: false,
-  heatStripCards: [],
-  heatSpots: [],
-  heatPointSets: new Map(),
-  windowCards: [],
-  paneItems: [],
-  upcomingEvents: [],
-  travelDayDates: new Set(),
-  evaluationScores: new Map(),
-  scoreIndex: new Map(),
-  reachById: new Map(),
-  todayStr: TODAY,
-  tomorrowStr: '2026-08-09',
-  homePlace: 'Newcastle',
-  isPro: true,
-  isLiteUser: false,
-  reachLens: {
-    tier: { id: '45', label: '45 min', limitMinutes: 45 },
-    tierId: '45',
-    defaultTier: { id: '45', label: '45 min', limitMinutes: 45 },
-    defaultTierId: '45',
-    weekend: false,
-    overridden: false,
-    locked: false,
-    selectTier: vi.fn(),
-    resetToDefault: vi.fn(),
-  },
-  ratingLens: {
-    floor: { id: 'any', min: null, label: 'Any rating' },
-    floorId: 'any',
-    minRating: null,
-    selectFloor: vi.fn(),
-  },
-});
+const ctx = () => shellContext({}, { today: TODAY });
 
 /** The observers the shell installed, so a test can drive them. */
 let intersections;

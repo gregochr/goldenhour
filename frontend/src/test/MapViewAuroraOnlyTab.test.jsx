@@ -45,16 +45,8 @@ vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({
   default: ({ viewline }) => (viewline ? <div data-testid="aurora-viewline-overlay" /> : null),
 }));
-// `MapLabels` needs a real Leaflet pane to place a chip (its own test's job). What THIS file reads is
-// the `spots` array `MapView` hands it: one spot per place drawn on the map.
-const labelSpotsSeen = { last: null };
-vi.mock('../components/map/MapLabels.jsx', () => ({
-  default: ({ spots }) => {
-    labelSpotsSeen.last = spots;
-    return <div data-testid="map-labels-stub" />;
-  },
-}));
 
+import { labelSpotsSeen } from './labelSpotsMocks.jsx';
 import MapView from '../components/MapView.jsx';
 import {
   getAuroraLocations, getAuroraForecastResults, getAuroraForecastAvailableDates,
