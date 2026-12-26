@@ -399,6 +399,11 @@ of `maven-wrapper.properties`) and warms the distribution with `./mvnw -v`, up t
 then fails with a clear `::error::`. A new workflow job that calls `./mvnw` must add the same step. `backend/Dockerfile`
 uses Alpine's `apk` Maven, not the wrapper, so it is unaffected.
 
+**No wrapper jar.** `only-script` needs none, and `mvnw` 3.4.0 runs `.mvn/wrapper/maven-wrapper.jar` as its installer if the
+file exists, so a leftover older jar breaks `./mvnw` wherever Maven is not yet cached (CI's cache hides it). The jar is
+git-ignored, and `scripts/test/maven-wrapper.test.sh` fails if one is tracked. An old checkout with an untracked copy
+should delete it.
+
 The dependency cache (`~/.m2/repository`) has one saver: `ci.yml`'s Backend job, which runs `actions/cache@v4` under
 setup-java's own key shape (`setup-java-<OS>-<arch>-maven-<pom hash>`) with a prefix `restore-keys`, and saves only when
 the job succeeded. E2E, a11y, codeql, pitest and real-api-smoke are restore-only (`actions/cache/restore@v4`, prefix-matching
