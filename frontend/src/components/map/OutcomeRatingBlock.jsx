@@ -466,14 +466,8 @@ function Choices({
 }
 
 Choices.propTypes = {
-  eventType: PropTypes.string.isRequired,
-  starsRef: PropTypes.shape({ current: PropTypes.array }).isRequired,
+  ...StarGrid.propTypes,
   notSeenRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
-  locked: PropTypes.bool.isRequired,
-  saving: PropTypes.bool.isRequired,
-  selected: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
-  pressed: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
-  onPress: PropTypes.func.isRequired,
 };
 
 /** What each optional prop is when the callout leaves it out. */
