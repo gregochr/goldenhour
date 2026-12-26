@@ -541,6 +541,26 @@ assert_file_exists "the oldest real weekly keeps its place" "$W/goldenhour_week_
 assert_file_exists "a file in a subfolder is not ours" "$D/archive/goldenhour_2020-01-01.sql.gz"
 assert_contains "summary counts ours only" "$ERR" "Daily: 7 (keep 7), Weekly: 4 (keep 4)"
 
+# Files dated in the future (a clock that was wrong) sort as the newest; the dump of this run must not make way.
+echo "-- the dump made now is never pruned, however many are dated later"
+new_case
+export FAKE_DATE=2026-11-01
+seed "$D" goldenhour_ 2030-01-{01,02,03,04,05,06,07,08}
+seed "$W" goldenhour_week_ 2030-01-{06,13,20,27,28}
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_file_exists "today's daily" "$D/goldenhour_2026-11-01.sql.gz"
+assert_file_exists "this week's weekly" "$W/goldenhour_week_2026-11-01.sql.gz"
+assert_eq "still seven dailies" 7 "$(find "$D" -type f | wc -l)"
+assert_eq "still four weeklies" 4 "$(find "$W" -type f | wc -l)"
+assert_file_missing "the oldest of the others went" "$D/goldenhour_2030-01-01.sql.gz"
+
+echo "-- nor is a dump that was already there and accepted"
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_file_exists "today's daily" "$D/goldenhour_2026-11-01.sql.gz"
+assert_file_exists "this week's weekly" "$W/goldenhour_week_2026-11-01.sql.gz"
+
 # --- Off-box copy ----------------------------------------------------------------------------------------------
 echo "-- off-box copy works"
 new_case

@@ -152,6 +152,7 @@ fi
 # which fails part way is never left under the real name and taken for a backup. A failed copy does not stop the run
 # here: the off-box copy and the pruning still happen (the pruning may be what makes room), and it fails at the end.
 WEEKLY_FAILED=0
+WEEKLY_FILE=""
 if [[ "$DAY_OF_WEEK" =~ ^[1-7]$ ]]; then
     if [[ "$DAY_OF_WEEK" = 7 ]]; then
         SUNDAY="$DATE"
@@ -202,12 +203,14 @@ else
 fi
 
 # --- Rotate -------------------------------------------------------------------
+# rotate DIR PATTERN KEEP OURS: deletes the oldest beyond KEEP, and never OURS (this run's file), which counts
+# towards KEEP however the other names sort.
 rotate() {
-    local dir="$1" pattern="$2" keep="$3"
+    local dir="$1" pattern="$2" keep="$3" ours="${4##*/}"
     local count
     count=$(find "$dir" -maxdepth 1 -name "$pattern" -type f | wc -l | tr -d ' ')
     if [[ "$count" -gt "$keep" ]]; then
-        find "$dir" -maxdepth 1 -name "$pattern" -type f | sort | head -n "$((count - keep))" | while read -r f; do
+        find "$dir" -maxdepth 1 -name "$pattern" -type f ! -name "$ours" | sort | head -n "$((count - keep))" | while read -r f; do
             rm "$f"
             log "Rotated old backup: $f"
         done
@@ -219,8 +222,8 @@ rotate() {
 
 # Only the names this script writes: a hand-made goldenhour_*.sql.gz is neither counted nor deleted.
 DATE_GLOB='[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
-DAILY_COUNT=$(rotate "$DAILY_DIR" "goldenhour_${DATE_GLOB}.sql.gz" "$DAILY_KEEP")
-WEEKLY_COUNT=$(rotate "$WEEKLY_DIR" "goldenhour_week_${DATE_GLOB}.sql.gz" "$WEEKLY_KEEP")
+DAILY_COUNT=$(rotate "$DAILY_DIR" "goldenhour_${DATE_GLOB}.sql.gz" "$DAILY_KEEP" "$DAILY_FILE")
+WEEKLY_COUNT=$(rotate "$WEEKLY_DIR" "goldenhour_week_${DATE_GLOB}.sql.gz" "$WEEKLY_KEEP" "$WEEKLY_FILE")
 
 # --- Success marker -----------------------------------------------------------
 # Reached only when everything above succeeded.
