@@ -7,7 +7,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import {
-  getUsers, getUserSubRegions, createUser, resetUserPassword, updateUserEmail, updateUserEnabled, optOutUserMarketing,
+  getUsers, getUserSubRegions, createUser, resetUserPassword, updateUserEmail, updateUserRole, updateUserEnabled, optOutUserMarketing,
   deleteUser, resendVerification, clearUserSubRegionLock, saveUserSubRegions,
 } from '../api/userApi.js';
 import { getSubRegionPolicy, saveSubRegionPolicy } from '../api/subRegionPolicyApi.js';
@@ -204,7 +204,7 @@ describe('a kept refusal that is out of date', () => {
   const never = () => deferred().promise;
 
   it.each([
-    ['edit:1', async () => {
+    ['edit-email:1', async () => {
       await onReader();
       updateUserEmail.mockReturnValue(never());
       fireEvent.click(screen.getByTestId('edit-user-1'));
@@ -240,8 +240,8 @@ describe('a kept refusal that is out of date', () => {
   });
 
   it.each([
-    ['an enable, once a disable succeeds', {}, updateUserEnabled, () => confirm('disable-user-1', 'Disable'), 'enable:1'],
-    ['a disable, once an enable succeeds', { enabled: false }, updateUserEnabled, () => press('enable-user-1'), 'disable:1'],
+    ['an enable, once a disable is sent', {}, updateUserEnabled, () => confirm('disable-user-1', 'Disable'), 'enabled:1'],
+    ['a disable, once an enable is sent', { enabled: false }, updateUserEnabled, () => press('enable-user-1'), 'enabled:1'],
     ['anything about an account, once it is deleted', {}, deleteUser, () => confirm('delete-user-1', 'Delete account'), 'optOut:1'],
   ])('goes: %s', async (_, user, api, send, key) => {
     await onReader(user);
@@ -619,5 +619,83 @@ describe('a reader read that lands late', () => {
     await act(async () => { reread.resolve(LOCKED); });
 
     expect(screen.queryByTestId('clear-lock')).toBeNull();
+  });
+});
+
+describe('a true refusal that nothing else may silence', () => {
+  const toast = () => screen.queryByTestId('sub-region-toast')?.textContent ?? '';
+  const two = [makeUser(), makeUser({ id: 2, username: 'bea' })];
+  const openForm = () => fireEvent.click(screen.getByTestId('edit-user-1'));
+  const type = (value) => fireEvent.change(screen.getByTestId('edit-email-1'), { target: { value } });
+  const saveForm = () => fireEvent.click(screen.getByTestId('save-edit-1'));
+
+  it('is an email change\'s, after a later save of the role alone', async () => {
+    const slow = deferred();
+    updateUserEmail.mockReturnValueOnce(slow.promise);
+    updateUserRole.mockResolvedValue({});
+    await renderList(two);
+    await openReader('tom_h');
+    openForm();
+    type('new@example.com');
+    saveForm();
+    await openReader('bea');
+    await openReader('tom_h');
+    openForm();
+    fireEvent.change(screen.getByTestId('edit-role-1'), { target: { value: 'PRO_USER' } });
+    saveForm();
+    await settle();
+    expect(updateUserRole).toHaveBeenCalledTimes(1);
+
+    await act(async () => { slow.reject(refusal('Not now')); });
+
+    expect(toast()).toBe("Couldn't save tom_h: Not now");
+  });
+
+  it('is an Enable\'s, when the Disable pressed before it succeeds after it', async () => {
+    const disable = deferred();
+    const enable = deferred();
+    updateUserEnabled.mockReturnValueOnce(disable.promise).mockReturnValueOnce(enable.promise);
+    await onReader();
+    await confirm('disable-user-1', 'Disable');
+    cleanup();
+    await renderList([makeUser({ enabled: false }), two[1]]);
+    await openReader('tom_h');
+    await press('enable-user-1');
+    await openReader('bea');
+    await act(async () => { disable.resolve({}); });
+
+    await act(async () => { enable.reject(refusal('Not now')); });
+
+    expect(toast()).toBe("Couldn't enable tom_h: Not now");
+  });
+
+  it('is a new notice\'s, announced beside an old one that is not', async () => {
+    const keep = (key, message) => keepUserRefusal(beginUserWrite(key), message, 'tom_h');
+    keep('delete:1', 'Old.');
+    await renderList([makeUser()]);
+    cleanup();
+    await renderList([makeUser()]);
+
+    await act(async () => { keep('delete:2', 'New.'); });
+
+    expect(notices()).toEqual(['Old.', 'New.']);
+    expect(screen.getAllByRole('alert').map((node) => node.textContent)).toEqual(['New.']);
+  });
+
+  it('is not joined onto a success message', async () => {
+    const slow = deferred();
+    updateUserEnabled.mockReturnValueOnce(slow.promise);
+    optOutUserMarketing.mockResolvedValue({});
+    await renderList([makeUser(), makeUser({ id: 2, username: 'bea', marketingEmailOptIn: true })]);
+    await openReader('tom_h');
+    await confirm('disable-user-1', 'Disable');
+    await openReader('bea');
+    await confirm('marketing-opt-out-2', 'Opt out');
+    await settle();
+    expect(toast()).toContain('Opted bea out');
+
+    await act(async () => { slow.reject(refusal('Not now')); });
+
+    expect(toast()).toBe("Couldn't disable tom_h: Not now");
   });
 });

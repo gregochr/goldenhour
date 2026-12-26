@@ -301,6 +301,21 @@ describe('one numbering rule for Scheduler refusals', () => {
     expect(toast()).toBe(`Couldn't resume ${TIDE.displayName}. Couldn't pause ${NIGHT.displayName}.`);
   });
 
+  it('does not join a refusal onto a saved message', async () => {
+    const out = held(pauseJob);
+    await mount();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+    await save('0 5 * * * *');
+    expect(toast()).toContain('Saved.');
+    await press(`scheduler-row-${NIGHTLY}`);
+    await press(`pause-btn-${NIGHTLY}`);
+    await press(`scheduler-row-${TIDE.jobKey}`);
+
+    await refuse(out);
+
+    expect(toast()).toBe(`Couldn't pause ${NIGHT.displayName}.`);
+  });
+
   it('names the job of a kept save failure whose words do not', async () => {
     const polling = pollingJob({ status: 'ACTIVE' });
     fetchSchedulerJobs.mockResolvedValue([polling]);

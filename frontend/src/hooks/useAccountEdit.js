@@ -46,16 +46,19 @@ export default function useAccountEdit({ user, onSaved, onPartial, onToast }) {
     }
     setError('');
     setSaving(true);
-    const refused = begin(`edit:${user.id}`);
+    // Keyed by what is sent, so that a later save of one field says nothing about an earlier save of the other.
+    let refused = null;
     try {
       let message = null;
       let emailSaved = false;
       if (trimmed !== (user.email || '')) {
+        refused = begin(`edit-email:${user.id}`);
         const result = await updateUserEmail(user.id, trimmed);
         emailSaved = true;
         if (result?.message && result.message !== 'Updated') message = result.message;
       }
       if (role !== user.role) {
+        refused = begin(`edit-role:${user.id}`);
         try {
           await updateUserRole(user.id, role);
         } catch (err) {

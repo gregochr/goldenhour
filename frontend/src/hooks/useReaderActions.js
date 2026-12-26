@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import useConfirmDialog from './useConfirmDialog.js';
 import useLateRefusal from './useLateRefusal.js';
-import { dropUserRefusal, dropUserRefusalsOf } from '../utils/userRefusals.js';
+import { dropUserRefusalsOf } from '../utils/userRefusals.js';
 import {
   clearUserSubRegionLock, deleteUser, optOutUserMarketing, resendVerification, resetUserPassword, updateUserEnabled,
 } from '../api/userApi.js';
@@ -58,10 +58,10 @@ const WRITES = {
   },
   disable: {
     verb: 'disable',
+    key: 'enabled',
     refusal: (err, username) => failed(`disable ${username}`)(err),
     send: async ({ user, onUsersChanged }) => {
       await updateUserEnabled(user.id, false);
-      dropUserRefusal(`enable:${user.id}`);
       await onUsersChanged();
     },
   },
@@ -76,10 +76,10 @@ const WRITES = {
   },
   enable: {
     verb: 'enable',
+    key: 'enabled',
     refusal: (err, username) => failed(`enable ${username}`)(err),
     send: async ({ user, onUsersChanged, onToast }) => {
       await updateUserEnabled(user.id, true);
-      dropUserRefusal(`disable:${user.id}`);
       await onUsersChanged();
       onToast(`Enabled ${user.username}.`);
     },
@@ -143,10 +143,10 @@ export default function useReaderActions({ user, loadSub, onUsersChanged, onTemp
   async function perform(action) {
     if (sending.current.has(action)) return;
     sending.current.add(action);
-    const { verb, refusal, send } = WRITES[action];
+    const { verb, key = action, refusal, send } = WRITES[action];
     setBusy(new Set(sending.current));
     setActionError('');
-    const refused = begin(`${action}:${user.id}`);
+    const refused = begin(`${key}:${user.id}`);
     try {
       await send({ user, loadSub, onUsersChanged, onTempPassword, onToast, onDeleted });
     } catch (err) {
