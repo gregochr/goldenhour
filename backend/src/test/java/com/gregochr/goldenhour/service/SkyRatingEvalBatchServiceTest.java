@@ -27,12 +27,11 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -209,9 +208,9 @@ class SkyRatingEvalBatchServiceTest {
         // per-call duration; the two failures and the unparseable id are skipped.
         verify(evalService).deleteResultsForRun(10L);
         verify(evalService).persistResult(eq(run), eq(SkyRatingEvalFixtures.ALL.get(0)), eq(1),
-                eq(eval), eq(usage), isNull(), eq(true), any());
+                eq(new SkyEvalReply(eval, usage, null, true)), any());
         verify(evalService).persistResult(eq(run), eq(SkyRatingEvalFixtures.ALL.get(0)), eq(2),
-                eq(eval), eq(usage), isNull(), eq(true), any());
+                eq(new SkyEvalReply(eval, usage, null, true)), any());
         assertThat(calls("persistResult")).hasSize(2);
         // Of ATTEMPTED evaluations, 2 were scored; the errored one is a recorded failure and every
         // fixture the batch never answered is a MISSING failure, so the denominator stays honest.
@@ -395,8 +394,8 @@ class SkyRatingEvalBatchServiceTest {
         service.reconcilePendingBatches();
 
         verify(batchClient).collectResults("b-ended");
-        verify(evalService).persistResult(eq(run), any(), eq(1), any(), any(), isNull(), eq(true),
-                any());
+        verify(evalService).persistResult(eq(run), any(), eq(1),
+                argThat(reply -> reply.durationMs() == null && reply.isBatch()), any());
         verify(evalService).finalise(eq(run), any(), eq(SkyRatingEvalStatus.COMPLETED),
                 eq((ATTEMPTED - 1) + " of " + ATTEMPTED + " evaluations failed and count as "
                         + "non-passes (MISSING=" + (ATTEMPTED - 1) + ")"), anyLong());
@@ -494,8 +493,7 @@ class SkyRatingEvalBatchServiceTest {
 
         verify(batchClient, never()).isEnded(any());
         verify(evalService, never()).finalise(any(), any(), any(), any(), anyLong());
-        verify(evalService, never()).persistResult(any(), any(), anyInt(), any(), any(), any(),
-                anyBoolean(), any());
+        verify(evalService, never()).persistResult(any(), any(), anyInt(), any(), any());
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.SUCCEEDED);
         assertThat(report.summary()).isEqualTo("No evaluations in flight");
     }

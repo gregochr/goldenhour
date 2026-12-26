@@ -169,7 +169,7 @@ class SkyRatingEvalReconcilePinTest {
                 batchCalls.add("isEnded " + batch);
             }
             case EXPIRED, EXPIRED_FINALISE_FAILS -> {
-                RuntimeException failure = kind == Kind.EXPIRED ? null : new IllegalStateException("save down");
+                RuntimeException failure = kind == Kind.EXPIRED ? null : new RuntimeException("save down");
                 stubEnded(batch, false, null);
                 stubFinalise(run, SkyRatingEvalStatus.FAILED, "Batch did not end within PT1M", failure);
                 batchCalls.addAll(List.of("isEnded " + batch, "finalise " + id));
@@ -180,7 +180,7 @@ class SkyRatingEvalReconcilePinTest {
                 }
             }
             case CHECK_FAILS_FRESH, CHECK_FAILS_STALE -> {
-                RuntimeException failure = new IllegalStateException("api down");
+                RuntimeException failure = new RuntimeException("api down");
                 stubEnded(batch, false, failure);
                 batchCalls.add("isEnded " + batch);
                 if (kind == Kind.CHECK_FAILS_FRESH) {
@@ -204,7 +204,7 @@ class SkyRatingEvalReconcilePinTest {
         stubEnded(batch, true, null);
         batchCalls.addAll(List.of("isEnded " + batch, "delete " + run.getId()));
         if (kind == Kind.ENDED_DELETE_FAILS) {
-            RuntimeException failure = new IllegalStateException("delete down");
+            RuntimeException failure = new RuntimeException("delete down");
             stubDelete(run.getId(), failure);
             batchLog.add(wrapped + " | " + failure);
             return;
@@ -212,7 +212,7 @@ class SkyRatingEvalReconcilePinTest {
         stubDelete(run.getId(), null);
         batchCalls.add("collect " + batch);
         if (kind == Kind.ENDED_COLLECT_FAILS) {
-            RuntimeException failure = new IllegalStateException("results gone");
+            RuntimeException failure = new RuntimeException("results gone");
             stubCollect(batch, failure);
             batchLog.add(wrapped + " | " + failure);
             return;
@@ -230,7 +230,7 @@ class SkyRatingEvalReconcilePinTest {
             return run;
         }
         RuntimeException failure =
-                kind == Kind.ORPHAN_STALE ? null : new IllegalStateException("db down");
+                kind == Kind.ORPHAN_STALE ? null : new RuntimeException("db down");
         stubFinalise(run, SkyRatingEvalStatus.FAILED, ORPHAN_MESSAGE, failure);
         orphanCalls.add("finalise " + id);
         orphanLog.add(LOGGER + "WARN Sky-rating eval run " + id
@@ -315,7 +315,7 @@ class SkyRatingEvalReconcilePinTest {
     @Test
     @DisplayName("a failed query is logged and reported FAILED, and nothing else is called")
     void queryFails() {
-        RuntimeException failure = new IllegalStateException("db down");
+        RuntimeException failure = new RuntimeException("db down");
         when(evalService.findRunning()).thenThrow(failure);
 
         SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(service::reconcilePendingBatches);
@@ -390,7 +390,7 @@ class SkyRatingEvalReconcilePinTest {
         stubEnded("first", true, null);
         stubDelete(1, null);
         stubEnded("second", false, null);
-        RuntimeException failure = new IllegalStateException("step down");
+        RuntimeException failure = new RuntimeException("step down");
         arrange(step, ended, failure);
 
         SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(service::reconcilePendingBatches);
@@ -414,7 +414,8 @@ class SkyRatingEvalReconcilePinTest {
                 doAnswer(invocation -> {
                     throw failure;
                 }).when(evalService).persistResult(eq(ended), eq(SkyRatingEvalFixtures.ALL.get(0)), eq(1),
-                        eq(evaluation), eq(usage), eq((Long) null), eq(true), argThat(a -> a != null));
+                        eq(new SkyEvalReply(evaluation, usage, null, true)),
+                        argThat(a -> a != null));
             }
             case PERSIST_PARSE_FAILURE_ROW -> {
                 when(batchClient.collectResults("first")).thenReturn(List.of(good));
