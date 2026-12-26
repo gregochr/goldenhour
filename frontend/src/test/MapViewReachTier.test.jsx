@@ -338,6 +338,11 @@ describe('the popover for a reader whose drives are unmeasured', () => {
     for (const value of [0, 45, 90, 150]) {
       expect(screen.getByTestId(`drive-time-filter-${value}`)).toBeDisabled();
     }
+    // The shared tier (45) filters nothing for this reader, so it is not shown pressed: "Any" is.
+    for (const value of [45, 90, 150]) {
+      expect(screen.getByTestId(`drive-time-filter-${value}`)).toHaveAttribute('aria-pressed', 'false');
+    }
+    expect(screen.getByTestId('drive-time-filter-0')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('drive-time-filter-unmeasured')).toHaveTextContent('No drive times yet: set your home in Settings');
   });
 
