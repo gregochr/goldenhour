@@ -2568,7 +2568,7 @@ class EvaluationViewServiceTest {
      * <p>⚠️ <b>This nested class replaces one that drove the exemption through a
      * disposition-timestamp comparison</b> ({@code EvaluationViewService#loadForceEvaluatedAt} /
      * {@code #isCurrentlyForced}, both since removed). A second Codex review of #943 (P1-B) found
-     * that comparison provably wrong: {@code ScheduledBatchEvaluationService
+     * that comparison provably wrong: {@code SubmissionDispositions
      * #persistCycleDispositions} anchors every disposition in a cycle to the cycle's FIRST
      * submitted bucket's job run, not the specific bucket that actually force-evaluated a slot, so
      * an entirely unrelated, ordinary rating that merely landed after the disposition's timestamp
