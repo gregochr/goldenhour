@@ -871,6 +871,10 @@
   padding-bottom: var(--safe-b);
 }
 
+/* While notices are pinned at the head of Locations or Regions (`hooks/useClearOfNotices`) the page's scroll padding
+   already clears them, so a message's own room for the phone's back bar would be counted twice. */
+:root[data-notices-up] [role='alert'] { scroll-margin-top: 8px; }
+
 @layer base {
   body {
     @apply bg-bg text-ink min-h-screen;
@@ -1108,6 +1112,21 @@
 /* Leaflet's own stylesheet (loaded with the lazy map chunk, so after this file) sets its container in Helvetica; every
    label and control inside it inherits the app's face instead. `!important` for the same reason as the attribution. */
 .leaflet-container { font-family: var(--font-sans) !important; }
+/* The map takes keyboard focus. The browser's own ring sits outside the frame, which clips it, and an outline on the
+   container is painted under Leaflet's panes: so the ring is drawn inside, on a layer above them, keyboard use only. */
+.wf-map-tab .leaflet-container:focus-visible { outline: none; }
+.wf-map-tab .leaflet-container:focus-visible:not([data-by-pointer])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .wf-map-tab .leaflet-container:focus-visible:not([data-by-pointer])::after { outline-color: Highlight; }
+}
 .leaflet-control-attribution {
   background: color-mix(in srgb, var(--color-bg) 62%, transparent) !important;
   color: var(--color-ink-a30) !important;

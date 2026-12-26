@@ -1,7 +1,7 @@
 import { screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
-import { ADD_UNANSWERED, SAVE_UNANSWERED } from '../utils/travelDays.js';
+import { UNANSWERED_ADD, UNANSWERED_REMOVE, UNANSWERED_SAVE } from '../utils/placeSentences.js';
 import {
   LONDON, MADE, SINGLE, TAKEN, addTravelDay, allById, byId, deleteTravelDay, draftDays, fetchTravelDays, fillAdd, held,
   leave, mount, openRow, pinViewWorld, pressId, settle, updateTravelDay,
@@ -99,7 +99,7 @@ describe('a write that had no answer', () => {
     add();
     fetchTravelDays.mockClear();
     await settle(() => request.reject(lost()));
-    expect(byId(where)).toHaveTextContent(ADD_UNANSWERED);
+    expect(byId(where)).toHaveTextContent(UNANSWERED_ADD);
     expect(fetchTravelDays).toHaveBeenCalledTimes(1);
   });
 
@@ -109,7 +109,7 @@ describe('a write that had no answer', () => {
     pressId('travel-edit-save');
     fetchTravelDays.mockClear();
     await settle(() => request.reject(lost()));
-    expect(byId('travel-edit-error').textContent).toBe(SAVE_UNANSWERED);
+    expect(byId('travel-edit-error').textContent).toBe(UNANSWERED_SAVE);
     expect(fetchTravelDays).toHaveBeenCalledTimes(1);
   });
 
@@ -120,7 +120,7 @@ describe('a write that had no answer', () => {
       draftDays();
       pressId('travel-draft-add');
       return request;
-    }, `Wed 18 Nov → Thu 19 Nov: ${ADD_UNANSWERED}`],
+    }, `Wed 18 Nov → Thu 19 Nov: ${UNANSWERED_ADD}`],
     ['a panel add', async () => {
       await mounted();
       const request = held(addTravelDay);
@@ -128,7 +128,7 @@ describe('a write that had no answer', () => {
       fillAdd();
       pressId('travel-day-add');
       return request;
-    }, `Wed 18 Nov → Thu 19 Nov: ${ADD_UNANSWERED}`],
+    }, `Wed 18 Nov → Thu 19 Nov: ${UNANSWERED_ADD}`],
     ['a save', async () => {
       await mounted();
       openRow(1);
@@ -136,7 +136,7 @@ describe('a write that had no answer', () => {
       const request = held(updateTravelDay);
       pressId('travel-edit-save');
       return request;
-    }, `Changes to Wed 4 Nov → Fri 6 Nov: ${SAVE_UNANSWERED}`],
+    }, `Changes to Wed 4 Nov → Fri 6 Nov: ${UNANSWERED_SAVE}`],
   ])('does not say %s left behind was not made', async (_label, send, said) => {
     const request = await send();
     leave(current);
@@ -172,5 +172,49 @@ describe('a range removed elsewhere', () => {
     await settle(() => request.reject(NOT_THERE));
     fireEvent.click(byId('travel-day-add-open'));
     expect(screen.queryByTestId('travel-notice')).toBeNull();
+  });
+});
+
+describe('a removal that had no answer', () => {
+  it('says it may have been removed, and reads the list again', async () => {
+    await mount();
+    const request = held(deleteTravelDay);
+    openRow(1);
+    pressId('travel-day-delete-1');
+    fetchTravelDays.mockClear();
+    await settle(() => request.reject(lost()));
+    expect(byId('travel-remove-error').textContent).toBe(UNANSWERED_REMOVE);
+    expect(fetchTravelDays).toHaveBeenCalledTimes(1);
+  });
+
+  it('is said the same way in the list, and dismissed there', async () => {
+    await mount();
+    const request = held(deleteTravelDay);
+    openRow(1);
+    pressId('travel-day-delete-1');
+    openRow(2);
+    await settle(() => request.reject(lost()));
+    expect(allById('travel-notice')).toEqual([`Wed 4 Nov → Fri 6 Nov: ${UNANSWERED_REMOVE}`]);
+    pressId('travel-notice-dismiss');
+    expect(screen.queryByTestId('travel-notice')).toBeNull();
+  });
+});
+
+describe('dismissing one of two refused adds', () => {
+  it('leaves the other', async () => {
+    const view = await mount();
+    const bar = held(addTravelDay);
+    draftDays();
+    pressId('travel-draft-add');
+    const panel = held(addTravelDay);
+    pressId('travel-day-add-open');
+    fillAdd(OTHER);
+    pressId('travel-day-add');
+    leave(view);
+    await settle(() => bar.reject(TAKEN));
+    await settle(() => panel.reject(TAKEN));
+    await mount();
+    fireEvent.click(screen.getAllByTestId('travel-notice-dismiss')[0]);
+    expect(allById('travel-notice')).toEqual(['Tue 24 Nov → Wed 25 Nov was not added: Those days are taken.']);
   });
 });

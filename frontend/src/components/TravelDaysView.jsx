@@ -15,12 +15,12 @@ import useReturnToDay from '../hooks/useReturnToDay.js';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import TravelNotices from './traveldays/TravelNotices.jsx';
 import {
-  clearAddRefusals, reportRefusal, trackWrite, travelWrites,
+  clearAddRefusals, dropRefusal, reportRefusal, setRemovalRefused, trackWrite, travelWrites,
 } from '../utils/travelWrites.js';
 import {
-  ADD_UNANSWERED, draftSpan, isPastRange, monthOf, placeServerError, rangeText,
+  draftSpan, isPastRange, monthOf, placeServerError, rangeText,
 } from '../utils/travelDays.js';
-import { isLost } from '../utils/noAnswer.js';
+import { noAnswer, UNANSWERED_ADD, UNANSWERED_REMOVE } from '../utils/placeSentences.js';
 
 /** The Manage tab key; the hash adds the open range's numeric id ({@code #manage/traveldays/12}). */
 const TAB = 'traveldays';
@@ -28,26 +28,46 @@ const TAB = 'traveldays';
 /** Past starts collapsed; Upcoming open. */
 const INITIAL_GROUPS = { upcoming: true, past: false };
 
+/** One refusal, as the banner takes it. */
+const notice = (key, about, message, onDismiss) => ({ key, about, message, onDismiss });
+
+/** A refused add or save from an earlier form, or a range found gone; none while its range is still unnamed. */
+function lateRefusal({
+  kind, id, days, message, unanswered,
+}, ranges, loading) {
+  const drop = () => dropRefusal(kind, id, days);
+  if (kind === 'gone') {
+    const about = rangeText(days, new Date());
+    return [notice(`gone-${id}`, about, `${about} has gone: it was removed somewhere else.`, drop)];
+  }
+  // With no answer it may have been made, so nothing says it was not.
+  if (kind === 'add') {
+    const about = rangeText(days, new Date());
+    const said = unanswered ? `${about}: ${message}` : `${about} was not added: ${message}`;
+    return [notice(`add-${days.startDate}-${days.endDate}`, about, said, drop)];
+  }
+  // A range that has left the list is named by the days sent; not while the list is loading, or it is named twice.
+  const range = ranges.find((other) => other.id === id) ?? (loading ? null : days);
+  if (!range) return [];
+  const about = rangeText(range, new Date());
+  const said = unanswered ? `Changes to ${about}: ${message}` : `Changes to ${about} were not saved: ${message}`;
+  return [notice(`${kind}-${id}`, about, said, drop)];
+}
+
 /** Said once: a panel says its own refusal, and these are the rest. */
 function refusalNotices({
-  adding, selectedRange, addRefusal, ranges, failed, refusals, loading,
+  adding, selectedRange, addRefusal, dismissAddRefusal, ranges, failed, unanswered, refusals, loading,
 }) {
   const ownId = adding ? null : selectedRange?.id;
   return [
-    ...(addRefusal && !adding ? [addRefusal] : []),
-    ...ranges.filter((range) => failed.includes(range.id) && range.id !== ownId)
-      .map((range) => `Failed to remove travel range: ${rangeText(range, new Date())}`),
-    ...refusals.flatMap(({
-      kind, id, days, message, unanswered,
-    }) => {
-      if (kind === 'gone') return [`${rangeText(days, new Date())} has gone: it was removed somewhere else.`];
-      // With no answer it may have been made, so nothing says it was not.
-      if (kind === 'add') return [`${rangeText(days, new Date())}${unanswered ? ':' : ' was not added:'} ${message}`];
-      // A range that has left the list is named by the days sent; not while the list is loading, or it is named twice.
-      const range = ranges.find((other) => other.id === id) ?? (loading ? null : days);
-      if (!range) return [];
-      return [`Changes to ${rangeText(range, new Date())}${unanswered ? ':' : ' were not saved:'} ${message}`];
+    ...(addRefusal && !adding ? [notice('bar-add', 'the new range', addRefusal, dismissAddRefusal)] : []),
+    ...ranges.filter((range) => failed.includes(range.id) && range.id !== ownId).map((range) => {
+      const about = rangeText(range, new Date());
+      const said = unanswered.includes(range.id)
+        ? `${about}: ${UNANSWERED_REMOVE}` : `Failed to remove travel range: ${about}`;
+      return notice(`remove-${range.id}`, about, said, () => setRemovalRefused(range.id, false));
     }),
+    ...refusals.flatMap((refusal) => lateRefusal(refusal, ranges, loading)),
   ];
 }
 
@@ -58,6 +78,11 @@ function refusalNotices({
 function placeNotices(notices, covered, barError) {
   if (!covered) return { inList: notices, abovePanel: null };
   return { inList: [], abovePanel: barError ? [barError, ...notices] : notices };
+}
+
+/** The draft bar's own refusal as a notice, for when the panel covers the bar; null when it has none. */
+function barNotice(message, onDismiss) {
+  return message ? notice('bar', 'the new range', message, onDismiss) : null;
 }
 
 /** The open panel as the layout takes it, with the refusals it covers above it; null when nothing is open. */
@@ -126,7 +151,7 @@ export default function TravelDaysView() {
   // had taken the bar's place.
   const [sentDraft, setSentDraft] = useState(null);
   const [addRefusal, setAddRefusal] = useState('');
-  const { failed, refusals } = useTravelWrites();
+  const { failed, unanswered, refusals } = useTravelWrites();
   const split = useIsSplitLayout();
   const addCount = useRef(0);
   const panelRef = useRef(null);
@@ -321,15 +346,15 @@ export default function TravelDaysView() {
         }, { yielding: true });
       }
     } catch (err) {
-      const unanswered = isLost(err);
-      const message = unanswered ? ADD_UNANSWERED : placeServerError(err, 'Failed to add travel range').message;
+      const lost = noAnswer(err);
+      const message = lost ? UNANSWERED_ADD : placeServerError(err, 'Failed to add travel range').message;
       // It may have been made. A view that has gone is read back by the one that took its place.
-      if (unanswered && addKeyRef.current !== undefined) void load();
+      if (lost && addKeyRef.current !== undefined) void load();
       // With the Add panel open there is no bar to say it under.
       if (addKeyRef.current === undefined) {
         const days = { startDate: posted.start, endDate: posted.end };
         reportRefusal({
-          kind: 'add', id: null, days, message, unanswered,
+          kind: 'add', id: null, days, message, unanswered: lost,
         });
       } else if (addKeyRef.current === null) setDraftError(message);
       else setAddRefusal(message);
@@ -392,11 +417,12 @@ export default function TravelDaysView() {
   }
 
   const notices = refusalNotices({
-    adding, selectedRange, addRefusal, ranges, failed, refusals, loading,
+    adding, selectedRange, addRefusal, dismissAddRefusal: () => setAddRefusal(''), ranges, failed, unanswered, refusals, loading,
   });
   // The bar, and what it says, are behind the panel below the split width.
   const covered = panel != null && !split;
-  const { inList, abovePanel } = placeNotices(notices, covered, adding ? '' : draftError);
+  const bar = barNotice(adding ? '' : draftError, () => setDraftError(''));
+  const { inList, abovePanel } = placeNotices(notices, covered, bar);
 
   const { selectionKey, focusKey, panelLabel, backLabel } = panelNaming(adding, selectedRange, editing);
 

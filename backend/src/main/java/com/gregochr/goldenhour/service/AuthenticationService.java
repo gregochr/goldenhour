@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.AppUserEntity;
+import com.gregochr.goldenhour.entity.RefreshRevocationReason;
 import com.gregochr.goldenhour.entity.RefreshTokenEntity;
 import com.gregochr.goldenhour.exception.CurrentPasswordMismatchException;
 import com.gregochr.goldenhour.exception.InvalidCredentialsException;
@@ -42,10 +43,11 @@ import java.util.stream.Collectors;
  * with no transaction at all.
  *
  * <p>{@link #refresh(String)} is race-safe: the old token is consumed with a database-level
- * compare-and-set inside {@link TokenIssuer#rotate}, so of two concurrent refresh calls presenting the
- * same token exactly one is issued new tokens. Any refresh attempt with an already-consumed token is
- * treated as evidence of token theft and revokes every active token for that user (family revocation) —
- * in a transaction of its own that COMMITS before the refusal is thrown.
+ * compare-and-set inside {@link TokenIssuer#rotate}, under the account's row lock. A used token is
+ * renewed once more only within {@link RenewalAllowance}; otherwise presenting one is treated as
+ * evidence of token theft and revokes every active token for that user (family revocation) — in a
+ * transaction of its own that COMMITS before the refusal is thrown. A token ended by a sign-out or a
+ * credential change is simply refused.
  */
 @Service
 public class AuthenticationService {
@@ -441,12 +443,11 @@ public class AuthenticationService {
      *
      * <p>A non-transactional orchestrator over {@link TokenIssuer#rotate}: the rotation (the account
      * lock, the compare-and-set that consumes the token, the issue) is one transaction that returns an
-     * outcome instead of throwing. Presenting an already-revoked token, or losing the compare-and-set to
-     * a concurrent refresh, indicates the token was stolen (the legitimate rotation already consumed
-     * it), so {@link RefreshFamilyRevoker#revokeAll} then revokes every active token for the user in a
-     * transaction of its own, AFTER the rotation's has ended — and only then is the refusal thrown, so
-     * the revocation commits instead of being rolled back with the exception (login-registration plan
-     * §2 #13, §2 #14 rule 7).
+     * outcome instead of throwing. Presenting an already-used token, outside the renewal allowance,
+     * indicates the token was stolen, so {@link RefreshFamilyRevoker#revokeAll} then revokes every
+     * active token for the user in a transaction of its own, AFTER the rotation's has ended — and only
+     * then is the refusal thrown, so the revocation commits instead of being rolled back with the
+     * exception (login-registration plan §2 #13, §2 #14 rule 7).
      *
      * @param rawRefreshToken the raw refresh token supplied by the client
      * @return the newly issued tokens and user fields
@@ -460,9 +461,10 @@ public class AuthenticationService {
         if (rotation.status() == TokenIssuer.RotationStatus.ROTATED) {
             return rotation.tokens();
         }
-        if (rotation.status() == TokenIssuer.RotationStatus.REVOKED_BY_CREDENTIAL_CHANGE) {
-            // Not theft: the credential change revoked it. The device that made the change keeps its
-            // fresh tokens; this one is simply refused and signs in again.
+        if (rotation.status() == TokenIssuer.RotationStatus.REVOKED_BY_CREDENTIAL_CHANGE
+                || rotation.status() == TokenIssuer.RotationStatus.REVOKED_BY_LOGOUT) {
+            // Not theft: a credential change or a sign-out ended it. Other devices keep their tokens;
+            // this one is simply refused and signs in again.
             throw new InvalidCredentialsException(TokenIssuer.INVALID_TOKEN_MESSAGE);
         }
         familyRevoker.revokeAll(rotation.userId(),
@@ -557,41 +559,72 @@ public class AuthenticationService {
      *
      * <p>The account is identified only from an UNREVOKED, UNEXPIRED refresh token or, failing that, an
      * authenticated non-anonymous principal; an unknown, revoked or expired token with no principal
-     * does nothing. In one transaction: the account row is locked first (parent before children, as
+     * bumps no version. A token that a renewal swapped and could still renew ({@link RenewalAllowance})
+     * also has its unused replacement ended, so a sign-out leaves nothing renewable behind. In one
+     * transaction: the account row is locked first (parent before children, as
      * {@link TokenIssuer#rotate} does), the presented token revoked with the conditional
      * {@code revokeIfActive}, then the version bumped by the column-scoped
      * {@code bumpCredentialsVersion} — deliberately not the credential-change update, so
-     * {@code credentials_changed_at} is not stamped and a replay of the revoked token still reads as
-     * {@code REVOKED_SEEN}. Called through the Spring proxy by the controller.
+     * {@code credentials_changed_at} is not stamped. A later replay of the revoked token reads as
+     * {@code REVOKED_BY_LOGOUT} and is simply refused. Called through the Spring proxy by the controller.
      *
      * @param rawRefreshToken the raw refresh token the client presented, or null
      * @param principalName   the authenticated, non-anonymous username, or null
      */
     @Transactional
     public void logout(String rawRefreshToken, String principalName) {
-        String hash = null;
-        Long userId = null;
-        if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
-            hash = jwtService.hashToken(rawRefreshToken);
-            RefreshTokenEntity stored = refreshTokenRepository.findByTokenHash(hash).orElse(null);
-            if (stored != null && !stored.isRevoked() && !stored.getExpiresAt().isBefore(LocalDateTime.now())) {
-                userId = stored.getUserId();
-            }
-        }
-        if (userId == null && principalName != null) {
-            userId = userRepository.findByUsername(principalName).map(AppUserEntity::getId).orElse(null);
-        }
+        String hash = rawRefreshToken == null || rawRefreshToken.isBlank() ? null
+                : jwtService.hashToken(rawRefreshToken);
+        RefreshTokenEntity stored = hash == null ? null
+                : refreshTokenRepository.findByTokenHash(hash).orElse(null);
+        Long userId = signingOutAccount(stored, principalName);
         if (userId == null) {
+            if (stored != null && stored.isRevoked()) {
+                tokenIssuer.endRenewal(hash, stored.getUserId());
+            }
             return;
         }
         if (userRepository.lockAccount(userId).isEmpty()) {
             return;
         }
-        if (hash != null) {
-            refreshTokenRepository.revokeIfActive(hash);
-        }
+        endPresentedToken(hash, stored, userId);
         userRepository.bumpCredentialsVersion(userId);
         LOG.info("Logout: user id {}", userId);
+    }
+
+    /**
+     * Revokes the token a sign-out presented, and ends any renewal it could still be granted. The caller
+     * holds the account's row lock.
+     *
+     * @param hash   the presented token's hash, or null if none was presented
+     * @param stored the presented token's row as first read, or null
+     * @param userId the account signing out
+     */
+    private void endPresentedToken(String hash, RefreshTokenEntity stored, Long userId) {
+        if (hash != null) {
+            refreshTokenRepository.revokeIfActive(hash, RefreshRevocationReason.LOGGED_OUT.name());
+        }
+        if (stored != null && stored.getUserId().equals(userId)) {
+            // A renewal may have swapped the token since it was read: end what it could still renew.
+            tokenIssuer.endRenewal(hash, userId);
+        }
+    }
+
+    /**
+     * The account a sign-out is for: a live refresh token's, else the signed-in principal's.
+     *
+     * @param stored        the presented token's row, or null
+     * @param principalName the authenticated username, or null
+     * @return the account's id, or null if neither identifies one
+     */
+    private Long signingOutAccount(RefreshTokenEntity stored, String principalName) {
+        if (stored != null && !stored.isRevoked() && !stored.getExpiresAt().isBefore(LocalDateTime.now())) {
+            return stored.getUserId();
+        }
+        if (principalName == null) {
+            return null;
+        }
+        return userRepository.findByUsername(principalName).map(AppUserEntity::getId).orElse(null);
     }
 
     /**

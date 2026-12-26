@@ -75,6 +75,7 @@ jwt:
   secret: YOUR_JWT_SECRET_BASE64   # generate with: openssl rand -base64 32
   access-token-expiry-hours: 24
   refresh-token-expiry-days: 30
+  refresh-renewal-allowance-seconds: 60   # 0 turns it off; at most 300
 
 turnstile:
   secret-key: YOUR_TURNSTILE_SECRET_KEY  # Cloudflare Turnstile
@@ -96,6 +97,8 @@ aurora:
     solar-wind-url: https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json
     solar-wind-plasma-url: https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json
     alerts-url: https://services.swpc.noaa.gov/products/alerts.json
+    back-off-initial: 1m     # after a bad answer, readers' requests leave that feed alone this long,
+    back-off-max: 15m        # doubling to at most this; the aurora poller is not held back
   triggers:
     kp-threshold: 5.0
     ovation-probability-threshold: 20.0

@@ -1,4 +1,3 @@
-import { NO_ANSWER } from './noAnswer.js';
 import { shiftDateStr, ukDateStr, ukDayOffset } from './mapDates.js';
 
 /**
@@ -425,10 +424,6 @@ export function validateRange(form) {
   }
   return errors;
 }
-
-/** What a write that had no answer is said as: it may have been made. */
-export const ADD_UNANSWERED = `${NO_ANSWER}, so it may have been added. Check the list before adding it again.`;
-export const SAVE_UNANSWERED = `${NO_ANSWER}, so your changes may have been saved. Check the range before saving again.`;
 
 /**
  * Places a refusal from the server under the field it names: the 400 sentences are "note must be at most 200

@@ -6,18 +6,20 @@
  */
 const out = new Set();
 let failed = [];
+// Those of the failed removals that had no answer, so may have been made.
+let unanswered = [];
 let removed = [];
 let refusals = [];
 // Counts the times the store was forgotten, so an answer can tell it was sent before the last.
 let session = 0;
 let snapshot = {
-  out: [], failed, removed, refusals,
+  out: [], failed, unanswered, removed, refusals,
 };
 const listeners = new Set();
 
 function publish() {
   snapshot = {
-    out: [...out], failed, removed, refusals,
+    out: [...out], failed, unanswered, removed, refusals,
   };
   listeners.forEach((listener) => listener());
 }
@@ -30,7 +32,7 @@ export function subscribeTravelWrites(listener) {
 
 /**
  * @returns {{out: Array<{kind: string, id: (number|null), settled: Promise<void>}>, failed: number[],
- *   removed: number[], refusals: Array<{kind: string, id: (number|null), days: object, message: string}>}} the writes
+ *   unanswered: number[], removed: number[], refusals: Array<{kind: string, id: (number|null), days: object, message: string}>}} the writes
  *   out, the ids whose removal was refused, the ids removed and the refused adds and saves; the same object until
  *   something changes
  */
@@ -73,10 +75,13 @@ export function trackWrite(kind, id, request) {
   );
 }
 
-/** Keeps, or with {@code refused} false forgets, that removing this range was refused. */
-export function setRemovalRefused(id, refused) {
+/**
+ * Keeps, or with {@code refused} false forgets, that removing this range failed; {@code lost} when it had no answer.
+ */
+export function setRemovalRefused(id, refused, lost = false) {
   const others = failed.filter((other) => other !== id);
   failed = refused ? [...others, id] : others;
+  unanswered = [...unanswered.filter((other) => other !== id), ...(refused && lost ? [id] : [])];
   publish();
 }
 
@@ -105,6 +110,14 @@ export function reportGone(id, days) {
   reportRefusal({ kind: 'gone', id, days });
 }
 
+/** Drops one refusal the reader has dismissed; {@code days} tells one add from another. */
+export function dropRefusal(kind, id, days) {
+  refusals = refusals.filter((other) => (days
+    ? !sameRefusal(other, { kind, id, days })
+    : other.kind !== kind || other.id !== id));
+  publish();
+}
+
 /** Drops the refused adds, and the ranges found gone, that the list is saying. */
 export function clearAddRefusals() {
   const stays = refusals.filter((refusal) => refusal.kind !== 'add' && refusal.kind !== 'gone');
@@ -118,6 +131,7 @@ export function forgetTravelWrites() {
   session += 1;
   out.clear();
   failed = [];
+  unanswered = [];
   removed = [];
   refusals = [];
   publish();

@@ -8,13 +8,14 @@ import useTravelRangeForm from '../../hooks/useTravelRangeForm.js';
 import useRemoveRange from '../../hooks/useRemoveRange.js';
 import useTravelWrites from '../../hooks/useTravelWrites.js';
 import useRefusedFocus from '../../hooks/useRefusedFocus.js';
+import { UNANSWERED_SAVE } from '../../utils/placeSentences.js';
 import { reportGone, reportRefusal, trackWrite } from '../../utils/travelWrites.js';
 import { BUSY_BUTTON } from '../../utils/busyButton.js';
 import { updateTravelDay } from '../../api/travelDayApi.js';
 import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
 import { textButtonClass } from '../users/userFormClasses.js';
 import {
-  SAVE_UNANSWERED, formatDay, lengthText, rangeText, whenText,
+  formatDay, lengthText, rangeText, whenText,
 } from '../../utils/travelDays.js';
 
 /**
@@ -50,7 +51,7 @@ function RangeEditPanel({
       onUnseenRefusal: (message, days, unanswered) => reportRefusal({
         kind: 'save', id: range.id, days, message, unanswered,
       }),
-      lost: { text: SAVE_UNANSWERED, read: onUnanswered },
+      lost: { text: UNANSWERED_SAVE, read: onUnanswered },
     },
   );
   useRefusedFocus(refused, 'travel-edit', 'travel-edit-save');
@@ -185,7 +186,7 @@ export default function TravelRangePanel({
   onClose, onSavingChange, onUnanswered,
 }) {
   const { removing, removeError, remove } = useRemoveRange(range.id, {
-    held: removeHeld, days: { startDate: range.startDate, endDate: range.endDate }, onRemoved, onSavingChange,
+    held: removeHeld, days: { startDate: range.startDate, endDate: range.endDate }, onRemoved, onSavingChange, onUnanswered,
   });
   const removeHeadingId = useId();
 

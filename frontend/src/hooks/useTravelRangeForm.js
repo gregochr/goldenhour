@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isLost } from '../utils/noAnswer.js';
+import { noAnswer } from '../utils/placeSentences.js';
 import { placeServerError, validateRange } from '../utils/travelDays.js';
 
 /**
@@ -73,7 +73,7 @@ export default function useTravelRangeForm(initial, save, failureText, onSavingC
       await save({ startDate: form.startDate, endDate: form.endDate, note: form.note.trim() || null });
       return true;
     } catch (err) {
-      const unanswered = lost !== undefined && isLost(err);
+      const unanswered = lost !== undefined && noAnswer(err);
       const placed = unanswered ? { field: null, message: lost.text } : placeServerError(err, failureText);
       if (!mounted.current) onUnseenRefusal?.(placed.message, form, unanswered);
       else if (unanswered) lost.read();

@@ -4,6 +4,7 @@ import useTravelWrites from './useTravelWrites.js';
 import {
   isWriteOut, reportGone, setRemovalRefused, setRemoved, trackWrite,
 } from '../utils/travelWrites.js';
+import { noAnswer, UNANSWERED_REMOVE } from '../utils/placeSentences.js';
 
 /**
  * Removing one travel range: one request however often it is pressed. The request and its refusal live in
@@ -18,12 +19,13 @@ import {
  * @param {{startDate: string, endDate: string}} args.days the range's days, to name one found already removed
  * @param {() => void} args.onRemoved called after the range was removed, or found gone (not awaited)
  * @param {(saving: boolean) => void} args.onSavingChange told when the remove starts and ends
+ * @param {() => void} args.onUnanswered reads the list again after a removal that had no answer
  * @returns {{removing: boolean, removeError: string, remove: () => Promise<void>}} the state and the action
  */
 export default function useRemoveRange(id, {
-  held, days, onRemoved, onSavingChange,
+  held, days, onRemoved, onSavingChange, onUnanswered,
 }) {
-  const { out, failed } = useTravelWrites();
+  const { out, failed, unanswered } = useTravelWrites();
   const holdsSavingRef = useRef(false);
   const removing = held || out.some((write) => write.kind === 'remove' && write.id === id);
 
@@ -48,7 +50,8 @@ export default function useRemoveRange(id, {
         reportGone(id, days);
         void onRemoved();
       } else {
-        setRemovalRefused(id, true);
+        setRemovalRefused(id, true, noAnswer(err));
+        if (noAnswer(err)) onUnanswered();
       }
     } finally {
       if (holdsSavingRef.current) {
@@ -58,5 +61,7 @@ export default function useRemoveRange(id, {
     }
   }
 
-  return { removing, removeError: failed.includes(id) ? 'Failed to remove travel range' : '', remove };
+  let removeError = '';
+  if (failed.includes(id)) removeError = unanswered.includes(id) ? UNANSWERED_REMOVE : 'Failed to remove travel range';
+  return { removing, removeError, remove };
 }

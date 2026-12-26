@@ -29,6 +29,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.function.BooleanSupplier;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Orchestrates dynamic scheduling of jobs based on persisted {@link SchedulerJobConfigEntity} rows.
@@ -86,6 +87,7 @@ public class DynamicSchedulerService {
     private final ConcurrentHashMap<String, Consumer<Boolean>> jobTargets = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ScheduledFuture<?>> scheduledFutures =
             new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Supplier<Runnable>> paidClaims = new ConcurrentHashMap<>();
     private final ReentrantLock scheduleLock = new ReentrantLock();
     private final JobTurns turns = new JobTurns();
 
@@ -218,6 +220,18 @@ public class DynamicSchedulerService {
      */
     public void registerManualAwareJobTarget(String jobKey, Consumer<Boolean> target) {
         putTarget(jobKey, target);
+    }
+
+    /**
+     * Makes {@link #triggerNow} claim a job's paid work before it queues a run. The claim is made on the caller's
+     * thread, so a refusal reaches the caller and nothing is queued; what it returns frees it, and runs when the
+     * fire ends or the run could not be queued. Timetabled, catch-up and retry fires never claim.
+     *
+     * @param jobKey the job
+     * @param claim  claims the work, or throws to refuse the press; answers what frees the claim
+     */
+    public void requirePaidClaim(String jobKey, Supplier<Runnable> claim) {
+        paidClaims.put(jobKey, claim);
     }
 
     private void putTarget(String jobKey, Consumer<Boolean> target) {
@@ -649,7 +663,8 @@ public class DynamicSchedulerService {
      * @param jobKey the job key
      * @throws IllegalStateException if the job is DISABLED_BY_CONFIG or has no registered target
      * @throws java.util.NoSuchElementException if the job key is not found
-     * @throws com.gregochr.goldenhour.exception.RunInProgressException if the job runs one at a time and is running
+     * @throws com.gregochr.goldenhour.exception.RunInProgressException if the job runs one at a time and is
+     *         running, or its paid work is unfinished (see {@link #requirePaidClaim})
      */
     public void triggerNow(String jobKey) {
         SchedulerJobConfigEntity config = repository.findByJobKey(jobKey).orElseThrow();
@@ -662,13 +677,35 @@ public class DynamicSchedulerService {
 
         Runnable fire = wrapTarget(jobKey, target, SchedulerFireTrigger.MANUAL);
         Consumer<Runnable> queue = task -> taskScheduler.schedule(task, Instant.now());
+        Supplier<Runnable> claim = paidClaims.get(jobKey);
         if (target instanceof OneAtATimeTarget once) {
             once.submit(fire, queue);
+        } else if (claim != null) {
+            queueClaimed(fire, claim.get(), queue);
         } else {
             queue.accept(fire);
         }
         LOG.info("Triggered immediate run for job '{}' by {}", LogSanitizer.sanitize(jobKey),
                 LogSanitizer.sanitize(ActingUser.name()));
+    }
+
+    /** Queues a claimed run, freeing the claim when the fire ends or the queue does not take it. */
+    static void queueClaimed(Runnable fire, Runnable free, Consumer<Runnable> queue) {
+        boolean queued = false;
+        try {
+            queue.accept(() -> {
+                try {
+                    fire.run();
+                } finally {
+                    free.run();
+                }
+            });
+            queued = true;
+        } finally {
+            if (!queued) {
+                free.run();
+            }
+        }
     }
 
     /**

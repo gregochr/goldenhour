@@ -18,6 +18,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -748,13 +750,12 @@ class AuthenticationServiceTest {
             verifyNoInteractions(familyRevoker);
         }
 
-        @Test
-        @DisplayName("a token revoked BY A CREDENTIAL CHANGE is refused but is not theft: the family is NOT "
-                + "revoked, so the device that changed the password keeps the fresh tokens it was handed")
-        void tokenRevokedByACredentialChange_isRefusedWithoutRevokingTheFamily() {
+        @ParameterizedTest(name = "{0} is refused without ending the other sessions")
+        @EnumSource(value = TokenIssuer.RotationStatus.class,
+                names = {"REVOKED_BY_CREDENTIAL_CHANGE", "REVOKED_BY_LOGOUT"})
+        void anEndedTokenIsRefusedWithoutRevokingTheFamily(TokenIssuer.RotationStatus status) {
             when(jwtService.hashToken("old-raw")).thenReturn("old-hash");
-            when(tokenIssuer.rotate("old-hash")).thenReturn(new TokenIssuer.Rotation(
-                    TokenIssuer.RotationStatus.REVOKED_BY_CREDENTIAL_CHANGE, 1L, null));
+            when(tokenIssuer.rotate("old-hash")).thenReturn(new TokenIssuer.Rotation(status, 1L, null));
 
             assertThatThrownBy(() -> service.refresh("old-raw"))
                     .isInstanceOf(InvalidCredentialsException.class)
@@ -1045,7 +1046,7 @@ class AuthenticationServiceTest {
 
             InOrder order = inOrder(userRepository, refreshTokenRepository);
             order.verify(userRepository).lockAccount(1L);
-            order.verify(refreshTokenRepository).revokeIfActive("hash");
+            order.verify(refreshTokenRepository).revokeIfActive("hash", "LOGGED_OUT");
             order.verify(userRepository).bumpCredentialsVersion(1L);
             // Nothing else was touched: no save, no family revoke, no credential-change update.
             verify(refreshTokenRepository).findByTokenHash("hash");
@@ -1062,7 +1063,7 @@ class AuthenticationServiceTest {
 
             verify(userRepository, never()).lockAccount(1L);
             verify(userRepository, never()).bumpCredentialsVersion(1L);
-            verify(refreshTokenRepository, never()).revokeIfActive("hash");
+            verify(refreshTokenRepository, never()).revokeIfActive("hash", "LOGGED_OUT");
         }
 
         @Test
@@ -1075,7 +1076,7 @@ class AuthenticationServiceTest {
 
             verify(userRepository, never()).lockAccount(1L);
             verify(userRepository, never()).bumpCredentialsVersion(1L);
-            verify(refreshTokenRepository, never()).revokeIfActive("hash");
+            verify(refreshTokenRepository, never()).revokeIfActive("hash", "LOGGED_OUT");
         }
 
         @Test
@@ -1108,7 +1109,7 @@ class AuthenticationServiceTest {
 
             service.logout("raw", "admin");
 
-            verify(refreshTokenRepository).revokeIfActive("hash");
+            verify(refreshTokenRepository).revokeIfActive("hash", "LOGGED_OUT");
             verify(userRepository).bumpCredentialsVersion(1L);
         }
 
@@ -1122,7 +1123,7 @@ class AuthenticationServiceTest {
             service.logout(null, "admin");
 
             verify(userRepository).bumpCredentialsVersion(1L);
-            verify(refreshTokenRepository, never()).revokeIfActive("hash");
+            verify(refreshTokenRepository, never()).revokeIfActive("hash", "LOGGED_OUT");
         }
 
         @Test
@@ -1134,7 +1135,47 @@ class AuthenticationServiceTest {
             service.logout("raw", null);
 
             verify(userRepository, never()).bumpCredentialsVersion(1L);
-            verify(refreshTokenRepository, never()).revokeIfActive("hash");
+            verify(refreshTokenRepository, never()).revokeIfActive("hash", "LOGGED_OUT");
+        }
+
+        @Test
+        @DisplayName("a live token's own sign-out also ends what a renewal could still renew")
+        void liveToken_endsAnyRenewal() {
+            presenting(stored(false, LocalDateTime.now().plusDays(10)));
+            when(userRepository.lockAccount(1L)).thenReturn(Optional.of(new AppUserRepository.LockedAccount(
+                    true, "hashed-password", "a@b.c", "admin", UserRole.ADMIN, 0L, null, false, true, null)));
+
+            service.logout("raw", null);
+
+            verify(tokenIssuer).endRenewal("hash", 1L);
+        }
+
+        @Test
+        @DisplayName("a used token with no principal ends only its renewal: no version bump, no account lock here")
+        void usedTokenWithoutPrincipal_endsItsRenewalOnly() {
+            presenting(stored(true, LocalDateTime.now().plusDays(10)));
+
+            service.logout("raw", null);
+
+            verify(tokenIssuer).endRenewal("hash", 1L);
+            verifyNoInteractions(userRepository);
+            verify(refreshTokenRepository).findByTokenHash("hash");
+            org.mockito.Mockito.verifyNoMoreInteractions(refreshTokenRepository);
+        }
+
+        @Test
+        @DisplayName("another account's used token is not touched by a signed-in caller's sign-out")
+        void anotherAccountsToken_isLeftAlone() {
+            RefreshTokenEntity theirs = RefreshTokenEntity.builder().id(10L).tokenHash("hash").userId(99L)
+                    .expiresAt(LocalDateTime.now().plusDays(10)).revoked(true).build();
+            presenting(theirs);
+            when(userRepository.findByUsername("admin")).thenReturn(Optional.of(user));
+            when(userRepository.lockAccount(1L)).thenReturn(Optional.of(new AppUserRepository.LockedAccount(
+                    true, "hashed-password", "a@b.c", "admin", UserRole.ADMIN, 0L, null, false, true, null)));
+
+            service.logout("raw", "admin");
+
+            verifyNoInteractions(tokenIssuer);
         }
     }
 

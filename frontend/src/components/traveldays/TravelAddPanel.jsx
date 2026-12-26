@@ -9,7 +9,8 @@ import { textButtonClass } from '../users/userFormClasses.js';
 import { reportRefusal, trackWrite } from '../../utils/travelWrites.js';
 import { BUSY_BUTTON } from '../../utils/busyButton.js';
 import useRefusedFocus from '../../hooks/useRefusedFocus.js';
-import { ADD_UNANSWERED, formatDay, lengthText } from '../../utils/travelDays.js';
+import { formatDay, lengthText } from '../../utils/travelDays.js';
+import { UNANSWERED_ADD } from '../../utils/placeSentences.js';
 
 /** What the dates come to, once they make a range. */
 function AddSummary({ startDate, endDate, now }) {
@@ -92,7 +93,7 @@ export default function TravelAddPanel({
       onUnseenRefusal: (message, days, unanswered) => reportRefusal({
         kind: 'add', id: null, days, message, unanswered,
       }),
-      lost: { text: ADD_UNANSWERED, read: onUnanswered },
+      lost: { text: UNANSWERED_ADD, read: onUnanswered },
     },
   );
   useRefusedFocus(refused, 'travel-day', 'travel-day-add');

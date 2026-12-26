@@ -4,9 +4,10 @@ import {
   toggleSimulation,
   toggleTopicType,
 } from '../api/hotTopicSimulationApi.js';
-import { isLost, NO_ANSWER } from '../utils/noAnswer.js';
+import { noAnswer } from '../utils/placeSentences.js';
 
 const LOAD_FAILED = { type: null, text: 'Failed to load simulation state' };
+const NO_ANSWER = 'No answer came back';
 /** The switches still on their way, held outside the panel: one goes on when the reader leaves. */
 const out = new Set();
 
@@ -84,7 +85,7 @@ export default function useHotTopicSimulation() {
       setState(await request);
     } catch (err) {
       now.unsure = true;
-      setError(isLost(err) ? { type, text: NO_ANSWER, lost: true } : { type, text: failure });
+      setError(noAnswer(err) ? { type, text: NO_ANSWER, lost: true } : { type, text: failure });
     }
     out.delete(request);
     now.waiting -= 1;

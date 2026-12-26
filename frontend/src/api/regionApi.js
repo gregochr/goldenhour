@@ -1,4 +1,5 @@
 import apiClient from './axiosClient.js';
+import { ADD_LOCATION_TIMEOUT_MS } from './forecastApi.js';
 
 const BASE_URL = '/api';
 
@@ -39,7 +40,9 @@ export async function fetchRegionDriveTimes() {
  * @returns {Promise<object>} The updated region entity.
  */
 export async function setRegionBase(id, base) {
-  const response = await apiClient.put(`${BASE_URL}/regions/${id}/base`, base);
+  const response = await apiClient.put(`${BASE_URL}/regions/${id}/base`, base, {
+    timeout: ADD_LOCATION_TIMEOUT_MS,
+  });
   return response.data;
 }
 
@@ -51,7 +54,7 @@ export async function setRegionBase(id, base) {
  * @returns {Promise<object>} The saved region entity.
  */
 export async function addRegion(data) {
-  const response = await apiClient.post(`${BASE_URL}/regions`, data);
+  const response = await apiClient.post(`${BASE_URL}/regions`, data, { timeout: ADD_LOCATION_TIMEOUT_MS });
   return response.data;
 }
 
@@ -63,7 +66,7 @@ export async function addRegion(data) {
  * @returns {Promise<object>} The updated region entity.
  */
 export async function updateRegion(id, data) {
-  const response = await apiClient.put(`${BASE_URL}/regions/${id}`, data);
+  const response = await apiClient.put(`${BASE_URL}/regions/${id}`, data, { timeout: ADD_LOCATION_TIMEOUT_MS });
   return response.data;
 }
 
