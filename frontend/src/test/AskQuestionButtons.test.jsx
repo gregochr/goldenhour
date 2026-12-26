@@ -1,7 +1,9 @@
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import {
+  act, fireEvent, render, screen,
+} from '@testing-library/react';
 import AskQuestionButtons from '../components/ask/AskQuestionButtons.jsx';
 
 /**
@@ -166,10 +168,12 @@ describe('a press', () => {
     expect(order).toEqual(['focus', 'ask']);
   });
 
+  // The press handler's own guard, reached by changing the mocked value behind a drawn button. The app cannot do this:
+  // there a change redraws first. A real double press is in `AskConversationQuestionButtons.test.jsx`.
   it.each([
     ['typed questions have been turned off', () => { mockAsk.typedDisabled = true; }],
     ['a question is already out', () => { mockAsk.phase = 'busy'; }],
-  ])('does nothing when %s since the buttons were drawn', (_name, change) => {
+  ])('the handler itself sends nothing when the ask value it reads says %s', (_name, change) => {
     render(tree());
     const button = screen.getByTestId('ask-question-button-home');
     change();
@@ -178,6 +182,50 @@ describe('a press', () => {
 
     expect(mockAsk.askTyped).not.toHaveBeenCalled();
     expect(keepFocus).not.toHaveBeenCalled();
+  });
+});
+
+describe('UK midnight', () => {
+  const press = () => fireEvent.click(screen.getByTestId('ask-question-button-home'));
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  });
+
+  it.each([
+    ['in GMT', '2026-12-07T23:59:00Z', '2026-12-08'],
+    ['under BST', '2026-10-05T22:59:00Z', '2026-10-06'],
+  ])('%s, redraws "tomorrow\'s" as "this morning\'s" and sends what it then says', (_name, before, day) => {
+    vi.setSystemTime(new Date(before));
+    mockContext.windowId = `${day}_sunrise`;
+    render(tree());
+    expect(screen.getByRole('group')).toHaveAccessibleName(/tomorrow's sunrise/);
+
+    act(() => { vi.advanceTimersByTime(61_000); });
+
+    expect(screen.getByRole('group')).toHaveAccessibleName(/this morning's sunrise/);
+    press();
+    expect(mockAsk.askTyped.mock.calls[0][0]).toBe("Where is best near home for this morning's sunrise?");
+  });
+
+  it('a press after midnight but before the redraw sends nothing and redraws', () => {
+    vi.setSystemTime(new Date('2026-12-07T23:59:00Z'));
+    mockContext.windowId = '2026-12-08_sunrise';
+    render(tree());
+    vi.setSystemTime(new Date('2026-12-08T00:00:05Z'));
+
+    press();
+
+    expect(mockAsk.askTyped).not.toHaveBeenCalled();
+    expect(screen.getByRole('group')).toHaveAccessibleName(/this morning's sunrise/);
+  });
+});
+
+describe('a travel day', () => {
+  it('draws no buttons for an away window', () => {
+    mockContext.windowAway = true;
+    render(tree({ view: 'map' }));
+
+    expect(group()).toBeNull();
   });
 });
 

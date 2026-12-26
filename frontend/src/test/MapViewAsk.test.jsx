@@ -1892,6 +1892,36 @@ describe('the place a question button may name (ask-question-buttons-plan.md B4)
     expect(placeOf(onAskContext)).toBeUndefined();
   });
 
+  describe('travel days', () => {
+    /** The fixture's windows with the named event types marked away, as the pane's heat windows carry it. */
+    const awayHeat = (...away) => ({
+      ...HEAT,
+      windows: HEAT.windows.map((w) => ({ ...w, away: away.includes(w.targetType) })),
+    });
+
+    it('publishes an away window as away', async () => {
+      await mount({ heat: awayHeat('SUNSET') });
+
+      expect(onAskContext.mock.lastCall[0].window.away).toBe(true);
+    });
+
+    it('does not count a slot in an away window, for the pill\'s or for any', async () => {
+      await mount({ heat: awayHeat('SUNRISE', 'SUNSET') });
+
+      await open('Near');
+
+      expect(placeOf(onAskContext)).toBeUndefined();
+    });
+
+    it('a place with a slot on a day at home still counts for any window', async () => {
+      await mount({ heat: awayHeat('SUNSET') });
+
+      await open('Near');
+
+      expect(placeOf(onAskContext)).toEqual({ name: 'Near', inWindow: false, inAny: true });
+    });
+  });
+
   it('is dropped when the map view closes, and does not come back on reopening with nothing open', async () => {
     const screenOffer = (viewOpen) => ({
       open: viewOpen,

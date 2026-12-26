@@ -6,9 +6,12 @@ import { lookupForWindow } from '../utils/locationSheet.js';
 import { keepsSelectionOverAsk } from '../utils/mapViewHelpers.js';
 import { askPlaceName } from '../utils/mapAsk.js';
 
-/** Whether the briefing served this place a slot in a window ({@code askWindowOf}'s facts; a night has none). */
+/**
+ * Whether the briefing served this place a slot in a window ({@code askWindowOf}'s facts; a night has none, and a travel
+ * day's does not count, as the server drops it).
+ */
 function hasSlot(slotIndex, place, window) {
-  return window != null && lookupForWindow(slotIndex, place.id, place.name, window.date, window.eventType) != null;
+  return window != null && !window.away && lookupForWindow(slotIndex, place.id, place.name, window.date, window.eventType) != null;
 }
 
 /**
@@ -87,6 +90,7 @@ export function useMapAsk({
   const { name: placeName, inWindow: placeInWindow, inAny: placeInAny } = useNamedPlace({
     mapScreen, selectedLocationName, locations, slotIndex, mapEvents, window: askWindowFacts,
   });
+  const askWindowKey = JSON.stringify(askWindowFacts);
   useEffect(() => {
     if (!onAskContext) return;
     onAskContext({
@@ -97,10 +101,10 @@ export function useMapAsk({
       window: askWindowFacts,
       ...(placeName === null ? {} : { place: { name: placeName, inWindow: placeInWindow, inAny: placeInAny } }),
     });
-    // `askWindowFacts` is a fresh object each render; its three fields are the key.
+    // `askWindowFacts` is a fresh object each render; its text is the key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onAskContext, askFocusRegion, askScoped, askAreaKey, askAreaLabel,
-    askWindowFacts?.date, askWindowFacts?.eventType, askWindowFacts?.label, placeName, placeInWindow, placeInAny]);
+    askWindowKey, placeName, placeInWindow, placeInAny]);
   return { askSuperseded, askRowFound, appliedAskNonceRef, lastAskNonceRef, tappedOverAskNonceRef };
 }
 

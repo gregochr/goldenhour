@@ -1,12 +1,15 @@
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useAsk } from '../../context/AskContext.jsx';
 import { useFavourites } from '../../context/FavouritesContext.jsx';
 import { useWindowFirstBriefing } from '../../context/WindowFirstBriefingContext.jsx';
 import useAskRequestContext from '../../hooks/useAskRequestContext.js';
+import { useClockBoundary } from '../../hooks/useClockBoundary.js';
 import BookmarkMark from '../shared/BookmarkMark.jsx';
 import Facts from '../shared/Facts.jsx';
 import { questionButtons, windowWords } from '../../utils/askQuestionButtons.js';
+import { nextUkMidnightMs } from '../../utils/mapDates.js';
+import { appNow } from '../../utils/rewind.js';
 
 /** The phases a next question can be asked from: not while busy, in the plan view or over an error. */
 const PHASES = new Set(['empty', 'answer', 'cant']);
@@ -80,11 +83,19 @@ export default function AskQuestionButtons({ view, viewLabel, keepFocus }) {
   const { homePlace } = useWindowFirstBriefing();
   const favourites = useFavourites();
   const headingId = useId();
+  // "Tomorrow" is read from the clock, so the group draws again at UK midnight.
+  const now = appNow();
+  useClockBoundary(nextUkMidnightMs(now.getTime()));
+  const [, setStaleDraws] = useState(0);
 
   if (ask.typedDisabled || !PHASES.has(ask.phase)) return null;
-  const { windowId: published, windowLabel, placeName } = requestContext;
+  const {
+    windowId: published, windowLabel, windowAway, placeName,
+  } = requestContext;
+  // The server holds no travel-day window, so a button for one would spend a question on a miss.
+  if (windowAway) return null;
   const windowId = published !== ask.removedWindow ? published : null;
-  const words = windowWords(windowId);
+  const words = windowWords(windowId, now);
   if (!words) return null;
   const offers = questionButtons({
     words, homePlace, favourites, placeName, asked: ask.question,
@@ -97,6 +108,11 @@ export default function AskQuestionButtons({ view, viewLabel, keepFocus }) {
   const press = (question) => {
     // `askTyped` guards neither of these.
     if (ask.typedDisabled || ask.phase === 'busy') return;
+    // The day can turn before the timer fires (a slept tab): never send words other than those drawn, redraw instead.
+    if (windowWords(windowId, appNow())?.when !== words.when) {
+      setStaleDraws((n) => n + 1);
+      return;
+    }
     keepFocus();
     void ask.askTyped(question, {
       regionIds: [],

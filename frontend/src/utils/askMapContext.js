@@ -82,14 +82,17 @@ const NIGHT_KIND_WORD = { ASTRO: 'astro', AURORA: 'aurora' };
  * one the question is about.
  *
  * @param {?object} row {@code MapView}'s active EV row
- * @returns {?{date: string, eventType: string, label: string}} its facts, or null
+ * @returns {?{date: string, eventType: string, label: string, away?: boolean}} its facts, or null; {@code away} only for
+ *   a travel day's window
  */
 export function askWindowOf(row) {
   if (!row || typeof row.date !== 'string') return null;
   if (row.kind === EVENT_KIND.SOLAR) {
     if (row.served === false) return null;
     if (row.eventType !== 'SUNRISE' && row.eventType !== 'SUNSET') return null;
-    return { date: row.date, eventType: row.eventType, label: String(row.label ?? '') };
+    return {
+      date: row.date, eventType: row.eventType, label: String(row.label ?? ''), ...(row.away ? { away: true } : {}),
+    };
   }
   // The daylight High-water row is not a window Ask has an id for (hot-topics-by-day-plan §3 M3): the
   // lookup below would also answer null, but a new kind should say so rather than rely on a miss.
@@ -105,7 +108,8 @@ export function askWindowOf(row) {
  * @param {MapAskFacts} facts
  * @param {Array<{id: number, name: string}>} regions the regions list (`GET /api/regions`)
  * @returns {{regionIds: Array<number>, regionNames: Array<string>, windowId: ?string,
- *   windowLabel: ?string, viewLabel: string, place?: {name: string, inWindow: boolean, inAny: boolean}}}
+ *   windowLabel: ?string, viewLabel: string, windowAway?: boolean,
+ *   place?: {name: string, inWindow: boolean, inAny: boolean}}}
  */
 export function buildMapAskContext(facts, regions) {
   let names = [];
@@ -138,7 +142,8 @@ export function buildMapAskContext(facts, regions) {
     windowId: window ? askWindowId(window.date, window.eventType) : null,
     windowLabel: window ? window.label : null,
     viewLabel,
-    // Passed through for `useAskRequestContext`; never part of a request.
+    // Both passed through for `useAskRequestContext`; never part of a request.
+    ...(window?.away ? { windowAway: true } : {}),
     ...(facts.place ? { place: facts.place } : {}),
   };
 }

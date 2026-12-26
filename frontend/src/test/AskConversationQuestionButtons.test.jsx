@@ -140,6 +140,21 @@ describe('a press, on the real conversation', () => {
     expect(screen.getByTestId('ask-chip-view')).toHaveTextContent('This week · all regions');
   });
 
+  it('a double press sends exactly one question', async () => {
+    await renderConversation();
+    const out = deferred();
+    ask.mockReturnValueOnce(out.promise);
+    const button = home();
+
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await act(async () => {});
+
+    expect(ask).toHaveBeenCalledTimes(1);
+    await act(async () => { out.resolve(ownResponse()); });
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
   it('parks focus on the conversation when the group goes under a focused button without a press', async () => {
     await renderConversation();
     const out = deferred();

@@ -25,9 +25,11 @@ a third row over the input) and not a scope setting (an extra step, and no help 
 - **B2 The window.** Heading and question name the window the NEXT question carries (`useAskRequestContext`, less one the
   reader removed): "this morning's sunrise", "this evening's sunset", "tomorrow's sunrise", "Tuesday's sunset". With no
   window: "Ask about the next few days" and "Where is best near home over the next few days?". One pure helper works from
-  the window id and `ukDateStr()`, never the chip's label or `new Date()`.
+  the window id and `ukDateStr()`, never the chip's label or `new Date()`. The group redraws at UK midnight, and a press
+  whose words would differ from those drawn redraws instead of sending. A past window hides the whole group.
 - **B3 No nights.** On an astro or aurora window the whole group is absent. `look_up_place` knows solar windows only,
   `rank_night_spots` has no `favourites`, and before dawn "tonight" is yesterday's night. Night buttons are a later piece.
+  A travel day's window hides the group too (the server drops it), and a travel day's slot does not count for the place.
 - **B4 The place is the last one opened, not the one open now.** Opening Ask on a phone clears the open place, and in the dock
   an open place covers Ask, so the open one is almost never beside the button. The pane publishes the resolved location's
   name as `placeName`: kept when the selection is cleared by any route, replaced when another place opens, dropped when the
@@ -83,3 +85,4 @@ The open place became the last opened (it could never show on a phone, nor in a 
 cut. The bookmark rule uses enabled places. The place must be briefed for the window. The guards moved into the handler.
 Target size and wrapping were fixed. Renaming "Map · Everywhere" was dropped: it mirrors the map's own Everywhere control and tells the
 map from This week, so it needs its own change across Ask, the map and the guide.
+The pull request's review added the redraw at UK midnight and hid the group on travel days.

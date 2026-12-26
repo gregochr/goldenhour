@@ -17,11 +17,13 @@ import { useAsk } from '../context/AskContext.jsx';
  * <p>{@code placeName} is the last place opened in this map visit, given only while it has a briefing slot in the window
  * the NEXT question carries (a window the reader removed is none; with none, any slot): ask-question-buttons-plan.md B4.
  * It is for the question buttons to word a sentence with and is never sent as a field of a request.
+ * {@code windowAway} says that next question's window is a travel day's, which the buttons are not offered for;
+ * it is not sent either.
  *
  * @param {'map'|'plan'} view the view the surface is on (the map view, or the screen)
  * @param {string} viewLabel the surface's own chip text, used wherever the Map has nothing to say
  * @returns {{view: string, regionIds: Array<number>, scope: (string|number), viewLabel: string,
- *   windowId: ?string, windowLabel: ?string, placeName: ?string}} {@code windowId}, {@code windowLabel} and
+ *   windowId: ?string, windowLabel: ?string, windowAway: boolean, placeName: ?string}} {@code windowId}, {@code windowLabel} and
  *   {@code placeName} are null — never undefined — wherever there is nothing to name
  */
 export default function useAskRequestContext(view, viewLabel) {
@@ -38,11 +40,13 @@ export default function useAskRequestContext(view, viewLabel) {
         viewLabel: mapContext.viewLabel,
         windowId: mapContext.windowId,
         windowLabel: mapContext.windowLabel,
+        windowAway: carried && mapContext.windowAway === true,
         placeName: briefed ? place.name : null,
       };
     }
     return {
-      view, regionIds: [], scope: 'all', viewLabel, windowId: null, windowLabel: null, placeName: null,
+      view, regionIds: [], scope: 'all', viewLabel, windowId: null, windowLabel: null, windowAway: false,
+      placeName: null,
     };
   }, [view, viewLabel, mapContext, removedWindow]);
 }

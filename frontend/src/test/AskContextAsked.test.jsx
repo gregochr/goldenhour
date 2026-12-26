@@ -442,6 +442,7 @@ describe('useAskRequestContext', () => {
       viewLabel: 'Map · The Lake District',
       windowId: '2026-10-10_sunrise',
       windowLabel: 'Saturday sunrise',
+      windowAway: false,
       placeName: null,
     });
   });
@@ -466,6 +467,7 @@ describe('useAskRequestContext', () => {
 
     expect(seen).toEqual({
       view: 'plan', regionIds: [], scope: 'all', viewLabel: 'Plan · all regions', windowId: null, windowLabel: null,
+      windowAway: false,
       placeName: null,
     });
   });
@@ -519,9 +521,19 @@ describe('useAskRequestContext', () => {
       expect(seen.placeName).toBeNull();
     });
 
+    it('says a travel day\'s window is away, and not once the reader has removed it', async () => {
+      await publish(withPlace({ inWindow: false, inAny: true }, { windowAway: true }));
+      expect(seen.windowAway).toBe(true);
+
+      act(() => ctx.removeContextWindow(MAP_CONTEXT.windowId));
+
+      expect(seen.windowAway).toBe(false);
+      expect(seen.placeName).toBe('Low Hauxley');
+    });
+
     it('⚠️ is never sent: the request body carries no such field', async () => {
       ask.mockResolvedValue(ownResponse());
-      await publish(withPlace({ inWindow: true, inAny: true }));
+      await publish(withPlace({ inWindow: true, inAny: true }, { windowAway: true }));
 
       await askTyped('How is Low Hauxley?', { ...seen });
 
