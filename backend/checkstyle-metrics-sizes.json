@@ -43,14 +43,6 @@
       1440
     ]
   },
-  "com/gregochr/goldenhour/service/SkyRatingEvalOverviewService.java": {
-    "FileLength": [
-      720
-    ],
-    "NPathComplexity": [
-      425
-    ]
-  },
   "com/gregochr/goldenhour/service/SkyRatingEvalService.java": {
     "ParameterNumber": [
       8
