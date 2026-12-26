@@ -44,7 +44,9 @@ import java.util.function.Supplier;
  * attempt, and for each fetches, validates, prices and stores its artifact in its own {@code REQUIRES_NEW}
  * transaction. An attempt is settled (never read again) once every suite that ran holds a {@code KNOWN} or
  * {@code UNPRICED} row. A {@code UNKNOWN} row (the suite ran but no artifact exists) leaves the attempt unsettled,
- * so a later artifact can replace it; the look-back window and the call budget bound that retrying.
+ * so a later artifact can replace it; the look-back window and the call budget bound that retrying. An artifact that
+ * is rejected (unreadable, too large, or gone: 404 or 410 on its zip) also leaves an {@code UNKNOWN} row, and its
+ * attempt is settled after {@link #MAX_REJECTS} rejected polls.
  *
  * <p>An attempt matches only the suites of its own workflow file, and the daily smoke is priced at the Batch rate
  * (a property of the suite, never of the artifact).
@@ -312,14 +314,19 @@ public class CiSpendPollService {
             }
             return CiSpendStore.Outcome.UNKNOWN;
         }
-        if (artifact.path("size_in_bytes").asLong() > MAX_ARTIFACT_BYTES) {
-            return reject(runId, attempt, suite, "the artifact is larger than " + MAX_ARTIFACT_BYTES + " bytes", poll);
-        }
         CiUsageArtifactReader.Usage usage;
         try {
+            if (artifact.path("size_in_bytes").asLong() > MAX_ARTIFACT_BYTES) {
+                throw new InvalidArtifactException("the artifact is larger than " + MAX_ARTIFACT_BYTES + " bytes");
+            }
             usage = runs.fetchUsage(runId, attempt, suite, artifact.path("id").asLong(), poll.budget);
         } catch (InvalidArtifactException | ArtifactDownloadException e) {
-            return reject(runId, attempt, suite, e.getMessage(), poll);
+            reject(runId, attempt, suite, e.getMessage(), poll);
+            // An UNKNOWN row, so a run whose cost could not be read is not mistaken for one that never spent.
+            if (existing.isEmpty()) {
+                store(runId, attempt, suite, job, identity.get(), null, poll);
+            }
+            return CiSpendStore.Outcome.INVALID;
         }
         return store(runId, attempt, suite, job, identity.get(), usage, poll);
     }
@@ -336,11 +343,10 @@ public class CiSpendPollService {
         return result.outcome();
     }
 
-    private CiSpendStore.Outcome reject(long runId, int attempt, String suite, String reason, Poll poll) {
+    private void reject(long runId, int attempt, String suite, String reason, Poll poll) {
         LOG.warn("CI usage artifact rejected: run {} attempt {} suite {}: {}", runId, attempt, suite, reason);
         poll.invalid++;
         rejects.merge(rejectKey(runId, attempt, suite), 1, Integer::sum);
-        return CiSpendStore.Outcome.INVALID;
     }
 
     // ---- small helpers ----------------------------------------------------------------------------------------

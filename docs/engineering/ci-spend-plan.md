@@ -222,7 +222,8 @@ endpoints, so config is never served.
         old. Artifacts upload during the job, so a completed attempt cannot gain one later; the hour is a
         listing-lag grace, during which the attempt stays unsettled and an `UNKNOWN` row can still be upgraded;
       - an invalid artifact is retried and the attempt settles anyway after **3 rejected polls** (logged once at
-        settle; the count is in memory, so a restart only means a few more tries).
+        settle; the count is in memory, so a restart only means a few more tries). An artifact whose zip answers
+        404 or 410 (from the API or the blob host) is gone and counts as invalid.
       Identity note: `pull_requests` on the attempt is usually empty for an open same-repository PR, so the
       `commits/{sha}/pulls` fallback (step 5) is the normal way a PR number is found, not an edge case.
 5. **Untrusted input.** A same-repository PR head controls the workflow, so the artifact is attacker-influenced.
@@ -260,13 +261,15 @@ endpoints, so config is never served.
      uploaded, or expired).
    - `UNKNOWN`, with a valid artifact now: replace it (conditional on `usage_state = 'UNKNOWN'`).
    - `KNOWN`: never rewritten.
-   - Invalid artifact: one log line (run id, attempt, suite, reason; **no file content**). Write nothing.
+   - Invalid artifact (unreadable, a `null` document, too large, or gone): one log line per poll (run id, attempt,
+     suite, reason; **no file content**). Insert an `UNKNOWN` row if there is none, so the run is still counted as one
+     whose cost is not known.
    - A `DataIntegrityViolationException` raised by the unique key is caught **outside** the transaction and
      treated as already stored.
 8. **Reprice.** Each poll also reprices `UNPRICED` rows whose models now resolve, from their stored tokens,
    without fetching anything.
 9. **Errors.** HTTP 401, 403, 404, 5xx or a rate limit end the poll with one redacted warning. Rows already
-   committed stay.
+   committed stay. The exception is a 404 or 410 on one artifact's zip, which rejects that artifact only (step 7).
 
 ### Tests
 
