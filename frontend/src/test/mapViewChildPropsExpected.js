@@ -1,6 +1,8 @@
 /**
  * The props `MapView` hands each child (not a test file): every path, and which paths are a new object or function on a
- * render in which nothing changed. Recorded from `MapView` before mapview-split-plan.md M24 moved the props into builders.
+ * render in which nothing changed. Recorded from `MapView` before mapview-split-plan.md M24 moved the props into builders. M25 moved
+ * eight of them out of the renewed lists: `briefingScores` and `seasonalFeatures` left out are now one value each, so
+ * what is built from them (the rating accessor, the label spots, the hidden counts) is kept too.
  */
 const words = (text) => text.split(/\s+/).filter(Boolean);
 const under = (prefix, keys) => keys.map((key) => `${prefix}${key}`);
@@ -13,7 +15,7 @@ const FILTERS_KEYS = words(`
   seasonalFeatures showAdminRow showStandDown showUnrated subjectChips
 `);
 const FILTERS_NEW = words(`
-  onClearAll onOpenChange onSelectScope onToggleDarkSky onToggleType seasonalFeatures
+  onClearAll onOpenChange onSelectScope onToggleDarkSky onToggleType
 `);
 const REGIONS_KEYS = words(`
   activeFavourite activeRegion onOpenChange onReset onSelectFavourite onSelectRegion open resetLabel rows
@@ -69,9 +71,9 @@ export const ON_EVERY_WIDTH = {
     `),
     renewed: words(`
       camera.askPanelRoom camera.askPickSpots camera.stampAskMove card.backToAsk card.closeCallout
-      card.getRatingForLocation card.pendingNightRowIds card.ratingFor card.selectEvRow
+      card.pendingNightRowIds card.selectEvRow
       card.viewlineUpsell.onDismiss chrome.resetToMyArea dismiss.closeTideUpsell heatBounds.fallbackBounds
-      heatBounds.padding labels.onSelect labels.spots
+      heatBounds.padding labels.onSelect
     `),
     unset: words(`
       camera.overtakenAnswerId card.allowedIds chrome.homeCoords heatBounds.readerMark homeGeo
@@ -92,7 +94,7 @@ export const ON_EVERY_WIDTH = {
       status.tideModeSaveFailed status.topicAnnounce status.unscoredLineShown
     `),
     renewed: words(`
-      doors.onBack doors.onPick status.getRatingForLocation
+      doors.onBack doors.onPick
     `),
     unset: [],
     nulls: words(`
@@ -162,9 +164,7 @@ export const ON_EVERY_WIDTH = {
     names: words(`
       briefingScores date eventType isAstroMode isAuroraMode isMobile solarWindowOnScreen
     `),
-    renewed: words(`
-      briefingScores
-    `),
+    renewed: [],
     unset: [],
     nulls: [],
   },
@@ -199,7 +199,7 @@ export const ON_DESKTOP_ONLY = {
     `),
     renewed: words(`
       bestBet.onToggle find.onClearArea find.onDismissNote pulldown.bigSeas.onSelectEv
-      pulldown.bigSeas.onSelectHw pulldown.onOpenChange toolbar warnings.hiddenById warnings.onPickPlaces
+      pulldown.bigSeas.onSelectHw pulldown.onOpenChange toolbar warnings.onPickPlaces
       warnings.onToggleLens windowControl.onLoadOlderDay windowControl.onOpenChange
       windowControl.onOpenWindowPanel windowControl.onSelect windowControl.registerStep
     `),
@@ -280,7 +280,7 @@ export const ON_A_PHONE_ONLY = {
     `),
     renewed: words(`
       bestBet.onToggle find.onClearArea find.onDismissNote pulldown.bigSeas.onSelectEv
-      pulldown.bigSeas.onSelectHw pulldown.onOpenChange warnings.hiddenById warnings.onPickPlaces
+      pulldown.bigSeas.onSelectHw pulldown.onOpenChange warnings.onPickPlaces
       warnings.onToggleLens windowControl.onLoadOlderDay windowControl.onOpenChange
       windowControl.onOpenWindowPanel windowControl.onSelect windowControl.pillOverride.onPress
       windowControl.registerStep

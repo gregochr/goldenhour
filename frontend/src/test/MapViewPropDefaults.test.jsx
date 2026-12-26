@@ -213,15 +213,6 @@ describe.each([['a desktop', false], ['a phone', true]])('a prop given null or a
   });
 });
 
-/** What is new on every render of the view only because the prop was left out. */
-const RENEWED_WHEN_LEFT_OUT = {
-  briefingScores: [
-    'canvas:card.getRatingForLocation', 'canvas:card.ratingFor', 'canvas:labels.spots',
-    'status:status.getRatingForLocation', 'toast:briefingScores', 'topLeft:warnings.hiddenById',
-  ],
-  seasonalFeatures: ['toolbar:filtersPopoverProps.seasonalFeatures'],
-};
-
 describe('an object or list left out', () => {
   beforeEach(() => { mapViewState.isMobile = false; });
   const OBJECT_DEFAULTS = NAMES.filter((name) => typeof DEFAULTS[name] === 'object' && DEFAULTS[name] !== null);
@@ -232,6 +223,6 @@ describe('an object or list left out', () => {
     const leftOut = await renewedBy(props);
     const given = await renewedBy({ ...props, [name]: DEFAULTS[name] });
 
-    expect(leftOut.filter((path) => !given.includes(path))).toEqual(RENEWED_WHEN_LEFT_OUT[name] ?? []);
+    expect(leftOut.filter((path) => !given.includes(path))).toEqual([]);
   });
 });

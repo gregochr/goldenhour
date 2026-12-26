@@ -76,11 +76,8 @@ import { buildReachFacts } from '../utils/mapReachFacts.js';
 import { buildFilterSummary } from '../utils/mapFilterSummary.js';
 import { useMapMeasurements } from '../hooks/useMapMeasurements.js';
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
-import {
-  EMPTY_DATES, NO_BIG_SEAS,
-  NO_HOT_TOPICS,
-  NO_ASK_PICKS, NO_PAST_WINDOWS,
-} from '../utils/mapViewConstants.js';
+import withDefaults from '../utils/withDefaults.js';
+import { MAP_VIEW_DEFAULTS } from './map/mapViewDefaults.js';
 import {
   toolbarRoomStyle,
 } from '../utils/mapViewHelpers.js';
@@ -215,7 +212,20 @@ import { mapViewPropTypes } from './MapView.propTypes.js';
  * @param {Array<{name: string, lat: number, lon: number, forecastsByDate: Map}>} props.locations
  * @param {string|null} props.date - The target date (YYYY-MM-DD) to display ratings for.
  */
-function MapView({ locations, date, dateChoice = null, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null, baseLight = null }) {
+function MapView(props) {
+  const {
+    locations, date, autoEventType, homeCoords,
+    dateChoice, onSelectDate, forecastDates, pastSolarWindows,
+    canLoadOlder, olderDayDate, emptyOlderDayDate, olderDayLoading, onLoadOlderDay,
+    heat, briefingScores, scoreIndex, slotIndex, scoresKnown, regionGlossIndex, regionBestIndex, regionVerdictIndex,
+    shapedLeadIndex, tideAlignmentIndex, eclipseIndex, windowCardsByKey, baseLight,
+    seasonalFeatures, bigSeas, hotTopics,
+    origin, reachById, reachLens, reachMeasured, reachScope, driveLocked, mapTideMode, saveTideMode, tideLocked,
+    outcomeRatings, ratedCounts,
+    planHandoff, findPick, findOpen, onOpenList, onOpenSettings,
+    askPicks, askSelectedRank, onSelectAskPick, askWindow, askAnswerId, onAskContext, askOffered, askPhase,
+    resizeNonce, paneVisible, panelShown,
+  } = withDefaults(props, MAP_VIEW_DEFAULTS);
   // `mapTideMode` and `saveTideMode` (map-mobile-sheet-plan.md M4) are threaded
   // — App.jsx's `useReaderSettings` → `WindowFirstMapPane` → here — one hook instance shared by
   // both phases. M5 is the first consumer: `mapTideMode` feeds `tideCuesOn`'s Auto/Always/Off rule
@@ -418,6 +428,8 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
 
   // Index briefing scores once per map so the per-location lookup is O(1), instead of scanning the
   // whole Map for every location.
+  // The compiler cannot prove a map that came through `withDefaults` is never written to; nothing here writes it.
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const briefingScoreIndex = useMemo(() => buildBriefingScoreIndex(briefingScores), [briefingScores]);
 
   const isAuroraMode = eventType === 'AURORA';
@@ -636,8 +648,12 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     askWindow, mapScreen, mapEvents, activeMapEvent, onAskContext, jumpFitOverride, heat, heatArea, regionsInScope,
   });
 
-  // A chosen pick is followed (`followAskChoice` says how). Called from here, not from the hook, while React Compiler
-  // still skips `MapView`: docs/engineering/mapview-split-plan.md, D5 and Appendix C.
+  /** The name a pick's (or a found place's) location is selected under: `utils/mapAsk.js`, over this render's list. */
+  function askPlaceName(locationId, fallbackName) {
+    return placeNameFor(locations, locationId, fallbackName);
+  }
+
+  // A chosen pick is followed (`followAskChoice` says how).
   useEffect(() => {
     followAskChoice({
       askWindow, paneVisible, askSuperseded, askRowFound, askMayOpenPlace, askPicks, askSelectedRank, askPlaceName,
@@ -680,6 +696,9 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   const peekOtherWindow = otherWindow(mapEvents, activeEvIndex, evVerdicts);
   const peekOtherWindowVerdict = peekOtherWindow ? (evVerdicts.get(peekOtherWindow.id) ?? null) : null;
 
+  /* eslint-disable react-hooks/refs -- From here to the `return`: one ref is read at render and three hold the latest
+     value for an effect or a handler, which must not run on an empty render; every other ref is only handed to a
+     builder, which reads it in a handler (docs/engineering/mapview-split-plan.md, D5 and Appendix C). */
   // The latest report, read at render. A ref read is safe here because a changed answer always arrives with
   // a `tideBoundsVersion` bump (see `handleTideBounds`); `tideBoundsSeen` is the null-then-first-report gate.
   const tideBoundsSeen = tideBoundsVersion > 0;
@@ -941,11 +960,6 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     return origin instanceof HTMLElement && origin.isConnected ? origin : null;
   }
 
-  /** The name a pick's (or a found place's) location is selected under: `utils/mapAsk.js`, over this render's list. */
-  function askPlaceName(locationId, fallbackName) {
-    return placeNameFor(locations, locationId, fallbackName);
-  }
-
   /**
    * The peek sheet's own open section — a VALUE of `openMapMenu`, not a second piece of state
    * (map-mobile-sheet-plan.md §5 D-1). `'peek:win' | 'peek:tide' | 'peek:lay'` strip down to
@@ -1107,6 +1121,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     ringsEnabled, toggleRings, hasHomeCoords, mapReachMeasured, isAuroraMode, isAstroMode, bigSeasShown,
     legendPicks, unscoredLineShown, unscoredLineText, legendCountsProps,
   });
+  /* eslint-enable react-hooks/refs */
   return (
     // The pane root is a programmatic-only focus target (`tabIndex -1`) that hears Escape from
     // anything inside it, so it is not an interactive control in its own right.
