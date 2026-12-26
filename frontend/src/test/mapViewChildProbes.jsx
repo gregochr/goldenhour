@@ -48,6 +48,14 @@ export function forgetChildProps() {
   mapViewState.containerProps = undefined;
 }
 
+/** The sort order of every list here: by code unit, as a bare `sort()` orders them (a list compares as its text). */
+export function byCodeUnit(left, right) {
+  const a = String(left);
+  const b = String(right);
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
+
 const isPlain = (v) => v != null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
 /** A ref object is a leaf: its identity is what matters, not what it holds at this moment. */
 const isRef = (v) => isPlain(v) && Object.keys(v).join() === 'current';
@@ -88,7 +96,10 @@ export function propShape(before, after) {
   };
   walk(before, after, '');
   return {
-    names: names.sort(), renewed: renewed.sort(), unset: unset.sort(), nulls: nulls.sort(),
+    names: names.sort(byCodeUnit),
+    renewed: renewed.sort(byCodeUnit),
+    unset: unset.sort(byCodeUnit),
+    nulls: nulls.sort(byCodeUnit),
   };
 }
 
@@ -113,5 +124,5 @@ export function sharedValues(children) {
   children.forEach((props, child) => {
     if (props) Object.keys(props).filter((k) => k !== 'children').forEach((k) => walk(props[k], `${child}:${k}`, 0));
   });
-  return [...holders.values()].filter((paths) => paths.length > 1).map((paths) => paths.sort()).sort();
+  return [...holders.values()].filter((paths) => paths.length > 1).map((paths) => paths.sort(byCodeUnit)).sort(byCodeUnit);
 }

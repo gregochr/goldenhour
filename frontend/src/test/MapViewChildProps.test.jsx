@@ -12,7 +12,7 @@ import {
 } from '@testing-library/react';
 import { mapViewState } from './mapViewMocks.jsx';
 import {
-  childProps, forgetChildProps, propShape, sharedValues,
+  byCodeUnit, childProps, forgetChildProps, propShape, sharedValues,
 } from './mapViewChildProbes.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import {
@@ -64,7 +64,7 @@ async function renderFixed(extra = {}, Around = React.Fragment) {
   };
 }
 
-const sorted = (list) => [...list].sort();
+const sorted = (list) => [...list].sort(byCodeUnit);
 
 /** Every child drawn, as `{name: {names, renewed}}`, from one render and the next. */
 async function shapes() {
@@ -87,7 +87,7 @@ const groupsFor = (children) => SHARED_VALUES
   .map((group) => group.split(/\s+/).filter((path) => children.get(path.split(':')[0])))
   .filter((paths) => paths.length > 1)
   .map(sorted)
-  .sort();
+  .sort(byCodeUnit);
 
 describe.each([
   ['a desktop', false, ON_DESKTOP_ONLY],
@@ -110,7 +110,7 @@ describe.each([
 
 describe('the props that are there only in their state', () => {
   const press = (testId) => act(async () => { fireEvent.click(screen.getByTestId(testId)); });
-  const keysOf = (value) => Object.keys(value).sort();
+  const keysOf = (value) => Object.keys(value).sort(byCodeUnit);
 
   it('hand the top-left chrome a warning lens once a warning\'s places are picked out', async () => {
     forgetChildProps();
