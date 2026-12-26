@@ -175,13 +175,7 @@ public class ScheduledForecastService {
                 .filter(locationService::isCoastal)
                 .toList());
         LOG.info("Weekly tide refresh started — {} SEASCAPE coastal location(s)", coastal.size());
-        int succeeded = 0;
-        int failed = 0;
-        int refreshed = 0;
-        int unchanged = 0;
-        int notConfigured = 0;
-        int notFetched = 0;
-        int refusedInARow = 0;
+        RefreshTally tally = new RefreshTally();
         List<TideSourceChange> changes = new ArrayList<>();
 
         for (int i = 0; i < coastal.size(); i++) {
@@ -191,54 +185,80 @@ public class ScheduledForecastService {
                 if (result.change() != null) {
                     changes.add(result.change());
                 }
-                switch (result.status()) {
-                    case STORED -> {
-                        refreshed++;
-                        succeeded++;
-                    }
-                    case UNCHANGED -> {
-                        unchanged++;
-                        succeeded++;
-                    }
-                    case NOT_CONFIGURED -> {
-                        notConfigured++;
-                        succeeded++;
-                    }
-                    case FAILED -> failed++;
-                    case ACCOUNT_REFUSED -> refusedInARow++;
-                    default -> throw new IllegalStateException("Unhandled tide fetch status " + result.status());
-                }
-                // An unchanged place made no request, so it says nothing either way.
-                if (result.status() != TideFetchResult.Status.ACCOUNT_REFUSED
-                        && result.status() != TideFetchResult.Status.UNCHANGED) {
-                    failed += refusedInARow;
-                    refusedInARow = 0;
-                }
+                tally.add(result.status());
             } catch (Exception e) {
                 LOG.error("Tide refresh failed for {}: {}", location.getName(), e.getMessage(), e);
-                failed += refusedInARow + 1;
-                refusedInARow = 0;
+                tally.addThrown();
             }
-            if (refusedInARow == REFUSALS_THAT_STOP_A_REFRESH) {
-                notFetched = refusedInARow + coastal.size() - i - 1;
+            if (tally.refusedInARow == REFUSALS_THAT_STOP_A_REFRESH) {
+                tally.stop(coastal.size() - i - 1);
                 break;
             }
         }
-        if (notFetched == 0) {
-            failed += refusedInARow;
-        }
+        tally.finish();
 
-        if (notFetched > 0) {
+        if (tally.notFetched > 0) {
             LOG.error("Tide refresh stopped: WorldTides refused the account (key, credits or rate limit) "
                     + "twice in a row — {} of {} location(s) not fetched; stored tides are kept and the "
-                    + "next run retries", notFetched, coastal.size());
+                    + "next run retries", tally.notFetched, coastal.size());
         }
-        jobRunService.completeRun(jobRun, succeeded, failed + notFetched);
+        jobRunService.completeRun(jobRun, tally.succeeded(), tally.failed + tally.notFetched);
         alertTideSourceChanges(changes);
         LOG.info("Weekly tide refresh complete — {} succeeded, {} failed",
-                succeeded, failed + notFetched);
-        reportTideRefresh(refreshed, unchanged, failed, notFetched, notConfigured);
+                tally.succeeded(), tally.failed + tally.notFetched);
+        reportTideRefresh(tally.refreshed, tally.unchanged, tally.failed, tally.notFetched, tally.notConfigured);
         runGaugeCheck();
+    }
+
+    /**
+     * Counts one weekly refresh. An account refusal is held back until the next answer shows whether it
+     * was a lone one (a failure) or the start of a stop (not fetched).
+     */
+    private static final class RefreshTally {
+        private int refreshed;
+        private int unchanged;
+        private int notConfigured;
+        private int failed;
+        private int notFetched;
+        private int refusedInARow;
+
+        private void add(TideFetchResult.Status status) {
+            switch (status) {
+                case STORED -> refreshed++;
+                case UNCHANGED -> unchanged++;
+                case NOT_CONFIGURED -> notConfigured++;
+                case FAILED -> failed++;
+                case ACCOUNT_REFUSED -> refusedInARow++;
+                default -> throw new IllegalStateException("Unhandled tide fetch status " + status);
+            }
+            // An unchanged place made no request, so it says nothing either way.
+            if (status != TideFetchResult.Status.ACCOUNT_REFUSED && status != TideFetchResult.Status.UNCHANGED) {
+                countRefusalsAsFailures();
+            }
+        }
+
+        private void addThrown() {
+            failed++;
+            countRefusalsAsFailures();
+        }
+
+        private void stop(int neverAsked) {
+            notFetched = refusedInARow + neverAsked;
+            refusedInARow = 0;
+        }
+
+        private void finish() {
+            countRefusalsAsFailures();
+        }
+
+        private void countRefusalsAsFailures() {
+            failed += refusedInARow;
+            refusedInARow = 0;
+        }
+
+        private int succeeded() {
+            return refreshed + unchanged + notConfigured;
+        }
     }
 
     /**
