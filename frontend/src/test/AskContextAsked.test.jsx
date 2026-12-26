@@ -442,6 +442,7 @@ describe('useAskRequestContext', () => {
       viewLabel: 'Map · The Lake District',
       windowId: '2026-10-10_sunrise',
       windowLabel: 'Saturday sunrise',
+      placeName: null,
     });
   });
 
@@ -465,6 +466,7 @@ describe('useAskRequestContext', () => {
 
     expect(seen).toEqual({
       view: 'plan', regionIds: [], scope: 'all', viewLabel: 'Plan · all regions', windowId: null, windowLabel: null,
+      placeName: null,
     });
   });
 
@@ -475,6 +477,59 @@ describe('useAskRequestContext', () => {
     expect(seen.regionIds).toEqual([]);
     expect(seen.viewLabel).toBe('Map · all regions');
     expect(seen.windowId).toBeNull();
+  });
+
+  describe('placeName (ask-question-buttons-plan.md B4)', () => {
+    const withPlace = (place, over = {}) => ({ ...MAP_CONTEXT, ...over, place: { name: 'Low Hauxley', ...place } });
+    const publish = async (context, view = 'map') => {
+      render(probed(view, 'Map · all regions'));
+      await waitFor(() => expect(ctx?.availability).toBe('on'));
+      act(() => ctx.registerMapContext(context));
+    };
+
+    it('is the place when it has a slot in the window carried', async () => {
+      await publish(withPlace({ inWindow: true, inAny: true }));
+
+      expect(seen.placeName).toBe('Low Hauxley');
+    });
+
+    it('is null when it has no slot in the window carried, though it has one elsewhere', async () => {
+      await publish(withPlace({ inWindow: false, inAny: true }));
+
+      expect(seen.placeName).toBeNull();
+    });
+
+    it('with no window, is the place for any slot at all', async () => {
+      await publish(withPlace({ inWindow: false, inAny: true }, { windowId: null, windowLabel: null }));
+
+      expect(seen.placeName).toBe('Low Hauxley');
+    });
+
+    it('takes a window the reader removed as no window', async () => {
+      await publish(withPlace({ inWindow: false, inAny: true }));
+
+      act(() => ctx.removeContextWindow(MAP_CONTEXT.windowId));
+
+      expect(seen.placeName).toBe('Low Hauxley');
+    });
+
+    it('is null off the map view', async () => {
+      await publish(withPlace({ inWindow: true, inAny: true }), 'plan');
+
+      expect(seen.placeName).toBeNull();
+    });
+
+    it('⚠️ is never sent: the request body carries no such field', async () => {
+      ask.mockResolvedValue(ownResponse());
+      await publish(withPlace({ inWindow: true, inAny: true }));
+
+      await askTyped('How is Low Hauxley?', { ...seen });
+
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(ask.mock.calls[0][0]).toEqual({
+        question: 'How is Low Hauxley?', regionIds: [3], view: 'map', windowId: MAP_CONTEXT.windowId,
+      });
+    });
   });
 });
 

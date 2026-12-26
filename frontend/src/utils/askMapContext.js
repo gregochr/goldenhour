@@ -64,6 +64,8 @@ export function askWindowId(date, eventType) {
  * @property {?{date: string, eventType: string, label: string}} window the window the pill shows: a
  *           solar window the briefing served, or a night row (astro, aurora); null for a window nothing
  *           served
+ * @property {{name: string, inWindow: boolean, inAny: boolean}} [place] the last place opened in this map visit, with
+ *           whether the briefing served it a slot in the pill's window and in any window; absent with none
  */
 
 /** The night rows' kind word in a window's label — the pill's own kind chip, since "Tonight" alone is two windows. */
@@ -103,7 +105,7 @@ export function askWindowOf(row) {
  * @param {MapAskFacts} facts
  * @param {Array<{id: number, name: string}>} regions the regions list (`GET /api/regions`)
  * @returns {{regionIds: Array<number>, regionNames: Array<string>, windowId: ?string,
- *   windowLabel: ?string, viewLabel: string}}
+ *   windowLabel: ?string, viewLabel: string, place?: {name: string, inWindow: boolean, inAny: boolean}}}
  */
 export function buildMapAskContext(facts, regions) {
   let names = [];
@@ -136,5 +138,7 @@ export function buildMapAskContext(facts, regions) {
     windowId: window ? askWindowId(window.date, window.eventType) : null,
     windowLabel: window ? window.label : null,
     viewLabel,
+    // Passed through for `useAskRequestContext`; never part of a request.
+    ...(facts.place ? { place: facts.place } : {}),
   };
 }
