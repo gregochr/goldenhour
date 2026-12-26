@@ -131,7 +131,7 @@ above was built for.
 ⚠️ **Round 13's fix joined `forecast_batch` and allowed every disposition except `SKIPPED_CACHED` to
 supersede — both wrong, proven against production on 2026-09-29.** Pipeline run 249 (INTRADAY,
 trigger 14:00:00 UTC): all three Anthropic batch submissions failed with HTTP 500, so
-`ScheduledBatchEvaluationService#persistCycleDispositions` anchored the cycle's 589 dispositions —
+`SubmissionDispositions#persistCycleDispositions` anchored the cycle's 589 dispositions —
 510 `EVALUATED`, 76 `SKIPPED_TRIAGED`, 3 `SKIPPED_UNKNOWN_LOCATION` — to a disposition-only "anchor
 run" job_run with **no `forecast_batch` row at all** (`forecast_batch` holds zero rows for that
 job_run_id; over five days, 589 of 13,120 disposition rows join to no batch at all). Round 13's

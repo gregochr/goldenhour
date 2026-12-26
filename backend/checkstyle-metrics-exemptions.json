@@ -68,9 +68,8 @@
   {
     "file": "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java",
     "limit": "ClassFanOutComplexity",
-    "ceiling": 36,
-    "reason": "A front door over the batch submissions.",
-    "lowerIn": "C3"
+    "ceiling": 35,
+    "reason": "A front door over the batch submissions."
   },
   {
     "file": "com/gregochr/goldenhour/service/ci/CiSpendPollService.java",
