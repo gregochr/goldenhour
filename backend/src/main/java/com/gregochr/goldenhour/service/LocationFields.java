@@ -48,6 +48,8 @@ final class LocationFields {
     private LocationFields() {
     }
 
+    // ---- Add rules ----
+
     /**
      * Rejects a new location whose name is blank, or whose coordinates or sky brightness are not acceptable. The
      * checks run in this order, so the first failure is the one the caller sees.
@@ -172,6 +174,8 @@ final class LocationFields {
                 .drivePointLon(drivePoint == null ? null : drivePoint.lon())
                 .build();
     }
+
+    // ---- Update rules ----
 
     /**
      * Applies the pin's latitude and longitude, each range-checked, when the request supplies them.
@@ -441,8 +445,8 @@ final class LocationFields {
     }
 
     /**
-     * True when both values are finite numbers inside the latitude and longitude ranges. NaN and the
-     * infinities fail every ordered comparison, so a range test alone lets them through.
+     * True when both values are finite numbers inside the latitude and longitude ranges. NaN fails every
+     * ordered comparison and the infinities fall outside the limits, so the range test refuses them on its own.
      */
     private static boolean isValidCoordinate(double lat, double lng) {
         return Double.isFinite(lat) && Double.isFinite(lng)

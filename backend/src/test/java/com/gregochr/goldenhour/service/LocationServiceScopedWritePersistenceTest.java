@@ -19,6 +19,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.time.LocalDateTime;
 import java.util.Set;
 
+import static com.gregochr.goldenhour.service.LocationRequests.update;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -76,8 +78,7 @@ class LocationServiceScopedWritePersistenceTest {
     }
 
     private static UpdateLocationRequest drivePoint(String name, Double lat, Double lon, Boolean clear) {
-        return new UpdateLocationRequest(null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, name, lat, lon, clear);
+        return update().drivePoint(name, lat, lon).clearDrive(clear).build();
     }
 
     @Test
@@ -195,7 +196,7 @@ class LocationServiceScopedWritePersistenceTest {
         managed.setLastFailureAt(null);
         managed.getRegion().setEnabled(false);
 
-        service.update(id, new UpdateLocationRequest("Bamburgh Castle", 55.61, -1.71, null, null, null, null));
+        service.update(id, update().name("Bamburgh Castle").lat(55.61).lon(-1.71).build());
 
         LocationEntity stored = reload(id);
         assertThat(stored.getName()).isEqualTo("Bamburgh Castle");
@@ -214,9 +215,9 @@ class LocationServiceScopedWritePersistenceTest {
     void updateStoresAndClearsFields() {
         Long id = plant(true, null);
 
-        service.update(id, new UpdateLocationRequest(null, null, null, Set.of(SolarEventType.SUNSET),
-                Set.of(LocationType.SEASCAPE), Set.of(TideType.HIGH), null, true, null, 42, 5, 55.59, -1.69, null,
-                55.61, -1.69, null));
+        service.update(id, update().solar(Set.of(SolarEventType.SUNSET)).types(Set.of(LocationType.SEASCAPE))
+                .tides(Set.of(TideType.HIGH)).mistProne(true).elevation(42).floor(5, 55.59, -1.69)
+                .tidePoint(55.61, -1.69).build());
         LocationEntity set = reload(id);
         assertThat(set.getSolarEventType()).containsExactly(SolarEventType.SUNSET);
         assertThat(set.getLocationType()).containsExactly(LocationType.SEASCAPE);
@@ -229,8 +230,7 @@ class LocationServiceScopedWritePersistenceTest {
         assertThat(set.getTideLat()).isEqualTo(55.61);
         assertThat(set.getTideLng()).isEqualTo(-1.69);
         entityManager.clear();
-        service.update(id, new UpdateLocationRequest(null, null, null, null, null, null, null, false, null, null,
-                null, null, null, true, null, null, true));
+        service.update(id, update().mistProne(false).clearFloor(true).clearTide(true).build());
         LocationEntity cleared = reload(id);
         assertThat(cleared.getValleyFloorMetres()).isNull();
         assertThat(cleared.getValleyFloorLat()).isNull();

@@ -31,6 +31,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import static com.gregochr.goldenhour.service.LocationRequests.update;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -146,6 +148,7 @@ class LocationServiceFieldRulesTest {
         LocationEntity saved = service.add(request);
 
         assertThat(saved.getLat()).isEqualTo(request.lat());
+        assertThat(saved.getLon()).isEqualTo(request.lon());
         assertThat(saved.getGridLat()).isEqualTo(request.gridLat());
         assertThat(saved.getGridLng()).isEqualTo(request.gridLng());
         assertThat(saved.getSkyBrightnessSqm()).isEqualTo(request.skyBrightnessSqm());
@@ -178,13 +181,16 @@ class LocationServiceFieldRulesTest {
         verifyNoInteractions(nameGuard, regionRepository);
     }
 
+    private static AddLocationRequest regionSubAndHalfDrivePoint() {
+        return LocationRequests.add("A", 0, 0).region(9L).subRegion(3L).drivePoint("x", null, null).build();
+    }
+
     @Test
     @DisplayName("add() with an unknown region fails with its id, before sub-region and drive point checks")
     void addUnknownRegion() {
         when(regionRepository.findById(9L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.add(new AddLocationRequest("A", 0, 0, null, null, null, 9L, null, null,
-                null, null, null, null, null, null, 3L, "x", null, null)))
+        assertThatThrownBy(() -> service.add(regionSubAndHalfDrivePoint()))
                 .isExactlyInstanceOf(NoSuchElementException.class).hasMessage("No region with id 9");
 
         verifyNoInteractions(membership);
@@ -196,8 +202,7 @@ class LocationServiceFieldRulesTest {
         RegionEntity off = RegionEntity.builder().id(9L).name("Off").enabled(false).build();
         when(regionRepository.findById(9L)).thenReturn(Optional.of(off));
 
-        assertThatThrownBy(() -> service.add(new AddLocationRequest("A", 0, 0, null, null, null, 9L, null, null,
-                null, null, null, null, null, null, 3L, "x", null, null)))
+        assertThatThrownBy(() -> service.add(regionSubAndHalfDrivePoint()))
                 .isExactlyInstanceOf(RegionStateConflictException.class).hasMessage("Turn Off on first.");
 
         verifyNoInteractions(membership);
@@ -208,8 +213,10 @@ class LocationServiceFieldRulesTest {
     void addSubRegionBeforeDrivePoint() {
         when(membership.requireAssignable(3L, null)).thenThrow(new IllegalArgumentException("no sub"));
 
-        assertThatThrownBy(() -> service.add(new AddLocationRequest("A", 0, 0, null, null, null, null, null, null,
-                null, null, null, null, null, null, 3L, "x", null, null))).hasMessage("no sub");
+        AddLocationRequest request = LocationRequests.add("A", 0, 0).subRegion(3L).drivePoint("x", null, null)
+                .build();
+
+        assertThatThrownBy(() -> service.add(request)).hasMessage("no sub");
     }
 
     private static Stream<Arguments> badDrivePoints() {
@@ -230,8 +237,9 @@ class LocationServiceFieldRulesTest {
     @MethodSource("badDrivePoints")
     @DisplayName("add() refuses a half-given or bad drive point and saves nothing")
     void addBadDrivePoint(String name, Double lat, Double lon, String message) {
-        assertThatThrownBy(() -> service.add(new AddLocationRequest("A", 0, 0, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, name, lat, lon)))
+        AddLocationRequest request = LocationRequests.add("A", 0, 0).drivePoint(name, lat, lon).build();
+
+        assertThatThrownBy(() -> service.add(request))
                 .isExactlyInstanceOf(IllegalArgumentException.class).hasMessage(message);
 
         verify(locationRepository).existsByName("A");
@@ -243,7 +251,6 @@ class LocationServiceFieldRulesTest {
         Set<LocationType> land = Set.of(LocationType.LANDSCAPE);
         Set<TideType> high = Set.of(TideType.HIGH);
         return Stream.of(
-                Arguments.of(null, null, null, both, land, Set.of()),
                 Arguments.of(Set.of(), Set.of(), Set.of(), both, land, Set.of()),
                 Arguments.of(Set.of(SolarEventType.ALLDAY), Set.of(LocationType.WILDLIFE), high,
                         Set.of(SolarEventType.ALLDAY), Set.of(LocationType.WILDLIFE), Set.of()),
@@ -308,19 +315,6 @@ class LocationServiceFieldRulesTest {
         when(locationRepository.save(location)).thenReturn(location);
     }
 
-    private static UpdateLocationRequest update(String name, Double lat, Double lon, Set<LocationType> types,
-            Long regionId, Integer elevation, Integer floor, Double floorLat, Double floorLng, Boolean clearFloor,
-            Double tideLat, Double tideLng, Boolean clearTide, String dpName, Double dpLat, Double dpLon,
-            Boolean clearDp) {
-        return new UpdateLocationRequest(name, lat, lon, null, types, null, regionId, null, null, elevation, floor,
-                floorLat, floorLng, clearFloor, tideLat, tideLng, clearTide, dpName, dpLat, dpLon, clearDp);
-    }
-
-    private static UpdateLocationRequest nothing() {
-        return update(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null);
-    }
-
     private static Stream<Arguments> refusedUpdates() {
         double nan = Double.NaN;
         double inf = Double.POSITIVE_INFINITY;
@@ -335,69 +329,48 @@ class LocationServiceFieldRulesTest {
         String typed = "A location must have at least one type";
         return Stream.of(
                 // latitude wins over longitude, coordinates over types, types over heights
-                Arguments.of(update(null, nan, nan, Set.of(), null, 9999, null, null, null, null, null, null, null,
-                        null, null, null, null), LAT),
-                Arguments.of(update(null, inf, null, null, null, null, null, null, null, null, null, null, null,
-                        null, null, null, null), LAT),
-                Arguments.of(update(null, -90.0001, null, null, null, null, null, null, null, null, null, null,
-                        null, null, null, null, null), LAT),
-                Arguments.of(update(null, null, nan, Set.of(), null, null, null, null, null, null, null, null, null,
-                        null, null, null, null), LON),
-                Arguments.of(update(null, null, -inf, null, null, null, null, null, null, null, null, null, null,
-                        null, null, null, null), LON),
-                Arguments.of(update(null, null, -180.0001, null, null, null, null, null, null, null, null, null,
-                        null, null, null, null, null), LON),
-                Arguments.of(update(null, null, null, Set.of(), null, 9999, 1, null, null, null, null, null, null,
-                        null, null, null, null), typed),
-                Arguments.of(update(null, null, null, null, null, 1501, 1, null, null, null, null, null, null,
-                        null, null, null, null), height),
-                Arguments.of(update(null, null, null, null, null, -51, null, null, null, null, null, null, null,
-                        null, null, null, null), height),
-                Arguments.of(update(null, null, null, null, null, null, 1, null, null, null, 1.0, null, null, null,
-                        null, null, null), floorTogether),
-                Arguments.of(update(null, null, null, null, null, null, null, 1.0, null, null, null, null, null,
-                        null, null, null, null), floorTogether),
-                Arguments.of(update(null, null, null, null, null, null, null, null, 1.0, null, null, null, null,
-                        null, null, null, null), floorTogether),
-                Arguments.of(update(null, null, null, null, null, null, 1, 1.0, null, null, null, null, null, null,
-                        null, null, null), floorTogether),
-                Arguments.of(update(null, null, null, null, null, null, 1, null, null, true, 1.0, null, null, null,
-                        null, null, null), floorBoth),
-                Arguments.of(update(null, null, null, null, null, null, null, 1.0, null, true, null, null, null,
-                        null, null, null, null), floorBoth),
-                Arguments.of(update(null, null, null, null, null, null, null, null, 1.0, true, null, null, null,
-                        null, null, null, null), floorBoth),
-                Arguments.of(update(null, null, null, null, null, null, 1501, nan, nan, null, null, null, null,
-                        null, null, null, null), floorHeight),
-                Arguments.of(update(null, null, null, null, null, null, 1, nan, 0.0, null, 1.0, null, null, null,
-                        null, null, null), floorRange),
-                Arguments.of(update(null, null, null, null, null, null, 1, 0.0, inf, null, null, null, null, null,
-                        null, null, null), floorRange),
-                Arguments.of(update(null, null, null, null, null, null, 1, 0.0, -181.0, null, null, null, null,
-                        null, null, null, null), floorRange),
-                Arguments.of(update(null, null, null, null, null, null, 1, 0.0, 0.0, null, null, null, null, null,
-                        null, null, null), "The valley floor must be within 10 km of the location"),
-                Arguments.of(update(null, null, null, null, null, null, null, null, null, null, 1.0, null, null,
-                        "x", null, null, null), tideTogether),
-                Arguments.of(update(null, null, null, null, null, null, null, null, null, null, null, 1.0, null,
-                        null, null, null, null), tideTogether),
-                Arguments.of(update(null, null, null, null, null, null, null, null, null, null, 1.0, null, true,
-                        "x", null, null, null), tideBoth),
-                Arguments.of(update(null, null, null, null, null, null, null, null, null, null, null, 1.0, true,
-                        null, null, null, null), tideBoth),
-                Arguments.of(update(null, null, null, null, null, null, null, null, null, null, nan, 0.0, null,
-                        null, null, null, null), tideRange),
-                Arguments.of(update(null, null, null, null, null, null, null, null, null, null, 0.0, 181.0, null,
-                        null, null, null, null), tideRange),
-                Arguments.of(update(null, null, null, null, null, null, null, null, null, null, 0.0, 0.0, null,
-                        "x", null, null, null), "The tide point must be within 25 km of the location"),
-                Arguments.of(update(null, null, null, null, null, null, null, null, null, null, null, null, null,
-                        "x", null, null, null),
+                refused(update().lat(nan).lon(nan).types(Set.of()).elevation(9999), LAT),
+                refused(update().lat(inf), LAT),
+                refused(update().lat(-90.0001), LAT),
+                refused(update().lon(nan).types(Set.of()), LON),
+                refused(update().lon(-inf), LON),
+                refused(update().lon(-180.0001), LON),
+                refused(update().types(Set.of()).elevation(9999).floor(1, null, null), typed),
+                refused(update().elevation(1501).floor(1, null, null), height),
+                refused(update().elevation(-51), height),
+                refused(update().floor(1, null, null).tidePoint(1.0, null), floorTogether),
+                refused(update().floor(null, 1.0, null), floorTogether),
+                refused(update().floor(null, null, 1.0), floorTogether),
+                refused(update().floor(1, 1.0, null), floorTogether),
+                refused(update().floor(1, null, null).clearFloor(true).tidePoint(1.0, null), floorBoth),
+                refused(update().floor(null, 1.0, null).clearFloor(true), floorBoth),
+                refused(update().floor(null, null, 1.0).clearFloor(true), floorBoth),
+                refused(update().floor(1501, nan, nan), floorHeight),
+                refused(update().floor(1, nan, 0.0).tidePoint(1.0, null), floorRange),
+                refused(update().floor(1, 0.0, inf), floorRange),
+                refused(update().floor(1, 0.0, -181.0), floorRange),
+                refused(update().floor(1, 0.0, 0.0), "The valley floor must be within 10 km of the location"),
+                refused(update().tidePoint(1.0, null).drivePoint("x", null, null), tideTogether),
+                refused(update().tidePoint(null, 1.0), tideTogether),
+                refused(update().tidePoint(1.0, null).clearTide(true).drivePoint("x", null, null), tideBoth),
+                refused(update().tidePoint(null, 1.0).clearTide(true), tideBoth),
+                refused(update().tidePoint(nan, 0.0), tideRange),
+                refused(update().tidePoint(0.0, 181.0), tideRange),
+                refused(update().tidePoint(0.0, 0.0).drivePoint("x", null, null),
+                        "The tide point must be within 25 km of the location"),
+                refused(update().drivePoint("x", null, null),
                         "A drive point needs a name, a latitude and a longitude together"),
-                Arguments.of(update(null, null, null, null, null, null, null, null, null, null, null, null, null,
-                        "x", 55.0, -1.5, true), "Clear the drive point or set it, not both"),
-                Arguments.of(update(null, null, null, null, null, null, null, null, null, null, null, null, null,
-                        "x", 51.5, -0.1, null), "The drive point must be within 25 km of the location"));
+                // a half-given point is refused even alongside clearDrivePoint
+                refused(update().drivePoint("x", null, null).clearDrive(true),
+                        "A drive point needs a name, a latitude and a longitude together"),
+                refused(update().drivePoint("x", 55.0, -1.5).clearDrive(true),
+                        "Clear the drive point or set it, not both"),
+                refused(update().drivePoint("x", 51.5, -0.1),
+                        "The drive point must be within 25 km of the location"));
+    }
+
+    private static Arguments refused(LocationRequests.Update request, String message) {
+        return Arguments.of(request.build(), message);
     }
 
     @ParameterizedTest
@@ -422,11 +395,11 @@ class LocationServiceFieldRulesTest {
         existing();
         when(locationRepository.existsByName("Taken")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.update(1L, update("Taken", 99.0, null, null, 9L, null, null, null, null,
-                null, null, null, null, null, null, null, null)))
-                .hasMessage("A location named 'Taken' already exists.");
-        assertThatThrownBy(() -> service.update(1L, update(null, 99.0, null, null, 9L, null, null, null, null,
-                null, null, null, null, null, null, null, null))).hasMessage(LAT);
+        UpdateLocationRequest takenName = update().name("Taken").lat(99.0).region(9L).build();
+        UpdateLocationRequest badPin = update().lat(99.0).region(9L).build();
+
+        assertThatThrownBy(() -> service.update(1L, takenName)).hasMessage("A location named 'Taken' already exists.");
+        assertThatThrownBy(() -> service.update(1L, badPin)).hasMessage(LAT);
         verifyNoInteractions(regionRepository, membership);
     }
 
@@ -436,8 +409,9 @@ class LocationServiceFieldRulesTest {
         existing();
         when(regionRepository.findById(9L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(1L, new UpdateLocationRequest(null, null, null, null, null, null,
-                9L, null, 3L))).isExactlyInstanceOf(NoSuchElementException.class)
+        UpdateLocationRequest request = update().region(9L).subRegion(3L).build();
+
+        assertThatThrownBy(() -> service.update(1L, request)).isExactlyInstanceOf(NoSuchElementException.class)
                 .hasMessage("No region with id 9");
 
         verifyNoInteractions(membership);
@@ -449,8 +423,9 @@ class LocationServiceFieldRulesTest {
         existing();
         when(membership.requireAssignable(3L, null)).thenThrow(new IllegalArgumentException("no sub"));
 
-        assertThatThrownBy(() -> service.update(1L, new UpdateLocationRequest(null, null, null, null, null, null,
-                null, null, 3L, 9999, null, null, null, null))).hasMessage("no sub");
+        UpdateLocationRequest request = update().subRegion(3L).elevation(9999).build();
+
+        assertThatThrownBy(() -> service.update(1L, request)).hasMessage("no sub");
     }
 
     @Test
@@ -460,8 +435,9 @@ class LocationServiceFieldRulesTest {
         location.setTideLat(PIN_LAT);
         location.setTideLng(PIN_LON);
 
-        assertThatThrownBy(() -> service.update(1L, update(null, 56.0, null, null, null, null, null, null, null,
-                null, null, null, null, "x", null, null, null)))
+        UpdateLocationRequest request = update().lat(56.0).drivePoint("x", null, null).build();
+
+        assertThatThrownBy(() -> service.update(1L, request))
                 .hasMessage("The tide point must be within 25 km of the location — clear or move it");
     }
 
@@ -482,8 +458,7 @@ class LocationServiceFieldRulesTest {
         LocationEntity location = existing();
         location.setTideLat(PIN_LAT);
         location.setTideLng(PIN_LON);
-        UpdateLocationRequest request = update(null, lat, lon, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null);
+        UpdateLocationRequest request = update().lat(lat).lon(lon).build();
         if (allowed) {
             accept(location);
             service.update(1L, request);
@@ -502,8 +477,7 @@ class LocationServiceFieldRulesTest {
         location.setTideLng(PIN_LON);
         accept(location);
 
-        service.update(1L, update(null, PIN_LAT, PIN_LON, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null));
+        service.update(1L, update().lat(PIN_LAT).lon(PIN_LON).build());
 
         verify(locationRepository).save(location);
     }
@@ -515,8 +489,7 @@ class LocationServiceFieldRulesTest {
         location.setTideLat(57.0);
         accept(location);
 
-        service.update(1L, update(null, 55.1, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null));
+        service.update(1L, update().lat(55.1).build());
 
         assertThat(location.getLat()).isEqualTo(55.1);
     }
@@ -530,13 +503,14 @@ class LocationServiceFieldRulesTest {
         double[] tideIn = GeoUtils.offsetPoint(PIN_LAT, PIN_LON, 180, 24_990);
         double[] tideOut = GeoUtils.offsetPoint(PIN_LAT, PIN_LON, 180, 25_010);
 
-        assertThatThrownBy(() -> service.update(1L, update(null, null, null, null, null, null, 1, floorOut[0],
-                floorOut[1], null, null, null, null, null, null, null, null))).hasMessageContaining("10 km");
-        assertThatThrownBy(() -> service.update(1L, update(null, null, null, null, null, null, null, null, null,
-                null, tideOut[0], tideOut[1], null, null, null, null, null))).hasMessageContaining("25 km");
+        UpdateLocationRequest farFloor = update().floor(1, floorOut[0], floorOut[1]).build();
+        UpdateLocationRequest farTide = update().tidePoint(tideOut[0], tideOut[1]).build();
+
+        assertThatThrownBy(() -> service.update(1L, farFloor)).hasMessageContaining("10 km");
+        assertThatThrownBy(() -> service.update(1L, farTide)).hasMessageContaining("25 km");
         accept(location);
-        service.update(1L, update(null, null, null, null, null, -50, 1500, floorIn[0], floorIn[1], null,
-                tideIn[0], tideIn[1], null, null, null, null, null));
+        service.update(1L, update().elevation(-50).floor(1500, floorIn[0], floorIn[1])
+                .tidePoint(tideIn[0], tideIn[1]).build());
 
         assertThat(location.getValleyFloorMetres()).isEqualTo(1500);
         assertThat(location.getTideLat()).isEqualTo(tideIn[0]);
@@ -548,43 +522,35 @@ class LocationServiceFieldRulesTest {
         LocationEntity location = existing();
         accept(location);
 
-        service.update(1L, update(null, -90.0, -180.0, null, null, 0, -50, -90.0, -180.0, null, null, null, null,
-                null, null, null, null));
+        service.update(1L, update().lat(-90.0).lon(-180.0).elevation(0).floor(-50, -90.0, -180.0).build());
         assertThat(location.getValleyFloorMetres()).isEqualTo(-50);
-        service.update(1L, update(null, 90.0, 180.0, null, null, null, 0, 90.0, 180.0, null, null, null, null,
-                null, null, null, null));
+        service.update(1L, update().lat(90.0).lon(180.0).floor(0, 90.0, 180.0).build());
 
         assertThat(location.getLat()).isEqualTo(90.0);
         assertThat(location.getElevationMetres()).isZero();
     }
 
-    @Test
-    @DisplayName("update() revalidates a floor when any one of its three values differs")
-    void updateFloorRevalidatedOnAnyDifference() {
+    private static Stream<Arguments> changedStoredValues() {
+        return Stream.of(
+                refused(update().floor(2000, PIN_LAT, PIN_LON), "height"),
+                refused(update().floor(10, 0.0, PIN_LON), "10 km"),
+                refused(update().floor(10, PIN_LAT, 0.0), "10 km"),
+                refused(update().tidePoint(0.0, PIN_LON), "25 km"),
+                refused(update().tidePoint(PIN_LAT, 0.0), "25 km"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("changedStoredValues")
+    @DisplayName("update() revalidates a floor or tide point when any one of its values differs from the stored")
+    void updateRevalidatesOnAnyDifference(UpdateLocationRequest request, String fragment) {
         LocationEntity location = existing();
         location.setValleyFloorMetres(10);
         location.setValleyFloorLat(PIN_LAT);
         location.setValleyFloorLng(PIN_LON);
-
-        assertThatThrownBy(() -> service.update(1L, update(null, null, null, null, null, null, 2000, PIN_LAT,
-                PIN_LON, null, null, null, null, null, null, null, null))).hasMessageContaining("height");
-        assertThatThrownBy(() -> service.update(1L, update(null, null, null, null, null, null, 10, 0.0, PIN_LON,
-                null, null, null, null, null, null, null, null))).hasMessageContaining("10 km");
-        assertThatThrownBy(() -> service.update(1L, update(null, null, null, null, null, null, 10, PIN_LAT, 0.0,
-                null, null, null, null, null, null, null, null))).hasMessageContaining("10 km");
-    }
-
-    @Test
-    @DisplayName("update() revalidates a tide point when either coordinate differs")
-    void updateTidePointRevalidatedOnAnyDifference() {
-        LocationEntity location = existing();
         location.setTideLat(PIN_LAT);
         location.setTideLng(PIN_LON);
 
-        assertThatThrownBy(() -> service.update(1L, update(null, null, null, null, null, null, null, null, null,
-                null, 0.0, PIN_LON, null, null, null, null, null))).hasMessageContaining("25 km");
-        assertThatThrownBy(() -> service.update(1L, update(null, null, null, null, null, null, null, null, null,
-                null, PIN_LAT, 0.0, null, null, null, null, null))).hasMessageContaining("25 km");
+        assertThatThrownBy(() -> service.update(1L, request)).hasMessageContaining(fragment);
     }
 
     @Test
@@ -598,10 +564,14 @@ class LocationServiceFieldRulesTest {
         location.setTideLng(0.0);
         accept(location);
 
-        service.update(1L, update(null, null, null, null, null, null, 5000, 0.0, 0.0, null, 0.0, 0.0, null, null,
-                null, null, null));
+        service.update(1L, update().floor(5000, 0.0, 0.0).tidePoint(0.0, 0.0).build());
 
         verify(locationRepository).save(location);
+        assertThat(location.getValleyFloorMetres()).isEqualTo(5000);
+        assertThat(location.getValleyFloorLat()).isZero();
+        assertThat(location.getValleyFloorLng()).isZero();
+        assertThat(location.getTideLat()).isZero();
+        assertThat(location.getTideLng()).isZero();
     }
 
     @Test
@@ -616,8 +586,7 @@ class LocationServiceFieldRulesTest {
         location.setDrivePointLon(PIN_LON);
         accept(location);
 
-        service.update(1L, update(null, null, null, null, null, null, null, null, null, false, null, null, false,
-                null, null, null, false));
+        service.update(1L, update().clearFloor(false).clearTide(false).clearDrive(false).build());
 
         assertThat(location.getValleyFloorMetres()).isEqualTo(5);
         assertThat(location.getTideLat()).isEqualTo(PIN_LAT);
@@ -633,8 +602,7 @@ class LocationServiceFieldRulesTest {
         LocationEntity location = existing();
         accept(location);
 
-        service.update(1L, update(null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, true));
+        service.update(1L, update().clearDrive(true).build());
 
         verify(locationRepository).findById(1L);
         verify(locationRepository).save(location);
@@ -647,29 +615,28 @@ class LocationServiceFieldRulesTest {
         LocationEntity location = existing();
         accept(location);
         for (String name : new String[] {null, "", "  ", "Old"}) {
-            service.update(1L, update(name, null, null, null, null, null, null, null, null, null, null, null, null,
-                    null, null, null, null));
+            service.update(1L, update().name(name).build());
         }
         verifyNoInteractions(nameGuard);
         when(locationRepository.existsByName("Old")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.update(1L, update(" Old ", null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null)))
+        UpdateLocationRequest padded = update().name(" Old ").build();
+
+        assertThatThrownBy(() -> service.update(1L, padded))
                 .hasMessage("A location named 'Old' already exists.");
         assertThat(location.getName()).isEqualTo("Old");
     }
 
     @Test
-    @DisplayName("update() of a type list without tides keeps tides while SEASCAPE stays")
+    @DisplayName("update() of a type list without tides keeps the stored tides while SEASCAPE stays")
     void updateTypesKeepTidesWhileSeascape() {
         LocationEntity location = existing();
         location.setTideType(new HashSet<>(Set.of(TideType.LOW)));
-        location.setLocationType(new HashSet<>(Set.of(LocationType.LANDSCAPE)));
+        location.setLocationType(new HashSet<>(Set.of(LocationType.SEASCAPE)));
         accept(location);
         when(tideService.hasStoredExtremes(1L)).thenReturn(true);
 
-        service.update(1L, new UpdateLocationRequest(null, null, null, null, Set.of(LocationType.SEASCAPE), null,
-                null));
+        service.update(1L, update().types(Set.of(LocationType.SEASCAPE, LocationType.WOODLAND)).build());
         assertThat(location.getTideType()).containsExactly(TideType.LOW);
     }
 
@@ -679,7 +646,7 @@ class LocationServiceFieldRulesTest {
         LocationEntity location = existing();
         accept(location);
 
-        service.update(1L, new UpdateLocationRequest(null, null, null, null, null, Set.of(TideType.HIGH), null));
+        service.update(1L, update().tides(Set.of(TideType.HIGH)).build());
 
         assertThat(location.getTideType()).isEmpty();
     }
@@ -696,8 +663,8 @@ class LocationServiceFieldRulesTest {
         accept(location);
         when(tideService.hasStoredExtremes(1L)).thenReturn(true);
 
-        service.update(1L, new UpdateLocationRequest(" New ", 55.01, null, Set.of(SolarEventType.SUNSET), null,
-                null, 9L, null, 3L, null, null, null, null, null, null, null, null, "p", 55.02, -1.5, null));
+        service.update(1L, update().name(" New ").lat(55.01).solar(Set.of(SolarEventType.SUNSET)).region(9L)
+                .subRegion(3L).drivePoint("p", 55.02, -1.5).build());
 
         InOrder order = inOrder(locationRepository, regionRepository, nameGuard, membership, enrichment,
                 userDriveTimes, regionDriveTimes, tideService);
@@ -731,8 +698,7 @@ class LocationServiceFieldRulesTest {
         when(tideService.hasStoredExtremes(1L)).thenReturn(true);
         TransactionSynchronizationManager.initSynchronization();
         try {
-            service.update(1L, new UpdateLocationRequest(null, null, null, null, null, null, null, null, null,
-                    null, null, null, null, null, 55.01, -1.5, null));
+            service.update(1L, update().tidePoint(55.01, -1.5).build());
             List<TransactionSynchronization> synchronizations =
                     TransactionSynchronizationManager.getSynchronizations();
             synchronizations.forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
@@ -785,12 +751,56 @@ class LocationServiceFieldRulesTest {
     }
 
     @Test
+    @DisplayName("update() measures a stored drive point that the request leaves alone against the moved pin")
+    void updateChecksUntouchedDrivePointAgainstMovedPin() {
+        LocationEntity location = existing();
+        location.setDrivePointName("p");
+        location.setDrivePointLat(PIN_LAT + 0.01);
+        location.setDrivePointLon(PIN_LON);
+        UpdateLocationRequest request = update().lat(PIN_LAT + 1).build();
+
+        assertThatThrownBy(() -> service.update(1L, request))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The drive point must be within 25 km of the location");
+
+        verify(locationRepository, never()).save(location);
+    }
+
+    @Test
+    @DisplayName("add() saves the name exactly as sent, spaces and all")
+    void addSavesNameAsSent() {
+        when(locationRepository.save(argThat((LocationEntity l) -> l != null && " A ".equals(l.getName()))))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        LocationEntity saved = service.add(LocationRequests.add(" A ", 0, 0).build());
+
+        assertThat(saved.getName()).isEqualTo(" A ");
+    }
+
+    @Test
+    @DisplayName("update() gives the entity its own changeable copy of the request's solar set")
+    void updateCopiesSolarSet() {
+        LocationEntity location = existing();
+        accept(location);
+        UpdateLocationRequest request = update().solar(Set.of(SolarEventType.SUNSET)).build();
+
+        service.update(1L, request);
+
+        assertThat(location.getSolarEventType()).isNotSameAs(request.solarEventTypes())
+                .containsExactly(SolarEventType.SUNSET);
+        location.getSolarEventType().add(SolarEventType.SUNRISE);
+        assertThat(request.solarEventTypes()).containsExactly(SolarEventType.SUNSET);
+    }
+
+    @Test
     @DisplayName("findById and findByName give their exact messages")
     void notFoundMessages() {
         when(locationRepository.findById(9L)).thenReturn(Optional.empty());
         when(locationRepository.findByName("x")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(9L, nothing()))
+        UpdateLocationRequest nothing = update().build();
+
+        assertThatThrownBy(() -> service.update(9L, nothing))
                 .isExactlyInstanceOf(NoSuchElementException.class).hasMessage("No location with id 9");
         assertThatThrownBy(() -> service.resetFailures("x"))
                 .isExactlyInstanceOf(NoSuchElementException.class).hasMessage("No location named 'x'");

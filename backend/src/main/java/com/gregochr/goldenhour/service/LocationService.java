@@ -25,6 +25,8 @@ import java.util.List;
  * <p>Locations are managed exclusively via the REST API. The database is the sole
  * source of truth for location metadata. Disabled locations are excluded from
  * forecast runs.
+ *
+ * <p>The field checks and rules applied to a request before it is written are in {@link LocationFields}.
  */
 @Service
 public class LocationService {
