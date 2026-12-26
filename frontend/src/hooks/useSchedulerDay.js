@@ -4,6 +4,7 @@ import { useVisiblePoll } from './useVisiblePoll.js';
 import { ukDateStr, shiftDateStr } from '../utils/mapDates.js';
 import { DAY_RANGE_DAYS, dayInRange } from '../utils/schedulerDay.js';
 import { dropInvalidDate, isSchedulerHash, readSchedulerQuery, writeSchedulerQuery } from '../utils/schedulerQuery.js';
+import useSettledPress from './useSettledPress.js';
 
 /** The note shown when midnight moves the oldest day out of the window and the reader is moved on. */
 export const OUTSIDE_WINDOW_NOTE = 'That day is now outside the 7-day window. Showing the oldest day.';
@@ -151,14 +152,15 @@ export default function useSchedulerDay(rootRef) {
     if (notice != null && date != null) writeSchedulerQuery({ date });
   }, [notice, date]);
 
-  const goTo = useCallback((target) => {
+  const press = useSettledPress();
+  const goTo = useCallback((target) => press(() => {
     const next = target === today ? null : target;
     writeSchedulerQuery({ date: next });
     setNotice(null);
     // The old day's error is not this day's: let its loading text show.
     setError(null);
     setDate(next);
-  }, [today]);
+  }), [today, press]);
 
   const fresh = isFreshDay(data, following, today, date);
   const canPrev = viewDate > shiftDateStr(today, -DAY_RANGE_DAYS);

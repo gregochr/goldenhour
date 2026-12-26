@@ -97,7 +97,7 @@ export default function RunsView({
 
   const { headingRef, handleDismissRun } = useDismissedRunFocus(activeRunId, onActiveRunClear);
 
-  const closePanel = useCallback(() => clear(), [clear]);
+  const closePanel = useCallback((how) => clear(how), [clear]);
 
   // F7: nothing closes an open panel but the reader. A date change or a Day chip never does (it was opened
   // deliberately, and it is read by its own id, not from the day on screen).

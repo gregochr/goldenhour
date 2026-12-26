@@ -1,3 +1,4 @@
+import { replaceAddress } from './addressWrite.js';
 import { ukDateStr } from './mapDates.js';
 
 /**
@@ -40,7 +41,7 @@ function splitHash() {
 function replaceHash(path, query) {
   // The type list's commas are written literally (URLSearchParams would write %2C); reading takes either form.
   const text = query.toString().replace(/(^|&)(type=[^&]*)/, (m, lead, pair) => lead + pair.replace(/%2C/gi, ','));
-  window.history.replaceState(window.history.state, '', `#${path}${text === '' ? '' : `?${text}`}`);
+  replaceAddress(`#${path}${text === '' ? '' : `?${text}`}`);
 }
 
 /** The remembered view, or null (storage unavailable or empty). */
