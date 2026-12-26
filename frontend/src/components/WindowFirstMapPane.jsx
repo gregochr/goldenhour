@@ -14,27 +14,24 @@ import withDefaults from '../utils/withDefaults.js';
 const NO_LOADED_DAYS = Object.freeze([]);
 
 /**
- * What each prop takes when it is absent. A function, not a constant: the empty {@code Map} and list are new on
- * every render, as the defaults of the signature were. {@code homeCoords} has none (see its PropTypes note).
+ * What each prop takes when it is absent. {@code homeCoords} has none (see its PropTypes note), and neither have
+ * {@code briefingScores} and {@code seasonalFeatures}: they reach `MapView` absent, whose own defaults fill each with
+ * one steady value (`map/mapViewDefaults.js`).
  */
-function paneDefaults() {
-  return {
-    dateChoice: null,
-    handoff: null,
-    autoEventType: null,
-    findPick: null,
-    findOpen: false,
-    briefingScores: new Map(),
-    seasonalFeatures: [],
-    mapTideMode: 'auto',
-    saveTideMode: null,
-    onOpenSettings: null,
-    onLoadOlderDay: null,
-    olderDayLoading: null,
-    loadedPastDays: NO_LOADED_DAYS,
-    emptyPastDays: NO_LOADED_DAYS,
-  };
-}
+const PANE_DEFAULTS = Object.freeze({
+  dateChoice: null,
+  handoff: null,
+  autoEventType: null,
+  findPick: null,
+  findOpen: false,
+  mapTideMode: 'auto',
+  saveTideMode: null,
+  onOpenSettings: null,
+  onLoadOlderDay: null,
+  olderDayLoading: null,
+  loadedPastDays: NO_LOADED_DAYS,
+  emptyPastDays: NO_LOADED_DAYS,
+});
 
 /**
  * The window-first arm's Map tab: the full map, in the shell's slotted panel.
@@ -126,7 +123,7 @@ export default function WindowFirstMapPane(props) {
     locations, dates, selectedDate, dateChoice, onSelectDate, handoff, autoEventType, findPick, findOpen,
     briefingScores, seasonalFeatures, homeCoords, mapTideMode, saveTideMode, onOpenSettings, onLoadOlderDay,
     olderDayLoading, loadedPastDays, emptyPastDays,
-  } = withDefaults(props, paneDefaults());
+  } = withDefaults(props, PANE_DEFAULTS);
   const wrapRef = useRef(null);
   const inFront = usePaneInFront(wrapRef);
   const plan = useWindowFirstBriefing();

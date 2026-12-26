@@ -42,6 +42,8 @@ vi.mock('../api/outcomeRatingApi.js', () => ({
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
 import { fetchMyRatings } from '../api/outcomeRatingApi.js';
 import { setRewind } from '../utils/rewind.js';
+import withDefaults from '../utils/withDefaults.js';
+import { MAP_VIEW_DEFAULTS } from '../components/map/mapViewDefaults.js';
 import {
   buildEclipseIndex, buildScoreIndex, buildSlotIndex, buildTideAlignmentIndex,
 } from '../utils/locationSheet.js';
@@ -399,15 +401,22 @@ describe('which props change identity for one input', () => {
     expect(last().pastSolarWindows).toEqual([]);
   });
 
-  it('gives an absent briefingScores and seasonalFeatures a new value on every render', () => {
+  it('leaves an absent briefingScores and seasonalFeatures to MapView, which fills each with one steady value', () => {
     delete props.briefingScores;
     delete props.seasonalFeatures;
     mount();
-    const before = last();
     rerender();
-    expect(changedKeys(before, last())).toEqual(['briefingScores', 'seasonalFeatures']);
-    expect(last().briefingScores).toEqual(new Map());
-    expect(last().seasonalFeatures).toEqual([]);
+    set({ homeSettingsVersion: 1 });
+    rerender();
+    const filled = world.seen.map((seen) => withDefaults(seen, MAP_VIEW_DEFAULTS));
+    expect(world.seen.map((seen) => [seen.briefingScores, seen.seasonalFeatures]))
+      .toEqual(world.seen.map(() => [undefined, undefined]));
+    expect(filled.length).toBeGreaterThanOrEqual(3);
+    for (const map of filled) {
+      expect(map.briefingScores).toBe(filled[0].briefingScores);
+      expect(map.seasonalFeatures).toBe(filled[0].seasonalFeatures);
+    }
+    expect([filled[0].briefingScores, filled[0].seasonalFeatures]).toEqual([new Map(), []]);
   });
 
   it('defaults every other absent prop to a stable value', () => {
@@ -450,7 +459,7 @@ describe('the values only some readers and origins have', () => {
     expect([map.dateChoice, map.planHandoff, map.autoEventType, map.findPick, map.findOpen, map.mapTideMode,
       map.saveTideMode, map.onOpenSettings, map.onLoadOlderDay, map.olderDayLoading, map.emptyOlderDayDate])
       .toEqual([null, null, null, null, false, 'auto', null, null, null, null, null]);
-    expect([map.briefingScores, map.seasonalFeatures]).toEqual([new Map(), []]);
+    expect([map.briefingScores, map.seasonalFeatures]).toEqual([undefined, undefined]);
   });
 
   it('names no region beyond the area while planning from an away origin', () => {
