@@ -2338,6 +2338,15 @@ describe('WindowFirstHeatStrip — what it hands the kernel', () => {
     expect(drawGeo.mock.calls.map((c) => c[4])).toEqual([POINT_SCORE_INDEX, POINT_SCORE_INDEX]);
   });
 
+  it('publishes the aspect it paints with on every well, so the canvas has its height before it paints', async () => {
+    await renderStrip({ cards: TWO });
+
+    const aspectNow = String(thumbAspect(bbox([spot()])));
+    const published = screen.getAllByTestId('wf-heat-well')
+      .map((well) => well.style.getPropertyValue('--wf-thumb-aspect'));
+    expect(published).toEqual([aspectNow, aspectNow]);
+  });
+
   it('measures EACH card\'s own well, and scales that card\'s radius to it', async () => {
     // ⚠️ The change M1 makes to the paint, and the assertion has to make the two wells DISAGREE.
     // P2's strip was one row of equal columns, so measuring the first well and spending it on all

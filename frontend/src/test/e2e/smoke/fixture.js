@@ -596,3 +596,31 @@ export async function apiGet(page, path) {
 }
 
 export { expect };
+
+/**
+ * Waits for the home page to stop changing height, so a later probe compares like with like. Call it BEFORE signing in (it
+ * has to see the answers go by). `answered()` resolves once the answers that move the height (warnings, settings,
+ * favourites) are in; `settled()` also waits for every thumbnail on show to be painted and for two reads of the height a
+ * poll apart to agree. No fixed sleep, and not `networkidle`, which this page never reaches.
+ *
+ * @param {import('@playwright/test').Page} page the page, not yet signed in
+ * @returns {{answered: function(): Promise<*>, settled: function(): Promise<void>}} the two waits
+ */
+export function watchPageSettling(page) {
+  const answers = ['/api/warnings', '/api/user/settings', '/api/user/settings/favourites'].map((path) => page.waitForResponse(
+    (response) => new URL(response.url()).pathname === path));
+  const answered = () => Promise.all(answers);
+  const settled = async () => {
+    await answered();
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="wf-heat-canvas"]')]
+      .every((canvas) => canvas.offsetParent === null || canvas.style.height !== ''));
+    let last = null;
+    await expect.poll(async () => {
+      const height = await page.evaluate(() => document.scrollingElement.scrollHeight);
+      const same = height === last;
+      last = height;
+      return same;
+    }, { message: 'the page height holds steady', intervals: [250] }).toBe(true);
+  };
+  return { answered, settled };
+}
