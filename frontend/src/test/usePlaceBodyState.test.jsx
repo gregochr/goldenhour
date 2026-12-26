@@ -189,8 +189,8 @@ describe('usePlaceBodyState — warnings', () => {
     expect(view.result.current.warningLayout).toBe('s:yu');
   });
 
-  it('gives a past window none, but still says the feed is on', async () => {
-    getWarnings.mockResolvedValue(response([YELLOW]));
+  it('gives a past window none, though one covered it, and still says the feed is on', async () => {
+    getWarnings.mockResolvedValue(response([warning({ ...YELLOW, validFrom: `${YESTERDAY}T00:00:00Z` })]));
     const view = await render(args({ event: PAST }), WarningsProvider);
     expect(view.result.current.windowWarnings).toEqual([]);
     expect(view.result.current.warningLayout).toBe('f:');

@@ -121,6 +121,18 @@ describe.each(SURFACES)('the rating block on the %s', (surface) => {
       expect(api.put).not.toHaveBeenCalled();
     });
 
+    it('says saving, not changing, while a replacement is in flight', async () => {
+      ratingServer(api, { mine: [served()] });
+      await mount({ surface, userRole });
+      await press(change());
+      await press(stars()[4]);
+      expect(describeBlock()[1]).toBe(
+        'div.wf-rate-grid is-saving: ★1 p=false d=true | ★2 p=false d=true | ★3 p=false d=true | ★4 p=false d=true'
+          + ' | ★5 p=true d=true sel=',
+      );
+      expect(block().dataset.state).toBe('saving');
+    });
+
     it('changing a not-seen record presses "Didn\'t see it"', async () => {
       ratingServer(api, { mine: [served({ rating: null })] });
       await mount({ surface, userRole });
