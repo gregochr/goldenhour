@@ -6,9 +6,6 @@
   "com/gregochr/goldenhour/service/BriefingService.java": {
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/BriefingSlotBuilder.java": {
-    "ClassFanOutComplexity": 1
-  },
   "com/gregochr/goldenhour/service/DynamicSchedulerService.java": {
     "FileLength": 1
   },
@@ -21,10 +18,6 @@
   },
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "FileLength": 1
-  },
-  "com/gregochr/goldenhour/service/evaluation/SlotAtmosphereWriter.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/pipeline/PipelineOrchestrator.java": {
     "FileLength": 1

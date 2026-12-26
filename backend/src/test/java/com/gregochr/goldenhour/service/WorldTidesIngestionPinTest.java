@@ -470,7 +470,7 @@ class WorldTidesIngestionPinTest {
     }
 
     @Test
-    @DisplayName("metrics failing after a merge turns a stored fetch into a failed one, after its success row")
+    @DisplayName("metrics failing after a merge leaves the fetch stored, with its one success row")
     void failingMetricsAfterTheMerge() {
         answerOnce(body());
         doThrow(new IllegalStateException()).when(jobRunService)
@@ -482,11 +482,9 @@ class WorldTidesIngestionPinTest {
         TideFetchResult result = service().fetchAndStoreTideExtremesWithOutcome(
                 location(), JobRunEntity.builder().id(9L).build());
 
-        assertThat(result).isEqualTo(TideFetchResult.failed());
-        assertThat(calls()).containsSubsequence(
-                "record(SEED true 1 2027-03-05T00:00 2027-06-10T00:00 null)",
-                "logApiCall(9, WORLD_TIDES, null https://www.worldtides.info/api/v3, false IllegalStateException)",
-                "record(SEED false 0 2027-03-05T00:00 2027-06-10T00:00 null)");
+        assertThat(result).isEqualTo(TideFetchResult.stored(null));
+        assertThat(calls()).filteredOn(c -> c.startsWith("record(") || c.startsWith("logApiCall("))
+                .containsExactly("record(SEED true 1 2027-03-05T00:00 2027-06-10T00:00 null)");
     }
 
     @Test
@@ -496,7 +494,7 @@ class WorldTidesIngestionPinTest {
 
         service().fetchAndStoreTideExtremesWithOutcome(location(), JobRunEntity.builder().id(9L).build());
 
-        assertThat(calls()).anyMatch(c -> c.startsWith("logApiCall(9, WORLD_TIDES, 429 "))
+        assertThat(calls()).anyMatch(c -> c.startsWith("logMeteredApiCall(9, WORLD_TIDES, 429 "))
                 .noneMatch(c -> c.startsWith("delete") || c.startsWith("saveAll"));
     }
 
@@ -511,8 +509,8 @@ class WorldTidesIngestionPinTest {
     }
 
     @Test
-    @DisplayName("backfill carries on after a failed chunk, keeping the chunks already stored")
-    void backfill_continuesPastFailures() {
+    @DisplayName("backfill stops at a rate limit, keeping the chunks already stored")
+    void backfill_stopsAtARateLimit() {
         server.expect(ExpectedCount.twice(), request -> requests.accept(request.getURI().toString()))
                 .andRespond(withSuccess(body(), MediaType.APPLICATION_JSON));
         answer(ExpectedCount.manyTimes(), HttpStatus.TOO_MANY_REQUESTS, "{}");
@@ -520,7 +518,7 @@ class WorldTidesIngestionPinTest {
         int fetched = service().backfillTideExtremes(location(), null);
 
         assertThat(fetched).isEqualTo(2);
-        assertThat(calls().stream().filter(c -> c.startsWith("accept(http"))).hasSize(53);
+        assertThat(calls().stream().filter(c -> c.startsWith("accept(http"))).hasSize(3);
         assertThat(calls().stream().filter(c -> c.startsWith("saveAll"))).hasSize(2);
     }
 
