@@ -29,14 +29,10 @@ vi.mock('react-leaflet', async () => {
     Polyline: () => null,
     useMapEvents: () => null,
     useMap: () => ({
-      eachLayer: () => {},
       getContainer: () => ({ clientHeight: 500 }),
       getZoom: () => 9,
-      once: () => {},
-      off: () => {},
-      flyTo: () => {},
-      fitBounds: () => {},
-      addControl: () => {},
+      // Nothing here moves or draws.
+      ...Object.fromEntries(['eachLayer', 'once', 'off', 'flyTo', 'fitBounds', 'addControl'].map((n) => [n, () => {}])),
       _corner: corner.el,
     }),
   };
