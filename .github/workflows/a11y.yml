@@ -32,10 +32,10 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '25'
           distribution: 'temurin'
@@ -45,7 +45,7 @@ jobs:
       # a cache it saved would be partial and, under the exact key, an exact hit for every later job on that
       # pom; never save from here.
       - name: Restore Maven cache (restore-only)
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository
           key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-restore-only
@@ -55,7 +55,7 @@ jobs:
         uses: ./.github/actions/maven-wrapper
 
       - name: Set up Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -81,7 +81,7 @@ jobs:
 
       - name: Cache Playwright browsers
         id: playwright-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.version }}
@@ -111,7 +111,7 @@ jobs:
 
       - name: Upload the accessibility report, per-scan records and server logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-a11y
           path: |

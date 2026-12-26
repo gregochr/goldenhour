@@ -62,7 +62,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -118,7 +118,7 @@ jobs:
       # non-empty). The NVD database itself is handled by the restore/save steps below.
       - name: Set up JDK 25
         if: steps.detect.outputs.run_scan == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '25'
           distribution: 'temurin'
@@ -146,7 +146,7 @@ jobs:
       - name: Restore OWASP Dependency-Check DB
         id: owasp-db
         if: steps.detect.outputs.run_scan == 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository/org/owasp/dependency-check-data
           key: owasp-db-${{ runner.os }}-${{ github.run_id }}
@@ -197,7 +197,7 @@ jobs:
       - name: Save OWASP Dependency-Check DB
         id: save-db
         if: always() && steps.detect.outputs.run_scan == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ~/.m2/repository/org/owasp/dependency-check-data
           key: owasp-db-${{ runner.os }}-${{ github.run_id }}
@@ -238,7 +238,7 @@ jobs:
 
       - name: Upload OWASP report
         if: always() && steps.detect.outputs.run_scan == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: owasp-dependency-check-report
           path: backend/target/dependency-check-report.*
