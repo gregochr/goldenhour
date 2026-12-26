@@ -280,6 +280,11 @@ describe('the box goes while it holds focus', () => {
     journal.length = 0;
     setMode(next);
     expect(journal).toEqual([]);
+    // The report is spent: with focus lost for another reason, a later render does not pull it back.
+    document.activeElement.blur();
+    setMode(next);
+    expect(journal).toEqual([]);
+    expect(active()).toBe('body');
   });
 
   it('under StrictMode too', () => {
