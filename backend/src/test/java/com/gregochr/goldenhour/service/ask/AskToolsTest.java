@@ -1025,6 +1025,22 @@ class AskToolsTest {
     }
 
     @Test
+    @DisplayName("get_hot_topics: a date's sunrise and sunset SNOW_FRESH fold to one, keeping the sunrise detail")
+    void getHotTopics_snowFreshPair_foldsToOne() {
+        AskSnapshot snapshot = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(), List.of(
+                AskFixtures.topic("SNOW_FRESH", "Fresh snow", "Fresh snow overnight", TODAY, List.of("Dales"))
+                        .withEvent("SUNRISE", null),
+                AskFixtures.topic("SNOW_FRESH", "Fresh snow", "Snow lying", TODAY, List.of("Coast"))
+                        .withEvent("SUNSET", null))));
+
+        HotTopicsResult result = (HotTopicsResult) tools(snapshot).getHotTopics(null).payload();
+
+        assertThat(result.topics()).extracting(AskTools.TopicInfo::type, AskTools.TopicInfo::detail,
+                        AskTools.TopicInfo::regions)
+                .containsExactly(tuple("SNOW_FRESH", "Fresh snow overnight", List.of("Dales", "Coast")));
+    }
+
+    @Test
     @DisplayName("get_coming_up: a kind split by event stands in the timeline once per day")
     void getComingUp_onePerKindAndDay() {
         List<AskTools.ComingUpInfo> served = tools(splitSurgeSnapshot()).getComingUp(null).payload().entries();
