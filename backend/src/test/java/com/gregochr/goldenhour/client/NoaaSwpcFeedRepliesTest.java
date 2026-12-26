@@ -257,8 +257,8 @@ class NoaaSwpcFeedRepliesTest {
     @ParameterizedTest
     @ValueSource(strings = {
         "{\"coordinates\":[[0,54,90]]}", "{\"coordinates\":[[0,55]]}", "{\"coordinates\":[[0,55,null]]}",
-        "{\"coordinates\":[[0,55,\"90\"]]}", "{\"coordinates\":[[0,\"55\",90]]}"})
-    @DisplayName("an OVATION grid without a numeric point at 55 N keeps the reading and the line")
+        "{\"coordinates\":[[0,55,\"high\"]]}", "{\"coordinates\":[[0,55,\"-9999.9\"]]}"})
+    @DisplayName("an OVATION grid without a readable point at 55 N keeps the reading and the line")
     void gridWithNothingAtTheTargetLatitude(String body) {
         reply(OVATION_URL, GOOD_OVATION);
         reply(OVATION_URL, GOOD_OVATION);
@@ -271,6 +271,21 @@ class NoaaSwpcFeedRepliesTest {
 
         assertThat(client.fetchOvation()).isSameAs(reading);
         assertThat(client.fetchViewline()).isSameAs(line);
+        server.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "{\"coordinates\":[[0,55,\"40\"]]}", "{\"coordinates\":[[0,\"55\",40]]}",
+        "{\"coordinates\":[[0,\"55\",\"40\"]]}"})
+    @DisplayName("an OVATION grid whose numbers come as text is read")
+    void gridWithNumbersAsText(String body) {
+        reply(OVATION_URL, body);
+        reply(OVATION_URL, body);
+        NoaaSwpcClient client = client();
+
+        assertThat(client.fetchOvation().probabilityAtLatitude()).isEqualTo(40.0);
+        assertThat(client.fetchViewline().points()).containsExactly(point(0, 55));
         server.verify();
     }
 

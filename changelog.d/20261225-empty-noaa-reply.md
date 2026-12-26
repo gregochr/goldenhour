@@ -11,3 +11,5 @@ Old values also run out now, which they never did before, in an outage either: t
 southern viewline after 1 hour, the Kp readings after 6 hours, the Kp forecast after 24. An alert
 that only an old oval was holding up then ends. A reply that really shows a quiet sky still ends
 an alert at once, and an empty list of NOAA alerts is still normal.
+If a feed has been dead past its limit and comes back with the storm still on, the alert is raised
+and scored (and paid for) once more.
