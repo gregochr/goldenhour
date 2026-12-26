@@ -41,6 +41,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -75,6 +76,10 @@ class PipelineOrchestratorRetryAndFinishTest {
 
     private Executor executor = Runnable::run;
 
+    private Instant now = T0;
+
+    private boolean alerts = true;
+
     private DynamicSchedulerService scheduler;
 
     @BeforeEach
@@ -101,10 +106,27 @@ class PipelineOrchestratorRetryAndFinishTest {
         scheduler = journal.mock(DynamicSchedulerService.class);
         return new PipelineOrchestrator(journal.mock(PipelineRunService.class),
                 journal.mock(ScheduledBatchEvaluationService.class), journal.mock(BriefingService.class),
-                journal.mock(ForecastBatchRepository.class), Clock.fixed(T0, ZoneOffset.UTC), executor,
+                journal.mock(ForecastBatchRepository.class), new SettableClock(), executor,
                 Duration.ofMillis(1), Duration.ofHours(1), scheduler, journal.mock(BatchRetryService.class),
-                journal.mock(AdminAlertService.class), journal.mock(LocationFailureService.class),
+                alerts ? journal.mock(AdminAlertService.class) : null, journal.mock(LocationFailureService.class),
                 journal.mock(AskReadyPrecompute.class), journal.mock(AlmanacService.class));
+    }
+
+    private final class SettableClock extends Clock {
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
     }
 
     private void submits(ForecastBatchSubmissionOutcome outcome) {
@@ -209,6 +231,10 @@ class PipelineOrchestratorRetryAndFinishTest {
             "3,Open-Meteo is cooling off again", "4,another forecast cycle (x) is due within an hour"})
     void retryGuardsInOrder(int tripped, String reason) {
         abortsIntoCoolOff();
+        Instant started = T0.minusSeconds(300);
+        PipelineRunEntity aborted = new PipelineRunEntity(CycleType.NIGHTLY, started);
+        aborted.setId(RUN);
+        journal.returns("PipelineRunService.findById", Optional.of(aborted));
         journal.returns("PipelineRunService.anyRunStartedAfter", tripped == 1);
         journal.returns("DynamicSchedulerService.isJobActive", tripped != 2);
         journal.returns("ScheduledBatchEvaluationService.currentOpenMeteoCoolOff", tripped == 3
@@ -224,7 +250,7 @@ class PipelineOrchestratorRetryAndFinishTest {
         SchedulerFireOutcome.Report report =
                 SchedulerFireOutcome.capture(SchedulerFireTrigger.RETRY, body.getValue());
 
-        List<String> guards = List.of("PipelineRunService.anyRunStartedAfter(" + T0 + ")",
+        List<String> guards = List.of("PipelineRunService.anyRunStartedAfter(" + started + ")",
                 "DynamicSchedulerService.isJobActive(" + ForecastCycleJobs.NIGHTLY_JOB + ")",
                 "ScheduledBatchEvaluationService.currentOpenMeteoCoolOff()",
                 "DynamicSchedulerService.otherCycleJobDueWithin(" + ForecastCycleJobs.NIGHTLY_JOB + ", PT1H)");
@@ -232,6 +258,42 @@ class PipelineOrchestratorRetryAndFinishTest {
                 List.of("INFO Retry of NIGHTLY skipped: " + reason)));
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.SKIPPED);
         assertThat(report.summary()).isEqualTo("Retry skipped — " + reason);
+    }
+
+    @Test
+    @DisplayName("an evening retry that fires past midnight in London is skipped, though the UTC date is the same")
+    void eveningRetryPastUkMidnight() {
+        now = Instant.parse("2026-06-01T22:50:00Z");
+        submits(ForecastBatchSubmissionOutcome.ran(new BatchSubmissionSummary(0, 0, List.of()),
+                new WeatherPrefetchReport(List.<PrefetchCall>of(), 42, 0, "none returned",
+                        new CoolOffState(CoolOffReason.TIMEOUTS, now.plusSeconds(480)))));
+        PipelineRunEntity evening = new PipelineRunEntity(CycleType.EVENING, now);
+        evening.setId(RUN);
+        journal.returns("PipelineRunService.startRun", evening);
+        journal.returns("PipelineRunService.findById", Optional.of(evening));
+        journal.returns("DynamicSchedulerService.isJobActive", true);
+        orchestrator().runEveningCycle();
+        ArgumentCaptor<Runnable> body = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler).scheduleRetry(eq(ForecastCycleJobs.EVENING_JOB),
+                eq(Instant.parse("2026-06-01T23:00:00Z")), body.capture());
+        now = Instant.parse("2026-06-01T23:05:00Z");
+
+        SchedulerFireOutcome.Report report =
+                SchedulerFireOutcome.capture(SchedulerFireTrigger.RETRY, body.getValue());
+
+        assertThat(report.summary())
+                .isEqualTo("Retry skipped — it is past 23:59 UK time and the overnight cycle owns tomorrow");
+    }
+
+    @Test
+    @DisplayName("with no alert service a degraded run is not read again for an email")
+    void noAlertService() {
+        alerts = false;
+        abortsIntoCoolOff();
+
+        orchestrator().runNightlyCycle();
+
+        assertJournal(joined(submitted(), armed(), List.of("PipelineRunService.degradeRun(42, " + ABORT + ")")));
     }
 
     @Test
