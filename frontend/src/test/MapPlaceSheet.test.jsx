@@ -14,6 +14,7 @@ vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => true }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import MapTouchWatch from '../components/map/controllers/MapTouchWatch.jsx';
 import { CAMERA_FIT_EVENT } from '../components/map/camera/cameraGeometry.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
 
@@ -297,10 +298,18 @@ describe('the marker stays above the sheet', () => {
       expect(moved.y).toBe(600 - 209);
     });
 
-    it('leaves the map alone once the reader has touched it', async () => {
+    it.each([
+      ['a press on the header\'s window arrows', (arrow) => fireEvent.pointerDown(arrow)],
+      ['a key on them', (arrow) => fireEvent.keyDown(arrow, { key: 'Enter' })],
+    ])('leaves the map alone after %s, which is in the view but off the map', async (_how, touch) => {
       const moved = movingMap();
+      const view = document.body.appendChild(document.createElement('div'));
+      view.setAttribute('data-map-screen', '');
+      const arrow = view.appendChild(document.createElement('button'));
+      view.appendChild(currentMap.pane);
+      render(<MapTouchWatch />);
       await mount({ location: LOW });
-      currentMap.pane.dataset.readerTouched = 'true';
+      touch(arrow);
       await grow();
       expect(moved.y).toBe(600 - 163);
     });

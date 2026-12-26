@@ -493,7 +493,7 @@ Back entry, `role="group"`. A peek press still clears the selection, so an open 
   judged with the frame, cover and position of that measure (a `moveend` refreshes the position), so a place the reader
   panned away is left alone. **A late top chrome** (a weather warning answered after the pan) has the pan worked out
   again from where the place was before it, so both arrival orders end alike; only until the reader presses, keys or
-  wheels on the map (`MapTouchWatch`), and only while the place is still where the pan left it. Under `max-height: 600px` the first view's middle fades at its foot. The full view's cap is never less than the first
+  wheels anywhere in the map view, header included (`MapTouchWatch`), and only while the place is still where the pan left it. Under `max-height: 600px` the first view's middle fades at its foot. The full view's cap is never less than the first
   view's, so "More" cannot shorten the sheet on a short phone with warning rows up.
 - A stood-down window's stamp is "Not evaluated by Claude in the … forecast run, due to …" (the weather above it is
   the slot's, so the row's run time dates only the stand-down). The headline alone says "Not rated in this window" for

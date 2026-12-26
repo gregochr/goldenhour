@@ -85,7 +85,7 @@ describe('DismissControllers', () => {
     ['a press off the phone', (map) => fireEvent.pointerDown(map), false, undefined],
   ])('marks the map the reader has touched: %s', (_how, touch, isMobile, marked) => {
     const host = document.body.appendChild(document.createElement('div'));
-    host.className = 'wf-map-tab';
+    host.setAttribute('data-map-screen', '');
     const { unmount } = render(<DismissControllers dismiss={dismissProps()} isMobile={isMobile} />, { container: host });
 
     touch(host);

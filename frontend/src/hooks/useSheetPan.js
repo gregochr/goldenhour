@@ -45,7 +45,7 @@ function whereLeft(frame, pan) {
 function panAgain(map, place, pan) {
   const container = map.getContainer();
   const top = chromeBottom(container);
-  if (top === pan.top || container.closest('.wf-map-tab')?.dataset.readerTouched) return null;
+  if (top === pan.top || container.closest('[data-map-screen]')?.dataset.readerTouched) return null;
   const frame = frameOf(map, place);
   if (!frame || !whereLeft(frame, pan)) return null;
   const by = placeSheetPan({
