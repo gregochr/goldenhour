@@ -41,6 +41,8 @@ export function useBestBetArrival({
     }
     const dropped = droppedSelectionRef.current;
     const stale = dropped?.nonce === planHandoff.nonce && dropped.name === selectedLocationName;
+    // Once the drop has landed, the same name is the reader's own pick again, not the old selection.
+    if (!stale) droppedSelectionRef.current = null;
     const arrival = bestBetArrival({
       door: planHandoff, selectedName: stale ? null : selectedLocationName, activeMapEvent, windowCardsByKey, locations,
       wasLanded: arrivalLandedNonceRef.current === planHandoff.nonce,

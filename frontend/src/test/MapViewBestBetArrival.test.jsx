@@ -142,6 +142,24 @@ describe('the best bet on arrival, tablet and desktop', () => {
   });
 });
 
+describe('a reader who picks the dropped place again while the best bet is still waiting', () => {
+  it('keeps their place when the window\'s card lands', async () => {
+    const view = await renderMap({ planHandoff: null });
+    await view.again({ planHandoff: { ...WINDOW_DOOR, locationName: 'Bamburgh', nonce: 2 } });
+    const door = { ...WINDOW_DOOR, nonce: 3 };
+    await view.again({ planHandoff: door, windowCardsByKey: new Map() });
+    expect(selected()).toBeNull();
+    await view.again({
+      planHandoff: door, windowCardsByKey: new Map(), findPick: { kind: 'place', id: 1, name: 'Bamburgh', nonce: 1 },
+    });
+    expect(selected()).toBe('Bamburgh');
+
+    await view.again({ planHandoff: door, windowCardsByKey: cardsByKey() });
+
+    expect(selected()).toBe('Bamburgh');
+  });
+});
+
 /** The Escape ladder the view publishes (one press, one layer): true when it closed a layer. */
 const pressEscape = async () => {
   let closed;
