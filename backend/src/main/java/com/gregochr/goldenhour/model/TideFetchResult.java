@@ -15,7 +15,10 @@ public record TideFetchResult(Status status, TideSourceChange change) {
         STORED,
         /** Stored coverage already reached the horizon, so no fetch was made. */
         UNCHANGED,
-        /** The API call failed, returned no usable data, or the merge threw; stored data is preserved. */
+        /**
+         * The API call failed, returned no usable data, or the merge threw. Stored data is preserved, except
+         * after a tide point move of more than 2 km.
+         */
         FAILED,
         /**
          * WorldTides refused the account (key, credits or rate limit), so nothing was stored and no other

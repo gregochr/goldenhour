@@ -151,6 +151,12 @@ class WorldTidesIngestionPinTest {
                 .andRespond(withStatus(status).body(body).contentType(MediaType.APPLICATION_JSON));
     }
 
+    /** Answers each request with a tide every six hours of the span it asks for. */
+    private void answerTides(ExpectedCount count) {
+        server.expect(count, request -> requests.accept(request.getURI().toString()))
+                .andRespond(request -> FakeWorldTides.tides(request.getURI()).createResponse(request));
+    }
+
     private void answerOnce(String body) {
         server.expect(request -> requests.accept(request.getURI().toString()))
                 .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
@@ -162,13 +168,22 @@ class WorldTidesIngestionPinTest {
         return "{\"status\":200,\"extremes\":[" + listed + "]}";
     }
 
+    /** A full answer: a high water every six hours from {@code from} up to {@code to}. */
+    private static String fullBody(LocalDateTime from, LocalDateTime to) {
+        return body(InMemoryTides.rowsEverySixHours(from, to).stream()
+                .map(row -> extreme(row.getEventTime().toInstant(ZoneOffset.UTC).toString(), "4", "High"))
+                .toArray(String[]::new));
+    }
+
     private static String defaultExtreme() {
         return extreme("2027-03-05T06:00:00Z", "4", "High");
     }
 
     private static String sourced(String atlas, String station, String lat, String lon) {
         return "{\"status\":200,\"atlas\":" + atlas + ",\"station\":" + station + ",\"responseLat\":" + lat
-                + ",\"responseLon\":" + lon + ",\"extremes\":[" + defaultExtreme() + "]}";
+                + ",\"responseLon\":" + lon + ",\"extremes\":["
+                // Inside both a seed's window and a tail's from a frontier 20 days out.
+                + extreme("2027-03-25T06:00:00Z", "4", "High") + "]}";
     }
 
     private static String extreme(String time, String height, String type) {
@@ -182,6 +197,12 @@ class WorldTidesIngestionPinTest {
 
     private static LocationEntity location() {
         return location(1L, LAT, LON);
+    }
+
+    /** The window choice asks first what is held of the week before the horizon (from 9 h earlier): nothing. */
+    private void nothingHeldInTheLastWeek() {
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                1L, HORIZON.minusDays(7).minusHours(9), HORIZON)).thenReturn(List.of());
     }
 
     private static TideExtremeEntity stored(String time, String height, TideExtremeType type) {
@@ -262,6 +283,7 @@ class WorldTidesIngestionPinTest {
     void tailFetch_callOrderAndLogs() {
         frontierAt(START_OF_DAY.plusDays(20).plusHours(6));
         answerOnce(body(extreme("2027-03-25T06:20:00Z", "4.2", "High")));
+        nothingHeldInTheLastWeek();
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13).plusHours(6), HORIZON))
                 .thenReturn(List.of(stored("2027-03-25T06:00:00Z", "4.000", TideExtremeType.HIGH)));
@@ -277,11 +299,13 @@ class WorldTidesIngestionPinTest {
                         + "[SEED; RESEED; TAIL; POINT_CHANGE])",
                 "findLatestEventTimeFrom(1, 2027-03-05T00:00)",
                 "findOldestFetchedAtFrom(1, 2027-03-05T00:00)",
+                // Is the week before the horizon already held?
+                "findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(1, 2027-06-02T15:00, 2027-06-10T00:00)",
                 "accept(" + url + length + "&key=test-key)",
                 "findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(1, "
                         + "[SEED; RESEED; TAIL; POINT_CHANGE])",
                 "findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(1, 2027-03-18T06:00, 2027-06-10T00:00)",
-                "deleteByLocationIdAndEventTimeBetween(1, 2027-03-18T06:00, 2027-06-10T00:00)",
+                "deleteByLocationIdAndEventTimeBetween(1, 2027-03-25T03:20, 2027-03-25T09:20)",
                 "saveAll([HIGH 2027-03-25T06:20 4.200])",
                 "accept(1)",
                 "findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(1, 2027-03-17T06:00, 2027-06-10T00:00)",
@@ -292,6 +316,8 @@ class WorldTidesIngestionPinTest {
         assertThat(lines()).containsExactly(
                 "INFO WorldTides \u2190 Bay 1 (55.7702, -2.0054) \u2014 2027-03-18 to 2027-06-10 "
                         + "(tail \u2014 extending stored coverage)",
+                "WARN WorldTides answered only part of 2027-03-18T06:00 to 2027-06-10T00:00 for Bay 1 "
+                        + "\u2014 stored tides outside it are kept",
                 "INFO Stored 1 tide extremes for Bay 1 (2027-03-18 to 2027-06-10, ? credit(s)) \u2014 "
                         + "atlas=null station=null answered for (null, null)");
         assertThat(logged).allSatisfy(e -> assertThat(e.getLoggerName()).isEqualTo(TideService.class.getName()));
@@ -315,13 +341,16 @@ class WorldTidesIngestionPinTest {
     @DisplayName("complete data makes no request and says so at debug")
     void completeData_noRequestAndDebugLine() {
         frontierAt(HORIZON);
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                eq(1L), argThat(from -> from.isBefore(HORIZON)), eq(HORIZON)))
+                .thenAnswer(InMemoryTides.answering(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON)));
 
         TideFetchResult result = service().fetchAndStoreTideExtremesWithOutcome(location(), null);
 
         assertThat(result).isEqualTo(TideFetchResult.unchanged());
-        assertThat(calls()).hasSize(3);
+        assertThat(calls()).hasSize(4);
         assertThat(lines()).containsExactly(
-                "DEBUG Tide coverage for Bay 1 already reaches 2027-06-10 \u2014 no fetch needed");
+                "DEBUG Tides of Bay 1 are complete to 2027-06-10 \u2014 no fetch needed");
     }
 
     @Test
@@ -364,13 +393,13 @@ class WorldTidesIngestionPinTest {
     })
     @DisplayName("the window starts at UTC midnight of the clock's day and spans 97 days")
     void window_startsAtUtcMidnight(String now, LocalDateTime from, LocalDateTime to) {
-        answerOnce(body());
+        answerOnce(fullBody(from, to));
 
         service(now).fetchAndStoreTideExtremes(location());
 
         assertThat(calls()).contains("accept(https://www.worldtides.info/api/v3?extremes&lat=55.7702"
                 + "&lon=-2.0054&start=" + from.toEpochSecond(ZoneOffset.UTC) + "&length=8380800&key=test-key)",
-                "deleteByLocationIdAndEventTimeBetween(1, " + from + ", " + to + ")");
+                "deleteByLocationIdAndEventTimeBetween(1, " + from + ", " + to.minusHours(3) + ")");
     }
 
     @ParameterizedTest(name = "{0}: {1} chunks from {2} to {3}")
@@ -382,7 +411,7 @@ class WorldTidesIngestionPinTest {
     })
     @DisplayName("backfill asks for one seven-day chunk per week of the last 12 months, oldest first")
     void backfill_requestsEveryChunkOnce(String now, int chunks, String first, String last) {
-        answer(ExpectedCount.manyTimes(), HttpStatus.OK, body());
+        answerTides(ExpectedCount.manyTimes());
 
         assertThat(service(now).backfillTideExtremes(location(), null)).isEqualTo(chunks);
 
@@ -457,9 +486,9 @@ class WorldTidesIngestionPinTest {
     @Test
     @DisplayName("a failing delete stores nothing, evicts nothing and records one failed row")
     void failingDeleteStopsTheMerge() {
-        answerOnce(body(extreme("2027-03-05T06:00:00Z", "4", "High")));
+        answerOnce(fullBody(START_OF_DAY, HORIZON));
         doThrow(new IllegalStateException("db")).when(tideExtremeRepository)
-                .deleteByLocationIdAndEventTimeBetween(1L, START_OF_DAY, HORIZON);
+                .deleteByLocationIdAndEventTimeBetween(1L, START_OF_DAY, HORIZON.minusHours(3));
 
         TideFetchResult result = service().fetchAndStoreTideExtremesWithOutcome(location(), null);
 
@@ -511,8 +540,7 @@ class WorldTidesIngestionPinTest {
     @Test
     @DisplayName("backfill stops at a rate limit, keeping the chunks already stored")
     void backfill_stopsAtARateLimit() {
-        server.expect(ExpectedCount.twice(), request -> requests.accept(request.getURI().toString()))
-                .andRespond(withSuccess(body(), MediaType.APPLICATION_JSON));
+        answerTides(ExpectedCount.twice());
         answer(ExpectedCount.manyTimes(), HttpStatus.TOO_MANY_REQUESTS, "{}");
 
         int fetched = service().backfillTideExtremes(location(), null);
@@ -525,10 +553,11 @@ class WorldTidesIngestionPinTest {
     @Test
     @DisplayName("a failing existence check ends the backfill, after the earlier chunks were stored")
     void backfill_existenceCheckThrows() {
-        answer(ExpectedCount.once(), HttpStatus.OK, body());
-        when(tideExtremeRepository.existsByLocationIdAndEventTimeBetween(
-                eq(1L), argThat(midnight()), argThat(midnight())))
-                .thenReturn(false).thenThrow(new IllegalStateException("db"));
+        answerTides(ExpectedCount.once());
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                eq(1L), argThat(from -> from.isBefore(START_OF_DAY)),
+                argThat(to -> to.isBefore(START_OF_DAY.plusDays(8)))))
+                .thenReturn(List.of()).thenThrow(new IllegalStateException("db"));
 
         assertThatThrownBy(() -> service().backfillTideExtremes(location(), null)).hasMessage("db");
 
@@ -538,7 +567,7 @@ class WorldTidesIngestionPinTest {
     @Test
     @DisplayName("a backfill chunk saved before its metrics fail still counts as fetched")
     void backfill_metricsFailAfterSave() {
-        answer(ExpectedCount.manyTimes(), HttpStatus.OK, body());
+        answerTides(ExpectedCount.manyTimes());
         doAnswer(invocation -> {
             CallOutcome outcome = invocation.getArgument(3);
             if (outcome.succeeded()) {
@@ -557,10 +586,12 @@ class WorldTidesIngestionPinTest {
     @Test
     @DisplayName("backfill logs its skips, failures and total")
     void backfill_logLines() {
-        answer(ExpectedCount.once(), HttpStatus.OK, body());
-        when(tideExtremeRepository.existsByLocationIdAndEventTimeBetween(
-                eq(1L), argThat(midnight()), argThat(midnight())))
-                .thenReturn(false, true);
+        answer(ExpectedCount.once(), HttpStatus.OK, body(extreme("2026-03-05T06:00:00Z", "4", "High")));
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                eq(1L), argThat(from -> from.isBefore(START_OF_DAY)),
+                argThat(to -> to.isBefore(START_OF_DAY.plusDays(8)))))
+                .thenReturn(List.of(), InMemoryTides.rowsEverySixHours(
+                        START_OF_DAY.minusDays(380), START_OF_DAY.plusDays(10)));
 
         service().backfillTideExtremes(location(), null);
 
@@ -673,6 +704,7 @@ class WorldTidesIngestionPinTest {
     @DisplayName("an example states the signed whole minutes between stored and fetched")
     void timingExample_signAndTruncation(String before, String after, String tail) {
         frontierAt(START_OF_DAY.plusDays(20));
+        nothingHeldInTheLastWeek();
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13), HORIZON))
                 .thenReturn(List.of(stored(before, "4.000", TideExtremeType.HIGH)));
@@ -687,6 +719,7 @@ class WorldTidesIngestionPinTest {
     @DisplayName("an identical stored row is equal times: compared, zero deltas, no alert")
     void equalTimes() {
         frontierAt(START_OF_DAY.plusDays(20));
+        nothingHeldInTheLastWeek();
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13), HORIZON))
                 .thenReturn(List.of(stored("2027-03-25T06:00:00Z", "4.000", TideExtremeType.HIGH)));
@@ -702,12 +735,13 @@ class WorldTidesIngestionPinTest {
     void sideChannelWarningsCarryTheCause() {
         frontierAt(START_OF_DAY.plusDays(20));
         IllegalStateException diffCause = new IllegalStateException("diff");
+        nothingHeldInTheLastWeek();
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13), HORIZON)).thenThrow(diffCause);
         IllegalStateException readCause = new IllegalStateException("previous");
         when(tideFetchRepository.findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(
                 1L, FORWARD_REASONS)).thenReturn(Optional.empty()).thenThrow(readCause);
-        answerOnce(body());
+        answerOnce(fullBody(START_OF_DAY.plusDays(13), HORIZON));
 
         service().fetchAndStoreTideExtremes(location());
 

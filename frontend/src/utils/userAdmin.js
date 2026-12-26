@@ -315,3 +315,7 @@ export function panelNaming({ adding, selectedUser, mode }) {
     focusKey: `${selectionKey}:${adding ? 'add' : mode}`,
   };
 }
+
+/** A write that got no answer: nobody knows whether it was made. {@code act} is what was tried, e.g. "disable tom". */
+export const unansweredAct = (act) => `No answer came back to “${act}”, so it may have gone through. `
+  + 'Check before trying again.';

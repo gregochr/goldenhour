@@ -765,7 +765,7 @@ describe('tooltips: their life', () => {
     const tip = await screen.findByRole('tooltip');
     // 120 scrolled, 8 in, 12 beside the anchor.
     expect(tip.style.getPropertyValue('--tip-x')).toBe('140px');
-    expect(tip.className).toContain('max-[639px]:max-w-[200px]');
+    expect(tip.className).toContain('max-[639px]:max-w-(--tip-w)');
   });
 
   it('anchors it at the plot\'s left edge when nothing is scrolled', async () => {

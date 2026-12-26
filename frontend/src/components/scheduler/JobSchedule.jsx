@@ -123,7 +123,7 @@ InlineScheduleForm.propTypes = {
  * when {@code cronModel} was frozen for one, else (an hourly cron, or any cron describeCron cannot read as clock
  * times) the raw field.
  */
-function ScheduleEditor({ job, cronModel, onCancel, onSolarSaved, onPartial, onInlineSave, onLateFailure }) {
+function ScheduleEditor({ job, cronModel, onCancel, onSolarSaved, onPartial, onInlineSave, onSolarSend, onLateFailure }) {
   // An editor still open says its own failure. One the reader has left (another job was opened) hands it up.
   const open = useRef(true);
   useEffect(() => {
@@ -140,6 +140,7 @@ function ScheduleEditor({ job, cronModel, onCancel, onSolarSaved, onPartial, onI
           onCancel={onCancel}
           onSaved={onSolarSaved}
           onPartial={onPartial}
+          onSend={onSolarSend}
           onFailed={onFailed}
         />
       </div>
@@ -166,6 +167,7 @@ ScheduleEditor.propTypes = {
   onSolarSaved: PropTypes.func.isRequired,
   onPartial: PropTypes.func.isRequired,
   onInlineSave: PropTypes.func.isRequired,
+  onSolarSend: PropTypes.func,
   onLateFailure: PropTypes.func.isRequired,
 };
 
@@ -247,9 +249,9 @@ SwitchButton.propTypes = {
   onSwitch: PropTypes.func.isRequired,
 };
 
-/** A save's failure that arrived after its editor was left, said with its own job. */
-function LateFailure({ jobKey, message }) {
-  if (!message) return null;
+/** A save's failure that arrived after its editor was left, said with its own job; not while an editor is open. */
+function LateFailure({ jobKey, message, editing }) {
+  if (!message || editing) return null;
   return (
     <p className="mt-2 text-xs text-danger" role="alert" data-testid={`schedule-failure-${jobKey}`}>
       {message}
@@ -257,7 +259,11 @@ function LateFailure({ jobKey, message }) {
   );
 }
 
-LateFailure.propTypes = { jobKey: PropTypes.string.isRequired, message: PropTypes.string };
+LateFailure.propTypes = {
+  jobKey: PropTypes.string.isRequired,
+  message: PropTypes.string,
+  editing: PropTypes.bool.isRequired,
+};
 
 /**
  * The panel's Schedule section: the rule in words, the fallback cron of a sun-relative job, the next fire, an Edit that
@@ -279,6 +285,8 @@ LateFailure.propTypes = { jobKey: PropTypes.string.isRequired, message: PropType
  * @param {() => void} props.onPartial called when a solar edit saved the cron but not the rule (reload the job)
  * @param {(job: object, value: string, options?: {timeZone?: string}) => Promise<void>} props.onInlineSave saves a cron
  *   (with its {@code timeZone} from the cron editor) or a delay in milliseconds; rejects on failure
+ * @param {() => void} [props.onSolarSend] told as Save is pressed in the sun-relative editor (the others save through
+ *   {@code onInlineSave})
  * @param {(message: string) => void} [props.onLateFailure] told a save's failure when its editor has been left
  * @param {string|null} [props.saveFailure] such a failure, shown in this job's section
  * @param {() => void} props.onSwitch opens the schedule switch dialog
@@ -286,7 +294,7 @@ LateFailure.propTypes = { jobKey: PropTypes.string.isRequired, message: PropType
  */
 export default function JobSchedule({
   job, preview = null, previewFailed = false, editing, onEditStart, onEditCancel, onSolarSaved, onPartial,
-  onInlineSave, onSwitch, onLateFailure = () => {}, saveFailure = null, children = null,
+  onInlineSave, onSwitch, onSolarSend, onLateFailure = () => {}, saveFailure = null, children = null,
 }) {
   const isSolar = job.scheduleType === SCHEDULE_SOLAR;
   const recognised = isSolar || job.scheduleType === SCHEDULE_CRON || job.scheduleType === SCHEDULE_FIXED_DELAY;
@@ -329,6 +337,7 @@ export default function JobSchedule({
         onSolarSaved={onSolarSaved}
         onPartial={onPartial}
         onInlineSave={onInlineSave}
+        onSolarSend={onSolarSend}
         onLateFailure={onLateFailure}
       />
     );
@@ -340,7 +349,7 @@ export default function JobSchedule({
   return (
     <PanelSection label="Schedule" action={editAction} testId="scheduler-panel-schedule">
       {body}
-      <LateFailure jobKey={job.jobKey} message={saveFailure} />
+      <LateFailure jobKey={job.jobKey} message={saveFailure} editing={editing} />
       {children}
       <SwitchButton
         job={job}
@@ -378,6 +387,7 @@ JobSchedule.propTypes = {
   onPartial: PropTypes.func.isRequired,
   onInlineSave: PropTypes.func.isRequired,
   onSwitch: PropTypes.func.isRequired,
+  onSolarSend: PropTypes.func,
   onLateFailure: PropTypes.func,
   saveFailure: PropTypes.string,
   children: PropTypes.node,
