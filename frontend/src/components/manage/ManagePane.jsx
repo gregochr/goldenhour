@@ -33,8 +33,11 @@ function headedCard(heading, view) {
   );
 }
 
-/** What each tab draws, from the pane's props. */
-const PANES = {
+/**
+ * What each tab draws, from the pane's props. A Map, because the tab name comes from the address: an unknown or
+ * inherited name ({@code constructor}) has no entry and draws nothing.
+ */
+const PANES = new Map(Object.entries({
   users: () => card(<UserManagementView />),
   locations: ({ onComplete, onAttentionCountChange }) => card(
     <LocationManagementView onLocationsChanged={onComplete} onAttentionCountChange={onAttentionCountChange} />,
@@ -62,7 +65,7 @@ const PANES = {
   hottopics: () => headedCard('Hot topic simulation', <HotTopicSimulation />),
   warnings: () => headedCard('Met Office weather warnings', <WarningsAdminPanel />),
   rewind: () => headedCard('Rewind', <RewindView />),
-};
+}));
 
 /**
  * The Operations content slot: the active tab's view. The keyed wrapper replays the fade-in on every tab switch.
@@ -79,9 +82,10 @@ const PANES = {
  */
 export default function ManagePane(props) {
   const { activeTab } = props;
+  const draw = PANES.get(activeTab);
   return (
     <div key={activeTab} className="min-w-0 flex-1 animate-popup-refresh w-full">
-      {PANES[activeTab](props)}
+      {typeof draw === 'function' ? draw(props) : null}
     </div>
   );
 }
