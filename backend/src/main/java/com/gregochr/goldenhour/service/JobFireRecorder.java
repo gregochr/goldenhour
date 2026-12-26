@@ -22,8 +22,8 @@ final class JobFireRecorder {
 
     private static final Logger LOG = LoggerFactory.getLogger(DynamicSchedulerService.class);
 
-    /** Summary stamped on a fire that was armed before a pause and reached its work after it. */
-    private static final String PAUSED_SUMMARY = "Paused before it started";
+    /** Summary stamped on a fire that was queued before a pause and reached its work after it. */
+    private static final String PAUSED_SUMMARY = "Paused after it was queued";
 
     private final SchedulerJobConfigRepository repository;
     private final SchedulerFireLogRepository fireLogRepository;
@@ -96,7 +96,7 @@ final class JobFireRecorder {
                 } else {
                     status = SchedulerFireStatus.SKIPPED;
                     summary = PAUSED_SUMMARY;
-                    LOG.info("Job '{}' was paused before this fire started; skipped",
+                    LOG.info("Job '{}' was paused after this fire was queued; skipped",
                             LogSanitizer.sanitize(jobKey));
                 }
             } catch (RuntimeException | Error e) {

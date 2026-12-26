@@ -383,7 +383,7 @@ class DynamicSchedulerPinnedBehaviourTest {
         service.initSchedules();
 
         assertThat(journal).containsExactly("log.markOrphans(" + NOW + ", Interrupted by a restart)",
-                "repo.findAllByOrderByIdAsc()", "scheduler.schedule()");
+                "repo.findAllByOrderByIdAsc()", "repo.findByJobKey(" + KEY + ")", "scheduler.schedule()");
     }
 
     @Test

@@ -149,7 +149,7 @@ class DynamicSchedulerOverlapTest {
         Thread other = new Thread(() -> world.service.pause(OTHER));
 
         other.start();
-        other.join(10_000);
+        other.join(5_000);
 
         assertThat(other.isAlive()).isFalse();
         assertThat(world.rows.get(OTHER).getStatus()).isEqualTo(SchedulerJobStatus.PAUSED);
@@ -185,7 +185,7 @@ class DynamicSchedulerOverlapTest {
 
         assertThat(runs).hasValue(0);
         assertThat(world.fireLog).containsExactly("start " + JOB + " " + triggerOf(how),
-                "end SKIPPED Paused before it started");
+                "end SKIPPED Paused after it was queued");
     }
 
     static Stream<Arguments> waiting() {
@@ -303,11 +303,11 @@ class DynamicSchedulerOverlapTest {
     @DisplayName("a resume that fails to arm and to put the status back reports both failures")
     void resume_restoreFails() {
         DynamicSchedulerWorld world = Start.PAUSED.world();
-        world.failAt(4, 5);
+        world.failOn("schedule", "save");
 
-        assertThatThrownBy(() -> world.service.resume(JOB)).hasMessage("call 4 failed")
+        assertThatThrownBy(() -> world.service.resume(JOB)).hasMessage("schedule failed")
                 .satisfies(e -> assertThat(e.getSuppressed()).extracting(Throwable::getMessage)
-                        .containsExactly("call 5 failed"));
+                        .containsExactly("save failed"));
     }
 
     @Test
@@ -318,13 +318,80 @@ class DynamicSchedulerOverlapTest {
         row.setTimeZone("Europe/London");
         world.service.scheduleJob(row);
         String before = outcome(world);
-        world.failAt(5);
+        world.failOn("schedule");
 
         assertThatThrownBy(() -> world.service.updateSchedule(JOB, "0 0 5 * * *", null,
-                new DynamicSchedulerService.ZoneChange("UTC"))).hasMessage("call 5 failed");
+                new DynamicSchedulerService.ZoneChange("UTC"))).hasMessage("schedule failed");
 
         world.calm();
         assertThat(outcome(world)).isEqualTo(before);
+    }
+
+    /** Changes that do not stop the job, so a retry queued before them still runs. */
+    static Stream<Arguments> notStops() {
+        return Stream.of(Arguments.of(Op.EDIT_CRON), Arguments.of(Op.RESUME), Arguments.of(Op.SWITCH_SOLAR));
+    }
+
+    @ParameterizedTest
+    @MethodSource("notStops")
+    @DisplayName("a retry queued before an edit, a switch or a resume of an active job still runs")
+    void retryQueuedBeforeChange_runs(Op change) {
+        DynamicSchedulerWorld world = Start.RUNNING.world();
+        AtomicInteger runs = new AtomicInteger();
+        world.service.scheduleRetry(JOB, DynamicSchedulerWorld.NOW, runs::incrementAndGet);
+        Runnable retry = world.armed.getLast().task();
+        change.run(world.service);
+
+        retry.run();
+
+        assertThat(runs).hasValue(1);
+    }
+
+    @Test
+    @DisplayName("pause, resume, pause: the fire queued before the first pause stays stopped, as does the next one")
+    void pauseResumePause() {
+        DynamicSchedulerWorld world = Start.RUNNING.world();
+        AtomicInteger runs = new AtomicInteger();
+        world.service.registerJobTarget(JOB, runs::incrementAndGet);
+        world.service.scheduleJob(world.rows.get(JOB));
+        Runnable first = world.armed.getLast().task();
+        world.service.pause(JOB);
+        world.service.resume(JOB);
+        Runnable second = world.armed.getLast().task();
+        world.service.pause(JOB);
+
+        first.run();
+        second.run();
+
+        assertThat(runs).hasValue(0);
+    }
+
+    @Test
+    @DisplayName("a skipped fire still stamps the last fire and completion times")
+    void skippedFire_stampsTimes() {
+        DynamicSchedulerWorld world = Start.RUNNING.world();
+        Runnable fire = world.armed.getLast().task();
+        world.service.pause(JOB);
+
+        fire.run();
+
+        assertThat(world.rows.get(JOB).getLastFireTime()).isEqualTo(DynamicSchedulerWorld.NOW);
+        assertThat(world.rows.get(JOB).getLastCompletionTime()).isEqualTo(DynamicSchedulerWorld.NOW);
+    }
+
+    @Test
+    @DisplayName("a fixed-delay edit that cannot be armed puts the delay back and fails")
+    void delayEdit_armFails() {
+        DynamicSchedulerWorld world = new DynamicSchedulerWorld();
+        SchedulerJobConfigEntity row = world.add(JOB, SchedulerJobStatus.ACTIVE);
+        row.setScheduleType(ScheduleType.FIXED_DELAY);
+        row.setFixedDelayMs(60_000L);
+        world.failOn("scheduleWithFixedDelay");
+
+        assertThatThrownBy(() -> world.service.updateSchedule(JOB, null, 120_000L))
+                .hasMessage("scheduleWithFixedDelay failed");
+
+        assertThat(world.rows.get(JOB).getFixedDelayMs()).isEqualTo(60_000L);
     }
 
     // ---------------------------------------------------------------------------------------

@@ -108,12 +108,15 @@ public class SchedulerJobConfigEntity {
     @Builder.Default
     private SchedulerJobStatus status = SchedulerJobStatus.ACTIVE;
 
-    /** When this job last started executing. */
-    @Column(name = "last_fire_time")
+    /**
+     * When this job last started executing. Read-only to whole-entity saves, so a pause or schedule edit cannot put
+     * back an older time; written only by {@code SchedulerJobConfigRepository.updateLastFireTime}.
+     */
+    @Column(name = "last_fire_time", updatable = false)
     private Instant lastFireTime;
 
-    /** When this job last finished executing. */
-    @Column(name = "last_completion_time")
+    /** When this job last finished executing. Written only by {@code updateLastCompletionTime}, as above. */
+    @Column(name = "last_completion_time", updatable = false)
     private Instant lastCompletionTime;
 
     /**

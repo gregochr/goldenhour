@@ -13,17 +13,18 @@ import java.util.function.Supplier;
  *
  * <p>A thread holds at most one job's turn: no change to one job ever makes a change to another, so turns cannot
  * deadlock against each other. A fire never takes a turn, so a change never waits for a running job.
+ *
+ * <p>Never read a job's row before calling {@link #change}: within one request JPA's first-level cache would hand
+ * the turn that old copy. Read it inside the change.
  */
 final class JobTurns {
 
     private static final class State {
         private final ReentrantLock turn = new ReentrantLock();
         private final AtomicLong stops = new AtomicLong();
-        private volatile long changedAt;
     }
 
     private final ConcurrentHashMap<String, State> jobs = new ConcurrentHashMap<>();
-    private final AtomicLong changes = new AtomicLong();
 
     /**
      * Runs a change to a job when no other change to that job is running.
@@ -39,29 +40,8 @@ final class JobTurns {
         try {
             return change.get();
         } finally {
-            state.changedAt = changes.incrementAndGet();
             state.turn.unlock();
         }
-    }
-
-    /**
-     * A point to ask {@link #changedSince} about later.
-     *
-     * @return the number of changes finished so far
-     */
-    long mark() {
-        return changes.get();
-    }
-
-    /**
-     * Whether a change to the job has finished since {@code mark}, so a row read before it may be out of date.
-     *
-     * @param jobKey the job
-     * @param mark   from {@link #mark}
-     * @return {@code true} when one has
-     */
-    boolean changedSince(String jobKey, long mark) {
-        return state(jobKey).changedAt > mark;
     }
 
     /**

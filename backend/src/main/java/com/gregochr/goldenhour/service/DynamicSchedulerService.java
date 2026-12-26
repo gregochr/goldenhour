@@ -234,7 +234,7 @@ public class DynamicSchedulerService {
      * does not know, or whose scheduling throws is logged at ERROR and left unscheduled, and the
      * remaining rows are still scheduled. Nothing a single row does escapes this method.
      *
-     * <p>A row changed by an admin while this runs is read again, so start-up never acts on a stale copy.
+     * <p>Each row is read again inside its job's turn, so start-up never acts on a copy an admin has changed since.
      *
      * <p>Invoked at startup by {@link DynamicSchedulerBootstrap} (which is profile-gated
      * with {@code @Profile("!integration-test")}). Made a plain public method so that
@@ -243,14 +243,13 @@ public class DynamicSchedulerService {
      */
     public void initSchedules() {
         sweepOrphanedFires();
-        long read = turns.mark();
         List<SchedulerJobConfigEntity> configs = repository.findAllByOrderByIdAsc();
         int failed = 0;
         for (SchedulerJobConfigEntity config : configs) {
             // One job's bad configuration (or a failing status write) must never stop the jobs
             // after it from being scheduled: each row stands or falls alone.
             try {
-                turns.change(config.getJobKey(), () -> startUp(config, read));
+                turns.change(config.getJobKey(), () -> startUpInTurn(config));
             } catch (RuntimeException e) {
                 failed++;
                 LOG.error("Could not schedule job '{}' — it stays unscheduled; other jobs are "
@@ -261,9 +260,8 @@ public class DynamicSchedulerService {
                 configs.size(), failed);
     }
 
-    private Void startUp(SchedulerJobConfigEntity listed, long read) {
-        SchedulerJobConfigEntity config = turns.changedSince(listed.getJobKey(), read)
-                ? repository.findByJobKey(listed.getJobKey()).orElse(listed) : listed;
+    private Void startUpInTurn(SchedulerJobConfigEntity listed) {
+        SchedulerJobConfigEntity config = repository.findByJobKey(listed.getJobKey()).orElse(listed);
         configGates.align(config, repository::save);
         if (config.getStatus() == SchedulerJobStatus.ACTIVE) {
             scheduleJob(config);
@@ -350,10 +348,10 @@ public class DynamicSchedulerService {
      */
     public SchedulerJobConfigEntity updateSchedule(String jobKey, String cronExpression,
             Long fixedDelayMs, ZoneChange zoneChange) {
-        return turns.change(jobKey, () -> edit(jobKey, cronExpression, fixedDelayMs, zoneChange));
+        return turns.change(jobKey, () -> editInTurn(jobKey, cronExpression, fixedDelayMs, zoneChange));
     }
 
-    private SchedulerJobConfigEntity edit(String jobKey, String cronExpression, Long fixedDelayMs,
+    private SchedulerJobConfigEntity editInTurn(String jobKey, String cronExpression, Long fixedDelayMs,
             ZoneChange zoneChange) {
         SchedulerJobConfigEntity config = repository.findByJobKey(jobKey).orElseThrow();
         ScheduleType type = config.getScheduleType();
@@ -492,10 +490,10 @@ public class DynamicSchedulerService {
      */
     public SchedulerJobConfigEntity switchScheduleType(String jobKey, ScheduleType newType,
             SolarEvent event, Integer offsetMinutes) {
-        return turns.change(jobKey, () -> retype(jobKey, newType, event, offsetMinutes));
+        return turns.change(jobKey, () -> retypeInTurn(jobKey, newType, event, offsetMinutes));
     }
 
-    private SchedulerJobConfigEntity retype(String jobKey, ScheduleType newType, SolarEvent event,
+    private SchedulerJobConfigEntity retypeInTurn(String jobKey, ScheduleType newType, SolarEvent event,
             Integer offsetMinutes) {
         SchedulerJobConfigEntity config = repository.findByJobKey(jobKey).orElseThrow();
         ScheduleInstallers.ScheduleSpec spec = changes.typeSwitch(config, jobKey, newType, event, offsetMinutes);
@@ -526,15 +524,8 @@ public class DynamicSchedulerService {
             LOG.error("Installing the new schedule for '{}' failed after the type was stored; "
                     + "restoring the stored type so a restart agrees with the live schedule",
                     LogSanitizer.sanitize(jobKey), e);
-            try {
-                repository.updateScheduleType(config.getId(), previousType, previousEvent,
-                        previousOffset, Instant.now());
-            } catch (RuntimeException restoreFailure) {
-                LOG.error("Restoring the stored schedule type for '{}' ALSO failed; the stored "
-                        + "type is now {} but the live schedule is the previous one",
-                        LogSanitizer.sanitize(jobKey), newType, restoreFailure);
-                e.addSuppressed(restoreFailure);
-            }
+            restore(jobKey, e, () -> repository.updateScheduleType(config.getId(), previousType, previousEvent,
+                    previousOffset, Instant.now()));
             throw e;
         }
         LOG.info("Switched schedule type for '{}' to {} (event={}, offset={}min); cron kept as {}",
@@ -575,9 +566,10 @@ public class DynamicSchedulerService {
      * Pauses a job — sets status to PAUSED and cancels its scheduled future.
      *
      * <p>Once this has returned, no fire armed before it starts its work: not a timetabled one already due, a
-     * catch-up or a retry, even if the job is resumed again. Such a fire is logged as skipped. A fire already
-     * working finishes. "Run now" is the admin's own request and runs a paused job. A pause that fails to save
-     * throws and changes nothing.
+     * catch-up or a retry, apart from one already passing its last check. Such a fire is logged as skipped, and
+     * still stamps the job's last fire and completion times. A queued retry is dropped even if the job is resumed:
+     * press "Run now" if one was pending. A fire already working finishes. "Run now" is the admin's own request and
+     * runs a paused job. A pause that fails to save throws and changes nothing.
      *
      * @param jobKey the job key
      * @return the updated config entity

@@ -18,10 +18,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -72,7 +73,8 @@ final class DynamicSchedulerWorld {
     private final AtomicInteger calls = new AtomicInteger();
     private volatile Thread watched;
     private volatile int holdAt;
-    private volatile Set<Integer> failAt = Set.of();
+    private volatile int failAt;
+    private final Deque<String> failNames = new ArrayDeque<>();
     final CountDownLatch held = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);
 
@@ -85,17 +87,17 @@ final class DynamicSchedulerWorld {
                     if ("findByJobKey".equals(name)) {
                         Optional<SchedulerJobConfigEntity> found = Optional.ofNullable(
                                 rows.get((String) call.getArgument(0))).map(DynamicSchedulerWorld::copy);
-                        point();
+                        point(name);
                         return found;
                     }
                     if ("findAllByOrderByIdAsc".equals(name)) {
                         List<SchedulerJobConfigEntity> all = rows.values().stream()
                                 .sorted((a, b) -> a.getId().compareTo(b.getId()))
                                 .map(DynamicSchedulerWorld::copy).toList();
-                        point();
+                        point(name);
                         return all;
                     }
-                    point();
+                    point(name);
                     return switch (name) {
                         case "save" -> save(call.getArgument(0));
                         case "updateScheduleType" -> update(call.getArgument(0), row -> {
@@ -108,6 +110,10 @@ final class DynamicSchedulerWorld {
                             row.setFixedDelayMs(call.getArgument(2));
                             row.setTimeZone(call.getArgument(3));
                         });
+                        case "updateLastFireTime" -> stamp(call.getArgument(0),
+                                row -> row.setLastFireTime(call.getArgument(1)));
+                        case "updateLastCompletionTime" -> stamp(call.getArgument(0),
+                                row -> row.setLastCompletionTime(call.getArgument(1)));
                         default -> 1;
                     };
                 }));
@@ -125,7 +131,7 @@ final class DynamicSchedulerWorld {
                     return 0;
                 }));
         TaskScheduler scheduler = mock(TaskScheduler.class, withSettings().stubOnly().defaultAnswer(call -> {
-            point();
+            point(call.getMethod().getName());
             Armed entry = new Armed(call.getArgument(0), call.getArgument(1));
             armed.add(entry);
             return mock(ScheduledFuture.class, withSettings().stubOnly().defaultAnswer(on -> {
@@ -159,11 +165,17 @@ final class DynamicSchedulerWorld {
         calls.set(0);
     }
 
-    /** Fails the current thread's calls of these numbers, counted from now on. */
-    void failAt(Integer... numbers) {
+    /** Fails the current thread's {@code n}th call from now on. */
+    void failAt(int n) {
         watched = Thread.currentThread();
-        failAt = Set.of(numbers);
+        failAt = n;
         calls.set(0);
+    }
+
+    /** Fails the current thread's next call of the first name, then its next call of the second, and so on. */
+    void failOn(String... names) {
+        watched = Thread.currentThread();
+        failNames.addAll(List.of(names));
     }
 
     /** How many calls the current thread makes while {@code action} runs. */
@@ -178,15 +190,20 @@ final class DynamicSchedulerWorld {
     void calm() {
         watched = null;
         holdAt = 0;
-        failAt = Set.of();
+        failAt = 0;
+        failNames.clear();
     }
 
-    private void point() {
+    private void point(String name) {
         if (Thread.currentThread() != watched) {
             return;
         }
+        if (name.equals(failNames.peek())) {
+            failNames.poll();
+            throw new IllegalStateException(name + " failed");
+        }
         int n = calls.incrementAndGet();
-        if (failAt.contains(n)) {
+        if (n == failAt) {
             throw new IllegalStateException("call " + n + " failed");
         }
         if (n == holdAt) {
@@ -214,8 +231,15 @@ final class DynamicSchedulerWorld {
         stored.setSolarEventRaw(before.getSolarEventRaw());
         stored.setSolarOffsetMinutes(before.getSolarOffsetMinutes());
         stored.setTimeZone(before.getTimeZone());
+        stored.setLastFireTime(before.getLastFireTime());
+        stored.setLastCompletionTime(before.getLastCompletionTime());
         rows.put(given.getJobKey(), stored);
         return given;
+    }
+
+    private int stamp(String key, java.util.function.Consumer<SchedulerJobConfigEntity> write) {
+        SchedulerJobConfigEntity row = rows.get(key);
+        return row == null ? 0 : update(row.getId(), write);
     }
 
     private int update(Long id, java.util.function.Consumer<SchedulerJobConfigEntity> write) {
