@@ -51,14 +51,15 @@ final class LocationFields {
     // ---- Add rules ----
 
     /**
-     * Rejects a new location whose name is blank, or whose coordinates or sky brightness are not acceptable. The
-     * checks run in this order, so the first failure is the one the caller sees.
+     * Rejects a new location whose name is blank, or whose coordinates, sky brightness or elevation are not
+     * acceptable. The checks run in this order, so the first failure is the one the caller sees.
      *
      * @param request the new location's details
      * @throws IllegalArgumentException on the first failed check
      */
     static void requireValidNewFields(AddLocationRequest request) {
-        if (request.name() == null || request.name().isBlank()) {
+        // trim() also strips control characters that isBlank() does not count, so both are asked.
+        if (request.name() == null || request.name().isBlank() || request.name().trim().isEmpty()) {
             throw new IllegalArgumentException("Location name must not be blank");
         }
         if (!Double.isFinite(request.lat()) || request.lat() < MIN_LAT || request.lat() > MAX_LAT) {
@@ -70,6 +71,9 @@ final class LocationFields {
         requireWithinIfPresent(request.gridLat(), MAX_LAT, LATITUDE_OUT_OF_RANGE);
         requireWithinIfPresent(request.gridLng(), MAX_LON, LONGITUDE_OUT_OF_RANGE);
         requireFiniteIfPresent(request.skyBrightnessSqm(), "Sky brightness must be a number");
+        if (request.elevationMetres() != null) {
+            requireHeight(request.elevationMetres(), "Elevation");
+        }
     }
 
     /**
@@ -142,16 +146,17 @@ final class LocationFields {
      * Builds the entity for a new location from the request and the pieces already resolved from it.
      *
      * @param request    the new location's details
+     * @param name       the request's name, trimmed
      * @param types      the resolved type sets
      * @param region     the resolved region
      * @param drivePoint the parsed drive point, or null for none
      * @return the unsaved entity
      */
-    static LocationEntity newLocationEntity(AddLocationRequest request, TypeSets types,
+    static LocationEntity newLocationEntity(AddLocationRequest request, String name, TypeSets types,
                                             RegionEntity region, DrivePoint drivePoint) {
         LocalDateTime createdAt = LocalDateTime.now(ZoneOffset.UTC);
         return LocationEntity.builder()
-                .name(request.name())
+                .name(name)
                 .lat(request.lat())
                 .lon(request.lon())
                 .solarEventType(types.solar())
@@ -284,8 +289,9 @@ final class LocationFields {
     /**
      * Applies the viewpoint elevation and valley-floor fields of an update (inversion v2 Phase 1-pre).
      *
-     * <p>All null means "don't change". Runs after the coordinates are applied, so the distance check uses
-     * the coordinates as this same request leaves them. A coordinate change touches neither height.
+     * <p>All null means "don't change", and a restated elevation or valley floor is not range-checked again, so a
+     * value already stored outside the range never blocks an edit. Runs after the coordinates are applied, so the
+     * distance check uses the coordinates as this same request leaves them. A coordinate change touches neither height.
      * Every failure is an {@link IllegalArgumentException} (HTTP 400).
      *
      * @param location the location being updated, mutated in place
@@ -293,7 +299,9 @@ final class LocationFields {
      */
     static void applyHeights(LocationEntity location, UpdateLocationRequest request) {
         if (request.elevationMetres() != null) {
-            requireHeight(request.elevationMetres(), "Elevation");
+            if (!request.elevationMetres().equals(location.getElevationMetres())) {
+                requireHeight(request.elevationMetres(), "Elevation");
+            }
             location.setElevationMetres(request.elevationMetres());
         }
 

@@ -18,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -155,16 +156,16 @@ class LocationServiceFieldRulesTest {
     }
 
     @Test
-    @DisplayName("add() checks the name with the raw text, then asks the guard with the trimmed one")
+    @DisplayName("add() checks the trimmed name against the locations, then asks the guard about it")
     void addNameChecksOrder() {
-        when(locationRepository.existsByName(" A ")).thenReturn(false);
+        when(locationRepository.existsByName("A")).thenReturn(false);
         when(nameGuard.locationNameClash("A", null)).thenReturn(Optional.of("clash!"));
 
         assertThatThrownBy(() -> service.add(add(" A ", 0, 0, null, null, null)))
                 .isExactlyInstanceOf(IllegalArgumentException.class).hasMessage("clash!");
 
         InOrder order = inOrder(locationRepository, nameGuard);
-        order.verify(locationRepository).existsByName(" A ");
+        order.verify(locationRepository).existsByName("A");
         order.verify(nameGuard).locationNameClash("A", null);
         verifyNoMoreInteractions(locationRepository, nameGuard);
     }
@@ -767,14 +768,79 @@ class LocationServiceFieldRulesTest {
     }
 
     @Test
-    @DisplayName("add() saves the name exactly as sent, spaces and all")
-    void addSavesNameAsSent() {
-        when(locationRepository.save(argThat((LocationEntity l) -> l != null && " A ".equals(l.getName()))))
+    @DisplayName("add() saves the name trimmed")
+    void addSavesTrimmedName() {
+        when(locationRepository.save(argThat((LocationEntity l) -> l != null && "A".equals(l.getName()))))
                 .thenAnswer(inv -> inv.getArgument(0));
 
         LocationEntity saved = service.add(LocationRequests.add(" A ", 0, 0).build());
 
-        assertThat(saved.getName()).isEqualTo(" A ");
+        assertThat(saved.getName()).isEqualTo("A");
+    }
+
+    @Test
+    @DisplayName("add() of a name that differs only by spaces from a stored one is a clash, naming the stored one")
+    void addPaddedDuplicate() {
+        when(locationRepository.existsByName("A")).thenReturn(true);
+        AddLocationRequest request = LocationRequests.add("  A ", 0, 0).build();
+
+        assertThatThrownBy(() -> service.add(request))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("A location named 'A' already exists");
+
+        verify(locationRepository).existsByName("A");
+        verifyNoMoreInteractions(locationRepository);
+    }
+
+    @Test
+    @DisplayName("add() refuses a name of control characters only, which would be stored empty")
+    void addControlCharacterName() {
+        AddLocationRequest request = LocationRequests.add("\u0001 \u0002", 0, 0).build();
+
+        assertThatThrownBy(() -> service.add(request)).hasMessage("Location name must not be blank");
+
+        verifyNoInteractions(locationRepository, nameGuard);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-51, 1501})
+    @DisplayName("add() refuses an elevation outside -50..1500 as update() does, before any repository call")
+    void addRefusesElevationOutOfRange(int metres) {
+        AddLocationRequest request = LocationRequests.add("A", 0, 0).elevation(metres).build();
+
+        assertThatThrownBy(() -> service.add(request))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Elevation must be between -50 and 1500 metres");
+
+        verifyNoInteractions(locationRepository, nameGuard, regionRepository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-50, 0, 1500})
+    @DisplayName("add() accepts an elevation at the limits")
+    void addAcceptsElevationLimits(int metres) {
+        when(locationRepository.save(argThat((LocationEntity l) -> l != null && "A".equals(l.getName()))))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        LocationEntity saved = service.add(LocationRequests.add("A", 0, 0).elevation(metres).build());
+
+        assertThat(saved.getElevationMetres()).isEqualTo(metres);
+    }
+
+    @Test
+    @DisplayName("update() accepts a restated out-of-range stored elevation and still refuses a changed one")
+    void updateRestatedElevation() {
+        LocationEntity location = existing();
+        location.setElevationMetres(2000);
+        UpdateLocationRequest changed = update().elevation(2001).build();
+
+        assertThatThrownBy(() -> service.update(1L, changed))
+                .hasMessage("Elevation must be between -50 and 1500 metres");
+        accept(location);
+        service.update(1L, update().elevation(2000).build());
+
+        assertThat(location.getElevationMetres()).isEqualTo(2000);
+        verify(locationRepository).save(location);
     }
 
     @Test
