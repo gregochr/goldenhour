@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import PanelSection from '../data/PanelSection.jsx';
 import PanelShell from '../data/PanelShell.jsx';
@@ -6,6 +6,7 @@ import UserChangePicks from './UserChangePicks.jsx';
 import UserEditAccount from './UserEditAccount.jsx';
 import ErrorBanner from '../shared/ErrorBanner.jsx';
 import useConfirmDialog from '../../hooks/useConfirmDialog.js';
+import useLateRefusal from '../../hooks/useLateRefusal.js';
 import {
   clearUserSubRegionLock, deleteUser, getUserSubRegions, optOutUserMarketing, resendVerification,
   resetUserPassword, updateUserEnabled,
@@ -135,20 +136,26 @@ function standingLine(state, awaiting) {
  * @param {(info: {username: string, password: string}) => void} props.onTempPassword shows the temporary
  *   password modal
  * @param {(message: string) => void} props.onToast shows a one-line confirmation
- * @param {() => void} props.onDeleted told after the account is gone
+ * @param {() => void} props.onSaveDone told after Edit account or Change picks has saved
+ * @param {(id: number) => Promise<void>|void} props.onDeleted told after the account is gone
  * @param {boolean} [props.hideEdit] true on the phone page, where Edit rides the back bar instead of the Account
  *   section (the parent draws it there)
  * @param {number} [props.policyVersion] bumped when the Lite limit is saved: the sub-region state is refetched in
  *   place (no remount, so a Change picks draft survives, and a failed refetch keeps the state already loaded)
  */
 export default function UserReaderPanel({
-  user, mode, onModeChange, onClose, onUsersChanged, onTempPassword, onToast, onDeleted, policyVersion = 0,
-  hideEdit = false,
+  user, mode, onModeChange, onSaveDone, onClose, onUsersChanged, onTempPassword, onToast, onDeleted,
+  policyVersion = 0, hideEdit = false,
 }) {
   const [sub, setSub] = useState({ loading: true, state: null, error: false });
   const setMode = onModeChange;
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState(null);
+  // Its own flag: a delete pressed while a reset is out must not free the Reset button.
+  const [deletingNow, setDeletingNow] = useState(false);
+  const report = useLateRefusal(onToast);
+  // Set at once, so that two presses before the panel has redrawn send one delete.
+  const deleting = useRef(false);
   const { openDialog, closeDialog, dialogElement } = useConfirmDialog();
 
   const status = statusOf(user);
@@ -176,6 +183,11 @@ export default function UserReaderPanel({
     return () => { live = false; };
   }, [user.id, user.role, policyVersion]);
 
+  /** A refused account action: by the panel's buttons while it is up, in a toast naming the reader once it has gone. */
+  function refused(err, message, what) {
+    report(setActionError, message, `Couldn't ${what} ${user.username}: ${apiErrorMessage(err, 'try again.')}`);
+  }
+
   function handleResetPassword() {
     openDialog({
       title: `Reset ${user.username}'s password?`,
@@ -189,8 +201,8 @@ export default function UserReaderPanel({
         try {
           const data = await resetUserPassword(user.id);
           onTempPassword({ username: user.username, password: data.temporaryPassword });
-        } catch {
-          setActionError(`Failed to reset password for ${user.username}.`);
+        } catch (err) {
+          refused(err, `Failed to reset password for ${user.username}.`, 'reset');
         } finally {
           setBusy(null);
         }
@@ -211,7 +223,7 @@ export default function UserReaderPanel({
           await updateUserEnabled(user.id, false);
           await onUsersChanged();
         } catch (err) {
-          setActionError(apiErrorMessage(err, `Failed to disable ${user.username}.`));
+          refused(err, apiErrorMessage(err, `Failed to disable ${user.username}.`), 'disable');
         }
       },
     });
@@ -231,7 +243,7 @@ export default function UserReaderPanel({
           await onUsersChanged();
           onToast(`Opted ${user.username} out of marketing emails.`);
         } catch (err) {
-          setActionError(apiErrorMessage(err, `Failed to opt ${user.username} out of marketing emails.`));
+          refused(err, apiErrorMessage(err, `Failed to opt ${user.username} out of marketing emails.`), 'opt out');
         }
       },
     });
@@ -244,11 +256,12 @@ export default function UserReaderPanel({
       await onUsersChanged();
       onToast(`Enabled ${user.username}.`);
     } catch (err) {
-      setActionError(apiErrorMessage(err, `Failed to enable ${user.username}.`));
+      refused(err, apiErrorMessage(err, `Failed to enable ${user.username}.`), 'enable');
     }
   }
 
   function handleDelete() {
+    if (deleting.current) return;
     openDialog({
       title: `Delete ${user.username}?`,
       message: 'This removes the account for good and emails them to say so.',
@@ -257,12 +270,18 @@ export default function UserReaderPanel({
       maxWidth: 'sm',
       onConfirm: async () => {
         closeDialog();
+        if (deleting.current) return;
+        deleting.current = true;
+        setDeletingNow(true);
         setActionError('');
         try {
           await deleteUser(user.id);
-          onDeleted();
+          await onDeleted(user.id);
         } catch (err) {
-          setActionError(apiErrorMessage(err, `Failed to delete ${user.username}.`));
+          refused(err, apiErrorMessage(err, `Failed to delete ${user.username}.`), 'delete');
+        } finally {
+          deleting.current = false;
+          setDeletingNow(false);
         }
       },
     });
@@ -283,7 +302,7 @@ export default function UserReaderPanel({
           await onUsersChanged();
           onToast(`Cleared ${user.username}'s lock.`);
         } catch (err) {
-          setActionError(apiErrorMessage(err, `Failed to clear ${user.username}'s lock.`));
+          refused(err, apiErrorMessage(err, `Failed to clear ${user.username}'s lock.`), 'clear the lock of');
         }
       },
     });
@@ -297,7 +316,7 @@ export default function UserReaderPanel({
       await onUsersChanged();
       onToast(`Verification email sent to ${user.email}.`);
     } catch (err) {
-      setActionError(apiErrorMessage(err, `Failed to resend verification for ${user.username}.`));
+      refused(err, apiErrorMessage(err, `Failed to resend verification for ${user.username}.`), 'resend to');
     } finally {
       setBusy(null);
     }
@@ -310,9 +329,10 @@ export default function UserReaderPanel({
         state={sub.state}
         onClose={onClose}
         onCancel={() => setMode('view')}
+        onToast={onToast}
         onSaved={async (next, toast) => {
           setSub({ loading: false, state: next, error: false });
-          setMode('view');
+          onSaveDone();
           await onUsersChanged();
           onToast(toast);
         }}
@@ -329,8 +349,9 @@ export default function UserReaderPanel({
         onClose={onClose}
         onCancel={() => setMode('view')}
         onPartial={onUsersChanged}
+        onToast={onToast}
         onSaved={async (message) => {
-          setMode('view');
+          onSaveDone();
           await onUsersChanged();
           if (message) onToast(message);
         }}
@@ -501,11 +522,12 @@ export default function UserReaderPanel({
           <ActionRow title="Delete account" hint="Permanent. They get an email saying so.">
             <button
               type="button"
-              className="shrink-0 rounded-lg border border-danger px-3 py-1.5 max-[639px]:min-h-11 text-xs font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus"
+              className="shrink-0 rounded-lg border border-danger px-3 py-1.5 max-[639px]:min-h-11 text-xs font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-50 aria-disabled:cursor-default"
               onClick={handleDelete}
+              aria-disabled={deletingNow || undefined}
               data-testid={`delete-user-${user.id}`}
             >
-              Delete
+              {deletingNow ? 'Deleting…' : 'Delete'}
             </button>
           </ActionRow>
         </PanelSection>
@@ -519,6 +541,7 @@ UserReaderPanel.propTypes = {
   user: PropTypes.object.isRequired,
   mode: PropTypes.oneOf(['view', 'picks', 'edit']).isRequired,
   onModeChange: PropTypes.func.isRequired,
+  onSaveDone: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
   onUsersChanged: PropTypes.func.isRequired,
   onTempPassword: PropTypes.func.isRequired,

@@ -39,6 +39,9 @@ const LETTER_PATH = {
  * (tide-window-plan.md §5 #4) — the SAME null-means-plain-wave contract a match already gave the
  * class one prop simpler than adding a fourth boolean would have.
  *
+ * <p>A match that is good water but not timed to the light passes no state (`mapTideFit.matchState`), so it
+ * draws the plain wave.
+ *
  * <p><b>{@code state}</b> is the match side's own counterpart of the arrow (tide-window-plan.md §4
  * #21): a miss spends the wide box's extra 7px on a direction, and a match now spends the same
  * space on the water it matched — H, M or L, drawn in the SAME slot the arrow occupies. Two
@@ -63,7 +66,7 @@ const LETTER_PATH = {
  * decides the colour.
  */
 export default function TideWave({
-  className = undefined, testId = undefined, shortfall = null, state = null,
+  className = undefined, testId = undefined, shortfall = null, state = null, tier = undefined,
 }) {
   const arrow = shortfall === 'HIGHER' ? ARROW_UP : shortfall === 'LOWER' ? ARROW_DOWN : null;
   const letter = !arrow && state ? STATE_LETTER[state] : null;
@@ -83,6 +86,7 @@ export default function TideWave({
       className={className}
       data-testid={testId}
       data-wide={wide ? 'true' : undefined}
+      data-tier={tier}
       viewBox={wide ? '0 0 21 8' : '0 0 14 8'}
       width={wide ? '21' : '14'}
       height="8"
@@ -116,6 +120,8 @@ TideWave.propTypes = {
   className: PropTypes.string,
   testId: PropTypes.string,
   shortfall: PropTypes.oneOf(['HIGHER', 'LOWER']),
+  /** Where the mount mutes a miss by its own attribute (the region panel row), the served tier. */
+  tier: PropTypes.oneOf(['match', 'miss']),
   /** The matched state, read only when `shortfall` is null — an arrow always wins. */
   state: PropTypes.oneOf(['HIGH', 'MID', 'LOW']),
 };

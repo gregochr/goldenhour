@@ -677,7 +677,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
     it('draws the glyph and adds the axis clause to the tooltip and the accessible name when the water matches', async () => {
       await renderStrip({
         cards: [ratedCard({
-          pool: [poolSpot({ tideState: 'HIGH', tideAligned: true, tideQuality: 0.9 })],
+          pool: [poolSpot({ tideState: 'HIGH', tideAligned: true, tideGood: true, tideQuality: 0.9 })],
         })],
       });
       expect(screen.getByTestId('wf-heat-best-tide')).toBeInTheDocument();
@@ -698,7 +698,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
     it('letters the glyph with the matched state — H for HIGH, M for MID, L for LOW', async () => {
       await renderStrip({
         cards: [ratedCard({
-          pool: [poolSpot({ tideState: 'MID', tideAligned: true, tideQuality: 0.9 })],
+          pool: [poolSpot({ tideState: 'MID', tideAligned: true, tideGood: true, tideQuality: 0.9 })],
         })],
       });
       const glyph = screen.getByTestId('wf-heat-best-tide');
@@ -713,7 +713,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
     it('leaves the name\'s class untouched when the glyph shows — the glyph carries the signal, not a recolour', async () => {
       await renderStrip({
         cards: [ratedCard({
-          pool: [poolSpot({ tideState: 'HIGH', tideAligned: true, tideQuality: 0.9 })],
+          pool: [poolSpot({ tideState: 'HIGH', tideAligned: true, tideGood: true, tideQuality: 0.9 })],
         })],
       });
       // No conditional class and no inline colour: `--color-ink` stays the only ink rule in
@@ -725,7 +725,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
     it('draws no glyph, and adds no clause anywhere, when the best-reach spot is coastal but its water misses', async () => {
       await renderStrip({
         cards: [ratedCard({
-          pool: [poolSpot({ tideState: 'LOW', tideAligned: false, tideQuality: null })],
+          pool: [poolSpot({ tideState: 'LOW', tideAligned: false, tideGood: false, tideQuality: null })],
         })],
       });
       expect(screen.queryByTestId('wf-heat-best-tide')).toBeNull();

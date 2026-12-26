@@ -16,6 +16,8 @@ import {
 import {
   NOW, ownResponse, pick, readyResponse, SALTBURN, settings,
 } from './askFixtures.js';
+import { AskProvider } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
 import {
   context, LOCATIONS, REGION, TODAY, TOMORROW,
 } from './askMapFixtures.js';
@@ -152,15 +154,6 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 }));
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
-import { AskProvider, useAsk } from '../context/AskContext.jsx';
-
-/** What the conversation holds, so a test can drive it and read what it published. */
-let ask$;
-function Capture() {
-  const value = useAsk();
-  useEffect(() => { ask$ = value; });
-  return null;
-}
 
 let selectedDates;
 /** What a test can do to the running harness: re-render it, or take the pane away and leave the provider. */
@@ -241,7 +234,6 @@ beforeEach(() => {
   restoreLayout = withMeasuredLayout(90, 22);
   localStorage.clear();
   selectedDates = [];
-  ask$ = undefined;
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
 });

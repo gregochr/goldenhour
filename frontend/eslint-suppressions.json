@@ -223,14 +223,6 @@
       "count": 1
     }
   },
-  "src/components/scheduler/day/DayPicture.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "src/components/tides/TideStatsPanel.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -247,14 +239,6 @@
     }
   },
   "src/components/users/UserReaderPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/context/WindowFirstBriefingContext.jsx": {
     "complexity": {
       "count": 1
     },
