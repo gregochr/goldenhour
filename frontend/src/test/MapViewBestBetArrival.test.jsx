@@ -160,20 +160,17 @@ describe('a reader who picks the dropped place again while the best bet is still
   });
 });
 
+/** A window door whose card is still waiting, what the reader does meanwhile (given the map), then the card. */
+const landLateAfter = async (touch) => {
+  const { container, ...view } = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
+  await act(async () => { touch(container.querySelector('.wf-map-tab')); });
+  await view.again({ windowCardsByKey: cardsByKey() });
+};
+
 describe('a best bet whose card lands late', () => {
   it.each([
-    ['pressed', () => fireEvent.pointerDown(document.body)],
-    ['typed', () => fireEvent.keyDown(document.body, { key: 'a' })],
-  ])('does not open once the reader has %s anything while it waited', async (_how, touch) => {
-    const view = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
-    await act(async () => { touch(); });
-
-    await view.again({ windowCardsByKey: cardsByKey() });
-
-    expect(selected()).toBeNull();
-  });
-
-  it.each([
+    ['the reader has pressed anything', () => fireEvent.pointerDown(document.body)],
+    ['the reader has typed anything', () => fireEvent.keyDown(document.body, { key: 'a' })],
     ['a wheel zoom over the map', (map) => fireEvent.wheel(map)],
     ['a press its target keeps to itself', () => {
       const outside = document.body.appendChild(document.createElement('button'));
@@ -182,10 +179,7 @@ describe('a best bet whose card lands late', () => {
       outside.remove();
     }],
   ])('does not open after %s', async (_how, touch) => {
-    const { container, ...view } = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
-    await act(async () => { touch(container.querySelector('.wf-map-tab')); });
-
-    await view.again({ windowCardsByKey: cardsByKey() });
+    await landLateAfter(touch);
 
     expect(selected()).toBeNull();
   });
@@ -195,10 +189,7 @@ describe('a best bet whose card lands late', () => {
     ['a modifier key alone', () => ['Shift', 'Control', 'Alt', 'Meta']
       .forEach((key) => fireEvent.keyDown(document.body, { key }))],
   ])('still opens after %s', async (_how, touch) => {
-    const view = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
-    await act(async () => { touch(); });
-
-    await view.again({ windowCardsByKey: cardsByKey() });
+    await landLateAfter(touch);
 
     expect(selected()).toBe('Wastwater');
   });
