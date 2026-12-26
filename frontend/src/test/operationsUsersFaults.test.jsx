@@ -386,6 +386,18 @@ describe('a change still out when the panel or the screen is come back to', () =
 
     expect(screen.queryByTestId('clear-lock')).toBeNull();
   });
+
+  it('does not read for a panel closed before the lock clear lands', async () => {
+    const out = deferred();
+    shareWhileOut('lock:1', () => out.promise);
+    await onReader({}, LOCKED);
+    cleanup();
+    const reads = getUserSubRegions.mock.calls.length;
+
+    await act(async () => { out.resolve({}); });
+
+    expect(getUserSubRegions.mock.calls.length).toBe(reads);
+  });
 });
 
 describe('the Lite limit button', () => {
