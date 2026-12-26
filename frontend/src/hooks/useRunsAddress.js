@@ -1,0 +1,60 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ukDateStr } from '../utils/mapDates.js';
+import { DEFAULT_MEASURE, readRunsQuery, writeRunsQuery } from '../utils/runsQuery.js';
+
+/** The keys of the address's query, for telling whether it moved. */
+const QUERY_KEYS = ['view', 'date', 'filter', 'range', 'type', 'measure'];
+
+/**
+ * The Runs view's state in the address: the view, the Day's date and filter, and the Cost and Timing parameters,
+ * followed when the address moves and written back when the reader changes one.
+ *
+ * @returns {{query: object, handleDateChange: Function, handleViewChange: Function, handleParams: Function,
+ *   handleOpenDay: Function, handleFilterChange: Function}}
+ */
+export default function useRunsAddress() {
+  // The view, the Day's date and its filter ride the hash query (F4); one helper reads and writes them.
+  const [query, setQuery] = useState(readRunsQuery);
+  // The address can move under the view: Back after a panel, an inbound link while mounted. Re-read it then (our
+  // own writes use replaceState and fire neither event).
+  useEffect(() => {
+    const onAddressChange = () => {
+      const [area, tab] = window.location.hash.replace('#', '').split('?')[0].split('/');
+      if (area !== 'manage' || tab !== 'runs') return;
+      const next = readRunsQuery();
+      setQuery((prev) => (QUERY_KEYS.every((key) => prev[key] === next[key]) ? prev : next));
+    };
+    window.addEventListener('hashchange', onAddressChange);
+    window.addEventListener('popstate', onAddressChange);
+    return () => {
+      window.removeEventListener('hashchange', onAddressChange);
+      window.removeEventListener('popstate', onAddressChange);
+    };
+  }, []);
+  const handleDateChange = useCallback((date) => {
+    setQuery((q) => ({ ...q, date }));
+    writeRunsQuery({ date });
+  }, []);
+  const handleViewChange = useCallback((view) => {
+    // The Cost and Timing parameters mean different things in each view, so a change of view clears them.
+    setQuery((q) => ({ ...q, view, range: null, type: null, measure: DEFAULT_MEASURE }));
+    writeRunsQuery({ view, range: null, type: null, measure: null });
+  }, []);
+  const handleParams = useCallback((patch) => {
+    setQuery((q) => ({ ...q, ...patch }));
+    writeRunsQuery(patch);
+  }, []);
+  // A day clicked in the Cost chart or the Timing scatter opens in the Day view (a day that is today is "today").
+  const handleOpenDay = useCallback((date) => {
+    const target = date >= ukDateStr(new Date()) ? null : date;
+    setQuery((q) => ({ ...q, view: 'day', date: target, filter: 'all', range: null, type: null, measure: DEFAULT_MEASURE }));
+    writeRunsQuery({ view: 'day', date: target, filter: 'all', range: null, type: null, measure: null });
+  }, []);
+  const handleFilterChange = useCallback((filter) => {
+    setQuery((q) => ({ ...q, filter }));
+    writeRunsQuery({ filter });
+  }, []);
+  return {
+    query, handleDateChange, handleViewChange, handleParams, handleOpenDay, handleFilterChange,
+  };
+}

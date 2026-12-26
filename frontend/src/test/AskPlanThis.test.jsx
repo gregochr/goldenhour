@@ -8,14 +8,12 @@
  * reach maps it means, and rebuild the briefing under a conversation that is open. Every focus claim is
  * asserted on {@code document.activeElement}, never on a key fired at a node.
  */
-import React, { useEffect } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
   act, cleanup, fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
-import { AskProvider, useAsk } from '../context/AskContext.jsx';
 import AskConversation from '../components/ask/AskConversation.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { AskApiError } from '../api/askApi.js';
@@ -64,13 +62,8 @@ const baseCtx = () => ({
   isPro: true,
 });
 
-/** The conversation's latest value. */
-let conv;
-function Capture() {
-  const value = useAsk();
-  useEffect(() => { conv = value; });
-  return null;
-}
+import { AskProvider } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk as conv } from './askProbe.jsx';
 
 const planActions = () => ({ showOnMap: vi.fn(), canShow: () => true, setPostcode: vi.fn() });
 
@@ -101,7 +94,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
   ctx = baseCtx();
-  conv = undefined;
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
 });
