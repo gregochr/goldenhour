@@ -6,6 +6,12 @@ import { useEffect, useRef } from 'react';
  */
 export const PANEL_EDIT_FORM_ATTR = 'data-panel-edit-form';
 
+/**
+ * Marks a form whose save is out. Esc in a panel holding one does not step back from the form, which would not stop
+ * the save: it goes to {@code onEscapeSaving} (close the panel, as the scrim and Back do), or does nothing without one.
+ */
+export const PANEL_SAVE_OUT_ATTR = 'data-panel-save-out';
+
 /** Whether the element takes typed text, so Esc in it belongs to the field. */
 function isTextField(target) {
   if (!(target instanceof HTMLElement)) return false;
@@ -45,12 +51,15 @@ export function visibleDialogOpen() {
  * @param {boolean} options.active whether a panel is open (the listener exists only then)
  * @param {{current: HTMLElement|null}} options.panelRef the panel's root, to find its pane and edit form
  * @param {() => void} options.onEscape closes the panel or steps back from its sub-mode
+ * @param {() => void} [options.onEscapeSaving] used instead while a form's save is out ({@link PANEL_SAVE_OUT_ATTR})
  */
-export default function usePanelEscape({ active, panelRef, onEscape }) {
+export default function usePanelEscape({ active, panelRef, onEscape, onEscapeSaving }) {
   const handler = useRef(onEscape);
+  const savingHandler = useRef(onEscapeSaving);
   useEffect(() => {
     handler.current = onEscape;
-  }, [onEscape]);
+    savingHandler.current = onEscapeSaving;
+  }, [onEscape, onEscapeSaving]);
 
   useEffect(() => {
     if (!active) return undefined;
@@ -65,7 +74,8 @@ export default function usePanelEscape({ active, panelRef, onEscape }) {
       const target = event.target;
       if (isTextField(target)
           && !(panel.contains(target) && target.closest(`[${PANEL_EDIT_FORM_ATTR}]`))) return;
-      handler.current();
+      if (panel.querySelector(`[${PANEL_SAVE_OUT_ATTR}]`)) savingHandler.current?.();
+      else handler.current();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);

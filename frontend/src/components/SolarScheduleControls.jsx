@@ -24,6 +24,7 @@ import {
   switchBeforeText,
   switchRequestBody,
 } from './solarScheduleControlsModel.js';
+import { PANEL_SAVE_OUT_ATTR } from '../hooks/usePanelEscape.js';
 
 /**
  * The confirmation step for switching a forecast cycle job between a fixed time and a
@@ -131,8 +132,9 @@ ScheduleSwitchDialog.propTypes = {
  * @param {Function} props.onCancel - closes the editor
  * @param {Function} props.onSaved - called after a successful save
  * @param {Function} props.onPartial - called when the cron was saved but the rule was not
+ * @param {Function} [props.onFailed] - told a failed save's sentence
  */
-export function SolarEditForm({ job, onCancel, onSaved, onPartial }) {
+export function SolarEditForm({ job, onCancel, onSaved, onPartial, onFailed }) {
   const [event, setEvent] = useState(job.solarEvent === 'SUNSET' ? 'SUNSET' : 'SUNRISE');
   // The stored offset stays exactly as stored until the admin moves the slider or changes the event; with none stored the
   // slider starts at its minimum, and says so.
@@ -146,7 +148,7 @@ export function SolarEditForm({ job, onCancel, onSaved, onPartial }) {
   const check = validateOffset(offset);
   const cronError = cronErrorFor(cron);
   const changed = isEditChanged(job, event, offset, stored, cron);
-  const saveDisabled = !check.ok || Boolean(cronError) || !changed || saving;
+  const saveDisabled = !check.ok || Boolean(cronError) || !changed;
   const handleEvent = (next) => {
     setEvent(next);
     setOffset((current) => snapToGrid(current));
@@ -179,19 +181,22 @@ export function SolarEditForm({ job, onCancel, onSaved, onPartial }) {
       setSaving(false);
     } catch (err) {
       const message = errorMessage(err, `Failed to update ${job.jobKey}.`);
-      if (cronSaved) {
-        setError(partialSaveMessage(message));
-        onPartial();
-      } else {
-        setError(message);
-      }
+      const sentence = cronSaved ? partialSaveMessage(message) : message;
+      setError(sentence);
+      if (cronSaved) onPartial();
+      onFailed?.(sentence);
       sending.current = false;
       setSaving(false);
     }
   };
 
   return (
-    <div ref={root} className="flex flex-col gap-2" data-testid={`solar-edit-${job.jobKey}`}>
+    <div
+      ref={root}
+      className="flex flex-col gap-2"
+      {...{ [PANEL_SAVE_OUT_ATTR]: saving ? '' : undefined }}
+      data-testid={`solar-edit-${job.jobKey}`}
+    >
       <SunOffsetField
         idPrefix={`solar-edit-${job.jobKey}`}
         jobKey={job.jobKey}
@@ -206,7 +211,7 @@ export function SolarEditForm({ job, onCancel, onSaved, onPartial }) {
       <CronField jobKey={job.jobKey} cron={cron} disabled={saving} onChange={setCron} />
       {cronError && <AlertLine testId={`solar-edit-${job.jobKey}-cron-error`} text={cronError} />}
       {error && <AlertLine testId={`solar-edit-${job.jobKey}-error`} text={error} />}
-      <EditActions jobKey={job.jobKey} saveDisabled={saveDisabled} onSave={handleSave} onCancel={onCancel} />
+      <EditActions jobKey={job.jobKey} saveDisabled={saveDisabled} saving={saving} onSave={handleSave} onCancel={onCancel} />
     </div>
   );
 }
@@ -221,4 +226,5 @@ SolarEditForm.propTypes = {
   onCancel: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
   onPartial: PropTypes.func.isRequired,
+  onFailed: PropTypes.func,
 };
