@@ -34,8 +34,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * Unit tests for {@link SnowFreshHotTopicStrategy}: SNOW_FRESH and SNOW_MIST from each place's own
- * {@code snow_state} rows (snow-topics-truth-plan §3.3 rule 1; SNOW_FRESH at sunset too), the valley-mist-band rule that decides
- * SNOW_MIST, the per-day and per-event exact-place topics and the 3.0 mm lying boundary.
+ * {@code snow_state} rows (snow-topics-truth-plan §3.3 rule 1; SNOW_FRESH at sunset too), the valley-mist-band
+ * rule that decides SNOW_MIST, the per-day and per-event exact-place topics and the 3.0 mm lying boundary.
  */
 @ExtendWith(MockitoExtension.class)
 class SnowFreshHotTopicStrategyTest {
