@@ -525,6 +525,21 @@ describe('the panel\'s signpost', () => {
     expect(signpost()).toBeNull();
   });
 
+  it('forgets focus when another place takes the signpost away', async () => {
+    watch();
+    const view = await mount(panel());
+    await see(false);
+    act(() => signpost().focus());
+    let reply;
+    fetchLocationNote.mockReturnValue(new Promise((resolve) => { reply = resolve; }));
+    await act(async () => { view.rerender(panel({ location: OTHER })); });
+    expect(signpost()).toBeNull();
+    await act(async () => { reply(NOTE); });
+    await see(true);
+    expect(screen.getByRole('heading', { name: 'Getting there' })).toBeInTheDocument();
+    expect(signpost()).toBeNull();
+  });
+
   it('press focuses the note\'s title', async () => {
     await mount(panel());
     await press('map-callout-signpost');

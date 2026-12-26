@@ -57,13 +57,13 @@ function useInView(node) {
 }
 
 /**
- * The panel's way down to the access note, directly above the go action (nothing without words). Hidden while the note's title is on screen,
+ * The panel's way down to the access note, directly above the go action. Hidden while the note's title is on screen,
  * except while it holds focus, so that scrolling cannot drop a keyboard reader.
  */
 function NoteSignpost({ words, title }) {
   const [focused, setFocused] = useState(false);
   const inView = useInView(title);
-  if (!words || (!focused && inView !== false)) return null;
+  if (!focused && inView !== false) return null;
   return (
     <button
       type="button"
@@ -80,7 +80,7 @@ function NoteSignpost({ words, title }) {
   );
 }
 
-NoteSignpost.propTypes = { words: PropTypes.string, title: PropTypes.instanceOf(Element) };
+NoteSignpost.propTypes = { words: PropTypes.string.isRequired, title: PropTypes.instanceOf(Element) };
 
 /** "Zoom to it" on a past window. */
 function ZoomAction({ onZoom }) {
@@ -144,7 +144,8 @@ export default function MapPlaceActions({
   return (
     <div className={className} data-testid={testId}>
       <ViewlineOffer offer={viewlineUpsell} />
-      {go && <NoteSignpost words={signpost} title={noteTitle} />}
+      {/* Unmounted with its words, so a removed button cannot leave "focused" set for the next place. */}
+      {go && signpost && <NoteSignpost words={signpost} title={noteTitle} />}
       {go && <GoLink go={go} />}
       {past && <ZoomAction onZoom={onZoom} />}
     </div>
