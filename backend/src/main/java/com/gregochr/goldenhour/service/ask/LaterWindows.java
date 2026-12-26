@@ -140,7 +140,7 @@ final class LaterWindows {
             tides.add(new AskSnapshot.LaterTide(location.getId(), location.getName(),
                     location.getRegion().getName(), fact.tideState(), fact.tideState() != null,
                     Boolean.TRUE.equals(fact.tideAligned()), fact.tideFitPhrase(),
-                    fact.nearestSolarOffsetPhrase()));
+                    fact.nearestSolarOffsetPhrase(), Boolean.TRUE.equals(fact.goodOrAligned())));
         }
         return tides;
     }

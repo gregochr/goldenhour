@@ -125,7 +125,7 @@ export function cronErrorFor(cron) {
  * @returns {boolean} true when something changed
  */
 export function isEditChanged(job, event, offset, stored, cron) {
-  return event !== job.solarEvent || offset !== stored || cron.trim() !== job.cronExpression;
+  return event !== job.solarEvent || offset !== stored || cron.trim() !== job.cronExpression?.trim();
 }
 
 /**
@@ -136,7 +136,7 @@ export function isEditChanged(job, event, offset, stored, cron) {
  * @returns {boolean} true when the cron changed
  */
 export function cronNeedsSave(job, cron) {
-  return cron.trim() !== job.cronExpression;
+  return cron.trim() !== job.cronExpression?.trim();
 }
 
 /**

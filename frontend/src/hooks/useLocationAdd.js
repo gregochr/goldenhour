@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { addLocation, geocodePlace, enrichLocation } from '../api/forecastApi.js';
 import {
   ALL_TIDE_TYPES, EMPTY_ENRICHMENT, emptyAddForm, locationSaveFailure, planAdd,
 } from '../utils/locationEdit.js';
+import useHeldActions from './useHeldActions.js';
+import { isAddOut, setAddOut, useAddOut } from '../utils/addInFlight.js';
 
 /** Shown when the add timed out: the server may have saved the place all the same. */
 export const ADD_TIMED_OUT_MESSAGE = 'Saving took too long, so this location may still have been added. '
@@ -13,6 +15,19 @@ const isTimeout = (err) => err?.code === 'ECONNABORTED';
 
 /** The fields a drive point belongs to: it was picked for one pin, so a different pin drops it. */
 const NO_DRIVE_POINT = { drivePoint: null, drivePointRequired: false };
+
+/**
+ * Sends the add, marked as out ({@code utils/addInFlight}) until the server has answered it. The list reads that
+ * follow are not part of that: they have no time limit, and a form elsewhere must not wait on them.
+ */
+async function sendAdd(payload) {
+  setAddOut(true);
+  try {
+    return await addLocation(payload);
+  } finally {
+    setAddOut(false);
+  }
+}
 
 /**
  * The add form, its message and the changes the admin can make to it: fields, types, region, drive point, and the
@@ -152,6 +167,9 @@ function usePlaceLookup({ placeName, setForm, set, clearDrivePointError }) {
  * The state and logic of adding a location: the place lookup (geocode, then enrichment in the background), manual
  * coordinates, the type, light, tide and region choices, validation, and the save.
  *
+ * <p>While this form's add is out nothing changes it, and no add is sent while one is out from any form, this one or
+ * one left behind by leaving the tab ({@code pending}).
+ *
  * @param {object} options
  * @param {() => Promise<void>} options.refreshLocations re-reads the locations
  * @param {() => Promise<void>} options.refreshAreas re-reads the areas
@@ -165,6 +183,10 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
     placeName: form.placeName, setForm, set, clearDrivePointError,
   });
   const [saving, setSaving] = useState(false);
+  const pending = useAddOut();
+  // Whether this form's own add is out; a ref, so a press in the same tick is answered.
+  const ownAddRef = useRef(false);
+  const isHeld = useCallback(() => ownAddRef.current, []);
 
   /** Resets the whole form (opening Add). */
   function reset() {
@@ -195,6 +217,7 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
    * (which carries the new id), or null when nothing was added (a message is in {@code error}).
    */
   async function submit() {
+    if (ownAddRef.current || isAddOut()) return null;
     const plan = planAdd(form);
     if (plan.error) {
       setError(plan.error);
@@ -202,11 +225,12 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
       return null;
     }
     if (!plan.payload) return null;
+    ownAddRef.current = true;
     setSaving(true);
     setError('');
     setErrorField(null);
     try {
-      const created = await addLocation(plan.payload);
+      const created = await sendAdd(plan.payload);
       await refreshLocations();
       await refreshAreas();
       return created ?? {};
@@ -218,12 +242,14 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
       if (noRoute) set('drivePointRequired', true);
       return null;
     } finally {
+      ownAddRef.current = false;
       setSaving(false);
     }
   }
 
-  return {
-    form, set, setDrivePoint, reset, geocoding, enriching, saving, error, errorField, setError,
-    changeTypes, changeRegion, geocode, enterManually, backToLookup, canSubmit, submit,
-  };
+  const actions = useHeldActions(isHeld, {
+    set, setDrivePoint, changeTypes, changeRegion, geocode, enterManually, backToLookup,
+  });
+
+  return { form, reset, geocoding, enriching, saving, pending, error, errorField, setError, canSubmit, submit, ...actions };
 }
