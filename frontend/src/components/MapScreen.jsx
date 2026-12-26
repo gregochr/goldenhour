@@ -101,36 +101,46 @@ function useMapScreenBridge({
   };
 }
 
-/** The header's title block: the served title and date, and the facts line under it. */
-function MapScreenTitle({ titleId, titleRef, info }) {
-  const title = info?.title || DEFAULT_TITLE;
+/** The header's Best fact. */
+function bestFact(best) {
+  return {
+    key: 'best',
+    testId: 'map-screen-best',
+    className: best.withheld ? 'wf-map-screen-best wf-map-screen-best-withheld' : 'wf-map-screen-best',
+    content: (
+      <>
+        {/* Two parts so the reach gives way first (`useDropWhenTight`) and then the name ellipsises; `spoken` keeps both. */}
+        <span className="wf-map-screen-best-line" aria-hidden="true">
+          <span className="wf-map-screen-best-head" data-tight-head="">
+            {best.withheld ? `best: ${best.text}` : ['best', `${best.rating}★`, best.text].filter(Boolean).join(' ')}
+          </span>
+          {!best.withheld && best.within && (
+            <span className="wf-map-screen-best-within" data-tight-extra="">{` within ${best.within}`}</span>
+          )}
+        </span>
+        <span className="sr-only">{best.spoken}</span>
+      </>
+    ),
+  };
+}
+
+/** The facts under the title, from what the pane published: only those it has something to say for. */
+function headerFacts(info) {
   const confidence = typeof info?.confidence === 'string' && info.confidence ? info.confidence : null;
   const best = info?.best?.text ? info.best : null;
-  const facts = [
+  return [
     info?.verdictLabel && {
       key: 'verdict', testId: 'map-screen-verdict', content: info.verdictLabel,
     },
-    best && {
-      key: 'best',
-      testId: 'map-screen-best',
-      className: best.withheld ? 'wf-map-screen-best wf-map-screen-best-withheld' : 'wf-map-screen-best',
-      content: (
-        <>
-          {/* Two parts so the reach gives way first (`useDropWhenTight`) and then the name ellipsises; `spoken` keeps both. */}
-          <span className="wf-map-screen-best-line" aria-hidden="true">
-            <span className="wf-map-screen-best-head" data-tight-head="">
-              {best.withheld ? `best: ${best.text}` : ['best', `${best.rating}★`, best.text].filter(Boolean).join(' ')}
-            </span>
-            {!best.withheld && best.within && (
-              <span className="wf-map-screen-best-within" data-tight-extra="">{` within ${best.within}`}</span>
-            )}
-          </span>
-          <span className="sr-only">{best.spoken}</span>
-        </>
-      ),
-    },
+    best && bestFact(best),
     confidence && { key: 'confidence', testId: 'map-screen-confidence', content: `${confidence.toLowerCase()} confidence` },
   ].filter(Boolean);
+}
+
+/** The header's title block: the served title and date, and the facts line under it. */
+function MapScreenTitle({ titleId, titleRef, info }) {
+  const title = info?.title || DEFAULT_TITLE;
+  const facts = headerFacts(info);
   const factsRef = useRef(null);
   useDropWhenTight(factsRef);
   return (

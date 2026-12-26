@@ -462,6 +462,14 @@ MapPeekAsk.propTypes = {
   planActions: planActionsShape,
 };
 
+/** The minimised line's words for an answer with no picks: its own summary, or what happened instead. */
+function noPickWords(phase, answer, error) {
+  if (phase === 'cant') return 'Not in the forecast';
+  if (phase === 'error') return error.message;
+  if (typeof answer?.summary === 'string' && answer.summary !== '') return answer.summary;
+  return 'Answer';
+}
+
 /**
  * The minimised state's one line (design State 6): the chosen pick's rank, spot and time and "N picks ▴"
  * — or, for an answer with no picks, the not-in-the-forecast reply or the failure, in a line of their
@@ -502,13 +510,14 @@ function MinimisedLine({
     const when = [card.shortWindow, card.eventTime].filter(Boolean).join(' ');
     // In the plan view the line says what the reader was doing, not how many picks there are (F5).
     const count = phase === 'plan' ? 'Plan this' : picksWord(pickCards.length);
+    const whenSpoken = when ? `, ${when}` : '';
     line = (
       <button
         type="button"
         className="wf-map-peek-mini"
         data-testid="wf-map-peek-mini"
         aria-expanded="false"
-        aria-label={`Pick ${card.rank}, ${card.name}${when ? `, ${when}` : ''}. ${count}. Show the ${phase === 'plan' ? 'plan' : 'answer'}`}
+        aria-label={`Pick ${card.rank}, ${card.name}${whenSpoken}. ${count}. Show the ${phase === 'plan' ? 'plan' : 'answer'}`}
         onClick={onOpen}
       >
         <span className="wf-map-peek-mini-rk" aria-hidden="true">{card.rank}</span>
@@ -521,10 +530,7 @@ function MinimisedLine({
       </button>
     );
   } else {
-    let text = 'Answer';
-    if (phase === 'cant') text = 'Not in the forecast';
-    else if (phase === 'error') text = error.message;
-    else if (typeof answer?.summary === 'string' && answer.summary !== '') text = answer.summary;
+    const text = noPickWords(phase, answer, error);
     line = (
       <button
         type="button"
