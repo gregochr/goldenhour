@@ -477,7 +477,7 @@ class OutcomeRatingServiceTest {
                 new SeenChoice(SeenTag.MIST));
 
         verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 4, SeenTag.MIST,
-                Write.TAG, SUNRISE_INSTANT, KEPT_RUN, NOW));
+                Write.BOTH, SUNRISE_INSTANT, KEPT_RUN, NOW));
         assertThat(dto.seen()).isEqualTo(SeenTag.MIST);
         assertThat(dto.rating()).isEqualTo(4);
     }

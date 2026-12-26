@@ -21,6 +21,14 @@ const draw = ({ updated = { homePostcode: 'NE61 1AA' }, onHomeSaved = vi.fn() } 
   };
   return { ...renderHook(() => useHomeLocation(props)), ...props };
 };
+/** A browser that answers with a fix, and a server that finds `FOUND` there. */
+const installFix = () => {
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: { getCurrentPosition: (ok) => ok({ coords: { latitude: 1, longitude: 2 } }) },
+  });
+  reverseLookupPostcode.mockResolvedValue(FOUND);
+};
 const run = (fn) => act(async () => { await fn(); });
 const type = (result, value) => act(() => { result.current.setPostcode(value); });
 const lookUp = async (result, value = 'NE61 1AA') => {
@@ -105,6 +113,25 @@ describe('useHomeLocation', () => {
     expect(view.result.current.lookupResult).toBeNull();
   });
 
+  it.each([
+    ['a typed lookup', (result) => lookUp(result)],
+    ['a located one', (result) => run(() => result.current.handleLocate())],
+  ])('asks for Save, then the field, when %s replaces the line that has focus', async (_way, ask) => {
+    installFix();
+    const view = draw();
+    const line = document.body.appendChild(document.createElement('p'));
+    line.tabIndex = -1;
+    view.result.current.homeLineRef.current = line;
+    line.focus();
+
+    await ask(view.result);
+
+    expect(view.setFocusRequest).toHaveBeenCalledExactlyOnceWith([
+      view.result.current.saveButtonRef, view.result.current.postcodeRef,
+    ]);
+    line.remove();
+  });
+
   it('keeps the drive times of an answer that still carries their stamp, with no one to tell', async () => {
     const view = draw({
       updated: { homePostcode: 'NE61 1AA', driveTimesCalculatedAt: 'stamp' }, onHomeSaved: undefined,
@@ -139,11 +166,7 @@ describe('useHomeLocation', () => {
   });
 
   it('lands a located postcode in the field, and shows a location failure, keeping the last result', async () => {
-    Object.defineProperty(navigator, 'geolocation', {
-      configurable: true,
-      value: { getCurrentPosition: (ok) => ok({ coords: { latitude: 1, longitude: 2 } }) },
-    });
-    reverseLookupPostcode.mockResolvedValue(FOUND);
+    installFix();
     const { result } = draw();
     expect(result.current.canLocate).toBe(true);
     await run(() => result.current.handleLocate());

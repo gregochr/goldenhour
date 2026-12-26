@@ -31,7 +31,8 @@
         "skyRating" : null,
         "fierySky" : null,
         "goldenHour" : null,
-        "nearestTide" : null
+        "nearestTide" : null,
+        "tideGood" : false
       } ],
       "coverageReason" : null
     } ]
