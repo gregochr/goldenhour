@@ -28,6 +28,7 @@
 process.env.TZ = 'Europe/London';
 
 import './mapViewLeafletMocks.jsx';
+import { aurora, mockUseAuth, renderMapView } from './mapViewAuroraChromeMocks.jsx';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, waitFor, fireEvent, within } from '@testing-library/react';
@@ -37,66 +38,6 @@ import { buildMapPane } from '../components/app/appPanes.jsx';
 
 // ── App dependencies ─────────────────────────────────────────────────────────
 
-const mockUseAuth = vi.fn().mockReturnValue({ role: 'ADMIN' });
-vi.mock('../context/AuthContext.jsx', () => ({
-  useAuth: (...args) => mockUseAuth(...args),
-}));
-
-vi.mock('../hooks/useIsMobile.js', () => ({
-  useIsMobile: () => false,
-}));
-
-// The status object is swapped per test but must keep a STABLE identity within one, or MapView's
-// effects re-run forever on a fresh object each render.
-const { auroraStatusRef, stableViewline } = vi.hoisted(() => ({
-  auroraStatusRef: { current: null },
-  stableViewline: {
-    points: [
-      { longitude: -5, latitude: 54 },
-      { longitude: 0, latitude: 55 },
-    ],
-    summary: 'Visible as far south as northern England',
-    southernmostLatitude: 54,
-    forecastTime: '2026-08-13T22:00:00Z',
-    active: true,
-  },
-}));
-
-vi.mock('../hooks/useAuroraStatus.js', () => ({
-  useAuroraStatus: () => ({ status: auroraStatusRef.current }),
-}));
-
-vi.mock('../hooks/useAuroraViewline.js', () => ({
-  useAuroraViewline: () => ({ viewline: stableViewline }),
-}));
-
-const { availableDatesRef } = vi.hoisted(() => ({ availableDatesRef: { current: [] } }));
-
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn(() => Promise.resolve(availableDatesRef.current)),
-}));
-
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-
-vi.mock('../api/settingsApi.js', () => ({}));
-
-vi.mock('../components/BottomSheet.jsx', () => ({
-  default: ({ children }) => <div>{children}</div>,
-}));
-vi.mock('../components/InfoTip.jsx', () => ({
-  default: ({ text }) => <span data-testid="infotip-text">{text}</span>,
-}));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({
-  default: ({ viewline }) => (viewline ? <div data-testid="aurora-viewline-overlay" /> : null),
-}));
-
-import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { resolveMapDate, ukDateStrOffset } from '../utils/mapDates.js';
 
@@ -127,27 +68,10 @@ function makeLocations(dates = [THE_NIGHT, THE_CALENDAR_DAY]) {
   ];
 }
 
-/**
- * Renders `MapView` and returns a `rerender`-with-the-same-base-props helper alongside it, since
- * `enterAuroraMode` below needs to reapply every prop the test already set, not merely the one it
- * changes — `rerender` replaces the whole element rather than merging into it.
- */
-async function renderMap(overrides = {}) {
-  const props = {
-    locations: makeLocations(),
-    date: THE_CALENDAR_DAY,
-    autoEventType: null,
-    ...overrides,
-  };
-  let result;
-  await act(async () => { result = render(<MapView {...props} />); });
-  const withProps = async (nextOverrides) => {
-    await act(async () => {
-      result.rerender(<MapView {...props} {...nextOverrides} />);
-    });
-  };
-  return { ...result, props, withProps };
-}
+/** Renders `MapView` on the calendar day; see `renderMapView` for `withProps`. */
+const renderMap = (overrides = {}) => renderMapView({
+  locations: makeLocations(), date: THE_CALENDAR_DAY, autoEventType: null, ...overrides,
+});
 
 /**
  * "Entering aurora mode" — a pure kind switch, exactly what the removed mocked selector's AURORA
@@ -159,21 +83,32 @@ const enterAuroraMode = async (rendered) => {
   await rendered.withProps({ autoEventType: 'AURORA' });
 };
 
+/** An admin, an active aurora over the night in progress, and the clock frozen in its small hours. */
+function arrangeSmallHours() {
+  localStorage.clear();
+  mockUseAuth.mockReturnValue({ role: 'ADMIN' });
+  aurora.status = ACTIVE_STATUS;
+  aurora.availableDates = [THE_NIGHT];
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(SMALL_HOURS));
+}
+
+function restoreClock() {
+  vi.useRealTimers();
+  localStorage.clear();
+}
+
+/** Opens the window list and returns the row with this event id (undefined when the list has none). */
+async function openedWindowRow(evId) {
+  await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
+  return screen.getAllByTestId('wf-win-row').find((r) => r.getAttribute('data-ev-id') === evId);
+}
+
 // ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('MapView aurora viewline night gating', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    mockUseAuth.mockReturnValue({ role: 'ADMIN' });
-    auroraStatusRef.current = ACTIVE_STATUS;
-    availableDatesRef.current = [THE_NIGHT];
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(SMALL_HOURS));
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    localStorage.clear();
-  });
+  beforeEach(arrangeSmallHours);
+  afterEach(restoreClock);
 
   it('renders the viewline on the night in progress, which is yesterday’s date', async () => {
     // The regression: this date is not "today", so the old `date === today` gate hid the viewline
@@ -196,8 +131,8 @@ describe('MapView aurora viewline night gating', () => {
   it('falls back to the local date when the backend sends no night', async () => {
     // A backend older than the field, or a browser on a cached bundle. The fallback is the old
     // behaviour exactly: the viewline shows on the calendar date and nowhere else.
-    auroraStatusRef.current = STATUS_WITHOUT_NIGHT;
-    availableDatesRef.current = [THE_CALENDAR_DAY];
+    aurora.status = STATUS_WITHOUT_NIGHT;
+    aurora.availableDates = [THE_CALENDAR_DAY];
     const rendered = await renderMap({ date: THE_CALENDAR_DAY });
     await enterAuroraMode(rendered);
 
@@ -212,18 +147,8 @@ describe('MapView aurora viewline night gating', () => {
 });
 
 describe('MapView aurora night date selection', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    mockUseAuth.mockReturnValue({ role: 'ADMIN' });
-    auroraStatusRef.current = ACTIVE_STATUS;
-    availableDatesRef.current = [THE_NIGHT];
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(SMALL_HOURS));
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    localStorage.clear();
-  });
+  beforeEach(arrangeSmallHours);
+  afterEach(restoreClock);
 
   it('asks for the night in progress, AS A NIGHT, when the selected date has no aurora results', async () => {
     // The headline defect: a forecast run at 02:00 stores under the 13th, the map opens on the
@@ -245,7 +170,7 @@ describe('MapView aurora night date selection', () => {
     // Someone who arrived on a scored night is looking at what they came for. Moving them would be
     // the component overriding a choice already made.
     const onSelectDate = vi.fn();
-    availableDatesRef.current = [THE_NIGHT, THE_CALENDAR_DAY];
+    aurora.availableDates = [THE_NIGHT, THE_CALENDAR_DAY];
     const rendered = await renderMap({ date: THE_CALENDAR_DAY, onSelectDate });
     await enterAuroraMode(rendered);
 
@@ -255,7 +180,7 @@ describe('MapView aurora night date selection', () => {
   it('leaves the date alone when the night in progress has no results either', async () => {
     // Nothing was run for this night, so jumping would swap one empty day for another.
     const onSelectDate = vi.fn();
-    availableDatesRef.current = ['2026-08-01'];
+    aurora.availableDates = ['2026-08-01'];
     const rendered = await renderMap({ date: THE_CALENDAR_DAY, onSelectDate });
     await enterAuroraMode(rendered);
 
@@ -327,14 +252,14 @@ describe('MapView aurora night date selection', () => {
 
   it('leaves for the window the map would open on when the alert ends, taking the parent’s date with it', async () => {
     const onSelectDate = vi.fn();
-    availableDatesRef.current = ['2026-08-01'];
+    aurora.availableDates = ['2026-08-01'];
     const rendered = await renderMap({
       date: THE_NIGHT, onSelectDate, forecastDates: [THE_NIGHT, THE_CALENDAR_DAY],
     });
     await enterAuroraMode(rendered);
     expect(onSelectDate).not.toHaveBeenCalled();
 
-    auroraStatusRef.current = { ...ACTIVE_STATUS, level: 'QUIET', active: false };
+    aurora.status = { ...ACTIVE_STATUS, level: 'QUIET', active: false };
     // The stub status is no context, so a changed prop is what gets the memoised map to read it.
     await rendered.withProps({ autoEventType: 'AURORA', resizeNonce: 1 });
 
@@ -387,7 +312,7 @@ describe('MapView aurora night — bounding the multi-date preview fetch (PR #73
   beforeEach(() => {
     localStorage.clear();
     mockUseAuth.mockReturnValue({ role: 'ADMIN' });
-    auroraStatusRef.current = { level: 'MODERATE', kpIndex: 5.0, currentNightDate: HORIZON_DAY };
+    aurora.status = { level: 'MODERATE', kpIndex: 5.0, currentNightDate: HORIZON_DAY };
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(`${HORIZON_DAY}T12:00:00Z`));
   });
@@ -400,7 +325,7 @@ describe('MapView aurora night — bounding the multi-date preview fetch (PR #73
     const historical = Array.from({ length: 200 }, (_, i) => (
       ukDateStrOffset(-(i + 10), new Date(`${HORIZON_DAY}T12:00:00Z`))
     ));
-    availableDatesRef.current = [...historical, HORIZON_DAY, HORIZON_TOMORROW];
+    aurora.availableDates = [...historical, HORIZON_DAY, HORIZON_TOMORROW];
     getAuroraForecastResults.mockClear();
 
     await renderMap({
@@ -425,8 +350,8 @@ describe('MapView aurora night — bounding the multi-date preview fetch (PR #73
  * clicks an actual dropdown row, which — unlike a handoff — is a combined kind+date choice.
  *
  * <p>The auto-jump latch is kept genuinely inert throughout (not merely coincidentally quiet):
- * `auroraStatusRef.current = null` makes `resolveAuroraNight` fall back to the UK calendar date at
- * the frozen clock (`2026-08-14`), which is never a member of `availableDatesRef.current` here —
+ * `aurora.status = null` makes `resolveAuroraNight` fall back to the UK calendar date at
+ * the frozen clock (`2026-08-14`), which is never a member of `aurora.availableDates` here —
  * so the latch's own `!auroraAvailableDates.includes(auroraNight)` guard returns early on every
  * render, regardless of which row this test clicks. Without that, the latch's independent
  * "jump to the night in progress" behaviour (already pinned above) would confound this test's own
@@ -447,8 +372,8 @@ describe('MapView aurora night — the KEPT-LOCAL branch via the real window con
   beforeEach(() => {
     localStorage.clear();
     mockUseAuth.mockReturnValue({ role: 'ADMIN' });
-    auroraStatusRef.current = null;
-    availableDatesRef.current = [KEPT_LOCAL_NIGHT];
+    aurora.status = null;
+    aurora.availableDates = [KEPT_LOCAL_NIGHT];
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(SMALL_HOURS));
   });
@@ -466,9 +391,7 @@ describe('MapView aurora night — the KEPT-LOCAL branch via the real window con
       onSelectDate,
     });
 
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
-    const row = screen.getAllByTestId('wf-win-row')
-      .find((r) => r.getAttribute('data-ev-id') === `aur:${KEPT_LOCAL_NIGHT}:AURORA`);
+    const row = await openedWindowRow(`aur:${KEPT_LOCAL_NIGHT}:AURORA`);
     expect(row).toBeTruthy();
     await act(async () => { fireEvent.click(row); });
 
@@ -498,9 +421,7 @@ describe('MapView aurora night — the KEPT-LOCAL branch via the real window con
     const rendered = await renderMap({
       date: START_DATE, forecastDates: [START_DATE], onSelectDate: vi.fn(), dateChoice: 1,
     });
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
-    const row = screen.getAllByTestId('wf-win-row')
-      .find((r) => r.getAttribute('data-ev-id') === `aur:${KEPT_LOCAL_NIGHT}:AURORA`);
+    const row = await openedWindowRow(`aur:${KEPT_LOCAL_NIGHT}:AURORA`);
     await act(async () => { fireEvent.click(row); });
 
     await rendered.withProps({ date: '2026-08-15', dateChoice: 1 });
@@ -519,19 +440,17 @@ describe('MapView aurora night — the KEPT-LOCAL branch via the real window con
     // backend's `currentNightDate` also decides which past night the list may still offer, so a
     // value it could never send would make this fixture describe a list production cannot produce.
     const AUTOJUMP_NIGHT = THE_NIGHT;
-    auroraStatusRef.current = { level: 'MODERATE', kpIndex: 5.0, currentNightDate: AUTOJUMP_NIGHT };
+    aurora.status = { level: 'MODERATE', kpIndex: 5.0, currentNightDate: AUTOJUMP_NIGHT };
     // Both nights have results: AUTOJUMP_NIGHT so the latch's "nothing to land on yet" guard does
     // NOT block it (the whole point is proving suppression happens for a DIFFERENT reason), and
     // KEPT_LOCAL_NIGHT so there is a real dropdown row to click.
-    availableDatesRef.current = [KEPT_LOCAL_NIGHT, AUTOJUMP_NIGHT];
+    aurora.availableDates = [KEPT_LOCAL_NIGHT, AUTOJUMP_NIGHT];
     const onSelectDate = vi.fn();
     getAuroraForecastResults.mockClear();
 
     await renderMap({ date: START_DATE, forecastDates: [START_DATE], onSelectDate });
 
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
-    const row = screen.getAllByTestId('wf-win-row')
-      .find((r) => r.getAttribute('data-ev-id') === `aur:${KEPT_LOCAL_NIGHT}:AURORA`);
+    const row = await openedWindowRow(`aur:${KEPT_LOCAL_NIGHT}:AURORA`);
     expect(row).toBeTruthy();
     await act(async () => { fireEvent.click(row); });
 
@@ -579,8 +498,8 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
     mockUseAuth.mockReturnValue({ role: 'ADMIN' });
     // The latch stays inert: `resolveAuroraNight` falls back to the UK calendar date, which is not
     // in `availableDatesRef`, so the auto-jump returns early on every render.
-    auroraStatusRef.current = null;
-    availableDatesRef.current = [PAST_NIGHT];
+    aurora.status = null;
+    aurora.availableDates = [PAST_NIGHT];
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(`${TODAY_DATE}T12:00:00Z`));
   });
@@ -593,7 +512,7 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
     // 02:00 UK on TODAY_DATE, and the backend names PAST_NIGHT as the night in progress: the only
     // state in which D-14 lets a past-dated night be offered for its own sake. ACTIVE_STATUS's own
     // `currentNightDate` is THE_NIGHT, which is PAST_NIGHT.
-    auroraStatusRef.current = ACTIVE_STATUS;
+    aurora.status = ACTIVE_STATUS;
     vi.setSystemTime(new Date(SMALL_HOURS));
     const onSelectDate = vi.fn();
     const forecastDates = [PAST_NIGHT, TODAY_DATE];
@@ -606,9 +525,7 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
       onSelectDate,
     });
 
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
-    const row = screen.getAllByTestId('wf-win-row')
-      .find((r) => r.getAttribute('data-ev-id') === `aur:${PAST_NIGHT}:AURORA`);
+    const row = await openedWindowRow(`aur:${PAST_NIGHT}:AURORA`);
     // The row is offered — the night in progress is not over, even though its date is.
     expect(row?.getAttribute('data-ev-id')).toBe(`aur:${PAST_NIGHT}:AURORA`);
     await act(async () => { fireEvent.click(row); });
@@ -629,9 +546,9 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
     // The night the parent holds (after a forward, or the aurora banner's route) is PAST_NIGHT, and
     // then dawn passes before the parent re-clamps. D-14 keeps that ended night's row, because the
     // map is still painting it — and a row App would refuse is exactly what #803 stranded.
-    auroraStatusRef.current = ACTIVE_STATUS;
+    aurora.status = ACTIVE_STATUS;
     vi.setSystemTime(new Date(SMALL_HOURS));
-    availableDatesRef.current = [PAST_NIGHT, TODAY_DATE];
+    aurora.availableDates = [PAST_NIGHT, TODAY_DATE];
     const onSelectDate = vi.fn();
     const forecastDates = [PAST_NIGHT, TODAY_DATE];
     const rendered = await renderMap({
@@ -639,13 +556,11 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
     });
     await enterAuroraMode(rendered);
 
-    auroraStatusRef.current = { ...ACTIVE_STATUS, currentNightDate: TODAY_DATE };
+    aurora.status = { ...ACTIVE_STATUS, currentNightDate: TODAY_DATE };
     vi.setSystemTime(new Date(`${TODAY_DATE}T06:00:00Z`)); // 07:00 BST — past dawn
     await rendered.withProps({ autoEventType: 'AURORA', resizeNonce: 1 });
 
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
-    const row = screen.getAllByTestId('wf-win-row')
-      .find((r) => r.getAttribute('data-ev-id') === `aur:${PAST_NIGHT}:AURORA`);
+    const row = await openedWindowRow(`aur:${PAST_NIGHT}:AURORA`);
     expect(row?.getAttribute('data-ev-id')).toBe(`aur:${PAST_NIGHT}:AURORA`);
     await act(async () => { fireEvent.click(row); });
 
@@ -666,7 +581,7 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
     // selection named a night — so at UK midnight `resolveMapDate` saw an unflagged, now-past date
     // and advanced the map to tomorrow, while the night runs on until dawn.
     const TONIGHT = TODAY_DATE;
-    availableDatesRef.current = [TONIGHT];
+    aurora.availableDates = [TONIGHT];
     const onSelectDate = vi.fn();
     await renderMap({
       date: TONIGHT, // already the row's own date — nothing for the forward to change
@@ -675,9 +590,7 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
       onSelectDate,
     });
 
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
-    const row = screen.getAllByTestId('wf-win-row')
-      .find((r) => r.getAttribute('data-ev-id') === `aur:${TONIGHT}:AURORA`);
+    const row = await openedWindowRow(`aur:${TONIGHT}:AURORA`);
     expect(row?.getAttribute('data-ev-id')).toBe(`aur:${TONIGHT}:AURORA`);
     await act(async () => { fireEvent.click(row); });
 
@@ -688,7 +601,7 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
     // The other direction: picking a solar row for a date a night row already occupied must clear
     // the flag rather than leave the night's licence attached to a calendar day.
     const TONIGHT = TODAY_DATE;
-    availableDatesRef.current = [TONIGHT];
+    aurora.availableDates = [TONIGHT];
     const onSelectDate = vi.fn();
     await renderMap({
       date: TONIGHT,
@@ -697,9 +610,7 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
       onSelectDate,
     });
 
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
-    const solar = screen.getAllByTestId('wf-win-row')
-      .find((r) => r.getAttribute('data-ev-id') === `solar:${TONIGHT}:SUNSET`);
+    const solar = await openedWindowRow(`solar:${TONIGHT}:SUNSET`);
     expect(solar?.getAttribute('data-ev-id')).toBe(`solar:${TONIGHT}:SUNSET`);
     await act(async () => { fireEvent.click(solar); });
 
@@ -709,7 +620,7 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
   it('still forwards a night row that is in the domain AND today-forward', async () => {
     // The control: the clause added for the case above must not swallow the ordinary forward.
     const FUTURE_NIGHT = '2026-08-16';
-    availableDatesRef.current = [FUTURE_NIGHT];
+    aurora.availableDates = [FUTURE_NIGHT];
     const onSelectDate = vi.fn();
     await renderMap({
       date: TODAY_DATE,
@@ -718,9 +629,7 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
       onSelectDate,
     });
 
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
-    const row = screen.getAllByTestId('wf-win-row')
-      .find((r) => r.getAttribute('data-ev-id') === `aur:${FUTURE_NIGHT}:AURORA`);
+    const row = await openedWindowRow(`aur:${FUTURE_NIGHT}:AURORA`);
     expect(row?.getAttribute('data-ev-id')).toBe(`aur:${FUTURE_NIGHT}:AURORA`);
     await act(async () => { fireEvent.click(row); });
 
@@ -750,8 +659,8 @@ describe('MapView aurora night — a night row must not blank the solar windows\
   beforeEach(() => {
     localStorage.clear();
     mockUseAuth.mockReturnValue({ role: 'ADMIN' });
-    auroraStatusRef.current = null;
-    availableDatesRef.current = [NIGHT];
+    aurora.status = null;
+    aurora.availableDates = [NIGHT];
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(SMALL_HOURS));
   });
@@ -801,9 +710,7 @@ describe('MapView aurora night — a night row must not blank the solar windows\
       regionVerdictIndex: buildRegionVerdictIndex(days),
     });
 
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
-    const auroraRow = screen.getAllByTestId('wf-win-row')
-      .find((r) => r.getAttribute('data-ev-id') === `aur:${NIGHT}:AURORA`);
+    const auroraRow = await openedWindowRow(`aur:${NIGHT}:AURORA`);
     expect(auroraRow?.getAttribute('data-ev-id')).toBe(`aur:${NIGHT}:AURORA`);
     await act(async () => { fireEvent.click(auroraRow); });
 
@@ -829,7 +736,7 @@ describe('MapView aurora auto-jump — the list of stored nights answering late'
   beforeEach(() => {
     localStorage.clear();
     mockUseAuth.mockReturnValue({ role: 'ADMIN' });
-    auroraStatusRef.current = { ...ACTIVE_STATUS, active: true };
+    aurora.status = { ...ACTIVE_STATUS, active: true };
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(SMALL_HOURS));
   });
@@ -867,8 +774,8 @@ describe('the count of date choices, from App’s date domain through the map pa
   beforeEach(() => {
     localStorage.clear();
     mockUseAuth.mockReturnValue({ role: 'ADMIN' });
-    auroraStatusRef.current = null;
-    availableDatesRef.current = [FAR];
+    aurora.status = null;
+    aurora.availableDates = [FAR];
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(`${day(0)}T12:00:00Z`));
   });

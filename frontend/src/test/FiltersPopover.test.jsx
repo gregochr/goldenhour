@@ -165,31 +165,34 @@ describe('FiltersPopover — the chip', () => {
   });
 });
 
+/** Renders the popover open or closed and returns its `onOpenChange` spy. */
+function renderPopover(open) {
+  const onOpenChange = vi.fn();
+  render(<FiltersPopover {...baseProps({ open, onOpenChange })} />);
+  return onOpenChange;
+}
+
 describe('FiltersPopover — close semantics', () => {
   it('calls onOpenChange(false) on an outside click', () => {
-    const onOpenChange = vi.fn();
-    render(<FiltersPopover {...baseProps({ open: true, onOpenChange })} />);
+    const onOpenChange = renderPopover(true);
     fireEvent.mouseDown(document.body);
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it('does not close on a click inside the panel itself', () => {
-    const onOpenChange = vi.fn();
-    render(<FiltersPopover {...baseProps({ open: true, onOpenChange })} />);
+    const onOpenChange = renderPopover(true);
     fireEvent.mouseDown(screen.getByTestId('wf-filters-panel'));
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it('calls onOpenChange(false) on Escape while open', () => {
-    const onOpenChange = vi.fn();
-    render(<FiltersPopover {...baseProps({ open: true, onOpenChange })} />);
+    const onOpenChange = renderPopover(true);
     fireEvent.keyDown(screen.getByTestId('wf-filters-panel'), { key: 'Escape' });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it('Escape does nothing when the panel is closed (nothing to close, nothing to call)', () => {
-    const onOpenChange = vi.fn();
-    render(<FiltersPopover {...baseProps({ open: false, onOpenChange })} />);
+    const onOpenChange = renderPopover(false);
     fireEvent.keyDown(screen.getByTestId('wf-filters'), { key: 'Escape' });
     expect(onOpenChange).not.toHaveBeenCalled();
   });
@@ -341,15 +344,13 @@ describe('FiltersPopover — phone: the same rows in a BottomSheet (map-tab-v2-p
   });
 
   it('dismisses via the sheet\'s own backdrop, calling onOpenChange(false)', () => {
-    const onOpenChange = vi.fn();
-    render(<FiltersPopover {...baseProps({ open: true, onOpenChange })} />);
+    const onOpenChange = renderPopover(true);
     fireEvent.click(screen.getByTestId('bottom-sheet-overlay'));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it('does NOT attach the desktop outside-click listener — a tap inside the sheet must not close it', () => {
-    const onOpenChange = vi.fn();
-    render(<FiltersPopover {...baseProps({ open: true, onOpenChange })} />);
+    const onOpenChange = renderPopover(true);
     // A `mousedown` anywhere inside the sheet's own content is what the desktop listener would
     // treat as "outside" (the sheet is portalled OUTSIDE `wf-filters`'s DOM subtree) — this is
     // exactly the tap-to-close-on-first-touch bug the mobile guard exists to prevent.
@@ -358,8 +359,7 @@ describe('FiltersPopover — phone: the same rows in a BottomSheet (map-tab-v2-p
   });
 
   it('Escape still closes the sheet — the desktop `onKeyDown` handler reaches it through the React tree, not the DOM one', () => {
-    const onOpenChange = vi.fn();
-    render(<FiltersPopover {...baseProps({ open: true, onOpenChange })} />);
+    const onOpenChange = renderPopover(true);
     // `createPortal` moves the sheet's DOM location to `document.body`, but a `keyDown` fired
     // inside it still bubbles through the REACT component tree to `wf-filters`'s own `onKeyDown` —
     // the same reasoning the outside-click guard above relies on in reverse (portals bubble
@@ -610,8 +610,7 @@ describe('FiltersPopover — guide doors (G3)', () => {
   beforeEach(() => mockOpenGuide.mockClear());
 
   it('ends the footer with a ? that opens map#filters, and a press on it leaves the popover open', () => {
-    const onOpenChange = vi.fn();
-    render(<FiltersPopover {...baseProps({ open: true, onOpenChange })} />);
+    const onOpenChange = renderPopover(true);
     const foot = document.querySelector('.wf-filters-foot');
     const link = foot.querySelector('[data-testid="guide-link"]');
     expect(link).toHaveAccessibleName('How the map filters work');

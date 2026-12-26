@@ -132,6 +132,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Appends a modal to `parent` (the body unless given) and returns it; the test removes it. */
+function plantModal(parent = document.body) {
+  const modal = document.createElement('div');
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  parent.appendChild(modal);
+  return modal;
+}
+
 describe('MapView — a forecast of wildlife hides alone (no map event at all)', () => {
   // `heat.windows` empty and no forecast dates: `buildMapEvents` draws nothing, there is no
   // `activeMapEvent`, and until this the only selection surface (the callout) was mounted behind it —
@@ -404,10 +413,7 @@ describe('MapView — Esc closes menus, THEN the callout', () => {
     fireEvent.click(screen.getByTestId('wf-win-pill'));
     expect(screen.getByTestId('wf-win-menu')).toBeInTheDocument();
 
-    const foreign = document.createElement('div');
-    foreign.setAttribute('role', 'dialog');
-    foreign.setAttribute('aria-modal', 'true');
-    document.body.appendChild(foreign);
+    const foreign = plantModal();
     // ⚠️ The key goes to the map frame, NOT the pill: the pill is inside `WindowControl`'s own
     // root, so its subtree handler would close the menu on its own and the pane-level branch this
     // test is about would never be the thing under observation. Pressing on the frame is also the
@@ -433,10 +439,7 @@ describe('MapView — Esc closes menus, THEN the callout', () => {
     // `document.body`.
     await renderMap();
     await selectTheSpot();
-    const foreign = document.createElement('div');
-    foreign.setAttribute('role', 'dialog');
-    foreign.setAttribute('aria-modal', 'true');
-    document.body.appendChild(foreign);
+    const foreign = plantModal();
     try {
       fireEvent.keyDown(screen.getByTestId('wf-win-pill'), { key: 'Escape' });
       expect(screen.getByTestId('probe-callout')).toBeInTheDocument();
@@ -455,10 +458,7 @@ describe('MapView — Esc closes menus, THEN the callout', () => {
     await renderMap();
     await selectTheSpot();
     const pill = screen.getByTestId('wf-win-pill');
-    const inPane = document.createElement('div');
-    inPane.setAttribute('role', 'dialog');
-    inPane.setAttribute('aria-modal', 'true');
-    pill.closest('.wf-map-tab').appendChild(inPane);
+    const inPane = plantModal(pill.closest('.wf-map-tab'));
     try {
       fireEvent.keyDown(pill, { key: 'Escape' });
       expect(screen.queryByTestId('probe-callout')).toBeNull();

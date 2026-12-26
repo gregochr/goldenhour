@@ -17,6 +17,7 @@ import {
   render, screen, fireEvent, within,
 } from '@testing-library/react';
 import MapPeekTideSection from '../components/map/MapPeekTideSection.jsx';
+import { baseModel, activeRow } from './tideStripFixtures.js';
 
 function tideFixture(overrides = {}) {
   return {
@@ -38,22 +39,6 @@ function tideFixture(overrides = {}) {
     ...overrides,
   };
 }
-
-function baseModel(overrides = {}) {
-  return {
-    visible: true,
-    representative: 'Bamburgh Castle',
-    namedCoastal: new Array(16).fill(0).map((_, i) => ({ name: `Spot${i}` })),
-    dimmed: [],
-    matched: [],
-    dominantWant: null,
-    dominantWantCount: 0,
-    nextFitRow: -1,
-    ...overrides,
-  };
-}
-
-const activeRow = { date: '2026-09-20', eventType: 'SUNRISE', time: '05:44', dayLabel: 'Today' };
 
 describe('MapPeekTideSection — every line from one fixture', () => {
   it('renders null when there is no served tide at all', () => {

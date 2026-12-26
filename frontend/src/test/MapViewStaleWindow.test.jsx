@@ -36,19 +36,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'ADMIN' }) }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-// `MapLabels` needs a real Leaflet pane and measured DOM boxes to place a chip, which is
-// `MapLabels.test.jsx`'s harness and its job. What THIS file needs is the other end of the wire:
-// the `spots` array `MapView` builds and hands over, whose `rating` becomes the chip's `N★` and
-// its "<name>, N star" accessible name, and whose `onTheLight` becomes the tide glyph, the
-// tooltip's third line and ", tide on the light" in that same name.
-const labelSpotsSeen = { last: null };
-vi.mock('../components/map/MapLabels.jsx', () => ({
-  default: ({ spots }) => {
-    labelSpotsSeen.last = spots;
-    return <div data-testid="map-labels-stub" />;
-  },
-}));
 
+import { labelSpotsSeen } from './labelSpotsMocks.jsx';
 import MapView from '../components/MapView.jsx';
 
 /** The last run that produced ratings scored YESTERDAY; nothing has been generated since. */

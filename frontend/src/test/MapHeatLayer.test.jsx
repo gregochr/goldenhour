@@ -134,6 +134,13 @@ async function mount(props = {}) {
   return result;
 }
 
+/** Mounts over a map with marker panes and forgets the mount's own paint. */
+async function mountSettled() {
+  currentMap = makeMap({ panes: markerPanes() });
+  await mount();
+  drawTiles.mockClear();
+}
+
 describe('MapHeatLayer — the pane', () => {
   it('paints into a pane stacked between the tiles and the markers, and never over a click', async () => {
     // 350 is the whole reason for a custom pane: above the tile pane (200) so the field is on the
@@ -414,9 +421,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
   // is pinned on the events that still use it: `viewreset` and `resize`, and `move` before a first
   // paint exists.
   it('coalesces a burst of viewreset and resize events into ONE paint, on the next frame', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
 
     await act(async () => {
       currentMap.fire('viewreset');
@@ -438,9 +443,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
     //
     // It matters because a debounce pushes the frame back on every event of a drag, and a drag that
     // never stops then paints nothing at all — the stale-overlay bug `map-tab.js:96-100` records.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     frames = [];
 
     await act(async () => {
@@ -460,9 +463,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
     // The settle has to be un-throttled or the field lags a frame behind the tiles at the exact
     // moment the reader stops to look. Cancelling the owed frame is what stops the same picture
     // being painted twice at the end of every gesture.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
 
     await act(async () => {
       currentMap.fire('viewreset');
@@ -500,9 +501,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
     // both — so without the same-tick latch the end of every zoom gesture paints the same picture
     // twice, which is exactly what the cancelled frame inside `repaintNow` exists to prevent one
     // frame later.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     currentMap.zoom = 10;
     await act(async () => {
       currentMap.fire('zoomend');
@@ -515,9 +514,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
     // ⚠️ The other half, and the reason the dedupe keys on the view rather than on the tick. A
     // same-tick latch was tried and measured in a browser: a map driven through several zooms
     // inside one task kept the marker fade it computed for the first of them.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     await act(async () => {
       currentMap.zoom = 11;
       currentMap.fire('zoomend');
@@ -558,9 +555,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
 
 describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decision D7)', () => {
   it('does not paint or book a frame on a move at the zoom already drawn', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     frames = [];
 
     await act(async () => {
@@ -573,9 +568,7 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   });
 
   it('paints once on moveend after a pan', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
 
     await act(async () => {
       currentMap.fire('move');
@@ -588,9 +581,7 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   });
 
   it('transforms the drawn bitmap, and does not draw, on a zoom at another zoom', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     frames = [];
 
     currentMap.zoom = 10;
@@ -638,9 +629,7 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   });
 
   it('does nothing at scale 1 with an unmoved origin, whatever the event', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     await act(async () => {
       currentMap.panePos = { x: 90, y: 60 }; // a drag moves the pane, not the corner's layer point
       currentMap.fire('move');
@@ -653,9 +642,7 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   it('re-registers the bitmap on a pinch frame at exactly the drawn zoom (the origin moved)', async () => {
     // M1: a pinch frame moves Leaflet's pixel origin, not the pane, and can land on the drawn zoom
     // with scale 1 — a zoom-only guard would leave the bitmap where the previous frame put it.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     const canvas = currentMap.panes['wf-heat'].querySelector('canvas');
     await act(async () => {
       currentMap.origin = { x: 30, y: 10 };
@@ -690,9 +677,7 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   });
 
   it('settles at the drawn view when a gesture transform is outstanding', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     await act(async () => {
       currentMap.origin = { x: 30, y: 10 };
       currentMap.fire('zoom');
