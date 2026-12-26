@@ -13,7 +13,9 @@ import React from 'react';
 import {
   describe, it, expect, vi, beforeEach,
 } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act, fireEvent, render, screen, waitFor,
+} from '@testing-library/react';
 
 let mockAsk;
 vi.mock('../context/AskContext.jsx', () => ({ useAsk: () => mockAsk }));
@@ -859,5 +861,28 @@ describe('the Layers door — a SIBLING of the line, never inside it', () => {
 
       expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-ask'));
     });
+  });
+});
+
+describe('MapPeekAsk — the reader\'s role changes while the open section holds focus', () => {
+  it('a field that becomes the upsell hands focus to the Ask button', async () => {
+    mount('expanded');
+    screen.getByRole('textbox').focus();
+
+    mockAsk = ask({ availability: 'locked', typedDisabled: true });
+    await act(async () => { setMode('expanded'); });
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-btn-ask')));
+  });
+
+  it('an upsell that becomes the field hands focus to the Ask button, not to the field', async () => {
+    mockAsk = ask({ availability: 'locked', typedDisabled: true });
+    mount('expanded');
+    screen.getByTestId('wf-map-peek-ask-upsell-dismiss').focus();
+
+    mockAsk = ask();
+    await act(async () => { setMode('expanded'); });
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-btn-ask')));
   });
 });

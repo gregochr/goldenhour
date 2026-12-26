@@ -166,7 +166,9 @@ export default function MapPeekSheet(props) {
           <PeekLayersButton buttonRef={layersButtonRef} section={section} onPress={onPressLayers} />
         </PeekButtonRow>
       )}
-      {askShown(askMode) && ask}
+      {askShown(askMode) && (
+        <PeekAskSlot onUnmountWithFocus={() => { focusLostRef.current = true; }}>{ask}</PeekAskSlot>
+      )}
       {/* Rendered only when open — the design's own rule ("Body (visible only when open)"), and
           what makes a section swap tear the PREVIOUS section's content down rather than leaving two
           panes stacked in the DOM. */}
@@ -202,6 +204,24 @@ function PeekButtonRow({ onUnmountWithFocus, children }) {
   }, []);
   return <div className="wf-map-peek-row">{children}</div>;
 }
+
+/**
+ * The Ask part and the Ask button, which go together when Ask is switched off (the flag or the reader's role) with
+ * focus in either. Reported like {@link PeekButtonRow}: React runs this cleanup before it removes the row's button.
+ */
+function PeekAskSlot({ onUnmountWithFocus, children }) {
+  const report = useRef(onUnmountWithFocus);
+  useEffect(() => { report.current = onUnmountWithFocus; });
+  useLayoutEffect(() => () => {
+    if (document.activeElement?.closest?.('.wf-map-peek-ask, .wf-map-peek-btn-ask')) report.current?.();
+  }, []);
+  return children;
+}
+
+PeekAskSlot.propTypes = {
+  onUnmountWithFocus: PropTypes.func.isRequired,
+  children: PropTypes.node,
+};
 
 /**
  * The open section's body, which is UNMOUNTED whenever the section closes (Escape, a map touch, the
