@@ -121,19 +121,6 @@ final class CycleBatchWaiter {
     }
 
     /**
-     * Computes the current "is the cycle's batch set complete?" state from the DB.
-     * Zero-batch case (no batches were submitted — e.g. empty briefing, fully
-     * cached) counts as terminal so the orchestrator advances straight to
-     * briefing rather than waiting forever for a set that doesn't exist.
-     *
-     * @param runId pipeline run id
-     * @return the state of the run's batches
-     */
-    PipelineOrchestrator.BatchCompletionResult currentCompletionState(Long runId) {
-        return completionStateOf(forecastBatchRepository.findByPipelineRunId(runId));
-    }
-
-    /**
      * The cycle's single deadline: its earliest batch submission plus the safety timeout.
      *
      * @param batches the run's batches

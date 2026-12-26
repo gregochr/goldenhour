@@ -21,22 +21,21 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.EnumMap;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /**
  * Lets a timetabled forecast cycle that finds the submission guard held wait for it, on behalf of
  * {@link CycleRetry}. The cycle is re-fired by one-shot every {@link #TRY_EVERY}, at most {@link #TRIES} times:
- * no thread is held and no pipeline run exists until it goes ahead. A press of "Run now" and a cool-off retry
- * never wait. The wait is only for a different holder: a run of the same cycle is never paid for twice. If one is
- * unfinished when the guard is found held, this fire is dropped at once; before each try the wait also stops if
- * one is unfinished or has submitted since this fire, if the job is paused or switched off, if a newer wait for
- * the cycle has begun, or (evening) if the UK day has ended. Pausing also drops the queued try itself, as it
- * drops any queued retry. The wait is in memory: a restart loses it, and the watchdog then reports the cycle as
- * not started. Log lines go to the orchestrator's logger.
+ * no thread is held and no pipeline run exists until it goes ahead or is dropped. A press of "Run now" and a
+ * cool-off retry never wait.
+ *
+ * <p>The wait is only for a different holder: a run of the same cycle is never paid for twice. If one is
+ * unfinished when the guard is found held, this fire is dropped at once. Before each try the wait also stops if
+ * one is unfinished or has submitted since this fire, if the job is paused or switched off, or (evening) if the
+ * UK day has ended. A wait the guard outlasts is dropped and the admins are told. Pausing also drops the queued
+ * try itself, as it drops any queued retry. The wait is in memory: a restart loses it, and the watchdog then
+ * reports the cycle as not started. Log lines go to the orchestrator's logger.
  */
 final class CycleGuardWait {
 
@@ -46,15 +45,15 @@ final class CycleGuardWait {
     /** How long between tries. */
     static final Duration TRY_EVERY = Duration.ofMinutes(1);
 
-    /** The last try runs the cycle whether or not the guard is free. */
+    /** The most tries a wait makes before it gives up. */
     static final int TRIES = 10;
 
     private static final ZoneId UK_ZONE = ZoneId.of("Europe/London");
 
     private static final DateTimeFormatter UTC_HH_MM = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC);
 
-    /** Bound while a waiting cycle goes ahead; says whether it does so with the guard still held. */
-    private static final ScopedValue<ReFire> RE_FIRE = ScopedValue.newInstance();
+    /** Bound while a cycle that waited goes ahead. */
+    private static final ScopedValue<Boolean> RE_FIRE = ScopedValue.newInstance();
 
     private final PipelineRunService pipelineRunService;
     private final ForecastBatchRepository forecastBatchRepository;
@@ -64,15 +63,12 @@ final class CycleGuardWait {
     private final Clock clock;
     private final Consumer<CycleType> rerun;
 
-    /** Per cycle type, counts the waits begun: a newer one ends an older one. */
-    private final Map<CycleType, AtomicLong> waits = new EnumMap<>(CycleType.class);
-
     /**
      * @param pipelineRunService              finds the cycle's unfinished runs and records a dropped one
      * @param forecastBatchRepository         says what has been submitted since the fire
      * @param scheduledBatchEvaluationService owns the submission guard
      * @param dynamicSchedulerService         arms the tries; {@code null} waits for nothing
-     * @param adminAlertService               told when the tries run out; {@code null} tells nobody
+     * @param adminAlertService               told when a wait gives up; {@code null} tells nobody
      * @param clock                           the orchestrator's clock
      * @param rerun                           runs a cycle of a type on the orchestrator itself
      */
@@ -87,9 +83,6 @@ final class CycleGuardWait {
         this.adminAlertService = adminAlertService;
         this.clock = clock;
         this.rerun = rerun;
-        for (CycleType type : CycleType.values()) {
-            waits.put(type, new AtomicLong());
-        }
     }
 
     /**
@@ -109,12 +102,14 @@ final class CycleGuardWait {
         }
         Optional<Long> unfinished = unfinishedRun(cycleType);
         if (unfinished.isPresent()) {
-            dropFor(cycleType, unfinished.get());
+            drop(cycleType, doneBy(unfinished.get()));
             return true;
         }
-        Wait wait = new Wait(cycleType, jobKey, waits.get(cycleType).incrementAndGet(), clock.instant(),
-                ukToday());
-        return arm(wait, 1);
+        Wait wait = new Wait(cycleType, jobKey, clock.instant(), ukToday());
+        if (!arm(wait, 1)) {
+            giveUp(wait, 0);
+        }
+        return true;
     }
 
     /**
@@ -127,19 +122,9 @@ final class CycleGuardWait {
         return RE_FIRE.isBound();
     }
 
-    /**
-     * Asked when a cycle's submission was dropped: tells the admins when it was a wait that ran out.
-     *
-     * @param cycleType the dropped cycle
-     */
-    void alertIfGivenUp(CycleType cycleType) {
-        if (adminAlertService != null && RE_FIRE.isBound() && RE_FIRE.get().guardStillHeld()) {
-            String jobKey = ForecastCycleJobs.jobKeyOf(cycleType);
-            adminAlertService.sendCycleNotSubmittedAlert(jobKey, "The " + cycleType + " forecast cycle ("
-                    + jobKey + ") did not submit: another forecast submission was still running after "
-                    + TRIES + " tries, one every " + TRY_EVERY.toMinutes() + " minute. Its pipeline run is "
-                    + "FAILED and nothing else will try it again.");
-        }
+    private static boolean timetabled() {
+        SchedulerFireTrigger trigger = SchedulerFireOutcome.currentTrigger();
+        return trigger == SchedulerFireTrigger.SCHEDULED || trigger == SchedulerFireTrigger.CATCH_UP;
     }
 
     private Optional<Long> unfinishedRun(CycleType cycleType) {
@@ -160,22 +145,32 @@ final class CycleGuardWait {
                 .findFirst();
     }
 
+    private static String doneBy(Long runId) {
+        return "pipeline run " + runId + " of this cycle has done or is doing the work";
+    }
+
     /**
-     * Drops a fire whose cycle already has a run doing the work, without asking to submit, so that a guard freed
-     * meanwhile cannot make it pay again. The FAILED run records it, as for any dropped fire, and keeps the
-     * watchdog quiet.
+     * Records a fire that will not submit, without asking to, so that a guard freed meanwhile cannot make it pay.
+     * The FAILED run keeps the watchdog quiet, as for any dropped fire.
      */
-    private void dropFor(CycleType cycleType, Long workingRun) {
+    private void drop(CycleType cycleType, String reason) {
         PipelineRunEntity run = pipelineRunService.startRun(cycleType);
         SchedulerFireOutcome.linkPipelineRun(run.getId());
-        String reason = "pipeline run " + workingRun + " of this cycle is doing the work";
         pipelineRunService.failRun(run.getId(), "Forecast batch submission dropped — " + reason);
         SchedulerFireOutcome.report(SchedulerFireStatus.SKIPPED, "Dropped — " + reason);
     }
 
-    private static boolean timetabled() {
-        SchedulerFireTrigger trigger = SchedulerFireOutcome.currentTrigger();
-        return trigger == SchedulerFireTrigger.SCHEDULED || trigger == SchedulerFireTrigger.CATCH_UP;
+    /** Drops a wait that the guard outlasted, or that could not be carried on, and tells the admins. */
+    private void giveUp(Wait wait, int tries) {
+        String reason = "another forecast submission was still running after " + tries + " tries over "
+                + Duration.between(wait.since(), clock.instant()).toMinutes() + " minutes"
+                + (tries < TRIES ? ", and no further try could be scheduled" : "");
+        drop(wait.cycleType(), reason);
+        if (adminAlertService != null) {
+            adminAlertService.sendCycleNotSubmittedAlert(wait.jobKey(), "The " + wait.cycleType()
+                    + " forecast cycle (" + wait.jobKey() + ") did not submit: " + reason
+                    + ". Its pipeline run is FAILED and this fire will not be tried again.");
+        }
     }
 
     private boolean arm(Wait wait, int attempt) {
@@ -198,30 +193,24 @@ final class CycleGuardWait {
         if (stop != null) {
             LOG.info("{}: stopped waiting for the submission guard: {}", wait.cycleType(), stop);
             SchedulerFireOutcome.report(SchedulerFireStatus.SKIPPED, "Stopped waiting — " + stop);
-            return;
+        } else if (!scheduledBatchEvaluationService.isForecastSubmissionRunning()) {
+            // The guard can be taken before the cycle claims it: that is a dropped submission like any other.
+            ScopedValue.where(RE_FIRE, Boolean.TRUE).run(() -> rerun.accept(wait.cycleType()));
+        } else if (attempt >= TRIES || !arm(wait, attempt + 1)) {
+            giveUp(wait, attempt);
         }
-        boolean held = scheduledBatchEvaluationService.isForecastSubmissionRunning();
-        if (held && attempt < TRIES && arm(wait, attempt + 1)) {
-            return;
-        }
-        // The guard can be taken between this check and the cycle's own claim: the submission is then
-        // dropped, as any dropped submission is.
-        ScopedValue.where(RE_FIRE, new ReFire(held)).run(() -> rerun.accept(wait.cycleType()));
     }
 
     private String stopReason(Wait wait) {
         if (!dynamicSchedulerService.isJobActive(wait.jobKey())) {
             return "the job is paused or switched off";
         }
-        if (waits.get(wait.cycleType()).get() != wait.number()) {
-            return "a newer wait for this cycle has begun";
-        }
         if (wait.cycleType() == CycleType.EVENING && !ukToday().equals(wait.ukDay())) {
             return "it is past 23:59 UK time and the overnight cycle owns tomorrow";
         }
         return unfinishedRun(wait.cycleType())
                 .or(() -> submittedSince(wait.cycleType(), wait.since()))
-                .map(id -> "pipeline run " + id + " of this cycle is doing the work")
+                .map(CycleGuardWait::doneBy)
                 .orElse(null);
     }
 
@@ -229,11 +218,7 @@ final class CycleGuardWait {
         return clock.instant().atZone(UK_ZONE).toLocalDate();
     }
 
-    /** One wait: its cycle, job, place in the count, the time of the fire that began it and its UK day. */
-    private record Wait(CycleType cycleType, String jobKey, long number, Instant since, LocalDate ukDay) {
-    }
-
-    /** The kind of re-fire a waiting cycle goes ahead as. */
-    private record ReFire(boolean guardStillHeld) {
+    /** One wait: its cycle, job, the time of the fire that began it and that time's UK day. */
+    private record Wait(CycleType cycleType, String jobKey, Instant since, LocalDate ukDay) {
     }
 }

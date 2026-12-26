@@ -347,6 +347,9 @@ class PipelineOrchestratorCoolOffRetryTest {
         SchedulerFireOutcome.Report report = fire(SchedulerFireTrigger.RETRY, retry);
 
         verify(pipelineRunService, times(runs ? 2 : 1)).startRun(CycleType.NIGHTLY);
+        if (armedBy != SchedulerFireTrigger.MANUAL) {
+            verify(forecastBatchRepository, never()).findTop20ByOrderBySubmittedAtDesc();
+        }
         if (!runs) {
             assertThat(report.status()).isEqualTo(SchedulerFireStatus.SKIPPED);
             assertThat(report.summary())

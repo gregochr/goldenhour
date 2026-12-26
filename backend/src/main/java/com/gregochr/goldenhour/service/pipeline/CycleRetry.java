@@ -91,7 +91,7 @@ final class CycleRetry {
      * @param batchRetryService               selects and re-submits failed requests
      * @param scheduledBatchEvaluationService reads the Open-Meteo cool-off in force
      * @param dynamicSchedulerService         arms the cycle retry; {@code null} arms none
-     * @param adminAlertService               told when a wait for the submission guard runs out
+     * @param adminAlertService               told when a wait for the submission guard gives up
      * @param clock                           the orchestrator's clock
      * @param batchWaiter                     waits for the retry batch
      * @param rerun                           runs a cycle of a type on the orchestrator itself
@@ -120,15 +120,6 @@ final class CycleRetry {
      */
     boolean defersForGuard(CycleType cycleType) {
         return guardWait.defers(cycleType);
-    }
-
-    /**
-     * See {@link CycleGuardWait#alertIfGivenUp}.
-     *
-     * @param cycleType the cycle whose submission was dropped
-     */
-    void dropped(CycleType cycleType) {
-        guardWait.alertIfGivenUp(cycleType);
     }
 
     /**

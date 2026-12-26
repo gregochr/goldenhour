@@ -418,16 +418,21 @@ class PipelineOrchestratorBatchWaitTest {
     }
 
     /** Nothing here waits: both intervals are refused by the sleep before it starts. */
-    @ParameterizedTest(name = "poll interval {0}")
-    @CsvSource({"PT-0.001S, java.lang.IllegalArgumentException",
-            "PT2562047788015215H, java.lang.ArithmeticException"})
-    void theSleepTakesThePollIntervalInMilliseconds(Duration interval, String type) {
+    @ParameterizedTest(name = "poll interval {0}, failed read {2}")
+    @CsvSource({"PT-0.001S, java.lang.IllegalArgumentException, false",
+            "PT2562047788015215H, java.lang.ArithmeticException, false",
+            "PT-0.001S, java.lang.IllegalArgumentException, true"})
+    void theSleepTakesThePollIntervalInMilliseconds(Duration interval, String type, boolean failedRead) {
+        if (failedRead) {
+            failingPoll(null, "db down");
+        }
         poll(null, batch(BatchStatus.SUBMITTED, T0));
 
         orchestrator(interval).resumeRunningCyclesOnStartup();
 
-        List<String> before = joined(opening(PipelinePhase.FORECAST_BATCH_WAIT, T0),
-                List.of("clock " + T0, "PipelineRunService.updateWaitingOn(42, forecast batch set "
+        List<String> before = joined(opening(PipelinePhase.FORECAST_BATCH_WAIT, T0), failedRead
+                ? List.of(POLL_FAILED + "db down", "clock " + T0)
+                : List.of("clock " + T0, "PipelineRunService.updateWaitingOn(42, forecast batch set "
                         + "(0 of 1 complete))"));
         List<String> lines = journal.lines();
         assertThat(lines.subList(0, before.size())).containsExactlyElementsOf(before);

@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service;
 
-import com.gregochr.goldenhour.config.SchedulerConfig;
 import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
@@ -22,7 +21,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -32,7 +30,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.ScheduledFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -52,6 +49,8 @@ class PipelineGuardWaitTest {
     private static final String NIGHTLY = ForecastCycleJobs.NIGHTLY_JOB;
     private static final String EVENING = ForecastCycleJobs.EVENING_JOB;
     private static final String FREE = "submitted";
+    private static final String STOPPED_FOR_RUN_1 =
+            "end SKIPPED Stopped waiting — pipeline run 1 of this cycle has done or is doing the work";
 
     private final DynamicSchedulerWorld world = new DynamicSchedulerWorld();
     private final List<CycleType> runs = new ArrayList<>();
@@ -100,7 +99,7 @@ class PipelineGuardWaitTest {
                         return rows.stream().filter(r -> r.getStatus() == PipelineRunStatus.RUNNING).toList();
                     }
                     if ("findById".equals(call.getMethod().getName())) {
-                        Long id = call.getArgument(0);
+                        Long id = java.util.Objects.requireNonNull(call.getArgument(0), "findById(null)");
                         return rows.stream().filter(r -> r.getId().equals(id)).findFirst();
                     }
                     if ("failRun".equals(call.getMethod().getName())) {
@@ -221,7 +220,7 @@ class PipelineGuardWaitTest {
     }
 
     @Test
-    @DisplayName("never freed: ten tries one minute apart, then it runs, is dropped and the admins are told once")
+    @DisplayName("never freed: ten tries one minute apart, then dropped without asking to submit, told once")
     void neverFreed() {
         Runnable timetable = timetabled(NIGHTLY);
         guardHeld = true;
@@ -234,11 +233,12 @@ class PipelineGuardWaitTest {
         assertThat(oneShots()).isEqualTo(10);
         assertThat(now).isEqualTo(DynamicSchedulerWorld.NOW.plus(Duration.ofMinutes(10)));
         assertThat(runs).containsExactly(CycleType.NIGHTLY);
-        assertThat(submissions).containsExactly("dropped");
-        assertThat(lastEnd()).isEqualTo("end SKIPPED Dropped — another forecast submission was already running");
+        assertThat(submissions).isEmpty();
+        String reason = "another forecast submission was still running after 10 tries over 10 minutes";
+        assertThat(failures).containsExactly("Forecast batch submission dropped — " + reason);
+        assertThat(lastEnd()).isEqualTo("end SKIPPED Dropped — " + reason);
         assertThat(alerts).containsExactly(NIGHTLY + " | The NIGHTLY forecast cycle (" + NIGHTLY + ") did not "
-                + "submit: another forecast submission was still running after 10 tries, one every 1 minute. Its "
-                + "pipeline run is FAILED and nothing else will try it again.");
+                + "submit: " + reason + ". Its pipeline run is FAILED and this fire will not be tried again.");
     }
 
     @Test
@@ -334,7 +334,7 @@ class PipelineGuardWaitTest {
     }
 
     @Test
-    @DisplayName("a second timetabled fire while waiting takes the wait over: one run, not two")
+    @DisplayName("two waits of one cycle end in one run")
     void secondTimetabledFire() {
         Runnable timetable = timetabled(NIGHTLY);
         guardHeld = true;
@@ -345,10 +345,11 @@ class PipelineGuardWaitTest {
         guardHeld = false;
 
         first.run();
-        assertThat(lastEnd()).isEqualTo("end SKIPPED Stopped waiting — a newer wait for this cycle has begun");
         second.run();
 
         assertThat(runs).containsExactly(CycleType.NIGHTLY);
+        assertThat(submissions).containsExactly(FREE);
+        assertThat(lastEnd()).isEqualTo(STOPPED_FOR_RUN_1);
     }
 
     @Test
@@ -364,7 +365,7 @@ class PipelineGuardWaitTest {
         queued.run();
 
         assertThat(runs).containsExactly(CycleType.NIGHTLY);
-        assertThat(lastEnd()).isEqualTo("end SKIPPED Stopped waiting — pipeline run 1 of this cycle is doing the work");
+        assertThat(lastEnd()).isEqualTo(STOPPED_FOR_RUN_1);
     }
 
     @Test
@@ -472,7 +473,7 @@ class PipelineGuardWaitTest {
     }
 
     @Test
-    @DisplayName("when the first try cannot be scheduled the cycle runs now and is dropped, with no alert")
+    @DisplayName("when the first try cannot be scheduled the fire is dropped, saying none was made")
     void firstTryCannotBeScheduled() {
         world.add(NIGHTLY, SchedulerJobStatus.ACTIVE);
         guardHeld = true;
@@ -480,12 +481,14 @@ class PipelineGuardWaitTest {
 
         orchestrator.runNightlyCycle();
 
-        assertThat(submissions).containsExactly("dropped");
-        assertThat(alerts).isEmpty();
+        assertThat(submissions).isEmpty();
+        assertThat(failures).containsExactly("Forecast batch submission dropped — another forecast submission was "
+                + "still running after 0 tries over 0 minutes, and no further try could be scheduled");
+        assertThat(alerts).hasSize(1);
     }
 
     @Test
-    @DisplayName("when a later try cannot be scheduled the cycle runs, is dropped and the admins are told")
+    @DisplayName("when a later try cannot be scheduled the fire is dropped and the alert says what was waited")
     void laterTryCannotBeScheduled() {
         Runnable timetable = timetabled(NIGHTLY);
         guardHeld = true;
@@ -494,8 +497,10 @@ class PipelineGuardWaitTest {
 
         tryAgain();
 
-        assertThat(submissions).containsExactly("dropped");
-        assertThat(alerts).hasSize(1);
+        assertThat(submissions).isEmpty();
+        assertThat(alerts).containsExactly(NIGHTLY + " | The NIGHTLY forecast cycle (" + NIGHTLY + ") did not "
+                + "submit: another forecast submission was still running after 1 tries over 1 minutes, and no "
+                + "further try could be scheduled. Its pipeline run is FAILED and this fire will not be tried again.");
     }
 
     @Test
@@ -526,7 +531,7 @@ class PipelineGuardWaitTest {
         queued.run();
 
         assertThat(runs).containsExactly(CycleType.NIGHTLY);
-        assertThat(lastEnd()).isEqualTo("end SKIPPED Stopped waiting — pipeline run 1 of this cycle is doing the work");
+        assertThat(lastEnd()).isEqualTo(STOPPED_FOR_RUN_1);
     }
 
     @Test
@@ -546,17 +551,20 @@ class PipelineGuardWaitTest {
     @Test
     @DisplayName("the same cycle already running: dropped at once, recorded, no wait, no alert, nothing submitted")
     void sameCycleUnfinishedAtTheFire() {
-        Runnable timetable = timetabled(NIGHTLY);
+        world.add(NIGHTLY, SchedulerJobStatus.ACTIVE);
         existingRun(CycleType.NIGHTLY, PipelineRunStatus.RUNNING);
         guardHeld = true;
 
-        fire(timetable);
+        SchedulerFireOutcome.Report report =
+                SchedulerFireOutcome.capture(SchedulerFireTrigger.SCHEDULED, orchestrator::runNightlyCycle);
 
-        assertThat(tryAgain()).isFalse();
+        assertThat(report.pipelineRunId()).isEqualTo(2L);
+        assertThat(report.summary())
+                .isEqualTo("Dropped — pipeline run 1 of this cycle has done or is doing the work");
+        assertThat(world.armed).isEmpty();
         assertThat(submissions).isEmpty();
         assertThat(failures).containsExactly(
-                "Forecast batch submission dropped — pipeline run 1 of this cycle is doing the work");
-        assertThat(lastEnd()).isEqualTo("end SKIPPED Dropped — pipeline run 1 of this cycle is doing the work");
+                "Forecast batch submission dropped — pipeline run 1 of this cycle has done or is doing the work");
         assertThat(alerts).isEmpty();
     }
 
@@ -600,7 +608,7 @@ class PipelineGuardWaitTest {
         assertThat(submissions).hasSize(goesAhead ? 1 : 0);
         if (!goesAhead) {
             assertThat(lastEnd())
-                    .isEqualTo("end SKIPPED Stopped waiting — pipeline run 1 of this cycle is doing the work");
+                    .isEqualTo(STOPPED_FOR_RUN_1);
         }
     }
 
@@ -616,20 +624,5 @@ class PipelineGuardWaitTest {
         tryAgain();
 
         assertThat(submissions).containsExactly(FREE);
-    }
-
-    @Test
-    @DisplayName("shutting down drops a waiting try from the real scheduler's queue")
-    void shutdownDropsAWaitingTry() {
-        ThreadPoolTaskScheduler scheduler = new SchedulerConfig().dynamicTaskScheduler();
-        scheduler.initialize();
-        ScheduledFuture<?> waiting = scheduler.schedule(() -> {
-            throw new AssertionError("ran");
-        }, Instant.parse("2999-01-01T00:00:00Z"));
-
-        scheduler.shutdown();
-
-        assertThat(scheduler.getScheduledThreadPoolExecutor().getQueue()).isEmpty();
-        assertThat(waiting.isCancelled()).isTrue();
     }
 }

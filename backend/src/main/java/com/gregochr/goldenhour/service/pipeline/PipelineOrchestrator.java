@@ -533,7 +533,6 @@ public class PipelineOrchestrator {
             // because another run held the guard. Do not dispatch the wait/brief tail:
             // there are no batches of this run's own to wait for, and briefing now would
             // brief from stale cache while the winning run is still in flight.
-            cycleRetry.dropped(cycleType);
             return;
         }
         if (submitted == SubmitResult.RETRY_SCHEDULED) {
