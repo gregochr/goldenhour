@@ -25,7 +25,11 @@ describe('focusAtTop', () => {
   it('only focuses a node outside any card, and does nothing without one', () => {
     document.body.innerHTML = '<div id="page"><button>b</button></div>';
     const button = document.querySelector('button');
+    const page = document.querySelector('#page');
+    at(button, 300);
+    at(page, 100);
     focusAtTop(button);
+    expect(page.scrollTop).toBe(0);
     expect(document.activeElement).toBe(button);
     expect(() => focusAtTop(null)).not.toThrow();
   });

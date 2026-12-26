@@ -8,8 +8,10 @@
 export function focusAtTop(node) {
   if (!node) return;
   const card = node.closest('.wf-psheet, .wf-place-panel');
-  for (let box = node.parentElement; card && box && box !== card; box = box.parentElement) {
-    box.scrollTop += node.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  if (card) {
+    for (let box = node.parentElement; box && box !== card; box = box.parentElement) {
+      box.scrollTop += node.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    }
   }
   node.focus({ preventScroll: true });
 }
