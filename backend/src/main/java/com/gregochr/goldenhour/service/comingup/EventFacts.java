@@ -43,6 +43,11 @@ final class EventFacts {
         return TYPE_SPRING_TIDE.equals(type) || TYPE_KING_TIDE.equals(type);
     }
 
+    /** Whether a meteor event is a minor shower, which scores lower and never takes first-of-type. */
+    static boolean isMinorMeteor(AlmanacEvent event) {
+        return "true".equals(event.meta().get("minor"));
+    }
+
     /**
      * A fact row naming the entry's regional scope — only where the read is genuinely regional
      * (plan §5's scope rule). None of the seven {@code AlmanacSource}s populate {@code regions} yet,
