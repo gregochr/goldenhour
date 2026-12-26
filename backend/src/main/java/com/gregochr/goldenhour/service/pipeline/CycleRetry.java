@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service.pipeline;
 
 import com.gregochr.goldenhour.entity.CycleType;
+import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
 import com.gregochr.goldenhour.entity.PipelinePhase;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
@@ -175,9 +176,10 @@ final class CycleRetry {
         String jobKey = ForecastCycleJobs.jobKeyOf(cycleType);
         Instant retryAt = coolOff.until().plus(RETRY_AFTER_COOL_OFF);
         Instant abortedAt = pipelineRunService.findById(runId).map(PipelineRunEntity::getTriggerTime).orElse(now);
+        boolean pressed = SchedulerFireOutcome.currentTrigger() == SchedulerFireTrigger.MANUAL;
         try {
             dynamicSchedulerService.scheduleRetry(jobKey, retryAt,
-                    () -> runCycleRetry(jobKey, cycleType, abortedAt));
+                    () -> runCycleRetry(jobKey, cycleType, abortedAt, pressed));
             LOG.info("Pipeline run {} ({}): retry scheduled for {} UTC", runId, cycleType,
                     UTC_HH_MM.format(retryAt));
             return retryAt;
@@ -189,8 +191,8 @@ final class CycleRetry {
     }
 
     /** The body of the one-shot retry fire: the guards, then the same cycle again, or a reported skip. */
-    private void runCycleRetry(String jobKey, CycleType cycleType, Instant abortedAt) {
-        String skip = retrySkipReason(jobKey, cycleType, abortedAt);
+    private void runCycleRetry(String jobKey, CycleType cycleType, Instant abortedAt, boolean pressed) {
+        String skip = retrySkipReason(jobKey, cycleType, abortedAt, pressed);
         if (skip != null) {
             LOG.info("Retry of {} skipped: {}", cycleType, skip);
             SchedulerFireOutcome.report(SchedulerFireStatus.SKIPPED, "Retry skipped — " + skip);
@@ -200,9 +202,14 @@ final class CycleRetry {
     }
 
     /** The first retry guard that trips, as words for the fire summary, or {@code null} when none does. */
-    private String retrySkipReason(String jobKey, CycleType cycleType, Instant abortedAt) {
+    private String retrySkipReason(String jobKey, CycleType cycleType, Instant abortedAt, boolean pressed) {
         if (pipelineRunService.anyRunStartedAfter(abortedAt)) {
             return "a newer pipeline run has started";
+        }
+        // A batch button makes no pipeline run, so a retry that "Run now" armed also looks for its batch.
+        if (pressed && forecastBatchRepository.findTop20ByOrderBySubmittedAtDesc().stream()
+                .anyMatch(b -> b.getBatchType() == BatchType.FORECAST && b.getSubmittedAt().isAfter(abortedAt))) {
+            return "a forecast batch has been submitted since the abort";
         }
         if (!dynamicSchedulerService.isJobActive(jobKey)) {
             return "the job is no longer active";
