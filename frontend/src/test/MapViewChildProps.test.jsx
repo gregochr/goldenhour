@@ -222,16 +222,6 @@ describe('what a prop holds in the states the shared fixtures do not reach', () 
     expect(latest('drilldown').window.scopeIsArea).toBe(hasHome);
   });
 
-  it('will not show an Ask pick at a place with no latitude', async () => {
-    mapViewState.isMobile = true;
-    forgetChildProps();
-    await renderFixed({ locations: locations().map((l) => (l.name === 'Tynemouth' ? { ...l, lat: null } : l)) });
-
-    const { canShowPick } = latest('phonePeek').ask;
-    expect(canShowPick({ locationId: 2, name: 'Tynemouth' })).toBe(false);
-    expect(canShowPick({ locationId: 1, name: 'Bamburgh' })).toBe(true);
-  });
-
   it('gives the desktop tide strip the sunrise as its sunrise and the sunset as its sunset', () => {
     const tideStrip = { tideStripSunriseTime: 'up', tideStripSunsetTime: 'down' };
     const { tide } = buildMapToolbarProps({ tideStrip, tideUpsell: {}, tideUpsellAnchors: {} });
@@ -271,10 +261,13 @@ describe('what a prop holds in the states the shared fixtures do not reach', () 
     expect(latest('bottomLeft').viewlineUpsell.show).toBe(true);
   });
 
-  it('will not show an Ask pick at a place that is switched off', async () => {
+  it.each([
+    ['is switched off', { enabled: false }],
+    ['has no latitude', { lat: null }],
+  ])('will not show an Ask pick at a place that %s', async (_why, fault) => {
     mapViewState.isMobile = true;
     forgetChildProps();
-    await renderFixed({ locations: locations().map((l) => ({ ...l, enabled: l.name !== 'Tynemouth' })) });
+    await renderFixed({ locations: locations().map((l) => (l.name === 'Tynemouth' ? { ...l, ...fault } : l)) });
 
     const { canShowPick } = latest('phonePeek').ask;
     expect(canShowPick({ locationId: 2, name: 'Tynemouth' })).toBe(false);
