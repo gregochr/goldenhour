@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 
 /**
@@ -216,21 +217,23 @@ final class SkyEvalStats {
     }
 
     private static Double costPerRating(SkyEvalHistory.Loaded loaded, List<SkyRatingEvalRunEntity> completed) {
-        List<SkyRatingEvalRunEntity> runs = estimateRuns(completed);
-        long ratings = runs.stream().mapToLong(SkyRatingEvalRunEntity::getTotalRuns).sum();
-        if (ratings == 0) {
-            return null;
-        }
-        return runs.stream().mapToDouble(loaded::costGbp).sum() / ratings;
+        return overEstimateRatings(completed, runs -> runs.stream().mapToDouble(loaded::costGbp).sum());
     }
 
     private static Double secondsPerRating(List<SkyRatingEvalRunEntity> completed) {
+        return overEstimateRatings(completed,
+                runs -> runs.stream().mapToLong(SkyRatingEvalRunEntity::getDurationMs).sum() / MILLIS_PER_SECOND);
+    }
+
+    /** A total over the estimate runs, per rating they made; null, with nothing totalled, when they made none. */
+    private static Double overEstimateRatings(List<SkyRatingEvalRunEntity> completed,
+            ToDoubleFunction<List<SkyRatingEvalRunEntity>> total) {
         List<SkyRatingEvalRunEntity> runs = estimateRuns(completed);
         long ratings = runs.stream().mapToLong(SkyRatingEvalRunEntity::getTotalRuns).sum();
         if (ratings == 0) {
             return null;
         }
-        return runs.stream().mapToLong(SkyRatingEvalRunEntity::getDurationMs).sum() / MILLIS_PER_SECOND / ratings;
+        return total.applyAsDouble(runs) / ratings;
     }
 
     /** The lanes a model serves. */
