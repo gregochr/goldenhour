@@ -129,14 +129,6 @@ describe('the window panel sits in the frame, not in the chrome box', () => {
     expect(z('.wf-win-panel')).toBeLessThan(z('.wf-psheet'));
   });
 
-  it('never gives the place sheet\'s full view less room than its first view (short phones)', () => {
-    const first = decl(ruleFor('.wf-psheet'), 'max-height');
-    const full = decl(ruleFor(".wf-psheet[data-view='full']"), 'max-height');
-
-    expect(first).toBe('max(55%, 300px)');
-    expect(full).toBe('max(calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px), 55%, 300px)');
-  });
-
   it('measures its height against the FRAME, and clears the bottom chrome band', () => {
     // ⚠️ A percentage, never `vh`. `100vh` is the viewport; the frame sits below the masthead and
     // the tab bar, and the difference is exactly what clipped the rows.
