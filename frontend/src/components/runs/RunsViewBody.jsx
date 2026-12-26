@@ -16,14 +16,14 @@ import { DEFAULT_MEASURE } from '../../utils/runsQuery.js';
  */
 export default function RunsViewBody({ address, views, selectedKey = null, panelOpen, onOpenDetail }) {
   const {
-    query, handleDateChange, handleFilterChange, handleParams, handleOpenDay,
+    query, handleDatePress, handleFilterChange, handleParams, handleOpenDay,
   } = address;
   if (query.view === 'day') {
     return (
       <RunsDayView
         day={views.day}
         date={query.date}
-        onDateChange={handleDateChange}
+        onDateChange={handleDatePress}
         filter={query.filter}
         onFilterChange={handleFilterChange}
         selectedKey={selectedKey}
@@ -61,7 +61,7 @@ export default function RunsViewBody({ address, views, selectedKey = null, panel
 RunsViewBody.propTypes = {
   address: PropTypes.shape({
     query: PropTypes.object.isRequired,
-    handleDateChange: PropTypes.func.isRequired,
+    handleDatePress: PropTypes.func.isRequired,
     handleFilterChange: PropTypes.func.isRequired,
     handleParams: PropTypes.func.isRequired,
     handleOpenDay: PropTypes.func.isRequired,

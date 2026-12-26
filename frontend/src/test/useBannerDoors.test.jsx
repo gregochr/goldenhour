@@ -9,7 +9,8 @@ import { useBannerDoors } from '../hooks/useBannerDoors.js';
  */
 
 const mockHistory = vi.hoisted(() => ({ whenSettled: null }));
-vi.mock('../utils/dialogHistory.js', () => ({
+vi.mock('../utils/dialogHistory.js', async (importOriginal) => ({
+  ...await importOriginal(),
   whenSettled: (...args) => mockHistory.whenSettled(...args),
 }));
 
