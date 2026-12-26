@@ -202,10 +202,10 @@ public class AuthenticationService {
         }
 
         PasswordCheck check = checkPassword(password, unlocked);
-        if (check.user() == null) {
-            throw refusal(identifier, check);
-        }
         AppUserEntity user = check.user();
+        if (user == null) {
+            throw recordFailedSignIn(identifier, check);
+        }
 
         userRepository.touchLastActiveAt(user.getId(), LocalDateTime.now());
 
@@ -310,7 +310,7 @@ public class AuthenticationService {
      * @param check      the comparisons made
      * @return the exception for the caller to throw
      */
-    private InvalidCredentialsException refusal(String identifier, PasswordCheck check) {
+    private InvalidCredentialsException recordFailedSignIn(String identifier, PasswordCheck check) {
         for (AppUserEntity candidate : check.failed()) {
             attemptLimiter.recordFailure(LOGIN_FAILURE_KEY_PREFIX + candidate.getId(),
                     AuthAttemptLimiter.Window.QUARTER_HOUR);
