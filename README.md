@@ -142,31 +142,47 @@ Set `OFFBOX_DEST` in the service unit to keep a second copy on separate hardware
 
 `.github/workflows/backup-verify.yml` checks every morning that a recent backup exists **and restores** — it loads the newest dump into a scratch Postgres container and counts rows, then opens a GitHub issue if either check fails. This is deliberately independent of the backup job: from 2026-03-16 to 2026-07-26 the backup ran nightly on the wrong host, exited 1 into a log nobody read, and went unnoticed for 132 days. A component's own exit status is not a monitoring strategy.
 
-**A deploy does not update the backup script on the host.** The service runs `/home/gregochr/goldenhour/scripts/backup-postgres.sh`; a deploy installs only `rollback.sh` there, and the host's checkout is old, with a copy of this script that had been edited by hand (seen 2026-09-05). To update it, after the change is on `main` (and not around 02:00, when it runs):
+**A deploy does not update the backup script on the host.** The service runs `/home/gregochr/goldenhour/scripts/backup-postgres.sh`; a deploy installs only `rollback.sh` there, and the host's checkout is old, with a copy of this script that had been edited by hand (seen 2026-09-05). To update it, after the change is on `main` (and not around 02:00, when it runs), paste **one block at a time** and read what it says before the next.
 
 ```bash
 ssh gregochr@100.76.73.16
-cd ~/goldenhour
-systemctl cat goldenhour-backup.service        # check ExecStart and any Environment= lines
-git fetch origin                               # changes no files; do not `git pull`
-git show origin/main:scripts/backup-postgres.sh > ~/backup-postgres.new
-
-# 1. Diff first. Stop if the host copy does something the new one does not (other folders, names, off-box copy).
-diff scripts/backup-postgres.sh ~/backup-postgres.new
-
-# 2. Keep the old one, then copy (cp keeps the file executable).
-cp -p scripts/backup-postgres.sh scripts/backup-postgres.sh.before-$(date +%Y%m%d)
-cp ~/backup-postgres.new scripts/backup-postgres.sh && rm ~/backup-postgres.new
-
-# 3. Run once into a throwaway folder: today's real dump probably exists already, and then no dump is taken.
-BACKUP_DIR=~/backup-trial ./scripts/backup-postgres.sh
-ls -l ~/backup-trial/daily/ ; cat ~/backup-trial/last-success    # today's file, today's time
-rm -rf ~/backup-trial                                            # it holds a full copy of the database
-
-# 4. Run it the way the timer does, and look again the next morning.
-sudo systemctl start goldenhour-backup.service
-ls -l ~/goldenhour-backups/daily/ ; cat ~/goldenhour-backups/last-success
 ```
+
+```bash
+cd ~/goldenhour && systemctl cat goldenhour-backup.service     # note ExecStart and any Environment= lines
+```
+
+Fetch the new script beside the old one (no `git pull`: it changes files this host must keep):
+
+```bash
+cd ~/goldenhour && git fetch origin && git show origin/main:scripts/backup-postgres.sh > ~/backup-postgres.new && test -s ~/backup-postgres.new && grep -q '^dump_complete()' ~/backup-postgres.new && bash -n ~/backup-postgres.new && echo "new script ready" || { rm -f ~/backup-postgres.new; echo "NOT READY"; }
+```
+
+**Stop here unless it said `new script ready`.** Then compare:
+
+```bash
+cd ~/goldenhour && diff scripts/backup-postgres.sh ~/backup-postgres.new
+```
+
+**Stop here if the host copy does something the new one does not** (other folders, names, container, off-box copy). Then try the new script, before installing it, into a throwaway folder:
+
+```bash
+test -s ~/backup-postgres.new && BACKUP_DIR=~/backup-trial bash ~/backup-postgres.new; ls -l ~/backup-trial/daily/; cat ~/backup-trial/last-success; rm -rf ~/backup-trial
+```
+
+The trial does not use the service's `Environment=` lines, so it does not test the off-box copy or a changed container name. **Stop here unless it ended `Backup job complete`, listed a file dated today and printed today's time.** Then install, keeping the old copy:
+
+```bash
+cd ~/goldenhour && test -s ~/backup-postgres.new && cp -np scripts/backup-postgres.sh scripts/backup-postgres.sh.before-$(date +%Y%m%d) && chmod 755 ~/backup-postgres.new && mv ~/backup-postgres.new scripts/backup-postgres.sh && echo installed
+```
+
+**Stop here unless it said `installed`** (a warning from `cp` about `-n` is harmless). Then run it the way the timer does:
+
+```bash
+sudo systemctl start goldenhour-backup.service; ls -l ~/goldenhour-backups/daily/; cat ~/goldenhour-backups/last-success
+```
+
+If today's dump already existed, this run keeps it and takes none. So look again the next morning: a new dated file and that day's time.
 
 ---
 
