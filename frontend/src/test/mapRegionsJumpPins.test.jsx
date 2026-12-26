@@ -160,6 +160,15 @@ describe('RegionsJump: Your places by reader', () => {
     expect(outlineOf(menu())).toEqual(['wf-jump-row', 'wf-jump-row', 'wf-jump-row']);
   });
 
+  it('keeps the section\'s node when the reader turns from ready to Lite and back', () => {
+    const { redraw } = draw({ onSelectFavourite }, favouritesValue(SOME));
+    const section = menu().firstChild;
+    redraw({ favourites: favouritesValue({ status: 'locked' }) });
+    expect(menu().firstChild).toBe(section);
+    redraw({ favourites: favouritesValue(SOME) });
+    expect(menu().firstChild).toBe(section);
+  });
+
   it('draws the entries with their counts and marks the one in force', () => {
     const select = vi.fn();
     draw({ onSelectFavourite: select, activeFavourite: 'area:9' }, favouritesValue(SOME));
