@@ -2,15 +2,12 @@ package com.gregochr.goldenhour.service;
 
 import com.github.benmanes.caffeine.cache.Ticker;
 import com.gregochr.goldenhour.service.AuthAttemptLimiter.Window;
+import com.gregochr.goldenhour.service.evaluation.PromptHash;
 import com.gregochr.goldenhour.util.EmailIdentifier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -94,12 +91,7 @@ public class SignInFailureCounter {
             String trimmed = form.trim();
             form = EmailIdentifier.isAscii(trimmed) ? EmailIdentifier.normalise(trimmed) : trimmed;
         }
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(form.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is required of every Java platform", e);
-        }
+        return PromptHash.sha256Hex(form);
     }
 
     /**
