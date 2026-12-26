@@ -7,7 +7,7 @@ import useConfirmDialog from '../../hooks/useConfirmDialog.js';
 import { saveUserSubRegions } from '../../api/userApi.js';
 import { apiErrorMessage } from '../../utils/apiError.js';
 import useLateRefusal from '../../hooks/useLateRefusal.js';
-import { noAnswer } from '../../utils/placeSentences.js';
+import { noAnswer } from '../../utils/noAnswer.js';
 import { unansweredAct } from '../../utils/userAdmin.js';
 
 /**
