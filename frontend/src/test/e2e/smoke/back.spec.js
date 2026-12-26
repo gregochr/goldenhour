@@ -391,7 +391,7 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test('Back closes the Regions sheet, then the view, leaving no Map bottom sheet over This week', async ({ page }) => {
+    test('Back after a card opens the view leaves no Map bottom sheet over This week', async ({ page }) => {
       test.setTimeout(60_000);
       await loginAndWaitForForecast(page);
       await openPlan(page);
@@ -413,10 +413,10 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
 
       await page.goBack();
 
-      await expect(page.getByTestId('map-screen')).toBeHidden();
       await expect(page.getByTestId('this-week-heading')).toBeVisible();
-      await expect(page.getByTestId('bottom-sheet-root')).toHaveCount(0);
       await expect(page.getByTestId('wf-jump-menu')).toHaveCount(0);
+      await expect(page.getByTestId('bottom-sheet-root')).toHaveCount(0);
+      await expect(page.getByTestId('map-screen')).toBeHidden();
       await expectBaseline(page, base);
     });
   });
