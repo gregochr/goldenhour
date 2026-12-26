@@ -2,7 +2,7 @@
 
 Owner request, 2026-12-26: use guidebook directions for PhotoCast's locations, in PhotoCast's own words, **admin only
 to start**. Base: `main` @ 782d57d. Status: plan, reviewed
-(2026-12-26, one adversarial reviewer; ten findings, all folded in), awaiting the owner's go-ahead to build.
+(2026-12-26, one adversarial reviewer; ten findings, all folded in), approved by the owner to build, both phases (2026-12-26).
 
 ## 1. The question
 
