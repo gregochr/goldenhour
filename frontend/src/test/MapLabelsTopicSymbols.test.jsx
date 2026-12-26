@@ -329,6 +329,61 @@ describe('MapLabels: badges alone keep focus through the selection they cause', 
     expect(document.activeElement).toHaveAttribute('data-selected', 'true');
   });
 
+  it('hands a badge reached without a press on to its place\'s chip', async () => {
+    crowded();
+    const spots = [
+      spot('First', 55.0, -1.0, { rating: 5, topicMarks: [MIST] }),
+      spot('Second', 55.0, -1.0, { rating: 4, topicMarks: [MIST] }),
+    ];
+    const { rerender } = await renderLabels(h, <MapLabels spots={spots} />);
+    aloneFor('Second').focus();
+
+    await act(async () => { rerender(<MapLabels spots={spots} selectedName="Second" />); });
+    await act(async () => { await h.frames.run(); });
+
+    expect(aloneFor('Second')).toBeNull();
+    expect(document.activeElement).toBe(chipNamed('Second'));
+  });
+
+  it('hands a chip that loses its room on to the badges of the same place', async () => {
+    crowded();
+    const spots = [
+      spot('First', 55.0, -1.0, { rating: 5, topicMarks: [MIST] }),
+      spot('Second', 55.0, -1.0, { rating: 4, topicMarks: [MIST] }),
+    ];
+    const { rerender } = await renderLabels(h, <MapLabels spots={spots} />);
+    chipNamed('First').focus();
+
+    await act(async () => { rerender(<MapLabels spots={spots} selectedName="Second" />); });
+    await act(async () => { await h.frames.run(); });
+
+    expect(document.activeElement).toBe(aloneFor('First'));
+  });
+
+  it('hands a big-seas chip that loses its room on to the badges of the same place', async () => {
+    crowded();
+    const roster = new Map([[243, { name: 'Roker Pier', lat: 54.92, lon: -1.36, regionName: 'North East' }]]);
+    const row = { kind: 'solar', eventType: 'SUNSET', date: SATURDAY.date };
+    const [one] = bigSeasChipItems(SATURDAY, roster, 9, row);
+    const two = { ...one, key: `${one.key}-b`, locationId: 9999, name: 'Whitburn Pier' };
+    const spots = [
+      spot('Roker Pier', 54.92, -1.36, { topicMarks: [SEAS, MIST] }),
+      spot('Whitburn Pier', 54.92, -1.36, { topicMarks: [SEAS, MIST] }),
+    ];
+    const labels = (selected) => <MapLabels spots={spots} bigSeasChips={[one, two]} selectedName={selected} />;
+    const { rerender } = await renderLabels(h, labels(null));
+    const seas = [...document.querySelectorAll('[data-kind="big-seas"]')]
+      .find((el) => el.style.display !== 'none');
+    expect(seas.textContent).toContain('Roker Pier');
+    seas.focus();
+
+    await act(async () => { rerender(labels('Whitburn Pier')); });
+    await act(async () => { await h.frames.run(); });
+
+    expect(seas.style.display).toBe('none');
+    expect(document.activeElement).toBe(aloneFor('Roker Pier'));
+  });
+
   it('gives up when the new frame arrives more than a second after the press', async () => {
     crowded();
     let clock = 1000;

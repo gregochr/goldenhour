@@ -9,8 +9,10 @@ import {
   describe, it, expect, vi, beforeEach,
 } from 'vitest';
 import {
-  render, screen, fireEvent, within,
+  render, screen, fireEvent, within, waitFor,
 } from '@testing-library/react';
+import { useState } from 'react';
+import { FavouritesContext } from '../context/FavouritesContext.jsx';
 import RegionsJump from '../components/map/RegionsJump.jsx';
 
 // `FiltersPopover.test.jsx`'s own pattern — mutable per-test, defaulting to desktop/tablet so
@@ -309,5 +311,33 @@ describe('RegionsJump — the swap-not-stack exclusivity (map-tab-v2-plan.md §3
     rerender(<RegionsJump {...baseProps({ open: false })} />);
     expect(screen.queryByTestId('bottom-sheet')).not.toBeInTheDocument();
     expect(screen.queryByTestId('wf-jump-menu')).not.toBeInTheDocument();
+  });
+});
+
+describe('RegionsJump — focus after a jump made with the Lite upsell still open', () => {
+  function Host() {
+    const [open, setOpen] = useState(true);
+    return (
+      <FavouritesContext.Provider value={{ status: 'locked' }}>
+        <RegionsJump {...baseProps({ open, onOpenChange: setOpen, onSelectRegion: () => setOpen(false), onSelectFavourite: vi.fn() })} />
+      </FavouritesContext.Provider>
+    );
+  }
+
+  it('goes to the Regions chip, not to the page, after the list is closed, reopened and a region pressed', async () => {
+    render(<Host />);
+    const chip = screen.getByTestId('wf-jump-chip');
+    fireEvent.click(screen.getByTestId('wf-jump-favourite-locked'));
+    chip.focus();
+    fireEvent.click(chip);
+    fireEvent.click(chip);
+    // The reopened upsell takes focus, inside the popover.
+    await waitFor(() => expect(screen.getByTestId('wf-jump-menu')).toContainElement(document.activeElement));
+
+    const row = screen.getAllByTestId('wf-jump-row')[0];
+    row.focus();
+    fireEvent.click(row);
+
+    await waitFor(() => expect(document.activeElement).toBe(chip));
   });
 });
