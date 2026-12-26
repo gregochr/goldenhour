@@ -144,11 +144,15 @@ function focusStandIn({ frame, placement, nodes, name }) {
  * visible stand-in for its place (focus is on {@code <body>}, or on the button the pass has hidden), it goes to the
  * place's chip or badges, never to {@code <body>}. A reader who has moved focus elsewhere is left alone.
  *
- * @param {object} args {@code frame}, {@code isMeasured}, {@code placement}, {@code nodes} and {@code nodes}
- * @returns {Function} {@code rememberFocus(name)}, called when an alone badge is pressed
+ * @param {object} args {@code frame}, {@code isMeasured}, {@code placement} and {@code nodes}
+ * @returns {{rememberFocus: Function, ownsFocus: Function}} {@code rememberFocus(name)}, called when an alone badge is
+ *   pressed; {@code ownsFocus(node)}, true while this hand-off is waiting on a press or has given {@code node} up
  */
 function useAloneFocusHandoff({ frame, isMeasured, placement, nodes }) {
   const pending = useRef(null);
+  const givenUp = useRef(null);
+  const ownsFocus = useCallback((node) => givenUp.current === node
+    || (pending.current != null && Date.now() - pending.current.at <= FOCUS_WAIT_MS), []);
   const rememberFocus = useCallback((name) => { pending.current = { name, at: Date.now(), frame: null }; }, []);
   useLayoutEffect(() => {
     const wait = pending.current;
@@ -160,33 +164,34 @@ function useAloneFocusHandoff({ frame, isMeasured, placement, nodes }) {
     pending.current = null;
     const active = document.activeElement;
     const lost = !active?.isConnected || active === document.body || active.style.display === 'none';
-    if (lost && Date.now() - wait.at <= FOCUS_WAIT_MS) {
-      focusStandIn({ frame, placement, nodes, name: wait.name })?.focus({ preventScroll: true });
-    }
+    if (!lost) return;
+    if (Date.now() - wait.at > FOCUS_WAIT_MS) givenUp.current = active;
+    else focusStandIn({ frame, placement, nodes, name: wait.name })?.focus({ preventScroll: true });
   });
-  return rememberFocus;
+  return { rememberFocus, ownsFocus };
 }
 
-/** The place a chip, big-seas chip or stood label stands for, or null when the node is none of them. */
+/** The place a chip, badges alone, big-seas chip or stood label stands for, or null when the node is none of them. */
 function labelName({ frame, nodes, node }) {
   const keyOf = (store) => [...(store?.current ?? [])].find(([, el]) => el === node)?.[0];
   const seaId = keyOf(nodes.seasRefs);
   const stoodKey = keyOf(nodes.stoodRefs);
   return keyOf(nodes.chipRefs)
+    ?? keyOf(nodes.aloneRefs)
     ?? frame.bigSeasItems.find((it) => it.locationId === seaId)?.name
     ?? frame.stood.find(({ place }) => place.key === stoodKey)?.place.name ?? null;
 }
 
 /**
  * The placement pass hides ({@code display: none}) a label it has no room for, and a browser drops focus from a
- * hidden element to {@code <body>}. A focused chip it has just hidden hands focus to another label of its place,
- * else to the map itself (which pans with the arrows and still hears Escape). A badge alone is left to
+ * hidden element to {@code <body>}. A focused label it has just hidden hands focus to another label of its place,
+ * else to the map itself (which pans with the arrows and still hears Escape). A pressed badge alone is left to
  * {@link useAloneFocusHandoff}, which has its own rule for when to give up.
  */
-function useHiddenLabelRescue({ frame, isMeasured, placement, nodes }) {
+function useHiddenLabelRescue({ frame, isMeasured, placement, nodes, ownsFocus }) {
   useLayoutEffect(() => {
     const active = document.activeElement;
-    if (!isMeasured || active?.style?.display !== 'none') return;
+    if (!isMeasured || active?.style?.display !== 'none' || ownsFocus(active)) return;
     const name = labelName({ frame, nodes, node: active });
     if (name == null) return;
     const target = focusStandIn({ frame, placement, nodes, name }) ?? active.closest('.leaflet-container');
@@ -221,11 +226,11 @@ export default function MapLabelLayer(props) {
   const {
     frame, isMeasured, placement, nodes, tip, selectedName, askActive, warnCovered, regionPicks, warnRegions, onSelect,
   } = props;
-  const rememberFocus = useAloneFocusHandoff({
+  const { rememberFocus, ownsFocus } = useAloneFocusHandoff({
     frame, isMeasured, placement, nodes,
   });
   useHiddenLabelRescue({
-    frame, isMeasured, placement, nodes,
+    frame, isMeasured, placement, nodes, ownsFocus,
   });
   const boxFor = (key) => (isMeasured ? placement.placed.get(key) : undefined);
   const styleFor = (key) => labelBoxStyle(boxFor(key), isMeasured);
@@ -310,6 +315,7 @@ MapLabelLayer.propTypes = {
     ringRefs: PropTypes.shape({}),
     regionRefs: PropTypes.shape({}),
     chipRefs: PropTypes.shape({}),
+    aloneRefs: PropTypes.shape({}),
     seasRefs: PropTypes.shape({}),
     stoodRefs: PropTypes.shape({}),
   }).isRequired,
