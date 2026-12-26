@@ -6,7 +6,7 @@
 - **A refusal stops the run.** A bad key, used-up credits or "too many requests" now stops the
   12-month backfill at once, and the weekly refresh after two refusals in a row, instead of going on
   to ask for every remaining week and place. The job run and the scheduler screen say how many places were not fetched.
-- **No place is left behind by a stopped run.** The weekly refresh now asks first for the places whose
+- **A stopped run no longer leaves the same places behind every week.** The weekly refresh now asks first for the places whose
   stored tides end soonest, and a place whose fetch failed is counted as failed on the job run.
 - **One bad place does not hold up the others.** If WorldTides rejects one place's request, its
   backfill stops and the rest carry on. Three failed requests in a row also stop that place.
