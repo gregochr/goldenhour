@@ -12,6 +12,7 @@ import { aspect, BBOX, bbox, drawGeo, land, load } from '../utils/heatField.js';
 import { POINT_SCORE_INDEX } from '../utils/heatSpots.js';
 import { GLANCE_MINUTES } from '../utils/planningArea.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
+import { placeAllLabels } from '../utils/heatThumbPaint.js';
 import { favouritesValue, withFavourites } from './favouritesKit.jsx';
 import { FavouritesContext } from '../context/FavouritesContext.jsx';
 
@@ -45,6 +46,12 @@ vi.mock('../utils/heatField.js', async (importOriginal) => {
     land: vi.fn(() => ({ type: 'FeatureCollection', features: [] })),
     drawGeo: vi.fn(() => null),
   };
+});
+
+// Passed through, and counted: the order pin below reads when the label placement ran against the paints.
+vi.mock('../utils/heatThumbPaint.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, placeAllLabels: vi.fn(actual.placeAllLabels) };
 });
 
 // `setup.js` stubs `matchMedia` to `matches: false` for the whole suite, so the phone branch is
@@ -4986,6 +4993,162 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
 
       expect(document.getElementById(fold.getAttribute('aria-controls'))).toHaveAttribute('hidden');
       expect(fold).toHaveFocus();
+    });
+
+    /** Drops D6's sunrise window after mount, so the card holding focus goes while its day keeps the sunset. */
+    let dropD6Sunrise;
+    function Dropper({ children }) {
+      const [cards, setCards] = React.useState(WEEK);
+      dropD6Sunrise = () => setCards(WEEK.filter((card) => card.key !== `${D6}:SUNRISE`));
+      return React.cloneElement(children, { cards, quietOpen: new Set() });
+    }
+    const d6Hits = () => [...document.querySelectorAll(`[data-testid="wf-heat-card"][data-date="${D6}"] .wf-hc-hit`)];
+
+    it.each([['a phone', true], ['desktop and tablet', false]])(
+      'on %s: a focused card that goes hands focus to what is left of its day',
+      async (_name, mobile) => {
+        useIsMobile.mockReturnValue(mobile);
+        await strip({ wrap: (node) => <Dropper>{node}</Dropper> });
+        d6Hits()[0].focus();
+
+        await act(async () => { dropD6Sunrise(); });
+
+        expect(d6Hits()).toHaveLength(1);
+        expect(d6Hits()[0]).toHaveFocus();
+      },
+    );
+
+    it('does not call back focus that left the strip', async () => {
+      await strip({
+        wrap: (node) => (
+          <>
+            <button type="button">outside</button>
+            <Dropper>{node}</Dropper>
+          </>
+        ),
+      });
+      const outside = screen.getByRole('button', { name: 'outside' });
+      d6Hits()[0].focus();
+      outside.focus();
+
+      await act(async () => { dropD6Sunrise(); });
+
+      expect(outside).toHaveFocus();
+    });
+  });
+});
+
+/**
+ * Pins for splitting the component: the one grid node, how often a canvas is painted, and the order the effects run.
+ * jsdom draws nothing, so a "paint" is a `drawGeo` call.
+ */
+describe('WindowFirstHeatStrip — grid identity, paint counts and effect order', () => {
+  const CARDS = [
+    stripCard({ key: `${TODAY}:SUNRISE`, targetType: 'SUNRISE', sunrise: true, bestRating: 2 }),
+    stripCard(),
+  ];
+  /** A second day whose two windows are quiet, so there is a fold to open. */
+  const QUIET_DATE = '2026-08-05';
+  const QUIET = ['SUNRISE', 'SUNSET'].map((targetType) => stripCard({
+    key: `${QUIET_DATE}:${targetType}`, date: QUIET_DATE, dow: 'Wed', targetType, sunrise: targetType === 'SUNRISE', bestRating: 1,
+  }));
+
+  /** Props the test swaps after mount; `renderStrip`'s own `rerender` re-reads them through `wrap`. */
+  async function renderChangeable(props = {}) {
+    const changed = {};
+    const result = await renderStrip({ cards: CARDS, ...props, wrap: (node) => React.cloneElement(node, changed) });
+    const change = async (next = {}) => {
+      Object.assign(changed, next);
+      await result.rerender();
+    };
+    return { change };
+  }
+
+  afterEach(() => {
+    useIsMobile.mockReturnValue(false);
+    vi.unstubAllGlobals();
+    delete Element.prototype.scrollIntoView;
+  });
+
+  it('keeps the one card grid node across a width change, both ways', async () => {
+    const { change } = await renderChangeable();
+    const grid = screen.getByTestId('wf-heat-grid');
+
+    useIsMobile.mockReturnValue(true);
+    await change();
+    expect(screen.getByTestId('wf-heat-grid')).toBe(grid);
+
+    useIsMobile.mockReturnValue(false);
+    await change();
+    expect(screen.getByTestId('wf-heat-grid')).toBe(grid);
+  });
+
+  it('paints each card once on mount, and not again on a re-render that changed nothing', async () => {
+    await withMeasuredThumbs(180, async () => {
+      const { change } = await renderChangeable();
+      expect(drawGeo).toHaveBeenCalledTimes(CARDS.length);
+
+      await change();
+      expect(drawGeo).toHaveBeenCalledTimes(CARDS.length);
+    });
+  });
+
+  it.each([
+    ['the frame is resized', () => withMeasuredThumbs(200, () => act(async () => { fireEvent(window, new Event('resize')); }))],
+    ['the data changes', (change) => change({ pointSets: scoredWindows(CARDS) })],
+    ['the width crosses the phone break', (change) => {
+      useIsMobile.mockReturnValue(true);
+      return change();
+    }],
+  ])('paints each card exactly once more when %s', async (_name, act1) => {
+    await withMeasuredThumbs(180, async () => {
+      const { change } = await renderChangeable();
+      drawGeo.mockClear();
+      await act1(change);
+      expect(drawGeo).toHaveBeenCalledTimes(CARDS.length);
+    });
+  });
+
+  it('runs its mount effects in one order: placement, watch home, lane ids, paint, Ask scroll, tile height', async () => {
+    const log = [];
+    placeAllLabels.mockImplementationOnce(() => { log.push('place'); return new Map(); });
+    drawGeo.mockImplementation(() => { log.push('paint'); return null; });
+    vi.stubGlobal('ResizeObserver', class {
+      observe(node) { if (node.classList.contains('wf-dhrow')) log.push('tile height'); }
+
+      disconnect() {}
+    });
+    Element.prototype.scrollIntoView = () => { log.push('ask scroll'); };
+    const registerWatchHome = () => { log.push('watch home'); return () => {}; };
+
+    await withMeasuredThumbs(180, () => renderStrip({
+      cards: CARDS,
+      onLaneEntryIds: () => { log.push('lane ids'); },
+      highlightKeys: new Map([[`${TODAY}:SUNSET`, 1]]),
+      wrap: (node) => (
+        <FavouritesContext.Provider value={{ ...favouritesValue(), registerWatchHome }}>{node}</FavouritesContext.Provider>
+      ),
+    }));
+    drawGeo.mockImplementation(() => null);
+
+    expect([...new Set(log)]).toEqual(['place', 'watch home', 'lane ids', 'paint', 'ask scroll', 'tile height']);
+  });
+
+  // A stale repaint shows as a paint with the old rating: the canvas host must hold the new paint callback first.
+  it('repaints an opened fold with the data of the same commit, never the data before it', async () => {
+    const cards = [...CARDS, ...QUIET];
+    const rated = (rating) => new Map([...scoredWindows(cards)].map(([key, points]) => [
+      key, points.map((point) => ({ ...point, r: [rating] })),
+    ]));
+    await withMeasuredThumbs(180, async () => {
+      const { change } = await renderChangeable({ cards, pointSets: rated(4), quietOpen: new Set() });
+      drawGeo.mockClear();
+
+      await change({ quietOpen: new Set([QUIET_DATE]), pointSets: rated(5) });
+
+      const ratings = drawGeo.mock.calls.map((call) => call[3][0].r[0]);
+      expect(ratings.length).toBeGreaterThanOrEqual(cards.length);
+      expect(new Set(ratings)).toEqual(new Set([5]));
     });
   });
 });
