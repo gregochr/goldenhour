@@ -1,8 +1,6 @@
 package com.gregochr.goldenhour.service.pipeline;
 
 import com.gregochr.goldenhour.entity.CycleType;
-import com.gregochr.goldenhour.entity.ForecastBatchEntity;
-import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchStatus;
 import com.gregochr.goldenhour.entity.PipelinePhase;
 import com.gregochr.goldenhour.entity.PipelinePhaseStatus;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
@@ -51,9 +49,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.ZoneOffset;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -84,7 +80,8 @@ import java.util.function.Consumer;
  * intraday refresh is a different {@link CycleType} + different strategy +
  * different policy and reuses this sequencer end-to-end.
  *
- * <p><b>The DB poll in step 3 is deliberately simple and synchronous.</b> It is
+ * <p><b>The DB poll in step 3 is deliberately simple and synchronous</b> (it lives in
+ * {@link CycleBatchWaiter}). It is
  * the one and only "wait" in this sequencer. We chose DB polling over callbacks
  * or futures because (a) state is durable across a process restart and (b) the
  * waiting_on string is a queryable fact that powers the observability UX.
@@ -181,7 +178,7 @@ public class PipelineOrchestrator {
     private final ForecastBatchRepository forecastBatchRepository;
     private final Clock clock;
     private final Executor backgroundExecutor;
-    private final Duration pollInterval;
+    private final CycleBatchWaiter batchWaiter;
     private final Duration safetyTimeout;
     private final Map<CycleType, Duration> cycleBudgets;
     private final DynamicSchedulerService dynamicSchedulerService;
@@ -403,7 +400,7 @@ public class PipelineOrchestrator {
         this.forecastBatchRepository = forecastBatchRepository;
         this.clock = clock;
         this.backgroundExecutor = backgroundExecutor;
-        this.pollInterval = pollInterval;
+        this.batchWaiter = new CycleBatchWaiter(pipelineRunService, forecastBatchRepository, clock, pollInterval);
         this.safetyTimeout = safetyTimeout;
         this.dynamicSchedulerService = dynamicSchedulerService;
         this.adminAlertService = adminAlertService;
@@ -919,7 +916,7 @@ public class PipelineOrchestrator {
                 pipelineRunService.startPhase(runId, PipelinePhase.FORECAST_BATCH_WAIT);
             }
             if (!atOrPastRetry) {
-                BatchCompletionResult result = waitForBatchSetComplete(runId, budget);
+                BatchCompletionResult result = batchWaiter.awaitBatchSet(runId, budget);
                 pipelineRunService.completePhase(runId, PipelinePhase.FORECAST_BATCH_WAIT,
                         result.summary());
             }
@@ -1212,7 +1209,7 @@ public class PipelineOrchestrator {
                     selection.failureCount() + " failed — exceeds cap " + selection.cap()
                             + ", NOT retried (systematic failure — investigate)");
             case RETRY -> {
-                Duration remaining = remainingBudget(runId, budget);
+                Duration remaining = batchWaiter.remainingBudget(runId, budget);
                 // Only a retry batch that already exists (a restart after submitRetry created it)
                 // is exempt from the cutoff: it is paid for, and waiting on it is all that is left.
                 // A resume that restarted BEFORE the batch was created submits a new one, so it
@@ -1245,7 +1242,7 @@ public class PipelineOrchestrator {
                             "retry could not be completed: " + e.getMessage());
                     throw e;
                 }
-                waitForBatchSetComplete(runId, budget);
+                batchWaiter.awaitBatchSet(runId, budget);
                 if (retryResult.submissionFailed()) {
                     // A real, reconstructed retry batch never reached Anthropic — this is not
                     // "some failures stayed failed" (summariseRecovery's ordinary shape), it is
@@ -1269,95 +1266,10 @@ public class PipelineOrchestrator {
     }
 
     /**
-     * Polls {@code forecast_batch} until every row tagged with this cycle id
-     * reaches a terminal status, or the cycle's safety budget is spent.
-     *
-     * <p>The budget is one per cycle: {@code min(submitted_at)} of the run's batches plus the
-     * safety timeout, re-read from the database on every poll (see the class javadoc). When no
-     * batch carries a submission instant the deadline is fixed at "now + timeout" on entry, which
-     * is the pre-D3 behaviour; with no batches at all the loop returns on its first read anyway.
-     *
-     * @param runId  pipeline run id
-     * @param budget the cycle type's wait budget
-     * @return summary of the final state
-     * @throws BatchSafetyTimeoutException if the safety budget is spent
-     */
-    private BatchCompletionResult waitForBatchSetComplete(Long runId, Duration budget) {
-        Instant fallbackDeadline = clock.instant().plus(budget);
-
-        while (true) {
-            List<ForecastBatchEntity> batches = forecastBatchRepository.findByPipelineRunId(runId);
-            BatchCompletionResult state = completionStateOf(batches);
-            if (state.allTerminal()) {
-                LOG.info("Pipeline run {}: batch set complete — {}", runId, state.summary());
-                return state;
-            }
-            Instant deadline = budgetDeadline(batches, budget).orElse(fallbackDeadline);
-            if (clock.instant().isAfter(deadline)) {
-                throw new BatchSafetyTimeoutException(
-                        "Batch set did not reach terminal status within " + budget
-                                + " of the cycle's first submission — " + state.summary());
-            }
-            pipelineRunService.updateWaitingOn(runId, state.waitingOnText());
-            sleepUninterruptibly(pollInterval);
-        }
-    }
-
-    /**
-     * The cycle's single deadline: its earliest batch submission plus the safety timeout.
-     *
-     * @param batches the run's batches
-     * @param budget  the cycle type's wait budget
-     * @return the deadline, empty when no batch carries a submission instant
-     */
-    private Optional<Instant> budgetDeadline(List<ForecastBatchEntity> batches, Duration budget) {
-        return batches.stream()
-                .map(ForecastBatchEntity::getSubmittedAt)
-                .filter(Objects::nonNull)
-                .min(Comparator.naturalOrder())
-                .map(first -> first.plus(budget));
-    }
-
-    /**
-     * How much of the cycle's safety budget is left.
-     *
-     * @param runId  pipeline run id
-     * @param budget the cycle type's wait budget
-     * @return the remaining budget (negative once spent); the full timeout when no batch carries
-     *         a submission instant
-     */
-    private Duration remainingBudget(Long runId, Duration budget) {
-        Instant now = clock.instant();
-        return budgetDeadline(forecastBatchRepository.findByPipelineRunId(runId), budget)
-                .map(deadline -> Duration.between(now, deadline))
-                .orElse(budget);
-    }
-
-    /**
-     * Computes the current "is the cycle's batch set complete?" state from the DB.
-     * Zero-batch case (no batches were submitted — e.g. empty briefing, fully
-     * cached) counts as terminal so the orchestrator advances straight to
-     * briefing rather than waiting forever for a set that doesn't exist.
+     * The state of a run's batch set now (see {@link CycleBatchWaiter#currentCompletionState}).
      */
     BatchCompletionResult currentCompletionState(Long runId) {
-        return completionStateOf(forecastBatchRepository.findByPipelineRunId(runId));
-    }
-
-    private static BatchCompletionResult completionStateOf(List<ForecastBatchEntity> batches) {
-        int total = batches.size();
-        int terminal = (int) batches.stream()
-                .filter(b -> b.getStatus() != BatchStatus.SUBMITTED)
-                .count();
-        return new BatchCompletionResult(total, terminal);
-    }
-
-    private void sleepUninterruptibly(Duration d) {
-        try {
-            Thread.sleep(d.toMillis());
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted during batch wait", ie);
-        }
+        return batchWaiter.currentCompletionState(runId);
     }
 
     /**
