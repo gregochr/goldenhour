@@ -45,7 +45,13 @@ export default function SimulateWarningForm({ form, setField, onSubmit, busy, fo
           <input id="warnings-sim-headline" className={inputClass} value={form.headline} onChange={setField('headline')} />
         </div>
         <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
-          <button type="submit" className={BUTTON_CLASS} disabled={busy} data-testid="warnings-simulate-submit">
+          {/* aria-disabled, not `disabled`, which drops the focus of the button just pressed (`utils/busyButton.js`). */}
+          <button
+            type="submit"
+            className={`${BUTTON_CLASS} aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:border-edge`}
+            aria-disabled={busy || undefined}
+            data-testid="warnings-simulate-submit"
+          >
             {busy ? 'Simulating…' : 'Simulate warning'}
           </button>
           {formError && (
