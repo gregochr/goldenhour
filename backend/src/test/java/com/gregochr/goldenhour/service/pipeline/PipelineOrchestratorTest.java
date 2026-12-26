@@ -278,13 +278,15 @@ class PipelineOrchestratorTest {
         @Test
         @DisplayName("currentCompletionState exposed for direct verification at boundary")
         void completion_state_at_boundary() {
+            CycleBatchWaiter waiter = new CycleBatchWaiter(pipelineRunService, forecastBatchRepository,
+                    Clock.fixed(T0, ZoneOffset.UTC), Duration.ofMillis(1));
             // N-1 of N → not terminal
             when(forecastBatchRepository.findByPipelineRunId(RUN_ID)).thenReturn(List.of(
                     batch(BatchStatus.COMPLETED),
                     batch(BatchStatus.COMPLETED),
                     batch(BatchStatus.SUBMITTED)));
             PipelineOrchestrator.BatchCompletionResult notDone =
-                    orchestrator.currentCompletionState(RUN_ID);
+                    waiter.currentCompletionState(RUN_ID);
             assertThat(notDone.allTerminal()).isFalse();
             assertThat(notDone.waitingOnText()).isEqualTo("forecast batch set (2 of 3 complete)");
 
@@ -294,7 +296,7 @@ class PipelineOrchestratorTest {
                     batch(BatchStatus.COMPLETED),
                     batch(BatchStatus.COMPLETED)));
             PipelineOrchestrator.BatchCompletionResult done =
-                    orchestrator.currentCompletionState(RUN_ID);
+                    waiter.currentCompletionState(RUN_ID);
             assertThat(done.allTerminal()).isTrue();
         }
     }
