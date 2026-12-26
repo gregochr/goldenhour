@@ -57,7 +57,10 @@
   control's rows to this place's (every solar window, a night the place is rated for, the window on screen); put the
   amber "best here" dot on the highest of its upcoming solar ratings; choose a cell's word with the verdict line's own
   precedence; print the star breakdown only from the served `claudeRating`, `skyRating`, `tideGood` (falling back to
-  `tideAligned`), `tideAligned` and `tideOnTheLight` when they agree with the printed star; and join the slot's weather into one line. None of it derives a
+  `tideAligned`), `tideAligned` and `tideOnTheLight` when they agree with the printed star; and join the slot's weather into one line. It also joins the window's badges to the served hot topics of that window
+  (exact type and label) and hides a place-bound badge whose topics' served `locationNames` all omit this place
+  (`filterCalloutTopics`; no match or no list keeps it, whole-sky types are never tested): a display filter over served
+  lists, not a re-test of where the conditions are. None of it derives a
   rating, a verdict or a pick.
   The At a Glance field's reach split (`splitByReach`) is a draw-only member of this reach-scoped client gate class: the same `spotPassesReach` predicate and the same effective map as `card.pool`, changing only how strongly each place is drawn and deriving no verdict, count or pick.
 - **The rendered horizon is whole days, today to T+3 (whole-day-horizon-plan.md, P1, 2026-11-10).** `PlanWindowProjector.renderHorizon` renders every non-past solar event whose date is in `[today, today + 3]` (`PlanRenderLimits.withinHorizon`, a thin reader of `PlanHorizon.PLAN_OWNED_DAYS`, which stays the single owner of the day count). The count is eight before today's sunrise, seven after it, six after today's sunset. `today` is the UK civil date from one clock read in `ServedBriefingAssembler` (also stamped into `BriefingVersion`), never `now.toLocalDate()`. `BriefingDigestService` applies the same predicate, so a pick, the digest and Ask never name a window the reader cannot see. `MAX_VISIBLE_EVENTS` (= `PLAN_OWNED_DAYS * 2`) is only the compile-time ceiling (the digest default). The client keeps no copy; the Map's date cut to T+3 is P2.

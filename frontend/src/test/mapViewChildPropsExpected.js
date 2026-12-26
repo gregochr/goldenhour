@@ -51,7 +51,7 @@ export const ON_EVERY_WIDTH = {
       card.mapEvents card.onSheetHeight card.outcomeRatings card.panelPickNav card.pendingNightRowIds
       card.ratingFor card.ratingKnown card.ratingRetrying card.regionGlossIndex card.role card.scoreIndex
       card.scoresKnown card.selectEvRow card.shaped card.slotIndex card.stackNode card.stampOwnCameraMove
-      card.storedAuroraResults card.topicMarks card.travelRanges card.viewTakenRef
+      card.storedAuroraResults card.topicIndex card.topicMarks card.travelRanges card.viewTakenRef
       card.viewlineUpsell.mapPaneRef card.viewlineUpsell.onDismiss card.viewlineUpsell.show
       chrome.handleTideBounds chrome.homeCoords chrome.onOpenSettings chrome.origin chrome.resetToMyArea
       chrome.setZoom dismiss.askMode dismiss.askMoveClockRef dismiss.askPhase dismiss.closeTideUpsell

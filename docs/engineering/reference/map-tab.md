@@ -222,7 +222,12 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   for a rated upcoming solar window with a served tier), warnings and notes, the breakdown (`placeCard.starBreakdown`,
   Pro only, prints only when the printed star equals the slot's own `claudeRating` and is one star from its `skyRating`
   in the direction the tide fact supports), topics with `TopicIcon` (a selected mark adds its detail to its topic's
-  entry), the written why as a paragraph or the best-bet section, the Pro `ScoreBar`s (Red Sky, Golden Hour, `tide` in a
+  entry; only this window's topics that apply at **this place**, `filterCalloutTopics`: a tide only at a coastal-tidal
+  place; a whole-sky type, or an unknown one, everywhere; any other badge is joined to the window's served topics
+  (`topicIndex`) by exact type and label, over all matches, and kept only when a match names the place in
+  `locationNames`, or when there is no match or a match lists no places. Place, not region: two places in one region
+  can differ. Accepted: the backend narrows inversion (the day's strongest tier) and bluebell (the top two regions)
+  lists, so a lesser qualifying place loses that topic on its card, as in the map's topic marks), the written why as a paragraph or the best-bet section, the Pro `ScoreBar`s (Red Sky, Golden Hour, `tide` in a
   flat `--color-tide` with the served `fitPhrase` under it; Lite gets one `ProUpsellDoor`), light times, the eclipse
   line, one conditions box (the sky symbol and word only for rain, showers, drizzle, sleet, snow, thunder, fog or mist,
   then one weather line from the slot and the served detail badges; the detail is fetched
