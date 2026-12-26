@@ -596,7 +596,7 @@ function MapView(props) {
     findPick, findOpen, paneVisible, locations, heat, heatArea, selectedLocationName, setSelectedLocationName,
     focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
     setActiveTypeFilters, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor, setDriveRelaxedFor,
-    getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky,
+    getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky, arrivalOpenNameRef,
   });
 
   // A door that names a night is followed once its row arrives.

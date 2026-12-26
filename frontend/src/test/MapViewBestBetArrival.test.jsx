@@ -223,6 +223,18 @@ describe('the arrival selection is not a layer the reader opened', () => {
   });
 });
 
+describe('a Find pick of the place the arrival had already opened', () => {
+  it('makes it the reader\'s own: the first Escape closes the place, not the view', async () => {
+    const view = await renderMap({ planHandoff: WINDOW_DOOR });
+    await view.again({ findPick: { kind: 'place', id: 3, name: 'Wastwater', nonce: 1 } });
+    expect(selected()).toBe('Wastwater');
+
+    expect(await pressEscape()).toBe(true);
+
+    expect(selected()).toBeNull();
+  });
+});
+
 describe('the arrival happens once per door', () => {
   it('does not reopen after the reader closed it and the view re-rendered', async () => {
     const { container, ...view } = await renderMap({ planHandoff: WINDOW_DOOR });
