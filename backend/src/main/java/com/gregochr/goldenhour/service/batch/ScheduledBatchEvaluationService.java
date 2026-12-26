@@ -3,13 +3,10 @@ package com.gregochr.goldenhour.service.batch;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
-import com.gregochr.goldenhour.entity.DispositionCategory;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
-import com.gregochr.goldenhour.entity.TargetType;
-import com.gregochr.goldenhour.model.CandidateDisposition;
 import com.gregochr.goldenhour.model.SpaceWeatherData;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.repository.PipelineRunRepository;
@@ -24,22 +21,19 @@ import com.gregochr.goldenhour.service.aurora.WeatherTriageService;
 import com.gregochr.goldenhour.service.evaluation.EvaluationHandle;
 import com.gregochr.goldenhour.service.evaluation.EvaluationService;
 import com.gregochr.goldenhour.service.evaluation.EvaluationTask;
+import com.gregochr.goldenhour.service.batch.ScheduledBuckets.BucketOutcome;
+import com.gregochr.goldenhour.service.batch.ScheduledBuckets.LabeledBucket;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 /**
  * Submits forecast and aurora evaluations to the Anthropic Batch API for cost-efficient
@@ -71,11 +65,10 @@ public class ScheduledBatchEvaluationService {
     private final DynamicSchedulerService dynamicSchedulerService;
     private final EvaluationService evaluationService;
     private final ForecastTaskCollector forecastTaskCollector;
-    private final ForecastDispositionService dispositionService;
-    private final JobRunService jobRunService;
+    private final SubmissionDispositions dispositions;
+    private final ScheduledBuckets buckets;
     private final java.time.Clock clock;
     private final BatchCachePrimer batchCachePrimer;
-    private final PipelineRunRepository pipelineRunRepository;
 
     /**
      * No-op between-steps hook for paths that do not split the submit into
@@ -126,7 +119,6 @@ public class ScheduledBatchEvaluationService {
             BatchCachePrimer batchCachePrimer,
             PipelineRunRepository pipelineRunRepository) {
         this.batchCachePrimer = batchCachePrimer;
-        this.pipelineRunRepository = pipelineRunRepository;
         this.modelSelectionService = modelSelectionService;
         this.noaaSwpcClient = noaaSwpcClient;
         this.weatherTriageService = weatherTriageService;
@@ -136,8 +128,9 @@ public class ScheduledBatchEvaluationService {
         this.dynamicSchedulerService = dynamicSchedulerService;
         this.evaluationService = evaluationService;
         this.forecastTaskCollector = forecastTaskCollector;
-        this.dispositionService = dispositionService;
-        this.jobRunService = jobRunService;
+        this.dispositions = new SubmissionDispositions(dispositionService, jobRunService,
+                pipelineRunRepository);
+        this.buckets = new ScheduledBuckets(clock);
         this.clock = clock;
     }
 
@@ -421,7 +414,7 @@ public class ScheduledBatchEvaluationService {
         // all-skipped / all-triaged cycle. That is exactly the case where the
         // earlier `if (tasks.isEmpty()) return;` guard silently dropped the
         // collector's dispositions before persistence. Persistence is now
-        // unconditional (see persistCycleDispositions below) and the empty case
+        // unconditional (see SubmissionDispositions) and the empty case
         // gets a disposition-anchor run instead of being discarded.
         Long cycleJobRunId = null;
         // Per-bucket outcome, in submission order — the input to the disposition
@@ -430,7 +423,7 @@ public class ScheduledBatchEvaluationService {
         // Every non-empty bucket this cycle WOULD submit, in submission order, built before any
         // of them is actually attempted — so if one orphans, persistOnOrphan can find every
         // bucket queued AFTER it (never attempted at all) from the same list this loop walks.
-        List<LabeledBucket> allNonEmptyBuckets = buildNonEmptyBuckets(tasks);
+        List<LabeledBucket> allNonEmptyBuckets = ScheduledBuckets.buildNonEmptyBuckets(tasks);
 
         // Warm the sky system-prompt cache first (one one-request primer batch per distinct
         // prefix) so the buckets below read it instead of each writing it. Fail-open: the primer
@@ -444,77 +437,22 @@ public class ScheduledBatchEvaluationService {
                 h = submitBucketSafely(bucket.tasks(), pipelineRunId, bucket.label(),
                         bucket.skyPrompt() ? warmedPrefixes : Set.of());
             } catch (OrphanedBatchException e) {
-                persistOnOrphan(pipelineRunId, cycleJobRunId, tasks, bucketOutcomes,
+                dispositions.persistOnOrphan(pipelineRunId, cycleJobRunId, tasks, bucketOutcomes,
                         allNonEmptyBuckets, bucket.label(), e);
                 throw e;
             }
             cycleJobRunId = firstNonNull(cycleJobRunId, h.jobRunId());
-            logBatchBreakdown(bucket.tasks(), bucket.label(), h);
+            buckets.logBatchBreakdown(bucket.tasks(), bucket.label(), h);
             bucketOutcomes.add(new BucketOutcome(bucket.label(), bucket.tasks(), h.batchId() != null));
         }
 
-        // Rewrite EVALUATED/FORCE_EVALUATED dispositions to SUBMISSION_FAILED for every
-        // candidate whose task(s) landed only in bucket(s) that failed to submit — see
-        // applySubmissionFailures' own javadoc for the full rule, including the OPEN_FELL
-        // sky+bluebell pairing where a candidate's tasks can span two buckets.
-        List<CandidateDisposition> finalDispositions =
-                applySubmissionFailures(tasks.dispositions(), bucketOutcomes);
-
-        // Persist the cycle's per-candidate accounting UNCONDITIONALLY. This is
-        // the single chokepoint every forecast submission path funnels through
-        // (legacy submitForecastBatch + orchestrated submitForecastBatchForPipelineRun
-        // + the future intraday cycle, all via this method), so the persist
-        // cannot be routed around again.
-        persistCycleDispositions(pipelineRunId, cycleJobRunId, finalDispositions, tasks.weatherPrefetch());
+        dispositions.persistCycle(pipelineRunId, cycleJobRunId, tasks, bucketOutcomes);
 
         // Attempted vs actually submitted: the 2026-09-29 honesty fix (see logForecastSplit).
         int bucketsAttempted = allNonEmptyBuckets.size();
         int bucketsSubmitted = (int) bucketOutcomes.stream().filter(BucketOutcome::success).count();
-        logForecastSplit(tasks, bucketsSubmitted, bucketsAttempted, pipelineRunId);
-        return toSummary(bucketOutcomes, bucketsAttempted, bucketsSubmitted);
-    }
-
-    /**
-     * Logs how the cycle's requests were split across buckets and how many buckets reached
-     * Anthropic — the honesty fix for the 2026-09-29 incident, where all three buckets failed to
-     * submit but the line still said "total N requests" as though every one of them had gone out.
-     *
-     * @param tasks            the cycle's bucketed tasks; nothing is logged when it is empty
-     * @param bucketsSubmitted buckets whose batch actually reached Anthropic
-     * @param bucketsAttempted every non-empty bucket the cycle attempted
-     * @param pipelineRunId    the orchestrated cycle id, or {@code null}
-     */
-    private static void logForecastSplit(ScheduledBatchTasks tasks, int bucketsSubmitted,
-            int bucketsAttempted, Long pipelineRunId) {
-        if (tasks.isEmpty()) {
-            return;
-        }
-        LOG.info("Forecast batch split: near-term {} ({}i + {}c), far-term {} ({}i + {}c), "
-                        + "bluebell {}, woodland {}, total {} requests, submitted {}/{} buckets, "
-                        + "pipelineRunId={}",
-                tasks.nearInland().size() + tasks.nearCoastal().size(),
-                tasks.nearInland().size(), tasks.nearCoastal().size(),
-                tasks.farInland().size() + tasks.farCoastal().size(),
-                tasks.farInland().size(), tasks.farCoastal().size(),
-                tasks.bluebell().size(), tasks.woodland().size(),
-                tasks.totalSize(), bucketsSubmitted, bucketsAttempted, pipelineRunId);
-    }
-
-    /**
-     * Builds the per-cycle submission accounting from the bucket outcomes.
-     *
-     * @param bucketOutcomes   every attempted bucket's outcome, in submission order
-     * @param bucketsAttempted the number of non-empty buckets attempted
-     * @param bucketsSubmitted the number of buckets whose batch actually reached Anthropic
-     * @return the summary, listing each failed bucket with its request count
-     */
-    private static BatchSubmissionSummary toSummary(List<BucketOutcome> bucketOutcomes,
-            int bucketsAttempted, int bucketsSubmitted) {
-        List<BatchSubmissionSummary.FailedBucket> failedBuckets = bucketOutcomes.stream()
-                .filter(b -> !b.success())
-                .map(b -> new BatchSubmissionSummary.FailedBucket(b.label(), b.tasks().size()))
-                .toList();
-        return new BatchSubmissionSummary(bucketsAttempted, bucketsSubmitted, failedBuckets);
+        ScheduledBuckets.logForecastSplit(tasks, bucketsSubmitted, bucketsAttempted, pipelineRunId);
+        return ScheduledBuckets.toSummary(bucketOutcomes, bucketsAttempted, bucketsSubmitted);
     }
 
     /**
@@ -528,14 +466,14 @@ public class ScheduledBatchEvaluationService {
      * builders, {@code CustomIdFactory}) OUTSIDE {@code BatchSubmissionService}'s own try/catch —
      * only the Anthropic call and persistence are guarded there. Before this method existed, an
      * exception thrown while building requests for one bucket propagated straight out of {@link
-     * #submitBuckets}, aborting it before {@code persistCycleDispositions} ever ran — losing the
+     * #submitBuckets}, aborting it before {@code SubmissionDispositions} ever ran — losing the
      * WHOLE cycle's disposition audit trail, not just the one bucket's.
      *
      * <p>{@link OrphanedBatchException} means a batch genuinely reached Anthropic (money spent,
      * a real request in flight) and only local bookkeeping failed — that is not "this bucket
      * failed to submit", it is "the whole cycle's accounting is now unreliable enough that the run
      * itself must be failed", so it is rethrown for the caller to handle via {@link
-     * #persistOnOrphan}, not converted into a bucket failure here.
+     * SubmissionDispositions#persistOnOrphan}, not converted into a bucket failure here.
      *
      * @param tasks          the bucket's tasks
      * @param pipelineRunId  orchestrated cycle id, or {@code null}
@@ -568,507 +506,8 @@ public class ScheduledBatchEvaluationService {
         }
     }
 
-    /**
-     * Persists the cycle's dispositions collected so far when a bucket's submission orphaned a
-     * batch, before the caller rethrows to fail the whole run.
-     *
-     * <p>The orphaned bucket's own candidates reached Claude for real (money spent, a request in
-     * flight) even though its local tracking row was lost, so its bucket is recorded here as a
-     * SUCCESS — not omitted — which leaves its own solo candidates {@code EVALUATED}/
-     * {@code FORCE_EVALUATED} (found, not failed, unchanged) exactly as before, but ALSO lets an
-     * OPEN_FELL candidate whose sky task landed here and whose paired bluebell task landed in a
-     * bucket below go through {@link #applySubmissionFailures}' ordinary partial-pairing rule
-     * rather than being missed entirely.
-     *
-     * <p><b>The bug this method exists to fix (found by review, 2026-09-30).</b> Every bucket
-     * queued AFTER the orphaned one is never attempted at all — {@code submitBuckets} rethrows
-     * before reaching them — yet the collector already wrote their candidates as {@code
-     * EVALUATED}/{@code FORCE_EVALUATED}. The first cut of this method only knew about buckets
-     * that had already run ({@code bucketOutcomesSoFar}), so a later bucket's candidates had no
-     * matching entry in {@link #applySubmissionFailures}' lookup at all and were left untouched —
-     * recreating, for every bucket after the orphaned one, exactly the false "a request reached
-     * Claude" audit trail this whole PR exists to remove. {@code allNonEmptyBuckets} (built once
-     * in {@code submitBuckets}, before any bucket is attempted) is what lets this method find
-     * those never-attempted buckets and rewrite their candidates to {@code SUBMISSION_FAILED} too.
-     *
-     * @param cycleJobRunId       the job_run accumulated from buckets that succeeded BEFORE this
-     *                            one — may still be {@code null} if this is the first bucket
-     * @param tasks               the cycle's collected tasks: its full, uncorrected disposition list
-     *                            and the weather pre-fetch report, written onto a run on this path too
-     * @param bucketOutcomesSoFar every earlier bucket's outcome, not including the orphaned one
-     * @param allNonEmptyBuckets  every non-empty bucket this cycle would submit, in submission
-     *                            order, built before any bucket was attempted
-     * @param label                the orphaned bucket's human label — its own position in {@code
-     *                             allNonEmptyBuckets} marks where "never attempted" begins
-     * @param e                    the exception, for its batch id and cause
-     */
-    private void persistOnOrphan(Long pipelineRunId, Long cycleJobRunId,
-            ScheduledBatchTasks tasks,
-            List<BucketOutcome> bucketOutcomesSoFar, List<LabeledBucket> allNonEmptyBuckets,
-            String label, OrphanedBatchException e) {
-        int orphanIndex = indexOfLabel(allNonEmptyBuckets, label);
-        LabeledBucket orphanedBucket = allNonEmptyBuckets.get(orphanIndex);
-        List<LabeledBucket> notYetAttempted =
-                allNonEmptyBuckets.subList(orphanIndex + 1, allNonEmptyBuckets.size());
-
-        LOG.error("[BATCH DIAG] {} bucket's batch (batchId={}) was created at Anthropic but its "
-                        + "tracking row could not be persisted locally — its {} candidate(s) stay "
-                        + "EVALUATED (a real request reached Claude for them); {} bucket(s) after "
-                        + "it were never attempted at all ({}) and their candidate(s) become "
-                        + "SUBMISSION_FAILED; persisting the cycle's dispositions collected so far "
-                        + "before this failure takes down the whole run",
-                label, e.getAnthropicBatchId(), orphanedBucket.tasks().size(),
-                notYetAttempted.size(),
-                notYetAttempted.stream().map(LabeledBucket::label)
-                        .collect(Collectors.joining(", ")),
-                e);
-
-        List<BucketOutcome> outcomes = new ArrayList<>(bucketOutcomesSoFar);
-        outcomes.add(new BucketOutcome(orphanedBucket.label(), orphanedBucket.tasks(), true));
-        for (LabeledBucket notAttempted : notYetAttempted) {
-            outcomes.add(
-                    new BucketOutcome(notAttempted.label(), notAttempted.tasks(), false, true));
-        }
-
-        List<CandidateDisposition> finalDispositions =
-                applySubmissionFailures(tasks.dispositions(), outcomes);
-        persistCycleDispositions(pipelineRunId, cycleJobRunId, finalDispositions, tasks.weatherPrefetch());
-    }
-
-    /**
-     * Finds a bucket's index within an ordered bucket list by its human label.
-     *
-     * @param buckets the ordered bucket list to search
-     * @param label   the label to find
-     * @return the matching bucket's index
-     * @throws IllegalStateException if no bucket in the list carries that label — every label
-     *                                passed to {@link #persistOnOrphan} comes from a bucket of the
-     *                                list {@link #buildNonEmptyBuckets} builds, so this can only
-     *                                fire on a future maintenance mismatch
-     */
-    private static int indexOfLabel(List<LabeledBucket> buckets, String label) {
-        for (int i = 0; i < buckets.size(); i++) {
-            if (buckets.get(i).label().equals(label)) {
-                return i;
-            }
-        }
-        throw new IllegalStateException(
-                "Bucket label \"" + label + "\" not found among submitted buckets — "
-                        + "persistOnOrphan was given a label buildNonEmptyBuckets did not build");
-    }
-
-    /**
-     * Builds the ordered, non-empty-only bucket list for one cycle, in the exact order {@link
-     * #submitBuckets} submits them. Called once per cycle, before any bucket is attempted, so
-     * {@link #persistOnOrphan} can identify every bucket queued after an orphaned one.
-     *
-     * @param tasks the bucketed tasks from collection
-     * @return every non-empty bucket, in submission order
-     */
-    private static List<LabeledBucket> buildNonEmptyBuckets(ScheduledBatchTasks tasks) {
-        List<LabeledBucket> buckets = new ArrayList<>();
-        addIfNonEmpty(buckets, "near-term inland", tasks.nearInland(), true);
-        addIfNonEmpty(buckets, "near-term coastal", tasks.nearCoastal(), true);
-        addIfNonEmpty(buckets, "far-term inland", tasks.farInland(), true);
-        addIfNonEmpty(buckets, "far-term coastal", tasks.farCoastal(), true);
-        // Bluebell mini-batch: homogeneous bluebell-prompt tasks submitted as their own batch
-        // so the bluebell system prompt caches across requests. Empty out of season.
-        addIfNonEmpty(buckets, "bluebell", tasks.bluebell(), false);
-        // Woodland mini-batch: same homogeneity argument as bluebell, but year-round. A canopy
-        // site is in exactly one of these two buckets on any given date, never both, so neither
-        // batch is ever diluted by the other's system prompt.
-        addIfNonEmpty(buckets, "woodland", tasks.woodland(), false);
-        return buckets;
-    }
-
-    private static void addIfNonEmpty(List<LabeledBucket> buckets, String label,
-            List<EvaluationTask.Forecast> tasks, boolean skyPrompt) {
-        if (!tasks.isEmpty()) {
-            buckets.add(new LabeledBucket(label, tasks, skyPrompt));
-        }
-    }
-
-    /**
-     * One of the six possible submission buckets and its tasks, independent of whether it was
-     * ever actually submitted. Built once per cycle by {@link #buildNonEmptyBuckets}; {@link
-     * #submitBuckets} loops over it, and {@link #persistOnOrphan} uses it to find every bucket
-     * queued after an orphaned one.
-     *
-     * @param skyPrompt {@code true} for the four sky buckets, whose requests may carry the
-     *                  primer-warmed cache lifetime; {@code false} for bluebell and woodland,
-     *                  which are never primed
-     */
-    private record LabeledBucket(String label, List<EvaluationTask.Forecast> tasks,
-            boolean skyPrompt) {
-    }
-
-    /**
-     * One bucket's submission outcome — its label, the tasks it carried, whether the batch
-     * actually reached Anthropic, and whether it was never attempted at all (an orphan in an
-     * earlier bucket aborted the cycle before this one's turn). Input to
-     * {@link #applySubmissionFailures} and to the trailing {@link BatchSubmissionSummary}
-     * {@link #submitBuckets} returns.
-     *
-     * @param unattempted {@code true} only for a bucket queued after an orphaned one and never
-     *                    submitted at all — distinct from an ordinary failed submission ({@code
-     *                    success = false, unattempted = false}), which DID reach the Anthropic
-     *                    call and got an empty handle back. {@link #applySubmissionFailures} uses
-     *                    this to write a "never submitted" detail rather than the ordinary
-     *                    "submission failed" one.
-     */
-    private record BucketOutcome(String label, List<EvaluationTask.Forecast> tasks, boolean success,
-            boolean unattempted) {
-        BucketOutcome(String label, List<EvaluationTask.Forecast> tasks, boolean success) {
-            this(label, tasks, success, false);
-        }
-    }
-
-    /**
-     * One candidate slot's identity — the same (location, date, event) triple both
-     * {@link EvaluationTask.Forecast} and {@link CandidateDisposition} carry, used to match a
-     * disposition back to the bucket(s) its task(s) landed in.
-     */
-    private record SlotKey(Long locationId, LocalDate date, TargetType eventType) {
-        static SlotKey of(EvaluationTask.Forecast task) {
-            return new SlotKey(task.location().getId(), task.date(), task.targetType());
-        }
-
-        static SlotKey of(CandidateDisposition disposition) {
-            return new SlotKey(
-                    disposition.locationId(), disposition.evaluationDate(), disposition.eventType());
-        }
-    }
-
-    /**
-     * Rewrites {@code EVALUATED}/{@code FORCE_EVALUATED} dispositions to
-     * {@link DispositionCategory#SUBMISSION_FAILED} for every candidate whose task(s) landed only
-     * in bucket(s) whose Anthropic submission failed — so the disposition trail says plainly that
-     * no request reached Claude for that candidate, rather than the misleading {@code EVALUATED}
-     * the 2026-09-29 incident left behind.
-     *
-     * <p><b>The pairing rule.</b> A candidate produces tasks in TWO buckets only for an OPEN_FELL
-     * site in bluebell season: one sky task (in a near/far × inland/coastal bucket) plus one
-     * paired bluebell task (in the {@code bluebell} bucket) — every other candidate's task(s) land
-     * in exactly one bucket. There is still only ONE disposition row per candidate (the collector
-     * never writes two), so a two-bucket candidate needs a single rule for what its one row should
-     * say when the two buckets disagree:
-     * <ul>
-     *   <li><b>Both buckets failed</b> — no request reached Claude for this candidate at all, so
-     *       the disposition becomes {@code SUBMISSION_FAILED}, naming both buckets. When every
-     *       failed bucket is {@link BucketOutcome#unattempted()} (queued after an orphaned one,
-     *       never attempted at all — see {@link #persistOnOrphan}), the detail says so ("batch not
-     *       submitted: an earlier bucket's batch was orphaned") rather than claiming a submission
-     *       was attempted and failed.</li>
-     *   <li><b>Both buckets succeeded (or the candidate has only one task)</b> — the disposition is
-     *       left exactly as the collector wrote it.</li>
-     *   <li><b>One bucket failed, the other succeeded</b> — a real request DID reach Claude for
-     *       this candidate (the sky rating, or the bluebell rating, whichever bucket landed), so
-     *       rewriting to {@code SUBMISSION_FAILED} would be a false claim that nothing reached
-     *       Claude. The disposition stays {@code EVALUATED}/{@code FORCE_EVALUATED} — it WAS
-     *       evaluated — but the partial loss is APPENDED to whatever {@code detail} the collector
-     *       already wrote, never replacing it: an ordinary {@code EVALUATED} row's {@code detail}
-     *       is {@code null} (so the note becomes the whole string), but a {@code FORCE_EVALUATED}
-     *       row's {@code detail} is ALWAYS {@code "Force-evaluated best-bet headline candidate"}
-     *       ({@link ForecastTaskCollector}'s {@code includeDisposition}) — replacing it would
-     *       silently erase the one fact {@code VerdictSampleGate}'s force-eval exemption exists to
-     *       preserve. There is no forced-vs-not branch here the way the both-failed case above
-     *       needs one: appending is correct either way, since a forced candidate's detail is never
-     *       null to begin with. The same wording split applies here: a failed side that is {@link
-     *       BucketOutcome#unattempted()} gets the "not submitted" phrasing instead of "submission
-     *       failed" — this is exactly how an orphaned bucket's OPEN_FELL pairing is handled, since
-     *       {@link #persistOnOrphan} records the orphaned bucket itself as a SUCCESS (a real
-     *       request did reach it) and any bucket after it as {@code unattempted}.</li>
-     * </ul>
-     *
-     * <p>A disposition whose slot key is not found in {@code bucketOutcomes} at all (should not
-     * happen for an EVALUATED/FORCE_EVALUATED row — every included candidate produces at least one
-     * task in exactly one of the six buckets) is left untouched rather than guessed at.
-     *
-     * @param dispositions   the cycle's per-candidate dispositions, exactly as the collector wrote
-     *                       them
-     * @param bucketOutcomes every bucket relevant to this rewrite — ordinarily every non-empty
-     *                       bucket this cycle submitted, but {@link #persistOnOrphan} also passes
-     *                       the orphaned bucket itself (as a success) and every bucket queued after
-     *                       it (as {@code unattempted} failures) so those never-submitted
-     *                       candidates are rewritten too
-     * @return the dispositions to persist — identical to {@code dispositions} when every bucket
-     *         succeeded
-     */
-    private static List<CandidateDisposition> applySubmissionFailures(
-            List<CandidateDisposition> dispositions, List<BucketOutcome> bucketOutcomes) {
-        if (bucketOutcomes.stream().allMatch(BucketOutcome::success)) {
-            return dispositions;
-        }
-        Map<SlotKey, List<BucketOutcome>> outcomesBySlot = indexOutcomesBySlot(bucketOutcomes);
-        List<CandidateDisposition> result = new ArrayList<>(dispositions.size());
-        for (CandidateDisposition d : dispositions) {
-            if (d.category() != DispositionCategory.EVALUATED
-                    && d.category() != DispositionCategory.FORCE_EVALUATED) {
-                result.add(d);
-                continue;
-            }
-            List<BucketOutcome> slotBuckets = outcomesBySlot.get(SlotKey.of(d));
-            if (slotBuckets == null || slotBuckets.isEmpty()) {
-                result.add(d);
-                continue;
-            }
-            result.add(rewriteForFailures(d, slotBuckets));
-        }
-        return result;
-    }
-
-    /**
-     * Groups every bucket by the candidate slot(s) its tasks carry, so a disposition can find the
-     * bucket(s) its task(s) landed in. A two-task (sky + bluebell) candidate appears under one key
-     * with both buckets.
-     *
-     * @param bucketOutcomes the buckets relevant to the rewrite
-     * @return the outcomes per slot, in bucket order
-     */
-    private static Map<SlotKey, List<BucketOutcome>> indexOutcomesBySlot(
-            List<BucketOutcome> bucketOutcomes) {
-        Map<SlotKey, List<BucketOutcome>> outcomesBySlot = new HashMap<>();
-        for (BucketOutcome bucket : bucketOutcomes) {
-            for (EvaluationTask.Forecast task : bucket.tasks()) {
-                outcomesBySlot.computeIfAbsent(SlotKey.of(task), k -> new ArrayList<>()).add(bucket);
-            }
-        }
-        return outcomesBySlot;
-    }
-
-    /**
-     * Applies the pairing rule (see {@link #applySubmissionFailures}) to one EVALUATED or
-     * FORCE_EVALUATED disposition: unchanged when no bucket failed, {@code SUBMISSION_FAILED} when
-     * every bucket failed, and the same category with the partial loss appended when only some did.
-     *
-     * @param d           the collector's disposition
-     * @param slotBuckets the bucket(s) this candidate's task(s) landed in; never empty
-     * @return {@code d} itself when nothing failed, otherwise the rewritten disposition
-     */
-    private static CandidateDisposition rewriteForFailures(CandidateDisposition d,
-            List<BucketOutcome> slotBuckets) {
-        boolean anySucceeded = slotBuckets.stream().anyMatch(BucketOutcome::success);
-        boolean anyFailed = slotBuckets.stream().anyMatch(b -> !b.success());
-        if (!anyFailed) {
-            return d;
-        }
-        if (!anySucceeded) {
-            return new CandidateDisposition(
-                    d.locationId(), d.locationName(), d.evaluationDate(), d.eventType(),
-                    d.daysAhead(), DispositionCategory.SUBMISSION_FAILED,
-                    allFailedDetail(d, slotBuckets),
-                    d.solarLowCloud(), d.farSolarLowCloud(), d.lowCloud());
-        }
-        List<BucketOutcome> failedBuckets = slotBuckets.stream().filter(b -> !b.success()).toList();
-        String partialNote = partialFailureDetail(failedBuckets);
-        // APPEND, never replace — a FORCE_EVALUATED row's detail is never null (it always
-        // carries ForecastTaskCollector's "Force-evaluated best-bet headline candidate"),
-        // and replacing it here would silently lose that fact.
-        String newDetail = d.detail() == null || d.detail().isBlank()
-                ? partialNote
-                : d.detail() + "; " + partialNote;
-        return new CandidateDisposition(
-                d.locationId(), d.locationName(), d.evaluationDate(), d.eventType(),
-                d.daysAhead(), d.category(), newDetail,
-                d.solarLowCloud(), d.farSolarLowCloud(), d.lowCloud());
-    }
-
-    /**
-     * The {@code SUBMISSION_FAILED} detail for a candidate whose every bucket failed: names the
-     * buckets, says "not submitted" rather than "submission failed" when every one was never
-     * attempted, and keeps a "(forced)" note for a FORCE_EVALUATED row.
-     *
-     * @param d           the candidate's disposition (read for its category)
-     * @param slotBuckets the candidate's buckets, all failed
-     * @return the detail text
-     */
-    private static String allFailedDetail(CandidateDisposition d, List<BucketOutcome> slotBuckets) {
-        String bucketNames = slotBuckets.stream().map(BucketOutcome::label).distinct()
-                .collect(Collectors.joining("+"));
-        boolean allUnattempted = slotBuckets.stream().allMatch(BucketOutcome::unattempted);
-        String forcedNote = d.category() == DispositionCategory.FORCE_EVALUATED
-                ? " (forced)" : "";
-        return allUnattempted
-                ? bucketNames + " batch not submitted: an earlier bucket's batch was "
-                        + "orphaned" + forcedNote
-                : bucketNames + " batch submission failed" + forcedNote;
-    }
-
-    /**
-     * The note appended to a candidate's detail when only part of its sky + bluebell pairing failed
-     * to submit, with the "not submitted" wording when every failed side was never attempted.
-     *
-     * @param failedBuckets the candidate's failed buckets; never empty
-     * @return the partial-failure note
-     */
-    private static String partialFailureDetail(List<BucketOutcome> failedBuckets) {
-        String failedNames = failedBuckets.stream()
-                .map(BucketOutcome::label).distinct()
-                .collect(Collectors.joining("+"));
-        boolean allUnattemptedFailed =
-                failedBuckets.stream().allMatch(BucketOutcome::unattempted);
-        return allUnattemptedFailed
-                ? failedNames + " batch not submitted for part of this candidate's "
-                        + "pairing — an earlier bucket's batch was orphaned; the rest was "
-                        + "evaluated normally"
-                : failedNames + " batch submission failed for part of this "
-                        + "candidate's pairing — the rest was evaluated normally";
-    }
-
-    /**
-     * Persists the cycle's disposition rows, anchoring them to a job_run that is
-     * visible in the Job Run detail UI, and writes the cycle's Open-Meteo weather pre-fetch calls
-     * to that same run.
-     *
-     * <p>When at least one batch was submitted, {@code cycleJobRunId} is the
-     * first batch's job_run and the dispositions hang off it. When NO batch was
-     * submitted (every candidate cached/skipped/triaged), there is no batch
-     * job_run, so a disposition-anchor run is created — otherwise the cycle's
-     * accounting would be invisible, which is precisely the "why was nothing
-     * evaluated?" case an operator needs. The {@code [DISPOSITION] Persisting}
-     * log is the operator's per-cycle smoke check that the write happened.
-     *
-     * <p>The job run the rows land on is recorded on the pipeline run's
-     * {@code disposition_job_run_id}, durably, so the location auto-disable settle can find a
-     * batchless cycle's anchor run (it has no {@code forecast_batch} row to be found through).
-     *
-     * <p>The weather pre-fetch calls go to one run per cycle, the run that holds the dispositions
-     * (never copied to the other bucket runs, which would double the counts). They are written in a
-     * {@code finally}, so a failing disposition persist cannot lose them, and best effort, so a
-     * failing write never fails the cycle. If there is no run at all and the pre-fetch ran (it
-     * aborted before any disposition could be written, for example), a new anchor run is created
-     * and linked to the pipeline cycle, which the disposition persist would otherwise have done.
-     *
-     * @param pipelineRunId the orchestrated cycle id, or null for a legacy cron-direct invocation
-     * @param cycleJobRunId the first submitted batch's job_run id, or null if none
-     * @param dispositions  every candidate's disposition for this cycle
-     * @param weatherPrefetch the cycle's weather pre-fetch report
-     */
-    private void persistCycleDispositions(Long pipelineRunId, Long cycleJobRunId,
-            List<CandidateDisposition> dispositions, WeatherPrefetchReport weatherPrefetch) {
-        Long prefetchRunId = cycleJobRunId;
-        try {
-            if (dispositions.isEmpty()) {
-                LOG.info("[DISPOSITION] No candidates considered this cycle — nothing to persist");
-                return;
-            }
-            Long anchorJobRunId = cycleJobRunId;
-            String anchorKind = "batch job_run";
-            if (anchorJobRunId == null) {
-                anchorJobRunId = weatherPrefetch.aborted()
-                        ? jobRunService.startDispositionAnchorRun(dispositions.size(),
-                                abortNote(weatherPrefetch))
-                        : jobRunService.startDispositionAnchorRun(dispositions.size());
-                anchorKind = "disposition-only anchor run";
-                prefetchRunId = anchorJobRunId;
-            }
-            LOG.info("[DISPOSITION] Persisting {} dispositions for cycle jobRunId={} ({})",
-                    dispositions.size(), anchorJobRunId, anchorKind);
-            if (pipelineRunId == null) {
-                dispositionService.persist(anchorJobRunId, dispositions);
-            } else {
-                // One transaction for the rows AND the link to the pipeline run (see the service's
-                // javadoc): a link that cannot be written rolls the rows back with it, never swallowed.
-                dispositionService.persist(pipelineRunId, anchorJobRunId, dispositions);
-            }
-        } finally {
-            recordWeatherPrefetch(pipelineRunId, prefetchRunId, weatherPrefetch);
-        }
-    }
-
-    /**
-     * Writes the weather pre-fetch calls to the cycle's representative run, creating an anchor run
-     * (linked to the pipeline cycle) when the cycle has none. Best effort: any failure is a WARN,
-     * never an exception, so it cannot roll back or fail the cycle.
-     *
-     * <p>Accepted losses: an exception in the collector after the pre-fetch loses the report, and
-     * the admin region path writes no anchor on an abort.
-     */
-    private void recordWeatherPrefetch(Long pipelineRunId, Long runId, WeatherPrefetchReport report) {
-        if (report == null || !report.attempted()) {
-            return;
-        }
-        try {
-            Long targetRunId = runId;
-            if (targetRunId == null) {
-                targetRunId = report.aborted()
-                        ? jobRunService.startDispositionAnchorRun(0, abortNote(report))
-                        : jobRunService.startDispositionAnchorRun(0);
-                if (pipelineRunId != null) {
-                    pipelineRunRepository.recordDispositionJobRun(pipelineRunId, targetRunId);
-                }
-            }
-            jobRunService.logPrefetchCalls(targetRunId, report.calls());
-        } catch (RuntimeException e) {
-            LOG.warn("[BATCH] Could not record the weather pre-fetch calls on a job run: {}",
-                    e.getMessage());
-        }
-    }
-
-    private static String abortNote(WeatherPrefetchReport report) {
-        return "Weather pre-fetch aborted — " + report.abortReason()
-                + " (Open-Meteo); no batch submitted";
-    }
-
     private static Long firstNonNull(Long current, Long candidate) {
         return current != null ? current : candidate;
-    }
-
-    /**
-     * Logs the date/event/region breakdown for a batch bucket — worded to say plainly whether
-     * the bucket actually reached Anthropic, since a WARN line reading "Submitted N requests"
-     * when {@code evaluationService.submit} had in fact returned an empty handle (2026-09-29:
-     * all three cycle buckets failed with HTTP 500 and this line kept saying "Submitted" anyway)
-     * is worse than no line at all — an operator trusts it.
-     *
-     * @param tasks  the bucket's tasks, whether or not submission succeeded
-     * @param label  batch label (e.g. "inland" or "coastal")
-     * @param handle the result of {@code evaluationService.submit} for this bucket — a non-null
-     *               {@code batchId()} means Anthropic actually accepted the batch
-     */
-    private void logBatchBreakdown(List<EvaluationTask.Forecast> tasks, String label,
-            EvaluationHandle handle) {
-        LocalDate today = ForecastHorizon.today(clock);
-
-        String dateBreakdown = tasks.stream()
-                .collect(Collectors.groupingBy(
-                        t -> "T+" + ChronoUnit.DAYS.between(today, t.date()),
-                        Collectors.counting()))
-                .entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
-                .map(e -> e.getKey() + "=" + e.getValue())
-                .collect(Collectors.joining(", "));
-
-        String eventBreakdown = tasks.stream()
-                .collect(Collectors.groupingBy(
-                        t -> t.targetType().name(),
-                        Collectors.counting()))
-                .entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
-                .map(e -> e.getKey() + "=" + e.getValue())
-                .collect(Collectors.joining(", "));
-
-        String regionBreakdown = tasks.stream()
-                .collect(Collectors.groupingBy(
-                        t -> t.location().getRegion() != null
-                                ? t.location().getRegion().getName()
-                                : t.location().getName(),
-                        Collectors.counting()))
-                .entrySet().stream()
-                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
-                .map(e -> e.getKey() + "=" + e.getValue())
-                .collect(Collectors.joining(", "));
-
-        if (handle != null && handle.batchId() != null) {
-            LOG.warn("[BATCH DIAG] Submitted {} {} requests (batchId={}) — by date: [{}] "
-                            + "| by event: [{}] | by region: [{}]",
-                    tasks.size(), label, handle.batchId(), dateBreakdown, eventBreakdown,
-                    regionBreakdown);
-        } else {
-            LOG.error("[BATCH DIAG] NOT submitted {} {} requests (submission failed) — by date: "
-                            + "[{}] | by event: [{}] | by region: [{}]",
-                    tasks.size(), label, dateBreakdown, eventBreakdown, regionBreakdown);
-        }
     }
 
     /**
@@ -1105,7 +544,7 @@ public class ScheduledBatchEvaluationService {
         Long coastalRunId = coastalHandle != null ? coastalHandle.jobRunId() : null;
         Long adminRunId = firstNonNull(inlandRunId, coastalRunId);
         if (adminRunId != null) {
-            recordWeatherPrefetch(null, adminRunId, tasks.weatherPrefetch());
+            dispositions.recordWeatherPrefetch(null, adminRunId, tasks.weatherPrefetch());
         }
 
         // Return whichever bucket Anthropic actually accepted — a null check alone

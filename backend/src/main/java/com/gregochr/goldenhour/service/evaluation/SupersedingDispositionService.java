@@ -34,7 +34,7 @@ import java.util.Set;
  *
  * <p>⚠️ <b>Why round 13's three-entity join was wrong, confirmed against production.</b> A Codex
  * review read pipeline run 249 (INTRADAY, 2026-09-29, trigger 14:00:00 UTC): all three Anthropic
- * batch submissions failed with HTTP 500, so {@code ScheduledBatchEvaluationService
+ * batch submissions failed with HTTP 500, so {@code SubmissionDispositions
  * #persistCycleDispositions} anchored the cycle's 589 dispositions to a disposition-only "anchor
  * run" job_run with NO {@code forecast_batch} row at all — {@code forecast_batch} holds zero rows
  * for that job_run_id, confirmed in production; over five days, 589 of 13,120 disposition rows join

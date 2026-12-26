@@ -471,6 +471,73 @@ class ScheduledBatchSubmissionBehaviourTest {
         verify(dispositionService).persist(RUN_ID, 900L, List.of(other));
     }
 
+    @Test
+    @DisplayName("warmed prefixes reach all four sky buckets and neither canopy bucket")
+    void warmedPrefixesPerBucket() {
+        List<List<EvaluationTask.Forecast>> buckets = oneTaskPerBucket();
+        collects(tasksOf(buckets, List.of(), WeatherPrefetchReport.none()));
+        when(primer.prime(buckets.subList(0, 4)))
+                .thenReturn(new BatchCachePrimer.PrimeResult(Set.of("p"), Map.of(), 0));
+        for (int i = 0; i < 4; i++) {
+            when(evaluationService.submitWarmed(buckets.get(i), BatchTriggerSource.SCHEDULED, RUN_ID,
+                    Set.of("p"))).thenReturn(accepted(i));
+        }
+        bucketAnswers(buckets.get(4), accepted(4));
+        bucketAnswers(buckets.get(5), accepted(5));
+
+        assertThat(submit().summary().bucketsSubmitted()).isEqualTo(6);
+    }
+
+    @Test
+    @DisplayName("a failed bucket is reported with the number of requests it held")
+    void failedBucketCount() {
+        List<EvaluationTask.Forecast> bucket = List.of(task(1), task(2), task(3), task(4));
+        collects(tasksOf(List.of(bucket, List.of(), List.of(), List.of(), List.of(), List.of()),
+                List.of(), WeatherPrefetchReport.none()));
+        bucketAnswers(bucket, EvaluationHandle.empty());
+
+        assertThat(submit().summary().failedBuckets())
+                .containsExactly(new BatchSubmissionSummary.FailedBucket("near-term inland", 4));
+    }
+
+    @Test
+    @DisplayName("a pairing whose sides both landed is left alone when another bucket fails")
+    void pairingUntouchedByAnotherBucket() {
+        List<EvaluationTask.Forecast> sky = List.of(task(1));
+        List<EvaluationTask.Forecast> other = List.of(task(2));
+        List<EvaluationTask.Forecast> bluebell = List.of(task(1), task(3));
+        CandidateDisposition paired = disposition(1, DispositionCategory.FORCE_EVALUATED, FORCED);
+        collects(tasksOf(List.of(sky, other, List.of(), List.of(), bluebell, List.of()),
+                List.of(paired), WeatherPrefetchReport.none()));
+        bucketAnswers(sky, accepted(0));
+        bucketAnswers(other, EvaluationHandle.empty());
+        bucketAnswers(bluebell, accepted(4));
+
+        submit();
+
+        verify(dispositionService).persist(RUN_ID, 500L, List.of(paired));
+    }
+
+    @Test
+    @DisplayName("one side landed, one failed and one never attempted reads as a failed submission")
+    void landedFailedAndNeverAttempted() {
+        List<EvaluationTask.Forecast> landed = List.of(task(1));
+        List<EvaluationTask.Forecast> failedSide = List.of(task(1), task(2));
+        List<EvaluationTask.Forecast> orphaned = List.of(task(3));
+        List<EvaluationTask.Forecast> neverAttempted = List.of(task(1), task(4));
+        collects(tasksOf(List.of(landed, failedSide, orphaned, List.of(), neverAttempted, List.of()),
+                List.of(evaluated(1)), WeatherPrefetchReport.none()));
+        bucketAnswers(landed, accepted(0));
+        bucketAnswers(failedSide, EvaluationHandle.empty());
+        bucketThrows(orphaned, new OrphanedBatchException("orphan-id", new IllegalStateException()));
+
+        assertThatThrownBy(this::submit).isInstanceOf(OrphanedBatchException.class);
+
+        verify(dispositionService).persist(RUN_ID, 500L, List.of(disposition(1, DispositionCategory.EVALUATED,
+                "near-term coastal+bluebell batch submission failed for part of this candidate's pairing — "
+                        + "the rest was evaluated normally")));
+    }
+
     // ── orphaned batches ─────────────────────────────────────────────────────
 
     static Stream<Arguments> everyOrphan() {
