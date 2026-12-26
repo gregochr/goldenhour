@@ -43,14 +43,6 @@
       1440
     ]
   },
-  "com/gregochr/goldenhour/service/SkyRatingEvalOverviewService.java": {
-    "FileLength": [
-      720
-    ],
-    "NPathComplexity": [
-      425
-    ]
-  },
   "com/gregochr/goldenhour/service/SkyRatingEvalService.java": {
     "ParameterNumber": [
       8
@@ -59,14 +51,6 @@
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "FileLength": [
       623
-    ]
-  },
-  "com/gregochr/goldenhour/service/ci/CiSpendPollService.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "FileLength": [
-      621
     ]
   },
   "com/gregochr/goldenhour/service/evaluation/MetricsLoggingDecorator.java": {
