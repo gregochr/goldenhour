@@ -3,16 +3,26 @@ package com.gregochr.goldenhour.repository;
 import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
+import com.gregochr.goldenhour.entity.PipelinePhase;
+import com.gregochr.goldenhour.entity.PipelineRunPhaseEntity;
 import com.gregochr.goldenhour.entity.PipelineRunStatus;
+import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.service.evaluation.SupersedingDispositionService;
+import com.gregochr.goldenhour.service.pipeline.PipelineRunService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 /**
  * Repository slice test for {@link PipelineRunRepository#findTriggerTimesAfter} — the round-14
@@ -28,6 +38,51 @@ class PipelineRunRepositoryTest {
 
     @Autowired
     private org.springframework.boot.jpa.test.autoconfigure.TestEntityManager entityManager;
+
+    @Autowired
+    private PipelineRunPhaseRepository phases;
+
+    private PipelineRunEntity failed(Instant triggerTime, boolean beganAPhase) {
+        PipelineRunEntity run = run(CycleType.NIGHTLY, triggerTime);
+        run.setStatus(PipelineRunStatus.FAILED);
+        PipelineRunEntity saved = repository.save(run);
+        if (beganAPhase) {
+            phases.save(new PipelineRunPhaseEntity(saved.getId(), PipelinePhase.STABILITY_RECLASSIFY, 1,
+                    triggerTime));
+        }
+        return saved;
+    }
+
+    @Test
+    @DisplayName("a dropped fire, FAILED with no phase, is no later cycle to the cool-off retry or to supersession")
+    void droppedFireIsNotALaterCycle() {
+        Instant threshold = Instant.parse("2026-09-29T01:05:00Z");
+        Instant dropped = threshold.plusSeconds(60);
+        PipelineRunService runs = new PipelineRunService(repository, phases, Clock.fixed(dropped, ZoneOffset.UTC));
+        ForecastRunDispositionRepository dispositions = mock(ForecastRunDispositionRepository.class);
+        SupersedingDispositionService superseding = new SupersedingDispositionService(repository, dispositions);
+        LocalDate date = LocalDate.of(2026, 9, 29);
+        failed(dropped, false);
+
+        assertThat(repository.findTriggerTimesAfter(threshold)).isEmpty();
+        assertThat(runs.anyRunStartedAfter(threshold)).isFalse();
+        assertThat(superseding.isSuperseded("X", date, TargetType.SUNSET, threshold)).isFalse();
+
+        Instant completed = threshold.plusSeconds(90);
+        PipelineRunEntity done = run(CycleType.NIGHTLY, completed);
+        done.setStatus(PipelineRunStatus.COMPLETED);
+        done = repository.save(done);
+        assertThat(repository.findTriggerTimesAfter(threshold)).containsExactly(completed);
+        repository.delete(done);
+
+        Instant worked = threshold.plusSeconds(120);
+        failed(worked, true);
+
+        assertThat(repository.findTriggerTimesAfter(threshold)).containsExactly(worked);
+        assertThat(runs.anyRunStartedAfter(threshold)).isTrue();
+        superseding.isSuperseded("X", date, TargetType.SUNSET, threshold);
+        verify(dispositions).existsSupersedingDisposition("X", date, "SUNSET", worked);
+    }
 
     private static PipelineRunEntity run(CycleType type, Instant triggerTime) {
         return new PipelineRunEntity(type, triggerTime);

@@ -58,6 +58,8 @@ class PipelineGuardWaitTest {
     private final List<String> alerts = new ArrayList<>();
     private Instant now = DynamicSchedulerWorld.NOW;
     private boolean guardHeld;
+    private int failingReads;
+    private boolean failingWrites;
     private boolean takenAfterTheCheck;
     private WeatherPrefetchReport abort;
     private PipelineOrchestrator orchestrator;
@@ -95,7 +97,19 @@ class PipelineGuardWaitTest {
                         rows.add(run);
                         return run;
                     }
+                    if ("recordFailedRun".equals(call.getMethod().getName())) {
+                        if (failingWrites) {
+                            throw new IllegalStateException("db down");
+                        }
+                        PipelineRunEntity run = existingRun(call.getArgument(0), PipelineRunStatus.FAILED);
+                        failures.add(call.getArgument(1));
+                        return run;
+                    }
                     if ("findRunning".equals(call.getMethod().getName())) {
+                        if (failingReads > 0) {
+                            failingReads--;
+                            throw new IllegalStateException("db down");
+                        }
                         return rows.stream().filter(r -> r.getStatus() == PipelineRunStatus.RUNNING).toList();
                     }
                     if ("findById".equals(call.getMethod().getName())) {
@@ -624,5 +638,59 @@ class PipelineGuardWaitTest {
         tryAgain();
 
         assertThat(submissions).containsExactly(FREE);
+    }
+
+    @Test
+    @DisplayName("a try whose read fails is made again, and the cycle goes ahead once it can be checked")
+    void failedReadAtATry() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        guardHeld = false;
+        failingReads = 1;
+
+        assertThat(tryAgain()).isTrue();
+        assertThat(submissions).isEmpty();
+        assertThat(tryAgain()).isTrue();
+
+        assertThat(submissions).containsExactly(FREE);
+        assertThat(alerts).isEmpty();
+        assertThat(failures).isEmpty();
+    }
+
+    @ParameterizedTest(name = "the run row cannot be written: {0}")
+    @CsvSource({"false, Its pipeline run is FAILED", "true, No pipeline run could be recorded for it"})
+    void readsFailUntilTheTriesRunOut(boolean unwritable, String record) {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        guardHeld = false;
+        failingReads = Integer.MAX_VALUE;
+        failingWrites = unwritable;
+
+        while (tryAgain()) {
+            assertThat(oneShots()).isLessThanOrEqualTo(10);
+        }
+
+        assertThat(oneShots()).isEqualTo(10);
+        assertThat(submissions).isEmpty();
+        assertThat(rows).noneMatch(run -> run.getStatus() == PipelineRunStatus.RUNNING);
+        assertThat(alerts).containsExactly(NIGHTLY + " | The NIGHTLY forecast cycle (" + NIGHTLY + ") did not "
+                + "submit: it could not be checked whether it was safe to submit after 10 tries over 10 minutes. "
+                + record + " and this fire will not be tried again.");
+    }
+
+    @ParameterizedTest(name = "an unfinished run of the cycle {0} hours old: waits {1}")
+    @CsvSource({"23, false", "24, true", "72, true"})
+    void stuckRowIsIgnored(int hours, boolean waits) {
+        world.add(NIGHTLY, SchedulerJobStatus.ACTIVE);
+        existingRun(CycleType.NIGHTLY, PipelineRunStatus.RUNNING);
+        now = now.plus(Duration.ofHours(hours));
+        guardHeld = true;
+
+        orchestrator.runNightlyCycle();
+
+        assertThat(world.armed).hasSize(waits ? 1 : 0);
+        assertThat(failures).hasSize(waits ? 0 : 1);
     }
 }

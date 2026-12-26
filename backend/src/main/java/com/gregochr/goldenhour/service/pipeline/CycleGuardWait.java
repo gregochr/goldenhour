@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.entity.SchedulerFireStatus;
 import com.gregochr.goldenhour.entity.SchedulerFireTrigger;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.service.DynamicSchedulerService;
+import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.service.ForecastCycleJobs;
 import com.gregochr.goldenhour.service.SchedulerFireOutcome;
 import com.gregochr.goldenhour.service.batch.ScheduledBatchEvaluationService;
@@ -33,9 +34,11 @@ import java.util.function.Consumer;
  * <p>The wait is only for a different holder: a run of the same cycle is never paid for twice. If one is
  * unfinished when the guard is found held, this fire is dropped at once. Before each try the wait also stops if
  * one is unfinished or has submitted since this fire, if the job is paused or switched off, or (evening) if the
- * UK day has ended. A wait the guard outlasts is dropped and the admins are told. Pausing also drops the queued
- * try itself, as it drops any queued retry. The wait is in memory: a restart loses it, and the watchdog then
- * reports the cycle as not started. Log lines go to the orchestrator's logger.
+ * UK day has ended. An unfinished run older than {@link PaidWork#STALE_AFTER} is taken to be stuck and ignored.
+ *
+ * <p>A try whose reads fail is made again. A wait the guard outlasts is dropped and the admins are told. Pausing
+ * also drops the queued try itself, as it drops any queued retry. The wait is in memory: a restart loses it, and
+ * the watchdog then reports the cycle as not started. Log lines go to the orchestrator's logger.
  */
 final class CycleGuardWait {
 
@@ -47,6 +50,8 @@ final class CycleGuardWait {
 
     /** The most tries a wait makes before it gives up. */
     static final int TRIES = 10;
+
+    private static final String HELD = "another forecast submission was still running";
 
     private static final ZoneId UK_ZONE = ZoneId.of("Europe/London");
 
@@ -107,7 +112,7 @@ final class CycleGuardWait {
         }
         Wait wait = new Wait(cycleType, jobKey, clock.instant(), ukToday());
         if (!arm(wait, 1)) {
-            giveUp(wait, 0);
+            giveUp(wait, 0, HELD);
         }
         return true;
     }
@@ -128,8 +133,9 @@ final class CycleGuardWait {
     }
 
     private Optional<Long> unfinishedRun(CycleType cycleType) {
+        Instant stale = clock.instant().minus(PaidWork.STALE_AFTER);
         return pipelineRunService.findRunning().stream()
-                .filter(run -> run.getCycleType() == cycleType)
+                .filter(run -> run.getCycleType() == cycleType && run.getTriggerTime().isAfter(stale))
                 .map(PipelineRunEntity::getId)
                 .findFirst();
     }
@@ -154,22 +160,27 @@ final class CycleGuardWait {
      * The FAILED run keeps the watchdog quiet, as for any dropped fire.
      */
     private void drop(CycleType cycleType, String reason) {
-        PipelineRunEntity run = pipelineRunService.startRun(cycleType);
-        SchedulerFireOutcome.linkPipelineRun(run.getId());
-        pipelineRunService.failRun(run.getId(), "Forecast batch submission dropped — " + reason);
+        SchedulerFireOutcome.linkPipelineRun(pipelineRunService
+                .recordFailedRun(cycleType, "Forecast batch submission dropped — " + reason).getId());
         SchedulerFireOutcome.report(SchedulerFireStatus.SKIPPED, "Dropped — " + reason);
     }
 
-    /** Drops a wait that the guard outlasted, or that could not be carried on, and tells the admins. */
-    private void giveUp(Wait wait, int tries) {
-        String reason = "another forecast submission was still running after " + tries + " tries over "
+    /** Drops a wait that cannot be carried on, and tells the admins what stopped it. */
+    private void giveUp(Wait wait, int tries, String why) {
+        String reason = why + " after " + tries + " tries over "
                 + Duration.between(wait.since(), clock.instant()).toMinutes() + " minutes"
                 + (tries < TRIES ? ", and no further try could be scheduled" : "");
-        drop(wait.cycleType(), reason);
+        String record = "Its pipeline run is FAILED";
+        try {
+            drop(wait.cycleType(), reason);
+        } catch (RuntimeException e) {
+            LOG.warn("{}: could not record the dropped fire: {}", wait.cycleType(), e.getMessage());
+            record = "No pipeline run could be recorded for it";
+        }
         if (adminAlertService != null) {
             adminAlertService.sendCycleNotSubmittedAlert(wait.jobKey(), "The " + wait.cycleType()
                     + " forecast cycle (" + wait.jobKey() + ") did not submit: " + reason
-                    + ". Its pipeline run is FAILED and this fire will not be tried again.");
+                    + ". " + record + " and this fire will not be tried again.");
         }
     }
 
@@ -189,15 +200,30 @@ final class CycleGuardWait {
     }
 
     private void tryAgain(Wait wait, int attempt) {
-        String stop = stopReason(wait);
+        String stop;
+        boolean held;
+        try {
+            stop = stopReason(wait);
+            held = scheduledBatchEvaluationService.isForecastSubmissionRunning();
+        } catch (RuntimeException e) {
+            LOG.warn("{}: try {} could not check whether to submit", wait.cycleType(), attempt, e);
+            carryOn(wait, attempt, "it could not be checked whether it was safe to submit");
+            return;
+        }
         if (stop != null) {
             LOG.info("{}: stopped waiting for the submission guard: {}", wait.cycleType(), stop);
             SchedulerFireOutcome.report(SchedulerFireStatus.SKIPPED, "Stopped waiting — " + stop);
-        } else if (!scheduledBatchEvaluationService.isForecastSubmissionRunning()) {
+        } else if (held) {
+            carryOn(wait, attempt, HELD);
+        } else {
             // The guard can be taken before the cycle claims it: that is a dropped submission like any other.
             ScopedValue.where(RE_FIRE, Boolean.TRUE).run(() -> rerun.accept(wait.cycleType()));
-        } else if (attempt >= TRIES || !arm(wait, attempt + 1)) {
-            giveUp(wait, attempt);
+        }
+    }
+
+    private void carryOn(Wait wait, int attempt, String why) {
+        if (attempt >= TRIES || !arm(wait, attempt + 1)) {
+            giveUp(wait, attempt, why);
         }
     }
 
