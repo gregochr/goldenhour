@@ -184,6 +184,8 @@ class NoaaEmptyReplyAlertTest {
     void gridFetchedByAStatusRequest(int minutes, AuroraStateCache.Action action) {
         replies.put(url("ovation"), STORM_OVATION);
         client.getOrRefreshAsyncOvation();
+        // Shares the request the status read started, so it has landed before the reply changes.
+        client.fetchOvation();
         replies.put(url("ovation"), "{}");
 
         assertThat(pollAfter(minutes).action()).isEqualTo(action);
