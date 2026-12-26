@@ -25,7 +25,7 @@ drive point's name, else the place's. `goDestination` returns the coordinates an
 disagree. The link still carries coordinates only.
 
 **When the minutes may be shown.** `driveTo` (`useMapReach.driveToFor`) says the minutes were measured to a drive point.
-The minutes fit the destination when both are the drive point, or neither is. If they do not fit (a place has a drive
+The minutes fit the destination when `driveTo === drivePointName`, or when both are absent. If they do not fit (a place has a drive
 point but the minutes are still to its pin, or the reverse), the button drops the minutes, the arrival **and** the leave
 time: it reads "Directions".
 
@@ -34,6 +34,14 @@ time: it reads "Directions".
 | Minutes fit, leave time known | `Leave by 06:51` (today's day word rule kept) | `Arrive 08:01, 1h 10min drive to Example village car park` |
 | Minutes fit, no leave time (a night, High water) | `Directions` | `1h 10min drive to Example village car park` |
 | No minutes, or they do not fit | `Directions` | `To Example village car park` |
+
+One helper answers "do the minutes fit?", and **the card's head uses it too** (`MapPlaceHead.jsx` prints the bare minutes
+under the name): when they do not fit, the head drops its drive. When they do, the head is unchanged. Accepted: a page
+already open while an admin moves a drive point may pair old minutes with the new point until it is reloaded (the server
+deletes stored minutes when the point moves).
+
+`mapCallout`'s leave fact returns the arrival, the setup minutes and the event word as parts, not one string to be
+parsed.
 
 With no drive point the name is the place's own ("… drive to Example Farm shore"). The arrival comes first so that a
 long name cannot cut it off.
@@ -58,6 +66,13 @@ toggle, rest, then the action **pinned** under a 1px `--color-line` rule. Everyt
   place. Keep one tree in both views: a wrapper round `first`, the rating and toggle, and `rest`, with the action after
   it. In the first view the wrapper is `display: contents` and today's squeeze rules apply (the middle gives way first);
   in the full view it is the scroller.
+- ⚠️ `.wf-callout-body > * { flex: none }` comes later in `index.css` than the sheet's rules at equal specificity, so the
+  wrapper's rule must be `.wf-psheet[data-view='full'] .wf-psheet-…` (`flex: 1 1 auto`, a real minimum height,
+  `overflow-y: auto`) or the action will not pin. The rating and toggle block never shrinks below the toggle's 44px. The
+  body is `overflow-y: auto` in both views, so nothing can clip out of reach; `mapCalloutClampCascade.test.jsx` asserts
+  `hidden` today, and changing that assertion is deliberate.
+- The scroller gains and loses its box, and a browser may restore its old offset: set `scrollTop = 0` in a layout effect
+  on expanding, before a signpost does its own scroll.
 - The first view keeps its cap, its contents and its order. The rating block of a past window must still be reachable at
   320 × 568, and nothing may be unreachable at 200% text: if the pinned action would leave too little room, the body
   scrolls as a whole.
@@ -86,6 +101,9 @@ toggle, rest, then the action **pinned** under a 1px `--color-line` rule. Everyt
 Words: "Before you set off" when the note has that section, else "Getting there". Nothing with no note, while loading or
 after a failure. The accessible name adds ": open the access note" (it starts with the visible words).
 
+- **Marks.** The toggle (every reader) and both signposts carry `shared/Chevron`, ⌄ closed and ⌃ open, as drawn: the
+  content opens below the button. `screen-spec.md` C3 gets a dated line for this, and for a signpost's ⌄ meaning "further
+  down this card". When the toggle shows only "More", its accessible name is still "More about this place".
 - **Phone, first view.** The 44px "More" row holds two buttons, 8px apart: "More ⌄" (fills the space, today's button) and
   "Before you set off ⌄" (its own width). With no signpost the row is the one button "More about this place", as today.
   The row never changes height when the note arrives, and the "More" node is never remounted. Pressing the second opens
@@ -93,11 +111,15 @@ after a failure. The accessible name adds ": open the access note" (it starts wi
   focus moves before `useFocusKeptInside` looks for the button that has gone. The full view has the toggle alone.
 - **Panel.** One text button directly above the go button: 13/600, no border, `--side-ctl-h` high. Pressing it scrolls to
   the note's title and focuses it. It is hidden while the title is visible in the panel's scroller (an
-  `IntersectionObserver`). Hiding it must not move the go button under the pointer or drop focus: once pressed, focus is
-  already on the title.
+  `IntersectionObserver`). It is not drawn until the observer first answers, and always drawn where there is no
+  `IntersectionObserver`. While it holds focus it stays, so scrolling cannot drop a keyboard reader on Close. The title is
+  held by a callback ref (it remounts when a past window gives way to a live one). It lives in `MapPlaceActions`
+  (`uiControlsU4Css.test.js` bars a button class in `SheetBody` and `PlacePanelContent`).
 - **The read moves.** `useAccessNote` asks when the card opens for an admin on a live window, not when the block is
-  drawn, so `askAccessNote` and `onDrawn` go. It is still held for the place across window steps, and asks nothing for a
-  past window until a live one is chosen.
+  drawn, so `askAccessNote` and `onDrawn` go. It asks only when a card is really drawn (`hasPlaceCard`; a hide's
+  day mode, where `event` is null, counts as live). Once asked for a place it stays asked, so stepping onto a past window
+  neither cancels nor repeats the read. `PlaceAccessNote.test.jsx`'s "not in the first view" case asserts no request, and
+  changes.
 
 ## 6. Tests
 
@@ -116,7 +138,7 @@ Update the existing suites rather than adding parallel ones; remove assertions o
 7. One note request per place for an admin on open and across window steps; none for Pro, Lite or a past window.
 8. E2E smoke, where the seed allows: at 390, 320 and 1280, no sideways overflow, the action in view in both views.
 
-**Browser checks:** 1280, 768, 390 and 320; light and dark; admin and Pro; first and full view; short phone 320 × 568;
+**Browser checks:** scroll, collapse and reopen lands at the top; 1280, 768, 390 and 320; light and dark; admin and Pro; first and full view; short phone 320 × 568;
 200% text; long destination; past window; a hide; stacked over Ask; keyboard only.
 
 ## 7. Documents
@@ -129,7 +151,13 @@ Public guide: only `landing/guide/map.html`'s sentence about the main button, an
 Read `website-editorial-guide.md` first; do not rewrite anything else. Images that show the old button are listed in
 `landing-screenshots-to-replace.md`, not retaken here.
 
-## 8. Not in this change
+## 8. Review
+
+One independent review of the plan against the code (2026-12-26). It found the pinning rule that loses on order, content
+that could clip out of reach at 200% text, a possible stale scroll offset, the head contradicting the button, and a drive
+point test that was too weak. All are folded in above.
+
+## 9. Not in this change
 
 Who can see the note, its editor, ratings, the verdict, the window row, what "Leave by" adds up (the walk from the car is
 still not counted), the This week cards, Ask, any backend code, and the parked tidal causeway plan.
