@@ -102,11 +102,12 @@ function useRetryFocus(cost, range, rootRef) {
     if (document.activeElement && document.activeElement !== document.body) return;
     rootRef.current?.querySelector(`[data-testid="runs-cost-range-${range}"]`)?.focus({ preventScroll: true });
   }, [data, error, range, rootRef]);
-  return () => {
+  const again = async () => {
     retried.current = true;
     // A Retry that fails moves no focus, then or at a later answer.
-    Promise.resolve(cost.refresh()).then((ok) => { if (ok === false) retried.current = false; });
+    if ((await cost.refresh()) === false) retried.current = false;
   };
+  return () => { void again(); };
 }
 
 /** Above the chart card: the verdict, or what stands in its place while the period loads or after it has failed. */
