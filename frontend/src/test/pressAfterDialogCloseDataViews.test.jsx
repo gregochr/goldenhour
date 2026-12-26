@@ -189,7 +189,6 @@ describe('a save that answers while a dialog is being taken off', () => {
   it.each([
     ['region', regionAddForm, 'Add region', '#manage/regions', '#manage/regions/3'],
     ['location', locationAddForm, 'Add location', '#manage/locations', '#manage/locations/3'],
-    ['range', travelAddForm, 'Add travel days', '#manage/traveldays', '#manage/traveldays/3'],
   ])('opens the new %s once the address can go too', async (_what, addForm, form, before, after) => {
     const { save, answer } = await addForm();
     save();

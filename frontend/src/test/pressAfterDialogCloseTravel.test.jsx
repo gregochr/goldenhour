@@ -260,6 +260,102 @@ describe('an answer while the history is busy', () => {
   });
 });
 
+/** The Add panel's save sent, with the answer in the caller's hand. */
+async function formAddSent() {
+  let answer;
+  addTravelDay.mockReturnValue(new Promise((done) => { answer = done; }));
+  await mount();
+  press('travel-day-add-open');
+  fireEvent.change(byId('travel-day-start'), { target: { value: MADE.startDate } });
+  fireEvent.change(byId('travel-day-end'), { target: { value: MADE.endDate } });
+  press('travel-day-add');
+  return async () => {
+    fetchTravelDays.mockResolvedValue([MADE, LONDON, SINGLE, OLD]);
+    await act(async () => { answer(MADE); });
+    await pass(0);
+  };
+}
+
+const formUp = () => screen.queryByTestId('travel-day-add') != null;
+
+describe('the Add form\'s own save, answered while the history is busy', () => {
+  it('closes the form at once and opens the new range once the address can go', async () => {
+    const answer = await formAddSent();
+    await closing();
+
+    await answer();
+    expect([at(), formUp()]).toEqual(['/', false]);
+    await land(browser);
+
+    expect([at(), title()]).toEqual(['/9', 'Wed 18 Nov → Thu 19 Nov']);
+  });
+
+  it('leaves no form over the added range when Back drops the press that was waiting', async () => {
+    const answer = await formAddSent();
+    await closing();
+    act(() => row(2));
+
+    await answer();
+    await act(async () => { browser.history.back(); });
+    await land(browser);
+
+    expect([formUp(), title()]).toEqual([false, null]);
+  });
+
+  it.each([
+    ['a row', () => row(2)],
+    ['an away day', () => tap('2026-11-05')],
+    ['the ×', () => press('travel-panel-close')],
+  ])('keeps a draft dragged after the form closed, with %s waiting', async (_name, action) => {
+    const answer = await formAddSent();
+    await closing();
+    act(() => { action(); });
+
+    await answer();
+    tap('2026-11-24');
+    await land(browser);
+
+    expect(byId('travel-cell-2026-11-24')).toHaveAttribute('data-draft', 'true');
+  });
+});
+
+describe('Add range reads the draft when it runs, not when it was pressed', () => {
+  it('opens blank when the bar\'s own add answers in the wait', async () => {
+    const answer = await barAddSent();
+    await closing();
+    act(() => press('travel-day-add-open'));
+
+    await answer();
+    await land(browser);
+
+    expect([title(), byId('travel-day-start').value]).toEqual(['Add travel days', '']);
+  });
+
+  it('takes a draft dragged in the wait', async () => {
+    await mount();
+    await closing();
+    act(() => press('travel-day-add-open'));
+
+    tap('2026-11-18');
+    tap('2026-11-19');
+    await land(browser);
+
+    expect([byId('travel-day-start').value, byId('travel-day-end').value, drafted()])
+      .toEqual(['2026-11-18', '2026-11-19', false]);
+  });
+});
+
+describe('the calendar after the bar\'s add', () => {
+  it('moves to the new range\'s month from another one', async () => {
+    const answer = await barAddSent();
+    press('travel-calendar-next');
+
+    await answer();
+
+    expect([at(), month()]).toEqual(['/9', 'November 2026']);
+  });
+});
+
 describe('a press ignored while a save is out stays ignored', () => {
   it.each([
     ['the ×', () => press('travel-panel-close')],
@@ -277,6 +373,18 @@ describe('a press ignored while a save is out stays ignored', () => {
     await land(browser);
 
     expect([at(), title(), editing()]).toEqual(['/1', 'Wed 4 Nov → Fri 6 Nov', true]);
+  });
+
+  it('does not open the editor over a Remove pressed in the wait', async () => {
+    deleteTravelDay.mockReturnValue(new Promise(() => {}));
+    await mount('/1');
+    await closing();
+
+    act(() => press('travel-panel-edit'));
+    press('travel-day-delete-1');
+    await land(browser);
+
+    expect([at(), editing()]).toEqual(['/1', false]);
   });
 
   it.each([

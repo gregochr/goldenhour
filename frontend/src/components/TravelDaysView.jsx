@@ -133,6 +133,7 @@ export default function TravelDaysView() {
   const selectedIdRef = useRef(null);
   const editingRef = useRef(false);
   const addKeyRef = useRef(null);
+  const draftRef = useRef(null);
 
   const { selectedId, select, clear } = useHashSelection(TAB);
   // Each press changes the view and the address together, so after a closing dialog both wait.
@@ -186,22 +187,23 @@ export default function TravelDaysView() {
     selectedIdRef.current = selectedId;
     addKeyRef.current = adding?.key ?? null;
     editingRef.current = editing;
-  }, [selectedId, adding, editing]);
+    draftRef.current = draft;
+  }, [selectedId, adding, editing, draft]);
 
   // A save or remove in flight is never interrupted: Esc, the ×, the scrim and Back do nothing until it ends.
   const handleSavingChange = useCallback((saving) => { savingRef.current = saving; }, []);
 
   // Ignored while a save is out, both when pressed and when a waiting press comes to run.
-  const closePanel = useCallback((how) => {
+  const closePanel = useCallback(() => {
     if (savingRef.current) return;
     press(() => {
       if (savingRef.current) return;
-      if (adding != null) dropAddDraft();
+      if (addKeyRef.current != null) dropAddDraft();
       setAdding(null);
       setEditingId(null);
       clear();
-    }, how);
-  }, [adding, clear, dropAddDraft, press]);
+    });
+  }, [clear, dropAddDraft, press]);
   const cancelEdit = useCallback(() => {
     if (savingRef.current) return;
     press(() => {
@@ -216,41 +218,42 @@ export default function TravelDaysView() {
     setOriginIso(null);
     setCellSelectId(null);
     setViewMonth(monthOf(range.startDate));
-    if (adding != null) dropAddDraft();
+    if (addKeyRef.current != null) dropAddDraft();
     setAdding(null);
     select(range.id);
-  }), [adding, select, dropAddDraft, setOriginIso, setCellSelectId, setViewMonth, press]);
+  }), [select, dropAddDraft, setOriginIso, setCellSelectId, setViewMonth, press]);
 
   const openFromCell = useCallback((range, iso) => press(() => {
     setOriginIso(iso);
     if (range.id !== selectedId) setCellSelectId(range.id);
     // The Past group is collapsed by default: open it so the selected row is visible.
     if (isPastRange(range, new Date())) setGroupOpen((open) => ({ ...open, past: true }));
-    if (adding != null) dropAddDraft();
+    if (addKeyRef.current != null) dropAddDraft();
     setAdding(null);
     select(range.id);
-  }), [adding, selectedId, select, dropAddDraft, setOriginIso, setCellSelectId, press]);
+  }), [selectedId, select, dropAddDraft, setOriginIso, setCellSelectId, press]);
 
   // Header Add range. A draft made first seeds From and To (the reader dragged, then wanted a note), unless the bar's own
-  // save is posting it.
+  // save is posting it. Read when the press runs, not when it was made: an answer or a drag may have come in the wait.
   const openAdd = useCallback(() => press(() => {
     addCount.current += 1;
     setAddRefusal('');
     clearAddRefusals();
     setEditingId(null);
     setOriginIso(null);
-    if (selectedId != null) clear();
+    if (selectedIdRef.current != null) clear();
     let from = '';
     let to = '';
-    if (draft && !draftPosting.current) {
-      from = draft.start;
-      to = draft.end ?? '';
+    const drafted = draftRef.current;
+    if (drafted && !draftPosting.current) {
+      from = drafted.start;
+      to = drafted.end ?? '';
       setDraft(null);
     }
     setAdding({
       from, to, key: addCount.current, fillSeq: 0, fillStart: '', fillEnd: '',
     });
-  }), [selectedId, clear, draft, setOriginIso, press]);
+  }), [clear, setOriginIso, press]);
 
   // The calendar's draft. A completed one fills the open Add panel (and leaves no bar); otherwise it is kept for the
   // bar. Ignored while the bar's save is posting, and a fill is not applied to an Add whose save is in flight.
@@ -272,17 +275,18 @@ export default function TravelDaysView() {
   }, [adding]);
 
   // The reload comes first, so the panel never closes during the round trip. Then the Add gives way to the new range,
-  // but only if that same Add is still the open panel: a reader who clicked elsewhere is not pulled away.
+  // but only if that same Add is still the open panel: a reader who clicked elsewhere is not pulled away. The form closes
+  // at once, waiting press or none, so it cannot send the same range twice; only opening the new range waits and yields.
   const handleCreated = useCallback(async (created, key) => {
     await loadWith(created);
     if (addKeyRef.current !== key) return;
+    setAdding(null);
+    // Removed while the list was being read: there is nothing left to open.
+    if (travelWrites().removed.includes(created.id)) return;
+    // Not the bar's post: it may still be out, and its refusal needs the bar and its dates.
+    dropAddDraft();
     // An answer, not a press: it never takes away one that is waiting.
     press(() => {
-      setAdding(null);
-      // Removed while the list was being read: there is nothing left to open.
-      if (travelWrites().removed.includes(created.id)) return;
-      // Not the bar's post: it may still be out, and its refusal needs the bar and its dates.
-      dropAddDraft();
       setCellSelectId(null);
       select(created.id);
     }, { yielding: true });
@@ -310,7 +314,6 @@ export default function TravelDaysView() {
       if (addKeyRef.current == null && selectedIdRef.current === selectionAtPress && !editingRef.current) {
         press(() => {
           setCellSelectId(null);
-          setViewMonth(monthOf(created.startDate ?? posted.start));
           select(created.id);
         }, { yielding: true });
       }
@@ -328,7 +331,7 @@ export default function TravelDaysView() {
       draftPosting.current = false;
       setDraftSaving(false);
     }
-  }, [draft, addHeld, loadWith, select, setCellSelectId, setViewMonth, press]);
+  }, [draft, addHeld, loadWith, select, setCellSelectId, press]);
 
   // Only the removed range's own panel is closed: if the reader has since opened another, it stays.
   const handleRemoved = useCallback(async (removedId) => {
@@ -363,7 +366,8 @@ export default function TravelDaysView() {
         range={selectedRange}
         now={new Date()}
         editing={editing}
-        onEditStart={() => press(() => setEditingId(selectedRange.id))}
+        // A Remove pressed in the wait is out by the time this runs: no editor over it.
+        onEditStart={() => press(() => { if (!savingRef.current) setEditingId(selectedRange.id); })}
         onEditCancel={cancelEdit}
         // Only the form that sent the save is closed: one opened since, on this range or another, may be being typed in.
         onSaved={(senderShown) => {
