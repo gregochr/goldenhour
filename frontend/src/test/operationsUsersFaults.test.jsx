@@ -17,7 +17,8 @@ import ConfirmDialog from '../components/shared/ConfirmDialog.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import { AuthProvider, useAuth } from '../context/AuthContext.jsx';
-import { forgetUserRefusals, userRefusals } from '../utils/userRefusals.js';
+import { beginUserWrite, forgetUserRefusals, keepUserRefusal, userRefusals } from '../utils/userRefusals.js';
+import { forgetSharedWrites, shareWhileOut } from '../api/sharedWrites.js';
 import {
   POLICY, makeUser, makeState, deferred, refusal, renderList, openReader, openAdd, fillAdd, pressCreate, confirm,
 } from './userViewKit.jsx';
@@ -31,10 +32,15 @@ const settle = () => act(async () => {});
 const press = async (testId) => { fireEvent.click(await screen.findByTestId(testId)); };
 const notices = () => screen.queryAllByTestId('users-notice').map((node) => node.textContent);
 const LOCKED = makeState({ status: 'LOCKED', nextChangeOn: '2026-11-14' });
+/** The start of the key each shared write goes under. */
+const KEYS = new Map([
+  [updateUserEnabled, 'enabled:'], [optOutUserMarketing, 'optOut:'], [clearUserSubRegionLock, 'lock:'],
+]);
 
 beforeEach(() => {
   vi.clearAllMocks();
   forgetUserRefusals();
+  forgetSharedWrites();
   window.location.hash = '';
   useIsMobile.mockReturnValue(false);
   useIsSplitLayout.mockReturnValue(false);
@@ -175,6 +181,81 @@ describe('a refusal that answers after the Users screen was left', () => {
   });
 });
 
+describe('a kept refusal that is out of date', () => {
+  const kept = () => userRefusals().map((one) => one.key);
+  const keep = (key) => keepUserRefusal(beginUserWrite(key), 'Not now');
+  const never = () => deferred().promise;
+
+  it.each([
+    ['edit:1', async () => {
+      await onReader();
+      updateUserEmail.mockReturnValue(never());
+      fireEvent.click(screen.getByTestId('edit-user-1'));
+      fireEvent.change(screen.getByTestId('edit-email-1'), { target: { value: 'new@example.com' } });
+      fireEvent.click(screen.getByTestId('save-edit-1'));
+    }],
+    ['picks:1', async () => {
+      await onReader();
+      saveUserSubRegions.mockReturnValue(never());
+      fireEvent.click(screen.getByRole('button', { name: /^Change/ }));
+      fireEvent.click(screen.getByTestId('save-picks'));
+    }],
+    ['add:jane', async () => {
+      await renderList([makeUser()]);
+      createUser.mockReturnValue(never());
+      openAdd();
+      fillAdd();
+      pressCreate();
+    }],
+    ['limit', async () => {
+      await renderList([makeUser()]);
+      saveSubRegionPolicy.mockReturnValue(never());
+      fireEvent.click(screen.getByTestId('lite-limit-btn'));
+      fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value: '5' } });
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    }],
+  ])('goes when %s is sent again', async (key, send) => {
+    keep(key);
+    keep('disable:2');
+    await send();
+    expect(kept()).toEqual(['disable:2']);
+  });
+
+  it.each([
+    ['an enable, once a disable succeeds', {}, updateUserEnabled, () => confirm('disable-user-1', 'Disable'), 'enable:1'],
+    ['a disable, once an enable succeeds', { enabled: false }, updateUserEnabled, () => press('enable-user-1'), 'disable:1'],
+    ['anything about an account, once it is deleted', {}, deleteUser, () => confirm('delete-user-1', 'Delete account'), 'optOut:1'],
+  ])('goes: %s', async (_, user, api, send, key) => {
+    await onReader(user);
+    api.mockResolvedValue({});
+    keep(key);
+    await send();
+    await settle();
+    expect(kept()).toEqual([]);
+  });
+
+  it('is not replaced by the refusal of an older try', async () => {
+    await renderList([makeUser()]);
+    const slow = deferred();
+    saveSubRegionPolicy.mockReturnValueOnce(slow.promise).mockResolvedValue({ ...POLICY, liteLimit: 6 });
+    const save = async (value) => {
+      fireEvent.click(screen.getByTestId('lite-limit-btn'));
+      fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value } });
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+      await settle();
+      fireEvent.click(screen.getByTestId('lite-limit-close'));
+    };
+    await save('5');
+    await save('6');
+
+    await act(async () => { slow.reject(refusal('Not now')); });
+
+    expect(notices()).toEqual([]);
+  });
+});
+
 describe('a refusal in the panel', () => {
   it('is announced', async () => {
     await onReader({ enabled: false });
@@ -251,7 +332,73 @@ describe('the list that could not load', () => {
   });
 });
 
+describe('a change still out when the panel or the screen is come back to', () => {
+  it.each([
+    ['disable', () => confirm('disable-user-1', 'Disable'), updateUserEnabled, {}],
+    ['opt out', () => confirm('marketing-opt-out-1', 'Opt out'), optOutUserMarketing, { marketingEmailOptIn: true }],
+    ['lock clear', () => confirm('clear-lock', 'Clear lock'), clearUserSubRegionLock, {}],
+  ])('has the list read again once a %s lands', async (_, send, api, user) => {
+    await onReader(user, LOCKED);
+    // The real API shares the request while it is out; the mock is put in the same place.
+    const out = deferred();
+    api.mockImplementationOnce((id) => shareWhileOut(`${KEYS.get(api)}${id}`, () => out.promise));
+    await send();
+    cleanup();
+    await renderList([makeUser(user)]);
+    const reads = getUsers.mock.calls.length;
+
+    await act(async () => { out.resolve({}); });
+
+    expect(getUsers.mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it('reads a reader again once their lock clear lands, so Clear lock goes', async () => {
+    await renderList([makeUser(), makeUser({ id: 2, username: 'bea' })]);
+    await openReader('tom_h', LOCKED);
+    await settle();
+    const out = deferred();
+    clearUserSubRegionLock.mockImplementationOnce((id) => shareWhileOut(`lock:${id}`, () => out.promise));
+    await confirm('clear-lock', 'Clear lock');
+    await openReader('bea');
+    await openReader('tom_h', LOCKED);
+    await settle();
+    expect(screen.getByTestId('clear-lock')).toBeInTheDocument();
+    getUserSubRegions.mockResolvedValue(makeState());
+
+    await act(async () => { out.resolve({}); });
+
+    expect(screen.queryByTestId('clear-lock')).toBeNull();
+  });
+});
+
 describe('the Lite limit button', () => {
+  it('announces a refused save', async () => {
+    saveSubRegionPolicy.mockRejectedValue(refusal('Not now'));
+    render(<LiteLimitButton />);
+    fireEvent.click(screen.getByTestId('lite-limit-btn'));
+    fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value: '5' } });
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    await settle();
+    expect(screen.getByRole('alert')).toContainElement(screen.getByTestId('sub-region-policy-save-error'));
+  });
+
+  it('keeps a saved limit when the read made on opening fails late', async () => {
+    const mountRead = deferred();
+    getSubRegionPolicy.mockReturnValueOnce(mountRead.promise);
+    saveSubRegionPolicy.mockResolvedValue({ ...POLICY, liteLimit: 5 });
+    render(<LiteLimitButton />);
+    fireEvent.click(screen.getByTestId('lite-limit-btn'));
+    fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value: '5' } });
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    await settle();
+
+    await act(async () => { mountRead.reject(new Error('down')); });
+
+    expect(screen.getByTestId('lite-limit-btn')).toHaveTextContent('Lite limit: 5');
+  });
+
   it('keeps a saved limit when the read made on opening answers late', async () => {
     const mountRead = deferred();
     getSubRegionPolicy.mockReturnValueOnce(mountRead.promise);

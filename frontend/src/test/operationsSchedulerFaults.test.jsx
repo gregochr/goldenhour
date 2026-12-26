@@ -21,13 +21,13 @@ vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 
 import {
   fetchJobDetail, fetchSchedulerDay, fetchSchedulerJobs, fetchSchedulerSummary, fetchSolarPreview, pauseJob,
-  resumeJob, triggerJob,
+  resumeJob, switchScheduleType, triggerJob, updateJobSchedule,
 } from '../api/schedulerApi';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 
 const NIGHT = job({ lastFire: lastFire({ status: 'FAILED' }) });
-const TIDE = tideJob({ status: 'PAUSED' });
+const TIDE = tideJob({ status: 'PAUSED', cronExpression: '0 20 * * * *' });
 const JOBS = [NIGHT, TIDE];
 const BARE_ALL = '#manage/scheduler?view=all';
 const BARE_DAY = '#manage/scheduler?view=day';
@@ -113,6 +113,82 @@ describe('a change refused after the Scheduler was left', () => {
     await mount();
     await act(async () => { out.reject(new Error('no')); });
     expect(toast()).toContain("Couldn't pause");
+  });
+});
+
+describe('which refusal is said, and where', () => {
+  const refuse = async (out) => act(async () => { out.reject(new Error('no')); });
+
+  it('is not shown on another job\'s panel, and is said in the toast while that panel is open', async () => {
+    const out = deferred();
+    pauseJob.mockReturnValueOnce(out.promise);
+    await mount();
+    await press(`scheduler-row-${NIGHTLY}`);
+    await press(`pause-btn-${NIGHTLY}`);
+    cleanup();
+    await mount();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+
+    await refuse(out);
+
+    expect(toast()).toContain("Couldn't pause");
+    expect(screen.getByTestId('scheduler-split-panel')).not.toHaveTextContent("Couldn't pause");
+  });
+
+  it('is nothing for a try that a newer one has followed', async () => {
+    const slow = deferred();
+    pauseJob.mockReturnValueOnce(slow.promise).mockResolvedValue({});
+    await mount();
+    await press(`scheduler-row-${NIGHTLY}`);
+    await press(`pause-btn-${NIGHTLY}`);
+    cleanup();
+    await mount();
+    await press(`scheduler-row-${NIGHTLY}`);
+    await press(`pause-btn-${NIGHTLY}`);
+    cleanup();
+
+    await refuse(slow);
+    await mount();
+
+    expect(toast()).toBe('');
+  });
+
+  it('is kept for a schedule save that fails after the Scheduler was left', async () => {
+    const out = deferred();
+    updateJobSchedule.mockReturnValueOnce(out.promise);
+    await mount();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+    await press(`edit-btn-${TIDE.jobKey}`);
+    fireEvent.change(screen.getByTestId(`edit-input-${TIDE.jobKey}`), { target: { value: '0 5 * * * *' } });
+    await press(`save-btn-${TIDE.jobKey}`);
+    cleanup();
+    await refuse(out);
+
+    await mount();
+    expect(toast()).toContain(TIDE.displayName);
+    await press(`scheduler-row-${TIDE.jobKey}`);
+    expect(screen.getByTestId(`schedule-failure-${TIDE.jobKey}`)).toBeInTheDocument();
+    await press(`edit-btn-${TIDE.jobKey}`);
+    cleanup();
+    await mount();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+    expect(screen.queryByTestId(`schedule-failure-${TIDE.jobKey}`)).toBeNull();
+  });
+
+  it('is kept for a schedule switch that fails after the Scheduler was left', async () => {
+    const out = deferred();
+    switchScheduleType.mockReturnValueOnce(out.promise);
+    fetchSchedulerJobs.mockResolvedValue([job({ scheduleType: 'SOLAR_OFFSET', solarEvent: 'SUNRISE', solarOffsetMinutes: -30 })]);
+    await mount();
+    await press(`scheduler-row-${NIGHTLY}`);
+    await press(`switch-btn-${NIGHTLY}`);
+    await press('confirm-dialog-confirm');
+    cleanup();
+    await refuse(out);
+
+    await mount();
+    await press(`scheduler-row-${NIGHTLY}`);
+    expect(screen.getByTestId(`schedule-failure-${NIGHTLY}`)).toHaveTextContent('Failed to switch');
   });
 });
 
