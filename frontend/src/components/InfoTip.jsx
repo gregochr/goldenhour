@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import PropTypes from 'prop-types';
 
 /** Card-variant classes for the accent-bordered mechanism tooltip (sentence-case heading + body). */
@@ -6,6 +6,30 @@ const CARD_CLASS = 'w-[min(272px,calc(100vw-2rem))] rounded-ctl border border-l-
   + 'bg-chip px-[13px] py-[11px] shadow-[0_16px_40px_color-mix(in_srgb,var(--color-shade)_60%,transparent)]';
 const CARD_HEADING_CLASS = 'mb-1.5 block text-kicker font-semibold';
 const CARD_BODY_CLASS = 'block whitespace-normal text-row leading-[1.52] text-ink-2';
+
+/** The gap between the trigger and the popover, and the room left at a screen edge. */
+const GAP = 6;
+const EDGE = 8;
+/** The popover's width before it has been drawn and measured. */
+const ESTIMATED_WIDTH = 320;
+
+/** The side asked for, or the other one when only that has room for a popover of this height. */
+function sideFor(position, rect, height) {
+  const fitsAbove = rect.top - GAP - height >= EDGE;
+  const fitsBelow = rect.bottom + GAP + height <= globalThis.innerHeight - EDGE;
+  if (position === 'below') return !fitsBelow && fitsAbove ? 'above' : 'below';
+  return !fitsAbove && fitsBelow ? 'below' : 'above';
+}
+
+/** Where a popover of this size stands beside its trigger: on the screen, left edges aligned where they can be. */
+function placeBeside(position, rect, width, height) {
+  return {
+    left: Math.max(EDGE, Math.min(rect.left, globalThis.innerWidth - width - EDGE)),
+    above: sideFor(position, rect, height) === 'above',
+    triggerBottom: rect.bottom,
+    triggerTop: rect.top,
+  };
+}
 
 /**
  * Whether the popover is open, and where it stands: beside its trigger, re-measured on every scroll and resize
@@ -16,33 +40,26 @@ const CARD_BODY_CLASS = 'block whitespace-normal text-row leading-[1.52] text-in
  */
 function useTipPopover(position) {
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState({ top: 0, left: 0 });
+  const [coords, setCoords] = useState(null);
   const triggerRef = useRef(null);
   const popoverRef = useRef(null);
 
   const computePosition = useCallback(() => {
     if (!triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    const GAP = 6;
-    const popoverWidth = 320; // max-w-xs equivalent estimate; clamped below
-
-    // Horizontal: align left edge of trigger, then clamp to viewport
-    const rawLeft = rect.left;
-    const clampedLeft = Math.min(
-      Math.max(rawLeft, 8),
-      globalThis.innerWidth - popoverWidth - 8,
-    );
-
-    const top = position === 'below'
-      ? rect.bottom + GAP
-      : rect.top - GAP; // bottom edge; subtract popover height after paint
-
-    setCoords({ top, left: clampedLeft, above: position !== 'below', triggerBottom: rect.bottom, triggerTop: rect.top });
+    const popover = popoverRef.current;
+    setCoords(placeBeside(
+      position, triggerRef.current.getBoundingClientRect(),
+      popover?.offsetWidth || ESTIMATED_WIDTH, popover?.offsetHeight || 0,
+    ));
   }, [position]);
+
+  // The popover's own size is known once it is drawn, and it is placed again before anything is painted.
+  useLayoutEffect(() => {
+    if (open) computePosition();
+  }, [open, computePosition]);
 
   useEffect(() => {
     if (!open) return;
-    computePosition();
 
     function handleClickOutside(e) {
       if (
@@ -66,12 +83,20 @@ function useTipPopover(position) {
     };
   }, [open, computePosition]);
 
-  // After paint, shift 'above' popover up by its own height
-  const popoverStyle = coords.above
-    ? { position: 'fixed', top: 'auto', bottom: globalThis.innerHeight - coords.triggerTop + 6, left: coords.left, zIndex: 9999 }
-    : { position: 'fixed', top: coords.triggerBottom + 6, left: coords.left, zIndex: 9999 };
+  // An 'above' popover hangs from its bottom edge, so it needs no height of its own to stand there.
+  let popoverStyle = null;
+  if (coords) {
+    const edge = coords.above
+      ? { top: 'auto', bottom: globalThis.innerHeight - coords.triggerTop + GAP }
+      : { top: coords.triggerBottom + GAP };
+    popoverStyle = { position: 'fixed', ...edge, left: coords.left, zIndex: 9999 };
+  }
 
-  const toggle = () => setOpen((prev) => !prev);
+  // Placed before the first open draw, so that draw has real numbers.
+  const toggle = () => {
+    if (!open) computePosition();
+    setOpen((prev) => !prev);
+  };
   return { open, toggle, triggerRef, popoverRef, popoverStyle };
 }
 

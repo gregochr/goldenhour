@@ -34,6 +34,17 @@ function openTip(props = {}) {
 
 const popover = () => screen.queryByTestId('infotip-popover');
 
+// First in the file: React gives this warning once for each style property.
+describe('InfoTip — the first draw', () => {
+  it('opens without writing a NaN style', () => {
+    const logged = vi.spyOn(console, 'error');
+
+    openTip();
+
+    expect(logged.mock.calls.flat().join(' ')).not.toContain('NaN');
+  });
+});
+
 describe('InfoTip — where the popover lands', () => {
   it('stands an above popover on the trigger, its own height left to the browser', () => {
     openTip();
@@ -72,6 +83,64 @@ describe('InfoTip — where the popover lands', () => {
     rect = { ...rect, bottom: 320 };
     move();
     expect(popover().style.top).toBe('326px');
+  });
+});
+
+describe('InfoTip — a popover kept on the screen', () => {
+  /** jsdom lays nothing out: the popover's own size is given here. */
+  function sizePopover(width, height) {
+    for (const [key, value] of [['offsetWidth', width], ['offsetHeight', height]]) {
+      Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get: () => value });
+    }
+  }
+
+  afterEach(() => {
+    delete HTMLElement.prototype.offsetWidth;
+    delete HTMLElement.prototype.offsetHeight;
+  });
+
+  it('clamps by its own width, so one wider than the estimate stays on screen', () => {
+    sizePopover(384, 94);
+    rect = { ...rect, left: WIDTH - 200 };
+
+    openTip();
+
+    expect(popover().style.left).toBe(`${WIDTH - 384 - 8}px`);
+  });
+
+  it('never starts left of the screen, however wide it is', () => {
+    sizePopover(WIDTH + 100, 94);
+
+    openTip();
+
+    expect(popover().style.left).toBe('8px');
+  });
+
+  it('goes below a trigger with no room above it', () => {
+    sizePopover(300, 94);
+    rect = { ...rect, top: 40, bottom: 60 };
+
+    openTip();
+
+    expect(popover().style.top).toBe('66px');
+  });
+
+  it('goes above a trigger with no room below it', () => {
+    sizePopover(300, 94);
+    rect = { ...rect, top: HEIGHT - 60, bottom: HEIGHT - 40 };
+
+    openTip({ position: 'below' });
+
+    expect(popover().style.top).toBe('auto');
+    expect(popover().style.bottom).toBe('66px');
+  });
+
+  it('keeps the side asked for when neither has room', () => {
+    sizePopover(300, HEIGHT);
+
+    openTip();
+
+    expect(popover().style.top).toBe('auto');
   });
 });
 
