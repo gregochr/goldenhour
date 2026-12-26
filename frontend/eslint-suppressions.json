@@ -60,22 +60,6 @@
       "count": 1
     }
   },
-  "src/components/map/MapRegionPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/map/MapWindowPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/runs/RunsView.jsx": {
     "max-lines-per-function": {
       "count": 1
