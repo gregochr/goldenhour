@@ -419,6 +419,17 @@ assert_eq "the next run succeeds" 0 "$RC"
 assert_eq "and makes the weekly, whole" 0 \
     "$(cmp -s "$D/goldenhour_2026-11-01.sql.gz" "$W/goldenhour_week_2026-11-01.sql.gz"; echo $?)"
 
+echo "-- the weekly cannot be moved into place: the partial goes, and the run says so"
+new_case
+export FAKE_DATE=2026-11-01
+# shellcheck disable=SC2016
+stub mv 'case "$2" in */weekly/*) exit 1 ;; esac; PATH="${PATH#*:}" exec mv "$@"'
+run_backup
+assert_eq "exit 1" 1 "$RC"
+assert_eq "nothing left in weekly/" "" "$(listing "$W")"
+assert_contains "says so" "$ERR" "ERROR: weekly copy failed"
+assert_file_missing "no marker" "$MARK"
+
 # A weekly copy that keeps failing must not stop the off-box copy or the pruning, or the disk fills with dailies.
 echo "-- the weekly copy fails night after night: every night still copies off-box and prunes"
 new_case
@@ -542,6 +553,19 @@ assert_file_exists "a file in a subfolder is not ours" "$D/archive/goldenhour_20
 assert_contains "summary counts ours only" "$ERR" "Daily: 7 (keep 7), Weekly: 4 (keep 4)"
 
 # Files dated in the future (a clock that was wrong) sort as the newest; the dump of this run must not make way.
+echo "-- a prune that really runs beside a subfolder and a folder named like a backup"
+new_case
+seed "$D" goldenhour_ 2026-10-{01,02,03,04,05,06,07}
+seed "$D/archive" goldenhour_ 2020-01-01
+mkdir "$D/goldenhour_2000-01-01.sql.gz"
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_file_missing "the oldest daily went" "$D/goldenhour_2026-10-01.sql.gz"
+assert_file_exists "and only that one" "$D/goldenhour_2026-10-02.sql.gz"
+assert_file_exists "the subfolder's file stays" "$D/archive/goldenhour_2020-01-01.sql.gz"
+assert_file_exists "the folder stays" "$D/goldenhour_2000-01-01.sql.gz"
+assert_contains "the folder is not counted" "$ERR" "Daily: 7 (keep 7)"
+
 echo "-- the dump made now is never pruned, however many are dated later"
 new_case
 export FAKE_DATE=2026-11-01

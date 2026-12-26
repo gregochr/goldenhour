@@ -177,6 +177,8 @@ for t in 08 09 soon -5 "a[\$(touch $BIN/PWNED)]" 99999999999999999999; do
 done
 HEALTH_TIMEOUT=soon run_bounded --deploy
 assert_contains "says what it used" "$OUT" "HEALTH_TIMEOUT='soon' is not a whole number of seconds; using 180"
+HEALTH_TIMEOUT=1234567890 run_bounded --deploy
+assert_contains "ten digits is refused too" "$OUT" "HEALTH_TIMEOUT='1234567890' is not a whole number of seconds; using 180"
 echo "-- 010 is ten seconds, not eight"
 export BE_HEALTH=unhealthy
 # shellcheck disable=SC2016
@@ -184,5 +186,8 @@ printf '#!/bin/bash\nn=$(( $(cat "%s" 2>/dev/null || echo 0) + 100 ))\necho "$n"
 chmod +x "$BIN/date"
 HEALTH_TIMEOUT=010 run_bounded --deploy --classify
 assert_contains "read as decimal" "$OUT" "timed out after 10s"
+echo "-- what is used instead really is 180"
+HEALTH_TIMEOUT=soon run_bounded --deploy --classify
+assert_contains "180" "$OUT" "timed out after 180s"
 
 finish_tests
