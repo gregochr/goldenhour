@@ -5,6 +5,8 @@ import { vi } from 'vitest';
 import TravelDaysCalendar from '../components/traveldays/TravelDaysCalendar.jsx';
 import { draftSpan, monthOf } from '../utils/travelDays.js';
 
+export { deferred } from './homeLookupFixtures.js';
+
 // Shared set-up for the Travel days calendar pins: the calendar with the month and draft held as the view holds them.
 
 /** The real clock the pins run on: Monday 2 Nov 2026. */
@@ -56,14 +58,6 @@ export function mountCalendar({ month = '2026-11-02', draft = null, ...extra } =
   const view = render(<Host {...props} extra={extra} />);
   const rerender = (next) => view.rerender(<Host {...props} extra={{ ...extra, ...next }} />);
   return { spies, rerender, view };
-}
-
-/** A promise the test settles by hand. */
-export function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
 }
 
 /** A touch tap on a day: down, up, click. */
