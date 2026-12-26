@@ -3,10 +3,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cursorIso, grid, monthHeading, tap } from './travelCalendarHarness.jsx';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
-import {
+import * as kit from './travelViewKit.jsx';
+
+const {
   LONDON, MADE, SINGLE, addTravelDay, allById, byId, comeBack, deleteTravelDay, escape, fetchTravelDays, fillAdd,
   held, leave, mount, openRow, pinViewWorld, pressId, settle, updateTravelDay,
-} from './travelViewKit.jsx';
+} = kit;
 
 vi.mock('../api/travelDayApi', () => import('./travelDayApiStub.js'));
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
@@ -197,6 +199,18 @@ describe('what the panel is called', () => {
   });
 });
 
+/** Sends the Add panel's range, leaves the tab, and comes back before it answers. */
+async function addOutAndBack() {
+    const view = await mount();
+    const request = held(addTravelDay);
+    pressId('travel-day-add-open');
+    fillAdd();
+    pressId('travel-day-add');
+    leave(view);
+    await comeBack([LONDON, SINGLE]);
+  return request;
+}
+
 describe('answers out of order, and after leaving', () => {
   it('keeps the newer read when the first load answers last', async () => {
     const first = held(fetchTravelDays);
@@ -209,26 +223,14 @@ describe('answers out of order, and after leaving', () => {
   });
 
   it('opens nothing and says nothing when a refused Add answers after the reader has left and come back', async () => {
-    const view = await mount();
-    const request = held(addTravelDay);
-    pressId('travel-day-add-open');
-    fillAdd();
-    pressId('travel-day-add');
-    leave(view);
-    await comeBack([LONDON, SINGLE]);
+    const request = await addOutAndBack();
     await settle(() => request.reject(new Error('down')));
     expect(allById('travel-notice')).toEqual(['Wed 18 Nov → Thu 19 Nov was not added: Failed to add travel range']);
     expect(window.location.hash).toBe('#manage/traveldays');
   });
 
   it('holds the Add button while an earlier view\'s add is out, then lets go once it has been read', async () => {
-    const view = await mount();
-    const request = held(addTravelDay);
-    pressId('travel-day-add-open');
-    fillAdd();
-    pressId('travel-day-add');
-    leave(view);
-    await comeBack([LONDON, SINGLE]);
+    const request = await addOutAndBack();
     pressId('travel-day-add-open');
     expect(byId('travel-day-add')).toHaveAttribute('aria-disabled', 'true');
     fetchTravelDays.mockResolvedValue([LONDON, SINGLE, MADE]);

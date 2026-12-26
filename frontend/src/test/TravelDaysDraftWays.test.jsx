@@ -20,11 +20,16 @@ const goTo = (hash) => act(async () => { window.location.hash = hash; window.dis
 const from = () => byId('travel-day-start').value;
 const to = () => byId('travel-day-end').value;
 
+/** The ways that put a range in the panel, and the address each leaves. */
+const ONTO_A_RANGE = [
+  ['a row is opened', () => openRow(2), '#manage/traveldays/2'],
+  ['an away day is pressed', () => tap('2026-11-10'), '#manage/traveldays/2'],
+  ['Back or Forward names a range', () => goTo('#manage/traveldays/1'), '#manage/traveldays/1'],
+];
+
 describe('a draft in the bar, with no Add panel', () => {
   it.each([
-    ['a row is opened', () => openRow(2), '#manage/traveldays/2'],
-    ['an away day is pressed', () => tap('2026-11-10'), '#manage/traveldays/2'],
-    ['Back or Forward names a range', () => goTo('#manage/traveldays/1'), '#manage/traveldays/1'],
+    ...ONTO_A_RANGE,
     ['Back names the bare tab', () => goTo('#manage/traveldays'), '#manage/traveldays'],
     ['a range panel is closed', () => { openRow(2); pressId('travel-panel-close'); }, '#manage/traveldays'],
     ['Escape closes a range panel', () => { openRow(2); escape(); }, '#manage/traveldays'],
@@ -81,9 +86,7 @@ async function panelDraft() {
 
 describe('a draft made while Add is open', () => {
   it.each([
-    ['a row is opened', () => openRow(2), '#manage/traveldays/2'],
-    ['an away day is pressed', () => tap('2026-11-10'), '#manage/traveldays/2'],
-    ['Back or Forward names a range', () => goTo('#manage/traveldays/1'), '#manage/traveldays/1'],
+    ...ONTO_A_RANGE,
     ['the panel is closed with ×', () => pressId('travel-panel-close'), '#manage/traveldays'],
     ['Cancel is pressed', () => pressId('travel-add-cancel'), '#manage/traveldays'],
     ['Escape is pressed', () => escape(), '#manage/traveldays'],
