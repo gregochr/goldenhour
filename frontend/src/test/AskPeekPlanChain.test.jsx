@@ -671,7 +671,7 @@ describe('the place question button, on each surface, through the real shell and
   });
 
   it('in the dock: open a place, Back to Ask, and it is offered', async () => {
-    mockIsMobile = false;
+    chain.isMobile = false;
     installViewport(1280);
     try {
       await signedIn();
