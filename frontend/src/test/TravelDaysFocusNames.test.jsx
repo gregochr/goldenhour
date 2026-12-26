@@ -292,6 +292,27 @@ describe('the edges of the read back, the month and the notices', () => {
     expect(byId('travel-edit-save')).not.toHaveAttribute('aria-disabled');
   });
 
+  it.each([
+    ['before that save answers', 0], ['while the list is being read again', 1],
+  ])('reads nothing more, and moves nothing, for a view left %s', async (_, during) => {
+    const view = await mount();
+    const request = held(updateTravelDay);
+    openRow(1);
+    pressId('travel-panel-edit');
+    pressId('travel-edit-save');
+    leave(view);
+    const second = await comeBack([LONDON, SINGLE]);
+    const read = held(fetchTravelDays);
+    const before = fetchTravelDays.mock.calls.length;
+    if (during) await settle(() => request.resolve({}));
+    leave(second);
+    if (!during) await settle(() => request.resolve({}));
+    await settle(() => read.resolve([LONDON]));
+    // One read is the first view's own, for the save it sent.
+    expect(fetchTravelDays).toHaveBeenCalledTimes(before + 1 + during);
+    expect(window.location.hash).toBe('#manage/models');
+  });
+
   it('holds only that range', async () => {
     await earlierSave();
     openRow(2);
