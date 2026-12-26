@@ -17,6 +17,7 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
 
 import {
   fetchJobDetail, fetchSchedulerDay, fetchSchedulerJobs, fetchSchedulerSummary, fetchSolarPreview, pauseJob,
+  updateJobSchedule,
 } from '../api/schedulerApi';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
@@ -321,6 +322,32 @@ describe('what it asks, and in what order', () => {
     await mount(BARE_ALL, { wrapper: StrictMode });
     expect(log).toEqual(['jobs', 'summary', 'preview', 'jobs', 'summary', 'preview']);
     expect(vi.getTimerCount()).toBe(1);
+  });
+});
+
+describe('the save toast', () => {
+  const HOURLY = tideJob({ cronExpression: '0 20 * * * *' });
+
+  async function saveCron() {
+    updateJobSchedule.mockResolvedValue({});
+    answer([HOURLY]);
+    await mount('#manage/scheduler/tide_refresh?view=all');
+    await press('edit-btn-tide_refresh');
+    fireEvent.change(screen.getByTestId('edit-input-tide_refresh'), { target: { value: '0 40 * * * *' } });
+  }
+
+  it('quotes the next fire from the list as re-read', async () => {
+    await saveCron();
+    answer([tideJob({ cronExpression: '0 40 * * * *', nextFireTime: '2026-11-04T03:00:00Z' })]);
+    await press('save-btn-tide_refresh');
+    expect(toast()).toBe('Tide Refresh: Saved. Next fire Tomorrow 03:00.');
+  });
+
+  it('says only that it saved when the re-read fails', async () => {
+    await saveCron();
+    fetchSchedulerJobs.mockRejectedValue(new Error('down'));
+    await press('save-btn-tide_refresh');
+    expect(toast()).toBe('Tide Refresh: Saved.');
   });
 });
 
