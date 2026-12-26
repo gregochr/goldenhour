@@ -97,14 +97,6 @@
       "count": 1
     }
   },
-  "src/components/map/OutcomeRatingBlock.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/map/RegionsJump.jsx": {
     "complexity": {
       "count": 1
@@ -134,14 +126,6 @@
     }
   },
   "src/components/users/UserChangePicks.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/hooks/usePlaceBodyState.js": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
