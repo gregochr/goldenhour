@@ -234,6 +234,24 @@ public class AdminAlertService {
     }
 
     /**
+     * Sends the alert for a timetabled forecast cycle that gave up waiting for the submission guard and so did
+     * not submit. Same channel, recipients and best-effort rules as {@link #sendPipelineDegradedAlert}.
+     *
+     * @param jobKey the scheduler job the alert is about
+     * @param detail the full message
+     */
+    @Async
+    public void sendCycleNotSubmittedAlert(String jobKey, String detail) {
+        if (!enabled) {
+            LOG.debug("notifications.admin-alerts.enabled=false — skipping cycle-not-submitted admin alert ({})",
+                    jobKey);
+            return;
+        }
+        Supplier<String> subject = () -> "PhotoCast: forecast cycle did not submit (" + jobKey + ")";
+        deliver(subject, () -> detail + "\n", "cycle-not-submitted", jobKey);
+    }
+
+    /**
      * Sends the "tide source changed" alert: one message per tide refresh listing every location whose
      * WorldTides fetch showed stored tide times or heights moving (more than 5 minutes or 0.05 m), or
      * whose atlas, station or response point changed (tide-source-integrity-plan P2). The caller

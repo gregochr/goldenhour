@@ -32,9 +32,10 @@ import { switchScheduleType } from '../api/schedulerApi.js';
 import { getSubRegionPolicy } from '../api/subRegionPolicyApi.js';
 
 /**
- * Back on the cancel set (back-closes-dialogs-plan.md, PR 2a): a confirm dialog and the aurora modals have
- * no Escape, so Back runs their Cancel path; while their own Cancel is disabled (a run, a submit, a switch in
- * flight) Back is absorbed instead, and goes back to cancelling in place when that clears.
+ * Back on the cancel set (back-closes-dialogs-plan.md, PR 2a): a confirm dialog and the aurora modals: Back
+ * runs their Cancel path (a confirm dialog's Escape does too; the aurora modals have none); while their own
+ * Cancel is disabled (a run, a submit, a switch in flight) Back is absorbed instead, and goes back to
+ * cancelling in place when that clears.
  */
 
 let b;

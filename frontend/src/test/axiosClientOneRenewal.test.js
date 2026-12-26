@@ -617,11 +617,13 @@ describe('axiosClient — one renewal per session', () => {
       expect(calls(REFRESH_URL)).toHaveLength(0);
     });
 
-    it.each([502, 504, 500])('a %i answer may follow a rotation: the token is never sent again', async (status) => {
+    it.each([502, 504, 500])('a %i answer may follow a rotation: past the resend window the token is never sent again', async (status) => {
       refreshFault = (config) => Promise.reject({ response: { status, data: {} }, config });
       expect(await outcome(button())).toBe('failed');
       expect(record()).not.toBeNull();
       clockRuns();
+      const later = Date.now() + 31_000;
+      vi.spyOn(Date, 'now').mockReturnValue(later);
 
       expect(await outcome(button())).toBe('ended');
       expect(calls(REFRESH_URL)).toHaveLength(1);

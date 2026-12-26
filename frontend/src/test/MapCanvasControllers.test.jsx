@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { seen, stub } from './mapCanvasMocks.jsx';
 
 vi.mock('../components/map/controllers/MapName.jsx', () => ({ default: (p) => stub('map-name')(p) }));
@@ -75,6 +75,24 @@ describe('DismissControllers', () => {
     const wide = render(<DismissControllers dismiss={dismissProps()} isMobile={false} />);
     expect(testIds(wide.container)).toEqual(['background-click', 'tide-dismiss', 'size-sync']);
     expect(screen.queryByTestId('sheet-dismiss')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a press', (map) => fireEvent.pointerDown(map), true, 'true'],
+    ['a wheel', (map) => fireEvent.wheel(map), true, 'true'],
+    ['a key', (map) => fireEvent.keyDown(map, { key: '+' }), true, 'true'],
+    ['a press off the map', () => fireEvent.pointerDown(document.body), true, undefined],
+    ['a press off the phone', (map) => fireEvent.pointerDown(map), false, undefined],
+  ])('marks the map the reader has touched: %s', (_how, touch, isMobile, marked) => {
+    const host = document.body.appendChild(document.createElement('div'));
+    host.setAttribute('data-map-screen', '');
+    const { unmount } = render(<DismissControllers dismiss={dismissProps()} isMobile={isMobile} />, { container: host });
+
+    touch(host);
+
+    expect(host.dataset.readerTouched).toBe(marked);
+    unmount();
+    host.remove();
   });
 
   it('collapses the open menu from the sheet dismissal', () => {

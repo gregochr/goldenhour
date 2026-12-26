@@ -92,6 +92,19 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity
     int revokeIfActive(@Param("tokenHash") String tokenHash, @Param("reason") String reason);
 
     /**
+     * Records a sign-out on a token that is already revoked: presenting it is then refused and nothing else.
+     *
+     * @param tokenHash the hex-encoded SHA-256 digest of the raw token
+     * @param reason    the {@code RefreshRevocationReason} name to record
+     * @return the number of rows updated
+     */
+    @Modifying
+    @Transactional
+    @Query("UPDATE RefreshTokenEntity t SET t.revokedReason = :reason "
+            + "WHERE t.tokenHash = :tokenHash AND t.revoked = true")
+    int recordReasonOnRevoked(@Param("tokenHash") String tokenHash, @Param("reason") String reason);
+
+    /**
      * {@link #revokeIfActive} by primary key.
      *
      * @param id     the row's primary key

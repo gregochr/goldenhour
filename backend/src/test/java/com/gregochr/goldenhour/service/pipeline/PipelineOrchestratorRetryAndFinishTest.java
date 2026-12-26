@@ -149,7 +149,8 @@ class PipelineOrchestratorRetryAndFinishTest {
     }
 
     private static List<String> submitted() {
-        return List.of("PipelineRunService.startRun(NIGHTLY)",
+        return List.of("ScheduledBatchEvaluationService.isForecastSubmissionRunning()",
+                "PipelineRunService.startRun(NIGHTLY)",
                 "PipelineRunService.startPhase(42, FORECAST_BATCH_SUBMIT)",
                 "ScheduledBatchEvaluationService.submitForecastBatchForPipelineRun(42, "
                         + NightlyCandidateCollectionStrategy.INSTANCE + ", "

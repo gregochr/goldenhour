@@ -57,8 +57,8 @@ To get today's figures, run `measured-costs.sql`, or open Operations → Run Con
 | Run Config shows measured costs | Visibility | #1602 |
 | Sky Eval: choose the weekly models, filter the chart | Eval drops from ~$6.50 to ~$1/month once Opus 4.6 and Sonnet 4.6 are unticked | #1607, `sky-eval-model-controls-plan.md` |
 | Prompt regression and Sky Eval share one fixture registry | Every new regression case is evaluated weekly on every model | #1605, #1606 |
-| **Batch Far-Term → Haiku 4.5** (a `model_selection` row, set by the owner) | ~$5.50/month, against ~$16 on Sonnet 5.5. The owner "banks the $10" | #1609, `reference/pipeline.md` |
-| Near-Term stays on Sonnet 5.5 | — | see "Rejected" |
+| **Batch Far-Term → Haiku 4.5** (a `model_selection` row, set by the owner) | ~$5.50/month, against ~$16 on Sonnet 5.5. The owner "banks the $10". Replaced by Haiku 5.5 (thinking) on 2026-12-23 | #1609, `reference/pipeline.md` |
+| Near-Term stays on Sonnet 5.5 (until 2026-12-23, when it moved to Haiku 5.5 (thinking)) | — | see "Rejected" and "Remaining levers" |
 
 ## Rejected or shelved, and why
 
@@ -341,8 +341,8 @@ same slot: 16,233 re-ratings, $44.36.
 ## Watch items
 
 - Re-run `measured-costs.sql` about a week after each release that touches cost.
-- Far-Term on Haiku 4.5: watch days 3–4 for rogue stars between neighbouring locations, the reason it was
-  moved off in October.
+- Far-Term on Haiku 5.5 (thinking) since 2026-12-23: watch days 3–4 for rogue stars between neighbouring locations, the
+  reason Far-Term was moved off Haiku 4.5 in October.
 - In Operations → Sky Eval → Weekly run, Opus 4.6 and Sonnet 4.6 should be unticked.
 - Optional: an index on `api_call_log.called_at` for the 30-day cost query.
 - CI prompt regression (2026-11-27): the CI key hit its spend cap after four pushes each ran both full suites (access returns
@@ -353,8 +353,8 @@ same slot: 16,233 re-ratings, $44.36.
 
 ## Remaining levers, ranked
 
-1. **The Near-Term model.** The only large lever. **Unlocked for Haiku 5.5 (thinking) on 2026-12-22; production has
-   not been switched.** Plan: `docs/engineering/far-term-haiku-55-thinking-plan.md`.
+1. **The Near-Term model.** The only large lever. **Unlocked for Haiku 5.5 (thinking) on 2026-12-22; production
+   was switched on 2026-12-23, Far-Term with it.** Plan: `docs/engineering/far-term-haiku-55-thinking-plan.md`.
    - **The old rule (owner, 2026-11-04), now replaced for this model:** Near-Term stays on Sonnet 5.5 until a Haiku is
      as good as it, meaning a match on the weekly Sky Eval (100%, same rating on repeats) and the prompt regression
      suite, with no rating spread between neighbouring cells. Haiku 5.5 (thinking) does not meet it (175/176 in band,
@@ -428,7 +428,7 @@ for the same inputs: 16 stored production briefings (28 November to 23 December)
   more stars it had 6 flagged against 17 and 18; the remainder likely comes from the prompt's STANDDOWN rule.
 - **Limits:** one run; `HAIKU_55_T` was information only in the plan; the judges are Claude models.
 - **Money:** production spends about $5.75 a month on these texts (3,322 calls), so roughly $4 a month saved.
-- **Status:** offered in Run Config; production stays on Haiku 4.5 until the owner switches it.
+- **Status:** production has run on `HAIKU_55_T` since 2026-12-24 (the owner's switch in Run Config).
 
 - **2026-12-24, input fix (`gloss-verdict-plan.md`):** the gloss is now told the verdict readers see, not the weather
   screen's. Not a cost change: the first build after release rewrites every region text once, about 2 cents.

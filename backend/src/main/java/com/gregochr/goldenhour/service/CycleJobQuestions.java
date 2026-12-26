@@ -56,14 +56,25 @@ final class CycleJobQuestions {
      */
     boolean isJobActive(String jobKey) {
         try {
-            return repository.findByJobKey(jobKey)
-                    .map(config -> config.getStatus() == SchedulerJobStatus.ACTIVE)
-                    .orElse(false);
+            return readJobActive(jobKey);
         } catch (RuntimeException e) {
             LOG.warn("Could not read the status of job '{}': {}", LogSanitizer.sanitize(jobKey),
                     LogSanitizer.sanitize(e.toString()));
             return false;
         }
+    }
+
+    /**
+     * As {@link #isJobActive}, for a caller that must tell an unreadable row from a paused one.
+     *
+     * @param jobKey the job key
+     * @return {@code true} when the row exists and is {@code ACTIVE}
+     * @throws RuntimeException when the row cannot be read
+     */
+    boolean readJobActive(String jobKey) {
+        return repository.findByJobKey(jobKey)
+                .map(config -> config.getStatus() == SchedulerJobStatus.ACTIVE)
+                .orElse(false);
     }
 
     /**
