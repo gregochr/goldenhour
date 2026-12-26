@@ -569,6 +569,7 @@ function MapView(props) {
   // Ask on the Map: what a question from here carries, and the newest choice (`hooks/useMapAsk.js`).
   const { askSuperseded, askRowFound, appliedAskNonceRef, lastAskNonceRef, tappedOverAskNonceRef } = useMapAsk({
     askWindow, mapScreen, mapEvents, activeMapEvent, onAskContext, jumpFitOverride, heat, heatArea, regionsInScope,
+    selectedLocationName, locations, slotIndex,
   });
 
   /** The name a pick's (or a found place's) location is selected under: `utils/mapAsk.js`, over this render's list. */
@@ -665,7 +666,7 @@ function MapView(props) {
   const { bigSeasDay, bigSeasChips, bigSeasShown } = seasChips;
   // The hot-topic chips and the four-day grid (hot-topics-by-day-plan §3 M1/M2): `hooks/useMapTopicData.js`.
   const {
-    topicRoster, locationsById, topicChips, topicGrid, pulldownHwTicks,
+    topicIndex, topicRoster, locationsById, topicChips, topicGrid, pulldownHwTicks,
   } = useMapTopicData({
     hotTopics, heat, heatArea, reachById, origin, locations, activeMapEvent, palette, bigSeasDay, tideLocked,
     mapEvents, bigSeas, mapTodayStr, auroraNight,
@@ -1016,7 +1017,7 @@ function MapView(props) {
       mapPaneRef, selectedCard, scoreIndex, slotIndex, scoresKnown, shaped, heat, regionGlossIndex, outcomeRatings, role,
       mapEvents,
       astroConditionsByDate, auroraNightRows, pendingNightRowIds, setPlaceSheetHeight, travelRanges, date,
-      selectEvRow, stackNode, panelPickNav,
+      selectEvRow, stackNode, panelPickNav, topicIndex,
     }),
   });
   const topLeftProps = buildTopLeftChromeProps({

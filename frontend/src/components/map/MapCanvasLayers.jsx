@@ -394,6 +394,8 @@ function SelectionCard({ selection, card, isMobile }) {
       chipAlertNight={card.auroraAlertNight}
       chipAlertLevel={card.auroraAlertLevel}
       topicMarks={card.topicMarks}
+      // The window's served topics: the card lists only the badges whose topic applies at this place.
+      topicIndex={card.topicIndex}
       location={loc}
       rating={card.getRatingForLocation(loc)}
       event={activeMapEvent}
@@ -461,6 +463,7 @@ SelectionCard.propTypes = {
     auroraAlertNight: PropTypes.any,
     auroraAlertLevel: PropTypes.any,
     topicMarks: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string.isRequired })),
+    topicIndex: PropTypes.instanceOf(Map),
     getRatingForLocation: PropTypes.func.isRequired,
     driveMinutesFor: PropTypes.func.isRequired,
     distanceMilesFor: PropTypes.func.isRequired,

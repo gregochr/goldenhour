@@ -136,7 +136,7 @@ jobs:
           envs: RELEASE_VERSION,GITHUB_ACTIONS,SMOKE_ENFORCE,SMOKE_LOGIN_REQUIRED,SMOKE_DEPLOY_PASSWORD
           # The default is 10 minutes. A deploy now includes a backup, a pull, up to 180 s of health polling, the
           # smoke probes and, when enforced, a rollback with its own health check and smoke run.
-          command_timeout: 30m
+          command_timeout: 40m
           script: |
             set -e
             cd ~/goldenhour
@@ -254,10 +254,79 @@ jobs:
               echo "PGDATA verified at ${PGDATA_SRC}"
             fi
 
-            docker compose pull goldenhour-backend goldenhour-frontend
-            docker compose up -d --no-deps goldenhour-backend goldenhour-frontend
+            # Puts back the outgoing nginx.conf and docker-compose.yml over the ones written above, for when the
+            # containers that were already running are still the ones running (scripts/put-back-config.sh says how).
+            put_back_config() {
+              COMPOSE_DIR="$HOME/goldenhour" bash "${RELEASE_SCRIPTS}/put-back-config.sh" "${RELEASE_VERSION}" >&2 \
+                || echo "WARNING: the configuration was not all put back: read the lines above before restarting anything." >&2
+            }
 
-            # ---- Everything from here on is AFTER `up`: only these steps can cause a rollback. ----
+            # A Compose that was stopped or failed while recreating can leave the half-made replacement behind, named
+            # '<12 hex digits>_goldenhour-backend'. The next `up` adopts it and never starts it, so the rollback, or a
+            # retry by hand, would leave that service down.
+            remove_half_made_containers() {
+              for c in $(docker ps -a --filter status=created --format '{{.Names}}' 2>/dev/null \
+                         | grep -E '^[0-9a-f]{12}_goldenhour-(backend|frontend)$' || true); do
+                echo "Removing ${c}, a replacement that was never finished." >&2
+                docker rm "$c" >/dev/null \
+                  || echo "WARNING: could not remove ${c}: remove it by hand before any 'docker compose up'." >&2
+              done
+            }
+
+            # The time limits below keep a hanging `pull` or `up` inside the job's 40 minutes (command_timeout), which would
+            # end it with no checks and no message. Worst case, in min:sec: pull 10:10, `up` 4:10 (3:00, 10 s to kill it,
+            # 1:00 to settle), health 4:20, smoke 2:00, rollback 15:00 (auto-rollback.sh's deadline) plus a possible 2:00
+            # to roll forward again: 37:40, which leaves 2:20 for the fetch and the backup.
+
+            # A failed pull starts nothing, so it ends here as red as ever: no checks and never a rollback.
+            PULL_LIMIT_SECONDS=600
+            pull_rc=0
+            timeout --kill-after=10 "$PULL_LIMIT_SECONDS" \
+              docker compose pull goldenhour-backend goldenhour-frontend || pull_rc=$?
+            if [ "$pull_rc" -ne 0 ]; then
+              echo "::error::docker compose pull failed (exit ${pull_rc}). Nothing was started." >&2
+              put_back_config
+              exit "$pull_rc"
+            fi
+
+            # Which containers are serving now, so that a failed `up` can tell "nothing was touched" from "half done".
+            BACKEND_ID_BEFORE="$(docker inspect -f '{{.Id}}' goldenhour-backend 2>/dev/null)" || BACKEND_ID_BEFORE=""
+            FRONTEND_ID_BEFORE="$(docker inspect -f '{{.Id}}' goldenhour-frontend 2>/dev/null)" || FRONTEND_ID_BEFORE=""
+
+            # Never a bare command: when `up` fails, Compose may already have removed an old container and left the
+            # new one 'Created' (which `restart: always` never starts), so it must still reach the checks below and,
+            # when they say so, the rollback.
+            #
+            # An earlier run that could not remove a half-made replacement (the daemon was away) left it for this `up`
+            # to adopt: `up` would then exit 0 with that service never started.
+            remove_half_made_containers
+
+            # The slowest normal stop is the backend's 40 s.
+            UP_LIMIT_SECONDS=180
+            up_rc=0
+            timeout --kill-after=10 "$UP_LIMIT_SECONDS" \
+              docker compose up -d --no-deps goldenhour-backend goldenhour-frontend || up_rc=$?
+
+            if [ "$up_rc" -ne 0 ]; then
+              echo "::error::docker compose up failed (exit ${up_rc})." >&2
+              # 124 or 137: the time limit. Docker finishes a stop it has begun even though Compose is gone, so an old
+              # container can still read 'running' for a while: wait longer than its 40 s before looking.
+              if [ "$up_rc" -eq 124 ] || [ "$up_rc" -eq 137 ]; then
+                echo "It did not finish within ${UP_LIMIT_SECONDS} s. Waiting 60 s for Docker to finish what it had begun." >&2
+                sleep 60
+              fi
+              echo "What is there now:" >&2
+              docker compose ps -a >&2 || true
+              for c in goldenhour-backend goldenhour-frontend; do
+                state="$(docker inspect -f '{{.State.Status}} {{.State.Error}}' "$c" 2>&1)" || state="could not inspect: ${state}"
+                # One line, also when the daemon is down and the answer starts with an empty one.
+                state="$(printf '%s' "$state" | tr '\n' ' ')"
+                echo "  ${c}: ${state}" >&2
+              done
+              remove_half_made_containers
+            fi
+
+            # ---- From `up` itself onwards: only a failed `up` or these checks can lead to a rollback. ----
             #
             # Verify the release came up, then that it behaves.
             #   1. prod-health.sh --deploy --classify: compose health, cloudflared, Tailscale and a real
@@ -268,7 +337,8 @@ jobs:
             #
             # Exit-code contract of this function (and of both scripts): 0 passed, 1 the release is
             # broken, 3 inconclusive or infrastructure, 4 the smoke check is misconfigured. ONLY 1 can
-            # cause a rollback, and only when SMOKE_ENFORCE is "true".
+            # cause a rollback, and only when SMOKE_ENFORCE is "true". After a failed `up` a 0 becomes 3,
+            # and so does any answer when nothing was recreated (see below).
             #
             # Every step is `|| rc=$?` / `|| return N`, never a bare command: this function is called as
             # `post_up_checks || check_rc=$?`, and bash ignores `set -e` inside a function called in that
@@ -302,6 +372,41 @@ jobs:
             check_rc=0
             post_up_checks || check_rc=$?
 
+            # True when NAME is still the container ID_BEFORE, and running.
+            untouched() {
+              [ -n "$2" ] && [ "$(docker inspect -f '{{.Id}} {{.State.Status}}' "$1" 2>/dev/null)" = "$2 running" ]
+            }
+
+            # A failed `up` is never a pass. Asked AFTER the checks, when a daemon that was restarting answers again:
+            # if nothing was recreated, the checks looked at the release that was already running (which fails the
+            # smoke's running-build probe), and that is never a reason to roll it back.
+            NOTHING_RECREATED=false
+            if [ "$up_rc" -ne 0 ]; then
+              # Again: a daemon that was away just after `up` answers now.
+              remove_half_made_containers
+              if untouched goldenhour-backend "$BACKEND_ID_BEFORE" && untouched goldenhour-frontend "$FRONTEND_ID_BEFORE"; then
+                NOTHING_RECREATED=true
+                echo "Nothing was recreated: the containers that were running before \`up\` are still running." >&2
+                put_back_config
+                echo "The checks answered ${check_rc} about the release that was already running: treating this as 3." >&2
+                check_rc=3
+              elif [ "$check_rc" -eq 0 ]; then
+                echo "The checks passed, but \`docker compose up\` failed, so this is not a pass: treating this as 3." >&2
+                check_rc=3
+              fi
+            fi
+
+            # After a failed `up` that was not rolled back, what the owner types next.
+            next_command_after_failed_up() {
+              [ "$up_rc" -ne 0 ] || return 0
+              if [ "$NOTHING_RECREATED" = true ]; then
+                echo "NEXT: fix the cause of the \`up\` error, then re-run this Deploy job (do not run a bare 'docker compose up' here: it could start other images than the running ones, with a configuration they were not started with)." >&2
+              else
+                echo "NEXT: fix the cause of the \`up\` error, then start ${RELEASE_VERSION} again:" >&2
+                echo "    cd ~/goldenhour && docker compose up -d --no-deps goldenhour-backend goldenhour-frontend" >&2
+              fi
+            }
+
             if [ "$check_rc" -eq 0 ]; then
               # Record what is now running, while its digest is still readable.
               #
@@ -324,6 +429,14 @@ jobs:
               # auto-rollback.sh exits 1 (rolled back) or 2 (manual action needed). Neither is success, and
               # a stray 0 must never turn a failed release into a green deploy.
               [ "$rollback_rc" -ne 0 ] || rollback_rc=2
+              # Exit 2 with a pin: the previous build was not verified (its own `up` may have failed).
+              if [ "$rollback_rc" -eq 2 ] && [ -f docker-compose.override.yml ]; then
+                remove_half_made_containers
+                echo "NEXT: production is pinned to the previous images. After reading the banner above, start them with:" >&2
+                echo "    cd ~/goldenhour && docker compose up -d --no-deps --force-recreate goldenhour-backend goldenhour-frontend" >&2
+              elif [ "$rollback_rc" -eq 2 ]; then
+                next_command_after_failed_up
+              fi
               exit "$rollback_rc"
             fi
             if [ "$check_rc" -eq 1 ]; then
@@ -331,6 +444,7 @@ jobs:
             else
               echo "Exit ${check_rc} is never a reason to roll back." >&2
             fi
+            next_command_after_failed_up
             exit "$check_rc"
 
   # Deploy was the only workflow in the repo with no failure notifier, which is

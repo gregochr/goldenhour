@@ -38,6 +38,11 @@ describe('askWindowOf', () => {
     expect(askWindowOf(row())).toEqual(WINDOW);
   });
 
+  it('carries a travel day\'s away fact, and only then', () => {
+    expect(askWindowOf(row({ away: true }))).toEqual({ ...WINDOW, away: true });
+    expect(askWindowOf(row({ away: false }))).not.toHaveProperty('away');
+  });
+
   it('⚠️ is the window of a NIGHT row too, by (date, kind) — "is this any good?" on tomorrow\'s astro row means that night', () => {
     expect(askWindowOf(row({
       kind: 'astro', eventType: 'ASTRO', label: 'Tomorrow night', served: undefined,
@@ -71,6 +76,16 @@ describe('askWindowOf', () => {
 
   it('carries an empty label as an empty string rather than the word undefined', () => {
     expect(askWindowOf(row({ label: undefined })).label).toBe('');
+  });
+});
+
+describe('buildMapAskContext — a travel day', () => {
+  it('passes windowAway through for an away window only', () => {
+    const away = buildMapAskContext(facts({ window: { ...WINDOW, away: true } }), REGIONS);
+
+    expect(away.windowAway).toBe(true);
+    expect(away.windowId).toBe('2026-10-10_sunrise');
+    expect(buildMapAskContext(facts({ window: WINDOW }), REGIONS)).not.toHaveProperty('windowAway');
   });
 });
 

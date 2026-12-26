@@ -11,6 +11,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import MapRegionPanel from '../components/map/MapRegionPanel.jsx';
 import { rampFor } from '../utils/scoreRamp.js';
+import { plantForeignModal, removeForeignModal, pressEscape } from './panelEscape.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
 const rampHex = rampFor('dark').hex;
@@ -59,20 +60,7 @@ function renderPanel(props = {}) {
   return { ...result, ...handlers };
 }
 
-let foreignModal = null;
-afterEach(() => {
-  // Torn down here, not on the last line of a test: an assertion that threw first would leave an
-  // `[aria-modal]` in the body and stand every later Escape case in this file down silently.
-  foreignModal?.remove();
-  foreignModal = null;
-});
-
-const plantForeignModal = () => {
-  foreignModal = document.createElement('div');
-  foreignModal.setAttribute('role', 'dialog');
-  foreignModal.setAttribute('aria-modal', 'true');
-  document.body.appendChild(foreignModal);
-};
+afterEach(removeForeignModal);
 
 describe('MapRegionPanel — the header', () => {
   it('names the region, the window it is about and its pick', () => {
@@ -395,8 +383,7 @@ describe('MapRegionPanel — back, close and the outside press', () => {
     // direction reads as if it pins the ordering and does not.
     renderPanel();
 
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-    screen.getByTestId('wf-reg-panel').dispatchEvent(event);
+    const event = pressEscape(screen.getByTestId('wf-reg-panel'));
 
     expect(event.defaultPrevented).toBe(true);
   });
@@ -408,8 +395,7 @@ describe('MapRegionPanel — back, close and the outside press', () => {
     renderPanel();
     plantForeignModal();
 
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-    screen.getByTestId('wf-reg-panel').dispatchEvent(event);
+    const event = pressEscape(screen.getByTestId('wf-reg-panel'));
 
     expect(event.defaultPrevented).toBe(false);
   });

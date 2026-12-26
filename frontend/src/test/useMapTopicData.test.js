@@ -38,6 +38,13 @@ describe('useMapTopicData', () => {
     expect(result.current.topicRoster).toBe(EMPTY_POINTS);
   });
 
+  it('returns the window index of the served topics, for the place card', () => {
+    const topic = { type: 'DUST', label: 'Saharan dust', date: '2026-10-22', eventType: 'SUNSET' };
+    const palette = { topicSwatch: {}, topicFallback: '#000' };
+    const { result } = draw({ hotTopics: [topic], palette });
+    expect(result.current.topicIndex.get('2026-10-22:SUNSET')).toEqual([topic]);
+  });
+
   it('keeps the map and the chips between renders with the same inputs', () => {
     const props = { ...base };
     const { result, rerender } = draw(props);
