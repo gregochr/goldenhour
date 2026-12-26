@@ -7,6 +7,7 @@ import MapPeekTideSection from './MapPeekTideSection.jsx';
 import MapPeekAsk, { MapPeekAskButton } from './MapPeekAsk.jsx';
 import MapPhonePeekLayers from './MapPhonePeekLayers.jsx';
 import TideWave from './TideWave.jsx';
+import { useSheetFocusAcrossWidening } from '../../hooks/useSheetFocusAcrossWidening.js';
 import { tideSummary } from '../../utils/mapPeek.js';
 import { landingHeader } from '../../utils/mapLanding.js';
 import { foreignModalOver } from '../../utils/mapForeignModal.js';
@@ -243,6 +244,7 @@ export default function MapPhonePeek({
   const {
     layersPeekBtnRef, askDoorRef, askButtonRef, windowsPeekBtnRef, tidePeekBtnRef, mapPaneRef,
   } = refs;
+  useSheetFocusAcrossWidening(section, mapPaneRef);
   const askSection = askSectionHandlers({
     openMapMenu, setOpenMapMenu, mapPaneRef, setSelectedLocationName: ask.setSelectedLocationName,
   });
