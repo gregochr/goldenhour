@@ -17,19 +17,23 @@ export const read = (rel) => readFileSync(pathOf(rel), 'utf8');
 
 /** Skips the quoted string opening at `i`; returns the index of its closing quote. */
 export function skipQuoted(text, i) {
-  for (let j = i + 1; j < text.length; j += 1) {
-    if (text[j] === '\\') j += 1;
-    else if (text[j] === text[i]) return j;
+  let j = i + 1;
+  while (j < text.length) {
+    if (text[j] === text[i]) return j;
+    j += text[j] === '\\' ? 2 : 1;
   }
   throw new Error(`unterminated string at ${i}`);
 }
 
 /** Skips the template literal opening at `i`, `${…}` included; returns the index of its closing backtick. */
 export function skipTemplate(text, i) {
-  for (let j = i + 1; j < text.length; j += 1) {
-    if (text[j] === '\\') j += 1;
-    else if (text[j] === '`') return j;
-    else if (text[j] === '$' && text[j + 1] === '{') j = skipBraces(text, j + 1);
+  let j = i + 1;
+  while (j < text.length) {
+    if (text[j] === '`') return j;
+    let next = j + 1;
+    if (text[j] === '\\') next = j + 2;
+    else if (text[j] === '$' && text[j + 1] === '{') next = skipBraces(text, j + 1) + 1;
+    j = next;
   }
   throw new Error(`unterminated template literal at ${i}`);
 }
@@ -37,14 +41,17 @@ export function skipTemplate(text, i) {
 /** Skips the `{…}` opening at `i`, strings and templates inside it included; returns the index of its `}`. */
 export function skipBraces(text, i) {
   let depth = 0;
-  for (let j = i; j < text.length; j += 1) {
+  let j = i;
+  while (j < text.length) {
     const ch = text[j];
+    let last = j;
     if (ch === '{') depth += 1;
     else if (ch === '}') {
       depth -= 1;
       if (depth === 0) return j;
-    } else if (ch === '"' || ch === '\'') j = skipQuoted(text, j);
-    else if (ch === '`') j = skipTemplate(text, j);
+    } else if (ch === '"' || ch === '\'') last = skipQuoted(text, j);
+    else if (ch === '`') last = skipTemplate(text, j);
+    j = last + 1;
   }
   throw new Error(`unbalanced braces at ${i}`);
 }
@@ -58,10 +65,12 @@ export function parseCss(css) {
   const root = { prelude: '', declarations: [], children: [] };
   const stack = [root];
   let start = 0;
-  for (let i = 0; i < css.length; i += 1) {
+  let i = 0;
+  while (i < css.length) {
     const ch = css[i];
+    let last = i;
     if (ch === '"' || ch === '\'') {
-      i = skipQuoted(css, i);
+      last = skipQuoted(css, i);
     } else if (ch === ';' || ch === '{' || ch === '}') {
       const text = css.slice(start, i).trim();
       if (ch === '{') {
@@ -74,6 +83,7 @@ export function parseCss(css) {
       }
       start = i + 1;
     }
+    i = last + 1;
   }
   if (stack.length !== 1) throw new Error(`${stack.length - 1} block(s) never closed`);
   return root;

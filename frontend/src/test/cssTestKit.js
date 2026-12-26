@@ -159,11 +159,15 @@ export function rulesInMedia(css, needle) {
     .flatMap((b) => topLevelBlocks(b.body));
 }
 
-/** The body of every rule (at any depth) whose selector list has exactly {@code selector} as an entry. */
+/** The body of every innermost rule (at any depth) whose selector list has exactly {@code selector} as an entry. */
 export function ruleBodies(css, selector) {
-  return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .filter((m) => m[1].split(',').some((entry) => entry.trim() === selector))
-    .map((m) => m[2]);
+  // Text and braces alternate; an innermost rule is a selector, `{`, a body, `}` with no brace between.
+  const parts = css.split(/([{}])/);
+  return parts.flatMap((part, i) => {
+    const matches = part === '{' && parts[i + 2] === '}'
+      && parts[i - 1].split(',').some((entry) => entry.trim() === selector);
+    return matches ? [parts[i + 1]] : [];
+  });
 }
 
 /** The text between the braces opened at {@code open} (the index of a `{`). */
