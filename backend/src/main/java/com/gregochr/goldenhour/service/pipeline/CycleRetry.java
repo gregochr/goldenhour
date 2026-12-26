@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service.pipeline;
 
 import com.gregochr.goldenhour.entity.CycleType;
+import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
 import com.gregochr.goldenhour.entity.PipelinePhase;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
@@ -15,6 +16,7 @@ import com.gregochr.goldenhour.service.batch.RetrySelection;
 import com.gregochr.goldenhour.service.batch.RetrySubmitResult;
 import com.gregochr.goldenhour.service.batch.ScheduledBatchEvaluationService;
 import com.gregochr.goldenhour.service.batch.WeatherPrefetchReport;
+import com.gregochr.goldenhour.service.notification.AdminAlertService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,7 +35,8 @@ import java.util.function.Consumer;
  * and runs that try. There are two: a whole cycle whose weather pre-fetch aborted into a short Open-Meteo
  * cool-off is armed to run once more, and a cycle's failed requests are re-submitted once in the
  * {@code RETRY_FAILED} phase, whose rows this class writes. The other phases, and starting and failing a
- * run, are the orchestrator's; COMPLETED and DEGRADED are {@link CycleFinisher}'s. Log lines go to the
+ * run, are the orchestrator's; COMPLETED and DEGRADED are {@link CycleFinisher}'s. A cycle put off because
+ * another submission holds the guard is {@link CycleGuardWait}'s, which this class owns. Log lines go to the
  * orchestrator's logger.
  *
  * <p><b>Nothing is paid for twice.</b> A cycle retry is armed only by an abort, never by a fire that is
@@ -80,6 +83,7 @@ final class CycleRetry {
     private final Clock clock;
     private final CycleBatchWaiter batchWaiter;
     private final Consumer<CycleType> rerun;
+    private final CycleGuardWait guardWait;
 
     /**
      * @param pipelineRunService              run lookups and the retry's phase rows
@@ -87,14 +91,15 @@ final class CycleRetry {
      * @param batchRetryService               selects and re-submits failed requests
      * @param scheduledBatchEvaluationService reads the Open-Meteo cool-off in force
      * @param dynamicSchedulerService         arms the cycle retry; {@code null} arms none
+     * @param adminAlertService               told when a wait for the submission guard gives up
      * @param clock                           the orchestrator's clock
      * @param batchWaiter                     waits for the retry batch
      * @param rerun                           runs a cycle of a type on the orchestrator itself
      */
     CycleRetry(PipelineRunService pipelineRunService, ForecastBatchRepository forecastBatchRepository,
             BatchRetryService batchRetryService, ScheduledBatchEvaluationService scheduledBatchEvaluationService,
-            DynamicSchedulerService dynamicSchedulerService, Clock clock, CycleBatchWaiter batchWaiter,
-            Consumer<CycleType> rerun) {
+            DynamicSchedulerService dynamicSchedulerService, AdminAlertService adminAlertService, Clock clock,
+            CycleBatchWaiter batchWaiter, Consumer<CycleType> rerun) {
         this.pipelineRunService = pipelineRunService;
         this.forecastBatchRepository = forecastBatchRepository;
         this.batchRetryService = batchRetryService;
@@ -103,6 +108,18 @@ final class CycleRetry {
         this.clock = clock;
         this.batchWaiter = batchWaiter;
         this.rerun = rerun;
+        this.guardWait = new CycleGuardWait(pipelineRunService, forecastBatchRepository,
+                scheduledBatchEvaluationService, dynamicSchedulerService, adminAlertService, clock, rerun);
+    }
+
+    /**
+     * See {@link CycleGuardWait#defers}.
+     *
+     * @param cycleType the cycle about to run
+     * @return {@code true} when the cycle has been put off
+     */
+    boolean defersForGuard(CycleType cycleType) {
+        return guardWait.defers(cycleType);
     }
 
     /**
@@ -139,7 +156,7 @@ final class CycleRetry {
      */
     Instant scheduleCycleRetry(Long runId, CycleType cycleType, OpenMeteoClient.CoolOffState coolOff) {
         if (coolOff == null || dynamicSchedulerService == null
-                || SchedulerFireOutcome.currentTrigger() == SchedulerFireTrigger.RETRY
+                || SchedulerFireOutcome.currentTrigger() == SchedulerFireTrigger.RETRY && !guardWait.isReFire()
                 || coolOff.reason() == OpenMeteoClient.CoolOffReason.DAILY_LIMIT) {
             return null;
         }
@@ -150,9 +167,10 @@ final class CycleRetry {
         String jobKey = ForecastCycleJobs.jobKeyOf(cycleType);
         Instant retryAt = coolOff.until().plus(RETRY_AFTER_COOL_OFF);
         Instant abortedAt = pipelineRunService.findById(runId).map(PipelineRunEntity::getTriggerTime).orElse(now);
+        boolean pressed = SchedulerFireOutcome.currentTrigger() == SchedulerFireTrigger.MANUAL;
         try {
             dynamicSchedulerService.scheduleRetry(jobKey, retryAt,
-                    () -> runCycleRetry(jobKey, cycleType, abortedAt));
+                    () -> runCycleRetry(jobKey, cycleType, abortedAt, pressed));
             LOG.info("Pipeline run {} ({}): retry scheduled for {} UTC", runId, cycleType,
                     UTC_HH_MM.format(retryAt));
             return retryAt;
@@ -164,8 +182,8 @@ final class CycleRetry {
     }
 
     /** The body of the one-shot retry fire: the guards, then the same cycle again, or a reported skip. */
-    private void runCycleRetry(String jobKey, CycleType cycleType, Instant abortedAt) {
-        String skip = retrySkipReason(jobKey, cycleType, abortedAt);
+    private void runCycleRetry(String jobKey, CycleType cycleType, Instant abortedAt, boolean pressed) {
+        String skip = retrySkipReason(jobKey, cycleType, abortedAt, pressed);
         if (skip != null) {
             LOG.info("Retry of {} skipped: {}", cycleType, skip);
             SchedulerFireOutcome.report(SchedulerFireStatus.SKIPPED, "Retry skipped — " + skip);
@@ -175,9 +193,12 @@ final class CycleRetry {
     }
 
     /** The first retry guard that trips, as words for the fire summary, or {@code null} when none does. */
-    private String retrySkipReason(String jobKey, CycleType cycleType, Instant abortedAt) {
+    private String retrySkipReason(String jobKey, CycleType cycleType, Instant abortedAt, boolean pressed) {
         if (pipelineRunService.anyRunStartedAfter(abortedAt)) {
             return "a newer pipeline run has started";
+        }
+        if (pressed && forecastBatchSubmittedSince(abortedAt)) {
+            return "a forecast batch has been submitted since the abort";
         }
         if (!dynamicSchedulerService.isJobActive(jobKey)) {
             return "the job is no longer active";
@@ -198,6 +219,12 @@ final class CycleRetry {
             }
         }
         return null;
+    }
+
+    /** A batch button makes no pipeline run, so a retry that "Run now" armed also looks for its batch. */
+    private boolean forecastBatchSubmittedSince(Instant since) {
+        return forecastBatchRepository.findTop20ByOrderBySubmittedAtDesc().stream()
+                .anyMatch(b -> b.getBatchType() == BatchType.FORECAST && b.getSubmittedAt().isAfter(since));
     }
 
     /**
