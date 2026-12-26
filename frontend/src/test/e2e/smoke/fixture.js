@@ -603,13 +603,19 @@ export { expect };
  * favourites) are in; `settled()` also waits for every thumbnail on show to be painted and for two reads of the height a
  * poll apart to agree. No fixed sleep, and not `networkidle`, which this page never reaches.
  *
+ * Pro or Admin only: a Lite page never asks for the favourites, so these waits would time out there.
+ *
  * @param {import('@playwright/test').Page} page the page, not yet signed in
  * @returns {{answered: function(): Promise<*>, settled: function(): Promise<void>}} the two waits
  */
 export function watchPageSettling(page) {
   const answers = ['/api/warnings', '/api/user/settings', '/api/user/settings/favourites'].map((path) => page.waitForResponse(
     (response) => new URL(response.url()).pathname === path));
-  const answered = () => Promise.all(answers);
+  // Joined and marked handled at once: a test that skips or ends without awaiting would otherwise turn red on the
+  // unhandled "Test ended" rejections. Awaiting `answered()` still rejects.
+  const all = Promise.all(answers);
+  all.catch(() => {});
+  const answered = () => all;
   const settled = async () => {
     await answered();
     await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="wf-heat-canvas"]')]
