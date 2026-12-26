@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.controller;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchStatus;
 import com.gregochr.goldenhour.entity.LocationEntity;
+import com.gregochr.goldenhour.exception.RunInProgressException;
 import com.gregochr.goldenhour.model.BatchSubmitRequest;
 import com.gregochr.goldenhour.model.RegionSummaryDto;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
@@ -21,6 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -36,6 +39,7 @@ public class BatchAdminController {
     private final ScheduledBatchEvaluationService batchEvaluationService;
     private final ForceSubmitBatchService forceSubmitBatchService;
     private final LocationService locationService;
+    private final AtomicBoolean submitting = new AtomicBoolean();
 
     /**
      * Constructs the batch admin controller.
@@ -127,7 +131,7 @@ public class BatchAdminController {
      * Submits a scheduled batch filtered to the given region IDs. Uses the same triage
      * and stability gates as the overnight scheduled job.
      *
-     * <p>Returns 409 if a batch is already in SUBMITTED status.
+     * <p>Returns 409 as {@link #oneSubmissionAtATime} describes.
      *
      * @param request optional region IDs — null or empty means all regions
      * @return submission result with batch ID and request count
@@ -136,25 +140,14 @@ public class BatchAdminController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BatchSubmitResult> submitScheduledBatch(
             @RequestBody(required = false) BatchSubmitRequest request) {
-        if (hasActiveBatch()) {
-            return ResponseEntity.status(409).build();
-        }
-
-        List<Long> regionIds = request != null ? request.regionIds() : null;
-        BatchSubmitResult result =
-                batchEvaluationService.submitScheduledBatchForRegions(regionIds);
-        if (result == null) {
-            return ResponseEntity.unprocessableContent().build();
-        }
-        return ResponseEntity.ok(result);
+        return oneSubmissionAtATime(request, batchEvaluationService::submitScheduledBatchForRegions);
     }
 
     /**
      * Submits a JFDI batch — bypasses all triage gates, evaluates all dates T+0 to T+3
      * with both SUNRISE and SUNSET for every location in the selected regions.
      *
-     * <p>Returns 409 if a batch is already in SUBMITTED status, or, with a sentence, while an earlier JFDI request is
-     * still building or sending its batch.
+     * <p>Returns 409 as {@link #oneSubmissionAtATime} describes.
      *
      * @param request optional region IDs — null or empty means all regions
      * @return submission result with batch ID and request count
@@ -163,16 +156,34 @@ public class BatchAdminController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BatchSubmitResult> submitJfdiBatch(
             @RequestBody(required = false) BatchSubmitRequest request) {
-        if (hasActiveBatch()) {
-            return ResponseEntity.status(409).build();
-        }
+        return oneSubmissionAtATime(request, forceSubmitBatchService::submitJfdiBatch);
+    }
 
-        List<Long> regionIds = request != null ? request.regionIds() : null;
-        BatchSubmitResult result = forceSubmitBatchService.submitJfdiBatch(regionIds);
-        if (result == null) {
-            return ResponseEntity.unprocessableContent().build();
+    /**
+     * One of the two submissions above at a time: nothing reads SUBMITTED until a batch is built and sent, so a
+     * second request would be billed again. In memory only.
+     *
+     * @return 409 while a batch is in SUBMITTED status, 422 when nothing was submitted, else the result
+     * @throws RunInProgressException (409, with a sentence) while another request is still submitting
+     */
+    private ResponseEntity<BatchSubmitResult> oneSubmissionAtATime(BatchSubmitRequest request,
+            Function<List<Long>, BatchSubmitResult> submit) {
+        if (!submitting.compareAndSet(false, true)) {
+            throw new RunInProgressException("A batch is already being submitted. Wait for it to finish.");
         }
-        return ResponseEntity.ok(result);
+        try {
+            // Inside the claim: checked before it, a request could pass, wait, and submit after the first finished.
+            if (hasActiveBatch()) {
+                return ResponseEntity.status(409).build();
+            }
+            BatchSubmitResult result = submit.apply(request != null ? request.regionIds() : null);
+            if (result == null) {
+                return ResponseEntity.unprocessableContent().build();
+            }
+            return ResponseEntity.ok(result);
+        } finally {
+            submitting.set(false);
+        }
     }
 
     /**

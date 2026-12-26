@@ -63,7 +63,7 @@ export default function useStartRun({ runState, onRunStarted, onFinished }) {
       (result) => (result?.batchId
         ? `${label} submitted: ${result.requestCount} request(s), batch ${result.batchId}.`
         : 'Started.'),
-      // A JFDI refused while one is being sent says so in its own words.
+      // A batch refused while another is being sent says so in the server's words.
       (err) => apiErrorMessage(err, BUSY_MESSAGE),
     );
   };

@@ -1,12 +1,13 @@
 package com.gregochr.goldenhour.controller;
 
-import com.gregochr.goldenhour.exception.RunInProgressException;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchStatus;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.service.batch.BatchSubmitResult;
+import org.springframework.test.web.servlet.ResultActions;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.Mockito.times;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
@@ -468,22 +471,6 @@ class BatchAdminControllerTest extends AbstractControllerTest {
 
         @Test
         @WithMockUser(roles = {"ADMIN"})
-        @DisplayName("returns 409 with the sentence while a JFDI submission is still being sent")
-        void conflictWhileSending() throws Exception {
-            when(batchRepository.findByStatusOrderBySubmittedAtDesc(BatchStatus.SUBMITTED))
-                    .thenReturn(List.of());
-            when(forceSubmitBatchService.submitJfdiBatch(eq(List.of(2L))))
-                    .thenThrow(new RunInProgressException("A JFDI batch is already being submitted."));
-
-            mockMvc.perform(post("/api/admin/batches/submit-jfdi")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"regionIds\":[2]}"))
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.error").value("A JFDI batch is already being submitted."));
-        }
-
-        @Test
-        @WithMockUser(roles = {"ADMIN"})
         @DisplayName("409 does not call the JFDI batch service")
         void conflictDoesNotCallService() throws Exception {
             when(batchRepository.findByStatusOrderBySubmittedAtDesc(BatchStatus.SUBMITTED))
@@ -658,5 +645,104 @@ class BatchAdminControllerTest extends AbstractControllerTest {
     private ForecastBatchEntity buildBatch(String anthropicBatchId, BatchType type) {
         return new ForecastBatchEntity(anthropicBatchId, type, 5,
                 Instant.parse("2026-04-07T06:00:00Z"));
+    }
+
+    // ── one submission at a time, over both submit endpoints ───────────────
+
+    @Nested
+    @DisplayName("a submit while another is being sent")
+    class OneSubmissionAtATimeTests {
+
+        private static final String JFDI = "/api/admin/batches/submit-jfdi";
+        private static final String SCHEDULED = "/api/admin/batches/submit-scheduled";
+        private static final String BUSY = "A batch is already being submitted. Wait for it to finish.";
+
+        private ResultActions submit(String path) throws Exception {
+            return mockMvc.perform(post(path)
+                    .with(user("ada").roles("ADMIN"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"regionIds\":[2]}"));
+        }
+
+        private void expectBusy(String path) throws Exception {
+            submit(path).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value(BUSY));
+        }
+
+        private void noBatchSubmittedYet() {
+            when(batchRepository.findByStatusOrderBySubmittedAtDesc(BatchStatus.SUBMITTED))
+                    .thenReturn(List.of());
+        }
+
+        @Test
+        @DisplayName("both endpoints answer 409 while a JFDI batch is being built, and submit nothing")
+        void refusedWhileJfdiIsSending() throws Exception {
+            noBatchSubmittedYet();
+            when(forceSubmitBatchService.submitJfdiBatch(List.of(2L))).thenAnswer(invocation -> {
+                expectBusy(JFDI);
+                expectBusy(JFDI);
+                expectBusy(SCHEDULED);
+                return new BatchSubmitResult(1L, "batch-1", 2);
+            });
+
+            submit(JFDI).andExpect(status().isOk());
+
+            verify(forceSubmitBatchService, times(1)).submitJfdiBatch(List.of(2L));
+            verify(scheduledBatchEvaluationService, never()).submitScheduledBatchForRegions(List.of(2L));
+        }
+
+        @Test
+        @DisplayName("a JFDI batch answers 409 while a scheduled batch is being sent")
+        void jfdiRefusedWhileScheduledIsSending() throws Exception {
+            noBatchSubmittedYet();
+            when(scheduledBatchEvaluationService.submitScheduledBatchForRegions(List.of(2L))).thenAnswer(invocation -> {
+                expectBusy(JFDI);
+                return new BatchSubmitResult(1L, "batch-1", 2);
+            });
+
+            submit(SCHEDULED).andExpect(status().isOk());
+
+            verify(forceSubmitBatchService, never()).submitJfdiBatch(List.of(2L));
+        }
+
+        @Test
+        @DisplayName("the already-submitted check is read inside the claim, so a slow request cannot slip past it")
+        void activeBatchIsReadInsideTheClaim() throws Exception {
+            AtomicInteger reads = new AtomicInteger();
+            when(batchRepository.findByStatusOrderBySubmittedAtDesc(BatchStatus.SUBMITTED))
+                    .thenAnswer(invocation -> {
+                        if (reads.incrementAndGet() == 1) {
+                            expectBusy(JFDI);
+                        }
+                        return List.of();
+                    });
+
+            // The first request's own answer: the empty result, which the refused second did not take.
+            submit(JFDI).andExpect(status().is(422));
+
+            verify(forceSubmitBatchService, times(1)).submitJfdiBatch(List.of(2L));
+        }
+
+        @Test
+        @DisplayName("a submission that fails frees the claim")
+        void failureFreesTheClaim() throws Exception {
+            noBatchSubmittedYet();
+            when(forceSubmitBatchService.submitJfdiBatch(List.of(2L)))
+                    .thenThrow(new IllegalStateException("Anthropic down"))
+                    .thenReturn(new BatchSubmitResult(1L, "batch-1", 2));
+
+            submit(JFDI).andExpect(status().is5xxServerError());
+
+            submit(JFDI).andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("an empty result (422) frees the claim")
+        void emptyResultFreesTheClaim() throws Exception {
+            noBatchSubmittedYet();
+
+            submit(JFDI).andExpect(status().is(422));
+
+            submit(JFDI).andExpect(status().is(422));
+        }
     }
 }

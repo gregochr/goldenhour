@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service.batch;
 
-import com.gregochr.goldenhour.exception.RunInProgressException;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RunType;
@@ -22,7 +21,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 
 /**
@@ -56,7 +54,6 @@ public class ForceSubmitBatchService {
     private final ModelSelectionService modelSelectionService;
     private final EvaluationService evaluationService;
     private final Clock clock;
-    private final AtomicBoolean submitting = new AtomicBoolean(false);
 
     /**
      * Constructs the JFDI batch service.
@@ -89,22 +86,9 @@ public class ForceSubmitBatchService {
      *
      * @param regionIds region IDs to include — null or empty means all regions
      * @return submission result, or null if no requests were built
-     * @throws RunInProgressException if a submission is already building or sending its batch: nothing is recorded
-     *     until it is sent, so a second one would be billed again. In memory only
      */
     public BatchSubmitResult submitJfdiBatch(
             List<Long> regionIds) {
-        if (!submitting.compareAndSet(false, true)) {
-            throw new RunInProgressException("A JFDI batch is already being submitted. Wait for it to finish.");
-        }
-        try {
-            return buildAndSubmit(regionIds);
-        } finally {
-            submitting.set(false);
-        }
-    }
-
-    private BatchSubmitResult buildAndSubmit(List<Long> regionIds) {
         List<LocationEntity> locations = jfdiLocations(regionIds);
 
         if (locations.isEmpty()) {

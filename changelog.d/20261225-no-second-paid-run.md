@@ -7,6 +7,6 @@
 - A double press or a held Enter sends one request. After a failed aurora run the night list stays on screen beside the error.
 - Scheduler: Run now stays held after you leave the screen and come back, and the server refuses (409) a second run of
   the weekly Sky Eval job while it is running.
-- A second JFDI batch request is refused (409) while the first is still being built and sent.
+- While a JFDI or scheduled batch request is being built and sent, a second request for either is refused (409).
 - Not yet refused: a Sky Eval batch, a forecast cycle or an aurora batch that has been sent and is still being worked on
   at Anthropic can be run again.
