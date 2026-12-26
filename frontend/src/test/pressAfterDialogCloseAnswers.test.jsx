@@ -4,6 +4,7 @@ import useHashSelection from '../hooks/useHashSelection.js';
 import useRunsAddress from '../hooks/useRunsAddress.js';
 import useUserPanel from '../hooks/useUserPanel.js';
 import useCloseWhenFilteredOut from '../hooks/useCloseWhenFilteredOut.js';
+import { replaceAddress } from '../utils/addressWrite.js';
 import {
   installAddressBrowser, uninstallAddressBrowser, pass, land, closing, handingOver,
 } from './addressBrowser.js';
@@ -125,6 +126,31 @@ describe('a rewrite that stays, with a press waiting', () => {
     await land(browser);
 
     expect(window.location.hash).toBe(address);
+  });
+});
+
+describe('what counts as moving, and as an answer', () => {
+  it('drops the press when the reader has moved, even if that place is then rewritten', async () => {
+    await startAt('manage/users/1');
+    const { result } = renderHook(() => useHashSelection('users'));
+    await handingOver();
+    act(() => result.current.select(2));
+
+    act(() => { window.location.hash = 'manage/regions/9'; });
+    act(() => replaceAddress('#manage/regions'));
+    await land(browser);
+
+    expect(window.location.hash).toBe('#manage/regions');
+  });
+
+  it('takes a button’s click event for a press', async () => {
+    const result = await selectionWhileClosing();
+
+    act(() => result.current.select(2));
+    act(() => result.current.clear({ type: 'click' }));
+    await land(browser);
+
+    expect(window.location.hash).toBe('#manage/users');
   });
 });
 

@@ -891,6 +891,19 @@ describe('While a run started here is in flight', () => {
     expect(startIsDisabled()).toBe(false);
   });
 
+  it('says in its status line that the run has started, when it is still standing', async () => {
+    runBriefing.mockResolvedValue({ jobRunId: 9 });
+    renderView();
+    const line = () => screen.getByTestId('start-run-status-ok');
+    expect(line()).toHaveTextContent('');
+
+    await chooseAndStart('briefing');
+
+    expect(line()).toHaveTextContent('The run has started. Find it in Runs.');
+    fireEvent.click(option('tide-data'));
+    expect(line()).toHaveTextContent('');
+  });
+
   it('does not reopen the aurora dialog on a panel still standing after its forecast', async () => {
     renderView();
     await chooseAndStart('aurora-forecast');

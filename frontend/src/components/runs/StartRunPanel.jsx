@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useAuth } from '../../context/AuthContext';
 import { useAuroraStatus } from '../../hooks/useAuroraStatus.js';
@@ -18,7 +18,8 @@ import { isBatchOption } from '../../utils/startRunOptions.js';
  * closing and reopening the panel mid-request keeps the "something is running" guard and the message; the panel
  * makes its own when it is rendered on its own.
  *
- * @returns {object} the six running flags and their setters, and {@code runStatus} and {@code setRunStatus}
+ * @returns {object} the six running flags and their setters, {@code runStatus} and {@code setRunStatus}, and
+ *     {@code taken} and {@code setTaken} (a run has come back to this opening of the panel)
  */
 export function useStartRunState() {
   const [runningTide, setRunningTide] = useState(false);
@@ -28,20 +29,26 @@ export function useStartRunState() {
   const [runningScheduledBatch, setRunningScheduledBatch] = useState(false);
   const [runningJfdiBatch, setRunningJfdiBatch] = useState(false);
   const [runStatus, setRunStatus] = useState(null);
+  const [taken, setTaken] = useState(false);
   return {
+    taken, setTaken,
     runningTide, setRunningTide, runningBackfill, setRunningBackfill, runningLightPollution, setRunningLightPollution,
     runningBriefing, setRunningBriefing, runningScheduledBatch, setRunningScheduledBatch, runningJfdiBatch,
     setRunningJfdiBatch, runStatus, setRunStatus,
   };
 }
 
+/** What the panel says if it is still on screen once its run has come back. */
+const STARTED = { type: 'success', message: 'The run has started. Find it in Runs.' };
+
 /**
  * A run that has come back leaves the panel on its way out. Its going can be held for the history, or given way to a
- * press of the reader's, so {@code taken} keeps Start off until another run is chosen: a second press must not send
- * the run again.
+ * press of the reader's, so {@code taken} keeps Start off until another run is chosen or the panel is opened afresh:
+ * a second press must not send the run again. Reset on opening, not on closing, so an answer that arrives while the
+ * panel is closed does not leave the next one off.
  */
-function useTakenRun(onRunStarted, onFinished) {
-  const [taken, setTaken] = useState(false);
+function useTakenRun({ taken, setTaken }, onRunStarted, onFinished) {
+  useEffect(() => { setTaken(false); }, [setTaken]);
   const runStarted = (jobRunId) => {
     setTaken(true);
     onRunStarted(jobRunId);
@@ -89,7 +96,7 @@ export default function StartRunPanel({
   const [showSimulateModal, setShowSimulateModal] = useState(false);
   const { status: auroraStatus } = useAuroraStatus();
   const coverage = useStartRunScope();
-  const { taken, setTaken, runStarted, finished } = useTakenRun(onRunStarted, onFinished);
+  const { taken, setTaken, runStarted, finished } = useTakenRun(state, onRunStarted, onFinished);
   const { anyRunning, start } = useStartRun({ runState: state, onRunStarted: runStarted, onFinished: finished });
 
   const selectOption = (key) => {
@@ -135,7 +142,7 @@ export default function StartRunPanel({
             simulated={Boolean(auroraStatus?.simulated)}
             onSimulate={() => setShowSimulateModal(true)}
           />
-          <StartRunStatus status={runStatus} />
+          <StartRunStatus status={runStatus ?? (taken ? STARTED : null)} />
         </div>
       )}
 

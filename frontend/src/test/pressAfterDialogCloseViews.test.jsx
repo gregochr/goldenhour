@@ -7,9 +7,9 @@ import useSchedulerDay from '../hooks/useSchedulerDay.js';
 import useHashSelection from '../hooks/useHashSelection.js';
 import useSettledPress from '../hooks/useSettledPress.js';
 import { runBriefing } from '../api/briefingApi.js';
-import { getRegions } from '../api/batchApi';
+import { getRegions, submitScheduledBatch } from '../api/batchApi';
 import { fetchLocations } from '../api/forecastApi';
-import { fetchRuns, fetchRunDay } from '../api/runsApi.js';
+import { fetchRuns, fetchRunDay, fetchJobRun } from '../api/runsApi.js';
 import { fetchSchedulerJobs, fetchSchedulerDay } from '../api/schedulerApi.js';
 import { getAvailableModels } from '../api/modelsApi';
 import { dayResponse, dayRow } from './runsDayFixtures.js';
@@ -32,6 +32,17 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ isAdmin: true, 
 
 let browser;
 
+/** The Runs view with the callbacks Operations gives it. */
+const runsView = () => render(<RunsView onActiveRunChange={vi.fn()} onActiveRunClear={vi.fn()} />);
+
+/** The Start a run panel, open in the Runs view. */
+async function startPanel() {
+  act(() => { window.location.hash = '#manage/runs/start'; });
+  await pass(0);
+  runsView();
+  await pass(50);
+}
+
 /** Renders at `hash`, lets the first reads land, opens a dialog over it, then presses with its close in flight. */
 async function pressedInFlight(hash, view, press) {
   act(() => { window.location.hash = hash; });
@@ -49,6 +60,7 @@ beforeEach(() => {
   window.localStorage.clear();
   fetchRuns.mockResolvedValue(runsPage([]));
   fetchRunDay.mockResolvedValue(dayResponse([dayRow()]));
+  fetchJobRun.mockReturnValue(new Promise(() => {}));
   fetchSchedulerJobs.mockResolvedValue([]);
   fetchSchedulerDay.mockResolvedValue(null);
   getRegions.mockResolvedValue([]);
@@ -133,10 +145,7 @@ describe('an answer to the views, with a press waiting', () => {
   ])('leaves a Runs view tab to be pressed over %s', async (_name, answer) => {
     let finish;
     runBriefing.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
-    act(() => { window.location.hash = '#manage/runs/start'; });
-    await pass(0);
-    render(<RunsView />);
-    await pass(50);
+    await startPanel();
     fireEvent.click(screen.getByTestId('start-option-briefing'));
     fireEvent.click(screen.getByTestId('start-run-submit'));
     await closing();
@@ -165,5 +174,46 @@ describe('an answer to the views, with a press waiting', () => {
     await land(browser);
 
     expect(window.location.hash).toBe('#manage/users');
+  });
+});
+
+describe('the Start a run panel closed and opened again while its start is out', () => {
+  /** Runs at the bare tab, a scheduled batch started, and its answer in the caller's hand. */
+  async function batchStarted() {
+    let finish;
+    submitScheduledBatch.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    await startPanel();
+    fireEvent.click(screen.getByTestId('start-run-submit'));
+    fireEvent.click(screen.getByTestId('start-run-panel-close'));
+    await pass(50);
+    return async () => { await act(async () => { finish({ jobRunId: 5 }); }); };
+  }
+
+  async function reopen() {
+    fireEvent.click(screen.getByTestId('start-run-btn'));
+    await pass(50);
+  }
+
+  const startIsOff = () => screen.getByTestId('start-run-submit').getAttribute('aria-disabled') === 'true';
+
+  it('sends the batch once when its answer finds the reopened panel held', async () => {
+    const answer = await batchStarted();
+    await reopen();
+    await closing();
+
+    await answer();
+    fireEvent.click(screen.getByTestId('start-run-submit'));
+    await land(browser);
+
+    expect(submitScheduledBatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('has Start on again when the answer came while it was closed', async () => {
+    const answer = await batchStarted();
+    await answer();
+
+    await reopen();
+
+    expect(startIsOff()).toBe(false);
   });
 });

@@ -182,8 +182,10 @@ describe('a link straight after a dialog closes', () => {
 });
 
 describe('a group pressed with nothing closing', () => {
-  it('is highlighted with its page at once, before the address is heard of', () => {
+  it('is highlighted with its page at once, before the address is heard of', async () => {
+    await startAt();
     render(<ManageView onComplete={vi.fn()} />);
+    expect(screen.getByTestId('manage-group-runs').className).not.toContain('text-on');
 
     fireEvent.click(screen.getByTestId('manage-group-runs'));
 

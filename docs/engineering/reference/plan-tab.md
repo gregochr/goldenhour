@@ -252,9 +252,14 @@ panel closed, a started run opened or its Start panel closed, and a panel closed
 (`useCloseWhenFilteredOut`). **A new caller of that kind passes it too.** Travel Days' two after-add selects do not
 yet. Writes no reader presses (token strips,
 redirects, tidying a vanished selection) are made at once. The Start a run panel may therefore still be on screen
-after its run has come back, so it keeps Start off until another run is chosen: a second press must not send a second
+after its run has come back: it says the run has started and keeps Start off until another run is chosen
+(`taken`, held in `useStartRunState` and reset when the panel opens, so closing and reopening cannot lose it and an
+answer that arrived while it was closed does not leave Start off). That guards this panel only, not every route to a
 paid run. Not covered: a native Back made while the engine's own `go` is in flight is a second traversal, not a write,
-and a rewrite made at once while the closed dialog's entry is still current is undone by the landing. Tests:
+and a rewrite made at once while the closed dialog's entry is still current is undone by the landing. A press made
+just after such a rewrite is lost (the landing restores the address from before it, which the press reads as a move).
+A panel whose item a filter has left out can stay open if Back follows a waiting press: the close gave way to the
+press, and Back then dropped the press. Tests:
 `pressAfterDialogClose*.test.jsx` on the fake history (`test/addressBrowser.js` stands `window.location` on it; jsdom
 cannot show the loss).
 
