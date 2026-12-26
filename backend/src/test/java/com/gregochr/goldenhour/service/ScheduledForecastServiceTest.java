@@ -423,7 +423,7 @@ class ScheduledForecastServiceTest {
 
         scheduledForecastService.backfillTideExtremes();
 
-        verify(tideService, never()).backfillTideExtremesWithOutcome(any(), any());
+        verifyNoInteractions(tideService);
     }
 
     @Test
@@ -518,6 +518,25 @@ class ScheduledForecastServiceTest {
         scheduledForecastService.refreshTideExtremes();
 
         verify(jobRunService).completeRun(null, 1, 1);
+    }
+
+    @Test
+    @DisplayName("stored and unchanged places both count as succeeded on the job run")
+    void refreshTideExtremes_countsStoredAndUnchangedAsSucceeded() {
+        LocationEntity alnmouth = coastalLocation("Alnmouth");
+        LocationEntity bamburgh = coastalLocation("Bamburgh");
+        LocationEntity craster = coastalLocation("Craster");
+        when(locationService.findAllEnabled()).thenReturn(List.of(alnmouth, bamburgh, craster));
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(alnmouth, null))
+                .thenReturn(TideFetchResult.stored(null));
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(bamburgh, null))
+                .thenReturn(TideFetchResult.unchanged());
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(craster, null))
+                .thenReturn(TideFetchResult.failed());
+
+        scheduledForecastService.refreshTideExtremes();
+
+        verify(jobRunService).completeRun(null, 2, 1);
     }
 
     /** Refreshes three places whose first and third are refused, the second answering with {@code between}. */
@@ -638,6 +657,7 @@ class ScheduledForecastServiceTest {
 
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.SKIPPED);
         assertThat(report.summary()).isEqualTo("WorldTides key not configured");
+        verify(jobRunService).completeRun(null, 2, 0);
     }
 
     @Test
