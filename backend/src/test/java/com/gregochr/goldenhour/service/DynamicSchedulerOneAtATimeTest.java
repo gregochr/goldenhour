@@ -1,11 +1,15 @@
 package com.gregochr.goldenhour.service;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.Optional;
+import java.util.Objects;
 import java.util.List;
 import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.Instant;
 import java.time.Clock;
 
@@ -25,6 +29,7 @@ import com.gregochr.goldenhour.exception.RunInProgressException;
 import com.gregochr.goldenhour.entity.SchedulerJobStatus;
 import com.gregochr.goldenhour.entity.SchedulerJobConfigEntity;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
+import com.gregochr.goldenhour.entity.SchedulerFireTrigger;
 import com.gregochr.goldenhour.entity.SchedulerFireLogEntity;
 import com.gregochr.goldenhour.entity.ScheduleType;
 import com.gregochr.goldenhour.config.AuroraProperties;
@@ -40,6 +45,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -53,6 +60,7 @@ class DynamicSchedulerOneAtATimeTest {
 
     private static final Instant NOW = Instant.parse("2026-12-25T10:00:00Z");
     private static final String KEY = "sky_rating_eval";
+    private static final String CRON = "0 0 2 * * MON";
 
     @Mock
     private SchedulerJobConfigRepository repository;
@@ -77,6 +85,27 @@ class DynamicSchedulerOneAtATimeTest {
 
     private final AtomicInteger runs = new AtomicInteger();
 
+    private final Instant started = Instant.now();
+
+    private final AtomicReference<Instant> now = new AtomicReference<>(NOW);
+
+    private final Clock clock = new Clock() {
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now.get();
+        }
+    };
+
     private DynamicSchedulerService service;
 
     private SchedulerJobConfigEntity config;
@@ -84,26 +113,35 @@ class DynamicSchedulerOneAtATimeTest {
     @BeforeEach
     void setUp() {
         service = new DynamicSchedulerService(repository, fireLog, taskScheduler, auroraProperties,
-                solarTriggers, solarCatchUp, Clock.fixed(NOW, ZoneOffset.UTC));
+                solarTriggers, solarCatchUp, clock);
         config = new SchedulerJobConfigEntity();
         config.setJobKey(KEY);
         config.setScheduleType(ScheduleType.CRON);
-        config.setCronExpression("0 0 2 * * MON");
+        config.setCronExpression(CRON);
         config.setStatus(SchedulerJobStatus.ACTIVE);
         when(repository.findByJobKey(KEY)).thenReturn(Optional.of(config));
     }
 
+    /** A manual fire is queued for the real present: no earlier than this test began, and not in the future. */
+    private Instant firedNow() {
+        return argThat(at -> at != null && !at.isBefore(started) && !at.isAfter(Instant.now()));
+    }
+
     private List<Runnable> manualRuns() {
         ArgumentCaptor<Runnable> captor = ArgumentCaptor.forClass(Runnable.class);
-        verify(taskScheduler, atLeastOnce()).schedule(captor.capture(), any(Instant.class));
+        verify(taskScheduler, atLeastOnce()).schedule(captor.capture(), firedNow());
         return captor.getAllValues();
     }
 
+    private static CronTrigger weekly() {
+        return new CronTrigger(CRON, ScheduleFires.DEFAULT_SCHEDULE_ZONE);
+    }
+
     private Runnable timetabledFire() {
-        doReturn(future).when(taskScheduler).schedule(any(Runnable.class), any(CronTrigger.class));
+        doReturn(future).when(taskScheduler).schedule(any(Runnable.class), eq(weekly()));
         service.scheduleJob(config);
         ArgumentCaptor<Runnable> captor = ArgumentCaptor.forClass(Runnable.class);
-        verify(taskScheduler).schedule(captor.capture(), any(CronTrigger.class));
+        verify(taskScheduler).schedule(captor.capture(), eq(weekly()));
         return captor.getValue();
     }
 
@@ -117,7 +155,7 @@ class DynamicSchedulerOneAtATimeTest {
         assertThatThrownBy(() -> service.triggerNow(KEY))
                 .isInstanceOf(RunInProgressException.class)
                 .hasMessage("This job is already running. Wait for it to finish.");
-        verify(taskScheduler, times(1)).schedule(any(Runnable.class), any(Instant.class));
+        verify(taskScheduler, times(1)).schedule(any(Runnable.class), firedNow());
         manualRuns().get(0).run();
         assertThat(runs).hasValue(1);
 
@@ -137,7 +175,7 @@ class DynamicSchedulerOneAtATimeTest {
         assertThatThrownBy(() -> manualRuns().get(0).run()).isInstanceOf(AssertionError.class);
 
         service.triggerNow(KEY);
-        verify(taskScheduler, times(2)).schedule(any(Runnable.class), any(Instant.class));
+        verify(taskScheduler, times(2)).schedule(any(Runnable.class), firedNow());
     }
 
     @Test
@@ -150,7 +188,7 @@ class DynamicSchedulerOneAtATimeTest {
         assertThatThrownBy(() -> manualRuns().get(0).run()).hasMessage("db down");
 
         service.triggerNow(KEY);
-        verify(taskScheduler, times(2)).schedule(any(Runnable.class), any(Instant.class));
+        verify(taskScheduler, times(2)).schedule(any(Runnable.class), firedNow());
         assertThat(runs).hasValue(0);
     }
 
@@ -158,31 +196,51 @@ class DynamicSchedulerOneAtATimeTest {
     @DisplayName("a manual run the scheduler refuses to queue frees the job")
     void refusedQueueFreesTheJob() {
         service.registerOneAtATimeJobTarget(KEY, runs::incrementAndGet);
-        when(taskScheduler.schedule(any(Runnable.class), any(Instant.class)))
+        when(taskScheduler.schedule(any(Runnable.class), firedNow()))
                 .thenThrow(new RejectedExecutionException("shutting down"))
                 .thenReturn(null);
 
         assertThatThrownBy(() -> service.triggerNow(KEY)).isInstanceOf(RejectedExecutionException.class);
 
         service.triggerNow(KEY);
-        verify(taskScheduler, times(2)).schedule(any(Runnable.class), any(Instant.class));
+        verify(taskScheduler, times(2)).schedule(any(Runnable.class), firedNow());
     }
 
     @Test
     @DisplayName("a timetabled fire that meets a manual run is recorded SKIPPED, and runs once it has finished")
     void timetabledFireDuringManualRunIsLogged() {
-        service.registerOneAtATimeJobTarget(KEY, runs::incrementAndGet);
-        SchedulerFireLogEntity saved = new SchedulerFireLogEntity();
-        saved.setId(7L);
-        when(fireLog.save(any(SchedulerFireLogEntity.class))).thenReturn(saved);
+        AtomicReference<Runnable> meanwhile = new AtomicReference<>();
+        Instant later = NOW.plusSeconds(90);
+        service.registerOneAtATimeJobTarget(KEY, () -> {
+            Runnable other = meanwhile.getAndSet(null);
+            if (other != null) {
+                now.set(later);
+                other.run();
+            }
+            runs.incrementAndGet();
+        });
+        AtomicLong ids = new AtomicLong(6);
+        when(fireLog.save(argThat(Objects::nonNull))).thenAnswer(invocation -> {
+            SchedulerFireLogEntity row = invocation.getArgument(0);
+            row.setId(ids.incrementAndGet());
+            return row;
+        });
         Runnable timetabled = timetabledFire();
+        meanwhile.set(timetabled);
         service.triggerNow(KEY);
 
-        timetabled.run();
-
-        assertThat(runs).hasValue(0);
-        verify(fireLog).complete(7L, NOW, SchedulerFireStatus.SKIPPED, "Already running — skipped", null);
         manualRuns().get(0).run();
+
+        ArgumentCaptor<SchedulerFireLogEntity> rows = ArgumentCaptor.forClass(SchedulerFireLogEntity.class);
+        verify(fireLog, times(2)).save(rows.capture());
+        assertThat(rows.getAllValues())
+                .extracting(SchedulerFireLogEntity::getJobKey, SchedulerFireLogEntity::getTriggerKind,
+                        SchedulerFireLogEntity::getFiredAt, SchedulerFireLogEntity::getStatus)
+                .containsExactly(
+                        tuple(KEY, SchedulerFireTrigger.MANUAL, NOW, SchedulerFireStatus.RUNNING),
+                        tuple(KEY, SchedulerFireTrigger.SCHEDULED, later, SchedulerFireStatus.RUNNING));
+        verify(fireLog).complete(8L, later, SchedulerFireStatus.SKIPPED, "Already running — skipped", null);
+        assertThat(runs).hasValue(1);
         timetabled.run();
         assertThat(runs).hasValue(2);
     }
@@ -198,7 +256,7 @@ class DynamicSchedulerOneAtATimeTest {
         assertThatThrownBy(timetabled::run).hasMessage("boom");
 
         service.triggerNow(KEY);
-        verify(taskScheduler).schedule(any(Runnable.class), any(Instant.class));
+        verify(taskScheduler).schedule(any(Runnable.class), firedNow());
     }
 
     @Test
@@ -237,6 +295,6 @@ class DynamicSchedulerOneAtATimeTest {
 
         assertThat(refusals).hasValue(1);
         service.triggerNow(KEY);
-        verify(taskScheduler).schedule(any(Runnable.class), any(Instant.class));
+        verify(taskScheduler).schedule(any(Runnable.class), firedNow());
     }
 }
