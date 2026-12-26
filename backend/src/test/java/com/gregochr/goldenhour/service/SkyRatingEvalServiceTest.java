@@ -688,8 +688,8 @@ class SkyRatingEvalServiceTest {
         SkyRatingEvalService.Aggregate agg = new SkyRatingEvalService.Aggregate();
         when(costCalculator.calculateCostMicroDollars(EvaluationModel.SONNET, SCORED, true)).thenReturn(10L);
 
-        service.persistResult(run, SkyRatingEvalFixtures.ALL.get(0), 1, scored(3).evaluation(), SCORED, null,
-                true, agg);
+        service.persistResult(run, SkyRatingEvalFixtures.ALL.get(0), 1,
+                new SkyEvalReply(scored(3).evaluation(), SCORED, null, true), agg);
         agg.recordFailure("MISSING");
         service.finalise(run, agg, SkyRatingEvalStatus.COMPLETED, "1 missing", System.currentTimeMillis());
 
@@ -869,8 +869,8 @@ class SkyRatingEvalServiceTest {
                     agg.recordFailure(type, billed, svc.batchCostMicroDollars(run, billed));
                     svc.persistFailureRow(run, fixture, r, type, billed);
                 } else {
-                    svc.persistResult(run, fixture, r, new SunsetEvaluation(inBand, 50, 50, "s"),
-                            usage, null, true, agg);
+                    svc.persistResult(run, fixture, r, new SkyEvalReply(
+                            new SunsetEvaluation(inBand, 50, 50, "s"), usage, null, true), agg);
                 }
             }
         }
