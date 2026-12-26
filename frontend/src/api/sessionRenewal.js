@@ -4,10 +4,11 @@
  * account, so the interceptor (`axiosClient.js`) and the expiry banner (`AuthContext.refreshSession`)
  * both renew through {@link renewSession} and nothing else.
  *
- * What this cannot stop: if the connection drops after the server has rotated and before the answer
- * arrives, the browser may itself send the POST again on a reused connection (seen in Chromium). That
- * second send carries the used token, and every device is signed out. Only a server change (a grace
- * period for a just-used token) cures it.
+ * If the connection drops after the server has rotated and before the answer arrives, the browser may
+ * itself send the POST again on a reused connection (seen in Chromium). That second send carries the
+ * used token; the server's renewal allowance (`jwt.refresh-renewal-allowance-seconds`) accepts it for a
+ * short time while the replacement's refresh token has not been used. This module's own rules for a
+ * token left in flight or timed out are unchanged.
  */
 import { logout, reachServer, refreshAccessToken } from './authApi.js';
 

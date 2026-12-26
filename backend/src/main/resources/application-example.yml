@@ -75,6 +75,7 @@ jwt:
   secret: YOUR_JWT_SECRET_BASE64   # generate with: openssl rand -base64 32
   access-token-expiry-hours: 24
   refresh-token-expiry-days: 30
+  refresh-renewal-allowance-seconds: 60   # 0 turns it off; at most 300
 
 turnstile:
   secret-key: YOUR_TURNSTILE_SECRET_KEY  # Cloudflare Turnstile

@@ -371,9 +371,9 @@ public interface AppUserRepository extends JpaRepository<AppUserEntity, Long> {
             @Param("expectedVersion") long expectedVersion, @Param("now") Instant now);
 
     /**
-     * Bumps the credential version and nothing else — logout's way of killing every outstanding access
-     * token. Deliberately not {@link #applyCredentialChange}: {@code credentials_changed_at} is not
-     * stamped, so a replayed refresh token revoked by a logout still reads as {@code REVOKED_SEEN}.
+     * Bumps the credential version and nothing else — how a sign-out, and a repeated renewal, kill every
+     * outstanding access token. Deliberately not {@link #applyCredentialChange}:
+     * {@code credentials_changed_at} is not stamped, so it is not taken for a credential change.
      *
      * @param id the user's primary key
      * @return 1 if bumped; 0 if the row is gone

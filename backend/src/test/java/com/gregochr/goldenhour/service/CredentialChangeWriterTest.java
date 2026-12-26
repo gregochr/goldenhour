@@ -370,7 +370,7 @@ class CredentialChangeWriterTest {
             refreshToken("r1", userId);
             resetToken("unused", userId, null);
             doThrow(new IllegalStateException("revoke failed")).when(refreshTokens)
-                    .revokeAllActiveByUserId(userId);
+                    .revokeAllActiveByUserId(userId, "CREDENTIAL_CHANGE");
 
             assertThatThrownBy(() -> writer.apply(userId, "new-hash", Change.changePassword(),
                     VersionExpectation.exact(0)))
@@ -489,7 +489,7 @@ class CredentialChangeWriterTest {
         @DisplayName("a failure after the token was consumed rolls the consumption back with the activation")
         void failureAfterConsumption_rollsBackTheToken() {
             doThrow(new IllegalStateException("revoke failed")).when(refreshTokens)
-                    .revokeAllActiveByUserId(pendingId);
+                    .revokeAllActiveByUserId(pendingId, "CREDENTIAL_CHANGE");
 
             assertThatThrownBy(() -> writer.consumeVerificationAndApply(tokenId, pendingId, "chosen-hash",
                     Change.activation()))
@@ -634,7 +634,7 @@ class CredentialChangeWriterTest {
                 + "rolls both back")
         void failureAfterTheWrites_rollsEverythingBack() {
             doThrow(new IllegalStateException("revoke failed")).when(refreshTokens)
-                    .revokeAllActiveByUserId(userId);
+                    .revokeAllActiveByUserId(userId, "CREDENTIAL_CHANGE");
 
             assertThatThrownBy(() -> writer.consumeResetAndApply(tokenId, userId, "new-hash"))
                     .isInstanceOf(IllegalStateException.class);
