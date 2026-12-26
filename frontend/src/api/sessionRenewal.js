@@ -186,12 +186,13 @@ async function waitUntil(condition) {
 async function recordSending(refreshToken) {
   try {
     const record = await sha256(refreshToken);
+    // The record first: with storage nearly full, the token is then never sent unrecorded.
+    localStorage.setItem(SENDING_KEY, record);
     try {
       localStorage.setItem(SENT_KEY, JSON.stringify({ hash: record, at: Date.now() }));
     } catch {
       // No time: see above.
     }
-    localStorage.setItem(SENDING_KEY, record);
     return record;
   } catch {
     return null;
@@ -220,6 +221,17 @@ function resendableSince(record) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether the stored token was left being sent and may still be sent once more. Asked when the app
+ * starts, because a still-valid access token gives nothing else a reason to renew in time.
+ */
+export async function hasResendableRenewal() {
+  const token = read(REFRESH_KEY);
+  const record = read(SENDING_KEY);
+  if (!token || !globalThis.navigator?.locks || resendableSince(record) === null) return false;
+  return record === await sha256(token);
 }
 
 /** Uses up the one resend, before it is sent. False if it is not allowed or cannot be written down. */

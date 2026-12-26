@@ -384,7 +384,7 @@ abstract class RenewalAllowanceStateCases {
                 userId)).isEqualTo(version);
         if (active == 0) {
             assertThat(jdbc.queryForList("SELECT revoked_reason FROM refresh_token WHERE user_id = ? "
-                    + "ORDER BY id", String.class, userId)).containsExactly("ROTATED", "LOGGED_OUT");
+                    + "ORDER BY id", String.class, userId)).containsExactly("LOGGED_OUT", "LOGGED_OUT");
         }
     }
 
@@ -398,6 +398,22 @@ abstract class RenewalAllowanceStateCases {
         service.logout(raw, null);
 
         assertThat(version()).isEqualTo(1L);
+    }
+
+    @ParameterizedTest(name = "signed out with the swapped token (principal {0}), sent again {1}s on: only refused")
+    @CsvSource({"reader, 0", "reader, 61", ", 0", ", 61"})
+    void theSwappedTokenIsOnlyRefusedAfterItsSignOut(String principal, int later) {
+        String raw = login();
+        service.refresh(raw);
+        insertToken(tokens, "other-device", userId, local(START).plusDays(30), false, null);
+        service.logout(raw, principal);
+        long after = version();
+        clock.advance(Duration.ofSeconds(later));
+
+        assertThat(catchThrowableOfType(InvalidCredentialsException.class, () -> service.refresh(raw))).isNotNull();
+
+        assertThat(activeCount()).isEqualTo(1);
+        assertThat(version()).isEqualTo(after);
     }
 
     @Test

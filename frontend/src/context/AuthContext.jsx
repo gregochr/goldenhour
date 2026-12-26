@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import PropTypes from 'prop-types';
 import { login as apiLogin, logout as apiLogout, changePassword as apiChangePassword } from '../api/authApi.js';
 import {
-  isReadablyOtherAccount, mayBeSameAccount, renewSession, SESSION_KEYS,
+  hasResendableRenewal, isReadablyOtherAccount, mayBeSameAccount, renewSession, SESSION_KEYS,
 } from '../api/sessionRenewal.js';
 import { clearSwrCache } from '../utils/swrCache.js';
 import { clearForecastDetailCache } from '../api/forecastApi.js';
@@ -366,6 +366,10 @@ export function AuthProvider({ children }) {
     suppressPostcodePrompt, refreshSession,
   } = useAuthActions(session, endedSessionsRef);
   useSessionEvents(session, endedSessionsRef);
+  // A page that went away mid-renewal is finished now, while the server still allows it. Never awaited.
+  useEffect(() => {
+    void hasResendableRenewal().then((left) => (left ? refreshSession() : null)).catch(() => {});
+  }, [refreshSession]);
 
   const {
     token, refreshToken, role, username, mustChangePassword, sessionDaysRemaining, marketingEmailOptIn,

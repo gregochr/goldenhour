@@ -225,6 +225,87 @@ describe('a refresh token left in flight', () => {
     expect(ended).toBe(0);
   });
 
+  const signInAsAnother = () => {
+    localStorage.setItem(TOKEN_KEY, 'their-access');
+    localStorage.setItem(REFRESH_KEY, 'their-refresh');
+  };
+
+  it('a sign-in as someone else during the health check: nothing is sent', async () => {
+    leftBehind();
+    reachServer.mockImplementation(async () => { signInAsAnother(); });
+
+    expect(await renew()).toBeNull();
+
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+    expect(stored()).toBe('their-refresh');
+  });
+
+  it('a session ended during the health check: nothing is sent and the resend is not used', async () => {
+    leftBehind();
+    let gone = false;
+    reachServer.mockImplementation(async () => { gone = true; });
+
+    expect(await renew({ abandoned: () => gone })).toBeNull();
+
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem(SENT_KEY))).toEqual({ hash, at: NOW });
+  });
+
+  it.each([
+    ['a sign-out', () => { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(REFRESH_KEY); }, [null, null]],
+    ['a sign-in as someone else', signInAsAnother, ['their-access', 'their-refresh']],
+  ])('%s during a resend that succeeds: the new pair is signed out, the session left as it is', async (_what, happen, left) => {
+    leftBehind();
+    refreshAccessToken.mockImplementation(async () => { happen(); return NEW_PAIR; });
+
+    expect(await renew()).toBeNull();
+
+    expect(logout.mock.calls).toEqual([['refresh-new', NEW_PAIR.accessToken]]);
+    expect([localStorage.getItem(TOKEN_KEY), stored()]).toEqual(left);
+    expect(ended).toBe(0);
+  });
+
+  it('the caller’s session ending during a resend that succeeds: the new pair is signed out, not stored', async () => {
+    leftBehind();
+    let gone = false;
+    refreshAccessToken.mockImplementation(async () => { gone = true; return NEW_PAIR; });
+
+    expect(await renew({ abandoned: () => gone })).toBeNull();
+
+    expect(logout.mock.calls).toEqual([['refresh-new', NEW_PAIR.accessToken]]);
+    expect(stored()).toBe('refresh-a');
+  });
+
+  it('storage too full for the time still records the token, which is then never resent', async () => {
+    const real = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
+      if (key === SENT_KEY) throw new DOMException('full', 'QuotaExceededError');
+      real.call(this, key, value);
+    });
+    let atSend;
+    refreshAccessToken.mockImplementation(async () => {
+      atSend = localStorage.getItem(SENDING_KEY);
+      return NEW_PAIR;
+    });
+
+    await renew();
+
+    expect(atSend).toBe(hash);
+  });
+
+  it('the record is written before its time', async () => {
+    const written = [];
+    const real = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
+      written.push(key);
+      real.call(this, key, value);
+    });
+
+    await renew();
+
+    expect(written.slice(0, 2)).toEqual([SENDING_KEY, SENT_KEY]);
+  });
+
   it('a first send records its time beside the hash', async () => {
     let atSend;
     refreshAccessToken.mockImplementation(async () => {

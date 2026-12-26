@@ -186,7 +186,8 @@ public class TokenIssuer {
 
     /**
      * Ends the renewal a swapped token could still be granted: its unused replacement is revoked as
-     * signed out. For a sign-out that presents a token whose replacement the device never received.
+     * signed out, and the token itself is recorded as signed out, so sending it again is only refused.
+     * For a sign-out that presents a token whose replacement the device never received.
      * Does nothing unless {@link RenewalAllowance} would allow the renewal. It does not raise the
      * account's credential version; a caller that has not done so must when this returns true.
      *
@@ -198,12 +199,17 @@ public class TokenIssuer {
     public boolean endRenewal(String refreshTokenHash, Long userId) {
         userRepository.lockAccount(userId);
         Instant now = now();
-        return refreshTokenRepository.findStateByTokenHash(refreshTokenHash)
+        boolean ended = refreshTokenRepository.findStateByTokenHash(refreshTokenHash)
                 .filter(state -> state.userId().equals(userId))
                 .flatMap(state -> allowance.unusedReplacement(state, now, localNow(now)))
                 .map(next -> refreshTokenRepository.revokeByIdIfActive(next.id(),
                         RefreshRevocationReason.LOGGED_OUT.name()) == 1)
                 .orElse(false);
+        if (ended) {
+            refreshTokenRepository.recordReasonOnRevoked(refreshTokenHash,
+                    RefreshRevocationReason.LOGGED_OUT.name());
+        }
+        return ended;
     }
 
     /** A used or revoked token: renewed once more if allowed, else the outcome that refuses it. */
