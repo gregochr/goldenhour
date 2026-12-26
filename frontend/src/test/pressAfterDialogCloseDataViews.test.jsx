@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import RegionManagementView from '../components/RegionManagementView.jsx';
 import LocationManagementView from '../components/LocationManagementView.jsx';
+import TravelDaysView from '../components/TravelDaysView.jsx';
+import { fetchTravelDays, addTravelDay } from '../api/travelDayApi.js';
 import { fetchRegions, addRegion } from '../api/regionApi.js';
 import { fetchLocations, addLocation, geocodePlace, enrichLocation } from '../api/forecastApi.js';
 import { fetchAreas, fetchUncoveredLocations, fetchLocationAliases } from '../api/areaApi.js';
@@ -17,6 +19,7 @@ vi.mock('../api/regionApi.js');
 vi.mock('../api/forecastApi.js');
 vi.mock('../api/areaApi.js');
 vi.mock('../api/tideApi.js');
+vi.mock('../api/travelDayApi.js');
 vi.mock('../api/driveTimesAdminApi.js');
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 
@@ -27,6 +30,11 @@ const place = (id, name) => ({
 const REGIONS = [{ id: 1, name: 'Alpha', enabled: true }, { id: 2, name: 'Beta', enabled: true }];
 const PLACES = [place(1, 'Alnmouth'), place(2, 'Bamburgh')];
 
+const TRIPS = [
+  { id: 1, startDate: '2026-11-04', endDate: '2026-11-06', note: null },
+  { id: 2, startDate: '2026-11-10', endDate: '2026-11-10', note: null },
+];
+
 const panel = (name) => screen.queryByRole('complementary', { name });
 const row = (name) => screen.getByRole('button', { name: new RegExp(`^${name},`) });
 const button = (name) => screen.getByRole('button', { name });
@@ -34,8 +42,9 @@ const button = (name) => screen.getByRole('button', { name });
 let browser;
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ now: new Date('2026-11-02T10:00:00Z') });
   vi.clearAllMocks();
+  fetchTravelDays.mockResolvedValue(TRIPS);
   fetchRegions.mockResolvedValue(REGIONS);
   fetchLocations.mockResolvedValue(PLACES);
   fetchAreas.mockResolvedValue([]);
@@ -93,6 +102,8 @@ const VIEWS = [
     next: 'Region Beta', add: 'Add region' },
   { what: 'Locations', View: LocationManagementView, hash: 'manage/locations/1', open: 'Location Alnmouth',
     other: 'Bamburgh', next: 'Location Bamburgh', add: 'Add location' },
+  { what: 'Travel days', View: TravelDaysView, hash: 'manage/traveldays/1', open: 'Wed 4 Nov → Fri 6 Nov range',
+    other: 'Tue 10 Nov', next: 'Tue 10 Nov range', add: 'Add travel days', addButton: 'Add range' },
 ];
 
 /** A form open in the panel, and a press that leaves it: the form must stay until the address can move. */
@@ -105,13 +116,21 @@ const FORMS = [
     enter: () => fireEvent.click(button(/^Edit/)), press: () => fireEvent.click(button(/^Close /)) },
   { from: 'Locations, adding, a row opened', View: LocationManagementView, hash: 'manage/locations',
     enter: () => fireEvent.click(button('Add location')), press: () => fireEvent.click(row('Bamburgh')) },
+  { from: 'Travel days, editing, the panel closed', View: TravelDaysView, hash: 'manage/traveldays/1',
+    enter: () => fireEvent.click(button(/^Edit/)), press: () => fireEvent.click(button(/^Close /)) },
+  { from: 'Travel days, editing, another row opened', View: TravelDaysView, hash: 'manage/traveldays/1',
+    enter: () => fireEvent.click(button(/^Edit/)), press: () => fireEvent.click(row('Tue 10 Nov')) },
+  { from: 'Travel days, adding, a row opened', View: TravelDaysView, hash: 'manage/traveldays',
+    enter: () => fireEvent.click(button('Add range')), press: () => fireEvent.click(row('Tue 10 Nov')) },
 ];
 
-describe.each(VIEWS)('$what, pressed while a dialog is being taken off', ({ View, hash, open, other, next, add }) => {
+describe.each(VIEWS)('$what, pressed while a dialog is being taken off', ({
+  View, hash, open, other, next, add, addButton = add,
+}) => {
   it.each([
     ['opening another row', () => fireEvent.click(row(other)), () => expect(panel(next)).not.toBeNull()],
     ['closing the panel', () => fireEvent.click(button(/^Close /)), () => expect(panel(open)).toBeNull()],
-    ['starting to add', () => fireEvent.click(button(add)), () => expect(panel(add)).not.toBeNull()],
+    ['starting to add', () => fireEvent.click(button(addButton)), () => expect(panel(add)).not.toBeNull()],
   ])('changes nothing until the address can go too: %s', async (_name, press, done) => {
     await mount(View, hash);
     await closing();
@@ -147,6 +166,24 @@ describe('a form in the panel, left while a dialog is being taken off', () => {
     expect(cancel()).toBeNull();
   });
 });
+
+/** The Add travel days form, filled and ready to save; {@code answer} lets the save answer. */
+async function travelAddForm() {
+  let resolve;
+  addTravelDay.mockReturnValue(new Promise((done) => { resolve = done; }));
+  await mount(TravelDaysView, 'manage/traveldays');
+  fireEvent.click(button('Add range'));
+  fireEvent.change(screen.getByTestId('travel-day-start'), { target: { value: '2026-11-18' } });
+  fireEvent.change(screen.getByTestId('travel-day-end'), { target: { value: '2026-11-19' } });
+  const made = { id: 3, startDate: '2026-11-18', endDate: '2026-11-19', note: null };
+  return {
+    save: () => fireEvent.click(screen.getByTestId('travel-day-add')),
+    answer: () => {
+      fetchTravelDays.mockResolvedValue([made, ...TRIPS]);
+      resolve(made);
+    },
+  };
+}
 
 describe('a save that answers while a dialog is being taken off', () => {
   it.each([
@@ -186,6 +223,7 @@ describe('a save that answers after the reader has pressed somewhere else', () =
   it.each([
     ['region', regionAddForm, 'Beta', '#manage/regions/2', 'Delta'],
     ['location', locationAddForm, 'Bamburgh', '#manage/locations/2', 'Latrigg'],
+    ['range', travelAddForm, 'Tue 10 Nov', '#manage/traveldays/2', 'Wed 18 Nov → Thu 19 Nov'],
   ])('leaves the reader on the %s pressed, with the new one in the list', async (_what, addForm, other, address, added) => {
     const { save, answer } = await addForm();
 

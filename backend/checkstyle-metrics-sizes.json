@@ -1,25 +1,10 @@
 {
-  "com/gregochr/goldenhour/service/BriefingService.java": {
-    "FileLength": [
-      605
-    ]
-  },
   "com/gregochr/goldenhour/service/EvaluationViewService.java": {
     "ClassFanOutComplexity": [
       26
     ],
     "FileLength": [
       787
-    ]
-  },
-  "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
-    "FileLength": [
-      623
-    ]
-  },
-  "com/gregochr/goldenhour/service/pipeline/PipelineOrchestrator.java": {
-    "FileLength": [
-      735
     ]
   }
 }
