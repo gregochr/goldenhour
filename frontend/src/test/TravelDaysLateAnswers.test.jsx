@@ -1,13 +1,11 @@
 import { screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { LONDON, NOW, tap } from './travelCalendarHarness.jsx';
-import {
-  fetchTravelDays, addTravelDay, updateTravelDay, deleteTravelDay,
-} from '../api/travelDayApi';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { tap } from './travelCalendarHarness.jsx';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import {
-  LONDON_REFUSED, MADE, SINGLE, TAKEN, allById, byId, draftDays, escape, fillAdd, held, leave, mount, openRow, pressId,
-  settle,
+  LONDON, LONDON_REFUSED, MADE, SINGLE, TAKEN, addTravelDay, allById, byId, deleteTravelDay, draftDays,
+  escape, fetchTravelDays, fillAdd, held, leave, mount, openRow, pinViewWorld, pressId, settle,
+  updateTravelDay,
 } from './travelViewKit.jsx';
 
 vi.mock('../api/travelDayApi', () => import('./travelDayApiStub.js'));
@@ -39,17 +37,8 @@ async function sendDraftThenOpenAdd() {
 const inPanel = () => [...byId('travel-split-panel').querySelectorAll('[data-testid="travel-notice"]')]
   .map((node) => node.textContent);
 
-beforeEach(() => {
-  vi.resetAllMocks();
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
-  window.location.hash = '#manage/traveldays';
-  useIsSplitLayout.mockReturnValue(true);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
+pinViewWorld();
+beforeEach(() => useIsSplitLayout.mockReturnValue(true));
 
 describe('an answer after the reader has left', () => {
   it.each([

@@ -1,8 +1,17 @@
 import { StrictMode } from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
+import { vi, beforeEach, afterEach } from 'vitest';
 import TravelDaysView from '../components/TravelDaysView.jsx';
-import { fetchTravelDays } from '../api/travelDayApi';
-import { LONDON, deferred, tap } from './travelCalendarHarness.jsx';
+import {
+  fetchTravelDays, addTravelDay, updateTravelDay, deleteTravelDay,
+} from '../api/travelDayApi';
+import {
+  LONDON, NOW, deferred, tap,
+} from './travelCalendarHarness.jsx';
+
+export {
+  LONDON, fetchTravelDays, addTravelDay, updateTravelDay, deleteTravelDay,
+};
 
 // The whole Travel days view, for the tests about answers that arrive late. The test file mocks the API.
 
@@ -53,4 +62,30 @@ export function leave(view) {
 export async function comeBack(ranges) {
   window.location.hash = '#manage/traveldays';
   return mount(ranges);
+}
+
+/** Fresh spies, the pinned clock and the tab's own address for each test in the calling suite. */
+export function pinViewWorld() {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    window.location.hash = '#manage/traveldays';
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+}
+
+/** Removes both ranges; the reads after each are left for the test to answer. */
+export async function removeBothWithHeldReads() {
+  await mount();
+  deleteTravelDay.mockResolvedValue();
+  const older = held(fetchTravelDays);
+  const newer = held(fetchTravelDays);
+  for (const id of [1, 2]) {
+    openRow(id);
+    await settle(() => pressId(`travel-day-delete-${id}`));
+  }
+  return { older, newer };
 }

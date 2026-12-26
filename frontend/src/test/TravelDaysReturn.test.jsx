@@ -1,12 +1,10 @@
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import TravelDaysView from '../components/TravelDaysView.jsx';
-import { LONDON, NOW } from './travelCalendarHarness.jsx';
 import {
-  fetchTravelDays, addTravelDay, updateTravelDay, deleteTravelDay,
-} from '../api/travelDayApi';
-import {
-  LONDON_REFUSED, MADE, SINGLE, allById, byId, comeBack, draftDays, fillAdd, held, leave, mount, openRow, pressId, settle,
+  LONDON, LONDON_REFUSED, MADE, SINGLE, addTravelDay, allById, byId, comeBack, deleteTravelDay, draftDays,
+  fetchTravelDays, fillAdd, held, leave, mount, openRow, pinViewWorld, pressId, removeBothWithHeldReads,
+  settle, updateTravelDay,
 } from './travelViewKit.jsx';
 
 vi.mock('../api/travelDayApi', () => import('./travelDayApiStub.js'));
@@ -50,16 +48,7 @@ async function returnMidSave() {
   return request;
 }
 
-beforeEach(() => {
-  vi.resetAllMocks();
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
-  window.location.hash = '#manage/traveldays';
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
+pinViewWorld();
 
 describe('coming back while a write is out', () => {
   it('reads again when a save answers, so the old dates do not stay', async () => {
@@ -135,21 +124,8 @@ describe('coming back while a write is out', () => {
 });
 
 describe('reads that answer out of order', () => {
-  /** Removes both ranges; the two reloads are left for the test to answer. */
-  async function removeBoth() {
-    await mount();
-    deleteTravelDay.mockResolvedValue();
-    const older = held(fetchTravelDays);
-    const newer = held(fetchTravelDays);
-    for (const id of [1, 2]) {
-      openRow(id);
-      await settle(() => pressId(`travel-day-delete-${id}`));
-    }
-    return { older, newer };
-  }
-
   it('does not bring a removed range back', async () => {
-    const { older, newer } = await removeBoth();
+    const { older, newer } = await removeBothWithHeldReads();
     await settle(() => newer.resolve([MADE]));
     await settle(() => older.resolve([SINGLE, MADE]));
     expect(screen.queryByTestId('travel-days-row-2')).not.toBeInTheDocument();

@@ -1,12 +1,10 @@
 import { screen, act, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { LONDON, NOW } from './travelCalendarHarness.jsx';
-import {
-  fetchTravelDays, addTravelDay, updateTravelDay, deleteTravelDay,
-} from '../api/travelDayApi';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import {
-  MADE, SINGLE, TAKEN, allById, byId, comeBack, draftDays, fillAdd, held, leave, mount, openRow, pressId, settle,
+  LONDON, MADE, SINGLE, TAKEN, addTravelDay, allById, byId, comeBack, deleteTravelDay, draftDays,
+  fetchTravelDays, fillAdd, held, leave, mount, openRow, pinViewWorld, pressId, removeBothWithHeldReads,
+  settle, updateTravelDay,
 } from './travelViewKit.jsx';
 
 vi.mock('../api/travelDayApi', () => import('./travelDayApiStub.js'));
@@ -51,17 +49,8 @@ async function returnToEditorMidSave() {
   return save;
 }
 
-beforeEach(() => {
-  vi.resetAllMocks();
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
-  window.location.hash = '#manage/traveldays';
-  useIsSplitLayout.mockReturnValue(true);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
+pinViewWorld();
+beforeEach(() => useIsSplitLayout.mockReturnValue(true));
 
 describe('a hung write after a return', () => {
   it('does not hold a removal that was refused', async () => {
@@ -127,21 +116,8 @@ describe('a range removed while a read is late', () => {
 });
 
 describe('a good read and a failed one', () => {
-  /** Two removals; the reads after them are left to the test. */
-  async function twoReads() {
-    await mount();
-    deleteTravelDay.mockResolvedValue();
-    const older = held(fetchTravelDays);
-    const newer = held(fetchTravelDays);
-    for (const id of [1, 2]) {
-      openRow(id);
-      await settle(() => pressId(`travel-day-delete-${id}`));
-    }
-    return { older, newer };
-  }
-
   it('keeps the good one when the newer one failed first', async () => {
-    const { older, newer } = await twoReads();
+    const { older, newer } = await removeBothWithHeldReads();
     await settle(() => newer.reject(down()));
     await settle(() => older.resolve([MADE]));
     expect(byId('travel-days-row-10')).toBeInTheDocument();
@@ -149,7 +125,7 @@ describe('a good read and a failed one', () => {
   });
 
   it('says nothing of an older failure after a newer read succeeded', async () => {
-    const { older, newer } = await twoReads();
+    const { older, newer } = await removeBothWithHeldReads();
     await settle(() => newer.resolve([MADE]));
     await settle(() => older.reject(down()));
     expect(screen.queryByTestId('travel-error')).not.toBeInTheDocument();
