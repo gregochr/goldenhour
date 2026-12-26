@@ -35,9 +35,6 @@
     }
   },
   "src/components/TravelDaysView.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },

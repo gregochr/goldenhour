@@ -8,12 +8,14 @@ import useHashSelection from '../hooks/useHashSelection.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
 import useTravelWrites from '../hooks/useTravelWrites.js';
 import useTravelRanges from '../hooks/useTravelRanges.js';
+import useTravelReadBack from '../hooks/useTravelReadBack.js';
+import useShownMonth from '../hooks/useShownMonth.js';
+import useReturnToDay from '../hooks/useReturnToDay.js';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import TravelNotices from './traveldays/TravelNotices.jsx';
 import {
   clearAddRefusals, reportRefusal, trackWrite, travelWrites,
 } from '../utils/travelWrites.js';
-import { ukDateStr } from '../utils/mapDates.js';
 import {
   draftSpan, isPastRange, monthOf, placeServerError, rangeText,
 } from '../utils/travelDays.js';
@@ -23,6 +25,60 @@ const TAB = 'traveldays';
 
 /** Past starts collapsed; Upcoming open. */
 const INITIAL_GROUPS = { upcoming: true, past: false };
+
+/** Said once: a panel says its own refusal, and these are the rest. */
+function refusalNotices({
+  adding, selectedRange, addRefusal, ranges, failed, refusals, loading,
+}) {
+  const ownId = adding ? null : selectedRange?.id;
+  return [
+    ...(addRefusal && !adding ? [addRefusal] : []),
+    ...ranges.filter((range) => failed.includes(range.id) && range.id !== ownId)
+      .map((range) => `Failed to remove travel range: ${rangeText(range, new Date())}`),
+    ...refusals.flatMap(({
+      kind, id, days, message,
+    }) => {
+      if (kind === 'add') return [`${rangeText(days, new Date())} was not added: ${message}`];
+      // A range that has left the list is named by the days sent; not while the list is loading, or it is named twice.
+      const range = ranges.find((other) => other.id === id) ?? (loading ? null : days);
+      if (!range) return [];
+      return [`Changes to ${rangeText(range, new Date())} were not saved: ${message}`];
+    }),
+  ];
+}
+
+/**
+ * Where the refusals go: the list, or, where the panel covers the list, above the panel ({@code abovePanel}, null
+ * otherwise) together with the draft bar's ({@code barError}), which is behind the panel too.
+ */
+function placeNotices(notices, covered, barError) {
+  if (!covered) return { inList: notices, abovePanel: null };
+  return { inList: [], abovePanel: barError ? [barError, ...notices] : notices };
+}
+
+/** The open panel as the layout takes it, with the refusals it covers above it; null when nothing is open. */
+function panelSlot(panel, abovePanel) {
+  if (panel == null) return null;
+  return (
+    <>
+      {abovePanel ? <TravelNotices notices={abovePanel} className="px-[18px] pt-3 max-[639px]:px-4" /> : null}
+      {panel}
+    </>
+  );
+}
+
+/** What the open panel is called (its accessible name, the phone's back label) and the key that switches it. */
+function panelNaming(adding, selectedRange, editing) {
+  let selectionKey = null;
+  if (adding) selectionKey = `add-${adding.key}`;
+  else if (selectedRange) selectionKey = selectedRange.id;
+  return {
+    selectionKey,
+    focusKey: `${selectionKey}-${editing ? 'edit' : 'view'}`,
+    panelLabel: adding ? 'Add travel days' : `${selectedRange ? rangeText(selectedRange, new Date()) : 'Travel'} range`,
+    backLabel: editing ? rangeText(selectedRange, new Date()) : 'Travel days',
+  };
+}
 
 /**
  * Operations → Travel days (runs-redesign-plan.md §5.6, R5; travel-days-calendar-plan.md): the ranges the overnight
@@ -49,7 +105,6 @@ export default function TravelDaysView() {
   const [adding, setAdding] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [groupOpen, setGroupOpen] = useState(INITIAL_GROUPS);
-  const [viewMonth, setViewMonth] = useState(() => monthOf(ukDateStr(new Date())));
   const [draft, setDraft] = useState(null);
   const [draftSaving, setDraftSaving] = useState(false);
   const [draftError, setDraftError] = useState('');
@@ -59,16 +114,6 @@ export default function TravelDaysView() {
   const [addRefusal, setAddRefusal] = useState('');
   const { failed, refusals } = useTravelWrites();
   const split = useIsSplitLayout();
-  // The writes already out when this view opened, each until the list has been read again after it.
-  const [atOpen] = useState(() => travelWrites().out);
-  const [behind, setBehind] = useState(atOpen);
-  // One entry for each save made here whose read back has not ended: the list may still show what was there before.
-  const [unread, setUnread] = useState([]);
-  // The range a calendar cell last opened (consumed once, so Back to it later still moves the month), the day that
-  // opened the open panel, and the request that puts focus back on it.
-  const [cellSelectId, setCellSelectId] = useState(null);
-  const [originIso, setOriginIso] = useState(null);
-  const [focusRequest, setFocusRequest] = useState(null);
   const addCount = useRef(0);
   const panelRef = useRef(null);
   // Read inside async callbacks, so they see the panel as it is when a request returns, not as it was when it began.
@@ -80,25 +125,7 @@ export default function TravelDaysView() {
 
   const { selectedId, select, clear } = useHashSelection(TAB);
 
-  useEffect(() => {
-    void (async () => {
-      await load();
-    })();
-  }, [load]);
-
-  // The list above is read at once, so a write that never answers holds up nothing but its own control.
-  useEffect(() => {
-    let live = true;
-    atOpen.forEach((write) => {
-      void write.settled.then(async () => {
-        if (!live) return;
-        await load();
-        if (live) setBehind((current) => current.filter((other) => other !== write));
-      });
-    });
-    return () => { live = false; };
-  }, [atOpen, load]);
-  const isBehind = (kind, id) => behind.some((write) => write.kind === kind && write.id === id);
+  const { isBehind, saveHeld, readSaved } = useTravelReadBack(load);
   const addHeld = isBehind('add', null);
 
   // Declared before the effect that keeps these refs, so StrictMode's extra clean-up is undone by the set-up after it.
@@ -123,17 +150,7 @@ export default function TravelDaysView() {
     if (loaded && selectedId != null && selectedRange == null) clear({ replace: true });
   }, [loaded, selectedId, selectedRange, clear]);
 
-  // A range that did not come from a calendar cell (a row, Back, Forward, a pasted link once the ranges have loaded)
-  // takes the calendar to its start month. Seeded null, so a deep link on first load counts.
-  const [shownRangeId, setShownRangeId] = useState(null);
-  const resolvedId = selectedRange?.id ?? null;
-  if (shownRangeId !== resolvedId) {
-    setShownRangeId(resolvedId);
-    if (resolvedId != null) {
-      if (cellSelectId === resolvedId) setCellSelectId(null);
-      else setViewMonth(monthOf(selectedRange.startDate));
-    }
-  }
+  const { viewMonth, setViewMonth, setCellSelectId } = useShownMonth(selectedRange);
 
   // A different panel starts with no editor open (state adjusted while rendering, the pattern React documents).
   const [panelKey, setPanelKey] = useState(selectedId);
@@ -150,15 +167,7 @@ export default function TravelDaysView() {
   const editing = selectedRange != null && editingId === selectedRange.id;
   const panelOpen = adding != null || selectedRange != null;
 
-  // Closing a panel that a calendar day opened puts focus back on that day (the grid, with its cursor there).
-  const [wasPanelOpen, setWasPanelOpen] = useState(false);
-  if (wasPanelOpen !== panelOpen) {
-    setWasPanelOpen(panelOpen);
-    if (wasPanelOpen && !panelOpen && originIso != null) {
-      setFocusRequest((current) => ({ iso: originIso, seq: (current?.seq ?? 0) + 1 }));
-      setOriginIso(null);
-    }
-  }
+  const { focusRequest, setOriginIso } = useReturnToDay(panelOpen);
 
   useEffect(() => {
     selectedIdRef.current = selectedId;
@@ -190,7 +199,7 @@ export default function TravelDaysView() {
     if (adding != null) dropAddDraft();
     setAdding(null);
     select(range.id);
-  }, [adding, select, dropAddDraft]);
+  }, [adding, select, dropAddDraft, setOriginIso, setCellSelectId, setViewMonth]);
 
   const openFromCell = useCallback((range, iso) => {
     setOriginIso(iso);
@@ -200,7 +209,7 @@ export default function TravelDaysView() {
     if (adding != null) dropAddDraft();
     setAdding(null);
     select(range.id);
-  }, [adding, selectedId, select, dropAddDraft]);
+  }, [adding, selectedId, select, dropAddDraft, setOriginIso, setCellSelectId]);
 
   // Header Add range. A draft made first seeds From and To (the reader dragged, then wanted a note), unless the bar's own
   // save is posting it.
@@ -221,7 +230,7 @@ export default function TravelDaysView() {
     setAdding({
       from, to, key: addCount.current, fillSeq: 0, fillStart: '', fillEnd: '',
     });
-  }, [selectedId, clear, draft]);
+  }, [selectedId, clear, draft, setOriginIso]);
 
   // The calendar's draft. A completed one fills the open Add panel (and leaves no bar); otherwise it is kept for the
   // bar. Ignored while the bar's save is posting, and a fill is not applied to an Add whose save is in flight.
@@ -254,7 +263,7 @@ export default function TravelDaysView() {
     dropAddDraft();
     setCellSelectId(null);
     select(created.id);
-  }, [loadWith, select, dropAddDraft]);
+  }, [loadWith, select, dropAddDraft, setCellSelectId]);
 
   // The draft bar's Add range: posts the draft with no note. The draft is cleared only if it is still the one posted
   // (a newer drag survives), and the new range is opened only if the reader has not opened a panel or an editor meanwhile. A
@@ -294,17 +303,7 @@ export default function TravelDaysView() {
       draftPosting.current = false;
       setDraftSaving(false);
     }
-  }, [draft, addHeld, loadWith, select]);
-
-  // Only the form that sent the save is closed: one opened since, on this range or another, may be being typed in.
-  // Save waits for that range until the read ends, however it ends: a second save would put the old values back.
-  const handleSaved = useCallback(async (savedId, senderShown) => {
-    if (senderShown) setEditingId(null);
-    const wait = { id: savedId };
-    setUnread((current) => [...current, wait]);
-    await load();
-    setUnread((current) => current.filter((other) => other !== wait));
-  }, [load]);
+  }, [draft, addHeld, loadWith, select, setCellSelectId, setViewMonth]);
 
   // Only the removed range's own panel is closed: if the reader has since opened another, it stays.
   const handleRemoved = useCallback(async (removedId) => {
@@ -341,9 +340,13 @@ export default function TravelDaysView() {
         editing={editing}
         onEditStart={() => setEditingId(selectedRange.id)}
         onEditCancel={cancelEdit}
-        onSaved={(senderShown) => handleSaved(selectedRange.id, senderShown)}
+        // Only the form that sent the save is closed: one opened since, on this range or another, may be being typed in.
+        onSaved={(senderShown) => {
+          if (senderShown) setEditingId(null);
+          void readSaved(selectedRange.id);
+        }}
         onRemoved={() => handleRemoved(selectedRange.id)}
-        saveHeld={isBehind('save', selectedRange.id) || unread.some((wait) => wait.id === selectedRange.id)}
+        saveHeld={saveHeld(selectedRange.id)}
         removeHeld={isBehind('remove', selectedRange.id) && !failed.includes(selectedRange.id)}
         onClose={closePanel}
         onSavingChange={handleSavingChange}
@@ -351,37 +354,14 @@ export default function TravelDaysView() {
     );
   }
 
-  // Said once: a panel says its own refusal, and the rest go to the list, or over the panel where it covers the list.
-  const ownId = adding ? null : selectedRange?.id;
-  const notices = [
-    ...(addRefusal && !adding ? [addRefusal] : []),
-    ...ranges.filter((range) => failed.includes(range.id) && range.id !== ownId)
-      .map((range) => `Failed to remove travel range: ${rangeText(range, new Date())}`),
-    ...refusals.flatMap(({
-      kind, id, days, message,
-    }) => {
-      if (kind === 'add') return [`${rangeText(days, new Date())} was not added: ${message}`];
-      // A range that has left the list is named by the days sent; not while the list is loading, or it is named twice.
-      const range = ranges.find((other) => other.id === id) ?? (loading ? null : days);
-      if (!range) return [];
-      return [`Changes to ${rangeText(range, new Date())} were not saved: ${message}`];
-    }),
-  ];
-  const overPanel = panel != null && !split;
-  // The bar, and what it says, are behind the panel there.
-  const overPanelNotices = draftError && !adding ? [draftError, ...notices] : notices;
-  if (panel != null) {
-    panel = (
-      <>
-        {overPanel ? <TravelNotices notices={overPanelNotices} className="px-[18px] pt-3 max-[639px]:px-4" /> : null}
-        {panel}
-      </>
-    );
-  }
+  const notices = refusalNotices({
+    adding, selectedRange, addRefusal, ranges, failed, refusals, loading,
+  });
+  // The bar, and what it says, are behind the panel below the split width.
+  const covered = panel != null && !split;
+  const { inList, abovePanel } = placeNotices(notices, covered, adding ? '' : draftError);
 
-  let selectionKey = null;
-  if (adding) selectionKey = `add-${adding.key}`;
-  else if (selectedRange) selectionKey = selectedRange.id;
+  const { selectionKey, focusKey, panelLabel, backLabel } = panelNaming(adding, selectedRange, editing);
 
   return (
     <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="travel-days-view">
@@ -391,7 +371,7 @@ export default function TravelDaysView() {
             ranges={ranges}
             loading={loading}
             error={error}
-            notices={overPanel ? [] : notices}
+            notices={inList}
             now={new Date()}
             selectedId={selectedRange?.id ?? null}
             groupOpen={groupOpen}
@@ -413,14 +393,14 @@ export default function TravelDaysView() {
             }}
           />
         )}
-        panel={panel}
+        panel={panelSlot(panel, abovePanel)}
         onClose={closePanel}
-        panelLabel={adding ? 'Add travel days' : `${selectedRange ? rangeText(selectedRange, new Date()) : 'Travel'} range`}
-        backLabel={editing ? rangeText(selectedRange, new Date()) : 'Travel days'}
+        panelLabel={panelLabel}
+        backLabel={backLabel}
         onBack={editing ? cancelEdit : closePanel}
         panelRef={panelRef}
         selectionKey={selectionKey}
-        focusKey={`${selectionKey}-${editing ? 'edit' : 'view'}`}
+        focusKey={focusKey}
         rowTestIdPrefix="travel-days"
         testId="travel-split"
       />
