@@ -60,8 +60,8 @@ function ActionRow({ title, hint, hintId = undefined, children }) {
 ActionRow.propTypes = { title: PropTypes.string.isRequired, hint: PropTypes.string.isRequired, hintId: PropTypes.string, children: PropTypes.node };
 
 /**
- * The one Region actions row. A function rather than a component on purpose: a component would have its own Fragment
- * unwrapped, so the blocked branch would reuse the other branches' row and keep a focused button that is a new one today.
+ * The one Region actions row. A function, not a component: as a component, a focused Turn off would be kept when the
+ * region becomes blocked (React would unwrap the blocked branch's Fragment and reuse the row).
  */
 function regionAction({ region, toggling, onToggle, hintId }) {
   const blocked = region.enabled && region.enabledLocationCount > 0;

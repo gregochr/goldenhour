@@ -25,50 +25,50 @@ function EditPinFields({ editor, held }) {
   const v = editor.values;
   return (
     <>
-    <Field label="Name" htmlFor="location-edit-name">
-      <input
-        id="location-edit-name"
-        type="text"
-        autoComplete="off"
-        className={heldFieldClass(inputClass, held)}
-        readOnly={held}
-        value={v.name}
-        onChange={(e) => editor.change('name', e.target.value)}
-        aria-invalid={editor.errorField === 'name' || undefined}
-        data-testid="location-edit-name"
-      />
-      <FieldError message={errorFor(editor, 'name')} />
-    </Field>
-    <div className="grid grid-cols-2 gap-3">
-      <Field label="Latitude" htmlFor="location-edit-lat">
+      <Field label="Name" htmlFor="location-edit-name">
         <input
-          id="location-edit-lat"
-          type="number"
-          step="any"
-          className={heldFieldClass(MONO_INPUT, held)}
+          id="location-edit-name"
+          type="text"
+          autoComplete="off"
+          className={heldFieldClass(inputClass, held)}
           readOnly={held}
-          value={v.lat}
-          onChange={(e) => editor.change('lat', e.target.value)}
-          aria-invalid={editor.errorField === 'lat' || undefined}
-          data-testid="location-edit-lat"
+          value={v.name}
+          onChange={(e) => editor.change('name', e.target.value)}
+          aria-invalid={editor.errorField === 'name' || undefined}
+          data-testid="location-edit-name"
         />
-        <FieldError message={errorFor(editor, 'lat')} />
+        <FieldError message={errorFor(editor, 'name')} />
       </Field>
-      <Field label="Longitude" htmlFor="location-edit-lon">
-        <input
-          id="location-edit-lon"
-          type="number"
-          step="any"
-          className={heldFieldClass(MONO_INPUT, held)}
-          readOnly={held}
-          value={v.lon}
-          onChange={(e) => editor.change('lon', e.target.value)}
-          aria-invalid={editor.errorField === 'lon' || undefined}
-          data-testid="location-edit-lon"
-        />
-        <FieldError message={errorFor(editor, 'lon')} />
-      </Field>
-    </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Latitude" htmlFor="location-edit-lat">
+          <input
+            id="location-edit-lat"
+            type="number"
+            step="any"
+            className={heldFieldClass(MONO_INPUT, held)}
+            readOnly={held}
+            value={v.lat}
+            onChange={(e) => editor.change('lat', e.target.value)}
+            aria-invalid={editor.errorField === 'lat' || undefined}
+            data-testid="location-edit-lat"
+          />
+          <FieldError message={errorFor(editor, 'lat')} />
+        </Field>
+        <Field label="Longitude" htmlFor="location-edit-lon">
+          <input
+            id="location-edit-lon"
+            type="number"
+            step="any"
+            className={heldFieldClass(MONO_INPUT, held)}
+            readOnly={held}
+            value={v.lon}
+            onChange={(e) => editor.change('lon', e.target.value)}
+            aria-invalid={editor.errorField === 'lon' || undefined}
+            data-testid="location-edit-lon"
+          />
+          <FieldError message={errorFor(editor, 'lon')} />
+        </Field>
+      </div>
     </>
   );
 }

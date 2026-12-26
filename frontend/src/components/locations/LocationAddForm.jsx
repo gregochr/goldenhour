@@ -322,6 +322,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
     >
       <div ref={body} {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
         <div className={BLOCK}>
+          {/* Functions, not components: nodes are reused, so Tab after a switch carries on here, not from the top. */}
           {form.manualEntry ? manualFields(add, held, errorFor) : lookupFields(add, held)}
         </div>
 
