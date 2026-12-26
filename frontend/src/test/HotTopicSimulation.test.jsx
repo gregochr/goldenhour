@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
+import { deferred } from './askFixtures.js';
 
 vi.mock('../api/hotTopicSimulationApi.js', () => ({
   getSimulationState: vi.fn(),
@@ -71,12 +72,79 @@ describe('HotTopicSimulation', () => {
     expect(screen.getByTestId('simulation-master-toggle')).toHaveTextContent('On');
   });
 
-  it('a failed master toggle replaces the panel with an error', async () => {
+  it('a failed master toggle says so and leaves the panel', async () => {
     getSimulationState.mockResolvedValue(state(false, [true, true, true]));
     toggleSimulation.mockRejectedValue(new Error('x'));
     render(<HotTopicSimulation />);
     fireEvent.click(await screen.findByTestId('simulation-master-toggle'));
-    expect(await screen.findByText('Failed to toggle simulation')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to toggle simulation');
+    expect(screen.getByTestId('simulation-master-toggle')).toHaveTextContent('Off');
+  });
+
+  it('clears the failure on the next press', async () => {
+    getSimulationState.mockResolvedValue(state(false, [true, true, true]));
+    toggleSimulation.mockRejectedValueOnce(new Error('x')).mockResolvedValue(state(true, [true, true, true]));
+    render(<HotTopicSimulation />);
+    fireEvent.click(await screen.findByTestId('simulation-master-toggle'));
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByTestId('simulation-master-toggle'));
+    await screen.findByText('Simulating 3 of 3 topics');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('with simulation off, keeps the types out of the tab order and ignores a press', async () => {
+    getSimulationState.mockResolvedValue(state(false, [true, false, false]));
+    render(<HotTopicSimulation />);
+    const box = await screen.findByTestId('simulation-checkbox-AURORA');
+    expect(box).toHaveAttribute('tabindex', '-1');
+    expect(box).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(box);
+    expect(toggleTopicType).not.toHaveBeenCalled();
+    expect(box).not.toBeChecked();
+  });
+
+  it('with simulation on, leaves the types in the tab order', async () => {
+    getSimulationState.mockResolvedValue(state(true, [true, false, false]));
+    render(<HotTopicSimulation />);
+    const box = await screen.findByTestId('simulation-checkbox-AURORA');
+    expect(box).not.toHaveAttribute('tabindex');
+    expect(box).not.toHaveAttribute('aria-disabled');
+  });
+
+  /** Two switches in flight, then answered in the order given; the server's last word is the third read. */
+  async function overlap(order, server) {
+    const replies = [deferred(), deferred()];
+    getSimulationState.mockResolvedValueOnce(state(false, [false, false, false])).mockImplementation(server);
+    toggleSimulation.mockReturnValueOnce(replies[0].promise).mockReturnValueOnce(replies[1].promise);
+    render(<HotTopicSimulation />);
+    const master = await screen.findByTestId('simulation-master-toggle');
+    fireEvent.click(master);
+    fireEvent.click(master);
+    const answers = [state(true, [false, false, false]), state(false, [false, false, false])];
+    for (const i of order) await act(async () => replies[i].resolve(answers[i]));
+    return master;
+  }
+
+  it.each([['in the order sent', [0, 1]], ['in the other order', [1, 0]]])(
+    'ends on what the server holds when two switches are answered %s', async (_label, order) => {
+      const master = await overlap(order, () => Promise.resolve(state(false, [false, false, false])));
+      expect(master).toHaveTextContent('Off');
+      expect(getSimulationState).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('says so when the read after two switches fails', async () => {
+    await overlap([0, 1], () => Promise.reject(new Error('x')));
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to load simulation state');
+  });
+
+  it('does not let that read overwrite a switch pressed while it was out', async () => {
+    const read = deferred();
+    const master = await overlap([0, 1], () => read.promise);
+    toggleSimulation.mockResolvedValue(state(true, [false, false, false]));
+    await act(async () => fireEvent.click(master));
+    await act(async () => read.resolve(state(false, [false, false, false])));
+    expect(master).toHaveTextContent('On');
   });
 
   it('ticking a type toggles that type and adopts the returned state', async () => {

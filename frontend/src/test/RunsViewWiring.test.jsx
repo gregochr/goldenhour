@@ -339,6 +339,31 @@ describe('Runs: the live progress panel', () => {
     expect(progress()).toHaveLength(1);
   });
 
+  it('keeps its stream and its rows while it moves, a panel still loading included', async () => {
+    const feed = createFeeds();
+    subscribeToRunProgress.mockImplementation(feed.subscribe);
+    const run = later();
+    fetchJobRun.mockReturnValue(run.promise);
+    const view = renderView({ activeRunId: 77 });
+    await screen.findByTestId('run-progress-panel');
+    await act(async () => { TWO_FAILURES.forEach((t) => feed.feeds[77].onTask(t)); });
+    const rows = screen.getByTestId('run-progress-panel').textContent;
+    const cross = (split) => {
+      useIsSplitLayout.mockReturnValue(split);
+      view.rerender(<RunsView activeRunId={77} onActiveRunChange={noop} onActiveRunClear={noop} />);
+    };
+
+    cross(false);
+    await go('#manage/runs/job/77');
+    await act(async () => { run.resolve(jobDetail({ id: 77 })); });
+    expect(screen.getByTestId('job-run-progress-note')).toContainElement(progress()[0]);
+    cross(true);
+    expect(screen.getByTestId('runs-list-pane')).toContainElement(progress()[0]);
+
+    expect(progress()[0].textContent).toBe(rows);
+    expect(feed.subscriptions).toEqual([77]);
+  });
+
   it.each([['failed to load', 500], ['is unknown to the server', 404]])(
     'stays on the list while its run %s', async (_label, status) => {
       useIsSplitLayout.mockReturnValue(false);

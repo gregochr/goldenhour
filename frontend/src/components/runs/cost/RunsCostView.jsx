@@ -2,7 +2,9 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import CostChangeTable from './CostChangeTable.jsx';
 import DailySpendChart from './DailySpendChart.jsx';
-import { ViewError, ViewSkeleton, ViewStaleNote } from '../RunsViewState.jsx';
+import {
+  SkeletonBlock, ViewError, ViewSkeleton, ViewStaleNote,
+} from '../RunsViewState.jsx';
 import {
   TEST_SWATCH, allTimeBody, allTimeHeadline, testingLine, testingOf, verdictBody, verdictHeadline,
 } from '../../../utils/runsCost.js';
@@ -66,13 +68,39 @@ VerdictCard.propTypes = {
   onShowTestingChange: PropTypes.func.isRequired,
 };
 
+/** Above the chart card: the verdict, or what stands in its place while the period loads or after it has failed. */
+function AboveChart({ cost, showTesting, onShowTestingChange }) {
+  const { data, error, refresh } = cost;
+  if (data) {
+    return (
+      <>
+        {error && <ViewStaleNote message={error} onRetry={refresh} testId="runs-cost-stale" />}
+        <VerdictCard data={data} showTesting={showTesting} onShowTestingChange={onShowTestingChange} />
+      </>
+    );
+  }
+  if (error) return <ViewError message={error} onRetry={refresh} testId="runs-cost-error" />;
+  return (
+    <>
+      <p className="sr-only">Loading{'…'}</p>
+      <SkeletonBlock className="h-[110px]" />
+    </>
+  );
+}
+
+AboveChart.propTypes = {
+  cost: PropTypes.shape({ data: PropTypes.object, error: PropTypes.string, refresh: PropTypes.func.isRequired }).isRequired,
+  showTesting: PropTypes.bool.isRequired,
+  onShowTestingChange: PropTypes.func.isRequired,
+};
+
 /**
  * Operations → Runs → Cost trends (runs-deep-dive-plan.md §4 D4): the verdict card, the daily spend chart and the
  * "where the change came from" table, for the last 7, 14, 30, 60 or 90 full UK days against the same number before,
  * or for all time (the Runs history up to yesterday, with nothing to compare with). The
  * server serves every figure and the verdict's parts (R-D1); this view words and draws them. Every state of F13:
- * a loading skeleton, an error with Retry (a failed refresh over an answer on screen keeps the answer and says so),
- * and a period that spent nothing.
+ * a loading skeleton (on a change of period, round the chart card's header and buttons, which stay), an error with
+ * Retry (a failed refresh over an answer on screen keeps the answer and says so), and a period that spent nothing.
  *
  * @param {object} props
  * @param {{data: object|null, loading: boolean, error: string|null, refresh: () => void}} props.cost the served data
@@ -87,14 +115,25 @@ export default function RunsCostView({ cost, range, onRangeChange, selected, onS
   // chip are the two controls of this one flag.
   const [showTesting, setShowTesting] = useState(false);
   const { data } = cost;
-  if (cost.error && !data) return <ViewError message={cost.error} onRetry={cost.refresh} testId="runs-cost-error" />;
-  if (cost.loading || !data) return <ViewSkeleton testId="runs-cost-loading" />;
+  // Once a period has been answered, the chart card and its buttons stay mounted through the next one's load or failure:
+  // swapping the whole view for a skeleton dropped the focus of the button just pressed.
+  const [answered, setAnswered] = useState(false);
+  if (data && !answered) setAnswered(true);
+  if (!data && !answered) {
+    if (cost.error) return <ViewError message={cost.error} onRetry={cost.refresh} testId="runs-cost-error" />;
+    return <ViewSkeleton testId="runs-cost-loading" />;
+  }
+  const loading = !data && !cost.error;
   return (
-    <div className="flex flex-col gap-4" data-testid="runs-cost-view">
-      {cost.error && <ViewStaleNote message={cost.error} onRetry={cost.refresh} testId="runs-cost-stale" />}
-      <VerdictCard data={data} showTesting={showTesting} onShowTestingChange={setShowTesting} />
+    <div
+      className="flex flex-col gap-4"
+      data-testid={loading ? 'runs-cost-loading' : 'runs-cost-view'}
+      aria-busy={loading || undefined}
+    >
+      <AboveChart cost={cost} showTesting={showTesting} onShowTestingChange={setShowTesting} />
       <DailySpendChart
         data={data}
+        loading={loading}
         showTesting={showTesting}
         onShowTestingChange={setShowTesting}
         selected={selected}
@@ -103,7 +142,8 @@ export default function RunsCostView({ cost, range, onRangeChange, selected, onS
         onRangeChange={onRangeChange}
         onOpenDay={onOpenDay}
       />
-      <CostChangeTable data={data} selected={selected} onSelect={onSelect} />
+      {data && <CostChangeTable data={data} selected={selected} onSelect={onSelect} />}
+      {loading && <SkeletonBlock className="h-[260px]" />}
     </div>
   );
 }

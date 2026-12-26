@@ -231,3 +231,49 @@ describe('CostChangeTable in all time', () => {
     expect(rects[27].getAttribute('opacity')).toBe('1');
   });
 });
+
+describe('a change of period', () => {
+  const view = (cost) => <RunsCostView cost={cost} {...props()} range={14} onSelect={vi.fn()} />;
+  const answered = { data: costResponse(), loading: false, error: null, refresh: vi.fn() };
+
+  it.each([
+    ['loading', { data: null, loading: true, error: null }, 'runs-cost-loading'],
+    ['failed', { data: null, loading: false, error: 'down' }, 'runs-cost-error'],
+  ])('keeps the pressed button, with focus, while the next period is %s', (_label, next, testId) => {
+    const { rerender } = render(view(answered));
+    const button = screen.getByTestId('runs-cost-range-30');
+    button.focus();
+    rerender(view({ ...next, refresh: vi.fn() }));
+    expect(screen.getByTestId('runs-cost-range-30')).toBe(button);
+    expect(button).toHaveFocus();
+    expect(screen.getByTestId(testId)).toBeInTheDocument();
+    expect(screen.queryByTestId('runs-cost-svg')).toBeNull();
+    expect(screen.queryByTestId('runs-cost-verdict')).toBeNull();
+    rerender(view(answered));
+    expect(button).toHaveFocus();
+    expect(screen.getByTestId('runs-cost-svg')).toBeInTheDocument();
+  });
+
+  it('shows the whole skeleton before anything has been answered', () => {
+    render(view({ data: null, loading: true, error: null, refresh: vi.fn() }));
+    expect(screen.getByTestId('runs-cost-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('runs-cost-range')).toBeNull();
+  });
+});
+
+describe('on a narrow card', () => {
+  it.each([212, 266])('leaves every date label its own room at %ipx', (width) => {
+    measured.width = width;
+    render(<DailySpendChart {...props({ data: costResponse({ rangeDays: 30, days: costDays(30) }), range: 30 })} />);
+    const xs = [...screen.getByTestId('runs-cost-svg').querySelectorAll('text')]
+      .filter((t) => /^\d+ [A-Z][a-z]{2}/.test(t.textContent)).map((t) => Number(t.getAttribute('x')));
+    expect(xs.length).toBeGreaterThan(1);
+    // "27 Nov" is some 34px wide at this size.
+    expect(Math.min(...xs.slice(1).map((x, i) => x - xs[i]))).toBeGreaterThanOrEqual(36);
+  });
+
+  it('gives the period buttons less side padding on a phone', () => {
+    render(<DailySpendChart {...props()} />);
+    expect(screen.getByTestId('runs-cost-range-all')).toHaveClass('max-[639px]:px-2');
+  });
+});

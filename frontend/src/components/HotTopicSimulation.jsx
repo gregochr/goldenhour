@@ -15,7 +15,8 @@ export default function HotTopicSimulation() {
     );
   }
 
-  if (error) {
+  // Only a state that never loaded takes the panel's place; a failed switch is said inside it.
+  if (!state) {
     return (
       <p className="text-danger text-sm">{error}</p>
     );
@@ -43,6 +44,10 @@ export default function HotTopicSimulation() {
         </button>
       </div>
 
+      {error && (
+        <p className="text-danger text-sm" role="alert">{error}</p>
+      )}
+
       {/* Type list */}
       <div
         className={`flex flex-col gap-2 transition-opacity ${
@@ -58,7 +63,10 @@ export default function HotTopicSimulation() {
             <input
               type="checkbox"
               checked={t.active}
-              onChange={() => toggleType(t.type)}
+              // Off: out of the tab order and inert to a press, without the native disabled look.
+              tabIndex={state.enabled ? undefined : -1}
+              aria-disabled={!state.enabled || undefined}
+              onChange={() => { if (state.enabled) void toggleType(t.type); }}
               className="accent-on max-[639px]:size-5"
               data-testid={`simulation-checkbox-${t.type}`}
             />
