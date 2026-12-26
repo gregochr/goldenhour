@@ -11,7 +11,6 @@ import {
 } from '../api/userApi.js';
 import { pauseJob, resumeJob } from '../api/schedulerApi.js';
 import { forgetSharedWrites } from '../api/sharedWrites.js';
-import { AuthProvider, useAuth } from '../context/AuthContext.jsx';
 import ConfirmDialog from '../components/shared/ConfirmDialog.jsx';
 import RetryError from '../components/shared/RetryError.jsx';
 import { useManageCounts } from '../hooks/useManageCounts.js';
@@ -22,7 +21,7 @@ import {
   beginUserWrite, dropUserRefusalsOf, forgetUserRefusals, keepUserRefusal, userRefusals,
 } from '../utils/userRefusals.js';
 import { fetchRuns } from '../api/runsApi.js';
-import { deferred } from './userViewKit.jsx';
+import { deferred, signOut } from './userViewKit.jsx';
 
 vi.mock('../api/axiosClient.js', async () => (await import('./userApiMock.js')).apiClientMock());
 vi.mock('../api/runsApi.js', () => ({ fetchRuns: vi.fn() }));
@@ -88,13 +87,7 @@ describe('what is kept for the Users screen', () => {
 describe('signing out', () => {
   it('forgets the Scheduler\'s kept refusals too', async () => {
     keepSchedulerRefusal(beginSchedulerWrite('tide'), 'no');
-    function Out() {
-      const { logout } = useAuth();
-      return <button type="button" onClick={logout}>out</button>;
-    }
-    render(<AuthProvider><Out /></AuthProvider>);
-
-    await act(async () => { fireEvent.click(screen.getByText('out')); });
+    await signOut();
 
     expect(schedulerRefusals()).toEqual([]);
   });

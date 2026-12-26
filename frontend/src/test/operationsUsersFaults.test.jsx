@@ -16,11 +16,11 @@ import LiteLimitButton from '../components/users/LiteLimitButton.jsx';
 import ConfirmDialog from '../components/shared/ConfirmDialog.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
-import { AuthProvider, useAuth } from '../context/AuthContext.jsx';
 import { beginUserWrite, forgetUserRefusals, keepUserRefusal, userRefusals } from '../utils/userRefusals.js';
 import { forgetSharedWrites, shareWhileOut } from '../api/sharedWrites.js';
 import {
   POLICY, makeUser, makeState, deferred, refusal, renderList, openReader, openAdd, fillAdd, pressCreate, confirm,
+  signOut,
 } from './userViewKit.jsx';
 
 vi.mock('../api/userApi.js', async () => (await import('./userApiMock.js')).userApiMock());
@@ -51,6 +51,15 @@ beforeEach(() => {
 async function onReader(user = {}, state = makeState()) {
   await renderList([makeUser(user)]);
   await openReader(user.username ?? 'tom_h', state);
+  await settle();
+}
+
+/** Opens the Lite limit dialog, types 5 and presses Save. */
+async function saveLimitOf5() {
+  fireEvent.click(screen.getByTestId('lite-limit-btn'));
+  fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value: '5' } });
+  await settle();
+  fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
   await settle();
 }
 
@@ -131,27 +140,21 @@ describe('a refusal that answers after the Users screen was left', () => {
     expect(notices()).toEqual(["Couldn't add jane: Not now"]);
   });
 
-  it('is told for a saved email', async () => {
+  it.each([
+    ['a saved email', updateUserEmail, () => {
+      fireEvent.click(screen.getByTestId('edit-user-1'));
+      fireEvent.change(screen.getByTestId('edit-email-1'), { target: { value: 'new@example.com' } });
+      fireEvent.click(screen.getByTestId('save-edit-1'));
+    }],
+    ['changed picks', saveUserSubRegions, () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Change/ }));
+      fireEvent.click(screen.getByTestId('save-picks'));
+    }],
+  ])('is told for %s', async (_, api, send) => {
     await onReader();
     const out = deferred();
-    updateUserEmail.mockReturnValueOnce(out.promise);
-    fireEvent.click(screen.getByTestId('edit-user-1'));
-    fireEvent.change(screen.getByTestId('edit-email-1'), { target: { value: 'new@example.com' } });
-    fireEvent.click(screen.getByTestId('save-edit-1'));
-    await leaveThenRefuse(out);
-
-    await renderList([makeUser()]);
-
-    expect(notices()).toHaveLength(1);
-    expect(notices()[0]).toContain('tom_h');
-  });
-
-  it('is told for changed picks', async () => {
-    await onReader();
-    const out = deferred();
-    saveUserSubRegions.mockReturnValueOnce(out.promise);
-    fireEvent.click(screen.getByRole('button', { name: /^Change/ }));
-    fireEvent.click(screen.getByTestId('save-picks'));
+    api.mockReturnValueOnce(out.promise);
+    send();
     await leaveThenRefuse(out);
 
     await renderList([makeUser()]);
@@ -164,10 +167,7 @@ describe('a refusal that answers after the Users screen was left', () => {
     await renderList([makeUser()]);
     const out = deferred();
     saveSubRegionPolicy.mockReturnValueOnce(out.promise);
-    fireEvent.click(screen.getByTestId('lite-limit-btn'));
-    fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value: '5' } });
-    await settle();
-    fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    await saveLimitOf5();
     fireEvent.click(screen.getByTestId('lite-limit-close'));
 
     await act(async () => { out.reject(refusal('Not now')); });
@@ -186,12 +186,7 @@ describe('a refusal that answers after the Users screen was left', () => {
     await leaveThenRefuse(kept);
     expect(userRefusals()).toHaveLength(1);
 
-    function Out() {
-      const { logout } = useAuth();
-      return <button type="button" onClick={logout}>out</button>;
-    }
-    render(<AuthProvider><Out /></AuthProvider>);
-    await act(async () => { fireEvent.click(screen.getByText('out')); });
+    await signOut();
     await act(async () => { out.reject(refusal('Not now')); });
 
     expect(userRefusals()).toEqual([]);
@@ -227,10 +222,7 @@ describe('a kept refusal that is out of date', () => {
     ['limit', async () => {
       await renderList([makeUser()]);
       saveSubRegionPolicy.mockReturnValue(never());
-      fireEvent.click(screen.getByTestId('lite-limit-btn'));
-      fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value: '5' } });
-      await settle();
-      fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+      await saveLimitOf5();
     }],
   ])('goes when %s is sent again', async (key, send) => {
     keep(key);
@@ -404,42 +396,21 @@ describe('the Lite limit button', () => {
   it('announces a refused save', async () => {
     saveSubRegionPolicy.mockRejectedValue(refusal('Not now'));
     render(<LiteLimitButton />);
-    fireEvent.click(screen.getByTestId('lite-limit-btn'));
-    fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value: '5' } });
-    await settle();
-    fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
-    await settle();
+    await saveLimitOf5();
     expect(screen.getByRole('alert')).toContainElement(screen.getByTestId('sub-region-policy-save-error'));
   });
 
-  it('keeps a saved limit when the read made on opening fails late', async () => {
+  it.each([
+    ['fails', (read) => read.reject(new Error('down'))],
+    ['answers', (read) => read.resolve(POLICY)],
+  ])('keeps a saved limit when the read made on opening %s late', async (_, land) => {
     const mountRead = deferred();
     getSubRegionPolicy.mockReturnValueOnce(mountRead.promise);
     saveSubRegionPolicy.mockResolvedValue({ ...POLICY, liteLimit: 5 });
     render(<LiteLimitButton />);
-    fireEvent.click(screen.getByTestId('lite-limit-btn'));
-    fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value: '5' } });
-    await settle();
-    fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
-    await settle();
+    await saveLimitOf5();
 
-    await act(async () => { mountRead.reject(new Error('down')); });
-
-    expect(screen.getByTestId('lite-limit-btn')).toHaveTextContent('Lite limit: 5');
-  });
-
-  it('keeps a saved limit when the read made on opening answers late', async () => {
-    const mountRead = deferred();
-    getSubRegionPolicy.mockReturnValueOnce(mountRead.promise);
-    saveSubRegionPolicy.mockResolvedValue({ ...POLICY, liteLimit: 5 });
-    render(<LiteLimitButton />);
-    fireEvent.click(screen.getByTestId('lite-limit-btn'));
-    fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value: '5' } });
-    await settle();
-    fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
-    await settle();
-
-    await act(async () => { mountRead.resolve(POLICY); });
+    await act(async () => { land(mountRead); });
 
     expect(screen.getByTestId('lite-limit-btn')).toHaveTextContent('Lite limit: 5');
   });
@@ -566,10 +537,7 @@ describe('a lost connection, from each form', () => {
     }],
     ['save the Lite limit', saveSubRegionPolicy, async () => {
       await renderList([makeUser()]);
-      fireEvent.click(screen.getByTestId('lite-limit-btn'));
-      fireEvent.change(await screen.findByLabelText('Picks per Lite reader'), { target: { value: '5' } });
-      await settle();
-      fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+      await saveLimitOf5();
     }],
   ])('says no answer came back to "%s"', async (act_, api, send) => {
     const out = deferred();

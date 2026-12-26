@@ -71,6 +71,18 @@ const ACTIONS = [
   ['run now', NIGHTLY, `trigger-btn-${NIGHTLY}`, triggerJob, `${NIGHT.displayName} is already running.`],
 ];
 
+/** Pauses the nightly job, leaves the Scheduler and comes back, with the pause still to be answered. */
+async function pauseThenReturn() {
+  const out = deferred();
+  pauseJob.mockReturnValueOnce(out.promise);
+  await mount();
+  await press(`scheduler-row-${NIGHTLY}`);
+  await press(`pause-btn-${NIGHTLY}`);
+  cleanup();
+  await mount();
+  return out;
+}
+
 describe('a change refused after the Scheduler was left', () => {
   const refuseAway = async (key, button, api) => {
     const out = deferred();
@@ -104,13 +116,7 @@ describe('a change refused after the Scheduler was left', () => {
   });
 
   it('is shown on a Scheduler that was already back when it answered', async () => {
-    const out = deferred();
-    pauseJob.mockReturnValueOnce(out.promise);
-    await mount();
-    await press(`scheduler-row-${NIGHTLY}`);
-    await press(`pause-btn-${NIGHTLY}`);
-    cleanup();
-    await mount();
+    const out = await pauseThenReturn();
     await act(async () => { out.reject(new Error('no')); });
     expect(toast()).toContain("Couldn't pause");
   });
@@ -120,13 +126,7 @@ describe('which refusal is said, and where', () => {
   const refuse = async (out) => act(async () => { out.reject(new Error('no')); });
 
   it('is not shown on another job\'s panel, and is said in the toast while that panel is open', async () => {
-    const out = deferred();
-    pauseJob.mockReturnValueOnce(out.promise);
-    await mount();
-    await press(`scheduler-row-${NIGHTLY}`);
-    await press(`pause-btn-${NIGHTLY}`);
-    cleanup();
-    await mount();
+    const out = await pauseThenReturn();
     await press(`scheduler-row-${TIDE.jobKey}`);
 
     await refuse(out);
@@ -316,6 +316,20 @@ describe('one numbering rule for Scheduler refusals', () => {
     expect(toast()).toBe(`Couldn't pause ${NIGHT.displayName}.`);
   });
 
+  const leavePanelAndReturn = async () => {
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await settle();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+  };
+
+  /** Saves the tide job's schedule, then comes back to its panel with the save still out. */
+  const saveThenReturnToPanel = async () => {
+    await mount();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+    await save('0 5 * * * *');
+    await leavePanelAndReturn();
+  };
+
   it('names the job of a kept save failure whose words do not', async () => {
     const polling = pollingJob({ status: 'ACTIVE' });
     fetchSchedulerJobs.mockResolvedValue([polling]);
@@ -336,13 +350,8 @@ describe('one numbering rule for Scheduler refusals', () => {
 
   it('keeps a save\'s failure when the editor was only opened again', async () => {
     const out = held(updateJobSchedule);
-    await mount();
-    await press(`scheduler-row-${TIDE.jobKey}`);
-    await save('0 5 * * * *');
     // Escape with a save out closes the panel; the editor is then opened and nothing saved.
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await settle();
-    await press(`scheduler-row-${TIDE.jobKey}`);
+    await saveThenReturnToPanel();
     await press(`edit-btn-${TIDE.jobKey}`);
     cleanup();
     await refuse(out);
@@ -355,12 +364,7 @@ describe('one numbering rule for Scheduler refusals', () => {
   it('drops an older save\'s failure once Save has been pressed again', async () => {
     const older = held(updateJobSchedule);
     updateJobSchedule.mockReturnValue(deferred().promise);
-    await mount();
-    await press(`scheduler-row-${TIDE.jobKey}`);
-    await save('0 5 * * * *');
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await settle();
-    await press(`scheduler-row-${TIDE.jobKey}`);
+    await saveThenReturnToPanel();
     await save('0 6 * * * *');
 
     await refuse(older);
@@ -370,18 +374,9 @@ describe('one numbering rule for Scheduler refusals', () => {
     expect(toast()).toBe('');
   });
 
-  const leavePanelAndReturn = async () => {
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await settle();
-    await press(`scheduler-row-${TIDE.jobKey}`);
-  };
-
   it('says a save\'s failure in its own open panel and not in the toast', async () => {
     const out = held(updateJobSchedule);
-    await mount();
-    await press(`scheduler-row-${TIDE.jobKey}`);
-    await save('0 5 * * * *');
-    await leavePanelAndReturn();
+    await saveThenReturnToPanel();
 
     await refuse(out);
 
@@ -394,10 +389,7 @@ describe('one numbering rule for Scheduler refusals', () => {
   it('says nothing of an older save that fails on the screen after Save was pressed again', async () => {
     const older = held(updateJobSchedule);
     updateJobSchedule.mockReturnValue(deferred().promise);
-    await mount();
-    await press(`scheduler-row-${TIDE.jobKey}`);
-    await save('0 5 * * * *');
-    await leavePanelAndReturn();
+    await saveThenReturnToPanel();
     await save('0 6 * * * *');
     await leavePanelAndReturn();
 
