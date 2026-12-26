@@ -138,7 +138,10 @@ They were ADMIN-only backtesting tools with no frontend caller. They are no long
 > its timetable (`registerOneAtATimeJobTarget`, `OneAtATimeTarget`, in memory). A timetabled fire that meets a manual
 > run is recorded SKIPPED "Already running — skipped". On the batched path the job ends once the batch is submitted;
 > from then on *Paid runs* above refuses the press. `sky_rating_eval_batch_poll` runs one at a time in the same way
-> (two ticks over one ended batch would write its results twice). Other jobs keep their own
+> (two ticks over one ended batch would write its results twice). A batch that
+> has ended but whose results cannot be collected is retried each tick until all its runs are twice
+> `photocast.eval.batch.poll-timeout-seconds` old; they are then FAILED with "Results could not be collected: …", their
+> partly saved result rows are deleted, and the tick counts that batch as failed. Other jobs keep their own
 > guards and the trigger endpoint answers 200 for them.
 
 ### Locations & Regions (Bearer / ADMIN for writes)
@@ -211,7 +214,10 @@ Proven on Postgres only in CI (`AccountDeletionIntegrationTest`).
 > `GET /api/admin/build-info` (`AdminBuildInfoController`),
 > `POST /api/admin/batches/force-submit` and `GET /api/admin/batches/force-result/{batchId}`
 > (`POST /api/admin/batches/submit-jfdi` stays and is the way to force a batch; it and `/submit-scheduled` answer
-> 409 with a sentence while a forecast run is unfinished, see *Paid runs* above),
+> 409 with a sentence while a forecast run is unfinished, see *Paid runs* above. `/submit-scheduled` sends inland then
+> coastal: an ordinary failure of one is logged and the other still goes (200 with the batch that was accepted,
+> inland preferred; 422 if neither). A batch sent but not recorded (`OrphanedBatchException`) answers 409 naming the
+> batch id and saying not to submit again; if it was the inland one, coastal is not sent),
 > `GET /api/locations/grid-cells`, `GET /api/user/settings/drive-times`
 > (`POST /api/user/settings/drive-times/refresh` and `GET /api/user/settings/reach` stay) and
 > `GET /api/admin/sky-rating-eval/runs/{id}/results` (the run list, single run, trend and `POST /run` stay).

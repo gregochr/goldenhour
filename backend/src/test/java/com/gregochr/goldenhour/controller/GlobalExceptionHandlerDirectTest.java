@@ -7,6 +7,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.gregochr.goldenhour.service.batch.OrphanedBatchException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -69,5 +70,14 @@ class GlobalExceptionHandlerDirectTest {
             logger.setLevel(previous);
             logger.detachAppender(appender);
         }
+    }
+
+    @Test
+    @DisplayName("an orphaned batch tells the admin its id and not to submit again")
+    void orphanedBatch_saysNotToSubmitAgain() {
+        assertThat(handler.handleOrphanedBatch(
+                new OrphanedBatchException("msgbatch_lost", new IllegalStateException("db"))).error())
+                .isEqualTo("Batch msgbatch_lost was sent to Anthropic but could not be saved, so its results will "
+                        + "not arrive by themselves. Do not submit again; check the logs first.");
     }
 }

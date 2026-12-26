@@ -18,6 +18,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -77,7 +78,8 @@ class SkyRatingEvalBatchServiceTest {
         parser = mock(SunsetEvaluationParser.class);
         objectMapper = mock(ObjectMapper.class);
         service = new SkyRatingEvalBatchService(evalService, batchClient, batchRequestFactory,
-                dynamicSchedulerService, parser, objectMapper, mock(PaidWork.class), true, POLL_TIMEOUT_SECONDS);
+                dynamicSchedulerService, parser, objectMapper, mock(PaidWork.class), true, POLL_TIMEOUT_SECONDS,
+                Clock.systemUTC());
     }
 
     @Test

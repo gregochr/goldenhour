@@ -78,7 +78,8 @@ final class SkyEvalWorld {
 
     SkyRatingEvalBatchService newBatchService(SkyRatingEvalService service, PaidWork work) {
         SkyRatingEvalBatchService built = new SkyRatingEvalBatchService(service, client,
-                mock(BatchRequestFactory.class), scheduling.service, parser, mapper, work, true, 86_400);
+                mock(BatchRequestFactory.class), scheduling.service, parser, mapper, work, true, 86_400,
+                Clock.systemUTC());
         built.pauseBetweenAttachAttempts(pauses::incrementAndGet);
         return built;
     }

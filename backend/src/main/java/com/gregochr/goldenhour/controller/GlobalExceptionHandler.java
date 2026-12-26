@@ -14,6 +14,7 @@ import com.gregochr.goldenhour.exception.StaleCredentialsException;
 import com.gregochr.goldenhour.exception.UpstreamLookupException;
 import com.gregochr.goldenhour.exception.SubRegionsLockedException;
 import com.gregochr.goldenhour.service.ask.AskRefusal;
+import com.gregochr.goldenhour.service.batch.OrphanedBatchException;
 import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -118,6 +119,21 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleRunInProgress(RunInProgressException ex) {
         return new ErrorResponse(ex.getMessage());
+    }
+
+    /**
+     * Maps {@link OrphanedBatchException} to HTTP 409 with a sentence the admin screen shows: the batch was sent and
+     * paid for but no row records it, so nothing would refuse a second press.
+     *
+     * @param ex the exception, carrying the Anthropic batch id
+     * @return an error response body
+     */
+    @ExceptionHandler(OrphanedBatchException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleOrphanedBatch(OrphanedBatchException ex) {
+        LOG.error("Batch {} was sent but not recorded", ex.getAnthropicBatchId(), ex);
+        return new ErrorResponse("Batch " + ex.getAnthropicBatchId() + " was sent to Anthropic but could not be "
+                + "saved, so its results will not arrive by themselves. Do not submit again; check the logs first.");
     }
 
     /**

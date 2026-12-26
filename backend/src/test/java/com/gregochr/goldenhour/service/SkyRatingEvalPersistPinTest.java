@@ -29,6 +29,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -75,7 +76,7 @@ class SkyRatingEvalPersistPinTest {
         service = new SkyRatingEvalService(evaluationService, costCalculator, gitInfoService,
                 runRepository, resultRepository, exclusionRepository);
         batch = new SkyRatingEvalBatchService(service, batchClient, requestFactory, scheduler, parser,
-                objectMapper, mock(PaidWork.class), true, 60);
+                objectMapper, mock(PaidWork.class), true, 60, Clock.systemUTC());
         log = new CapturedLog(SkyRatingEvalService.class);
     }
 

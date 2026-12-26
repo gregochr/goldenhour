@@ -855,6 +855,23 @@ class AskToolsTest {
     }
 
     @Test
+    @DisplayName("the evidence keeps the events in the order the two event tools returned them")
+    void events_keepTheOrderTheToolsReturned() {
+        List<String> types = List.of("AURORA", "KING_TIDE", "DUST", "VALLEY_MIST", "STORM_SURGE", "METEOR_SHOWER");
+        AskSnapshot snapshot = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(),
+                types.stream().map(t -> AskFixtures.topic(t, t + " topic", "d", TODAY, List.of())).toList()),
+                List.of(AskSnapshotBuilderTest.almanacEntry("KING_TIDE", "King tide run", TODAY, TODAY, "d")));
+        AskTools tools = tools(snapshot);
+
+        tools.getHotTopics(new HotTopicsArgs(null, 10));
+        tools.getComingUp(new ComingUpArgs(30, 10));
+
+        assertThat(tools.evidence().events()).extracting(AskEvidence.EventFact::label).containsExactly(
+                "AURORA topic", "KING_TIDE topic", "DUST topic", "VALLEY_MIST topic", "STORM_SURGE topic",
+                "METEOR_SHOWER topic", "King tide run");
+    }
+
+    @Test
     @DisplayName("get_coming_up is the snapshot's timeline cut to the limit, nothing more and nothing less")
     void getComingUp_isTheSnapshotsTimeline() {
         AskSnapshot snapshot = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(), List.of(

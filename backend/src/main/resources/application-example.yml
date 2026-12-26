@@ -375,6 +375,8 @@ photocast:
                                   # sky_rating_eval_batch_poll scheduler job (restart-safe), so this
                                   # is only the dead-batch backstop — set to the Batch API's 24 h
                                   # guaranteed-completion window rather than a short await timeout.
+                                  # An ended batch whose results cannot be collected is retried until
+                                  # twice this, then its runs are failed.
   pipeline:
     safety-timeout: PT3H30M  # failure backstop for the batch wait phase (ISO-8601 duration).
                              # ONE budget per cycle: the wait phase and the retry phase share it,

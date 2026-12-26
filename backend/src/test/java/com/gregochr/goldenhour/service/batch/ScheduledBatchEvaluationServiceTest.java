@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.stubbing.OngoingStubbing;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
@@ -2291,6 +2292,87 @@ class ScheduledBatchEvaluationServiceTest {
 
         assertThat(service.submitScheduledBatchForRegions(List.of(1L))).isNull();
         verify(evaluationService, times(1)).submit(List.of(inlandTask), BatchTriggerSource.ADMIN);
+    }
+
+    // ── admin region batch: one bucket throwing ──────────────────────────────
+
+    private final EvaluationTask.Forecast adminInland = adminTask(TargetType.SUNRISE);
+    private final EvaluationTask.Forecast adminCoastal = adminTask(TargetType.SUNSET);
+
+    private EvaluationTask.Forecast adminTask(TargetType event) {
+        return new EvaluationTask.Forecast(
+                buildLocation("Durham UK"), TEST_DATE, event, EvaluationModel.HAIKU, buildAtmospheric());
+    }
+
+    private void stubAdminTwoBuckets() {
+        when(forecastTaskCollector.collectRegionFilteredBatches(List.of(1L)))
+                .thenReturn(new RegionFilteredBatchTasks(
+                        List.of(adminInland), List.of(adminCoastal), reportWithCalls()));
+    }
+
+    private OngoingStubbing<EvaluationHandle> whenAdminSubmits(EvaluationTask.Forecast task) {
+        return when(evaluationService.submit(List.of(task), BatchTriggerSource.ADMIN));
+    }
+
+    @Test
+    @DisplayName("admin region path: coastal throwing after inland was sent returns inland and records the pre-fetch")
+    void adminRegion_coastalThrows_returnsInland() {
+        stubAdminTwoBuckets();
+        whenAdminSubmits(adminInland).thenReturn(new EvaluationHandle(31L, "msgbatch_in", 1));
+        whenAdminSubmits(adminCoastal).thenThrow(new IllegalStateException("cannot build"));
+
+        BatchSubmitResult result = service.submitScheduledBatchForRegions(List.of(1L));
+
+        assertThat(result.batchId()).isEqualTo("msgbatch_in");
+        verify(jobRunService).logPrefetchCalls(31L, List.of(PREFETCH_OK, PREFETCH_429));
+    }
+
+    @Test
+    @DisplayName("admin region path: inland throwing still sends coastal and returns it")
+    void adminRegion_inlandThrows_returnsCoastal() {
+        stubAdminTwoBuckets();
+        whenAdminSubmits(adminInland).thenThrow(new IllegalStateException("cannot build"));
+        whenAdminSubmits(adminCoastal).thenReturn(new EvaluationHandle(32L, "msgbatch_co", 1));
+
+        BatchSubmitResult result = service.submitScheduledBatchForRegions(List.of(1L));
+
+        assertThat(result.batchId()).isEqualTo("msgbatch_co");
+        verify(jobRunService).logPrefetchCalls(32L, List.of(PREFETCH_OK, PREFETCH_429));
+    }
+
+    @Test
+    @DisplayName("admin region path: both buckets throwing is nothing sent")
+    void adminRegion_bothThrow_returnsNull() {
+        stubAdminTwoBuckets();
+        whenAdminSubmits(adminInland).thenThrow(new IllegalStateException("cannot build"));
+        whenAdminSubmits(adminCoastal).thenThrow(new IllegalStateException("cannot build"));
+
+        assertThat(service.submitScheduledBatchForRegions(List.of(1L))).isNull();
+        verifyNoInteractions(jobRunService);
+    }
+
+    @Test
+    @DisplayName("admin region path: a coastal orphan is thrown on after the pre-fetch is on inland's run")
+    void adminRegion_coastalOrphans_recordsThenThrows() {
+        OrphanedBatchException orphan = new OrphanedBatchException("msgbatch_lost", new IllegalStateException());
+        stubAdminTwoBuckets();
+        whenAdminSubmits(adminInland).thenReturn(new EvaluationHandle(31L, "msgbatch_in", 1));
+        whenAdminSubmits(adminCoastal).thenThrow(orphan);
+
+        assertThatThrownBy(() -> service.submitScheduledBatchForRegions(List.of(1L))).isSameAs(orphan);
+        verify(jobRunService).logPrefetchCalls(31L, List.of(PREFETCH_OK, PREFETCH_429));
+    }
+
+    @Test
+    @DisplayName("admin region path: an inland orphan is thrown on at once and coastal is not sent")
+    void adminRegion_inlandOrphans_throwsAtOnce() {
+        OrphanedBatchException orphan = new OrphanedBatchException("msgbatch_lost", new IllegalStateException());
+        stubAdminTwoBuckets();
+        whenAdminSubmits(adminInland).thenThrow(orphan);
+
+        assertThatThrownBy(() -> service.submitScheduledBatchForRegions(List.of(1L))).isSameAs(orphan);
+        verify(evaluationService, never()).submit(List.of(adminCoastal), BatchTriggerSource.ADMIN);
+        verifyNoInteractions(jobRunService);
     }
 
     private void stubViableAurora(AlertLevel level, int bortleThreshold, LocationEntity loc) {

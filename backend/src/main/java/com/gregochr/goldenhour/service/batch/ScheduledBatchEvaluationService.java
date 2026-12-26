@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Submits forecast and aurora evaluations to the Anthropic Batch API for cost-efficient
@@ -493,12 +494,19 @@ public class ScheduledBatchEvaluationService {
      */
     private EvaluationHandle submitBucketSafely(List<EvaluationTask.Forecast> tasks,
             Long pipelineRunId, String label, Set<String> warmedPrefixes) {
+        return submitSafely(tasks.size(), label, () -> warmedPrefixes.isEmpty()
+                ? evaluationService.submit(tasks, BatchTriggerSource.SCHEDULED, pipelineRunId)
+                : evaluationService.submitWarmed(tasks, BatchTriggerSource.SCHEDULED, pipelineRunId,
+                        warmedPrefixes));
+    }
+
+    /**
+     * Runs one bucket's submission under the rule {@link #submitBucketSafely} describes, for the scheduled cycle
+     * and the admin region batch alike.
+     */
+    private EvaluationHandle submitSafely(int candidates, String label, Supplier<EvaluationHandle> submission) {
         try {
-            if (warmedPrefixes.isEmpty()) {
-                return evaluationService.submit(tasks, BatchTriggerSource.SCHEDULED, pipelineRunId);
-            }
-            return evaluationService.submitWarmed(tasks, BatchTriggerSource.SCHEDULED, pipelineRunId,
-                    warmedPrefixes);
+            return submission.get();
         } catch (OrphanedBatchException e) {
             throw e;
         } catch (RuntimeException e) {
@@ -507,7 +515,7 @@ public class ScheduledBatchEvaluationService {
                             + "Anthropic API failure — those already return an empty handle) — "
                             + "treating its {} candidate(s) as failed and continuing with the "
                             + "rest of the cycle: {}",
-                    label, tasks.size(), e.getMessage(), e);
+                    label, candidates, e.getMessage(), e);
             return EvaluationHandle.empty();
         }
     }
@@ -521,6 +529,8 @@ public class ScheduledBatchEvaluationService {
      * {@link ForecastTaskCollector} and submits the inland and coastal buckets
      * via the engine. Returns the first bucket Anthropic actually accepted
      * (inland preferred), or null if neither was accepted or nothing was built.
+     * A bucket whose submission throws is that bucket failed and the other is still sent, except
+     * {@link OrphanedBatchException}, which is thrown on once the pre-fetch is recorded.
      */
     private BatchSubmitResult doSubmitForecastBatchForRegions(List<Long> regionIds) {
         RegionFilteredBatchTasks tasks =
@@ -534,30 +544,42 @@ public class ScheduledBatchEvaluationService {
             return null;
         }
 
-        com.gregochr.goldenhour.service.evaluation.EvaluationHandle inlandHandle =
-                tasks.inland().isEmpty() ? null
-                        : evaluationService.submit(tasks.inland(), BatchTriggerSource.ADMIN);
-        com.gregochr.goldenhour.service.evaluation.EvaluationHandle coastalHandle =
-                tasks.coastal().isEmpty() ? null
-                        : evaluationService.submit(tasks.coastal(), BatchTriggerSource.ADMIN);
+        EvaluationHandle inlandHandle = null;
+        EvaluationHandle coastalHandle = null;
+        try {
+            inlandHandle = submitAdminBucket(tasks.inland(), "Admin inland");
+            coastalHandle = submitAdminBucket(tasks.coastal(), "Admin coastal");
+        } finally {
+            // Also when a bucket orphaned: the calls were made, and a run already created must carry them.
+            recordAdminPrefetch(tasks.weatherPrefetch(), inlandHandle, coastalHandle);
+        }
 
         LOG.info("[BATCH DIAG] Admin batch split: {} inland in {}, {} coastal in {}",
                 tasks.inland().size(), describeAdminBucket(tasks.inland(), inlandHandle),
                 tasks.coastal().size(), describeAdminBucket(tasks.coastal(), coastalHandle));
-
-        // The pre-fetch calls go on the first run the batches created (inland preferred).
-        Long inlandRunId = inlandHandle != null ? inlandHandle.jobRunId() : null;
-        Long coastalRunId = coastalHandle != null ? coastalHandle.jobRunId() : null;
-        Long adminRunId = firstNonNull(inlandRunId, coastalRunId);
-        if (adminRunId != null) {
-            dispositions.recordWeatherPrefetch(null, adminRunId, tasks.weatherPrefetch());
-        }
 
         // Return whichever bucket Anthropic actually accepted — a null check alone
         // is not enough here, because a failed submission still returns a non-null
         // EvaluationHandle.empty() (batchId=null), so a plain null-coalescing ternary
         // would pick a failed inland handle over a genuinely submitted coastal one.
         return handleToResult(firstSubmitted(inlandHandle, coastalHandle));
+    }
+
+    /** Sends one admin bucket, or returns {@code null} when it has no tasks. */
+    private EvaluationHandle submitAdminBucket(List<EvaluationTask.Forecast> tasks, String label) {
+        return tasks.isEmpty() ? null
+                : submitSafely(tasks.size(), label,
+                        () -> evaluationService.submit(tasks, BatchTriggerSource.ADMIN));
+    }
+
+    /** Puts the pre-fetch calls on the first run the admin batches created (inland preferred), if any. */
+    private void recordAdminPrefetch(WeatherPrefetchReport prefetch, EvaluationHandle inland,
+            EvaluationHandle coastal) {
+        Long runId = firstNonNull(inland != null ? inland.jobRunId() : null,
+                coastal != null ? coastal.jobRunId() : null);
+        if (runId != null) {
+            dispositions.recordWeatherPrefetch(null, runId, prefetch);
+        }
     }
 
     /**
@@ -581,7 +603,7 @@ public class ScheduledBatchEvaluationService {
     }
 
     private static BatchSubmitResult handleToResult(
-            com.gregochr.goldenhour.service.evaluation.EvaluationHandle handle) {
+            EvaluationHandle handle) {
         if (handle == null || handle.batchId() == null) {
             return null;
         }
@@ -596,7 +618,7 @@ public class ScheduledBatchEvaluationService {
      *
      * <p>A bucket with no tasks is {@code null} here; a bucket that had tasks but
      * whose submission failed is a non-null {@link
-     * com.gregochr.goldenhour.service.evaluation.EvaluationHandle#empty()} (a real
+     * EvaluationHandle#empty()} (a real
      * record with {@code batchId() == null}) — so neither a null check nor a plain
      * {@code a != null ? a : b} is sufficient to tell "no batch" apart from "batch
      * failed."
@@ -606,9 +628,9 @@ public class ScheduledBatchEvaluationService {
      * @return the first of the two with a non-null {@code batchId()}, inland
      *     preferred; null if neither was accepted
      */
-    private static com.gregochr.goldenhour.service.evaluation.EvaluationHandle firstSubmitted(
-            com.gregochr.goldenhour.service.evaluation.EvaluationHandle inland,
-            com.gregochr.goldenhour.service.evaluation.EvaluationHandle coastal) {
+    private static EvaluationHandle firstSubmitted(
+            EvaluationHandle inland,
+            EvaluationHandle coastal) {
         if (inland != null && inland.batchId() != null) {
             return inland;
         }

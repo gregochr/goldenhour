@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -67,6 +68,13 @@ public class SkyRatingEvalBatchService {
     /** Scheduler job key for the reconciler — matches the seed row in V122 and the registered runnable. */
     public static final String POLL_JOB_KEY = "sky_rating_eval_batch_poll";
 
+    /**
+     * How many poll timeouts old every run of an ENDED batch must be before a collection that keeps failing is given
+     * up. Twice, not once: a batch may end just before the first deadline, and one failed download there must not
+     * lose results that were paid for.
+     */
+    private static final int UNCOLLECTABLE_AFTER_TIMEOUTS = 2;
+
     private final SkyRatingEvalService evalService;
     private final SkyRatingEvalBatchClient batchClient;
     private final BatchRequestFactory batchRequestFactory;
@@ -77,6 +85,7 @@ public class SkyRatingEvalBatchService {
     private final SkyEvalBatchIdWriter batchIds;
     private final boolean batchEnabled;
     private final Duration pollTimeout;
+    private final Clock clock;
 
     /**
      * Constructs the batched eval service.
@@ -91,6 +100,7 @@ public class SkyRatingEvalBatchService {
      * @param batchEnabled            when true the weekly job submits via batch; else it runs sync
      * @param pollTimeoutSeconds      fail a still-unfinished batch once its runs are older than this
      *                                (defaults to the Batch API's 24 h guaranteed-completion window)
+     * @param clock                   "now" for the age of a run
      */
     public SkyRatingEvalBatchService(SkyRatingEvalService evalService,
             SkyRatingEvalBatchClient batchClient,
@@ -100,7 +110,8 @@ public class SkyRatingEvalBatchService {
             ObjectMapper objectMapper,
             PaidWork paidWork,
             @Value("${photocast.eval.batch.enabled:true}") boolean batchEnabled,
-            @Value("${photocast.eval.batch.poll-timeout-seconds:86400}") long pollTimeoutSeconds) {
+            @Value("${photocast.eval.batch.poll-timeout-seconds:86400}") long pollTimeoutSeconds,
+            Clock clock) {
         this.evalService = evalService;
         this.batchClient = batchClient;
         this.batchRequestFactory = batchRequestFactory;
@@ -111,6 +122,7 @@ public class SkyRatingEvalBatchService {
         this.batchIds = new SkyEvalBatchIdWriter(evalService::attachBatchId);
         this.batchEnabled = batchEnabled;
         this.pollTimeout = Duration.ofSeconds(pollTimeoutSeconds);
+        this.clock = clock;
     }
 
     /** Replaces the wait between attempts to save a batch id. */
@@ -240,7 +252,8 @@ public class SkyRatingEvalBatchService {
     /**
      * Scheduled reconciler tick ({@code sky_rating_eval_batch_poll}): reloads every RUNNING run,
      * groups them by batch id, and for each batch either finalises its runs (if the batch has ended)
-     * or, once past the timeout, fails them. RUNNING runs without a batch id are left alone until
+     * or, once past the timeout, fails them. An ended batch whose results cannot be collected is retried each tick
+     * until its runs are twice the timeout old, then failed. RUNNING runs without a batch id are left alone until
      * they age past the timeout, then failed as orphans.
      *
      * <p>Deliberately swallows all errors — a {@code scheduleWithFixedDelay} task that throws is not
@@ -275,7 +288,9 @@ public class SkyRatingEvalBatchService {
         int failures = reclaimOrphans(unsubmitted);
         for (Map.Entry<String, List<SkyRatingEvalRunEntity>> entry : byBatch.entrySet()) {
             try {
-                reconcileBatch(entry.getKey(), entry.getValue());
+                if (reconcileBatch(entry.getKey(), entry.getValue())) {
+                    failures++;
+                }
             } catch (RuntimeException e) {
                 LOG.error("Sky-rating eval reconciler: batch {} failed; will retry next tick",
                         entry.getKey(), e);
@@ -318,8 +333,12 @@ public class SkyRatingEvalBatchService {
         return failures >= units ? SchedulerFireStatus.FAILED : SchedulerFireStatus.PARTIAL;
     }
 
-    /** Checks one batch's status and either finalises (ENDED) or fails-past-deadline its runs. */
-    private void reconcileBatch(String batchId, List<SkyRatingEvalRunEntity> runs) {
+    /**
+     * Checks one batch's status and either finalises (ENDED) or fails-past-deadline its runs.
+     *
+     * @return {@code true} if the batch's results were given up as uncollectable, so the tick counts it as failed
+     */
+    private boolean reconcileBatch(String batchId, List<SkyRatingEvalRunEntity> runs) {
         boolean ended;
         try {
             ended = batchClient.isEnded(batchId);
@@ -334,17 +353,59 @@ public class SkyRatingEvalBatchService {
                 LOG.warn("Sky-rating eval batch {}: status check failed, will retry next tick",
                         batchId, e);
             }
-            return;
+            return false;
         }
 
         if (ended) {
-            processResults(batchId, runs);
+            return collectOrGiveUp(batchId, runs);
         } else if (allPastDeadline(runs)) {
             LOG.warn("Sky-rating eval batch {} did not end within {}; failing {} run(s)",
                     batchId, pollTimeout, runs.size());
             failAll(runs, "Batch did not end within " + pollTimeout);
         }
         // else: still processing within the deadline — leave RUNNING for a later tick.
+        return false;
+    }
+
+    /**
+     * Collects an ended batch's results. A failure is thrown on, to be retried next tick, until every run is
+     * {@value #UNCOLLECTABLE_AFTER_TIMEOUTS} poll timeouts old; then the runs are failed.
+     *
+     * @return {@code true} if the batch was given up
+     */
+    private boolean collectOrGiveUp(String batchId, List<SkyRatingEvalRunEntity> runs) {
+        try {
+            processResults(batchId, runs);
+            return false;
+        } catch (RuntimeException e) {
+            Duration giveUpAfter = pollTimeout.multipliedBy(UNCOLLECTABLE_AFTER_TIMEOUTS);
+            if (!runs.stream().allMatch(run -> olderThan(run, giveUpAfter))) {
+                throw e;
+            }
+            LOG.error("Sky-rating eval batch {}: results still cannot be collected after {}; giving up",
+                    batchId, giveUpAfter, e);
+            giveUp(batchId, "Results could not be collected: " + EvaluationFailure.messageOf(e));
+            return true;
+        }
+    }
+
+    /**
+     * Fails the batch's runs that are still RUNNING, and removes what a part-way collection saved for them, which
+     * would otherwise count in their figures. The runs are re-read because the collection may have finalised some
+     * before it failed. A failed delete does not stop the run being failed.
+     */
+    private void giveUp(String batchId, String reason) {
+        evalService.findRunning().stream()
+                .filter(run -> batchId.equals(run.getBatchId()))
+                .forEach(run -> {
+                    try {
+                        evalService.deleteResultsForRun(run.getId());
+                    } catch (RuntimeException e) {
+                        LOG.error("Sky-rating eval run {}: its partly saved results could not be deleted",
+                                run.getId(), e);
+                    }
+                    evalService.abandon(run, reason);
+                });
     }
 
     /**
@@ -471,13 +532,17 @@ public class SkyRatingEvalBatchService {
     }
 
     private boolean pastDeadline(SkyRatingEvalRunEntity run) {
-        return System.currentTimeMillis() > startMillis(run) + pollTimeout.toMillis();
+        return olderThan(run, pollTimeout);
     }
 
-    private static long startMillis(SkyRatingEvalRunEntity run) {
+    private boolean olderThan(SkyRatingEvalRunEntity run, Duration age) {
+        return clock.millis() > startMillis(run) + age.toMillis();
+    }
+
+    private long startMillis(SkyRatingEvalRunEntity run) {
         LocalDateTime startedAt = run.getStartedAt();
         return startedAt == null
-                ? System.currentTimeMillis()
+                ? clock.millis()
                 : startedAt.toInstant(ZoneOffset.UTC).toEpochMilli();
     }
 
