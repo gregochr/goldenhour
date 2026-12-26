@@ -307,6 +307,35 @@ assert_eq "and dumps again" 2 "$(dumps_taken)"
 assert_file_missing "partial gone" "$D/goldenhour_2026-11-02.sql.gz.partial"
 assert_contains "whole file" "$(gunzip -c "$D/goldenhour_2026-11-02.sql.gz")" "database dump complete"
 
+# Two runs at once would share one .partial and could leave a broken file under the real name with exit 0.
+echo "-- a second run while one is still dumping is turned away, and the first is not harmed"
+new_case
+seed_old
+# The stub waits, part way through its dump, until the test lets it go.
+# shellcheck disable=SC2016
+stub docker 'if [ "$1" = inspect ]; then echo true; exit 0; fi
+echo "docker $*" >> "$CALL_LOG"; echo "-- first half"
+i=0; while [ ! -e "$CALL_LOG.go" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+echo "$DONE"'
+bash "$SCRIPTS/backup-postgres.sh" >/dev/null 2>&1 &
+first=$!
+i=0; while [[ ! -s "$CALL_LOG" ]] && [[ "$i" -lt 200 ]]; do sleep 0.05; i=$((i + 1)); done
+snapshot
+timeout 5 bash "$SCRIPTS/backup-postgres.sh" >/dev/null 2>"$CASE/err"
+RC=$?
+ERR="$(cat "$CASE/err")"
+assert_eq "second: exit 1" 1 "$RC"
+assert_contains "second: says why" "$ERR" "another backup is running"
+assert_eq "second: touched no file" "$BEFORE_D" "$(listing "$D")"
+assert_eq "second: took no dump" 1 "$(dumps_taken)"
+: > "$CALL_LOG.go"
+wait "$first"
+assert_eq "first: exit 0" 0 "$?"
+assert_eq "first: its dump is whole" "-- first half -- PostgreSQL database dump complete " \
+    "$(gunzip -c "$D/goldenhour_2026-11-02.sql.gz" | tr '\n' ' ')"
+run_backup
+assert_eq "and afterwards a run is allowed again" 0 "$RC"
+
 # pg_dump can report success for a dump that did not reach its end. Its last-but-one line says whether it did.
 for mode in empty cutoff early; do
     echo "-- pg_dump reports success but the dump is '${mode}': refused, nothing pruned"

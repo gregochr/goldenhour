@@ -106,6 +106,10 @@ command -v docker >/dev/null 2>&1 \
 [[ "$(docker inspect "$PG_CONTAINER" --format='{{.State.Running}}' 2>/dev/null)" = "true" ]] \
     || die "Container ${PG_CONTAINER} is not running here. This is exactly how the 2026-03-16 gap happened: the job kept running on a host that could not see the database. Install the timer on the Docker host."
 
+# One run at a time: two would share one .partial. The lock goes when this process ends, however it ends.
+exec 9>"${BACKUP_DIR}/.lock"
+flock -n 9 || die "another backup is running."
+
 # --- Daily backup -------------------------------------------------------------
 DAILY_FILE="${DAILY_DIR}/goldenhour_${DATE}.sql.gz"
 
