@@ -73,6 +73,9 @@ describe('MapDrilldown: walking between the two levels', () => {
 
   it('lands on the panel when the region has left the list while it was open', () => {
     const view = render(<Walk rows={[LAKES, NORTH]} />);
+    // Step in and back first, so there is a row to return to when the region goes.
+    enter('North East');
+    fireEvent.click(screen.getByTestId('wf-reg-panel-back'));
     enter('North East');
     view.rerender(<Walk rows={[LAKES]} />);
     expect(document.activeElement).toBe(screen.getByTestId('wf-win-panel'));

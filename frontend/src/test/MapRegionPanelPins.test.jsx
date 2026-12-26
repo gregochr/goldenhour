@@ -13,7 +13,10 @@ import {
 const LAKES = regionRow('The Lakes');
 const SPOTS = [spot(1, 'Ashness'), spot(2, 'Buttermere')];
 const FIVE = [1, 2, 3, 4, 5].map((id) => outsidePlace(id));
-const NONE = picksOf({ allowedPlaces: 0, places: 3, subRegions: [{ key: 'a', name: 'Coast', places: 1 }] });
+// With places outside, as the server sends them: only the outside block speaks for a region with no pick.
+const NONE = picksOf({
+  allowedPlaces: 0, places: 3, subRegions: [{ key: 'a', name: 'Coast', places: 1 }], outsidePlaces: FIVE,
+});
 const SOME = picksOf({ outsidePlaces: FIVE });
 
 const panel = (props = {}, wrapper = undefined) => renderWith(

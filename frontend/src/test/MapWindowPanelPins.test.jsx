@@ -117,6 +117,11 @@ describe('MapWindowPanel pins: note, rows and empty line', () => {
     ]);
   });
 
+  it('shows a best of one star, not "not scored"', () => {
+    panel({ rows: [regionRow('Coast', { bestRating: 1 })] });
+    expect(screen.getByTestId('wf-win-panel-best').textContent).toBe(' 1★ best stars, the best here');
+  });
+
   it('marks only a shaped region with none of the reader places as outside', () => {
     panel({ rows: [LAKES, SHAPED_SOME, NONE_PICKED] });
     const marked = screen.getAllByTestId('wf-win-panel-stat').map((s) => s.getAttribute('data-outside'));
