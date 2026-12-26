@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, renderHook, screen, fireEvent, act, waitFor, within } from '@testing-library/react';
+import './runsViewMocks.js';
 import RunsView from '../components/runs/RunsView.jsx';
 import useCycleDetail from '../hooks/useCycleDetail.js';
 import { setRewind } from '../utils/rewind.js';
@@ -11,21 +12,6 @@ import { cycleDayRow, dayResponse, dayRow, pastDayResponse } from './runsDayFixt
 // The R2b cycle surfaces end to end: the live strip, the cycle panel and its sections, drilling into a batch and back,
 // the shared cycle fetch and its poll, and the live count the view reports. The network is mocked at the API modules.
 
-vi.mock('../api/runsApi.js', () => ({
-  fetchRuns: vi.fn(), fetchJobRun: vi.fn(), fetchRunDay: vi.fn(), fetchRunCalendar: vi.fn(), fetchRunCalls: vi.fn(),
-}));
-vi.mock('../api/pipelineRunApi.js', () => ({ fetchPipelineRunDetail: vi.fn() }));
-vi.mock('../api/metricsApi', () => ({
-  getApiCalls: vi.fn(), getBatchSummary: vi.fn(), getDispositionBreakdown: vi.fn(),
-}));
-vi.mock('../api/batchApi', () => ({ getRegions: vi.fn(), submitScheduledBatch: vi.fn(), submitJfdiBatch: vi.fn() }));
-vi.mock('../api/forecastApi', () => ({ refreshTideData: vi.fn(), backfillTideData: vi.fn(), fetchLocations: vi.fn() }));
-vi.mock('../api/auroraApi', () => ({ enrichBortle: vi.fn() }));
-vi.mock('../api/briefingApi.js', () => ({ runBriefing: vi.fn() }));
-vi.mock('../api/runProgressApi', () => ({ subscribeToRunProgress: vi.fn(() => () => {}) }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ isAdmin: true, role: 'ADMIN' }) }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null, loading: false }) }));
-vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
 
 import { fetchRuns, fetchJobRun, fetchRunDay, fetchRunCalls } from '../api/runsApi.js';
