@@ -224,6 +224,9 @@ JumpChip.propTypes = {
   onOpenChange: PropTypes.func.isRequired,
 };
 
+/** The list's own chip, in its root. */
+const chipOf = (root) => root?.querySelector('[data-testid="wf-jump-chip"]') ?? null;
+
 /**
  * The Map tab's Regions jump list (map-tab-v2-plan.md §3 P11,
  * `docs/design/map-tab-v2/README.md` §2 "Regions jump list — search, without a text field") —
@@ -301,8 +304,11 @@ export default function RegionsJump({
    * row's whole job is recovery, so ending a press with the reader's place thrown away is the
    * opposite of what it is for. Passing `open && !isMobile` keeps it a no-op on the phone, where
    * `BottomSheet` already owns it — running both would restore focus twice.
+   *
+   * <p>The fallback is the chip: a popover reopened with the Lite upsell still open has that upsell take focus
+   * first, so the "opener" the hook records is a node inside the popover, which is gone when it closes.
    */
-  const popoverRef = useDialogFocus(open && !isMobile);
+  const popoverRef = useDialogFocus(open && !isMobile, { restoreFallback: () => chipOf(rootRef.current) });
   useFitToFrame(popoverRef, rootRef, { direction: 'down', open, disabled: isMobile });
 
   // Desktop/tablet only — `FiltersPopover`'s identical guard, for the identical reason.

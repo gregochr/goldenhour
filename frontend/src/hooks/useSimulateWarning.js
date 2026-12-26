@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { simulateWarning } from '../api/warningsAdminApi.js';
 
 const DEFAULT_FORM = {
@@ -15,7 +15,8 @@ export const MAX_HOURS = 72;
 
 /** Whether a number-ish form value is a finite number. */
 function isNumber(value) {
-  return value !== '' && Number.isFinite(Number(value));
+  // Trimmed first: Number('   ') is 0.
+  return value.trim() !== '' && Number.isFinite(Number(value));
 }
 
 /** The first problem with the simulate form, or null when it can be sent. */
@@ -57,15 +58,19 @@ export default function useSimulateWarning(load) {
   const [formError, setFormError] = useState(null);
   const [created, setCreated] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Set at once, so a second press in the same instant as the first sends nothing.
+  const sending = useRef(false);
 
   const setField = (name) => (event) => setForm((f) => ({ ...f, [name]: event.target.value }));
 
   const submit = async (event) => {
     event.preventDefault();
+    if (sending.current) return;
     const problem = formProblem(form);
     setCreated(null);
     setFormError(problem);
     if (problem) return;
+    sending.current = true;
     setBusy(true);
     try {
       const stored = await simulateWarning(toRequest(form));
@@ -74,6 +79,7 @@ export default function useSimulateWarning(load) {
     } catch {
       setFormError('The warning could not be simulated');
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };

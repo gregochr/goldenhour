@@ -149,8 +149,18 @@ focused one back to its rank; badges alone follow the pool's order, which `MapVi
 filtered-out marked place. A moved element is blurred; React focuses it again in the same commit, before the measuring
 pass, and a browser refuses `focus()` on a `visibility: hidden` element, so focus fell to `<body>`. Every label that is
 a `<button>` therefore takes `buttonBoxStyle` (parked off-screen only) while measuring; the home, ring and region labels
-are spans, take no focus and keep `labelBoxStyle`. A label the pass then gives no box is still `display: none` and drops
-focus: zoom out with its callout open, then press Escape (left as it is).
+are spans, take no focus and keep `labelBoxStyle`. A label the pass then gives no box is still `display: none`; when a
+label holding focus is hidden this way (chip, big-seas chip, stood label or badges alone), `MapLabelLayer`'s
+`useHiddenLabelRescue` hands focus to another label of that place, else to the Leaflet container. A PRESSED badge
+alone keeps its own hand-off (`useAloneFocusHandoff`), and the rescue stands aside while it waits or once it gives up.
+
+**Map tab: focus follows what goes away** (2026-12-26). Escape in the legend popover returns focus to its bar; the
+Regions popover falls back to its chip; Ask going off (or the reader's role changing) under the phone's Ask box hands
+focus to a neighbouring button; clearing Find's area row hands it to Find. A window widening past the phone takes the
+peek sheet away: `hooks/useSheetFocusAcrossWidening` hands focus to the wider window's control for what it was on
+(Tide, the window pill, Filters or the Ask field; the pane if that is not drawn). Each moves focus only when it was on
+the thing that went. The Leaflet container is a `group` named "Map" (`controllers/MapName`), with a focus ring drawn
+inside it (above its panes) for keyboard use only.
 
 **Label gesture rule (performance review F18, P4c; owner decision D7, 2026-10-30)**: `MapLabels` does not re-place on a pan. Its measure-and-place pass (the forced reflow plus `placeLabelPass`) costs 13–15 ms p90 per frame at 390 px under 4× throttle, and the label root rides the map pane's translate. So once a paint has happened, a `move` does nothing, and labels re-place at `moveend`/`zoomend`. A chip entering from an edge appears when the movement ends. ⚠️ The per-render glue effect positions the root from the origin captured in `paint` (`originRef`), never a live read. A render without a paint mid-pan, such as a hover or a parent re-render, would otherwise shift every label by the pan distance. Gestures that move the pixel origin rather than the pane are handled by event data, not by comparing zooms: a `zoom` carrying `pinch` (Leaflet's TouchZoom, which always ends in `zoomend`/`moveend`) adds Tailwind `invisible` to the label pane until the settle, because text cannot be CSS-scaled. The settle places synchronously (`flushSync`) before unhiding, so old placements never show at the new zoom. A fly frame (`flyTo` on `move`/`zoom`) and any other off-zoom non-pinch `zoom` keep the rAF-throttled repaint, so a cancelled animation can never leave the pane hidden, and an Ask pick chip keeps focus through its fly. Wheel and button zoom fire no `zoom`/`move`, only `zoomend`/`moveend`, so they are unchanged. `viewreset`, `resize` and prop-driven repaints (`chromeKey`, the window, selection) are also unchanged, and so is the throttled repaint before the first paint. Unmount removes the class, because the pane is reused through `map.getPane`. `placeLabelPass` copies `obstacles` once and pushes into the copy; the caller's array is never mutated.
 
