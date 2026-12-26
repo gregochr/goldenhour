@@ -15,7 +15,8 @@ import { fetchAreas, fetchLocationAliases } from '../api/areaApi.js';
  * @returns {{locations: Array<object>, setLocations: Function, regions: Array<object>, loading: boolean,
  *   loadError: boolean, areas: Array<object>|null, subRegions: Array<object>,
  *   aliasesByLocation: Object|null, setAliasesByLocation: Function, aliasesFailed: boolean,
- *   refreshLocations: () => Promise<void>, refreshAreas: () => Promise<void>}}
+ *   refreshLocations: () => Promise<boolean>, refreshAreas: () => Promise<boolean>,
+ *   refreshAliases: () => Promise<boolean>}} each re-read resolves false when it failed
  */
 export default function useLocationsData() {
   const [locations, setLocations] = useState([]);
@@ -33,8 +34,10 @@ export default function useLocationsData() {
   const refreshLocations = useCallback(async () => {
     try {
       setLocations(await fetchLocations());
+      return true;
     } catch {
       // Keep existing list on failure
+      return false;
     }
   }, []);
 
@@ -42,8 +45,20 @@ export default function useLocationsData() {
   const refreshAreas = useCallback(async () => {
     try {
       setAreas(await fetchAreas());
+      return true;
     } catch {
       // Keep what was read before
+      return false;
+    }
+  }, []);
+
+  /** Reads the other names again, for a view that opened while an earlier one's write of them was still out. */
+  const refreshAliases = useCallback(async () => {
+    try {
+      setAliasesByLocation((await fetchLocationAliases()) ?? {});
+      return true;
+    } catch {
+      return false;
     }
   }, []);
 
@@ -62,6 +77,6 @@ export default function useLocationsData() {
 
   return {
     locations, setLocations, regions, loading, loadError, areas, subRegions,
-    aliasesByLocation, setAliasesByLocation, aliasesFailed, refreshLocations, refreshAreas,
+    aliasesByLocation, setAliasesByLocation, aliasesFailed, refreshLocations, refreshAreas, refreshAliases,
   };
 }

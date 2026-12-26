@@ -24,10 +24,10 @@ function useDrivePointLookup({ lat, lon, onChange, held }) {
   const token = useRef(0);
   /** Keeps what is typed, unless held (`readOnly` stops a browser; this stops the rest). */
   const type = (text) => { if (!held) setQuery(text); };
-  const canLookUp = query.trim() !== '' && coordsValid(lat, lon) && !busy;
+  const canLookUp = query.trim() !== '' && coordsValid(lat, lon);
 
   async function lookUp() {
-    if (held) return;
+    if (held || busy) return;
     const mine = ++token.current;
     setBusy(true);
     setStatus('');
@@ -177,7 +177,7 @@ function DrivePointQuery({ query, onQuery, onLookUp, canLookUp, busy, required, 
         className={`${miniButtonClass} shrink-0`}
         onClick={onLookUp}
         disabled={!canLookUp}
-        aria-disabled={held || undefined}
+        aria-disabled={held || busy || undefined}
         data-testid={`${testIdPrefix}-lookup`}
       >
         {busy ? 'Looking up…' : 'Look up'}

@@ -80,9 +80,9 @@ function lookupFields(add, held) {
           <button
             type="button"
             className={`btn-secondary shrink-0 text-xs max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-chip`}
-            onClick={add.geocode}
-            disabled={add.geocoding}
-            aria-disabled={held || undefined}
+            // `aria-disabled` while looking up, not `disabled`, which would drop keyboard focus.
+            onClick={() => { if (!add.geocoding) add.geocode(); }}
+            aria-disabled={held || add.geocoding || undefined}
             data-testid="geocode-btn"
           >
             {add.geocoding ? 'Looking up...' : 'Look up'}

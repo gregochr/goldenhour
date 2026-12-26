@@ -16,7 +16,6 @@ import useLocationsData from '../hooks/useLocationsData.js';
 import useUnroutableLocations from '../hooks/useUnroutableLocations.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
 import useSettledPress from '../hooks/useSettledPress.js';
-import quietly from '../utils/quietly.js';
 import { clearPlaceNoticesFor } from '../utils/placeWrites.js';
 import { needsAttention } from '../utils/locationAdmin.js';
 import { unroutableById } from '../utils/unroutableLocations.js';
@@ -48,7 +47,7 @@ function useUnroutableLookup() {
 function useRefreshAll(refreshLocations, refetchUnroutable) {
   return useCallback(async () => {
     refetchUnroutable();
-    await refreshLocations();
+    return refreshLocations();
   }, [refreshLocations, refetchUnroutable]);
 }
 
@@ -69,11 +68,6 @@ function usePanelState(selectedId) {
   return { adding, setAdding, panelRef, live, isAddShown };
 }
 
-/** Tells the page a location changed; what follows a good write must not turn it into a failure, or get it sent again. */
-function useGuardedChange(onLocationsChanged) {
-  return useCallback(() => { void quietly(onLocationsChanged); }, [onLocationsChanged]);
-}
-
 /** The four write hooks: the edit form, the add form, the on/off toggle and the failure reset. */
 function useLocationWrites({ data, refreshAll, onLocationsChanged, isAddShown }) {
   const { locations, areas, subRegions, refreshAreas } = data;
@@ -84,6 +78,7 @@ function useLocationWrites({ data, refreshAll, onLocationsChanged, isAddShown })
     setAliasesByLocation: data.setAliasesByLocation,
     refreshLocations: refreshAll,
     refreshAreas,
+    refreshAliases: data.refreshAliases,
     onLocationsChanged,
   });
   const add = useLocationAdd({ refreshLocations: refreshAll, refreshAreas, isShown: isAddShown });
@@ -229,7 +224,6 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
  *   after each change, for the sub-tab's count
  */
 export default function LocationManagementView({ onLocationsChanged, onAttentionCountChange = undefined }) {
-  const changed = useGuardedChange(onLocationsChanged);
   const data = useLocationsData();
   const { unroutable, refetchUnroutable } = useUnroutableLookup();
   const { locations, regions, loading, loadError, subRegions, aliasesFailed } = data;
@@ -239,7 +233,7 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
   const panelState = usePanelState(selectedId);
   const { adding, setAdding, panelRef, isAddShown } = panelState;
 
-  const writes = useLocationWrites({ data, refreshAll, onLocationsChanged: changed, isAddShown });
+  const writes = useLocationWrites({ data, refreshAll, onLocationsChanged, isAddShown });
   const { editor, add, toggle, failureReset } = writes;
 
   const shown = toggle.locations;
@@ -260,7 +254,7 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
   }, [loading, loadError, selectedId, selected, clear]);
 
   const { cancelEdit, closePanel, selectLocation, startAdd, handleAdd } = usePanelActions({
-    view: { editing, panelOpen, filters }, writes, hash, panelState, data, onLocationsChanged: changed,
+    view: { editing, panelOpen, filters }, writes, hash, panelState, data, onLocationsChanged,
   });
 
   const panel = !panelOpen ? null : (

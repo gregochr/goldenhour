@@ -4,8 +4,11 @@ import {
   ALL_TIDE_TYPES, EMPTY_ENRICHMENT, emptyAddForm, locationSaveFailure, planAdd,
 } from '../utils/locationEdit.js';
 import useHeldActions from './useHeldActions.js';
-import quietly from '../utils/quietly.js';
+import {
+  noAnswer, refusedAdd, unknownAdd,
+} from '../utils/placeSentences.js';
 import { clearPlaceNotice, placeNoticeSender } from '../utils/placeWrites.js';
+import readInTime from '../utils/readInTime.js';
 import { isAddOut, setAddOut, useAddOut } from '../utils/addInFlight.js';
 
 /** Shown when the add timed out: the server may have saved the place all the same. */
@@ -208,11 +211,7 @@ export default function useLocationAdd({ refreshLocations, refreshAreas, isShown
   async function recoverFromTimeout() {
     setError(ADD_TIMED_OUT_MESSAGE);
     setErrorField(null);
-    try {
-      await refreshLocations();
-    } catch (refreshErr) {
-      console.error('Re-reading locations after a timed-out add failed:', refreshErr);
-    }
+    await readInTime(refreshLocations);
     return null;
   }
 
@@ -239,16 +238,17 @@ export default function useLocationAdd({ refreshLocations, refreshAreas, isShown
     setErrorField(null);
     try {
       const created = await sendAdd(plan.payload);
-      await quietly(refreshLocations);
-      await quietly(refreshAreas);
+      // Waited on only so long: the new place is added whatever becomes of these.
+      await readInTime(refreshLocations);
+      await readInTime(refreshAreas);
       return created ?? {};
     } catch (err) {
       if (isTimeout(err)) {
-        if (!isShown()) report(noticeKey, `${name}: ${ADD_TIMED_OUT_MESSAGE}`);
+        if (!isShown()) report(noticeKey, name, `${name}: ${ADD_TIMED_OUT_MESSAGE}`);
         return await recoverFromTimeout();
       }
       const { message, noRoute } = locationSaveFailure(err);
-      if (!isShown()) report(noticeKey, `${name} was not added: ${message}`);
+      if (!isShown()) report(noticeKey, name, noAnswer(err) ? unknownAdd(name) : refusedAdd(name, message));
       setError(message);
       setErrorField(noRoute ? 'drivePoint' : null);
       if (noRoute) set('drivePointRequired', true);

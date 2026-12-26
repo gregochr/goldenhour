@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import LocationManagementView from '../components/LocationManagementView.jsx';
 import { forgetPlaceWrites } from '../utils/placeWrites.js';
+import { READ_LIMIT_MS } from '../utils/readInTime.js';
 import { FULL_PLACE, deferred, openEdit } from './locationHookKit.js';
 
 vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
@@ -153,6 +154,15 @@ describe('a location save that outlives its form', () => {
     expect(notices()).toEqual([]);
   });
 
+  it('forgets a refusal already said, at sign-out', async () => {
+    await saveEdit();
+    press('locations-row-10');
+    await settle('reject', REFUSAL);
+    await waitFor(() => expect(notices()).toHaveLength(1));
+    act(() => forgetPlaceWrites());
+    expect(notices()).toEqual([]);
+  });
+
   it('forgets the save and its refusal at sign-out', async () => {
     await saveEdit();
     press('locations-row-10');
@@ -165,6 +175,8 @@ describe('a location save that outlives its form', () => {
     ['a refusal', REFUSAL, 'Barrow was not added: No.'],
     ['a timeout', TIMEOUT, 'Barrow: Saving took too long, so this location may still have been added. '
       + 'Check the list before adding it again.'],
+    ['a lost connection', { request: {} }, 'Barrow: No answer came back, so it may have been added. '
+      + 'Reload the page, then check before adding it again.'],
   ])('says %s of an add whose form was left, and drops it when Add is opened again', async (_, failure, sentence) => {
     view();
     await fillAdd();
@@ -208,30 +220,140 @@ describe('one save per place at a time', () => {
   });
 });
 
-describe('a good save is a saved one, whatever the refresh does', () => {
-  const thrower = () => { throw new Error('refresh broke'); };
-  const rejecter = () => Promise.reject(new Error('refresh broke'));
+describe('a good save is a saved one, whatever becomes of the re-read', () => {
+  const STALE = 'Latrigg Fell was saved, but this list couldn\'t be refreshed. Reload the page before editing it again.';
+  const hang = () => new Promise(() => {});
+  const fail = () => Promise.reject(new Error('down'));
 
-  it.each([['throws', thrower], ['rejects', rejecter]])('closes the edit form when the refresh %s', async (_, broken) => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    await saveEdit(broken);
+  /** Past the limit of each re-read that follows a save. */
+  const wait = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(2 * READ_LIMIT_MS); }); };
+
+  afterEach(() => { vi.useRealTimers(); });
+
+  it.each([
+    ['the list fails', fetchLocations, fail],
+    ['the areas fail', fetchAreas, fail],
+    ['the list never comes back', fetchLocations, hang],
+    ['the areas never come back', fetchAreas, hang],
+  ])('closes the edit form and says so when %s', async (_, read, broken) => {
+    await saveEdit();
+    read.mockImplementation(broken);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     await settle('resolve', {});
-    await waitFor(() => expect(screen.queryByTestId('location-edit-panel')).not.toBeInTheDocument());
-    expect(screen.queryByTestId('location-edit-error')).not.toBeInTheDocument();
+    await wait();
+    expect(screen.queryByTestId('location-edit-panel')).not.toBeInTheDocument();
+    expect(notices()).toEqual([STALE.replace('Latrigg Fell', 'Latrigg')]);
     expect(updateLocation).toHaveBeenCalledTimes(1);
-    logged.mockRestore();
   });
 
-  it('selects the added place, sent once, when the refresh throws', async () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    view(thrower);
+  it('drops that notice when the place is saved again', async () => {
+    await saveEdit();
+    fetchLocations.mockImplementation(fail);
+    await settle('resolve', {});
+    await waitFor(() => expect(notices()).toHaveLength(1));
+    updateLocation.mockReturnValue(new Promise(() => {}));
+    await openEdit(9);
+    press('location-edit-save');
+    expect(notices()).toEqual([]);
+  });
+
+  it('adds the place and closes the form when the list never comes back', async () => {
+    view();
     await fillAdd();
     press('location-add-submit');
+    fetchLocations.mockImplementation(hang);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     await settle('resolve', { id: 99, name: 'Barrow', lat: 54.5, lon: -3.2, enabled: true });
-    await waitFor(() => expect(screen.queryByTestId('location-add-panel')).not.toBeInTheDocument());
+    await wait();
+    expect(screen.queryByTestId('location-add-panel')).not.toBeInTheDocument();
     expect(window.location.hash).toBe('#manage/locations/99');
     expect(addLocation).toHaveBeenCalledTimes(1);
-    logged.mockRestore();
+  });
+});
+
+describe('what an earlier view\'s save makes the next one read again', () => {
+  it('reads the areas and the other names again as well as the list', async () => {
+    const { unmount } = await saveEdit();
+    unmount();
+    view();
+    await screen.findByTestId('locations-row-9');
+    await waitFor(() => expect(fetchLocationAliases).toHaveBeenCalledTimes(2));
+    const areas = fetchAreas.mock.calls.length;
+    await settle('resolve', {});
+    await waitFor(() => expect(fetchLocationAliases).toHaveBeenCalledTimes(3));
+    // Once for the save itself, once for the view now on screen.
+    expect(fetchAreas).toHaveBeenCalledTimes(areas + 2);
+  });
+
+  it('reads nothing again for a view that has gone too', async () => {
+    const first = await saveEdit();
+    first.unmount();
+    const second = view();
+    await screen.findByTestId('locations-row-9');
+    await waitFor(() => expect(fetchLocationAliases).toHaveBeenCalledTimes(2));
+    second.unmount();
+    await settle('resolve', {});
+    expect(fetchLocationAliases).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a write that got no answer', () => {
+  const LOST = { request: {}, code: 'ERR_NETWORK' };
+
+  it.each([['timed out', TIMEOUT], ['lost the connection', LOST]])(
+    'says an edit that %s may have been saved',
+    async (_, failure) => {
+      await saveEdit();
+      press('locations-row-10');
+      await settle('reject', failure);
+      await waitFor(() => expect(notices()).toEqual(['Latrigg: No answer came back, so your changes may have been '
+        + 'saved. Reload the page, then check before saving again.']));
+    },
+  );
+
+  it.each([
+    ['timed out, the reader gone', TIMEOUT, true, 'Latrigg was saved, but its other names may not have been. '
+      + 'Reload the page and check them.'],
+    ['was refused with no sentence, the reader gone', { response: { data: {} } }, true,
+      'Latrigg was saved, but its other names were not.'],
+    ['timed out, the form still open', TIMEOUT, false, 'Location saved; its other names may not have been'],
+  ])('words other names whose write %s', async (_, failure, leave, sentence) => {
+    setLocationAliases.mockRejectedValue(failure);
+    view();
+    await openEdit(9);
+    await waitFor(() => expect(byId('location-edit-aliases')).toHaveValue('Fell'));
+    type('location-edit-aliases', 'Other');
+    press('location-edit-save');
+    if (leave) press('locations-row-10');
+    await settle('resolve', {});
+    const said = () => (leave ? notices()[0] : byId('location-edit-error').textContent);
+    await waitFor(() => expect(said()).toContain(sentence));
+  });
+
+  it('says a timed-out add once, under the form that is still open', async () => {
+    view();
+    await fillAdd();
+    press('location-add-submit');
+    await settle('reject', TIMEOUT);
+    expect(await screen.findByTestId('location-add-error')).toHaveTextContent('may still have been added');
+    expect(notices()).toEqual([]);
+  });
+
+  it('drops the notice of an add left behind when the same name is added again', async () => {
+    const { unmount } = view();
+    await fillAdd();
+    press('location-add-submit');
+    unmount();
+    // Opened again while the first add is still out: its notice arrives over this form.
+    view();
+    await fillAdd();
+    await settle('reject', REFUSAL);
+    await waitFor(() => expect(notices()).toHaveLength(1));
+    const second = deferred();
+    addLocation.mockReturnValue(second.promise);
+    press('location-add-submit');
+    expect(notices()).toEqual([]);
+    await act(async () => { second.resolve({ id: 99, name: 'Barrow' }); });
   });
 });
 
@@ -244,6 +366,17 @@ describe('the message under a form', () => {
     const message = await screen.findByTestId('location-add-error');
     expect(message).toHaveClass('max-[639px]:scroll-mb-24', 'max-[639px]:scroll-mt-16');
     expect(scrolled).toHaveBeenCalledWith('location-add-error');
+  });
+
+  it('is not scrolled to again while the message stays the same', async () => {
+    view();
+    await fillAdd();
+    press('location-add-submit');
+    await settle('reject', REFUSAL);
+    await screen.findByTestId('location-add-error');
+    scrolled.mockClear();
+    type('manual-name-input', 'Barrow Fell');
+    expect(scrolled).not.toHaveBeenCalled();
   });
 });
 
@@ -291,5 +424,35 @@ describe('where focus goes when the pressed control is removed', () => {
     byId('location-edit-name').focus();
     fireEvent.click(result);
     expect(document.activeElement).toBe(byId('location-edit-name'));
+  });
+
+  it('keeps focus on Look up, and sends one lookup, while the places are being fetched', async () => {
+    fetchDrivePointPlaces.mockReturnValue(new Promise(() => {}));
+    view();
+    await openEdit(9);
+    type('location-edit-drive-point-query', 'Braith');
+    const button = byId('location-edit-drive-point-lookup');
+    button.focus();
+    press('location-edit-drive-point-lookup');
+    press('location-edit-drive-point-lookup');
+    expect(button).not.toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(document.activeElement).toBe(button);
+    expect(fetchDrivePointPlaces).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves no focus when the point is dropped later for another reason', async () => {
+    fetchDrivePointPlaces.mockResolvedValue([{ name: 'Braithwaite', lat: 54.6, lon: -3.2, distanceKm: 1 }]);
+    view();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
+    press('manual-entry-btn');
+    type('manual-lat-input', '54.5');
+    type('manual-lon-input', '-3.2');
+    type('location-add-drive-point-query', 'Braith');
+    press('location-add-drive-point-lookup');
+    fireEvent.click(await screen.findByTestId('location-add-drive-point-result-0'));
+    act(() => document.activeElement.blur());
+    type('manual-lat-input', '54.7');
+    expect(document.activeElement).toBe(document.body);
   });
 });

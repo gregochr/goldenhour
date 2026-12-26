@@ -213,10 +213,12 @@ function useValleyFloor({ values, setValues, floorTokenRef }) {
  * @param {Function} options.setAliasesByLocation sets that map
  * @param {() => Promise<void>} options.refreshLocations re-reads the locations
  * @param {() => Promise<void>} options.refreshAreas re-reads the areas
+ * @param {() => Promise<boolean>} [options.refreshAliases] re-reads the other names, for a view that missed a write
  * @param {() => void} options.onLocationsChanged called after a save (and after an other-names failure)
  */
 export default function useLocationEditor({
-  areas, subRegions, aliasesByLocation, setAliasesByLocation, refreshLocations, refreshAreas, onLocationsChanged,
+  areas, subRegions, aliasesByLocation, setAliasesByLocation, refreshLocations, refreshAreas, refreshAliases = undefined,
+  onLocationsChanged,
 }) {
   const {
     editingId, values, setValues, error, setError, errorField, setErrorField, saving, setSaving, aliasDetail,
@@ -226,7 +228,7 @@ export default function useLocationEditor({
 
   const { follow, open, isHeld } = useFollowedSave({
     editingId, setValues, setError, setErrorField, setSaving, setAliasDetail, saveTokenRef, cancel,
-  }, { refreshLocations, refreshAreas });
+  }, { refreshLocations, refreshAreas, refreshAliases });
 
   // The place's name as the list has it, which is what a late refusal calls it.
   const listedNameRef = useRef('');
@@ -255,10 +257,11 @@ export default function useLocationEditor({
     setError('');
     setErrorField(null);
     setAliasDetail('');
-    const done = sendSave({ id, payload: plan.payload, values }, {
+    const name = listedNameRef.current;
+    const done = sendSave({ id, name, payload: plan.payload, values }, {
       setAliasesByLocation, refreshLocations, refreshAreas, onLocationsChanged,
     });
-    return follow(trackPlaceSave(id, { name: listedNameRef.current, values }, done), id);
+    return follow(trackPlaceSave(`location:${id}`, { name, values }, done));
   }
 
   const actions = useHeldActions(isHeld, {

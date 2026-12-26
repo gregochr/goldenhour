@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import RegionManagementView from '../components/RegionManagementView.jsx';
 import { deferred } from './locationHookKit.js';
+import { forgetPlaceWrites } from '../utils/placeWrites.js';
 
 vi.mock('../api/regionApi.js', () => ({
   fetchRegions: vi.fn(), addRegion: vi.fn(), updateRegion: vi.fn(), setRegionEnabled: vi.fn(), setRegionBase: vi.fn(),
@@ -106,6 +107,113 @@ describe('a region save that outlives its form', () => {
     await refuse();
     expect(await screen.findByTestId('region-form-error')).toHaveClass('max-[639px]:scroll-mb-24');
     expect(scrolled).toHaveBeenCalledWith('region-form-error');
+    expect(notices()).toEqual([]);
+  });
+});
+
+const succeed = async () => { await act(async () => { save.resolve({ id: 3 }); await save.promise; }); };
+
+describe('a region write that got no answer', () => {
+  it.each([
+    ['add', 'Gamma: No answer came back, so it may have been added. Reload the page, then check before adding it again.'],
+    ['rename', 'Alpha: No answer came back, so your changes may have been saved. '
+      + 'Reload the page, then check before saving again.'],
+  ])('says a timed-out %s may have been made', async (form, sentence) => {
+    await saveForm(form);
+    fireEvent.click(rowOf('Beta'));
+    await act(async () => { save.reject({ code: 'ECONNABORTED' }); await save.promise.catch(() => {}); });
+    await waitFor(() => expect(notices()).toEqual([sentence]));
+  });
+});
+
+describe('a region form opened while that region\'s write is out', () => {
+  /** Saves the form, closes it, and opens the same kind of form on Alpha again. */
+  async function reopen(form, button) {
+    await saveForm(form);
+    press('region-panel-close');
+    fireEvent.click(rowOf('Alpha'));
+    press(button);
+  }
+
+  it.each([
+    ['rename', 'rename', 'rename-region-1', 'region-name-input', 'Alpha Two'],
+    ['base', 'base', 'edit-region-base-1', 'region-base-name-input', 'Keswick'],
+    ['rename, opened on the base form', 'base', 'rename-region-1', 'region-name-input', 'Alpha'],
+  ])('is held on what was sent after a %s, and sends nothing more', async (_, form, button, field, value) => {
+    await reopen(form, button);
+    expect(byId(field)).toHaveValue(value);
+    expect(byId(field)).toHaveAttribute('readonly');
+    expect(byId('save-region-btn')).toHaveAttribute('aria-disabled', 'true');
+    press('save-region-btn');
+    expect(updateRegion.mock.calls.length + setRegionBase.mock.calls.length).toBe(1);
+  });
+
+  it('takes the refusal, ready to try again', async () => {
+    await reopen('rename', 'rename-region-1');
+    await refuse();
+    expect(await screen.findByTestId('region-form-error')).toHaveTextContent('No.');
+    expect(byId('region-name-input')).not.toHaveAttribute('readonly');
+    expect(notices()).toEqual([]);
+  });
+
+  it('closes when the save lands', async () => {
+    await reopen('rename', 'rename-region-1');
+    await succeed();
+    await waitFor(() => expect(screen.queryByTestId('region-name-input')).not.toBeInTheDocument());
+  });
+
+  it('says a refusal the other kind of form is showing', async () => {
+    await reopen('base', 'rename-region-1');
+    await refuse();
+    await waitFor(() => expect(notices()).toEqual(['Changes to Alpha were not saved: No.']));
+    expect(byId('region-name-input')).not.toHaveAttribute('readonly');
+  });
+});
+
+describe('a region save that lands after the reader has moved on', () => {
+  it('leaves the other region\'s form, and what was typed in it, alone', async () => {
+    await saveForm('rename');
+    fireEvent.click(rowOf('Beta'));
+    press('rename-region-2');
+    type('region-name-input', 'Beta Two');
+    await succeed();
+    expect(byId('region-name-input')).toHaveValue('Beta Two');
+  });
+
+  it('says the list could not be read again, and drops that at the next save', async () => {
+    await saveForm('rename');
+    fetchRegions.mockRejectedValue(new Error('down'));
+    await succeed();
+    await waitFor(() => expect(notices()).toEqual(['Alpha was saved, but this list couldn\'t be refreshed. '
+      + 'Reload the page before editing it again.']));
+    updateRegion.mockReturnValue(new Promise(() => {}));
+    press('rename-region-1');
+    type('region-name-input', 'Alpha Three');
+    press('save-region-btn');
+    expect(notices()).toEqual([]);
+  });
+
+  it('drops a refusal\'s notice when that region is saved again', async () => {
+    await saveForm('rename');
+    fireEvent.click(rowOf('Beta'));
+    await refuse();
+    await waitFor(() => expect(notices()).toHaveLength(1));
+    updateRegion.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(rowOf('Alpha'));
+    press('rename-region-1');
+    type('region-name-input', 'Alpha Three');
+    press('save-region-btn');
+    expect(notices()).toEqual([]);
+  });
+
+  it('holds nothing and says nothing after sign-out', async () => {
+    await saveForm('rename');
+    press('region-panel-close');
+    act(() => forgetPlaceWrites());
+    fireEvent.click(rowOf('Alpha'));
+    press('rename-region-1');
+    expect(byId('region-name-input')).not.toHaveAttribute('readonly');
+    await refuse();
     expect(notices()).toEqual([]);
   });
 });

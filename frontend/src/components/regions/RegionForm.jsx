@@ -5,12 +5,12 @@ import PanelFormFooter from '../data/PanelFormFooter.jsx';
 import useRegionForm from '../../hooks/useRegionForm.js';
 import useShownError, { ERROR_SCROLL_MARGIN } from '../../hooks/useShownError.js';
 import { inputClass, labelClass } from '../users/userFormClasses.js';
-import { heldButtonClass } from '../locations/LocationFormParts.jsx';
+import { heldButtonClass, heldFieldClass } from '../locations/LocationFormParts.jsx';
 
 const TITLES = { add: 'Add region', rename: 'Rename region', base: 'Edit base' };
 
 /** The base town: a name and its coordinates. Enter in any of the three saves. */
-function BaseTownFields({ baseName, setBaseName, baseLat, setBaseLat, baseLon, setBaseLon, onEnter }) {
+function BaseTownFields({ baseName, setBaseName, baseLat, setBaseLat, baseLon, setBaseLon, onEnter, held }) {
   return (
     <fieldset className="flex flex-col gap-2" data-testid="region-base-fields">
       <legend className={labelClass}>Base town — the origin This week can plan from</legend>
@@ -23,7 +23,8 @@ function BaseTownFields({ baseName, setBaseName, baseLat, setBaseLat, baseLon, s
       <input
         id="region-base-name"
         type="text"
-        className={inputClass}
+        className={heldFieldClass(inputClass, held)}
+          readOnly={held}
         placeholder="Base town, e.g. Keswick"
         aria-label="Base town name"
         value={baseName}
@@ -36,7 +37,8 @@ function BaseTownFields({ baseName, setBaseName, baseLat, setBaseLat, baseLon, s
           id="region-base-lat"
           type="text"
           inputMode="decimal"
-          className={inputClass}
+          className={heldFieldClass(inputClass, held)}
+          readOnly={held}
           placeholder="Latitude, e.g. 54.6013"
           aria-label="Base latitude"
           value={baseLat}
@@ -48,7 +50,8 @@ function BaseTownFields({ baseName, setBaseName, baseLat, setBaseLat, baseLon, s
           id="region-base-lon"
           type="text"
           inputMode="decimal"
-          className={inputClass}
+          className={heldFieldClass(inputClass, held)}
+          readOnly={held}
           placeholder="Longitude, e.g. -3.1347"
           aria-label="Base longitude"
           value={baseLon}
@@ -69,6 +72,7 @@ BaseTownFields.propTypes = {
   baseLon: PropTypes.string.isRequired,
   setBaseLon: PropTypes.func.isRequired,
   onEnter: PropTypes.func.isRequired,
+  held: PropTypes.bool.isRequired,
 };
 
 /**
@@ -86,7 +90,7 @@ BaseTownFields.propTypes = {
  */
 export default function RegionForm({ mode, region = undefined, onClose, onCancel, onSaved, onRefresh }) {
   const {
-    name, setName, baseName, setBaseName, baseLat, setBaseLat, baseLon, setBaseLon, saving, error, nameForm,
+    name, setName, baseName, setBaseName, baseLat, setBaseLat, baseLon, setBaseLon, saving, held, error, nameForm,
     saveDisabled, handleSave,
   } = useRegionForm({ mode, region, onSaved, onRefresh });
 
@@ -125,7 +129,8 @@ export default function RegionForm({ mode, region = undefined, onClose, onCancel
               id="region-name"
               type="text"
               autoComplete="off"
-              className={inputClass}
+              className={heldFieldClass(inputClass, held)}
+              readOnly={held}
               placeholder="e.g. Northumberland"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -144,6 +149,7 @@ export default function RegionForm({ mode, region = undefined, onClose, onCancel
             baseLon={baseLon}
             setBaseLon={setBaseLon}
             onEnter={onEnter}
+            held={held}
           />
         )}
 

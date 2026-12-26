@@ -3,8 +3,12 @@ import { updateLocation } from '../api/forecastApi.js';
 import { setLocationAliases } from '../api/areaApi.js';
 import { parseAliases } from '../utils/aliasText.js';
 import { locationSaveFailure, withSavedBaselines } from '../utils/locationEdit.js';
-import quietly from '../utils/quietly.js';
-import { placeNoticeSender, placeSaveOut, placeSavesOut } from '../utils/placeWrites.js';
+import {
+  noAnswer, notRefreshed, refusedSave, unknownNames, unknownSave,
+} from '../utils/placeSentences.js';
+import { placeNoticeSender, placeSaveOut } from '../utils/placeWrites.js';
+import readInTime from '../utils/readInTime.js';
+import useRereadAfterLeftSaves from './useRereadAfterLeftSaves.js';
 
 /**
  * Writes a location's other names and puts the server's copy in the map. A failure is returned, not thrown: the
@@ -28,58 +32,41 @@ function namesEdited(values) {
 }
 
 /**
- * Sends one save: the location, then the other names when they were edited, then the re-reads. Never rejects, and only
- * the location's own write can make it a refusal: a re-read that fails after it is logged.
+ * Sends one save: the location, then the other names when they were edited, then the re-reads. Only the location's own
+ * write can make it a refusal. The answer waits for the writes, and for each re-read only so long: a
+ * list not read is said in the notices.
  *
  * @returns {Promise<{error: *}|{namesFailure: ?{error: *}}>} what became of it
  */
-export async function sendSave({ id, payload, values }, {
+export async function sendSave({ id, name, payload, values }, {
   setAliasesByLocation, refreshLocations, refreshAreas, onLocationsChanged,
 }) {
+  const report = placeNoticeSender();
   try {
     await updateLocation(id, payload);
   } catch (error) {
     return { error };
   }
   // The region and sub-region may both have moved memberships: read them again.
-  await quietly(refreshAreas);
+  const areasRead = await readInTime(refreshAreas);
   // Other names are a separate write, AFTER the location's own save succeeds, and only when the field
   // was edited: an unedited field must never overwrite names it may not have seen.
   // The comparison is against the text the field STARTED with (recorded when the editor opened, or when
   // the names landed), never the live map: an editor opened before the load must not read as "cleared".
   const namesFailure = namesEdited(values) ? await writeOtherNames(id, values.aliases, setAliasesByLocation) : null;
-  await quietly(refreshLocations);
+  const listRead = await readInTime(refreshLocations);
   onLocationsChanged();
+  if (!areasRead || !listRead) report(`stale:location:${id}`, name, notRefreshed(name));
   return { namesFailure };
 }
 
-/** Says a save that failed, in full or in its other names, when no form is left to say it. */
-function reportUnseen(report, { id, name }, { error, namesFailure }) {
-  const key = `location:${id}`;
-  if (error) {
-    report(key, `Changes to ${name} were not saved: ${locationSaveFailure(error).message}`);
-  } else if (namesFailure) {
-    const detail = namesFailure.error?.response?.data?.error;
-    report(key, `${name} was saved, but its other names were not${detail ? `: ${detail}` : '.'}`);
-  }
-}
-
-/**
- * A view opened while an earlier one's saves are still out may have read the list before they landed: read it again as
- * each answers.
- */
-function useRereadAfterLeftSaves(refreshLocations, refreshAreas) {
-  useEffect(() => {
-    let here = true;
-    placeSavesOut().forEach(({ done }) => {
-      void done.then(() => {
-        if (!here) return;
-        void quietly(refreshAreas);
-        void quietly(refreshLocations);
-      });
-    });
-    return () => { here = false; };
-  }, [refreshLocations, refreshAreas]);
+/** What a save that failed, in full or in its other names, says when no form is left to say it; null for a good one. */
+function unseenSentence(name, { error, namesFailure }) {
+  if (error) return noAnswer(error) ? unknownSave(name) : refusedSave(name, locationSaveFailure(error).message);
+  if (!namesFailure) return null;
+  if (noAnswer(namesFailure.error)) return unknownNames(name);
+  const detail = namesFailure.error?.response?.data?.error;
+  return `${name} was saved, but its other names were not${detail ? `: ${detail}` : '.'}`;
 }
 
 /**
@@ -87,12 +74,12 @@ function useRereadAfterLeftSaves(refreshLocations, refreshAreas) {
  * claim it takes the answer, and an answer with no form on screen to show it, that is a refusal, goes to the notices.
  *
  * @param {object} draft the editor's draft (its setters, {@code editingId}, {@code saveTokenRef} and {@code cancel})
- * @param {object} reads {@code refreshLocations} and {@code refreshAreas}
+ * @param {object} reads {@code refreshLocations}, {@code refreshAreas} and {@code refreshAliases}
  * @returns {{follow: (save: object, id: number) => Promise<boolean>, open: (id: number) => void,
  *   isHeld: () => boolean}} {@code follow} holds the draft until the save answers and resolves true when it was fully
  *   saved; {@code open} follows a save still out for the location just opened, showing what was sent
  */
-export default function useFollowedSave(draft, { refreshLocations, refreshAreas }) {
+export default function useFollowedSave(draft, { refreshLocations, refreshAreas, refreshAliases }) {
   const {
     editingId, setValues, setError, setErrorField, setSaving, setAliasDetail, saveTokenRef, cancel,
   } = draft;
@@ -109,7 +96,7 @@ export default function useFollowedSave(draft, { refreshLocations, refreshAreas 
     hereRef.current = true;
     return () => { hereRef.current = false; };
   }, []);
-  useRereadAfterLeftSaves(refreshLocations, refreshAreas);
+  useRereadAfterLeftSaves('location:', refreshLocations, refreshAreas, refreshAliases);
 
   /** Shows the answer in the draft. Returns true when it was fully saved. */
   const show = useCallback(({ error: failure, namesFailure }, values) => {
@@ -122,7 +109,7 @@ export default function useFollowedSave(draft, { refreshLocations, refreshAreas 
     }
     if (namesFailure) {
       setValues((prev) => (prev ? withSavedBaselines(prev, values) : prev));
-      setError('Location saved; its other names were not');
+      setError(`Location saved; its other names ${noAnswer(namesFailure.error) ? 'may not have been' : 'were not'}`);
       setErrorField('aliases');
       setAliasDetail(namesFailure.error?.response?.data?.error ?? '');
       return false;
@@ -131,12 +118,12 @@ export default function useFollowedSave(draft, { refreshLocations, refreshAreas 
     return true;
   }, [setValues, setError, setErrorField, setAliasDetail, cancel]);
 
-  const follow = useCallback(async (save, id) => {
+  const follow = useCallback(async (save) => {
     const token = saveTokenRef.current;
     const report = placeNoticeSender();
     // After any await the draft may have moved on (another row opened, or Cancel): then nothing here touches the form.
     const current = () => token === saveTokenRef.current;
-    const shown = () => hereRef.current && current() && onScreenRef.current === id;
+    const shown = () => hereRef.current && current() && `location:${onScreenRef.current}` === save.key;
     save.viewer = shown;
     outTokenRef.current = token;
     setSaving(true);
@@ -146,16 +133,17 @@ export default function useFollowedSave(draft, { refreshLocations, refreshAreas 
       setSaving(false);
     }
     if (save.viewer !== shown) return false;
-    if (!shown()) reportUnseen(report, { id, name: save.name }, outcome);
+    const sentence = shown() ? null : unseenSentence(save.name, outcome);
+    if (sentence) report(save.key, save.name, sentence);
     return current() ? show(outcome, save.values) : false;
   }, [saveTokenRef, setSaving, show]);
 
   const open = useCallback((id) => {
     onScreenRef.current = id;
-    const out = placeSaveOut(id);
+    const out = placeSaveOut(`location:${id}`);
     if (!out) return;
     setValues(out.values);
-    void follow(out, id);
+    void follow(out);
   }, [setValues, follow]);
 
   return { follow, open, isHeld };

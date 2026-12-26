@@ -1,7 +1,11 @@
 /**
- * The location saves that are out and the refusals no form was left to show, for Operations' Locations and Regions.
- * Held by the module, not a component: a form can be closed, and the tab left and reopened, before a save answers. The
- * same shape as {@code utils/travelWrites.js}. Sign-out and a page reload forget all of it.
+ * The writes of Operations' Locations and Regions that are out, and the notices no form was left to show. Held by the
+ * module, not a component: a form can be closed, and the tab left and reopened, before a write answers. The same shape
+ * as {@code utils/travelWrites.js}. Sign-out and a page reload forget all of it.
+ *
+ * <p>A write's key names what it writes: {@code location:{id}}, {@code region:{id}}, or for an add
+ * {@code location-add:{name}} / {@code region-add:{name}}. {@code stale:{key}} is the notice of a good save whose list
+ * could not be read again.
  */
 const saves = new Map();
 let notices = [];
@@ -20,55 +24,61 @@ export function subscribePlaceNotices(listener) {
   return () => listeners.delete(listener);
 }
 
-/** @returns {Array<{key: string, message: string}>} the refusals to say; the same array until something changes */
+/**
+ * @returns {Array<{key: string, about: string, message: string}>} the notices to say; the same array until something
+ *   changes
+ */
 export const placeNotices = () => notices;
 
-/** Drops the refused adds of one kind: opening the Add form again answers them. */
+/** Drops the notices whose key starts with {@code prefix}: opening an Add form again answers its refused adds. */
 export function clearPlaceNoticesFor(prefix) {
   const kept = notices.filter((notice) => !notice.key.startsWith(prefix));
   if (kept.length !== notices.length) publish(kept);
 }
 
-/** Drops the notices whose key is {@code key} (a new try). */
+/** Drops the notice with this key (dismissed, or answered by a good save). */
 export function clearPlaceNotice(key) {
   if (notices.some((notice) => notice.key === key)) publish(notices.filter((notice) => notice.key !== key));
 }
 
 /**
- * @returns {(key: string, message: string) => void} a reporter for a write sent now: it says nothing once the store
- *   has been forgotten, so the next account is not told of this one's writes
+ * @returns {(key: string, about: string, message: string) => void} a reporter for a write sent now ({@code about} is
+ *   the place it names): it says nothing once the store has been forgotten, so the next account is not told of this
+ *   one's writes
  */
 export function placeNoticeSender() {
   const sent = session;
-  return (key, message) => {
-    if (sent === session) publish([...notices.filter((notice) => notice.key !== key), { key, message }]);
+  return (key, about, message) => {
+    if (sent === session) publish([...notices.filter((notice) => notice.key !== key), { key, about, message }]);
   };
 }
 
 /**
- * Keeps a location's save on the list until it answers.
+ * Keeps a write on the list until it answers. A new try answers the last notice of the same thing.
  *
- * @param {number} id the location
- * @param {{name: string, values: object}} sent the place's name as it is listed, and the form as it was sent
+ * @param {string} key what it writes
+ * @param {{name: string, values: object, mode: (string|undefined)}} sent the place's name as it is listed, the form's
+ *   fields as they were sent, and which form sent them
  * @param {Promise<object>} done resolves with what became of it; never rejects
- * @returns {{name: string, values: object, done: Promise<object>, viewer: (Function|null)}} the entry;
- *   {@code viewer} is the form that last claimed the answer
+ * @returns {object} the entry: {@code key}, what was sent, {@code done} and {@code viewer}, the form that last claimed
+ *   the answer
  */
-export function trackPlaceSave(id, { name, values }, done) {
-  const entry = { name, values, done, viewer: null };
-  saves.set(id, entry);
-  clearPlaceNotice(`location:${id}`);
+export function trackPlaceSave(key, sent, done) {
+  const entry = { ...sent, key, done, viewer: null };
+  saves.set(key, entry);
+  clearPlaceNotice(key);
+  clearPlaceNotice(`stale:${key}`);
   void done.then(() => {
-    if (saves.get(id) === entry) saves.delete(id);
+    if (saves.get(key) === entry) saves.delete(key);
   });
   return entry;
 }
 
-/** @returns {object|undefined} the save out for this location */
-export const placeSaveOut = (id) => saves.get(id);
+/** @returns {object|undefined} the write out for this key */
+export const placeSaveOut = (key) => saves.get(key);
 
-/** @returns {Array<object>} every save out */
-export const placeSavesOut = () => [...saves.values()];
+/** @returns {Array<object>} every write out whose key starts with {@code prefix} */
+export const placeSavesOut = (prefix) => [...saves.values()].filter((save) => save.key.startsWith(prefix));
 
 /** Forgets everything, at sign-out. */
 export function forgetPlaceWrites() {

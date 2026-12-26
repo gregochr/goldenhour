@@ -233,7 +233,7 @@ describe('saving a region', () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
-  it('still tells the panel of a save that answers after the form was left', async () => {
+  it('re-reads the list, but tells the panel nothing, when a save answers after the form was left', async () => {
     const out = deferred();
     addRegion.mockReturnValueOnce(out.promise);
     const { view } = form('add');
@@ -241,7 +241,7 @@ describe('saving a region', () => {
     act(() => { press('save-region-btn'); });
     view.unmount();
     await act(async () => { out.resolve({ id: 1 }); });
-    expect(log).toEqual([['refresh'], ['saved', { id: 1 }]]);
+    expect(log).toEqual([['refresh']]);
   });
 });
 

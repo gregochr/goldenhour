@@ -11,6 +11,7 @@ import RegionListPane from './regions/RegionListPane.jsx';
 import RegionPanelSlot from './regions/RegionPanelSlot.jsx';
 import useHashSelection from '../hooks/useHashSelection.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
+import useRereadAfterLeftSaves from '../hooks/useRereadAfterLeftSaves.js';
 import useSettledPress from '../hooks/useSettledPress.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 import { clearPlaceNoticesFor } from '../utils/placeWrites.js';
@@ -141,10 +142,13 @@ function useRegionData() {
   const refreshRegions = useCallback(async () => {
     try {
       setRegions(await fetchRegions());
+      return true;
     } catch {
       // Keep the list on screen if a refresh fails.
+      return false;
     }
   }, []);
+  useRereadAfterLeftSaves('region', refreshRegions);
 
   useEffect(() => {
     let live = true;

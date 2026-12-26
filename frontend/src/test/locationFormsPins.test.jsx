@@ -406,7 +406,7 @@ describe('Enter, and pressing twice', () => {
     fireEvent.keyDown(byId('place-name-input'), { key: 'Enter' });
     fireEvent.keyDown(byId('place-name-input'), { key: 'Enter' });
     expect(geocodePlace.mock.calls).toEqual([['Latrigg'], ['Latrigg']]);
-    expect(byId('geocode-btn')).toBeDisabled();
+    expect(byId('geocode-btn')).toHaveAttribute('aria-disabled', 'true');
     expect(byId('geocode-btn')).toHaveTextContent('Looking up...');
   });
 
