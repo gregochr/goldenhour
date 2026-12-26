@@ -201,6 +201,34 @@ describe('ManageView shell: what moves a count', () => {
     }
   });
 
+  it.each([
+    ['fails', () => Promise.reject(new Error('down')), 'Runs2 running'],
+    ['has no body', () => Promise.resolve(undefined), 'Runs'],
+  ])('a later minute poll that %s leaves the badge reading as it should', async (_name, answer, words) => {
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    try {
+      api.fetchRuns.mockResolvedValueOnce({ runningCount: 2 }).mockImplementation(answer);
+      loadAt('#manage/scheduler');
+      render(<ManageView onComplete={vi.fn()} />);
+      await settle();
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(api.fetchRuns).toHaveBeenCalledTimes(2);
+      expect(tabWords('wide', 'runs')).toBe(words);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a failed waitlist read leaves the number the Waitlist view already reported', async () => {
+    const late = deferred();
+    api.getWaitlist.mockReturnValue(late.promise);
+    loadAt('#manage/waitlist');
+    render(<ManageView onComplete={vi.fn()} />);
+    act(() => seen.waitlist.props.onCountChange(8));
+    await act(async () => { late.reject(new Error('down')); });
+    expect(tabWords('wide', 'waitlist')).toBe('Waitlist8');
+  });
+
   it('polls every minute off the Runs tab, not on it, and asks for waitlist and locations once', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: false });
     try {

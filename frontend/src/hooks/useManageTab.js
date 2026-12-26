@@ -48,8 +48,9 @@ function parseHash() {
  * every render, not only the first, so an old Runs address is rewritten before any child reads it.
  * {@link useFollowManageHash} takes the two setters to follow the hash afterwards.
  *
- * @returns {object} the chosen group and tab, the tab the first render's hash named ({@code initialTab}, of this
- *   render), the three ways to choose and the two raw setters
+ * @returns {object} the chosen group and tab, the tab this render's hash names ({@code initialTab}; only the mount
+ *   effect of {@code useManageCounts} uses it, so it sees the first render's), the three ways to choose and the two
+ *   raw setters
  */
 export function useManageTab() {
   const initial = parseHash();
@@ -107,7 +108,7 @@ export function useFollowManageHash(setActiveGroup, setActiveTabState) {
       setActiveGroup(target.group);
       setActiveTabState(target.tab);
       // `replaceState` fires no hashchange, and the Runs view (listening before this handler) has just read the old
-      // old address as no selection. Tell it the address it now has.
+      // address as no selection. Tell it the address it now has.
       if (redirected) window.dispatchEvent(new HashChangeEvent('hashchange'));
     };
     window.addEventListener('hashchange', onHashChange);
