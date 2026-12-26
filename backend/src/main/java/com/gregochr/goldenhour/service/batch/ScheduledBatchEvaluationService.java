@@ -142,8 +142,7 @@ public class ScheduledBatchEvaluationService {
      * the orchestrator's {@code runNightlyCycle()} rather than this service's
      * {@code submitForecastBatch()} directly. The orchestrator calls
      * {@link #submitForecastBatchForPipelineRun(Long)} as its first phase so
-     * batches are tagged with the cycle id. The legacy {@link #submitForecastBatch()}
-     * entry point is retained for admin invocations / tests.
+     * batches are tagged with the cycle id.
      */
     @PostConstruct
     public void registerJobTargets() {
@@ -154,11 +153,10 @@ public class ScheduledBatchEvaluationService {
     /**
      * Forcibly resets both batch-running guards to {@code false}.
      *
-     * <p>Under normal operation the {@code finally} blocks in {@link #submitForecastBatch()}
-     * and {@link #submitAuroraBatch()} always clear the guards, so this method should never
-     * need to be called. It exists as an admin escape hatch in case a guard somehow becomes
-     * stuck (e.g. during in-process debugging or an unrecoverable JVM-level failure that
-     * bypassed the finally block).
+     * <p>Under normal operation the {@code finally} block of each submission method always
+     * clears its guard, so this method should never need to be called. It exists as an admin
+     * escape hatch in case a guard somehow becomes stuck (e.g. during in-process debugging or an
+     * unrecoverable JVM-level failure that bypassed the finally block).
      */
     public void resetBatchGuards() {
         LOG.warn("Batch guards manually reset by admin");
@@ -167,10 +165,9 @@ public class ScheduledBatchEvaluationService {
     }
 
     /**
-     * Cycle-aware variant called by {@code PipelineOrchestrator}. Identical to
-     * {@link #submitForecastBatch()} except every {@code forecast_batch} row it produces
-     * is tagged with the given {@code pipelineRunId} so the orchestrator can detect
-     * cycle completion later via a single DB query.
+     * Cycle-aware variant called by {@code PipelineOrchestrator}: every
+     * {@code forecast_batch} row it produces is tagged with the given {@code pipelineRunId}
+     * so the orchestrator can detect cycle completion later via a single DB query.
      *
      * <p>Defaults to the nightly cycle's candidate strategy + eligibility policy.
      * Callers that need a different cycle's behaviour use

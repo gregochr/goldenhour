@@ -66,9 +66,8 @@ final class SubmissionDispositions {
 
         // Persist the cycle's per-candidate accounting UNCONDITIONALLY. This is
         // the single chokepoint every forecast submission path funnels through
-        // (legacy submitForecastBatch + orchestrated submitForecastBatchForPipelineRun
-        // + the future intraday cycle, all via this method), so the persist
-        // cannot be routed around again.
+        // (every cycle type, all via this method), so the persist cannot be routed
+        // around again.
         persistCycleDispositions(pipelineRunId, cycleJobRunId, finalDispositions, tasks.weatherPrefetch());
     }
 

@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service.batch;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxy;
 import ch.qos.logback.core.read.ListAppender;
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
@@ -32,7 +33,6 @@ import com.gregochr.goldenhour.service.evaluation.EvaluationTask;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,6 +44,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.stubbing.Answer;
 import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
@@ -52,18 +53,17 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Supplier;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -71,10 +71,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 /**
  * What {@link ScheduledBatchEvaluationService} stores, submits, logs and guards, pinned outcome by
@@ -85,6 +87,7 @@ import static org.mockito.Mockito.when;
 class ScheduledBatchSubmissionBehaviourTest {
 
     private static final Long RUN_ID = 7L;
+    private static final int ROUNDS = 300;
     private static final LocalDate TODAY = LocalDate.of(2026, 4, 14);
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-04-14T12:00:00Z"), ZoneOffset.UTC);
     private static final String FORCED = "Force-evaluated best-bet headline candidate";
@@ -595,7 +598,9 @@ class ScheduledBatchSubmissionBehaviourTest {
         bucketAnswers(buckets.get(2), accepted(2));
         bucketThrows(buckets.get(3), new OrphanedBatchException("orphan-id", new IllegalStateException()));
 
-        assertThatThrownBy(this::submit).isInstanceOf(OrphanedBatchException.class);
+        Throwable thrown = catchThrowable(this::submit);
+
+        assertThat(thrown).isInstanceOf(OrphanedBatchException.class);
 
         assertThat(logLines()).contains("ERROR [BATCH DIAG] far-term coastal bucket's batch "
                 + "(batchId=orphan-id) was created at Anthropic but its tracking row could not be persisted "
@@ -603,6 +608,10 @@ class ScheduledBatchSubmissionBehaviourTest {
                 + "2 bucket(s) after it were never attempted at all (bluebell, woodland) and their "
                 + "candidate(s) become SUBMISSION_FAILED; persisting the cycle's dispositions collected so "
                 + "far before this failure takes down the whole run");
+        assertThat(appender.list).filteredOn(event -> event.getFormattedMessage().contains("orphan-id"))
+                .singleElement()
+                .satisfies(event -> assertThat(((ThrowableProxy) event.getThrowableProxy()).getThrowable())
+                        .isSameAs(thrown));
     }
 
     @ParameterizedTest(name = "{0}: {1}")
@@ -970,80 +979,96 @@ class ScheduledBatchSubmissionBehaviourTest {
 
     // ── two starts at once ───────────────────────────────────────────────────
 
-    /**
-     * Starts the same door twice at once. The winner is held inside its first outside call until the
-     * other thread has returned, so the first to finish is always the loser.
-     */
-    private <T> List<T> twoAtOnce(CountDownLatch loserDone, Supplier<T> door) throws Exception {
-        CyclicBarrier start = new CyclicBarrier(2);
-        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
-            List<CompletableFuture<T>> runs = IntStream.range(0, 2).mapToObj(i ->
-                    CompletableFuture.supplyAsync(() -> {
-                        await(start);
-                        T result = door.get();
-                        loserDone.countDown();
-                        return result;
-                    }, pool)).toList();
-            return Arrays.asList(runs.get(0).get(10, TimeUnit.SECONDS), runs.get(1).get(10, TimeUnit.SECONDS));
+    /** Each way into a guarded run, with the first outside call a run that got in makes. */
+    enum Door {
+        ORCHESTRATED("collectScheduledBatches"), REGION("collectRegionFilteredBatches"), AURORA("isEnabled");
+
+        private final String firstCall;
+
+        Door(String firstCall) {
+            this.firstCall = firstCall;
+        }
+
+        void open(ScheduledBatchEvaluationService service) {
+            switch (this) {
+                case ORCHESTRATED -> service.submitForecastBatchForPipelineRun(RUN_ID);
+                case REGION -> service.submitScheduledBatchForRegions(List.of(3L));
+                case AURORA -> service.submitAuroraBatch();
+            }
+        }
+
+        Object nothingToDo() {
+            return switch (this) {
+                case ORCHESTRATED -> ScheduledBatchTasks.empty();
+                case REGION -> RegionFilteredBatchTasks.empty();
+                case AURORA -> false;
+            };
         }
     }
 
-    private static <T> T heldUntil(CountDownLatch loserDone, T result) throws InterruptedException {
-        assertThat(loserDone.await(5, TimeUnit.SECONDS)).isTrue();
-        return result;
+    /**
+     * One round of simultaneous starts: how many got in, and the latch a run that got in waits on until
+     * every other start has either been refused or got in too, so a broken guard cannot hang the round.
+     */
+    private record Round(AtomicInteger entered, CountDownLatch arrived) {
+        Round(int starters) {
+            this(new AtomicInteger(), new CountDownLatch(starters));
+        }
     }
 
-    @RepeatedTest(20)
-    @DisplayName("of two orchestrated starts at once, one runs and the other is dropped")
-    void twoForecastStartsAtOnce() throws Exception {
-        CountDownLatch loserDone = new CountDownLatch(1);
-        when(collector.collectScheduledBatches(NightlyCandidateCollectionStrategy.INSTANCE,
-                NightlyEligibilityPolicy.INSTANCE, false))
-                .thenAnswer(invocation -> heldUntil(loserDone, ScheduledBatchTasks.empty()));
+    @ParameterizedTest
+    @EnumSource(Door.class)
+    @DisplayName("of many starts released together, exactly one gets in, round after round")
+    void simultaneousStarts(Door door) throws Exception {
+        int starters = Math.clamp(Runtime.getRuntime().availableProcessors(), 2, 4);
+        AtomicReference<Round> round = new AtomicReference<>();
+        Answer<Object> firstCall = invocation -> {
+            if (!invocation.getMethod().getName().equals(door.firstCall)) {
+                return null;
+            }
+            Round current = round.get();
+            current.entered().incrementAndGet();
+            current.arrived().countDown();
+            assertThat(current.arrived().await(5, TimeUnit.SECONDS)).isTrue();
+            return door.nothingToDo();
+        };
+        collector = mock(ForecastTaskCollector.class, withSettings().stubOnly().defaultAnswer(firstCall));
+        auroraProperties = mock(AuroraProperties.class, withSettings().stubOnly().defaultAnswer(firstCall));
+        service = newService(CLOCK);
+        List<Integer> enteredPerRound = new ArrayList<>();
+        ch.qos.logback.classic.Level before = serviceLogger.getLevel();
+        serviceLogger.setLevel(ch.qos.logback.classic.Level.ERROR);
+        try (ExecutorService pool = Executors.newFixedThreadPool(starters)) {
+            for (int i = 0; i < ROUNDS; i++) {
+                round.set(new Round(starters));
+                startTogether(pool, starters, () -> {
+                    door.open(service);
+                    round.get().arrived().countDown();
+                });
+                enteredPerRound.add(round.get().entered().get());
+            }
+        } finally {
+            serviceLogger.setLevel(before);
+        }
 
-        List<Boolean> results = twoAtOnce(loserDone, () -> service.submitForecastBatchForPipelineRun(RUN_ID));
-
-        assertThat(results).containsExactlyInAnyOrder(true, false);
-        assertThat(logLines()).containsExactlyInAnyOrder(
-                "WARN Forecast batch already running — orchestrator trigger dropped (pipelineRunId=7)",
-                "INFO [DISPOSITION] No candidates considered this cycle — nothing to persist");
-        assertThat(flag("forecastBatchRunning")).isFalse();
+        assertThat(enteredPerRound).hasSize(ROUNDS).containsOnly(1);
     }
 
-    @RepeatedTest(20)
-    @DisplayName("of two admin region starts at once, one collects and the other is refused")
-    void twoRegionStartsAtOnce() throws Exception {
-        CountDownLatch loserDone = new CountDownLatch(1);
-        when(collector.collectRegionFilteredBatches(List.of(3L)))
-                .thenAnswer(invocation -> heldUntil(loserDone, RegionFilteredBatchTasks.empty()));
-
-        List<BatchSubmitResult> results =
-                twoAtOnce(loserDone, () -> service.submitScheduledBatchForRegions(List.of(3L)));
-
-        assertThat(results).containsOnlyNulls();
-        verify(collector).collectRegionFilteredBatches(List.of(3L));
-        assertThat(logLines()).containsExactly("WARN Forecast batch already running — skipping concurrent trigger");
-        assertThat(flag("forecastBatchRunning")).isFalse();
-    }
-
-    @RepeatedTest(20)
-    @DisplayName("of two aurora starts at once, one runs and the other reports it was skipped")
-    void twoAuroraStartsAtOnce() throws Exception {
-        CountDownLatch loserDone = new CountDownLatch(1);
-        when(auroraProperties.isEnabled()).thenAnswer(invocation -> heldUntil(loserDone, false));
-
-        List<String> summaries = twoAtOnce(loserDone,
-                () -> SchedulerFireOutcome.capture(service::submitAuroraBatch).summary());
-
-        assertThat(summaries).containsExactlyInAnyOrder("Aurora is switched off", "Already running — skipped");
-        assertThat(flag("auroraBatchRunning")).isFalse();
-    }
-
-    private static void await(CyclicBarrier barrier) {
-        try {
-            barrier.await(5, TimeUnit.SECONDS);
-        } catch (Exception e) {
-            throw new AssertionError(e);
+    /** Runs the task on every thread, each spinning until all are running so they start together. */
+    private static void startTogether(ExecutorService pool, int starters, Runnable task) throws Exception {
+        AtomicInteger ready = new AtomicInteger();
+        List<Future<?>> runs = new ArrayList<>();
+        for (int i = 0; i < starters; i++) {
+            runs.add(pool.submit(() -> {
+                ready.incrementAndGet();
+                while (ready.get() < starters) {
+                    Thread.onSpinWait();
+                }
+                task.run();
+            }));
+        }
+        for (Future<?> run : runs) {
+            run.get(10, TimeUnit.SECONDS);
         }
     }
 
@@ -1134,6 +1159,21 @@ class ScheduledBatchSubmissionBehaviourTest {
 
         assertThat(logLines()).isEmpty();
         verifyNoInteractions(evaluationService, jobRunService);
+    }
+
+    @Test
+    @DisplayName("an admin batch with neither side accepted writes no anchor run for its pre-fetch calls")
+    void adminNothingAcceptedNoAnchor() {
+        List<EvaluationTask.Forecast> inland = List.of(task(1));
+        List<EvaluationTask.Forecast> coastal = List.of(task(2));
+        when(collector.collectRegionFilteredBatches(List.of(3L))).thenReturn(
+                new RegionFilteredBatchTasks(inland, coastal, new WeatherPrefetchReport(List.of(), 2, 2, null)));
+        when(evaluationService.submit(inland, BatchTriggerSource.ADMIN)).thenReturn(EvaluationHandle.empty());
+        when(evaluationService.submit(coastal, BatchTriggerSource.ADMIN)).thenReturn(EvaluationHandle.empty());
+
+        assertThat(service.submitScheduledBatchForRegions(List.of(3L))).isNull();
+
+        verifyNoInteractions(jobRunService, pipelineRunRepository);
     }
 
     @Test
