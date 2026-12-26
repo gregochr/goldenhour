@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.controller.AuthController;
+import com.gregochr.goldenhour.controller.GlobalExceptionHandler;
 import com.gregochr.goldenhour.entity.AppUserEntity;
 import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.model.AuthTokens;
@@ -103,7 +104,8 @@ class SignInAnswersTest {
                 "PRO_USER", false, false, null));
         return MockMvcBuilders.standaloneSetup(new AuthController(service, users,
                 mock(RegistrationService.class), turnstile, new TurnstileGate(turnstile, limiter), limiter,
-                mock(JwtService.class), mock(PasswordResetService.class))).build();
+                mock(JwtService.class), mock(PasswordResetService.class)))
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
     private static AppUserEntity account(long id, String username, String email) {

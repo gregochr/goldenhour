@@ -130,10 +130,7 @@ public class AuthController {
     public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> body,
             HttpServletRequest request) {
         String identifier = body.get("username");
-        String password = body.get("password");
-        if (password == null || password.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", PASSWORD_REQUIRED));
-        }
+        String password = requiredPassword(body);
 
         Outcome outcome = turnstileGate.admit(body.get("turnstileToken"), identifier,
                 ClientAddress.of(request), Endpoint.LOGIN);
@@ -603,6 +600,21 @@ public class AuthController {
     public ResponseEntity<Map<String, Object>> logout(@RequestBody Map<String, String> body) {
         authenticationService.logout(body.get("refreshToken"), authenticatedUsername());
         return ResponseEntity.ok(Map.of("message", "Logged out"));
+    }
+
+    /**
+     * Returns a sign-in body's password, requiring one.
+     *
+     * @param body the sign-in request body
+     * @return the password
+     * @throws IllegalArgumentException when it is missing or blank
+     */
+    private static String requiredPassword(Map<String, String> body) {
+        String password = body.get("password");
+        if (password == null || password.isBlank()) {
+            throw new IllegalArgumentException(PASSWORD_REQUIRED);
+        }
+        return password;
     }
 
     /**
