@@ -134,6 +134,11 @@ describe('heightOutOfRange', () => {
 });
 
 describe('elevationPart', () => {
+  it('lets a restated out-of-range stored elevation through, and refuses a changed one', () => {
+    expect(elevationPart({ elevation: '2000', elevationBaseline: 2000 })).toStrictEqual({ fields: {} });
+    expect(elevationPart({ elevation: '2001', elevationBaseline: 2000 }).field).toBe('elevation');
+  });
+
   const clearError = { error: "Elevation can't be cleared; enter a value", field: 'elevation' };
   const rangeError = { error: 'Elevation must be a whole number between -50 and 1,500 m.', field: 'elevation' };
 
