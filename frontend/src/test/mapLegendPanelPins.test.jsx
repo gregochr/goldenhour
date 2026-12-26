@@ -204,3 +204,19 @@ describe('MapLegendPanel: identity, focus and the counts', () => {
     expect(panel().style.getPropertyValue(FIT_ROOM_PROPERTY)).toBe('0px');
   });
 });
+
+describe('MapLegendPanel: a dialog over the map', () => {
+  it('leaves Escape to a modal outside the map pane', () => {
+    const onOpenChange = vi.fn();
+    render(
+      <>
+        <div className="wf-map-tab">
+          <div>{view({ onOpenChange })}</div>
+        </div>
+        <div role="dialog" aria-modal="true" aria-label="over the map" />
+      </>,
+    );
+    fireEvent.keyDown(panel(), { key: 'Escape' });
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+});

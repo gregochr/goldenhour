@@ -288,3 +288,36 @@ describe('RegionsJump: the chip, Escape and focus', () => {
     expect(inPane(true)).toBe('');
   });
 });
+
+describe('RegionsJump: what a late directory, a new order and a dialog over the map leave alone', () => {
+  it('still offers My places alone while the bookmarked areas have no names', () => {
+    draw(
+      { onSelectFavourite: vi.fn() },
+      favouritesValue({ places: [1], locationIds: [1], areas: [9], bookmarkedAreas: [] }),
+    );
+    expect(screen.getAllByTestId('wf-jump-favourite').map((e) => e.textContent)).toEqual(['My places1 place']);
+  });
+
+  it('keeps each named row\'s button when the order changes', () => {
+    const { redraw } = draw();
+    const named = () => new Map(rows().map((row) => [row.querySelector('.wf-jump-name').textContent, row]));
+    const before = named();
+    redraw({ rows: [...ROWS].reverse() });
+    expect([...named().keys()]).toEqual([...ROWS].reverse().map((row) => row.name));
+    named().forEach((row, name) => expect(row).toBe(before.get(name)));
+  });
+
+  it('leaves Escape to a modal outside the map pane', () => {
+    const onOpenChange = vi.fn();
+    render(
+      <>
+        <div className="wf-map-tab">
+          <div><RegionsJump open onOpenChange={onOpenChange} rows={ROWS} onSelectRegion={vi.fn()} /></div>
+        </div>
+        <div role="dialog" aria-modal="true" aria-label="over the map" />
+      </>,
+    );
+    fireEvent.keyDown(rows()[0], { key: 'Escape' });
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+});
