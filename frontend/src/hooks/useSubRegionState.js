@@ -46,14 +46,14 @@ function useReadOnMount({ userRole, setState, setDraft, editedRef, acceptedRef }
     const show = () => load().catch(() => {});
     const saving = pendingSave();
     let timer = null;
-    if (saving) {
+    if (saving !== null) {
       timer = setTimeout(show, SAVE_WAIT_MS);
       void saving.then(() => {
         clearTimeout(timer);
-        if (!cancelled) show();
+        if (!cancelled) void show();
       });
     } else {
-      show();
+      void show();
     }
     return () => {
       cancelled = true;

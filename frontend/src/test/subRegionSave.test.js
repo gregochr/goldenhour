@@ -20,8 +20,8 @@ describe('pendingSave', () => {
   it('stays with the later save when an earlier one answers first', async () => {
     const first = answerLater();
     const second = answerLater();
-    persistSubRegions([1]);
-    persistSubRegions([2]);
+    void persistSubRegions([1]);
+    void persistSubRegions([2]);
     const later = pendingSave();
 
     first({});
@@ -37,7 +37,7 @@ describe('pendingSave', () => {
   it('is not another reader’s', () => {
     localStorage.setItem('goldenhour_username', 'bob');
     answerLater();
-    persistSubRegions([1]);
+    void persistSubRegions([1]);
 
     localStorage.setItem('goldenhour_username', 'carol');
 
