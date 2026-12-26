@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
@@ -128,6 +129,26 @@ class NoaaEmptyReplyAlertTest {
         assertThat(next.action()).isEqualTo(AuroraStateCache.Action.SUPPRESS);
         assertThat(afterwards.action()).isEqualTo(AuroraStateCache.Action.SUPPRESS);
         assertThat(stateCache.isActive()).isTrue();
+        verifyScoredOnce();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "[0,70,\"\"]", "[0,70,\"x\"]", "[0,70,\"NaN\"]", "[0,70,null]", "[0,\"x\",9]",
+        "[\"east\",40,9]", "[\"\",40,9]",
+    })
+    @DisplayName("one bad cell away from 55 N keeps the reading and the alert; the line is at worst unavailable")
+    void badCellAwayFromTheTargetKeepsTheAlert(String cell) {
+        raiseAlert("ovation");
+
+        replies.put(url("ovation"), "{\"coordinates\":[[0,55,35]," + cell + "]}");
+        AuroraPollOutcome next = pollAfter(16);
+
+        assertThat(next.action()).isEqualTo(AuroraStateCache.Action.SUPPRESS);
+        assertThat(stateCache.isActive()).isTrue();
+        assertThat(client.fetchOvation().probabilityAtLatitude()).isEqualTo(35.0);
+        assertThat(client.getOrRefreshAsyncViewline().summary())
+                .isIn("Aurora viewline unavailable", "Visible as far south as northern England");
         verifyScoredOnce();
     }
 

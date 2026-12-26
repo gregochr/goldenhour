@@ -425,11 +425,27 @@ class NoaaSwpcFeedRepliesTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "{\"coordinates\":[[0,55,1", "<html>",
-            "{\"coordinates\":[[90,\"north\",9]]}", "{\"coordinates\":[[\"east\",55,9]]}",
-            "{\"coordinates\":[[90,55,\"high\"]]}"})
+            "{\"coordinates\":[[90,\"north\",9]]}", "{\"coordinates\":[[90,55,\"high\"]]}"})
     @DisplayName("an unreadable viewline reply, even a bad value outside the UK, keeps the line and its age")
     void viewlineUnreadable(String body) {
         assertThat(viewlineAfter(body, true).points()).containsExactly(point(0, 55));
+    }
+
+    @Test
+    @DisplayName("a reading whose line cannot be read is kept, and the line answer is the unavailable one")
+    void readingWithoutALine() {
+        reply(OVATION_URL, "{\"coordinates\":[[\"east\",55,9]]}");
+        NoaaSwpcClient client = client();
+
+        assertThat(client.fetchOvation().probabilityAtLatitude()).isEqualTo(9.0);
+        AuroraViewlineResponse line = NoaaSwpcTestClients.viewline(client);
+
+        assertThat(line.summary()).isEqualTo("Aurora viewline unavailable");
+        assertThat(line.points()).isEmpty();
+        assertThat(line.active()).isFalse();
+        assertThat(lines(Level.WARN)).singleElement().asString()
+                .startsWith("NOAA OVATION viewline not read (keeping the reading): ");
+        server.verify();
     }
 
     @ParameterizedTest

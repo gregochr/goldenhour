@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.client;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.gregochr.goldenhour.config.AuroraProperties;
+import com.gregochr.goldenhour.util.LogSanitizer;
 import com.gregochr.goldenhour.model.AuroraViewlineResponse;
 import com.gregochr.goldenhour.model.AuroraViewlineResponse.ViewlinePoint;
 import com.gregochr.goldenhour.model.KpForecast;
@@ -13,6 +14,8 @@ import com.gregochr.goldenhour.model.SpaceWeatherData;
 import com.gregochr.goldenhour.model.SolarWindReading;
 import com.gregochr.goldenhour.service.aurora.AuroraViewlineRule;
 import io.github.resilience4j.core.IntervalFunction;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -57,6 +60,8 @@ import java.util.function.LongSupplier;
  */
 @Component
 public class NoaaSwpcClient {
+
+    private static final Logger LOG = LoggerFactory.getLogger(NoaaSwpcClient.class);
 
     /**
      * Target latitude for OVATION aurora probability lookups.
@@ -250,14 +255,15 @@ public class NoaaSwpcClient {
      *
      * <p>For a reader's request: the line of the kept grid, at once, the grid refreshed off this thread
      * (the same reply serves {@link #fetchOvation()}, so the ~900 KB download is shared and the poller
-     * keeps the line current). Returns an inactive response if there is no grid to serve, or if no
+     * keeps the line current). Returns an inactive response if there is no grid to serve, if its line
+     * could not be read, or if no
      * aurora probability above threshold exists in the UK longitude range.
      *
      * @return viewline response, never {@code null}
      */
     public AuroraViewlineResponse getOrRefreshAsyncViewline() {
         OvationGrid grid = ovation.latest();
-        if (grid != null) {
+        if (grid != null && grid.viewline() != null) {
             return grid.viewline();
         }
         return new AuroraViewlineResponse(
@@ -356,8 +362,19 @@ public class NoaaSwpcClient {
         String json = body(properties.getNoaa().getOvationUrl());
         OvationReading reading = parseOvation(json, OVATION_TARGET_LAT);
         requireOvationPoint(json);
-        OvationGrid grid = new OvationGrid(reading, parseViewline(json, VIEWLINE_THRESHOLD));
+        OvationGrid grid = new OvationGrid(reading, viewlineOrNull(json));
         return new NoaaFeed.Reply<>(json, grid, gridTime(json));
+    }
+
+    /** A line that cannot be read is left out, so that it never costs the alert its reading. */
+    private AuroraViewlineResponse viewlineOrNull(String json) {
+        try {
+            return parseViewline(json, VIEWLINE_THRESHOLD);
+        } catch (Exception e) {
+            LOG.warn("NOAA OVATION viewline not read (keeping the reading): {}",
+                    LogSanitizer.sanitize(e.getMessage()));
+            return null;
+        }
     }
 
     private Instant gridTime(String json) {
@@ -478,7 +495,7 @@ public class NoaaSwpcClient {
         return rows != null ? rows : List.of();
     }
 
-    /** What one OVATION grid reply holds. */
+    /** What one OVATION grid reply holds; the viewline is {@code null} if it could not be read. */
     private record OvationGrid(OvationReading reading, AuroraViewlineResponse viewline) {
     }
 }
