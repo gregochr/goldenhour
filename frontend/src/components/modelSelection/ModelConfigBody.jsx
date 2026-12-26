@@ -19,7 +19,7 @@ import { CONFIG_TABS, isAskTab, isBatchTab } from './modelConfig.js';
 export default function ModelConfigBody({ config, activeTab, isAdmin, onSelectTab }) {
   const {
     availableModels, configs, costProfiles, allowedByRunType, tokenRates, gbpPerUsd,
-    error, success, switching, handleModelSwitch,
+    error, success, switching, held, handleModelSwitch,
   } = config;
   const visibleTabs = CONFIG_TABS.filter((t) => !t.adminOnly || isAdmin);
 
@@ -61,7 +61,7 @@ export default function ModelConfigBody({ config, activeTab, isAdmin, onSelectTa
             model={model}
             activeTab={activeTab}
             isActive={model === activeModelForTab}
-            switching={switching}
+            switching={switching || held.includes(activeTab)}
             profile={activeProfile}
             rates={tokenRates?.[model]}
             gbpPerUsd={gbpPerUsd}
@@ -104,6 +104,7 @@ ModelConfigBody.propTypes = {
     error: PropTypes.string,
     success: PropTypes.string,
     switching: PropTypes.bool.isRequired,
+    held: PropTypes.arrayOf(PropTypes.string).isRequired,
     handleModelSwitch: PropTypes.func.isRequired,
   }).isRequired,
   activeTab: PropTypes.string.isRequired,

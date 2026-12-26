@@ -116,16 +116,16 @@ describe('WarningsAdminPanel pins', () => {
     await open();
     fillPlace();
     press('warnings-simulate-submit');
-    expect(screen.getByTestId('warnings-simulate-submit')).toBeDisabled();
+    expect(screen.getByTestId('warnings-simulate-submit')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('warnings-simulate-submit')).toHaveTextContent('Simulating…');
     press('warnings-simulate-submit');
     expect(simulateWarning).toHaveBeenCalledTimes(1);
 
     await failOneReloadThenRetry(() => press('warnings-admin-refresh'));
 
-    expect(screen.getByTestId('warnings-simulate-submit')).toBeDisabled();
+    expect(screen.getByTestId('warnings-simulate-submit')).toHaveAttribute('aria-disabled', 'true');
     await act(async () => pending.resolve({ warningId: 'SIM-2' }));
-    expect(screen.getByTestId('warnings-simulate-submit')).toBeEnabled();
+    expect(screen.getByTestId('warnings-simulate-submit')).not.toHaveAttribute('aria-disabled');
     expect(screen.getByTestId('warnings-simulate-submit')).toHaveTextContent('Simulate warning');
     expect(screen.getByTestId('warnings-simulate-done')).toHaveTextContent('SIM-2');
   });
@@ -136,7 +136,7 @@ describe('WarningsAdminPanel pins', () => {
     fillPlace();
     press('warnings-simulate-submit');
     await screen.findByTestId('warnings-simulate-error');
-    expect(screen.getByTestId('warnings-simulate-submit')).toBeEnabled();
+    expect(screen.getByTestId('warnings-simulate-submit')).not.toHaveAttribute('aria-disabled');
     press('warnings-simulate-submit');
     await screen.findByTestId('warnings-simulate-error');
     expect(simulateWarning).toHaveBeenCalledTimes(2);
@@ -302,9 +302,9 @@ describe('WarningsAdminPanel pins', () => {
     getWarningsStatus.mockReturnValueOnce(reload.promise);
     await act(async () => press('warnings-simulate-submit'));
     expect(screen.getByRole('status')).toHaveTextContent('Created SIM-4');
-    expect(screen.getByTestId('warnings-simulate-submit')).toBeDisabled();
+    expect(screen.getByTestId('warnings-simulate-submit')).toHaveAttribute('aria-disabled', 'true');
     await act(async () => reload.resolve(STATUS));
-    expect(screen.getByTestId('warnings-simulate-submit')).toBeEnabled();
+    expect(screen.getByTestId('warnings-simulate-submit')).not.toHaveAttribute('aria-disabled');
   });
 
   it('announces a failed load as an alert', async () => {
@@ -321,5 +321,118 @@ describe('WarningsAdminPanel pins', () => {
   it('reads the status once on opening', async () => {
     await open();
     expect(getWarningsStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['Latitude', 'Longitude'])('does not read a %s of only spaces as zero', async (label) => {
+    await open();
+    fillPlace();
+    fill(label, '   ');
+    await act(async () => press('warnings-simulate-submit'));
+    expect(screen.getByTestId('warnings-simulate-error')).toHaveTextContent(`${label} must be a number`);
+    expect(simulateWarning).not.toHaveBeenCalled();
+  });
+
+  it('sends one warning for two presses in the same instant', async () => {
+    simulateWarning.mockReturnValue(new Promise(() => {}));
+    await open();
+    fillPlace();
+    const button = screen.getByTestId('warnings-simulate-submit');
+    act(() => {
+      button.click();
+      button.click();
+    });
+    expect(simulateWarning).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the pressed Simulate button focusable while it sends, and lets the next send through', async () => {
+    simulateWarning.mockResolvedValue({ warningId: 'SIM-1' });
+    await open();
+    fillPlace();
+    const button = screen.getByTestId('warnings-simulate-submit');
+    await act(async () => press('warnings-simulate-submit'));
+    expect(button).not.toHaveAttribute('disabled');
+    await act(async () => press('warnings-simulate-submit'));
+    expect(simulateWarning).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['warnings-admin-refresh', 'warnings-simulate-submit'])(
+    'keeps focus in the panel when the reload after %s fails and Retry mends it', async (testId) => {
+      simulateWarning.mockResolvedValue({ warningId: 'SIM-1' });
+      await open();
+      fillPlace();
+      getWarningsStatus.mockRejectedValueOnce(new Error('down'));
+      screen.getByTestId(testId).focus();
+      await act(async () => press(testId));
+      expect(screen.getByTestId('warnings-admin-retry')).toHaveFocus();
+      await act(async () => press('warnings-admin-retry'));
+      expect(screen.getByTestId('warnings-admin-refresh')).toHaveFocus();
+    },
+  );
+
+  it('does not take focus for a reload pressed with focus elsewhere', async () => {
+    await open();
+    getWarningsStatus.mockRejectedValueOnce(new Error('down'));
+    await act(async () => press('warnings-admin-refresh'));
+    expect(document.body).toHaveFocus();
+  });
+
+  it('takes focus to Retry when Enter in a box is followed by a reload that fails', async () => {
+    simulateWarning.mockResolvedValue({ warningId: 'SIM-1' });
+    await open();
+    fillPlace();
+    getWarningsStatus.mockRejectedValueOnce(new Error('down'));
+    screen.getByLabelText('Latitude').focus();
+    await act(async () => fireEvent.submit(screen.getByTestId('warnings-simulate-form')));
+    expect(screen.getByTestId('warnings-admin-retry')).toHaveFocus();
+  });
+
+  it('leaves focus on a control the reader moved to while the reload was out', async () => {
+    const outside = document.body.appendChild(document.createElement('button'));
+    await open();
+    const reload = deferred();
+    getWarningsStatus.mockReturnValueOnce(reload.promise);
+    screen.getByTestId('warnings-admin-refresh').focus();
+    fireEvent.click(screen.getByTestId('warnings-admin-refresh'));
+    outside.focus();
+    await act(async () => reload.reject(new Error('down')));
+    expect(outside).toHaveFocus();
+    outside.remove();
+  });
+
+  it('leaves focus on the page when the reader clicked away while the reload was out', async () => {
+    await open();
+    const reload = deferred();
+    getWarningsStatus.mockReturnValueOnce(reload.promise);
+    screen.getByTestId('warnings-admin-refresh').focus();
+    fireEvent.click(screen.getByTestId('warnings-admin-refresh'));
+    document.activeElement.blur();
+    await act(async () => reload.reject(new Error('down')));
+    expect(document.body).toHaveFocus();
+  });
+
+  it('takes focus to Retry when the reader came back to the panel while the reload was out', async () => {
+    await open();
+    const reload = deferred();
+    getWarningsStatus.mockReturnValueOnce(reload.promise);
+    press('warnings-admin-refresh');
+    screen.getByLabelText('Longitude').focus();
+    await act(async () => reload.reject(new Error('down')));
+    expect(screen.getByTestId('warnings-admin-retry')).toHaveFocus();
+  });
+
+  it('moves focus without scrolling', async () => {
+    await open();
+    getWarningsStatus.mockRejectedValueOnce(new Error('down'));
+    screen.getByTestId('warnings-admin-refresh').focus();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    await act(async () => press('warnings-admin-refresh'));
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+
+  it('shows no hover and no pointer on the Simulate button while it is busy', async () => {
+    await open();
+    expect(screen.getByTestId('warnings-simulate-submit'))
+      .toHaveClass('aria-disabled:cursor-not-allowed', 'aria-disabled:hover:border-edge');
   });
 });

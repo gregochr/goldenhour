@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getWarningsStatus } from '../api/warningsAdminApi.js';
 import useSimulateWarning from '../hooks/useSimulateWarning.js';
 import { sectionLabelClass } from './users/userFormClasses.js';
@@ -17,11 +17,19 @@ export default function WarningsAdminPanel() {
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
 
+  const rootRef = useRef(null);
+  const heldFocus = useRef(false);
+
   const load = useCallback(async () => {
+    // Asked just before the answer is put in place: the reader may have moved since the press.
+    const holdFocus = () => { heldFocus.current = rootRef.current?.contains(document.activeElement) === true; };
     try {
-      setStatus(await getWarningsStatus());
+      const next = await getWarningsStatus();
+      holdFocus();
+      setStatus(next);
       setError(null);
     } catch {
+      holdFocus();
       setError('Failed to load the warnings status');
     }
   }, []);
@@ -34,9 +42,18 @@ export default function WarningsAdminPanel() {
 
   const { form, setField, submit, busy, formError, created } = useSimulateWarning(load);
 
+  // A failed reload takes down the panel, and a Retry that works takes down the Retry: either removes what had focus
+  // (a button, or a box Enter was pressed in), so it goes to the button that stands in its place.
+  const failed = Boolean(error);
+  useLayoutEffect(() => {
+    if (!heldFocus.current || (document.activeElement && document.activeElement !== document.body)) return;
+    rootRef.current?.querySelector(`[data-testid="warnings-admin-${failed ? 'retry' : 'refresh'}"]`)
+      ?.focus({ preventScroll: true });
+  }, [failed]);
+
   if (error) {
     return (
-      <div className="flex flex-col gap-3" data-testid="warnings-admin-panel">
+      <div ref={rootRef} className="flex flex-col gap-3" data-testid="warnings-admin-panel">
         <p role="alert" className="text-sm text-danger" data-testid="warnings-admin-error">{error}</p>
         <button type="button" className={BUTTON_CLASS} onClick={load} data-testid="warnings-admin-retry">Retry</button>
       </div>
@@ -49,7 +66,7 @@ export default function WarningsAdminPanel() {
   const unknown = Object.entries(status.unknownTypes ?? {});
 
   return (
-    <div className="flex flex-col gap-6" data-testid="warnings-admin-panel">
+    <div ref={rootRef} className="flex flex-col gap-6" data-testid="warnings-admin-panel">
       <IngestSection status={status} onRefresh={load} />
 
       <section aria-labelledby="warnings-admin-unknown" className="flex flex-col gap-2">
