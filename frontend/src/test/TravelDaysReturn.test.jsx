@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import TravelDaysView from '../components/TravelDaysView.jsx';
 import {
   LONDON, LONDON_REFUSED, MADE, SINGLE, addTravelDay, allById, byId, comeBack, deleteTravelDay, draftDays,
   fetchTravelDays, fillAdd, held, leave, mount, openRow, pinViewWorld, pressId, removeBothWithHeldReads,
   settle, updateTravelDay,
 } from './travelViewKit.jsx';
+import TravelDaysView from '../components/TravelDaysView.jsx';
 
 vi.mock('../api/travelDayApi', () => import('./travelDayApiStub.js'));
 
