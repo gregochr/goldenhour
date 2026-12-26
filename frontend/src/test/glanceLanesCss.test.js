@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { lineRuleBody, readRelative } from './cssTestKit.js';
 
 /**
  * The day lanes, and the slim empty slots and best-location name that ship with them, asserted as TEXT —
@@ -21,17 +20,10 @@ import { fileURLToPath } from 'node:url';
  * <p>The geometry itself (lanes aligned with the date chips, no overflow, "Not forecast" not spilling) is a browser
  * measurement.
  */
-// The path goes through a parameter, never a literal: Vite statically rewrites
-// `new URL('<literal>', import.meta.url)` into an asset reference, which is not a file URL.
-const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const css = read('../index.css');
+const css = readRelative('../index.css');
 
 /** The text of the first rule with exactly this selector (the one before the next `}`). */
-const ruleBody = (selector) => {
-  const start = css.indexOf(`\n${selector} {`);
-  if (start === -1) throw new Error(`${selector} is not declared in index.css`);
-  return css.slice(start, css.indexOf('}', start));
-};
+const ruleBody = (selector) => lineRuleBody(css, selector);
 
 /** The body of the first `@media` block whose query is exactly this, brace-matched. */
 const mediaBlock = (query, from = 0) => {

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PEEK_HEIGHT } from '../utils/askPeek.js';
+import { readCssNoComments, ruleBodies } from './cssTestKit.js';
 
 /**
  * The phone peek sheet's heights (three since C2: 74 at rest, 356 a section, 470 Ask) and the four-button
@@ -12,20 +13,10 @@ import { PEEK_HEIGHT } from '../utils/askPeek.js';
  * carries it. Whether a browser honours them is a browser claim.
  */
 
-const CSS = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
-  .replace(/\/\*[\s\S]*?\*\//g, '');
+const CSS = readCssNoComments();
 
 /** The body of every rule whose selector list has exactly `selector` as one entry, in source order. */
-function bodies(selector) {
-  const rule = /([^{}]+)\{([^{}]*)\}/g;
-  const out = [];
-  let m = rule.exec(CSS);
-  while (m !== null) {
-    if (m[1].split(',').some((entry) => entry.trim() === selector)) out.push(m[2]);
-    m = rule.exec(CSS);
-  }
-  return out;
-}
+const bodies = (selector) => ruleBodies(CSS, selector);
 
 /** The value of `prop` in the LAST rule for `selector` that declares it, or null. */
 function declared(selector, prop) {
