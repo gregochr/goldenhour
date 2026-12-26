@@ -456,6 +456,7 @@ new_case
 seed "$D" goldenhour_ 2026-10-{22,23,24,25,26,27}
 seed "$W" goldenhour_week_ 2026-09-{06,13,20,27} 2026-10-{11,18}
 echo "2026-10-10T02:00:00Z" > "$MARK"
+# shellcheck disable=SC2016
 full='[ "$(find "$BACKUP_DIR" -name "*.sql.gz*" -type f | wc -l)" -le 12 ]'
 # shellcheck disable=SC2016
 stub cp 'case "$2" in */weekly/*) '"$full"' || exit 1 ;; esac; exec "$REAL_CP" "$@"'
