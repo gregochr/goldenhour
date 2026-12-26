@@ -11,6 +11,222 @@ import { escapeAnswered } from '../utils/mapEscape.js';
 /** What the header says before the pane has published a window. */
 const DEFAULT_TITLE = 'Map';
 
+/** Where the arrow keys do NOT step the window: a field, a list, a menu, the map itself, the window control. */
+const NO_STEP = 'input, textarea, select, [contenteditable], [role="listbox"], [role="menu"], '
+  + '[role="combobox"], .leaflet-container, [data-testid="wf-win-control"]';
+
+/**
+ * What the view offers its pane and hears from the keyboard: the window slot, the header the pane publishes, the
+ * context value, and the Escape and arrow rules (see {@link MapScreen}'s "Escape").
+ *
+ * @returns {object} the region's ref and key handler, the slot's state setter, the published header, the context
+ *        value, {@code focusTitle()} and the header's arrow handler
+ */
+function useMapScreenBridge({
+  open, onClose, onRoute, titleRef, originSlot, askOvertaken, askOvertakenAnswer, overtakeAsk,
+}) {
+  const rootRef = useRef(null);
+  const [windowSlot, setWindowSlot] = useState(null);
+  const [info, setInfo] = useState(null);
+  // The pane's Escape ladder, published once; read at keydown time, so a ref and no state.
+  const escapeRef = useRef(null);
+  const publishEscape = useCallback((close) => { escapeRef.current = close; }, []);
+  // The pane's window stepper (`step(delta)`), for the arrow keys pressed on the header.
+  const stepRef = useRef(null);
+  const publishStep = useCallback((step) => { stepRef.current = step; }, []);
+  /** Moves focus to the title, for a control that unmounts under focus (the lens note's Clear). */
+  const focusTitle = useCallback(() => { titleRef.current?.focus({ preventScroll: true }); }, [titleRef]);
+  const value = useMemo(
+    () => ({
+      windowSlot,
+      publishHeader: setInfo,
+      publishRoute: onRoute,
+      publishEscape,
+      publishStep,
+      focusTitle,
+      open,
+      originSlot,
+      askOvertaken,
+      askOvertakenAnswer,
+      overtakeAsk,
+    }),
+    [windowSlot, onRoute, publishEscape, publishStep, focusTitle, open, originSlot, askOvertaken, askOvertakenAnswer, overtakeAsk],
+  );
+
+  // Escape with focus on <body> (the reader clicked the dimmed screen, or a focused control unmounted): no element
+  // inside the view hears it, so the document does. Stands down for a dialog over the pane and for a press an inner
+  // layer or the view's own handler already answered.
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDocumentKey = (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.target !== document.body && event.target !== document.documentElement) return;
+      const pane = rootRef.current?.querySelector(MAP_PANE_SELECTOR) ?? null;
+      if (foreignModalOver(pane) || escapeAnswered(event)) return;
+      if (escapeRef.current?.()) return;
+      event.preventDefault();
+      closeRef.current();
+    };
+    document.addEventListener('keydown', onDocumentKey);
+    return () => document.removeEventListener('keydown', onDocumentKey);
+  }, [open]);
+
+  function handleHeaderKeyDown(event) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target.closest?.(NO_STEP)) return;
+    if (!stepRef.current) return;
+    event.preventDefault();
+    stepRef.current(event.key === 'ArrowLeft' ? -1 : 1);
+  }
+
+  function handleKeyDown(event) {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const pane = rootRef.current?.querySelector(MAP_PANE_SELECTOR) ?? null;
+    // A dialog over the pane (a sheet, Find, Ask, settings) owns this press.
+    if (foreignModalOver(pane)) return;
+    // Pressed on the pane, its own handler has already closed an inner layer: that was this press's one layer.
+    if (escapeAnswered(event.nativeEvent)) return;
+    // Pressed on the header (where the pane's handler never hears the key), answer it the same way: the innermost
+    // layer first. With nothing inside, the view itself closes.
+    if (escapeRef.current?.()) return;
+    event.preventDefault();
+    onClose();
+  }
+
+  return {
+    rootRef, setWindowSlot, info, value, focusTitle, handleKeyDown, handleHeaderKeyDown,
+  };
+}
+
+/** The header's Best fact. */
+function bestFact(best) {
+  return {
+    key: 'best',
+    testId: 'map-screen-best',
+    className: best.withheld ? 'wf-map-screen-best wf-map-screen-best-withheld' : 'wf-map-screen-best',
+    content: (
+      <>
+        {/* Two parts so the reach gives way first (`useDropWhenTight`) and then the name ellipsises; `spoken` keeps both. */}
+        <span className="wf-map-screen-best-line" aria-hidden="true">
+          <span className="wf-map-screen-best-head" data-tight-head="">
+            {best.withheld ? `best: ${best.text}` : ['best', `${best.rating}★`, best.text].filter(Boolean).join(' ')}
+          </span>
+          {!best.withheld && best.within && (
+            <span className="wf-map-screen-best-within" data-tight-extra="">{` within ${best.within}`}</span>
+          )}
+        </span>
+        <span className="sr-only">{best.spoken}</span>
+      </>
+    ),
+  };
+}
+
+/** The facts under the title, from what the pane published: only those it has something to say for. */
+function headerFacts(info) {
+  const confidence = typeof info?.confidence === 'string' && info.confidence ? info.confidence : null;
+  const best = info?.best?.text ? info.best : null;
+  return [
+    info?.verdictLabel && {
+      key: 'verdict', testId: 'map-screen-verdict', content: info.verdictLabel,
+    },
+    best && bestFact(best),
+    confidence && { key: 'confidence', testId: 'map-screen-confidence', content: `${confidence.toLowerCase()} confidence` },
+  ].filter(Boolean);
+}
+
+/** The header's title block: the served title and date, and the facts line under it. */
+function MapScreenTitle({ titleId, titleRef, info }) {
+  const title = info?.title || DEFAULT_TITLE;
+  const facts = headerFacts(info);
+  const factsRef = useRef(null);
+  useDropWhenTight(factsRef);
+  return (
+    <div className="wf-map-screen-titleblock">
+      <h2
+        id={titleId}
+        ref={titleRef}
+        tabIndex={-1}
+        data-testid="map-screen-title"
+        className="wf-map-screen-title "
+      >
+        {title}
+        {info?.titleDate && (
+          <>
+            <span className="sr-only">,</span>
+            {' '}
+            <span className="wf-dn-date" data-testid="map-screen-title-date">{info.titleDate}</span>
+          </>
+        )}
+      </h2>
+      <p ref={factsRef} className="wf-map-screen-facts tabular-nums" data-testid="map-screen-facts">
+        {facts.map((fact, index) => (
+          <span key={fact.key} data-testid={fact.testId} className={fact.className}>
+            {fact.content}
+            {/* Spoken separator: the facts are separated by a gap on screen, which a screen reader does not hear. */}
+            {index < facts.length - 1 && <span className="sr-only">, </span>}
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
+MapScreenTitle.propTypes = {
+  titleId: PropTypes.string.isRequired,
+  titleRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
+  info: PropTypes.shape({
+    title: PropTypes.string,
+    titleDate: PropTypes.string,
+    verdictLabel: PropTypes.string,
+    best: PropTypes.object,
+    confidence: PropTypes.string,
+  }),
+};
+
+/**
+ * What follows the title block: on a phone the action group then the window control, otherwise the window control then
+ * the tools row. One component returning the whole fork, so React keeps the two nodes by place across the breakpoint.
+ */
+function MapScreenControls({
+  phone, find, origin, ask, onClose, setWindowSlot,
+}) {
+  const closeButton = <CloseButton label="Close the map" onClick={onClose} testId="map-screen-close" />;
+  const windowSlotNode = (
+    <div ref={setWindowSlot} className="wf-map-screen-window" data-testid="map-screen-window-slot" />
+  );
+  return phone ? (
+    <>
+      <div className="wf-map-screen-actions" data-testid="map-screen-actions">
+        {find}
+        {closeButton}
+      </div>
+      {windowSlotNode}
+    </>
+  ) : (
+    <>
+      {windowSlotNode}
+      <div className="wf-map-screen-tools">
+        {find}
+        {origin}
+        {ask}
+        {closeButton}
+      </div>
+    </>
+  );
+}
+
+MapScreenControls.propTypes = {
+  phone: PropTypes.bool.isRequired,
+  find: PropTypes.node,
+  origin: PropTypes.node,
+  ask: PropTypes.node,
+  onClose: PropTypes.func.isRequired,
+  setWindowSlot: PropTypes.func.isRequired,
+};
+
 /**
  * The map view (`docs/engineering/one-screen-plan.md` D1, D10, D11, D12): the one map, a labelled region over the
  * screen the reader came from. The shell owns it and renders it INSIDE its own root, never portalled, so the checks
@@ -75,16 +291,13 @@ const DEFAULT_TITLE = 'Map';
  * @param {React.ReactNode} props.children the pane
  */
 export default function MapScreen({
-  open, onClose, onScrimPress, onRoute, titleRef, right = 0, note = null, onDismissNote = undefined,
+  open, onClose, onScrimPress, onRoute, titleRef, right = 0, note = null, onDismissNote,
   find = null, origin = null, originFact = null, phone = false, ask = null, askOvertaken = null, askOvertakenAnswer = null,
-  overtakeAsk = undefined, children,
+  overtakeAsk, children,
 }) {
   const titleId = useId();
-  const rootRef = useRef(null);
-  const [windowSlot, setWindowSlot] = useState(null);
-  const [info, setInfo] = useState(null);
-  // The pane's Escape ladder, published once; read at keydown time, so a ref and no state.
-  const escapeRef = useRef(null);
+  // Whether the press now on its way up began on the scrim.
+  const scrimDown = useRef(false);
   useBodyScrollLock(open);
 
   // Initial focus is the view's title, never the Leaflet container. Runs on the commit the view opens (and on a mount
@@ -101,110 +314,12 @@ export default function MapScreen({
     () => (phone && (originFact || origin) ? <>{originFact}{origin}</> : null),
     [phone, originFact, origin],
   );
-  const publishEscape = useCallback((close) => { escapeRef.current = close; }, []);
-  // The pane's window stepper (`step(delta)`), for the arrow keys pressed on the header.
-  const scrimDown = useRef(false);
-  const stepRef = useRef(null);
-  const publishStep = useCallback((step) => { stepRef.current = step; }, []);
-  /** Moves focus to the title, for a control that unmounts under focus (the lens note's Clear). */
-  const focusTitle = useCallback(() => { titleRef.current?.focus({ preventScroll: true }); }, [titleRef]);
-  const value = useMemo(
-    () => ({
-      windowSlot,
-      publishHeader: setInfo,
-      publishRoute: onRoute,
-      publishEscape,
-      publishStep,
-      focusTitle,
-      open,
-      originSlot,
-      askOvertaken,
-      askOvertakenAnswer,
-      overtakeAsk,
-    }),
-    [windowSlot, onRoute, publishEscape, publishStep, focusTitle, open, originSlot, askOvertaken, askOvertakenAnswer, overtakeAsk],
-  );
+  const {
+    rootRef, setWindowSlot, info, value, focusTitle, handleKeyDown, handleHeaderKeyDown,
+  } = useMapScreenBridge({
+    open, onClose, onRoute, titleRef, originSlot, askOvertaken, askOvertakenAnswer, overtakeAsk,
+  });
 
-  // Escape with focus on <body> (the reader clicked the dimmed screen, or a focused control unmounted): no element
-  // inside the view hears it, so the document does. Stands down for a dialog over the pane and for a press an inner
-  // layer or the view's own handler already answered.
-  const closeRef = useRef(onClose);
-  useEffect(() => { closeRef.current = onClose; });
-  useEffect(() => {
-    if (!open) return undefined;
-    const onDocumentKey = (event) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (event.target !== document.body && event.target !== document.documentElement) return;
-      const pane = rootRef.current?.querySelector(MAP_PANE_SELECTOR) ?? null;
-      if (foreignModalOver(pane) || escapeAnswered(event)) return;
-      if (escapeRef.current?.()) return;
-      event.preventDefault();
-      closeRef.current();
-    };
-    document.addEventListener('keydown', onDocumentKey);
-    return () => document.removeEventListener('keydown', onDocumentKey);
-  }, [open]);
-
-  /** Where the arrow keys do NOT step the window: a field, a list, a menu, the map itself, the window control. */
-  const NO_STEP = 'input, textarea, select, [contenteditable], [role="listbox"], [role="menu"], '
-    + '[role="combobox"], .leaflet-container, [data-testid="wf-win-control"]';
-  function handleHeaderKeyDown(event) {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (event.target.closest?.(NO_STEP)) return;
-    if (!stepRef.current) return;
-    event.preventDefault();
-    stepRef.current(event.key === 'ArrowLeft' ? -1 : 1);
-  }
-
-  function handleKeyDown(event) {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    const pane = rootRef.current?.querySelector(MAP_PANE_SELECTOR) ?? null;
-    // A dialog over the pane (a sheet, Find, Ask, settings) owns this press.
-    if (foreignModalOver(pane)) return;
-    // Pressed on the pane, its own handler has already closed an inner layer: that was this press's one layer.
-    if (escapeAnswered(event.nativeEvent)) return;
-    // Pressed on the header (where the pane's handler never hears the key), answer it the same way: the innermost
-    // layer first. With nothing inside, the view itself closes.
-    if (escapeRef.current?.()) return;
-    event.preventDefault();
-    onClose();
-  }
-
-  const title = info?.title || DEFAULT_TITLE;
-  const confidence = typeof info?.confidence === 'string' && info.confidence ? info.confidence : null;
-  const best = info?.best?.text ? info.best : null;
-  const facts = [
-    info?.verdictLabel && {
-      key: 'verdict', testId: 'map-screen-verdict', content: info.verdictLabel,
-    },
-    best && {
-      key: 'best',
-      testId: 'map-screen-best',
-      className: best.withheld ? 'wf-map-screen-best wf-map-screen-best-withheld' : 'wf-map-screen-best',
-      content: (
-        <>
-          {/* Two parts so the reach gives way first (`useDropWhenTight`) and then the name ellipsises; `spoken` keeps both. */}
-          <span className="wf-map-screen-best-line" aria-hidden="true">
-            <span className="wf-map-screen-best-head" data-tight-head="">
-              {best.withheld ? `best: ${best.text}` : ['best', `${best.rating}★`, best.text].filter(Boolean).join(' ')}
-            </span>
-            {!best.withheld && best.within && (
-              <span className="wf-map-screen-best-within" data-tight-extra="">{` within ${best.within}`}</span>
-            )}
-          </span>
-          <span className="sr-only">{best.spoken}</span>
-        </>
-      ),
-    },
-    confidence && { key: 'confidence', testId: 'map-screen-confidence', content: `${confidence.toLowerCase()} confidence` },
-  ].filter(Boolean);
-  const factsRef = useRef(null);
-  useDropWhenTight(factsRef);
-  const closeButton = <CloseButton label="Close the map" onClick={onClose} testId="map-screen-close" />;
-  const windowSlotNode = (
-    <div ref={setWindowSlot} className="wf-map-screen-window" data-testid="map-screen-window-slot" />
-  );
   return (
     <MapScreenContext.Provider value={value}>
       {/* The region is not itself interactive: the key handler only hears Escape from the controls inside it. */}
@@ -241,52 +356,15 @@ export default function MapScreen({
           {/* The arrows step the window from anywhere on the header that is not a field or a list (D12). */}
           {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
           <div className="wf-map-screen-head" data-testid="map-screen-header" onKeyDown={handleHeaderKeyDown}>
-            <div className="wf-map-screen-titleblock">
-              <h2
-                id={titleId}
-                ref={titleRef}
-                tabIndex={-1}
-                data-testid="map-screen-title"
-                className="wf-map-screen-title "
-              >
-                {title}
-                {info?.titleDate && (
-                  <>
-                    <span className="sr-only">,</span>
-                    {' '}
-                    <span className="wf-dn-date" data-testid="map-screen-title-date">{info.titleDate}</span>
-                  </>
-                )}
-              </h2>
-              <p ref={factsRef} className="wf-map-screen-facts tabular-nums" data-testid="map-screen-facts">
-                {facts.map((fact, index) => (
-                  <span key={fact.key} data-testid={fact.testId} className={fact.className}>
-                    {fact.content}
-                    {/* Spoken separator: the facts are separated by a gap on screen, which a screen reader does not hear. */}
-                    {index < facts.length - 1 && <span className="sr-only">, </span>}
-                  </span>
-                ))}
-              </p>
-            </div>
-            {phone ? (
-              <>
-                <div className="wf-map-screen-actions" data-testid="map-screen-actions">
-                  {find}
-                  {closeButton}
-                </div>
-                {windowSlotNode}
-              </>
-            ) : (
-              <>
-                {windowSlotNode}
-                <div className="wf-map-screen-tools">
-                  {find}
-                  {origin}
-                  {ask}
-                  {closeButton}
-                </div>
-              </>
-            )}
+            <MapScreenTitle titleId={titleId} titleRef={titleRef} info={info} />
+            <MapScreenControls
+              phone={phone}
+              find={find}
+              origin={origin}
+              ask={ask}
+              onClose={onClose}
+              setWindowSlot={setWindowSlot}
+            />
           </div>
           {note && <ScreenNote text={note} onDismiss={() => { focusTitle(); onDismissNote?.(); }} />}
           <div className="wf-map-screen-body">{children}</div>
