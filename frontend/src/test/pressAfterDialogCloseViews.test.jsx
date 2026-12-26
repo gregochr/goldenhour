@@ -77,32 +77,15 @@ afterEach(() => {
 });
 
 describe('a press that rewrites the entry, straight after a dialog closes', () => {
-  it('keeps a Runs view tab', async () => {
-    await pressedInFlight('#manage/runs', () => render(<RunsView />),
-      () => fireEvent.click(screen.getByTestId('runs-view-tab-cost')));
+  it.each([
+    ['Runs view tab', '#manage/runs', RunsView, 'runs-view-tab-cost', '#manage/runs?view=cost'],
+    ['Runs day filter', '#manage/runs', RunsView, 'runs-chip-attention', '#manage/runs?filter=attention'],
+    ['Runs previous-day press', '#manage/runs', RunsView, 'runs-day-prev', '#manage/runs?date=2026-11-01'],
+    ['Scheduler tab', '#manage/scheduler', SchedulerView, 'scheduler-tab-all', '#manage/scheduler?view=all'],
+  ])('keeps a %s', async (_name, hash, View, testId, expected) => {
+    await pressedInFlight(hash, () => render(<View />), () => fireEvent.click(screen.getByTestId(testId)));
 
-    expect(window.location.hash).toBe('#manage/runs?view=cost');
-  });
-
-  it('keeps a Runs day filter', async () => {
-    await pressedInFlight('#manage/runs', () => render(<RunsView />),
-      () => fireEvent.click(screen.getByTestId('runs-chip-attention')));
-
-    expect(window.location.hash).toBe('#manage/runs?filter=attention');
-  });
-
-  it('keeps a Runs previous-day press', async () => {
-    await pressedInFlight('#manage/runs', () => render(<RunsView />),
-      () => fireEvent.click(screen.getByTestId('runs-day-prev')));
-
-    expect(window.location.hash).toBe('#manage/runs?date=2026-11-01');
-  });
-
-  it('keeps a Scheduler tab', async () => {
-    await pressedInFlight('#manage/scheduler', () => render(<SchedulerView />),
-      () => fireEvent.click(screen.getByTestId('scheduler-tab-all')));
-
-    expect(window.location.hash).toBe('#manage/scheduler?view=all');
+    expect(window.location.hash).toBe(expected);
   });
 
   it('keeps a Scheduler day step', async () => {
