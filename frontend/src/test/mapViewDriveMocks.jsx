@@ -3,6 +3,7 @@
  * mocks, a corner container the `⌂` control can land in, and the two-place roster the first two share.
  * Import it FIRST, before `MapView`. Each suite mocks `MapLabels` itself: the first two with {@link SelectingLabels}.
  */
+import './mapViewQuietMocks.jsx';
 import React from 'react';
 import { vi } from 'vitest';
 import { act, render } from '@testing-library/react';
@@ -117,21 +118,6 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
 vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: kit.drive.role }) }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 export const TODAY = '2026-01-15';
 

@@ -1,4 +1,7 @@
-import './mapViewQuietMocks.jsx';
+// The mocks first: the imports below reach react-leaflet.
+import {
+  chain, newFakeMap, withMeasuredLayout,
+} from './askChainMocks.jsx';
 import { Suspense, lazy } from 'react';
 import { AskApiError } from '../api/askApi.js';
 import { SETTLE_REFIT_MS } from '../components/map/AskCameraController.jsx';
@@ -21,125 +24,7 @@ import {
   act, fireEvent, render, screen, waitFor,
 } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  const STOPPED_EVENTS = ['mousedown', 'touchstart', 'dblclick', 'contextmenu'];
-  const DomEvent = {
-    disableClickPropagation: (el) => {
-      for (const type of STOPPED_EVENTS) el.addEventListener(type, (e) => e.stopPropagation());
-      el._leaflet_disable_click = true;
-    },
-    disableScrollPropagation: () => {},
-  };
-  const DomUtil = { setPosition: () => {} };
-  const latLngBounds = (points) => ({ points });
-  const L = {
-    icon, divIcon, point, DomEvent, DomUtil, latLngBounds,
-  };
-  return { default: L, ...L };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-let fakeMap;
-
-function makeMap() {
-  const handlers = new Map();
-  const container = document.createElement('div');
-  document.body.appendChild(container);
-  Object.defineProperty(container, 'offsetWidth', { value: 800, configurable: true });
-  const panes = {};
-  return {
-    flyToBoundsCalls: [],
-    flyToCalls: [],
-    zoom: 9,
-    container,
-    getZoom() { return this.zoom; },
-    getSize: () => ({ x: 800, y: 500 }),
-    getContainer: () => container,
-    getCenter: () => ({ lat: 55, lng: -2 }),
-    getBounds: () => ({ contains: () => true }),
-    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 100, y: (56 - lat) * 100 }),
-    containerPointToLayerPoint: (p) => ({ x: -40 + p[0], y: -25 + p[1] }),
-    project: ([lat, lng]) => ({ add: ([dx, dy]) => ({ lat: lat + dy, lng: lng + dx }) }),
-    unproject: (p) => p,
-    createPane: (name) => {
-      const el = document.createElement('div');
-      panes[name] = el;
-      container.appendChild(el);
-      return el;
-    },
-    getPane: (name) => panes[name] || null,
-    on(events, fn) { for (const e of events.split(' ')) handlers.set(e, [...(handlers.get(e) || []), fn]); },
-    off(events, fn) {
-      for (const e of events.split(' ')) handlers.set(e, (handlers.get(e) || []).filter((h) => h !== fn));
-    },
-    once: () => {},
-    eachLayer: () => {},
-    fitBounds: () => {},
-    setView: () => {},
-    invalidateSize: () => {},
-    panInside: () => {},
-    flyToBounds(bounds, options) { this.flyToBoundsCalls.push([bounds, options]); },
-    flyTo(latlng, zoom) { this.flyToCalls.push([latlng, zoom]); },
-  };
-}
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div>{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: (handlers) => {
-    React.useEffect(() => {
-      const target = fakeMap.container;
-      const entries = Object.entries(handlers || {}).map(([eventName, handler]) => {
-        if (eventName !== 'click') return [eventName, handler];
-        const gated = (e) => {
-          let el = e.target;
-          while (el && el !== target) {
-            if (el._leaflet_disable_click) return;
-            el = el.parentNode;
-          }
-          handler(e);
-        };
-        return [eventName, gated];
-      });
-      for (const [eventName, handler] of entries) target.addEventListener(eventName, handler);
-      return () => {
-        for (const [eventName, handler] of entries) target.removeEventListener(eventName, handler);
-      };
-    });
-    return fakeMap;
-  },
-  useMap: () => fakeMap,
-}));
-
-vi.mock('../components/MapHeatLayer.jsx', () => ({
-  default: ({ dim }) => <div data-testid="map-heat-layer" data-dim={dim} />,
-}));
-/** Set by the tablet block below: its Ask sheet must be the real, modal one, which is what holds the camera. */
-let mockRealSheet = false;
-vi.mock('../components/BottomSheet.jsx', async (importOriginal) => {
-  const { default: Sheet } = await importOriginal();
-  return { default: (props) => (mockRealSheet ? <Sheet {...props} /> : <div>{props.children}</div>) };
-});
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-let mockIsMobile = true;
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-vi.mock('../api/askApi.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getReady: vi.fn(),
-  ask: vi.fn(),
-  getAskSettings: vi.fn(),
-}));
 import { ask, getAskSettings, getReady } from '../api/askApi.js';
-
-let briefingValue = null;
-vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
-  useWindowFirstBriefing: () => briefingValue,
-}));
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
@@ -148,31 +33,14 @@ import {
   briefing, NOW, ownResponse, pick, readyResponse, SALTBURN, settings, WHITBY,
 } from './askFixtures.js';
 
+import {
+  LOCATIONS as ALL_LOCATIONS, REGION, TODAY, TOMORROW,
+} from './askMapFixtures.js';
 import { AskProvider } from '../context/AskContext.jsx';
 import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
 
-const TODAY = '2026-10-05';
-const TOMORROW = '2026-10-06';
-const REGION = 'North York Moors & Coast';
-
-const loc = (id, name, lat, lon, forecasts) => ({
-  id, name, lat, lon, regionName: REGION, bortleClass: 4, locationType: ['SEASCAPE'],
-  forecastsByDate: new Map(Object.entries(forecasts)),
-});
-const sun = (date, kind, rating) => ({
-  [kind]: {
-    rating,
-    solarEventTime: `${date}T${kind === 'sunset' ? '17:41' : '05:58'}:00`,
-    fierySkyPotential: 70,
-    goldenHourPotential: 60,
-  },
-});
-const LOCATIONS = [
-  loc(WHITBY, 'Whitby', 54.49, -0.61, {
-    [TODAY]: sun(TODAY, 'sunset', 5), [TOMORROW]: sun(TOMORROW, 'sunrise', 4),
-  }),
-  loc(SALTBURN, 'Saltburn', 54.58, -0.97, { [TODAY]: sun(TODAY, 'sunset', 4) }),
-];
+let fakeMap;
+const LOCATIONS = ALL_LOCATIONS.slice(0, 2); // Whitby and Saltburn: one region.
 const HEAT_SPOTS = LOCATIONS.map((l) => ({
   id: l.id, name: l.name, lat: l.lat, lng: l.lon, regionName: l.regionName, rid: l.regionName, bortleClass: 4, scores: [5],
 }));
@@ -253,24 +121,11 @@ function Host({ onOpenSettings }) {
   );
 }
 
-function withMeasuredLayout(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
-
 let restoreLayout;
 let observers;
 let originalRO;
 beforeEach(() => {
-  mockIsMobile = true;
+  chain.isMobile = true;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
@@ -289,14 +144,14 @@ beforeEach(() => {
   };
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
-  briefingValue = context();
-  fakeMap = makeMap();
+  chain.briefing = context();
+  fakeMap = newFakeMap();
 });
 
 afterEach(() => {
   restoreLayout();
   global.ResizeObserver = originalRO;
-  briefingValue = null;
+  chain.briefing = null;
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -486,7 +341,7 @@ const twoPicks = () => ownResponse({
 });
 const moves = () => fakeMap.flyToBoundsCalls.length + fakeMap.flyToCalls.length;
 async function dockOpen(Pane) {
-  mockIsMobile = false;
+  chain.isMobile = false;
   render(<DoorHost Pane={Pane} />);
   await waitFor(() => expect(ask$?.availability).toBe('on'));
   await press('ask-field');
@@ -685,8 +540,8 @@ describe('Show on map, from the tablet’s Ask sheet over the map view, through 
   beforeEach(async () => {
     // The Ask sheet is a lazy chunk; loaded here so a busy machine cannot outlast the wait for its first control.
     await import('../components/ask/AskSheet.jsx');
-    mockIsMobile = false;
-    mockRealSheet = true;
+    chain.isMobile = false;
+    chain.realSheet = true;
     installViewport(800);
     // The map's frame has no box while its view is hidden, as a browser's does.
     for (const side of ['offsetWidth', 'offsetHeight']) {
@@ -696,7 +551,7 @@ describe('Show on map, from the tablet’s Ask sheet over the map view, through 
     }
   });
   afterEach(() => {
-    mockRealSheet = false;
+    chain.realSheet = false;
     resetViewport();
   });
 
