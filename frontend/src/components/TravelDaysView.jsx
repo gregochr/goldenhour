@@ -20,6 +20,8 @@ import {
 import {
   draftSpan, isPastRange, monthOf, placeServerError, rangeText,
 } from '../utils/travelDays.js';
+import { noAnswer } from '../utils/noAnswer.js';
+import { UNANSWERED_ADD } from '../utils/placeSentences.js';
 
 /** The Manage tab key; the hash adds the open range's numeric id ({@code #manage/traveldays/12}). */
 const TAB = 'traveldays';
@@ -30,20 +32,33 @@ const INITIAL_GROUPS = { upcoming: true, past: false };
 /** One refusal, as the banner takes it. */
 const notice = (key, about, message, onDismiss) => ({ key, about, message, onDismiss });
 
-/** A refused add or save from an earlier form; none while its range is still unnamed. */
+/** A refused add or save from an earlier form, or a range found gone; none while its range is still unnamed. */
 function lateRefusal({
-  kind, id, days, message,
-}, ranges, loading) {
-  const drop = () => dropRefusal(kind, id);
+  kind, id, days, message, unanswered,
+}, { ranges, loading, ownId }) {
+  const drop = () => dropRefusal(kind, id, days);
+  if (kind === 'gone') {
+    const about = rangeText(days, new Date());
+    return [notice(`gone-${id}`, about, `${about} has gone: it had already been removed.`, drop)];
+  }
+  // A removal with no answer: its own panel says it while the range is still listed.
+  if (kind === 'remove') {
+    if (id === ownId) return [];
+    const about = rangeText(days, new Date());
+    return [notice(`remove-${id}`, about, `${about}: ${message}`, drop)];
+  }
+  // With no answer it may have been made, so nothing says it was not.
   if (kind === 'add') {
     const about = rangeText(days, new Date());
-    return [notice('add', about, `${about} was not added: ${message}`, drop)];
+    const said = unanswered ? `${about}: ${message}` : `${about} was not added: ${message}`;
+    return [notice(`add-${days.startDate}-${days.endDate}`, about, said, drop)];
   }
   // A range that has left the list is named by the days sent; not while the list is loading, or it is named twice.
   const range = ranges.find((other) => other.id === id) ?? (loading ? null : days);
   if (!range) return [];
   const about = rangeText(range, new Date());
-  return [notice(`${kind}-${id}`, about, `Changes to ${about} were not saved: ${message}`, drop)];
+  const said = unanswered ? `Changes to ${about}: ${message}` : `Changes to ${about} were not saved: ${message}`;
+  return [notice(`${kind}-${id}`, about, said, drop)];
 }
 
 /** Said once: a panel says its own refusal, and these are the rest. */
@@ -58,7 +73,7 @@ function refusalNotices({
       return notice(`remove-${range.id}`, about, `Failed to remove travel range: ${about}`,
         () => setRemovalRefused(range.id, false));
     }),
-    ...refusals.flatMap((refusal) => lateRefusal(refusal, ranges, loading)),
+    ...refusals.flatMap((refusal) => lateRefusal(refusal, { ranges, loading, ownId })),
   ];
 }
 
@@ -326,6 +341,7 @@ export default function TravelDaysView() {
     try {
       const created = await trackWrite(
         'add', null, addTravelDay({ startDate: posted.start, endDate: posted.end, note: null }),
+        { startDate: posted.start, endDate: posted.end },
       );
       setDraft((current) => (current && current.start === posted.start && current.end === posted.end ? null : current));
       await loadWith(created);
@@ -337,12 +353,15 @@ export default function TravelDaysView() {
         }, { yielding: true });
       }
     } catch (err) {
-      const { message } = placeServerError(err, 'Failed to add travel range');
+      const lost = noAnswer(err);
+      const message = lost ? UNANSWERED_ADD : placeServerError(err, 'Failed to add travel range').message;
+      // It may have been made. A view that has gone is read back by the one that took its place.
+      if (lost && addKeyRef.current !== undefined) void load();
       // With the Add panel open there is no bar to say it under.
       if (addKeyRef.current === undefined) {
         const days = { startDate: posted.start, endDate: posted.end };
         reportRefusal({
-          kind: 'add', id: null, days, message,
+          kind: 'add', id: null, days, message, unanswered: lost,
         });
       } else if (addKeyRef.current === null) setDraftError(message);
       else setAddRefusal(message);
@@ -350,7 +369,7 @@ export default function TravelDaysView() {
       draftPosting.current = false;
       setDraftSaving(false);
     }
-  }, [draft, addHeld, loadWith, select, setCellSelectId, press]);
+  }, [draft, addHeld, load, loadWith, select, setCellSelectId, press]);
 
   // Only the removed range's own panel is closed: if the reader has since opened another, it stays.
   const handleRemoved = useCallback(async (removedId) => {
@@ -376,6 +395,7 @@ export default function TravelDaysView() {
         onClose={closePanel}
         onCreated={(created) => handleCreated(created, adding.key)}
         onSavingChange={handleSavingChange}
+        onUnanswered={load}
       />
     );
   } else if (selectedRange) {
@@ -398,6 +418,7 @@ export default function TravelDaysView() {
         removeHeld={isBehind('remove', selectedRange.id) && !failed.includes(selectedRange.id)}
         onClose={closePanel}
         onSavingChange={handleSavingChange}
+        onUnanswered={() => void readSaved(selectedRange.id)}
       />
     );
   }

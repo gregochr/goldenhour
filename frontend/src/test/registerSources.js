@@ -16,6 +16,7 @@ const HOOKS_AND_UTILS = [
   '../hooks/useVerifyLink.js',
   '../hooks/useWaitlistForm.js',
   '../hooks/useWelcome.js',
+  '../utils/passwordChecks.js',
   '../utils/registerSteps.js',
 ];
 

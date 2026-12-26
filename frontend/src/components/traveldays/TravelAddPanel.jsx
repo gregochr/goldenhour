@@ -8,7 +8,9 @@ import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
 import { textButtonClass } from '../users/userFormClasses.js';
 import { reportRefusal, trackWrite } from '../../utils/travelWrites.js';
 import { BUSY_BUTTON } from '../../utils/busyButton.js';
+import useRefusedFocus from '../../hooks/useRefusedFocus.js';
 import { formatDay, lengthText } from '../../utils/travelDays.js';
+import { UNANSWERED_ADD } from '../../utils/placeSentences.js';
 
 /** What the dates come to, once they make a range. */
 function AddSummary({ startDate, endDate, now }) {
@@ -74,20 +76,27 @@ AddFooter.propTypes = {
  * @param {(created: object) => (void|Promise<void>)} props.onCreated told the created range once the server has made it; the
  *   save counts as in flight until it settles (the view reloads in it)
  * @param {(saving: boolean) => void} props.onSavingChange told when a save starts and ends
+ * @param {() => void} props.onUnanswered reads the list again after a save that had no answer
  */
 export default function TravelAddPanel({
   initialFrom = '', initialTo = '', fillSeq = 0, fillStart = '', fillEnd = '', held = false, refusal = '', now,
-  onClose, onCreated, onSavingChange,
+  onClose, onCreated, onSavingChange, onUnanswered,
 }) {
-  const { form, errors, formError, saving, set, submit } = useTravelRangeForm(
+  const {
+    form, errors, formError, saving, set, submit, refused,
+  } = useTravelRangeForm(
     { startDate: initialFrom, endDate: initialTo, note: '' },
-    async (payload) => { await onCreated(await trackWrite('add', null, addTravelDay(payload))); },
+    async (payload) => { await onCreated(await trackWrite('add', null, addTravelDay(payload), payload)); },
     'Failed to add travel range',
     onSavingChange,
-    (message, days) => reportRefusal({
-      kind: 'add', id: null, days, message,
-    }),
+    {
+      onUnseenRefusal: (message, days, unanswered) => reportRefusal({
+        kind: 'add', id: null, days, message, unanswered,
+      }),
+      lost: { text: UNANSWERED_ADD, read: onUnanswered },
+    },
   );
+  useRefusedFocus(refused, 'travel-day', 'travel-day-add');
   // A later fill from the calendar (state adjusted while rendering): the dates change, the typed note stays.
   const [seenSeq, setSeenSeq] = useState(fillSeq);
   if (fillSeq !== seenSeq) {
@@ -135,4 +144,5 @@ TravelAddPanel.propTypes = {
   onClose: PropTypes.func.isRequired,
   onCreated: PropTypes.func.isRequired,
   onSavingChange: PropTypes.func.isRequired,
+  onUnanswered: PropTypes.func.isRequired,
 };

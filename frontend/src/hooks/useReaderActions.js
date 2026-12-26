@@ -1,10 +1,13 @@
 import { useRef, useState } from 'react';
 import useConfirmDialog from './useConfirmDialog.js';
 import useLateRefusal from './useLateRefusal.js';
+import { dropUserRefusalsOf } from '../utils/userRefusals.js';
 import {
   clearUserSubRegionLock, deleteUser, optOutUserMarketing, resendVerification, resetUserPassword, updateUserEnabled,
 } from '../api/userApi.js';
 import { apiErrorMessage } from '../utils/apiError.js';
+import { noAnswer } from '../utils/noAnswer.js';
+import { unansweredAct } from '../utils/userAdmin.js';
 
 /** The words of each account action that asks first, given the reader's username. */
 const DIALOGS = {
@@ -40,12 +43,11 @@ const DIALOGS = {
 const failed = (what) => (err) => apiErrorMessage(err, `Failed to ${what}.`);
 
 /**
- * What each account action sends and does next, in order; the panel's words when it is refused; the verb of the toast
- * that says so once the panel has gone; and, where its button shows busy words, the busy flag it holds.
+ * What each account action sends and does next, in order; the panel's words when it is refused; and the verb of the
+ * toast that says so once the panel has gone.
  */
 const WRITES = {
   reset: {
-    busyAs: 'reset',
     verb: 'reset',
     // A reset words its own refusal and never shows the server's.
     refusal: (err, username) => `Failed to reset password for ${username}.`,
@@ -56,6 +58,7 @@ const WRITES = {
   },
   disable: {
     verb: 'disable',
+    key: 'enabled',
     refusal: (err, username) => failed(`disable ${username}`)(err),
     send: async ({ user, onUsersChanged }) => {
       await updateUserEnabled(user.id, false);
@@ -73,6 +76,7 @@ const WRITES = {
   },
   enable: {
     verb: 'enable',
+    key: 'enabled',
     refusal: (err, username) => failed(`enable ${username}`)(err),
     send: async ({ user, onUsersChanged, onToast }) => {
       await updateUserEnabled(user.id, true);
@@ -85,6 +89,7 @@ const WRITES = {
     refusal: (err, username) => failed(`delete ${username}`)(err),
     send: async ({ user, onDeleted }) => {
       await deleteUser(user.id);
+      dropUserRefusalsOf(user.id);
       await onDeleted(user.id);
     },
   },
@@ -99,7 +104,6 @@ const WRITES = {
     },
   },
   resend: {
-    busyAs: 'resend',
     verb: 'resend to',
     refusal: (err, username) => failed(`resend verification for ${username}`)(err),
     send: async ({ user, onUsersChanged, onToast }) => {
@@ -111,8 +115,9 @@ const WRITES = {
 };
 
 /**
- * The account actions of the admin Users reader panel: each one's confirm dialog, write, follow-up and refusal. A
- * refusal that lands after the panel has gone is said in a toast naming the reader.
+ * The account actions of the admin Users reader panel: each one's confirm dialog, write, follow-up and refusal. While
+ * one is out its button is busy and a second press sends nothing. A refusal that lands after the panel has gone is said
+ * in a toast naming the reader, or in the Users screen's notices once that has gone too.
  *
  * @param {object} args
  * @param {object} args.user the reader
@@ -125,52 +130,44 @@ const WRITES = {
  */
 export default function useReaderActions({ user, loadSub, onUsersChanged, onTempPassword, onToast, onDeleted }) {
   const [actionError, setActionError] = useState('');
-  const [busy, setBusy] = useState(null);
-  // Its own flag: a delete pressed while a reset is out must not free the Reset button.
-  const [deletingNow, setDeletingNow] = useState(false);
-  const report = useLateRefusal(onToast);
-  // Set at once, so that two presses before the panel has redrawn send one delete.
-  const deletingRef = useRef(false);
+  // The actions that are out, each with its own flag, so that answering one does not free another.
+  const [busy, setBusy] = useState(() => new Set());
+  const begin = useLateRefusal(onToast);
+  // Set at once, so that two presses before the panel has redrawn send one request.
+  const sending = useRef(new Set());
   const { openDialog, closeDialog, dialogElement } = useConfirmDialog();
 
   /**
-   * Sends an action and does what follows it. A refusal is said by the panel's buttons while it is up, and in a toast
-   * naming the reader once it has gone.
+   * Sends an action and does what follows it. A refusal is said by the panel's buttons while it is up.
    */
   async function perform(action) {
-    const { busyAs, verb, refusal, send } = WRITES[action];
-    if (busyAs) setBusy(busyAs);
+    if (sending.current.has(action)) return;
+    sending.current.add(action);
+    const { verb, key = action, refusal, send } = WRITES[action];
+    setBusy(new Set(sending.current));
     setActionError('');
+    const refused = begin(`${key}:${user.id}`);
     try {
       await send({ user, loadSub, onUsersChanged, onTempPassword, onToast, onDeleted });
     } catch (err) {
-      const toast = `Couldn't ${verb} ${user.username}: ${apiErrorMessage(err, 'try again.')}`;
-      report(setActionError, refusal(err, user.username), toast);
+      const toast = noAnswer(err) ? unansweredAct(`${verb} ${user.username}`)
+        : `Couldn't ${verb} ${user.username}: ${apiErrorMessage(err, 'try again.')}`;
+      refused(setActionError, refusal(err, user.username), toast, user.username);
     } finally {
-      if (busyAs) setBusy(null);
+      sending.current.delete(action);
+      setBusy(new Set(sending.current));
     }
   }
 
-  async function performDelete() {
-    if (deletingRef.current) return;
-    deletingRef.current = true;
-    setDeletingNow(true);
-    try {
-      await perform('delete');
-    } finally {
-      deletingRef.current = false;
-      setDeletingNow(false);
-    }
-  }
-
-  /** Opens the action's dialog; its confirm closes the dialog and then runs the action. */
-  function ask(action, run) {
+  /** Opens the action's dialog, unless the action is out; its confirm closes the dialog and then runs the action. */
+  function ask(action) {
+    if (sending.current.has(action)) return;
     openDialog({
       ...DIALOGS[action](user.username),
       maxWidth: 'sm',
       onConfirm: () => {
         closeDialog();
-        void run();
+        void perform(action);
       },
     });
   }
@@ -178,16 +175,13 @@ export default function useReaderActions({ user, loadSub, onUsersChanged, onTemp
   return {
     actionError,
     busy,
-    deletingNow,
     dialogElement,
-    resetPassword: () => ask('reset', () => perform('reset')),
-    disable: () => ask('disable', () => perform('disable')),
-    marketingOptOut: () => ask('optOut', () => perform('optOut')),
+    resetPassword: () => ask('reset'),
+    disable: () => ask('disable'),
+    marketingOptOut: () => ask('optOut'),
     enable: () => { void perform('enable'); },
-    deleteAccount: () => {
-      if (!deletingRef.current) ask('delete', performDelete);
-    },
-    clearLock: () => ask('clearLock', () => perform('clearLock')),
+    deleteAccount: () => ask('delete'),
+    clearLock: () => ask('clearLock'),
     resend: () => { void perform('resend'); },
   };
 }

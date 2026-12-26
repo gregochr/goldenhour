@@ -1,6 +1,5 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { declaredIn, firstRuleBody, readCssNoComments } from './cssTestKit.js';
 
 /**
  * `index.css` — the rules a wildlife hide's comfort forecast stands on.
@@ -13,28 +12,11 @@ import { describe, it, expect } from 'vitest';
  * specificity rather than by file order. What the rules do to a pixel is the browser's to show.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
 /** `index.css` with comments stripped and whitespace collapsed, so prose can never satisfy a test. */
-function css() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`)
-    .toBe(true);
-  return readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
-}
+const css = () => readCssNoComments().replace(/\s+/g, ' ');
 
 /** The body of the FIRST top-level-or-nested rule whose selector LIST is exactly `selector`. */
-function ruleBody(selector, source = css()) {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const m = new RegExp(`(^|[};]) ?${escaped} ?\\{([^}]*)\\}`).exec(source);
-  expect(m, `no rule found for "${selector}"`).not.toBeNull();
-  return m[2];
-}
-
-/** The declared value of `prop` inside `body`, trimmed, or null. */
-function declared(body, prop) {
-  const m = new RegExp(`(?:^|;) ?${prop} ?: ?([^;]+)`).exec(body);
-  return m ? m[1].trim() : null;
-}
+const ruleBody = (selector, source = css()) => firstRuleBody(source, selector);
 
 /** Every `@media (max-width: 639px) { … }` body in the sheet (brace-matched). */
 function phoneMediaBlocks() {
@@ -67,26 +49,26 @@ const greater = (a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]);
 
 describe('the hide\'s comfort block on the card', () => {
   it('never uppercases its caption by CSS — it is read aloud as words', () => {
-    expect(declared(ruleBody('.wf-callout-comfort-k'), 'text-transform')).toBeNull();
+    expect(declaredIn(ruleBody('.wf-callout-comfort-k'), 'text-transform')).toBeNull();
   });
 
   it('sets its caption and its verdict label in the secondary text token, not the ~3.5:1 muted one', () => {
-    expect(declared(ruleBody('.wf-callout-comfort-k'), 'color')).toBe('var(--color-ink-2)');
-    expect(declared(ruleBody('.wf-callout-verdict-comfort'), 'color')).toBe('var(--color-ink-2)');
+    expect(declaredIn(ruleBody('.wf-callout-comfort-k'), 'color')).toBe('var(--color-ink-2)');
+    expect(declaredIn(ruleBody('.wf-callout-verdict-comfort'), 'color')).toBe('var(--color-ink-2)');
   });
 
   it('leaves the muted line sky locations share exactly as it was', () => {
-    expect(declared(ruleBody('.wf-callout-verdict-score.unscored'), 'color')).toBe('var(--color-ink-3)');
+    expect(declaredIn(ruleBody('.wf-callout-verdict-score.unscored'), 'color')).toBe('var(--color-ink-3)');
   });
 });
 
 describe('the hourly table', () => {
   it('aligns cells to the baseline, what the popup\'s old display:table-cell divs had', () => {
-    expect(declared(ruleBody('.wf-hourly th, .wf-hourly td'), 'vertical-align')).toBe('baseline');
+    expect(declaredIn(ruleBody('.wf-hourly th, .wf-hourly td'), 'vertical-align')).toBe('baseline');
   });
 
   it('zeroes the last column\'s trailing padding on the HEADER cell too, so it cannot set the width', () => {
-    expect(declared(ruleBody('.wf-hourly th:last-child, .wf-hourly td:last-child'), 'padding-right')).toBe('0');
+    expect(declaredIn(ruleBody('.wf-hourly th:last-child, .wf-hourly td:last-child'), 'padding-right')).toBe('0');
   });
 
   it('collapses the popup\'s hidden header by SPECIFICITY, not by coming later in the file', () => {
@@ -94,15 +76,15 @@ describe('the hourly table', () => {
     const hidden = specificity('.wf-hourly .wf-hourly-head-off th');
     expect(greater(hidden, visible)).toBeGreaterThan(0);
     // And the rule exists under exactly that selector, declaring the collapse.
-    expect(declared(ruleBody('.wf-hourly .wf-hourly-head-off th'), 'padding')).toBe('0');
+    expect(declaredIn(ruleBody('.wf-hourly .wf-hourly-head-off th'), 'padding')).toBe('0');
   });
 
   it('sets the sheet\'s visible column headers in the secondary token', () => {
-    expect(declared(ruleBody('.wf-hourly-head th'), 'color')).toBe('var(--color-ink-2)');
+    expect(declaredIn(ruleBody('.wf-hourly-head th'), 'color')).toBe('var(--color-ink-2)');
   });
 
   it('caps the sheet\'s table width so its columns read as one row', () => {
-    expect(declared(ruleBody('.wf-hourly-days .wf-hourly'), 'max-width')).toBe('28rem');
+    expect(declaredIn(ruleBody('.wf-hourly-days .wf-hourly'), 'max-width')).toBe('28rem');
   });
 });
 
@@ -133,6 +115,6 @@ describe('the phone rules for the sheet\'s table', () => {
   });
 
   it('keep the short header form hidden everywhere else', () => {
-    expect(declared(ruleBody('.wf-hourly-h-short'), 'display')).toBe('none');
+    expect(declaredIn(ruleBody('.wf-hourly-h-short'), 'display')).toBe('none');
   });
 });
