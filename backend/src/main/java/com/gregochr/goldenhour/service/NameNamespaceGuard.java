@@ -138,6 +138,13 @@ public class NameNamespaceGuard {
         if (words.isEmpty()) {
             return Optional.empty();
         }
+        return otherAreaHolding(candidate, words, excludeAreaId)
+                .or(() -> locationNameHolding(candidate, words))
+                .or(() -> locationAliasHolding(candidate, words));
+    }
+
+    /** Equal to another area's name or alias. */
+    private Optional<String> otherAreaHolding(String candidate, List<String> words, Long excludeAreaId) {
         for (AreaEntity area : areaRepository.findAll()) {
             if (Objects.equals(area.getId(), excludeAreaId)) {
                 continue;
@@ -152,11 +159,21 @@ public class NameNamespaceGuard {
                 }
             }
         }
+        return Optional.empty();
+    }
+
+    /** Equal to, or a run inside, a location's name. */
+    private Optional<String> locationNameHolding(String candidate, List<String> words) {
         for (LocationNameRow location : locationRepository.findAllNames()) {
             if (PlaceNames.containsRun(PlaceNames.words(location.name()), words)) {
                 return Optional.of("'" + candidate + "' is part of the location name '" + location.name() + "'");
             }
         }
+        return Optional.empty();
+    }
+
+    /** Equal to, or a run inside, a location alias. */
+    private Optional<String> locationAliasHolding(String candidate, List<String> words) {
         for (LocationAliasEntity alias : locationAliasRepository.findAll()) {
             if (PlaceNames.containsRun(PlaceNames.words(alias.getAlias()), words)) {
                 return Optional.of("'" + candidate + "' is part of the location's other name '"

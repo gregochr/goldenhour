@@ -246,7 +246,7 @@ function spotArgs(overrides = {}) {
       tideType: ['KING_TIDE'],
     },
     tide: {
-      onTheLight: true, phrase: 'High water at sunrise', aligned: true, shortfall: 'none', state: 'HIGH',
+      onTheLight: true, phrase: 'High water at sunrise', aligned: true, good: true, shortfall: 'none', state: 'HIGH',
       skyRating: 4, fitPhrase: 'Fits',
     },
     rating: 4,
@@ -280,6 +280,7 @@ describe('buildSpot', () => {
       tideTier: 'match',
       tideShortfall: 'none',
       tideState: 'HIGH',
+      tideTimed: true,
       tideAssessed: true,
       tideFitPhrase: 'Fits',
       myRating: null,
@@ -289,7 +290,7 @@ describe('buildSpot', () => {
   it('lists the spot fields in the order the label layers have always read them', () => {
     expect(Object.keys(buildSpot(spotArgs()))).toEqual([
       'id', 'name', 'lat', 'lng', 'rid', 'rating', 'gated', 'bortleClass', 'driveMinutes', 'onTheLight',
-      'nearestSolarOffsetPhrase', 'tideTypes', 'coastal', 'tideTier', 'tideShortfall', 'tideState', 'tideAssessed',
+      'nearestSolarOffsetPhrase', 'tideTypes', 'coastal', 'tideTier', 'tideShortfall', 'tideState', 'tideTimed', 'tideAssessed',
       'tideFitPhrase', 'myRating',
     ]);
   });
@@ -315,13 +316,13 @@ describe('buildSpot', () => {
   });
 
   it('gives a null phrase when the place is on the light but the entry carries none', () => {
-    const spot = buildSpot(spotArgs({ tide: { onTheLight: true, aligned: false } }));
+    const spot = buildSpot(spotArgs({ tide: { onTheLight: true, aligned: false, good: false } }));
     expect(spot.nearestSolarOffsetPhrase).toBeNull();
     expect(spot.tideTier).toBe('miss');
   });
 
   it('gives no phrase when the place is not on the light, even if the entry has one', () => {
-    const spot = buildSpot(spotArgs({ tide: { onTheLight: false, phrase: 'x', aligned: true } }));
+    const spot = buildSpot(spotArgs({ tide: { onTheLight: false, phrase: 'x', aligned: true, good: true } }));
     expect(spot.onTheLight).toBe(false);
     expect(spot.nearestSolarOffsetPhrase).toBeNull();
   });
@@ -347,6 +348,7 @@ describe('buildSpot', () => {
       tideTier: null,
       tideShortfall: 'HIGHER',
       tideState: 'HIGH',
+      tideTimed: false,
       tideAssessed: true,
       tideFitPhrase: 'f',
       myRating: null,
@@ -363,7 +365,7 @@ describe('buildSpot', () => {
   });
 
   it('carries null for a missing shortfall and fit phrase when cues are on', () => {
-    const spot = buildSpot(spotArgs({ tide: { aligned: true } }));
+    const spot = buildSpot(spotArgs({ tide: { aligned: true, good: true } }));
     expect(spot.tideShortfall).toBeNull();
     expect(spot.tideFitPhrase).toBeNull();
   });
@@ -374,12 +376,12 @@ describe('buildSpot', () => {
   });
 
   it('marks the light assessed when the place is rated even though the tide entry has no sky rating', () => {
-    const spot = buildSpot(spotArgs({ rating: 3, tide: { aligned: true } }));
+    const spot = buildSpot(spotArgs({ rating: 3, tide: { aligned: true, good: true } }));
     expect(spot.tideAssessed).toBe(true);
   });
 
   it('marks the light unassessed when neither a sky rating nor a rating exists', () => {
-    const spot = buildSpot(spotArgs({ rating: null, tide: { aligned: true } }));
+    const spot = buildSpot(spotArgs({ rating: null, tide: { aligned: true, good: true } }));
     expect(spot.tideAssessed).toBe(false);
   });
 

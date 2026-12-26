@@ -21,13 +21,8 @@ import org.springframework.web.client.RestClient;
 import java.time.Clock;
 import java.time.ZonedDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -45,7 +40,13 @@ import java.util.function.Supplier;
  * </ul>
  *
  * <p>All fetch methods fail-open: on network error or parse failure the previous
- * cached value is returned, or an empty collection if no cache exists yet.
+ * cached value is returned, or an empty collection if no cache exists yet. A Kp or
+ * OVATION reply that parses but holds nothing is a failure too: an empty value would
+ * read as a quiet sky and end an alert. So is a forecast with no block still to come.
+ * Alerts may be empty (none are active), and solar wind may be (a spacecraft gap).
+ *
+ * <p>A kept Kp, Kp forecast, OVATION or viewline value runs out: past its keep limit
+ * every read answers as on a cold start.
  */
 @Component
 public class NoaaSwpcClient {
@@ -62,12 +63,21 @@ public class NoaaSwpcClient {
     private static final int OVATION_TTL_MINUTES = 5;
     private static final int SOLAR_WIND_TTL_MINUTES = 1;
 
-    /** Length of {@code yyyy-MM-ddTHH:mm}, the key solar wind rows are merged on. */
-    private static final int MINUTE_KEY_LENGTH = 16;
     private static final int ALERTS_TTL_MINUTES = 5;
 
-    /** NOAA sentinel value meaning "no data" in numeric fields. */
-    private static final String NOAA_NULL_SENTINEL = "-9999.9";
+    /*
+     * How long a value is served after its fetch while newer replies fail or hold nothing. Without a
+     * limit an old value could hold an alert for as long as the feed stayed bad, and raise it again.
+     */
+
+    /** The oval moves within the hour, so an older grid (and its viewline) says nothing about now. */
+    static final int OVATION_KEEP_MINUTES = 60;
+
+    /** Two 3-hour blocks: older readings no longer describe the Kp for now. */
+    static final int KP_KEEP_MINUTES = 6 * 60;
+
+    /** The forecast runs days ahead, but a day-old one has missed NOAA's revisions. */
+    static final int KP_FORECAST_KEEP_MINUTES = 24 * 60;
 
     /**
      * Aurora probability threshold (%) for viewline extraction.
@@ -89,18 +99,9 @@ public class NoaaSwpcClient {
      */
     static final int VIEWLINE_THRESHOLD = 5;
 
-    /** Western bound for UK viewline longitude range (°W expressed as negative). */
-    static final double VIEWLINE_LON_WEST = AuroraViewlineRule.LON_WEST_DEG;
-
-    /** Eastern bound for UK viewline longitude range (°E). */
-    static final double VIEWLINE_LON_EAST = AuroraViewlineRule.LON_EAST_DEG;
-
-    /** Half-window size for the moving-average smoother on the viewline. */
-    static final int VIEWLINE_SMOOTH_HALF_WINDOW = 2;
-
     private final RestClient restClient;
     private final AuroraProperties properties;
-    private final ObjectMapper mapper;
+    private final NoaaSwpcParser parser;
     private final Clock clock;
 
     /** In-flight background refresh per feed (single-flight guard for the status endpoint path). */
@@ -128,7 +129,7 @@ public class NoaaSwpcClient {
             ObjectMapper mapper, Clock clock) {
         this.restClient = restClient;
         this.properties = properties;
-        this.mapper = mapper;
+        this.parser = new NoaaSwpcParser(mapper);
         this.clock = clock;
     }
 
@@ -152,7 +153,7 @@ public class NoaaSwpcClient {
      * @return list of Kp readings (oldest first), or empty on first-call failure
      */
     public List<KpReading> fetchKp() {
-        CachedResult<List<KpReading>> cache = cachedKp;
+        CachedResult<List<KpReading>> cache = kept(cachedKp, KP_KEEP_MINUTES);
         if (isFresh(cache, KP_TTL_MINUTES)) {
             return cache.data();
         }
@@ -161,7 +162,7 @@ public class NoaaSwpcClient {
                     .uri(properties.getNoaa().getKpUrl())
                     .retrieve()
                     .body(String.class);
-            List<KpReading> readings = parseKpReadings(json);
+            List<KpReading> readings = requireRows(parseKpReadings(json), "no usable Kp reading");
             cachedKp = new CachedResult<>(readings, ZonedDateTime.now(clock));
             return readings;
         } catch (Exception e) {
@@ -176,7 +177,7 @@ public class NoaaSwpcClient {
      * @return list of Kp forecast windows (oldest first), or empty on first-call failure
      */
     public List<KpForecast> fetchKpForecast() {
-        CachedResult<List<KpForecast>> cache = cachedKpForecast;
+        CachedResult<List<KpForecast>> cache = kept(cachedKpForecast, KP_FORECAST_KEEP_MINUTES);
         if (isFresh(cache, KP_TTL_MINUTES)) {
             return cache.data();
         }
@@ -185,7 +186,7 @@ public class NoaaSwpcClient {
                     .uri(properties.getNoaa().getKpForecastUrl())
                     .retrieve()
                     .body(String.class);
-            List<KpForecast> forecasts = parseKpForecasts(json);
+            List<KpForecast> forecasts = requireBlocksAhead(parseKpForecasts(json));
             cachedKpForecast = new CachedResult<>(forecasts, ZonedDateTime.now(clock));
             return forecasts;
         } catch (Exception e) {
@@ -206,12 +207,12 @@ public class NoaaSwpcClient {
      * @return the Kp readings (oldest first), or empty when none was ever fetched
      */
     public List<KpReading> getOrRefreshAsyncKp() {
-        CachedResult<List<KpReading>> cache = cachedKp;
+        CachedResult<List<KpReading>> cache = kept(cachedKp, KP_KEEP_MINUTES);
         if (!isFresh(cache, KP_TTL_MINUTES)) {
             CompletableFuture<Void> flight = refreshInBackground(kpFlight, this::fetchKp);
             if (cache == null) {
                 flight.join();
-                cache = cachedKp;
+                cache = kept(cachedKp, KP_KEEP_MINUTES);
             }
         }
         return cache != null ? cache.data() : List.of();
@@ -224,12 +225,12 @@ public class NoaaSwpcClient {
      * @return the OVATION reading, or {@code null} when none was ever fetched
      */
     public OvationReading getOrRefreshAsyncOvation() {
-        CachedResult<OvationReading> cache = cachedOvation;
+        CachedResult<OvationReading> cache = kept(cachedOvation, OVATION_KEEP_MINUTES);
         if (!isFresh(cache, OVATION_TTL_MINUTES)) {
             CompletableFuture<Void> flight = refreshInBackground(ovationFlight, this::fetchOvation);
             if (cache == null) {
                 flight.join();
-                cache = cachedOvation;
+                cache = kept(cachedOvation, OVATION_KEEP_MINUTES);
             }
         }
         return cache != null ? cache.data() : null;
@@ -288,12 +289,12 @@ public class NoaaSwpcClient {
 
     /**
      * Returns the cached Kp forecast without making an HTTP call.
-     * Returns {@code null} if no cached data is available.
+     * Returns {@code null} if no cached data is available, or it is past its keep limit.
      *
      * @return cached Kp forecast, or null
      */
     public List<KpForecast> getCachedKpForecast() {
-        CachedResult<List<KpForecast>> cache = cachedKpForecast;
+        CachedResult<List<KpForecast>> cache = kept(cachedKpForecast, KP_FORECAST_KEEP_MINUTES);
         return cache != null ? cache.data() : null;
     }
 
@@ -317,7 +318,7 @@ public class NoaaSwpcClient {
      * @return aurora probability reading, or {@code null} on first-call failure
      */
     public OvationReading fetchOvation() {
-        CachedResult<OvationReading> cache = cachedOvation;
+        CachedResult<OvationReading> cache = kept(cachedOvation, OVATION_KEEP_MINUTES);
         if (isFresh(cache, OVATION_TTL_MINUTES)) {
             return cache.data();
         }
@@ -327,6 +328,7 @@ public class NoaaSwpcClient {
                     .retrieve()
                     .body(String.class);
             OvationReading reading = parseOvation(json, OVATION_TARGET_LAT);
+            requireOvationPoint(json);
             cachedOvation = new CachedResult<>(reading, ZonedDateTime.now(clock));
             return reading;
         } catch (Exception e) {
@@ -414,7 +416,7 @@ public class NoaaSwpcClient {
      * @return viewline response, never {@code null}
      */
     public AuroraViewlineResponse fetchViewline() {
-        CachedResult<AuroraViewlineResponse> cache = cachedViewline;
+        CachedResult<AuroraViewlineResponse> cache = kept(cachedViewline, OVATION_KEEP_MINUTES);
         if (isFresh(cache, OVATION_TTL_MINUTES)) {
             return cache.data();
         }
@@ -424,6 +426,7 @@ public class NoaaSwpcClient {
                     .retrieve()
                     .body(String.class);
             AuroraViewlineResponse parsed = parseViewline(json, VIEWLINE_THRESHOLD);
+            requireOvationPoint(json);
             cachedViewline = new CachedResult<>(parsed, ZonedDateTime.now(clock));
             return parsed;
         } catch (Exception e) {
@@ -439,349 +442,43 @@ public class NoaaSwpcClient {
     }
 
     // -------------------------------------------------------------------------
-    // Parsing — package-visible for unit testing
+    // Parsing — see NoaaSwpcParser; package-visible for unit testing
     // -------------------------------------------------------------------------
 
-    /**
-     * Parses the NOAA Kp index JSON (array-of-arrays, first row is headers).
-     *
-     * <p>Supports two formats:
-     * <ul>
-     *   <li>Object format (current): {@code [{"time_tag": "...", "Kp": 2.67, ...}, ...]}</li>
-     *   <li>Array format (legacy): {@code [["time_tag", "Kp", ...], ...]} (first row is headers)</li>
-     * </ul>
-     *
-     * @param json raw JSON from NOAA
-     * @return list of Kp readings (oldest first)
-     * @throws Exception if JSON parsing fails
-     */
     List<KpReading> parseKpReadings(String json) throws Exception {
-        JsonNode root = mapper.readTree(json);
-        List<KpReading> result = new ArrayList<>();
-        boolean isFirstRow = true;
-        for (JsonNode row : root) {
-            if (row.isObject()) {
-                // New NOAA format: array of objects {"time_tag": "...", "Kp": ...}
-                String timeTag = row.path("time_tag").asString("");
-                double kp = parseDouble(row.get("Kp"));
-                if (!Double.isNaN(kp)) {
-                    parseUtcDateTime(timeTag).ifPresent(ts -> result.add(new KpReading(ts, kp)));
-                }
-            } else {
-                // Legacy format: array of arrays, first row is headers
-                if (isFirstRow) {
-                    isFirstRow = false;
-                    continue;
-                }
-                if (row.size() < 2) {
-                    continue;
-                }
-                String timeTag = row.get(0).asString();
-                double kp = parseDouble(row.get(1));
-                if (!Double.isNaN(kp)) {
-                    parseUtcDateTime(timeTag).ifPresent(ts -> result.add(new KpReading(ts, kp)));
-                }
-            }
-        }
-        return result;
+        return parser.parseKpReadings(json);
     }
 
-    /**
-     * Parses the NOAA Kp 3-day forecast JSON (array-of-arrays, first row is headers).
-     *
-     * <p>Supports two formats:
-     * <ul>
-     *   <li>Object format (current): {@code [{"time_tag": "...", "kp": 2.67, ...}, ...]}</li>
-     *   <li>Array format (legacy): {@code [["time_tag", "Kp", ...], ...]} (first row is headers)</li>
-     * </ul>
-     * Each entry is a 3-hour window starting at {@code time_tag}.
-     *
-     * @param json raw JSON from NOAA
-     * @return list of Kp forecast windows (oldest first)
-     * @throws Exception if JSON parsing fails
-     */
     List<KpForecast> parseKpForecasts(String json) throws Exception {
-        JsonNode root = mapper.readTree(json);
-        List<KpForecast> result = new ArrayList<>();
-        boolean isFirstRow = true;
-        for (JsonNode row : root) {
-            if (row.isObject()) {
-                // New NOAA format: array of objects {"time_tag": "...", "kp": ...}
-                String timeTag = row.path("time_tag").asString("");
-                double kp = parseDouble(row.get("kp"));
-                if (!Double.isNaN(kp)) {
-                    parseUtcDateTime(timeTag)
-                            .ifPresent(from -> result.add(new KpForecast(from, from.plusHours(3), kp)));
-                }
-            } else {
-                // Legacy format: array of arrays, first row is headers
-                if (isFirstRow) {
-                    isFirstRow = false;
-                    continue;
-                }
-                if (row.size() < 2) {
-                    continue;
-                }
-                String timeTag = row.get(0).asString();
-                double kp = parseDouble(row.get(1));
-                if (!Double.isNaN(kp)) {
-                    parseUtcDateTime(timeTag)
-                            .ifPresent(from -> result.add(new KpForecast(from, from.plusHours(3), kp)));
-                }
-            }
-        }
-        return result;
+        return parser.parseKpForecasts(json);
     }
 
-    /**
-     * Parses the OVATION aurora probability JSON and returns the average probability at
-     * {@code targetLat} across all longitudes.
-     *
-     * <p>Coordinate format: {@code [longitude, latitude, aurora_probability_0_to_100]}
-     *
-     * @param json      raw JSON from NOAA
-     * @param targetLat target latitude (degrees N) to look up
-     * @return aurora probability reading
-     * @throws Exception if JSON parsing fails
-     */
     OvationReading parseOvation(String json, double targetLat) throws Exception {
-        JsonNode root = mapper.readTree(json);
-
-        ZonedDateTime forecastTime = parseUtcDateTime(root.path("Forecast Time").asString(""))
-                .orElseGet(() -> ZonedDateTime.now(ZoneOffset.UTC));
-
-        int targetLatInt = (int) Math.round(targetLat);
-        double total = 0;
-        int count = 0;
-        JsonNode coords = root.path("coordinates");
-        for (JsonNode coord : coords) {
-            if (coord.size() < 3) {
-                continue;
-            }
-            if (coord.get(1).asInt() == targetLatInt) {
-                total += coord.get(2).asDouble();
-                count++;
-            }
-        }
-        double probability = count > 0 ? total / count : 0.0;
-        return new OvationReading(forecastTime, probability, targetLat);
+        return parser.parseOvation(json, targetLat);
     }
 
-    /**
-     * Parses and merges magnetic field and plasma solar wind data from NOAA's real-time solar wind
-     * ({@code rtsw}) feeds.
-     *
-     * <p>Both feeds are JSON arrays of objects, newest first, with one row per minute per
-     * spacecraft. Mag rows carry {@code bz_gsm}; wind rows carry {@code proton_speed} and
-     * {@code proton_density}. Each row has an {@code active} flag marking the spacecraft NOAA is
-     * currently using; inactive rows (a second spacecraft reporting the same minute) are ignored
-     * unless a feed has no active row at all.
-     *
-     * <p>Rows are merged by minute (the seconds differ between spacecraft). Returns the most recent
-     * 60 readings.
-     *
-     * @param magJson    raw JSON from the NOAA {@code rtsw_mag_1m} endpoint
-     * @param plasmaJson raw JSON from the NOAA {@code rtsw_wind_1m} endpoint
-     * @return list of solar wind readings (oldest first, at most 60 entries)
-     * @throws Exception if JSON parsing fails
-     */
     List<SolarWindReading> parseSolarWind(String magJson, String plasmaJson) throws Exception {
-        // Parse mag: minute -> bz
-        Map<String, Double> bzByMinute = new HashMap<>();
-        for (JsonNode row : preferActive(mapper.readTree(magJson))) {
-            double bz = parseDouble(row.get("bz_gsm"));
-            String minute = minuteKey(row);
-            if (minute != null && !Double.isNaN(bz)) {
-                bzByMinute.putIfAbsent(minute, bz);
-            }
-        }
-
-        // Parse wind: minute -> [speed, density]
-        Map<String, double[]> plasmaByMinute = new HashMap<>();
-        for (JsonNode row : preferActive(mapper.readTree(plasmaJson))) {
-            double speed = parseDouble(row.get("proton_speed"));
-            double density = parseDouble(row.get("proton_density"));
-            String minute = minuteKey(row);
-            if (minute != null && (!Double.isNaN(density) || !Double.isNaN(speed))) {
-                plasmaByMinute.putIfAbsent(minute, new double[]{
-                        Double.isNaN(speed) ? 0.0 : speed,
-                        Double.isNaN(density) ? 0.0 : density
-                });
-            }
-        }
-
-        // Merge by minute — emit a reading only when we have at least bz
-        List<SolarWindReading> result = new ArrayList<>();
-        for (Map.Entry<String, Double> entry : bzByMinute.entrySet()) {
-            double bz = entry.getValue();
-            double[] plasma = plasmaByMinute.getOrDefault(entry.getKey(), new double[]{0.0, 0.0});
-            parseUtcDateTime(entry.getKey() + ":00").ifPresent(ts ->
-                    result.add(new SolarWindReading(ts, bz, plasma[0], plasma[1])));
-        }
-
-        // Sort oldest first, keep most recent 60 (1 hour at 1-minute cadence)
-        result.sort((a, b) -> a.timestamp().compareTo(b.timestamp()));
-        int from = Math.max(0, result.size() - 60);
-        return result.subList(from, result.size());
+        return parser.parseSolarWind(magJson, plasmaJson);
     }
 
-    /**
-     * Selects the rows of an {@code rtsw} feed to read: those flagged {@code active}, or every row
-     * when none is (so a feed that drops or renames the flag still yields readings).
-     */
-    private List<JsonNode> preferActive(JsonNode root) {
-        List<JsonNode> all = new ArrayList<>();
-        List<JsonNode> active = new ArrayList<>();
-        for (JsonNode row : root) {
-            if (!row.isObject()) {
-                continue;
-            }
-            all.add(row);
-            if (row.path("active").asBoolean(false)) {
-                active.add(row);
-            }
-        }
-        return active.isEmpty() ? all : active;
-    }
-
-    /** Truncates a row's {@code time_tag} to the minute ({@code yyyy-MM-ddTHH:mm}), or null. */
-    private String minuteKey(JsonNode row) {
-        String timeTag = row.path("time_tag").asString("");
-        String normalised = timeTag.trim().replace(' ', 'T');
-        return normalised.length() >= MINUTE_KEY_LENGTH ? normalised.substring(0, MINUTE_KEY_LENGTH) : null;
-    }
-
-    /**
-     * Parses the NOAA active alerts JSON (array of alert objects).
-     *
-     * @param json raw JSON from NOAA
-     * @return list of active space weather alerts
-     * @throws Exception if JSON parsing fails
-     */
     List<SpaceWeatherAlert> parseAlerts(String json) throws Exception {
-        JsonNode root = mapper.readTree(json);
-        List<SpaceWeatherAlert> result = new ArrayList<>();
-        for (JsonNode alert : root) {
-            String type = alert.path("message_type").asString("");
-            String id = alert.path("message_id").asString("");
-            String issuedStr = alert.path("issue_datetime").asString("");
-            String message = alert.path("message").asString("");
-            ZonedDateTime issued = parseUtcDateTime(issuedStr)
-                    .orElseGet(() -> ZonedDateTime.now(ZoneOffset.UTC));
-            result.add(new SpaceWeatherAlert(type, id, issued, message));
-        }
-        return result;
+        return parser.parseAlerts(json);
     }
 
-    /**
-     * Parses the OVATION JSON and extracts the southernmost aurora viewline for UK longitudes.
-     *
-     * <p>Algorithm:
-     * <ol>
-     *   <li>Filter coordinates to the UK longitude range ({@value VIEWLINE_LON_WEST}°W to
-     *       {@value VIEWLINE_LON_EAST}°E)</li>
-     *   <li>Per longitude: scan south→north and find the southernmost latitude with aurora
-     *       probability ≥ {@code threshold}</li>
-     *   <li>Smooth with a moving average (half-window = {@value VIEWLINE_SMOOTH_HALF_WINDOW})</li>
-     *   <li>Generate a UK-centric summary from the southernmost latitude</li>
-     * </ol>
-     *
-     * @param json      raw OVATION JSON from NOAA
-     * @param threshold minimum aurora probability (0–100) to consider as "visible"
-     * @return viewline response
-     * @throws Exception if JSON parsing fails
-     */
     AuroraViewlineResponse parseViewline(String json, int threshold) throws Exception {
-        JsonNode root = mapper.readTree(json);
-
-        ZonedDateTime forecastTime = parseUtcDateTime(root.path("Forecast Time").asString(""))
-                .orElseGet(() -> ZonedDateTime.now(ZoneOffset.UTC));
-
-        JsonNode coords = root.path("coordinates");
-        if (coords.isMissingNode() || coords.isEmpty()) {
-            return new AuroraViewlineResponse(
-                    List.of(), "No OVATION data available", 90.0, forecastTime, false, false);
-        }
-
-        // Collect: for each longitude in the UK range, find the southernmost lat above threshold.
-        // Key = longitude (integer), Value = southernmost latitude with probability >= threshold.
-        TreeMap<Integer, Double> southernmostByLon = new TreeMap<>();
-        for (JsonNode coord : coords) {
-            if (coord.size() < 3) {
-                continue;
-            }
-            double lon = coord.get(0).asDouble();
-            double lat = coord.get(1).asDouble();
-            double prob = coord.get(2).asDouble();
-
-            // Normalise longitude to -180..180 range (OVATION uses 0..360)
-            if (lon > 180) {
-                lon -= 360;
-            }
-
-            if (lon < VIEWLINE_LON_WEST || lon > VIEWLINE_LON_EAST) {
-                continue;
-            }
-
-            int lonKey = (int) Math.round(lon);
-
-            if (prob >= threshold) {
-                southernmostByLon.merge(lonKey, lat, Math::min);
-            }
-        }
-
-        if (southernmostByLon.isEmpty()) {
-            return new AuroraViewlineResponse(
-                    List.of(), "No significant aurora in UK range", 90.0, forecastTime, false, false);
-        }
-
-        // Convert to list and smooth with moving average
-        List<Map.Entry<Integer, Double>> entries = new ArrayList<>(southernmostByLon.entrySet());
-        List<ViewlinePoint> smoothed = new ArrayList<>();
-
-        for (int i = 0; i < entries.size(); i++) {
-            int fromIdx = Math.max(0, i - VIEWLINE_SMOOTH_HALF_WINDOW);
-            int toIdx = Math.min(entries.size() - 1, i + VIEWLINE_SMOOTH_HALF_WINDOW);
-            double sum = 0;
-            int count = 0;
-            for (int j = fromIdx; j <= toIdx; j++) {
-                sum += entries.get(j).getValue();
-                count++;
-            }
-            smoothed.add(new ViewlinePoint(entries.get(i).getKey(), sum / count));
-        }
-
-        double southernmost = smoothed.stream()
-                .mapToDouble(ViewlinePoint::latitude)
-                .min()
-                .orElse(90.0);
-
-        String summary = viewlineSummary(southernmost);
-
-        return new AuroraViewlineResponse(
-                smoothed, summary, southernmost, forecastTime, true, false, null, forecastTime);
+        return parser.parseViewline(json, threshold);
     }
 
-    /**
-     * Generates a UK-centric summary string from the southernmost viewline latitude.
-     *
-     * @param latitude degrees north
-     * @return human-readable summary
-     */
     String viewlineSummary(double latitude) {
-        if (latitude <= 51) {
-            return "Visible across the whole of the UK";
-        } else if (latitude <= 53) {
-            return "Visible as far south as the Midlands";
-        } else if (latitude <= 55) {
-            return "Visible as far south as northern England";
-        } else if (latitude <= 57) {
-            return "Visible as far south as central Scotland";
-        } else if (latitude <= 59) {
-            return "Visible as far south as northern Scotland";
-        } else {
-            return "Faint aurora possible in far north Scotland";
-        }
+        return parser.viewlineSummary(latitude);
+    }
+
+    double parseDouble(JsonNode node) {
+        return parser.parseDouble(node);
+    }
+
+    Optional<ZonedDateTime> parseUtcDateTime(String text) {
+        return parser.parseUtcDateTime(text);
     }
 
     /**
@@ -822,69 +519,35 @@ public class NoaaSwpcClient {
     // Helpers
     // -------------------------------------------------------------------------
 
+    private static <T> List<T> requireRows(List<T> rows, String missing) {
+        if (rows.isEmpty()) {
+            throw new IllegalStateException(missing + " in the reply");
+        }
+        return rows;
+    }
+
+    private List<KpForecast> requireBlocksAhead(List<KpForecast> blocks) {
+        ZonedDateTime now = ZonedDateTime.now(clock);
+        requireRows(blocks.stream().filter(block -> block.to().isAfter(now)).toList(),
+                "no Kp forecast block still to come");
+        return blocks;
+    }
+
+    private void requireOvationPoint(String json) {
+        if (!parser.hasPointAt(json, OVATION_TARGET_LAT)) {
+            throw new IllegalStateException("no usable OVATION point at 55 N in the reply");
+        }
+    }
+
     private boolean isFresh(CachedResult<?> cache, int ttlMinutes) {
         return cache != null
                 && ZonedDateTime.now(clock)
                         .isBefore(cache.fetchedAt().plusMinutes(ttlMinutes));
     }
 
-    /**
-     * Parses a double from a JSON node, returning {@link Double#NaN} for null/missing/sentinel values.
-     *
-     * @param node the JSON node
-     * @return parsed double or NaN
-     */
-    double parseDouble(JsonNode node) {
-        if (node == null || node.isNull()) {
-            return Double.NaN;
-        }
-        String text = node.asString();
-        if (text.isBlank() || NOAA_NULL_SENTINEL.equals(text) || "null".equalsIgnoreCase(text)
-                || "nan".equalsIgnoreCase(text)) {
-            return Double.NaN;
-        }
-        try {
-            return Double.parseDouble(text);
-        } catch (NumberFormatException e) {
-            return Double.NaN;
-        }
-    }
-
-    /**
-     * Parses a NOAA datetime string to a UTC {@link ZonedDateTime}.
-     *
-     * <p>Handles the formats NOAA uses:
-     * <ul>
-     *   <li>{@code "2025-08-01 12:00:00.000"} — space-separated with milliseconds</li>
-     *   <li>{@code "2025-08-01 12:00:00"} — space-separated</li>
-     *   <li>{@code "2025-08-01T12:00:00Z"} — ISO-8601</li>
-     *   <li>{@code "2025-08-01T12:00:00.000Z"} — ISO-8601 with milliseconds</li>
-     * </ul>
-     *
-     * @param text raw datetime string
-     * @return parsed {@link ZonedDateTime}, or empty if unparseable
-     */
-    Optional<ZonedDateTime> parseUtcDateTime(String text) {
-        if (text == null || text.isBlank()) {
-            return Optional.empty();
-        }
-        // Normalise: space → T, strip fractional seconds, append Z if no zone offset
-        String normalised = text.trim()
-                .replace(" ", "T")
-                .replaceAll("\\.\\d+$", "");
-        // NOAA times are always UTC; append Z unless an explicit offset is already present.
-        // Date separators are at positions 4 and 7; a timezone "-HH:MM" offset only appears
-        // at position 19+ (after "yyyy-MM-ddTHH:mm:ss"), so lastIndexOf('-') < 18 means no offset.
-        if (!normalised.endsWith("Z") && !normalised.contains("+")
-                && normalised.lastIndexOf('-') < 18) {
-            normalised += "Z";
-        }
-        try {
-            return Optional.of(ZonedDateTime.parse(normalised));
-        } catch (DateTimeParseException e) {
-            LOG.debug("Could not parse NOAA datetime '{}': {}", text, e.getMessage());
-            return Optional.empty();
-        }
+    /** The entry while it is within its keep limit, else {@code null}, as before the first fetch. */
+    private <T> CachedResult<T> kept(CachedResult<T> cache, int keepMinutes) {
+        return isFresh(cache, keepMinutes) ? cache : null;
     }
 
     /** Immutable cache entry tracking when data was fetched. */

@@ -66,7 +66,7 @@ class NoaaSwpcClientFeedBranchesTest {
 
     @BeforeEach
     void setUp() {
-        clock = new MutableClock(Instant.parse("2026-07-17T12:00:00Z"));
+        clock = new MutableClock(Instant.parse("2025-08-01T00:00:00Z"));
         client = new NoaaSwpcClient(restClient, new AuroraProperties(), new ObjectMapper(), clock);
     }
 

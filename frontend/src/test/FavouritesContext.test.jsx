@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useLayoutEffect } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
@@ -31,7 +31,8 @@ function Probe() {
 const spy = { current: null };
 function Spy() {
   const f = useFavourites();
-  useEffect(() => { spy.current = f; });
+  // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
+  useLayoutEffect(() => { spy.current = f; });
   return <span data-testid="spy-status">{f.status}</span>;
 }
 
@@ -148,9 +149,7 @@ describe('FavouritesProvider', () => {
     setFavourite.mockResolvedValue({ places: [], areas: [], locationIds: [] });
     render(<FavouritesProvider pro><Spy /></FavouritesProvider>);
     await waitFor(() => expect(screen.getByTestId('spy-status')).toHaveTextContent('ready'));
-    // `spy.current` is written in a passive effect, which can land a tick after the status text is in the DOM (seen
-    // under a loaded full run: the toggle then read the empty pre-load list and bookmarked instead of removing).
-    await waitFor(() => expect(spy.current.isAreaStarred(4)).toBe(true));
+    expect(spy.current.isAreaStarred(4)).toBe(true);
     await act(async () => { await spy.current.toggle('area', 4, "Hadrian's Wall"); });
     expect(setFavourite).toHaveBeenCalledWith('area', 4, false);
     expect(screen.getByTestId('undo-toast-status')).toHaveTextContent("Removed the bookmark from Hadrian's Wall (area).");

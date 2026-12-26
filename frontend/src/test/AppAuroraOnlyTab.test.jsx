@@ -198,6 +198,7 @@ describe('App - the Map tab without a solar forecast (C3)', () => {
     getAuroraStatus.mockResolvedValue({ ...REAL_STRONG, level: 'MODERATE' });
     renderApp('ADMIN');
     await screen.findByTestId('stub-map-pane');
+    expect(MapPaneStub.lastProps.selectedDate).toBe(THE_NIGHT);
   });
 
   it('withholds it with no alert (no status at all)', async () => {

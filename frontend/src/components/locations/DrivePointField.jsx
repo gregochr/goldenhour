@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Field, FieldError, miniButtonClass } from './LocationFormParts.jsx';
+import { Field, FieldError, heldFieldClass, miniButtonClass } from './LocationFormParts.jsx';
 import { fetchDrivePointPlaces } from '../../api/driveTimesAdminApi.js';
 import { inputClass } from '../users/userFormClasses.js';
 import { coordsValid } from '../../utils/locationEdit.js';
@@ -11,35 +11,23 @@ export const DRIVE_POINT_REQUIRED_HINT = 'No road route reaches this place. Choo
 const OPTIONAL_HINT = 'The nearest village or car park, if no road reaches the pin. Drive times are measured to it.';
 
 /**
- * The drive point of a location (reach-scoped-card-plan R1c): the named place a driver can reach, which drive times
- * are measured to instead of the pin (a summit's, say, is the village below it). Look up a village name or a postcode,
- * pick from the nearest matches, or clear it.
- *
- * <p>Becomes required, with its own sentence, after the server refuses a save (422) because no road route reaches the
- * point. It does not block a save itself: the server is the judge, and the pin it refused may have been fixed instead.
- *
- * @param {object} props
- * @param {?{name: string, lat: number, lon: number}} props.value the drive point held, or null
- * @param {(point: ?{name: string, lat: number, lon: number}) => void} props.onChange picks or clears it
- * @param {string|number} props.lat the location's latitude as typed (the lookup sorts by distance from it)
- * @param {string|number} props.lon the location's longitude as typed
- * @param {boolean} [props.required] whether a refused save has made the field required
- * @param {string} [props.error] the server's sentence for a refusal that belongs to this field
- * @param {string} props.testIdPrefix each control's test id starts with this
- * @param {string} [props.errorTestId] the test id of the error line
+ * The lookup of a place near the pin: the typed query, the results and status, and the pick and clear that hand the
+ * choice to the form. Only the latest lookup (and none after a pick or clear) writes anything. While {@code held} (a
+ * save is out) nothing is looked up, picked or cleared.
  */
-export default function DrivePointField({
-  value, onChange, lat, lon, required = false, error = '', testIdPrefix, errorTestId = undefined,
-}) {
+function useDrivePointLookup({ lat, lon, onChange, held }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   // Identifies the latest lookup: a reply for an older one (or after a pick or clear) is dropped.
   const token = useRef(0);
+  /** Keeps what is typed, unless held (`readOnly` stops a browser; this stops the rest). */
+  const type = (text) => { if (!held) setQuery(text); };
   const canLookUp = query.trim() !== '' && coordsValid(lat, lon) && !busy;
 
   async function lookUp() {
+    if (held) return;
     const mine = ++token.current;
     setBusy(true);
     setStatus('');
@@ -58,6 +46,7 @@ export default function DrivePointField({
   }
 
   function pick(place) {
+    if (held) return;
     token.current += 1;
     onChange({ name: place.name, lat: place.lat, lon: place.lon });
     setResults(null);
@@ -67,6 +56,7 @@ export default function DrivePointField({
   }
 
   function clear() {
+    if (held) return;
     token.current += 1;
     onChange(null);
     setResults(null);
@@ -74,71 +64,158 @@ export default function DrivePointField({
     setBusy(false);
   }
 
+  return { query, setQuery: type, results, status, busy, canLookUp, lookUp, pick, clear };
+}
+
+/** The places a lookup found, each a button that picks it. */
+function DrivePointResults({ results, onPick, testIdPrefix, held }) {
+  return (
+    <ul className="mt-2 flex flex-wrap gap-1.5" data-testid={`${testIdPrefix}-results`}>
+      {results.map((place, i) => (
+        <li key={`${place.name}-${place.lat}-${place.lon}`}>
+          <button
+            type="button"
+            className={miniButtonClass}
+            onClick={() => onPick(place)}
+            aria-disabled={held || undefined}
+            data-testid={`${testIdPrefix}-result-${i}`}
+          >
+            {place.name}
+            {place.detail ? `, ${place.detail}` : ''} · {place.distanceKm.toFixed(1)} km
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+DrivePointResults.propTypes = {
+  results: PropTypes.arrayOf(PropTypes.shape({
+    name: PropTypes.string, detail: PropTypes.string, lat: PropTypes.number, lon: PropTypes.number,
+    distanceKm: PropTypes.number,
+  })).isRequired,
+  onPick: PropTypes.func.isRequired,
+  testIdPrefix: PropTypes.string.isRequired,
+  held: PropTypes.bool.isRequired,
+};
+
+/** The drive point the form holds, with its Clear button, or "None". */
+function DrivePointValue({ value, onClear, testIdPrefix, held }) {
+  if (!value) return <span className="text-ink-3" data-testid={`${testIdPrefix}-none`}>None</span>;
+  return (
+    <>
+      <span className="text-ctl text-ink" data-testid={`${testIdPrefix}-name`}>{value.name}</span>
+      <span className="tabular-nums text-xs text-ink-2">
+        {Number(value.lat).toFixed(4)}, {Number(value.lon).toFixed(4)}
+      </span>
+      <button type="button" className={miniButtonClass} onClick={onClear} aria-disabled={held || undefined} data-testid={`${testIdPrefix}-clear`}>
+        Clear
+      </button>
+    </>
+  );
+}
+
+DrivePointValue.propTypes = {
+  value: PropTypes.shape({ name: PropTypes.string, lat: PropTypes.number, lon: PropTypes.number }),
+  onClear: PropTypes.func.isRequired,
+  testIdPrefix: PropTypes.string.isRequired,
+  held: PropTypes.bool.isRequired,
+};
+
+/** The query box and its Look up button; read-only and `aria-disabled` while held. */
+function DrivePointQuery({ query, onQuery, onLookUp, canLookUp, busy, required, testIdPrefix, held }) {
+  return (
+    <div className="mt-2 flex gap-2">
+      <label htmlFor={`${testIdPrefix}-query`} className="sr-only">Village name or postcode</label>
+      <input
+        id={`${testIdPrefix}-query`}
+        type="text"
+        autoComplete="off"
+        className={heldFieldClass(inputClass, held)}
+        readOnly={held}
+        placeholder="Village name or postcode"
+        value={query}
+        onChange={(e) => onQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            if (canLookUp) void onLookUp();
+          }
+        }}
+        aria-invalid={required || undefined}
+        data-testid={`${testIdPrefix}-query`}
+      />
+      <button
+        type="button"
+        className={`${miniButtonClass} shrink-0`}
+        onClick={onLookUp}
+        disabled={!canLookUp}
+        aria-disabled={held || undefined}
+        data-testid={`${testIdPrefix}-lookup`}
+      >
+        {busy ? 'Looking up…' : 'Look up'}
+      </button>
+    </div>
+  );
+}
+
+DrivePointQuery.propTypes = {
+  query: PropTypes.string.isRequired,
+  onQuery: PropTypes.func.isRequired,
+  onLookUp: PropTypes.func.isRequired,
+  canLookUp: PropTypes.bool.isRequired,
+  busy: PropTypes.bool.isRequired,
+  required: PropTypes.bool.isRequired,
+  testIdPrefix: PropTypes.string.isRequired,
+  held: PropTypes.bool.isRequired,
+};
+
+/**
+ * The drive point of a location (reach-scoped-card-plan R1c): the named place a driver can reach, which drive times
+ * are measured to instead of the pin (a summit's, say, is the village below it). Look up a village name or a postcode,
+ * pick from the nearest matches, or clear it.
+ *
+ * <p>Becomes required, with its own sentence, after the server refuses a save (422) because no road route reaches the
+ * point. It does not block a save itself: the server is the judge, and the pin it refused may have been fixed instead.
+ *
+ * @param {object} props
+ * @param {?{name: string, lat: number, lon: number}} props.value the drive point held, or null
+ * @param {(point: ?{name: string, lat: number, lon: number}) => void} props.onChange picks or clears it
+ * @param {string|number} props.lat the location's latitude as typed (the lookup sorts by distance from it)
+ * @param {string|number} props.lon the location's longitude as typed
+ * @param {boolean} [props.required] whether a refused save has made the field required
+ * @param {string} [props.error] the server's sentence for a refusal that belongs to this field
+ * @param {string} props.testIdPrefix each control's test id starts with this
+ * @param {string} [props.errorTestId] the test id of the error line
+ * @param {boolean} [props.held] a save is out: the query is read-only and every button `aria-disabled` and ignored
+ */
+export default function DrivePointField({
+  value, onChange, lat, lon, required = false, error = '', testIdPrefix, errorTestId = undefined, held = false,
+}) {
+  const {
+    query, setQuery, results, status, busy, canLookUp, lookUp, pick, clear,
+  } = useDrivePointLookup({ lat, lon, onChange, held });
+
   return (
     <Field label={required ? 'Drive point (required)' : 'Drive point'}>
       <div className="flex flex-wrap items-center gap-2" data-testid={testIdPrefix} data-required={required || undefined}>
-        {value ? (
-          <>
-            <span className="text-ctl text-ink" data-testid={`${testIdPrefix}-name`}>{value.name}</span>
-            <span className="tabular-nums text-xs text-ink-2">
-              {Number(value.lat).toFixed(4)}, {Number(value.lon).toFixed(4)}
-            </span>
-            <button type="button" className={miniButtonClass} onClick={clear} data-testid={`${testIdPrefix}-clear`}>
-              Clear
-            </button>
-          </>
-        ) : (
-          <span className="text-ink-3" data-testid={`${testIdPrefix}-none`}>None</span>
-        )}
+        <DrivePointValue value={value} onClear={clear} testIdPrefix={testIdPrefix} held={held} />
       </div>
-      <div className="mt-2 flex gap-2">
-        <label htmlFor={`${testIdPrefix}-query`} className="sr-only">Village name or postcode</label>
-        <input
-          id={`${testIdPrefix}-query`}
-          type="text"
-          autoComplete="off"
-          className={inputClass}
-          placeholder="Village name or postcode"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              if (canLookUp) void lookUp();
-            }
-          }}
-          aria-invalid={required || undefined}
-          data-testid={`${testIdPrefix}-query`}
-        />
-        <button
-          type="button"
-          className={`${miniButtonClass} shrink-0`}
-          onClick={lookUp}
-          disabled={!canLookUp}
-          data-testid={`${testIdPrefix}-lookup`}
-        >
-          {busy ? 'Looking up…' : 'Look up'}
-        </button>
-      </div>
+      <DrivePointQuery
+        query={query}
+        onQuery={setQuery}
+        onLookUp={lookUp}
+        canLookUp={canLookUp}
+        busy={busy}
+        required={required}
+        testIdPrefix={testIdPrefix}
+        held={held}
+      />
       {status && (
         <p className="mt-1.5 text-xs text-ink-2" data-testid={`${testIdPrefix}-status`}>{status}</p>
       )}
       {results && results.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-1.5" data-testid={`${testIdPrefix}-results`}>
-          {results.map((place, i) => (
-            <li key={`${place.name}-${place.lat}-${place.lon}`}>
-              <button
-                type="button"
-                className={miniButtonClass}
-                onClick={() => pick(place)}
-                data-testid={`${testIdPrefix}-result-${i}`}
-              >
-                {place.name}
-                {place.detail ? `, ${place.detail}` : ''} · {place.distanceKm.toFixed(1)} km
-              </button>
-            </li>
-          ))}
-        </ul>
+        <DrivePointResults results={results} onPick={pick} testIdPrefix={testIdPrefix} held={held} />
       )}
       <p
         className={`mt-1.5 text-xs ${required ? 'text-danger' : 'text-ink-3'}`}
@@ -160,4 +237,5 @@ DrivePointField.propTypes = {
   error: PropTypes.string,
   testIdPrefix: PropTypes.string.isRequired,
   errorTestId: PropTypes.string,
+  held: PropTypes.bool,
 };

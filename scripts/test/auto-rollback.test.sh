@@ -92,11 +92,11 @@ ORIGINAL_PATH="$PATH"
 # write_manifest SCHEMA [config|noconfig|nginxonly]
 write_manifest() {
     local cfg=""
-    if [ "${2:-config}" = config ]; then
+    if [[ "${2:-config}" = config ]]; then
         cfg='  "nginx_conf": "v9.nginx.conf",
   "compose_file": "v9.docker-compose.yml",
 '
-    elif [ "${2:-}" = nginxonly ]; then
+    elif [[ "${2:-}" = nginxonly ]]; then
         cfg='  "nginx_conf": "v9.nginx.conf",
 '
     fi
@@ -238,6 +238,89 @@ assert_eq "exit 1" 1 "$RC"
 assert_contains "reports no newer migration" "$OUT" "no newer migration"
 assert_not_contains "no SCHEMA CHANGED alarm" "$OUT" "SCHEMA CHANGED"
 
+# Both versions are read from outside (the manifest, the tag's file names) and compared inside [[ ]], where a
+# leading zero would mean octal: 08 is an error (which read as "no newer migration") and 010 is 8.
+echo "-- a schema version of 08 is decimal: V9 is newer"
+new_case
+write_manifest 08
+make_repo 9
+run_rollback v9
+assert_contains "SCHEMA CHANGED banner" "$OUT" "SCHEMA CHANGED"
+assert_not_contains "no arithmetic error" "$OUT" "value too great"
+
+echo "-- a schema version of 010 is ten, not eight: V9 is not newer"
+new_case
+write_manifest 010
+make_repo 9
+run_rollback v9
+assert_contains "reports no newer migration" "$OUT" "no newer migration"
+assert_not_contains "no SCHEMA CHANGED alarm" "$OUT" "SCHEMA CHANGED"
+
+echo "-- ROLLBACK_DEADLINE_SECONDS=0900 is nine hundred seconds: the rollback runs"
+new_case
+write_manifest 5
+export ROLLBACK_DEADLINE_SECONDS=0900
+run_rollback v9
+assert_eq "exit 1 (rolled back)" 1 "$RC"
+assert_file_has "the previous images were started" "$CALL_LOG" "docker compose up"
+assert_not_contains "no arithmetic error" "$OUT" "value too great"
+
+for value in 99999999999999999999 text -1; do
+    echo "-- ROLLBACK_DEADLINE_SECONDS=${value} is refused: exit 2, nothing run"
+    new_case
+    write_manifest 5
+    export ROLLBACK_DEADLINE_SECONDS="$value"
+    run_rollback v9
+    assert_eq "exit 2" 2 "$RC"
+    assert_contains "names the variable" "$OUT" "ROLLBACK_DEADLINE_SECONDS"
+    assert_eq "nothing was called" "" "$(cat "$CALL_LOG")"
+    assert_file_missing "no pin written" "$COMPOSE_DIR/docker-compose.override.yml"
+done
+
+for value in 99999999999999999999 text -1; do
+    echo "-- a refused deadline (${value}) gets the loud banner the header promises for exit 2"
+    new_case
+    write_manifest 5
+    export ROLLBACK_DEADLINE_SECONDS="$value" GITHUB_ACTIONS=true
+    run_rollback v9
+    assert_eq "exit 2" 2 "$RC"
+    assert_contains "banner" "$OUT" "MANUAL ACTION NEEDED"
+    assert_contains "annotation" "$OUT" "::error::auto-rollback v9:"
+    assert_contains "says nothing was changed" "$OUT" "Nothing was changed"
+done
+
+echo "-- a clock that does not answer in digits at the start: exit 2, nothing changed (never 1, 'rolled back')"
+new_case
+write_manifest 5
+# shellcheck disable=SC2016  # the stub's own variables, written out literally
+printf '#!/bin/bash\n[ "$1" = +%%s ] && { echo soon; exit 0; }\nexec /bin/date "$@"\n' > "$CASE/bin/date"
+run_rollback v9
+assert_eq "exit 2" 2 "$RC"
+assert_contains "says why" "$OUT" "could not read the clock"
+assert_eq "nothing was called" "" "$(cat "$CALL_LOG")"
+assert_file_missing "no pin written" "$COMPOSE_DIR/docker-compose.override.yml"
+
+echo "-- a clock that stops answering once the rollback is under way: it is finished, not abandoned half done"
+new_case
+write_manifest 5
+cat > "$CASE/bin/date" <<'EOF2'
+#!/bin/bash
+[ "$1" = +%s ] && [ -e "$CASE_DIR/up.count" ] && { echo soon; exit 0; }
+exec /bin/date "$@"
+EOF2
+run_rollback v9
+assert_eq "exit 1 (rolled back)" 1 "$RC"
+assert_file_has "the old build was verified" "$CALL_LOG" "prod-health"
+assert_file_has "and smoke checked" "$CALL_LOG" "post-deploy-smoke"
+assert_contains "says so" "$OUT" "could not read the clock"
+
+echo "-- ROLLBACK_DEADLINE_SECONDS empty means the default"
+new_case
+write_manifest 5
+export ROLLBACK_DEADLINE_SECONDS=
+run_rollback v9
+assert_eq "exit 1 (rolled back)" 1 "$RC"
+
 echo "-- previous build unhealthy (release class): exit 2, pin stays, smoke not run"
 new_case
 write_manifest 5
@@ -362,8 +445,8 @@ kill -TERM "$pid"
 wait "$pid"
 sleep 1
 child="$(cat "$CASE/health.pid" 2>/dev/null)"
-if [ -n "$child" ] && ! kill -0 "$child" 2>/dev/null; then ok "the in-flight health check was killed with the script"; else bad "the in-flight health check ($child) outlived the script"; fi
-[ -z "$child" ] || kill -9 "$child" 2>/dev/null || true
+if [[ -n "$child" ]] && ! kill -0 "$child" 2>/dev/null; then ok "the in-flight health check was killed with the script"; else bad "the in-flight health check ($child) outlived the script"; fi
+[[ -z "$child" ]] || kill -9 "$child" 2>/dev/null || true
 
 echo "-- docker compose up fails on the old images: exit 2, pin stays, nothing is verified"
 new_case

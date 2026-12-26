@@ -14,6 +14,7 @@ import useLocationToggle from '../hooks/useLocationToggle.js';
 import useLocationsData from '../hooks/useLocationsData.js';
 import useUnroutableLocations from '../hooks/useUnroutableLocations.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
+import useSettledPress from '../hooks/useSettledPress.js';
 import { needsAttention } from '../utils/locationAdmin.js';
 import { unroutableById } from '../utils/unroutableLocations.js';
 import {
@@ -48,12 +49,19 @@ function useRefreshAll(refreshLocations, refetchUnroutable) {
   }, [refreshLocations, refetchUnroutable]);
 }
 
-/** Add location's flag, the panel's ref, and what is on screen now (for an add that resolves later). */
+/**
+ * Add location's flag, the panel's ref, and what is on screen now (for an add that resolves later). The clean-up says
+ * the Add form is gone, so an add that answers after the tab was left neither selects anything nor writes the hash.
+ */
 function usePanelState(selectedId) {
   const [adding, setAdding] = useState(false);
   const panelRef = useRef(null);
   // What is on screen now, for an add that resolves later: it selects the new location only if nothing moved meanwhile.
   const live = useRef({ selectedId, adding });
+  useEffect(() => {
+    live.current = { selectedId, adding };
+    return () => { live.current = { selectedId, adding: false }; };
+  }, [selectedId, adding]);
   return { adding, setAdding, panelRef, live };
 }
 
@@ -78,6 +86,22 @@ function useLocationWrites({ data, refreshAll, onLocationsChanged }) {
     onLocationsChanged();
   });
   return { editor, add, toggle, failureReset };
+}
+
+/**
+ * An add sent by a form since left (the tab was closed and opened again) has come back: read the lists again, since
+ * this view may have read them before the server saved. A form's own add re-reads for itself.
+ */
+function useRereadAfterLeftAdd(add, refreshAll, refreshAreas) {
+  const elsewhere = add.pending && !add.saving;
+  const wasElsewhere = useRef(elsewhere);
+  useEffect(() => {
+    if (wasElsewhere.current && !elsewhere) {
+      void refreshAll();
+      void refreshAreas();
+    }
+    wasElsewhere.current = elsewhere;
+  }, [elsewhere, refreshAll, refreshAreas]);
 }
 
 /** The sub-tab's count follows the stored list (not an optimistic flip), once it has loaded. */
@@ -113,11 +137,13 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
   const { editor, add } = writes;
   const { editing, panelOpen, filters } = view;
   const cancelEdit = editor.cancel;
-  const closePanel = useCallback(() => {
+  // Each press changes the panel and the address together, so after a closing dialog both wait.
+  const press = useSettledPress();
+  const closePanel = useCallback((how) => press(() => {
     setAdding(false);
     cancelEdit();
     clear();
-  }, [clear, cancelEdit, setAdding]);
+  }, how), [clear, cancelEdit, press, setAdding]);
 
   useCloseWhenFilteredOut({
     selectedId, items: filters.filtered, getId: locationId, filterKey: filters.filterKey, onClose: closePanel,
@@ -137,16 +163,20 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
   });
 
   function selectLocation(loc) {
-    setAdding(false);
-    select(loc.id);
+    press(() => {
+      setAdding(false);
+      select(loc.id);
+    });
   }
 
   function startAdd() {
     if (add.saving) return;
-    cancelEdit();
-    add.reset();
-    setAdding(true);
-    clear();
+    press(() => {
+      cancelEdit();
+      add.reset();
+      setAdding(true);
+      clear();
+    });
   }
 
   async function handleAdd() {
@@ -157,12 +187,13 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
     // The admin may have opened a row, or cancelled, while it was saving: then the form is already gone and the new
     // location is left for them to find in the list.
     if (!addStillCurrent(live.current, before)) return;
-    setAdding(false);
-    if (created.id != null) {
-      // The re-read may have failed; make sure the new location is known so the selection does not look dangling.
-      data.setLocations((current) => withCreatedLocation(current, created));
-      select(created.id);
-    }
+    // The re-read may have failed; make sure the new location is known so the selection does not look dangling.
+    if (created.id != null) data.setLocations((current) => withCreatedLocation(current, created));
+    // An answer, not a press: it never takes away one that is waiting.
+    press(() => {
+      setAdding(false);
+      if (created.id != null) select(created.id);
+    }, { yielding: true });
   }
 
   return { cancelEdit, closePanel, selectLocation, startAdd, handleAdd };
@@ -195,7 +226,7 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
   const hash = useHashSelection(TAB);
   const { selectedId, clear } = hash;
   const panelState = usePanelState(selectedId);
-  const { adding, setAdding, panelRef, live: liveRef } = panelState;
+  const { adding, setAdding, panelRef } = panelState;
 
   const writes = useLocationWrites({ data, refreshAll, onLocationsChanged });
   const { editor, add, toggle, failureReset } = writes;
@@ -209,16 +240,13 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
   const panelOpen = adding || selected != null;
 
   useAttentionCount({ locations, loading, loadError, onAttentionCountChange });
+  useRereadAfterLeftAdd(add, refreshAll, data.refreshAreas);
   useSelectionReset({ selectedId, setAdding, writes });
 
   // A hash naming no location (a pasted unknown id) leaves the bare tab address, replacing the entry.
   useEffect(() => {
     if (isUnknownSelection(loading, loadError, selectedId, selected)) clear({ replace: true });
   }, [loading, loadError, selectedId, selected, clear]);
-
-  useEffect(() => {
-    liveRef.current = { selectedId, adding };
-  }, [liveRef, selectedId, adding]);
 
   const { cancelEdit, closePanel, selectLocation, startAdd, handleAdd } = usePanelActions({
     view: { editing, panelOpen, filters }, writes, hash, panelState, data, onLocationsChanged,

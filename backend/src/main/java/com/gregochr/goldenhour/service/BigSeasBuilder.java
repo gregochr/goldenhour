@@ -86,6 +86,15 @@ public class BigSeasBuilder {
     }
 
     private List<BigSeasDay> buildOrThrow(List<BriefingDay> days) {
+        TreeSet<LocalDate> served = servedDates(days);
+        if (served.isEmpty()) {
+            return List.of();
+        }
+        return leadDays(qualifyingMembers(served));
+    }
+
+    /** The served briefing's dates that fall in the horizon, today to today+4. */
+    private TreeSet<LocalDate> servedDates(List<BriefingDay> days) {
         LocalDate today = ForecastHorizon.today(clock);
         LocalDate last = today.plusDays(ForecastHorizon.BRIEFING_WINDOW_DAYS - 1);
         TreeSet<LocalDate> served = new TreeSet<>();
@@ -95,9 +104,11 @@ public class BigSeasBuilder {
                 served.add(date);
             }
         }
-        if (served.isEmpty()) {
-            return List.of();
-        }
+        return served;
+    }
+
+    /** The served days' high waters that qualify and are not yet past, by UK civil date ascending. */
+    private Map<LocalDate, List<Member>> qualifyingMembers(TreeSet<LocalDate> served) {
         LocalDateTime nowUtc = LocalDateTime.now(clock.withZone(ZoneOffset.UTC));
         List<BigSeasCandidate> candidates = repository.findBigSeasCandidates(
                 clock.instant().minus(properties.getMaxSampleAgeHours(), ChronoUnit.HOURS),
@@ -106,22 +117,29 @@ public class BigSeasBuilder {
         Map<LocalDate, List<Member>> byDate = new TreeMap<>();
         for (BigSeasCandidate c : candidates) {
             LocalDate date = ForecastHorizon.civilDate(c.hwTime().toInstant(ZoneOffset.UTC));
-            if (!served.contains(date)) {
-                continue;
-            }
-            boolean qualifies = BigSeasRule.qualifies(c.waveHeightM(), c.waveDirectionDeg(), c.wavePeriodS(),
-                    c.facesDeg(), c.windowStart(), c.windowEnd(), properties);
-            boolean past = c.windowEnd().isBefore(nowUtc);
-            LOG.debug("[BIG SEAS] {} hw={} window={}..{} wave={}m dir={} period={}s faces={} off={} past={} -> {}",
-                    c.locationName(), c.hwTime(), c.windowStart(), c.windowEnd(), c.waveHeightM(),
-                    c.waveDirectionDeg(), c.wavePeriodS(), c.facesDeg(),
-                    c.waveDirectionDeg() == null || c.facesDeg() == null ? null
-                            : BigSeasRule.angleOffDeg(c.waveDirectionDeg(), c.facesDeg()),
-                    past, qualifies && !past ? "QUALIFIES" : "no");
-            if (qualifies && !past) {
+            if (served.contains(date) && qualifiesNow(c, nowUtc)) {
                 byDate.computeIfAbsent(date, d -> new ArrayList<>()).add(member(c, date));
             }
         }
+        return byDate;
+    }
+
+    /** Whether the candidate passes {@link BigSeasRule} and its window is not over, logging why. */
+    private boolean qualifiesNow(BigSeasCandidate c, LocalDateTime nowUtc) {
+        boolean qualifies = BigSeasRule.qualifies(c.waveHeightM(), c.waveDirectionDeg(), c.wavePeriodS(),
+                c.facesDeg(), c.windowStart(), c.windowEnd(), properties);
+        boolean past = c.windowEnd().isBefore(nowUtc);
+        LOG.debug("[BIG SEAS] {} hw={} window={}..{} wave={}m dir={} period={}s faces={} off={} past={} -> {}",
+                c.locationName(), c.hwTime(), c.windowStart(), c.windowEnd(), c.waveHeightM(),
+                c.waveDirectionDeg(), c.wavePeriodS(), c.facesDeg(),
+                c.waveDirectionDeg() == null || c.facesDeg() == null ? null
+                        : BigSeasRule.angleOffDeg(c.waveDirectionDeg(), c.facesDeg()),
+                past, qualifies && !past ? "QUALIFIES" : "no");
+        return qualifies && !past;
+    }
+
+    /** One {@link BigSeasDay} per date with a qualifying member, in the map's date order. */
+    private List<BigSeasDay> leadDays(Map<LocalDate, List<Member>> byDate) {
         List<BigSeasDay> result = new ArrayList<>();
         for (Map.Entry<LocalDate, List<Member>> entry : byDate.entrySet()) {
             BigSeasDay day = leadDay(entry.getKey(), entry.getValue());

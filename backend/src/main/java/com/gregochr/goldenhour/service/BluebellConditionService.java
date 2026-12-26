@@ -187,18 +187,28 @@ public class BluebellConditionService {
             parts.add("breezy — flowers may blur");
         }
 
+        addLightClause(parts, softLight, goldenHourLight, exposure);
+        addRainClause(parts, postRain, dryNow);
+
+        return String.join(", ", parts);
+    }
+
+    /** The light the exposure favours, when the sky gives it. */
+    private static void addLightClause(List<String> parts, boolean softLight, boolean goldenHourLight,
+            BluebellExposure exposure) {
         if (exposure == BluebellExposure.WOODLAND && softLight) {
             parts.add("soft diffused light");
         } else if (exposure == BluebellExposure.OPEN_FELL && goldenHourLight) {
             parts.add("golden hour light");
         }
+    }
 
+    /** Rain that freshened the flowers, or rain still to shoot in. */
+    private static void addRainClause(List<String> parts, boolean postRain, boolean dryNow) {
         if (postRain && dryNow) {
             parts.add("post-rain freshness");
         } else if (!dryNow) {
             parts.add("rain expected during shooting window");
         }
-
-        return String.join(", ", parts);
     }
 }

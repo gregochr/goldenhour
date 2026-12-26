@@ -59,7 +59,8 @@ the image, not the host's `landing/` files.
 which does.** Verified on the host 2026-09-05: `~/goldenhour` sits on `main` roughly **1,235
 commits behind** `origin/main`, and carries four *hand-edited, uncommitted* production config
 files — `docker-compose.yml`, `nginx.conf`, `backend/src/main/resources/application-prod.yml`
-and `scripts/backup-postgres.sh`. A `git pull origin main` would try to merge 1,235 commits
+and `scripts/backup-postgres.sh` (which no deploy updates: the steps are in the root `README.md`, under the backups
+paragraph). A `git pull origin main` would try to merge 1,235 commits
 across exactly those paths, and `deploy-landing.sh` runs under `set -e`, so a conflict aborts
 it part-way. Production config is the last thing that should be in a half-finished merge. This
 is the same staleness `.github/workflows/deploy.yml` works around by reading files out of the

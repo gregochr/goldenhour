@@ -8,6 +8,7 @@ describe('UserChangePicks — admin state without options', () => {
   it('renders the panel with the current count even when the state carries no options list', () => {
     render(
       <UserChangePicks
+        onToast={vi.fn()}
         user={{ id: 4, username: 'tom_h' }}
         state={{ limit: 3, picks: [{ areaId: 10, name: 'Berwick' }] }}
         onClose={vi.fn()}

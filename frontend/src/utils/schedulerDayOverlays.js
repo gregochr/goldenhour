@@ -294,6 +294,11 @@ export function staggerArrowPath(x, fromY, toX, toY) {
  * @typedef {object} TipContent
  */
 
+/** The two watchdog lines of a tooltip, empty without a window. */
+function watchdogFields(watchdog) {
+  return { watchdog: watchdog?.text ?? '', watchdogEvent: watchdog?.event ?? '' };
+}
+
 /** A scheduled fire's tooltip. */
 export function fireTip(row, fire, watchdog = null) {
   const style = fireStatusStyle(fire.status);
@@ -304,8 +309,7 @@ export function fireTip(row, fire, watchdog = null) {
     duration: formatFireDuration(fire),
     note: fire.summary ?? '',
     alias: row.alias ?? '',
-    watchdog: watchdog?.text ?? '',
-    watchdogEvent: watchdog?.event ?? '',
+    ...watchdogFields(watchdog),
   };
 }
 
@@ -337,8 +341,7 @@ export function rowTip(row, watchdogs = []) {
     duration: last ? formatFireDuration(last) : '',
     note: shown?.summary ?? '',
     alias: row.alias ?? '',
-    watchdog: watchdog?.text ?? '',
-    watchdogEvent: watchdog?.event ?? '',
+    ...watchdogFields(watchdog),
   };
 }
 

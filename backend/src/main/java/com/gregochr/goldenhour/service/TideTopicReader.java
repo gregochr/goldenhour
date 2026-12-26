@@ -28,7 +28,7 @@ import java.util.Set;
  * "Which dates and how big" is the height test; "what KIND of event" is the moon's alone, asked once per date so
  * every location on the roster agrees on the same label that day. A date whose nearest syzygy is perigean logs
  * KING_TIDE; every other qualifying date logs SPRING_TIDE, including a big spring that clears its port's P95
- * without being perigean (the exact case {@code KingTideHotTopicStrategy.isPerigeanSpring} stopped accepting
+ * without being perigean (the exact case {@code KingTideHotTopicStrategy} stopped accepting
  * {@code heightAboveP95()} for). {@code p95HighMetres} is therefore never read here: it answers a different,
  * size-only question this job does not ask. Plain class: it reads and accumulates, and writes nothing.
  */

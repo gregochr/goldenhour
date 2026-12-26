@@ -1,0 +1,879 @@
+{
+  "builtFor" : "2027-09-01",
+  "bands" : {
+    "list" : 5.0,
+    "announce" : 7.5,
+    "interrupt" : 10.0
+  },
+  "counts" : {
+    "fixed" : 17,
+    "forecast" : 1,
+    "byFamily" : {
+      "coastal" : 6,
+      "eclipse" : 5,
+      "night-sky" : 5,
+      "sun-moon" : 5
+    }
+  },
+  "entries" : [ {
+    "startDate" : "2027-09-03",
+    "endDate" : "2027-09-06",
+    "kind" : "ALMANAC",
+    "type" : "spring-tide",
+    "title" : "Spring tide run",
+    "detail" : "Spring tide run detail",
+    "meta" : {
+      "highWater" : "kept"
+    },
+    "enteredWindow" : "2027-06-06",
+    "id" : "spring-tide:2027-09-03:2027-09-06",
+    "family" : "coastal",
+    "superlative" : "biggest until 16 Sept",
+    "metric" : "4.2 m",
+    "prose" : "Spring tide run detail",
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "range ",
+        "tone" : "base"
+      }, {
+        "text" : "4.2 m",
+        "tone" : "strong"
+      }, {
+        "text" : " at Seaham",
+        "tone" : "base"
+      } ]
+    }, {
+      "segments" : [ {
+        "text" : "sunset · ",
+        "tone" : "base"
+      }, {
+        "text" : "HW 07:40, 10m before",
+        "tone" : "accent"
+      }, {
+        "text" : " · Sat 4",
+        "tone" : "base"
+      } ]
+    } ],
+    "threshold" : "The other 2 runs in this window ranged 4.5–5.4 m.",
+    "scoreNote" : "An unusually big one — 4.2 m against the usual 3.5 m.",
+    "action" : {
+      "label" : "Show coastal spots for 4 Sept →",
+      "kind" : "coastal-spots",
+      "date" : "2027-09-04"
+    },
+    "bits" : 10.2,
+    "interim" : false,
+    "tide" : {
+      "range" : 4.2,
+      "delta" : 0.9,
+      "phase" : "HW"
+    },
+    "joinNote" : null,
+    "dayRanges" : [ {
+      "date" : "2027-09-02",
+      "rangeMetres" : 4.2,
+      "peak" : false,
+      "rangePercentile" : 2,
+      "shoulder" : true
+    }, {
+      "date" : "2027-09-03",
+      "rangeMetres" : 4.2,
+      "peak" : false,
+      "rangePercentile" : 2
+    }, {
+      "date" : "2027-09-04",
+      "rangeMetres" : 4.1,
+      "peak" : true,
+      "rangePercentile" : 2
+    }, {
+      "date" : "2027-09-05",
+      "rangeMetres" : 4.1,
+      "peak" : false,
+      "rangePercentile" : 2
+    }, {
+      "date" : "2027-09-06",
+      "rangeMetres" : 4.0,
+      "peak" : false,
+      "rangePercentile" : 3
+    } ],
+    "rangeAverageMetres" : 3.26
+  }, {
+    "startDate" : "2027-09-10",
+    "endDate" : "2027-09-10",
+    "kind" : "ALMANAC",
+    "type" : "eclipse",
+    "title" : "Partial solar eclipse",
+    "detail" : "Partial solar eclipse detail",
+    "enteredWindow" : "2027-06-13",
+    "id" : "eclipse:2027-09-10:2027-09-10",
+    "family" : "eclipse",
+    "superlative" : null,
+    "metric" : "62%",
+    "prose" : "Partial solar eclipse detail",
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "62% covered",
+        "tone" : "strong"
+      }, {
+        "text" : " · ",
+        "tone" : "base"
+      }, {
+        "text" : "maximum 10:12 · sun 30° up SE",
+        "tone" : "base"
+      } ]
+    }, {
+      "segments" : [ {
+        "text" : "the next is in 2030",
+        "tone" : "accent"
+      } ]
+    }, {
+      "segments" : [ {
+        "text" : "figures for ",
+        "tone" : "base"
+      }, {
+        "text" : "Keswick",
+        "tone" : "strong"
+      } ]
+    } ],
+    "threshold" : null,
+    "scoreNote" : "It is rare enough to flag on its own.",
+    "action" : {
+      "label" : "See the plan for 10 Sept →",
+      "kind" : "plan",
+      "date" : "2027-09-10"
+    },
+    "bits" : 11.6,
+    "interim" : false,
+    "tide" : null,
+    "joinNote" : null
+  }, {
+    "startDate" : "2027-09-10",
+    "endDate" : "2027-09-10",
+    "kind" : "ALMANAC",
+    "type" : "lunar-eclipse",
+    "title" : "Total lunar eclipse",
+    "detail" : "Total lunar eclipse detail",
+    "meta" : {
+      "seen" : "seen from 41 of 57 sites"
+    },
+    "enteredWindow" : "2027-06-13",
+    "id" : "lunar-eclipse:2027-09-10:2027-09-10",
+    "family" : "eclipse",
+    "superlative" : null,
+    "metric" : "total",
+    "prose" : "Total lunar eclipse detail",
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "total",
+        "tone" : "strong"
+      }, {
+        "text" : " · ",
+        "tone" : "base"
+      }, {
+        "text" : "maximum 05:12 · moon WSW",
+        "tone" : "base"
+      } ]
+    }, {
+      "segments" : [ {
+        "text" : "in shadow 03:33 → 06:52",
+        "tone" : "base"
+      } ]
+    }, {
+      "segments" : [ {
+        "text" : "Next from the UK: a partial eclipse",
+        "tone" : "accent"
+      } ]
+    }, {
+      "segments" : [ {
+        "text" : "figures for ",
+        "tone" : "base"
+      }, {
+        "text" : "Bamburgh",
+        "tone" : "strong"
+      } ]
+    } ],
+    "threshold" : null,
+    "scoreNote" : "The first visible from here since September 2025.",
+    "action" : {
+      "label" : "See the plan for 10 Sept →",
+      "kind" : "plan",
+      "date" : "2027-09-10"
+    },
+    "bits" : 10.8,
+    "interim" : false,
+    "tide" : null,
+    "joinNote" : null
+  }, {
+    "startDate" : "2027-09-10",
+    "endDate" : "2027-09-10",
+    "kind" : "ALMANAC",
+    "type" : "lunar-eclipse",
+    "title" : "Deep partial lunar eclipse",
+    "detail" : "Deep partial lunar eclipse detail",
+    "enteredWindow" : "2027-06-13",
+    "id" : "lunar-eclipse:2027-09-10:2027-09-10",
+    "family" : "eclipse",
+    "superlative" : "sets in shadow",
+    "metric" : "93%",
+    "prose" : null,
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "93% in shadow",
+        "tone" : "strong"
+      } ]
+    }, {
+      "segments" : [ {
+        "text" : "in shadow 03:33 → sets 06:16",
+        "tone" : "base"
+      } ]
+    } ],
+    "threshold" : null,
+    "scoreNote" : "It is rare enough to flag on its own.",
+    "action" : {
+      "label" : "See the plan for 10 Sept →",
+      "kind" : "plan",
+      "date" : "2027-09-10"
+    },
+    "bits" : 10.8,
+    "interim" : false,
+    "tide" : null,
+    "joinNote" : null
+  }, {
+    "startDate" : "2027-09-10",
+    "endDate" : "2027-09-10",
+    "kind" : "ALMANAC",
+    "type" : "lunar-eclipse",
+    "title" : "Partial lunar eclipse",
+    "detail" : "Partial lunar eclipse detail",
+    "enteredWindow" : "2027-06-13",
+    "id" : "lunar-eclipse:2027-09-10:2027-09-10",
+    "family" : "eclipse",
+    "superlative" : null,
+    "metric" : "40%",
+    "prose" : null,
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "40% in shadow",
+        "tone" : "strong"
+      } ]
+    } ],
+    "threshold" : null,
+    "scoreNote" : "It is rare enough to flag on its own.",
+    "action" : {
+      "label" : "See the plan for 10 Sept →",
+      "kind" : "plan",
+      "date" : "2027-09-10"
+    },
+    "bits" : 10.8,
+    "interim" : false,
+    "tide" : null,
+    "joinNote" : null
+  }, {
+    "startDate" : "2027-09-10",
+    "endDate" : "2027-09-10",
+    "kind" : "ALMANAC",
+    "type" : "lunar-eclipse",
+    "title" : "Slight partial lunar eclipse",
+    "detail" : "Slight partial lunar eclipse detail",
+    "enteredWindow" : "2027-06-13",
+    "id" : "lunar-eclipse:2027-09-10:2027-09-10",
+    "family" : "eclipse",
+    "superlative" : null,
+    "metric" : "7%",
+    "prose" : null,
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "7% in shadow",
+        "tone" : "strong"
+      } ]
+    }, {
+      "segments" : [ {
+        "text" : "Next from the UK: a total eclipse",
+        "tone" : "accent"
+      } ]
+    } ],
+    "threshold" : null,
+    "scoreNote" : "It is rare enough to flag on its own.",
+    "action" : {
+      "label" : "See the plan for 10 Sept →",
+      "kind" : "plan",
+      "date" : "2027-09-10"
+    },
+    "bits" : 10.8,
+    "interim" : false,
+    "tide" : null,
+    "joinNote" : null
+  }, {
+    "startDate" : "2027-09-10",
+    "endDate" : "2027-09-10",
+    "kind" : "ALMANAC",
+    "type" : "meteor",
+    "title" : "Meteor one",
+    "detail" : "Meteor one detail",
+    "enteredWindow" : "2027-06-13",
+    "id" : "meteor:2027-09-10:2027-09-10",
+    "family" : "night-sky",
+    "superlative" : null,
+    "metric" : "~80/hr",
+    "prose" : "Meteor one detail",
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "radiates from the ",
+        "tone" : "base"
+      }, {
+        "text" : "Perseus",
+        "tone" : "strong"
+      }, {
+        "text" : " · ",
+        "tone" : "base"
+      }, {
+        "text" : "best after midnight",
+        "tone" : "base"
+      } ]
+    }, {
+      "segments" : [ {
+        "text" : "moon 90% lit — washes out all but the brightest",
+        "tone" : "accent"
+      } ]
+    }, {
+      "segments" : [ {
+        "text" : "radiant low from the UK — catalogue rate ~100/hr",
+        "tone" : "accent"
+      } ]
+    } ],
+    "threshold" : null,
+    "scoreNote" : "It comes round about once a year, which is rare enough to flag on its own.",
+    "action" : {
+      "label" : "Show dark-sky spots for 10 Sept →",
+      "kind" : "dark-sky-spots",
+      "date" : "2027-09-10"
+    },
+    "bits" : 9.5,
+    "interim" : false,
+    "tide" : null,
+    "joinNote" : null
+  }, {
+    "startDate" : "2027-09-10",
+    "endDate" : "2027-09-10",
+    "kind" : "ALMANAC",
+    "type" : "meteor",
+    "title" : "Meteor two",
+    "detail" : "Meteor two detail",
+    "enteredWindow" : "2027-06-13",
+    "id" : "meteor:2027-09-10:2027-09-10",
+    "family" : "night-sky",
+    "superlative" : null,
+    "metric" : "~20/hr",
+    "prose" : null,
+    "threshold" : null,
+    "scoreNote" : "It comes round about once a year, which is rare enough to flag on its own.",
+    "action" : {
+      "label" : "Show dark-sky spots for 10 Sept →",
+      "kind" : "dark-sky-spots",
+      "date" : "2027-09-10"
+    },
+    "bits" : 9.5,
+    "interim" : false,
+    "tide" : null,
+    "joinNote" : null
+  }, {
+    "startDate" : "2027-09-10",
+    "endDate" : "2027-09-10",
+    "kind" : "ALMANAC",
+    "type" : "meteor",
+    "title" : "Minor meteor",
+    "detail" : "Minor meteor detail",
+    "enteredWindow" : "2027-06-13",
+    "id" : "meteor:2027-09-10:2027-09-10",
+    "family" : "night-sky",
+    "superlative" : null,
+    "metric" : "~5/hr",
+    "prose" : null,
+    "threshold" : null,
+    "scoreNote" : null,
+    "action" : {
+      "label" : "Show dark-sky spots for 10 Sept →",
+      "kind" : "dark-sky-spots",
+      "date" : "2027-09-10"
+    },
+    "bits" : 6.9,
+    "interim" : false,
+    "tide" : null,
+    "joinNote" : null
+  }, {
+    "startDate" : "2027-09-10",
+    "endDate" : "2027-09-10",
+    "kind" : "FORECAST",
+    "type" : "mystery",
+    "title" : "Something new",
+    "detail" : "detail",
+    "regions" : [ "Northumberland", "Tyne and Wear" ],
+    "enteredWindow" : "2027-06-13",
+    "id" : "mystery:2027-09-10:2027-09-10",
+    "family" : "night-sky",
+    "superlative" : null,
+    "metric" : null,
+    "prose" : "detail",
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "applies to ",
+        "tone" : "base"
+      }, {
+        "text" : "Northumberland, Tyne and Wear",
+        "tone" : "strong"
+      } ]
+    } ],
+    "threshold" : null,
+    "scoreNote" : "It comes round about once six months, which is rare enough to flag on its own.",
+    "action" : {
+      "label" : "See the plan for 10 Sept →",
+      "kind" : "plan",
+      "date" : "2027-09-10"
+    },
+    "bits" : 8.5,
+    "interim" : false,
+    "tide" : null,
+    "joinNote" : null
+  }, {
+    "startDate" : "2027-09-10",
+    "endDate" : "2027-09-11",
+    "kind" : "ALMANAC",
+    "type" : "equinox",
+    "title" : "Autumn equinox",
+    "detail" : "Autumn equinox detail",
+    "enteredWindow" : "2027-06-13",
+    "id" : "equinox:2027-09-10:2027-09-11",
+    "family" : "sun-moon",
+    "superlative" : null,
+    "metric" : null,
+    "prose" : "Autumn equinox detail",
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "falls ",
+        "tone" : "base"
+      }, {
+        "text" : "10 Sept",
+        "tone" : "strong"
+      } ]
+    } ],
+    "threshold" : null,
+    "scoreNote" : "It comes round about once six months, which is rare enough to flag on its own.",
+    "action" : {
+      "label" : "See the plan for 10 Sept →",
+      "kind" : "plan",
+      "date" : "2027-09-10"
+    },
+    "bits" : 8.5,
+    "interim" : false,
+    "tide" : null,
+    "joinNote" : null
+  }, {
+    "startDate" : "2027-09-10",
+    "endDate" : "2027-09-12",
+    "kind" : "ALMANAC",
+    "type" : "nlc-season",
+    "title" : "Noctilucent cloud season",
+    "detail" : "Noctilucent cloud season detail",
+    "enteredWindow" : "2027-06-13",
+    "id" : "nlc-season:2027-09-10:2027-09-12",
+    "family" : "night-sky",
+    "superlative" : null,
+    "metric" : null,
+    "prose" : "Noctilucent cloud season detail",
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "already running",
+        "tone" : "base"
+      } ]
+    }, {
+      "segments" : [ {
+        "text" : "continues past this window",
+        "tone" : "base"
+      } ]
+    } ],
+    "threshold" : null,
+    "scoreNote" : "It comes round about once a year, which is rare enough to flag on its own.",
+    "action" : {
+      "label" : "Show dark-sky spots for 10 Sept →",
+      "kind" : "dark-sky-spots",
+      "date" : "2027-09-10"
+    },
+    "bits" : 9.5,
+    "interim" : false,
+    "tide" : null,
+    "joinNote" : null
+  }, {
+    "startDate" : "2027-09-16",
+    "endDate" : "2027-09-22",
+    "kind" : "ALMANAC",
+    "type" : "king-tide",
+    "title" : "King tide run, on a supermoon",
+    "detail" : "King tide run detail",
+    "meta" : {
+      "highWater" : "kept"
+    },
+    "enteredWindow" : "2027-06-20",
+    "id" : "king-tide:2027-09-16:2027-09-22",
+    "family" : "coastal",
+    "superlative" : null,
+    "metric" : "5.4 m",
+    "prose" : "King tide run detail",
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "range ",
+        "tone" : "base"
+      }, {
+        "text" : "5.4 m",
+        "tone" : "strong"
+      }, {
+        "text" : " at Seaham",
+        "tone" : "base"
+      } ]
+    }, {
+      "segments" : [ {
+        "text" : "sunset · no high water within an hour · nearest HW 18:10, 2h20 after · Mon 20",
+        "tone" : "base"
+      } ]
+    } ],
+    "threshold" : "The other 2 runs in this window ranged 4.2–4.5 m.",
+    "scoreNote" : null,
+    "action" : {
+      "label" : "Show coastal spots for 20 Sept →",
+      "kind" : "coastal-spots",
+      "date" : "2027-09-20"
+    },
+    "bits" : 10.2,
+    "interim" : false,
+    "tide" : {
+      "range" : 5.4,
+      "delta" : 2.1,
+      "phase" : "HW"
+    },
+    "coincidence" : [ {
+      "family" : "coastal",
+      "name" : "King tide run",
+      "factsLabel" : "Fri 17 – Wed 22 Sept · biggest Mon 20 · top 1% of the year",
+      "type" : "king-tide"
+    }, {
+      "family" : "sun-moon",
+      "name" : "Supermoon",
+      "factsLabel" : "Thu 16 – Sun 19 Sept · moonrise 18:56 on the 16th",
+      "type" : "supermoon"
+    } ],
+    "joinNote" : "Same cause, two effects. The moon is closest to Earth, which both enlarges it and stretches the tide. The moon is full on the 16th, 17th, 18th and 19th and the tide peaks a day later, on the 20th. Counted as one event, not two.",
+    "dayMarks" : [ {
+      "date" : "2027-09-16",
+      "label" : "full moon",
+      "family" : "sun-moon"
+    }, {
+      "date" : "2027-09-17",
+      "label" : "full moon",
+      "family" : "sun-moon"
+    }, {
+      "date" : "2027-09-18",
+      "label" : "full moon",
+      "family" : "sun-moon"
+    }, {
+      "date" : "2027-09-19",
+      "label" : "full moon",
+      "family" : "sun-moon"
+    }, {
+      "date" : "2027-09-20",
+      "label" : "peak",
+      "family" : "coastal"
+    } ],
+    "dayRanges" : [ {
+      "date" : "2027-09-17",
+      "rangeMetres" : 5.4,
+      "peak" : false,
+      "rangePercentile" : 1
+    }, {
+      "date" : "2027-09-18",
+      "rangeMetres" : 5.4,
+      "peak" : false,
+      "rangePercentile" : 1
+    }, {
+      "date" : "2027-09-19",
+      "rangeMetres" : 5.3,
+      "peak" : false,
+      "rangePercentile" : 1
+    }, {
+      "date" : "2027-09-20",
+      "rangeMetres" : 5.3,
+      "peak" : true,
+      "rangePercentile" : 1
+    }, {
+      "date" : "2027-09-21",
+      "rangeMetres" : 5.2,
+      "peak" : false,
+      "rangePercentile" : 1
+    }, {
+      "date" : "2027-09-22",
+      "rangeMetres" : 5.2,
+      "peak" : false,
+      "rangePercentile" : 1
+    } ],
+    "rangeAverageMetres" : 3.26
+  }, {
+    "startDate" : "2027-10-15",
+    "endDate" : "2027-10-18",
+    "kind" : "ALMANAC",
+    "type" : "supermoon",
+    "title" : "Supermoon, on a spring tide run",
+    "detail" : "Supermoon detail",
+    "enteredWindow" : "2027-07-19",
+    "id" : "supermoon:2027-10-15:2027-10-18",
+    "family" : "sun-moon",
+    "superlative" : null,
+    "metric" : null,
+    "prose" : "Supermoon detail",
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "sunset · ",
+        "tone" : "base"
+      }, {
+        "text" : "HW 06:55, at sunset",
+        "tone" : "accent"
+      }, {
+        "text" : " · Sat 16",
+        "tone" : "base"
+      } ]
+    } ],
+    "threshold" : "The other 2 runs in this window ranged 4.2–5.4 m.",
+    "scoreNote" : null,
+    "action" : {
+      "label" : "Show dark-sky spots for 16 Oct →",
+      "kind" : "dark-sky-spots",
+      "date" : "2027-10-16"
+    },
+    "bits" : 9.0,
+    "interim" : true,
+    "tide" : null,
+    "coincidence" : [ {
+      "family" : "sun-moon",
+      "name" : "Supermoon",
+      "factsLabel" : "Fri 15 – Mon 18 Oct · moonrise 17:38 on the 16th",
+      "type" : "supermoon"
+    }, {
+      "family" : "coastal",
+      "name" : "Spring tide run",
+      "factsLabel" : "Sat 16 – Sun 17 Oct · biggest Sat 16 · top 2% of the year · HW 06:55",
+      "type" : "spring-tide"
+    } ],
+    "joinNote" : "Same cause, two effects. The moon is closest to Earth, which both enlarges it and stretches the tide. The moon is full and the tide peaks on the same day, the 16th. Counted as one event, not two.",
+    "dayMarks" : [ {
+      "date" : "2027-10-15",
+      "label" : "full moon",
+      "family" : "sun-moon"
+    }, {
+      "date" : "2027-10-16",
+      "label" : "full moon",
+      "family" : "sun-moon"
+    }, {
+      "date" : "2027-10-16",
+      "label" : "peak",
+      "family" : "coastal"
+    }, {
+      "date" : "2027-10-17",
+      "label" : "full moon",
+      "family" : "sun-moon"
+    }, {
+      "date" : "2027-10-18",
+      "label" : "full moon",
+      "family" : "sun-moon"
+    } ],
+    "dayRanges" : [ {
+      "date" : "2027-10-16",
+      "rangeMetres" : 4.5,
+      "peak" : true,
+      "rangePercentile" : 2
+    }, {
+      "date" : "2027-10-17",
+      "rangeMetres" : 4.5,
+      "peak" : false,
+      "rangePercentile" : 2
+    } ],
+    "rangeAverageMetres" : 3.26
+  }, {
+    "startDate" : "2027-11-01",
+    "endDate" : "2027-11-04",
+    "kind" : "ALMANAC",
+    "type" : "king-tide",
+    "title" : "King tide run",
+    "detail" : "King tide run detail",
+    "enteredWindow" : "2027-08-04",
+    "id" : "king-tide:2027-11-01:2027-11-04",
+    "family" : "coastal",
+    "superlative" : null,
+    "metric" : null,
+    "prose" : null,
+    "threshold" : null,
+    "scoreNote" : null,
+    "action" : {
+      "label" : "Show coastal spots for 1 Nov →",
+      "kind" : "coastal-spots",
+      "date" : "2027-11-01"
+    },
+    "bits" : 4.9,
+    "interim" : true,
+    "tide" : null,
+    "joinNote" : null
+  }, {
+    "startDate" : "2027-11-01",
+    "endDate" : "2027-11-04",
+    "kind" : "ALMANAC",
+    "type" : "spring-tide",
+    "title" : "Spring tide run",
+    "detail" : "Spring tide run detail",
+    "meta" : {
+      "partialCoverage" : "true",
+      "rangeAnomaly" : "0.4 m above average"
+    },
+    "enteredWindow" : "2027-08-04",
+    "id" : "spring-tide:2027-11-01:2027-11-04",
+    "family" : "coastal",
+    "superlative" : null,
+    "metric" : null,
+    "prose" : null,
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "figures cover only part of this run",
+        "tone" : "base"
+      } ]
+    } ],
+    "threshold" : null,
+    "scoreNote" : null,
+    "action" : {
+      "label" : "Show coastal spots for 2 Nov →",
+      "kind" : "coastal-spots",
+      "date" : "2027-11-02"
+    },
+    "bits" : 4.9,
+    "interim" : true,
+    "tide" : null,
+    "joinNote" : null
+  }, {
+    "startDate" : "2027-12-13",
+    "endDate" : "2027-12-15",
+    "kind" : "ALMANAC",
+    "type" : "spring-tide",
+    "title" : "Partner spring run, on a supermoon",
+    "detail" : "Partner spring run detail",
+    "meta" : {
+      "highWater" : "kept"
+    },
+    "enteredWindow" : "2027-09-15",
+    "id" : "spring-tide:2027-12-13:2027-12-15",
+    "family" : "coastal",
+    "superlative" : null,
+    "metric" : "4.0 m",
+    "prose" : null,
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "range ",
+        "tone" : "base"
+      }, {
+        "text" : "4.0 m",
+        "tone" : "strong"
+      }, {
+        "text" : " at Seaham",
+        "tone" : "base"
+      } ]
+    }, {
+      "segments" : [ {
+        "text" : "sunset · ",
+        "tone" : "base"
+      }, {
+        "text" : "HW 15:40, 52m before",
+        "tone" : "accent"
+      }, {
+        "text" : " · Mon 13",
+        "tone" : "base"
+      } ]
+    } ],
+    "threshold" : null,
+    "scoreNote" : null,
+    "action" : {
+      "label" : "Show coastal spots for 13 Dec →",
+      "kind" : "coastal-spots",
+      "date" : "2027-12-13"
+    },
+    "bits" : 10.2,
+    "interim" : false,
+    "tide" : {
+      "range" : 4.0,
+      "delta" : 0.7,
+      "phase" : "HW"
+    },
+    "coincidence" : [ {
+      "family" : "coastal",
+      "name" : "Partner spring run",
+      "factsLabel" : "Mon 13 – Tue 14 Dec · biggest Mon 13 · top 3% of the year · HW 15:40",
+      "type" : "spring-tide"
+    }, {
+      "family" : "sun-moon",
+      "name" : "Supermoon",
+      "factsLabel" : "Tue 14 – Wed 15 Dec · moonrise 16:01 on the 14th",
+      "type" : "supermoon"
+    } ],
+    "joinNote" : "Same cause, two effects. The moon is closest to Earth, which both enlarges it and stretches the tide. The moon is full on the 14th and 15th and the tide peaks a day earlier, on the 13th. Counted as one event, not two.",
+    "dayMarks" : [ {
+      "date" : "2027-12-13",
+      "label" : "peak",
+      "family" : "coastal"
+    }, {
+      "date" : "2027-12-14",
+      "label" : "full moon",
+      "family" : "sun-moon"
+    }, {
+      "date" : "2027-12-15",
+      "label" : "full moon",
+      "family" : "sun-moon"
+    } ],
+    "dayRanges" : [ {
+      "date" : "2027-12-13",
+      "rangeMetres" : 4.0,
+      "peak" : true,
+      "rangePercentile" : 3
+    }, {
+      "date" : "2027-12-14",
+      "rangeMetres" : 4.0,
+      "peak" : false,
+      "rangePercentile" : 3
+    } ],
+    "rangeAverageMetres" : 3.26
+  }, {
+    "startDate" : "2027-12-22",
+    "endDate" : "2027-12-22",
+    "kind" : "ALMANAC",
+    "type" : "solstice",
+    "title" : "Winter solstice",
+    "detail" : "Winter solstice detail",
+    "enteredWindow" : "2027-09-24",
+    "id" : "solstice:2027-12-22:2027-12-22",
+    "family" : "sun-moon",
+    "superlative" : null,
+    "metric" : null,
+    "prose" : "Winter solstice detail",
+    "facts" : [ {
+      "segments" : [ {
+        "text" : "falls ",
+        "tone" : "base"
+      }, {
+        "text" : "22 Dec",
+        "tone" : "strong"
+      } ]
+    } ],
+    "threshold" : null,
+    "scoreNote" : "It comes round about once six months, which is rare enough to flag on its own.",
+    "action" : {
+      "label" : "See the plan for 22 Dec →",
+      "kind" : "plan",
+      "date" : "2027-12-22"
+    },
+    "bits" : 8.5,
+    "interim" : false,
+    "tide" : null,
+    "joinNote" : null
+  } ]
+}

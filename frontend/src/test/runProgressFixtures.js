@@ -175,7 +175,9 @@ export const ONE_FAILURE = [
 export const createFeeds = () => {
   const feeds = {};
   const subscriptions = [];
-  const subscribe = (id, onTask, onSummary, onComplete, onError, onExpired) => {
+  const subscribe = (id, {
+    onTaskUpdate: onTask, onRunSummary: onSummary, onRunComplete: onComplete, onError, onRunExpired: onExpired,
+  }) => {
     feeds[id] = { onTask, onSummary, onComplete, onError, onExpired };
     subscriptions.push(id);
     return () => {};

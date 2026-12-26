@@ -3,9 +3,10 @@ import { DEFAULT_ATTRIBUTION, DEFAULT_MET_OFFICE_URL } from './warnings.js';
 
 /**
  * Ask PhotoCast's conversation as a pure reducer (`docs/engineering/ask-photocast-plan.md` §2.6, "As
- * built (refactor, 2026-10-08)"). No React, no clock, no requests: {@code context/AskContext.jsx}
+ * built (refactor, 2026-10-08)"). No React, no clock, no requests: {@code hooks/useAskSend.js}
  * owns the one async seam ({@code send}: the sequence number, {@code askApi}, the late-response
- * drop, the refusal bookkeeping) and turns what happens into the actions below.
+ * drop, the refusal bookkeeping) and, with {@code context/AskContext.jsx}'s other hooks, turns what
+ * happens into the actions below.
  *
  * <h2>State</h2>
  * One object, {@link INITIAL_CONVERSATION}'s shape. {@code phase} is STORED once, and is one of

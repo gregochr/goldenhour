@@ -81,7 +81,7 @@ describe('the save toast', () => {
     await saveDelay({ ...ACTIVE_POLLING, nextFires: [], nextFireTime: '' });
 
     const toast = await screen.findByTestId('sub-region-toast');
-    expect(toast.textContent).toBe('Saved.');
+    expect(toast.textContent).toBe('Aurora Polling: Saved.');
   });
 
   it('shows no toast when the save fails', async () => {

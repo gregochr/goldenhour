@@ -31,6 +31,7 @@ import java.time.MonthDay;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
@@ -72,7 +73,7 @@ class ForecastDataAugmentorTest {
         // tide-service / lunar stubs and assertions continue to drive behaviour unchanged
         // through the extracted single derivation seam.
         augmentor = new ForecastDataAugmentor(openMeteoService, solarService, tideService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService),
+                new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class)),
                 null, null, null,
                 new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"));
     }
@@ -359,9 +360,9 @@ class ForecastDataAugmentorTest {
                         new SolarCloudTrend.SolarCloudSlot(3, 5),
                         new SolarCloudTrend.SolarCloudSlot(0, 30))),
                 null);
-        when(openMeteoService.fetchCloudApproachData(
-                anyDouble(), anyDouble(), anyInt(), any(), any(), any(), anyInt(),
-                anyDouble(), any()))
+        when(openMeteoService.fetchCloudApproachData(new DirectionalCloudFetcher.ApproachQuery(54.77, -1.57,
+                250, EVENT_TIME, EVENT_TIME.minusHours(4), base.targetType(),
+                base.weather().windDirectionDegrees(), base.weather().windSpeedMs().doubleValue()), null))
                 .thenReturn(approach);
 
         AtmosphericData result = augmentor.augmentWithCloudApproach(
@@ -375,9 +376,9 @@ class ForecastDataAugmentorTest {
     @DisplayName("augmentWithCloudApproach() returns original data when fetch returns null")
     void augmentWithCloudApproach_fetchReturnsNull_returnsOriginal() {
         AtmosphericData base = TestAtmosphericData.defaults();
-        when(openMeteoService.fetchCloudApproachData(
-                anyDouble(), anyDouble(), anyInt(), any(), any(), any(), anyInt(),
-                anyDouble(), any()))
+        when(openMeteoService.fetchCloudApproachData(new DirectionalCloudFetcher.ApproachQuery(54.77, -1.57,
+                250, EVENT_TIME, EVENT_TIME.minusHours(4), base.targetType(),
+                base.weather().windDirectionDegrees(), base.weather().windSpeedMs().doubleValue()), null))
                 .thenReturn(null);
 
         AtmosphericData result = augmentor.augmentWithCloudApproach(
@@ -739,31 +740,17 @@ class ForecastDataAugmentorTest {
                 java.util.Map.of("test_key",
                         new com.gregochr.goldenhour.model.OpenMeteoForecastResponse()));
 
-        when(openMeteoService.fetchCloudApproachDataFromCache(
-                org.mockito.ArgumentMatchers.eq(54.77),
-                org.mockito.ArgumentMatchers.eq(-1.58),
-                org.mockito.ArgumentMatchers.eq(270),
-                org.mockito.ArgumentMatchers.eq(eventTime),
-                org.mockito.ArgumentMatchers.eq(currentTime),
-                any(), anyInt(), anyDouble(),
-                org.mockito.ArgumentMatchers.eq(cloudCache)))
+        when(openMeteoService.fetchCloudApproachDataFromCache(new DirectionalCloudFetcher.ApproachQuery(54.77, -1.58,
+                270, eventTime, currentTime, base.targetType(), 180, 5.0), cloudCache))
                 .thenReturn(null);
 
         augmentor.augmentWithCloudApproach(
                 base, new ForecastDataAugmentor.SolarPoint(54.77, -1.58, 270, eventTime),
                 currentTime, null, cloudCache);
 
-        verify(openMeteoService).fetchCloudApproachDataFromCache(
-                org.mockito.ArgumentMatchers.eq(54.77),
-                org.mockito.ArgumentMatchers.eq(-1.58),
-                org.mockito.ArgumentMatchers.eq(270),
-                org.mockito.ArgumentMatchers.eq(eventTime),
-                org.mockito.ArgumentMatchers.eq(currentTime),
-                any(), anyInt(), anyDouble(),
-                org.mockito.ArgumentMatchers.eq(cloudCache));
-        verify(openMeteoService, never()).fetchCloudApproachData(
-                anyDouble(), anyDouble(), anyInt(), any(), any(), any(),
-                anyInt(), anyDouble(), any());
+        verify(openMeteoService).fetchCloudApproachDataFromCache(new DirectionalCloudFetcher.ApproachQuery(54.77, -1.58,
+                270, eventTime, currentTime, base.targetType(), 180, 5.0), cloudCache);
+        verify(openMeteoService, never()).fetchCloudApproachData(any(), any());
     }
 
     // ── deriveTideContext: tight + widened (±60) alignment ───────────────────

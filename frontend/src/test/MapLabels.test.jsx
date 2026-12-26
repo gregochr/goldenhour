@@ -611,6 +611,22 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       expect(await labelInNameResult(chip)).toEqual({ violations: 0, passes: 1, incomplete: 0 });
     });
 
+    it('a match that is good but not timed draws the plain wave and says good water here', async () => {
+      restoreMeasure = withMeasuredLabels(50, 14);
+      currentMap = makeFullMap({ zoom: 13 });
+      await mount({
+        spots: [{
+          name: 'Bamburgh', lat: 55.6, lng: -1.7, rid: 'North East', rating: 5,
+          tideTier: 'match', tideState: 'MID', tideTimed: false,
+        }],
+      });
+      await act(async () => { runFrames(); });
+      const chip = document.querySelector('[data-testid="map-label-chip"]');
+      const glyph = chip.querySelector('[data-testid="map-label-chip-tide"]');
+      expect(glyph).not.toHaveAttribute('data-wide');
+      expect(chip).toHaveAttribute('aria-label', 'Bamburgh, 5 star, good water here');
+    });
+
     it('a MISS wanting HIGHER water draws the up-arrow variant and the matching aria clause', async () => {
       restoreMeasure = withMeasuredLabels(50, 14);
       currentMap = makeFullMap({ zoom: 13 });

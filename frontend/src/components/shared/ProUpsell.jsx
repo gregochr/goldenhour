@@ -180,6 +180,146 @@ ProUpsellContent.propTypes = {
 const FOCUSABLE_ANCESTOR = '[tabindex], a[href], button, input, select, textarea';
 
 /**
+ * The door's two effects while it is open: focus goes to the heading (and the popover is brought into view), and a
+ * pointer press or a focus anywhere outside the door closes it.
+ *
+ * @param {object} options
+ * @param {boolean} options.open - whether the popover is open
+ * @param {Function} options.setOpen - the door's open setter
+ * @param {{current: ?Element}} options.rootRef - the door's wrapper
+ * @param {{current: ?Element}} options.headingRef - the popover's heading
+ * @param {{current: ?Element}} options.popRef - the popover
+ */
+function useUpsellDismiss({
+  open, setOpen, rootRef, headingRef, popRef,
+}) {
+  useEffect(() => {
+    if (!open) return;
+    headingRef.current?.focus({ preventScroll: true });
+    // On a short viewport the popover can open below the fold; jsdom has no scrollIntoView.
+    popRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, headingRef, popRef]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const inside = (node) => !!rootRef.current?.contains(node);
+    const onPointerDown = (e) => { if (!inside(e.target)) setOpen(false); };
+    const onFocusIn = (e) => { if (!inside(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('focusin', onFocusIn);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('focusin', onFocusIn);
+    };
+  }, [open, setOpen, rootRef]);
+}
+
+/**
+ * Unmount while open (the host re-rendered the door away): if focus is inside, hand it to the host's nearest
+ * focusable ancestor before the nodes go, so it does not fall to <body>. A layout cleanup runs while the nodes
+ * are still attached.
+ *
+ * <p>A host may name where focus goes instead ({@code unmountFocusRef}: the aurora door's window pill) or opt out
+ * so focus falls to <body> and the host's own focus rescue runs ({@code skipUnmountHandoff}: the phone peek
+ * sheet's fallback only acts on <body>). Read through a ref so the cleanup sees the latest values.
+ *
+ * @param {{current: ?Element}} rootRef - the door's wrapper
+ * @param {?{current: ?Element}} unmountFocusRef - where focus goes instead
+ * @param {boolean} skipUnmountHandoff - leave focus to fall to <body>
+ */
+function useUnmountHandoff(rootRef, unmountFocusRef, skipUnmountHandoff) {
+  const handoffRef = useRef({ unmountFocusRef, skipUnmountHandoff });
+  useEffect(() => { handoffRef.current = { unmountFocusRef, skipUnmountHandoff }; });
+  useLayoutEffect(() => () => {
+    const root = rootRef.current;
+    if (!root?.contains(document.activeElement)) return;
+    const { unmountFocusRef: target, skipUnmountHandoff: skip } = handoffRef.current;
+    if (skip) return;
+    (target?.current ?? root.parentElement?.closest(FOCUSABLE_ANCESTOR))?.focus({ preventScroll: true });
+  }, [rootRef]);
+}
+
+/**
+ * The open popover: the dialog, its content, the optional note and guide door, and "Not now".
+ *
+ * @param {object} props
+ * @param {{pop: string, heading: string, body: string, note: string}} props.ids - element ids
+ * @param {object} props.popRef - the dialog's ref
+ * @param {object} props.headingRef - the heading's ref
+ * @param {object} props.triggerRef - the trigger, where the guide returns focus
+ * @param {string} props.heading - see the door's own prop
+ * @param {string} props.body - see the door's own prop
+ * @param {?string} props.note - see the door's own prop
+ * @param {?object} props.guide - see the door's own prop
+ * @param {string} props.testIdPrefix - see the door's own prop
+ * @param {Function} props.onDismiss - "Not now"
+ */
+function UpsellPopover({
+  ids, popRef, headingRef, triggerRef, heading, body, note, guide, testIdPrefix, onDismiss,
+}) {
+  return (
+    <div
+      id={ids.pop}
+      ref={popRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-labelledby={ids.heading}
+      aria-describedby={note ? `${ids.body} ${ids.note}` : ids.body}
+      className="wf-pro-upsell"
+      data-testid={`${testIdPrefix}-popover`}
+    >
+      <ProUpsellContent
+        heading={heading}
+        body={body}
+        headingId={ids.heading}
+        headingRef={headingRef}
+        bodyId={ids.body}
+        testIdPrefix={testIdPrefix}
+      />
+      {note && (
+        <p id={ids.note} className="wf-pro-upsell-body" data-testid={`${testIdPrefix}-note`}>{note}</p>
+      )}
+      {/* The popover closes on focus-out, so by the time the guide closes this link is gone: the guide
+          returns focus to the trigger, which outlives it. */}
+      {guide && (
+        <GuideWhy
+          section={guide.section}
+          page={guide.page}
+          returnFocus={() => triggerRef.current}
+          testId={`${testIdPrefix}-guide`}
+        />
+      )}
+      <button
+        type="button"
+        className="wf-pro-upsell-dismiss"
+        data-testid={`${testIdPrefix}-dismiss`}
+        onClick={onDismiss}
+      >
+        Not now
+      </button>
+    </div>
+  );
+}
+
+UpsellPopover.propTypes = {
+  ids: PropTypes.shape({
+    pop: PropTypes.string.isRequired,
+    heading: PropTypes.string.isRequired,
+    body: PropTypes.string.isRequired,
+    note: PropTypes.string.isRequired,
+  }).isRequired,
+  popRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
+  headingRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
+  triggerRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
+  heading: PropTypes.string.isRequired,
+  body: PropTypes.string.isRequired,
+  note: PropTypes.string,
+  guide: PropTypes.shape({ section: PropTypes.string, page: PropTypes.string }),
+  testIdPrefix: PropTypes.string.isRequired,
+  onDismiss: PropTypes.func.isRequired,
+};
+
+/**
  * A self-contained Pro upsell door: a trigger button (the label, with the {@code wf-lens-pro} pill INSIDE
  * it) and a non-modal popover, with the whole lifecycle owned here so a host only renders
  * {@code <ProUpsellDoor .../>} (plan §4):
@@ -206,51 +346,19 @@ export default function ProUpsellDoor({
 }) {
   const [open, setOpen] = useState(false);
   const uid = useId();
-  const popId = `${uid}-pop`;
-  const headingId = `${uid}-heading`;
-  const bodyId = `${uid}-body`;
-  const noteId = `${uid}-note`;
+  const ids = {
+    pop: `${uid}-pop`, heading: `${uid}-heading`, body: `${uid}-body`, note: `${uid}-note`,
+  };
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
   const headingRef = useRef(null);
 
   const popRef = useRef(null);
 
-  useEffect(() => {
-    if (!open) return;
-    headingRef.current?.focus({ preventScroll: true });
-    // On a short viewport the popover can open below the fold; jsdom has no scrollIntoView.
-    popRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const inside = (node) => !!rootRef.current && rootRef.current.contains(node);
-    const onPointerDown = (e) => { if (!inside(e.target)) setOpen(false); };
-    const onFocusIn = (e) => { if (!inside(e.target)) setOpen(false); };
-    document.addEventListener('pointerdown', onPointerDown, true);
-    document.addEventListener('focusin', onFocusIn);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true);
-      document.removeEventListener('focusin', onFocusIn);
-    };
-  }, [open]);
-
-  // Unmount while open (the host re-rendered the door away): if focus is inside, hand it to the host's
-  // nearest focusable ancestor before the nodes go, so it does not fall to <body>. A layout cleanup runs
-  // while the nodes are still attached.
-  // A host may name where focus goes instead ({@code unmountFocusRef}: the aurora door's window pill) or opt out
-  // so focus falls to <body> and the host's own focus rescue runs ({@code skipUnmountHandoff}: the phone peek
-  // sheet's fallback only acts on <body>). Read through a ref so the cleanup sees the latest values.
-  const handoffRef = useRef({ unmountFocusRef, skipUnmountHandoff });
-  useEffect(() => { handoffRef.current = { unmountFocusRef, skipUnmountHandoff }; });
-  useLayoutEffect(() => () => {
-    const root = rootRef.current;
-    if (!root || !root.contains(document.activeElement)) return;
-    const { unmountFocusRef: target, skipUnmountHandoff: skip } = handoffRef.current;
-    if (skip) return;
-    (target?.current ?? root.parentElement?.closest(FOCUSABLE_ANCESTOR))?.focus({ preventScroll: true });
-  }, []);
+  useUpsellDismiss({
+    open, setOpen, rootRef, headingRef, popRef,
+  });
+  useUnmountHandoff(rootRef, unmountFocusRef, skipUnmountHandoff);
 
   function close(returnFocus) {
     setOpen(false);
@@ -280,7 +388,7 @@ export default function ProUpsellDoor({
         data-testid={`${testIdPrefix}-trigger`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls={popId}
+        aria-controls={ids.pop}
         onClick={() => setOpen((v) => !v)}
       >
         <span className="wf-pro-upsell-trigger-label">{label}</span>
@@ -288,46 +396,18 @@ export default function ProUpsellDoor({
         <span className="wf-lens-pro">Pro</span>
       </button>
       {open && (
-        <div
-          id={popId}
-          ref={popRef}
-          tabIndex={-1}
-          role="dialog"
-          aria-labelledby={headingId}
-          aria-describedby={note ? `${bodyId} ${noteId}` : bodyId}
-          className="wf-pro-upsell"
-          data-testid={`${testIdPrefix}-popover`}
-        >
-          <ProUpsellContent
-            heading={heading}
-            body={body}
-            headingId={headingId}
-            headingRef={headingRef}
-            bodyId={bodyId}
-            testIdPrefix={testIdPrefix}
-          />
-          {note && (
-            <p id={noteId} className="wf-pro-upsell-body" data-testid={`${testIdPrefix}-note`}>{note}</p>
-          )}
-          {/* The popover closes on focus-out, so by the time the guide closes this link is gone: the guide
-              returns focus to the trigger, which outlives it. */}
-          {guide && (
-            <GuideWhy
-              section={guide.section}
-              page={guide.page}
-              returnFocus={() => triggerRef.current}
-              testId={`${testIdPrefix}-guide`}
-            />
-          )}
-          <button
-            type="button"
-            className="wf-pro-upsell-dismiss"
-            data-testid={`${testIdPrefix}-dismiss`}
-            onClick={() => close(true)}
-          >
-            Not now
-          </button>
-        </div>
+        <UpsellPopover
+          ids={ids}
+          popRef={popRef}
+          headingRef={headingRef}
+          triggerRef={triggerRef}
+          heading={heading}
+          body={body}
+          note={note}
+          guide={guide}
+          testIdPrefix={testIdPrefix}
+          onDismiss={() => close(true)}
+        />
       )}
     </div>
   );

@@ -12,6 +12,92 @@ import { cancelAskTypeahead, takeAskTypeahead } from '../../utils/askTypeahead.j
 const MAX_QUESTION_LENGTH = 200;
 
 /**
+ * The field's text, seeded once per mounting with the keys typed while the lazy surface was opening
+ * ({@code utils/askTypeahead.js}), with the caret put after them. Taken in an effect, not in the
+ * {@code useState} initialiser: StrictMode runs an initialiser twice and the second call would find the buffer
+ * already taken. A surface that mounts without focusing (the quiet dock) never started a buffer, so this
+ * finds nothing and cancels nothing of anyone else's. Typed questions off: the keys are dropped.
+ */
+function useTypeaheadSeed(inputRef, readyOnly) {
+  const [text, setText] = useState('');
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (readyOnly) {
+      cancelAskTypeahead();
+      return;
+    }
+    const typed = takeAskTypeahead();
+    if (typed !== '') {
+      seeded.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setText((current) => current + typed);
+    }
+    // Once per mounting: a later change of `readyOnly` is not a surface opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // The caret goes after the seeded text, so the reader carries on where they were.
+  useLayoutEffect(() => {
+    if (!seeded.current) return;
+    seeded.current = false;
+    const node = inputRef.current;
+    node?.setSelectionRange?.(node.value.length, node.value.length);
+  }, [text, inputRef]);
+  return [text, setText];
+}
+
+/**
+ * What the next question carries, against what the answer on screen was asked in: the window it would
+ * send (null when there is none, or the reader removed it) and whether the "Next question" row is drawn.
+ */
+function nextQuestion(ask, requestContext) {
+  const { asked } = ask;
+  const nextWindowId = requestContext.windowLabel && ask.removedWindow !== requestContext.windowId
+    ? requestContext.windowId
+    : null;
+  const showNext = ask.phase !== 'empty' && asked != null && (
+    nextWindowId !== null
+    || (asked.windowId ?? null) !== nextWindowId
+    || (asked.viewLabel || null) !== (requestContext.viewLabel || null)
+  );
+  return { showNext, nextWindowId };
+}
+
+/** The "Next question" row: the view the next question is sent with, and the window the reader can remove. */
+function NextQuestionRow({ viewText = undefined, windowLabel = null, onRemoveWindow }) {
+  return (
+    <div
+      className="wf-ask-ctx wf-ask-next"
+      role="group"
+      aria-label="Next question"
+      data-testid="ask-next-context"
+    >
+      <span className="wf-ask-k" aria-hidden="true">Next question</span>
+      <span className="wf-ask-cx" data-testid="ask-next-view">{viewText}</span>
+      {windowLabel !== null && (
+        <span className="wf-ask-cx" data-testid="ask-next-window">
+          {windowLabel}
+          <button
+            type="button"
+            className="wf-ask-cx-x"
+            data-testid="ask-next-window-remove"
+            aria-label={`Remove ${windowLabel} from the next question`}
+            onClick={onRemoveWindow}
+          >
+            <span aria-hidden="true">✕</span>
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+NextQuestionRow.propTypes = {
+  viewText: PropTypes.string,
+  windowLabel: PropTypes.string,
+  onRemoveWindow: PropTypes.func.isRequired,
+};
+
+/**
  * The question field and its ↑ button — the sheet's input row (`Ask Everywhere.html`'s `.inrow`),
  * and the row F2's dock and F4's peek row repeat, which is why it is a component of its own.
  *
@@ -59,46 +145,11 @@ export default function AskInputRow({ inputRef, view, viewLabel = undefined }) {
   const ask = useAsk();
   const requestContext = useAskRequestContext(view, viewLabel);
   const reasonId = useId();
-  const [text, setText] = useState('');
   const busy = ask.phase === 'busy';
   const readyOnly = ask.typedDisabled;
+  const [text, setText] = useTypeaheadSeed(inputRef, readyOnly);
   const empty = text.trim() === '';
-  // Keys typed while the lazy surface was opening (utils/askTypeahead.js). Taken in an effect, not in the
-  // `useState` initialiser: StrictMode runs an initialiser twice and the second call would find the buffer
-  // already taken. A surface that mounts without focusing (the quiet dock) never started a buffer, so this
-  // finds nothing and cancels nothing of anyone else's. Typed questions off: the keys are dropped.
-  const seeded = useRef(false);
-  useEffect(() => {
-    if (readyOnly) {
-      cancelAskTypeahead();
-      return;
-    }
-    const typed = takeAskTypeahead();
-    if (typed !== '') {
-      seeded.current = true;
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setText((current) => current + typed);
-    }
-    // Once per mounting: a later change of `readyOnly` is not a surface opening.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  // The caret goes after the seeded text, so the reader carries on where they were.
-  useLayoutEffect(() => {
-    if (!seeded.current) return;
-    seeded.current = false;
-    const node = inputRef.current;
-    node?.setSelectionRange?.(node.value.length, node.value.length);
-  }, [text, inputRef]);
-  // What the next question carries, against what the answer on screen was asked in.
-  const { asked } = ask;
-  const nextWindowId = requestContext.windowLabel && ask.removedWindow !== requestContext.windowId
-    ? requestContext.windowId
-    : null;
-  const showNext = ask.phase !== 'empty' && asked != null && (
-    nextWindowId !== null
-    || (asked.windowId ?? null) !== nextWindowId
-    || (asked.viewLabel || null) !== (requestContext.viewLabel || null)
-  );
+  const { showNext, nextWindowId } = nextQuestion(ask, requestContext);
   const removeNextWindow = () => {
     // The ✕ goes with the chip it sits on: focus moves to the field before it does.
     inputRef.current?.focus({ preventScroll: true });
@@ -127,29 +178,11 @@ export default function AskInputRow({ inputRef, view, viewLabel = undefined }) {
   return (
     <>
       {showNext && (
-        <div
-          className="wf-ask-ctx wf-ask-next"
-          role="group"
-          aria-label="Next question"
-          data-testid="ask-next-context"
-        >
-          <span className="wf-ask-k" aria-hidden="true">Next question</span>
-          <span className="wf-ask-cx" data-testid="ask-next-view">{requestContext.viewLabel ?? viewLabel}</span>
-          {nextWindowId !== null && (
-            <span className="wf-ask-cx" data-testid="ask-next-window">
-              {requestContext.windowLabel}
-              <button
-                type="button"
-                className="wf-ask-cx-x"
-                data-testid="ask-next-window-remove"
-                aria-label={`Remove ${requestContext.windowLabel} from the next question`}
-                onClick={removeNextWindow}
-              >
-                <span aria-hidden="true">✕</span>
-              </button>
-            </span>
-          )}
-        </div>
+        <NextQuestionRow
+          viewText={requestContext.viewLabel ?? viewLabel}
+          windowLabel={nextWindowId === null ? null : requestContext.windowLabel}
+          onRemoveWindow={removeNextWindow}
+        />
       )}
       <form className="wf-ask-in" data-testid="ask-input-row" onSubmit={submit}>
         <input

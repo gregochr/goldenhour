@@ -21,6 +21,10 @@ export default {
   // runner ignores it and always uses per-test coverage.
   vitest: { configFile: 'vite.config.js', pool: 'forks' },
   mutate: ['src/utils/*.js'], // the weekly workflow narrows this per shard with --mutate
+  // Off: the default inserts `// @ts-nocheck` into every JS file and HTML <script> under the root, and
+  // in place that rewrites index.html, so the dry run fails on the boot script's CSP hash
+  // (bootScript.test.js). Nothing here is type-checked, so there is nothing to switch off.
+  disableTypeChecks: false,
   // Deliberate trade-offs, revisit once the first reports exist:
   //  - ignoreStatic: module-level tables are static mutants that re-run every covering test.
   //  - StringLiteral excluded: utils strings are mostly user-facing labels; low value, high cost.

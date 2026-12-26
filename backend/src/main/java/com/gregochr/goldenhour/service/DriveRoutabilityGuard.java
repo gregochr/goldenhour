@@ -72,6 +72,9 @@ public class DriveRoutabilityGuard {
      */
     static final double[] CONTROL_DESTINATION = {52.4776, -1.8932};
 
+    private static final double MAX_ABS_LAT = 90.0;
+    private static final double MAX_ABS_LON = 180.0;
+
     /** The index of the target in the request's {@code locations} array: source 0, control 1, target 2. */
     private static final int TARGET_COORDINATE_INDEX = 2;
 
@@ -223,6 +226,10 @@ public class DriveRoutabilityGuard {
      * @return the answer; {@link Routability#UNAVAILABLE} for anything short of a clear one
      */
     Routability check(double lat, double lon, Long regionId) {
+        if (!(Math.abs(lat) <= MAX_ABS_LAT && Math.abs(lon) <= MAX_ABS_LON)) {
+            // Not a place (NaN fails the test too): don't ask ORS, and let the service refuse it in its own words.
+            return Routability.UNAVAILABLE;
+        }
         Optional<RegionEntity> source = sourceFor(lat, lon, regionId);
         if (source.isEmpty()) {
             return Routability.UNAVAILABLE;

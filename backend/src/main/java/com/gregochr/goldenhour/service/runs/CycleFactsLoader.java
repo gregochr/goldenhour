@@ -52,7 +52,19 @@ class CycleFactsLoader {
         Map<Long, List<ForecastBatchEntity>> byCycle = batches.findByPipelineRunIdIn(cycleIds).stream()
                 .collect(Collectors.groupingBy(ForecastBatchEntity::getPipelineRunId));
 
-        // A batch whose job-run link was never written is matched on the batch id its run's notes name.
+        Map<String, JobRunEntity> byNotes = runsByNotes(byCycle);
+        Map<Long, JobRunEntity> loaded = loadRuns(cycles, byCycle);
+
+        Map<Long, List<JobRunEntity>> members = new LinkedHashMap<>();
+        for (PipelineRunEntity cycle : cycles) {
+            members.put(cycle.getId(),
+                    membersOf(cycle, byCycle.getOrDefault(cycle.getId(), List.of()), loaded, byNotes));
+        }
+        return new CycleFacts(byCycle, members);
+    }
+
+    /** A batch whose job-run link was never written is matched on the batch id its run's notes name. */
+    private Map<String, JobRunEntity> runsByNotes(Map<Long, List<ForecastBatchEntity>> byCycle) {
         List<String> unlinkedNotes = byCycle.values().stream().flatMap(List::stream)
                 .filter(b -> b.getJobRunId() == null)
                 .map(b -> TopLevelResolver.BATCH_NOTE_PREFIX + b.getAnthropicBatchId())
@@ -63,7 +75,12 @@ class CycleFactsLoader {
                 TopLevelResolver.batchNamedInNotes(run).ifPresent(id -> byNotes.put(id, run));
             }
         }
+        return byNotes;
+    }
 
+    /** The linked batch runs and disposition runs of the cycles, by id, read in one query. */
+    private Map<Long, JobRunEntity> loadRuns(Collection<PipelineRunEntity> cycles,
+            Map<Long, List<ForecastBatchEntity>> byCycle) {
         Set<Long> runIds = new LinkedHashSet<>();
         byCycle.values().forEach(list -> list.forEach(b -> {
             if (b.getJobRunId() != null) {
@@ -72,25 +89,25 @@ class CycleFactsLoader {
         }));
         cycles.stream().map(PipelineRunEntity::getDispositionJobRunId).filter(java.util.Objects::nonNull)
                 .forEach(runIds::add);
-        Map<Long, JobRunEntity> loaded = runIds.isEmpty() ? Map.of()
+        return runIds.isEmpty() ? Map.of()
                 : jobRuns.findAllById(runIds).stream()
                         .collect(Collectors.toMap(JobRunEntity::getId, Function.identity()));
+    }
 
-        Map<Long, List<JobRunEntity>> members = new LinkedHashMap<>();
-        for (PipelineRunEntity cycle : cycles) {
-            Set<JobRunEntity> mine = new LinkedHashSet<>();
-            for (ForecastBatchEntity b : byCycle.getOrDefault(cycle.getId(), List.of())) {
-                JobRunEntity run = b.getJobRunId() != null ? loaded.get(b.getJobRunId())
-                        : byNotes.get(b.getAnthropicBatchId());
-                if (run != null) {
-                    mine.add(run);
-                }
+    /** One cycle's distinct runs: its batches' runs in batch order, then its disposition run. */
+    private static List<JobRunEntity> membersOf(PipelineRunEntity cycle, List<ForecastBatchEntity> batches,
+            Map<Long, JobRunEntity> loaded, Map<String, JobRunEntity> byNotes) {
+        Set<JobRunEntity> mine = new LinkedHashSet<>();
+        for (ForecastBatchEntity b : batches) {
+            JobRunEntity run = b.getJobRunId() != null ? loaded.get(b.getJobRunId())
+                    : byNotes.get(b.getAnthropicBatchId());
+            if (run != null) {
+                mine.add(run);
             }
-            if (cycle.getDispositionJobRunId() != null && loaded.containsKey(cycle.getDispositionJobRunId())) {
-                mine.add(loaded.get(cycle.getDispositionJobRunId()));
-            }
-            members.put(cycle.getId(), List.copyOf(mine));
         }
-        return new CycleFacts(byCycle, members);
+        if (cycle.getDispositionJobRunId() != null && loaded.containsKey(cycle.getDispositionJobRunId())) {
+            mine.add(loaded.get(cycle.getDispositionJobRunId()));
+        }
+        return List.copyOf(mine);
     }
 }
