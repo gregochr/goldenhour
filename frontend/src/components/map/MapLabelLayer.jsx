@@ -167,6 +167,33 @@ function useAloneFocusHandoff({ frame, isMeasured, placement, nodes }) {
   return rememberFocus;
 }
 
+/** The place a chip, big-seas chip or stood label stands for, or null when the node is none of them. */
+function labelName({ frame, nodes, node }) {
+  const keyOf = (store) => [...(store?.current ?? [])].find(([, el]) => el === node)?.[0];
+  const seaId = keyOf(nodes.seasRefs);
+  const stoodKey = keyOf(nodes.stoodRefs);
+  return keyOf(nodes.chipRefs)
+    ?? frame.bigSeasItems.find((it) => it.locationId === seaId)?.name
+    ?? frame.stood.find(({ place }) => place.key === stoodKey)?.place.name ?? null;
+}
+
+/**
+ * The placement pass hides ({@code display: none}) a label it has no room for, and a browser drops focus from a
+ * hidden element to {@code <body>}. A focused chip it has just hidden hands focus to another label of its place,
+ * else to the map itself (which pans with the arrows and still hears Escape). A badge alone is left to
+ * {@link useAloneFocusHandoff}, which has its own rule for when to give up.
+ */
+function useHiddenLabelRescue({ frame, isMeasured, placement, nodes }) {
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (!isMeasured || active?.style?.display !== 'none') return;
+    const name = labelName({ frame, nodes, node: active });
+    if (name == null) return;
+    const target = focusStandIn({ frame, placement, nodes, name }) ?? active.closest('.leaflet-container');
+    target?.focus({ preventScroll: true });
+  });
+}
+
 /**
  * The label layer's content (code-quality-plan.md §4.1): every label of a frame, in the order the DOM has
  * always carried them — home, rings, regions, the chips (Ask picks first, then big-seas chips, then the rest),
@@ -195,6 +222,9 @@ export default function MapLabelLayer(props) {
     frame, isMeasured, placement, nodes, tip, selectedName, askActive, warnCovered, regionPicks, warnRegions, onSelect,
   } = props;
   const rememberFocus = useAloneFocusHandoff({
+    frame, isMeasured, placement, nodes,
+  });
+  useHiddenLabelRescue({
     frame, isMeasured, placement, nodes,
   });
   const boxFor = (key) => (isMeasured ? placement.placed.get(key) : undefined);

@@ -339,3 +339,29 @@ describe('a focused stood-down label that the selection moves', () => {
     expect(document.activeElement).toBe(label);
   });
 });
+
+describe('MapLabels — the placement pass hides a stood label that has focus', () => {
+  it('hands focus to the map rather than leaving it on a hidden button', async () => {
+    restoreMeasure = withMeasuredLabels(60, 14);
+    currentMap = makeMap();
+    currentMap.container.className = 'leaflet-container';
+    currentMap.container.tabIndex = 0;
+    const wrap = currentMap.container.parentElement;
+    await mount({ spots: [], stoodPlaces: [stoodPlace('Alnmouth')] });
+    await act(async () => { runFrames(); });
+    const [label] = stoods();
+    label.focus();
+    expect(document.activeElement).toBe(label);
+
+    const group = wrap.appendChild(document.createElement('div'));
+    group.setAttribute('data-testid', 'wf-map-chrome-tl');
+    const chrome = group.appendChild(document.createElement('div'));
+    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 800, height: 500 });
+    vi.spyOn(chrome, 'getBoundingClientRect').mockReturnValue({ left: -1000, top: -1000, width: 5000, height: 5000 });
+    await act(async () => { for (const fn of currentMap.handlers.get('moveend')) fn(); });
+    await act(async () => { runFrames(); });
+
+    expect(hidden(label)).toBe(true);
+    expect(document.activeElement).toBe(currentMap.container);
+  });
+});

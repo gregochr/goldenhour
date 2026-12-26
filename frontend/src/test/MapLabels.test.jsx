@@ -2069,3 +2069,53 @@ describe('a focused chip that the selection moves', () => {
     expect(document.activeElement).toBe(chip);
   });
 });
+
+describe('MapLabels — the placement pass hides the chip that has focus', () => {
+  /** A chrome obstacle over the whole frame, so the next pass can place no label at all. */
+  const cover = () => {
+    const group = document.createElement('div');
+    group.setAttribute('data-testid', 'wf-map-chrome-tl');
+    const chrome = document.createElement('div');
+    group.appendChild(chrome);
+    currentMap.wrap.appendChild(group);
+    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 800, height: 500 });
+    vi.spyOn(chrome, 'getBoundingClientRect').mockReturnValue({ left: -1000, top: -1000, width: 5000, height: 5000 });
+  };
+
+  it('hands focus to the map rather than leaving it on a hidden button', async () => {
+    restoreMeasure = withMeasuredLabels(30, 14);
+    currentMap = makeFullMap();
+    currentMap.container.className = 'leaflet-container';
+    currentMap.container.tabIndex = 0;
+    await mount();
+    await act(async () => { runFrames(); });
+    const chip = [...currentMap.panes['wf-labels'].querySelectorAll('[data-testid="map-label-chip"]')]
+      .find((el) => el.style.display !== 'none');
+    chip.focus();
+    expect(document.activeElement).toBe(chip);
+
+    cover();
+    await act(async () => { currentMap.fire('moveend'); });
+    await act(async () => { runFrames(); });
+
+    expect(chip.style.display).toBe('none');
+    expect(document.activeElement).toBe(currentMap.container);
+  });
+
+  it('leaves focus alone when it was not on a label', async () => {
+    restoreMeasure = withMeasuredLabels(30, 14);
+    currentMap = makeFullMap();
+    currentMap.container.className = 'leaflet-container';
+    currentMap.container.tabIndex = 0;
+    const other = document.body.appendChild(document.createElement('button'));
+    await mount();
+    await act(async () => { runFrames(); });
+    other.focus();
+
+    cover();
+    await act(async () => { currentMap.fire('moveend'); });
+    await act(async () => { runFrames(); });
+
+    expect(document.activeElement).toBe(other);
+  });
+});
