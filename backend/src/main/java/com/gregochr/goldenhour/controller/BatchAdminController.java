@@ -171,12 +171,15 @@ public class BatchAdminController {
      */
     private ResponseEntity<BatchSubmitResult> submitUnlessRunning(BatchSubmitRequest request,
             Function<List<Long>, BatchSubmitResult> submit) {
-        try (PaidWork.Claim claim = paidWork.begin(PaidWork.Kind.FORECAST)) {
+        PaidWork.Claim claim = paidWork.begin(PaidWork.Kind.FORECAST);
+        try {
             BatchSubmitResult result = submit.apply(request != null ? request.regionIds() : null);
             if (result == null) {
                 return ResponseEntity.unprocessableContent().build();
             }
             return ResponseEntity.ok(result);
+        } finally {
+            claim.close();
         }
     }
 }
