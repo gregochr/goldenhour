@@ -1,13 +1,15 @@
 import { registerMapDoor } from './shellMapDoor.js';
 import React from 'react';
-import { vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { vi, beforeEach, afterEach } from 'vitest';
+import { render, cleanup } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import { AskProvider } from '../context/AskContext.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
-import { getAskSettings } from '../api/askApi.js';
-import { installViewport } from './askViewport.js';
-import { briefing, SALTBURN, settings, WHITBY } from './askFixtures.js';
+import { getAskSettings, getReady } from '../api/askApi.js';
+import { installViewport, resetViewport } from './askViewport.js';
+import {
+  briefing, NOW, readyResponse, SALTBURN, settings, WHITBY,
+} from './askFixtures.js';
 import { shellContext, stripDescriptor, tonightCard } from './shellContextFixtures.js';
 
 /**
@@ -24,6 +26,25 @@ import { shellContext, stripDescriptor, tonightCard } from './shellContextFixtur
  */
 
 export const TODAY = '2026-10-05';
+
+/** Each test starts on the frozen evening with Ask on and its Ready answers served, and leaves nothing mounted. */
+export function registerAskShellLifecycle() {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    localStorage.clear();
+    vi.resetAllMocks();
+    getReady.mockResolvedValue(readyResponse());
+    getAskSettings.mockResolvedValue(settings());
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    resetViewport();
+  });
+}
 
 const card = () => ({ ...tonightCard(TODAY), time: '17:41' });
 

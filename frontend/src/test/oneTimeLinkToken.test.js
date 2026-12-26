@@ -56,68 +56,26 @@ describe('takeLinkToken', () => {
     expect(takeLinkToken()).toBe('two');
   });
 
-  it('reads and drops a fragment-only token, including the emptied #', () => {
-    openAt('/reset#token=xyz');
-    expect(takeLinkToken()).toBe('xyz');
-    expect(address()).toBe('/reset');
-  });
-
-  it('keeps the other fragment keys when stripping #token=', () => {
-    openAt('/reset#token=xyz&a=b');
-    expect(takeLinkToken()).toBe('xyz');
-    expect(address()).toBe('/reset#a=b');
-  });
-
-  it('prefers the fragment when both forms are present, and strips both', () => {
-    openAt('/reset?token=fromquery#token=fromhash');
-    expect(takeLinkToken()).toBe('fromhash');
-    expect(address()).toBe('/reset');
-  });
-
-  it('strips every token= pair but returns the first value (query)', () => {
-    openAt('/verify?token=a&x=1&token=b');
-    expect(takeLinkToken()).toBe('a');
-    expect(address()).toBe('/verify?x=1');
-  });
-
-  it('strips every token= pair but returns the first value (fragment)', () => {
-    openAt('/verify#token=a&x=1&token=b');
-    expect(takeLinkToken()).toBe('a');
-    expect(address()).toBe('/verify#x=1');
-  });
-
-  it('decodes + as a space, as URLSearchParams does', () => {
-    openAt('/verify?token=a+b');
-    expect(takeLinkToken()).toBe('a b');
-  });
-
-  it('decodes %2B as a plus', () => {
-    openAt('/verify?token=a%2Bb');
-    expect(takeLinkToken()).toBe('a+b');
-  });
-
-  it('keeps the raw text of a malformed escape and still strips it', () => {
-    openAt('/verify?token=%E0%A4%A');
-    expect(takeLinkToken()).toBe('%E0%A4%A');
-    expect(address()).toBe('/verify');
-  });
-
-  it('keeps = inside the value', () => {
-    openAt('/verify?token=ab==');
-    expect(takeLinkToken()).toBe('ab==');
-    expect(address()).toBe('/verify');
-  });
-
-  it('treats an empty token= as no token, and still strips the pair', () => {
-    openAt('/verify?token=&x=1');
-    expect(takeLinkToken()).toBeNull();
-    expect(address()).toBe('/verify?x=1');
-  });
-
-  it('does not read a token that sits inside a #manage/ route fragment', () => {
-    openAt('/#manage/metrics?token=x');
-    expect(takeLinkToken()).toBeNull();
+  it.each([
+    ['reads and drops a fragment-only token, including the emptied #', '/reset#token=xyz', 'xyz', '/reset'],
+    ['keeps the other fragment keys when stripping #token=', '/reset#token=xyz&a=b', 'xyz', '/reset#a=b'],
+    ['prefers the fragment when both forms are present, and strips both',
+      '/reset?token=fromquery#token=fromhash', 'fromhash', '/reset'],
+    ['strips every token= pair but returns the first value (query)',
+      '/verify?token=a&x=1&token=b', 'a', '/verify?x=1'],
+    ['strips every token= pair but returns the first value (fragment)',
+      '/verify#token=a&x=1&token=b', 'a', '/verify#x=1'],
+    ['decodes + as a space, as URLSearchParams does', '/verify?token=a+b', 'a b', '/verify'],
+    ['decodes %2B as a plus', '/verify?token=a%2Bb', 'a+b', '/verify'],
+    ['keeps the raw text of a malformed escape and still strips it', '/verify?token=%E0%A4%A', '%E0%A4%A', '/verify'],
+    ['keeps = inside the value', '/verify?token=ab==', 'ab==', '/verify'],
+    ['treats an empty token= as no token, and still strips the pair', '/verify?token=&x=1', null, '/verify?x=1'],
     // Pinned as-is: the fragment is not a key=value list here, so it is left alone (as before).
-    expect(address()).toBe('/#manage/metrics?token=x');
+    ['does not read a token that sits inside a #manage/ route fragment',
+      '/#manage/metrics?token=x', null, '/#manage/metrics?token=x'],
+  ])('%s', (_title, url, token, left) => {
+    openAt(url);
+    expect(takeLinkToken()).toBe(token);
+    expect(address()).toBe(left);
   });
 });

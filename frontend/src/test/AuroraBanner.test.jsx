@@ -119,6 +119,28 @@ function bars() {
   return found;
 }
 
+/** A real alert offers the map door under `mapLabel`; a simulated one offers Operations, and not the map. */
+function expectMapThenOperationsDoor(mapLabel) {
+  const doors = { onViewOnMap: vi.fn(), onOpenSimulated: vi.fn() };
+  const real = renderBanner({ ...MODERATE }, doors);
+  expect(screen.getByText(mapLabel)).toBeInTheDocument();
+  real.unmount();
+  renderBanner({ ...MODERATE, simulated: true }, doors);
+  expect(screen.getByText('Operations ›')).toBeInTheDocument();
+  expect(screen.queryByText(mapLabel)).not.toBeInTheDocument();
+}
+
+/**
+ * With the door withheld a real alert offers no `mapLabel` call to action. Then leaves a simulated alert rendered,
+ * handed the map door only, for the caller to read.
+ */
+function expectNoDoorThenRenderSimulated(mapLabel) {
+  const real = renderBanner({ ...MODERATE });
+  expect(screen.queryByText(mapLabel)).not.toBeInTheDocument();
+  real.unmount();
+  renderBanner({ ...MODERATE, simulated: true }, { onViewOnMap: vi.fn() });
+}
+
 describe('AuroraBanner', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -438,20 +460,11 @@ describe('AuroraBanner', () => {
     });
 
     it('offers "View on map ›" for a real alert and "Operations ›" for a simulated one', () => {
-      const doors = { onViewOnMap: vi.fn(), onOpenSimulated: vi.fn() };
-      const real = renderBanner({ ...MODERATE }, doors);
-      expect(screen.getByText('View on map ›')).toBeInTheDocument();
-      real.unmount();
-      renderBanner({ ...MODERATE, simulated: true }, doors);
-      expect(screen.getByText('Operations ›')).toBeInTheDocument();
-      expect(screen.queryByText('View on map ›')).not.toBeInTheDocument();
+      expectMapThenOperationsDoor('View on map ›');
     });
 
     it('withholds the call to action when the door is withheld, and words a simulation plainly (C4)', () => {
-      const real = renderBanner({ ...MODERATE });
-      expect(screen.queryByText('View on map ›')).not.toBeInTheDocument();
-      real.unmount();
-      renderBanner({ ...MODERATE, simulated: true }, { onViewOnMap: vi.fn() });
+      expectNoDoorThenRenderSimulated('View on map ›');
       expect(screen.getByTestId('aurora-banner-cta').textContent).toBe('Test alert');
       expect(screen.queryByText('Operations ›')).not.toBeInTheDocument();
     });
@@ -629,20 +642,11 @@ describe('AuroraBanner', () => {
     });
 
     it('offers "Map ›", and "Operations ›" for a simulated alert whose door is not the map', () => {
-      const doors = { onViewOnMap: vi.fn(), onOpenSimulated: vi.fn() };
-      const real = renderBanner({ ...MODERATE }, doors);
-      expect(screen.getByText('Map ›')).toBeInTheDocument();
-      real.unmount();
-      renderBanner({ ...MODERATE, simulated: true }, doors);
-      expect(screen.getByText('Operations ›')).toBeInTheDocument();
-      expect(screen.queryByText('Map ›')).not.toBeInTheDocument();
+      expectMapThenOperationsDoor('Map ›');
     });
 
     it('withholds the call to action when the door is withheld, and words a simulation plainly (C4)', () => {
-      const real = renderBanner({ ...MODERATE });
-      expect(screen.queryByText('Map ›')).not.toBeInTheDocument();
-      real.unmount();
-      renderBanner({ ...MODERATE, simulated: true }, { onViewOnMap: vi.fn() });
+      expectNoDoorThenRenderSimulated('Map ›');
       expect(screen.getByTestId('aurora-banner-cta').textContent).toBe('Test');
     });
   });
