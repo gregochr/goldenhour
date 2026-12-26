@@ -1,0 +1,267 @@
+import { screen, act, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { cursorIso, grid, monthHeading, tap } from './travelCalendarHarness.jsx';
+import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
+import { useIsMobile } from '../hooks/useIsMobile.js';
+import {
+  LONDON, MADE, SINGLE, addTravelDay, allById, byId, comeBack, deleteTravelDay, escape, fetchTravelDays, fillAdd,
+  held, leave, mount, openRow, pinViewWorld, pressId, settle, updateTravelDay,
+} from './travelViewKit.jsx';
+
+vi.mock('../api/travelDayApi', () => import('./travelDayApiStub.js'));
+vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
+vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
+
+// Where focus goes, which month shows, and what the panel is called, on each way in and out.
+
+pinViewWorld();
+beforeEach(() => {
+  useIsSplitLayout.mockReturnValue(true);
+  useIsMobile.mockReturnValue(false);
+});
+
+const DEC = { id: 4, startDate: '2026-12-07', endDate: '2026-12-09', note: null };
+const goTo = (hash) => act(async () => { window.location.hash = hash; window.dispatchEvent(new HashChangeEvent('hashchange')); });
+const onDay = async (iso) => {
+  await waitFor(() => expect(grid()).toHaveFocus());
+  expect(cursorIso()).toBe(iso);
+};
+
+describe('closing a panel a calendar day opened', () => {
+  it.each([
+    ['×', () => pressId('travel-panel-close')],
+    ['Escape', () => escape()],
+    ['the scrim', () => pressId('travel-split-scrim')],
+    ['Back to the bare tab', () => goTo('#manage/traveldays')],
+  ])('puts focus back on that day after %s', async (_, way) => {
+    await mount();
+    tap('2026-11-05');
+    await way();
+    await onDay('2026-11-05');
+  });
+
+  it('keeps that day after Back or Forward shows another range in the meantime', async () => {
+    await mount();
+    tap('2026-11-05');
+    await goTo('#manage/traveldays/2');
+    escape();
+    await onDay('2026-11-05');
+  });
+
+  it('keeps that day after a removal closes the panel', async () => {
+    await mount();
+    deleteTravelDay.mockResolvedValue();
+    fetchTravelDays.mockResolvedValue([SINGLE]);
+    tap('2026-11-05');
+    await settle(() => pressId('travel-day-delete-1'));
+    await onDay('2026-11-05');
+  });
+
+  it('returns to it again on a second open and close', async () => {
+    await mount();
+    tap('2026-11-05');
+    escape();
+    await onDay('2026-11-05');
+    tap('2026-11-10');
+    escape();
+    await onDay('2026-11-10');
+  });
+
+  it.each([
+    ['a row is opened', () => openRow(2)],
+    ['Add is opened', () => pressId('travel-day-add-open')],
+  ])('forgets the day when %s', async (_, way) => {
+    await mount();
+    tap('2026-11-05');
+    way();
+    escape();
+    expect(screen.queryByTestId('travel-panel')).not.toBeInTheDocument();
+    expect(grid()).not.toHaveFocus();
+  });
+
+  it('does not move focus to the calendar when a row opened the panel', async () => {
+    await mount();
+    openRow(1);
+    pressId('travel-panel-close');
+    await waitFor(() => expect(byId('travel-days-row-1')).toHaveFocus());
+    expect(grid()).not.toHaveFocus();
+  });
+});
+
+describe('the month shown', () => {
+  it('follows Back and Forward to a range in another month, and again after a cell press', async () => {
+    await mount([LONDON, DEC]);
+    await goTo('#manage/traveldays/4');
+    expect(monthHeading()).toBe('December 2026');
+    pressId('travel-calendar-prev');
+    tap('2026-11-05');
+    expect(monthHeading()).toBe('November 2026');
+    await goTo('#manage/traveldays/4');
+    expect(monthHeading()).toBe('December 2026');
+    pressId('travel-calendar-prev');
+    await goTo('#manage/traveldays/1');
+    expect(monthHeading()).toBe('November 2026');
+  });
+
+  it('moves again on Back to a range a cell first opened', async () => {
+    await mount([LONDON, DEC]);
+    tap('2026-11-05');
+    await goTo('#manage/traveldays/4');
+    await goTo('#manage/traveldays/1');
+    expect(monthHeading()).toBe('November 2026');
+    pressId('travel-calendar-next');
+    await goTo('#manage/traveldays/4');
+    pressId('travel-calendar-prev');
+    pressId('travel-calendar-prev');
+    await goTo('#manage/traveldays/1');
+    expect(monthHeading()).toBe('November 2026');
+  });
+
+  it('is left alone by a press on the range already open', async () => {
+    await mount([LONDON, DEC]);
+    tap('2026-11-05');
+    tap('2026-11-04');
+    pressId('travel-calendar-next');
+    await goTo('#manage/traveldays/4');
+    await goTo('#manage/traveldays/1');
+    expect(monthHeading()).toBe('November 2026');
+  });
+
+  it('follows a new range from the Add panel', async () => {
+    await mount();
+    addTravelDay.mockResolvedValue(DEC);
+    fetchTravelDays.mockResolvedValue([LONDON, SINGLE, DEC]);
+    pressId('travel-day-add-open');
+    fillAdd(DEC);
+    await settle(() => pressId('travel-day-add'));
+    expect(monthHeading()).toBe('December 2026');
+  });
+});
+
+describe('what the panel is called', () => {
+  const panel = () => byId('travel-split-panel');
+
+  it.each([
+    ['desktop', false], ['phone', true],
+  ])('names a range, its editor and Add on a %s', async (_, mobile) => {
+    useIsMobile.mockReturnValue(mobile);
+    await mount();
+    openRow(1);
+    expect(panel()).toHaveAttribute('aria-label', 'Wed 4 Nov → Fri 6 Nov range');
+    if (mobile) expect(byId('travel-split-back')).toHaveAccessibleName('Back to Travel days');
+    pressId('travel-panel-edit');
+    if (mobile) {
+      expect(byId('travel-split-back')).toHaveAccessibleName('Back to Wed 4 Nov → Fri 6 Nov');
+      pressId('travel-split-back');
+      expect(screen.queryByTestId('travel-edit-form')).not.toBeInTheDocument();
+      pressId('travel-split-back');
+      expect(screen.queryByTestId('travel-split-panel')).not.toBeInTheDocument();
+    } else {
+      pressId('travel-edit-cancel');
+    }
+  });
+
+  it('names Add, and keeps its back label', async () => {
+    useIsMobile.mockReturnValue(true);
+    await mount();
+    pressId('travel-day-add-open');
+    expect(panel()).toHaveAttribute('aria-label', 'Add travel days');
+    expect(byId('travel-split-back')).toHaveAccessibleName('Back to Travel days');
+  });
+
+  it('moves focus to the title on open, on entering the editor, on leaving it and between Add forms', async () => {
+    await mount();
+    openRow(1);
+    await waitFor(() => expect(byId('travel-panel-title')).toHaveFocus());
+    pressId('travel-panel-edit');
+    await waitFor(() => expect(byId('travel-panel-title')).toHaveFocus());
+    pressId('travel-edit-cancel');
+    await waitFor(() => expect(byId('travel-panel-title')).toHaveFocus());
+    pressId('travel-day-add-open');
+    await waitFor(() => expect(byId('travel-panel-title')).toHaveFocus());
+    byId('travel-day-start').focus();
+    pressId('travel-day-add-open');
+    await waitFor(() => expect(byId('travel-panel-title')).toHaveFocus());
+  });
+
+  it('keeps the Add fields when the same form is filled again by the calendar', async () => {
+    await mount();
+    pressId('travel-day-add-open');
+    byId('travel-day-note').focus();
+    const note = byId('travel-day-note');
+    tap('2026-11-24');
+    tap('2026-11-25');
+    expect(byId('travel-day-note')).toBe(note);
+    expect(byId('travel-day-start').value).toBe('2026-11-24');
+    expect(byId('travel-day-end').value).toBe('2026-11-25');
+  });
+});
+
+describe('answers out of order, and after leaving', () => {
+  it('keeps the newer read when the first load answers last', async () => {
+    const first = held(fetchTravelDays);
+    const second = held(fetchTravelDays);
+    const view = mount();
+    await settle(() => second.resolve([LONDON, SINGLE]));
+    await view;
+    await settle(() => first.resolve([LONDON]));
+    expect(byId('travel-days-row-2')).toBeInTheDocument();
+  });
+
+  it('opens nothing and says nothing when a refused Add answers after the reader has left and come back', async () => {
+    const view = await mount();
+    const request = held(addTravelDay);
+    pressId('travel-day-add-open');
+    fillAdd();
+    pressId('travel-day-add');
+    leave(view);
+    await comeBack([LONDON, SINGLE]);
+    await settle(() => request.reject(new Error('down')));
+    expect(allById('travel-notice')).toEqual(['Wed 18 Nov → Thu 19 Nov was not added: Failed to add travel range']);
+    expect(window.location.hash).toBe('#manage/traveldays');
+  });
+
+  it('holds the Add button while an earlier view\'s add is out, then lets go once it has been read', async () => {
+    const view = await mount();
+    const request = held(addTravelDay);
+    pressId('travel-day-add-open');
+    fillAdd();
+    pressId('travel-day-add');
+    leave(view);
+    await comeBack([LONDON, SINGLE]);
+    pressId('travel-day-add-open');
+    expect(byId('travel-day-add')).toHaveAttribute('aria-disabled', 'true');
+    fetchTravelDays.mockResolvedValue([LONDON, SINGLE, MADE]);
+    await settle(() => request.resolve(MADE));
+    expect(byId('travel-day-add')).not.toHaveAttribute('aria-disabled');
+    expect(window.location.hash).toBe('#manage/traveldays');
+  });
+
+  it('holds Remove while an earlier view\'s removal is out', async () => {
+    const view = await mount();
+    const request = held(deleteTravelDay);
+    openRow(1);
+    pressId('travel-day-delete-1');
+    leave(view);
+    await comeBack([LONDON, SINGLE]);
+    openRow(1);
+    expect(byId('travel-day-delete-1')).toHaveAttribute('aria-disabled', 'true');
+    await settle(() => request.reject(new Error('down')));
+    expect(byId('travel-day-delete-1')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('holds Save while an earlier view\'s save is out', async () => {
+    const view = await mount();
+    const request = held(updateTravelDay);
+    openRow(1);
+    pressId('travel-panel-edit');
+    pressId('travel-edit-save');
+    leave(view);
+    await comeBack([LONDON, SINGLE]);
+    openRow(1);
+    pressId('travel-panel-edit');
+    expect(byId('travel-edit-save')).toHaveAttribute('aria-disabled', 'true');
+    await settle(() => request.resolve({}));
+    expect(byId('travel-edit-save')).not.toHaveAttribute('aria-disabled');
+  });
+});
