@@ -24,4 +24,27 @@ public class JwtProperties {
 
     /** Lifetime of issued refresh tokens in days. */
     private int refreshTokenExpiryDays = 30;
+
+    /** The longest renewal allowance that may be configured. */
+    public static final int MAX_RENEWAL_ALLOWANCE_SECONDS = 300;
+
+    /**
+     * How long after a refresh token is first swapped it may be renewed once more, while its
+     * replacement is unused; 0 turns this off.
+     */
+    private int refreshRenewalAllowanceSeconds = 60;
+
+    /**
+     * Sets the renewal allowance, refusing a value that would not be one.
+     *
+     * @param seconds 0 to {@value #MAX_RENEWAL_ALLOWANCE_SECONDS}
+     * @throws IllegalArgumentException outside that range, which fails start-up
+     */
+    public void setRefreshRenewalAllowanceSeconds(int seconds) {
+        if (seconds < 0 || seconds > MAX_RENEWAL_ALLOWANCE_SECONDS) {
+            throw new IllegalArgumentException("jwt.refresh-renewal-allowance-seconds must be 0 to "
+                    + MAX_RENEWAL_ALLOWANCE_SECONDS + ", not " + seconds);
+        }
+        this.refreshRenewalAllowanceSeconds = seconds;
+    }
 }

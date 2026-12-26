@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.entity.RefreshRevocationReason;
+import com.gregochr.goldenhour.repository.AppUserRepository;
 import com.gregochr.goldenhour.repository.RefreshTokenRepository;
 import com.gregochr.goldenhour.util.LogSanitizer;
 import org.slf4j.Logger;
@@ -24,25 +26,31 @@ public class RefreshFamilyRevoker {
     private static final Logger LOG = LoggerFactory.getLogger(RefreshFamilyRevoker.class);
 
     private final RefreshTokenRepository refreshTokenRepository;
+    private final AppUserRepository userRepository;
 
     /**
      * Constructs the revoker.
      *
      * @param refreshTokenRepository sessions
+     * @param userRepository         accounts, whose row is locked first
      */
-    public RefreshFamilyRevoker(RefreshTokenRepository refreshTokenRepository) {
+    public RefreshFamilyRevoker(RefreshTokenRepository refreshTokenRepository, AppUserRepository userRepository) {
         this.refreshTokenRepository = refreshTokenRepository;
+        this.userRepository = userRepository;
     }
 
     /**
-     * Revokes every active refresh token for the user and logs why.
+     * Revokes every active refresh token for the user and logs why. The account row is locked first, as
+     * on every path that writes refresh rows, so a renewal in flight commits wholly before (and is revoked
+     * here) or wholly after.
      *
      * @param userId the account's primary key
      * @param reason what triggered the revocation (logged)
      */
     @Transactional
     public void revokeAll(Long userId, String reason) {
-        int revoked = refreshTokenRepository.revokeAllActiveByUserId(userId);
+        userRepository.lockAccount(userId);
+        int revoked = refreshTokenRepository.revokeAllActiveByUserId(userId, RefreshRevocationReason.THEFT.name());
         LOG.warn("Refresh token reuse detected (userId={}, {}): revoked {} active token(s)",
                 userId, LogSanitizer.sanitize(reason), revoked);
     }

@@ -220,12 +220,30 @@ class CredentialInvalidationFlowTest {
         String rotated = postJson("/api/auth/refresh", "{\"refreshToken\":\"" + original + "\"}", 200)
                 .get("refreshToken").asText();
 
-        // The thief (or a confused client) replays the rotated-away token.
+        // The replacement is used, so the original can no longer be renewed: replaying it is reuse.
+        String next = postJson("/api/auth/refresh", "{\"refreshToken\":\"" + rotated + "\"}", 200)
+                .get("refreshToken").asText();
         refresh(original, 401);
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM refresh_token WHERE revoked = FALSE AND user_id = ?",
                 Integer.class, readerId)).as("the family is revoked and STAYS revoked").isZero();
-        refresh(rotated, 401);
+        refresh(next, 401);
+    }
+
+    @Test
+    @DisplayName("a refresh token sent again straight away, its replacement never used, is renewed once more "
+            + "and ends nothing; the set-aside replacement is then reuse")
+    void resentRefreshToken_isRenewedOnceMore() throws Exception {
+        String original = login("reader", OLD_PASSWORD).get("refreshToken").asText();
+        String lost = postJson("/api/auth/refresh", "{\"refreshToken\":\"" + original + "\"}", 200)
+                .get("refreshToken").asText();
+
+        String again = postJson("/api/auth/refresh", "{\"refreshToken\":\"" + original + "\"}", 200)
+                .get("refreshToken").asText();
+
+        assertThat(again).isNotEqualTo(lost);
+        refresh(lost, 401);
+        refresh(again, 401);
     }
 
     @Test
@@ -470,8 +488,8 @@ class CredentialInvalidationFlowTest {
 
     @Test
     @DisplayName("logout kills the access token of EVERY device at its next request, leaves the other device's "
-            + "refresh token alive for one silent refresh, and a replay of the logged-out refresh token still "
-            + "reads as theft (credentials_changed_at is not stamped)")
+            + "refresh token alive for one silent refresh, and a replay of the logged-out refresh token is "
+            + "refused without ending the other sessions (credentials_changed_at is not stamped)")
     void logout_endsEveryAccessToken_butNotEveryRefreshToken() throws Exception {
         JsonNode laptop = login("reader", OLD_PASSWORD);
         JsonNode phone = login("reader", OLD_PASSWORD);
@@ -489,9 +507,9 @@ class CredentialInvalidationFlowTest {
                 "{\"refreshToken\":\"" + phone.get("refreshToken").asText() + "\"}", 200);
         reachesTheApp(phoneAgain.get("accessToken").asText(), 200);
 
-        // The logged-out refresh token, replayed, is REVOKED_SEEN: refused AND the family is revoked.
+        // The logged-out refresh token, replayed, is refused and nothing else happens.
         refresh(laptopRefresh, 401);
-        refresh(phoneAgain.get("refreshToken").asText(), 401);
+        refresh(phoneAgain.get("refreshToken").asText(), 200);
     }
 
     @Test
