@@ -22,6 +22,7 @@ vi.mock('../api/outcomeRatingApi.js', () => ({
 }));
 vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
 
+import { declared } from './cssRuleKit.js';
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
 import MapCallout from '../components/map/MapCallout.jsx';
 import useLocationNote from '../hooks/useLocationNote.js';
@@ -92,9 +93,24 @@ describe('who sees it', () => {
     expect(fetchLocationNote).toHaveBeenCalledWith(7);
   });
 
-  it('never draws the source', async () => {
-    await mount(panel());
-    expect(screen.getByTestId('map-callout')).not.toHaveTextContent('Private source line');
+  it('never draws the source, in the panel or the expanded sheet', async () => {
+    for (const element of [panel(), callout()]) {
+      const view = await mount(element);
+      if (screen.queryByTestId('map-sheet-more')) await press('map-sheet-more');
+      expect(block()).toBeInTheDocument();
+      expect(screen.getByTestId('map-callout')).not.toHaveTextContent('Private source line');
+      view.unmount();
+    }
+  });
+
+  it('an ADMIN who becomes PRO and back draws nothing as PRO, asks no more, and then shows it again', async () => {
+    const view = await mount(panel());
+    await act(async () => { view.rerender(panel({ userRole: 'PRO_USER' })); });
+    expect(block()).toBeNull();
+    expect(screen.queryByTestId('map-callout-access-slot')).toBeNull();
+    await act(async () => { view.rerender(panel()); });
+    expect(block()).toBeInTheDocument();
+    expect(fetchLocationNote).toHaveBeenCalledTimes(1);
   });
 
   it('draws only the sections that are filled', async () => {
@@ -205,6 +221,33 @@ describe('how often it asks', () => {
     expect(fetchLocationNote).toHaveBeenCalledTimes(1);
   });
 
+  const noteFor = (id) => ({ ...NOTE, parkingText: `Park at Example Farm ${id}.` });
+  const parking = () => screen.getByTestId('map-callout-access-parkingText');
+
+  it('A, B, A reads each time the place changes and never shows the other place\'s note', async () => {
+    fetchLocationNote.mockImplementation((id) => Promise.resolve(noteFor(id)));
+    const view = await mount(panel());
+    await act(async () => { view.rerender(panel({ location: OTHER })); });
+    expect(parking()).toHaveTextContent('Example Farm 8.');
+    await act(async () => { view.rerender(panel()); });
+    expect(parking()).toHaveTextContent('Example Farm 7.');
+    expect(fetchLocationNote.mock.calls).toEqual([[7], [8], [7]]);
+  });
+
+  it('a failed read, then another place, then back reads the first again', async () => {
+    fetchLocationNote.mockImplementation((id) => Promise.resolve(noteFor(id)));
+    fetchLocationNote.mockRejectedValueOnce(new Error('boom'));
+    const view = await mount(panel());
+    expect(screen.getByTestId('map-callout-access-error')).toBeInTheDocument();
+    await act(async () => { view.rerender(panel({ location: OTHER })); });
+    expect(screen.queryByTestId('map-callout-access-error')).toBeNull();
+    expect(parking()).toHaveTextContent('Example Farm 8.');
+    await act(async () => { view.rerender(panel()); });
+    expect(screen.queryByTestId('map-callout-access-error')).toBeNull();
+    expect(parking()).toHaveTextContent('Example Farm 7.');
+    expect(fetchLocationNote).toHaveBeenCalledTimes(3);
+  });
+
   it('a new place drops the earlier place\'s late reply', async () => {
     let late;
     fetchLocationNote.mockImplementation((id) => (id === 7
@@ -216,5 +259,75 @@ describe('how often it asks', () => {
     expect(screen.getByTestId('map-callout-access-parkingText')).toHaveTextContent('Park on Example Lane.');
     expect(block()).not.toHaveTextContent('Example Farm');
     expect(fetchLocationNote).toHaveBeenLastCalledWith(8);
+  });
+});
+
+describe('focus after Try again', () => {
+  // The card rescues dropped focus to its Close button only while the window has it.
+  beforeEach(() => { vi.spyOn(document, 'hasFocus').mockReturnValue(true); });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  const slot = () => screen.getByTestId('map-callout-access-slot');
+  const close = () => screen.getByTestId('map-callout-close');
+
+  async function failThenRetry(element) {
+    fetchLocationNote.mockRejectedValueOnce(new Error('boom'));
+    await mount(element);
+    if (screen.queryByTestId('map-sheet-more')) await press('map-sheet-more');
+    let answer;
+    let refuse;
+    fetchLocationNote.mockReturnValueOnce(new Promise((resolve, reject) => { answer = resolve; refuse = reject; }));
+    const button = screen.getByTestId('map-callout-access-retry');
+    button.focus();
+    await press('map-callout-access-retry');
+    return { answer, refuse };
+  }
+
+  it.each([['the panel', panel], ['the phone sheet', callout]])(
+    'in %s it stays in the block while loading and when the note arrives, and both are announced',
+    async (_name, card) => {
+      const { answer } = await failThenRetry(card());
+      expect(screen.getByTestId('map-callout-access-loading')).toBeInTheDocument();
+      expect(document.activeElement).toBe(slot());
+      expect(slot().querySelector('[role="status"]')).toHaveTextContent('Loading the access note…');
+      await act(async () => { answer(NOTE); });
+      expect(block()).toBeInTheDocument();
+      expect(document.activeElement).toBe(slot());
+      expect(slot().querySelector('[role="status"]')).toHaveTextContent('Access note loaded');
+    },
+  );
+
+  it('stays in the block, and says so, when there turns out to be no note', async () => {
+    const { answer } = await failThenRetry(panel());
+    await act(async () => { answer(null); });
+    expect(block()).toBeNull();
+    expect(document.activeElement).toBe(slot());
+    expect(document.activeElement).not.toBe(close());
+    expect(slot()).toHaveTextContent('No access note for this place');
+  });
+
+  it('stays in the block when the read fails again', async () => {
+    const { refuse } = await failThenRetry(panel());
+    await act(async () => { refuse(new Error('again')); });
+    expect(screen.getByTestId('map-callout-access-error')).toBeInTheDocument();
+    expect(document.activeElement).toBe(slot());
+  });
+
+  it('is never moved by a first load, which can take no focus', async () => {
+    let answer;
+    fetchLocationNote.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    await mount(panel());
+    expect(slot()).not.toHaveAttribute('tabindex');
+    expect(document.activeElement).toBe(document.body);
+    await act(async () => { answer(NOTE); });
+    expect(document.activeElement).toBe(document.body);
+    expect(slot().querySelector('[role="status"]')).toHaveTextContent('');
+  });
+});
+
+describe('Try again\'s size', () => {
+  it('takes the docked panel\'s control height, 44px unless the pointer is fine', () => {
+    expect(declared('.wf-place-panel .wf-place-access-failed .wf-btn', 'min-height')).toBe('var(--side-ctl-h)');
+    expect(declared('.wf-place-panel', '--side-ctl-h')).toBe('44px');
   });
 });

@@ -238,7 +238,8 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   (`askAccessNote`), and the answer is kept while the sheet is collapsed or the window is past, until the place or the
   note version changes (a save in Operations). A quiet line while loading, nothing where there is no note, and
   "Couldn't load the access note" with Try again where the read failed. Pro and Lite readers pass no id, so no request is
-  made and nothing is drawn. Ask, Leave by, Directions and ratings do not read it. Tests: `PlaceAccessNote.test.jsx`.
+  made and nothing is drawn. Pressing Try again moves focus to the block's wrapper (never to the card's Close), which
+  holds it through loading, the answer or a second failure, and a polite status line announces the reload. Ask, Leave by, Directions and ratings do not read it. Tests: `PlaceAccessNote.test.jsx`.
 - The bookmark is `FavouriteToggle`'s `icon` form: the mark alone, the words ("Bookmark <name>" / "Remove bookmark
   <name>") in `sr-only`, **no `aria-pressed`**, lilac only when set; a Lite reader's icon keeps its Pro pill and the worded
   upsell (`map-callout-favourite-locked`). The card never opens a four-day sheet: phase 4 of `one-place-card-plan.md` deleted
