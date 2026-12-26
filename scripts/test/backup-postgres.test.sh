@@ -615,6 +615,26 @@ assert_eq "copied off-box" 1 "$(grep -c '^rsync' "$CALL_LOG")"
 assert_eq "pruned" 7 "$(find "$D" -type f | wc -l)"
 assert_contains "still says it on stderr" "$ERR" "Backup job complete"
 
+# The status of the off-box copy is written between the copy and the prune.
+for rsync_rc in 0 12; do
+    echo "-- the off-box status cannot be written (copy exit ${rsync_rc}): the prune still happens"
+    new_case
+    seed_old
+    ln -s /dev/full "$BACKUP_DIR/offbox-status"
+    export OFFBOX_DEST="someone@mac:backups/" RSYNC_RC="$rsync_rc"
+    run_backup
+    assert_eq "exit 0" 0 "$RC"
+    assert_eq "pruned" 7 "$(find "$D" -type f | wc -l)"
+    assert_contains "says so" "$ERR" "WARNING: could not write"
+done
+
+echo "-- the success marker cannot be written: that is a failure"
+new_case
+mkdir -p "$BACKUP_DIR"
+ln -s /dev/full "$MARK"
+run_backup
+assert_eq "exit 1" 1 "$RC"
+
 echo "-- the log cannot be written and pg_dump fails: still exit 1"
 new_case
 seed_old

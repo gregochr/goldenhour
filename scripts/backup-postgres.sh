@@ -194,7 +194,8 @@ if [[ -n "$OFFBOX_DEST" ]]; then
     # password or host-key prompt that nobody is there to answer.
     if rsync -a -e 'ssh -o BatchMode=yes -o ConnectTimeout=15' "$DAILY_FILE" "$OFFBOX_DEST"; then
         log "Copied off-box: $OFFBOX_DEST"
-        echo "ok $(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OFFBOX_STATUS_FILE"
+        echo "ok $(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OFFBOX_STATUS_FILE" \
+            || log "WARNING: could not write ${OFFBOX_STATUS_FILE}"
     else
         # Deliberately NOT fatal. The local backup is complete and verified at
         # this point; losing redundancy is a lesser failure than losing the
@@ -206,7 +207,8 @@ if [[ -n "$OFFBOX_DEST" ]]; then
         # Not silent either: the status file below is read by backup-verify.yml,
         # which reports broken replication as its own distinct failure.
         log "WARNING: off-box copy to ${OFFBOX_DEST} failed — local backup is intact but not redundant."
-        echo "failed $(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OFFBOX_STATUS_FILE"
+        echo "failed $(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OFFBOX_STATUS_FILE" \
+            || log "WARNING: could not write ${OFFBOX_STATUS_FILE}"
     fi
 else
     log "WARNING: OFFBOX_DEST is not set — backups exist only on this host, alongside the database."
