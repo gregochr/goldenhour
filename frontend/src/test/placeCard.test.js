@@ -146,6 +146,8 @@ describe('bestCellId', () => {
 describe('starBreakdown', () => {
   const fact = (over) => ({
     skyRating: 4, slotRating: 5, aligned: true, onTheLight: true, ...over,
+    // The index serves `good` beside `aligned`; a case that sets only `aligned` means both.
+    good: over && 'good' in over ? over.good : (over && 'aligned' in over ? over.aligned : true),
   });
   it('words a lift by whether the water is on the light', () => {
     expect(starBreakdown({ rating: 5, fact: fact(), coastal: true })).toEqual({ sky: 4, detail: 'tide on the light +1' });

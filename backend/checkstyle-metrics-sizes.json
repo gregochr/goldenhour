@@ -61,14 +61,6 @@
       623
     ]
   },
-  "com/gregochr/goldenhour/service/ci/CiSpendPollService.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "FileLength": [
-      621
-    ]
-  },
   "com/gregochr/goldenhour/service/evaluation/MetricsLoggingDecorator.java": {
     "ParameterNumber": [
       9

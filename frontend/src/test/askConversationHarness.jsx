@@ -5,6 +5,7 @@ import {
 } from '@testing-library/react';
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { AskProvider, READY_OPEN_MS, useAsk } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk, resetLatestAsk } from './askProbe.jsx';
 import AskConversation from '../components/ask/AskConversation.jsx';
 import { AskApiError, getAskSettings, getReady } from '../api/askApi.js';
 import { getDailyBriefing } from '../api/briefingApi.js';
@@ -39,19 +40,12 @@ export const HOME_REACH = [{ locationId: WHITBY, driveMinutes: 95, distanceMiles
 
 /**
  * The context's latest value, held on {@code ctx.current} (importers read the current one). Ask has no control
- * for every action, so a test drives them through this capture — a hook with no single natural
+ * for every action, so a test drives them through {@link Capture} — a hook with no single natural
  * consumer, which the test standards allow a small harness for.
  */
-export const ctx = { current: undefined };
+export const ctx = { get current() { return Object.keys(latestAsk).length > 0 ? latestAsk : undefined; } };
 
-/** Renders nothing; keeps {@link ctx} up to date. */
-export function Capture() {
-  const value = useAsk();
-  // In an effect, not the render: a render must not write outside the component. Every
-  // read of `ctx` follows an awaited `act`, which has flushed it.
-  useEffect(() => { ctx.current = value; });
-  return null;
-}
+export { Capture };
 
 /** The briefing provider's own view, so a test can see that the home map is home. */
 export function Probe() {
@@ -140,7 +134,7 @@ export function installAskConversationMocks() {
   fetchRegionDriveTimes.mockResolvedValue({ 3: { [WHITBY]: 30 } });
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
-  ctx.current = undefined;
+  resetLatestAsk();
 }
 
 /** The `afterEach` of every file that uses this harness. */
