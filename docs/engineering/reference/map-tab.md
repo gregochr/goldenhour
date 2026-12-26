@@ -230,6 +230,15 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   `evaluatedAt`. A wildlife hide shows its comfort summary, then every served day's `HourlyComfortTable` (the window's
   day first); on a night, "Comfort forecast covers daylight hours." with the tables under it. A travel day drops the
   stale score, why, light and conditions.
+- **The access note** (`map/place/PlaceAccessNote.jsx`, access-notes-plan A2; **ADMIN only**). First in the full view
+  (`Rest`), so the panel shows it in its scroller and the phone only under "More about this place"; the sheet's first view
+  is unchanged. Shown on every window that is not past (sunrise, sunset, astro, aurora, High water, and a hide's day
+  mode, where `event` is null). It draws the filled `NOTE_SECTIONS` and the served `statusLine`, never `source`. The read
+  is `useLocationNote`, held in `usePlaceBodyState` (beside `useSlotRatings`): the block's mount asks for it
+  (`askAccessNote`), and the answer is kept while the sheet is collapsed or the window is past, until the place or the
+  note version changes (a save in Operations). A quiet line while loading, nothing where there is no note, and
+  "Couldn't load the access note" with Try again where the read failed. Pro and Lite readers pass no id, so no request is
+  made and nothing is drawn. Ask, Leave by, Directions and ratings do not read it. Tests: `PlaceAccessNote.test.jsx`.
 - The bookmark is `FavouriteToggle`'s `icon` form: the mark alone, the words ("Bookmark <name>" / "Remove bookmark
   <name>") in `sr-only`, **no `aria-pressed`**, lilac only when set; a Lite reader's icon keeps its Pro pill and the worded
   upsell (`map-callout-favourite-locked`). The card never opens a four-day sheet: phase 4 of `one-place-card-plan.md` deleted
