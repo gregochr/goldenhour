@@ -49,7 +49,11 @@ const kit = vi.hoisted(() => {
       const { createElement: h } = await import('react');
       const geometry = geometryNode(h);
       return {
-        MapContainer: ({ children }) => h('div', null, children),
+        // The container's own props are kept (`state.containerProps`), for a test of what MapView hands it.
+        MapContainer: ({ children, ...props }) => {
+          state.containerProps = props;
+          return h('div', null, children);
+        },
         TileLayer: () => null,
         Popup: ({ children }) => h('div', null, children),
         // Any geometry layer drawn through react-leaflet shows up as a node, so a test can assert none is.
@@ -96,7 +100,8 @@ const kit = vi.hoisted(() => {
     nothing,
     auth: () => ({ useAuth: () => ({ role: state.role }) }),
     isMobile: () => ({ useIsMobile: () => state.isMobile }),
-    auroraStatus: () => ({ useAuroraStatus: () => ({ status: null }) }),
+    // `state.liteAlert` is the role-free alert a LITE reader's offer reads; null unless a test sets it.
+    auroraStatus: () => ({ useAuroraStatus: () => ({ status: null, liteAlert: state.liteAlert ?? null }) }),
     auroraViewline: () => ({ useAuroraViewline: () => ({ viewline: null }) }),
     auroraApi: () => ({
       getAuroraLocations: settled([]),
