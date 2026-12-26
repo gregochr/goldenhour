@@ -1,6 +1,13 @@
 import PropTypes from 'prop-types';
 
-/** PropTypes of `MapView` (`MapView.jsx`): declarations only, no logic. */
+/**
+ * PropTypes of `MapView` (`MapView.jsx`): what each prop is. Declarations only; the defaults are in
+ * `map/mapViewDefaults.js`.
+ *
+ * <p>With none of the Ask PhotoCast props (`ask*`, `onSelectAskPick`, `onAskContext`;
+ * docs/engineering/ask-photocast-plan.md §2.7, F3 and F4) passed, the map draws exactly what it drew before they
+ * existed. `panelShown` is the third of the phone's three.
+ */
 export const mapViewPropTypes = {
   locations: PropTypes.arrayOf(
     PropTypes.shape({
@@ -163,13 +170,14 @@ export const mapViewPropTypes = {
   /** Opens the settings dialog on the postcode field. */
   onOpenSettings: PropTypes.func,
   /**
-   * The caller's persisted Map tab tide mode (map-mobile-sheet-plan.md M4) — threaded here from
-   * `App.jsx`'s `useReaderSettings` through `WindowFirstMapPane`. Not read by this component in this phase; M5 is its first consumer.
+   * The caller's persisted Map tab tide mode (map-mobile-sheet-plan.md M4, M5) — threaded here from `App.jsx`'s
+   * `useReaderSettings` through `WindowFirstMapPane`, one hook instance. Feeds the Auto/Always/Off rule of
+   * `tideCuesOn` and the Layers section's segment.
    */
   mapTideMode: PropTypes.oneOf(['auto', 'always', 'off']),
   /**
-   * The serialised save action for `mapTideMode` — threaded on the same route, forwarded straight
-   * through. Not called by this component in this phase; M5 is its first consumer.
+   * The serialised save action for `mapTideMode`, on the same route: the Layers segment's press handler calls it
+   * (`handleTideModePress`). Never a second `useReaderSettings` call.
    */
   saveTideMode: PropTypes.func,
   /**
@@ -211,13 +219,13 @@ export const mapViewPropTypes = {
   /**
    * From `utils/locationSheet.buildTideAlignmentIndex` (bundle rev 2's tide-chip tweak) — whether
    * this window's water lands on the light per location, read through `lookupForWindow` exactly
-   * like `scoreIndex`.
+   * like `scoreIndex` — never `tideAligned`, a different question (see that function's doc).
    */
   tideAlignmentIndex: PropTypes.object,
   /**
    * From `utils/locationSheet.buildEclipseIndex` (L4) — a location's own lunar eclipse sight per
-   * window, read through `lookupForWindow` exactly like `tideAlignmentIndex` (L7,
-   * `docs/engineering/lunar-eclipse-plan.md` §3 L7).
+   * window, read through `lookupForWindow` exactly like `tideAlignmentIndex`: the callout's per-location eclipse line
+   * (L7, `docs/engineering/lunar-eclipse-plan.md` §3 L7).
    */
   eclipseIndex: PropTypes.object,
   /**
@@ -233,9 +241,13 @@ export const mapViewPropTypes = {
   /**
    * The per-user HOME reach map (`{driveMinutes, distanceMiles}`). Originally read ONLY for the
    * callout's straight-line miles fact; since D1 (plan-to-map-doors-plan.md) also the tab's home
-   * source for `driveMinutesFor`'s minutes, the Regions jump list and `mapReachMeasured` — see this
-   * component's own prop-block comment above `function MapView` for why it stays a separate map
-   * from `heat.driveOverrideById` rather than being folded into it.
+   * source for `driveMinutesFor`'s minutes (see its doc in `hooks/useMapReach.js`), the Regions jump list and
+   * `mapReachMeasured`.
+   *
+   * <p>Deliberately separate from `heat.driveOverrideById` (the AWAY origin's drive minutes): an away origin's map has
+   * no `distanceMiles` at all (`utils/planOrigin.js`'s own rule — those miles are measured from home, and printing
+   * them under an away drive would put two journeys on one line), so this prop is never consulted for MINUTES once
+   * `driveOverride` is set. It stays the miles source regardless, since `driveOverride` never carries miles either.
    */
   reachById: PropTypes.instanceOf(Map),
    /**
@@ -308,8 +320,9 @@ export const mapViewPropTypes = {
   /** The shell's List door; withheld, the Map draws no List control. */
   onOpenList: PropTypes.func,
   /**
-   * Ask PhotoCast's picks (F3) — see the six-prop note above `MapView`. {@code rating}/{@code verdict}
-   * are the PICK'S window's, joined by `utils/askModel.buildPickCards`.
+   * The answer's picks, each already joined to the briefing by `utils/askModel.buildPickCards`: {@code rating} and
+   * {@code verdict} are the PICK'S window's, not the active one's. They become the numbered chips and pins, and dim
+   * everything else while any is on the map.
    */
   askPicks: PropTypes.arrayOf(PropTypes.shape({
     rank: PropTypes.number.isRequired,
@@ -322,8 +335,16 @@ export const mapViewPropTypes = {
     verdict: PropTypes.string,
     label: PropTypes.string,
   })),
+  /** The chosen pick card's rank. */
   askSelectedRank: PropTypes.number,
+  /** The chip's way of choosing a pick. */
   onSelectAskPick: PropTypes.func,
+  /**
+   * The window a chosen pick names and, when {@code callout} is true (a pick chip on the phone), the place whose
+   * callout to open once it is followed. Its own channel and effect, NOT {@code planHandoff}: that one applies the
+   * Plan lens (rating floor, reach tier, scope) and is one slot a second writer would clobber. This one sets the
+   * window and nothing else (no lens, scope, camera or breadcrumb).
+   */
   askWindow: PropTypes.shape({
     date: PropTypes.string.isRequired,
     eventType: PropTypes.string.isRequired,
@@ -331,8 +352,14 @@ export const mapViewPropTypes = {
     callout: PropTypes.bool,
     locationId: PropTypes.number,
   }),
+  /** The answer on screen, so the camera fits ONCE per answer. */
   askAnswerId: PropTypes.number,
+  /** Called with what a question asked from here carries (region in scope, window on the pill), when it changes. */
   onAskContext: PropTypes.func,
+  /**
+   * The peek sheet draws the Ask button: Ask is on, locked (a live door to the upsell), or unreachable and shown
+   * disabled; never while rewound. False draws the sheet as it was before Ask.
+   */
   askOffered: PropTypes.bool,
   /** The Map's tide curve and per-location tide match are Pro (tide-pro-gate-plan.md): true for LITE. */
   tideLocked: PropTypes.bool,
@@ -357,11 +384,22 @@ export const mapViewPropTypes = {
     index: PropTypes.instanceOf(Map).isRequired,
     windowKeys: PropTypes.instanceOf(Set).isRequired,
   }),
+  /**
+   * `AskContext.phase`. Whether an answer is SETTLED decides whether the sheet draws its buttons or the minimised
+   * line (the resting height is 74 either way), and a map touch leaves an answer still being fetched alone.
+   */
   askPhase: PropTypes.oneOf(['empty', 'busy', 'answer', 'plan', 'cant', 'error']),
+  /**
+   * The shell is showing this pane's tab. Going false closes the Ask section (closed with nothing settled, minimised
+   * with an answer), which `closeShellLayers` cannot do: the pane is mounted but hidden between visits and
+   * `openMapMenu` is the map's own state.
+   */
   panelShown: PropTypes.bool,
   /**
    * The reader's own outcome ratings (`hooks/useOutcomeRatings.js`'s return value) — handed to the
-   * callout's rating block (outcome-rating-plan.md §2 #5). Null when none are offered (a rewind). One memoised object from the pane, so the memo'd `MapView`
+   * callout's rating block (outcome-rating-plan.md §2 #5). Also feeds `spot.myRating` in the label spots: the reader's
+   * record for a place, set only while the window on screen is past, drawn as the corner badge (O4b; a per-user join,
+   * not a derivation). Null when none are offered (a rewind). One memoised object from the pane, so the memo'd `MapView`
    * re-renders when a rating, a save or a read changes it and not otherwise.
    */
   outcomeRatings: PropTypes.shape({
@@ -390,7 +428,10 @@ export const mapViewPropTypes = {
   olderDayDate: PropTypes.string,
   /** The most recently loaded older day when it returned no rows, YYYY-MM-DD, else null. */
   emptyOlderDayDate: PropTypes.string,
-  /** The older day being fetched now, YYYY-MM-DD, or null. */
+  /**
+   * The older day being fetched now, YYYY-MM-DD, or null. Puts the control in its loading state and, on its way back
+   * to null, lands the selection on the new day (`hooks/useOlderDayLanding.js`).
+   */
   olderDayLoading: PropTypes.string,
   /** {@code (date) => void}: fetches that older day (`useForecasts.loadOlderDay`). */
   onLoadOlderDay: PropTypes.func,
