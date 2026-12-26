@@ -1,6 +1,6 @@
-### Changed — the forecast cycle's wait for its batches has its own class
+### Changed — the forecast cycle's orchestrator is split into four named parts
 
-No behaviour change. The poll of `forecast_batch`, the cycle's single time budget and the "how far is the set"
-answer moved from `PipelineOrchestrator` into the package-private `CycleBatchWaiter`. Phases, run status, the
-retry and the briefing stay in the orchestrator. New tests pin the wait by a journal of every clock read,
-repository call, run write and log line.
+No behaviour change. `PipelineOrchestrator` keeps the order of a run. The wait for batches is now
+`CycleBatchWaiter`; deciding whether an aborted or failed cycle is tried again, with the RETRY_FAILED phase, is
+`CycleAbortRetry`; recording a finished run, alerting and handing on the after-run work is `CycleFinisher`. New
+tests pin these paths by a journal of every clock read, collaborator call and log line.

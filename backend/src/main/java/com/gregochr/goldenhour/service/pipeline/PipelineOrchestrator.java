@@ -2,9 +2,7 @@ package com.gregochr.goldenhour.service.pipeline;
 
 import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.PipelinePhase;
-import com.gregochr.goldenhour.entity.PipelinePhaseStatus;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
-import com.gregochr.goldenhour.entity.PipelineRunStatus;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.service.AlmanacService;
@@ -64,6 +62,11 @@ import java.util.function.Consumer;
  *      (the gloss runs synchronously inside that call)
  *   5. mark COMPLETED
  * </pre>
+ *
+ * <p><b>Where the parts live.</b> This class keeps the order of a run: its phases, its statuses and what
+ * is dispatched. The wait for batches is {@link CycleBatchWaiter}; whether an aborted or failed cycle is
+ * tried again, with the RETRY_FAILED phase, is {@link CycleAbortRetry}; how a finished run is recorded,
+ * alerted and handed on is {@link CycleFinisher}.
  *
  * <p><b>Cycle parameterisation.</b> The strategy + policy are the ONLY
  * difference between cycles. Everything else — submit, wait-for-batches,
@@ -163,13 +166,11 @@ public class PipelineOrchestrator {
     private final Executor backgroundExecutor;
     private final CycleBatchWaiter batchWaiter;
     private final CycleAbortRetry abortRetry;
+    private final CycleFinisher finisher;
     private final Duration safetyTimeout;
     private final Map<CycleType, Duration> cycleBudgets;
     private final DynamicSchedulerService dynamicSchedulerService;
-    private final AdminAlertService adminAlertService;
     private final LocationFailureService locationFailureService;
-    private final AskReadyPrecompute askReadyPrecompute;
-    private final AlmanacService almanacService;
 
     /**
      * Production constructor — uses a virtual-thread executor so the wait phase
@@ -385,13 +386,12 @@ public class PipelineOrchestrator {
         this.batchWaiter = new CycleBatchWaiter(pipelineRunService, forecastBatchRepository, clock, pollInterval);
         this.safetyTimeout = safetyTimeout;
         this.dynamicSchedulerService = dynamicSchedulerService;
-        this.adminAlertService = adminAlertService;
         this.locationFailureService = locationFailureService;
-        this.askReadyPrecompute = askReadyPrecompute;
-        this.almanacService = almanacService;
         this.abortRetry = new CycleAbortRetry(pipelineRunService, forecastBatchRepository, batchRetryService,
                 scheduledBatchEvaluationService, dynamicSchedulerService, clock, batchWaiter,
                 this::runCycleOfType);
+        this.finisher = new CycleFinisher(pipelineRunService, adminAlertService, almanacService,
+                askReadyPrecompute, backgroundExecutor);
     }
 
     /**
@@ -773,8 +773,7 @@ public class PipelineOrchestrator {
         if (retryAt == null) {
             return SubmitResult.DISPATCH_TAIL;
         }
-        pipelineRunService.degradeRun(runId, detail);
-        alertAdminsOfDegradedRun(runId, detail);
+        finisher.degrade(runId, detail);
         return SubmitResult.RETRY_SCHEDULED;
     }
 
@@ -850,9 +849,7 @@ public class PipelineOrchestrator {
                 return;
             }
 
-            finishRun(runId);
-            dispatchAlmanacRefresh(runId);
-            dispatchAskReady(runId);
+            finisher.finish(runId);
         } catch (BatchSafetyTimeoutException e) {
             // Safety backstop fired — log loudly and mark the run failed so the
             // next cron schedules a fresh cycle. The user-visible failureReason
@@ -869,73 +866,6 @@ public class PipelineOrchestrator {
         } catch (RuntimeException e) {
             LOG.error("Pipeline run {}: wait/brief tail failed — {}", runId, e.getMessage(), e);
             pipelineRunService.failRun(runId, "Wait/brief tail failed: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Hands the "Coming up" feed's cache refresh to the background executor, <b>after</b>
-     * {@link #finishRun} for the same reasons {@link #dispatchAskReady} gives: the run is terminal
-     * first, the work is never on the run's thread, and nothing it does can reach the run.
-     *
-     * <p>Why here: the feed's chronology is rebuilt from the data this cycle has just written, and the
-     * feed is cached for the whole UK day, so without a refresh it would stay as the day's first
-     * request left it. The refresh builds the new feed completely
-     * before replacing the old one, so no reader sees an empty cache while it runs. This method must
-     * never throw, for the same reason as the Ask dispatch.
-     *
-     * @param runId the pipeline run that has just finished
-     */
-    private void dispatchAlmanacRefresh(Long runId) {
-        if (almanacService == null) {
-            return;
-        }
-        dispatchAfterRun(runId, "the Coming up feed refresh", almanacService::refresh);
-    }
-
-    /**
-     * Hands Ask PhotoCast's Ready precompute to the background executor, <b>after</b>
-     * {@link #finishRun} has marked the run terminal and never before.
-     *
-     * <p>Why after: a run held RUNNING makes every later tail settle {@code RESETS_ONLY} (see
-     * {@link #settleLocationFailures}), and a precompute makes up to ~35 model calls under a
-     * 5-minute deadline. So the run is COMPLETED (or DEGRADED) first, and nothing the precompute does
-     * is on the run's thread, in its phases or in its status: the work is queued on the executor, and
-     * a failure to queue it, an exception inside it or an overrun of its deadline is logged and
-     * stops there. This method must never throw: it runs inside {@link #waitAndBriefPhase}'s try,
-     * whose catch would otherwise mark an already-finished run FAILED.
-     *
-     * @param runId the pipeline run that has just finished
-     */
-    private void dispatchAskReady(Long runId) {
-        if (askReadyPrecompute == null) {
-            return;
-        }
-        dispatchAfterRun(runId, "the Ask Ready precompute", () -> askReadyPrecompute.precompute(runId));
-    }
-
-    /**
-     * Queues one piece of after-the-run work on the background executor. Both catches are the
-     * invariant: this must never throw, because it runs inside {@link #waitAndBriefPhase}'s try, whose
-     * catch would otherwise mark an already-finished run FAILED. A failure to queue the work and an
-     * exception inside it are each logged and stop there.
-     *
-     * @param runId the pipeline run that has just finished
-     * @param what  what the work is, for the log line
-     * @param work  the work to run off the run's thread
-     */
-    private void dispatchAfterRun(Long runId, String what, Runnable work) {
-        try {
-            backgroundExecutor.execute(() -> {
-                try {
-                    work.run();
-                } catch (RuntimeException e) {
-                    LOG.warn("Pipeline run {}: {} raised an exception — logged and ignored "
-                            + "(the run is already finished): {}", runId, what, e.toString());
-                }
-            });
-        } catch (RuntimeException e) {
-            LOG.warn("Pipeline run {}: {} could not be dispatched — logged and ignored "
-                    + "(the run is already finished): {}", runId, what, e.toString());
         }
     }
 
@@ -973,98 +903,6 @@ public class PipelineOrchestrator {
             LOG.error("Pipeline run {}: location failure settle raised an exception, the cycle "
                     + "is left unsettled for the next sweep (the briefing continues): {}",
                     run.getId(), e.getMessage(), e);
-        }
-    }
-
-    /**
-     * Marks the run terminal on the success path — {@link PipelineRunStatus#COMPLETED} in the
-     * ordinary case, or {@link PipelineRunStatus#DEGRADED} when EITHER this cycle's own
-     * {@code FORECAST_BATCH_SUBMIT} phase (see {@code submitPhase}) OR its {@code RETRY_FAILED}
-     * phase (see {@link CycleAbortRetry#retryFailedPhase}) was left {@code FAILED}. The two are independent
-     * facts — a cycle can lose a forecast batch, a retry batch, or both — and when both failed the
-     * DEGRADED reason names both, not just the first one checked.
-     *
-     * <p>Reads both phase rows back from {@link PipelineRunService#findLatestPhase} rather than
-     * carrying anything through in memory, so the decision is correct even when this call is
-     * reached after a process restart resumed the cycle from {@code FORECAST_BATCH_WAIT},
-     * {@code RETRY_FAILED} or {@code BRIEFING} — the phase rows, not an in-memory value, are the
-     * durable record of whether submission fully succeeded. Called from exactly one place, the
-     * success tail of {@link #waitAndBriefPhase}; every other exit from that method already marks
-     * the run FAILED for an unrelated reason and returns before reaching here, so FAILED always
-     * outranks DEGRADED by construction.
-     *
-     * <p>Fires the {@code AdminAlertService} email exactly on the DEGRADED branch, after the
-     * status write — never on the COMPLETED branch and never for a FAILED run (those exit through
-     * a different path entirely). The alert is best-effort: a null {@code adminAlertService}
-     * (tests) or the call throwing synchronously before its {@code @Async} dispatch is caught and
-     * logged, never allowed to undo the status write that already happened.
-     *
-     * @param runId pipeline run id
-     */
-    private void finishRun(Long runId) {
-        String submitFailure = failureDetailIfFailed(runId, PipelinePhase.FORECAST_BATCH_SUBMIT,
-                "One or more forecast batch submissions failed");
-        String retryFailure = failureDetailIfFailed(runId, PipelinePhase.RETRY_FAILED,
-                "Retry batch submission failed");
-        if (submitFailure != null || retryFailure != null) {
-            String reason = combineDegradeReasons(submitFailure, retryFailure);
-            pipelineRunService.degradeRun(runId, reason);
-            alertAdminsOfDegradedRun(runId, reason);
-        } else {
-            pipelineRunService.completeRun(runId);
-        }
-    }
-
-    /**
-     * @return the phase's own detail when its latest row is FAILED, {@code defaultDetail} when it
-     *         is FAILED with no detail recorded, or {@code null} when the phase never ran or did
-     *         not fail
-     */
-    private String failureDetailIfFailed(Long runId, PipelinePhase phase, String defaultDetail) {
-        return pipelineRunService.findLatestPhase(runId, phase)
-                .filter(row -> row.getStatus() == PipelinePhaseStatus.FAILED)
-                .map(row -> row.getDetail() != null ? row.getDetail() : defaultDetail)
-                .orElse(null);
-    }
-
-    /**
-     * Builds the DEGRADED {@code failureReason} naming whichever of FORECAST_BATCH_SUBMIT /
-     * RETRY_FAILED actually failed — either alone, or both concatenated when both did (a batch
-     * submission failure this cycle and a retry submission failure are independent facts, and a
-     * reader should see both rather than only the first one checked).
-     */
-    private static String combineDegradeReasons(String submitFailure, String retryFailure) {
-        if (submitFailure != null && retryFailure != null) {
-            return submitFailure + "; " + retryFailure;
-        }
-        return submitFailure != null ? submitFailure : retryFailure;
-    }
-
-    /**
-     * Best-effort dispatch of the pipeline-degraded admin email. Never throws: a null service
-     * (tests that pass {@code null} to skip alerting) is a no-op, and any exception the call
-     * raises synchronously — before {@code AdminAlertService}'s own {@code @Async} boundary takes
-     * over — is caught and logged rather than escaping into the orchestrator's success path.
-     *
-     * @param runId  the degraded run's id
-     * @param reason the same detail recorded as the run's {@code failureReason}
-     */
-    private void alertAdminsOfDegradedRun(Long runId, String reason) {
-        if (adminAlertService == null) {
-            return;
-        }
-        try {
-            PipelineRunEntity run = pipelineRunService.findById(runId).orElse(null);
-            if (run == null) {
-                LOG.warn("Pipeline run {}: degraded but could not be re-read for the admin "
-                        + "alert — skipping", runId);
-                return;
-            }
-            adminAlertService.sendPipelineDegradedAlert(
-                    runId, run.getCycleType(), run.getTriggerTime(), reason);
-        } catch (RuntimeException e) {
-            LOG.warn("Pipeline run {}: admin alert dispatch raised an exception — logged and "
-                    + "ignored (run stays DEGRADED): {}", runId, e.getMessage());
         }
     }
 
