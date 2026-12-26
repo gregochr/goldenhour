@@ -218,6 +218,65 @@ describe('filterCalloutTopics', () => {
   });
 });
 
+describe('filterCalloutTopics by place', () => {
+  const snow = { type: 'SNOW_FRESH', label: 'Fresh snow' };
+  const topic = (names, over = {}) => ({ ...snow, regions: ['Northumberland & Tyneside'], locationNames: names, ...over });
+  const at = (topics, name = 'Cheviot', badges = [snow]) => filterCalloutTopics(badges, false, topics, name);
+
+  it('keeps a badge whose topic names the place and drops one that names others in the same region', () => {
+    const topics = [topic(['Blencathra', 'Cheviot'])];
+    expect(at(topics)).toEqual([snow]);
+    expect(at(topics, 'Low Hauxley')).toEqual([]);
+  });
+
+  it('compares the name byte for byte', () => {
+    expect(at([topic(['cheviot '])])).toEqual([]);
+  });
+
+  it('considers every topic of the type and label, not only the first', () => {
+    expect(at([topic(['Helvellyn']), topic(['Cheviot'])])).toEqual([snow]);
+    expect(at([topic(['Helvellyn']), topic(['Scafell Pike'])])).toEqual([]);
+  });
+
+  it('joins by label as well as type', () => {
+    const tops = { type: 'SNOW_FRESH', label: 'Snow on the tops' };
+    const topics = [topic(['Helvellyn']), topic(['Cheviot'], tops)];
+    expect(at(topics, 'Cheviot', [snow, tops])).toEqual([tops]);
+  });
+
+  it.each([
+    ['there is no matching topic', []],
+    ['the window has no topics', undefined],
+    ['a match has no locationNames', [topic(undefined)]],
+    ['a match has null locationNames', [topic(['Helvellyn']), topic(null)]],
+    ['a match has a non-array locationNames', [topic('Helvellyn')]],
+    ['a match has an empty locationNames', [topic([])]],
+  ])('keeps the badge when %s', (_why, topics) => {
+    expect(at(topics)).toEqual([snow]);
+  });
+
+  it.each(['AURORA', 'NLC', 'METEOR', 'SUPERMOON', 'EQUINOX', 'ECLIPSE', 'LUNAR_ECLIPSE', 'SOMETHING_NEW'])(
+    'never filters %s by place',
+    (type) => {
+      const badge = { type, label: type };
+      expect(at([{ ...badge, locationNames: ['Helvellyn'] }], 'Cheviot', [badge])).toEqual([badge]);
+    },
+  );
+
+  it('leaves the tide rule as it was, whatever the topic names', () => {
+    const tide = { type: 'SPRING_TIDE', label: 'Spring tide' };
+    const topics = [{ ...tide, locationNames: ['Helvellyn'] }];
+    expect(filterCalloutTopics([tide], true, topics, 'Cheviot')).toEqual([tide]);
+    expect(filterCalloutTopics([tide], false, topics, 'Helvellyn')).toEqual([]);
+  });
+
+  it('filters nothing by place without a name, and keeps a null badge', () => {
+    expect(filterCalloutTopics([snow], false, [topic(['Helvellyn'])])).toEqual([snow]);
+    expect(filterCalloutTopics([null], false)).toEqual([null]);
+    expect(filterCalloutTopics([null], false, [], 'Cheviot')).toEqual([null]);
+  });
+});
+
 describe('buildRegionGlossIndex / regionGlossFor', () => {
   // ⚠️ `regionName`, never `name` — the served `BriefingRegion` field is `regionName`. This fixture
   // used `name` until an adversarial review pass caught it (map-tab-v2-plan.md §3 P11): the

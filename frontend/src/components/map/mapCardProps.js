@@ -68,6 +68,7 @@ export function buildPlaceCardProps(args) {
     date: args.date,
     bigSeasSelection: args.seasChips.bigSeasSelection,
     topicMarks: args.marks.selectedPlaceMarks,
+    topicIndex: args.topicIndex,
     selectEvRow: args.selectEvRow,
     stackNode: args.stackNode,
     panelPickNav: args.panelPickNav,
