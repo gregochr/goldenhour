@@ -116,10 +116,18 @@ echo "docker $1 $2" >> "$EVENTS"
 if [ "$1" = run ]; then exit 1; fi
 if [ "$1 $2" = "compose up" ]; then
     : > "$CASE_DIR/upped"
+    [ "${STUB_UP_IGNORES_TERM:-0}" != 1 ] || { trap '' TERM; exec /bin/sleep 30; }
     [ "${STUB_UP_HANGS:-0}" != 1 ] || exec /bin/sleep 30
     exit "${STUB_UP_RC:-0}"
 fi
-if [ "$1 $2" = "ps -a" ]; then printf '%s\n' ${STUB_NAMES:-}; fi
+if [ "$1 $2" = "ps -a" ]; then
+    # STUB_NAMES were never started ('created'); STUB_EXITED_NAMES ran once. The filter is honoured, as Docker does.
+    # STUB_PS_DOWN: the daemon does not answer between `up` and the checks.
+    if [ "${STUB_PS_DOWN:-0}" = 1 ] && [ -f "$CASE_DIR/upped" ] && [ ! -f "$CASE_DIR/checked" ]; then exit 1; fi
+    printf '%s\n' ${STUB_NAMES:-}
+    case "$*" in *status=created*) ;; *) printf '%s\n' ${STUB_EXITED_NAMES:-} ;; esac
+fi
+if [ "$1 $2" = "compose pull" ]; then [ "${STUB_PULL_HANGS:-0}" != 1 ] || exec /bin/sleep 30; fi
 if [ "$1 $2" = "compose pull" ]; then exit "${STUB_PULL_RC:-0}"; fi
 if [ "$1 $2" = "compose ps" ]; then
     [ "${STUB_PS_FAIL:-0}" = 1 ] && { echo "ps is broken" >&2; exit 1; }
@@ -150,7 +158,7 @@ EOF
     export CASE_DIR="$CASE" EVENTS="$CASE/events.log" HOME="$CASE/home" RELEASE_VERSION=v9
     export PATH="$CASE/bin:$ORIGINAL_PATH"
     export SMOKE_DEPLOY_PASSWORD="$SECRET"
-    unset STUB_NAMES STUB_PULL_RC STUB_UP_HANGS STUB_DOWN_UNTIL_CHECKS STUB_STOPS_LATE STUB_CREATED_BACKEND STUB_CREATED_FRONTEND STUB_UP_RC STUB_BACKEND STUB_FRONTEND STUB_NEW_STATUS STUB_INSPECT_FAIL STUB_PS_FAIL STUB_CREATED STUB_ROLLBACK_PIN BACKUP_DIR
+    unset STUB_EXITED_NAMES STUB_PS_DOWN STUB_UP_IGNORES_TERM STUB_PULL_HANGS STUB_NAMES STUB_PULL_RC STUB_UP_HANGS STUB_DOWN_UNTIL_CHECKS STUB_STOPS_LATE STUB_CREATED_BACKEND STUB_CREATED_FRONTEND STUB_UP_RC STUB_BACKEND STUB_FRONTEND STUB_NEW_STATUS STUB_INSPECT_FAIL STUB_PS_FAIL STUB_CREATED STUB_ROLLBACK_PIN BACKUP_DIR
     unset STUB_BACKUP_RC STUB_HEALTH_RC STUB_SMOKE_RC STUB_ROLLBACK_RC STUB_ARCHIVE_FAIL SMOKE_ENFORCE SMOKE_LOGIN_REQUIRED
 }
 
@@ -171,6 +179,7 @@ assert_contains "pull then up" "$EV" "docker compose"
 assert_eq "exactly these actions, in this order" "git fetch
 backup v9 nginx=OLD nginx compose_dir=$HOME/goldenhour
 docker compose pull
+docker ps -a
 docker compose up
 health --deploy --classify
 smoke version=v9 password=set login_required=unset
@@ -638,8 +647,58 @@ export STUB_NAMES="0123456789ab_goldenhour-backend ba9876543210_goldenhour-front
 run_deploy
 assert_contains "backend leftover" "$EV" "docker rm 0123456789ab_goldenhour-backend"
 assert_contains "frontend leftover" "$EV" "docker rm ba9876543210_goldenhour-frontend"
-assert_eq "only those two" 2 "$(grep -c '^docker rm ' "$EVENTS")"
-assert_eq "before the checks and the rollback" 1 "$([[ "$(grep -n '^docker rm ' "$EVENTS" | tail -n 1 | cut -d: -f1)" -lt "$(grep -n '^health ' "$EVENTS" | head -n 1 | cut -d: -f1)" ]] && echo 1 || echo 0)"
+assert_eq "only those two names (the stub lists them each time it is asked)" \
+    "docker rm 0123456789ab_goldenhour-backend
+docker rm ba9876543210_goldenhour-frontend" "$(grep '^docker rm ' "$EVENTS" | sort -u)"
+before_checks="${EV%%health --deploy*}"
+assert_contains "removed before up" "${before_checks%%docker compose up*}" "docker rm 0123456789ab_goldenhour-backend"
+assert_contains "removed after the failed up, before the checks" "${before_checks#*docker compose up}" "docker rm 0123456789ab_goldenhour-backend"
+after_checks="${EV#*health --deploy}"
+assert_contains "and again after the checks, before the rollback" "${after_checks%%rollback v9*}" "docker rm 0123456789ab_goldenhour-backend"
+
+echo "-- the daemon is away just after a failed up: removed once it answers, and before the next run's up"
+new_case
+export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old STUB_PS_DOWN=1 STUB_NAMES=0123456789ab_goldenhour-backend
+write_point
+run_deploy
+assert_contains "removed after the checks" "${EV#*health --deploy}" "docker rm 0123456789ab_goldenhour-backend"
+new_case
+export STUB_NAMES=0123456789ab_goldenhour-backend
+run_deploy
+assert_eq "exit 0" 0 "$RC"
+assert_contains "a good run removes it before its up" "${EV%%docker compose up*}" "docker rm 0123456789ab_goldenhour-backend"
+assert_eq "and only there" 1 "$(grep -c '^docker rm ' "$EVENTS")"
+
+echo "-- an exited container of that name shape is left: it has run, and may be the only one with its logs"
+new_case
+export STUB_UP_RC=1 STUB_EXITED_NAMES=0123456789ab_goldenhour-backend
+run_deploy
+assert_not_contains "not removed" "$EV" "docker rm"
+echo "-- an up that ignores TERM is killed 10 s later (137), and waited for like a 124"
+new_case
+sed -i 's/^UP_LIMIT_SECONDS=.*/UP_LIMIT_SECONDS=1/' "$CASE/deploy-script.sh"
+export STUB_UP_IGNORES_TERM=1
+started=$SECONDS
+run_deploy
+assert_eq "killed, not left to finish" 1 "$((SECONDS - started < 25 ? 1 : 0))"
+assert_contains "137" "$OUT" "docker compose up failed (exit 137)"
+assert_contains "settles" "$EV" "sleep 60"
+
+echo "-- a pull that hangs is stopped at its limit and puts the configuration back like any failed pull"
+new_case
+write_point
+sed -i 's/^PULL_LIMIT_SECONDS=.*/PULL_LIMIT_SECONDS=1/' "$CASE/deploy-script.sh"
+export STUB_PULL_HANGS=1 STUB_BACKEND=old STUB_FRONTEND=old SMOKE_ENFORCE=true
+started=$SECONDS
+run_deploy
+assert_eq "cut off by the limit" 1 "$((SECONDS - started < 20 ? 1 : 0))"
+assert_eq "exit 124" 124 "$RC"
+assert_eq "put back" "OLD nginx" "$(conf)"
+assert_not_contains "no up" "$EV" "compose up"
+assert_not_contains "no checks" "$EV" "health"
+assert_contains "the pull limit in the real script" "$(cat "$REPO/.github/workflows/deploy.yml")" "PULL_LIMIT_SECONDS=600"
+# shellcheck disable=SC2016 # matched literally
+assert_contains "the pull is killed if it ignores TERM" "$(cat "$REPO/.github/workflows/deploy.yml")" 'timeout --kill-after=10 "$PULL_LIMIT_SECONDS"'
 
 echo "-- an up that fails on its own does not wait"
 new_case

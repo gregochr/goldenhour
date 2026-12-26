@@ -136,7 +136,7 @@ jobs:
           envs: RELEASE_VERSION,GITHUB_ACTIONS,SMOKE_ENFORCE,SMOKE_LOGIN_REQUIRED,SMOKE_DEPLOY_PASSWORD
           # The default is 10 minutes. A deploy now includes a backup, a pull, up to 180 s of health polling, the
           # smoke probes and, when enforced, a rollback with its own health check and smoke run.
-          command_timeout: 30m
+          command_timeout: 40m
           script: |
             set -e
             cd ~/goldenhour
@@ -273,9 +273,16 @@ jobs:
               done
             }
 
+            # The time limits below keep a hanging `pull` or `up` inside the job's 40 minutes (command_timeout), which would
+            # end it with no checks and no message. Worst case, in min:sec: pull 10:10, `up` 4:10 (3:00, 10 s to kill it,
+            # 1:00 to settle), health 4:20, smoke 2:00, rollback 15:00 (auto-rollback.sh's deadline) plus a possible 2:00
+            # to roll forward again: 37:40, which leaves 2:20 for the fetch and the backup.
+
             # A failed pull starts nothing, so it ends here as red as ever: no checks and never a rollback.
+            PULL_LIMIT_SECONDS=600
             pull_rc=0
-            docker compose pull goldenhour-backend goldenhour-frontend || pull_rc=$?
+            timeout --kill-after=10 "$PULL_LIMIT_SECONDS" \
+              docker compose pull goldenhour-backend goldenhour-frontend || pull_rc=$?
             if [ "$pull_rc" -ne 0 ]; then
               echo "::error::docker compose pull failed (exit ${pull_rc}). Nothing was started." >&2
               put_back_config
@@ -290,9 +297,11 @@ jobs:
             # new one 'Created' (which `restart: always` never starts), so it must still reach the checks below and,
             # when they say so, the rollback.
             #
-            # The time limit keeps a hanging `up` inside the job's 30 minutes (command_timeout), which would end it
-            # with no checks and no message: about 4 min for backup and pull, 3 + 1 here, 7 for the checks and 15
-            # for a rollback (auto-rollback.sh's deadline). The slowest normal stop is the backend's 40 s.
+            # An earlier run that could not remove a half-made replacement (the daemon was away) left it for this `up`
+            # to adopt: `up` would then exit 0 with that service never started.
+            remove_half_made_containers
+
+            # The slowest normal stop is the backend's 40 s.
             UP_LIMIT_SECONDS=180
             up_rc=0
             timeout --kill-after=10 "$UP_LIMIT_SECONDS" \
@@ -373,6 +382,8 @@ jobs:
             # smoke's running-build probe), and that is never a reason to roll it back.
             NOTHING_RECREATED=false
             if [ "$up_rc" -ne 0 ]; then
+              # Again: a daemon that was away just after `up` answers now.
+              remove_half_made_containers
               if untouched goldenhour-backend "$BACKEND_ID_BEFORE" && untouched goldenhour-frontend "$FRONTEND_ID_BEFORE"; then
                 NOTHING_RECREATED=true
                 echo "Nothing was recreated: the containers that were running before \`up\` are still running." >&2
