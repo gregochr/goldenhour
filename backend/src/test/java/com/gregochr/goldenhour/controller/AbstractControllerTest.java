@@ -32,6 +32,7 @@ import com.gregochr.goldenhour.service.ForecastCalibrationService;
 import com.gregochr.goldenhour.service.ForecastService;
 import com.gregochr.goldenhour.service.GitInfoService;
 import com.gregochr.goldenhour.service.JobRunService;
+import com.gregochr.goldenhour.service.LocationAccessNoteService;
 import com.gregochr.goldenhour.service.LocationEnrichmentService;
 import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
@@ -135,6 +136,9 @@ abstract class AbstractControllerTest {
 
     @MockitoBean
     protected DriveRoutabilityGuard routabilityGuard;
+
+    @MockitoBean
+    protected LocationAccessNoteService locationAccessNoteService;
 
     @MockitoBean
     protected TodaysLightService todaysLightService;

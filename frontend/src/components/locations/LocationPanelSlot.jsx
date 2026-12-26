@@ -11,6 +11,7 @@ import { toggleErrorFor } from '../locationManagementModel.js';
 export default function LocationPanelSlot({
   adding, editing, selected = null, stored = null, editor, add, toggle, failureReset, unroutable,
   regions, subRegions, aliasesFailed, onSubmit, onClose, onCancelEdit,
+  noteEditing = false, onNoteEditStart = undefined, onNoteEditEnd = undefined,
 }) {
   if (adding) {
     return (
@@ -52,6 +53,9 @@ export default function LocationPanelSlot({
         resetting={failureReset.pending.has(selected.name)}
         resetError={failureReset.errors[selected.name] ?? null}
         onReset={(fallback) => failureReset.reset(selected.name, fallback)}
+        noteEditing={noteEditing}
+        onNoteEditStart={onNoteEditStart}
+        onNoteEditEnd={onNoteEditEnd}
       />
     );
   }
@@ -74,4 +78,7 @@ LocationPanelSlot.propTypes = {
   onSubmit: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
   onCancelEdit: PropTypes.func.isRequired,
+  noteEditing: PropTypes.bool,
+  onNoteEditStart: PropTypes.func,
+  onNoteEditEnd: PropTypes.func,
 };

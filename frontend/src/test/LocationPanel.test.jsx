@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import LocationManagementView from '../components/LocationManagementView.jsx';
 
+vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
 vi.mock('../api/forecastApi', () => ({
   fetchLocations: vi.fn(),
   addLocation: vi.fn(),
@@ -86,12 +87,12 @@ describe('LocationManagementView — the view panel', () => {
   });
 
   describe('its sections', () => {
-    it('draws Shooting, Place, Sky, Tides and Location actions, in that order, for a seascape', async () => {
+    it('draws Shooting, Place, Getting there, Sky, Tides and Location actions, in that order, for a seascape', async () => {
       renderView();
       const panel = await openPanel(1);
 
       const labels = within(panel).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-      expect(labels).toEqual(['Shooting', 'Place', 'Sky', 'Tides', 'Location actions']);
+      expect(labels).toEqual(['Shooting', 'Place', 'Getting there', 'Sky', 'Tides', 'Location actions']);
     });
 
     it('has no Tides section for a landscape, and does not fetch tide statistics for it', async () => {
@@ -99,7 +100,7 @@ describe('LocationManagementView — the view panel', () => {
       const panel = await openPanel(2);
 
       const labels = within(panel).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-      expect(labels).toEqual(['Shooting', 'Place', 'Sky', 'Location actions']);
+      expect(labels).toEqual(['Shooting', 'Place', 'Getting there', 'Sky', 'Location actions']);
       expect(fetchTideStats).not.toHaveBeenCalled();
     });
 

@@ -5,6 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import LocationPanel from '../components/locations/LocationPanel.jsx';
 
+vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
 vi.mock('../api/tideApi', () => ({ fetchTideStats: vi.fn(() => new Promise(() => {})), fetchAllTideStats: vi.fn() }));
 
 const PLACE = {
