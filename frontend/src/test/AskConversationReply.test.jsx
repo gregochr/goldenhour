@@ -1,11 +1,9 @@
-import React, { useLayoutEffect } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
   act, cleanup, render, screen, waitFor, within,
 } from '@testing-library/react';
-import { AskProvider, useAsk } from '../context/AskContext.jsx';
 import AskConversation from '../components/ask/AskConversation.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { AskApiError } from '../api/askApi.js';
@@ -23,18 +21,13 @@ import { ask, getAskSettings, getReady } from '../api/askApi.js';
 
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
 
+import { AskProvider } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk as conv } from './askProbe.jsx';
+
 /**
  * The parts of the conversation around the reply: what a "not in the forecast" reply carries, and that no
  * question bubble is drawn before anything has been asked.
  */
-
-let conv;
-function Capture() {
-  const value = useAsk();
-  // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
-  useLayoutEffect(() => { conv = value; });
-  return null;
-}
 
 async function renderConversation() {
   vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockImplementation(() => ({

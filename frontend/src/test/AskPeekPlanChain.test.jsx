@@ -12,7 +12,7 @@ import { installViewport, resetViewport } from './askViewport.js';
  * survives. Also the order of an Ask choice against a door onto the map. Only Leaflet, the heat canvas and the network
  * are replaced.
  */
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -159,11 +159,13 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import { shellCtx } from './askShellHarness.jsx';
-import { AskProvider, useAsk } from '../context/AskContext.jsx';
 import {
   briefing, NOW, ownResponse, pick, readyResponse, SALTBURN, settings, WHITBY,
 } from './askFixtures.js';
 
+
+import { AskProvider } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
 
 const TODAY = '2026-10-05';
 const TOMORROW = '2026-10-06';
@@ -227,16 +229,8 @@ function context() {
   };
 }
 
-let ask$;
 let pressDoor;
 let setPaneThere;
-function Capture() {
-  const value = useAsk();
-  // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
-  useLayoutEffect(() => { ask$ = value; });
-  return null;
-}
-
 /** What `App` does: its own hook hands the pane each door the shell's "Show on map" (or a test's press) makes. */
 function Host({ onOpenSettings }) {
   const [date, setDate] = useState(TODAY);
@@ -298,7 +292,6 @@ beforeEach(() => {
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
   restoreLayout = withMeasuredLayout(90, 22);
   localStorage.clear();
-  ask$ = undefined;
   observers = [];
   originalRO = global.ResizeObserver;
   global.ResizeObserver = class {

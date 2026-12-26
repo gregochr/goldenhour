@@ -6,7 +6,7 @@
  * `AskContextAsked`); this file proves they are joined — the answer lands and numbers the map, a card
  * moves the window and the camera, a chip chooses the card, clearing puts everything back.
  */
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -152,16 +152,9 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 }));
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
-import { AskProvider, useAsk } from '../context/AskContext.jsx';
 
-/** What the conversation holds, so a test can drive it and read what it published. */
-let ask$;
-function Capture() {
-  const value = useAsk();
-  // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
-  useLayoutEffect(() => { ask$ = value; });
-  return null;
-}
+import { AskProvider } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
 
 let selectedDates;
 /** What a test can do to the running harness: re-render it, or take the pane away and leave the provider. */
@@ -242,7 +235,6 @@ beforeEach(() => {
   restoreLayout = withMeasuredLayout(90, 22);
   localStorage.clear();
   selectedDates = [];
-  ask$ = undefined;
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
 });

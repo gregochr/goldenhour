@@ -7,7 +7,6 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { WindowFirstBriefingProvider } from '../context/WindowFirstBriefingContext.jsx';
-import { AskProvider, useAsk } from '../context/AskContext.jsx';
 import AskConversation from '../components/ask/AskConversation.jsx';
 import AskInputRow from '../components/ask/AskInputRow.jsx';
 import useAskRequestContext from '../hooks/useAskRequestContext.js';
@@ -36,6 +35,9 @@ import { ask, getAskSettings, getReady } from '../api/askApi.js';
 
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
 
+import { AskProvider, useAsk } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk as ctx } from './askProbe.jsx';
+
 /**
  * What an answer remembers about the context it was ASKED in, and the channel the Map publishes its
  * scope and window through (F3, `docs/engineering/ask-photocast-plan.md` §2.6 and the F2 note's
@@ -45,14 +47,6 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER
  * through a capture of its value and the two components that read the context — the conversation's
  * chips and the input row — on the real briefing provider.
  */
-
-let ctx;
-function Capture() {
-  const value = useAsk();
-  // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
-  useLayoutEffect(() => { ctx = value; });
-  return null;
-}
 
 const MAP_CONTEXT = {
   regionIds: [3],
@@ -110,7 +104,6 @@ beforeEach(() => {
   fetchRegionDriveTimes.mockResolvedValue({});
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
-  ctx = undefined;
 });
 
 afterEach(() => {
