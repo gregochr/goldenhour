@@ -158,15 +158,7 @@ public final class EclipseCalculator {
             return maximumT;
         }
 
-        double bestT = Double.NaN;
-        double bestSeparation = Double.MAX_VALUE;
-        for (double t = firstT; t <= lastT; t += COARSE_STEP_HOURS) {
-            Separation candidate = separationAt(elements, latitude, longitude, t);
-            if (candidate.sunAltitudeDeg() > SUNSET_ALTITUDE_DEG && candidate.m() < bestSeparation) {
-                bestSeparation = candidate.m();
-                bestT = t;
-            }
-        }
+        double bestT = closestSunUpT(elements, latitude, longitude, firstT, lastT);
         if (Double.isNaN(bestT)) {
             return Double.NaN;
         }
@@ -180,16 +172,46 @@ public final class EclipseCalculator {
             return bestT;
         }
 
-        double above = bestT;
-        for (int i = 0; i < CONTACT_REFINEMENTS; i++) {
-            double mid = (above + below) / HALF;
-            if (separationAt(elements, latitude, longitude, mid).sunAltitudeDeg() > SUNSET_ALTITUDE_DEG) {
-                above = mid;
-            } else {
-                below = mid;
+        return bisectHorizon(elements, latitude, longitude, bestT, below);
+    }
+
+    /**
+     * The coarse sweep: the minute between the contacts with the least separation at which the Sun is
+     * up, or {@code NaN} when it is never up.
+     */
+    private static double closestSunUpT(BesselianElements elements, double latitude, double longitude,
+            double firstT, double lastT) {
+        double bestT = Double.NaN;
+        double bestSeparation = Double.MAX_VALUE;
+        for (double t = firstT; t <= lastT; t += COARSE_STEP_HOURS) {
+            Separation candidate = separationAt(elements, latitude, longitude, t);
+            if (candidate.sunAltitudeDeg() > SUNSET_ALTITUDE_DEG && candidate.m() < bestSeparation) {
+                bestSeparation = candidate.m();
+                bestT = t;
             }
         }
-        return above;
+        return bestT;
+    }
+
+    /**
+     * Bisects for the horizon crossing between a time with the Sun up and one with it under.
+     *
+     * @param above a time at which the Sun is up
+     * @param below a time at which it is taken to be under
+     */
+    private static double bisectHorizon(BesselianElements elements, double latitude, double longitude,
+            double above, double below) {
+        double up = above;
+        double under = below;
+        for (int i = 0; i < CONTACT_REFINEMENTS; i++) {
+            double mid = (up + under) / HALF;
+            if (separationAt(elements, latitude, longitude, mid).sunAltitudeDeg() > SUNSET_ALTITUDE_DEG) {
+                up = mid;
+            } else {
+                under = mid;
+            }
+        }
+        return up;
     }
 
     /**

@@ -205,4 +205,30 @@ class TideFactDeriverWaterLevelTest {
         e.setHeightMetres(new BigDecimal(height));
         return e;
     }
+
+    @ParameterizedTest(name = "timing {0}, rank {1}, good {2} gives {3}")
+    @CsvSource({
+        "40,  0.0,   true,  100",
+        "40,  25.0,  true,  75",
+        "40,  25.01, false, 74",
+        "90,  100.0, false, 0",
+        "0,   0.0,   false, 74",
+        "88,  99.0,  true,  88",
+        "  ,  25.0,  true,  75",
+        "  ,  60.0,  false, 40",
+        "52,  ,      false, 52",
+        "  ,  ,      true,  "
+    })
+    @DisplayName("the match follows the level when ranked: 75 or more exactly when good")
+    void levelMatch(Integer timing, Double rank, boolean good, Integer expected) {
+        assertThat(TideFactDeriver.levelMatch(timing, rank, good)).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("derive serves the level figure as the match for a ranked place")
+    void derivedMatchFollowsRank() {
+        when(tideLevelIndex.rank(LOC, LAT, LON, LEVEL, true)).thenReturn(OptionalDouble.of(25.0));
+
+        assertThat(derive(Set.of(TideType.HIGH), false, LEVEL).tideMatch()).isEqualTo(75);
+    }
 }
