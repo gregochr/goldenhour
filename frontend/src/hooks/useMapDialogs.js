@@ -18,7 +18,7 @@ export function useMapDialogs() {
    * The two "why" layers under the top-left group: the Met Office warning open in place under its row (by its served
    * id; map-warning-row-plan.md M2) and the Best bet reason panel (by the window card's key, so it closes when the
    * window moves). Exclusive with each other and with every menu in {@code openMapMenu}: opening one closes the rest,
-   * and a menu opening lets them go (the render-time adjustment below), so one Escape takes exactly one layer. A
+   * and a menu opening lets them go (the render-time adjustment in this hook), so one Escape takes exactly one layer. A
    * warning the next poll withdraws simply stops matching and its region prints nothing. The openers are kept so a
    * close can hand focus back to the button that opened it.
    */
@@ -67,7 +67,7 @@ export function useMapDialogs() {
    *
    * <p>⚠️ Focus management is not decoration here — it is what makes {@code Escape} reachable at
    * all. The back arrow unmounts itself, so without a target focus falls to {@code <body>}, which
-   * is outside {@link handleMapPaneKeyDown}'s React subtree. Cleared by {@link openDrilldown} so a
+   * is outside the React subtree of `MapView`'s `handleMapPaneKeyDown`. Cleared by `MapView`'s `openDrilldown` so a
    * fresh open leaves `WindowControl`'s own pill focus alone.
    */
   const [panelReturnTo, setPanelReturnTo] = useState(null);
@@ -100,8 +100,8 @@ export function useMapDialogs() {
    * focus when its gate turned false, and `windowsPeekBtnRef` as the rescue target, since Other
    * windows is the one peek button guaranteed to stay mounted whatever the tide gate does.
    * `tidePeekBtnRef` is also `MapPeekTideSection`'s own next-fit jump's stable focus target (§3 M3
-   * task 3) — the same button, one ref, two callers. (`windowsPeekBtnRef` is declared above
-   * `askEntryFocusRef`, which falls back to it — now `MapPhonePeek`'s `useAskEntryFocusRef`, built from this ref.)
+   * task 3) — the same button, one ref, two callers. (`windowsPeekBtnRef` is also what
+   * `askEntryFocusRef` falls back to — now `MapPhonePeek`'s `useAskEntryFocusRef`, built from this ref.)
    */
   const tidePeekBtnRef = useRef(null);
   return {
@@ -145,13 +145,13 @@ export function useMapDialogRescues({ mapPaneRef, winPillRef, windowsPeekBtnRef,
   const handleTideButtonBlur = useCallback(() => { tideButtonHadFocusRef.current = false; }, []);
   /**
    * The Tide section's close-and-rescue hand-off (map-mobile-sheet-plan.md §3 M3 task 4) —
-   * `{active, tideVisible}`, written fresh by a plain (non-hook) assignment further down this
-   * render, right next to where `tideStripModel`/`sheetSection` are actually computed. The EFFECT
-   * that reads it has to be declared HERE instead, ahead of this component's "no forecast data"
-   * early return (`if (!date || locations.length === 0) return (...)`, a few thousand lines down):
+   * `{active, tideVisible}`, written fresh by a plain (non-hook) assignment in `MapView`'s render,
+   * right next to where `tideStripModel`/`sheetSection` are actually computed. The EFFECT
+   * that reads it has to run ahead of `MapView`'s "no forecast data"
+   * early return (`if (!date || locations.length === 0) return (...)`), so this hook is called above it:
    * every hook must run unconditionally (Rules of Hooks), while the values this rule needs are only
    * computable after that guard. There is no staleness window between the write and the read —
-   * React finishes executing this whole render function (including the later ref write) before
+   * React finishes executing `MapView`'s whole render (including its ref write) before
    * committing, and only THEN runs effects, so by the time the effect below fires the ref already
    * holds this exact render's own `{active, tideVisible}`, never a prior one's. `hadFocus` is NOT
    * part of this hand-off — it lives in `tideButtonHadFocusRef` above, maintained independently by
@@ -189,9 +189,9 @@ export function useMapDialogRescues({ mapPaneRef, winPillRef, windowsPeekBtnRef,
    * deliberate exits have already prevented by then. Any exit added later inherits the recovery
    * without being enumerated — the lesson §4 #44 records, since "the exits" was never a written set.
    *
-   * <p>⚠️ Declared HERE, above the {@code if (!date || locations.length === 0)} early return, and
-   * reading the open state through a ref written during render below — a hook after that return is
-   * conditional, which this file's own comments record having paid for twice. No dependency array:
+   * <p>⚠️ This hook is called above `MapView`'s {@code if (!date || locations.length === 0)} early return, and
+   * the effect reads the open state through a ref `MapView` writes during render — a hook after that return is
+   * conditional, which `MapView`'s comments record having paid for twice. No dependency array:
    * the value it watches is a ref, so there is nothing for React to compare.
    *
    * <p>Two guards: never while the pane is off screen (panes mount and stay, so a closed tab must
@@ -203,7 +203,7 @@ export function useMapDialogRescues({ mapPaneRef, winPillRef, windowsPeekBtnRef,
   // chain: the write happens only on a true→false transition of `drilldownOpenRef`, and after it
   // `openMapMenu` is null, so the next render's `windowPanelOpen` is false, `was` is false, and the
   // effect returns at its first line. One step, then quiescent. An array is not available either —
-  // the value it watches is derived below this file's early return, and a hook declared down there
+  // the value it watches is derived below `MapView`'s early return, and a hook declared down there
   // would be a conditional one.
   useEffect(() => {
     const was = drilldownWasOpenRef.current;
@@ -236,11 +236,11 @@ export function useMapSheetReleases({
   /**
    * **Any INSTALLED selection collapses an open peek section** (map-mobile-sheet-plan.md §3 M2
    * task 7, §5 D-7's reverse-order clause) — the other half of the callout/sheet mutual-exclusion
-   * rule. A peek-button press clears the selection first (`handlePeekPress`, below), so the ordinary
+   * rule. A peek-button press clears the selection first (`handlePeekPress`, in `useMapSelection.js`), so the ordinary
    * route never needs this effect at all; it exists for every OTHER writer of
    * `selectedLocationName`, since selection is not centralised on this tab — `selectMapLocation` (the label
    * chips, which stop click propagation before it ever
-   * reaches the map-touch listener below), and the location/plan-handoff effects above all call
+   * reaches `MapView`'s map-touch listener), and the location and plan-door effects `MapView` calls earlier all call
    * {@code setSelectedLocationName} directly (a Codex finding on the plan's M0). Keyed on the
    * value itself, not on a ref-based "did it change" test, so a selection that arrives while a
    * section is open (a Plan-tab handoff landing mid-browse) collapses it exactly like a chip press
@@ -255,7 +255,7 @@ export function useMapSheetReleases({
   useEffect(() => {
     if (!isMobile) return undefined;
     if (selectedLocationName == null) return undefined;
-    // Inline async wrapper (this file's own idiom, above) satisfies
+    // Inline async wrapper (`MapView`'s own idiom) satisfies
     // react-hooks/set-state-in-effect while the setState still applies synchronously this tick.
     (async () => {
       // The place sheet is the frame's full width, so a drilldown or a Best bet reason it would cover closes too

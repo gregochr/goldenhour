@@ -241,7 +241,7 @@ describe('the phone Tide section closing by itself', () => {
     expect(document.activeElement).toBe(layersButton());
   });
 
-  it('rescues focus once, and not again on a later close', async () => {
+  it('after one rescue, a later close leaves focus where the reader has moved it', async () => {
     mapViewState.isMobile = true;
     const view = await renderMap(props('always'));
     await openTide();
