@@ -9,11 +9,11 @@ import {
   deferred, elapse, goToHash, resetVisibility, setVisibility, settle,
 } from './schedulerPinsHarness.js';
 
-vi.mock('../api/schedulerApi', async () => (await import('./schedulerPinsHarness.js')).schedulerApiMock());
-vi.mock('../api/skyRatingEvalApi', () => ({ getSkyRatingEvalSchedule: vi.fn(), setSkyRatingEvalScheduled: vi.fn() }));
-vi.mock('../api/modelsApi', () => ({ getAvailableModels: vi.fn() }));
-vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
+vi.mock('../api/schedulerApi', async () => (await import('./schedulerPinsHarness.js')).schedulerApiMock());
+vi.mock('../api/modelsApi', () => ({ getAvailableModels: vi.fn() }));
+vi.mock('../api/skyRatingEvalApi', () => ({ getSkyRatingEvalSchedule: vi.fn(), setSkyRatingEvalScheduled: vi.fn() }));
+vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 
 import {
   fetchJobDetail, fetchSchedulerDay, fetchSchedulerJobs, fetchSchedulerSummary, fetchSolarPreview, pauseJob,
