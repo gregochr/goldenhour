@@ -336,7 +336,7 @@ Two consequences worth stating plainly:
   **build path** for the Plan payload itself had the identical shape of bug, one query narrower:
   `BriefingService`'s `enrichWithCachedScores` call used to hand
   `BriefingRegionEvaluationRollup.enrich` the single-key `evaluationViewService::getScoresForEnrichment`
-  as its resolver, one call per region/event. `BriefingService.bulkScoreResolver` now loads
+  as its resolver, one call per region/event. `BriefingBulkResolvers.scores` now loads
   `getScoresForEnrichmentBulk` once per build (the marker-preserving sibling, since
   `BriefingRegionEvaluationRollup.enrichSlot` still needs to see a retraction marker to clear an
   embedded rating — see above) and hands `rollup.enrich` a closure over it, the identical shape
@@ -355,7 +355,7 @@ Two consequences worth stating plainly:
   `GET /api/briefing` serve issues exactly **3** queries for scores+stability together
   (`findAllEnabled`, `loadStabilitySkips`, `findLatestRunPerSlotByLocationIds`) via the single
   `reEnrichVerdicts` call; one briefing BUILD issued **6** while the best-bet advisor's rollup ran: the same 3 from
-  `BriefingService.bulkScoreResolver`'s own call plus another 3 from the rollup's independent call
+  `BriefingBulkResolvers.scores`'s own call plus another 3 from the rollup's independent call
   (the advisor was retired 2026-11-21, so a build is now back to the one call's 3).
 - ⚠️ **The verdict-minimum-sample rule's "examined" evidence (P1-A) is loaded by a SEPARATE pair of
   methods, never folded into the counts just above** — a second Codex review of #943 (P1-A, round
@@ -389,7 +389,7 @@ Two consequences worth stating plainly:
   a `forecast_run_disposition` row at all, so the disposition channel alone would miss it.
   `VerdictSampleGate.examinedCount`'s own `claudeRating() == null` guard (unchanged) still prevents
   double-counting a slot that is both rated and named by either channel. Only the two production
-  sites that call `BriefingRegionEvaluationRollup.enrich` — `BriefingService.bulkTriagedResolver`
+  sites that call `BriefingRegionEvaluationRollup.enrich` — `BriefingBulkResolvers.triaged`
   and `ServedBriefingAssembler#reEnrichVerdicts`'s own triaged index — pay for this pair of queries;
   the retired best-bet advisor's separate rollup never called `enrich` and so never paid for them. One `GET /api/briefing` serve now issues **5** queries in total
   for scores+stability+triaged (the 3 above plus the triaged pair), or **6** when any latest
@@ -398,7 +398,7 @@ Two consequences worth stating plainly:
   disposition read plus the roster); one briefing BUILD issues
   **5** now (it was 8 while the best-bet advisor's rollup made its own 3-query load) — the one
   score-resolver bulk load's 3 plus the triaged
-  pair, paid ONCE, only by `BriefingService.bulkTriagedResolver` (the build path never runs the
+  pair, paid ONCE, only by `BriefingBulkResolvers.triaged` (the build path never runs the
   cycle query: `getTriagedByBatchLocationNamesBulk` reads without it).
 
 ---
