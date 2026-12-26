@@ -55,6 +55,7 @@ case "$*" in
     "+%u") if [ -n "${FAKE_DOW+x}" ]; then printf '%s\n' "$FAKE_DOW"; else "$REAL_DATE" -d "$FAKE_DATE" +%u; fi ;;
     "+%Y-%m-%d %H:%M:%S") echo "$FAKE_DATE 02:00:00" ;;
     "-u +%Y-%m-%dT%H:%M:%SZ") echo "${FAKE_DATE}T02:00:00Z" ;;
+    "-d "*" days ago +%Y-%m-%d") "$REAL_DATE" "$@" ;;
     *) echo "date stub: unexpected: $*" >&2; exit 64 ;;
 esac
 EOT
@@ -310,20 +311,49 @@ assert_eq "exit 0 today" 0 "$RC"
 assert_eq "an empty dump is kept as the day's backup" 0 "$(gunzip -c "$D/goldenhour_2026-11-02.sql.gz" | wc -c)"
 assert_eq "and the marker says success" "2026-11-02T02:00:00Z" "$(cat "$MARK")"
 
-echo "-- KNOWN GAP: a weekly copy that fails part way stays under the real name and is never redone"
+echo "-- a weekly copy that fails part way leaves nothing under the real name, and is redone"
 new_case
 seed_old
 export FAKE_DATE=2026-11-01
 # shellcheck disable=SC2016
-stub cp 'head -c 5 "$1" > "$2"; exit 1'
+stub cp 'case "$2" in */weekly/*) head -c 5 "$1" > "$2"; exit 1 ;; esac; exec "$REAL_CP" "$@"'
 run_backup
-assert_eq "the run fails" 1 "$((RC != 0))"
+assert_eq "exit 1" 1 "$RC"
 assert_eq "marker not moved" "2026-10-10T02:00:00Z" "$(cat "$MARK")"
-assert_eq "a cut-off weekly is left" 5 "$(wc -c < "$W/goldenhour_week_2026-11-01.sql.gz")"
+assert_file_missing "nothing under the real name" "$W/goldenhour_week_2026-11-01.sql.gz"
+assert_file_missing "no partial left" "$W/goldenhour_week_2026-11-01.sql.gz.partial"
+assert_contains "the log has the reason" "$ERR" "ERROR: weekly copy failed"
 rm "$CASE/bin/cp"
 run_backup
-assert_eq "the next run reports success" 0 "$RC"
-assert_eq "the cut-off weekly is still there" 5 "$(wc -c < "$W/goldenhour_week_2026-11-01.sql.gz")"
+assert_eq "the next run succeeds" 0 "$RC"
+assert_eq "and makes the weekly, whole" 0 \
+    "$(cmp -s "$D/goldenhour_2026-11-01.sql.gz" "$W/goldenhour_week_2026-11-01.sql.gz"; echo $?)"
+
+# A weekly that is missing is made later in the week from SUNDAY's dump, under Sunday's name.
+# late DATE SUNDAY
+late() {
+    new_case
+    export FAKE_DATE="$1"
+    seed "$D" goldenhour_ "$2"
+    run_backup
+    assert_eq "$1: exit 0" 0 "$RC"
+    assert_eq "$1: one weekly, named for $2" "goldenhour_week_$2.sql.gz " "$(listing "$W")"
+    assert_eq "$1: it is Sunday's dump, not today's" "old $2" "$(cat "$W/goldenhour_week_$2.sql.gz")"
+}
+echo "-- a missing weekly is made on a later day that week"
+late 2026-11-02 2026-11-01   # Monday
+late 2026-11-07 2026-11-01   # Saturday
+late 2027-01-02 2026-12-27   # across the year end
+TZ=Europe/London late 2027-03-29 2027-03-28   # the day after the clocks go forward
+TZ=Europe/London late 2026-10-26 2026-10-25   # and back
+
+echo "-- with no dump from Sunday, no weekly is invented"
+new_case
+export FAKE_DATE=2026-11-03
+seed "$D" goldenhour_ 2026-10-31 2026-11-02
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_eq "no weekly" "" "$(listing "$W")"
 
 # --- Pruning ---------------------------------------------------------------------------------------------------
 echo "-- six older dailies and today's make seven: nothing is deleted"

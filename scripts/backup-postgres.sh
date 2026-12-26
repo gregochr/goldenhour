@@ -129,11 +129,22 @@ else
 fi
 
 # --- Weekly backup (Sunday) ---------------------------------------------------
-# [[ ]] would read the answer as arithmetic (08 is an error, a word is a variable), so: digits first, then decimal.
-if [[ "$DAY_OF_WEEK" =~ ^[0-9]+$ ]] && [[ $((10#$DAY_OF_WEEK)) -eq 7 ]]; then
-    WEEKLY_FILE="${WEEKLY_DIR}/goldenhour_week_${DATE}.sql.gz"
-    if [[ ! -f "$WEEKLY_FILE" ]]; then
-        cp "$DAILY_FILE" "$WEEKLY_FILE"
+# The weekly is a copy of Sunday's dump. It is made on Sunday, or on any later day up to Saturday if it is missing
+# and Sunday's daily dump is still there (seven dailies are kept, so it is). Copied to .partial first, so that a copy
+# which fails part way is never left under the real name and taken for a backup.
+if [[ "$DAY_OF_WEEK" =~ ^[1-7]$ ]]; then
+    if [[ "$DAY_OF_WEEK" = 7 ]]; then
+        SUNDAY="$DATE"
+    else
+        SUNDAY=$(date -d "${DATE} ${DAY_OF_WEEK} days ago" +%Y-%m-%d)
+    fi
+    WEEKLY_FILE="${WEEKLY_DIR}/goldenhour_week_${SUNDAY}.sql.gz"
+    SUNDAY_FILE="${DAILY_DIR}/goldenhour_${SUNDAY}.sql.gz"
+    if [[ ! -f "$WEEKLY_FILE" ]] && [[ -f "$SUNDAY_FILE" ]]; then
+        if ! cp "$SUNDAY_FILE" "${WEEKLY_FILE}.partial" || ! mv "${WEEKLY_FILE}.partial" "$WEEKLY_FILE"; then
+            rm -f "${WEEKLY_FILE}.partial"
+            die "weekly copy failed — partial file removed, it will be tried again on the next run this week."
+        fi
         log "Weekly backup created: $WEEKLY_FILE"
     fi
 fi
