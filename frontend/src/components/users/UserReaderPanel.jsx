@@ -46,7 +46,6 @@ export default function UserReaderPanel({
         state={sub.state}
         onClose={onClose}
         onCancel={() => setMode('view')}
-        onToast={onToast}
         onSaved={async (next, toast) => {
           setSub({ loading: false, state: next, error: false });
           onSaveDone();
@@ -66,7 +65,6 @@ export default function UserReaderPanel({
         onClose={onClose}
         onCancel={() => setMode('view')}
         onPartial={onUsersChanged}
-        onToast={onToast}
         onSaved={async (message) => {
           onSaveDone();
           await onUsersChanged();

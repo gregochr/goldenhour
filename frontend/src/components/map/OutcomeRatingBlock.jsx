@@ -160,14 +160,11 @@ function useRatingFocus({
     clearErrorRef.current = onClearError;
   }, [onClearError]);
 
-  // Unmount is a re-selection (the callout keys this block on it) or the callout closing: either way a
-  // stale "Not saved" must not be waiting the next time this slot is shown.
+  // Unmounting keeps a failed save's "Not saved": closing the card must not lose it, the reader learns of it on
+  // reopening.
   useLayoutEffect(() => {
     aliveRef.current = true;
-    return () => {
-      aliveRef.current = false;
-      clearErrorRef.current?.();
-    };
+    return () => { aliveRef.current = false; };
   }, []);
 
   useLayoutEffect(() => {
@@ -501,7 +498,7 @@ const DEFAULTS = {
  *        ({@code COLOUR|MIST|INVERSION|FLAT|CLEAR}, or null to clear) against the current star
  * @param {boolean} [props.tagSaving] a tag save for this slot is in flight
  * @param {boolean} [props.tagSaveError] the last tag save for this slot failed
- * @param {function(): void} [props.onClearError] clears this slot's save error — pressed Change, and on unmount
+ * @param {function(): void} [props.onClearError] clears this slot's save error — pressed Change
  * @param {?object} [props.admin] the Admin's "All ratings" box (O5a, plan §2 #7), drawn under the
  *        reader's own block in either layout; null for every other role, which never mounts it. Its
  *        state ({@code open}, the rows, {@code loading}) is the callout's, for the same reason

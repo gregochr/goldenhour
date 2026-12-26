@@ -158,13 +158,31 @@ describe('the save path', () => {
     await draw(FREE_WEEK);
     await addBerwick();
     saveSubRegions.mockRejectedValue(refusal(409, { error: 'Changed elsewhere' }));
-    getSubRegions.mockResolvedValueOnce(FREE_WEEK);
+    getSubRegions.mockRejectedValueOnce(new Error('offline'));
     await press('sub-regions-save');
     expect(byId('sub-regions-error')).toHaveTextContent('Changed elsewhere');
 
     await press('sub-regions-open');
 
     gone('sub-regions-error');
+  });
+
+  // A concurrent change (another tab, an admin) used to throw away what the reader had just ticked.
+  it.each([
+    ['keeps the reader\'s picks when they can still be saved', FREE_WEEK, true],
+    ['drops them when they no longer fit the limit', makeState({ limit: 1 }), false],
+  ])('after a 409 that is not the lock, %s', async (_name, fresh, kept) => {
+    await draw(FREE_WEEK);
+    await addBerwick();
+    saveSubRegions.mockRejectedValue(refusal(409, { error: 'Changed elsewhere' }));
+    getSubRegions.mockResolvedValueOnce(fresh);
+
+    await press('sub-regions-save');
+
+    expect(byId('sub-regions-error')).toHaveTextContent('Changed elsewhere');
+    expect(screen.queryByTestId('sub-regions-open') === null).toBe(kept);
+    if (!kept) await press('sub-regions-open');
+    expect(screen.queryByRole('checkbox', { name: /Berwick/ })?.checked === true).toBe(kept);
   });
 
   it('keeps the toast timer running through a re-render', async () => {

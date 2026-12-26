@@ -74,6 +74,30 @@ describe('LoginPage', () => {
     });
   });
 
+  // Two submits inside one batch: the disabled button is not drawn yet, and a form action queues the second.
+  it('sends one sign-in for two submits before React redraws, and another once that one is refused', async () => {
+    let refuse;
+    const login = vi.spyOn(AuthApi, 'login').mockImplementation(() => new Promise((resolve, reject) => {
+      refuse = () => reject({ response: { status: 401, data: '' } });
+      releasePendingLogin = () => resolve(undefined);
+    }));
+    renderWithAuth(<LoginPage />);
+    const form = screen.getByTestId('login-submit').closest('form');
+
+    await act(async () => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+
+    expect(login).toHaveBeenCalledTimes(1);
+    await act(async () => { refuse(); });
+    expect(login).toHaveBeenCalledTimes(1);
+
+    await act(async () => { fireEvent.submit(form); });
+
+    expect(login).toHaveBeenCalledTimes(2);
+  });
+
   it('shows error message when login fails', async () => {
     const user = userEvent.setup();
     vi.spyOn(AuthApi, 'login').mockRejectedValue({ response: { status: 401, data: '' } });

@@ -344,7 +344,8 @@ function useRatingWrites(ctx) {
  * <p>{@link rate} writes {@code mine} first, then PUTs. On failure it restores the value the key held
  * before — or deletes the key when there was none — and reports {@code saveError} for that key. The
  * error stays through the retry's own saving and clears on the next success or when
- * {@link clearSaveError} is called (the block's "Change", and its unmount: a re-selection). A response
+ * {@link clearSaveError} is called (the block's "Change"). Closing the card keeps it, so that the reader learns on
+ * reopening that the save failed. A response
  * that has been overtaken (a newer {@code rate} for the same key started after it) is dropped whole,
  * the Ask `send` rule, so a slow answer can never repaint what a later tap decided.
  *

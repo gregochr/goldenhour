@@ -188,19 +188,26 @@ describe('useComingUpFeed', () => {
     }
   });
 
-  it('a new day still shows the loading state, with or without a warning change', async () => {
-    getAlmanac.mockResolvedValue({ entries: [] });
+  // A day change used to go back to loading: at midnight the open list went, and the focus in it with it.
+  it.each([
+    ['lands', () => Promise.resolve({ entries: ['new'] })],
+    ['fails', () => Promise.reject(new Error('down'))],
+  ])('a new day keeps the old list on screen while its refetch %s', async (_outcome, answer) => {
+    getAlmanac.mockResolvedValueOnce({ entries: ['old'] });
     const { result, rerender } = renderHook(({ day }) => useComingUpFeed(true, day, 'k'), {
       initialProps: { day: TODAY },
     });
     await flush();
 
+    getAlmanac.mockImplementationOnce(answer);
     rerender({ day: '2026-08-29' });
-    expect(result.current.status).toBe('loading');
+    expect(result.current.status).toBe('ready');
+    expect(result.current.events).toEqual({ entries: ['old'] });
     await flush();
 
     expect(getAlmanac).toHaveBeenCalledTimes(2);
     expect(result.current.status).toBe('ready');
+    expect(result.current.events.entries).toHaveLength(1);
   });
 
   it('does not fetch while disabled', () => {

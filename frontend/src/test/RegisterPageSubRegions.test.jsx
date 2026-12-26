@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import RegisterPage from '../components/RegisterPage.jsx';
@@ -352,7 +352,7 @@ describe('RegisterPage SUB_REGIONS step (S4 A2)', () => {
 
       expect(await screen.findByTestId('sub-regions-step-error')).toHaveTextContent('Choose at most 3 sub-regions');
       expect(screen.getByTestId('sub-regions-step-continue')).toBe(button);
-      expect(button).toHaveFocus();
+      await waitFor(() => expect(button).toHaveFocus());
       expect(screen.getByTestId('sub-regions-step')).toBeInTheDocument();
       expect(screen.queryByTestId('success-step')).toBeNull();
       expect(screen.getByTestId('sub-regions-step-continue')).not.toHaveAttribute('aria-disabled');

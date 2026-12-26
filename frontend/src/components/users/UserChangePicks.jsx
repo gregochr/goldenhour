@@ -22,9 +22,8 @@ import { unansweredAct } from '../../utils/userAdmin.js';
  * @param {() => void} props.onClose closes the whole panel
  * @param {() => void} props.onCancel back to the reader view
  * @param {(state: object, toast: string) => void} props.onSaved told the new state and the toast to show
- * @param {(message: string) => void} props.onToast says a refusal that lands after the picker has gone
  */
-export default function UserChangePicks({ user, state, onClose, onCancel, onSaved, onToast }) {
+export default function UserChangePicks({ user, state, onClose, onCancel, onSaved }) {
   // Only what was changed here is held, against picks that can be read again: a pick another save has just stored
   // stays chosen, and past the limit the admin decides which to drop.
   const [draft, setDraft] = useState({ added: [], removed: [] });
@@ -37,7 +36,7 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
     added: next.filter((id) => !held.includes(id)),
     removed: held.filter((id) => !next.includes(id)),
   });
-  const begin = useLateRefusal(onToast);
+  const begin = useLateRefusal();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const { openDialog, closeDialog, dialogElement } = useConfirmDialog();
@@ -153,5 +152,4 @@ UserChangePicks.propTypes = {
   onClose: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
-  onToast: PropTypes.func.isRequired,
 };

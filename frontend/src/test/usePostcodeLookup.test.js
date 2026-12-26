@@ -3,7 +3,7 @@ import { renderHook, act } from '@testing-library/react';
 import { usePostcodeLookup } from '../hooks/usePostcodeCapture.js';
 
 vi.mock('../api/settingsApi.js', () => ({
-  lookupPostcode: vi.fn(() => Promise.reject(new Error('400'))),
+  lookupPostcode: vi.fn(() => Promise.reject({ response: { status: 400 } })),
   saveHome: vi.fn(),
 }));
 

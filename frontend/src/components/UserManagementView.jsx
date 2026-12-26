@@ -1,6 +1,5 @@
 import DataSplitLayout from './data/DataSplitLayout.jsx';
 import SubRegionToast from './subregions/SubRegionToast.jsx';
-import { RefusalToastContext } from './users/usersScreenContext.js';
 import UsersScreen from './users/UsersScreen.jsx';
 import UserListPane from './users/UserListPane.jsx';
 import LiteLimitButton from './users/LiteLimitButton.jsx';
@@ -30,7 +29,7 @@ import { panelNaming } from '../utils/userAdmin.js';
 export default function UserManagementView() {
   const { users, loading, loadError, refreshUsers, retry } = useUsersList();
   const { current: tempPassword, show: showTempPassword, dismiss: dismissTempPassword } = useTempPasswords();
-  const { message: toast, say, addRefusal, clear: clearToast } = useUsersToast();
+  const { message: toast, say, clear: clearToast } = useUsersToast();
   const { policyVersion, rereadSubRegions, handlePolicySaved } = useSubRegionVersion(refreshUsers);
   const isMobile = useIsMobile();
   const {
@@ -40,7 +39,7 @@ export default function UserManagementView() {
 
   let panel = null;
   if (adding) {
-    panel = <UserAddPanel onClose={closePanel} onCreated={handleCreated} onToast={say} />;
+    panel = <UserAddPanel onClose={closePanel} onCreated={handleCreated} />;
   } else if (selectedUser) {
     panel = (
       <UserReaderPanel
@@ -69,45 +68,43 @@ export default function UserManagementView() {
 
   return (
     <UsersScreen loading={loading} loadError={loadError} onRetry={retry}>
-      <RefusalToastContext.Provider value={addRefusal}>
-        {!loading && !loadError && (
-          <DataSplitLayout
-            list={(
-              <UserListPane
-                users={users}
-                selectedId={selectedUser ? selectedUser.id : null}
-                panelOpen={panelOpen}
-                onSelect={selectUser}
-                onAdd={startAdd}
-                onSelectionFiltered={closePanel}
-                headerActions={<LiteLimitButton onSaved={handlePolicySaved} />}
-              />
-            )}
-            panel={panel}
-            onClose={closePanel}
-            panelLabel={panelLabel}
-            backLabel={backLabel}
-            onBack={inSubMode ? () => setMode('view') : closePanel}
-            backAction={backAction}
-            panelRef={panelRef}
-            selectionKey={selectionKey}
-            focusKey={focusKey}
-            rowTestIdPrefix="users"
-            testId="user"
-          />
-        )}
+      {!loading && !loadError && (
+        <DataSplitLayout
+          list={(
+            <UserListPane
+              users={users}
+              selectedId={selectedUser ? selectedUser.id : null}
+              panelOpen={panelOpen}
+              onSelect={selectUser}
+              onAdd={startAdd}
+              onSelectionFiltered={closePanel}
+              headerActions={<LiteLimitButton onSaved={handlePolicySaved} />}
+            />
+          )}
+          panel={panel}
+          onClose={closePanel}
+          panelLabel={panelLabel}
+          backLabel={backLabel}
+          onBack={inSubMode ? () => setMode('view') : closePanel}
+          backAction={backAction}
+          panelRef={panelRef}
+          selectionKey={selectionKey}
+          focusKey={focusKey}
+          rowTestIdPrefix="users"
+          testId="user"
+        />
+      )}
 
-        {/* Keyed, so that the next password waiting is a new window and a repeated key press cannot dismiss it. */}
-        {tempPassword && (
-          <TempPasswordModal
-            key={`${tempPassword.username} ${tempPassword.password}`}
-            tempPassword={tempPassword}
-            onClose={dismissTempPassword}
-            restoreFocusFallback={panelTitle}
-          />
-        )}
-        <SubRegionToast message={toast} onDone={clearToast} />
-      </RefusalToastContext.Provider>
+      {/* Keyed, so that the next password waiting is a new window and a repeated key press cannot dismiss it. */}
+      {tempPassword && (
+        <TempPasswordModal
+          key={`${tempPassword.username} ${tempPassword.password}`}
+          tempPassword={tempPassword}
+          onClose={dismissTempPassword}
+          restoreFocusFallback={panelTitle}
+        />
+      )}
+      <SubRegionToast message={toast} onDone={clearToast} />
     </UsersScreen>
   );
 }
