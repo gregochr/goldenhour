@@ -104,7 +104,8 @@ function useRetryFocus(cost, range, rootRef) {
   }, [data, error, range, rootRef]);
   return () => {
     retried.current = true;
-    cost.refresh();
+    // A Retry that fails moves no focus, then or at a later answer.
+    Promise.resolve(cost.refresh()).then((ok) => { if (ok === false) retried.current = false; });
   };
 }
 

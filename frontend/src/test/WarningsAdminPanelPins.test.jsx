@@ -376,14 +376,48 @@ describe('WarningsAdminPanel pins', () => {
     expect(document.body).toHaveFocus();
   });
 
-  it('leaves focus alone when the reload that fails was not pressed from a button', async () => {
+  it('takes focus to Retry when Enter in a box is followed by a reload that fails', async () => {
     simulateWarning.mockResolvedValue({ warningId: 'SIM-1' });
     await open();
     fillPlace();
     getWarningsStatus.mockRejectedValueOnce(new Error('down'));
     screen.getByLabelText('Latitude').focus();
     await act(async () => fireEvent.submit(screen.getByTestId('warnings-simulate-form')));
-    expect(screen.getByTestId('warnings-admin-retry')).not.toHaveFocus();
+    expect(screen.getByTestId('warnings-admin-retry')).toHaveFocus();
+  });
+
+  it('leaves focus on a control the reader moved to while the reload was out', async () => {
+    const outside = document.body.appendChild(document.createElement('button'));
+    await open();
+    const reload = deferred();
+    getWarningsStatus.mockReturnValueOnce(reload.promise);
+    screen.getByTestId('warnings-admin-refresh').focus();
+    fireEvent.click(screen.getByTestId('warnings-admin-refresh'));
+    outside.focus();
+    await act(async () => reload.reject(new Error('down')));
+    expect(outside).toHaveFocus();
+    outside.remove();
+  });
+
+  it('leaves focus on the page when the reader clicked away while the reload was out', async () => {
+    await open();
+    const reload = deferred();
+    getWarningsStatus.mockReturnValueOnce(reload.promise);
+    screen.getByTestId('warnings-admin-refresh').focus();
+    fireEvent.click(screen.getByTestId('warnings-admin-refresh'));
+    document.activeElement.blur();
+    await act(async () => reload.reject(new Error('down')));
+    expect(document.body).toHaveFocus();
+  });
+
+  it('takes focus to Retry when the reader came back to the panel while the reload was out', async () => {
+    await open();
+    const reload = deferred();
+    getWarningsStatus.mockReturnValueOnce(reload.promise);
+    press('warnings-admin-refresh');
+    screen.getByLabelText('Longitude').focus();
+    await act(async () => reload.reject(new Error('down')));
+    expect(screen.getByTestId('warnings-admin-retry')).toHaveFocus();
   });
 
   it('moves focus without scrolling', async () => {

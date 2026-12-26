@@ -10,3 +10,8 @@ In the simulation tools, spaces in a warning's latitude or longitude are no long
 one warning. After a topic switch that fails, or two answered out of order, the server is asked what it holds, and a
 failed topic switch is said beside its own row. Focus stays put after a failed warnings reload or Retry pressed from a
 button, and the topic list is out of the tab order while simulation is off.
+
+A model switch is waited for 90 seconds, then said to have possibly been made; one refused while you were away is said
+when you return, and sign-out forgets both. A failed simulation switch that got no answer says so, and whether the
+state shown may be out of date; pressing its message no longer sends it again, and a panel reopened before a switch
+lands reads the state again. Weather warnings moves focus only if you are still in the panel when the answer arrives.

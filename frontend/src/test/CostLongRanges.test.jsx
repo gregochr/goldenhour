@@ -1,16 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import {
+  act, render, renderHook, screen, fireEvent, within,
+} from '@testing-library/react';
 import DailySpendChart from '../components/runs/cost/DailySpendChart.jsx';
 import CostChangeTable from '../components/runs/cost/CostChangeTable.jsx';
 import RunsCostView from '../components/runs/cost/RunsCostView.jsx';
 import {
   allTimeBody, allTimeHeadline, bucketSeries, sinceLabel,
 } from '../utils/runsCost.js';
+import { useRunsCost } from '../hooks/useRunsServed.js';
+import { fetchRunCost } from '../api/runsApi.js';
 import { costAllTime, costDays, costResponse } from './runsCostTimingFixtures.js';
 
 // The Cost view's 7, 90 and All time ranges (cost-chart-long-ranges-plan.md): the chart's labels and bar geometry, the
 // all-time verdict, the all-time table and its bucketed sparkline, and the phone's short period labels.
 
+vi.mock('../api/runsApi.js', () => ({ fetchRunCost: vi.fn(), fetchRunTiming: vi.fn() }));
 const measured = vi.hoisted(() => ({ width: 0 }));
 vi.mock('../hooks/useMeasuredWidth.js', () => ({ default: () => [null, measured.width] }));
 const mobile = vi.hoisted(() => ({ value: false }));
@@ -329,13 +334,33 @@ describe('the loading and failed states of a change of period', () => {
     },
   );
 
-  it('leaves focus where the reader moved it while a Retry was out', () => {
+  it.each([
+    ['a Retry has failed', async () => fireEvent.click(screen.getByRole('button', { name: 'Retry' })), 'body'],
+    ['none was pressed', async () => {}, 'body'],
+    ['the reader moved on while one was out', async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      screen.getByTestId('runs-cost-range-7').focus();
+    }, 'runs-cost-range-7'],
+  ])('moves no focus at a later answer where %s', async (_label, press, focused) => {
     const { rerender } = render(view(answered));
-    rerender(view(failed));
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    screen.getByTestId('runs-cost-range-7').focus();
+    // The press that is meant to fail resolves false; the one still out has not answered when the data comes.
+    const refresh = focused === 'body' ? () => Promise.resolve(false) : () => new Promise(() => {});
+    rerender(view({ ...failed, refresh }));
+    await act(press);
+    if (focused === 'body') document.activeElement.blur();
     rerender(view({ ...answered, data: costResponse() }));
-    expect(screen.getByTestId('runs-cost-range-7')).toHaveFocus();
+    expect(focused === 'body' ? document.body : screen.getByTestId(focused)).toHaveFocus();
+  });
+});
+
+describe('a read of the cost figures', () => {
+  it('says whether it worked, so a Retry that failed can be told from one that did', async () => {
+    fetchRunCost.mockResolvedValue(costResponse());
+    const { result } = renderHook(() => useRunsCost(14));
+    await act(async () => {});
+    await act(async () => expect(await result.current.refresh()).toBe(true));
+    fetchRunCost.mockRejectedValue(new Error('down'));
+    await act(async () => expect(await result.current.refresh()).toBe(false));
   });
 });
 

@@ -9,31 +9,32 @@ function TopicRow({
   topic, enabled, failure, onToggle,
 }) {
   return (
-    <label
-      className="flex items-center gap-2.5 cursor-pointer group max-[639px]:min-h-11"
-      data-testid={`simulation-type-${topic.type}`}
-    >
-      <input
-        type="checkbox"
-        checked={topic.active}
-        // Off: out of the tab order and inert to a press, without the native disabled look.
-        tabIndex={enabled ? undefined : -1}
-        aria-disabled={!enabled || undefined}
-        onChange={() => { if (enabled) void onToggle(topic.type); }}
-        className="accent-on max-[639px]:size-5"
-        data-testid={`simulation-checkbox-${topic.type}`}
-        // Named by its own words alone: a failure said in the row is not part of the name.
-        aria-labelledby={`simulation-name-${topic.type}`}
-      />
-      <span id={`simulation-name-${topic.type}`} className="text-sm text-ink group-hover:text-ink">
-        {topic.label}
-      </span>
+    <div className="flex items-center gap-2.5 max-[639px]:min-h-11" data-testid={`simulation-type-${topic.type}`}>
+      <label className="flex items-center gap-2.5 cursor-pointer group max-[639px]:min-h-11">
+        <input
+          type="checkbox"
+          checked={topic.active}
+          // Off: out of the tab order and inert to a press, without the native disabled look.
+          tabIndex={enabled ? undefined : -1}
+          aria-disabled={!enabled || undefined}
+          onChange={() => { if (enabled) void onToggle(topic.type); }}
+          className="accent-on max-[639px]:size-5"
+          data-testid={`simulation-checkbox-${topic.type}`}
+          aria-describedby={failure ? `simulation-failure-${topic.type}` : undefined}
+        />
+        <span className="text-sm text-ink group-hover:text-ink">{topic.label}</span>
+      </label>
+      {/* Outside the label: a press on the message must not send the switch again. */}
       {failure && (
-        <span role="alert" className="min-w-0 flex-1 text-right text-xs leading-tight text-danger [overflow-wrap:anywhere]">
+        <span
+          id={`simulation-failure-${topic.type}`}
+          role="alert"
+          className="min-w-0 flex-1 text-right text-xs leading-tight text-danger [overflow-wrap:anywhere]"
+        >
           {failure}
         </span>
       )}
-    </label>
+    </div>
   );
 }
 

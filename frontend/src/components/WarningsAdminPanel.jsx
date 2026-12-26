@@ -21,12 +21,15 @@ export default function WarningsAdminPanel() {
   const heldFocus = useRef(false);
 
   const load = useCallback(async () => {
-    const pressed = document.activeElement;
-    heldFocus.current = pressed?.tagName === 'BUTTON' && rootRef.current?.contains(pressed) === true;
+    // Asked just before the answer is put in place: the reader may have moved since the press.
+    const holdFocus = () => { heldFocus.current = rootRef.current?.contains(document.activeElement) === true; };
     try {
-      setStatus(await getWarningsStatus());
+      const next = await getWarningsStatus();
+      holdFocus();
+      setStatus(next);
       setError(null);
     } catch {
+      holdFocus();
       setError('Failed to load the warnings status');
     }
   }, []);
@@ -39,8 +42,8 @@ export default function WarningsAdminPanel() {
 
   const { form, setField, submit, busy, formError, created } = useSimulateWarning(load);
 
-  // A failed reload takes down the panel, and a Retry that works takes down the Retry: either removes the button that
-  // had focus, so it goes to the one that stands in its place.
+  // A failed reload takes down the panel, and a Retry that works takes down the Retry: either removes what had focus
+  // (a button, or a box Enter was pressed in), so it goes to the button that stands in its place.
   const failed = Boolean(error);
   useLayoutEffect(() => {
     if (!heldFocus.current || (document.activeElement && document.activeElement !== document.body)) return;
