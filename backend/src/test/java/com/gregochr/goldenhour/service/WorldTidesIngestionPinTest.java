@@ -57,7 +57,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockingDetails;
@@ -200,6 +199,12 @@ class WorldTidesIngestionPinTest {
         return location(1L, LAT, LON);
     }
 
+    /** The window choice asks first what is held of the week before the horizon (from 9 h earlier): nothing. */
+    private void nothingHeldInTheLastWeek() {
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                1L, HORIZON.minusDays(7).minusHours(9), HORIZON)).thenReturn(List.of());
+    }
+
     private static TideExtremeEntity stored(String time, String height, TideExtremeType type) {
         return TideExtremeEntity.builder().locationId(1L)
                 .eventTime(LocalDateTime.ofInstant(Instant.parse(time), ZoneOffset.UTC))
@@ -278,8 +283,8 @@ class WorldTidesIngestionPinTest {
     void tailFetch_callOrderAndLogs() {
         frontierAt(START_OF_DAY.plusDays(20).plusHours(6));
         answerOnce(body(extreme("2027-03-25T06:20:00Z", "4.2", "High")));
-        // lenient(): the window choice first asks the same query about the last week, and gets nothing.
-        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+        nothingHeldInTheLastWeek();
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13).plusHours(6), HORIZON))
                 .thenReturn(List.of(stored("2027-03-25T06:00:00Z", "4.000", TideExtremeType.HIGH)));
 
@@ -699,8 +704,8 @@ class WorldTidesIngestionPinTest {
     @DisplayName("an example states the signed whole minutes between stored and fetched")
     void timingExample_signAndTruncation(String before, String after, String tail) {
         frontierAt(START_OF_DAY.plusDays(20));
-        // lenient(): the window choice first asks the same query about the last week, and gets nothing.
-        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+        nothingHeldInTheLastWeek();
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13), HORIZON))
                 .thenReturn(List.of(stored(before, "4.000", TideExtremeType.HIGH)));
         answerOnce(body(extreme(after, "4", "High")));
@@ -714,8 +719,8 @@ class WorldTidesIngestionPinTest {
     @DisplayName("an identical stored row is equal times: compared, zero deltas, no alert")
     void equalTimes() {
         frontierAt(START_OF_DAY.plusDays(20));
-        // lenient(): the window choice first asks the same query about the last week, and gets nothing.
-        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+        nothingHeldInTheLastWeek();
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13), HORIZON))
                 .thenReturn(List.of(stored("2027-03-25T06:00:00Z", "4.000", TideExtremeType.HIGH)));
         answerOnce(body(extreme("2027-03-25T06:00:00Z", "4", "High")));
@@ -730,8 +735,8 @@ class WorldTidesIngestionPinTest {
     void sideChannelWarningsCarryTheCause() {
         frontierAt(START_OF_DAY.plusDays(20));
         IllegalStateException diffCause = new IllegalStateException("diff");
-        // lenient(): the window choice first asks the same query about the last week, and gets nothing.
-        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+        nothingHeldInTheLastWeek();
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13), HORIZON)).thenThrow(diffCause);
         IllegalStateException readCause = new IllegalStateException("previous");
         when(tideFetchRepository.findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(

@@ -13,8 +13,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -37,7 +35,6 @@ import static org.mockito.Mockito.when;
  * point's old tides. The store is a list and WorldTides is {@link FakeWorldTides}.
  */
 @ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
 class TideFetchGapsTest {
 
     private static final LocalDateTime TODAY = LocalDateTime.of(2027, 3, 5, 0, 0);
@@ -185,6 +182,9 @@ class TideFetchGapsTest {
     @DisplayName("old rows left by a short re-seed do not buy it again within 90 days")
     void recentReseedIsNotRepeated(int daysAgo, int requests) {
         stored(TODAY, HORIZON);
+        // No forward fetch on record, asked for first: the pin is taken to be the point fetched.
+        when(tideFetchRepository.findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(1L,
+                FORWARD)).thenReturn(Optional.empty());
         when(tideFetchRepository.findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(1L,
                 List.of(TideFetchEntity.RESEED))).thenReturn(Optional.of(TideFetchEntity.builder()
                 .fetchedAt(TODAY.minusDays(daysAgo)).build()));

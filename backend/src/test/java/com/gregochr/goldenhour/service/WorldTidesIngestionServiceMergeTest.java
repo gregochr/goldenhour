@@ -50,7 +50,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -510,6 +509,12 @@ class WorldTidesIngestionServiceMergeTest {
                 .atlas("TPXO").station("Tweed").responseLat(55.8).responseLng(-2.0);
     }
 
+    /** The window choice asks first what is held of the week before the horizon (from 9 h earlier): nothing. */
+    private void nothingHeldInTheLastWeek() {
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                1L, HORIZON.minusDays(7).minusHours(9), HORIZON)).thenReturn(List.of());
+    }
+
     /** Stubs a tail fetch whose frontier is 20 days out, with one stored high and its replacement. */
     private TideFetchResult tailFetch(TideFetchEntity previous, String atlas, double newHeight) {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
@@ -519,8 +524,8 @@ class WorldTidesIngestionServiceMergeTest {
                 .thenReturn(START_OF_DAY.plusDays(20));
         when(tideExtremeRepository.findOldestFetchedAtFrom(1L, START_OF_DAY))
                 .thenReturn(START_OF_DAY.minusDays(1));
-        // lenient(): the window choice first asks the same query about the last week, and gets nothing.
-        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+        nothingHeldInTheLastWeek();
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13), HORIZON)).thenReturn(List.of(
                         stored("2027-03-20T06:00:00Z", 4.0, TideExtremeType.HIGH)));
         // The whole span asked for, a tide every six hours, with the stored one twenty minutes late.
@@ -742,12 +747,11 @@ class WorldTidesIngestionServiceMergeTest {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
         recordSaveOrder();
         LocalDateTime second = LocalDateTime.of(2026, 3, 12, 0, 0);
-        // lenient(): the other 52 weeks ask the same query with their own bounds and get nothing.
-        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                eq(1L), argThat(from -> from.isAfter(second.minusDays(7)) && from.isBefore(second)),
-                argThat(to -> to.isAfter(second.plusDays(7)) && to.isBefore(second.plusDays(14)))))
-                .thenAnswer(InMemoryTides.answering(
-                        InMemoryTides.rowsEverySixHours(second.minusHours(6), second.plusDays(8))));
+        // Every week is answered by its own bounds; only the second holds anything that covers it.
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                eq(1L), argThat(from -> from.isBefore(START_OF_DAY)),
+                argThat(to -> to.isBefore(START_OF_DAY.plusDays(8)))))
+                .thenAnswer(InMemoryTides.answering(InMemoryTides.rowsEverySixHours(second, second.plusDays(7))));
         JobRunEntity jobRun = JobRunEntity.builder().id(9L).build();
 
         int fetched = service(new FakeWorldTides().client()).backfillTideExtremes(location(), jobRun);
