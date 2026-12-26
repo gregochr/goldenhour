@@ -93,6 +93,12 @@ export function reportRefusal(refusal) {
   publish();
 }
 
+/** Drops one refusal the reader has dismissed. */
+export function dropRefusal(kind, id) {
+  refusals = refusals.filter((other) => other.kind !== kind || other.id !== id);
+  publish();
+}
+
 /** Drops the refused adds the list is saying. */
 export function clearAddRefusals() {
   if (!refusals.some((refusal) => refusal.kind === 'add')) return;

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import readOrder from '../utils/readOrder.js';
+import { clearPlaceNoticesFor, placeNoticeMark } from '../utils/placeWrites.js';
 import { fetchLocations } from '../api/forecastApi.js';
 import { fetchRegions } from '../api/regionApi.js';
 import { fetchAreas, fetchLocationAliases } from '../api/areaApi.js';
@@ -15,7 +17,8 @@ import { fetchAreas, fetchLocationAliases } from '../api/areaApi.js';
  * @returns {{locations: Array<object>, setLocations: Function, regions: Array<object>, loading: boolean,
  *   loadError: boolean, areas: Array<object>|null, subRegions: Array<object>,
  *   aliasesByLocation: Object|null, setAliasesByLocation: Function, aliasesFailed: boolean,
- *   refreshLocations: () => Promise<void>, refreshAreas: () => Promise<void>}}
+ *   refreshLocations: () => Promise<boolean>, refreshAreas: () => Promise<boolean>,
+ *   refreshAliases: () => Promise<boolean>}} each re-read resolves false when it failed
  */
 export default function useLocationsData() {
   const [locations, setLocations] = useState([]);
@@ -30,38 +33,86 @@ export default function useLocationsData() {
 
   const subRegions = useMemo(() => (areas ?? []).filter((a) => a.kind === 'SUB_REGION'), [areas]);
 
-  const refreshLocations = useCallback(async () => {
-    try {
-      setLocations(await fetchLocations());
-    } catch {
-      // Keep existing list on failure
-    }
-  }, []);
+  // One order per list, so a slow read never lands over a newer one; and which lists are behind the server.
+  const [reads] = useState(() => ({
+    locations: readOrder(), areas: readOrder(), aliases: readOrder(), behind: new Set(), since: new Map([['locations', 0], ['areas', 0]]),
+  }));
 
-  /** Reads the areas again after a location was saved, so the sub-region select is current. */
-  const refreshAreas = useCallback(async () => {
+  /**
+   * Once no list is behind, the notices that one was are answered: those raised before both the locations and the
+   * areas on screen were asked for.
+   */
+  const settle = useCallback((list) => {
+    reads.behind.delete(list);
+    if (reads.behind.size === 0) {
+      clearPlaceNoticesFor('stale:location', Math.min(reads.since.get('locations'), reads.since.get('areas')));
+    }
+  }, [reads]);
+
+  /** Marks a list as read, as asked for at {@code mark}. */
+  const caughtUp = useCallback((list, mark) => {
+    reads.since.set(list, mark);
+    settle(list);
+  }, [reads, settle]);
+
+  /** Reads one list and puts it in place unless a newer read already has. */
+  const readList = useCallback(async (list, fetch, apply) => {
+    const isNewest = reads[list].start();
+    const mark = placeNoticeMark();
+    reads.behind.add(list);
     try {
-      setAreas(await fetchAreas());
+      const data = await fetch();
+      if (!isNewest()) return true;
+      apply(data);
+      caughtUp(list, mark);
+      return true;
     } catch {
       // Keep what was read before
+      return false;
     }
-  }, []);
+  }, [reads, caughtUp]);
+
+  const refreshLocations = useCallback(() => readList('locations', fetchLocations, setLocations), [readList]);
+
+  /** Reads the areas again after a location was saved, so the sub-region select is current. */
+  const refreshAreas = useCallback(() => readList('areas', fetchAreas, setAreas), [readList]);
+
+  /** Reads the other names again, for a view that opened while an earlier one's write of them was still out. */
+  const refreshAliases = useCallback(
+    () => readList('aliases', fetchLocationAliases, (data) => setAliasesByLocation(data ?? {})),
+    [readList],
+  );
+
+  /** Puts a names write's answer in the map: any read of the names already out is older than it. */
+  const writeAliases = useCallback((update) => {
+    reads.aliases.overtake();
+    setAliasesByLocation(update);
+    settle('aliases');
+  }, [reads, settle]);
 
   useEffect(() => {
-    fetchAreas()
-      .then((data) => setAreas(data))
-      .catch(() => { /* no sub-region select; the Areas sub-tab reports its own load failure */ });
+    const isNewest = reads.locations.start();
+    const mark = placeNoticeMark();
+    reads.behind.add('locations');
+    void refreshAreas(); // a failure leaves no sub-region select; the Areas sub-tab reports its own load failure
     Promise.all([fetchLocations(), fetchRegions()])
-      .then(([locs, regs]) => { setLocations(locs); setRegions(regs); })
+      .then(([locs, regs]) => {
+        if (isNewest()) {
+          setLocations(locs);
+          caughtUp('locations', mark);
+        }
+        setRegions(regs);
+      })
       .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
+    const newestNames = reads.aliases.start();
     fetchLocationAliases()
-      .then((aliases) => setAliasesByLocation(aliases ?? {}))
+      .then((aliases) => { if (newestNames()) setAliasesByLocation(aliases ?? {}); })
       .catch(() => { setAliasesFailed(true); });
-  }, []);
+  }, [reads, caughtUp, refreshAreas]);
 
   return {
     locations, setLocations, regions, loading, loadError, areas, subRegions,
-    aliasesByLocation, setAliasesByLocation, aliasesFailed, refreshLocations, refreshAreas,
+    aliasesByLocation, setAliasesByLocation: writeAliases, aliasesFailed, refreshLocations, refreshAreas, refreshAliases,
   };
 }

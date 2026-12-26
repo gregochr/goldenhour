@@ -17,14 +17,14 @@ describe('regionApi', () => {
     ['fetchRegions', () => fetchRegions(), 'get', '/api/regions', undefined],
     ['fetchRegionDriveTimes', () => fetchRegionDriveTimes(), 'get', '/api/regions/drive-times', undefined],
     ['setRegionBase', () => setRegionBase(4, { latitude: 1, longitude: 2 }), 'put', '/api/regions/4/base',
-      { latitude: 1, longitude: 2 }],
-    ['addRegion', () => addRegion({ name: 'Lakes' }), 'post', '/api/regions', { name: 'Lakes' }],
-    ['updateRegion', () => updateRegion(4, { name: 'Peaks' }), 'put', '/api/regions/4', { name: 'Peaks' }],
+      { latitude: 1, longitude: 2 }, { timeout: 90_000 }],
+    ['addRegion', () => addRegion({ name: 'Lakes' }), 'post', '/api/regions', { name: 'Lakes' }, { timeout: 90_000 }],
+    ['updateRegion', () => updateRegion(4, { name: 'Peaks' }), 'put', '/api/regions/4', { name: 'Peaks' }, { timeout: 90_000 }],
     ['setRegionEnabled', () => setRegionEnabled(4, false), 'put', '/api/regions/4/enabled', { enabled: false }],
-  ])('%s uses %s %s with the expected body and returns the data', async (_n, call, verb, url, body) => {
+  ])('%s uses %s %s with the expected body and returns the data', async (_n, call, verb, url, ...sent) => {
     expect(await call()).toBe('body');
     const args = apiClient[verb].mock.calls[0];
-    expect(args).toEqual(body === undefined ? [url] : [url, body]);
+    expect(args).toEqual([url, ...sent].filter((arg) => arg !== undefined));
   });
 
   it('propagates a failure', async () => {

@@ -3,6 +3,7 @@ import DataGrid from '../data/DataGrid.jsx';
 import ErrorBanner from '../shared/ErrorBanner.jsx';
 import TravelDaysCalendar from './TravelDaysCalendar.jsx';
 import TravelNotices from './TravelNotices.jsx';
+import { noticeShape } from '../shared/Notices.jsx';
 import {
   groupRanges, isPastRange, lengthText, rangeText, whenText,
 } from '../../utils/travelDays.js';
@@ -105,7 +106,7 @@ function groupedRows({ upcoming, past }, groupOpen, onToggleGroup) {
  * @param {Array<object>} props.ranges every served range, past included
  * @param {boolean} props.loading true until the first answer
  * @param {string|null} props.error the load error, if any
- * @param {string[]} [props.notices] refusals that no panel or draft bar is left to show
+ * @param {Array<{key: string, about: string, message: string, onDismiss: Function}>} [props.notices] refusals that no panel or draft bar is left to show
  * @param {Date} props.now the real clock
  * @param {number|null} props.selectedId the open range's id
  * @param {{upcoming: boolean, past: boolean}} props.groupOpen which groups are expanded (Past starts collapsed)
@@ -202,7 +203,7 @@ TravelDaysListPane.propTypes = {
   ranges: PropTypes.arrayOf(PropTypes.object).isRequired,
   loading: PropTypes.bool.isRequired,
   error: PropTypes.string,
-  notices: PropTypes.arrayOf(PropTypes.string),
+  notices: PropTypes.arrayOf(noticeShape),
   now: PropTypes.instanceOf(Date).isRequired,
   selectedId: PropTypes.number,
   groupOpen: PropTypes.shape({ upcoming: PropTypes.bool, past: PropTypes.bool }).isRequired,
