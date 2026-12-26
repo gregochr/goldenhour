@@ -396,6 +396,34 @@ describe('which props change identity for one input', () => {
   });
 });
 
+describe('the values only some readers and origins have', () => {
+  it.each([['on', true], ['down', true], ['locked', true], ['off', false], ['pending', false]])(
+    'offers Ask on the phone sheet when it is %s: %s',
+    (availability, offered) => {
+      setAsk({ availability });
+      mount();
+      expect(last().askOffered).toBe(offered);
+    },
+  );
+
+  it('names no region beyond the area while planning from an away origin', () => {
+    set({ origin: { id: 3, name: 'The Borders', baseName: 'Kelso' } });
+    mount();
+    expect(last().heat.beyondRegionNames).toEqual([]);
+    set({ origin: null });
+    rerender();
+    expect(last().heat.beyondRegionNames).toEqual(['The Borders']);
+  });
+
+  it('watches the pane\'s box once, however often it renders', () => {
+    mount();
+    set({ homeSettingsVersion: 1 });
+    rerender();
+    resize(800, 500);
+    expect(world.observers).toHaveLength(1);
+  });
+});
+
 describe('the pane hidden, shown and resized', () => {
   it('turns the size nonce on each real box and hides on 0x0 without moving it', () => {
     mount();
