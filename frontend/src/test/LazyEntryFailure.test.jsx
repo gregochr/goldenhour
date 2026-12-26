@@ -1,23 +1,15 @@
 import './appApiMocks.js';
 import './appSettingsMocks.jsx';
 import { menuRow } from './shellMapDoor.js';
-import React from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  act, render, screen, waitFor,
-} from '@testing-library/react';
-import App from '../App.jsx';
-import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
-import { ukDateStrOffset } from '../utils/mapDates.js';
-import {
-  DERWENTWATER, holdIdle, noHomeSettings, oneWindowContext, releaseIdle, seedAuth, solarRows, stubAppData,
-} from './appFixtures.js';
+import { describe, it, expect, vi } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
 import { press } from './appSettingsActions.js';
+import { installSettingsAppHarness, renderSettingsApp } from './appSettingsHarness.jsx';
 
 /**
  * P2d: a settings chunk that fails to load (a stale tab after a deploy, an offline PWA) shows the
  * `ChunkErrorBoundary` over the page instead of unmounting the root, and its Close leaves the Plan
- * as it was. The App harness is `appFixtures.js` with `appApiMocks.js` and `appSettingsMocks.jsx`.
+ * as it was. The App harness is `appSettingsHarness.jsx`.
  */
 
 const g = vi.hoisted(() => {
@@ -33,33 +25,12 @@ vi.mock('../utils/settingsModalChunk.js', () => ({
 
 // ── Harness ──────────────────────────────────────────────────────────────────
 
-const renderApp = () => {
-  seedAuth('PRO_USER');
-  vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(oneWindowContext());
-  render(<App />);
-};
-
-beforeEach(() => {
-  localStorage.clear();
-  window.location.hash = '';
-  // TOMORROW, by `App`'s own helper, so no assertion depends on the time of day the suite runs.
-  stubAppData({
-    forecasts: solarRows(DERWENTWATER, [ukDateStrOffset(1)]),
-    locations: DERWENTWATER,
-    settings: noHomeSettings('PRO_USER'),
-  });
-  holdIdle();
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-  releaseIdle();
-});
+installSettingsAppHarness();
 
 describe('the settings dialog when its chunk fails', () => {
   it('shows the error boundary, keeps the Plan, and closes cleanly', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    renderApp();
+    renderSettingsApp();
     await screen.findByTestId('wf-heat-strip');
     await press(menuRow('window-first-settings'));
     await screen.findByTestId('settings-fallback');

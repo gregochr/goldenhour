@@ -1,18 +1,10 @@
 import './appApiMocks.js';
 import './appSettingsMocks.jsx';
 import { menuRow } from './shellMapDoor.js';
-import React from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  act, render, screen, waitFor,
-} from '@testing-library/react';
-import App from '../App.jsx';
-import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
-import { ukDateStrOffset } from '../utils/mapDates.js';
-import {
-  DERWENTWATER, holdIdle, noHomeSettings, oneWindowContext, releaseIdle, seedAuth, solarRows, stubAppData,
-} from './appFixtures.js';
+import { describe, it, expect, vi } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
 import { closeSettings, press } from './appSettingsActions.js';
+import { installSettingsAppHarness, renderSettingsApp } from './appSettingsHarness.jsx';
 import { foreignModalOver } from '../utils/mapForeignModal.js';
 import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
@@ -23,7 +15,7 @@ import { __inspectForTests } from '../utils/dialogHistory.js';
  * modal dialog (a placeholder `role="dialog" aria-modal="true"`), so a Plan popup cannot open under a
  * third stacked layer and the Map's foreign-dialog rules (Escape, outside press) stay quiet. The
  * placeholder takes no focus, so the real dialog still records the control that was pressed.
- * The App harness is `appFixtures.js` with `appApiMocks.js` and `appSettingsMocks.jsx`.
+ * The App harness is `appSettingsHarness.jsx`.
  */
 
 const g = vi.hoisted(() => {
@@ -40,12 +32,6 @@ vi.mock('../utils/settingsModalChunk.js', () => ({
 
 // ── Harness ──────────────────────────────────────────────────────────────────
 
-const renderApp = () => {
-  seedAuth('PRO_USER');
-  vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(oneWindowContext());
-  render(<App />);
-};
-
 /** The dialogs claiming to be THE modal — the property this file exists for is that there is one. */
 const modals = () => screen.queryAllByRole('dialog')
   .filter((dialog) => dialog.getAttribute('aria-modal') === 'true');
@@ -61,30 +47,14 @@ async function tookFocus(dialog) {
   return dialog;
 }
 
-beforeEach(() => {
-  localStorage.clear();
-  window.location.hash = '';
-  // TOMORROW, by `App`'s own helper, so no assertion depends on the time of day the suite runs.
-  stubAppData({
-    forecasts: solarRows(DERWENTWATER, [ukDateStrOffset(1)]),
-    locations: DERWENTWATER,
-    settings: noHomeSettings('PRO_USER'),
-  });
-  holdIdle();
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-  uninstallBackBrowser();
-  releaseIdle();
-});
+installSettingsAppHarness(uninstallBackBrowser);
 
 describe('the settings dialog while its chunk is pending', { shuffle: false }, () => {
   // First on purpose: the chunk gate is spent once per file, and this test leaves it pending.
   it('Back on the stand-in closes Settings before the chunk has arrived', async () => {
     const b = installBackBrowser();
     try {
-      renderApp();
+      renderSettingsApp();
       await screen.findByTestId('wf-heat-strip');
       await press(menuRow('window-first-settings'));
       await screen.findByTestId('settings-fallback');
@@ -102,7 +72,7 @@ describe('the settings dialog while its chunk is pending', { shuffle: false }, (
 
   it('stands in as the one modal, is what the shell refusals read, silences the Map, and returns focus to the cog', async () => {
     const b = installBackBrowser();
-    renderApp();
+    renderSettingsApp();
     await screen.findByTestId('wf-heat-strip');
     const cog = screen.getByTestId('masthead-menu-button');
     await press(menuRow('window-first-settings'));
