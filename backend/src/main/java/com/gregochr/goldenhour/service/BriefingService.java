@@ -10,8 +10,6 @@ import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.AuroraTonightSummary;
 import com.gregochr.goldenhour.model.AuroraTomorrowSummary;
 import com.gregochr.goldenhour.model.BriefingDay;
-import com.gregochr.goldenhour.model.BriefingEvaluationResult;
-import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.BriefingRefreshedEvent;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
@@ -19,11 +17,9 @@ import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.repository.DailyBriefingCacheRepository;
-import com.gregochr.goldenhour.model.BriefingEventSummary;
 import com.gregochr.goldenhour.service.evaluation.BluebellGlossService;
 import com.gregochr.goldenhour.service.evaluation.BriefingGlossService;
 import com.gregochr.goldenhour.util.ForecastHorizon;
-import com.gregochr.goldenhour.util.Rewind;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
@@ -34,18 +30,11 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.IntStream;
@@ -77,7 +66,6 @@ public class BriefingService {
     private final BriefingSlotBuilder slotBuilder;
     private final ApplicationEventPublisher eventPublisher;
     private final HotTopicAggregator hotTopicAggregator;
-    private final EvaluationViewService evaluationViewService;
     private final SeasonalWindow bluebellSeason;
     private final NlcClarityService nlcClarityService;
     private final MeteorClarityService meteorClarityService;
@@ -87,8 +75,9 @@ public class BriefingService {
     private final BriefingRegionSnapshotService regionSnapshotService;
     private final ServedBriefingAssembler assembler;
     private final BriefingRegionEvaluationRollup rollup;
-    private final EclipseSightAssembler eclipseSightAssembler;
-    private final ServedBriefingEpoch servedEpoch;
+    private final SimulatedEclipseOverlay eclipseOverlay;
+    private final BriefingBulkResolvers bulkResolvers;
+    private final ServedBriefingFlight servedFlight;
 
     /**
      * Number of consecutive dates the briefing covers, starting on the day it is built.
@@ -122,39 +111,6 @@ public class BriefingService {
      * (and clock style) of {@code AskSnapshotBuilder.MEMO_SECONDS}.
      */
     static final int SERVED_MEMO_SECONDS = 30;
-
-    /** Guards {@link #servedMemo} writes and {@link #inFlight}; held only for short, non-I/O sections. */
-    private final Object flightLock = new Object();
-
-    /** The memoised served result and what it was built from. */
-    private volatile ServedMemo servedMemo;
-
-    /** The build a miss is running right now, so concurrent callers for the same key join it. */
-    private InFlight inFlight;
-
-    /** A running served-briefing build and the key it is for. */
-    private record InFlight(DailyBriefingResponse source, LocalDate date, long epoch,
-            CompletableFuture<DailyBriefingResponse> future) {
-        boolean matches(DailyBriefingResponse otherSource, LocalDate otherDate, long otherEpoch) {
-            return source == otherSource && date.equals(otherDate) && epoch == otherEpoch;
-        }
-    }
-
-    /**
-     * One memoised served briefing, with the key it is valid for.
-     *
-     * @param source  the identity of the {@code cache.get()} object it was built from
-     * @param date    the UK civil date it was built on
-     * @param epoch   the serve epoch read BEFORE it was assembled
-     * @param builtAt when it was built, on the injected clock
-     * @param result  the assembled result, before role shaping (may be null: nothing built yet)
-     */
-    private record ServedMemo(DailyBriefingResponse source, LocalDate date, long epoch, Instant builtAt,
-            DailyBriefingResponse result) {
-        boolean matches(DailyBriefingResponse otherSource, LocalDate otherDate, long otherEpoch) {
-            return source == otherSource && date.equals(otherDate) && epoch == otherEpoch;
-        }
-    }
 
     /**
      * Held for the whole of a briefing build, so two builds never run at once.
@@ -213,7 +169,8 @@ public class BriefingService {
      *                                   shared with the serve path through the
      *                                   {@link BriefingScoreEnricher} socket
      * @param eclipseSightAssembler      the serve-time simulated-eclipse overlay ({@link
-     *                                   EclipseSightAssembler#simulatedSightFor}) —
+     *                                   EclipseSightAssembler#simulatedSightFor}, applied by
+     *                                   {@link SimulatedEclipseOverlay}) —
      *                                   deliberately NOT how a real sight reaches a slot;
      *                                   that happens once, at build time, inside
      *                                   {@code slotBuilder} itself
@@ -256,7 +213,6 @@ public class BriefingService {
         this.slotBuilder = slotBuilder;
         this.eventPublisher = eventPublisher;
         this.hotTopicAggregator = hotTopicAggregator;
-        this.evaluationViewService = evaluationViewService;
         this.bluebellSeason = bluebellSeason;
         this.nlcClarityService = nlcClarityService;
         this.meteorClarityService = meteorClarityService;
@@ -266,8 +222,9 @@ public class BriefingService {
         this.regionSnapshotService = regionSnapshotService;
         this.assembler = assembler;
         this.rollup = rollup;
-        this.eclipseSightAssembler = eclipseSightAssembler;
-        this.servedEpoch = servedEpoch;
+        this.eclipseOverlay = new SimulatedEclipseOverlay(eclipseSightAssembler);
+        this.bulkResolvers = new BriefingBulkResolvers(evaluationViewService);
+        this.servedFlight = new ServedBriefingFlight(clock, servedEpoch, cache, this::assembleForApi);
     }
 
     /**
@@ -349,57 +306,7 @@ public class BriefingService {
                     e.getMessage());
             overlaid = cached;
         }
-        return overlaySimulatedEclipse(overlaid);
-    }
-
-    /**
-     * Overlays {@link EclipseSightAssembler#simulatedSightFor} onto today's SUNRISE slots that
-     * carry no real sight, when {@code LUNAR_ECLIPSE} admin simulation is active — the serve-time
-     * seam {@link EclipseSightAssembler}'s own javadoc names. Never touches anything when
-     * simulation is inactive: {@link EclipseSightAssembler#isSimulationActiveForLunarEclipse} is
-     * the same near-zero-cost early exit the aurora overlay above relies on for its own idle case.
-     *
-     * @param response the response to overlay (already carrying live aurora/hot-topics)
-     * @return the same response when simulation is inactive, or a copy with the simulated sight
-     *     attached to the matching window's slots
-     */
-    private DailyBriefingResponse overlaySimulatedEclipse(DailyBriefingResponse response) {
-        if (!eclipseSightAssembler.isSimulationActiveForLunarEclipse()) {
-            return response;
-        }
-        List<BriefingDay> newDays = response.days().stream()
-                .map(this::overlaySimulatedEclipseOnDay)
-                .toList();
-        return response.withDays(newDays);
-    }
-
-    private BriefingDay overlaySimulatedEclipseOnDay(BriefingDay day) {
-        List<BriefingEventSummary> newSummaries = day.eventSummaries().stream()
-                .map(summary -> overlaySimulatedEclipseOnEventSummary(day.date(), summary))
-                .toList();
-        return day.withEventSummaries(newSummaries);
-    }
-
-    private BriefingEventSummary overlaySimulatedEclipseOnEventSummary(
-            LocalDate date, BriefingEventSummary summary) {
-        BriefingSlot.EclipseSight simulated =
-                eclipseSightAssembler.simulatedSightFor(date, summary.targetType());
-        if (simulated == null) {
-            return summary;
-        }
-        List<BriefingRegion> newRegions = summary.regions().stream()
-                .map(region -> region.withSlots(overlaySimulatedEclipseOnSlots(region.slots(), simulated)))
-                .toList();
-        List<BriefingSlot> newUnregioned =
-                overlaySimulatedEclipseOnSlots(summary.unregioned(), simulated);
-        return summary.withRegions(newRegions).withUnregioned(newUnregioned);
-    }
-
-    private static List<BriefingSlot> overlaySimulatedEclipseOnSlots(
-            List<BriefingSlot> slots, BriefingSlot.EclipseSight simulated) {
-        return slots.stream()
-                .map(slot -> slot.eclipse() == null ? slot.withEclipse(simulated) : slot)
-                .toList();
+        return eclipseOverlay.overlay(overlaid);
     }
 
     /**
@@ -431,96 +338,7 @@ public class BriefingService {
      *         if no briefing has been built yet
      */
     public DailyBriefingResponse getCachedBriefingForApi() {
-        if (Rewind.isActive()) {
-            // Never reads, writes or waits on the memo or an in-flight build.
-            return assembleForApi();
-        }
-        Instant now = clock.instant();
-        LocalDate today = ForecastHorizon.today(clock);
-        // Read the epoch BEFORE assembling: a write that lands during assembly leaves the stored
-        // epoch behind the live one, so the next call rebuilds.
-        long epochBefore = servedEpoch.current();
-        DailyBriefingResponse source = cache.get();
-        ServedMemo memo = servedMemo;
-        if (memo != null && memo.matches(source, today, epochBefore)
-                && isMemoFresh(Duration.between(memo.builtAt(), now))) {
-            return memo.result();
-        }
-        FlightClaim claim = claimFlight(source, today, epochBefore);
-        if (!claim.owner()) {
-            return joinFlight(claim.flight());
-        }
-        return buildServedAsOwner(claim.flight(), source, today, epochBefore, now);
-    }
-
-    /** The in-flight build a caller will use, and whether this caller started it (and so must build). */
-    private record FlightClaim(InFlight flight, boolean owner) {
-    }
-
-    /**
-     * Joins the build already running for this key, or registers a new one for this caller to run.
-     * A caller for a newer epoch starts its own build; it is not queued behind an older one.
-     */
-    private FlightClaim claimFlight(DailyBriefingResponse source, LocalDate today, long epochBefore) {
-        synchronized (flightLock) {
-            InFlight flight = inFlight;
-            if (flight == null || !flight.matches(source, today, epochBefore)) {
-                InFlight mine = new InFlight(source, today, epochBefore, new CompletableFuture<>());
-                inFlight = mine;
-                return new FlightClaim(mine, true);
-            }
-            return new FlightClaim(flight, false);
-        }
-    }
-
-    /** Single-flight: waits for the build already running for this very key and returns its result. */
-    private static DailyBriefingResponse joinFlight(InFlight flight) {
-        try {
-            return flight.future().join();
-        } catch (CompletionException e) {
-            if (e.getCause() instanceof RuntimeException re) {
-                throw re;
-            }
-            throw e;
-        }
-    }
-
-    /**
-     * Runs the build this caller owns: assembles, stores the memo if no newer one is stored,
-     * completes the flight (normally or exceptionally) and always clears it.
-     */
-    private DailyBriefingResponse buildServedAsOwner(InFlight mine, DailyBriefingResponse source,
-            LocalDate today, long epochBefore, Instant now) {
-        try {
-            DailyBriefingResponse result = assembleForApi();
-            storeMemoIfNewest(new ServedMemo(source, today, epochBefore, now, result));
-            mine.future().complete(result);
-            return result;
-        } catch (RuntimeException | Error e) {
-            mine.future().completeExceptionally(e);
-            throw e;
-        } finally {
-            synchronized (flightLock) {
-                if (inFlight == mine) {
-                    inFlight = null;
-                }
-            }
-        }
-    }
-
-    /** Stored only if no newer result is already stored. */
-    private void storeMemoIfNewest(ServedMemo candidate) {
-        synchronized (flightLock) {
-            ServedMemo stored = servedMemo;
-            if (stored == null || stored.epoch() <= candidate.epoch()) {
-                servedMemo = candidate;
-            }
-        }
-    }
-
-    /** Whether a memo of this age may be reused: not negative, and under the memo window. */
-    private static boolean isMemoFresh(Duration age) {
-        return !age.isNegative() && age.compareTo(Duration.ofSeconds(SERVED_MEMO_SECONDS)) < 0;
+        return servedFlight.serve();
     }
 
     private DailyBriefingResponse assembleForApi() {
@@ -791,7 +609,7 @@ public class BriefingService {
         // issued two queries per call, but the stability-skip retraction rule added a third
         // (loadStabilitySkips) to every one of them, which is what made the multiplication worth
         // closing here rather than leaving as a pre-existing pattern.
-        days = rollup.enrich(days, bulkScoreResolver(days), bulkTriagedResolver(days));
+        days = rollup.enrich(days, bulkResolvers.scores(days), bulkResolvers.triaged(days));
 
         // Gloss every region that has slots (STANDDOWN included); unchanged inputs reuse the last build's gloss
         if (pass.succeeded() > 0) {
@@ -934,74 +752,6 @@ public class BriefingService {
         LOG.warn("Briefing complete: {}/{} succeeded, {} failed — below threshold, "
                 + "no LKG; using partial, circuit={}, duration={}ms",
                 build.succeeded(), build.total(), build.failed(), build.circuit(), build.totalMs());
-    }
-
-    /**
-     * A {@link RegionScoreResolver} backed by one {@link EvaluationViewService
-     * #getScoresForEnrichmentBulk} load over the given days' whole date range and target-type
-     * set, rather than a query per region/date/event.
-     *
-     * <p>Mirrors {@link ServedBriefingAssembler#reEnrichVerdicts}'s own resolver exactly — same
-     * bulk accessor, same {@code "regionName|date|targetType"} key shape, same empty-map default
-     * for an uncovered slot — so the build path and the serve path read scores through the
-     * identical query shape and can never diverge on how many round trips either costs. Returns a
-     * resolver that answers empty for everything when {@code days} is empty or carries no events,
-     * rather than skipping the bulk load's own null-checks inline at the one call site.
-     *
-     * @param days the assembled briefing days for this build
-     * @return a resolver reading from one pre-loaded bulk index
-     */
-    private RegionScoreResolver bulkScoreResolver(List<BriefingDay> days) {
-        if (days.isEmpty()) {
-            return (regionName, date, targetType) -> Map.of();
-        }
-        LocalDate start = days.getFirst().date();
-        LocalDate end = days.getLast().date();
-        Set<TargetType> types = days.stream()
-                .flatMap(day -> day.eventSummaries().stream())
-                .map(BriefingEventSummary::targetType)
-                .collect(java.util.stream.Collectors.toCollection(
-                        () -> EnumSet.noneOf(TargetType.class)));
-        if (types.isEmpty()) {
-            return (regionName, date, targetType) -> Map.of();
-        }
-        Map<String, Map<String, BriefingEvaluationResult>> index =
-                evaluationViewService.getScoresForEnrichmentBulk(start, end, types);
-        return (regionName, date, targetType) ->
-                index.getOrDefault(regionName + "|" + date + "|" + targetType, Map.of());
-    }
-
-    /**
-     * A {@link TriagedByBatchResolver} backed by one {@link EvaluationViewService
-     * #getTriagedByBatchLocationNamesBulk} load over the given days' whole date range and
-     * target-type set — the sibling of {@link #bulkScoreResolver}, read INDEPENDENTLY rather than
-     * derived from it, because the two answer different questions about the same region/date/event
-     * (a Codex review of #943, P1-A, round 2 — see {@link TriagedByBatchResolver}'s own javadoc).
-     *
-     * <p>Mirrors {@link ServedBriefingAssembler#reEnrichVerdicts}'s own triaged resolver exactly —
-     * same bulk accessor, same key shape, same empty-set default for an uncovered slot.
-     *
-     * @param days the assembled briefing days for this build
-     * @return a resolver reading from one pre-loaded bulk index
-     */
-    private TriagedByBatchResolver bulkTriagedResolver(List<BriefingDay> days) {
-        if (days.isEmpty()) {
-            return (regionName, date, targetType) -> Set.of();
-        }
-        LocalDate start = days.getFirst().date();
-        LocalDate end = days.getLast().date();
-        Set<TargetType> types = days.stream()
-                .flatMap(day -> day.eventSummaries().stream())
-                .map(BriefingEventSummary::targetType)
-                .collect(java.util.stream.Collectors.toCollection(
-                        () -> EnumSet.noneOf(TargetType.class)));
-        if (types.isEmpty()) {
-            return (regionName, date, targetType) -> Set.of();
-        }
-        Map<String, Set<String>> index =
-                evaluationViewService.getTriagedByBatchLocationNamesBulk(start, end, types);
-        return (regionName, date, targetType) ->
-                index.getOrDefault(regionName + "|" + date + "|" + targetType, Set.of());
     }
 
     private String circuitState() {

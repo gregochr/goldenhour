@@ -380,7 +380,8 @@ class BriefingServiceServedMemoTest {
             }
 
             assertThat(rewound.headline()).isEqualTo("assembly-2");
-            assertThat(ReflectionTestUtils.getField(service, "servedMemo")).isNull();
+            assertThat(ReflectionTestUtils.getField(
+                    ReflectionTestUtils.getField(service, "servedFlight"), "servedMemo")).isNull();
             release.countDown();
             live.get(10, TimeUnit.SECONDS);
         } finally {

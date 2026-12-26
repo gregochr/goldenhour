@@ -385,6 +385,31 @@ class BriefingServiceServingPinTest {
         assertThat(service.getCachedBriefingForApi().headline()).isEqualTo("n3");
     }
 
+    @Test
+    @DisplayName("an empty (null) result is memoised like any other, over an older one")
+    void nullResultIsMemoised() {
+        cache(response("a"));
+        when(assembler.assembleForPlan(cached(), eq(0.0))).thenReturn(response("first"), (DailyBriefingResponse) null);
+        service.getCachedBriefingForApi();
+        clock.now = NOW.plusSeconds(31);
+
+        assertThat(service.getCachedBriefingForApi()).isNull();
+        assertThat(service.getCachedBriefingForApi()).isNull();
+        verify(assembler, times(2)).assembleForPlan(current().get(), 0.0);
+    }
+
+    @Test
+    @DisplayName("the configured coverage ratio is handed to the assembler")
+    void coverageRatioIsHandedOn() {
+        ReflectionTestUtils.setField(service, "minCoverageRatio", 0.75);
+        DailyBriefingResponse cached = response("a");
+        DailyBriefingResponse built = response("b");
+        cache(cached);
+        when(assembler.assembleForPlan(cached, 0.75)).thenReturn(built);
+
+        assertThat(service.getCachedBriefingForApi()).isSameAs(built);
+    }
+
     // ── the shared flight ────────────────────────────────────────────────────────
 
     private <T> FutureTask<T> start(java.util.concurrent.Callable<T> call) {
@@ -485,6 +510,37 @@ class BriefingServiceServingPinTest {
         assertThat(joiner.get(WAIT_SECONDS, TimeUnit.SECONDS)).isSameAs(owner.get(WAIT_SECONDS, TimeUnit.SECONDS));
         assertThat(flag).isTrue();
         assertThat(calls).hasValue(1);
+    }
+
+    @Test
+    @DisplayName("an older build finishing does not take the newer build out of flight: a third caller joins it")
+    void olderBuildFinishingLeavesTheNewerFlight() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        CountDownLatch[] entered = {new CountDownLatch(1), new CountDownLatch(1)};
+        CountDownLatch[] release = {new CountDownLatch(1), new CountDownLatch(1)};
+        when(assembler.assembleForPlan(cached(), eq(0.0))).thenAnswer(inv -> {
+            int n = calls.incrementAndGet();
+            if (n <= 2) {
+                entered[n - 1].countDown();
+                release[n - 1].await(WAIT_SECONDS, TimeUnit.SECONDS);
+            }
+            return response("n" + n);
+        });
+        cache(response("a"));
+        FutureTask<DailyBriefingResponse> older = start(service::getCachedBriefingForApi);
+        assertThat(entered[0].await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
+        when(epoch.current()).thenReturn(1L);
+        FutureTask<DailyBriefingResponse> newer = start(service::getCachedBriefingForApi);
+        assertThat(entered[1].await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
+        release[0].countDown();
+        older.get(WAIT_SECONDS, TimeUnit.SECONDS);
+        FutureTask<DailyBriefingResponse> third = start(service::getCachedBriefingForApi);
+        await().atMost(WAIT_SECONDS, TimeUnit.SECONDS)
+                .until(() -> third.isDone() || threads.getLast().getState() == Thread.State.WAITING);
+        release[1].countDown();
+
+        assertThat(third.get(WAIT_SECONDS, TimeUnit.SECONDS)).isSameAs(newer.get(WAIT_SECONDS, TimeUnit.SECONDS));
+        assertThat(calls).hasValue(2);
     }
 
     // ── the simulated eclipse ────────────────────────────────────────────────────
