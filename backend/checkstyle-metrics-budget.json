@@ -2,8 +2,5 @@
   "com/gregochr/goldenhour/service/EvaluationViewService.java": {
     "ClassFanOutComplexity": 1,
     "FileLength": 1
-  },
-  "com/gregochr/goldenhour/service/pipeline/PipelineOrchestrator.java": {
-    "FileLength": 1
   }
 }
