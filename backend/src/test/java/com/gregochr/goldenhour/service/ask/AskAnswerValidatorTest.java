@@ -537,6 +537,24 @@ class AskAnswerValidatorTest {
     }
 
     @Test
+    @DisplayName("facts that tie on date and note resolve to the first returned, whichever way round they came")
+    void event_aTieResolvesToTheFirstReturned() {
+        AskSnapshot snapshot = snapshot(null, AskFixtures.slot(1L, "A", 4));
+        List<AskEvidence.EventFact> returned = java.util.stream.IntStream.range(0, 12)
+                .mapToObj(i -> new AskEvidence.EventFact("KING_TIDE", "Label " + i, TOMORROW))
+                .toList();
+        Raw raw = new Raw(true, "Tides.", null, List.of(new RawEvent("KING_TIDE", null, "Big")), null);
+
+        for (List<AskEvidence.EventFact> order : List.of(returned, returned.reversed())) {
+            AskEvidence evidence = new AskEvidence(Set.of(), new java.util.LinkedHashSet<>(order), 2);
+
+            assertThat(evidence.events()).containsExactlyElementsOf(order);
+            assertThat(validate(raw, snapshot, evidence).answer().events().getFirst().label())
+                    .isEqualTo(order.getFirst().label());
+        }
+    }
+
+    @Test
     @DisplayName("an event whose served topic has no safety note carries none, and none is written on the wire")
     void event_noServedNote_isNullAndOmitted() throws Exception {
         AskSnapshot snapshot = snapshot(null, AskFixtures.slot(1L, "A", 4));
