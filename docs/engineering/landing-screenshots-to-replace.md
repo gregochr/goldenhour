@@ -151,3 +151,8 @@ height. Retake from production, keeping the file name and figure id, and rewrite
 
 - [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): shows "High cloud overhead" and a tide
   line ending "-1.9 m"
+
+## Ask footer and allowance wording (2026-12-26)
+
+- [ ] `guide/shots/ask-on-map.webp` (`ask-photocast.html#shot-ask`): shows the old allowance label "30 of 30 left today";
+  it now reads "30 of 30 questions left today". Retake it, and change the alt text then (it describes today's picture).

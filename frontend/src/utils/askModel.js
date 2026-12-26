@@ -19,8 +19,7 @@ import { windowKey } from './windowKeys.js';
  * a new one: nothing ranks, counts a population or decides a verdict. What it does do, named so
  * nobody has to guess: join (a pick to its slot, its tide fact and its home drive time), filter (the
  * Ready questions offered on a tab, the picks with a slot), look up (a suggestion's id in the list),
- * SELECT the latest of several served {@code generatedAt}s ({@link newestRunLabel} — a pick of one
- * served value, not a computed one) and lexically map a served {@code HH:mm} to morning or evening
+ * lexically map a served {@code HH:mm} to morning or evening
  * ({@link readyBusyLine}, the same class as the AM/PM word). A pick arrives from the
  * server already ranked, already validated against the briefing the answer was built from
  * (`AskAnswerValidator`), and carrying only its identity — location, window, why
@@ -414,27 +413,6 @@ export function buildPickCards(picks, briefingDays, homeReachById, nights = null
 export function questionsForView(questions, view) {
   return (Array.isArray(questions) ? questions : [])
     .filter((q) => q && Array.isArray(q.tabs) && q.tabs.includes(view));
-}
-
-/**
- * The run the "Ready from the HH:MM run" line names: the NEWEST among the listed questions.
- *
- * <p>Each Ready question carries the run its own answer was built from, and they can differ (a
- * question whose answer could not be rebuilt in a later cycle keeps its earlier row, until it goes
- * stale). The line is honest about the freshest, and the label is read off the payload — never a
- * hard-coded "06:00". {@code generatedAt} is a bare ISO local date-time, so string order is time
- * order.
- *
- * @param {Array<{generatedAt: ?string, runLabel: ?string}>} questions
- * @returns {?string} {@code HH:mm}, or null when no listed question carries one
- */
-export function newestRunLabel(questions) {
-  let best = null;
-  for (const q of Array.isArray(questions) ? questions : []) {
-    if (typeof q?.runLabel !== 'string' || q.runLabel === '') continue;
-    if (best === null || String(q.generatedAt ?? '') > String(best.generatedAt ?? '')) best = q;
-  }
-  return best ? best.runLabel : null;
 }
 
 /**
