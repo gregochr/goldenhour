@@ -67,7 +67,7 @@ describe('MapPlaceActions, a live window', () => {
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent('Leave by 19:02');
     expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('Arrive 20:50, 1h 48min drive to Cat Bells');
     expect(link).toHaveAccessibleName(
-      'Leave by 19:02, 1h 48min drive to Cat Bells, arrive 20:50, 20 minutes before sunset. Opens maps in a new tab.',
+      'Leave by 19:02, Arrive 20:50, 1h 48min drive to Cat Bells, arriving 20 minutes before sunset. Opens maps in a new tab.',
     );
   });
 

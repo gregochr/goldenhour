@@ -46,8 +46,9 @@ parsed.
 With no drive point the name is the place's own ("… drive to Example Farm shore"). The arrival comes first so that a
 long name cannot cut it off.
 
-- **Accessible name:** the label, then the drive with its destination, the miles (home origin only, and never for
-  minutes to a drive point: today's rule), "arrive 08:01, 20 minutes before sunrise", and "Opens maps in a new tab."
+- **Accessible name:** the visible words first, whole and in order (the label, then the line under it exactly as
+  shown: WCAG 2.5.3), then what is only spoken: the miles (home origin only, and never for minutes to a drive point:
+  today's rule), "arriving 20 minutes before sunrise" (only with an arrival), and "Opens maps in a new tab."
   The miles and "20 min before sunrise" leave the visible line.
 - **Look:** label 16/800; under it 13/500, at most two lines (`-webkit-line-clamp: 2`, `overflow-wrap: anywhere`);
   padding 12/16, min-height 60, radius `--r-ctl`. ↗ (a 20px stroke icon, `aria-hidden`) at the right, level with the

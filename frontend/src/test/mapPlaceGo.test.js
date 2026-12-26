@@ -105,14 +105,14 @@ describe('placeGo, what is under the label', () => {
 describe('placeGo, the accessible name', () => {
   it('says the label, the drive and destination, the miles, the arrival and that it opens maps', () => {
     expect(go({ distanceMiles: 54 }).name).toBe(
-      'Leave by 19:40, 1h 10min drive to Example Farm shore, 54 mi, arrive 20:50, 20 minutes before sunset. '
+      'Leave by 19:40, Arrive 20:50, 1h 10min drive to Example Farm shore, 54 mi, arriving 20 minutes before sunset. '
       + 'Opens maps in a new tab.',
     );
   });
 
   it('says no miles for minutes to a drive point', () => {
     expect(atPoint({ distanceMiles: 54 }).name).toBe(
-      'Leave by 19:40, 1h 10min drive to Example village car park, arrive 20:50, 20 minutes before sunset. '
+      'Leave by 19:40, Arrive 20:50, 1h 10min drive to Example village car park, arriving 20 minutes before sunset. '
       + 'Opens maps in a new tab.',
     );
   });
@@ -123,7 +123,22 @@ describe('placeGo, the accessible name', () => {
 
   it('says where to when there is no drive, and no miles', () => {
     expect(go({ driveMinutes: null, distanceMiles: 54 }).name)
-      .toBe('Directions, to Example Farm shore. Opens maps in a new tab.');
+      .toBe('Directions, To Example Farm shore. Opens maps in a new tab.');
+  });
+});
+
+// Every state of the plan's section 2 table: the name holds the visible words, whole and in order.
+describe('placeGo, the name starts with what the button shows', () => {
+  it.each([
+    ['minutes fit, a leave time', atPoint, {}],
+    ['minutes fit, a leave time, miles to the pin', go, { distanceMiles: 54 }],
+    ['minutes fit, a night', atPoint, { event: { kind: 'astro', eventType: 'ASTRO', date: TODAY } }],
+    ['minutes fit, High water', atPoint, { event: { kind: 'hw', eventType: 'HIGH_WATER', date: TODAY } }],
+    ['no minutes', go, { driveMinutes: null }],
+    ['minutes that do not fit', go, { location: POINT, driveTo: null }],
+  ])('%s', (_name, state, over) => {
+    const { label, sub, name } = state(over);
+    expect(name.startsWith(`${label}, ${sub}`)).toBe(true);
   });
 });
 

@@ -61,11 +61,9 @@ function subLine(leave, drive, destination) {
   return leave?.arrive ? `Arrive ${leave.arrive}, ${drive}` : drive;
 }
 
-/** The arrival as the accessible name says it: "arrive 08:01, 20 minutes before sunrise". */
+/** How long before the event the arrival is, said only: "arriving 20 minutes before sunrise". */
 function arrivalWords(leave) {
-  return leave?.arrive
-    ? `arrive ${leave.arrive}, ${leave.setupMinutes} minutes before ${leave.eventWord}`
-    : null;
+  return leave?.arrive ? `arriving ${leave.setupMinutes} minutes before ${leave.eventWord}` : null;
 }
 
 /**
@@ -105,10 +103,12 @@ export function placeGo({
   const label = leave ? `Leave by ${leave.value}` : 'Directions';
   // The facts' own rule: minutes to a drive point print no miles (those are measured to the pin).
   const miles = driven && !driveTo && Number.isFinite(distanceMiles) ? `${distanceMiles} mi` : null;
-  const said = [label, drive ?? `to ${destination}`, miles, arrivalWords(leave)].filter(Boolean).join(', ');
+  const sub = subLine(leave, drive, destination);
+  // The visible words come first, whole and in order (WCAG 2.5.3, label in name); what is only spoken follows.
+  const said = [label, sub, miles, drive && arrivalWords(leave)].filter(Boolean).join(', ');
   return {
     label,
-    sub: subLine(leave, drive, destination),
+    sub,
     name: `${said}. Opens maps in a new tab.`,
     href: directionsUrl(lat, lon),
   };
