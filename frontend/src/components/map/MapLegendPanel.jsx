@@ -359,6 +359,7 @@ export default function MapLegendPanel({
   const ramp = rampFor(useTheme());
   const rootRef = useRef(null);
   const panelRef = useRef(null);
+  const chipRef = useRef(null);
 
   // Opens UP from the bottom-left chip, so it is the frame's TOP edge it can run past: the room stops under
   // the top-left chrome group (window pill, big-seas line, topic chips), not at the frame's top.
@@ -388,6 +389,10 @@ export default function MapLegendPanel({
     if (foreignModalOverPaneOf(rootRef.current)) return;
     if (e.key === 'Escape' && open) {
       e.preventDefault();
+      // The panel unmounts with whatever held focus inside it: hand that to the chip that opened it.
+      if (panelRef.current?.contains(document.activeElement)) {
+        chipRef.current?.focus({ preventScroll: true });
+      }
       onOpenChange(false);
     }
   }
@@ -396,6 +401,7 @@ export default function MapLegendPanel({
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div ref={rootRef} data-testid="wf-legend" className="wf-legend" onKeyDown={onKeyDown}>
       <button
+        ref={chipRef}
         type="button"
         data-testid="wf-legend-chip"
         className="wf-legend-bar"
