@@ -3,47 +3,22 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import LocationManagementView from '../components/LocationManagementView.jsx';
 
 vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
-vi.mock('../api/forecastApi', () => ({
-  fetchLocations: vi.fn(),
-  addLocation: vi.fn(),
-  updateLocation: vi.fn(),
-  setLocationEnabled: vi.fn(),
-  geocodePlace: vi.fn(),
-  enrichLocation: vi.fn(),
-  resetLocationFailures: vi.fn(),
-}));
-vi.mock('../api/regionApi', () => ({ fetchRegions: vi.fn() }));
-vi.mock('../api/tideApi', () => ({
-  fetchTideStats: vi.fn(),
-  fetchAllTideStats: vi.fn(),
-}));
-vi.mock('../api/areaApi', () => ({
-  fetchAreas: vi.fn(),
-  fetchUncoveredLocations: vi.fn(),
-  createArea: vi.fn(),
-  updateArea: vi.fn(),
-  setAreaLocations: vi.fn(),
-  deleteArea: vi.fn(),
-  fetchLocationAliases: vi.fn(),
-  setLocationAliases: vi.fn(),
-}));
+vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
+vi.mock('../api/regionApi', async () => (await import('./locationManagementMocks.js')).regionApiMock());
+vi.mock('../api/tideApi', async () => (await import('./locationManagementMocks.js')).tideApiMock());
+vi.mock('../api/areaApi', async () => (await import('./locationManagementMocks.js')).areaApiMock());
 
 import { fetchLocations, updateLocation } from '../api/forecastApi';
 import { fetchRegions } from '../api/regionApi';
 import {
   fetchAreas, fetchUncoveredLocations, fetchLocationAliases, setLocationAliases,
 } from '../api/areaApi';
+import { openEdit } from './locationEditDoor.js';
 
 const HEADLAND = {
   id: 1, name: 'Hartlepool Headland', lat: 54.69, lon: -1.17, enabled: true,
   solarEventType: ['SUNRISE', 'SUNSET'], locationType: ['LANDSCAPE'], tideType: [],
 };
-
-/** Opens a location's panel from its row, then its edit form. */
-async function openEdit(id) {
-  fireEvent.click(await screen.findByTestId(`locations-row-${id}`));
-  fireEvent.click(await screen.findByTestId(`edit-location-${id}`));
-}
 
 async function openEditor() {
   await openEdit(1);
