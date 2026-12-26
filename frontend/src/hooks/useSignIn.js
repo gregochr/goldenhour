@@ -5,9 +5,14 @@ import { UNREACHABLE_MESSAGE } from '../utils/sessionAnswer.js';
 
 const INVALID_MESSAGE = 'Invalid username or password.';
 
-/** The sentence for a failed sign-in: the server's own, else by whether it refused the credentials. */
+/**
+ * The sentence for a failed sign-in: the server's own refusal, else by whether it refused the credentials.
+ * A 5xx's {@code error} is a status name, not something to show a reader.
+ */
 function failureSentence(err) {
-  const fallback = err?.response?.status === 401 ? INVALID_MESSAGE : UNREACHABLE_MESSAGE;
+  const status = err?.response?.status;
+  if (status >= 500) return UNREACHABLE_MESSAGE;
+  const fallback = status === 401 ? INVALID_MESSAGE : UNREACHABLE_MESSAGE;
   return err?.response?.data?.error ?? fallback;
 }
 

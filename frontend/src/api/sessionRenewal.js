@@ -93,6 +93,13 @@ export function isOtherTokenOfSameAccount(one, other) {
   return one !== other && account !== null && account === accountOf(other);
 }
 
+/** Whether both tokens can be read and name different accounts. Unlike a failed match, an unreadable one is no. */
+export function isReadablyOtherAccount(one, other) {
+  const first = accountOf(one);
+  const second = accountOf(other);
+  return first !== null && second !== null && first !== second;
+}
+
 /**
  * Whether storage still holds the refresh token a renewal was started with. It is single use, so any
  * other value (or none) means this tab or another has since signed out or in. Storage that cannot be
@@ -291,6 +298,9 @@ async function renew(startedWith, startedAccess, { expireOnFailure, abandoned, l
   // The button's failure keeps the session, so prove the server answers before anything is recorded
   // or sent: a dead network must leave nothing behind that would later end the session.
   if (!expireOnFailure) await reachServer();
+  // Offline by now (the wait for the lock can be long): a silent renewal that failed would end the session.
+  // Only a browser that says so; one that does not know is taken to be online.
+  else if (globalThis.navigator?.onLine === false) throw new Error('Offline: the refresh token was not sent');
   const record = locked ? await recordSending(startedWith) : null;
   // Both took a moment: a sign-out meanwhile has revoked the token, and sending it reads as theft.
   if (abandoned() || !isStillStored(startedWith)) {

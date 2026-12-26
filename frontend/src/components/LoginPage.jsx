@@ -67,8 +67,8 @@ export default function LoginPage({ onRegister = null, onForgotPassword = null }
         className="card flex flex-col gap-4"
       >
         {sessionExpired && (
-          <p className="text-sm text-ink-2" data-testid="session-expired-message">
-            Your session expired. Please sign in again.
+          <p className="text-sm text-ink-2" role="status" data-testid="session-expired-message">
+            You have been signed out. Please sign in again.
           </p>
         )}
 

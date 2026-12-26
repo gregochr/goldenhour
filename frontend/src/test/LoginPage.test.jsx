@@ -132,7 +132,7 @@ describe('LoginPage', () => {
     });
 
     expect(screen.getByTestId('session-expired-message')).toBeInTheDocument();
-    expect(screen.getByText('Your session expired. Please sign in again.')).toBeInTheDocument();
+    expect(screen.getByText('You have been signed out. Please sign in again.')).toBeInTheDocument();
   });
 
   describe('visual foundation (login-registration-plan.md §2 #9)', () => {

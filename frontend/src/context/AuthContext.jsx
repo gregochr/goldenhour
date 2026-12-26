@@ -1,7 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { login as apiLogin, logout as apiLogout, changePassword as apiChangePassword } from '../api/authApi.js';
-import { mayBeSameAccount, renewSession, SESSION_KEYS } from '../api/sessionRenewal.js';
+import {
+  isReadablyOtherAccount, mayBeSameAccount, renewSession, SESSION_KEYS,
+} from '../api/sessionRenewal.js';
 import { clearSwrCache } from '../utils/swrCache.js';
 import { clearForecastDetailCache } from '../api/forecastApi.js';
 import { noSessionError, requireSession } from '../utils/sessionAnswer.js';
@@ -274,20 +276,6 @@ function useSessionEvents(session, endedSessionsRef) {
     tokenRef.current = token;
   }, [token]);
 
-  // A renewal in another tab moves the expiry this tab's warning counts from. Only the expiry is taken,
-  // and only while storage holds this account's token: a tab is never switched to another account.
-  useEffect(() => {
-    const handleStorage = (event) => {
-      if (event.key !== REFRESH_EXPIRES_KEY) return;
-      const stored = readStorage(TOKEN_KEY);
-      const expiresAt = readStorage(REFRESH_EXPIRES_KEY);
-      const held = tokenRef.current;
-      if (held && stored && expiresAt && mayBeSameAccount(held, stored)) setRefreshExpiresAt(expiresAt);
-    };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, [setRefreshExpiresAt]);
-
   // Keep in-memory auth state in sync when the axios interceptor silently refreshes
   // the access token (it writes localStorage only). Without this, long-lived consumers
   // keyed on `token` — notably the health status SSE stream — stay bound to the expired
@@ -327,6 +315,17 @@ function useSessionEvents(session, endedSessionsRef) {
       dropSession();
       setSessionExpired(true);
     };
+    // Another tab wrote to storage. A sign-in there as somebody else ends this tab, leaving that session
+    // alone: this tab would otherwise read and write as them. A renewal there moves the expiry this tab's
+    // warning counts from, taken only while storage holds this account's token.
+    const handleStorage = (event) => {
+      const held = tokenRef.current;
+      const stored = readStorage(TOKEN_KEY);
+      if (event.key === TOKEN_KEY && isReadablyOtherAccount(held, stored)) handleExpired();
+      if (event.key !== REFRESH_EXPIRES_KEY) return;
+      const expiresAt = readStorage(REFRESH_EXPIRES_KEY);
+      if (held && stored && expiresAt && mayBeSameAccount(held, stored)) setRefreshExpiresAt(expiresAt);
+    };
     // The interceptor saw a request refused with nothing left in storage (never with a newer session
     // there): another tab ended the session. It ends here too, if this tab still shows a reader.
     const handleGone = () => {
@@ -334,11 +333,13 @@ function useSessionEvents(session, endedSessionsRef) {
     };
     window.addEventListener('goldenhour:session-expired', handleExpired);
     window.addEventListener('goldenhour:session-gone', handleGone);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener('goldenhour:session-expired', handleExpired);
       window.removeEventListener('goldenhour:session-gone', handleGone);
+      window.removeEventListener('storage', handleStorage);
     };
-  }, [dropSession, setSessionExpired, endedSessionsRef]);
+  }, [dropSession, setSessionExpired, setRefreshExpiresAt, endedSessionsRef]);
 }
 
 /**

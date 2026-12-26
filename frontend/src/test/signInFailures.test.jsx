@@ -71,6 +71,10 @@ describe('a failed sign-in: the sentence', () => {
     ['a 504 HTML page', 504, HTML, UNREACHABLE],
     ['an empty 503', 503, '', UNREACHABLE],
     ['a 401 with no body', 401, '', INVALID],
+    ['a 400 with no body', 400, '', UNREACHABLE],
+    ['a 403 with no body', 403, '', UNREACHABLE],
+    ['a 500 naming its status', 500, { error: 'Internal Server Error' }, UNREACHABLE],
+    ['a 503 with a sentence of its own', 503, { error: 'Service Unavailable' }, UNREACHABLE],
     ['the server\'s own sentence on a 429', 429, { error: 'Too many attempts.' }, 'Too many attempts.'],
     ['the server\'s own sentence on a 401', 401, { error: 'Account disabled.' }, 'Account disabled.'],
   ])('for %s', async (_, status, data, words) => {
@@ -96,6 +100,12 @@ describe('a failed sign-in: the sentence', () => {
 });
 
 describe('a failed sign-in: the form', () => {
+  it('does not take focus to the password when the page loads', () => {
+    renderLogin();
+
+    expect(screen.getByTestId('login-password')).not.toHaveFocus();
+  });
+
   it('keeps the username, empties the password and focuses the password', async () => {
     answer = [401, ''];
     const user = renderLogin();

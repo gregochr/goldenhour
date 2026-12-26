@@ -4,13 +4,16 @@
  * authApi and axios client over a fake transport.
  */
 import React from 'react';
-import { render, screen, act, renderHook } from '@testing-library/react';
+import {
+  render, screen, act, renderHook, waitFor, fireEvent,
+} from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fakeLockManager from './fakeLockManager.js';
 import apiClient from '../api/axiosClient.js';
 import { expireSession } from '../api/sessionRenewal.js';
 import useHomeWrites from '../hooks/useHomeWrites.js';
 import { AuthProvider, useAuth } from '../context/AuthContext.jsx';
+import LoginPage from '../components/LoginPage.jsx';
 
 vi.mock('../api/forecastApi.js', () => ({ clearForecastDetailCache: vi.fn() }));
 
@@ -36,10 +39,16 @@ function transport(config) {
 
 function Probe() {
   const auth = useAuth();
+  const signInHere = () => auth.signInWithTokens({
+    accessToken: jwt(1, 1), refreshToken: 'r', role: 'PRO_USER', username: 'alice',
+  });
   return (
-    <span data-testid="state">
-      {[auth.username, auth.sessionDaysRemaining, auth.sessionExpired].map(String).join(' ')}
-    </span>
+    <>
+      <button type="button" onClick={signInHere}>sign in here</button>
+      <span data-testid="state">
+        {[auth.username, auth.sessionDaysRemaining, auth.sessionExpired].map(String).join(' ')}
+      </span>
+    </>
   );
 }
 
@@ -67,7 +76,10 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'locks', { value: fakeLockManager(), configurable: true });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // A renewal left unanswered stays shared with the next test's requests.
+  await act(async () => { held.forEach((request) => request.refuse()); });
+  await settle();
   apiClient.defaults.adapter = realAdapter;
   delete navigator.locks;
   vi.restoreAllMocks();
@@ -81,8 +93,14 @@ describe('what an expired session leaves behind', () => {
     localStorage.setItem('goldenhour_marketing_opt_in', 'false');
     localStorage.setItem('goldenhour_refresh_sending', 'x');
 
-    expireSession();
+    let atTheEvent;
+    const look = () => { atTheEvent = Object.keys(localStorage); };
+    window.addEventListener('goldenhour:session-expired', look);
 
+    expireSession();
+    window.removeEventListener('goldenhour:session-expired', look);
+
+    expect(atTheEvent).toEqual([]);
     expect(Object.keys(localStorage)).toEqual([]);
   });
 
@@ -137,6 +155,15 @@ describe('the expiry warning after a renewal in another tab', () => {
   });
 });
 
+/** A GET that storage changes under while it is on its way, and is then refused. */
+async function refusedAfter(change) {
+  const request = apiClient.get('/api/data').catch(() => {});
+  await settle();
+  change();
+  await act(async () => { held[0].refuse(); });
+  await request;
+}
+
 describe('a tab whose session another tab has ended', () => {
   const anotherTabExpires = () => localStorage.clear();
 
@@ -157,12 +184,7 @@ describe('a tab whose session another tab has ended', () => {
   it('ends it when the refusal is for a request already on its way', async () => {
     signedIn();
     await mount();
-    const request = apiClient.get('/api/data').catch(() => {});
-    await settle();
-    anotherTabExpires();
-
-    await act(async () => { held[0].refuse(); });
-    await request;
+    await refusedAfter(anotherTabExpires);
 
     expect(state()).toBe('null null true');
   });
@@ -170,13 +192,10 @@ describe('a tab whose session another tab has ended', () => {
   it('never ends a newer session for a stale refusal', async () => {
     signedIn();
     await mount();
-    const request = apiClient.get('/api/data').catch(() => {});
-    await settle();
-    anotherTabExpires();
-    signedIn({ uid: 2, name: 'bob' });
-
-    await act(async () => { held[0].refuse(); });
-    await request;
+    await refusedAfter(() => {
+      anotherTabExpires();
+      signedIn({ uid: 2, name: 'bob' });
+    });
 
     expect(state()).toBe('alice 3 false');
     expect(localStorage.getItem('goldenhour_token')).toBe(jwt(2, 1));
@@ -184,30 +203,195 @@ describe('a tab whose session another tab has ended', () => {
 
   it('says nothing to a tab that was never signed in', async () => {
     await mount();
-    const request = apiClient.get('/api/data').catch(() => {});
-    await settle();
 
-    await act(async () => { held[0].refuse(); });
-    await request;
+    await refusedAfter(() => {});
 
     expect(state()).toBe('null null false');
   });
 });
 
-describe('offline', () => {
-  it('a refused request keeps the session and sends no refresh', async () => {
+describe('a refusal with no refresh token but a newer session stored', () => {
+  it('leaves the reader signed in', async () => {
     signedIn();
+    localStorage.removeItem('goldenhour_refresh');
     await mount();
-    const request = apiClient.get('/api/data').catch((e) => e.response.status);
-    await settle();
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await refusedAfter(() => localStorage.setItem('goldenhour_token', jwt(1, 2)));
 
-    await act(async () => { held[0].refuse(); });
-    await settle();
+    expect(state()).toBe('alice 3 false');
+  });
 
-    expect(sent.map((call) => call.url)).toEqual(['/api/data']);
+  it('ends a session signed in on this page once nothing is stored', async () => {
+    await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'sign in here' }));
+
+    await refusedAfter(() => localStorage.clear());
+
+    expect(state()).toBe('null null true');
+  });
+});
+
+/** Holds account 1's renewal lock, as a tab in the middle of a renewal does; returns its release. */
+function holdRenewalLock() {
+  let release;
+  void navigator.locks.request('goldenhour-refresh:1', () => new Promise((resolve) => { release = resolve; }));
+  return () => release();
+}
+
+/** A GET refused while another tab holds the lock, so that its renewal is queued. */
+async function refusedWhileQueued() {
+  signedIn();
+  await mount();
+  const release = holdRenewalLock();
+  const request = apiClient.get('/api/data').catch((e) => e.response?.status ?? e.message);
+  await settle();
+  await act(async () => { held[0].refuse(); });
+  await settle();
+  return { request, release };
+}
+
+const refreshes = () => sent.filter((call) => call.url === '/api/auth/refresh');
+const online = (value) => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(value);
+
+describe('offline', () => {
+  it('keeps the session and sends no refresh, then renews once back online', async () => {
+    const { request, release } = await refusedWhileQueued();
+    const onLine = online(false);
+
+    await act(async () => { release(); });
+
     expect(await request).toBe(401);
+    expect(refreshes()).toHaveLength(0);
     expect(state()).toBe('alice 3 false');
     expect(localStorage.getItem('goldenhour_refresh')).toBe('refresh-1-1');
+    expect(localStorage.getItem('goldenhour_refresh_sending')).toBeNull();
+
+    onLine.mockReturnValue(true);
+    void apiClient.get('/api/data').catch(() => {});
+    await settle();
+    await act(async () => { held[1].refuse(); });
+
+    await waitFor(() => expect(refreshes()).toHaveLength(1));
+  });
+
+  it('a browser that does not know is taken to be online', async () => {
+    const { release } = await refusedWhileQueued();
+    online(undefined);
+
+    await act(async () => { release(); });
+
+    await waitFor(() => expect(refreshes()).toHaveLength(1));
+  });
+
+  it('still replays with a token another tab renewed while this one waited', async () => {
+    const { release } = await refusedWhileQueued();
+    online(false);
+    signedIn({ serial: 2 });
+
+    await act(async () => { release(); });
+
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual({ url: '/api/data', method: 'get', bearer: `Bearer ${jwt(1, 2)}` });
+    expect(refreshes()).toHaveLength(0);
+  });
+});
+
+describe('a tab waiting on a renewal another tab is refused', () => {
+  it('ends its session when the other tab has cleared it', async () => {
+    const { request, release } = await refusedWhileQueued();
+    localStorage.clear();
+
+    await act(async () => { release(); });
+    await request;
+
+    await waitFor(() => expect(state()).toBe('null null true'));
+    expect(refreshes()).toHaveLength(0);
+  });
+
+  it('rejects with the refusal itself when storage cannot be read', async () => {
+    const { request, release } = await refusedWhileQueued();
+    online(false);
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
+
+    await act(async () => { release(); });
+
+    expect(await request).toBe(401);
+  });
+});
+
+describe('another account signs in elsewhere in this browser', () => {
+  const stored = (key) => act(async () => {
+    window.dispatchEvent(new StorageEvent('storage', { key }));
+  });
+
+  it('ends this tab and leaves the other session as it is', async () => {
+    signedIn();
+    await mount();
+    signedIn({ uid: 2, name: 'bob' });
+    const bobs = { ...localStorage };
+
+    await stored('goldenhour_token');
+
+    expect(state()).toBe('null null true');
+    expect({ ...localStorage }).toEqual(bobs);
+    expect(sent).toEqual([]);
+  });
+
+  it.each([['the same account\'s new token', jwt(1, 2)], ['an unreadable token', 'x']])(
+    'keeps this tab for %s', async (_, token) => {
+      signedIn();
+      await mount();
+      localStorage.setItem('goldenhour_token', token);
+
+      await stored('goldenhour_token');
+
+      expect(state()).toBe('alice 3 false');
+    },
+  );
+
+  it('ignores other keys', async () => {
+    signedIn();
+    await mount();
+    signedIn({ uid: 2, name: 'bob', days: 30 });
+    await stored('goldenhour_role');
+    expect(state()).toBe('alice 3 false');
+
+    signedIn({ serial: 2, days: 30 });
+    await stored('goldenhour_role');
+
+    expect(state()).toBe('alice 3 false');
+  });
+
+  it.each([['goldenhour_token'], ['goldenhour_refresh_expires']])(
+    'does nothing to a signed-out tab on %s', async (key) => {
+      await mount();
+      signedIn({ uid: 2, name: 'bob' });
+      if (key === 'goldenhour_refresh_expires') localStorage.setItem('goldenhour_token', 'x');
+
+      await stored(key);
+
+      expect(state()).toBe('null null false');
+    },
+  );
+
+  it('stops listening to storage when unmounted', async () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const view = render(<AuthProvider><Probe /></AuthProvider>);
+    const listener = add.mock.calls.find(([name]) => name === 'storage')[1];
+
+    view.unmount();
+
+    expect(remove).toHaveBeenCalledWith('storage', listener);
+  });
+});
+
+describe('the sign-in page of an ended session', () => {
+  it('says so once, politely, to a screen reader', async () => {
+    render(<AuthProvider><LoginPage /></AuthProvider>);
+
+    await act(async () => { window.dispatchEvent(new Event('goldenhour:session-expired')); });
+
+    expect(screen.getByRole('status')).toHaveTextContent('You have been signed out. Please sign in again.');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

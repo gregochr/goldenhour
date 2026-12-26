@@ -99,8 +99,18 @@ function endDeadSession(config) {
   const sent = sentBearerToken(config);
   const current = localStorage.getItem(TOKEN_KEY);
   if (sent && sent === current) expireSession();
-  // Nothing stored at all: another tab ended the session. AuthContext says so if this tab still shows one.
-  else if (!current) window.dispatchEvent(new Event('goldenhour:session-gone'));
+  else announceIfNothingStored();
+}
+
+/**
+ * Nothing stored at all means another tab ended the session; AuthContext says so if this tab still shows one.
+ */
+function announceIfNothingStored() {
+  try {
+    if (!localStorage.getItem(TOKEN_KEY)) window.dispatchEvent(new Event('goldenhour:session-gone'));
+  } catch {
+    // Storage that cannot be read cannot show that the session is gone.
+  }
 }
 
 // On 401, attempt one renewal per session and queue concurrent requests on it.
@@ -173,14 +183,14 @@ apiClient.interceptors.response.use(
       return apiClient(original);
     }
 
-    // Offline, a refresh cannot be answered, and failing it would end the session: keep it and send nothing.
-    if (globalThis.navigator?.onLine === false) return Promise.reject(error);
-
     // Nothing may be awaited between reading `storedRefresh` and asking for its renewal.
     const token = await sharedRenewal(storedRefresh);
     // No token: the refresh failed, or its session is over. Surface the original 401; replaying
     // could run this request as whoever is signed in now.
-    if (!token) return Promise.reject(error);
+    if (!token) {
+      announceIfNothingStored(); // another tab's renewal may have been refused while this one waited
+      return Promise.reject(error);
+    }
     original[ACCESS_TOKEN_FIELD] = token;
     return apiClient(original);
   }
