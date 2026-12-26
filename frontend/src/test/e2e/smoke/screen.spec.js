@@ -130,12 +130,12 @@ test.describe('The ☰ menu and Operations', () => {
       await page.setViewportSize(size);
       await loginAndWaitForForecast(page, 'admin');
       await openOperations(page);
-      await page.evaluate(() => { window.location.hash = 'manage/runs/start'; });
+      await page.getByTestId('start-run-btn').click();
       await page.getByTestId('start-option-tide-history').click();
       await page.getByTestId('start-run-submit').click();
       await page.getByTestId('operations-back').click();
       await openOperations(page);
-      await page.evaluate(() => { window.location.hash = 'manage/runs/start'; });
+      await page.getByTestId('start-run-btn').click();
       const line = page.getByTestId('start-run-status');
       await expect(line).toHaveText('Tide history was sent. Waiting for an answer.');
       refuse();
