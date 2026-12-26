@@ -70,17 +70,17 @@ describe('buildRegionLocationRows: whole rows', () => {
     const rows = buildRegionLocationRows({ ...base2, points: [{ id: undefined, rid: 'Alpha', r: [4] }] });
     expect(rows).toStrictEqual([{
       id: null, name: '', rating: 4, driveMinutes: null, driveLabel: null, leaveTime: null, leaveDayWord: null,
-      tideTier: null, tideShortfall: null, tideState: null,
+      tideTier: null, tideShortfall: null, tideState: null, tideTimed: false,
     }]);
     expect(Object.keys(rows[0])).toEqual([
       'id', 'name', 'rating', 'driveMinutes', 'driveLabel', 'leaveTime', 'leaveDayWord', 'tideTier',
-      'tideShortfall', 'tideState',
+      'tideShortfall', 'tideState', 'tideTimed',
     ]);
   });
 
   it('breaks a tie on stars by drive, then name, and reads the looked-up facts', () => {
     const scoreIndex = { byId: new Map([[`5|${DATE}|SUNSET`, { goldenHourEnd: '2026-10-23T17:00:00' }]]) };
-    const tideIndex = { byId: new Map([[`5|${DATE}|SUNSET`, { aligned: false, shortfall: 'x', state: 'HIGH' }]]) };
+    const tideIndex = { byId: new Map([[`5|${DATE}|SUNSET`, { aligned: false, good: false, shortfall: 'x', state: 'HIGH' }]]) };
     const rows = buildRegionLocationRows({
       ...base2,
       scoreIndex,

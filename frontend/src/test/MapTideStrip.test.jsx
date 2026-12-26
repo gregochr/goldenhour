@@ -317,7 +317,7 @@ describe('footerModel — exact copy, all four count cases (plan §7, T6 #8)', (
   it('none miss', () => {
     const model = baseModel({ namedCoastal: new Array(16).fill(0), matched: new Array(6).fill(0) });
     const { countText, restText } = footerModel(model);
-    expect(`${countText}${restText}`).toBe('6 of 16 coastal spots have the water they want');
+    expect(`${countText}${restText}`).toBe('6 of 16 coastal spots have good water');
   });
 
   it('no fit either way', () => {
