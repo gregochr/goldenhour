@@ -27,16 +27,12 @@ import org.springframework.web.client.RestClientResponseException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -55,6 +51,10 @@ import java.util.function.Consumer;
  * <p>Reading stored extremes back out and classifying tide state at a solar event time —
  * {@code deriveTideData}, {@code calculateTideAligned}, {@code getTideStats} and friends —
  * stays on {@link TideService}. That is our own data, not the vendor's.
+ *
+ * <p>Two package-private helpers built here hold the parts that only read: {@code TideFetchWindows}
+ * chooses the span to fetch, and {@code TideSourceComparison} compares a fetch with what came before.
+ * Neither calls WorldTides or writes a row.
  */
 @Service
 public class WorldTidesIngestionService {
@@ -102,49 +102,6 @@ public class WorldTidesIngestionService {
             (long) (ALMANAC_HORIZON_DAYS + REFRESH_SLACK_DAYS) * 24 * 3600;
 
     /**
-     * How long a location may go without a full re-fetch of its forward window.
-     *
-     * <p>The weekly refresh normally extends only the tail, because tide predictions are
-     * deterministic and re-buying stored days costs credits and row churn for an identical
-     * result. The one thing a tail fetch can never pick up is an upstream revision to a station's
-     * harmonic constants — rare, but "never" is a strong word — so the whole window is re-seeded
-     * on this cadence as cheap insurance.
-     *
-     * <p>⚠️ Bounded above by {@link #ALMANAC_HORIZON_DAYS}, and not independently choosable. The
-     * staleness clock reads the oldest {@code fetched_at} among rows still inside the forward
-     * window, so its own evidence ages out of its own query: a stamp can only ever be as old as
-     * the horizon. Set this above the horizon and the re-seed can never fire.
-     */
-    private static final int RESEED_INTERVAL_DAYS = 90;
-
-    /**
-     * How far before the frontier extreme the tail fetch starts, so every weekly fetch re-buys one
-     * stored week and compares it with what is stored (diff-on-write, tide-source-integrity-plan P2).
-     *
-     * <p>This also keeps the frontier strictly inside the requested span instead of exactly on its
-     * boundary: on 2026-08-10 WorldTides did not return the extreme at exactly {@code start}, and
-     * the inclusive delete had already removed it — see
-     * {@code docs/engineering/tide-frontier-extreme-loss-plan.md}.
-     *
-     * <p>Billing is {@code ceil(days / 7)}, so the overlap costs about one extra credit per location
-     * per week. The start is still clamped to {@code startOfDay}: the delete is derived from it and
-     * must never reach stored history.
-     */
-    private static final int TAIL_OVERLAP_DAYS = 7;
-
-    /**
-     * Largest difference, in degrees, at which two coordinates still count as the same point.
-     * About 0.1 m on the ground: wide enough to absorb a double that went through a database
-     * column, far narrower than any deliberate move of a pin or tide point.
-     */
-    private static final double POINT_TOLERANCE_DEGREES = 1e-6;
-
-    /** The reason codes of forward fetches; a history backfill is deliberately absent. */
-    private static final List<String> FORWARD_REASONS = List.of(
-            TideFetchEntity.SEED, TideFetchEntity.RESEED, TideFetchEntity.TAIL,
-            TideFetchEntity.POINT_CHANGE);
-
-    /**
      * The span to ask WorldTides for, and why.
      *
      * @param from   first instant to fetch, inclusive — also the lower bound of the delete
@@ -174,6 +131,8 @@ public class WorldTidesIngestionService {
     private final JobRunService jobRunService;
     private final Consumer<Long> onExtremesWritten;
     private final Clock clock;
+    private final TideFetchWindows fetchWindows;
+    private final TideSourceComparison sourceComparison;
 
     /**
      * Constructs a {@code WorldTidesIngestionService} that tells nobody when it writes.
@@ -242,6 +201,8 @@ public class WorldTidesIngestionService {
         this.worldTidesProperties = worldTidesProperties;
         this.jobRunService = jobRunService;
         this.onExtremesWritten = onExtremesWritten;
+        this.fetchWindows = new TideFetchWindows(tideExtremeRepository, tideFetchRepository);
+        this.sourceComparison = new TideSourceComparison(tideExtremeRepository, tideFetchRepository);
     }
 
     /**
@@ -378,8 +339,8 @@ public class WorldTidesIngestionService {
         // Both reads happen before the delete: the stored values are about to be replaced, and
         // the previous forward row is still the latest because this fetch's own is written
         // only after the merge.
-        Optional<TideFetchEntity> previous = previousForwardFetch(location);
-        TideDiff diff = diffAgainstStored(location, window, entities);
+        Optional<TideFetchEntity> previous = sourceComparison.previousForwardFetch(location);
+        TideDiff diff = sourceComparison.diffAgainstStored(location, window, entities);
 
         // Delete only the span just fetched, preserving both historical data and the
         // forward days this fetch did not ask for. window.from() is never before
@@ -413,7 +374,7 @@ public class WorldTidesIngestionService {
                 response.getResponseLat(), response.getResponseLon());
 
         return TideFetchResult.stored(
-                detectChange(location, point, response, previous.orElse(null), diff));
+                sourceComparison.detectChange(location, point, response, previous.orElse(null), diff));
     }
 
     /**
@@ -498,117 +459,6 @@ public class WorldTidesIngestionService {
     }
 
     /**
-     * The latest successful forward fetch of the location, read before this fetch's own row exists.
-     * Never throws: without it a source change cannot be seen, which is better than no fetch.
-     */
-    private Optional<TideFetchEntity> previousForwardFetch(LocationEntity location) {
-        try {
-            return tideFetchRepository.findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(
-                    location.getId(), FORWARD_REASONS);
-        } catch (RuntimeException e) {
-            LOG.warn("Could not read the previous WorldTides fetch of {} — source-change detection skipped",
-                    location.getName(), e);
-            return Optional.empty();
-        }
-    }
-
-    /**
-     * Compares the stored extremes about to be deleted with the ones just fetched, over the window
-     * about to be replaced. Skipped (returns {@code null}) for {@code SEED}, where nothing is stored, and
-     * {@code POINT_CHANGE}, where a difference is expected. Never throws.
-     */
-    private TideDiff diffAgainstStored(LocationEntity location, FetchWindow window,
-            List<TideExtremeEntity> fresh) {
-        if (TideFetchEntity.SEED.equals(window.code()) || TideFetchEntity.POINT_CHANGE.equals(window.code())) {
-            return null;
-        }
-        try {
-            List<TideExtremeEntity> stored = tideExtremeRepository
-                    .findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                            location.getId(), window.from(), window.to());
-            return TideDiff.compute(stored, fresh);
-        } catch (RuntimeException e) {
-            LOG.warn("Tide diff failed for {} — the merge proceeds without it", location.getName(), e);
-            return null;
-        }
-    }
-
-    /**
-     * Decides whether this fetch is worth an admin alert, and builds its entry. Alert state lives in
-     * the provenance log itself: a difference is reported only when the previous successful forward
-     * fetch did not already show one, and a source change only when it differs from that previous
-     * fetch at the same request point. The next fetch then reads this fetch's row, so a persisting
-     * difference is not repeated until a fetch has shown none.
-     */
-    private TideSourceChange detectChange(LocationEntity location, LocationEntity.TidePoint point,
-            WorldTidesResponse response, TideFetchEntity previous, TideDiff diff) {
-        String sourceChange = describeSourceChange(previous, point, response);
-        boolean timingChange = diff != null && diff.changed()
-                && (previous == null || !previous.showedChange());
-        if (sourceChange == null && !timingChange) {
-            return null;
-        }
-        List<String> examples = timingChange
-                ? diff.examples().stream().map(WorldTidesIngestionService::describePair).toList()
-                : List.of();
-        return new TideSourceChange(location.getName(), sourceChange, examples);
-    }
-
-    /**
-     * Describes an atlas, station or response-point change against the previous forward fetch, or
-     * returns {@code null}. Only meaningful at the same request point, and only when the previous row
-     * recorded a source at all.
-     */
-    private static String describeSourceChange(TideFetchEntity previous, LocationEntity.TidePoint point,
-            WorldTidesResponse response) {
-        if (!comparableSource(previous, point)) {
-            return null;
-        }
-        List<String> parts = new ArrayList<>();
-        if (!Objects.equals(previous.getAtlas(), response.getAtlas())) {
-            parts.add("atlas " + previous.getAtlas() + " -> " + response.getAtlas());
-        }
-        if (!Objects.equals(previous.getStation(), response.getStation())) {
-            parts.add("station " + previous.getStation() + " -> " + response.getStation());
-        }
-        if (responsePointMoved(previous, response)) {
-            parts.add("response point (" + previous.getResponseLat() + ", " + previous.getResponseLng()
-                    + ") -> (" + response.getResponseLat() + ", " + response.getResponseLon() + ")");
-        }
-        return parts.isEmpty() ? null : String.join("; ", parts);
-    }
-
-    /**
-     * Whether the previous forward fetch can be compared with this one: it exists, was made at the
-     * same request point, and recorded a source (atlas, station or response point) at all.
-     */
-    private static boolean comparableSource(TideFetchEntity previous, LocationEntity.TidePoint point) {
-        return previous != null && previous.getRequestLat() != null && previous.getRequestLng() != null
-                && samePoint(new LocationEntity.TidePoint(previous.getRequestLat(), previous.getRequestLng()),
-                        point)
-                && (previous.getAtlas() != null || previous.getStation() != null
-                        || previous.getResponseLat() != null);
-    }
-
-    /**
-     * Whether both fetches recorded a response point and the two differ by more than the point
-     * tolerance. A missing coordinate on either side is not a move.
-     */
-    private static boolean responsePointMoved(TideFetchEntity previous, WorldTidesResponse response) {
-        return previous.getResponseLat() != null && previous.getResponseLng() != null
-                && response.getResponseLat() != null && response.getResponseLon() != null
-                && !samePoint(new LocationEntity.TidePoint(previous.getResponseLat(), previous.getResponseLng()),
-                        new LocationEntity.TidePoint(response.getResponseLat(), response.getResponseLon()));
-    }
-
-    private static String describePair(TideDiff.Pair pair) {
-        long lagMinutes = Duration.between(pair.beforeTime(), pair.afterTime()).toMinutes();
-        return String.format(Locale.ROOT, "%s %s UTC -> %s UTC (%+d min), %s m -> %s m",
-                pair.type(), pair.beforeTime(), pair.afterTime(), lagMinutes,
-                pair.beforeHeight().toPlainString(), pair.afterHeight().toPlainString());
-    }
-
-    /**
      * Hands one WorldTides call's provenance to {@link TideFetchRecorder}, which writes it in its
      * own transaction, after the fetch's transaction has committed (success rows) or completed
      * (failure rows).
@@ -661,96 +511,12 @@ public class WorldTidesIngestionService {
     }
 
     /**
-     * Decides what span to fetch: the whole forward window, only the tail beyond what is stored,
-     * or nothing at all.
-     *
-     * <p>Package-private so the decision can be tested without an HTTP call — it is the half of
-     * the refresh that determines both the credit cost and what gets deleted.
-     *
-     * <p><strong>The tail starts {@value #TAIL_OVERLAP_DAYS} days before the frontier
-     * extreme.</strong> Production showed WorldTides does not reliably return an extreme at
-     * exactly {@code start} — an extremum at the window's first instant has no left-hand sample
-     * to be detected against, and/or recomputation can shift it a second earlier. The delete's
-     * lower bound is still {@code window.from()} and still inclusive, so the frontier row is
-     * still deleted; the margin only moves that bound to sit strictly below the frontier instead
-     * of on top of it, so the frontier is now genuinely inside the requested span and comes back
-     * in the response regardless of WorldTides' boundary semantics. It also still prevents a
-     * {@code uq_tide_extreme} violation on re-insert. Since P2 the margin is a whole stored week,
-     * which the fetch compares with what is stored before replacing it, so a weekly tail spans
-     * fourteen days plus up to one inter-extreme gap and bills three credits rather than two.
-     *
-     * <p>⚠️ Every branch returns a window whose {@code from} is at or after {@code startOfDay}.
-     * The delete is derived from it, and stored history sits strictly before that bound, so the
-     * merge can only ever extend forwards. Widening this backwards would destroy the 12-month
-     * backfill.
-     *
-     * <p><strong>A moved tide point comes first.</strong> If {@code point} differs (beyond
-     * {@value #POINT_TOLERANCE_DEGREES} degrees) from the request point of the location's latest
-     * successful <em>forward</em> fetch, the stored window answers a different question and the
-     * whole forward window is re-seeded with reason {@code POINT_CHANGE}, whatever else is true
-     * (including no frontier at all, or coverage already at the horizon). A location with no
-     * forward fetch on record is taken to have been fetched at its {@code pin}, so a location that
-     * has never had a tide point does not re-seed on first deploy. A {@code BACKFILL} row never
-     * counts: it describes history, not the forward window.
-     *
-     * @param locationId the location primary key
-     * @param pin        the location's own coordinates
-     * @param point      the coordinates WorldTides would be asked about now (the effective point)
-     * @param startOfDay start of today, UTC
-     * @param windowEnd  the target horizon
-     * @return the span to fetch, or {@code null} when coverage already reaches the horizon
+     * The span the next forward fetch should ask for, or {@code null} for none. The rules are
+     * {@link TideFetchWindows#resolve}'s.
      */
     FetchWindow resolveFetchWindow(Long locationId, LocationEntity.TidePoint pin,
             LocationEntity.TidePoint point, LocalDateTime startOfDay, LocalDateTime windowEnd) {
-        Optional<TideFetchEntity> lastForward = tideFetchRepository
-                .findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(
-                        locationId, FORWARD_REASONS);
-        LocationEntity.TidePoint lastRequested = lastForward
-                .filter(row -> row.getRequestLat() != null && row.getRequestLng() != null)
-                .map(row -> new LocationEntity.TidePoint(row.getRequestLat(), row.getRequestLng()))
-                .orElse(pin);
-        if (!samePoint(lastRequested, point)) {
-            return new FetchWindow(startOfDay, windowEnd, TideFetchEntity.POINT_CHANGE,
-                    "re-seed — tide point changed");
-        }
-
-        LocalDateTime frontier = tideExtremeRepository
-                .findLatestEventTimeFrom(locationId, startOfDay);
-        if (frontier == null) {
-            // No forward data: a new coastal location, or one whose data has aged out. Same path
-            // for both rather than two that can drift apart.
-            return new FetchWindow(startOfDay, windowEnd, TideFetchEntity.SEED,
-                    "seed — no forward data");
-        }
-
-        LocalDateTime oldestFetch = tideExtremeRepository
-                .findOldestFetchedAtFrom(locationId, startOfDay);
-        // The null arm is unreachable today — fetched_at is NOT NULL and both queries share a
-        // predicate, so a non-null frontier guarantees a row here. Kept as the safe default if
-        // that column ever becomes nullable: unknown age means re-seed, not skip.
-        if (oldestFetch == null
-                || oldestFetch.isBefore(startOfDay.minusDays(RESEED_INTERVAL_DAYS))) {
-            return new FetchWindow(startOfDay, windowEnd, TideFetchEntity.RESEED,
-                    "re-seed — forward window is stale");
-        }
-
-        if (!frontier.isBefore(windowEnd)) {
-            // Already at the horizon. Happens when the refresh runs twice in a day, and after a
-            // re-seed. Returning null skips the API call entirely rather than buying a zero-day
-            // window.
-            return null;
-        }
-        LocalDateTime from = frontier.minusDays(TAIL_OVERLAP_DAYS);
-        if (from.isBefore(startOfDay)) {
-            from = startOfDay;          // preserves the "never reaches backwards" invariant
-        }
-        return new FetchWindow(from, windowEnd, TideFetchEntity.TAIL,
-                "tail — extending stored coverage");
-    }
-
-    private static boolean samePoint(LocationEntity.TidePoint a, LocationEntity.TidePoint b) {
-        return Math.abs(a.lat() - b.lat()) <= POINT_TOLERANCE_DEGREES
-                && Math.abs(a.lng() - b.lng()) <= POINT_TOLERANCE_DEGREES;
+        return fetchWindows.resolve(locationId, pin, point, startOfDay, windowEnd);
     }
 
     /**
@@ -758,9 +524,9 @@ public class WorldTidesIngestionService {
      * WARN for every same-type adjacency found.
      *
      * <p>Called immediately after the delete+save so a hole left by the merge — such as the
-     * frontier extreme {@link #TAIL_OVERLAP_DAYS} was added to stop losing — is caught the
-     * week it happens rather than sitting silent for months. Deliberately no auto-repair: this is
-     * a smoke detector, not a sprinkler system.
+     * frontier extreme the tail overlap ({@code TideFetchWindows}) was added to stop losing — is
+     * caught the week it happens rather than sitting silent for months. Deliberately no auto-repair:
+     * this is a smoke detector, not a sprinkler system.
      *
      * <p><strong>It catches its own failures rather than leaning on the caller's catch.</strong>
      * The enclosing block does more than swallow: it logs a <em>failed</em> WorldTides API call to
