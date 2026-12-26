@@ -50,6 +50,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -119,7 +120,7 @@ class WorldTidesIngestionServiceMergeTest {
             events.add("delete");
             return null;
         }).when(tideExtremeRepository)
-                .deleteByLocationIdAndEventTimeBetween(1L, START_OF_DAY, HORIZON);
+                .deleteByLocationIdAndEventTimeBetween(1L, START_OF_DAY, LocalDateTime.of(2027, 3, 5, 15, 20));
         recordSaveOrder();
     }
 
@@ -196,7 +197,9 @@ class WorldTidesIngestionServiceMergeTest {
                 .fetchAndStoreTideExtremesWithOutcome(location(), null);
 
         assertThat(events).containsExactly("delete", "save", "evict:1");
-        verify(tideExtremeRepository).deleteByLocationIdAndEventTimeBetween(1L, START_OF_DAY, HORIZON);
+        // The answer ends at 12:20 on the first day, so nothing later than 15:20 is replaced.
+        verify(tideExtremeRepository).deleteByLocationIdAndEventTimeBetween(
+                1L, START_OF_DAY, LocalDateTime.of(2027, 3, 5, 15, 20));
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<TideExtremeEntity>> saved = ArgumentCaptor.forClass(List.class);
         verify(tideExtremeRepository).saveAll(saved.capture());
@@ -401,6 +404,9 @@ class WorldTidesIngestionServiceMergeTest {
     @DisplayName("coverage already at the horizon makes no write and no eviction")
     void alreadyCovered_noWrite() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                1L, HORIZON.minusDays(7).minusHours(9), HORIZON))
+                .thenReturn(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON));
         when(tideExtremeRepository.findLatestEventTimeFrom(1L, START_OF_DAY)).thenReturn(HORIZON);
         when(tideExtremeRepository.findOldestFetchedAtFrom(1L, START_OF_DAY))
                 .thenReturn(START_OF_DAY.minusDays(1));
@@ -530,7 +536,7 @@ class WorldTidesIngestionServiceMergeTest {
         TideFetchResult result = tailFetch(previousFetch().build(), "TPXO", 4.2);
 
         verify(tideExtremeRepository).deleteByLocationIdAndEventTimeBetween(
-                1L, START_OF_DAY.plusDays(13), HORIZON);
+                1L, LocalDateTime.of(2027, 3, 20, 3, 20), LocalDateTime.of(2027, 3, 20, 9, 20));
         TideFetchEntity row = recordedRow();
         assertThat(row.getReason()).isEqualTo(TideFetchEntity.TAIL);
         assertThat(row.getWindowFrom()).isEqualTo(START_OF_DAY.plusDays(13));
@@ -649,15 +655,19 @@ class WorldTidesIngestionServiceMergeTest {
     }
 
     @Test
-    @DisplayName("a frontier at the horizon needs no fetch; one second short of it does")
+    @DisplayName("a frontier within nine hours of the horizon needs no fetch; one second further back does")
     void window_horizonBoundary() {
         LocalDateTime recent = START_OF_DAY.minusDays(1);
+        LocalDateTime edge = HORIZON.minusHours(9);
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                1L, HORIZON.minusDays(7).minusHours(9), HORIZON))
+                .thenReturn(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON));
 
-        assertThat(window(PIN, HORIZON, recent)).isNull();
-        WorldTidesIngestionService.FetchWindow w = window(PIN, HORIZON.minusSeconds(1), recent);
+        assertThat(window(PIN, edge, recent)).isNull();
+        WorldTidesIngestionService.FetchWindow w = window(PIN, edge.minusSeconds(1), recent);
 
         assertThat(w.code()).isEqualTo(TideFetchEntity.TAIL);
-        assertThat(w.from()).isEqualTo(HORIZON.minusSeconds(1).minusDays(7));
+        assertThat(w.from()).isEqualTo(edge.minusSeconds(1).minusDays(7));
     }
 
     @Test
@@ -728,22 +738,6 @@ class WorldTidesIngestionServiceMergeTest {
                 .isEqualTo(TideFetchEntity.SEED);
     }
 
-    /** True for the first instant of a 7-day backfill chunk: 2026-03-05 plus a whole number of weeks. */
-    private static boolean isBackfillChunkStart(LocalDateTime t) {
-        long days = java.time.temporal.ChronoUnit.DAYS.between(LocalDateTime.of(2026, 3, 5, 0, 0), t);
-        return t.toLocalTime().equals(java.time.LocalTime.MIDNIGHT) && days >= 0 && days < 365
-                && days % 7 == 0;
-    }
-
-    /** No stored data in any chunk of location 1's 12-month backfill; other ids or windows get null. */
-    private void stubNoDataInAnyBackfillChunk() {
-        when(tideExtremeRepository.existsByLocationIdAndEventTimeBetween(eq(1L),
-                org.mockito.ArgumentMatchers.argThat(WorldTidesIngestionServiceMergeTest::isBackfillChunkStart),
-                org.mockito.ArgumentMatchers.argThat(
-                        to -> isBackfillChunkStart(to.minusDays(7)))))
-                .thenReturn(false);
-    }
-
     // -------------------------------------------------------------------------
     // Backfill
     // -------------------------------------------------------------------------
@@ -753,10 +747,11 @@ class WorldTidesIngestionServiceMergeTest {
     void backfill_chunksSkipsAndEvicts() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
         recordSaveOrder();
-        stubNoDataInAnyBackfillChunk();
-        when(tideExtremeRepository.existsByLocationIdAndEventTimeBetween(
-                1L, LocalDateTime.of(2026, 3, 12, 0, 0), LocalDateTime.of(2026, 3, 19, 0, 0)))
-                .thenReturn(true);
+        LocalDateTime second = LocalDateTime.of(2026, 3, 12, 0, 0);
+        // lenient(): the other 52 weeks ask the same query with their own bounds and get nothing.
+        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                1L, second.minusHours(9), second.plusDays(7).plusHours(9)))
+                .thenReturn(InMemoryTides.rowsEverySixHours(second.minusHours(6), second.plusDays(8)));
         WorldTidesResponse response = response(extreme("2026-06-01T06:00:00Z", 4.1, "High"));
         JobRunEntity jobRun = JobRunEntity.builder().id(9L).build();
 
@@ -771,12 +766,12 @@ class WorldTidesIngestionServiceMergeTest {
                 anyLong(), any(), any());
         assertThat(events).hasSize(104);
         assertThat(events.subList(0, 4)).containsExactly("save", "evict:1", "save", "evict:1");
-        verify(tideExtremeRepository).existsByLocationIdAndEventTimeBetween(
-                1L, LocalDateTime.of(2026, 3, 5, 0, 0), LocalDateTime.of(2026, 3, 12, 0, 0));
-        verify(tideExtremeRepository).existsByLocationIdAndEventTimeBetween(
-                1L, LocalDateTime.of(2027, 3, 4, 0, 0), LocalDateTime.of(2027, 3, 11, 0, 0));
-        verify(tideExtremeRepository, never()).existsByLocationIdAndEventTimeBetween(
-                1L, LocalDateTime.of(2027, 3, 11, 0, 0), LocalDateTime.of(2027, 3, 18, 0, 0));
+        verify(tideExtremeRepository).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                1L, LocalDateTime.of(2026, 3, 4, 15, 0), LocalDateTime.of(2026, 3, 12, 9, 0));
+        verify(tideExtremeRepository).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                1L, LocalDateTime.of(2027, 3, 3, 15, 0), LocalDateTime.of(2027, 3, 11, 9, 0));
+        verify(tideExtremeRepository, never()).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                1L, LocalDateTime.of(2027, 3, 10, 15, 0), LocalDateTime.of(2027, 3, 18, 9, 0));
 
         ArgumentCaptor<TideFetchEntity> rows = ArgumentCaptor.forClass(TideFetchEntity.class);
         verify(tideFetchRecorder, times(52)).record(rows.capture());
@@ -811,7 +806,6 @@ class WorldTidesIngestionServiceMergeTest {
     @DisplayName("a failed backfill chunk is recorded as failed, stores nothing and evicts nothing")
     void backfill_failedChunkWritesNothing() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
-        stubNoDataInAnyBackfillChunk();
         WorldTidesResponse bad = new WorldTidesResponse();
         bad.setStatus(500);
 
@@ -889,7 +883,6 @@ class WorldTidesIngestionServiceMergeTest {
     @DisplayName("a backfill chunk answered with a null body or no extremes list is recorded as failed")
     void backfill_nullOrEmptyBodyIsFailure() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
-        stubNoDataInAnyBackfillChunk();
         WorldTidesResponse noExtremes = new WorldTidesResponse();
         noExtremes.setStatus(200);
         JobRunEntity jobRun = JobRunEntity.builder().id(9L).build();
@@ -911,7 +904,6 @@ class WorldTidesIngestionServiceMergeTest {
     @DisplayName("a backfill chunk whose call throws is recorded as failed with no response fields")
     void backfill_exceptionRecordsFailedRow() {
         when(worldTidesProperties.getApiKey()).thenReturn("abcd");
-        stubNoDataInAnyBackfillChunk();
         RestClient client = mock(RestClient.class);
         RestClientMocks.stubGetThrows(client, WorldTidesResponse.class, new IllegalStateException("down"));
 
@@ -944,7 +936,6 @@ class WorldTidesIngestionServiceMergeTest {
     @DisplayName("a null chunk body is recorded as a failed fetch with no status")
     void backfill_nullBody() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
-        stubNoDataInAnyBackfillChunk();
 
         assertThat(service(clientReturning(null)).backfillTideExtremes(location(), null)).isZero();
 

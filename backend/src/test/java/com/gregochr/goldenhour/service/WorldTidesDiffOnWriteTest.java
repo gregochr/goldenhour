@@ -184,7 +184,7 @@ class WorldTidesDiffOnWriteTest {
         order.verify(tideExtremeRepository).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON));
         order.verify(tideExtremeRepository).deleteByLocationIdAndEventTimeBetween(
-                eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON));
+                eq(LOCATION_ID), eq(HIGH_AT.plusMinutes(46).minusHours(3)), eq(LOW_AT.plusHours(3)));
         ArgumentCaptor<List<TideExtremeEntity>> saved = ArgumentCaptor.forClass(List.class);
         order.verify(tideExtremeRepository).saveAll(saved.capture());
         assertThat(saved.getValue()).extracting(TideExtremeEntity::getEventTime)
@@ -399,7 +399,7 @@ class WorldTidesDiffOnWriteTest {
         assertThat(service.fetchAndStoreTideExtremes(location())).isNull();
 
         verify(tideExtremeRepository).deleteByLocationIdAndEventTimeBetween(
-                eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON));
+                eq(LOCATION_ID), eq(HIGH_AT.minusHours(3)), eq(LOW_AT.plusHours(3)));
         TideFetchEntity row = recordedRow();
         assertThat(row.isSuccess()).isTrue();
         assertThat(row.getOverlapPairs()).isNull();

@@ -25,8 +25,6 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -130,8 +128,6 @@ class WorldTidesIngestionServiceTest {
             + "non-200 status and a job run is supplied")
     void backfillTideExtremes_nonOkStatusWithJobRun_logsFailedCall() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
-        when(tideExtremeRepository.existsByLocationIdAndEventTimeBetween(
-                anyLong(), any(), any())).thenReturn(false);
         RestClient mockClient = mock(RestClient.class);
         RestClientMocks.stubGet(mockClient, WorldTidesResponse.class, errorResponse(400));
         WorldTidesIngestionService service = new WorldTidesIngestionService(
@@ -154,8 +150,6 @@ class WorldTidesIngestionServiceTest {
             + "exception is not an HTTP response exception — when a job run is supplied")
     void backfillTideExtremes_exceptionWithJobRun_logsFailedCallWithNullStatusCode() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
-        when(tideExtremeRepository.existsByLocationIdAndEventTimeBetween(
-                anyLong(), any(), any())).thenReturn(false);
         RestClient mockClient = mock(RestClient.class);
         RestClientMocks.stubGetThrows(mockClient, WorldTidesResponse.class,
                 new RuntimeException("connection reset"));
@@ -203,8 +197,6 @@ class WorldTidesIngestionServiceTest {
     @DisplayName("backfillTideExtremes() masks the API key in the stored API-call error message")
     void backfillTideExtremes_ioErrorWithKey_keyNotLogged() {
         when(worldTidesProperties.getApiKey()).thenReturn("SECRETKEY");
-        when(tideExtremeRepository.existsByLocationIdAndEventTimeBetween(
-                anyLong(), any(), any())).thenReturn(false);
         RestClient mockClient = mock(RestClient.class);
         RestClientMocks.stubGetThrows(mockClient, WorldTidesResponse.class,
                 new org.springframework.web.client.ResourceAccessException(
@@ -281,6 +273,9 @@ class WorldTidesIngestionServiceTest {
     void outcome_alreadyCovered_isUnchanged() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
         LocalDateTime startOfDay = LocalDate.of(2027, 3, 5).atStartOfDay();
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                1L, startOfDay.plusDays(90).minusHours(9), startOfDay.plusDays(97)))
+                .thenReturn(InMemoryTides.rowsEverySixHours(startOfDay.plusDays(89), startOfDay.plusDays(97)));
         when(tideExtremeRepository.findLatestEventTimeFrom(1L, startOfDay)).thenReturn(startOfDay.plusDays(200));
         when(tideExtremeRepository.findOldestFetchedAtFrom(1L, startOfDay)).thenReturn(startOfDay.minusDays(1));
         RestClient mockClient = mock(RestClient.class);

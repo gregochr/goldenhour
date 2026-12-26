@@ -140,6 +140,9 @@ class TideFetchWindowTest {
     @DisplayName("coverage already at the horizon fetches nothing at all, rather than buying a "
             + "zero-day window")
     void alreadyAtHorizonSkipsTheCall() {
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                LOCATION, HORIZON.minusDays(7).minusHours(9), HORIZON))
+                .thenReturn(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON));
         when(tideExtremeRepository.findLatestEventTimeFrom(eq(LOCATION), eq(START_OF_DAY)))
                 .thenReturn(HORIZON.plusDays(1));
         when(tideExtremeRepository.findOldestFetchedAtFrom(eq(LOCATION), eq(START_OF_DAY)))
@@ -393,7 +396,7 @@ class TideFetchWindowTest {
                 .thenReturn(START_OF_DAY.minusDays(7));
 
         RestClient client = mock(RestClient.class);
-        RestClientMocks.stubGet(client, WorldTidesResponse.class, oneExtremeResponse());
+        RestClientMocks.stubGet(client, WorldTidesResponse.class, fullResponse());
         TideService service = new TideService(client, tideExtremeRepository, tideFetchRepository, tideFetchRecorder,
                 worldTidesProperties, jobRunService, CLOCK);
 
@@ -427,7 +430,7 @@ class TideFetchWindowTest {
                 .thenReturn(today.minusDays(7));
 
         RestClient client = mock(RestClient.class);
-        RestClientMocks.stubGet(client, WorldTidesResponse.class, oneExtremeResponse());
+        RestClientMocks.stubGet(client, WorldTidesResponse.class, fullResponse());
         TideService service = new TideService(client, tideExtremeRepository, tideFetchRepository, tideFetchRecorder,
                 worldTidesProperties, jobRunService, later);
 
@@ -444,6 +447,9 @@ class TideFetchWindowTest {
     @DisplayName("a location already at the horizon makes no HTTP call, deletes nothing and "
             + "writes nothing")
     void skipBranchTouchesNothingAtAll() {
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                LOCATION, HORIZON.minusDays(7).minusHours(9), HORIZON))
+                .thenReturn(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON));
         LocalDateTime horizonNow = HORIZON;
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
         when(tideExtremeRepository.findLatestEventTimeFrom(eq(LOCATION), eq(START_OF_DAY)))
@@ -470,16 +476,18 @@ class TideFetchWindowTest {
                 .lat(55.6086).lon(-1.7092).build();
     }
 
-    private static WorldTidesResponse oneExtremeResponse() {
+    /** A full answer: a high water every six hours of the 97-day window. */
+    private static WorldTidesResponse fullResponse() {
         WorldTidesResponse response = new WorldTidesResponse();
         response.setStatus(200);
         response.setCallCount(2);
-        WorldTidesResponse.Extreme extreme = new WorldTidesResponse.Extreme();
-        extreme.setDt(START_OF_DAY.plusDays(93)
-                .toEpochSecond(ZoneOffset.UTC));
-        extreme.setHeight(4.2);
-        extreme.setType("High");
-        response.setExtremes(List.of(extreme));
+        response.setExtremes(InMemoryTides.rowsEverySixHours(START_OF_DAY, HORIZON).stream().map(row -> {
+            WorldTidesResponse.Extreme extreme = new WorldTidesResponse.Extreme();
+            extreme.setDt(row.getEventTime().toEpochSecond(ZoneOffset.UTC));
+            extreme.setHeight(4.2);
+            extreme.setType("High");
+            return extreme;
+        }).toList());
         return response;
     }
 }

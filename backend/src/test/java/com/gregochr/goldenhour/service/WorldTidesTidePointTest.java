@@ -130,8 +130,6 @@ class WorldTidesTidePointTest {
     @Test
     @DisplayName("backfill sends the tide point, not the pin, and records BACKFILL rows")
     void backfillSendsTheTidePoint() {
-        when(tideExtremeRepository.existsByLocationIdAndEventTimeBetween(eq(2L), any(LocalDateTime.class),
-                any(LocalDateTime.class))).thenReturn(false);
         server.expect(ExpectedCount.manyTimes(), queryParam("lat", String.valueOf(TIDE_LAT)))
                 .andExpect(queryParam("lon", String.valueOf(TIDE_LON)))
                 .andRespond(withSuccess(FULL_RESPONSE, MediaType.APPLICATION_JSON));

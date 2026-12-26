@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.LocationEntity;
+import com.gregochr.goldenhour.entity.TideExtremeEntity;
 import com.gregochr.goldenhour.entity.TideFetchEntity;
 import com.gregochr.goldenhour.repository.TideExtremeRepository;
 import com.gregochr.goldenhour.repository.TideFetchRepository;
@@ -104,7 +105,7 @@ class TideFetchWindows {
      * @param point      the coordinates WorldTides would be asked about now (the effective point)
      * @param startOfDay start of today, UTC
      * @param windowEnd  the target horizon
-     * @return the span to fetch, or {@code null} when coverage already reaches the horizon
+     * @return the span to fetch, or {@code null} when the stored tides are fresh and complete to the horizon
      */
     WorldTidesIngestionService.FetchWindow resolve(Long locationId, LocationEntity.TidePoint pin,
             LocationEntity.TidePoint point, LocalDateTime startOfDay, LocalDateTime windowEnd) {
@@ -140,10 +141,9 @@ class TideFetchWindows {
                     "re-seed — forward window is stale");
         }
 
-        if (!frontier.isBefore(windowEnd)) {
-            // Already at the horizon. Happens when the refresh runs twice in a day, and after a
-            // re-seed. Returning null skips the API call entirely rather than buying a zero-day
-            // window.
+        if (freshAndComplete(locationId, frontier, windowEnd)) {
+            // Happens when the refresh runs again the same day. Returning null skips the API call
+            // entirely rather than buying the same week twice.
             return null;
         }
         LocalDateTime from = frontier.minusDays(TAIL_OVERLAP_DAYS);
@@ -152,6 +152,22 @@ class TideFetchWindows {
         }
         return new WorldTidesIngestionService.FetchWindow(from, windowEnd, TideFetchEntity.TAIL,
                 "tail — extending stored coverage");
+    }
+
+    /**
+     * Whether a tail fetch would buy nothing new: the last stored tide is the last one before the horizon,
+     * and the week the tail would re-buy is already covered. The last tide of an answer falls short of the
+     * horizon by up to one inter-tide interval, so "reaches the horizon" allows that much.
+     */
+    private boolean freshAndComplete(Long locationId, LocalDateTime frontier, LocalDateTime windowEnd) {
+        if (frontier.isBefore(windowEnd.minus(TideCoverage.LONGEST_GAP))) {
+            return false;
+        }
+        LocalDateTime tailFrom = windowEnd.minusDays(TAIL_OVERLAP_DAYS);
+        List<LocalDateTime> held = tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                        locationId, tailFrom.minus(TideCoverage.LONGEST_GAP), windowEnd).stream()
+                .map(TideExtremeEntity::getEventTime).toList();
+        return TideCoverage.covers(held, tailFrom, windowEnd);
     }
 
     /** Whether two coordinates are the same point, to within {@value #POINT_TOLERANCE_DEGREES} degrees. */
