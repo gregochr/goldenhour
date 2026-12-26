@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { getAuroraForecastPreview, runAuroraForecast } from '../api/auroraApi';
 import { compareText } from '../utils/compareText.js';
 import { AURORA_FORECAST_RUN, claimPaidRun, keepRunAnswer, releasePaidRun, runSession } from '../utils/paidRuns.js';
-import { noAnswer } from '../utils/placeSentences.js';
+import { noAnswer } from '../utils/noAnswer.js';
 import { BUSY_MESSAGE, UNANSWERED_START } from '../utils/startRunOptions.js';
 import useOnScreen from './useOnScreen.js';
 import usePaidRunOut from './usePaidRunOut.js';
