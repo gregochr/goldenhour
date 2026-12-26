@@ -46,6 +46,12 @@ function writeSelection(tab, path, keepQuery, replace = false) {
   window.location.hash = target;
 }
 
+/** What a selection is written as in the hash; {@code null} for none. */
+function pathFor(id, format) {
+  if (id == null) return null;
+  return format ? format(id) : id;
+}
+
 /** Whether two selections are the same value (an object a parser builds anew each time is not a change). */
 function sameSelection(a, b) {
   return a === b || (a != null && b != null && typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b));
@@ -102,7 +108,7 @@ export default function useHashSelection(tab, options = undefined) {
     const replace = selectOptions?.replace === true;
     const write = () => {
       setSelectedId(id);
-      writeSelection(tab, id == null ? null : (format ? format(id) : id), keepQuery, replace);
+      writeSelection(tab, pathFor(id, format), keepQuery, replace);
     };
     if (replace) write();
     else press(write, selectOptions);

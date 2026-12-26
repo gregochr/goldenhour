@@ -904,6 +904,18 @@ describe('While a run started here is in flight', () => {
     expect(line()).toHaveTextContent('');
   });
 
+  it('shows the simulation\'s message over the line that its run has started', async () => {
+    runBriefing.mockResolvedValue({ jobRunId: 9 });
+    renderView();
+    await chooseAndStart('briefing');
+    fireEvent.click(screen.getByTestId('aurora-simulate-btn'));
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'finish' })); });
+
+    expect(screen.getByTestId('start-run-status-ok')).toHaveTextContent('Simulation on.');
+    expect(screen.getByTestId('start-run-status')).not.toHaveTextContent('The run has started.');
+  });
+
   it('does not reopen the aurora dialog on a panel still standing after its forecast', async () => {
     renderView();
     await chooseAndStart('aurora-forecast');
