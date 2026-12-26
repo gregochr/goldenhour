@@ -312,3 +312,38 @@ it (the Operations pane and the Manage tab are withheld from them, and the endpo
 - **Appearance (Fell F4b)**: Follow system, Dark or Light is a per-DEVICE setting, never an account one. It lives in `localStorage` (`photocast.appearance`), so it has no endpoint, no column and no loading state; the Settings dialog draws it first, outside the settings fetch (`AppearanceSetting`, `data-testid="settings-appearance"`), so it works when that fetch fails. A classic inline `<script id="theme-boot">` first in `index.html`'s head sets `data-theme` and the `theme-color` meta before first paint (no flash); `nginx.conf`'s CSP allows it by sha256 hash, so a change to its body needs the hash regenerated (the recipe is in the nginx comment; `bootScript.test.js` and `nginx.spec.js` fail on a stale one). `utils/appearance.js` writes both again on every change. The smoke suite is pinned dark; the a11y config also runs light desktop and phone projects.
 
 **Today's light in the masthead (Fell F5c, 2026-12-16).** `GET /api/user/settings/light` no longer computes the gradient `stops` (`TodaysLightResponse` is `label, shortLabel, civilDawn, sunrise, sunset, civilDusk`, and no `stops` field: the always-empty `stops: []` kept for one release against deploy skew was removed in F5d (Fell, 2026-12-16); `TodaysLightService` keeps only the civil dawn/dusk boundary for the blue-hour hint). `GET /api/user/settings/reach-verdicts?origin=` now answers 404 for a disabled region (`ReachVerdictService.requireEnabledOrigin`), matching the light. The masthead UI is described in `plan-tab.md`.
+
+---
+
+## Renewal allowance and why a refresh token was revoked (V242)
+
+A renewal swaps the refresh token for a new one. If the browser sends the same request again (its answer
+lost on a dropped connection), the second send carries the used token. `RenewalAllowance` accepts it once
+more when ALL of these hold: the setting is not 0; a renewal swapped the token; at most
+`jwt.refresh-renewal-allowance-seconds` (60) have passed since its FIRST swap; neither the token nor its
+replacement has expired; the replacement belongs to the same account and its refresh token has not been used
+or revoked; the account exists and is enabled. That replacement is then revoked (`SUPERSEDED`), the
+account's credential version is raised, and a new pair issued. A refresh token not used does not mean the
+access token was not: raising the version stops the replacement's access token at its next request, and the
+account's other devices renew once, as after a sign-out. The used token then points at the new row, so a
+further retry behaves the same, and the window is never extended. Everything is one transaction under the
+account's row lock, which every writer of refresh rows takes (`RefreshFamilyRevoker` included).
+
+Every revocation records its reason (`refresh_token.revoked_reason`). What presenting a revoked token does:
+
+| Reason | Set by | Presenting it |
+|---|---|---|
+| `ROTATED` | a renewal | renewed once more if the allowance holds; else every session of the account ends |
+| `SUPERSEDED` | the allowance | every session ends |
+| `LOGGED_OUT` | sign-out | refused (401); nothing else happens |
+| `CREDENTIAL_CHANGE` | password change or reset, admin temporary password or disable, default-password guard | refused (401) |
+| `REUSE` | a used token presented again | every session ends |
+| not recorded (before V242) | | as before: refused if issued before the last credential change, else every session ends |
+
+Where a row says every session ends, a token issued before the account's last credential change is still
+simply refused. A sign-out that presents a swapped token which could still be renewed also revokes a
+replacement whose refresh token is not used (`LOGGED_OUT`), so signing out leaves nothing renewable. Deleting an account and the expired-row
+clean-up remove rows; the clean-up never removes a row the allowance needs, since it needs unexpired ones.
+
+The browser client has not changed: `frontend/src/api/sessionRenewal.js` still ends the session rather than
+resend a token left in flight or timed out.
