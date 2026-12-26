@@ -11,92 +11,21 @@
  * a claim about the actual gate, not about a test double's own guess at one.
  */
 import React from 'react';
+import {
+  phoneState, resetPhoneState, mountsOf, reportBounds, tidalLocation, tideHeatProp, TIDE_DAYS,
+  TODAY, IN_VIEW_BOUNDS, AWAY_BOUNDS,
+} from './mapViewPhoneMocks.jsx';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
-  act, render, screen, fireEvent, waitFor,
+  act, screen, fireEvent, waitFor,
 } from '@testing-library/react';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { tideIndexOf } from './tideFactsFixture.js';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-/** Every handlers object any `useMapEvents` caller registered this render — the same
- * collect-as-a-list pattern `MapViewMobilePeekSheet.test.jsx`/`MapViewBackgroundClick.test.jsx`
- * already use. `BoundsTracker`'s own handlers object is the one carrying `moveend` — `ZoomTracker`'s
- * own `zoomend`-only object is never mistaken for it, since a `moveend` fired at ZoomTracker's
- * handlers would dereference a `getZoom` that is not there. */
-let mapEventHandlers = [];
-/** In-view by default: `.pad(...).contains(...)` always true, so the fixture's one coastal spot
- * starts inside the padded viewport — the pulse's own "armed on the first bounds-backed
- * evaluation" rule needs a REAL (non-null) bounds report to have landed before any transition can
- * be measured, and this is that first report. */
-const IN_VIEW_BOUNDS = { pad: () => ({ contains: () => true }) };
-const AWAY_BOUNDS = { pad: () => ({ contains: () => false }) };
-let mockMapBounds = IN_VIEW_BOUNDS;
-const mockMapInstance = {
-  getZoom: () => 9,
-  getBounds: () => mockMapBounds,
-};
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: (handlers) => {
-    mapEventHandlers.push(handlers);
-    return mockMapInstance;
-  },
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500, offsetWidth: 800, parentElement: document.body }),
-    getZoom: () => 9,
-    getBounds: () => mockMapBounds,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    panInside: () => {},
-    getSize: () => ({ x: 390, y: 844 }),
-    latLngToContainerPoint: () => ({ x: 195, y: 400 }),
-  }),
-}));
-
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'ADMIN' }) }));
-
-let mockIsMobile = true;
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
-vi.mock('../components/map/MapCallout.jsx', () => ({
-  default: ({ location }) => (location ? <div data-testid="mock-callout">{location.name}</div> : null),
-}));
-// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
-vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 vi.mock('../components/map/MapPeekTideSection.jsx', () => ({ default: () => <div data-testid="mock-tide-section" /> }));
 // The gate's own claim, surfaced directly: `spot.tideTier`, never a stub's own guess at one.
 vi.mock('../components/map/MapLabels.jsx', () => ({
@@ -108,135 +37,28 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
     </div>
   ),
 }));
-vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
 
-const TODAY = '2026-01-15';
-
-const SPOT = {
-  id: 1, name: 'Bamburgh', lat: 55.61, lng: -1.71, rid: 'North East', regionName: 'North East',
-};
-
-function makeLocation() {
-  return {
-    id: SPOT.id,
-    name: SPOT.name,
-    lat: SPOT.lat,
-    lon: SPOT.lng,
-    regionName: SPOT.rid,
-    bortleClass: 4,
-    locationType: ['LANDSCAPE'],
-    // Coastal-and-tidal (`isCoastalTidalLocation`): a non-empty `tideType` set.
-    tideType: ['HIGH'],
-    forecastsByDate: new Map([[TODAY, {
-      sunrise: { rating: 1, solarEventTime: `${TODAY}T08:24:00`, fierySkyPotential: 20, goldenHourPotential: 15 },
-      sunset: { rating: 4, solarEventTime: `${TODAY}T16:12:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-    }]]),
-  };
-}
-
-/** The one `days` fixture both `buildRegionVerdictIndex` and `buildTideAlignmentIndex` read — a
- * Poor sunrise and a Worth-it sunset, both for the SAME coastal location, both served ALIGNED —
- * so a Poor window's own `data-tide` disappearing is provably the tide-visibility rule's doing,
- * never a coincidental "nothing to show" from the alignment fact itself. */
-const DAYS = [{
-  date: TODAY,
-  eventSummaries: [
-    {
-      targetType: 'SUNRISE',
-      regions: [{
-        regionName: SPOT.rid,
-        meanRating: 1.2,
-        displayVerdict: 'STAND_DOWN',
-        slots: [{
-          canopy: false, locationId: SPOT.id, locationName: SPOT.name, tideState: 'HIGH', tideAligned: true,
-        }],
-      }],
-    },
-    {
-      targetType: 'SUNSET',
-      regions: [{
-        regionName: SPOT.rid,
-        meanRating: 4.4,
-        displayVerdict: 'WORTH_IT',
-        slots: [{
-          canopy: false, locationId: SPOT.id, locationName: SPOT.name, tideState: 'HIGH', tideAligned: true,
-        }],
-      }],
-    },
-  ],
-}];
-
-function heatProp() {
-  return {
-    enabled: true,
-    hasHome: false,
-    spots: [SPOT],
-    areaSpots: [SPOT],
-    pointsByKey: new Map(),
-    windows: [
-      {
-        key: `${TODAY}:SUNRISE`, date: TODAY, targetType: 'SUNRISE', label: 'This morning', time: '08:24',
-        bestRating: 1, conf: 1, tide: { state: 'HIGH', direction: null, locationName: SPOT.name },
-      },
-      {
-        key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET', label: 'Tonight sunset', time: '16:12',
-        bestRating: 4, conf: 1, tide: { state: 'HIGH', direction: null, locationName: SPOT.name },
-      },
-    ],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [55.7, -1.3]],
-  };
-}
-
 function mapElement(props = {}) {
   return (
     <MapView
-      locations={[makeLocation()]}
+      locations={[tidalLocation()]}
       date={TODAY}
       autoEventType="SUNSET"
-      heat={heatProp()}
-      regionVerdictIndex={buildRegionVerdictIndex(DAYS)}
-      tideAlignmentIndex={tideIndexOf(DAYS)}
+      heat={tideHeatProp()}
+      regionVerdictIndex={buildRegionVerdictIndex(TIDE_DAYS)}
+      tideAlignmentIndex={tideIndexOf(TIDE_DAYS)}
       {...props}
     />
   );
 }
 
-async function renderMap(props = {}) {
-  let result;
-  await act(async () => {
-    result = render(mapElement(props));
-  });
-  return result;
-}
-
-async function rerenderMap(result, props = {}) {
-  await act(async () => {
-    result.rerender(mapElement(props));
-  });
-}
-
-/** Fires `moveend` at BoundsTracker's own handlers object (the one carrying `moveend`), reporting
- * the given bounds — the same shape a real Leaflet pan/zoom report takes. Also updates the shared
- * `mockMapBounds` the `useMap()` mock's own `getBounds` reads: `BoundsTracker`'s mount effect keys
- * on `[map, onBounds]`, and the mock's `useMap()` returns a fresh object every render, so that
- * effect re-fires on every subsequent render and would otherwise silently REPORT THE OLD BOUNDS
- * AGAIN, undoing this call's own `moveend` a render later. */
-async function reportBounds(bounds) {
-  mockMapBounds = bounds;
-  const handlers = mapEventHandlers.find((h) => typeof h.moveend === 'function');
-  await act(async () => {
-    handlers.moveend({ target: { getBounds: () => bounds } });
-  });
-}
+const { renderMap, rerenderMap } = mountsOf(mapElement);
 
 beforeEach(() => {
-  mockIsMobile = true;
-  mockMapBounds = IN_VIEW_BOUNDS;
-  mapEventHandlers = [];
+  resetPhoneState({ isMobile: true, bounds: IN_VIEW_BOUNDS });
   localStorage.clear();
 });
 afterEach(() => {
@@ -365,9 +187,9 @@ describe('MapView (phone) — the pulse (map-mobile-sheet-plan.md §3 M5 task 3)
     await rerenderMap(result, { mapTideMode: 'auto' });
     await reportBounds(IN_VIEW_BOUNDS);
     await rerenderMap(result, { mapTideMode: 'auto' });
-    mockIsMobile = false;
+    phoneState.isMobile = false;
     await rerenderMap(result, { mapTideMode: 'auto' });
-    mockIsMobile = true;
+    phoneState.isMobile = true;
     await rerenderMap(result, { mapTideMode: 'auto' });
     expect(screen.getByTestId('wf-map-peek-btn-tide').className).toContain('wf-map-peek-btn-pulse');
   });
@@ -439,7 +261,7 @@ describe('MapView (phone) — the Layers Tide mode segment (map-mobile-sheet-pla
 
 describe('MapView (desktop) — the Auto/Always/Off rule never reaches desktop or tablet (invariance)', () => {
   it('a Poor window still carries data-tide on desktop, whatever the saved mode', async () => {
-    mockIsMobile = false;
+    phoneState.isMobile = false;
     await renderMap({ mapTideMode: 'off', autoEventType: 'SUNRISE' });
     expect(screen.getByTestId('probe-spot')).toHaveAttribute('data-tide', 'match');
     // No peek sheet at all on desktop — the mode/rule are phone-only by construction.
@@ -447,7 +269,7 @@ describe('MapView (desktop) — the Auto/Always/Off rule never reaches desktop o
   });
 
   it('a Worth-it window still carries data-tide on desktop in Auto', async () => {
-    mockIsMobile = false;
+    phoneState.isMobile = false;
     await renderMap({ mapTideMode: 'auto' });
     expect(screen.getByTestId('probe-spot')).toHaveAttribute('data-tide', 'match');
   });
@@ -483,7 +305,7 @@ describe('MapView — the window widens past the phone with the Tide section ope
     fireEvent.click(tideBtn);
     tideBtn.focus();
 
-    mockIsMobile = false;
+    phoneState.isMobile = false;
     await rerenderMap(result, { mapTideMode: 'auto' });
 
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('map-tide-button')));
@@ -495,7 +317,7 @@ describe('MapView — the window widens past the phone with the Tide section ope
     // The press focuses its own button, so the reader is moved off the sheet for this one.
     document.activeElement.blur();
 
-    mockIsMobile = false;
+    phoneState.isMobile = false;
     await rerenderMap(result, { mapTideMode: 'auto' });
 
     expect(document.activeElement).toBe(document.body);
