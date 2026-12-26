@@ -62,7 +62,11 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
   },
 }));
 vi.mock('../components/map/MapCallout.jsx', () => ({
-  default: (props) => <div data-testid="probe-callout">{(props.topicMarks ?? []).map((m) => m.type).join(' ')}</div>,
+  default: (props) => (
+    <div data-testid="probe-callout" data-index-windows={[...(props.topicIndex?.keys() ?? [])].join(' ')}>
+      {(props.topicMarks ?? []).map((m) => m.type).join(' ')}
+    </div>
+  ),
 }));
 // MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
 vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
@@ -580,6 +584,13 @@ describe('MapView: the selected place\'s topics', () => {
     await press('KING_TIDE');
     await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
     expect(screen.getByTestId('probe-callout')).toHaveTextContent('KING_TIDE');
+  });
+
+  it('hands the card the served topics by window, which decide what it lists at the place', async () => {
+    await renderMap();
+    await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
+    expect(screen.getByTestId('probe-callout').getAttribute('data-index-windows'))
+      .toContain(windowKey(TODAY, 'SUNSET'));
   });
 });
 
