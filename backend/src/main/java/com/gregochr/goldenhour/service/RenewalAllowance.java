@@ -18,7 +18,9 @@ import java.util.Optional;
  * <p>All of these must hold: the allowance is switched on; a renewal swapped the token (not a sign-out,
  * a credential change or anything else); no more than the allowance has passed since its FIRST swap;
  * neither the token nor its replacement has expired; and the replacement belongs to the same account and
- * has never been used or revoked. Anything else is not allowed. The caller holds the account's row lock.
+ * its refresh token has not been used or revoked. (Its access token may have been used: the caller
+ * raises the account's credential version when it renews again.) Anything else is not allowed. The caller
+ * holds the account's row lock.
  */
 @Component
 public class RenewalAllowance {
@@ -38,7 +40,7 @@ public class RenewalAllowance {
     }
 
     /**
-     * Returns the unused replacement a used token may still be renewed over.
+     * Returns the replacement, its refresh token not used, that a used token may still be renewed over.
      *
      * @param presented the used token's row, as read under the account lock
      * @param now       the current instant

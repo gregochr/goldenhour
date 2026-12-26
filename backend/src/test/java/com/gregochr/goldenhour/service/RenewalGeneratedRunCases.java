@@ -12,13 +12,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Timestamp;
@@ -44,14 +39,9 @@ import static org.mockito.Mockito.mock;
  * passwords. Before each renewal, the rules as they were before the allowance are applied to the same
  * rows; the new answer may differ only where the allowance, or the recorded sign-out, says so.
  */
-@DataJpaTest(properties = "spring.datasource.url=jdbc:h2:mem:renewal-run;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=20000")
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({TokenIssuer.class, RenewalAllowance.class, CredentialChangeWriter.class, RefreshFamilyRevoker.class,
-        RenewalTestSupport.Config.class})
-@Transactional(propagation = Propagation.NOT_SUPPORTED)
-class RenewalGeneratedRunTest {
+abstract class RenewalGeneratedRunCases {
 
-    private static final int RUNS = 400;
+    private static final int RUNS = 80;
     private static final int STEPS = 40;
 
     private enum Answer {
@@ -147,6 +137,7 @@ class RenewalGeneratedRunTest {
         boolean renewable = renewable(hash);
         String reason = reasonOf(hash);
         Set<Long> activeBefore = activeIds();
+        long versionBefore = version();
 
         AuthTokens pair = null;
         try {
@@ -178,6 +169,11 @@ class RenewalGeneratedRunTest {
         } else if (now == Answer.NEW_PAIR) {
             // One row ends (the presented one, or the unused replacement) and one begins.
             assertThat(activeAfter).as(at).hasSize(activeBefore.size());
+        }
+        boolean repeat = now == Answer.NEW_PAIR && expectedOld != Answer.NEW_PAIR;
+        assertThat(version()).as(at + " credential version").isEqualTo(versionBefore + (repeat ? 1 : 0));
+        if (pair != null) {
+            assertThat(jwtService.extractCredentialsVersion(pair.accessToken())).as(at).isEqualTo(version());
         }
         device.lastSent = raw;
         if (pair != null && delivered) {
@@ -229,6 +225,10 @@ class RenewalGeneratedRunTest {
     private String reasonOf(String hash) {
         return jdbc.queryForObject("SELECT revoked_reason FROM refresh_token WHERE token_hash = ?", String.class,
                 hash);
+    }
+
+    private long version() {
+        return jdbc.queryForObject("SELECT credentials_version FROM app_user WHERE id = ?", Long.class, userId);
     }
 
     private Set<Long> activeIds() {

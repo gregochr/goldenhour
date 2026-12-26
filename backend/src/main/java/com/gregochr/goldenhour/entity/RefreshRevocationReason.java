@@ -14,5 +14,5 @@ public enum RefreshRevocationReason {
     /** A password change or reset, or an admin's temporary password or disable, ended it. */
     CREDENTIAL_CHANGE,
     /** It was ended with every other session of the account, after a used token was presented. */
-    THEFT
+    REUSE
 }

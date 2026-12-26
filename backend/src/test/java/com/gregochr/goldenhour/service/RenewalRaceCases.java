@@ -14,13 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -41,15 +36,7 @@ import static org.mockito.Mockito.mock;
  * each of its statements in turn (and before its commit) while the second runs: to completion where the
  * first holds no lock yet, else up to the lock it has to wait for. Then both free-run many times.
  */
-@DataJpaTest(properties = {
-    "spring.datasource.url=jdbc:h2:mem:renewal-race;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=20000",
-    "spring.jpa.properties.hibernate.session_factory.statement_inspector="
-            + "com.gregochr.goldenhour.service.RenewalRaceTest$Holding"})
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({TokenIssuer.class, RenewalAllowance.class, CredentialChangeWriter.class, RefreshFamilyRevoker.class,
-        RenewalTestSupport.Config.class})
-@Transactional(propagation = Propagation.NOT_SUPPORTED)
-class RenewalRaceTest {
+abstract class RenewalRaceCases {
 
     private static final int WAIT_SECONDS = 20;
 
@@ -176,7 +163,7 @@ class RenewalRaceTest {
             assertThat(result.first()).as("point %d, first", point).isNotNull();
             assertThat(result.second()).as("point %d, second", point).isNotNull();
             assertThat(active()).as("point %d", point).isEqualTo(1);
-            assertThat(countReason("THEFT")).as("point %d", point).isZero();
+            assertThat(countReason("REUSE")).as("point %d", point).isZero();
             assertThat(oneIsUsable(result)).as("point %d", point).isTrue();
             jdbc.update("DELETE FROM refresh_token");
         }
@@ -186,22 +173,26 @@ class RenewalRaceTest {
     @ParameterizedTest(name = "a renewal against {0}, held at every statement")
     @EnumSource(value = Other.class, names = {"SIGN_OUT", "PASSWORD_CHANGE", "END_EVERY_SESSION"})
     void aRenewalAgainstWhatEndsSessionsLeavesNothingAlive(Other action) throws Exception {
+        int points = 0;
         for (int point = 0; ; point++) {
             String raw = login();
             Held result = race(raw, point, action);
             if (!result.reached()) {
                 break;
             }
+            points++;
             assertThat(active()).as("point %d", point).isZero();
             jdbc.update("DELETE FROM refresh_token");
             jdbc.update("UPDATE app_user SET credentials_changed_at = NULL");
         }
+        assertThat(points).isGreaterThanOrEqualTo(6);
     }
 
     @Test
     @DisplayName("a repeated renewal against a sign-out of the same used token, with no principal, held at every "
             + "statement: nothing is left renewable or live")
     void aRepeatedRenewalAgainstASignOutLeavesNothingAlive() throws Exception {
+        int points = 0;
         for (int point = 0; ; point++) {
             String raw = login();
             service.refresh(raw);
@@ -209,15 +200,17 @@ class RenewalRaceTest {
             if (!result.reached()) {
                 break;
             }
+            points++;
             assertThat(active()).as("point %d", point).isZero();
             jdbc.update("DELETE FROM refresh_token");
         }
+        assertThat(points).isGreaterThanOrEqualTo(6);
     }
 
     @Test
-    @DisplayName("500 free-running pairs: both answered, one usable token, never an all-sessions sign-out")
+    @DisplayName("300 free-running pairs: both answered, one usable token, never an all-sessions sign-out")
     void freeRunningPairs() throws Exception {
-        for (int round = 0; round < 500; round++) {
+        for (int round = 0; round < 300; round++) {
             String raw = login();
             CountDownLatch go = new CountDownLatch(1);
             Future<AuthTokens> one = first.submit(() -> {
@@ -233,7 +226,7 @@ class RenewalRaceTest {
             AuthTokens b = two.get(WAIT_SECONDS, TimeUnit.SECONDS);
 
             assertThat(active()).as("round %d", round).isEqualTo(1);
-            assertThat(countReason("THEFT")).as("round %d", round).isZero();
+            assertThat(countReason("REUSE")).as("round %d", round).isZero();
             assertThat(oneIsUsable(new Held(true, a, b))).as("round %d", round).isTrue();
             jdbc.update("DELETE FROM refresh_token");
         }
@@ -328,12 +321,19 @@ class RenewalRaceTest {
         }
     }
 
-    /** Exactly one of the two answered pairs still has a live refresh row. */
+    /**
+     * Exactly one of the two answered pairs still has a live refresh row, its access token carries the
+     * account's current credential version and the other's does not.
+     */
     private boolean oneIsUsable(Held result) {
         List<String> live = new ArrayList<>();
+        long version = jdbc.queryForObject("SELECT credentials_version FROM app_user WHERE id = ?", Long.class,
+                userId);
         for (AuthTokens pair : List.of(result.first(), result.second())) {
             Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM refresh_token WHERE token_hash = ? "
                     + "AND revoked = FALSE", Integer.class, jwtService.hashToken(pair.refreshToken()));
+            boolean current = jwtService.extractCredentialsVersion(pair.accessToken()) == version;
+            assertThat(current).isEqualTo(count == 1);
             if (count == 1) {
                 live.add(pair.refreshToken());
             }

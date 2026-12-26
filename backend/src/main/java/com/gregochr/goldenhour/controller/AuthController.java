@@ -214,7 +214,9 @@ public class AuthController {
      * Issues a new access token and rotates the refresh token.
      *
      * <p>The supplied refresh token is revoked and a fresh one is issued, extending
-     * the session by another {@code jwt.refresh-token-expiry-days} days.
+     * the session by another {@code jwt.refresh-token-expiry-days} days. A used token sent again within
+     * the renewal allowance ({@code jwt.refresh-renewal-allowance-seconds}), its replacement's refresh
+     * token not used, is renewed once more and the account's earlier access tokens stop.
      *
      * @param body map containing {@code refreshToken}
      * @return 200 with new access and refresh tokens, or 401 if the token is invalid

@@ -19,13 +19,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -50,22 +45,17 @@ import static org.mockito.Mockito.mock;
  * replacement and of the account, the exact answer {@link AuthenticationService#refresh} gives and
  * exactly which refresh rows change.
  */
-@DataJpaTest(properties = "spring.datasource.url=jdbc:h2:mem:renewal-state;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=20000")
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({TokenIssuer.class, RenewalAllowance.class, CredentialChangeWriter.class, RefreshFamilyRevoker.class,
-        RenewalTestSupport.Config.class})
-@Transactional(propagation = Propagation.NOT_SUPPORTED)
-class RenewalAllowanceStateTest {
+abstract class RenewalAllowanceStateCases {
 
     /** What the presented token looks like when it arrives. */
     enum Presented {
         LIVE, LIVE_EXPIRED, ROTATED, ROTATED_EXPIRED, ROTATED_NO_INSTANT, ROTATED_NO_LINK, SUPERSEDED,
-        LOGGED_OUT, CREDENTIAL_CHANGE, THEFT, UNRECORDED
+        LOGGED_OUT, CREDENTIAL_CHANGE, REUSE, UNRECORDED
     }
 
     /** What the row that replaced a swapped token looks like. */
     enum Replacement {
-        UNUSED, USED, LOGGED_OUT, SUPERSEDED, CREDENTIAL_CHANGE, THEFT, UNRECORDED, EXPIRED, DELETED, OTHER_USERS
+        UNUSED, USED, LOGGED_OUT, SUPERSEDED, CREDENTIAL_CHANGE, REUSE, UNRECORDED, EXPIRED, DELETED, OTHER_USERS
     }
 
     /** What has happened to the account. */
@@ -131,7 +121,7 @@ class RenewalAllowanceStateTest {
         cases.add(Arguments.of(Presented.LIVE_EXPIRED, 10, Replacement.UNUSED, Account.ENABLED, Answer.REFUSED));
         cases.add(Arguments.of(Presented.ROTATED, 10, Replacement.UNUSED, Account.ENABLED, Answer.ISSUED));
         for (Presented state : List.of(Presented.ROTATED_EXPIRED, Presented.ROTATED_NO_INSTANT,
-                Presented.ROTATED_NO_LINK, Presented.SUPERSEDED, Presented.THEFT, Presented.UNRECORDED)) {
+                Presented.ROTATED_NO_LINK, Presented.SUPERSEDED, Presented.REUSE, Presented.UNRECORDED)) {
             cases.add(Arguments.of(state, 10, Replacement.UNUSED, Account.ENABLED, Answer.SIGN_OUT));
         }
         cases.add(Arguments.of(Presented.LOGGED_OUT, 10, Replacement.UNUSED, Account.ENABLED, Answer.REFUSED));
@@ -190,6 +180,10 @@ class RenewalAllowanceStateTest {
         }
 
         Map<String, String> after = rows(jdbc);
+        assertThat(version()).isEqualTo(expected == Answer.ISSUED ? 1L : 0L);
+        if (pair != null) {
+            assertThat(jwtService.extractCredentialsVersion(pair.accessToken())).isEqualTo(version());
+        }
         switch (expected) {
             case ISSUED -> assertIssuedAgain(pair, raw, before, after, next);
             case ROTATED -> assertRotated(pair, raw, before, after, now);
@@ -248,7 +242,7 @@ class RenewalAllowanceStateTest {
             String[] fields = line.split("\\|", -1);
             if (fields[0].equals("false") && fields[4].equals(String.valueOf(userId))) {
                 fields[0] = "true";
-                fields[1] = "THEFT";
+                fields[1] = "REUSE";
             }
             assertThat(after.get(hash)).as(hash).isEqualTo(String.join("|", fields));
         });
@@ -263,7 +257,7 @@ class RenewalAllowanceStateTest {
             case LOGGED_OUT -> RefreshRevocationReason.LOGGED_OUT;
             case SUPERSEDED -> RefreshRevocationReason.SUPERSEDED;
             case CREDENTIAL_CHANGE -> RefreshRevocationReason.CREDENTIAL_CHANGE;
-            case THEFT -> RefreshRevocationReason.THEFT;
+            case REUSE -> RefreshRevocationReason.REUSE;
             default -> null;
         };
         long owner = kind == Replacement.OTHER_USERS ? otherId : userId;
@@ -283,7 +277,7 @@ class RenewalAllowanceStateTest {
             case SUPERSEDED -> RefreshRevocationReason.SUPERSEDED;
             case LOGGED_OUT -> RefreshRevocationReason.LOGGED_OUT;
             case CREDENTIAL_CHANGE -> RefreshRevocationReason.CREDENTIAL_CHANGE;
-            case THEFT -> RefreshRevocationReason.THEFT;
+            case REUSE -> RefreshRevocationReason.REUSE;
             default -> null;
         };
         RefreshTokenEntity row = insertToken(tokens, "presented", userId,
@@ -455,6 +449,10 @@ class RenewalAllowanceStateTest {
 
         assertThat(catchThrowableOfType(InvalidCredentialsException.class, () -> service.refresh(raw)))
                 .isNotNull();
+    }
+
+    private long version() {
+        return jdbc.queryForObject("SELECT credentials_version FROM app_user WHERE id = ?", Long.class, userId);
     }
 
     private String login() {

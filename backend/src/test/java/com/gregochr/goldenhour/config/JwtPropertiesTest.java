@@ -50,6 +50,7 @@ class JwtPropertiesTest {
     @ValueSource(strings = {"-1", "301", "a-minute"})
     void aSillyValueStopsStartUp(String value) {
         runner.withPropertyValues("jwt.refresh-renewal-allowance-seconds=" + value)
-                .run(context -> assertThat(context).hasFailed());
+                .run(context -> assertThat(context).getFailure()
+                        .hasStackTraceContaining("jwt.refresh-renewal-allowance-seconds"));
     }
 }

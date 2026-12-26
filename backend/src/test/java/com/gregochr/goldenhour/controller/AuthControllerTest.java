@@ -254,7 +254,7 @@ class AuthControllerTest extends AbstractControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Refresh token is invalid or expired"));
 
-        org.mockito.Mockito.verify(refreshTokenRepository).revokeAllActiveByUserId(1L, "THEFT");
+        org.mockito.Mockito.verify(refreshTokenRepository).revokeAllActiveByUserId(1L, "REUSE");
     }
 
     @Test
@@ -308,7 +308,7 @@ class AuthControllerTest extends AbstractControllerTest {
                         .content("{\"refreshToken\":\"" + rawRefresh + "\"}"))
                 .andExpect(status().isUnauthorized());
 
-        org.mockito.Mockito.verify(refreshTokenRepository).revokeAllActiveByUserId(1L, "THEFT");
+        org.mockito.Mockito.verify(refreshTokenRepository).revokeAllActiveByUserId(1L, "REUSE");
     }
 
     @Test

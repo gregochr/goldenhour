@@ -30,7 +30,7 @@ public class JwtProperties {
 
     /**
      * How long after a refresh token is first swapped it may be renewed once more, while its
-     * replacement is unused; 0 turns this off.
+     * replacement's refresh token has not been used; 0 turns this off.
      */
     private int refreshRenewalAllowanceSeconds = 60;
 

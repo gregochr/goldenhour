@@ -105,6 +105,9 @@ class RefreshTokenRevocationMigrationTest extends IntegrationTestBase {
         AuthTokens again = service.refresh(raw);
 
         assertThat(active(id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT credentials_version FROM app_user WHERE id = ?", Long.class, id))
+                .isEqualTo(1L);
+        assertThat(jwtService.extractCredentialsVersion(again.accessToken())).isEqualTo(1L);
         service.refresh(again.refreshToken());
         assertThat(active(id)).isEqualTo(1);
     }

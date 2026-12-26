@@ -313,14 +313,17 @@ it (the Operations pane and the Manage tab are withheld from them, and the endpo
 
 ## Renewal allowance and why a refresh token was revoked (V242)
 
-A renewal swaps the refresh token for a new one. When the answer does not reach the device, it comes back
-with the used token. `RenewalAllowance` accepts it once more when ALL of these hold: the setting is not 0;
-a renewal swapped the token; at most `jwt.refresh-renewal-allowance-seconds` (60) have passed since its
-FIRST swap; neither the token nor its replacement has expired; the replacement belongs to the same account
-and has never been used or revoked; the account exists and is enabled. The unused replacement is then
-revoked (`SUPERSEDED`) and a new pair issued; the used token points at the new row, so a further retry
-behaves the same, and the window is never extended. Everything is one transaction under the account's row
-lock, which every writer of refresh rows takes (`RefreshFamilyRevoker` included).
+A renewal swaps the refresh token for a new one. If the browser sends the same request again (its answer
+lost on a dropped connection), the second send carries the used token. `RenewalAllowance` accepts it once
+more when ALL of these hold: the setting is not 0; a renewal swapped the token; at most
+`jwt.refresh-renewal-allowance-seconds` (60) have passed since its FIRST swap; neither the token nor its
+replacement has expired; the replacement belongs to the same account and its refresh token has not been used
+or revoked; the account exists and is enabled. That replacement is then revoked (`SUPERSEDED`), the
+account's credential version is raised, and a new pair issued. A refresh token not used does not mean the
+access token was not: raising the version stops the replacement's access token at its next request, and the
+account's other devices renew once, as after a sign-out. The used token then points at the new row, so a
+further retry behaves the same, and the window is never extended. Everything is one transaction under the
+account's row lock, which every writer of refresh rows takes (`RefreshFamilyRevoker` included).
 
 Every revocation records its reason (`refresh_token.revoked_reason`). What presenting a revoked token does:
 
@@ -330,12 +333,12 @@ Every revocation records its reason (`refresh_token.revoked_reason`). What prese
 | `SUPERSEDED` | the allowance | every session ends |
 | `LOGGED_OUT` | sign-out | refused (401); nothing else happens |
 | `CREDENTIAL_CHANGE` | password change or reset, admin temporary password or disable, default-password guard | refused (401) |
-| `THEFT` | the reuse of a used token | every session ends |
+| `REUSE` | a used token presented again | every session ends |
 | not recorded (before V242) | | as before: refused if issued before the last credential change, else every session ends |
 
 Where a row says every session ends, a token issued before the account's last credential change is still
-simply refused. A sign-out that presents a swapped token which could still be renewed also revokes the unused
-replacement (`LOGGED_OUT`), so signing out leaves nothing renewable. Deleting an account and the expired-row
+simply refused. A sign-out that presents a swapped token which could still be renewed also revokes a
+replacement whose refresh token is not used (`LOGGED_OUT`), so signing out leaves nothing renewable. Deleting an account and the expired-row
 clean-up remove rows; the clean-up never removes a row the allowance needs, since it needs unexpired ones.
 
 The browser client has not changed: `frontend/src/api/sessionRenewal.js` still ends the session rather than

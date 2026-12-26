@@ -50,7 +50,7 @@ public class RefreshFamilyRevoker {
     @Transactional
     public void revokeAll(Long userId, String reason) {
         userRepository.lockAccount(userId);
-        int revoked = refreshTokenRepository.revokeAllActiveByUserId(userId, RefreshRevocationReason.THEFT.name());
+        int revoked = refreshTokenRepository.revokeAllActiveByUserId(userId, RefreshRevocationReason.REUSE.name());
         LOG.warn("Refresh token reuse detected (userId={}, {}): revoked {} active token(s)",
                 userId, LogSanitizer.sanitize(reason), revoked);
     }

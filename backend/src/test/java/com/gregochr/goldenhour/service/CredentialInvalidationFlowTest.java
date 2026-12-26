@@ -247,6 +247,26 @@ class CredentialInvalidationFlowTest {
     }
 
     @Test
+    @DisplayName("a repeated renewal stops the replaced pair's access token at once; the other device renews "
+            + "once and the new pair works")
+    void repeatedRenewal_stopsTheReplacedAccessToken() throws Exception {
+        String original = login("reader", OLD_PASSWORD).get("refreshToken").asText();
+        JsonNode otherDevice = login("reader", OLD_PASSWORD);
+        JsonNode lost = postJson("/api/auth/refresh", "{\"refreshToken\":\"" + original + "\"}", 200);
+        reachesTheApp(lost.get("accessToken").asText(), 200);
+
+        JsonNode again = postJson("/api/auth/refresh", "{\"refreshToken\":\"" + original + "\"}", 200);
+
+        reachesTheApp(lost.get("accessToken").asText(), 401);
+        reachesTheApp(otherDevice.get("accessToken").asText(), 401);
+        reachesTheApp(again.get("accessToken").asText(), 200);
+        JsonNode renewed = postJson("/api/auth/refresh",
+                "{\"refreshToken\":\"" + otherDevice.get("refreshToken").asText() + "\"}", 200);
+        reachesTheApp(renewed.get("accessToken").asText(), 200);
+        refresh(again.get("refreshToken").asText(), 200);
+    }
+
+    @Test
     @DisplayName("an admin's disable ends the session at the next request, revokes its refresh token and, "
             + "after a re-enable, revives NONE of it — only a new sign-in works")
     void disable_thenReEnable_revivesNothing() throws Exception {

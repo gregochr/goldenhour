@@ -59,7 +59,7 @@ public class TokenIssuer {
     public enum RotationStatus {
         /**
          * A new pair was issued: the presented token was consumed, or had been swapped within the
-         * renewal allowance and its replacement was never used.
+         * renewal allowance and its replacement's refresh token has not been used.
          */
         ROTATED,
         /** The presented token had already been used or revoked: evidence it was stolen. */
@@ -142,8 +142,10 @@ public class TokenIssuer {
      * cases rather than throwing, so the caller's family revocation commits before the refusal is thrown
      * (a thrown runtime exception here would roll the revocation back with it).
      *
-     * <p>A used token is renewed once more when {@link RenewalAllowance} says so: its unused replacement
-     * is set aside and a new pair issued in the same transaction.
+     * <p>A used token is renewed once more when {@link RenewalAllowance} says so: the replacement, whose
+     * refresh token has not been used, is revoked, the account's credential version is raised (so the
+     * replacement's access token stops at its next request, and the account's other devices renew once)
+     * and a new pair is issued, all in the same transaction.
      *
      * <p>The account row is locked BEFORE any write to a refresh row, the order every credential path
      * uses; the reverse deadlocked against {@link CredentialChangeWriter}, which holds the user row and
@@ -207,7 +209,7 @@ public class TokenIssuer {
         Long userId = stored.getUserId();
         Optional<RefreshTokenState> state = refreshTokenRepository.findStateByTokenHash(hash);
         if (account != null && account.enabled() && state.isPresent()) {
-            Rotation renewed = renewedAgain(hash, state.get(), account);
+            Rotation renewed = renewedAgain(hash, state.get());
             if (renewed != null) {
                 return renewed;
             }
@@ -224,7 +226,7 @@ public class TokenIssuer {
                 userId, null);
     }
 
-    private Rotation renewedAgain(String hash, RefreshTokenState state, LockedAccount account) {
+    private Rotation renewedAgain(String hash, RefreshTokenState state) {
         Instant now = now();
         RefreshTokenState unused = allowance.unusedReplacement(state, now, localNow(now)).orElse(null);
         if (unused == null || refreshTokenRepository.revokeByIdIfActive(unused.id(),
@@ -233,7 +235,9 @@ public class TokenIssuer {
         }
         LOG.info("Refresh renewal repeated for user id {}, {}s after the first", state.userId(),
                 Duration.between(state.rotatedAt(), now).toSeconds());
-        return rotated(hash, state.userId(), account);
+        // The replacement's access token may have been used though its refresh token was not.
+        userRepository.bumpCredentialsVersion(state.userId());
+        return rotated(hash, state.userId(), userRepository.lockAccount(state.userId()).orElseThrow());
     }
 
     /** Issues the pair and records its row as the presented token's replacement. */
