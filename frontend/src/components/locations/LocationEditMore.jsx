@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import PanelSection from '../data/PanelSection.jsx';
-import { CheckRow, Field, FieldError, miniButtonClass } from './LocationFormParts.jsx';
+import { CheckRow, Field, FieldError, heldFieldClass, miniButtonClass } from './LocationFormParts.jsx';
 import { inputClass } from '../users/userFormClasses.js';
 import {
   INVERSION_MIN_ELEVATION_M, coordinatesChanged, coordsValid, crossesInversionThreshold, parseMetres,
@@ -17,6 +17,7 @@ function errorFor(editor, field) {
 /** The valley floor: a height at a chosen point, suggested from the terrain, with the model cell it resolves to. */
 function ValleyFloorField({ editor }) {
   const v = editor.values;
+  const held = editor.saving;
   return (
     <Field label="Valley floor">
       <div className="flex flex-wrap items-center gap-2" data-testid="location-edit-valley-floor">
@@ -28,7 +29,8 @@ function ValleyFloorField({ editor }) {
               type="number"
               step="1"
               inputMode="numeric"
-              className={`${MONO_INPUT} w-24!`}
+              className={heldFieldClass(`${MONO_INPUT} w-24!`, held)}
+              readOnly={held}
               value={v.floorMetres}
               onChange={(e) => editor.changeFloorHeight(e.target.value)}
               data-testid="location-edit-valley-floor-height"
@@ -45,6 +47,7 @@ function ValleyFloorField({ editor }) {
           className={miniButtonClass}
           onClick={editor.suggestFloor}
           disabled={!coordsValid(v.lat, v.lon) || v.floorBusy === true}
+          aria-disabled={held || undefined}
           data-testid="location-edit-valley-floor-suggest"
         >
           Suggest
@@ -54,6 +57,7 @@ function ValleyFloorField({ editor }) {
           className={miniButtonClass}
           onClick={editor.clearFloor}
           disabled={v.floorLat === null}
+          aria-disabled={held || undefined}
           data-testid="location-edit-valley-floor-clear"
         >
           Clear
@@ -72,6 +76,7 @@ function ValleyFloorField({ editor }) {
                 type="button"
                 className={miniButtonClass}
                 onClick={() => editor.pickFloor(c)}
+                aria-disabled={held || undefined}
                 data-testid={`location-edit-valley-floor-candidate-${i}`}
               >
                 {c.metres} m, {c.distanceKm.toFixed(1)} km {c.bearing}
@@ -96,6 +101,7 @@ ValleyFloorField.propTypes = { editor: PropTypes.object.isRequired };
 /** The tide point: where tide times are read from instead of the pin. Seascapes only. */
 function TidePointField({ editor }) {
   const v = editor.values;
+  const held = editor.saving;
   return (
     <Field
       label="Tide point"
@@ -109,7 +115,8 @@ function TidePointField({ editor }) {
           type="number"
           step="any"
           placeholder="Lat"
-          className={`${MONO_INPUT} w-32!`}
+          className={heldFieldClass(`${MONO_INPUT} w-32!`, held)}
+          readOnly={held}
           value={v.tideLat}
           onChange={(e) => editor.change('tideLat', e.target.value)}
           data-testid="location-edit-tide-lat"
@@ -120,7 +127,8 @@ function TidePointField({ editor }) {
           type="number"
           step="any"
           placeholder="Lng"
-          className={`${MONO_INPUT} w-32!`}
+          className={heldFieldClass(`${MONO_INPUT} w-32!`, held)}
+          readOnly={held}
           value={v.tideLng}
           onChange={(e) => editor.change('tideLng', e.target.value)}
           data-testid="location-edit-tide-lng"
@@ -130,6 +138,7 @@ function TidePointField({ editor }) {
           className={miniButtonClass}
           onClick={editor.clearTidePoint}
           disabled={v.tideLat === '' && v.tideLng === ''}
+          aria-disabled={held || undefined}
           data-testid="location-edit-tide-point-clear"
         >
           Clear
@@ -155,6 +164,7 @@ TidePointField.propTypes = { editor: PropTypes.object.isRequired };
 export default function LocationEditMore({ editor, aliasesFailed }) {
   const v = editor.values;
   const coastal = v.locationTypes.includes('SEASCAPE');
+  const held = editor.saving;
   const aliasPlaceholder = v.aliasesLoaded
     ? 'Other names, comma-separated (e.g. The Heugh)'
     : (aliasesFailed ? 'Other names could not be loaded' : 'Loading other names...');
@@ -166,6 +176,7 @@ export default function LocationEditMore({ editor, aliasesFailed }) {
           checked={v.mistProne === true}
           onChange={(checked) => editor.change('mistProne', checked)}
           testId="location-edit-mist-prone"
+          held={held}
         />
 
         <Field label="Elevation (m)" htmlFor="location-edit-elevation">
@@ -174,7 +185,8 @@ export default function LocationEditMore({ editor, aliasesFailed }) {
             type="number"
             step="1"
             inputMode="numeric"
-            className={`${MONO_INPUT} w-32!`}
+            className={heldFieldClass(`${MONO_INPUT} w-32!`, held)}
+            readOnly={held}
             value={v.elevation}
             onChange={(e) => editor.change('elevation', e.target.value)}
             data-testid="location-edit-elevation"
@@ -202,7 +214,8 @@ export default function LocationEditMore({ editor, aliasesFailed }) {
           <input
             id="location-edit-aliases"
             type="text"
-            className={inputClass}
+            className={heldFieldClass(inputClass, held)}
+            readOnly={held}
             value={v.aliases}
             onChange={(e) => editor.change('aliases', e.target.value)}
             disabled={!v.aliasesLoaded}
