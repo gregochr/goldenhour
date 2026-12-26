@@ -174,3 +174,8 @@ beach or a headland with no road.
 - **Shut gates and tidal roads.** The button must not read as an all-clear. It follows the causeway warning for that
   reason.
 - **Who sees it.** Directions are already open to every role; the access note stays admin only.
+
+**Design pass (owner, 2026-12-26):** the "Getting there" block, the tidal causeway warning and this button share the
+same small space on a phone, so they go through a design pass together, from real A2 screenshots (invented note only).
+Operations is left out: only admins see it. Tweaks to the block and the button are built in this phase. The causeway
+warning is built earlier, so its design is settled before that build starts.
