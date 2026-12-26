@@ -125,9 +125,101 @@ class TideFetchGapsTest {
         stored(TODAY, HORIZON);
         worldTides.answer(uri -> answer(TODAY.plusHours(hours), TODAY.plusHours(hours + 1)));
 
+        assertThat(service().fetchAndStoreTideExtremesWithOutcome(location(), null))
+                .isEqualTo(TideFetchResult.failed());
+
+        assertThat(store.times()).containsExactlyElementsOf(everySixHours(TODAY, HORIZON));
+    }
+
+    @ParameterizedTest(name = "answer from hour {0}, ending hour {1} before the horizon")
+    @CsvSource({"6, 0", "0, 12"})
+    @DisplayName("a whole-window answer that lacks the first or last tide keeps the stored one")
+    void missingEndTideKeepsTheStoredOne(int lateHours, int earlyHours) {
+        stored(TODAY, HORIZON);
+        worldTides.answer(uri -> answer(TODAY.plusHours(lateHours), HORIZON.minusHours(earlyHours)));
+
         service().fetchAndStoreTideExtremesWithOutcome(location(), null);
 
-        assertThat(store.times()).containsAll(everySixHours(TODAY, HORIZON));
+        assertThat(store.times()).containsExactlyElementsOf(everySixHours(TODAY, HORIZON));
+    }
+
+    @Test
+    @DisplayName("a forward answer's tides before today are not stored beside the past ones")
+    void forwardDropsTidesOutsideTheWindow() {
+        store.add(TODAY.minusHours(6).plusMinutes(10), TideExtremeType.LOW, TODAY.minusDays(1));
+        worldTides.answer(uri -> answer(TODAY.minusHours(6), TODAY.plusHours(12)));
+
+        service().fetchAndStoreTideExtremesWithOutcome(location(), null);
+
+        assertThat(store.times()).containsExactly(TODAY.minusHours(6).plusMinutes(10), TODAY,
+                TODAY.plusHours(6));
+    }
+
+    @Test
+    @DisplayName("a tide on the window's end is stored, and nothing past the end is deleted")
+    void windowEndIsIncludedAndNotPassed() {
+        store.add(HORIZON.plusHours(1), TideExtremeType.LOW, TODAY.minusDays(1));
+        worldTides.answer(uri -> answer(TODAY, HORIZON.plusHours(6)));
+
+        service().fetchAndStoreTideExtremesWithOutcome(location(), null);
+
+        assertThat(store.times()).containsSequence(HORIZON.minusHours(6), HORIZON, HORIZON.plusHours(1));
+    }
+
+    @Test
+    @DisplayName("a backfill answer for other days stores nothing")
+    void backfillDropsTidesOutsideItsWeek() {
+        worldTides.answer(uri -> answer(TODAY.plusDays(30), TODAY.plusDays(31)));
+
+        service().backfillTideExtremesWithOutcome(location(), null);
+
+        assertThat(store.times()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "rows 100 days old, re-seeded {0} days ago: {1} request(s)")
+    @CsvSource({"30, 0", "90, 0", "91, 1"})
+    @DisplayName("old rows left by a short re-seed do not buy it again within 90 days")
+    void recentReseedIsNotRepeated(int daysAgo, int requests) {
+        stored(TODAY, HORIZON);
+        when(tideFetchRepository.findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(1L,
+                List.of(TideFetchEntity.RESEED))).thenReturn(Optional.of(TideFetchEntity.builder()
+                .fetchedAt(TODAY.minusDays(daysAgo)).build()));
+
+        service().fetchAndStoreTideExtremesWithOutcome(location(), null);
+
+        assertThat(worldTides.requestCount()).isEqualTo(requests);
+    }
+
+    @ParameterizedTest(name = "moved from latitude {0}, answer {1}: old tides kept {2}")
+    @CsvSource({"54.983, empty, true", "54.983, timeout, true", "54.983, refused, true",
+            "54.983, elsewhere, true", "54.981, empty, false", "54.981, elsewhere, false"})
+    @DisplayName("a failed call after a move of 2 km or less keeps the stored tides")
+    void smallMoveKeepsTidesWhenTheCallFails(double from, String reply, boolean kept) {
+        stored(TODAY, HORIZON);
+        movedFrom(from);
+        worldTides.answer(uri -> switch (reply) {
+            case "empty" -> FakeWorldTides.json("{\"status\":200,\"extremes\":[]}");
+            case "timeout" -> FakeWorldTides.timeout();
+            case "refused" -> FakeWorldTides.http(402);
+            default -> answer(HORIZON.plusDays(5), HORIZON.plusDays(6));
+        });
+
+        service().fetchAndStoreTideExtremesWithOutcome(location(), null);
+
+        assertThat(store.times()).hasSize(kept ? everySixHours(TODAY, HORIZON).size() : 0);
+    }
+
+    @Test
+    @DisplayName("a failed call keeps the tides another fetch stored for the new point while it was out")
+    void newPointTidesStoredMeanwhileAreKept() {
+        stored(TODAY, HORIZON);
+        when(tideFetchRepository.findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(1L,
+                FORWARD)).thenReturn(Optional.of(requested(54.0)), Optional.of(requested(55.0)));
+        worldTides.answer(uri -> FakeWorldTides.timeout());
+
+        service().fetchAndStoreTideExtremesWithOutcome(location(), null);
+
+        assertThat(store.times()).containsExactlyElementsOf(everySixHours(TODAY, HORIZON));
     }
 
     @ParameterizedTest(name = "answer from day {0} to day {1}")
@@ -251,8 +343,11 @@ class TideFetchGapsTest {
     /** The last successful forward fetch asked about another latitude: the tide point has moved since. */
     private void movedFrom(double latitude) {
         when(tideFetchRepository.findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(1L,
-                FORWARD)).thenReturn(Optional.of(TideFetchEntity.builder().requestLat(latitude).requestLng(-2.0)
-                .build()));
+                FORWARD)).thenReturn(Optional.of(requested(latitude)));
+    }
+
+    private static TideFetchEntity requested(double latitude) {
+        return TideFetchEntity.builder().requestLat(latitude).requestLng(-2.0).build();
     }
 
     private static org.springframework.test.web.client.ResponseCreator answer(LocalDateTime from,

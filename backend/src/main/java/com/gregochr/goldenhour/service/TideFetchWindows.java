@@ -8,7 +8,6 @@ import com.gregochr.goldenhour.repository.TideFetchRepository;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Chooses the span of the next forward WorldTides fetch of a location, for
@@ -109,14 +108,7 @@ class TideFetchWindows {
      */
     WorldTidesIngestionService.FetchWindow resolve(Long locationId, LocationEntity.TidePoint pin,
             LocationEntity.TidePoint point, LocalDateTime startOfDay, LocalDateTime windowEnd) {
-        Optional<TideFetchEntity> lastForward = tideFetchRepository
-                .findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(
-                        locationId, FORWARD_REASONS);
-        LocationEntity.TidePoint lastRequested = lastForward
-                .filter(row -> row.getRequestLat() != null && row.getRequestLng() != null)
-                .map(row -> new LocationEntity.TidePoint(row.getRequestLat(), row.getRequestLng()))
-                .orElse(pin);
-        if (!samePoint(lastRequested, point)) {
+        if (!samePoint(lastFetchedPoint(locationId, pin), point)) {
             return new WorldTidesIngestionService.FetchWindow(startOfDay, windowEnd,
                     TideFetchEntity.POINT_CHANGE, "re-seed — tide point changed");
         }
@@ -135,8 +127,8 @@ class TideFetchWindows {
         // The null arm is unreachable today — fetched_at is NOT NULL and both queries share a
         // predicate, so a non-null frontier guarantees a row here. Kept as the safe default if
         // that column ever becomes nullable: unknown age means re-seed, not skip.
-        if (oldestFetch == null
-                || oldestFetch.isBefore(startOfDay.minusDays(RESEED_INTERVAL_DAYS))) {
+        if (oldestFetch == null || oldestFetch.isBefore(startOfDay.minusDays(RESEED_INTERVAL_DAYS))
+                && !reseededSince(locationId, startOfDay.minusDays(RESEED_INTERVAL_DAYS))) {
             return new WorldTidesIngestionService.FetchWindow(startOfDay, windowEnd, TideFetchEntity.RESEED,
                     "re-seed — forward window is stale");
         }
@@ -152,6 +144,33 @@ class TideFetchWindows {
         }
         return new WorldTidesIngestionService.FetchWindow(from, windowEnd, TideFetchEntity.TAIL,
                 "tail — extending stored coverage");
+    }
+
+    /**
+     * The point the latest successful forward fetch asked about, or the {@code pin} when none is on record.
+     *
+     * @param locationId the location primary key
+     * @param pin        the location's own coordinates
+     * @return the point the stored forward tides describe
+     */
+    LocationEntity.TidePoint lastFetchedPoint(Long locationId, LocationEntity.TidePoint pin) {
+        return tideFetchRepository
+                .findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(locationId, FORWARD_REASONS)
+                .filter(row -> row.getRequestLat() != null && row.getRequestLng() != null)
+                .map(row -> new LocationEntity.TidePoint(row.getRequestLat(), row.getRequestLng()))
+                .orElse(pin);
+    }
+
+    /**
+     * Whether the whole window was successfully re-seeded at or after {@code since}. Old rows can outlive a
+     * re-seed that answered short, and their age alone would buy it again every week.
+     */
+    private boolean reseededSince(Long locationId, LocalDateTime since) {
+        return tideFetchRepository
+                .findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(
+                        locationId, List.of(TideFetchEntity.RESEED))
+                .filter(row -> !row.getFetchedAt().isBefore(since))
+                .isPresent();
     }
 
     /**

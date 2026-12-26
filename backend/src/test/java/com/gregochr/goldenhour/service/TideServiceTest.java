@@ -565,7 +565,8 @@ class TideServiceTest {
         // restated here as a literal on purpose — a test that reads the constant it is checking
         // cannot fail.
         assertThat(from).isEqualTo(LocalDateTime.of(2027, 3, 5, 0, 0));
-        assertThat(to).isEqualTo(from.plusDays(97));
+        // The answer's last tide is six hours short of the horizon; the delete reaches three past it.
+        assertThat(to).isEqualTo(from.plusDays(97).minusHours(3));
 
         // The lower bound is what protects history: it is pinned to today regardless of the
         // window length, so lengthening the horizon can only ever extend forwards. Backfilled
@@ -801,7 +802,7 @@ class TideServiceTest {
         LocalDateTime windowTo = deleteBounds.getAllValues().get(1);
 
         verify(tideExtremeRepository).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                eq(1L), eq(windowFrom.minusDays(1)), eq(windowTo));
+                eq(1L), eq(windowFrom.minusDays(1)), eq(windowTo.plusHours(3)));
     }
 
     @Test

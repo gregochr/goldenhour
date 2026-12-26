@@ -15,6 +15,7 @@ import com.gregochr.goldenhour.model.TideSourceChange;
 import com.gregochr.goldenhour.model.WorldTidesResponse;
 import com.gregochr.goldenhour.repository.TideExtremeRepository;
 import com.gregochr.goldenhour.repository.TideFetchRepository;
+import com.gregochr.goldenhour.util.GeoUtils;
 import com.gregochr.goldenhour.util.SecretRedactor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -127,6 +128,9 @@ public class WorldTidesIngestionService {
 
     /** What became of one backfill chunk. */
     private enum ChunkOutcome { STORED, SKIPPED, FAILED, PLACE_REFUSED, ACCOUNT_REFUSED }
+
+    /** A shorter move is the same stretch of sea, so its stored tides still serve when a fetch fails. */
+    private static final double SAME_WATER_KM = 2.0;
 
     /** Decimal precision for stored tide heights. Mirrors {@code TideService.HEIGHT_SCALE}. */
     private static final int HEIGHT_SCALE = 3;
@@ -296,7 +300,7 @@ public class WorldTidesIngestionService {
             WorldTidesResponse response = callForward(point, startEpoch, fetchLengthSeconds, apiKey);
             long durationMs = System.currentTimeMillis() - callStartMs;
 
-            if (unusable(response)) {
+            if (unusable(response, window)) {
                 return forwardUnusable(location, window, point, response, jobRun, tideUrl, durationMs);
             }
             return storeForwardFetch(location, window, point, response, jobRun, tideUrl, durationMs);
@@ -344,7 +348,7 @@ public class WorldTidesIngestionService {
     private TideFetchResult storeForwardFetch(LocationEntity location, FetchWindow window,
             LocationEntity.TidePoint point, WorldTidesResponse response, JobRunEntity jobRun,
             String tideUrl, long durationMs) {
-        List<TideExtremeEntity> entities = toExtremeEntities(location.getId(), response);
+        List<TideExtremeEntity> entities = toExtremeEntities(location.getId(), response, window);
 
         // Both reads happen before the delete: the stored values are about to be replaced, and
         // the previous forward row is still the latest because this fetch's own is written
@@ -388,11 +392,16 @@ public class WorldTidesIngestionService {
      */
     private void replaceAnswered(LocationEntity location, FetchWindow window, List<TideExtremeEntity> entities) {
         TideCoverage.Span asked = new TideCoverage.Span(window.from(), window.to());
-        List<TideCoverage.Span> replaced = TideFetchEntity.POINT_CHANGE.equals(window.code()) ? List.of(asked)
-                : TideCoverage.answered(entities.stream().map(TideExtremeEntity::getEventTime).toList(), asked);
-        if (!replaced.equals(List.of(asked))) {
-            LOG.warn("WorldTides answered only part of {} to {} for {} — stored tides outside it are kept",
-                    window.from(), window.to(), location.getName());
+        List<LocalDateTime> times = entities.stream().map(TideExtremeEntity::getEventTime).sorted().toList();
+        List<TideCoverage.Span> replaced;
+        if (TideFetchEntity.POINT_CHANGE.equals(window.code())) {
+            replaced = List.of(asked);
+        } else {
+            replaced = TideCoverage.answered(times, asked);
+            if (!TideCoverage.covers(times, window.from(), window.to())) {
+                LOG.warn("WorldTides answered only part of {} to {} for {} — stored tides outside it are kept",
+                        window.from(), window.to(), location.getName());
+            }
         }
         replaced.forEach(span -> tideExtremeRepository.deleteByLocationIdAndEventTimeBetween(
                 location.getId(), span.from(), span.to()));
@@ -400,11 +409,17 @@ public class WorldTidesIngestionService {
     }
 
     /**
-     * After a tide point move that produced no tides, deletes the forward tides stored for the old point: none
-     * is better than another place's. The next refresh asks again.
+     * After a tide point move that produced no tides, deletes the forward tides stored for a point more than
+     * {@value #SAME_WATER_KM} km away: none is better than another stretch of sea's. The last successful fetch
+     * is read again here, because another one may have stored the new point's tides while this call was out.
      */
-    private void dropOldPointTides(LocationEntity location, FetchWindow window) {
+    private void dropOldPointTides(LocationEntity location, FetchWindow window, LocationEntity.TidePoint point) {
         if (!TideFetchEntity.POINT_CHANGE.equals(window.code())) {
+            return;
+        }
+        LocationEntity.TidePoint held = fetchWindows.lastFetchedPoint(location.getId(),
+                new LocationEntity.TidePoint(location.getLat(), location.getLon()));
+        if (GeoUtils.distanceKm(held.lat(), held.lng(), point.lat(), point.lng()) <= SAME_WATER_KM) {
             return;
         }
         LOG.warn("Deleting the stored forward tides of {}: they were for its old tide point", location.getName());
@@ -428,7 +443,7 @@ public class WorldTidesIngestionService {
         LOG.warn("WorldTides returned no usable data for {} (status={})",
                 location.getName(), statusOf(response));
         recordFetch(location, window, point, response, false, 0, null);
-        dropOldPointTides(location, window);
+        dropOldPointTides(location, window, point);
         return failedResult(statusOf(response));
     }
 
@@ -448,7 +463,7 @@ public class WorldTidesIngestionService {
         recordFetch(location, window, point, null, false, 0, null);
         // Only for a failed call: after a failed database write the transaction can take no more statements.
         if (e instanceof RestClientException) {
-            dropOldPointTides(location, window);
+            dropOldPointTides(location, window, point);
         }
         return failedResult(getStatusCode(e));
     }
@@ -480,17 +495,16 @@ public class WorldTidesIngestionService {
     /**
      * Maps the High and Low extremes of a response to entities for one location, stamping them all
      * with a single {@code fetchedAt} read so one fetch's rows share one timestamp. Entries of any
-     * other type, or with none, are dropped.
+     * other type, or with none, are dropped, as are those outside the window asked for.
      */
-    private List<TideExtremeEntity> toExtremeEntities(Long locationId, WorldTidesResponse response) {
+    private List<TideExtremeEntity> toExtremeEntities(Long locationId, WorldTidesResponse response,
+            FetchWindow window) {
         LocalDateTime fetchedAt = LocalDateTime.now(clock);
         return response.getExtremes().stream()
-                .filter(WorldTidesIngestionService::isHighOrLow)
+                .filter(e -> isHighOrLow(e) && isWithin(e, window))
                 .map(e -> TideExtremeEntity.builder()
                         .locationId(locationId)
-                        .eventTime(Instant.ofEpochSecond(e.getDt())
-                                .atZone(ZoneOffset.UTC)
-                                .toLocalDateTime())
+                        .eventTime(eventTime(e))
                         .heightMetres(BigDecimal.valueOf(e.getHeight())
                                 .setScale(HEIGHT_SCALE, RoundingMode.HALF_UP))
                         .type("High".equalsIgnoreCase(e.getType())
@@ -509,6 +523,26 @@ public class WorldTidesIngestionService {
     private static boolean unusable(WorldTidesResponse response) {
         return response == null || response.getStatus() != 200 || response.getExtremes() == null
                 || response.getExtremes().stream().noneMatch(WorldTidesIngestionService::isHighOrLow);
+    }
+
+    /**
+     * As {@link #unusable(WorldTidesResponse)}, and also when none of the tides falls inside the window: a
+     * forward answer for other days must not be allowed to replace anything.
+     */
+    private static boolean unusable(WorldTidesResponse response, FetchWindow window) {
+        return unusable(response)
+                || response.getExtremes().stream().noneMatch(e -> isHighOrLow(e) && isWithin(e, window));
+    }
+
+    /** Whether an entry falls inside the window asked for, both ends included. */
+    private static boolean isWithin(WorldTidesResponse.Extreme extreme, FetchWindow window) {
+        LocalDateTime at = eventTime(extreme);
+        return !at.isBefore(window.from()) && !at.isAfter(window.to());
+    }
+
+    /** An entry's time, in UTC. */
+    private static LocalDateTime eventTime(WorldTidesResponse.Extreme extreme) {
+        return Instant.ofEpochSecond(extreme.getDt()).atZone(ZoneOffset.UTC).toLocalDateTime();
     }
 
     /** Whether an entry is a high or a low water; anything else is not stored. */
@@ -764,7 +798,7 @@ public class WorldTidesIngestionService {
                 return failedChunk(statusOf(response));
             }
 
-            List<TideExtremeEntity> entities = notHeld(toExtremeEntities(location.getId(), response), held);
+            List<TideExtremeEntity> entities = notHeld(toExtremeEntities(location.getId(), response, window), held);
             tideExtremeRepository.saveAll(entities);
             stored = true;
             recordFetch(location, window, point, response, true, entities.size(), null);

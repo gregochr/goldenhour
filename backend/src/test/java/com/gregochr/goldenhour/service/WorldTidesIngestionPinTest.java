@@ -175,7 +175,9 @@ class WorldTidesIngestionPinTest {
 
     private static String sourced(String atlas, String station, String lat, String lon) {
         return "{\"status\":200,\"atlas\":" + atlas + ",\"station\":" + station + ",\"responseLat\":" + lat
-                + ",\"responseLon\":" + lon + ",\"extremes\":[" + defaultExtreme() + "]}";
+                + ",\"responseLon\":" + lon + ",\"extremes\":["
+                // Inside both a seed's window and a tail's from a frontier 20 days out.
+                + extreme("2027-03-25T06:00:00Z", "4", "High") + "]}";
     }
 
     private static String extreme(String time, String height, String type) {
@@ -382,7 +384,7 @@ class WorldTidesIngestionPinTest {
 
         assertThat(calls()).contains("accept(https://www.worldtides.info/api/v3?extremes&lat=55.7702"
                 + "&lon=-2.0054&start=" + from.toEpochSecond(ZoneOffset.UTC) + "&length=8380800&key=test-key)",
-                "deleteByLocationIdAndEventTimeBetween(1, " + from + ", " + to + ")");
+                "deleteByLocationIdAndEventTimeBetween(1, " + from + ", " + to.minusHours(3) + ")");
     }
 
     @ParameterizedTest(name = "{0}: {1} chunks from {2} to {3}")
@@ -471,7 +473,7 @@ class WorldTidesIngestionPinTest {
     void failingDeleteStopsTheMerge() {
         answerOnce(fullBody(START_OF_DAY, HORIZON));
         doThrow(new IllegalStateException("db")).when(tideExtremeRepository)
-                .deleteByLocationIdAndEventTimeBetween(1L, START_OF_DAY, HORIZON);
+                .deleteByLocationIdAndEventTimeBetween(1L, START_OF_DAY, HORIZON.minusHours(3));
 
         TideFetchResult result = service().fetchAndStoreTideExtremesWithOutcome(location(), null);
 
@@ -569,7 +571,7 @@ class WorldTidesIngestionPinTest {
     @Test
     @DisplayName("backfill logs its skips, failures and total")
     void backfill_logLines() {
-        answer(ExpectedCount.once(), HttpStatus.OK, body());
+        answer(ExpectedCount.once(), HttpStatus.OK, body(extreme("2026-03-05T06:00:00Z", "4", "High")));
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 eq(1L), argThat(t -> t.getHour() == 15), argThat(t -> t.getHour() == 9)))
                 .thenReturn(List.of(), InMemoryTides.rowsEverySixHours(

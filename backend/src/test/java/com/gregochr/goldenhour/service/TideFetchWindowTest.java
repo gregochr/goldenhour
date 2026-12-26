@@ -412,7 +412,7 @@ class TideFetchWindowTest {
         assertThat(bounds.getAllValues().get(0)).isEqualTo(frontier.minusDays(7));
         assertThat(bounds.getAllValues().get(1))
                 .isAfterOrEqualTo(frontier)
-                .isEqualTo(HORIZON);
+                .isEqualTo(HORIZON.minusHours(3));
     }
 
     @Test

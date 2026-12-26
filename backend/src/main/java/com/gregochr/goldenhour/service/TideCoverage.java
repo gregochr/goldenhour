@@ -48,12 +48,12 @@ final class TideCoverage {
 
     /**
      * The parts of the asked window that an answer's tides really speak for, which are the only parts it may
-     * replace. Each unbroken run of tides speaks for its own stretch; a run that reaches within
-     * {@link #LONGEST_GAP} of an end of the window speaks for the window up to that end.
+     * replace. Each unbroken run of tides speaks from {@link #SAME_TIDE} before its first to the same after its
+     * last, cut to the window.
      *
-     * @param times  the answer's tide times, in any order
+     * @param times  the answer's tide times inside the window, in any order
      * @param window the span asked for
-     * @return the spans to replace, in order; none when no tide falls in the window
+     * @return the spans to replace, in order; none when there are no tides
      */
     static List<Span> answered(List<LocalDateTime> times, Span window) {
         List<LocalDateTime> sorted = times.stream().sorted().toList();
@@ -61,18 +61,14 @@ final class TideCoverage {
         int start = 0;
         for (int i = 0; i < sorted.size(); i++) {
             if (i + 1 == sorted.size() || longer(sorted.get(i), sorted.get(i + 1))) {
-                addClamped(spans, window, sorted.get(start), sorted.get(i));
+                LocalDateTime from = sorted.get(start).minus(SAME_TIDE);
+                LocalDateTime to = sorted.get(i).plus(SAME_TIDE);
+                spans.add(new Span(from.isBefore(window.from()) ? window.from() : from,
+                        to.isAfter(window.to()) ? window.to() : to));
                 start = i + 1;
             }
         }
         return spans;
-    }
-
-    private static void addClamped(List<Span> spans, Span window, LocalDateTime first, LocalDateTime last) {
-        LocalDateTime from = longer(window.from(), first) ? first.minus(SAME_TIDE) : window.from();
-        LocalDateTime to = longer(last, window.to()) ? last.plus(SAME_TIDE) : window.to();
-        // A run wholly outside the window leaves from after to: a delete of that span removes nothing.
-        spans.add(new Span(from, to));
     }
 
     private static boolean longer(LocalDateTime earlier, LocalDateTime later) {

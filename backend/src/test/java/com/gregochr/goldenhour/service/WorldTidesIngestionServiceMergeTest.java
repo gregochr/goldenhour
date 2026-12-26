@@ -120,7 +120,8 @@ class WorldTidesIngestionServiceMergeTest {
             events.add("delete");
             return null;
         }).when(tideExtremeRepository)
-                .deleteByLocationIdAndEventTimeBetween(1L, START_OF_DAY, LocalDateTime.of(2027, 3, 5, 15, 20));
+                .deleteByLocationIdAndEventTimeBetween(
+                        1L, LocalDateTime.of(2027, 3, 5, 3, 12), LocalDateTime.of(2027, 3, 5, 15, 20));
         recordSaveOrder();
     }
 
@@ -197,9 +198,9 @@ class WorldTidesIngestionServiceMergeTest {
                 .fetchAndStoreTideExtremesWithOutcome(location(), null);
 
         assertThat(events).containsExactly("delete", "save", "evict:1");
-        // The answer ends at 12:20 on the first day, so nothing later than 15:20 is replaced.
+        // The answer runs from 06:12 to 12:20 on the first day, so only 03:12 to 15:20 is replaced.
         verify(tideExtremeRepository).deleteByLocationIdAndEventTimeBetween(
-                1L, START_OF_DAY, LocalDateTime.of(2027, 3, 5, 15, 20));
+                1L, LocalDateTime.of(2027, 3, 5, 3, 12), LocalDateTime.of(2027, 3, 5, 15, 20));
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<TideExtremeEntity>> saved = ArgumentCaptor.forClass(List.class);
         verify(tideExtremeRepository).saveAll(saved.capture());
@@ -586,7 +587,8 @@ class WorldTidesIngestionServiceMergeTest {
                 .thenReturn(START_OF_DAY.plusDays(20));
         when(tideExtremeRepository.findOldestFetchedAtFrom(1L, START_OF_DAY))
                 .thenReturn(START_OF_DAY.minusDays(1));
-        WorldTidesResponse response = response();
+        // Inside the tail window, which starts on day 13.
+        WorldTidesResponse response = response(extreme("2027-03-20T06:00:00Z", 4.0, "High"));
         response.setAtlas("TPXO");
         response.setStation("Holy Island");
         response.setResponseLat(55.9);
@@ -778,7 +780,9 @@ class WorldTidesIngestionServiceMergeTest {
         assertThat(rows.getAllValues()).allSatisfy(r -> {
             assertThat(r.getReason()).isEqualTo(TideFetchEntity.BACKFILL);
             assertThat(r.isSuccess()).isTrue();
-            assertThat(r.getExtremesStored()).isEqualTo(1);
+            // The one tide answered is inside the week of 28 May alone; no other week stores it.
+            assertThat(r.getExtremesStored())
+                    .isEqualTo(r.getWindowFrom().equals(LocalDateTime.of(2026, 5, 28, 0, 0)) ? 1 : 0);
         });
         assertThat(rows.getAllValues().get(0).getWindowFrom())
                 .isEqualTo(LocalDateTime.of(2026, 3, 5, 0, 0));
@@ -867,7 +871,9 @@ class WorldTidesIngestionServiceMergeTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<TideExtremeEntity>> saved = ArgumentCaptor.forClass(List.class);
         verify(tideExtremeRepository, times(53)).saveAll(saved.capture());
-        List<TideExtremeEntity> first = saved.getAllValues().get(0);
+        // Only the thirteenth week, from 28 May, holds the answered days.
+        assertThat(saved.getAllValues()).flatExtracting(rows -> rows).hasSize(2);
+        List<TideExtremeEntity> first = saved.getAllValues().get(12);
         assertThat(first).hasSize(2);
         assertThat(first.get(0).getLocationId()).isEqualTo(1L);
         assertThat(first.get(0).getEventTime()).isEqualTo(LocalDateTime.of(2026, 6, 1, 6, 0));
