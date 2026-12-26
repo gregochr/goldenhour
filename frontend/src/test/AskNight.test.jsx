@@ -7,14 +7,12 @@
  * provider is spied (the shell suites' idiom) so a test chooses the role, and the two night endpoints are
  * mocks — which is what lets a test assert a request was NOT made.
  */
-import React, { useEffect } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
   act, cleanup, fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
-import { AskProvider, useAsk } from '../context/AskContext.jsx';
 import AskConversation from '../components/ask/AskConversation.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import {
@@ -33,6 +31,9 @@ import { ask, getAskSettings, getReady } from '../api/askApi.js';
 import { getAstroConditions } from '../api/astroApi.js';
 import { getAuroraForecastResults } from '../api/auroraApi.js';
 
+import { AskProvider } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk as conv } from './askProbe.jsx';
+
 const TODAY = '2026-10-05';
 const TOMORROW = '2026-10-06';
 
@@ -49,13 +50,6 @@ const baseCtx = (over = {}) => ({
   tomorrowStr: TOMORROW,
   ...over,
 });
-
-let conv;
-function Capture() {
-  const value = useAsk();
-  useEffect(() => { conv = value; });
-  return null;
-}
 
 const tree = (props = {}) => (
   <AskProvider>
@@ -87,7 +81,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
   ctx = baseCtx();
-  conv = undefined;
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
   getAstroConditions.mockImplementation(async (date) => [astroRow({ forecastDate: date })]);

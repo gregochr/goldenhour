@@ -36,7 +36,8 @@ vi.mock('../components/ask/AskSheet.jsx', async () => {
   const Actual = actual.default;
   /** Counts mounts and unmounts of the real sheet. */
   function Counted(props) {
-    React.useEffect(() => {
+    // A layout effect: it runs in the commit itself, so once the sheet is in the DOM it has been counted.
+    React.useLayoutEffect(() => {
       g.mounts += 1;
       return () => { g.unmounts += 1; };
     }, []);
