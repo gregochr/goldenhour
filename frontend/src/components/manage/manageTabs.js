@@ -1,45 +1,16 @@
 import PropTypes from 'prop-types';
 
+/** One group of the table; {@code tabs} maps each tab's value to its label, in the order shown. */
+const group = (value, label, tabs) => ({
+  value, label, tabs: Object.entries(tabs).map(([tab, name]) => ({ value: tab, label: name })),
+});
+
 /** The Operations tabs, grouped, in the order every layout shows them. */
 export const GROUPS = [
-  {
-    value: 'runs',
-    label: 'Runs',
-    tabs: [
-      { value: 'runs', label: 'Runs' },
-      { value: 'models', label: 'Model Config' },
-      { value: 'scheduler', label: 'Scheduler' },
-      { value: 'traveldays', label: 'Travel Days' },
-    ],
-  },
-  {
-    value: 'places',
-    label: 'Places',
-    tabs: [
-      { value: 'locations', label: 'Locations' },
-      { value: 'regions', label: 'Regions' },
-      { value: 'areas', label: 'Areas' },
-      { value: 'tides', label: 'Tides' },
-    ],
-  },
-  {
-    value: 'people',
-    label: 'People',
-    tabs: [
-      { value: 'users', label: 'Users' },
-      { value: 'waitlist', label: 'Waitlist' },
-    ],
-  },
-  {
-    value: 'testing',
-    label: 'Testing',
-    tabs: [
-      { value: 'skyeval', label: 'Sky Eval' },
-      { value: 'hottopics', label: 'Hot Topics' },
-      { value: 'warnings', label: 'Warnings' },
-      { value: 'rewind', label: 'Rewind' },
-    ],
-  },
+  group('runs', 'Runs', { runs: 'Runs', models: 'Model Config', scheduler: 'Scheduler', traveldays: 'Travel Days' }),
+  group('places', 'Places', { locations: 'Locations', regions: 'Regions', areas: 'Areas', tides: 'Tides' }),
+  group('people', 'People', { users: 'Users', waitlist: 'Waitlist' }),
+  group('testing', 'Testing', { skyeval: 'Sky Eval', hottopics: 'Hot Topics', warnings: 'Warnings', rewind: 'Rewind' }),
 ];
 
 /** The group a tab belongs to, or undefined for a value that is not a tab. */
