@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import { labelClass, selectClass } from '../users/userFormClasses.js';
 import { toggleSticky } from '../../utils/locationEdit.js';
+import { ERROR_SCROLL_MARGIN } from '../../hooks/useShownError.js';
 
 /** How a held button looks while a save is out: `aria-disabled`, never `disabled`, so focus stays. */
 export const heldButtonClass = 'aria-disabled:cursor-default aria-disabled:opacity-50';
@@ -108,7 +109,7 @@ Field.propTypes = {
 export function FieldError({ message, children = null, testId = 'location-edit-error' }) {
   if (!message) return null;
   return (
-    <p className="mt-1.5 text-xs text-danger" role="alert" data-testid={testId}>
+    <p className={`mt-1.5 text-xs text-danger ${ERROR_SCROLL_MARGIN}`} role="alert" data-testid={testId}>
       {message}
       {children}
     </p>

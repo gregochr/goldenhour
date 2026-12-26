@@ -74,6 +74,7 @@ describe('a lookup overtaken by a second lookup', () => {
     geocodePlace.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     const { result } = namedSetup();
     const one = start(() => result.current.geocode());
+    act(() => { result.current.set('placeName', 'Another place'); });
     const two = start(() => result.current.geocode());
 
     await settle(first, 'resolve', { lat: 1, lon: 1 }, one);
@@ -92,6 +93,7 @@ describe('a lookup overtaken by a second lookup', () => {
     geocodePlace.mockReturnValueOnce(first.promise).mockReturnValueOnce(deferred().promise);
     const { result } = namedSetup();
     const one = start(() => result.current.geocode());
+    act(() => { result.current.set('placeName', 'Another place'); });
     start(() => result.current.geocode());
 
     await settle(first, 'reject', new Error('old'), one);
