@@ -3,6 +3,10 @@ package com.gregochr.goldenhour.controller;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchStatus;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
+import com.gregochr.goldenhour.entity.CycleType;
+import com.gregochr.goldenhour.entity.PipelineRunEntity;
+import com.gregochr.goldenhour.repository.PipelineRunRepository;
+import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.service.batch.BatchSubmitResult;
@@ -16,10 +20,14 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.Mockito.times;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.mockito.ArgumentMatchers.eq;
@@ -39,6 +47,12 @@ class BatchAdminControllerTest extends AbstractControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private PipelineRunRepository pipelineRunRepository;
+
+    @Autowired
+    private PaidWork paidWork;
 
     @Test
     @WithMockUser(roles = {"ADMIN"})
@@ -298,7 +312,7 @@ class BatchAdminControllerTest extends AbstractControllerTest {
         @DisplayName("returns 409 when a batch is already in progress")
         void conflict() throws Exception {
             when(batchRepository.findByStatusOrderBySubmittedAtDesc(BatchStatus.SUBMITTED))
-                    .thenReturn(List.of(new ForecastBatchEntity()));
+                    .thenReturn(List.of(unfinishedForecastBatch()));
 
             mockMvc.perform(post("/api/admin/batches/submit-scheduled")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -311,7 +325,7 @@ class BatchAdminControllerTest extends AbstractControllerTest {
         @DisplayName("409 does not call the batch evaluation service")
         void conflictDoesNotCallService() throws Exception {
             when(batchRepository.findByStatusOrderBySubmittedAtDesc(BatchStatus.SUBMITTED))
-                    .thenReturn(List.of(new ForecastBatchEntity()));
+                    .thenReturn(List.of(unfinishedForecastBatch()));
 
             mockMvc.perform(post("/api/admin/batches/submit-scheduled")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -461,7 +475,7 @@ class BatchAdminControllerTest extends AbstractControllerTest {
         @DisplayName("returns 409 when a batch is already in progress")
         void conflict() throws Exception {
             when(batchRepository.findByStatusOrderBySubmittedAtDesc(BatchStatus.SUBMITTED))
-                    .thenReturn(List.of(new ForecastBatchEntity()));
+                    .thenReturn(List.of(unfinishedForecastBatch()));
 
             mockMvc.perform(post("/api/admin/batches/submit-jfdi")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -474,7 +488,7 @@ class BatchAdminControllerTest extends AbstractControllerTest {
         @DisplayName("409 does not call the JFDI batch service")
         void conflictDoesNotCallService() throws Exception {
             when(batchRepository.findByStatusOrderBySubmittedAtDesc(BatchStatus.SUBMITTED))
-                    .thenReturn(List.of(new ForecastBatchEntity()));
+                    .thenReturn(List.of(unfinishedForecastBatch()));
 
             mockMvc.perform(post("/api/admin/batches/submit-jfdi")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -642,6 +656,11 @@ class BatchAdminControllerTest extends AbstractControllerTest {
         }
     }
 
+    private ForecastBatchEntity unfinishedForecastBatch() {
+        return new ForecastBatchEntity("msgbatch_running", BatchType.FORECAST, 5,
+                Instant.now().plus(Duration.ofDays(1)));
+    }
+
     private ForecastBatchEntity buildBatch(String anthropicBatchId, BatchType type) {
         return new ForecastBatchEntity(anthropicBatchId, type, 5,
                 Instant.parse("2026-04-07T06:00:00Z"));
@@ -655,7 +674,7 @@ class BatchAdminControllerTest extends AbstractControllerTest {
 
         private static final String JFDI = "/api/admin/batches/submit-jfdi";
         private static final String SCHEDULED = "/api/admin/batches/submit-scheduled";
-        private static final String BUSY = "A batch is already being submitted. Wait for it to finish.";
+        private static final String BUSY_END = " is still going. Its results will arrive by themselves.";
 
         private ResultActions submit(String path) throws Exception {
             return mockMvc.perform(post(path)
@@ -665,7 +684,9 @@ class BatchAdminControllerTest extends AbstractControllerTest {
         }
 
         private void expectBusy(String path) throws Exception {
-            submit(path).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value(BUSY));
+            submit(path).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error",
+                            allOf(startsWith("A forecast run started at "), endsWith(BUSY_END))));
         }
 
         private void noBatchSubmittedYet() {
@@ -720,6 +741,49 @@ class BatchAdminControllerTest extends AbstractControllerTest {
             submit(JFDI).andExpect(status().is(422));
 
             verify(forceSubmitBatchService, times(1)).submitJfdiBatch(List.of(2L));
+        }
+
+        @Test
+        @DisplayName("a JFDI batch answers 409 while a forecast cycle is still collecting")
+        void jfdiRefusedWhileACycleRuns() throws Exception {
+            noBatchSubmittedYet();
+            PipelineRunEntity cycle = pipelineRunRepository.saveAndFlush(
+                    new PipelineRunEntity(CycleType.NIGHTLY, Instant.now()));
+            try {
+                expectBusy(JFDI);
+                expectBusy(SCHEDULED);
+            } finally {
+                pipelineRunRepository.delete(cycle);
+            }
+            verify(forceSubmitBatchService, never()).submitJfdiBatch(List.of(2L));
+        }
+
+        @Test
+        @DisplayName("resetting the guards frees a claim a hung submission still holds")
+        void resetGuardsFreesTheClaim() throws Exception {
+            noBatchSubmittedYet();
+            when(forceSubmitBatchService.submitJfdiBatch(List.of(2L)))
+                    .thenReturn(new BatchSubmitResult(1L, "batch-1", 2));
+            try (PaidWork.Claim hung = paidWork.begin(PaidWork.Kind.FORECAST)) {
+                expectBusy(JFDI);
+
+                submit("/api/admin/batches/reset-guards").andExpect(status().isOk());
+
+                submit(JFDI).andExpect(status().isOk());
+            }
+        }
+
+        @Test
+        @DisplayName("a submission that throws an Error frees the claim")
+        void errorFreesTheClaim() throws Exception {
+            noBatchSubmittedYet();
+            when(forceSubmitBatchService.submitJfdiBatch(List.of(2L)))
+                    .thenThrow(new AssertionError("boom"))
+                    .thenReturn(new BatchSubmitResult(1L, "batch-1", 2));
+
+            submit(JFDI).andExpect(status().is5xxServerError());
+
+            submit(JFDI).andExpect(status().isOk());
         }
 
         @Test
