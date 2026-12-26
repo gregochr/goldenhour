@@ -67,31 +67,24 @@ function LegendBarRamp({ colourKey }) {
   );
 }
 
-/** The colour key's words while the window is unscored: the served line, or just "Legend". */
-function unscoredBarWords(shown, text) {
-  if (!shown) return 'Legend';
-  return (
-    <>
-      <span className="sr-only">Legend: </span>
-      <span data-testid="wf-map-heat-unscored">{text}</span>
-    </>
-  );
-}
-
 /** What the bar says: the unscored line while the window has no scores, else the colour key, else "Legend". */
 function LegendBarContent({
   windowUnscored, unscoredLineShown, unscoredLineText, colourKey,
 }) {
-  return (
-    <>
-      {windowUnscored ? (
-        <span className="wf-legend-bar-line">{unscoredBarWords(unscoredLineShown, unscoredLineText)}</span>
-      ) : (
-        colourKey && <LegendBarRamp colourKey={colourKey} />
-      )}
-      {!windowUnscored && !colourKey && 'Legend'}
-    </>
-  );
+  if (windowUnscored) {
+    return (
+      <span className="wf-legend-bar-line">
+        {unscoredLineShown ? (
+          <>
+            <span className="sr-only">Legend: </span>
+            <span data-testid="wf-map-heat-unscored">{unscoredLineText}</span>
+          </>
+        ) : 'Legend'}
+      </span>
+    );
+  }
+  if (!colourKey) return 'Legend';
+  return <LegendBarRamp colourKey={colourKey} />;
 }
 
 /** The popover's colour key: the "not scored yet" row, the ramp bar and its whole-star labels. */

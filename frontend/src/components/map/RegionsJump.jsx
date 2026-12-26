@@ -106,6 +106,7 @@ function JumpFavourites({
 JumpFavourites.propTypes = {
   favourites: PropTypes.shape({
     status: PropTypes.string.isRequired,
+    locationIds: PropTypes.instanceOf(Set),
     bookmarkedAreas: PropTypes.array,
   }).isRequired,
   upsell: PropTypes.shape({
@@ -117,6 +118,23 @@ JumpFavourites.propTypes = {
   onSelectFavourite: PropTypes.func,
   activeFavourite: PropTypes.string,
 };
+
+/** One region row, as {@code utils/regionsJump.buildJumpRows} builds it. */
+const ROW_SHAPE = PropTypes.shape({
+  name: PropTypes.string.isRequired,
+  driveMinutes: PropTypes.number,
+  beyondArea: PropTypes.bool.isRequired,
+  bestRating: PropTypes.number,
+  /** Best-first rows only: the served verdict word, its tier, and the drilldown's "k of m at 4★+" counts. */
+  verdictLabel: PropTypes.string,
+  tier: PropTypes.string,
+  atFourPlus: PropTypes.number,
+  placeCount: PropTypes.number,
+  showCounts: PropTypes.bool,
+  /** A shaped region with none of the reader's picks: a Pro pill for the ceiling, and the outside-count words. */
+  outside: PropTypes.bool,
+  outsideCount: PropTypes.number,
+});
 
 /** A row's drive words, with the "beyond your area" suffix; nothing when the drive was never measured. */
 function driveWords(row) {
@@ -176,16 +194,7 @@ function JumpRow({
 }
 
 JumpRow.propTypes = {
-  row: PropTypes.shape({
-    name: PropTypes.string.isRequired,
-    verdictLabel: PropTypes.string,
-    tier: PropTypes.string,
-    atFourPlus: PropTypes.number,
-    placeCount: PropTypes.number,
-    showCounts: PropTypes.bool,
-    outside: PropTypes.bool,
-    outsideCount: PropTypes.number,
-  }).isRequired,
+  row: ROW_SHAPE.isRequired,
   ramp: PropTypes.shape({ hex: PropTypes.func.isRequired }).isRequired,
   current: PropTypes.bool.isRequired,
   onSelectRegion: PropTypes.func.isRequired,
@@ -396,21 +405,7 @@ export default function RegionsJump({
 RegionsJump.propTypes = {
   open: PropTypes.bool.isRequired,
   onOpenChange: PropTypes.func.isRequired,
-  rows: PropTypes.arrayOf(PropTypes.shape({
-    name: PropTypes.string.isRequired,
-    driveMinutes: PropTypes.number,
-    beyondArea: PropTypes.bool.isRequired,
-    bestRating: PropTypes.number,
-    /** Best-first rows only: the served verdict word, its tier, and the drilldown's "k of m at 4★+" counts. */
-    verdictLabel: PropTypes.string,
-    tier: PropTypes.string,
-    atFourPlus: PropTypes.number,
-    placeCount: PropTypes.number,
-    showCounts: PropTypes.bool,
-    /** A shaped region with none of the reader's picks: a Pro pill for the ceiling, and the outside-count words. */
-    outside: PropTypes.bool,
-    outsideCount: PropTypes.number,
-  })).isRequired,
+  rows: PropTypes.arrayOf(ROW_SHAPE).isRequired,
   onSelectRegion: PropTypes.func.isRequired,
   activeRegion: PropTypes.string,
   resetLabel: PropTypes.string,
