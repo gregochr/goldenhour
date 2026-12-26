@@ -33,7 +33,8 @@ function useSubRegionPolicy({ onSaved }) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [savedNote, setSavedNote] = useState('');
-  const latestDraft = useRef('');
+  // Counts the changes to the box and the saves; a check answers only if nothing has happened since it was sent.
+  const latestCheck = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,7 +43,6 @@ function useSubRegionPolicy({ onSaved }) {
         if (cancelled) return;
         setPolicy(loaded);
         setDraft(String(loaded.liteLimit));
-        latestDraft.current = String(loaded.liteLimit);
         setPreview({ state: 'ready', count: loaded.liteUsersOverLimit });
       })
       .catch((err) => {
@@ -62,7 +62,8 @@ function useSubRegionPolicy({ onSaved }) {
     setDraft(text);
     setSavedNote('');
     setSaveError('');
-    latestDraft.current = text;
+    latestCheck.current += 1;
+    const check = latestCheck.current;
     const next = parseLimit(text, policy.maxLimit);
     if (next === null || next === policy.liteLimit) {
       setPreview({ state: 'ready', count: next === null ? 0 : policy.liteUsersOverLimit });
@@ -72,10 +73,10 @@ function useSubRegionPolicy({ onSaved }) {
     getSubRegionPolicy(next)
       .then((answer) => {
         // A slower answer for an earlier keystroke must not overwrite the count for the current one.
-        if (latestDraft.current === text) setPreview({ state: 'ready', count: answer.liteUsersOverLimit });
+        if (latestCheck.current === check) setPreview({ state: 'ready', count: answer.liteUsersOverLimit });
       })
       .catch(() => {
-        if (latestDraft.current === text) setPreview({ state: 'failed', count: 0 });
+        if (latestCheck.current === check) setPreview({ state: 'failed', count: 0 });
       });
   }
 
@@ -88,7 +89,7 @@ function useSubRegionPolicy({ onSaved }) {
       const saved = await saveSubRegionPolicy(candidate);
       setPolicy(saved);
       setDraft(String(saved.liteLimit));
-      latestDraft.current = String(saved.liteLimit);
+      latestCheck.current += 1;
       setPreview({ state: 'ready', count: saved.liteUsersOverLimit });
       setSavedNote(`Saved: Lite readers may now pick up to ${saved.liteLimit}.`);
       if (onSaved) onSaved(saved);
