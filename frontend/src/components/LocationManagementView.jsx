@@ -48,12 +48,19 @@ function useRefreshAll(refreshLocations, refetchUnroutable) {
   }, [refreshLocations, refetchUnroutable]);
 }
 
-/** Add location's flag, the panel's ref, and what is on screen now (for an add that resolves later). */
+/**
+ * Add location's flag, the panel's ref, and what is on screen now (for an add that resolves later). The clean-up says
+ * the Add form is gone, so an add that answers after the tab was left neither selects anything nor writes the hash.
+ */
 function usePanelState(selectedId) {
   const [adding, setAdding] = useState(false);
   const panelRef = useRef(null);
   // What is on screen now, for an add that resolves later: it selects the new location only if nothing moved meanwhile.
   const live = useRef({ selectedId, adding });
+  useEffect(() => {
+    live.current = { selectedId, adding };
+    return () => { live.current = { selectedId, adding: false }; };
+  }, [selectedId, adding]);
   return { adding, setAdding, panelRef, live };
 }
 
@@ -78,6 +85,22 @@ function useLocationWrites({ data, refreshAll, onLocationsChanged }) {
     onLocationsChanged();
   });
   return { editor, add, toggle, failureReset };
+}
+
+/**
+ * An add sent by a form since left (the tab was closed and opened again) has come back: read the lists again, since
+ * this view may have read them before the server saved. A form's own add re-reads for itself.
+ */
+function useRereadAfterLeftAdd(add, refreshAll, refreshAreas) {
+  const elsewhere = add.pending && !add.saving;
+  const wasElsewhere = useRef(elsewhere);
+  useEffect(() => {
+    if (wasElsewhere.current && !elsewhere) {
+      void refreshAll();
+      void refreshAreas();
+    }
+    wasElsewhere.current = elsewhere;
+  }, [elsewhere, refreshAll, refreshAreas]);
 }
 
 /** The sub-tab's count follows the stored list (not an optimistic flip), once it has loaded. */
@@ -195,7 +218,7 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
   const hash = useHashSelection(TAB);
   const { selectedId, clear } = hash;
   const panelState = usePanelState(selectedId);
-  const { adding, setAdding, panelRef, live: liveRef } = panelState;
+  const { adding, setAdding, panelRef } = panelState;
 
   const writes = useLocationWrites({ data, refreshAll, onLocationsChanged });
   const { editor, add, toggle, failureReset } = writes;
@@ -209,16 +232,13 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
   const panelOpen = adding || selected != null;
 
   useAttentionCount({ locations, loading, loadError, onAttentionCountChange });
+  useRereadAfterLeftAdd(add, refreshAll, data.refreshAreas);
   useSelectionReset({ selectedId, setAdding, writes });
 
   // A hash naming no location (a pasted unknown id) leaves the bare tab address, replacing the entry.
   useEffect(() => {
     if (isUnknownSelection(loading, loadError, selectedId, selected)) clear({ replace: true });
   }, [loading, loadError, selectedId, selected, clear]);
-
-  useEffect(() => {
-    liveRef.current = { selectedId, adding };
-  }, [liveRef, selectedId, adding]);
 
   const { cancelEdit, closePanel, selectLocation, startAdd, handleAdd } = usePanelActions({
     view: { editing, panelOpen, filters }, writes, hash, panelState, data, onLocationsChanged,

@@ -28,7 +28,8 @@ export const EMPTY_ARRAY = [];
  * @param {string} briefingCacheKey the role-scoped SWR key; a change of it fetches at once
  * @param {number} subRegionsVersion moved after a successful sub-region save
  * @returns {{rawBriefing: ?object, loading: boolean, travelRanges: Array, rawScoreRows: Array,
- *           scoresLoaded: boolean}} unstripped; the role-dependent strips are the provider's
+ *           scoresLoaded: boolean}} unstripped; the role-dependent strips are `useServedBriefing`'s
+ *           and `useServedScores`'
  */
 export default function useBriefingFeeds(briefingCacheKey, subRegionsVersion) {
   // Lazy initialiser, not a call in the render body. React evaluates a plain `useState(x)` argument
@@ -44,7 +45,7 @@ export default function useBriefingFeeds(briefingCacheKey, subRegionsVersion) {
   );
   const [loading, setLoading] = useState(rawBriefing === null);
   const [travelRanges, setTravelRanges] = useState([]);
-  // The same response, kept unreduced. The score-index comment in {@code WindowFirstBriefingProvider} says why both shapes exist.
+  // The same response, kept unreduced. The score-index comment in {@code useServedScores} says why both shapes exist.
   //
   // ⚠️ PUBLISHED on the context value since P8, and the note this replaces is why. It used to read
   // "deliberately NOT on the context value: nothing outside this file needs a row yet. P5's
@@ -135,7 +136,7 @@ export default function useBriefingFeeds(briefingCacheKey, subRegionsVersion) {
         if (!views || views.length === 0) return;
         if (request < scoresAppliedRef.current) return; // newer rows are already on screen
         scoresAppliedRef.current = request;
-        // Raw rows only: the role-dependent strip happens in the provider's `scoreRows` memo, never
+        // Raw rows only: the role-dependent strip happens in `useServedScores`' `scoreRows` memo, never
         // here (this callback has empty deps, so a `scoresLocked` read would be a stale closure).
         // The identical array when the reply was unchanged (`getAllEvaluationScores` memoises the parse).
         setRawScoreRows(views);

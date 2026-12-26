@@ -384,8 +384,8 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   // The door's filter lens (`hooks/useDoorLens.js`): the last plan door and what it applied, above the landing that
   // applies it. Plain functions, new on every render.
   const {
-    planDoor, appliedDoorLensRef, applyDoorFilterLens, clearDoorLens, endDoorFilterLens, toggleTypeFilter,
-    toggleDarkSky,
+    planDoor, dropPlanDoor, appliedDoorLensRef, applyDoorFilterLens, clearDoorLens, endDoorFilterLens,
+    toggleTypeFilter, toggleDarkSky,
   } = useDoorLens({
     planHandoff, locations, setSelectedLocationName, setFocusLensNames, setWarnFilter, filters,
   });
@@ -915,7 +915,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   });
   // What the door narrowed the map by, in words, with the one Clear that lifts it (`buildDoorLens`).
   const { doorLens, doorLensStanding, liftDoorLens } = buildDoorLens({
-    planDoor, filters, clearDoorLens,
+    planDoor, dropPlanDoor, filters, clearDoorLens,
     drive: { effectiveDriveTimeFilter, setDriveTimeFilter },
     scope: { jumpFitOverride, resetToMyArea },
     spots: { focusLensNames, findAreaShown, visibleLocations, locations, getRatingForLocation },
