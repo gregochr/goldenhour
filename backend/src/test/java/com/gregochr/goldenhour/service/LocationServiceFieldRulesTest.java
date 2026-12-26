@@ -770,6 +770,21 @@ class LocationServiceFieldRulesTest {
     }
 
     @Test
+    @DisplayName("resetFailures() of a still-enabled place with a reason does not stamp the drive target")
+    void resetOfEnabledPlaceWithReasonKeepsDriveTarget() {
+        LocationEntity location = LocationEntity.builder().id(1L).name("Old").disabledReason("auto").build();
+        when(locationRepository.findByName("Old")).thenReturn(Optional.of(location));
+
+        service.resetFailures("Old");
+
+        InOrder order = inOrder(locationRepository);
+        order.verify(locationRepository).findByName("Old");
+        order.verify(locationRepository).updateEnabled(1L, true);
+        order.verify(locationRepository).clearFailureState(1L);
+        verifyNoMoreInteractions(locationRepository);
+    }
+
+    @Test
     @DisplayName("findById and findByName give their exact messages")
     void notFoundMessages() {
         when(locationRepository.findById(9L)).thenReturn(Optional.empty());
