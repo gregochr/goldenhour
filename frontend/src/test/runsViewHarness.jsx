@@ -5,15 +5,6 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 // day and the reader's two moves (open a run, start a run). The network mocks it shares are runsViewMocks.js; import this
 // BEFORE the view, so they are in place.
 
-// The dialog's answer can arrive long after it has gone, so its callback is kept for a test to call.
-const aurora = vi.hoisted(() => ({ onComplete: null }));
-vi.mock('../components/AuroraForecastModal', () => ({
-  default: ({ onClose, onComplete }) => {
-    aurora.onComplete = onComplete;
-    return <div role="dialog" aria-label="Aurora forecast"><button type="button" onClick={onClose}>close</button></div>;
-  },
-}));
-
 import './runsViewMocks.js';
 import RunsView from '../components/runs/RunsView.jsx';
 import { setRewind } from '../utils/rewind.js';
@@ -27,9 +18,6 @@ import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import { fetchLocations } from '../api/forecastApi';
 
 export const noop = () => {};
-
-/** Answers the aurora dialog's run as the dialog last offered to, whether or not it is still there. */
-export const completeAuroraRun = (result) => aurora.onComplete(result);
 
 /** The intervals the Runs view sets, captured so a test can fire one without waiting 60 real seconds. */
 let intervals;

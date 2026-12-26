@@ -1,3 +1,4 @@
+import { pressEnter } from './heldKey.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import SchedulerView from '../components/SchedulerView.jsx';
@@ -41,7 +42,6 @@ import {
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import { getSkyRatingEvalSchedule } from '../api/skyRatingEvalApi';
 import { SCHEDULE } from './skyEvalFixtures.js';
-import { pressEnter } from './heldKey.js';
 
 // The Scheduler tab end to end below ManageView: the served jobs on the list-and-panel shell, the panel by hash, and
 // what moved out of the old cards (Edit, Pause, Resume, Run now) into the panel. The network is mocked at the API module.

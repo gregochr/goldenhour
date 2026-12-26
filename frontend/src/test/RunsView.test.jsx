@@ -2,8 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
-  chooseAndStart, completeAuroraRun, FIRST_DAY, livePolls, noop, openRun, renderView, restoreRunsView, seedRunsView, tick,
+  chooseAndStart, FIRST_DAY, livePolls, noop, openRun, renderView, restoreRunsView, seedRunsView, tick,
 } from './runsViewHarness.jsx';
+import { completeAuroraRun } from './runsViewMocks.js';
 import RunsView from '../components/runs/RunsView.jsx';
 import { setRewind } from '../utils/rewind.js';
 import {

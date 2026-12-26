@@ -30,10 +30,10 @@ const NIGHTS = [{
 
 const onFinished = vi.fn();
 const onClose = vi.fn();
-const settle = () => act(async () => {});
-const click = (testId) => act(async () => { fireEvent.click(screen.getByTestId(testId)); });
-const scrim = (dialog) => click(`${dialog}-backdrop`);
 const start = () => screen.getByTestId('start-run-submit');
+const settle = () => act(async () => {});
+const scrim = (dialog) => click(`${dialog}-backdrop`);
+const click = (testId) => act(async () => { fireEvent.click(screen.getByTestId(testId)); });
 
 /** A request the test answers when it likes. */
 function held(mock) {
