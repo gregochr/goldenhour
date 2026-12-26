@@ -143,12 +143,13 @@ const FALSY = {
 };
 
 const NAMES = Object.keys(DEFAULTS);
+const WIDTHS = [['a desktop', false], ['a phone', true]];
 
 it('has a default written here for every prop but the four that have none', () => {
   expect([...NAMES, ...NO_DEFAULT].sort(byCodeUnit)).toEqual(Object.keys(mapViewPropTypes).sort(byCodeUnit));
 });
 
-describe.each([['a desktop', false], ['a phone', true]])('MapView on %s', (_width, isMobile) => {
+describe.each(WIDTHS)('MapView on %s', (_width, isMobile) => {
   beforeEach(() => { mapViewState.isMobile = isMobile; mapViewState.liteAlert = null; });
 
   it.each(NAMES)('draws the same with %s left out, undefined or given its default', async (name) => {
@@ -197,7 +198,7 @@ const DIFFERS = {
   },
 };
 
-describe.each([['a desktop', false], ['a phone', true]])('a prop given null or a falsy value on %s', (width, isMobile) => {
+describe.each(WIDTHS)('a prop given null or a falsy value on %s', (width, isMobile) => {
   beforeEach(() => { mapViewState.isMobile = isMobile; mapViewState.liteAlert = null; });
 
   it('is not given the default: what differs from the prop left out is as recorded', async () => {

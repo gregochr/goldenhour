@@ -1,6 +1,6 @@
 /**
- * Everything a `MapView` render can be read by, as `{path: text}` (not a test file): each recorded child's props, walked
- * down, and the page's HTML. Two renders that differ anywhere a child or a reader could tell differ here.
+ * Everything a `MapView` render can be read by, as `{path: text}` (not a test file): each recorded child's props,
+ * walked down, and the page's HTML. Two renders that differ anywhere a child or a reader could tell differ here.
  */
 import { byCodeUnit, childProps } from './mapViewChildProbes.jsx';
 

@@ -1,8 +1,8 @@
 /**
  * The props `MapView` hands each child (not a test file): every path, and which paths are a new object or function on a
- * render in which nothing changed. Recorded from `MapView` before mapview-split-plan.md M24 moved the props into builders. M25 moved
- * eight of them out of the renewed lists: `briefingScores` and `seasonalFeatures` left out are now one value each, so
- * what is built from them (the rating accessor, the label spots, the hidden counts) is kept too.
+ * render in which nothing changed. Recorded from `MapView` before mapview-split-plan.md M24 moved the props into
+ * builders. M25 moved eight of them out of the renewed lists: `briefingScores` and `seasonalFeatures` left out are now
+ * one value each, so what is built from them (the rating accessor, the label spots, the hidden counts) is kept too.
  */
 const words = (text) => text.split(/\s+/).filter(Boolean);
 const under = (prefix, keys) => keys.map((key) => `${prefix}${key}`);

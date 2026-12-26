@@ -620,12 +620,10 @@ function MapView(props) {
   const peekOtherWindowVerdict = peekOtherWindow ? (evVerdicts.get(peekOtherWindow.id) ?? null) : null;
 
   // ── The tide, the labels and the hot topics ──
-  /* eslint-disable react-hooks/refs -- From here to the `return`: one ref is read at render and three hold the latest
-     value for an effect or a handler, which must not run on an empty render; every other ref is only handed to a
-     builder, which reads it in a handler (docs/engineering/mapview-split-plan.md, D5 and Appendix C). */
   // The latest report, read at render. A ref read is safe here because a changed answer always arrives with
   // a `tideBoundsVersion` bump (see `handleTideBounds`); `tideBoundsSeen` is the null-then-first-report gate.
   const tideBoundsSeen = tideBoundsVersion > 0;
+  // eslint-disable-next-line react-hooks/refs -- the ref is written before the version bump that re-renders
   const tideViewBounds = tideBoundsSeen ? tideBoundsRef.current : null;
   // The tide gate (`hooks/useMapTide.js`), computed from the undecorated spot list, never from `labelSpots`.
   const { tideGatePool, activeWindowTier, tideCuesOn, tidePeekShown } = useMapTideCues({
@@ -761,6 +759,9 @@ function MapView(props) {
   }
 
   // ── Plain builders and handlers ──
+  /* eslint-disable react-hooks/refs -- From here to the `return`: three refs hold the latest value for an effect or a
+     handler, written below the early return, so an empty render does not touch them; every other ref is only handed to
+     a builder, which reads it in a handler (docs/engineering/mapview-split-plan.md, D5 and Appendix C). */
   const { bounds, sunriseAzimuth, sunsetAzimuth } = buildMarkerGeometry({ locations, selectedLoc, date });
 
   const {
