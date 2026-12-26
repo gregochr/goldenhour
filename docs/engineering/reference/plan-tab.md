@@ -235,9 +235,9 @@ in flight is undone when it lands: the press is lost. So every press that writes
 through `useSettledPress()`, which runs the state change and the write together: at once when the engine is idle
 (`isSettled()`, the test `whenSettled()` makes; same task, so nothing changes in the ordinary case), otherwise after
 `whenSettled()`. A caller holds its **whole** press, so a waiting one never leaves the screen half changed (a tab
-highlighted over the old page, an edit form gone from a panel that has not moved): the Users, Locations and Regions
-panels wrap their own state with the selection. Travel Days does not yet (its row, Add and Close presses change their
-own state at once and the selection a few milliseconds later). One press waits and the last one wins: two DIFFERENT
+highlighted over the old page, an edit form gone from a panel that has not moved): the Users, Locations, Regions and
+Travel Days panels wrap their own state with the selection (Travel Days also its Edit and Cancel, which write no
+address but act on the panel a waiting press may replace). One press waits and the last one wins: two DIFFERENT
 presses in one wait keep only the second. It is dropped if its component unmounted, if the reader went to another
 address, or if a second `popstate` arrived (the reader's Back). A rewrite of the current entry goes through
 `utils/addressWrite.js` `replaceAddress` and is not a move. Sign-out unmounts the Operations screens and so drops their
@@ -252,8 +252,7 @@ Scheduler view and day, `useSchedulerTab` / `useSchedulerDay`; Model Config tab)
 **What follows from a server's answer or an effect is not a press** and passes `{yielding: true}`, so it does nothing
 when a reader's press is waiting: a new user, region or location selected after its add, a deleted user's
 panel closed, a started run opened or its Start panel closed, and a panel closed because a filter left its item out
-(`useCloseWhenFilteredOut`). **A new caller of that kind passes it too.** Travel Days' two after-add selects do not
-yet. Writes no reader presses (token strips,
+(`useCloseWhenFilteredOut`), and Travel Days' two after-add selects. **A new caller of that kind passes it too.** Writes no reader presses (token strips,
 redirects, tidying a vanished selection) are made at once. The Start a run panel may therefore still be on screen
 after its run has come back: it says the run has started and keeps Start off until another run is chosen
 (`taken`, held in `useStartRunState` and reset when the panel opens, so closing and reopening cannot lose it and an
