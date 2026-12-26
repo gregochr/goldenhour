@@ -865,22 +865,17 @@ describe('the Layers door — a SIBLING of the line, never inside it', () => {
 });
 
 describe('MapPeekAsk — the reader\'s role changes while the open section holds focus', () => {
-  it('a field that becomes the upsell hands focus to the Ask button', async () => {
+  const LOCKED = { availability: 'locked', typedDisabled: true };
+
+  it.each([
+    ['a field that becomes the upsell', {}, () => screen.getByRole('textbox'), LOCKED],
+    ['an upsell that becomes the field', LOCKED, () => screen.getByTestId('wf-map-peek-ask-upsell-dismiss'), {}],
+  ])('%s hands focus to the Ask button, not to the field', async (_, before, held, after) => {
+    mockAsk = ask(before);
     mount('expanded');
-    screen.getByRole('textbox').focus();
+    held().focus();
 
-    mockAsk = ask({ availability: 'locked', typedDisabled: true });
-    await act(async () => { setMode('expanded'); });
-
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-btn-ask')));
-  });
-
-  it('an upsell that becomes the field hands focus to the Ask button, not to the field', async () => {
-    mockAsk = ask({ availability: 'locked', typedDisabled: true });
-    mount('expanded');
-    screen.getByTestId('wf-map-peek-ask-upsell-dismiss').focus();
-
-    mockAsk = ask();
+    mockAsk = ask(after);
     await act(async () => { setMode('expanded'); });
 
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-btn-ask')));
