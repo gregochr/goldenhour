@@ -375,6 +375,7 @@ export default function RegionsJump({
           open={open}
           onClose={() => onOpenChange(false)}
           label="Jump to a region"
+          back="close"
           modal={false}
           reserveCloseStrip
           restoreFallback={restoreFallback}
