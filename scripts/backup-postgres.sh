@@ -109,9 +109,12 @@ command -v docker >/dev/null 2>&1 \
 # --- Daily backup -------------------------------------------------------------
 DAILY_FILE="${DAILY_DIR}/goldenhour_${DATE}.sql.gz"
 
-if [[ -f "$DAILY_FILE" ]]; then
+if [[ -f "$DAILY_FILE" ]] && dump_complete "$DAILY_FILE"; then
     log "Daily backup already exists: $DAILY_FILE — skipping dump"
 else
+    if [[ -f "$DAILY_FILE" ]]; then
+        log "WARNING: $DAILY_FILE is incomplete — dumping again"
+    fi
     log "Starting daily backup..."
     # pipefail is set, so a pg_dump failure fails the pipeline rather than
     # leaving a small, valid-looking gzip of a truncated dump. Write to .partial
@@ -154,7 +157,9 @@ if [[ "$DAY_OF_WEEK" =~ ^[1-7]$ ]]; then
     WEEKLY_FILE="${WEEKLY_DIR}/goldenhour_week_${SUNDAY}.sql.gz"
     SUNDAY_FILE="${DAILY_DIR}/goldenhour_${SUNDAY}.sql.gz"
     if [[ ! -f "$WEEKLY_FILE" ]] && [[ -f "$SUNDAY_FILE" ]]; then
-        if ! cp "$SUNDAY_FILE" "${WEEKLY_FILE}.partial" || ! mv "${WEEKLY_FILE}.partial" "$WEEKLY_FILE"; then
+        if ! dump_complete "$SUNDAY_FILE"; then
+            log "WARNING: no weekly copy — $SUNDAY_FILE is incomplete"
+        elif ! cp "$SUNDAY_FILE" "${WEEKLY_FILE}.partial" || ! mv "${WEEKLY_FILE}.partial" "$WEEKLY_FILE"; then
             rm -f "${WEEKLY_FILE}.partial"
             log "ERROR: weekly copy failed — partial file removed, it will be tried again on the next run this week."
             WEEKLY_FAILED=1

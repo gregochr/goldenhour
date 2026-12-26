@@ -97,8 +97,9 @@ seed() {
     local dir="$1" prefix="$2" d
     shift 2
     mkdir -p "$dir"
-    for d in "$@"; do echo "old $d" > "$dir/${prefix}${d}.sql.gz"; done
+    for d in "$@"; do printf 'old %s\n%s\n' "$d" "$DONE" | "$REAL_GZIP" > "$dir/${prefix}${d}.sql.gz"; done
 }
+first_line() { gunzip -c "$1" 2>/dev/null | head -n 1; }
 
 # Ten older dailies and five older weeklies: more than is kept, so a prune that runs shows itself.
 seed_old() {
@@ -207,7 +208,7 @@ export FAKE_DATE=2026-11-01
 seed "$W" goldenhour_week_ 2026-11-01
 run_backup
 assert_eq "exit 0" 0 "$RC"
-assert_eq "untouched" "old 2026-11-01" "$(cat "$W/goldenhour_week_2026-11-01.sql.gz")"
+assert_eq "untouched" "old 2026-11-01" "$(first_line "$W/goldenhour_week_2026-11-01.sql.gz")"
 
 # A weekday answer that is not a number must never end the run, or run anything.
 for dow in '' soon 08 09 "a[\$(touch PWNED)]"; do
@@ -319,6 +320,43 @@ for mode in empty cutoff early; do
     assert_file_missing "no file under the real name" "$D/goldenhour_2026-11-01.sql.gz"
 done
 
+# A file already under today's name is only trusted if it is a whole dump.
+for damage in empty garbage cutoff; do
+    echo "-- today's file is already there but ${damage}: dumped again"
+    new_case
+    mkdir -p "$D"
+    today="$D/goldenhour_2026-11-02.sql.gz"
+    case "$damage" in
+        empty) : > "$today" ;;
+        garbage) echo "not gzip" > "$today" ;;
+        cutoff) echo "CREATE TABLE t ();" | gzip > "$today" ;;
+    esac
+    run_backup
+    assert_eq "exit 0" 0 "$RC"
+    assert_eq "dumped" 1 "$(dumps_taken)"
+    assert_contains "says why" "$ERR" "is incomplete — dumping again"
+    assert_contains "now whole" "$(gunzip -c "$today")" "database dump complete"
+done
+
+echo "-- today's file is damaged and the new dump fails: exit 1, nothing pruned"
+new_case
+seed_old
+echo "not gzip" > "$D/goldenhour_2026-11-02.sql.gz"
+snapshot
+export DUMP_MODE=partway
+run_backup
+assert_failed_and_nothing_lost
+
+echo "-- a cut-off Sunday dump is not copied as the weekly"
+new_case
+export FAKE_DATE=2026-11-03
+mkdir -p "$D"
+echo "CREATE TABLE t ();" | gzip > "$D/goldenhour_2026-11-01.sql.gz"
+run_backup
+assert_eq "exit 0: today's own backup is good" 0 "$RC"
+assert_eq "no weekly" "" "$(listing "$W")"
+assert_contains "says why" "$ERR" "WARNING: no weekly copy — $D/goldenhour_2026-11-01.sql.gz is incomplete"
+
 # Only this one script is copied to the host, so it carries its own copy of the rule.
 echo "-- the completeness rule is the same as pre-release-backup.sh's"
 rule() { grep '^dump_complete()' "$SCRIPTS/$1"; }
@@ -392,7 +430,7 @@ late() {
     run_backup
     assert_eq "$1: exit 0" 0 "$RC"
     assert_eq "$1: one weekly, named for $2" "goldenhour_week_$2.sql.gz " "$(listing "$W")"
-    assert_eq "$1: it is Sunday's dump, not today's" "old $2" "$(cat "$W/goldenhour_week_$2.sql.gz")"
+    assert_eq "$1: it is Sunday's dump, not today's" "old $2" "$(first_line "$W/goldenhour_week_$2.sql.gz")"
 }
 echo "-- a missing weekly is made on a later day that week"
 late 2026-11-02 2026-11-01   # Monday
