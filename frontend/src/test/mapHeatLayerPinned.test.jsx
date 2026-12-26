@@ -313,7 +313,8 @@ describe('how many paints each event costs', () => {
   it('a window step, a rating arriving and a theme change each cost one paint', async () => {
     const view = await mount();
     expect(await painted(() => view.update({ points: [{ ...POINTS[0], r: [2] }] }))).toBe(1);
-    expect(await painted(() => view.update({ unrated: UNRATED, conf: 0.5 }))).toBe(1);
+    expect(await painted(() => view.update({ unrated: UNRATED }))).toBe(1);
+    expect(await painted(() => view.update({ conf: 0.5 }))).toBe(1);
     expect(await painted(() => view.update({ stood: [WEATHER] }))).toBe(1);
     expect(await painted(() => view.update({ outside: OUTSIDE }))).toBe(1);
     expect(await painted(() => view.update({ allowed: ALLOWED }))).toBe(1);
@@ -378,6 +379,17 @@ describe('the canvas calls, in order', () => {
       ['stroke'],
       ['restore'],
     ]);
+  });
+
+  // The frame is 800×500 and the ceiling is 1.15× its LARGER side (920px): at 10px/km the 50-mile ring (805px) is
+  // inside it though wider than 1.15× the smaller side, and at 12px/km (966px) it is not.
+  it.each([[10, 2], [12, 1]])('at %s px/km draws %s rings on a frame that is not square', async (pxPerKm, rings) => {
+    await mount({ homeCoords: HOME, rings: true });
+    currentMap.latLngToContainerPoint = ([lat, lng]) => ({ x: (lng + 3) * 10, y: (56 - lat) * 111.2 * pxPerKm });
+    spies.log.length = 0;
+    await fire('resize');
+    await flush();
+    expect(spies.log.filter(([name]) => name === 'arc')).toHaveLength(rings);
   });
 
   it.each([[1, 800], [2, 1600], [3, 1600]])('backs the canvas at device pixel ratio %s', async (ratio, width) => {
