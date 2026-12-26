@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { GROUPS, groupOfTab } from '../components/manage/manageTabs.js';
+import useSettledPress from './useSettledPress.js';
+import { isSettled } from '../utils/dialogHistory.js';
 
 /**
  * Rewrites an old Runs hash to its new home, in place and without a history entry (runs-redesign-plan.md §4):
@@ -57,25 +59,26 @@ export function useManageTab() {
   const [activeGroup, setActiveGroup] = useState(initial.group);
   const [activeTab, setActiveTabState] = useState(initial.tab);
 
-  /** Update tab and sync to URL hash. */
-  const setActiveTab = (tab) => {
+  const press = useSettledPress();
+
+  /**
+   * Show a group and tab and sync the tab to the URL hash. One press: straight after a closed dialog all three wait
+   * for the history together ({@code useSettledPress}), so the bar is never left half changed.
+   */
+  const show = (group, tab) => press(() => {
+    setActiveGroup(group);
     setActiveTabState(tab);
     // Intentional browser navigation side effect in an event handler: sync the
     // selected tab to the URL hash so it survives reloads and back/forward.
     window.location.hash = `manage/${tab}`;
-  };
+  });
+
+  /** A sub-tab, or a tab from the sidebar or the menu. */
+  const setActiveTab = (tab) => show(groupOfTab(tab).value, tab);
 
   function handleGroupChange(groupValue) {
-    setActiveGroup(groupValue);
     const group = GROUPS.find((g) => g.value === groupValue);
-    setActiveTab(group.tabs[0].value);
-  }
-
-  /** Select a tab from the sidebar or the menu: set its group and tab together. */
-  function handleSelectTab(tabValue) {
-    const group = groupOfTab(tabValue);
-    setActiveGroup(group.value);
-    setActiveTab(tabValue);
+    show(groupValue, group.tabs[0].value);
   }
 
   return {
@@ -84,7 +87,7 @@ export function useManageTab() {
     activeTab,
     setActiveTab,
     handleGroupChange,
-    handleSelectTab,
+    handleSelectTab: setActiveTab,
     setActiveGroup,
     setActiveTabState,
   };
@@ -114,4 +117,27 @@ export function useFollowManageHash(setActiveGroup, setActiveTabState) {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [setActiveGroup, setActiveTabState]);
+}
+
+/**
+ * A link to another tab stays a real link. Only while the history is still settling after a closed dialog is a plain
+ * click held back and written afterwards; a modified or middle click is the browser's, as ever.
+ *
+ * @param {{current: HTMLElement|null}} rootRef Operations' root, whose {@code #manage} links are held
+ */
+export function useHeldManageLinks(rootRef) {
+  const press = useSettledPress();
+  useEffect(() => {
+    const root = rootRef.current;
+    const onClick = (event) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const href = event.target.closest('a[href^="#manage"]')?.getAttribute('href');
+      if (!href || isSettled()) return;
+      event.preventDefault();
+      press(() => { window.location.hash = href; });
+    };
+    root.addEventListener('click', onClick);
+    return () => root.removeEventListener('click', onClick);
+  }, [rootRef, press]);
 }

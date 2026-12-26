@@ -19,6 +19,14 @@ const LETTER_PATH = {
   L: 'M16.5 2.1V6.4H18.9',
 };
 
+/** What the slot draws: the arrow of a miss, else the matched state's letter, else nothing. */
+function tideMark(shortfall, state) {
+  let arrow = null;
+  if (shortfall === 'HIGHER') arrow = ARROW_UP;
+  if (shortfall === 'LOWER') arrow = ARROW_DOWN;
+  return { arrow, letter: !arrow && state ? STATE_LETTER[state] : null };
+}
+
 /**
  * The tide-alignment glyph — the served preference-axis tier for this window and this spot
  * (tide-window-plan.md §3 T4 item 2, superseding bundle rev 2's on-the-light-only glyph — §1 #6 /
@@ -68,8 +76,7 @@ const LETTER_PATH = {
 export default function TideWave({
   className = undefined, testId = undefined, shortfall = null, state = null, tier = undefined,
 }) {
-  const arrow = shortfall === 'HIGHER' ? ARROW_UP : shortfall === 'LOWER' ? ARROW_DOWN : null;
-  const letter = !arrow && state ? STATE_LETTER[state] : null;
+  const { arrow, letter } = tideMark(shortfall, state);
   const wide = Boolean(arrow || letter);
   return (
     // ⚠️ `width`/`height` attributes, not only a `viewBox`. Tailwind's preflight sets

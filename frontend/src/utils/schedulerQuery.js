@@ -8,6 +8,8 @@
  * when it is not today); the All jobs tab preserves it and never reads it.
  */
 
+import { replaceAddress } from './addressWrite.js';
+
 /** The tabs, in tab order. */
 export const SCHEDULER_VIEWS = ['day', 'all'];
 
@@ -85,7 +87,7 @@ export function writeSchedulerQuery(patch) {
   });
   if (patch.view) rememberView(patch.view);
   const text = query.toString();
-  window.history.replaceState(window.history.state, '', `#${path}${text === '' ? '' : `?${text}`}`);
+  replaceAddress(`#${path}${text === '' ? '' : `?${text}`}`);
 }
 
 /**
