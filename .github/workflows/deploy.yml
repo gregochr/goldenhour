@@ -248,7 +248,7 @@ jobs:
                  || ! docker run --rm -v "${PGDATA_SRC}:/d:ro" alpine test -f /d/PG_VERSION 2>/dev/null; then
                 echo "ERROR: ${PGDATA_SRC} holds no Postgres data directory (no PG_VERSION)." >&2
                 echo "       Starting here would initialise an EMPTY database and report success." >&2
-                echo "       The data has probably not been migrated yet — run scripts/migrate-pgdata-path.sh." >&2
+                echo "       Check that the volume path in docker-compose.yml is where the live data is before starting anything." >&2
                 exit 1
               fi
               echo "PGDATA verified at ${PGDATA_SRC}"

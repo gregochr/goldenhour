@@ -396,11 +396,10 @@ ${f##*/}
 }
 
 # --- Preconditions ------------------------------------------------------------
-# Checked separately from the container probe below, which the other two scripts
-# already do (backup-postgres.sh, migrate-pgdata-path.sh). Without it a missing
-# docker binary still fails closed, but reports "goldenhour-db is not running
-# here" — which sends you looking at the container on a host where the problem is
-# the host.
+# Checked separately from the container probe below, as backup-postgres.sh already
+# does. Without it a missing docker binary still fails closed, but reports
+# "goldenhour-db is not running here" — which sends you looking at the container on
+# a host where the problem is the host.
 command -v docker >/dev/null 2>&1 \
     || { echo "ERROR: docker not found on PATH. This must run on the Docker host." >&2; exit 1; }
 

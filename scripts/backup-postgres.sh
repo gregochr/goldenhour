@@ -97,13 +97,13 @@ command -v docker >/dev/null 2>&1 \
 # the whole value fails closed instead. (No pipe also makes the pipefail/SIGPIPE
 # shape structurally impossible here, though measurement says it never fired:
 # 6000 runs of the piped form, zero spurious failures — the output is 5 bytes.)
-[ "$(docker inspect "$PG_CONTAINER" --format='{{.State.Running}}' 2>/dev/null)" = "true" ] \
+[[ "$(docker inspect "$PG_CONTAINER" --format='{{.State.Running}}' 2>/dev/null)" = "true" ]] \
     || die "Container ${PG_CONTAINER} is not running here. This is exactly how the 2026-03-16 gap happened: the job kept running on a host that could not see the database. Install the timer on the Docker host."
 
 # --- Daily backup -------------------------------------------------------------
 DAILY_FILE="${DAILY_DIR}/goldenhour_${DATE}.sql.gz"
 
-if [ -f "$DAILY_FILE" ]; then
+if [[ -f "$DAILY_FILE" ]]; then
     log "Daily backup already exists: $DAILY_FILE — skipping dump"
 else
     log "Starting daily backup..."
@@ -129,9 +129,10 @@ else
 fi
 
 # --- Weekly backup (Sunday) ---------------------------------------------------
-if [ "$DAY_OF_WEEK" -eq 7 ]; then
+# [[ ]] would read the answer as arithmetic (08 is an error, a word is a variable), so: digits first, then decimal.
+if [[ "$DAY_OF_WEEK" =~ ^[0-9]+$ ]] && [[ $((10#$DAY_OF_WEEK)) -eq 7 ]]; then
     WEEKLY_FILE="${WEEKLY_DIR}/goldenhour_week_${DATE}.sql.gz"
-    if [ ! -f "$WEEKLY_FILE" ]; then
+    if [[ ! -f "$WEEKLY_FILE" ]]; then
         cp "$DAILY_FILE" "$WEEKLY_FILE"
         log "Weekly backup created: $WEEKLY_FILE"
     fi
@@ -139,7 +140,7 @@ fi
 
 # --- Off-box copy -------------------------------------------------------------
 # Backups on the same disk as the database are one disk failure from useless.
-if [ -n "$OFFBOX_DEST" ]; then
+if [[ -n "$OFFBOX_DEST" ]]; then
     # BatchMode so an unattended run fails fast instead of blocking forever on a
     # password or host-key prompt that nobody is there to answer.
     if rsync -a -e 'ssh -o BatchMode=yes -o ConnectTimeout=15' "$DAILY_FILE" "$OFFBOX_DEST"; then
@@ -170,7 +171,7 @@ rotate() {
     local dir="$1" pattern="$2" keep="$3"
     local count
     count=$(find "$dir" -name "$pattern" -type f | wc -l | tr -d ' ')
-    if [ "$count" -gt "$keep" ]; then
+    if [[ "$count" -gt "$keep" ]]; then
         find "$dir" -name "$pattern" -type f | sort | head -n "$((count - keep))" | while read -r f; do
             rm "$f"
             log "Rotated old backup: $f"

@@ -111,7 +111,7 @@ esac
 case "${2:-}" in
     "") ;;
     --classify)
-        if [ "$MODE" != "deploy" ]; then
+        if [[ "$MODE" != "deploy" ]]; then
             echo "Usage: $0 [--deploy [--classify]|--daily]" >&2
             exit 2
         fi
@@ -135,13 +135,13 @@ report_ok() {
 # to infra, so a check that does not name one can never cause an automatic rollback.
 report_fail() {
     FAILURES=$((FAILURES + 1))
-    if [ "${3:-infra}" = "release" ]; then
+    if [[ "${3:-infra}" = "release" ]]; then
         RELEASE_FAILURES=$((RELEASE_FAILURES + 1))
     else
         INFRA_FAILURES=$((INFRA_FAILURES + 1))
     fi
     printf 'FAIL %s: %s\n' "$1" "$2"
-    if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
         printf '::error::%s: %s\n' "$1" "$2"
     fi
 }
@@ -220,7 +220,7 @@ check_compose_services() {
         backend_health="$(printf '%s\n' "$normalized" | jq -r 'select(.Service=="goldenhour-backend") | .Health' 2>/dev/null | tail -1 || true)"
         frontend_state="$(printf '%s\n' "$normalized" | jq -r 'select(.Service=="goldenhour-frontend") | .State' 2>/dev/null | tail -1 || true)"
 
-        if [ "$db_health" = "healthy" ] && [ "$backend_health" = "healthy" ] && [ "$frontend_state" = "running" ]; then
+        if [[ "$db_health" = "healthy" ]] && [[ "$backend_health" = "healthy" ]] && [[ "$frontend_state" = "running" ]]; then
             report_ok "$name" "goldenhour-db=healthy goldenhour-backend=healthy goldenhour-frontend=running"
             return
         fi
@@ -229,7 +229,7 @@ check_compose_services() {
             # The database being unhealthy is the host's problem; a healthy database under an unhealthy
             # backend or a stopped frontend is the release's.
             local failure_class="release"
-            if [ "$db_health" != "healthy" ]; then
+            if [[ "$db_health" != "healthy" ]]; then
                 failure_class="infra"
             fi
             report_fail "$name" "timed out after ${HEALTH_TIMEOUT}s (db=${db_health:-?} backend=${backend_health:-?} frontend=${frontend_state:-?})" "$failure_class"
@@ -253,10 +253,10 @@ check_cloudflared() {
     local state
     state="$(systemctl is-active cloudflared 2>&1 || true)"
 
-    if [ "$state" = "active" ]; then
+    if [[ "$state" = "active" ]]; then
         local since
         since="$(systemctl show cloudflared --property=ActiveEnterTimestamp --value 2>/dev/null || true)"
-        if [ -n "$since" ]; then
+        if [[ -n "$since" ]]; then
             report_ok "$name" "active since ${since}"
         else
             report_ok "$name" "active"
@@ -287,7 +287,7 @@ check_tailscale() {
     local state
     state="$(tailscale status --json 2>/dev/null | jq -r '.BackendState' 2>/dev/null || true)"
 
-    if [ "$state" = "Running" ]; then
+    if [[ "$state" = "Running" ]]; then
         report_ok "$name" "BackendState=Running"
     else
         report_fail "$name" "BackendState='${state:-unknown}', not 'Running' — the deploy job dials this host over Tailscale (100.76.73.16); an expired node key (NeedsLogin) broke the v2.22.0 deploy on 2026-09-25"
@@ -311,11 +311,11 @@ check_app_answers() {
 
     for ((i = 1; i <= attempts; i++)); do
         code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$APP_URL" 2>&1 || true)"
-        if [ "$code" = "401" ]; then
+        if [[ "$code" = "401" ]]; then
             report_ok "$name" "${APP_URL} -> 401 (unauthenticated — the alive signal)"
             return
         fi
-        if [ "$i" -lt "$attempts" ]; then
+        if [[ "$i" -lt "$attempts" ]]; then
             sleep 10
         fi
     done
@@ -334,9 +334,9 @@ check_app_answers() {
 check_reboot_required() {
     local name="reboot required"
 
-    if [ -f /var/run/reboot-required ]; then
+    if [[ -f /var/run/reboot-required ]]; then
         local pkgs=""
-        if [ -f /var/run/reboot-required.pkgs ]; then
+        if [[ -f /var/run/reboot-required.pkgs ]]; then
             pkgs=" Packages: $(tr '\n' ' ' < /var/run/reboot-required.pkgs)"
         fi
         report_fail "$name" "/var/run/reboot-required exists.${pkgs} Run 'sudo reboot' on dockermacmini at a quiet moment — this check cannot do it itself, since sudo there needs an interactive password"
@@ -372,7 +372,7 @@ check_apt_updates() {
     local sim
     sim="$(apt-get -s upgrade 2>/dev/null || true)"
 
-    if [ -z "$sim" ]; then
+    if [[ -z "$sim" ]]; then
         report_fail "$name" "'apt-get -s upgrade' produced no output — the simulation could not be read, so pending updates cannot be checked"
         return
     fi
@@ -386,7 +386,7 @@ check_apt_updates() {
         | grep -E '^[0-9]+ upgraded, [0-9]+ newly installed, [0-9]+ to remove and [0-9]+ not upgraded\.$' \
         | tail -1 || true)"
 
-    if [ -z "$summary" ]; then
+    if [[ -z "$summary" ]]; then
         report_fail "$name" "'apt-get -s upgrade' did not print its usual summary line — the simulation could not be read, so pending updates cannot be checked"
         return
     fi
@@ -396,6 +396,14 @@ check_apt_updates() {
     held="$(printf '%s' "$summary" | sed -E 's/.* and ([0-9]+) not upgraded\.$/\1/')"
     installable="${installable:-0}"
     held="${held:-0}"
+    # Where the sed above does not match, the whole line comes through. [[ ]] and $(( )) would read that, or a
+    # zero-padded count, as arithmetic, so: digits first, then decimal.
+    if [[ ! "$installable" =~ ^[0-9]+$ ]] || [[ ! "$held" =~ ^[0-9]+$ ]]; then
+        report_fail "$name" "the counts in the 'apt-get -s upgrade' summary line could not be read, so pending updates cannot be checked"
+        return
+    fi
+    installable=$((10#$installable))
+    held=$((10#$held))
 
     # Packages named under "The following upgrades have been deferred due to
     # phasing:" — the indented lines after that heading, until the next
@@ -455,27 +463,27 @@ check_apt_updates() {
     local unaccounted=$((held - deferred_count - kept_back_count))
 
     local phasing_clause=""
-    if [ -n "$deferred" ]; then
+    if [[ -n "$deferred" ]]; then
         phasing_clause=" (plus ${deferred_count} deferred by phasing: ${deferred})"
     fi
 
     local kept_back_clause=""
-    if [ -n "$kept_back" ]; then
+    if [[ -n "$kept_back" ]]; then
         kept_back_clause=" (plus ${kept_back_count} kept back: ${kept_back})"
     fi
 
     local unaccounted_clause=""
-    if [ "$unaccounted" -gt 0 ]; then
+    if [[ "$unaccounted" -gt 0 ]]; then
         unaccounted_clause=" (plus ${unaccounted} held back for an unrecognised reason)"
     fi
 
-    if [ "$installable" -gt 0 ]; then
+    if [[ "$installable" -gt 0 ]]; then
         report_fail "$name" "${installable} package(s) upgradable now, first 10: ${sample}${phasing_clause}${kept_back_clause}"
-    elif [ -n "$kept_back" ]; then
+    elif [[ -n "$kept_back" ]]; then
         report_fail "$name" "${kept_back_count} package(s) kept back (${kept_back}) — not installable by 'apt upgrade'; review with 'sudo apt full-upgrade --dry-run'${phasing_clause}${unaccounted_clause}"
-    elif [ -n "$deferred" ] && [ "$unaccounted" -le 0 ]; then
+    elif [[ -n "$deferred" ]] && [[ "$unaccounted" -le 0 ]]; then
         report_ok "$name" "nothing installable now; ${deferred_count} deferred by Ubuntu phasing (${deferred}) — apt will take them when the rollout reaches this host"
-    elif [ "$held" -gt 0 ]; then
+    elif [[ "$held" -gt 0 ]]; then
         report_fail "$name" "${unaccounted} held back for an unrecognised reason (beyond ${kept_back_count} kept back and ${deferred_count} phased) — read 'apt-get -s upgrade' on the host${kept_back_clause}${phasing_clause}"
     else
         report_ok "$name" "no pending updates"
@@ -508,18 +516,18 @@ esac
 
 echo "prod-health: ${TOTAL_CHECKS} checks, ${FAILURES} failed (${MODE})"
 
-if [ "$CLASSIFY" = true ]; then
+if [[ "$CLASSIFY" = true ]]; then
     echo "prod-health: release=${RELEASE_FAILURES} infra=${INFRA_FAILURES}"
-    if [ "$RELEASE_FAILURES" -gt 0 ]; then
+    if [[ "$RELEASE_FAILURES" -gt 0 ]]; then
         exit 1
     fi
-    if [ "$INFRA_FAILURES" -gt 0 ]; then
+    if [[ "$INFRA_FAILURES" -gt 0 ]]; then
         exit 3
     fi
     exit 0
 fi
 
-if [ "$FAILURES" -gt 0 ]; then
+if [[ "$FAILURES" -gt 0 ]]; then
     exit 1
 fi
 

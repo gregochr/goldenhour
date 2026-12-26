@@ -211,7 +211,7 @@ a changelog entry, green CI and a Codex 👍. UI batches get the adversarial rev
 | **W1** workflows | 11 | 4 + `dependabot.yml` | Medium: the release path |
 | **S1** backup and rollback scripts | 53 | 4 | **High: can delete backups** |
 | **S2** deploy scripts | 134 | 5 | **High: runs on every release** |
-| **S3** production host scripts | 57 | 4 | Medium: two have no test |
+| **S3** production host scripts (**done**, PR #TBD) | 57 | 4 | Medium: two have no test |
 | **S4** CI and research scripts | 85 | 14 | Low |
 | **F1** Operations screens | 55 | 22 | Low |
 | **F2** reader screens and hooks | 17 | 14 | Low |
@@ -278,9 +278,9 @@ If a site cannot be shown to be safe, leave it as `[` and tell the owner. Do not
   conversion.** Add a stubbed-Docker test for `record-deployed-images.sh`, and for `rollback.sh` if none runs it whole.
 - **S2:** `auto-rollback.sh`, `post-deploy-smoke.sh`, `test/auto-rollback.test.sh`, `test/deploy-yml.test.sh`,
   `test/extract-deploy-script.sh`. Well tested already. Add a test for `SMOKE_RETRY_INTERVAL=08`.
-- **S3:** `backup-postgres.sh`, `migrate-pgdata-path.sh`, `prod-health.sh`, `nginx-log-canary.sh`. **No test runs the first
-  two.** Write a stubbed-Docker test for `backup-postgres.sh` before converting it, covering the daily, weekly and prune steps.
-  `migrate-pgdata-path.sh` did one job, the move from `/Users` to `/home`. Ask the owner whether to delete it instead (decision 8).
+- **S3 (done, PR #TBD):** `backup-postgres.sh`, `prod-health.sh` and `nginx-log-canary.sh` converted.
+  `migrate-pgdata-path.sh` deleted (decision 8). New tests: `test/backup-postgres.test.sh` (written before the conversion) and
+  `test/prod-health-apt.test.sh`.
 - **S4:** `mvn-retry.sh`, `npm-audit.sh`, `prompt-regression-paths.sh`, `quality/ratchet_base.sh`,
   `far-cloud-p1/run_option_a.sh`, `frontend/scripts/e2e-smoke-backend.sh`, `frontend/scripts/e2e-smoke-nginx.sh`,
   `backend/scripts/generate-regression-fixture.sh`, and in `scripts/test/`: `run-all.sh`, `helpers.sh`,
@@ -446,7 +446,7 @@ deploy log verified the live data under `/home`); run nginx without root, alone 
 | 5 | Delete the unused root `Dockerfile` | **Yes** |
 | 6 | Run nginx without root | **Yes**, alone in its own release |
 | 7 | Have Sonar read the Java | **Not in this series.** See below |
-| 8 | Delete `migrate-pgdata-path.sh`, if the move is done | **Yes.** Otherwise S3 converts it |
+| 8 | Delete `migrate-pgdata-path.sh`, if the move is done | **Yes.** Done in S3 (PR #TBD) |
 | 9 | Make the SonarCloud check required on PRs | **Yes, once `main` has been green for two weeks.** Until then it could block unrelated work |
 
 **On 7.** SonarCloud has 2,980 files and none is Java, though the repo has 2,397 Java files. Its automatic analysis is documented
