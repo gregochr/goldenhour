@@ -1,3 +1,5 @@
+import { saveSubRegions } from '../api/subRegionApi.js';
+import { forgetPendingSave } from '../utils/subRegionSave.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   act, fireEvent, render, screen, waitFor,
@@ -7,7 +9,6 @@ import UserSettingsModal from '../components/UserSettingsModal.jsx';
 import { OPEN } from './subRegionFixtures.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
 import { __inspectForTests } from '../utils/dialogHistory.js';
-import { forgetPendingSave } from '../utils/subRegionSave.js';
 
 vi.mock('../api/settingsApi', () => ({
   getSettings: vi.fn(),
@@ -21,7 +22,7 @@ vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn(), saveSubRegion
 
 import { deleteAccount } from '../api/accountApi';
 import { getSettings, refreshDriveTimes } from '../api/settingsApi';
-import { getSubRegions, saveSubRegions } from '../api/subRegionApi.js';
+import { getSubRegions } from '../api/subRegionApi.js';
 
 /**
  * Back on Settings (back-closes-dialogs-plan.md, PR 2a): ONE registration for the body, the drive-times
@@ -173,9 +174,24 @@ describe('Back with a sub-region dialog over Settings: the top layer first', () 
     await user.click(screen.getByRole('button', { name: /The Lake District/ }));
     await user.click(screen.getByRole('checkbox', { name: /Keswick/ }));
     await user.click(screen.getByTestId('sub-regions-save'));
-    await screen.findByTestId('sub-region-confirm');
+    return screen.findByTestId('sub-region-confirm').then(() => b.settle()).then(() => user);
+  }
+
+  /** As {@link askToSwap}, with Save and lock pressed and no answer coming. */
+  async function swapUnanswered(onClose) {
+    saveSubRegions.mockReturnValue(new Promise(() => {}));
+    const user = await askToSwap(onClose);
+    await user.click(screen.getByTestId('sub-region-confirm-save'));
     await b.settle();
-    return user;
+  }
+
+  /** One Back takes {@code testId} away and leaves Settings; the next closes it. */
+  async function backTwice(testId, onClose) {
+    await b.back();
+    await waitFor(() => expect(screen.queryByTestId(testId)).toBeNull());
+    expect(onClose).not.toHaveBeenCalled();
+    await b.back();
+    expect(onClose).toHaveBeenCalledTimes(1);
   }
 
   it('phone: the confirmation steps back to the picker, then the sheet closes, then Settings', async () => {
@@ -187,35 +203,20 @@ describe('Back with a sub-region dialog over Settings: the top layer first', () 
     await waitFor(() => expect(screen.queryByTestId('sub-region-confirm')).toBeNull());
     expect(screen.getByRole('checkbox', { name: /Keswick/ })).toBeChecked();
 
-    await b.back();
-    await waitFor(() => expect(screen.queryByTestId('sub-regions-sheet')).toBeNull());
-    expect(onClose).not.toHaveBeenCalled();
-
-    await b.back();
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await backTwice('sub-regions-sheet', onClose);
   });
 
   it('phone: with the save out, Back closes the sheet, then Settings', async () => {
     setPhone(true);
-    saveSubRegions.mockReturnValue(new Promise(() => {}));
     const onClose = vi.fn();
-    const user = await askToSwap(onClose);
-    await user.click(screen.getByTestId('sub-region-confirm-save'));
-    await b.settle();
+    await swapUnanswered(onClose);
 
-    await b.back();
-    await waitFor(() => expect(screen.queryByTestId('bottom-sheet')).toBeNull());
-    expect(onClose).not.toHaveBeenCalled();
-    await b.back();
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await backTwice('bottom-sheet', onClose);
   });
 
   it('desktop: with the save out, Back closes Settings rather than the confirmation', async () => {
-    saveSubRegions.mockReturnValue(new Promise(() => {}));
     const onClose = vi.fn();
-    const user = await askToSwap(onClose);
-    await user.click(screen.getByTestId('sub-region-confirm-save'));
-    await b.settle();
+    await swapUnanswered(onClose);
 
     await b.back();
 
@@ -226,11 +227,6 @@ describe('Back with a sub-region dialog over Settings: the top layer first', () 
     const onClose = vi.fn();
     await askToSwap(onClose);
 
-    await b.back();
-    await waitFor(() => expect(screen.queryByTestId('sub-regions-confirm-modal')).toBeNull());
-    expect(onClose).not.toHaveBeenCalled();
-
-    await b.back();
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await backTwice('sub-regions-confirm-modal', onClose);
   });
 });

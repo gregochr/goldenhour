@@ -1,3 +1,4 @@
+import { saveSubRegions } from '../api/subRegionApi.js';
 import { describe, it, expect, vi } from 'vitest';
 import {
   act, render, screen, waitFor,
@@ -5,11 +6,9 @@ import {
 import userEvent from '@testing-library/user-event';
 import UserSettingsModal from '../components/UserSettingsModal.jsx';
 import { getSettings } from '../api/settingsApi';
-import { getSubRegions, saveSubRegions } from '../api/subRegionApi.js';
+import { getSubRegions } from '../api/subRegionApi.js';
 import { OPEN } from './subRegionFixtures.js';
 
-let mockIsMobile = true;
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 vi.mock('../api/settingsApi', () => ({
   getSettings: vi.fn(),
   lookupPostcode: vi.fn(),
@@ -19,6 +18,9 @@ vi.mock('../api/settingsApi', () => ({
 }));
 vi.mock('../api/accountApi', () => ({ deleteAccount: vi.fn() }));
 vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn(), saveSubRegions: vi.fn() }));
+
+let mockIsMobile = true;
+vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 
 /** Opens Settings, swaps a pick in the sub-region picker and presses Save, which asks first. */
 async function askInSettings(user) {
