@@ -20,9 +20,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -244,8 +244,7 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
         mockMvc.perform(post("/api/admin/sky-rating-eval/run"))
                 .andExpect(status().isForbidden());
 
-        verify(skyRatingEvalService, org.mockito.Mockito.never())
-                .startManualRun(eq(EvaluationModel.SONNET), org.mockito.Mockito.anyInt());
+        verifyNoInteractions(skyRatingEvalService);
     }
 
     @Test

@@ -9,6 +9,7 @@ import com.gregochr.goldenhour.model.SpaceWeatherData;
 import com.gregochr.goldenhour.repository.AuroraForecastResultRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.solarutils.SolarCalculator;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,13 +26,13 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -63,12 +64,22 @@ class AuroraForecastRunGuardTest {
     private final CountDownLatch letFirstFinish = new CountDownLatch(1);
     private final AtomicInteger fetches = new AtomicInteger();
 
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
     private AuroraForecastRunService service;
 
     @BeforeEach
     void setUp() {
         service = new AuroraForecastRunService(noaaClient, weatherTriage, claudeInterpreter, locationRepository,
                 resultRepository, new AuroraProperties(), solarCalculator, stateCache, resultWriter, CLOCK);
+    }
+
+    @AfterEach
+    void closeTheExecutor() throws InterruptedException {
+        // Released first, so a test that failed while the first run was held cannot hang here.
+        letFirstFinish.countDown();
+        executor.shutdown();
+        assertThat(executor.awaitTermination(20, TimeUnit.SECONDS)).isTrue();
     }
 
     /** The reading every fetch answers: empty, so each night's Kp is zero and nothing is scored. */
@@ -88,20 +99,30 @@ class AuroraForecastRunGuardTest {
         });
     }
 
-    /** Dusk at 20:00 and dawn at 04:00 on whichever date is asked, so tonight's window is open at the clock. */
+    /**
+     * Dusk at 20:00 and dawn at 04:00, so the night of the 10th is open at the clock. Only the dates that night asks
+     * for: the 10th's dusk, and the dawns of the 10th (which night is it now) and the 11th (when it ends).
+     */
     private void stubTheNight() {
-        double lat = AuroraForecastRunService.DURHAM_LAT;
-        double lon = AuroraForecastRunService.DURHAM_LON;
-        ZoneId utc = ZoneId.of("UTC");
-        when(solarCalculator.civilDusk(eq(lat), eq(lon), any(LocalDate.class), eq(utc)))
-                .thenAnswer(inv -> inv.<LocalDate>getArgument(2).atTime(20, 0));
-        when(solarCalculator.civilDawn(eq(lat), eq(lon), any(LocalDate.class), eq(utc)))
-                .thenAnswer(inv -> inv.<LocalDate>getArgument(2).atTime(4, 0));
+        LocalDate tenth = ONE_NIGHT.nights().get(0);
+        stubDusk(tenth);
+        stubDawn(tenth);
+        stubDawn(tenth.plusDays(1));
+    }
+
+    private void stubDusk(LocalDate date) {
+        when(solarCalculator.civilDusk(AuroraForecastRunService.DURHAM_LAT, AuroraForecastRunService.DURHAM_LON,
+                date, ZoneId.of("UTC"))).thenReturn(date.atTime(20, 0));
+    }
+
+    private void stubDawn(LocalDate date) {
+        when(solarCalculator.civilDawn(AuroraForecastRunService.DURHAM_LAT, AuroraForecastRunService.DURHAM_LON,
+                date, ZoneId.of("UTC"))).thenReturn(date.atTime(4, 0));
     }
 
     private CompletableFuture<AuroraForecastRunResponse> startFirst() throws InterruptedException {
         CompletableFuture<AuroraForecastRunResponse> first =
-                CompletableFuture.supplyAsync(() -> service.runForecast(ONE_NIGHT));
+                CompletableFuture.supplyAsync(() -> service.runForecast(ONE_NIGHT), executor);
         assertThat(firstInside.await(20, TimeUnit.SECONDS)).isTrue();
         return first;
     }

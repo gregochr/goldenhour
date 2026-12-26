@@ -12,6 +12,7 @@ import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.service.evaluation.BatchRequestFactory;
 import com.gregochr.goldenhour.service.evaluation.ClaudeBatchOutcome;
 import com.gregochr.goldenhour.service.evaluation.SunsetEvaluationParser;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -84,9 +85,19 @@ class SkyRatingEvalBatchServiceTest {
     @DisplayName("registerJob registers both the weekly job and the reconciler targets")
     void registerJobRegistersBothTargets() {
         service.registerJob();
-        verify(dynamicSchedulerService).registerOneAtATimeJobTarget(eq(SkyRatingEvalService.JOB_KEY), any());
+        ArgumentCaptor<Runnable> weekly = ArgumentCaptor.forClass(Runnable.class);
+        ArgumentCaptor<Runnable> poll = ArgumentCaptor.forClass(Runnable.class);
+        verify(dynamicSchedulerService).registerOneAtATimeJobTarget(eq(SkyRatingEvalService.JOB_KEY), weekly.capture());
         verify(dynamicSchedulerService).registerJobTarget(
-                eq(SkyRatingEvalBatchService.POLL_JOB_KEY), any());
+                eq(SkyRatingEvalBatchService.POLL_JOB_KEY), poll.capture());
+
+        // With batching on, the weekly job is the batched run and the poll is the reconciler.
+        weekly.getValue().run();
+        verify(evalService).scheduledModels();
+        verify(evalService, never()).runScheduled();
+        verify(evalService, never()).findRunning();
+        poll.getValue().run();
+        verify(evalService).findRunning();
     }
 
     @Test

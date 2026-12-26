@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -275,14 +277,21 @@ class SkyRatingEvalCheckClaimsTest {
                 assertThat(await(letFirstSave)).isTrue();
             }
         };
-        CompletableFuture<List<SkyRatingEvalRunEntity>> first =
-                CompletableFuture.supplyAsync(() -> check(SONNET, 3, null));
-        assertThat(firstSaving.await(20, TimeUnit.SECONDS)).isTrue();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            CompletableFuture<List<SkyRatingEvalRunEntity>> first =
+                    CompletableFuture.supplyAsync(() -> check(SONNET, 3, null), executor);
+            assertThat(firstSaving.await(20, TimeUnit.SECONDS)).isTrue();
 
-        assertThatThrownBy(() -> check(SONNET, 3, null)).isInstanceOf(RunInProgressException.class);
+            assertThatThrownBy(() -> check(SONNET, 3, null)).isInstanceOf(RunInProgressException.class);
 
-        letFirstSave.countDown();
-        assertThat(first.get(20, TimeUnit.SECONDS)).hasSize(1);
+            letFirstSave.countDown();
+            assertThat(first.get(20, TimeUnit.SECONDS)).hasSize(1);
+        } finally {
+            letFirstSave.countDown();
+            executor.shutdown();
+            assertThat(executor.awaitTermination(20, TimeUnit.SECONDS)).isTrue();
+        }
         verify(runRepository, times(1)).save(rowOf(EvaluationModel.SONNET));
     }
 }
