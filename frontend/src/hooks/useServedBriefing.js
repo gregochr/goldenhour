@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { isShaped } from '../utils/pickScope.js';
-import { stripBriefingScores, stripTideLight } from '../utils/liteBriefing.js';
+import { stripBriefingScores, stripTideLightAndPicks } from '../utils/liteBriefing.js';
 
 /**
  * The fetched briefing as this reader is served it, and the shaped body's list of places.
@@ -15,7 +15,7 @@ export default function useServedBriefing(rawBriefing, scoresLocked) {
   // scores and the written why. Region prose is untouched. `rawBriefing` is only ever read here and by the
   // SWR write.
   const briefing = useMemo(
-    () => (scoresLocked ? stripTideLight(stripBriefingScores(rawBriefing)) : rawBriefing),
+    () => (scoresLocked ? stripTideLightAndPicks(stripBriefingScores(rawBriefing)) : rawBriefing),
     [rawBriefing, scoresLocked],
   );
 
