@@ -2568,7 +2568,7 @@ class EvaluationViewServiceTest {
      * <p>⚠️ <b>This nested class replaces one that drove the exemption through a
      * disposition-timestamp comparison</b> ({@code EvaluationViewService#loadForceEvaluatedAt} /
      * {@code #isCurrentlyForced}, both since removed). A second Codex review of #943 (P1-B) found
-     * that comparison provably wrong: {@code ScheduledBatchEvaluationService
+     * that comparison provably wrong: {@code SubmissionDispositions
      * #persistCycleDispositions} anchors every disposition in a cycle to the cycle's FIRST
      * submitted bucket's job run, not the specific bucket that actually force-evaluated a slot, so
      * an entirely unrelated, ordinary rating that merely landed after the disposition's timestamp
@@ -3837,7 +3837,7 @@ class EvaluationViewServiceTest {
      * {@code forecast_evaluation} triage row alongside every {@code SKIPPED_TRIAGED} disposition —
      * which is exactly why the bug survived a green suite once already. These tests build that
      * shape through the real repositories this class already mocks, wiring resolvers in the SAME
-     * shape {@code BriefingService.bulkScoreResolver}/{@code bulkTriagedResolver} and {@code
+     * shape {@code BriefingBulkResolvers.scores}/{@code triaged} and {@code
      * ServedBriefingAssembler#reEnrichVerdicts} actually use — never a second stand-in resolver.
      */
     @Nested
@@ -3901,7 +3901,7 @@ class EvaluationViewServiceTest {
                     Instant.parse("2026-04-22T01:00:00Z")};
         }
 
-        /** Mirrors {@code BriefingService.bulkScoreResolver} exactly. */
+        /** Mirrors {@code BriefingBulkResolvers.scores} exactly. */
         private RegionScoreResolver bulkScoreResolver() {
             Map<String, Map<String, BriefingEvaluationResult>> index =
                     service.getScoresForEnrichmentBulk(DATE, DATE, Set.of(SUNRISE));
@@ -3909,7 +3909,7 @@ class EvaluationViewServiceTest {
                     index.getOrDefault(regionName + "|" + date + "|" + targetType, Map.of());
         }
 
-        /** Mirrors {@code BriefingService.bulkTriagedResolver} exactly. */
+        /** Mirrors {@code BriefingBulkResolvers.triaged} exactly. */
         private TriagedByBatchResolver bulkTriagedResolver() {
             Map<String, Set<String>> index =
                     service.getTriagedByBatchLocationNamesBulk(DATE, DATE, Set.of(SUNRISE));

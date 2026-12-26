@@ -164,7 +164,7 @@ expired warnings never appear, for any role. "Now" is the injected `Clock`, so R
   (active, cancelled and simulated warnings) and asserts that the only difference is the warning fields: every rating,
   verdict, pick, count and the `briefingVersion` are identical.
 - **Epoch and the Ask memo.** The poller bumps `ServedBriefingEpoch` after the last insert commits and only when a
-  version was stored; `BriefingService.servedMemo` is keyed by it, so a new or cancelled warning reaches the next
+  version was stored; `BriefingService`'s served memo (`ServedBriefingFlight`) is keyed by it, so a new or cancelled warning reaches the next
   serve (time-driven transitions lag by at most the 30 s memo). `AskSnapshotBuilder`'s 30 s memo **is invalidated by the
   epoch indirectly**: it is keyed on the identity of the served briefing it was built from, and that object changes when
   the epoch moves. Ask reads ratings and picks off the windows by named accessors and never serialises a window, so
