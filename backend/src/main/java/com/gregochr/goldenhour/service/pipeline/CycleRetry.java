@@ -206,9 +206,7 @@ final class CycleRetry {
         if (pipelineRunService.anyRunStartedAfter(abortedAt)) {
             return "a newer pipeline run has started";
         }
-        // A batch button makes no pipeline run, so a retry that "Run now" armed also looks for its batch.
-        if (pressed && forecastBatchRepository.findTop20ByOrderBySubmittedAtDesc().stream()
-                .anyMatch(b -> b.getBatchType() == BatchType.FORECAST && b.getSubmittedAt().isAfter(abortedAt))) {
+        if (pressed && forecastBatchSubmittedSince(abortedAt)) {
             return "a forecast batch has been submitted since the abort";
         }
         if (!dynamicSchedulerService.isJobActive(jobKey)) {
@@ -230,6 +228,12 @@ final class CycleRetry {
             }
         }
         return null;
+    }
+
+    /** A batch button makes no pipeline run, so a retry that "Run now" armed also looks for its batch. */
+    private boolean forecastBatchSubmittedSince(Instant since) {
+        return forecastBatchRepository.findTop20ByOrderBySubmittedAtDesc().stream()
+                .anyMatch(b -> b.getBatchType() == BatchType.FORECAST && b.getSubmittedAt().isAfter(since));
     }
 
     /**
