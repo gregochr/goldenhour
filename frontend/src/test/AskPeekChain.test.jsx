@@ -18,6 +18,8 @@ import {
 import {
   astroRow, nightPick, NOW, ownResponse, pick, readyResponse, SALTBURN, settings, WHITBY,
 } from './askFixtures.js';
+import { AskProvider } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
 import {
   context, LOCATIONS, TODAY, TOMORROW,
 } from './askMapFixtures.js';
@@ -164,9 +166,6 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
 import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
-
-import { AskProvider } from '../context/AskContext.jsx';
-import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
 
 let selectedDates;
 /** A parent that owns the date, as `App` does — a pick moves the window only if the parent follows. */

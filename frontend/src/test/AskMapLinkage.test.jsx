@@ -16,6 +16,8 @@ import {
 import {
   NOW, ownResponse, pick, readyResponse, SALTBURN, settings,
 } from './askFixtures.js';
+import { AskProvider } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
 import {
   context, LOCATIONS, REGION, TODAY, TOMORROW,
 } from './askMapFixtures.js';
@@ -152,9 +154,6 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 }));
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
-
-import { AskProvider } from '../context/AskContext.jsx';
-import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
 
 let selectedDates;
 /** What a test can do to the running harness: re-render it, or take the pane away and leave the provider. */
