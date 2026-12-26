@@ -132,6 +132,9 @@ final class TideWording {
      * States, in words, how the tide at a solar event compares with what a coastal location
      * wants — the map tab's tide-fit chip, callout and location-sheet block, both tiers.
      *
+     * <p>A good tide takes the match form even when it is not timed to the light: the form states only
+     * the state, direction and nearest extreme, all true of a tide good by its level.
+     *
      * <p>Two forms, deliberately different in shape rather than one template with a blank. A
      * match names the nearest extreme — the SAME phrase {@code BriefingSlot.TideInfo
      * .nearestSolarOffsetPhrase} already states — because that water IS the story:
@@ -147,8 +150,7 @@ final class TideWording {
      *   wants low water · mid tide, rising at 05:42
      * </pre>
      *
-     * @param aligned                  whether the tide matches the location's preference — the
-     *                                 tight alignment, {@code TideInfo.tideAligned}
+     * @param good                     whether the water is good here, {@code TideInfo.tideGood}
      * @param wanted                   the location's acceptable tide states; empty omits the
      *                                 "wants" clause (the miss form only)
      * @param tideState                {@code "HIGH"}, {@code "MID"} or {@code "LOW"} — the state
@@ -159,10 +161,10 @@ final class TideWording {
      * @param solarEventTime           UTC time of the solar event — the miss form's own clock
      * @return the fit phrase, never null
      */
-    static String tideFitPhrase(boolean aligned, Set<TideType> wanted, String tideState,
+    static String tideFitPhrase(boolean good, Set<TideType> wanted, String tideState,
             String tideDirection, String nearestSolarOffsetPhrase, LocalDateTime solarEventTime) {
         String stateClause = stateWord(tideState) + ", " + directionWord(tideDirection);
-        if (aligned) {
+        if (good) {
             StringBuilder sb = new StringBuilder(stateClause);
             if (nearestSolarOffsetPhrase != null && !nearestSolarOffsetPhrase.isBlank()) {
                 sb.append(" · ").append(nearestSolarOffsetPhrase);

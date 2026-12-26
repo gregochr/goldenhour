@@ -151,7 +151,7 @@ public final class ForceEvalHeadlineSelector {
         }
         cells.sort(Comparator
                 .comparingInt(ForceEvalCell::goCount).reversed()
-                .thenComparing(Comparator.comparingLong(ForceEvalCell::tideAligned).reversed())
+                .thenComparing(Comparator.comparingLong(ForceEvalCell::tideGood).reversed())
                 .thenComparingInt(ForceEvalCell::daysAhead)
                 .thenComparing(ForceEvalCell::date));
         return cappedKeys(cells);
@@ -166,19 +166,19 @@ public final class ForceEvalHeadlineSelector {
             return null;
         }
         List<String> goNames = new ArrayList<>();
-        long tideAligned = 0;
+        long tideGood = 0;
         for (BriefingSlot slot : region.slots()) {
             if (slot.verdict() == Verdict.GO) {
                 goNames.add(slot.locationName());
-                if (slot.tide() != null && Boolean.TRUE.equals(slot.tide().tideAligned())) {
-                    tideAligned++;
+                if (slot.tide() != null && Boolean.TRUE.equals(slot.tide().goodOrAligned())) {
+                    tideGood++;
                 }
             }
         }
         if (goNames.isEmpty()) {
             return null;
         }
-        return new ForceEvalCell(date, targetType, goNames.size(), tideAligned, daysAhead, goNames);
+        return new ForceEvalCell(date, targetType, goNames.size(), tideGood, daysAhead, goNames);
     }
 
     /**
@@ -216,11 +216,11 @@ public final class ForceEvalHeadlineSelector {
      * @param date            the event date
      * @param targetType      SUNRISE or SUNSET
      * @param goCount         number of evaluation-eligible GO slots
-     * @param tideAligned     number of tide-aligned slots (headline differentiator)
+     * @param tideGood        number of good-tide slots (headline differentiator)
      * @param daysAhead       forecast horizon
      * @param goLocationNames eligible GO slot location names, in briefing order
      */
     private record ForceEvalCell(LocalDate date, TargetType targetType, int goCount,
-            long tideAligned, int daysAhead, List<String> goLocationNames) {
+            long tideGood, int daysAhead, List<String> goLocationNames) {
     }
 }

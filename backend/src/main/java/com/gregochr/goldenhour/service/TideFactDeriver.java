@@ -52,6 +52,9 @@ public class TideFactDeriver {
     /** The tide match when the event is on the wanted water. */
     static final int TIDE_MATCH_MAX = 100;
 
+    /** The most a not-good tide may score, one below the figure that reads as good water. */
+    private static final int TIDE_MATCH_NOT_GOOD_CAP = 74;
+
     /** Added before flooring, so a cosine that should be a whole number never floors one short. */
     private static final double TIDE_MATCH_FLOOR_TOLERANCE = 1e-9;
 
@@ -194,7 +197,7 @@ public class TideFactDeriver {
                 heights.springTideThresholdMetres(),
                 heights.avgRangeMetres(),
                 tideAlignmentQuality,
-                tideMatch,
+                levelMatch(tideMatch, waterLevelRank, tideGood),
                 tideGood,
                 waterLevelRank));
     }
@@ -276,6 +279,27 @@ public class TideFactDeriver {
             }
         }
         return nearest == null ? null : tideMatchFromOffset(nearest);
+    }
+
+    /**
+     * The match figure for a place with a water-level rank: {@code floor(100 - rank)}. A good tide takes
+     * the larger of that and the timing figure; any other takes the level figure, held below the value
+     * that would read as good. Without a rank the timing figure stands.
+     *
+     * @param timingMatch the timing figure, or null when no wanted water has a usable time
+     * @param rank        the water-level rank (top N%), or null
+     * @param tideGood    whether the tide is good
+     * @return the match, 0 to 100, or null
+     */
+    static Integer levelMatch(Integer timingMatch, Double rank, boolean tideGood) {
+        if (rank == null) {
+            return timingMatch;
+        }
+        int level = (int) Math.max(0, Math.min(TIDE_MATCH_MAX, Math.floor(TIDE_MATCH_MAX - rank)));
+        if (!tideGood) {
+            return Math.min(level, TIDE_MATCH_NOT_GOOD_CAP);
+        }
+        return timingMatch == null ? level : Math.max(timingMatch, level);
     }
 
     /**
