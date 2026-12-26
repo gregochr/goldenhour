@@ -236,7 +236,7 @@ MapView series. The heat strip is last.
 | **V8** Map: the pane | WindowFirstMapPane | 2 | 78 | high | L | no | MapView's props keep their identity across an idle render. Mutant: drop one memo. |
 | **R11** Ask: the provider | AskContext | 4 | 13 | high | L | no | A late answer after Clear, after a second question and after a ready question; one request each. Mutant: drop one sequence test. |
 | **R14** The briefing provider (3 PRs) | WindowFirstBriefingContext | 3 | 59 | high | L | no | The order of requests on mount, on sign-in and on a poll. Mutant: swap two hooks. |
-| **R5** The heat strip | WindowFirstHeatStrip | 1 | 79 | high | L | yes | The card grid is the same node across a width change; paint counts. Mutant: give each layout its own root. |
+| **R5** The heat strip | WindowFirstHeatStrip | 1 | 79 | high | L | yes | The card grid is the same node across a width change; paint counts. Mutant: give each layout its own root. **Built:** the canvas host, focus rescue, Ask scroll, tile height and watch pieces are hooks, and the card's shell and well are components. **The length limit stays** on `WindowFirstHeatStrip` (about 210 code lines): going lower needs bundles that are passed in only to be passed on, and the one grid node, the refs and the effect order have to stay in one place. |
 
 ### 3.1 Which batches must follow another
 
