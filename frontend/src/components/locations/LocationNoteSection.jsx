@@ -30,8 +30,14 @@ function NoteView({ note }) {
 
 NoteView.propTypes = { note: PropTypes.object.isRequired };
 
-/** The section's body while no form is open: loading, a failed read, the note or that there is none. */
+/** What is said while a write sent by a form since left is still out. */
+const OUT_WORDS = { save: 'Saving the access note…', remove: 'Removing the access note…' };
+
+/** The section's body while no form is open: a write out, loading, a failed read, the note or that there is none. */
 function NoteBody({ read }) {
+  if (read.writing) {
+    return <p className="text-ctl text-ink-3" data-testid="location-note-writing">{OUT_WORDS[read.writing]}</p>;
+  }
   if (read.failed) {
     return (
       <div role="alert" data-testid="location-note-error">
@@ -53,22 +59,31 @@ NoteBody.propTypes = {
     loading: PropTypes.bool,
     failed: PropTypes.bool,
     retry: PropTypes.func,
+    writing: PropTypes.oneOf(['save', 'remove']),
   }).isRequired,
 };
 
-/** Puts the reader in the first field as the form opens, and back on Edit or Add as it closes. */
-function useNoteFocus(showForm, sectionRef, openRef, firstRef) {
+/**
+ * Puts the reader in the first field as the form opens, and back on Edit or Add once it has closed and that button is
+ * there (it waits while the note is being read again).
+ */
+function useNoteFocus(showForm, bodyRef, openRef, firstRef) {
   const wasShown = useRef(false);
+  const owed = useRef(false);
   useEffect(() => {
-    if (showForm && !wasShown.current) {
-      firstRef.current?.focus();
-    } else if (!showForm && wasShown.current) {
-      // Only when focus fell to the page or stayed here: never from where the reader has moved it.
-      const active = document.activeElement;
-      if (!active || active === document.body || sectionRef.current?.contains(active)) openRef.current?.focus();
+    if (showForm) {
+      if (!wasShown.current) firstRef.current?.focus();
+      owed.current = false;
+    } else if (wasShown.current) {
+      owed.current = true;
     }
     wasShown.current = showForm;
-  }, [showForm, sectionRef, openRef, firstRef]);
+    if (!owed.current || !openRef.current) return;
+    owed.current = false;
+    // Only when focus fell to the page or stayed here: never from where the reader has moved it.
+    const active = document.activeElement;
+    if (!active || active === document.body || bodyRef.current?.contains(active)) openRef.current.focus();
+  });
 }
 
 /**
@@ -86,7 +101,9 @@ export default function LocationNoteSection({ location, editing = false, onEditS
   const read = useLocationNote(location.id);
   const [draft, setDraft] = useState(null);
   const [confirming, setConfirming] = useState(false);
-  const sectionRef = useRef(null);
+  // Whether the open form began on a stored note: a later read must not change what the form offers.
+  const [removable, setRemovable] = useState(false);
+  const bodyRef = useRef(null);
   const openRef = useRef(null);
   const firstRef = useRef(null);
   const writes = useLocationNoteWrites({ location, editing, read, onEditEnd });
@@ -96,17 +113,19 @@ export default function LocationNoteSection({ location, editing = false, onEditS
     setConfirming(false);
   }
   const showForm = editing && draft != null;
-  useNoteFocus(showForm, sectionRef, openRef, firstRef);
+  useNoteFocus(showForm, bodyRef, openRef, firstRef);
 
   const startEdit = useCallback(() => {
     writes.reset();
     setDraft(noteDraft(read.note));
+    setRemovable(read.note != null);
     onEditStart();
   }, [writes, read.note, onEditStart]);
 
-  const canEdit = !showForm && !read.loading && !read.failed && read.note !== undefined;
+  const canEdit = !showForm && !read.writing && !read.loading && !read.failed;
+  // A fragment, not a wrapper: a section that is its parent's only child loses its divider (last:border-b-0).
   return (
-    <div ref={sectionRef}>
+    <>
       <PanelSection
         label="Getting there"
         testId="location-note"
@@ -122,18 +141,20 @@ export default function LocationNoteSection({ location, editing = false, onEditS
           </button>
         ) : null}
       >
-        {showForm ? (
-          <LocationNoteForm
-            draft={draft}
-            onChange={(field, value) => setDraft((prev) => ({ ...prev, [field]: value }))}
-            busy={writes.busy}
-            error={writes.error}
-            firstRef={firstRef}
-            onSave={() => writes.save(draft)}
-            onCancel={onEditEnd}
-            onRemove={read.note ? () => setConfirming(true) : null}
-          />
-        ) : <NoteBody read={read} />}
+        <div ref={bodyRef}>
+          {showForm ? (
+            <LocationNoteForm
+              draft={draft}
+              onChange={(field, value) => setDraft((prev) => ({ ...prev, [field]: value }))}
+              busy={writes.busy}
+              error={writes.error}
+              firstRef={firstRef}
+              onSave={() => writes.save(draft)}
+              onCancel={onEditEnd}
+              onRemove={removable ? () => setConfirming(true) : null}
+            />
+          ) : <NoteBody read={read} />}
+        </div>
       </PanelSection>
       {confirming && (
         <ConfirmDialog
@@ -148,7 +169,7 @@ export default function LocationNoteSection({ location, editing = false, onEditS
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 

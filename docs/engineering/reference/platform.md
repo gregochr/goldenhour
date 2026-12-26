@@ -122,8 +122,11 @@ owns the `noteEditing` flag (cleared by a new selection and by closing the panel
 the note edit first and close the panel second; Escape does nothing while a save or removal is out
 (`PANEL_SAVE_OUT_ATTR`). While the form is open neither Shooting's nor Drive to's Edit is drawn. A write that fails
 after its form has gone is said in the list's notices under `location-note:{id}` (never the `location:{id}` key, which
-a location save clears). `hooks/useLocationNote` reads by id and holds a module-level version that a good save or
-removal bumps, so another mounted reader of the note reads again. Endpoints: see `api-endpoints.md`.
+a location save clears). `hooks/useLocationNote` reads by id and holds a module-level version that a good save,
+a removal or a write with no answer bumps, so every reader of the note reads again; an answer read before the latest
+bump is not shown. It also lists the writes out by location id: while one is, the section offers no Edit or Add (a
+draft seeded from the old note would revert it) and says "Saving the access note…" or "Removing the access note…".
+An open form is never closed or changed by either. Endpoints: see `api-endpoints.md`.
 **No real note text, guidebook title or scan goes into this repository** (it is public); notes live only in the
 database (access-notes-plan D2).
 
