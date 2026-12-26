@@ -1,6 +1,6 @@
 # "Getting there" above the button, and a button that says where it goes (plan)
 
-Status: **approved by the owner 2026-12-26, not built**. One PR. This is the last phase of `access-notes-plan.md` (§8).
+Status: **approved by the owner 2026-12-26, built 2026-12-26**. One PR. This is the last phase of `access-notes-plan.md` (§8).
 Design: Claude Design hand-off, pictures in `docs/design/getting-there/`. Where this plan and a picture differ, **this
 plan wins** (§1 lists every difference). All example places and text are invented; the repository is public.
 

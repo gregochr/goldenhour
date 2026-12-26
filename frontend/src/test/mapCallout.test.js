@@ -152,24 +152,25 @@ describe('calloutLeaveBy — arrival', () => {
   });
 });
 
-describe('calloutFacts — the arrival detail on the leave fact', () => {
+describe('calloutFacts — the arrival on the leave fact', () => {
   const EVENT = '2026-11-16T16:02:00';
   const leaveFact = (args) => calloutFacts({ driveMinutes: 22, eventTimeIso: EVENT, ...args })
     .find((f) => f.key === 'leave');
 
   it('names the arrival and the sunset', () => {
-    expect(leaveFact({ eventType: 'SUNSET' }).detail).toBe('arrive 15:42, 20 min before sunset');
+    expect(leaveFact({ eventType: 'SUNSET' }))
+      .toMatchObject({ arrive: '15:42', setupMinutes: 20, eventWord: 'sunset' });
   });
 
   it('names the sunrise for a sunrise window, with the buffer from the constant', () => {
-    expect(leaveFact({ eventType: 'SUNRISE' }).detail)
-      .toBe(`arrive 15:42, ${SETUP_MINUTES} min before sunrise`);
+    expect(leaveFact({ eventType: 'SUNRISE' }))
+      .toMatchObject({ arrive: '15:42', setupMinutes: SETUP_MINUTES, eventWord: 'sunrise' });
   });
 
-  it('carries no detail for a null or non-solar event type', () => {
-    expect(leaveFact({ eventType: null })).not.toHaveProperty('detail');
-    expect(leaveFact({ eventType: 'ASTRO' })).not.toHaveProperty('detail');
-    expect(leaveFact({})).not.toHaveProperty('detail');
+  it('carries no arrival for a null or non-solar event type', () => {
+    expect(leaveFact({ eventType: null })).not.toHaveProperty('arrive');
+    expect(leaveFact({ eventType: 'ASTRO' })).not.toHaveProperty('arrive');
+    expect(leaveFact({})).not.toHaveProperty('eventWord');
   });
 
   it('has no leave fact for a past window or an unmeasured drive', () => {
@@ -451,14 +452,14 @@ describe('panelFitPadding', () => {
   });
 });
 
-describe('calloutFacts, the leave-by detail', () => {
+describe('calloutFacts, the leave-by arrival', () => {
   const base = {
     driveMinutes: 47, distanceMiles: 25, eventTimeIso: '2026-06-15T03:52:00Z', eventType: 'SUNRISE',
   };
 
-  it('keeps the full detail by default', () => {
+  it('keeps all three parts by default', () => {
     const leave = calloutFacts(base).find((f) => f.key === 'leave');
-    expect(leave.detail).toBe(`arrive 04:32, ${SETUP_MINUTES} min before sunrise`);
+    expect(leave).toMatchObject({ arrive: '04:32', setupMinutes: SETUP_MINUTES, eventWord: 'sunrise' });
   });
 });
 

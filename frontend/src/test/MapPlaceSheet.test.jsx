@@ -464,3 +464,56 @@ describe('the marker stays above the sheet', () => {
     expect(onSheetHeight).toHaveBeenLastCalledWith(0);
   });
 });
+
+describe('one tree in both views (getting-there-placement-plan.md §3)', () => {
+  const scroller = () => screen.getByTestId('map-sheet-scroll');
+  const action = () => screen.getByTestId('map-callout-go').parentElement;
+
+  it('keeps the toggle and the action as the same nodes when it opens and closes, the action outside the scroller', async () => {
+    await mount();
+    const toggle = more();
+    const row = action();
+    const wrapper = scroller();
+    for (const view of ['full', 'first']) {
+      toggle.focus();
+      fireEvent.click(toggle);
+      expect(sheet()).toHaveAttribute('data-view', view);
+      expect(more()).toBe(toggle);
+      expect(action()).toBe(row);
+      expect(scroller()).toBe(wrapper);
+      expect(toggle).toHaveFocus();
+      expect(scroller()).not.toContainElement(row);
+      expect(scroller()).toContainElement(toggle);
+    }
+  });
+
+  it('orders the full view: first view, toggle, rest, then the action', async () => {
+    await mount();
+    fireEvent.click(more());
+    const order = [screen.getByTestId('map-callout-window-row'), more(), rest(), action()];
+    order.slice(1).forEach((node, i) => {
+      expect(order[i].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+
+  it('keeps the same order on a past window, the rating block above the toggle and "Zoom to it" last', async () => {
+    await mount({ event: { ...EVENT, past: true } });
+    fireEvent.click(more());
+    const zoom = screen.getByTestId('map-callout-zoom');
+    expect(scroller()).not.toContainElement(zoom);
+    expect(rest().compareDocumentPosition(zoom) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('opens at the top: an old offset on the scroller or the body is dropped', async () => {
+    await mount();
+    scroller().scrollTop = 40;
+    screen.getByTestId('map-sheet-body').scrollTop = 40;
+    fireEvent.click(more());
+    expect(scroller().scrollTop).toBe(0);
+    expect(screen.getByTestId('map-sheet-body').scrollTop).toBe(0);
+    scroller().scrollTop = 40;
+    fireEvent.click(more());
+    fireEvent.click(more());
+    expect(scroller().scrollTop).toBe(0);
+  });
+});

@@ -181,7 +181,7 @@ function driveText(driveMinutes, distanceMiles, driveTo) {
   return formatDriveDuration(driveMinutes);
 }
 
-/** The Leave by fact, with its arrival detail when the event has a word; null when it cannot be timed. */
+/** The Leave by fact, with its arrival's parts when the event has a word; null when it cannot be timed. */
 function leaveFact(eventTimeIso, driveMinutes, eventType) {
   const leave = calloutLeaveBy(eventTimeIso, driveMinutes);
   if (!leave) return null;
@@ -192,7 +192,7 @@ function leaveFact(eventTimeIso, driveMinutes, eventType) {
     value: leave.dayWord ? `${leave.time} (${leave.dayWord})` : leave.time,
   };
   if (eventWord && leave.arrive) {
-    fact.detail = `arrive ${leave.arrive}, ${SETUP_MINUTES} min before ${eventWord}`;
+    Object.assign(fact, { arrive: leave.arrive, setupMinutes: SETUP_MINUTES, eventWord });
   }
   return fact;
 }
@@ -216,9 +216,9 @@ function leaveFact(eventTimeIso, driveMinutes, eventType) {
  *        and Leave by are about a trip still to make, so a past window hides both (the design: "Past
  *        windows hide Drive / Leave by"); Dark sky is a fact of the place and stays
  * @param {?string} [args.eventType] {@code 'SUNRISE'} or {@code 'SUNSET'} for a solar window; names the
- *        event in the leave-by fact's arrival detail (anything else yields no detail)
- * @returns {Array<{key: string, label: string, value: string, detail: ?string}>} the facts to render, in
- *          order; the leave fact alone may carry {@code detail} ("arrive 15:42, 20 min before sunset")
+ *        event in the leave-by fact's arrival (anything else yields none)
+ * @returns {Array<{key: string, label: string, value: string}>} the facts to render, in
+ *          order; the leave fact alone may carry {@code arrive}, {@code setupMinutes} and {@code eventWord}
  */
 export function calloutFacts({
   driveMinutes, distanceMiles = null, driveTo = null, eventTimeIso = null, bortleClass = null, past = false,

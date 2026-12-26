@@ -1,8 +1,11 @@
+import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
+import { focusAtTop } from '../../utils/focusAtTop.js';
+import Chevron from '../shared/Chevron.jsx';
 import { placeGo } from '../../utils/mapPlaceGo.js';
 import ViewlineUpsellChip from './ViewlineUpsellChip.jsx';
 
-/** The go action: a link to an external maps page (a new tab), its label over its sub-line. */
+/** The go action: a link to an external maps page (a new tab), its label over its sub-line, ↗ at the label's level. */
 function GoLink({ go }) {
   return (
     <a
@@ -11,17 +14,15 @@ function GoLink({ go }) {
       href={go.href}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={[go.label, go.sub, 'opens maps in a new tab'].filter(Boolean).join(', ')}
+      aria-label={go.name}
     >
-      <svg className="wf-place-go-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d="M12 2 4.5 21l7.5-4.2 7.5 4.2z" fill="currentColor" />
-      </svg>
       <span className="wf-place-go-text">
         <span className="wf-place-go-label" data-testid="map-callout-go-label">{go.label}</span>
-        {go.sub && (
-          <span className="wf-place-go-sub" data-testid="map-callout-go-sub">{go.sub}</span>
-        )}
+        <span className="wf-place-go-sub" data-testid="map-callout-go-sub">{go.sub}</span>
       </span>
+      <svg className="wf-place-go-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+        <path d="M6 14 14 6M7 6h7v7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     </a>
   );
 }
@@ -29,10 +30,57 @@ function GoLink({ go }) {
 GoLink.propTypes = {
   go: PropTypes.shape({
     label: PropTypes.string.isRequired,
-    sub: PropTypes.string,
+    sub: PropTypes.string.isRequired,
+    name: PropTypes.string.isRequired,
     href: PropTypes.string.isRequired,
   }).isRequired,
 };
+
+/**
+ * Whether the node is on screen in the panel's scroller: null until the observer first answers, and false where there is
+ * no {@code IntersectionObserver}.
+ */
+function useInView(node) {
+  const supported = typeof IntersectionObserver === 'function';
+  const [answer, setAnswer] = useState(null);
+  useEffect(() => {
+    if (!node || !supported) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => setAnswer({ node, inView: entries[entries.length - 1].isIntersecting }),
+      { root: node.closest('.wf-place-scroll') },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node, supported]);
+  if (!supported) return false;
+  return answer && answer.node === node ? answer.inView : null;
+}
+
+/**
+ * The panel's way down to the access note, directly above the go action (nothing without words). Hidden while the note's title is on screen,
+ * except while it holds focus, so that scrolling cannot drop a keyboard reader.
+ */
+function NoteSignpost({ words, title }) {
+  const [focused, setFocused] = useState(false);
+  const inView = useInView(title);
+  if (!words || (!focused && inView !== false)) return null;
+  return (
+    <button
+      type="button"
+      className="wf-btn wf-btn--quiet wf-place-signpost"
+      data-testid="map-callout-signpost"
+      aria-label={`${words}: open the access note`}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onClick={() => focusAtTop(title)}
+    >
+      {words}
+      <Chevron />
+    </button>
+  );
+}
+
+NoteSignpost.propTypes = { words: PropTypes.string, title: PropTypes.instanceOf(Element) };
 
 /** "Zoom to it" on a past window. */
 function ZoomAction({ onZoom }) {
@@ -61,13 +109,14 @@ ViewlineOffer.propTypes = {
 /**
  * The place card's one action, shared by the docked panel and the phone card (Fell F5g, `screen-spec.md` C4).
  *
- * <p>A LIVE window has the primary {@code go} action, "Leave by 06:13" with its drive and arrival under it, or
+ * <p>A LIVE window has the primary {@code go} action, "Leave by 06:13" with the arrival, drive and destination under it, or
  * "Directions" when there is no leave-by to give (no measured drive, a night, a Lite reader). It is a link to a maps
  * page carrying only coordinates ({@link placeGo}), opening a new tab. A PAST window has no trip to make, so
  * "Zoom to it" stands in its place (and a live window has no "Zoom to it": the go action takes the map to the place).
  *
- * <p>On the panel the Lite viewline offer sits above the action ({@code viewlineUpsell}); the phone keeps it in its
- * corner.
+ * <p>On the panel the Lite viewline offer sits above the action ({@code viewlineUpsell}; the phone keeps it in its
+ * corner), and so does an ADMIN's signpost to the access note ({@code signpost}; the phone's is in the sheet's toggle
+ * row).
  *
  * @param {object} props
  * @param {object} props.location the selected place
@@ -80,10 +129,13 @@ ViewlineOffer.propTypes = {
  * @param {?string} [props.testId] the row's test id
  * @param {function(): void} props.onZoom flies the map to the place (the past window's one action)
  * @param {?{show: boolean, onDismiss: function(): void, mapPaneRef: object}} [props.viewlineUpsell] the Lite offer
+ * @param {?string} [props.signpost] the signpost's words, or null for none
+ * @param {?HTMLElement} [props.noteTitle] the note's title, which the signpost goes to
  */
 export default function MapPlaceActions({
   location, event = null, scoreIndex = null, driveMinutes = null, distanceMiles = null, driveTo = null, className,
   testId = undefined, onZoom, viewlineUpsell = null,
+  signpost = null, noteTitle = null,
 }) {
   const past = Boolean(event?.past);
   const go = past ? null : placeGo({
@@ -92,6 +144,7 @@ export default function MapPlaceActions({
   return (
     <div className={className} data-testid={testId}>
       <ViewlineOffer offer={viewlineUpsell} />
+      {go && <NoteSignpost words={signpost} title={noteTitle} />}
       {go && <GoLink go={go} />}
       {past && <ZoomAction onZoom={onZoom} />}
     </div>
@@ -115,6 +168,8 @@ MapPlaceActions.propTypes = {
   className: PropTypes.string.isRequired,
   testId: PropTypes.string,
   onZoom: PropTypes.func.isRequired,
+  signpost: PropTypes.string,
+  noteTitle: PropTypes.instanceOf(Element),
   viewlineUpsell: PropTypes.shape({
     show: PropTypes.bool,
     onDismiss: PropTypes.func,

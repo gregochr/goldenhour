@@ -487,17 +487,20 @@ describe('MapCallout — facts row (reachMeasured discipline)', () => {
     await mount({ driveMinutes: null, distanceMiles: null });
     expect(screen.queryByTestId('map-callout-facts')?.textContent ?? '').not.toMatch(/Drive|Leave by/);
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent('Directions');
-    expect(screen.queryByTestId('map-callout-go-sub')).toBeNull();
+    expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent(/^To /);
   });
 
-  it('puts the drive in the go link\'s sub-line, not the facts row (the miles go with it)', async () => {
+  it('puts the drive in the go link\'s sub-line, not the facts row', async () => {
     await mount({ driveMinutes: 65, distanceMiles: 12 });
     expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 5min drive');
     expect(screen.queryByTestId('map-callout-facts')?.textContent ?? '').not.toMatch(/Drive|mi\b/);
   });
 
   it('names the drive point in the sub-line (reach-scoped-card-plan R1c)', async () => {
-    await mount({ driveMinutes: 80, distanceMiles: 20, driveTo: 'Glenridding' });
+    await mount({
+      driveMinutes: 80, distanceMiles: 20, driveTo: 'Glenridding',
+      location: { ...LOCATION, drivePointName: 'Glenridding', drivePointLat: 54.5, drivePointLon: -2.9 },
+    });
     expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 20min drive to Glenridding');
   });
 
@@ -511,13 +514,13 @@ describe('MapCallout — facts row (reachMeasured discipline)', () => {
     const scoreIndex = buildScoreIndex([scoreRow()]);
     await mount({ driveMinutes: 30, scoreIndex });
     expect(screen.getByTestId('map-callout-go-sub'))
-      .toHaveTextContent(/^30 min drive, arrive \d{2}:\d{2}, 20 min before sunset$/);
+      .toHaveTextContent(/^Arrive \d{2}:\d{2}, 30 min drive to /);
   });
 
   it('shows no arrival detail without a drive', async () => {
     const scoreIndex = buildScoreIndex([scoreRow()]);
     await mount({ driveMinutes: null, scoreIndex });
-    expect(screen.queryByTestId('map-callout-go-sub')).not.toBeInTheDocument();
+    expect(screen.getByTestId('map-callout-go-sub')).not.toHaveTextContent(/arrive|drive/i);
   });
 
   it('omits Leave-by for a night row, which carries no recoverable event instant', async () => {
@@ -1172,10 +1175,11 @@ describe('MapCallout, the ring, the drive, the go row and when there is no card'
     expect(screen.getByTestId('map-selection-ring')).toHaveStyle({ display: 'none' });
   });
 
-  it('prints the served miles beside the drive on the go button', async () => {
+  it('says the served miles in the go button\'s name, not on its visible line', async () => {
     await mount({ driveMinutes: 108, distanceMiles: 62 });
 
-    expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 48min drive · 62 mi');
+    expect(screen.getByTestId('map-callout-go')).toHaveAccessibleName(/, 62 mi/);
+    expect(screen.getByTestId('map-callout-go-sub')).not.toHaveTextContent('62 mi');
   });
 
   it('drops the drive from the head of a past window', async () => {

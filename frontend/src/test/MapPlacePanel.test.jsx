@@ -313,7 +313,7 @@ describe('MapPlacePanel, the write-up and the facts', () => {
     expect(screen.getByTestId('map-callout-head')).toHaveTextContent('47 min');
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent(/^Leave by \d{2}:\d{2}/);
     expect(screen.getByTestId('map-callout-go-sub'))
-      .toHaveTextContent(/^47 min drive · 25 mi, arrive \d{2}:\d{2}, 20 min before sunset$/);
+      .toHaveTextContent(/^Arrive \d{2}:\d{2}, 47 min drive to Bamburgh$/);
   });
 
   it('prints one line per topic, each with its own words', async () => {

@@ -118,6 +118,8 @@ CREATE TABLE location_access_note (
 
 ## 5. A2 — the map's place card, admin only (one PR)
 
+*2026-12-26: where the block sits, when it is read and how it looks are now `getting-there-placement-plan.md`'s.*
+
 - A **Getting there** block (`components/map/place/PlaceAccessNote.jsx`) at the top of `Rest` in `MapPlaceBody`, so the
   docked panel shows it in its scroller and the phone in its full view. The phone's first view is capped at 55% and is
   left alone.
@@ -180,4 +182,4 @@ same small space on a phone, so they go through a design pass together, from rea
 Operations is left out: only admins see it. Tweaks to the block and the button are built in this phase. The causeway
 warning is built earlier, so its design is settled before that build starts.
 
-**Designed and approved 2026-12-26:** built from `getting-there-placement-plan.md`, which replaces the points above.
+**Designed, approved and built 2026-12-26** from `getting-there-placement-plan.md`, which replaces the points above.
