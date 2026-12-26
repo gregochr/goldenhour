@@ -16,7 +16,9 @@ import { resolve } from 'node:path';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { act, render, screen, fireEvent } from '@testing-library/react';
+import {
+  act, render, screen, fireEvent, waitFor,
+} from '@testing-library/react';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { tideIndexOf } from './tideFactsFixture.js';
 
@@ -471,5 +473,31 @@ describe('Cascade — the pulse keyframes and its reduced-motion override, read 
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.wf-map-peek-btn-pulse\s*\{\s*animation:\s*none;?\s*\}\s*\}/,
     );
+  });
+});
+
+describe('MapView — the window widens past the phone with the Tide section open', () => {
+  it('hands focus from the sheet to the desktop Tide button', async () => {
+    const result = await renderMap({ mapTideMode: 'auto' });
+    const tideBtn = screen.getByTestId('wf-map-peek-btn-tide');
+    fireEvent.click(tideBtn);
+    tideBtn.focus();
+
+    mockIsMobile = false;
+    await rerenderMap(result, { mapTideMode: 'auto' });
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('map-tide-button')));
+  });
+
+  it('moves nothing when focus was outside the sheet', async () => {
+    const result = await renderMap({ mapTideMode: 'auto' });
+    fireEvent.click(screen.getByTestId('wf-map-peek-btn-tide'));
+    // The press focuses its own button, so the reader is moved off the sheet for this one.
+    document.activeElement.blur();
+
+    mockIsMobile = false;
+    await rerenderMap(result, { mapTideMode: 'auto' });
+
+    expect(document.activeElement).toBe(document.body);
   });
 });
