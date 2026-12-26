@@ -263,6 +263,29 @@ describe('the Edit location form as it is drawn', () => {
     expect(byId('location-edit-lat')).toHaveAttribute('step', 'any');
   });
 
+  it('sends each Type, Light and Tides chip pressed in Edit, and keeps Cancel dimmed when off', async () => {
+    await edit();
+    expect(byId('location-edit-cancel').className).toMatch(/disabled:opacity-50$/);
+    press('type-chip-LANDSCAPE');
+    press('solar-chip-ALLDAY');
+    press('tide-chip-MID');
+    press('location-edit-save');
+    await waitFor(() => expect(updateLocation).toHaveBeenCalledTimes(1));
+    expect(updateLocation.mock.calls[0][1]).toMatchObject({
+      locationTypes: ['SEASCAPE', 'LANDSCAPE'],
+      solarEventTypes: ['SUNRISE', 'SUNSET', 'ALLDAY'],
+      tideTypes: ['HIGH', 'LOW', 'MID'],
+    });
+  });
+
+  it('clears the tide preferences when a seascape stops being one', async () => {
+    await edit();
+    press('type-chip-LANDSCAPE');
+    press('type-chip-SEASCAPE');
+    expect(byId('tide-chip-HIGH')).toHaveAttribute('aria-pressed', 'false');
+    expect(byId('tide-chip-HIGH')).toBeDisabled();
+  });
+
   it('offers the location own region even when it is off', async () => {
     fetchLocations.mockResolvedValue([{ ...FULL_PLACE, region: { id: 4 } }]);
     await edit();
