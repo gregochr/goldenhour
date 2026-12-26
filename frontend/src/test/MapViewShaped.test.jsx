@@ -158,7 +158,6 @@ async function renderMap(props = {}) {
 const openLegend = () => fireEvent.click(screen.getByTestId('wf-legend-chip'));
 
 beforeEach(() => {
-  shaped.auroraStatus = null;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`));
   localStorage.clear();
