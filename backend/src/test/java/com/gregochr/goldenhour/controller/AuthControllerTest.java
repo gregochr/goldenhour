@@ -30,6 +30,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -125,6 +126,12 @@ class AuthControllerTest extends AbstractControllerTest {
                 user.isPasswordChangeRequired(), user.isMarketingEmailOptIn(), user.getTermsVersion());
     }
 
+    /** An instant taken from the clock moments ago. */
+    private static java.time.Instant justNow() {
+        java.time.Instant before = java.time.Instant.now().minusSeconds(5);
+        return argThat(at -> at != null && at.isAfter(before) && at.isBefore(before.plusSeconds(60)));
+    }
+
     @Test
     @DisplayName("POST /api/auth/login returns 200 and tokens for valid credentials")
     void login_validCredentials_returns200WithTokens() throws Exception {
@@ -197,7 +204,7 @@ class AuthControllerTest extends AbstractControllerTest {
                 .revoked(false)
                 .build();
         when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.of(stored));
-        when(refreshTokenRepository.revokeIfActive(hash)).thenReturn(1);
+        when(refreshTokenRepository.markRotated(eq(hash), justNow())).thenReturn(1);
 
         mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -221,14 +228,14 @@ class AuthControllerTest extends AbstractControllerTest {
                 .revoked(false)
                 .build();
         when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.of(stored));
-        when(refreshTokenRepository.revokeIfActive(hash)).thenReturn(1);
+        when(refreshTokenRepository.markRotated(eq(hash), justNow())).thenReturn(1);
 
         mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"" + rawRefresh + "\"}"))
                 .andExpect(status().isOk());
 
-        org.mockito.Mockito.verify(refreshTokenRepository).revokeIfActive(hash);
+        org.mockito.Mockito.verify(refreshTokenRepository).markRotated(eq(hash), justNow());
     }
 
     @Test
@@ -244,7 +251,7 @@ class AuthControllerTest extends AbstractControllerTest {
                 .revoked(false)
                 .build();
         when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.of(stored));
-        when(refreshTokenRepository.revokeIfActive(hash)).thenReturn(0);
+        when(refreshTokenRepository.markRotated(eq(hash), justNow())).thenReturn(0);
 
         mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -252,7 +259,7 @@ class AuthControllerTest extends AbstractControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Refresh token is invalid or expired"));
 
-        org.mockito.Mockito.verify(refreshTokenRepository).revokeAllActiveByUserId(1L);
+        org.mockito.Mockito.verify(refreshTokenRepository).revokeAllActiveByUserId(1L, "REUSE");
     }
 
     @Test
@@ -306,7 +313,7 @@ class AuthControllerTest extends AbstractControllerTest {
                         .content("{\"refreshToken\":\"" + rawRefresh + "\"}"))
                 .andExpect(status().isUnauthorized());
 
-        org.mockito.Mockito.verify(refreshTokenRepository).revokeAllActiveByUserId(1L);
+        org.mockito.Mockito.verify(refreshTokenRepository).revokeAllActiveByUserId(1L, "REUSE");
     }
 
     @Test
@@ -1378,7 +1385,7 @@ class AuthControllerTest extends AbstractControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Logged out"));
 
-        verify(refreshTokenRepository).revokeIfActive(hash);
+        verify(refreshTokenRepository).revokeIfActive(hash, "LOGGED_OUT");
         verify(userRepository).bumpCredentialsVersion(1L);
     }
 

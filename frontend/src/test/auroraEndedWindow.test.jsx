@@ -62,6 +62,7 @@ async function mount({
     if (dates === 'failed') reject(new Error('offline'));
   }));
   const selected = vi.fn();
+  const said = { current: null };
   const view = renderHook(() => {
     const [held, setHeld] = useState(date);
     const [onSelectDate] = useState(() => (handler ? (d, flags) => { selected(d, flags); setHeld(d); } : null));
@@ -69,7 +70,7 @@ async function mount({
     const host = useMapNight({ role, eventType: window.eventType, nightDate: window.nightDate });
     useMapWindowResets({
       ...window, ...host, setShowUnrated: showUnrated, autoEventType: null, locations, date: held, forecastDates,
-      onSelectDate,
+      onSelectDate, pendingTopicAnnounceRef: said,
     });
     useAuroraAutoJump({
       ...window, ...host, isAuroraMode: window.eventType === 'AURORA', date: held, onSelectDate,
@@ -87,7 +88,7 @@ async function mount({
   const endAlert = (change) => poll({ ...alert.status, level: 'QUIET', active: false }, change);
   const moveClock = (iso) => vi.setSystemTime(new Date(iso));
   const shows = () => [view.result.current.date, view.result.current.eventType];
-  return { view, selected, shows, poll, endAlert, showUnrated, moveClock, answer: async () => { await act(async () => answer()); } };
+  return { view, selected, said, shows, poll, endAlert, showUnrated, moveClock, answer: async () => { await act(async () => answer()); } };
 }
 
 describe('an alert ending while the map is in aurora mode', () => {
@@ -238,7 +239,7 @@ describe('the frame between an alert ending and the map leaving aurora mode', ()
     const host = useMapNight({ role: 'PRO_USER', eventType: window.eventType, nightDate: window.nightDate });
     useMapWindowResets({
       ...window, ...host, setShowUnrated: () => {}, autoEventType: null, locations: LOCATIONS, date: held,
-      forecastDates: [TODAY, TOMORROW], onSelectDate: setHeld,
+      forecastDates: [TODAY, TOMORROW], onSelectDate: setHeld, pendingTopicAnnounceRef: { current: null },
     });
     flip.enter = () => window.setEventType('AURORA');
     flip.poll = () => setPolls((n) => n + 1);
@@ -273,5 +274,57 @@ describe('the frame between an alert ending and the map leaving aurora mode', ()
 
     expect(container.textContent).toBe('SUNSET');
     expect(seen).not.toContain('No forecast');
+  });
+});
+
+describe('what is said about a move no reader asked for', () => {
+  const ENDED = 'The aurora alert has ended: now showing';
+
+  it.each([
+    ['before dawn', '20:00', 'sunrise'],
+    ['in the afternoon', '15:00', 'sunset'],
+  ])('names the window an ended alert lands on, %s', async (_when, at, shown) => {
+    const map = await mount({ at });
+
+    await map.endAlert();
+
+    expect(map.said.current).toBe(`${ENDED} ${shown}.`);
+  });
+
+  it('says nothing where no alert was ever running: a stored night left for another date', async () => {
+    const map = await mount({ live: false, stored: [TODAY] });
+    expect(map.shows()).toEqual([TODAY, 'AURORA']);
+
+    await act(async () => { map.view.result.current.moveTo(TOMORROW); });
+
+    expect(map.view.result.current.eventType).not.toBe('AURORA');
+    expect(map.said.current).toBeNull();
+  });
+
+  it('says nothing where aurora mode opens with nothing standing', async () => {
+    const map = await mount({ live: false });
+
+    expect(map.view.result.current.eventType).not.toBe('AURORA');
+    expect(map.said.current).toBeNull();
+  });
+
+  it('says nothing where the date moved as the alert ended: the reader, or a door, chose it', async () => {
+    const map = await mount();
+
+    await map.endAlert((window) => window.moveTo(TOMORROW));
+
+    expect(map.view.result.current.eventType).not.toBe('AURORA');
+    expect(map.said.current).toBeNull();
+  });
+
+  it('forgets an alert seen in an earlier visit to aurora mode', async () => {
+    const map = await mount({ stored: [TODAY] });
+    await act(async () => { map.view.result.current.setEventType('SUNSET'); });
+    await map.endAlert();
+    await act(async () => { map.view.result.current.setEventType('AURORA'); });
+
+    await act(async () => { map.view.result.current.moveTo(TOMORROW); });
+
+    expect(map.said.current).toBeNull();
   });
 });

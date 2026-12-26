@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
 import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
@@ -11,6 +10,7 @@ import LocationShootingFields from './LocationShootingFields.jsx';
 import PanelFormFooter from '../data/PanelFormFooter.jsx';
 import { inputClass, textButtonClass } from '../users/userFormClasses.js';
 import { locationMeta } from '../../utils/locationAdmin.js';
+import useShownError, { ERROR_SCROLL_MARGIN } from '../../hooks/useShownError.js';
 
 const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
 const MONO_INPUT = `${inputClass} tabular-nums`;
@@ -136,10 +136,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
   const held = editor.saving;
 
   // The message sits under its field, which may be scrolled out of sight behind the pinned footer: bring it in.
-  const body = useRef(null);
-  useEffect(() => {
-    if (editor.error) body.current?.querySelector('[data-testid="location-edit-error"]')?.scrollIntoView?.({ block: 'nearest' });
-  }, [editor.error, editor.errorField]);
+  const body = useShownError(editor.error, editor.errorField, 'location-edit-error');
 
   const footer = (
     <PanelFormFooter
@@ -206,7 +203,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
         <LocationEditMore editor={editor} aliasesFailed={aliasesFailed} />
 
         {unplaced && (
-          <p className="px-[18px] pb-4 text-xs text-danger max-[639px]:px-4" role="alert" data-testid="location-edit-error">
+          <p className={`px-[18px] pb-4 text-xs text-danger max-[639px]:px-4 ${ERROR_SCROLL_MARGIN}`} role="alert" data-testid="location-edit-error">
             {unplaced}
           </p>
         )}

@@ -5,6 +5,7 @@
  */
 import { LOCATION_TYPE_META, DISPLAY_TYPES } from './locationTypes.js';
 import { formatAliases } from './aliasText.js';
+import { noAnswer, UNANSWERED_SAVE } from './placeSentences.js';
 
 /** Assignable types, derived so a new backend constant needs no edit here. */
 export const LOCATION_TYPES = DISPLAY_TYPES.map((value) => ({ value, ...LOCATION_TYPE_META[value] }));
@@ -530,6 +531,7 @@ export const EDIT_TIMED_OUT_MESSAGE = 'Saving took too long, so your changes may
  */
 export function locationSaveFailure(err) {
   if (err?.code === 'ECONNABORTED') return { message: EDIT_TIMED_OUT_MESSAGE, noRoute: false };
+  if (noAnswer(err)) return { message: UNANSWERED_SAVE, noRoute: false };
   return {
     message: err?.response?.data?.error ?? err.message ?? 'Failed to save location.',
     noRoute: err?.response?.status === 422 && err.response.data?.code === 'NO_ROAD_ROUTE',

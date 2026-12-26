@@ -9,6 +9,7 @@ import { clearForecastDetailCache } from '../api/forecastApi.js';
 import { noSessionError, requireSession } from '../utils/sessionAnswer.js';
 import { forgetSharedWrites } from '../api/sharedWrites.js';
 import { forgetTravelWrites } from '../utils/travelWrites.js';
+import { forgetPlaceWrites } from '../utils/placeWrites.js';
 import { forgetModelSaves } from '../utils/modelSaves.js';
 
 const TOKEN_KEY = 'goldenhour_token';
@@ -75,6 +76,7 @@ function clearAccountCaches() {
   clearForecastDetailCache();
   forgetSharedWrites();
   forgetTravelWrites();
+  forgetPlaceWrites();
   forgetModelSaves();
 }
 

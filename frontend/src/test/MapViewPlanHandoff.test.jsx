@@ -450,7 +450,7 @@ describe('MapView — a `source: \'map\'` handoff moves the window and the selec
   const IN_PLACE = { source: 'map', eventType: 'SUNRISE', date: TODAY, locationName: null };
 
   it('applies NO lens, NO tier and NO scope reset — the map keeps what the reader set on it', async () => {
-    const { rerender } = await renderTab({ planHandoff: null });
+    const { rerender } = await renderTab({ planHandoff: null, reachMeasured: true });
     // The reader's own state on this map — driven through the SAME callbacks `MapView` hands the
     // real popover, so this cannot set state by a route production does not have.
     await act(async () => { filtersPopoverCalls.at(-1).onSelectMinStars(4); });
@@ -465,6 +465,7 @@ describe('MapView — a `source: \'map\'` handoff moves the window and the selec
           date={TODAY}
           forecastDates={[TODAY]}
           heat={HEAT}
+          reachMeasured
           planHandoff={{ ...IN_PLACE, nonce: 1 }}
         />,
       );

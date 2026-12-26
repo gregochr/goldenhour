@@ -40,13 +40,13 @@ import java.time.format.DateTimeParseException;
  *   <li><b>Never under {@code /api/admin/}.</b> The {@code /api/admin/}-prefixed screens, the
  *       rewind menu itself among them, always read the real clock.</li>
  *   <li><b>Never into the future, and never further back than the data goes</b> — a 400 either
- *       way. The bound is not cosmetic: a few caches stamp their entries from the clock bean
- *       ({@code NoaaSwpcClient}'s NOAA snapshots among them), so a request rewound to a FUTURE
- *       instant would write an entry whose fetch time is ahead of the real clock, and that entry
- *       would read as fresh to every other user and to the aurora poller until that instant
+ *       way. The bound is not cosmetic: a few caches stamp their entries from the clock bean, so a
+ *       request rewound to a FUTURE instant would write an entry whose fetch time is ahead of the
+ *       real clock, and that entry would read as fresh to every other user until that instant
  *       passed — a rewound value persisting server-side for people who never asked for one. A
  *       PAST instant stamps an entry that the next real request simply finds stale and
- *       refetches, which costs one request and nothing else. The far bound,
+ *       refetches, which costs one request and nothing else. ({@code NoaaSwpcClient} does not ask
+ *       NOAA at all under a rewind, as the age of what it fetched would be wrong.) The far bound,
  *       {@code ForecastHorizon.SERVE_PAST_DAYS} plus a day, is where the forecast serve window ends:
  *       beyond it there is nothing to render.</li>
  * </ul>
