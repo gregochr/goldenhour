@@ -58,38 +58,38 @@ export function buildServedWindowStates(scoresLoaded, heatSpots, upcomingEvents)
   return scoresLoaded ? buildHeatWindowStates(heatSpots, upcomingEvents) : NO_WINDOW_STATES;
 }
 
-  /**
-   * The heat field for the PAST windows (outcome-rating-plan.md §2 #3, O3c) — built HERE, in the
-   * pane, and never in the briefing context. {@code WindowFirstBriefingContext} joins its heat spots
-   * over the SAME {@code upcomingEvents} that build the Plan's cards, rows and region series, so
-   * extending that list would put past windows into the Plan matrix, which the spec forbids.
-   *
-   * <p>Three things come out: a past-only spot catalogue (the roster joined over the past windows
-   * alone), its keyed point sets, and one {@code heat.windows} entry per window. ⚠️ The score rows
-   * are drawn from {@code forecastsByDate} ONLY ({@link forecastScoreRows}), never from
-   * {@code scoreRows}: the scores endpoint serves the latest result for a slot, which for a passed
-   * slot may postdate the event, while the forecast rows for a passed slot are served as of it (once
-   * the as-of-event resolver, plan §2 #4, lands) — the chips and the callout already read them alone
-   * on a past window, and the field must agree.
-   *
-   * <p>A window the briefing still SERVES (a strip card with the same key) is left to the briefing's
-   * own entry and point set: a served and a past entry for one key would let the field read the
-   * wrong ratings. Every entry carries {@code past: true}, which {@code buildMapEvents},
-   * {@code solarRowPredicate} and {@code useMapDates}' {@code activeWindowPast} all read as "NOT served"
-   * — without it each past window would turn into an unlabelled served row. The entries are built for
-   * every unserved window with rows, today's not-yet-elapsed one included (that is a D-13 filler
-   * until it elapses): the elapsed test needs the app clock, which a data-keyed memo cannot follow,
-   * so {@code MapView}'s {@code heatWindow} withholds a {@code past} entry unless its own per-render
-   * {@code activeWindowPast} agrees. So {@code heat.windows.filter((w) => w.past)} does NOT mean
-   * "windows that are over": for today it can name one that has not yet elapsed. A reader that needs
-   * that must ask {@code isPastSolarWindow} (or the EV row's {@code past}), never this list. These
-   * entries also carry only the fields the field and the colour key read (no label, time, badges,
-   * tide or {@code confidenceTier}); the past EV row ({@code mapEvents.pastSolarRow}) carries the rest.
-   *
-   * <p>The kernel's haze reads the inferred confidence cap ({@code medium}): a past window carries no
-   * served confidence (plan §4 #5). {@code bestRating} is {@link pastWindowBest}, a client max over
-   * the PAINTED points — the new named member of the licensed Map-tab class.
-   */
+/**
+ * The heat field for the PAST windows (outcome-rating-plan.md §2 #3, O3c) — built for the Map
+ * pane alone, and never in the briefing context. {@code WindowFirstBriefingContext} joins its heat spots
+ * over the SAME {@code upcomingEvents} that build the Plan's cards, rows and region series, so
+ * extending that list would put past windows into the Plan matrix, which the spec forbids.
+ *
+ * <p>Three things come out: a past-only spot catalogue (the roster joined over the past windows
+ * alone), its keyed point sets, and one {@code heat.windows} entry per window. ⚠️ The score rows
+ * are drawn from {@code forecastsByDate} ONLY ({@link forecastScoreRows}), never from
+ * {@code scoreRows}: the scores endpoint serves the latest result for a slot, which for a passed
+ * slot may postdate the event, while the forecast rows for a passed slot are served as of it (once
+ * the as-of-event resolver, plan §2 #4, lands) — the chips and the callout already read them alone
+ * on a past window, and the field must agree.
+ *
+ * <p>A window the briefing still SERVES (a strip card with the same key) is left to the briefing's
+ * own entry and point set: a served and a past entry for one key would let the field read the
+ * wrong ratings. Every entry carries {@code past: true}, which {@code buildMapEvents},
+ * {@code solarRowPredicate} and {@code useMapDates}' {@code activeWindowPast} all read as "NOT served"
+ * — without it each past window would turn into an unlabelled served row. The entries are built for
+ * every unserved window with rows, today's not-yet-elapsed one included (that is a D-13 filler
+ * until it elapses): the elapsed test needs the app clock, which a data-keyed memo cannot follow,
+ * so {@code MapView}'s {@code heatWindow} withholds a {@code past} entry unless its own per-render
+ * {@code activeWindowPast} agrees. So {@code heat.windows.filter((w) => w.past)} does NOT mean
+ * "windows that are over": for today it can name one that has not yet elapsed. A reader that needs
+ * that must ask {@code isPastSolarWindow} (or the EV row's {@code past}), never this list. These
+ * entries also carry only the fields the field and the colour key read (no label, time, badges,
+ * tide or {@code confidenceTier}); the past EV row ({@code mapEvents.pastSolarRow}) carries the rest.
+ *
+ * <p>The kernel's haze reads the inferred confidence cap ({@code medium}): a past window carries no
+ * served confidence (plan §4 #5). {@code bestRating} is {@link pastWindowBest}, a client max over
+ * the PAINTED points — the new named member of the licensed Map-tab class.
+ */
 export function buildPastHeat({
   heatStripCards, pastSolarWindows, locations, todayStr, allowedLocationIds,
 }) {
@@ -247,10 +247,10 @@ function withPast(served, past) {
 /**
  * The heat field's opt-in: everything `MapView` needs to draw and frame it.
  *
- * <p><b>Why the pane and not `MapView`.</b> Everything below either reads the window-first
+ * <p><b>Why here and not in `MapView`.</b> Everything below either comes from the window-first
  * provider or imports the kernel, and `MapView` is shared with the standalone Map tab — a static
  * `heatField.js` import there would put `d3-geo` on the network for a tab that has no use for it.
- * The pane already sits behind a `lazy()` boundary, so the weight lands where the feature does.
+ * The Map pane, its one caller, already sits behind a `lazy()` boundary, so the weight lands where the feature does.
  *
  * <p><b>The third framing site, and deliberately the cheapest one.</b> P3 recorded that
  * `areaSpots → bbox → thumbAspect` is derived in two components and that P7 wants it lifted onto

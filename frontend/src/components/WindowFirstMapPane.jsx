@@ -128,34 +128,6 @@ export default function WindowFirstMapPane(props) {
     olderDayLoading, loadedPastDays, emptyPastDays,
   } = withDefaults(props, paneDefaults());
   const wrapRef = useRef(null);
-  /**
-   * The page in front and no dialog over the pane; with the panel's own box ({@code usePaneBox}) it makes
-   * {@code paneVisible}, which `MapView` gates its status region on: the region has to be empty
-   * whenever the reader cannot perceive it, and fill — a change, which is what a live region
-   * announces — when they can. Each layer that can hide it was a review finding on #848 or its
-   * follow-up:
-   * <ul>
-   *   <li><b>The shell's panel</b> (Codex). Kept mounted under a `hidden` panel, the map went on
-   *       retrying a failed night; a failure while the reader was on another app tab filled the
-   *       region outside the accessibility tree, and coming back, which only removes `hidden`,
-   *       announced nothing. The observer reports the reveal only once the panel is laid out, so the
-   *       region is back in the tree before it fills.</li>
-   *   <li><b>The document</b> (Codex, post-merge). With the whole browser tab in the background the
-   *       panel keeps its box, and the region filled while the screen reader was presenting another
-   *       tab — still in the page's tree, but unheard — to be found already full on the return.</li>
-   *   <li><b>The window's focus</b> (review R2). A visible window with another app raised over it —
-   *       side by side, a second monitor — keeps `visibilityState` at `'visible'`, but the screen
-   *       reader is presenting the other app; and the return fires `focus`, not
-   *       `visibilitychange`. The cost, accepted: a trip to the browser's own chrome (the address
-   *       bar) blurs the window too, so a failure still on screen is announced again on the way
-   *       back.</li>
-   *   <li><b>A foreign dialog over the pane</b> ({@code usePaneInFront} — the sheet peek
-   *       or settings). Neither closes this tab nor leaves the pane `inert` behind it, so without
-   *       this term a failure filled the region while the reader was looking at the dialog instead,
-   *       to be found already full — or never found at all, in an engine that prunes the pane from
-   *       the tree while the dialog stands — once it closes.</li>
-   * </ul>
-   */
   const inFront = usePaneInFront(wrapRef);
   const plan = useWindowFirstBriefing();
   const {
@@ -211,6 +183,34 @@ export default function WindowFirstMapPane(props) {
   const heat = usePaneHeat(plan, { locations, pastSolarWindows, tideByWindow });
   // Read last, as the observer it sets up is the last of the pane's effects.
   const { resizeNonce, panelShown } = usePaneBox(wrapRef);
+  /**
+   * Whether the reader can see this pane: its panel shown ({@code usePaneBox}), the page in front and no
+   * dialog over it ({@code usePaneInFront}). `MapView` gates its status region on: the region has to be empty
+   * whenever the reader cannot perceive it, and fill — a change, which is what a live region
+   * announces — when they can. Each layer that can hide it was a review finding on #848 or its
+   * follow-up:
+   * <ul>
+   *   <li><b>The shell's panel</b> (Codex). Kept mounted under a `hidden` panel, the map went on
+   *       retrying a failed night; a failure while the reader was on another app tab filled the
+   *       region outside the accessibility tree, and coming back, which only removes `hidden`,
+   *       announced nothing. The observer reports the reveal only once the panel is laid out, so the
+   *       region is back in the tree before it fills.</li>
+   *   <li><b>The document</b> (Codex, post-merge). With the whole browser tab in the background the
+   *       panel keeps its box, and the region filled while the screen reader was presenting another
+   *       tab — still in the page's tree, but unheard — to be found already full on the return.</li>
+   *   <li><b>The window's focus</b> (review R2). A visible window with another app raised over it —
+   *       side by side, a second monitor — keeps `visibilityState` at `'visible'`, but the screen
+   *       reader is presenting the other app; and the return fires `focus`, not
+   *       `visibilitychange`. The cost, accepted: a trip to the browser's own chrome (the address
+   *       bar) blurs the window too, so a failure still on screen is announced again on the way
+   *       back.</li>
+   *   <li><b>A foreign dialog over the pane</b> ({@code usePaneInFront} — the sheet peek
+   *       or settings). Neither closes this tab nor leaves the pane `inert` behind it, so without
+   *       this term a failure filled the region while the reader was looking at the dialog instead,
+   *       to be found already full — or never found at all, in an engine that prunes the pane from
+   *       the tree while the dialog stands — once it closes.</li>
+   * </ul>
+   */
   const paneVisible = panelShown && inFront;
 
   return (

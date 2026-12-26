@@ -42,6 +42,12 @@ vi.mock('../api/outcomeRatingApi.js', () => ({
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
 import { fetchMyRatings } from '../api/outcomeRatingApi.js';
 import { setRewind } from '../utils/rewind.js';
+import {
+  buildEclipseIndex, buildScoreIndex, buildSlotIndex, buildTideAlignmentIndex,
+} from '../utils/locationSheet.js';
+import { buildRegionGlossIndex } from '../utils/mapCallout.js';
+import { buildRegionVerdictIndex, buildShapedLeadIndex } from '../utils/mapVerdict.js';
+import { buildRegionBestIndex } from '../utils/regionsJump.js';
 
 const TODAY = '2026-08-11';
 const PAST = '2026-08-10';
@@ -285,15 +291,40 @@ describe('what the pane hands MapView on mount', () => {
     expect(map.outcomeRatings.canRate).toBe(true);
     expect([...map.ratedCounts.keys()]).toEqual([]);
     expect(map.heat.windows.map((w) => w.key)).toEqual([CARD.key, `${PAST}:SUNSET`]);
-    for (const key of ['scoreIndex', 'slotIndex', 'regionGlossIndex', 'regionBestIndex', 'regionVerdictIndex',
-      'shapedLeadIndex', 'tideAlignmentIndex', 'eclipseIndex']) {
-      expect(map[key], key).toBeDefined();
+  });
+
+  it('builds each lookup from the served briefing and scores', () => {
+    const days = [{
+      date: TODAY,
+      eventSummaries: [{
+        targetType: 'SUNSET',
+        shapedLeadRegion: 'North East',
+        window: { tideFacts: [{ locationId: 1, locationName: 'Bamburgh', tideState: 'HIGH' }] },
+        regions: [{
+          regionName: 'North East',
+          glossHeadline: 'Clear west',
+          bestRating: 4,
+          slots: [{ locationId: 1, locationName: 'Bamburgh', solarEventTime: `${TODAY}T19:41:00`, eclipse: { seen: true } }],
+        }],
+      }],
+    }];
+    const scoreRows = [{ date: TODAY, targetType: 'SUNSET', locationId: 1, locationName: 'Bamburgh', rating: 4 }];
+    set({ briefing: { days }, scoreRows });
+    mount();
+    const lookups = [
+      ['scoreIndex', buildScoreIndex, scoreRows], ['slotIndex', buildSlotIndex, days],
+      ['regionGlossIndex', buildRegionGlossIndex, days], ['regionBestIndex', buildRegionBestIndex, days],
+      ['regionVerdictIndex', buildRegionVerdictIndex, days], ['shapedLeadIndex', buildShapedLeadIndex, days],
+      ['tideAlignmentIndex', buildTideAlignmentIndex, days], ['eclipseIndex', buildEclipseIndex, days],
+    ];
+    for (const [key, build, input] of lookups) {
+      expect(build(input), `${key} has something in it`).not.toEqual(build([]));
+      expect(last()[key], key).toEqual(build(input));
     }
   });
 });
 
 const HEAT = ['heat'];
-const PAST_CHAIN = ['heat', 'pastSolarWindows'];
 
 /** One input turned, and the props that change identity because of it. */
 const CHANGES = [
@@ -361,12 +392,10 @@ describe('which props change identity for one input', () => {
     expect(changedKeys(before, last())).toEqual(expected);
   });
 
-  it('counts the past windows\' chain as one change when the locations move', () => {
+  it('empties the past windows when the locations list is empty', () => {
     mount();
-    const before = last();
     prop({ locations: [] });
     rerender();
-    expect(changedKeys(before, last())).toEqual(expect.arrayContaining(PAST_CHAIN));
     expect(last().pastSolarWindows).toEqual([]);
   });
 
@@ -405,6 +434,24 @@ describe('the values only some readers and origins have', () => {
       expect(last().askOffered).toBe(offered);
     },
   );
+
+  it('names no answer while the answer has no picks on the map', () => {
+    setAsk({ pickCards: [], answer: { id: 5 } });
+    mount();
+    expect(last().askAnswerId).toBeNull();
+  });
+
+  it('takes an explicit undefined for the default, as a destructured signature does', () => {
+    for (const key of ['dateChoice', 'handoff', 'autoEventType', 'findPick', 'findOpen', 'briefingScores',
+      'seasonalFeatures', 'mapTideMode', 'saveTideMode', 'onOpenSettings', 'onLoadOlderDay', 'olderDayLoading',
+      'loadedPastDays', 'emptyPastDays']) props[key] = undefined;
+    mount();
+    const map = last();
+    expect([map.dateChoice, map.planHandoff, map.autoEventType, map.findPick, map.findOpen, map.mapTideMode,
+      map.saveTideMode, map.onOpenSettings, map.onLoadOlderDay, map.olderDayLoading, map.emptyOlderDayDate])
+      .toEqual([null, null, null, null, false, 'auto', null, null, null, null, null]);
+    expect([map.briefingScores, map.seasonalFeatures]).toEqual([new Map(), []]);
+  });
 
   it('names no region beyond the area while planning from an away origin', () => {
     set({ origin: { id: 3, name: 'The Borders', baseName: 'Kelso' } });
