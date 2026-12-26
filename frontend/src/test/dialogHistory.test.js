@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  registerBackLayer, bootDialogHistory, disposeDialogHistory, __resetForTests, __inspectForTests,
+  registerBackLayer, bootDialogHistory, disposeDialogHistory, isSettled, __resetForTests, __inspectForTests,
   SETTLED_ATTRIBUTE, BUSY_VALUE, TRAVERSAL_TIMEOUT_MS, MAX_LAYER_DEPTH,
 } from '../utils/dialogHistory.js';
 import { createFakeBrowser, tick } from './fakeBrowserHistory.js';
@@ -879,5 +879,27 @@ describe('the test seam', () => {
   it('falls back to the real window and history when nothing is injected', async () => {
     __resetForTests();
     expect(() => registerBackLayer({ onBack: vi.fn() }).release()).not.toThrow();
+  });
+});
+
+describe('isSettled', () => {
+  it('is true when idle, false while a closed layer is still being taken off, true again once it lands', async () => {
+    const { layer } = await open();
+    expect(isSettled()).toBe(true);
+
+    layer.release();
+    expect(isSettled()).toBe(false); // reconcile waiting
+    await tick();
+    expect(isSettled()).toBe(false); // go in flight
+    b.flush();
+
+    expect(isSettled()).toBe(true);
+  });
+
+  it('is true with the engine off', () => {
+    __resetForTests({ history: b.history, win: b.win, enabled: false });
+    registerBackLayer({ onBack: vi.fn() }).release();
+
+    expect(isSettled()).toBe(true);
   });
 });

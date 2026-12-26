@@ -15,7 +15,6 @@ import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.EvaluationDetail;
 import com.gregochr.goldenhour.model.ScheduledModelView;
 import com.gregochr.goldenhour.model.SkyRatingEvalTrendPoint;
-import com.gregochr.goldenhour.model.SunsetEvaluation;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.SkyRatingEvalModelExclusionRepository;
 import com.gregochr.goldenhour.repository.SkyRatingEvalResultRepository;
@@ -517,7 +516,7 @@ public class SkyRatingEvalService {
             AtmosphericData data, int runIndex, Aggregate agg) {
         EvaluationDetail detail;
         try {
-            detail = evaluationService.evaluateWithDetails(data, run.getModel(), null);
+            detail = evaluationService.evaluateWithDetails(data, run.getModel());
         } catch (ClaudeEvaluationFailedException e) {
             LOG.warn("Sky-rating eval run {}: fixture {} run {} failed ({}), counted as a non-pass",
                     run.getId(), fixture.name(), runIndex, e.status(), e);
@@ -527,8 +526,8 @@ public class SkyRatingEvalService {
             persistFailureRow(run, fixture, runIndex, e.status(), e.tokenUsage());
             return;
         }
-        persistResult(run, fixture, runIndex, detail.evaluation(), detail.tokenUsage(),
-                detail.durationMs(), false, agg);
+        persistResult(run, fixture, runIndex,
+                new SkyEvalReply(detail.evaluation(), detail.tokenUsage(), detail.durationMs(), false), agg);
     }
 
     /**
@@ -538,18 +537,16 @@ public class SkyRatingEvalService {
      * identically — the only difference is {@code isBatch} (which halves the cost) and the absence
      * of a per-call {@code durationMs} for batch rows.
      *
-     * @param run        the parent run
-     * @param fixture    the scored fixture (supplies the expected band)
-     * @param runIndex   1-based repeat index within the fixture
-     * @param eval       the parsed evaluation (rating may be null)
-     * @param usage      token usage for this call
-     * @param durationMs wall-clock duration for the call, or {@code null} for batch rows
-     * @param isBatch    whether this was a Batch API call (50% cost discount)
-     * @param agg        the run accumulator to fold this result into
+     * @param run      the parent run
+     * @param fixture  the scored fixture (supplies the expected band)
+     * @param runIndex 1-based repeat index within the fixture
+     * @param reply    what the call returned and how it was billed
+     * @param agg      the run accumulator to fold this result into
      */
     void persistResult(SkyRatingEvalRunEntity run, SkyRatingEvalFixture fixture, int runIndex,
-            SunsetEvaluation eval, TokenUsage usage, Long durationMs, boolean isBatch,
-            Aggregate agg) {
+            SkyEvalReply reply, Aggregate agg) {
+        var eval = reply.eval();
+        TokenUsage usage = reply.usage();
         Integer rating = eval.rating();
         MissDirection direction = null;
         if (rating == null) {
@@ -559,7 +556,7 @@ public class SkyRatingEvalService {
             direction = fixture.band().classify(rating);
         }
 
-        long cost = costCalculator.calculateCostMicroDollars(run.getModel(), usage, isBatch);
+        long cost = costCalculator.calculateCostMicroDollars(run.getModel(), usage, reply.isBatch());
         resultRepository.save(SkyRatingEvalResultEntity.builder()
                 .runId(run.getId())
                 .fixtureName(fixture.name())
@@ -573,7 +570,7 @@ public class SkyRatingEvalService {
                 .summary(eval.summary())
                 .inputTokens(usage.inputTokens())
                 .outputTokens(usage.outputTokens())
-                .durationMs(durationMs)
+                .durationMs(reply.durationMs())
                 .build());
 
         agg.record(direction, usage, cost);

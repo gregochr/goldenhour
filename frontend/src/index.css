@@ -2651,6 +2651,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   display: block;
   width: 100%;
   height: auto;
+  /* Until the first paint a canvas has the browser's 300x150 shape, so the card grew when the coastline arrived. The
+     strip publishes its frame aspect (height / width); the paint's own inline width and height then take over. */
+  aspect-ratio: 1 / var(--wf-thumb-aspect);
   border-radius: var(--r-ctl);
   /* The kernel's own sea colour, so a canvas that has not painted yet is the same ground as one
      that has — a lighter placeholder would flash on every first paint. */
