@@ -73,7 +73,6 @@ import static com.gregochr.goldenhour.service.ci.CiSpendFixtures.twoEntryZip;
 import static com.gregochr.goldenhour.service.ci.CiSpendFixtures.zip;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -948,8 +947,8 @@ class CiSpendPollServiceTest {
     @DisplayName("an invalid artifact is retried, and the attempt settles on the third rejected poll, logged once")
     void thirdRejectSettlesTheAttempt() throws Exception {
         stubList(RUN, 1);
-        stubSkyOnly(RUN, 1, zip("other.json", "{}"));
         stubRowAfterFirstPoll(RUN);
+        stubSkyOnly(RUN, 1, zip("other.json", "{}"));
 
         poll();
         poll();
@@ -957,9 +956,9 @@ class CiSpendPollServiceTest {
         poll();
 
         assertThat(savedAttempt().getSuitesRan()).isEqualTo("sky");
-        assertThat(savedRun().getUsageState()).isEqualTo(CiSpendRunEntity.STATE_UNKNOWN);
         assertThat(logMessages()).filteredOn(m -> m.contains("settling without it")).hasSize(1);
         assertThat(logMessages()).filteredOn(m -> m.contains("rejected:")).hasSize(3);
+        assertThat(savedRun().getUsageState()).isEqualTo(CiSpendRunEntity.STATE_UNKNOWN);
     }
 
     @Test
@@ -2110,8 +2109,10 @@ class CiSpendPollServiceTest {
         verify(runRepository, times(3)).save(rows.capture());
         assertThat(rows.getAllValues()).extracting(CiSpendRunEntity::getGithubRunId).containsExactly(1L, 2L, 3L);
         assertThat(rows.getAllValues()).filteredOn(r -> r.getGithubRunId() == bad)
-                .extracting(CiSpendRunEntity::getUsageState, CiSpendRunEntity::getCostMicroDollars)
-                .containsExactly(tuple(CiSpendRunEntity.STATE_UNKNOWN, null));
+                .singleElement().satisfies(r -> {
+                    assertThat(r.getUsageState()).isEqualTo(CiSpendRunEntity.STATE_UNKNOWN);
+                    assertThat(r.getCostMicroDollars()).isNull();
+                });
         ArgumentCaptor<CiSpendAttemptEntity> settled = ArgumentCaptor.forClass(CiSpendAttemptEntity.class);
         verify(attemptRepository, times(3)).save(settled.capture());
         assertThat(settled.getAllValues()).extracting(CiSpendAttemptEntity::getGithubRunId)
