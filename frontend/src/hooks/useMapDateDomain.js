@@ -154,6 +154,14 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
   // midnight (or on waking past it) without waiting for a poll to bring something new. Inert under Rewind. Down here
   // because a hook between the memos above and their inputs stops the compiler keeping them.
   useClockBoundary(nextUkMidnightMs(now.getTime()));
+  // A draw begun just before midnight whose effects run after it leaves the hook above nothing to wait for, so that
+  // one draw is asked for again here. It runs only when the drawn day changes, and Rewind's frozen clock never differs.
+  const [, setLateDraws] = useState(0);
+  useEffect(() => {
+    if (ukDateStr() === todayStr) return undefined;
+    const timer = setTimeout(() => setLateDraws((n) => n + 1), 0);
+    return () => clearTimeout(timer);
+  }, [todayStr]);
   useEffect(() => (streamsReady && mapOffered ? preloadMapChunk() : undefined), [streamsReady, mapOffered]);
 
   // ⚠️ Never a PAST date on ANY branch — `resolveMapDate` owns the whole precedence and records

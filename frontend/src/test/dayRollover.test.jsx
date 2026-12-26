@@ -64,7 +64,11 @@ describe('the UK day changing under an open page', () => {
   ])('moves today and tomorrow on by itself when %s', async (_name, from, today, tomorrow) => {
     vi.setSystemTime(new Date(from));
     const { result } = mount();
-    await advance(2 * MINUTE);
+    const before = days(result);
+    // Two separate steps: a redraw asked for too early would otherwise be drawn only once both had passed.
+    await advance(59 * 1000);
+    expect(days(result)).toEqual(before);
+    await advance(2 * 1000);
 
     expect(days(result)).toEqual([today, tomorrow]);
   });
@@ -118,6 +122,18 @@ describe('the UK day changing under an open page', () => {
     expect(['2026-08-14 2026-08-15', '2026-08-15 2026-08-16']).toContain(days(result).join(' '));
   });
 
+  it('draws again when midnight passed between the draw and its effects', async () => {
+    let reads = 0;
+    clock.read = () => {
+      reads += 1;
+      return new Date(reads === 1 ? '2026-08-14T22:59:59.999Z' : '2026-08-14T23:00:00.200Z');
+    };
+    const { result } = mount();
+    await advance(1);
+
+    expect(days(result)).toEqual(['2026-08-15', '2026-08-16']);
+  });
+
   it('stands still under Rewind, with no timer', async () => {
     setRewind('2026-08-10T21:00:00Z');
     const { result } = mount();
@@ -150,7 +166,7 @@ function Page() {
 }
 
 describe('This week over midnight', () => {
-  it('renames tomorrow as today, once, asking the server for nothing', async () => {
+  it('renames tomorrow as today, once, without fetching the briefing again', async () => {
     await act(async () => { render(<Page />); });
     expect(screen.getByTestId('name')).toHaveTextContent('Tomorrow');
     const drawn = drawnPage.mock.calls.length;
