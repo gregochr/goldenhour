@@ -211,7 +211,7 @@ a changelog entry, green CI and a Codex 👍. UI batches get the adversarial rev
 | **W1** workflows | 11 | 4 + `dependabot.yml` | Medium: the release path |
 | **S1** backup and rollback scripts | 53 | 4 | **High: can delete backups** |
 | **S2** deploy scripts | 134 | 5 | **High: runs on every release** |
-| **S3** production host scripts (**done**, PR #TBD) | 57 | 4 | Medium: two have no test |
+| **S3** production host scripts (**done**, PR #2626) | 57 | 4 | Medium: two have no test |
 | **S4** CI and research scripts | 85 | 14 | Low |
 | **F1** Operations screens | 55 | 22 | Low |
 | **F2** reader screens and hooks | 17 | 14 | Low |
@@ -278,7 +278,7 @@ If a site cannot be shown to be safe, leave it as `[` and tell the owner. Do not
   conversion.** Add a stubbed-Docker test for `record-deployed-images.sh`, and for `rollback.sh` if none runs it whole.
 - **S2:** `auto-rollback.sh`, `post-deploy-smoke.sh`, `test/auto-rollback.test.sh`, `test/deploy-yml.test.sh`,
   `test/extract-deploy-script.sh`. Well tested already. Add a test for `SMOKE_RETRY_INTERVAL=08`.
-- **S3 (done, PR #TBD):** `backup-postgres.sh`, `prod-health.sh` and `nginx-log-canary.sh` converted.
+- **S3 (done, PR #2626):** `backup-postgres.sh`, `prod-health.sh` and `nginx-log-canary.sh` converted.
   `migrate-pgdata-path.sh` deleted (decision 8). New tests: `test/backup-postgres.test.sh` (written before the conversion) and
   `test/prod-health-apt.test.sh`. The tests found faults, fixed on the same branch: a part-written weekly copy, an
   incomplete dump accepted, hand-named files counted by the prune, and `HEALTH_TIMEOUT=08`. Review added: a failing weekly
@@ -449,7 +449,7 @@ deploy log verified the live data under `/home`); run nginx without root, alone 
 | 5 | Delete the unused root `Dockerfile` | **Yes** |
 | 6 | Run nginx without root | **Yes**, alone in its own release |
 | 7 | Have Sonar read the Java | **Not in this series.** See below |
-| 8 | Delete `migrate-pgdata-path.sh`, if the move is done | **Yes.** Done in S3 (PR #TBD) |
+| 8 | Delete `migrate-pgdata-path.sh`, if the move is done | **Yes.** Done in S3 (PR #2626) |
 | 9 | Make the SonarCloud check required on PRs | **Yes, once `main` has been green for two weeks.** Until then it could block unrelated work |
 
 **On 7.** SonarCloud has 2,980 files and none is Java, though the repo has 2,397 Java files. Its automatic analysis is documented
