@@ -191,6 +191,11 @@ class WorldTidesStoppedRunTransactionTest {
         worldTides.answer(uri -> (worldTides.requestCount() - first) % 4 == 0
                 ? FakeWorldTides.http(429) : FakeWorldTides.tides(uri));
 
+        assertStaysFreshForFifteenWeeks(scheduled, 1L, 2L, 3L, 4L, 5L, 6L);
+    }
+
+    /** Refreshes weekly for fifteen weeks, then asserts these places, and no others, reach far ahead. */
+    private void assertStaysFreshForFifteenWeeks(ScheduledForecastService scheduled, Long... ids) {
         for (int week = 0; week < 15; week++) {
             clock.now = MORNING.plus(Duration.ofDays(7L * week));
             scheduled.refreshTideExtremes();
@@ -198,7 +203,7 @@ class WorldTidesStoppedRunTransactionTest {
 
         LocalDateTime threeWeeksShort = LocalDateTime.ofInstant(clock.now, ZoneOffset.UTC).plusDays(97 - 21);
         assertThat(tideService.storedTideReach(List.of(1L, 2L, 3L, 4L, 5L, 6L)))
-                .hasSize(6)
+                .containsOnlyKeys(ids)
                 .allSatisfy((id, reach) -> assertThat(reach).isAfter(threeWeeksShort));
     }
 
@@ -217,15 +222,7 @@ class WorldTidesStoppedRunTransactionTest {
         worldTides.answer(uri -> uri.getQuery().contains("lat=53.0&")
                 ? FakeWorldTides.http(403) : FakeWorldTides.tides(uri));
 
-        for (int week = 0; week < 15; week++) {
-            clock.now = MORNING.plus(Duration.ofDays(7L * week));
-            scheduled.refreshTideExtremes();
-        }
-
-        LocalDateTime threeWeeksShort = LocalDateTime.ofInstant(clock.now, ZoneOffset.UTC).plusDays(97 - 21);
-        assertThat(tideService.storedTideReach(List.of(1L, 2L, 3L, 4L, 5L)))
-                .containsOnlyKeys(1L, 2L, 4L, 5L)
-                .allSatisfy((id, reach) -> assertThat(reach).isAfter(threeWeeksShort));
+        assertStaysFreshForFifteenWeeks(scheduled, 1L, 2L, 4L, 5L);
     }
 
     @Test
