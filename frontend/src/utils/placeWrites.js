@@ -9,6 +9,8 @@
  */
 const saves = new Map();
 let notices = [];
+// Numbers the notices as they are raised, so a read can tell which were up before it started.
+let raised = 0;
 // Counts the times the store was forgotten, so an answer can tell it was sent before the last.
 let session = 0;
 const listeners = new Set();
@@ -30,9 +32,15 @@ export function subscribePlaceNotices(listener) {
  */
 export const placeNotices = () => notices;
 
-/** Drops the notices whose key starts with {@code prefix}: a list read again answers its {@code stale:} ones. */
-export function clearPlaceNoticesFor(prefix) {
-  const kept = notices.filter((notice) => !notice.key.startsWith(prefix));
+/** @returns {number} taken as a read starts: the notices raised up to now */
+export const placeNoticeMark = () => raised;
+
+/**
+ * Drops the notices whose key starts with {@code prefix} that were up by {@code mark}: a list read again answers its
+ * {@code stale:} ones, but only a read that started after they were raised.
+ */
+export function clearPlaceNoticesFor(prefix, mark) {
+  const kept = notices.filter((notice) => !notice.key.startsWith(prefix) || notice.at > mark);
   if (kept.length !== notices.length) publish(kept);
 }
 
@@ -49,7 +57,9 @@ export function clearPlaceNotice(key) {
 export function placeNoticeSender() {
   const sent = session;
   return (key, about, message) => {
-    if (sent === session) publish([...notices.filter((notice) => notice.key !== key), { key, about, message }]);
+    if (sent !== session) return;
+    raised += 1;
+    publish([...notices.filter((notice) => notice.key !== key), { key, about, message, at: raised }]);
   };
 }
 

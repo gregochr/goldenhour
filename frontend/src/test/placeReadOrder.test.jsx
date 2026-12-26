@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import useLocationsData from '../hooks/useLocationsData.js';
 import { noAnswer } from '../utils/placeSentences.js';
+import { forgetPlaceWrites, placeNoticeSender, placeNotices } from '../utils/placeWrites.js';
 import { deferred } from './locationHookKit.js';
 
 vi.mock('../api/forecastApi.js', () => ({ fetchLocations: vi.fn() }));
@@ -90,6 +91,38 @@ describe('reads that land out of order', () => {
     act(() => { result.current.setAliasesByLocation((map) => ({ ...map, 9: ['Saved'] })); });
     await act(async () => { slow.resolve({ 9: ['Fell'] }); await read; });
     expect(result.current.aliasesByLocation).toEqual({ 9: ['Saved'] });
+  });
+});
+
+describe('the notice that a list could not be read again', () => {
+  const up = () => placeNotices().map((notice) => notice.key);
+  const raise = () => act(() => { placeNoticeSender()('stale:location:9', 'Fell', 'Not read again.'); });
+
+  beforeEach(() => forgetPlaceWrites());
+
+  it('stays when the areas on screen were asked for before it, however late they land', async () => {
+    const result = await loaded();
+    const slow = deferred();
+    fetchAreas.mockReturnValueOnce(slow.promise);
+    let first;
+    act(() => { first = result.current.refreshAreas(); });
+    raise();
+    await act(async () => { await result.current.refreshLocations(); });
+    await act(async () => { slow.resolve([]); await first; });
+    expect(up()).toEqual(['stale:location:9']);
+    await act(async () => { await result.current.refreshAreas(); });
+    expect(up()).toEqual([]);
+  });
+
+  it('goes once a names write has overtaken the only read still owed', async () => {
+    const result = await loaded();
+    fetchLocationAliases.mockReturnValueOnce(deferred().promise);
+    act(() => { void result.current.refreshAliases(); });
+    raise();
+    await act(async () => { await result.current.refreshAreas(); await result.current.refreshLocations(); });
+    expect(up()).toEqual(['stale:location:9']);
+    act(() => { result.current.setAliasesByLocation((map) => map); });
+    expect(up()).toEqual([]);
   });
 });
 

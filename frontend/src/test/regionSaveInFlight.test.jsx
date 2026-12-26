@@ -242,9 +242,9 @@ describe('a region refusal and a slow list', () => {
     expect(byId('save-region-btn')).toHaveTextContent('Save');
   });
 
-  it('drops what it said about the list when the list comes late', async () => {
+  it('keeps what it said when the save\'s own read comes late, and drops it for a later one', async () => {
     const late = deferred();
-    await saveForm('rename');
+    const { unmount } = await saveForm('rename');
     fetchRegions.mockReturnValueOnce(late.promise);
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await succeed();
@@ -252,8 +252,28 @@ describe('a region refusal and a slow list', () => {
     vi.useRealTimers();
     expect(notices()).toHaveLength(1);
     await act(async () => { late.resolve(REGIONS); });
-    expect(notices()).toEqual([]);
-    expect(screen.queryByTestId('stale-note')).not.toBeInTheDocument();
+    expect(notices()).toHaveLength(1);
+    expect(byId('stale-note')).toHaveTextContent('Alpha was saved');
+    unmount();
+    render(<RegionManagementView />);
+    await waitFor(() => expect(notices()).toEqual([]));
+  });
+
+  it('keeps a newer read when the one after an on/off lands late', async () => {
+    const late = deferred();
+    window.history.replaceState(null, '', '/');
+    render(<RegionManagementView />);
+    await screen.findByRole('heading', { name: /^Regions/ });
+    fireEvent.click(rowOf('Alpha'));
+    fetchRegions.mockReturnValueOnce(late.promise);
+    await act(async () => { press('toggle-region-enabled-1'); });
+    fetchRegions.mockResolvedValue([{ ...REGIONS[0], name: 'Newest' }, REGIONS[1]]);
+    press('rename-region-1');
+    type('region-name-input', 'Newest');
+    press('save-region-btn');
+    await succeed();
+    await act(async () => { late.resolve(REGIONS); });
+    await waitFor(() => expect(rowOf('Newest')).toBeInTheDocument());
   });
 
   it('never puts an older read of the regions over a newer one', async () => {
@@ -301,6 +321,16 @@ describe('Add region while an add is out', () => {
     expect(byId('region-name-input')).not.toHaveAttribute('readonly');
   });
 
+  it('says nothing about an add the reader has left when the list is read', async () => {
+    await saveForm('add');
+    fireEvent.click(rowOf('Beta'));
+    const reads = fetchRegions.mock.calls.length;
+    await succeed();
+    await waitFor(() => expect(fetchRegions.mock.calls.length).toBeGreaterThan(reads));
+    await act(async () => {});
+    expect(notices()).toEqual([]);
+  });
+
   it('says a region was added when the reader has left and the list cannot be read', async () => {
     await saveForm('add');
     fireEvent.click(rowOf('Beta'));
@@ -324,5 +354,20 @@ describe('Add region while an add is out', () => {
     expect(notices()).toHaveLength(1);
     await act(async () => { second.resolve({ id: 3, name: 'Gamma' }); });
     await waitFor(() => expect(notices()).toEqual([]));
+  });
+});
+
+describe('the Regions notices', () => {
+  it.each([
+    ['below the top of the page', () => {}, false],
+    ['below the back bar while a panel is open', () => fireEvent.click(rowOf('Beta')), true],
+  ])('are kept in sight %s', async (_, open, underBar) => {
+    await saveForm('rename');
+    press('region-panel-close');
+    await refuse();
+    open();
+    const stack = (await screen.findByTestId('place-notice')).closest('[data-notices]');
+    expect(stack).toHaveClass('sticky', 'top-2');
+    expect(stack.classList.contains('max-[639px]:top-[60px]')).toBe(underBar);
   });
 });

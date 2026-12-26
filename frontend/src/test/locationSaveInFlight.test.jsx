@@ -498,7 +498,7 @@ describe('the list not read again', () => {
 
   afterEach(() => { vi.useRealTimers(); });
 
-  it('says it in the open panel too, and drops both when the list comes late', async () => {
+  it('says it in the open panel too, and keeps both when the save\'s own read comes late', async () => {
     await saveEdit();
     const late = deferred();
     fetchLocations.mockReturnValue(late.promise);
@@ -507,22 +507,22 @@ describe('the list not read again', () => {
     await wait();
     expect(note()).toHaveTextContent(STALE);
     expect(notices()).toEqual([STALE]);
+    // That read was asked for before the notice was raised, so it answers nothing.
     await act(async () => { late.resolve([FULL_PLACE, OTHER]); });
-    expect(note()).not.toBeInTheDocument();
-    expect(notices()).toEqual([]);
+    expect(note()).toHaveTextContent(STALE);
+    expect(notices()).toEqual([STALE]);
   });
 
-  it('keeps saying it until the areas have been read too', async () => {
-    await saveEdit();
-    const areas = deferred();
-    const list = deferred();
-    fetchAreas.mockReturnValue(areas.promise);
-    fetchLocations.mockReturnValue(list.promise);
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+  it('keeps saying it until a later view has read the areas too', async () => {
+    const { unmount } = await saveEdit();
+    fetchLocations.mockRejectedValueOnce(new Error('down'));
     await settle('resolve', {});
-    await wait();
-    expect(notices()).toEqual([STALE]);
-    await act(async () => { list.resolve([FULL_PLACE, OTHER]); });
+    await waitFor(() => expect(notices()).toEqual([STALE]));
+    unmount();
+    const areas = deferred();
+    fetchAreas.mockReturnValue(areas.promise);
+    view();
+    await screen.findByTestId('locations-row-10');
     expect(notices()).toEqual([STALE]);
     await act(async () => { areas.resolve([]); });
     expect(notices()).toEqual([]);
@@ -536,6 +536,24 @@ describe('the list not read again', () => {
     unmount();
     view();
     await waitFor(() => expect(notices()).toEqual([]));
+  });
+
+  it.each([
+    ['the reader has left and the list is read', () => press('locations-row-10'), () => {}],
+    ['the form is still open and the list is read', () => {}, () => {}],
+    ['the form is still open and the list cannot be read', () => {},
+      () => fetchLocations.mockRejectedValue(new Error('down'))],
+  ])('says nothing about an add when %s', async (_, leave, list) => {
+    view();
+    await fillAdd();
+    press('location-add-submit');
+    leave();
+    list();
+    const reads = fetchAreas.mock.calls.length;
+    await settle('resolve', { id: 99, name: 'Barrow' });
+    await waitFor(() => expect(fetchAreas.mock.calls.length).toBeGreaterThan(reads));
+    await act(async () => {});
+    expect(notices()).toEqual([]);
   });
 
   it('says a place was added when the reader has left and the list cannot be read', async () => {

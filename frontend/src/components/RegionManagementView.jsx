@@ -14,7 +14,7 @@ import usePanelEscape from '../hooks/usePanelEscape.js';
 import useRereadAfterLeftSaves from '../hooks/useRereadAfterLeftSaves.js';
 import useSettledPress from '../hooks/useSettledPress.js';
 import { apiErrorMessage } from '../utils/apiError.js';
-import { clearPlaceNoticesFor } from '../utils/placeWrites.js';
+import { clearPlaceNoticesFor, placeNoticeMark } from '../utils/placeWrites.js';
 import readOrder from '../utils/readOrder.js';
 import { buildRegionRows } from '../utils/regionAdmin.js';
 import {
@@ -144,16 +144,17 @@ function useRegionData() {
   const [order] = useState(readOrder);
 
   /** Puts a read of the regions in place, unless a newer one already has; the list is then behind no longer. */
-  const applyRegions = useCallback((isNewest, fresh) => {
+  const applyRegions = useCallback((isNewest, mark, fresh) => {
     if (!isNewest()) return;
     setRegions(fresh);
-    clearPlaceNoticesFor('stale:region');
+    clearPlaceNoticesFor('stale:region', mark);
   }, []);
 
   const refreshRegions = useCallback(async () => {
     const isNewest = order.start();
+    const mark = placeNoticeMark();
     try {
-      applyRegions(isNewest, await fetchRegions());
+      applyRegions(isNewest, mark, await fetchRegions());
       return true;
     } catch {
       // Keep the list on screen if a refresh fails.
@@ -165,6 +166,7 @@ function useRegionData() {
   useEffect(() => {
     let live = true;
     const isNewest = order.start();
+    const mark = placeNoticeMark();
     // The locations and sub-regions only decorate the regions, so their failure is not the view's.
     Promise.all([
       fetchRegions(),
@@ -174,7 +176,7 @@ function useRegionData() {
       .then(([regs, locs, ars]) => {
         if (!live) return;
         const decoration = decorationFrom(locs, ars);
-        applyRegions(isNewest, regs);
+        applyRegions(isNewest, mark, regs);
         setLocations(decoration.locations);
         setAreas(decoration.areas);
         setDecorationFailed(decoration.decorationFailed);

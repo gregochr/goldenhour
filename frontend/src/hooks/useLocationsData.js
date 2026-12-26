@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import readOrder from '../utils/readOrder.js';
-import { clearPlaceNoticesFor } from '../utils/placeWrites.js';
+import { clearPlaceNoticesFor, placeNoticeMark } from '../utils/placeWrites.js';
 import { fetchLocations } from '../api/forecastApi.js';
 import { fetchRegions } from '../api/regionApi.js';
 import { fetchAreas, fetchLocationAliases } from '../api/areaApi.js';
@@ -35,24 +35,36 @@ export default function useLocationsData() {
 
   // One order per list, so a slow read never lands over a newer one; and which lists are behind the server.
   const [reads] = useState(() => ({
-    locations: readOrder(), areas: readOrder(), aliases: readOrder(), behind: new Set(),
+    locations: readOrder(), areas: readOrder(), aliases: readOrder(), behind: new Set(), since: new Map([['locations', 0], ['areas', 0]]),
   }));
 
-  /** Marks a list as read; once none is behind, the notices that one was are answered. */
-  const caughtUp = useCallback((list) => {
+  /**
+   * Once no list is behind, the notices that one was are answered: those raised before both the locations and the
+   * areas on screen were asked for.
+   */
+  const settle = useCallback((list) => {
     reads.behind.delete(list);
-    if (reads.behind.size === 0) clearPlaceNoticesFor('stale:location');
+    if (reads.behind.size === 0) {
+      clearPlaceNoticesFor('stale:location', Math.min(reads.since.get('locations'), reads.since.get('areas')));
+    }
   }, [reads]);
 
-  /** Reads one list and puts it in place unless a newer read already has. Once none is behind, says so no longer. */
+  /** Marks a list as read, as asked for at {@code mark}. */
+  const caughtUp = useCallback((list, mark) => {
+    reads.since.set(list, mark);
+    settle(list);
+  }, [reads, settle]);
+
+  /** Reads one list and puts it in place unless a newer read already has. */
   const readList = useCallback(async (list, fetch, apply) => {
     const isNewest = reads[list].start();
+    const mark = placeNoticeMark();
     reads.behind.add(list);
     try {
       const data = await fetch();
       if (!isNewest()) return true;
       apply(data);
-      caughtUp(list);
+      caughtUp(list, mark);
       return true;
     } catch {
       // Keep what was read before
@@ -75,17 +87,19 @@ export default function useLocationsData() {
   const writeAliases = useCallback((update) => {
     reads.aliases.overtake();
     setAliasesByLocation(update);
-  }, [reads]);
+    settle('aliases');
+  }, [reads, settle]);
 
   useEffect(() => {
     const isNewest = reads.locations.start();
+    const mark = placeNoticeMark();
     reads.behind.add('locations');
     void refreshAreas(); // a failure leaves no sub-region select; the Areas sub-tab reports its own load failure
     Promise.all([fetchLocations(), fetchRegions()])
       .then(([locs, regs]) => {
         if (isNewest()) {
           setLocations(locs);
-          caughtUp('locations');
+          caughtUp('locations', mark);
         }
         setRegions(regs);
       })

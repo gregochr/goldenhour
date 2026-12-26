@@ -230,7 +230,7 @@ describe('DataSplitLayout desktop classes', () => {
     expect(screen.getByTestId('data-split-panel').className).toBe(panel);
     expect(screen.getByTestId('data-split-scrim').className).toBe(scrim);
     expect(screen.getByTestId('data-split-panel-box').className).toBe(
-      'sticky top-0 flex max-h-[min(100dvh,100%)] min-h-0 flex-col',
+      'sticky top-[var(--notices-foot,0px)] flex max-h-[min(100dvh-var(--notices-foot,0px),100%)] min-h-0 flex-col',
     );
   });
 
