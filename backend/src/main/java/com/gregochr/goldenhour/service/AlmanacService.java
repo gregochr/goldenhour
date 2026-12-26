@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.model.comingup.ComingUpEntry;
 import com.gregochr.goldenhour.model.comingup.ComingUpResponse;
 import com.gregochr.goldenhour.service.comingup.ComingUpAssembler;
 import com.gregochr.goldenhour.util.ForecastHorizon;
+import com.gregochr.goldenhour.util.LogSanitizer;
 import com.gregochr.goldenhour.util.Rewind;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -344,7 +345,7 @@ public class AlmanacService {
         int failed = 0;
         for (AlmanacSource source : sources) {
             try {
-                all.addAll(source.events(from, to));
+                all.addAll(typed(source, source.events(from, to)));
             } catch (RuntimeException e) {
                 // One source failing must not blank the feed. A missing tide run is a smaller
                 // problem than an empty Coming-up tab, and the alternative — letting it propagate —
@@ -355,6 +356,24 @@ public class AlmanacService {
             }
         }
         return new Built(all.stream().sorted().toList(), failed);
+    }
+
+    /**
+     * Leaves out, with a log line, any event with no type: the feed switches and sorts on it, so one
+     * such event would fail the whole response.
+     */
+    private static List<AlmanacEvent> typed(AlmanacSource source, List<AlmanacEvent> events) {
+        List<AlmanacEvent> kept = new ArrayList<>(events.size());
+        for (AlmanacEvent event : events) {
+            if (event.type() == null) {
+                LOG.warn("Almanac source {} gave an event with no type for {}..{}; left out: {}",
+                        source.getClass().getSimpleName(), event.startDate(), event.endDate(),
+                        LogSanitizer.sanitize(event.title()));
+            } else {
+                kept.add(event);
+            }
+        }
+        return kept;
     }
 
     /**

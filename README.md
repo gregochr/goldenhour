@@ -121,18 +121,20 @@ curl -X POST http://localhost:8082/api/forecast/run \
 
 ## Running with Docker (production)
 
-The production stack runs both services as Docker containers on a **Linux host**, backed by PostgreSQL 17 bind-mounted at `/home/gregochr/goldenhour-data/postgres`, and exposed publicly via Cloudflare Tunnel. (It ran H2 on a Mac until the Postgres migration; nothing in production has used H2 since.)
+The production stack runs as three Docker containers on a **Linux host** (`goldenhour-frontend` on port 80, `goldenhour-backend` on port 8082 and `goldenhour-db`, PostgreSQL 17, on the host's loopback only), with the database bind-mounted at `/home/gregochr/goldenhour-data/postgres`, and exposed publicly via Cloudflare Tunnel. (It ran H2 on a Mac until the Postgres migration; nothing in production has used H2 since.)
+
+`docker-compose.yml` builds nothing: it runs the images that `.github/workflows/deploy.yml` builds for a release tag and pushes to `ghcr.io`, and that same workflow deploys them. To start the stack by hand on the host:
 
 ```bash
-# Build and start
-docker compose build --no-cache
+# Fetch the images and start
+docker compose pull
 docker compose up -d
 
 # Check health
 curl http://localhost:8082/actuator/health
 ```
 
-Secrets are passed as environment variables — see `docker-compose.yml` for the full list (`ANTHROPIC_API_KEY`, `JWT_SECRET`, `WORLDTIDES_API_KEY`, etc.).
+The backend reads its secrets (`ANTHROPIC_API_KEY`, `JWT_SECRET`, `WORLDTIDES_API_KEY`, etc.) from `backend/.env`. `POSTGRES_PASSWORD` is substituted into `docker-compose.yml` itself, so it must be in the shell or in a `.env` file beside it. Neither file is in git.
 
 Production runs **PostgreSQL** (`goldenhour-db`) on the Docker host, on a **bind mount** at `/home/gregochr/goldenhour-data/postgres` — not a named volume, and `docker-compose.yml` declares no top-level `volumes:` block at all. The distinction matters for backups: the data is a directory on the host you can read directly, so `docker volume ls` will not show it. (This paragraph previously described an H2 file covered by Time Machine — that has not been the production database since the Postgres migration, and relying on it as a backup story is what allowed the gap below to go unnoticed.)
 

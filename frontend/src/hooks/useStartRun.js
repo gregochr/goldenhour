@@ -49,7 +49,7 @@ function useStartRunOut() {
 /**
  * Starts the runs that need no further choice (all but the aurora forecast). A start claims the option's key in
  * {@code utils/paidRuns.js}, clears the status line, and routes the outcome. A response with a job run id opens that
- * run; one without finishes with a toast. A 409 shows the server's sentence, or the busy one where it gives none; any
+ * run; one without, or a region batch with a half that was not sent, finishes with a toast. A 409 shows the server's sentence, or the busy one where it gives none; any
  * other failure shows the option's own. A failure is kept there until a caller of this hook is on screen to say it,
  * and so is a success whose view the reader has left.
  *
@@ -85,7 +85,8 @@ export default function useStartRun({ runState, onRunStarted, onFinished, onAnsw
       releasePaidRun(key);
     }
     let message = 'The run has started. Find it in Runs.';
-    if (result?.jobRunId) {
+    // A batch with a half missing is said in words; opening the run would skip the sentence.
+    if (result?.jobRunId && !result.failedHalf) {
       onRunStarted(result.jobRunId);
     } else {
       message = noIdMessage(result);
@@ -103,6 +104,9 @@ export default function useStartRun({ runState, onRunStarted, onFinished, onAnsw
       () => `${label} submission failed. Check the logs.`,
       (result) => (result?.batchId
         ? `${label} submitted: ${result.requestCount} request(s), batch ${result.batchId}.`
+          + (result.failedHalf
+            ? ` The ${result.failedHalf} half was not sent. Check the logs.`
+            : '')
         : 'Started.'),
     );
   };

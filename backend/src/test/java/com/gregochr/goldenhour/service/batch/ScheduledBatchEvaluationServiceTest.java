@@ -33,6 +33,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.stubbing.OngoingStubbing;
@@ -1595,6 +1597,7 @@ class ScheduledBatchEvaluationServiceTest {
         assertThat(result.jobRunId()).isEqualTo(200L);
         assertThat(result.batchId()).isEqualTo("msgbatch_inland");
         assertThat(result.requestCount()).isEqualTo(1);
+        assertThat(result.failedHalf()).isNull();
         verify(evaluationService).submit(eq(List.of(inlandTask)), eq(BatchTriggerSource.ADMIN));
         verify(evaluationService).submit(eq(List.of(coastalTask)), eq(BatchTriggerSource.ADMIN));
     }
@@ -1627,6 +1630,30 @@ class ScheduledBatchEvaluationServiceTest {
         assertThat(result.requestCount()).isEqualTo(1);
         verify(evaluationService).submit(eq(List.of(inlandTask)), eq(BatchTriggerSource.ADMIN));
         verify(evaluationService).submit(eq(List.of(coastalTask)), eq(BatchTriggerSource.ADMIN));
+    }
+
+    @ParameterizedTest(name = "{0} half refused")
+    @ValueSource(strings = {"inland", "coastal"})
+    @DisplayName("submitScheduledBatchForRegions: one half accepted, the other not → the answer names it")
+    void submitScheduledBatchForRegions_oneHalfRefused_namesIt(String refused) {
+        EvaluationTask.Forecast inlandTask = new EvaluationTask.Forecast(
+                buildLocation("Durham UK"), TEST_DATE, TargetType.SUNRISE,
+                EvaluationModel.HAIKU, buildAtmospheric());
+        EvaluationTask.Forecast coastalTask = new EvaluationTask.Forecast(
+                buildLocation("Bamburgh"), TEST_DATE, TargetType.SUNRISE,
+                EvaluationModel.HAIKU, buildAtmospheric());
+        when(forecastTaskCollector.collectRegionFilteredBatches(List.of(1L)))
+                .thenReturn(new RegionFilteredBatchTasks(
+                        List.of(inlandTask), List.of(coastalTask)));
+        EvaluationHandle accepted = new EvaluationHandle(301L, "msgbatch_other", 1);
+        when(evaluationService.submit(List.of(inlandTask), BatchTriggerSource.ADMIN))
+                .thenReturn("inland".equals(refused) ? EvaluationHandle.empty() : accepted);
+        when(evaluationService.submit(List.of(coastalTask), BatchTriggerSource.ADMIN))
+                .thenReturn("coastal".equals(refused) ? EvaluationHandle.empty() : accepted);
+
+        BatchSubmitResult result = service.submitScheduledBatchForRegions(List.of(1L));
+
+        assertThat(result).isEqualTo(new BatchSubmitResult(301L, "msgbatch_other", 1, refused));
     }
 
     @Test

@@ -235,7 +235,7 @@ Proven on Postgres only in CI (`AccountDeletionIntegrationTest`).
 > (`POST /api/admin/batches/submit-jfdi` stays and is the way to force a batch; it and `/submit-scheduled` answer
 > 409 with a sentence while a forecast run is unfinished, see *Paid runs* above. `/submit-scheduled` sends inland then
 > coastal: an ordinary failure of one is logged and the other still goes (200 with the batch that was accepted,
-> inland preferred; 422 if neither). A batch sent but not recorded (`OrphanedBatchException`) answers 409 naming the
+> inland preferred; 422 if neither). When one was accepted and the other was not, the answer also carries `failedHalf` (`"inland"` or `"coastal"`), and Operations says so. A batch sent but not recorded (`OrphanedBatchException`) answers 409 naming the
 > batch id and saying not to submit again; if it was the inland one, coastal is not sent),
 > `GET /api/locations/grid-cells`, `GET /api/user/settings/drive-times`
 > (`POST /api/user/settings/drive-times/refresh` and `GET /api/user/settings/reach` stay) and
