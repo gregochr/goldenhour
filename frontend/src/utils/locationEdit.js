@@ -356,10 +356,12 @@ export function elevationPart(values) {
       ? { error: "Elevation can't be cleared; enter a value", field: 'elevation' }
       : { fields: {} };
   }
+  // A stored value that is restated is not re-checked (the server does the same), or it would block every edit.
+  if (elevation === values.elevationBaseline) return { fields: {} };
   if (heightOutOfRange(elevation)) {
     return { error: 'Elevation must be a whole number between -50 and 1,500 m.', field: 'elevation' };
   }
-  return { fields: elevation !== values.elevationBaseline ? { elevationMetres: elevation } : {} };
+  return { fields: { elevationMetres: elevation } };
 }
 
 /**
