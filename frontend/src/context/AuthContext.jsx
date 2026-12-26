@@ -7,6 +7,7 @@ import {
 import { clearSwrCache } from '../utils/swrCache.js';
 import { clearForecastDetailCache } from '../api/forecastApi.js';
 import { noSessionError, requireSession } from '../utils/sessionAnswer.js';
+import { forgetSharedWrites } from '../api/sharedWrites.js';
 
 const TOKEN_KEY = 'goldenhour_token';
 const REFRESH_KEY = 'goldenhour_refresh';
@@ -70,6 +71,7 @@ function storeSession(data, mustChange) {
 function clearAccountCaches() {
   clearSwrCache();
   clearForecastDetailCache();
+  forgetSharedWrites();
 }
 
 /**

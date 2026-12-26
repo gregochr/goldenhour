@@ -772,6 +772,7 @@ WindowFirstHeatStrip.propTypes = {
       solarEventTime: PropTypes.string,
       /** The preference-axis match, read by {@link bestReachLine} — `=== true` for a match. */
       tideAligned: PropTypes.bool,
+      tideGood: PropTypes.bool,
       /** The served state at the light this window — the glyph's own letter reads this on a
        * match (tide-window-plan.md §4 #21). */
       tideState: PropTypes.oneOf(['HIGH', 'MID', 'LOW']),

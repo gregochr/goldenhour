@@ -23,11 +23,12 @@ import { inputClass, labelClass, selectClass } from './userFormClasses.js';
  *   when it said something beyond "Updated"
  * @param {(message: string|null) => Promise<void>|void} props.onPartial told when the email saved but the role
  *   did not: the list must refetch, and the email message stays visible beside the error
+ * @param {(message: string) => void} props.onToast says a refusal that lands after the form has gone
  */
-export default function UserEditAccount({ user, pickCount, limit, onClose, onCancel, onSaved, onPartial }) {
+export default function UserEditAccount({ user, pickCount, limit, onClose, onCancel, onSaved, onPartial, onToast }) {
   const {
     email, setEmail, role, setRole, saving, error, notice, handleSave,
-  } = useAccountEdit({ user, onSaved, onPartial });
+  } = useAccountEdit({ user, onSaved, onPartial, onToast });
 
   const note = pickCount == null
     ? null
@@ -119,4 +120,5 @@ UserEditAccount.propTypes = {
   onCancel: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
   onPartial: PropTypes.func.isRequired,
+  onToast: PropTypes.func.isRequired,
 };
