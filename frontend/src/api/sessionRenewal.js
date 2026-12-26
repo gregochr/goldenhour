@@ -339,10 +339,9 @@ async function requestTokens(refreshToken, timeout) {
 
 /** Ends the session over a token that cannot be sent again, unless it has changed meanwhile. */
 async function endOver(refreshToken) {
-  if (!isStillStored(refreshToken)) return null;
+  if (!isStillStored(refreshToken)) return;
   expireSession();
   await markSpent(refreshToken);
-  return null;
 }
 
 /**
@@ -362,12 +361,14 @@ async function resendOrEnd(startedWith, { abandoned, keepUnlessRefused }) {
         data = await requestTokens(startedWith, RESEND_TIMEOUT_MS);
       } catch (error) {
         const refused = error?.response?.status >= 400 && error.response.status < 500;
-        return keepUnlessRefused && !refused ? null : endOver(startedWith);
+        if (!keepUnlessRefused || refused) await endOver(startedWith);
+        return null;
       }
       return take(data, startedWith, record, abandoned());
     }
   }
-  return keepUnlessRefused ? null : endOver(startedWith);
+  if (!keepUnlessRefused) await endOver(startedWith);
+  return null;
 }
 
 /** Sends the refresh token; on failure decides, still under the lock, what may be done with it. */
