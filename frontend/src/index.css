@@ -8319,7 +8319,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-family: var(--font-sans);
 }
 .wf-psheet[data-view='full'] {
-  max-height: calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px);
+  /* Never less than the first view's cap: with warning rows up on a short phone, "More" shrank the sheet. */
+  max-height: max(calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px), 55%, 300px);
 }
 /* Everything but the body is rigid: the squeeze of a capped sheet lands on the body alone. */
 .wf-psheet > :not(.wf-callout-body) {
