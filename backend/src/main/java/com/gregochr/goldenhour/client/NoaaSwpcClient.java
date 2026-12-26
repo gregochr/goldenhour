@@ -40,7 +40,13 @@ import java.util.function.Supplier;
  * </ul>
  *
  * <p>All fetch methods fail-open: on network error or parse failure the previous
- * cached value is returned, or an empty collection if no cache exists yet.
+ * cached value is returned, or an empty collection if no cache exists yet. A Kp or
+ * OVATION reply that parses but holds nothing is a failure too: an empty value would
+ * read as a quiet sky and end an alert. So is a forecast with no block still to come.
+ * Alerts may be empty (none are active), and solar wind may be (a spacecraft gap).
+ *
+ * <p>A kept Kp, Kp forecast, OVATION or viewline value runs out: past its keep limit
+ * every read answers as on a cold start.
  */
 @Component
 public class NoaaSwpcClient {
@@ -58,6 +64,20 @@ public class NoaaSwpcClient {
     private static final int SOLAR_WIND_TTL_MINUTES = 1;
 
     private static final int ALERTS_TTL_MINUTES = 5;
+
+    /*
+     * How long a value is served after its fetch while newer replies fail or hold nothing. Without a
+     * limit an old value could hold an alert for as long as the feed stayed bad, and raise it again.
+     */
+
+    /** The oval moves within the hour, so an older grid (and its viewline) says nothing about now. */
+    static final int OVATION_KEEP_MINUTES = 60;
+
+    /** Two 3-hour blocks: older readings no longer describe the Kp for now. */
+    static final int KP_KEEP_MINUTES = 6 * 60;
+
+    /** The forecast runs days ahead, but a day-old one has missed NOAA's revisions. */
+    static final int KP_FORECAST_KEEP_MINUTES = 24 * 60;
 
     /**
      * Aurora probability threshold (%) for viewline extraction.
@@ -78,12 +98,6 @@ public class NoaaSwpcClient {
      * is inactive.
      */
     static final int VIEWLINE_THRESHOLD = 5;
-
-    /** Western bound for UK viewline longitude range (°W expressed as negative). */
-    static final double VIEWLINE_LON_WEST = AuroraViewlineRule.LON_WEST_DEG;
-
-    /** Eastern bound for UK viewline longitude range (°E). */
-    static final double VIEWLINE_LON_EAST = AuroraViewlineRule.LON_EAST_DEG;
 
     private final RestClient restClient;
     private final AuroraProperties properties;
@@ -139,7 +153,7 @@ public class NoaaSwpcClient {
      * @return list of Kp readings (oldest first), or empty on first-call failure
      */
     public List<KpReading> fetchKp() {
-        CachedResult<List<KpReading>> cache = cachedKp;
+        CachedResult<List<KpReading>> cache = kept(cachedKp, KP_KEEP_MINUTES);
         if (isFresh(cache, KP_TTL_MINUTES)) {
             return cache.data();
         }
@@ -148,7 +162,7 @@ public class NoaaSwpcClient {
                     .uri(properties.getNoaa().getKpUrl())
                     .retrieve()
                     .body(String.class);
-            List<KpReading> readings = parseKpReadings(json);
+            List<KpReading> readings = requireRows(parseKpReadings(json), "no usable Kp reading");
             cachedKp = new CachedResult<>(readings, ZonedDateTime.now(clock));
             return readings;
         } catch (Exception e) {
@@ -163,7 +177,7 @@ public class NoaaSwpcClient {
      * @return list of Kp forecast windows (oldest first), or empty on first-call failure
      */
     public List<KpForecast> fetchKpForecast() {
-        CachedResult<List<KpForecast>> cache = cachedKpForecast;
+        CachedResult<List<KpForecast>> cache = kept(cachedKpForecast, KP_FORECAST_KEEP_MINUTES);
         if (isFresh(cache, KP_TTL_MINUTES)) {
             return cache.data();
         }
@@ -172,7 +186,7 @@ public class NoaaSwpcClient {
                     .uri(properties.getNoaa().getKpForecastUrl())
                     .retrieve()
                     .body(String.class);
-            List<KpForecast> forecasts = parseKpForecasts(json);
+            List<KpForecast> forecasts = requireBlocksAhead(parseKpForecasts(json));
             cachedKpForecast = new CachedResult<>(forecasts, ZonedDateTime.now(clock));
             return forecasts;
         } catch (Exception e) {
@@ -193,12 +207,12 @@ public class NoaaSwpcClient {
      * @return the Kp readings (oldest first), or empty when none was ever fetched
      */
     public List<KpReading> getOrRefreshAsyncKp() {
-        CachedResult<List<KpReading>> cache = cachedKp;
+        CachedResult<List<KpReading>> cache = kept(cachedKp, KP_KEEP_MINUTES);
         if (!isFresh(cache, KP_TTL_MINUTES)) {
             CompletableFuture<Void> flight = refreshInBackground(kpFlight, this::fetchKp);
             if (cache == null) {
                 flight.join();
-                cache = cachedKp;
+                cache = kept(cachedKp, KP_KEEP_MINUTES);
             }
         }
         return cache != null ? cache.data() : List.of();
@@ -211,12 +225,12 @@ public class NoaaSwpcClient {
      * @return the OVATION reading, or {@code null} when none was ever fetched
      */
     public OvationReading getOrRefreshAsyncOvation() {
-        CachedResult<OvationReading> cache = cachedOvation;
+        CachedResult<OvationReading> cache = kept(cachedOvation, OVATION_KEEP_MINUTES);
         if (!isFresh(cache, OVATION_TTL_MINUTES)) {
             CompletableFuture<Void> flight = refreshInBackground(ovationFlight, this::fetchOvation);
             if (cache == null) {
                 flight.join();
-                cache = cachedOvation;
+                cache = kept(cachedOvation, OVATION_KEEP_MINUTES);
             }
         }
         return cache != null ? cache.data() : null;
@@ -275,12 +289,12 @@ public class NoaaSwpcClient {
 
     /**
      * Returns the cached Kp forecast without making an HTTP call.
-     * Returns {@code null} if no cached data is available.
+     * Returns {@code null} if no cached data is available, or it is past its keep limit.
      *
      * @return cached Kp forecast, or null
      */
     public List<KpForecast> getCachedKpForecast() {
-        CachedResult<List<KpForecast>> cache = cachedKpForecast;
+        CachedResult<List<KpForecast>> cache = kept(cachedKpForecast, KP_FORECAST_KEEP_MINUTES);
         return cache != null ? cache.data() : null;
     }
 
@@ -304,7 +318,7 @@ public class NoaaSwpcClient {
      * @return aurora probability reading, or {@code null} on first-call failure
      */
     public OvationReading fetchOvation() {
-        CachedResult<OvationReading> cache = cachedOvation;
+        CachedResult<OvationReading> cache = kept(cachedOvation, OVATION_KEEP_MINUTES);
         if (isFresh(cache, OVATION_TTL_MINUTES)) {
             return cache.data();
         }
@@ -314,6 +328,7 @@ public class NoaaSwpcClient {
                     .retrieve()
                     .body(String.class);
             OvationReading reading = parseOvation(json, OVATION_TARGET_LAT);
+            requireOvationPoint(json);
             cachedOvation = new CachedResult<>(reading, ZonedDateTime.now(clock));
             return reading;
         } catch (Exception e) {
@@ -401,7 +416,7 @@ public class NoaaSwpcClient {
      * @return viewline response, never {@code null}
      */
     public AuroraViewlineResponse fetchViewline() {
-        CachedResult<AuroraViewlineResponse> cache = cachedViewline;
+        CachedResult<AuroraViewlineResponse> cache = kept(cachedViewline, OVATION_KEEP_MINUTES);
         if (isFresh(cache, OVATION_TTL_MINUTES)) {
             return cache.data();
         }
@@ -411,6 +426,7 @@ public class NoaaSwpcClient {
                     .retrieve()
                     .body(String.class);
             AuroraViewlineResponse parsed = parseViewline(json, VIEWLINE_THRESHOLD);
+            requireOvationPoint(json);
             cachedViewline = new CachedResult<>(parsed, ZonedDateTime.now(clock));
             return parsed;
         } catch (Exception e) {
@@ -503,10 +519,35 @@ public class NoaaSwpcClient {
     // Helpers
     // -------------------------------------------------------------------------
 
+    private static <T> List<T> requireRows(List<T> rows, String missing) {
+        if (rows.isEmpty()) {
+            throw new IllegalStateException(missing + " in the reply");
+        }
+        return rows;
+    }
+
+    private List<KpForecast> requireBlocksAhead(List<KpForecast> blocks) {
+        ZonedDateTime now = ZonedDateTime.now(clock);
+        requireRows(blocks.stream().filter(block -> block.to().isAfter(now)).toList(),
+                "no Kp forecast block still to come");
+        return blocks;
+    }
+
+    private void requireOvationPoint(String json) {
+        if (!parser.hasPointAt(json, OVATION_TARGET_LAT)) {
+            throw new IllegalStateException("no usable OVATION point at 55 N in the reply");
+        }
+    }
+
     private boolean isFresh(CachedResult<?> cache, int ttlMinutes) {
         return cache != null
                 && ZonedDateTime.now(clock)
                         .isBefore(cache.fetchedAt().plusMinutes(ttlMinutes));
+    }
+
+    /** The entry while it is within its keep limit, else {@code null}, as before the first fetch. */
+    private <T> CachedResult<T> kept(CachedResult<T> cache, int keepMinutes) {
+        return isFresh(cache, keepMinutes) ? cache : null;
     }
 
     /** Immutable cache entry tracking when data was fetched. */

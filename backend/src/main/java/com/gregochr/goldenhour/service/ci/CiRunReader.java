@@ -32,6 +32,7 @@ final class CiRunReader {
     private static final String EVENT_PULL_REQUEST = "pull_request";
     private static final String CONCLUSION_SKIPPED = "skipped";
     private static final int HTTP_NOT_FOUND = 404;
+    private static final int HTTP_GONE = 410;
     private static final int HTTP_UNPROCESSABLE = 422;
 
     private final GitHubActionsClient client;
@@ -134,9 +135,25 @@ final class CiRunReader {
         return best;
     }
 
-    /** Follows the artifact's redirect, downloads the zip and validates it. */
+    /**
+     * Follows the artifact's redirect, downloads the zip and validates it. A 404 or 410 from either request means
+     * this one artifact is gone, so it is refused like an unreadable file; every other error status is thrown on.
+     */
     CiUsageArtifactReader.Usage fetchUsage(long runId, int attempt, String suite, long artifactId,
             CallBudget budget) throws InvalidArtifactException, ArtifactDownloadException {
+        try {
+            return reader.read(downloadZip(artifactId, budget), suite, runId, attempt);
+        } catch (RestClientResponseException e) {
+            int status = e.getStatusCode().value();
+            if (status == HTTP_NOT_FOUND || status == HTTP_GONE) {
+                throw new InvalidArtifactException("the artifact is gone (HTTP " + status + ")");
+            }
+            throw e;
+        }
+    }
+
+    private byte[] downloadZip(long artifactId, CallBudget budget)
+            throws InvalidArtifactException, ArtifactDownloadException {
         budget.spend();
         ResponseEntity<Void> redirect = client.getArtifactZip(properties.owner(), properties.repoName(), artifactId);
         String location = redirect.getHeaders().getFirst(HttpHeaders.LOCATION);
@@ -144,8 +161,7 @@ final class CiRunReader {
             throw new InvalidArtifactException("GitHub gave no redirect to the artifact");
         }
         budget.spend();
-        byte[] zip = downloader.download(location, CiSpendPollService.MAX_ARTIFACT_BYTES);
-        return reader.read(zip, suite, runId, attempt);
+        return downloader.download(location, CiSpendPollService.MAX_ARTIFACT_BYTES);
     }
 
     /** The run's identity, looked up the first time it is asked for and then kept. */
