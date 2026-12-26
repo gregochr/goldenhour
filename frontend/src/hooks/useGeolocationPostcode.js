@@ -49,6 +49,7 @@ export default function useGeolocationPostcode() {
   useEffect(() => cancel, [cancel]);
 
   const locate = useCallback(() => new Promise((resolve) => {
+    cancel();
     setError(null);
     setLocating(true);
     let done = false;
@@ -84,7 +85,7 @@ export default function useGeolocationPostcode() {
     } catch {
       finish(null, LOCATION_FAILED);
     }
-  }), []);
+  }), [cancel]);
 
   return { available: isGeolocationAvailable(), locate, locating, error, clearError, cancel };
 }
