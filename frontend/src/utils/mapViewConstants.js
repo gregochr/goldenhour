@@ -1,6 +1,6 @@
 /**
- * `MapView`'s module-level constants. Each is one value for the life of the module, so the empty defaults keep their
- * identity across renders.
+ * `MapView`'s module-level constants. Each is one value for the life of the module, so the empty defaults
+ * (`components/map/mapViewDefaults.js`) keep their identity across renders.
  */
 import { LOCATION_TYPE_META, DISPLAY_TYPES } from './locationTypes.js';
 
@@ -31,6 +31,13 @@ export const EMPTY_ROWS = [];
  * dodge it.
  */
 export const EMPTY_DATES = [];
+/**
+ * Stable empty map: no briefing scores lifted. The `briefingScores` prop's default. ⚠️ A `Map` cannot be frozen, so its
+ * readers (`buildBriefingScoreIndex`, `MapScoredToast`) must only ever read it. The pane always passes its own.
+ */
+export const NO_BRIEFING_SCORES = new Map();
+/** Stable empty list: no seasonal feature in force. The `seasonalFeatures` prop's default; the pane passes its own. */
+export const NO_SEASONAL_FEATURES = Object.freeze([]);
 /**
  * Stable empty list: no big-seas day served (big-seas plan F1). The {@code bigSeas} prop's default,
  * for the reason {@link EMPTY_DATES} gives: a fresh {@code []} per render would defeat the memo.
