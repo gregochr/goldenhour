@@ -5,7 +5,6 @@ import com.gregochr.goldenhour.config.CiSpendProperties;
 import com.gregochr.goldenhour.config.WarningsProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.gregochr.goldenhour.entity.ScheduleType;
-import com.gregochr.goldenhour.entity.SchedulerFireStatus;
 import com.gregochr.goldenhour.entity.SchedulerFireTrigger;
 import com.gregochr.goldenhour.entity.SchedulerJobConfigEntity;
 import com.gregochr.goldenhour.entity.SchedulerJobStatus;
@@ -66,9 +65,6 @@ public class DynamicSchedulerService {
 
     /** Summary stamped on a fire the previous process never finished. */
     static final String ORPHAN_SUMMARY = "Interrupted by a restart";
-
-    /** Summary stamped on a fire that was armed before a pause and reached its work after it. */
-    static final String PAUSED_SUMMARY = "Paused before it started";
 
     /** Config source value that indicates dependency on photocast.warnings.enabled. */
     static final String WARNINGS_CONFIG_SOURCE = "photocast.warnings.enabled";
@@ -166,7 +162,7 @@ public class DynamicSchedulerService {
             Clock clock) {
         this.repository = repository;
         this.taskScheduler = taskScheduler;
-        this.fireRecorder = new JobFireRecorder(fireLogRepository, clock);
+        this.fireRecorder = new JobFireRecorder(repository, fireLogRepository, clock);
         this.configGates = new ConfigGatedJobs(auroraProperties, warningsProperties, ciSpendProperties);
         this.fires = new ScheduleFires(solarTriggers, clock);
         this.installers = new ScheduleInstallers(taskScheduler, solarTriggers);
@@ -938,51 +934,13 @@ public class DynamicSchedulerService {
     /**
      * Wraps a job target so each fire is recorded (scheduler-redesign-plan.md D1, D2).
      *
-     * <p>Per fire: an insert into {@code scheduler_fire_log} (RUNNING), the job body run with a
-     * {@link SchedulerFireOutcome} carrier bound, and one scoped update completing the row. The job's
-     * {@code last_fire_time} and {@code last_completion_time} are scoped updates too, not a read and a
-     * whole-entity save, so a Pause or schedule edit committed while the job runs cannot be reverted by the
-     * fire's own write. Nothing the log does can stop or fail a job; a job that throws is recorded FAILED
-     * and the exception is rethrown unchanged.
-     *
-     * <p>A fire that is not a manual one asks, just before its work, whether the job has been paused or switched
-     * off since it was armed; if so it is recorded SKIPPED and the work does not run.
+     * <p>A fire that is not a manual one is told, just before its work, whether the job has been paused or switched
+     * off since it was armed here; see {@code JobFireRecorder.recorded} for what each fire writes.
      */
     private Runnable wrapTarget(String jobKey, Consumer<Boolean> target, SchedulerFireTrigger trigger) {
         boolean manual = trigger == SchedulerFireTrigger.MANUAL;
         BooleanSupplier notStopped = manual ? () -> true : turns.arm(jobKey);
-        return () -> {
-            Instant fireTime = clock.instant();
-            Long logId = fireRecorder.start(jobKey, fireTime, trigger);
-            SchedulerFireOutcome.Carrier carrier = new SchedulerFireOutcome.Carrier(trigger);
-            SchedulerFireStatus status = SchedulerFireStatus.SUCCEEDED;
-            String summary = null;
-            try {
-                repository.updateLastFireTime(jobKey, fireTime);
-                if (notStopped.getAsBoolean()) {
-                    SchedulerFireOutcome.runBound(carrier, () -> target.accept(manual));
-                    if (carrier.status() != null) {
-                        status = carrier.status();
-                    }
-                    summary = carrier.summary();
-                } else {
-                    status = SchedulerFireStatus.SKIPPED;
-                    summary = PAUSED_SUMMARY;
-                    LOG.info("Job '{}' was paused before this fire started; skipped",
-                            LogSanitizer.sanitize(jobKey));
-                }
-            } catch (RuntimeException | Error e) {
-                status = SchedulerFireStatus.FAILED;
-                summary = e.getClass().getSimpleName() + ": " + e.getMessage();
-                throw e;
-            } finally {
-                try {
-                    repository.updateLastCompletionTime(jobKey, clock.instant());
-                } finally {
-                    fireRecorder.complete(jobKey, logId, status, summary, carrier.pipelineRunId());
-                }
-            }
-        };
+        return fireRecorder.recorded(jobKey, trigger, notStopped, () -> target.accept(manual));
     }
 
     /** Stamps {@code schedule_changed_at}; a failure is logged, never thrown (the change itself succeeded). */
