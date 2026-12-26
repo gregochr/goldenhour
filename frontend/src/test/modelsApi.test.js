@@ -25,7 +25,9 @@ describe('modelsApi', () => {
     apiClient.put.mockResolvedValue({ data: { runType: 'BATCH_NEAR_TERM', active: 'SONNET_55' } });
     expect(await setActiveModel('BATCH_NEAR_TERM', 'SONNET_55'))
       .toEqual({ runType: 'BATCH_NEAR_TERM', active: 'SONNET_55' });
-    expect(apiClient.put).toHaveBeenCalledWith('/api/models/active', { runType: 'BATCH_NEAR_TERM', model: 'SONNET_55' });
+    expect(apiClient.put).toHaveBeenCalledWith(
+      '/api/models/active', { runType: 'BATCH_NEAR_TERM', model: 'SONNET_55' }, { timeout: 90_000 },
+    );
   });
 
   it.each([
