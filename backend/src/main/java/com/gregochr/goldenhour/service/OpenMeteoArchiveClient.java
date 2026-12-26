@@ -118,15 +118,7 @@ public class OpenMeteoArchiveClient {
             return new ArchiveBatchResult(List.of(), null);
         }
         if (coords.size() <= OpenMeteoClient.BATCH_COORD_LIMIT) {
-            try {
-                return new ArchiveBatchResult(fetchChunk(coords, date, hourlyVars), null);
-            } catch (Exception e) {
-                String text = failureText(e);
-                LOG.warn("Open-Meteo archive chunk failed ({} coords, {}): {}",
-                        coords.size(), date, text);
-                return new ArchiveBatchResult(Collections.nCopies(coords.size(), null),
-                        quotaReason(text));
-            }
+            return fetchSingleChunk(coords, date, hourlyVars);
         }
 
         List<OpenMeteoForecastResponse> results =
@@ -147,9 +139,7 @@ public class OpenMeteoArchiveClient {
                 }
                 hitRateLimit = false;
             } catch (Exception e) {
-                String text = failureText(e);
-                LOG.warn("Open-Meteo archive chunk failed ({} coords, {}): {}",
-                        chunk.size(), date, text);
+                String text = warnChunkFailure(chunk.size(), date, e);
                 quotaReason = quotaReason(text);
                 if (quotaReason != null) {
                     break;
@@ -158,6 +148,37 @@ public class OpenMeteoArchiveClient {
             }
         }
         return new ArchiveBatchResult(results, quotaReason);
+    }
+
+    /**
+     * The whole request when it fits in one chunk: the archive's answer as it came, or one null per coordinate.
+     *
+     * @param coords     no more than one chunk of [lat, lon] pairs
+     * @param date       the date to fetch
+     * @param hourlyVars comma-separated hourly variables
+     * @return the responses, and the quota reason if the allowance ran out
+     */
+    private ArchiveBatchResult fetchSingleChunk(List<double[]> coords, LocalDate date, String hourlyVars) {
+        try {
+            return new ArchiveBatchResult(fetchChunk(coords, date, hourlyVars), null);
+        } catch (Exception e) {
+            String text = warnChunkFailure(coords.size(), date, e);
+            return new ArchiveBatchResult(Collections.nCopies(coords.size(), null), quotaReason(text));
+        }
+    }
+
+    /**
+     * Logs a failed chunk.
+     *
+     * @param size the number of coordinates in the chunk
+     * @param date the date asked for
+     * @param e    the failure
+     * @return the failure's description
+     */
+    private static String warnChunkFailure(int size, LocalDate date, Exception e) {
+        String text = failureText(e);
+        LOG.warn("Open-Meteo archive chunk failed ({} coords, {}): {}", size, date, text);
+        return text;
     }
 
     /**
