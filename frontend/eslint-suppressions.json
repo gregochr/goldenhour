@@ -100,14 +100,6 @@
       "count": 1
     }
   },
-  "src/components/map/FiltersPopover.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/map/MapLegendPanel.jsx": {
     "complexity": {
       "count": 1
