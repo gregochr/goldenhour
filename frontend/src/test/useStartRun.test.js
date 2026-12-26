@@ -31,11 +31,11 @@ describe('useStartRun', () => {
   it.each([
     {
       name: 'inland went, with a run', failedHalf: 'coastal', jobRunId: 88, requestCount: 42,
-      followed: [[88]], finished: [], line: `${INLAND_LINE}.`,
+      followed: [[88, `${INLAND_LINE}.`]], finished: [], line: `${INLAND_LINE}.`,
     },
     {
       name: 'coastal went, one request, with a run', failedHalf: 'inland', jobRunId: 88, requestCount: 1,
-      followed: [[88]], finished: [],
+      followed: [[88, 'The inland half was not sent. Check the logs. Coastal submitted: 1 request.']], finished: [],
       line: 'The inland half was not sent. Check the logs. Coastal submitted: 1 request.',
     },
     {

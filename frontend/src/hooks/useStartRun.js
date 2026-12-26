@@ -69,9 +69,11 @@ function useStartRunOut() {
  *
  * @param {object} args
  * @param {object} args.runState the status setter and {@code isHere} ({@code useStartRunState})
- * @param {(jobRunId: number) => void} args.onRunStarted called after a start that returned a job run id
+ * @param {(jobRunId: number, warning?: string) => void} args.onRunStarted called after a start that returned a job run
+ *     id, with the half-sent warning when there is one
  * @param {(message: string) => void} args.onFinished called after a start with no id, with the line to toast
- * @param {(line: {option: string, type: string}) => void} [args.onAnswerSaid] told of a kept answer as it is said
+ * @param {(line: {option: string, type: string, message: string, held?: boolean}) => void} [args.onAnswerSaid] told of
+ *     a kept answer as it is said
  * @returns {{anyRunning: boolean, optionOut: (string|null), start: (key: string, regionIds: (number[]|null)) => void}}
  *     {@code optionOut} is the option whose request is out; {@code regionIds} is read by the two batch options only,
  *     and nothing is sent while anything is running
@@ -100,7 +102,8 @@ export default function useStartRun({ runState, onRunStarted, onFinished, onAnsw
     }
     let message = 'The run has started. Find it in Runs.';
     if (result?.jobRunId) {
-      onRunStarted(result.jobRunId);
+      // A half not sent is said at once as well, over the run that opens.
+      onRunStarted(result.jobRunId, ...(result.failedHalf ? [halfSentLine(result)] : []));
     } else {
       message = noIdMessage(result);
       onFinished(message);

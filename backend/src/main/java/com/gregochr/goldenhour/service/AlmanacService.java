@@ -28,8 +28,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * Assembles the "Coming up" almanac feed from every {@link AlmanacSource}.
  *
  * <p><strong>Why this does not go through {@code HotTopicAggregator}.</strong> Three reasons, any
- * one of which would be enough. Ten of its thirteen strategies are bounded well short of ninety
- * days whatever range they are handed. It applies a travel-day filter, which is a "should you go
+ * one of which would be enough. Some of its strategies read signals held for only a few days, so
+ * they cannot cover ninety whatever range they are handed. It applies a travel-day filter, which is a "should you go
  * out tonight" concern that would silently delete a solstice. And it honours a simulation override
  * that exists for demoing the Plan tab — a feed quietly serving simulated tides months out is
  * exactly the failure the degrade rule is written to prevent.

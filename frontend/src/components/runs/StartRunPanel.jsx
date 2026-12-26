@@ -46,16 +46,16 @@ const STARTED = { type: 'success', message: 'The run has started. Find it in Run
  * <p>The aurora forecast marks only the panel that sent it, if that is still standing: a later opening is offered
  * Start again, since Start there only opens the night selector and sends nothing.
  */
-function useTakenRun({ taken, setTaken }, onRunStarted, onFinished) {
+function useTakenRun({ taken, setTaken }, onRunStarted, onFinished, onHeldSaid) {
   const standing = useRef(false);
   useEffect(() => {
     standing.current = true;
     setTaken(false);
     return () => { standing.current = false; };
   }, [setTaken]);
-  const runStarted = (jobRunId) => {
+  const runStarted = (...started) => {
     setTaken(true);
-    onRunStarted(jobRunId);
+    onRunStarted(...started);
   };
   const finished = (line) => {
     setTaken(true);
@@ -66,7 +66,8 @@ function useTakenRun({ taken, setTaken }, onRunStarted, onFinished) {
     onFinished(line);
   };
   // A kept success is a run that has come back, so it takes Start as one that comes back to an open panel does.
-  const keptSaid = ({ option, type }, choose) => {
+  const keptSaid = ({ option, type, message, held }, choose) => {
+    if (held) onHeldSaid?.(message);
     choose(option);
     if (type === 'success') setTaken(true);
   };
@@ -135,13 +136,15 @@ function useAuroraDialog(isHere, forecastFinished) {
  * meanwhile is said when the panel is next open, with its option chosen.
  *
  * @param {object} props
- * @param {(jobRunId: number) => void} props.onRunStarted called after a start that returned a job run id
+ * @param {(jobRunId: number, warning?: string) => void} props.onRunStarted called after a start that returned a job run
+ *     id, with the half-sent warning when there is one
+ * @param {(message: string) => void} [props.onHeldSaid] told when this panel says a held line
  * @param {(message: string) => void} props.onFinished called after a start with no id, with the line to toast
  * @param {() => void} props.onClose closes the panel
  * @param {object} [props.runState] the lifted status line ({@link useStartRunState}), when the caller holds it
  */
 export default function StartRunPanel({
-  onRunStarted, onFinished, onClose, runState = undefined,
+  onRunStarted, onFinished, onClose, onHeldSaid = undefined, runState = undefined,
 }) {
   const { isAdmin } = useAuth();
   const ownState = useStartRunState();
@@ -151,7 +154,7 @@ export default function StartRunPanel({
   const [showSimulateModal, setShowSimulateModal] = useState(false);
   const { status: auroraStatus } = useAuroraStatus();
   const coverage = useStartRunScope();
-  const { taken, setTaken, runStarted, finished, forecastFinished, keptSaid } = useTakenRun(state, onRunStarted, onFinished);
+  const { taken, setTaken, runStarted, finished, forecastFinished, keptSaid } = useTakenRun(state, onRunStarted, onFinished, onHeldSaid);
   const { anyRunning, optionOut, start } = useStartRun({
     runState: state, onRunStarted: runStarted, onFinished: finished, onAnswerSaid: (line) => keptSaid(line, setSelected),
   });
@@ -236,5 +239,6 @@ StartRunPanel.propTypes = {
   onRunStarted: PropTypes.func.isRequired,
   onFinished: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
+  onHeldSaid: PropTypes.func,
   runState: PropTypes.object,
 };
