@@ -4,7 +4,6 @@
  * forced to "Any" where it is APPLIED, so a Plan handoff's limit (or any stale value) can never hide
  * a spot for them. The badge reads the effective value. Unlocked is unchanged.
  */
-import React from 'react';
 import {
   drive, mountCorner, removeCorner, mapLabelsCalls, drawnSpotCount, driveTabOf, makeLocations, heatProp, TODAY, NEAR_ID, FAR_HOME_ONLY_ID,
 } from './mapViewDriveMocks.jsx';

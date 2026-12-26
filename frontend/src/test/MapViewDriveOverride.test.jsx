@@ -17,9 +17,9 @@
  * itself, which is the actually-broken PATH (a number-vs-object comparison is always false, so
  * the filter matched nothing at all under an away origin before this fix).
  */
-import React from 'react';
 import {
-  drive, mountCorner, removeCorner, mapLabelsCalls, drawnSpotCount, driveTabOf, makeLocations, heatProp, mapHeatLayerCalls, NEAR_ID, FAR_HOME_ONLY_ID,
+  drive, mountCorner, removeCorner, mapLabelsCalls, drawnSpotCount, driveTabOf, makeLocations, heatProp,
+  mapHeatLayerCalls, NEAR_ID, FAR_HOME_ONLY_ID,
 } from './mapViewDriveMocks.jsx';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
