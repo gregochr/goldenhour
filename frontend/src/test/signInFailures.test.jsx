@@ -115,7 +115,7 @@ describe('a failed sign-in: the form', () => {
 
     expect(screen.getByLabelText('Username or email')).toHaveValue('jane');
     expect(screen.getByTestId('login-password')).toHaveValue('');
-    expect(screen.getByTestId('login-password')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('login-password')).toHaveFocus());
   });
 
   it('keeps an edited username and announces the same sentence again', async () => {
@@ -130,7 +130,7 @@ describe('a failed sign-in: the form', () => {
 
     await waitFor(() => expect(screen.getByRole('alert')).not.toBe(first));
     expect(screen.getByLabelText('Username or email')).toHaveValue('jane2');
-    expect(screen.getByTestId('login-password')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('login-password')).toHaveFocus());
     expect(sent).toHaveLength(2);
   });
 });
