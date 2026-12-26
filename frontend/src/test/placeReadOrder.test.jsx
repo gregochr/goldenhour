@@ -60,6 +60,27 @@ describe('reads that land out of order', () => {
     expect(read(result.current)).toEqual(older);
   });
 
+  it.each([
+    {
+      list: 'locations', fetch: fetchLocations, overtake: (result) => result.current.refreshLocations(),
+      read: (data) => data.locations, expected: [], late: [{ id: 1 }],
+    },
+    {
+      list: 'other names', fetch: fetchLocationAliases, overtake: (result) => result.current.refreshAliases(),
+      read: (data) => data.aliasesByLocation, expected: { 9: ['Fell'] }, late: { 9: ['Old'] },
+    },
+  ])('drops the first read of the $list when a later one landed before it', async ({
+    fetch, overtake, read, expected, late,
+  }) => {
+    const slow = deferred();
+    fetch.mockReturnValueOnce(slow.promise);
+    const hook = renderHook(() => useLocationsData());
+    await act(async () => { await overtake(hook.result); });
+    await act(async () => { slow.resolve(late); });
+    await waitFor(() => expect(hook.result.current.loading).toBe(false));
+    expect(read(hook.result.current)).toEqual(expected);
+  });
+
   it('drops a read of the other names that was out when they were written', async () => {
     const result = await loaded();
     const slow = deferred();
