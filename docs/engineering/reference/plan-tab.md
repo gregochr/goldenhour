@@ -247,9 +247,10 @@ presses that rewrite the current entry (`useRunsAddress`, except `handleDateChan
 Scheduler view and day; Model Config tab). **A new press that writes the address uses the hook.**
 
 **What follows from a server's answer or an effect is not a press** and passes `{yielding: true}`, so it does nothing
-when a reader's press is waiting: a new user, region, location or travel range selected after its add, a deleted user's
+when a reader's press is waiting: a new user, region or location selected after its add, a deleted user's
 panel closed, a started run opened or its Start panel closed, and a panel closed because a filter left its item out
-(`useCloseWhenFilteredOut`). **A new caller of that kind passes it too.** Writes no reader presses (token strips,
+(`useCloseWhenFilteredOut`). **A new caller of that kind passes it too.** Travel Days' two after-add selects do not
+yet. Writes no reader presses (token strips,
 redirects, tidying a vanished selection) are made at once. The Start a run panel may therefore still be on screen
 after its run has come back, so it keeps Start off until another run is chosen: a second press must not send a second
 paid run. Not covered: a native Back made while the engine's own `go` is in flight is a second traversal, not a write,
