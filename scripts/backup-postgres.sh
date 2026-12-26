@@ -86,6 +86,12 @@ log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" | tee -a "$LOG_FILE" >&2; }
 # freshness check keys off.
 die() { log "ERROR: $*"; exit 1; }
 
+# A dump is usable only if the whole file decompresses AND pg_dump got to its end: a dump cut short inside a valid
+# gzip (or an empty one) restores "successfully" into a database with tables missing. The line is not the last one
+# (\unrestrict follows it). The same line as in pre-release-backup.sh, copied because only this script is installed
+# on the host (a test keeps them identical).
+dump_complete() { gunzip -c "$1" 2>/dev/null | tail -n 20 | grep '^-- PostgreSQL database dump complete' >/dev/null; }
+
 # --- Preconditions ------------------------------------------------------------
 command -v docker >/dev/null 2>&1 \
     || die "docker not found on PATH. This must run on the Docker host — the box where 'docker ps' lists ${PG_CONTAINER}."
@@ -121,6 +127,11 @@ else
     if ! gzip -t "${DAILY_FILE}.partial"; then
         rm -f "${DAILY_FILE}.partial"
         die "Backup failed gzip integrity check — partial file removed."
+    fi
+
+    if ! dump_complete "${DAILY_FILE}.partial"; then
+        rm -f "${DAILY_FILE}.partial"
+        die "Backup is incomplete: pg_dump's closing line is missing — partial file removed."
     fi
 
     mv "${DAILY_FILE}.partial" "$DAILY_FILE"

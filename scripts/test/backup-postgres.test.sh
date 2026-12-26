@@ -40,7 +40,9 @@ case "$1" in
         echo "${RUNNING-true}" ;;
     exec)
         case "${DUMP_MODE:-good}" in
-            good) printf -- '-- dump of %s\nCREATE TABLE t ();\n-- complete\n' "$FAKE_DATE" ;;
+            good) printf -- '-- dump of %s\nCREATE TABLE t ();\n%s\n\n\\unrestrict k\n' "$FAKE_DATE" "$DONE" ;;
+            cutoff) printf -- '-- dump of %s\nCREATE TABLE t ();\n' "$FAKE_DATE" ;;
+            early) echo "$DONE"; seq 1 40 ;;
             empty) ;;
             partway) echo "-- half a du"; exit 1 ;;
             killed) echo "-- half a du"; kill -KILL "$PPID" ;;
@@ -66,6 +68,7 @@ exit "${RSYNC_RC:-0}"
 EOT
     chmod +x "$CASE/bin"/*
     : > "$CASE/calls.log"
+    export DONE="-- PostgreSQL database dump complete"
     export PATH="$CASE/bin:$ORIGINAL_PATH"
     export CALL_LOG="$CASE/calls.log" BACKUP_DIR="$CASE/backups" FAKE_DATE=2026-11-02
     unset FAKE_DOW RUNNING INSPECT_RC DUMP_MODE RSYNC_RC OFFBOX_DEST PG_CONTAINER PG_DB PG_USER
@@ -121,7 +124,8 @@ assert_eq "exit 0" 0 "$RC"
 assert_eq "nothing on stdout" "" "$OUT"
 assert_eq "only today's daily" "goldenhour_2026-11-02.sql.gz " "$(listing "$D")"
 assert_eq "no weekly" "" "$(listing "$W")"
-assert_eq "the dump is what pg_dump wrote" "-- dump of 2026-11-02 CREATE TABLE t (); -- complete " \
+assert_eq "the dump is what pg_dump wrote" \
+    "-- dump of 2026-11-02 CREATE TABLE t (); -- PostgreSQL database dump complete  \\unrestrict k " \
     "$(gunzip -c "$D/goldenhour_2026-11-02.sql.gz" | tr '\n' ' ')"
 assert_eq "marker" "2026-11-02T02:00:00Z" "$(cat "$MARK")"
 assert_file_has "asks whether the container runs" "$CALL_LOG" \
@@ -300,16 +304,26 @@ run_backup
 assert_eq "the next run succeeds" 0 "$RC"
 assert_eq "and dumps again" 2 "$(dumps_taken)"
 assert_file_missing "partial gone" "$D/goldenhour_2026-11-02.sql.gz.partial"
-assert_contains "whole file" "$(gunzip -c "$D/goldenhour_2026-11-02.sql.gz")" "-- complete"
+assert_contains "whole file" "$(gunzip -c "$D/goldenhour_2026-11-02.sql.gz")" "database dump complete"
 
-echo "-- KNOWN GAP: a pg_dump that writes nothing and reports success is accepted"
-new_case
-seed_old
-export DUMP_MODE=empty
-run_backup
-assert_eq "exit 0 today" 0 "$RC"
-assert_eq "an empty dump is kept as the day's backup" 0 "$(gunzip -c "$D/goldenhour_2026-11-02.sql.gz" | wc -c)"
-assert_eq "and the marker says success" "2026-11-02T02:00:00Z" "$(cat "$MARK")"
+# pg_dump can report success for a dump that did not reach its end. Its last-but-one line says whether it did.
+for mode in empty cutoff early; do
+    echo "-- pg_dump reports success but the dump is '${mode}': refused, nothing pruned"
+    new_case
+    seed_old
+    snapshot
+    export FAKE_DATE=2026-11-01 DUMP_MODE="$mode"
+    run_backup
+    assert_failed_and_nothing_lost
+    assert_contains "says so" "$ERR" "incomplete"
+    assert_file_missing "no file under the real name" "$D/goldenhour_2026-11-01.sql.gz"
+done
+
+# Only this one script is copied to the host, so it carries its own copy of the rule.
+echo "-- the completeness rule is the same as pre-release-backup.sh's"
+rule() { grep '^dump_complete()' "$SCRIPTS/$1"; }
+assert_eq "one definition" 1 "$(rule backup-postgres.sh | wc -l)"
+assert_eq "identical" "$(rule pre-release-backup.sh)" "$(rule backup-postgres.sh)"
 
 echo "-- a weekly copy that fails part way leaves nothing under the real name, and is redone"
 new_case
