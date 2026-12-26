@@ -30,12 +30,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
@@ -70,6 +72,7 @@ import static com.gregochr.goldenhour.service.ci.CiSpendFixtures.runsJson;
 import static com.gregochr.goldenhour.service.ci.CiSpendFixtures.twoEntryZip;
 import static com.gregochr.goldenhour.service.ci.CiSpendFixtures.zip;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -508,6 +511,7 @@ class CiSpendPollServiceTest {
         assertThat(rows.getAllValues().get(0).getModels()).isEmpty();
         verify(attemptRepository, times(1)).save(argThat(a -> a.getRunAttempt() == 2));
         verify(attemptRepository, never()).save(argThat(a -> a.getRunAttempt() == 1));
+        verifyNoMoreInteractions(exchangeRateService);
     }
 
     @Test
@@ -551,12 +555,14 @@ class CiSpendPollServiceTest {
         assertThat(savedAttempt().getSuitesRan()).isEqualTo("sky");
     }
 
-    @Test
-    @DisplayName("a row that turns out KNOWN under the lock is left as it is")
-    void rowKnownUnderTheLockIsNotRewritten() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"KNOWN", "UNPRICED"})
+    @DisplayName("a row that turns out stored under the lock is left as it is")
+    void rowStoredUnderTheLockIsNotRewritten(String state) throws Exception {
         stubList(RUN, 1);
         stubSkyOnly(RUN, 1, skyZip(RUN, 1, SONNET_MODEL));
-        when(runRepository.lockByKey(RUN, 1, "sky")).thenReturn(Optional.of(existingRow(3L, "KNOWN", null)));
+        when(runRepository.lockByKey(RUN, 1, "sky")).thenReturn(Optional.of(existingRow(3L, state, null)));
+        when(exchangeRateService.getRate(JOB_DAY)).thenReturn(0.8);
 
         poll();
 
@@ -1908,5 +1914,118 @@ class CiSpendPollServiceTest {
                 logged("INFO", "CI spend attempt 5551/1 was settled concurrently"),
                 logged("INFO", "CI spend poll: 0 stored, 0 upgraded, 0 repriced, 0 rejected, 4 calls"));
         verify(transactionManager).rollback(null);
+    }
+
+    @Test
+    @DisplayName("two models: the row's cost is their sum and its errored calls are added up")
+    void twoModelsAreSummed() throws Exception {
+        stubList(RUN, 1);
+        stubSkyOnly(RUN, 1, skyZip(RUN, 1, modelJson(SONNET_55_ID, 5, 1, 1000, 200, 0, 0, 0) + ","
+                + modelJson(HAIKU_ID, 7, 2, 900, 120, 40, 30, 0)));
+        when(exchangeRateService.getRate(JOB_DAY)).thenReturn(0.8);
+
+        poll();
+
+        CiSpendRunEntity row = savedRun();
+        long sonnet = costCalculator.calculateCostMicroDollars(EvaluationModel.SONNET_55,
+                new TokenUsage(1000, 200, 0, 0, 0), false);
+        long haiku = costCalculator.calculateCostMicroDollars(EvaluationModel.HAIKU,
+                new TokenUsage(900, 120, 30, 40, 0), false);
+        assertThat(row.getCostMicroDollars()).isEqualTo(sonnet + haiku);
+        assertThat(row.getErroredCalls()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("a database error that is not a duplicate key ends the poll, not reading as stored")
+    void otherDatabaseErrorEndsThePoll() throws Exception {
+        stubList(RUN, 1);
+        stubSkyOnly(RUN, 1, skyZip(RUN, 1, ""));
+        when(exchangeRateService.getRate(JOB_DAY)).thenReturn(0.8);
+        doThrow(new DataAccessResourceFailureException("db down")).when(runRepository).save(savedRunArgument());
+
+        SchedulerFireOutcome.Report report = poll();
+
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.FAILED);
+        assertThat(report.summary()).endsWith("ended early: db down");
+        verify(attemptRepository, never()).save(argThat(a -> true));
+    }
+
+    @Test
+    @DisplayName("a commit with no pull request is looked up once for the two suites of an attempt")
+    void noPullIsLookedUpOnce() {
+        stubList(RUN, 1);
+        stubAttempt(RUN, 1, attemptJson("completed", "pull_request", SHA, "t", "[]"));
+        stubJobs(RUN, 1, skyJob(1), askJob(1));
+        stubArtifacts(RUN, 1, "sky", noArtifactsJson());
+        stubArtifacts(RUN, 1, "ask", noArtifactsJson());
+        when(client.listCommitPulls(OWNER, REPO, SHA)).thenReturn("[]");
+
+        poll();
+
+        verify(client, times(1)).listCommitPulls(OWNER, REPO, SHA);
+    }
+
+    @Test
+    @DisplayName("a job that carries no run_attempt does not count")
+    void jobWithoutARunAttemptDoesNotCount() {
+        stubList(RUN, 1);
+        stubAttempt(RUN, 1, pullRequestAttempt());
+        stubJobs(RUN, 1, skyJob(1).replace("\"run_attempt\":1,", ""));
+
+        poll();
+
+        assertThat(savedAttempt().getSuitesRan()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a third reject is warned about even when an earlier suite is still unfinished")
+    void rejectWarningDoesNotDependOnAnEarlierSuite() {
+        stubList(RUN, 1);
+        stubAttempt(RUN, 1, pullRequestAttempt());
+        stubJobs(RUN, 1, skyJob(1), askJob(1));
+        stubArtifacts(RUN, 1, "sky", noArtifactsJson());
+        stubArtifacts(RUN, 1, "ask", artifactsJson("prompt-regression-usage-ask-1", ARTIFACT, false, MAX + 1L));
+
+        poll();
+        poll();
+        poll();
+
+        assertThat(loggedLines()).containsOnlyOnce(logged("WARN",
+                "CI usage artifact for run 5551 attempt 1 suite ask rejected 3 times; settling without it"));
+        verify(attemptRepository, never()).save(argThat(a -> true));
+    }
+
+    @Test
+    @DisplayName("each attempt counts its own rejects, and settling one keeps the other's count")
+    void attemptsCountRejectsSeparately() throws Exception {
+        stubNoSmokeRuns();
+        when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1))
+                .thenReturn(runsJson(RUN, 1), runsJson(RUN, 2));
+        when(attemptRepository.existsById(new CiSpendAttemptEntity.Key(RUN, 1)))
+                .thenReturn(false, false, false, true);
+        stubSkyOnly(RUN, 1, zip("other.json", "{}"));
+        stubSkyOnly(RUN, 2, zip("other.json", "{}"));
+
+        poll();
+        poll();
+        poll();
+        assertThat(savedAttempt().getRunAttempt()).isEqualTo(1);
+        poll();
+
+        ArgumentCaptor<CiSpendAttemptEntity> settled = ArgumentCaptor.forClass(CiSpendAttemptEntity.class);
+        verify(attemptRepository, times(2)).save(settled.capture());
+        assertThat(settled.getAllValues()).extracting(CiSpendAttemptEntity::getRunAttempt).containsExactly(1, 2);
+    }
+
+    @Test
+    @DisplayName("an Error thrown during a poll still releases the overlap guard")
+    void anErrorReleasesTheGuard() {
+        when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1))
+                .thenThrow(new AssertionError("boom")).thenReturn(noRunsJson());
+        stubNoSmokeRuns();
+
+        assertThatThrownBy(service::poll).isInstanceOf(AssertionError.class).hasMessage("boom");
+
+        assertThat(poll().status()).isEqualTo(SchedulerFireStatus.SUCCEEDED);
     }
 }
