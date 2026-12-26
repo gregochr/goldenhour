@@ -9,7 +9,9 @@ import usePanelEscape from '../hooks/usePanelEscape.js';
 import useTravelWrites from '../hooks/useTravelWrites.js';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import TravelNotices from './traveldays/TravelNotices.jsx';
-import { trackWrite, travelWrites } from '../utils/travelWrites.js';
+import {
+  clearAddRefusals, reportRefusal, trackWrite, travelWrites,
+} from '../utils/travelWrites.js';
 import { ukDateStr } from '../utils/mapDates.js';
 import {
   draftSpan, isPastRange, monthOf, placeServerError, rangeText,
@@ -37,12 +39,12 @@ const INITIAL_GROUPS = { upcoming: true, past: false };
  * Rewind. A failed reload keeps the ranges already shown and says so in a banner.
  *
  * <p>An answer can arrive late. Once this view has gone it moves nothing (not the address either), and a refusal whose
- * panel or draft bar is no longer showing goes to a banner (above the panel below the split width, where the panel
- * covers the list). A view opened while an earlier one's writes are out reads the list again when they answer, and
- * holds those writes' controls until it has.
+ * form or draft bar is no longer showing goes to a banner (above the panel below the split width, where the panel
+ * covers the list). A view opened while an earlier one's writes are out reads the list again as each answers, and
+ * holds that write's control until it has. A removed range is not drawn again, whatever an older read says.
  */
 export default function TravelDaysView() {
-  const [ranges, setRanges] = useState([]);
+  const [readRanges, setRanges] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(null);
@@ -57,10 +59,12 @@ export default function TravelDaysView() {
   // had taken the bar's place.
   const [sentDraft, setSentDraft] = useState(null);
   const [addRefusal, setAddRefusal] = useState('');
-  const { failed } = useTravelWrites();
+  const { failed, removed, refusals } = useTravelWrites();
+  const ranges = useMemo(() => readRanges.filter((range) => !removed.includes(range.id)), [readRanges, removed]);
   const split = useIsSplitLayout();
-  // The writes already out when this view opened, until the list has been read again after them.
-  const [behind, setBehind] = useState(() => travelWrites().out);
+  // The writes already out when this view opened, each until the list has been read again after it.
+  const [atOpen] = useState(() => travelWrites().out);
+  const [behind, setBehind] = useState(atOpen);
   // The range a calendar cell last opened (consumed once, so Back to it later still moves the month), the day that
   // opened the open panel, and the request that puts focus back on it.
   const [cellSelectId, setCellSelectId] = useState(null);
@@ -73,8 +77,10 @@ export default function TravelDaysView() {
   const draftPosting = useRef(false);
   const selectedIdRef = useRef(null);
   const addKeyRef = useRef(null);
-  // Only the newest load is applied: an older answer arriving after it would bring back what has since changed.
+  // A read is dropped only for a newer one that succeeded: an older answer after that would undo what it showed.
   const loadCount = useRef(0);
+  const appliedRead = useRef(0);
+  const failedRead = useRef(0);
 
   const { selectedId, select, clear } = useHashSelection(TAB);
 
@@ -83,19 +89,28 @@ export default function TravelDaysView() {
     const mine = loadCount.current;
     try {
       const next = await fetchTravelDays({ includePast: true });
-      if (mine !== loadCount.current) return false;
+      if (mine < appliedRead.current) return false;
+      appliedRead.current = mine;
       setRanges(next);
-      setError(null);
+      if (mine > failedRead.current) setError(null);
       setLoaded(true);
       setLoading(false);
-      return true;
+      // False with a newer read still out: that one may yet fail, or not be here for a while.
+      return mine === loadCount.current;
     } catch {
       if (mine !== loadCount.current) return false;
+      failedRead.current = mine;
       setError('Failed to load travel days');
       setLoading(false);
       return false;
     }
   }, []);
+
+  // A range just made is merged in when the read for it failed or was overtaken. A removed one stays undrawn.
+  const loadWith = useCallback(async (created) => {
+    if (await load()) return;
+    setRanges((current) => (current.some((r) => r.id === created.id) ? current : [created, ...current]));
+  }, [load]);
 
   useEffect(() => {
     void (async () => {
@@ -105,16 +120,16 @@ export default function TravelDaysView() {
 
   // The list above is read at once, so a write that never answers holds up nothing but its own control.
   useEffect(() => {
-    if (behind.length === 0) return undefined;
     let live = true;
-    void (async () => {
-      await Promise.all(behind.map((write) => write.settled));
-      if (!live) return;
-      await load();
-      if (live) setBehind([]);
-    })();
+    atOpen.forEach((write) => {
+      void write.settled.then(async () => {
+        if (!live) return;
+        await load();
+        if (live) setBehind((current) => current.filter((other) => other !== write));
+      });
+    });
     return () => { live = false; };
-  }, [behind, load]);
+  }, [atOpen, load]);
   const isBehind = (kind, id) => behind.some((write) => write.kind === kind && write.id === id);
   const addHeld = isBehind('add', null);
 
@@ -223,6 +238,7 @@ export default function TravelDaysView() {
   const openAdd = useCallback(() => {
     addCount.current += 1;
     setAddRefusal('');
+    clearAddRefusals();
     setEditingId(null);
     setOriginIso(null);
     if (selectedId != null) clear();
@@ -244,6 +260,7 @@ export default function TravelDaysView() {
     if (draftPosting.current) return;
     setDraftError('');
     setAddRefusal('');
+    clearAddRefusals();
     const span = draftSpan(next);
     if (span?.end && adding != null) {
       if (savingRef.current) return;
@@ -257,18 +274,18 @@ export default function TravelDaysView() {
   }, [adding]);
 
   // The reload comes first, so the panel never closes during the round trip. Then the Add gives way to the new range,
-  // but only if that same Add is still the open panel: a reader who clicked elsewhere is not pulled away. If the
-  // reload failed, the created range is merged in, so it still opens rather than being cleared as an unknown id.
+  // but only if that same Add is still the open panel: a reader who clicked elsewhere is not pulled away.
   const handleCreated = useCallback(async (created, key) => {
-    const reloaded = await load();
-    if (!reloaded) setRanges((current) => (current.some((r) => r.id === created.id) ? current : [created, ...current]));
+    await loadWith(created);
     if (addKeyRef.current !== key) return;
     setAdding(null);
+    // Removed while the list was being read: there is nothing left to open.
+    if (travelWrites().removed.includes(created.id)) return;
     // Not the bar's post: it may still be out, and its refusal needs the bar and its dates.
     dropAddDraft();
     setCellSelectId(null);
     select(created.id);
-  }, [load, select, dropAddDraft]);
+  }, [loadWith, select, dropAddDraft]);
 
   // The draft bar's Add range: posts the draft with no note. The draft is cleared only if it is still the one posted
   // (a newer drag survives), and the new range is opened only if the reader has not opened a panel meanwhile. A
@@ -287,8 +304,8 @@ export default function TravelDaysView() {
         'add', null, addTravelDay({ startDate: posted.start, endDate: posted.end, note: null }),
       );
       setDraft((current) => (current && current.start === posted.start && current.end === posted.end ? null : current));
-      const reloaded = await load();
-      if (!reloaded) setRanges((current) => (current.some((r) => r.id === created.id) ? current : [created, ...current]));
+      await loadWith(created);
+      if (travelWrites().removed.includes(created.id)) return;
       if (addKeyRef.current == null && selectedIdRef.current === selectionAtPress) {
         setCellSelectId(null);
         setViewMonth(monthOf(created.startDate ?? posted.start));
@@ -297,24 +314,28 @@ export default function TravelDaysView() {
     } catch (err) {
       const { message } = placeServerError(err, 'Failed to add travel range');
       // With the Add panel open there is no bar to say it under.
-      if (addKeyRef.current == null) setDraftError(message);
+      if (addKeyRef.current === undefined) {
+        const days = { startDate: posted.start, endDate: posted.end };
+        reportRefusal({
+          kind: 'add', id: null, days, message,
+        });
+      } else if (addKeyRef.current === null) setDraftError(message);
       else setAddRefusal(message);
     } finally {
       draftPosting.current = false;
       setDraftSaving(false);
     }
-  }, [draft, addHeld, load, select]);
+  }, [draft, addHeld, loadWith, select]);
 
-  const handleSaved = useCallback(async () => {
-    setEditingId(null);
+  // Only the saved range's own editor closes: the reader may be typing in another's by now.
+  const handleSaved = useCallback(async (savedId) => {
+    setEditingId((current) => (current === savedId ? null : current));
     await load();
   }, [load]);
 
-  // Only the removed range's own panel is closed: if the reader has since opened another, it stays. The row goes at
-  // once, so the closing panel does not hand focus to a row the reload is about to take away.
+  // Only the removed range's own panel is closed: if the reader has since opened another, it stays.
   const handleRemoved = useCallback(async (removedId) => {
     if (selectedIdRef.current === removedId) clear({ replace: true });
-    setRanges((current) => current.filter((range) => range.id !== removedId));
     await load();
   }, [clear, load]);
 
@@ -347,10 +368,10 @@ export default function TravelDaysView() {
         editing={editing}
         onEditStart={() => setEditingId(selectedRange.id)}
         onEditCancel={cancelEdit}
-        onSaved={handleSaved}
+        onSaved={() => handleSaved(selectedRange.id)}
         onRemoved={() => handleRemoved(selectedRange.id)}
         saveHeld={isBehind('save', selectedRange.id)}
-        removeHeld={isBehind('remove', selectedRange.id)}
+        removeHeld={isBehind('remove', selectedRange.id) && !failed.includes(selectedRange.id)}
         onClose={closePanel}
         onSavingChange={handleSavingChange}
       />
@@ -363,12 +384,21 @@ export default function TravelDaysView() {
     ...(addRefusal && !adding ? [addRefusal] : []),
     ...ranges.filter((range) => failed.includes(range.id) && range.id !== ownId)
       .map((range) => `Failed to remove travel range: ${rangeText(range, new Date())}`),
+    ...refusals.flatMap(({
+      kind, id, days, message,
+    }) => {
+      if (kind === 'add') return [`${rangeText(days, new Date())} was not added: ${message}`];
+      const range = ranges.find((other) => other.id === id);
+      return range ? [`Changes to ${rangeText(range, new Date())} were not saved: ${message}`] : [];
+    }),
   ];
   const overPanel = panel != null && !split;
+  // The bar, and what it says, are behind the panel there.
+  const overPanelNotices = draftError && !adding ? [draftError, ...notices] : notices;
   if (panel != null) {
     panel = (
       <>
-        {overPanel ? <TravelNotices notices={notices} className="px-[18px] pt-3 max-[639px]:px-4" /> : null}
+        {overPanel ? <TravelNotices notices={overPanelNotices} className="px-[18px] pt-3 max-[639px]:px-4" /> : null}
         {panel}
       </>
     );

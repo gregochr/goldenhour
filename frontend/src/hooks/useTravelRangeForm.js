@@ -15,15 +15,23 @@ import { placeServerError, validateRange } from '../utils/travelDays.js';
  * @param {string} failureText what to say when the server gave no usable sentence
  * @param {(saving: boolean) => void} [onSavingChange] told when a save starts and ends (and false if the form unmounts
  *   mid-save), so the view can refuse to close the panel on a save in flight
+ * @param {(message: string, sent: object) => void} [onUnseenRefusal] told of a refusal that answers after the form has
+ *   gone, with the values that were sent
  * @returns {{form: object, errors: object, formError: string, saving: boolean,
  *   set: (field: string, value: string) => void, submit: () => Promise<boolean>}} the form
  */
-export default function useTravelRangeForm(initial, save, failureText, onSavingChange = undefined) {
+export default function useTravelRangeForm(initial, save, failureText, onSavingChange = undefined, onUnseenRefusal = undefined) {
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     onSavingChange?.(saving);
@@ -53,6 +61,7 @@ export default function useTravelRangeForm(initial, save, failureText, onSavingC
       return true;
     } catch (err) {
       const placed = placeServerError(err, failureText);
+      if (!mounted.current) onUnseenRefusal?.(placed.message, form);
       if (placed.field) setErrors({ [placed.field]: placed.message });
       else setFormError(placed.message);
       return false;
@@ -60,7 +69,7 @@ export default function useTravelRangeForm(initial, save, failureText, onSavingC
       inFlight.current = false;
       setSaving(false);
     }
-  }, [form, save, failureText]);
+  }, [form, save, failureText, onUnseenRefusal]);
 
   return { form, errors, formError, saving, set, submit };
 }

@@ -93,14 +93,12 @@ describe('coming back while a write is out', () => {
     expect(allById('travel-notice')).toEqual([LONDON_REFUSED]);
   });
 
-  it('keeps a finished removal busy until the list has been read again', async () => {
+  it('drops a finished removal at once, before any read answers', async () => {
     const request = await returnMidRemoval();
-    openRow(1);
     // Every read from here is left unanswered, the one the old view still makes included.
     fetchTravelDays.mockReturnValue(new Promise(() => {}));
     await settle(() => request.resolve());
-    pressId('travel-day-delete-1');
-    expect(deleteTravelDay).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('travel-days-row-1')).not.toBeInTheDocument();
   });
 
   it('holds both Adds until the earlier add has been read back', async () => {

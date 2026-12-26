@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
 import PanelSection from '../data/PanelSection.jsx';
@@ -7,7 +7,7 @@ import TravelRangeForm from './TravelRangeForm.jsx';
 import useTravelRangeForm from '../../hooks/useTravelRangeForm.js';
 import useRemoveRange from '../../hooks/useRemoveRange.js';
 import useTravelWrites from '../../hooks/useTravelWrites.js';
-import { trackWrite } from '../../utils/travelWrites.js';
+import { reportRefusal, trackWrite } from '../../utils/travelWrites.js';
 import { BUSY_BUTTON } from '../../utils/busyButton.js';
 import { updateTravelDay } from '../../api/travelDayApi.js';
 import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
@@ -26,12 +26,23 @@ function RangeEditPanel({
   // Its own save may still be out, sent before this panel was opened; a second must not join it.
   const { out } = useTravelWrites();
   const busy = held || out.some((write) => write.kind === 'save' && write.id === range.id);
+  const served = { startDate: range.startDate, endDate: range.endDate, note: range.note ?? '' };
   const { form, errors, formError, saving, set, submit } = useTravelRangeForm(
-    { startDate: range.startDate, endDate: range.endDate, note: range.note ?? '' },
+    served,
     async (payload) => { await trackWrite('save', range.id, updateTravelDay(range.id, payload)); },
     'Failed to save travel range',
     onSavingChange,
+    (message, days) => reportRefusal({
+      kind: 'save', id: range.id, days, message,
+    }),
   );
+  // The range can change under an open form (an earlier save read back): each field not typed in follows it.
+  const [seen, setSeen] = useState(served);
+  if (Object.keys(served).some((field) => served[field] !== seen[field])) {
+    setSeen(served);
+    Object.keys(served).filter((field) => form[field] === seen[field])
+      .forEach((field) => set(field, served[field]));
+  }
   async function handleSave() {
     if (busy) return;
     if (await submit()) onSaved();

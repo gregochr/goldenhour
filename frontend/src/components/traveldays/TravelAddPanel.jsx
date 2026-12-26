@@ -6,7 +6,7 @@ import useTravelRangeForm from '../../hooks/useTravelRangeForm.js';
 import { addTravelDay } from '../../api/travelDayApi.js';
 import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
 import { textButtonClass } from '../users/userFormClasses.js';
-import { trackWrite } from '../../utils/travelWrites.js';
+import { reportRefusal, trackWrite } from '../../utils/travelWrites.js';
 import { BUSY_BUTTON } from '../../utils/busyButton.js';
 import { formatDay, lengthText } from '../../utils/travelDays.js';
 
@@ -84,6 +84,9 @@ export default function TravelAddPanel({
     async (payload) => { await onCreated(await trackWrite('add', null, addTravelDay(payload))); },
     'Failed to add travel range',
     onSavingChange,
+    (message, days) => reportRefusal({
+      kind: 'add', id: null, days, message,
+    }),
   );
   // A later fill from the calendar (state adjusted while rendering): the dates change, the typed note stays.
   const [seenSeq, setSeenSeq] = useState(fillSeq);

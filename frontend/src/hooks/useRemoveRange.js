@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { deleteTravelDay } from '../api/travelDayApi.js';
 import useTravelWrites from './useTravelWrites.js';
-import { isWriteOut, setRemovalRefused, trackWrite } from '../utils/travelWrites.js';
+import {
+  isWriteOut, setRemovalRefused, setRemoved, trackWrite,
+} from '../utils/travelWrites.js';
 
 /**
  * Removing one travel range: one request however often it is pressed. The request and its refusal live in
@@ -36,6 +38,7 @@ export default function useRemoveRange(id, { held, onRemoved, onSavingChange }) 
     onSavingChange(true);
     try {
       await trackWrite('remove', id, deleteTravelDay(id));
+      setRemoved(id);
       void onRemoved();
     } catch {
       setRemovalRefused(id, true);
