@@ -241,10 +241,11 @@ address, or if a second `popstate` arrived (the reader's Back). A rewrite of the
 `utils/addressWrite.js` `replaceAddress` and is not a move. Sign-out unmounts the Operations screens and so drops their
 presses; Operations' own open and close are held by the App, which stays mounted. If the engine never settles, the
 press runs after about 2 s and until then the screen does not move. Wired: `ManageView`'s tabs, menu and `#manage`
-links (the links are only intercepted while the history is busy, and a modified or middle click never),
+links (the links are only intercepted while the history is busy, and a modified or middle click never; `useManageTab` /
+`useHeldManageLinks`),
 `useHashSelection` (`select` / `clear`, except `replace` writes), `useOperationsRoute` (`open` / `close`), and the
 presses that rewrite the current entry (`useRunsAddress`, except `handleDateChange`, the view's own date clamp;
-Scheduler view and day; Model Config tab). **A new press that writes the address uses the hook.**
+Scheduler view and day, `useSchedulerTab` / `useSchedulerDay`; Model Config tab). **A new press that writes the address uses the hook.**
 
 **What follows from a server's answer or an effect is not a press** and passes `{yielding: true}`, so it does nothing
 when a reader's press is waiting: a new user, region or location selected after its add, a deleted user's
@@ -254,7 +255,9 @@ yet. Writes no reader presses (token strips,
 redirects, tidying a vanished selection) are made at once. The Start a run panel may therefore still be on screen
 after its run has come back: it says the run has started and keeps Start off until another run is chosen
 (`taken`, held in `useStartRunState` and reset when the panel opens, so closing and reopening cannot lose it and an
-answer that arrived while it was closed does not leave Start off). That guards this panel only, not every route to a
+answer that arrived while it was closed does not leave Start off). The aurora forecast marks only the panel that sent
+it, if still standing: a later opening is offered Start, which there only opens the night selector. While such a run
+is out, the paid-run guard (`utils/paidRuns.js`) keeps Start off with its own busy line. That guards this panel only, not every route to a
 paid run. Not covered: a native Back made while the engine's own `go` is in flight is a second traversal, not a write,
 and a rewrite made at once while the closed dialog's entry is still current is undone by the landing. A press made
 just after such a rewrite is lost (the landing restores the address from before it, which the press reads as a move).
