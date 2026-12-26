@@ -16,6 +16,7 @@
  * layers that need a real Leaflet pane.
  */
 import './mapViewQuietMocks.jsx';
+import { fakeMap } from './mapViewLeafletMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -32,7 +33,6 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 
-import { fakeMap } from './mapViewLeafletMocks.jsx';
 import MapView from '../components/MapView.jsx';
 import { getAstroConditions } from '../api/astroApi.js';
 
