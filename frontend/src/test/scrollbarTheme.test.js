@@ -1,24 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { blockFrom } from './cssTestKit.js';
 
 /**
  * The themed scrollbars, read from the stylesheet as text (jsdom loads no CSS). They live in
  * `@layer base` so the hidden-scrollbar scrollers' own unlayered rules still win.
  */
 const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-
-/** Returns the text between the braces opened at `open` (the index of a `{`). */
-function blockFrom(text, open) {
-  let depth = 1;
-  let i = open + 1;
-  while (depth > 0 && i < text.length) {
-    if (text[i] === '{') depth += 1;
-    else if (text[i] === '}') depth -= 1;
-    i += 1;
-  }
-  return text.slice(open + 1, i - 1);
-}
 
 /** Every `@layer <name> { ... }` body, with the offset of the at-rule. */
 function layers(name) {

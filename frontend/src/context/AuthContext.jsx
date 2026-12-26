@@ -9,6 +9,8 @@ import { clearForecastDetailCache } from '../api/forecastApi.js';
 import { noSessionError, requireSession } from '../utils/sessionAnswer.js';
 import { forgetSharedWrites } from '../api/sharedWrites.js';
 import { forgetTravelWrites } from '../utils/travelWrites.js';
+import { forgetUserRefusals } from '../utils/userRefusals.js';
+import { forgetSchedulerRefusals } from '../utils/schedulerRefusals.js';
 import { forgetPlaceWrites } from '../utils/placeWrites.js';
 import { forgetModelSaves } from '../utils/modelSaves.js';
 
@@ -76,6 +78,8 @@ function clearAccountCaches() {
   clearForecastDetailCache();
   forgetSharedWrites();
   forgetTravelWrites();
+  forgetUserRefusals();
+  forgetSchedulerRefusals();
   forgetPlaceWrites();
   forgetModelSaves();
 }

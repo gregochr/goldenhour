@@ -1,8 +1,7 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll, afterEach,
 } from 'vitest';
+import { sliceRuleList, sliceRules } from './cssTestKit.js';
 
 /**
  * Which opacity wins on a faded chip or pin — asserted against the REAL `index.css`, because the
@@ -24,36 +23,10 @@ import {
  * the browser's, and is recorded as not seen.
  */
 
-const INDEX_CSS = resolve(process.cwd(), 'src/index.css');
-
-/** Every top-level rule whose selector mentions {@code needle}, comments stripped, brace-depth aware. */
-function sliceRules(needle) {
-  expect(existsSync(INDEX_CSS), `index.css not found at ${INDEX_CSS} — run vitest from frontend/`).toBe(true);
-  const css = readFileSync(INDEX_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (selector.includes(needle)) rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules;
-}
-const slice = (needle) => sliceRules(needle).join('\n');
 
 let style;
 beforeAll(() => {
-  const rules = `${slice('wf-maplab-chip')}\n${slice('wf-maplab-pick')}`;
+  const rules = `${sliceRules('wf-maplab-chip')}\n${sliceRules('wf-maplab-pick')}`;
   expect(rules).toContain("[data-ask='fade']");
   expect(rules).toContain("[data-tide='miss']");
   style = document.createElement('style');
@@ -99,7 +72,7 @@ describe.each(KINDS)('a faded %s', (_, className) => {
   });
 
   it('has hover and keyboard-focus rules that restore it to full strength, one class deeper than the fade', () => {
-    const rules = sliceRules(className);
+    const rules = sliceRuleList(className);
     const restore = rules.filter((rule) => rule.includes(`${className}[data-ask='fade']:hover`)
       || rule.includes(`${className}[data-ask='fade']:focus-visible`));
     expect(restore.length).toBeGreaterThan(0);
@@ -131,9 +104,9 @@ describe('a pick paints above, and keeps a focus ring of its own', () => {
   });
 
   it('⚠️ writes the focus ring OUTSIDE the plate (the base ring is inside it, over the chosen pick\'s own ring)', () => {
-    const [chip] = sliceRules('.wf-maplab-chip.wf-maplab-pick:focus-visible');
+    const [chip] = sliceRuleList('.wf-maplab-chip.wf-maplab-pick:focus-visible');
     expect(chip).toMatch(/outline-offset:\s*2px/);
-    expect(sliceRules('.wf-maplab-chip:focus-visible').join('')).toMatch(/outline-offset:\s*-2px/);
+    expect(sliceRuleList('.wf-maplab-chip:focus-visible').join('')).toMatch(/outline-offset:\s*-2px/);
   });
 });
 
@@ -166,7 +139,7 @@ describe('the fade wins on SPECIFICITY, not on where its block happens to sit', 
   let reordered;
   beforeAll(() => {
     style.remove();
-    const rules = [...sliceRules('wf-maplab-chip'), ...sliceRules('wf-maplab-pick')];
+    const rules = [...sliceRuleList('wf-maplab-chip'), ...sliceRuleList('wf-maplab-pick')];
     const fade = rules.filter((rule) => rule.includes("data-ask='fade'"));
     const rest = rules.filter((rule) => !rule.includes("data-ask='fade'"));
     reordered = document.createElement('style');

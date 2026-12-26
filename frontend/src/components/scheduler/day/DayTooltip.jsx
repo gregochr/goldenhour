@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { PANEL_EDIT_FORM_ATTR, visibleDialogOpen } from '../../../hooks/usePanelEscape.js';
 
-/** The tooltip's widest, px, and the gap between the anchor and the box. */
+/** The tooltip's widest, on a wide screen and on a phone, px, and the gap between the anchor and the box. */
 const TIP_MAX_WIDTH = 260;
 const TIP_MAX_WIDTH_PHONE = 200;
 const TIP_GAP = 14;
@@ -43,16 +43,18 @@ function escapeBelongsElsewhere(target) {
  * key belongs to something else: focus in a text field, a visible dialog, or the panel's edit form being open.
  *
  * @param {...unknown} scope values compared by identity
- * @returns {{id: string|null, anchorX: number|null, show: (id: string, anchorX?: number) => void,
- *   hide: (id?: string) => void}} {@code anchorX} is an x the shower fixed at that moment (a row label's, which depends
- *   on how far the scroller is scrolled), else null to use the mark's own
+ * @returns {{id: string|null, anchorX: number|null, clip: {edge: number, span: number}|null,
+ *   show: (id: string, anchorX?: number, clip?: object) => void, hide: (id?: string) => void}} {@code anchorX} is an x
+ *   the shower fixed at that moment (a row label's, which depends on how far the scroller is scrolled), else null to
+ *   use the mark's own; {@code clip} is where the scroller cuts the plot off on the right and its visible width
  */
 export function useDayTooltip(...scope) {
   const [state, setState] = useState(null);
   const current = state != null && state.scope.length === scope.length && state.scope.every((v, i) => v === scope[i]);
   const id = current ? state.id : null;
   const anchorX = current ? state.anchorX : null;
-  const show = (next, anchor = null) => setState({ id: next, anchorX: anchor, scope });
+  const clip = current ? state.clip : null;
+  const show = (next, anchor = null, cut = null) => setState({ id: next, anchorX: anchor, clip: cut, scope });
   const hide = (which) => setState((held) => (which == null || held?.id === which ? null : held));
   const open = id != null;
 
@@ -60,6 +62,11 @@ export function useDayTooltip(...scope) {
     if (!open) return undefined;
     const onKeyDown = (event) => {
       if (event.key !== 'Escape' || event.defaultPrevented || escapeBelongsElsewhere(event.target)) return;
+      // What it was for has gone from the picture, so nothing is showing: close it and leave the key alone.
+      if (!document.getElementById(DAY_TOOLTIP_ID)) {
+        setState(null);
+        return;
+      }
       event.preventDefault();
       setState(null);
     };
@@ -67,7 +74,7 @@ export function useDayTooltip(...scope) {
     return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [open]);
 
-  return { id, anchorX, show, hide };
+  return { id, anchorX, clip, show, hide };
 }
 
 /** Which blocks the tooltip prints, in order (used to estimate its height before it is measured). */
@@ -82,6 +89,24 @@ function linesOf(content) {
 }
 
 /**
+ * The box's widest and its left edge. On a phone it ends inside the scroller's right edge, moving left over the label
+ * column where it must, and narrows only where the whole scroller ({@code span}) has no room for its usual 200px.
+ */
+function tipSpan(x, width, compact, clip) {
+  const fit = compact ? clip : null;
+  let maxWidth = compact ? TIP_MAX_WIDTH_PHONE : TIP_MAX_WIDTH;
+  if (fit) maxWidth = Math.min(maxWidth, fit.span - 2 * TIP_EDGE);
+  const left = Math.max(TIP_EDGE, Math.min(x + 12, width - maxWidth - TIP_EDGE));
+  return { maxWidth, left: fit ? Math.min(left, fit.edge - TIP_EDGE - maxWidth) : left };
+}
+
+/** The box's top: below its anchor, or above it where it would run off the bottom of the plot. */
+function topFor(y, boxHeight, height) {
+  const below = y + TIP_GAP;
+  return below + boxHeight <= height ? below : Math.max(0, y - TIP_GAP - boxHeight);
+}
+
+/**
  * The tooltip, an HTML layer over the plot (never inside the {@code aria-hidden} SVG): name, status, time and duration,
  * the one-line note, the watchdog window and its event, and the plain alias. {@code role="tooltip"}; a focused row
  * names it with {@code aria-describedby}. It is positioned from the anchor and the plot's size (never measured with
@@ -92,22 +117,24 @@ function linesOf(content) {
  * @param {number} props.width the plot's width, px
  * @param {number} props.height the plot's height, px
  * @param {boolean} [props.compact] a phone: the box is narrower, so it fits beside the sticky label column
+ * @param {{edge: number, span: number}|null} [props.clip] on a phone, where the scroller cuts the plot off (the box
+ *   moves left to end inside it) and the scroller's visible width
  */
-export default function DayTooltip({ tip, width, height, compact = false }) {
+export default function DayTooltip({ tip, width, height, compact = false, clip = null }) {
   const ref = useRef(null);
   const { content } = tip;
   const lines = linesOf(content);
   const estimate = TIP_BASE_HEIGHT + TIP_LINE_HEIGHT * (lines.length + (content.watchdogEvent ? 1 : 0));
-  const maxWidth = compact ? TIP_MAX_WIDTH_PHONE : TIP_MAX_WIDTH;
-  const left = Math.max(TIP_EDGE, Math.min(tip.x + 12, width - maxWidth - TIP_EDGE));
-  const below = tip.y + TIP_GAP;
-  const top = below + estimate <= height ? below : Math.max(0, tip.y - TIP_GAP - estimate);
+  const { maxWidth, left } = tipSpan(tip.x, width, compact, clip);
 
   // The position rides two CSS variables (the classes read them), so the markup carries no inline style prop.
   useLayoutEffect(() => {
     ref.current?.style.setProperty('--tip-x', `${left}px`);
-    ref.current?.style.setProperty('--tip-y', `${top}px`);
-  }, [left, top]);
+    if (compact) ref.current?.style.setProperty('--tip-w', `${maxWidth}px`);
+    // A phone's narrower box wraps taller than the estimate from its lines, so it is placed by the height it drew at.
+    const tall = (compact && ref.current?.offsetHeight) || estimate;
+    ref.current?.style.setProperty('--tip-y', `${topFor(tip.y, tall, height)}px`);
+  });
 
   const meta = [content.time, content.duration].filter(Boolean).join(' · ');
   return (
@@ -115,7 +142,7 @@ export default function DayTooltip({ tip, width, height, compact = false }) {
       ref={ref}
       id={DAY_TOOLTIP_ID}
       role="tooltip"
-      className="pointer-events-none absolute left-(--tip-x) top-(--tip-y) z-20 w-max max-w-[260px] max-[639px]:max-w-[200px] rounded-lg border border-line bg-surface px-3 py-2 text-row leading-4 text-ink shadow-lg"
+      className="pointer-events-none absolute left-(--tip-x) top-(--tip-y) z-20 w-max max-w-[260px] max-[639px]:max-w-(--tip-w) rounded-lg border border-line bg-surface px-3 py-2 text-row leading-4 text-ink shadow-lg"
       data-testid="scheduler-day-tooltip"
     >
       <div className="font-medium" data-testid="scheduler-tip-name">{content.name}</div>
@@ -148,4 +175,5 @@ DayTooltip.propTypes = {
   width: PropTypes.number.isRequired,
   height: PropTypes.number.isRequired,
   compact: PropTypes.bool,
+  clip: PropTypes.shape({ edge: PropTypes.number.isRequired, span: PropTypes.number.isRequired }),
 };

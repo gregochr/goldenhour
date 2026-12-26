@@ -1,6 +1,9 @@
 import PropTypes from 'prop-types';
 import PanelSection from '../data/PanelSection.jsx';
 import { formatCivilDay, groupPicksByRegion } from '../../utils/subRegionCopy.js';
+import focusHandoff from '../../utils/focusHandoff.js';
+import { landOnPanelTitle } from './panelTitle.js';
+import { busyClasses } from './userFormClasses.js';
 
 /** Picks grouped by region, each with its location count when the options carry one. */
 function GroupedPicks({ picks, counts, testId }) {
@@ -74,7 +77,7 @@ function standingLine(state, awaiting) {
 }
 
 /** A Lite reader's part of the section: the picks, where they stand, and the two buttons. */
-function LiteSubRegions({ state, awaiting, counts, onChangePicks, onClearLock }) {
+function LiteSubRegions({ state, awaiting, counts, onChangePicks, onClearLock, clearingLock }) {
   const standing = standingLine(state, awaiting);
   return (
     <div className="flex flex-col gap-3">
@@ -90,8 +93,16 @@ function LiteSubRegions({ state, awaiting, counts, onChangePicks, onClearLock })
           </button>
         )}
         {state.status === 'LOCKED' && (
-          <button type="button" className="btn-secondary text-xs max-[639px]:min-h-11" onClick={onClearLock} data-testid="clear-lock">
-            Clear lock
+          <button
+            type="button"
+            // The button goes once the lock is cleared.
+            ref={focusHandoff(landOnPanelTitle)}
+            className={`btn-secondary text-xs max-[639px]:min-h-11 ${busyClasses}`}
+            onClick={onClearLock}
+            aria-disabled={clearingLock || undefined}
+            data-testid="clear-lock"
+          >
+            {clearingLock ? 'Clearing…' : 'Clear lock'}
           </button>
         )}
       </div>
@@ -113,13 +124,14 @@ LiteSubRegions.propTypes = {
   counts: PropTypes.instanceOf(Map).isRequired,
   onChangePicks: PropTypes.func.isRequired,
   onClearLock: PropTypes.func.isRequired,
+  clearingLock: PropTypes.bool.isRequired,
 };
 
 /**
  * The reader panel's Sub-regions section: the read's progress and failure, then the line that covers everything for a
  * Pro or Admin reader, or a Lite reader's picks and standing.
  */
-export default function ReaderSubRegions({ user, sub, awaiting, onChangePicks, onClearLock }) {
+export default function ReaderSubRegions({ user, sub, awaiting, onChangePicks, onClearLock, clearingLock }) {
   const isLite = user.role === 'LITE_USER';
   const state = sub.state;
   const counts = locationCounts(state);
@@ -157,6 +169,7 @@ export default function ReaderSubRegions({ user, sub, awaiting, onChangePicks, o
           counts={counts}
           onChangePicks={onChangePicks}
           onClearLock={onClearLock}
+          clearingLock={clearingLock}
         />
       )}
     </PanelSection>
@@ -169,4 +182,5 @@ ReaderSubRegions.propTypes = {
   awaiting: PropTypes.bool.isRequired,
   onChangePicks: PropTypes.func.isRequired,
   onClearLock: PropTypes.func.isRequired,
+  clearingLock: PropTypes.bool.isRequired,
 };

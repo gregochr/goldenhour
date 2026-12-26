@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { getSubRegionPolicy } from '../../api/subRegionPolicyApi.js';
 import Modal from '../shared/Modal.jsx';
@@ -28,11 +28,14 @@ export default function LiteLimitButton({ onSaved }) {
   const [limit, setLimit] = useState(undefined);
   const [open, setOpen] = useState(false);
 
+  // Once a save has answered, the read made on mount is older than what it answered.
+  const saved = useRef(false);
+
   useEffect(() => {
     let cancelled = false;
     getSubRegionPolicy()
-      .then((policy) => { if (!cancelled) setLimit(policy.liteLimit); })
-      .catch(() => { if (!cancelled) setLimit(null); });
+      .then((policy) => { if (!cancelled && !saved.current) setLimit(policy.liteLimit); })
+      .catch(() => { if (!cancelled && !saved.current) setLimit(null); });
     return () => { cancelled = true; };
   }, []);
 
@@ -47,9 +50,10 @@ export default function LiteLimitButton({ onSaved }) {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open]);
 
-  function handleSaved(saved) {
-    setLimit(saved.liteLimit);
-    if (onSaved) onSaved(saved);
+  function handleSaved(policy) {
+    saved.current = true;
+    setLimit(policy.liteLimit);
+    if (onSaved) onSaved(policy);
   }
 
   return (

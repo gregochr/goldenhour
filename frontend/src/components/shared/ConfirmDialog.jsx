@@ -5,8 +5,8 @@ import Modal from './Modal.jsx';
 /**
  * Shared confirmation dialog with title, message, and confirm/cancel buttons.
  *
- * <p>The Back button cancels it (`back="cancel"`, running `onCancel`), as it has no Escape. While `busy` its own
- * work is in flight and Back is absorbed instead, so it cannot cancel what is already going out.
+ * <p>Escape and the Back button both cancel it (running `onCancel`). While `busy` its own work is in flight: Escape
+ * does nothing and Back is absorbed, so neither can cancel what is already going out.
  */
 export default function ConfirmDialog({
   title,
@@ -25,6 +25,7 @@ export default function ConfirmDialog({
       onClose={onCancel}
       maxWidth={maxWidth}
       back={busy ? 'block' : 'cancel'}
+      closeOnEscape={!busy}
       data-testid="confirm-dialog"
     >
       <p className="text-sm font-semibold text-ink">{title}</p>
@@ -32,8 +33,9 @@ export default function ConfirmDialog({
       {children}
       <div className="flex justify-end gap-2">
         <button
-          className="btn-secondary text-sm max-[639px]:min-h-11"
-          onClick={onCancel}
+          className="btn-secondary text-sm max-[639px]:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-default"
+          onClick={busy ? undefined : onCancel}
+          aria-disabled={busy || undefined}
           data-testid="confirm-dialog-cancel"
         >
           Cancel

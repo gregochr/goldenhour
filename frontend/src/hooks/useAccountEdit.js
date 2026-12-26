@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { updateUserEmail, updateUserRole } from '../api/userApi.js';
-import { emailProblem } from '../utils/userAdmin.js';
+import { emailProblem, unansweredAct } from '../utils/userAdmin.js';
 import useLateRefusal from './useLateRefusal.js';
+import { noAnswer } from '../utils/placeSentences.js';
 
 /** A refused save, as the form says it and as the toast does once the form has gone. */
 function saveRefusal(err, username) {
@@ -28,7 +29,7 @@ export default function useAccountEdit({ user, onSaved, onPartial, onToast }) {
   const [roleDraft, setRole] = useState(null);
   const email = emailDraft ?? (user.email || '');
   const role = roleDraft ?? user.role;
-  const report = useLateRefusal(onToast);
+  const begin = useLateRefusal(onToast);
   // A field put back to what is saved is no draft: it follows the account again.
   const typeEmail = (value) => setEmail(value === (user.email || '') ? null : value);
   const pickRole = (value) => setRole(value === user.role ? null : value);
@@ -45,15 +46,19 @@ export default function useAccountEdit({ user, onSaved, onPartial, onToast }) {
     }
     setError('');
     setSaving(true);
+    // Keyed by what is sent, so that a later save of one field says nothing about an earlier save of the other.
+    let refused = null;
     try {
       let message = null;
       let emailSaved = false;
       if (trimmed !== (user.email || '')) {
+        refused = begin(`edit-email:${user.id}`);
         const result = await updateUserEmail(user.id, trimmed);
         emailSaved = true;
         if (result?.message && result.message !== 'Updated') message = result.message;
       }
       if (role !== user.role) {
+        refused = begin(`edit-role:${user.id}`);
         try {
           await updateUserRole(user.id, role);
         } catch (err) {
@@ -66,7 +71,8 @@ export default function useAccountEdit({ user, onSaved, onPartial, onToast }) {
       }
       onSaved(message);
     } catch (err) {
-      report(setError, ...saveRefusal(err, user.username));
+      const [message, toast] = saveRefusal(err, user.username);
+      refused(setError, message, noAnswer(err) ? unansweredAct(`save ${user.username}`) : toast, user.username);
     } finally {
       setSaving(false);
     }

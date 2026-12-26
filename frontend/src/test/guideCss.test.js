@@ -1,24 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readCssNoComments, ruleBodies } from './cssTestKit.js';
 
 /**
  * The guide panel's stylesheet contract (docs/engineering/user-guide-plan.md, G2), read as text the way
  * `askDockCss.test.js` reads the dock's. jsdom loads no stylesheet and has no layout, so what the
  * component tests cannot see is pinned here; whether it LOOKS right is a browser check.
  */
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readCssNoComments();
 
-/** The body of the first rule whose selector list has `selector` as an entry. */
-function ruleBody(selector) {
-  const rule = /([^{}]+)\{([^{}]*)\}/g;
-  let m = rule.exec(css);
-  while (m !== null) {
-    if (m[1].split(',').some((entry) => entry.trim() === selector)) return m[2];
-    m = rule.exec(css);
-  }
-  return null;
-}
+/** The body of the first rule whose selector list has `selector` as an entry, or null. */
+const ruleBody = (selector) => ruleBodies(css, selector)[0] ?? null;
 
 describe('the warning source line door', () => {
   it('is a compact 16px ? with a 24px hit area, no negative margins, an 8px gap to the link', () => {

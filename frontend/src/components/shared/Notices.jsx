@@ -6,6 +6,8 @@ export const noticeShape = PropTypes.shape({
   about: PropTypes.string.isRequired,
   message: PropTypes.string.isRequired,
   onDismiss: PropTypes.func.isRequired,
+  /** Already announced once: shown, but not as an alert. */
+  quiet: PropTypes.bool,
 });
 
 /** Somewhere sensible for focus when the last notice goes: the first heading still on screen after them. */
@@ -29,7 +31,7 @@ function dismiss(button, notice) {
 
 /**
  * Refusals that no panel or form of their own is left to show. Each is its own alert, so a new one is announced alone,
- * and has its own Dismiss.
+ * and has its own Dismiss. A {@code quiet} one is not an alert.
  */
 export default function Notices({ notices, testId, className = '', ref = undefined }) {
   if (notices.length === 0) return null;
@@ -37,7 +39,7 @@ export default function Notices({ notices, testId, className = '', ref = undefin
     <div ref={ref} data-notices="" className={`flex flex-col gap-2 ${className}`.trim()}>
       {notices.map((notice) => (
         <div key={notice.key} className="flex shrink-0 items-start gap-3 rounded-lg border border-danger bg-[color-mix(in_srgb,var(--color-danger)_10%,var(--color-surface))] p-4">
-          <p role="alert" className="min-w-0 flex-1 break-words text-sm text-danger" data-testid={testId}>
+          <p role={notice.quiet ? undefined : 'alert'} className="min-w-0 flex-1 break-words text-sm text-danger" data-testid={testId}>
             {notice.message}
           </p>
           <CloseButton
