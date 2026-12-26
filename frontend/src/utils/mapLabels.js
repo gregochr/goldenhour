@@ -275,7 +275,7 @@ export function ringLabelItems({
  * is also the one that keeps its label when space runs out (bundle rev 2's tide-chip tweak,
  * mirroring {@code map-tab-v2.js}'s own {@code tideFit(b,e)?1:0)-(tideFit(a,e)?1:0)} rule) — moved
  * from the on-the-light axis onto the served PREFERENCE axis by the tide-window increment (T4,
- * tide-window-plan.md §3): {@code tideTier === 'match'}, not {@code onTheLight}, is the fact worth
+ * tide-window-plan.md §3): {@code tideTier === 'match'} (good water, timed or not), not {@code onTheLight}, is the fact worth
  * a label now (§1 #6/§5 #3 — the two axes disagree exactly where this tiebreak matters). ⚠️ A
  * {@code 'miss'} does NOT sort below a spot with no tide fact at all — this key only ever PROMOTES
  * a match; a miss falls through to the drive-time tiebreak like every other tier, never demoted

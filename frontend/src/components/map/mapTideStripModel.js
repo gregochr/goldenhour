@@ -81,7 +81,7 @@ export function footerModel({
   if (matched.length > 0) {
     return {
       countText: `${matched.length} of ${namedCoastal.length}`,
-      restText: ' coastal spots have the water they want',
+      restText: ' coastal spots have good water',
     };
   }
   // Neither a tier nor a curve: nothing was served to judge by (the per-spot match and the curve
