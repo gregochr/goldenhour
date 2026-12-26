@@ -112,9 +112,8 @@ Checkstyle and SpotBugs gate those in CI.
    the settings read. The `/api/admin/ask/*` endpoints are ADMIN and answer 404 only after the
    role check.
 
-9. **`HotTopicAggregator` must not serve the almanac feed.** Most of its
-   strategies ignore the date range. `AlmanacSource` is the whole-range
-   contract.
+9. **`HotTopicAggregator` must not serve the almanac feed.** `AlmanacSource` is
+   the whole-range contract.
 
 10. **Only two optimisation strategies exist, and both reach only hand-started
     runs.** `SENTINEL_SAMPLING` and `TIDE_ALIGNMENT` act on the synchronous engine

@@ -134,6 +134,8 @@ docker compose up -d
 curl http://localhost:8082/actuator/health
 ```
 
+A hand-run `docker compose pull` takes `:latest` and skips the database backup the deploy makes first.
+
 The backend reads its secrets (`ANTHROPIC_API_KEY`, `JWT_SECRET`, `WORLDTIDES_API_KEY`, etc.) from `backend/.env`. `POSTGRES_PASSWORD` is substituted into `docker-compose.yml` itself, so it must be in the shell or in a `.env` file beside it. Neither file is in git.
 
 Production runs **PostgreSQL** (`goldenhour-db`) on the Docker host, on a **bind mount** at `/home/gregochr/goldenhour-data/postgres` — not a named volume, and `docker-compose.yml` declares no top-level `volumes:` block at all. The distinction matters for backups: the data is a directory on the host you can read directly, so `docker volume ls` will not show it. (This paragraph previously described an H2 file covered by Time Machine — that has not been the production database since the Postgres migration, and relying on it as a backup story is what allowed the gap below to go unnoticed.)
