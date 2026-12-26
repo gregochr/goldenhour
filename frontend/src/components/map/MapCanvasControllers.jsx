@@ -10,6 +10,7 @@ import SheetDismissOnMapTouch from './controllers/SheetDismissOnMapTouch.jsx';
 import TideUpsellDismissOnMapMove from './controllers/TideUpsellDismissOnMapMove.jsx';
 import MapBackgroundClickController from './controllers/MapBackgroundClickController.jsx';
 import MapSizeSync from './controllers/MapSizeSync.jsx';
+import MapName from './controllers/MapName.jsx';
 import CentreOnHomeControl from './controllers/CentreOnHomeControl.jsx';
 
 // The map's non-drawing children (trackers, dismissals, cameras), split out of `MapCanvasLayers.jsx`
@@ -19,6 +20,7 @@ import CentreOnHomeControl from './controllers/CentreOnHomeControl.jsx';
 export function ChromeControllers({ chrome, isMobile }) {
   return (
     <>
+      <MapName />
       <ZoomTracker onZoom={chrome.setZoom} />
       <CentreOnHomeControl
         homeCoords={chrome.homeCoords}
