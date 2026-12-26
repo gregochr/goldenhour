@@ -11,6 +11,17 @@ export const OUTSIDE_WINDOW_NOTE = 'That day is now outside the 7-day window. Sh
 /** The poll period for today's picture, and the tick that advances the Now line and notices midnight. */
 export const DAY_POLL_MS = 30_000;
 
+/** Whether the day held is the one viewed. A follower needs the UK day it is now, not the one that has just ended. */
+function isFreshDay(data, following, today, date) {
+  return data != null && (following ? data.isToday === true && data.date === today : data.date === date);
+}
+
+/** Whether a follower's served day has ended, so the new one should be asked for. */
+function hasRolledOver(data, following, clockMs) {
+  const dayEndMs = Date.parse(data?.dayEnd);
+  return following && data?.isToday === true && !Number.isNaN(dayEndMs) && clockMs >= dayEndMs;
+}
+
 /**
  * The Day's jobs tab's data and clock (scheduler-redesign-plan.md D13).
  *
@@ -130,8 +141,7 @@ export default function useSchedulerDay(rootRef) {
   }, [following, date, load]);
 
   // Midnight: a reader following today moves on to the new day once the served day has ended.
-  const dayEndMs = Date.parse(data?.dayEnd);
-  const rolledOver = following && data?.isToday === true && !Number.isNaN(dayEndMs) && clockMs >= dayEndMs;
+  const rolledOver = hasRolledOver(data, following, clockMs);
   useEffect(() => {
     if (rolledOver) refresh();
   }, [rolledOver, tick, refresh]);
@@ -150,8 +160,7 @@ export default function useSchedulerDay(rootRef) {
     setDate(next);
   }, [today]);
 
-  // A reader following today needs the answer for the UK day it is now, not the one that has just ended.
-  const fresh = data != null && (following ? data.isToday === true && data.date === today : data.date === date);
+  const fresh = isFreshDay(data, following, today, date);
   const canPrev = viewDate > shiftDateStr(today, -DAY_RANGE_DAYS);
   const canNext = viewDate < shiftDateStr(today, DAY_RANGE_DAYS);
 
