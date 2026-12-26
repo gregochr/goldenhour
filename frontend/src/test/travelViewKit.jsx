@@ -24,7 +24,7 @@ export const TAKEN = { response: { status: 400, data: { error: 'Those days are t
 export async function mount(ranges = [LONDON, SINGLE]) {
   fetchTravelDays.mockResolvedValue(ranges);
   const view = render(<StrictMode><TravelDaysView /></StrictMode>);
-  await screen.findByTestId('travel-days-row-1');
+  await screen.findByTestId(`travel-days-row-${ranges[0].id}`);
   return view;
 }
 

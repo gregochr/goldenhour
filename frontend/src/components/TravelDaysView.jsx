@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { addTravelDay, fetchTravelDays } from '../api/travelDayApi.js';
+import { addTravelDay } from '../api/travelDayApi.js';
 import DataSplitLayout from './data/DataSplitLayout.jsx';
 import TravelDaysListPane from './traveldays/TravelDaysListPane.jsx';
 import TravelRangePanel from './traveldays/TravelRangePanel.jsx';
@@ -7,6 +7,7 @@ import TravelAddPanel from './traveldays/TravelAddPanel.jsx';
 import useHashSelection from '../hooks/useHashSelection.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
 import useTravelWrites from '../hooks/useTravelWrites.js';
+import useTravelRanges from '../hooks/useTravelRanges.js';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import TravelNotices from './traveldays/TravelNotices.jsx';
 import {
@@ -44,10 +45,7 @@ const INITIAL_GROUPS = { upcoming: true, past: false };
  * holds that write's control until it has. A removed range is not drawn again, whatever an older read says.
  */
 export default function TravelDaysView() {
-  const [readRanges, setRanges] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState(null);
+  const { ranges, loading, loaded, error, load, loadWith } = useTravelRanges();
   const [adding, setAdding] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [groupOpen, setGroupOpen] = useState(INITIAL_GROUPS);
@@ -59,8 +57,7 @@ export default function TravelDaysView() {
   // had taken the bar's place.
   const [sentDraft, setSentDraft] = useState(null);
   const [addRefusal, setAddRefusal] = useState('');
-  const { failed, removed, refusals } = useTravelWrites();
-  const ranges = useMemo(() => readRanges.filter((range) => !removed.includes(range.id)), [readRanges, removed]);
+  const { failed, refusals } = useTravelWrites();
   const split = useIsSplitLayout();
   // The writes already out when this view opened, each until the list has been read again after it.
   const [atOpen] = useState(() => travelWrites().out);
@@ -77,40 +74,8 @@ export default function TravelDaysView() {
   const draftPosting = useRef(false);
   const selectedIdRef = useRef(null);
   const addKeyRef = useRef(null);
-  // A read is dropped only for a newer one that succeeded: an older answer after that would undo what it showed.
-  const loadCount = useRef(0);
-  const appliedRead = useRef(0);
-  const failedRead = useRef(0);
 
   const { selectedId, select, clear } = useHashSelection(TAB);
-
-  const load = useCallback(async () => {
-    loadCount.current += 1;
-    const mine = loadCount.current;
-    try {
-      const next = await fetchTravelDays({ includePast: true });
-      if (mine < appliedRead.current) return false;
-      appliedRead.current = mine;
-      setRanges(next);
-      if (mine > failedRead.current) setError(null);
-      setLoaded(true);
-      setLoading(false);
-      // False with a newer read still out: that one may yet fail, or not be here for a while.
-      return mine === loadCount.current;
-    } catch {
-      if (mine !== loadCount.current) return false;
-      failedRead.current = mine;
-      setError('Failed to load travel days');
-      setLoading(false);
-      return false;
-    }
-  }, []);
-
-  // A range just made is merged in when the read for it failed or was overtaken. A removed one stays undrawn.
-  const loadWith = useCallback(async (created) => {
-    if (await load()) return;
-    setRanges((current) => (current.some((r) => r.id === created.id) ? current : [created, ...current]));
-  }, [load]);
 
   useEffect(() => {
     void (async () => {
@@ -327,9 +292,9 @@ export default function TravelDaysView() {
     }
   }, [draft, addHeld, loadWith, select]);
 
-  // Only the saved range's own editor closes: the reader may be typing in another's by now.
-  const handleSaved = useCallback(async (savedId) => {
-    setEditingId((current) => (current === savedId ? null : current));
+  // Only the form that sent the save is closed: one opened since, on this range or another, may be being typed in.
+  const handleSaved = useCallback(async (senderShown) => {
+    if (senderShown) setEditingId(null);
     await load();
   }, [load]);
 
@@ -368,7 +333,7 @@ export default function TravelDaysView() {
         editing={editing}
         onEditStart={() => setEditingId(selectedRange.id)}
         onEditCancel={cancelEdit}
-        onSaved={() => handleSaved(selectedRange.id)}
+        onSaved={handleSaved}
         onRemoved={() => handleRemoved(selectedRange.id)}
         saveHeld={isBehind('save', selectedRange.id)}
         removeHeld={isBehind('remove', selectedRange.id) && !failed.includes(selectedRange.id)}
@@ -388,8 +353,9 @@ export default function TravelDaysView() {
       kind, id, days, message,
     }) => {
       if (kind === 'add') return [`${rangeText(days, new Date())} was not added: ${message}`];
-      const range = ranges.find((other) => other.id === id);
-      return range ? [`Changes to ${rangeText(range, new Date())} were not saved: ${message}`] : [];
+      // A range that has left the list is named by the days that were sent.
+      const range = ranges.find((other) => other.id === id) ?? days;
+      return [`Changes to ${rangeText(range, new Date())} were not saved: ${message}`];
     }),
   ];
   const overPanel = panel != null && !split;

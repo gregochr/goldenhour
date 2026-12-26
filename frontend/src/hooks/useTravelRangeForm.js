@@ -18,7 +18,9 @@ import { placeServerError, validateRange } from '../utils/travelDays.js';
  * @param {(message: string, sent: object) => void} [onUnseenRefusal] told of a refusal that answers after the form has
  *   gone, with the values that were sent
  * @returns {{form: object, errors: object, formError: string, saving: boolean,
- *   set: (field: string, value: string) => void, submit: () => Promise<boolean>}} the form
+ *   set: (field: string, value: string) => void, follow: (field: string, value: string) => void,
+ *   submit: () => Promise<boolean>, isShown: () => boolean}} the form. {@code follow} takes a value the server now
+ *   holds and leaves the messages alone; {@code isShown} is false once the form has gone
  */
 export default function useTravelRangeForm(initial, save, failureText, onSavingChange = undefined, onUnseenRefusal = undefined) {
   const [form, setForm] = useState(initial);
@@ -43,6 +45,12 @@ export default function useTravelRangeForm(initial, save, failureText, onSavingC
     setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
     setFormError('');
   }, []);
+
+  const follow = useCallback((field, value) => {
+    setForm((current) => ({ ...current, [field]: value }));
+  }, []);
+
+  const isShown = useCallback(() => mounted.current, []);
 
   const submit = useCallback(async () => {
     if (inFlight.current) return false;
@@ -71,5 +79,5 @@ export default function useTravelRangeForm(initial, save, failureText, onSavingC
     }
   }, [form, save, failureText, onUnseenRefusal]);
 
-  return { form, errors, formError, saving, set, submit };
+  return { form, errors, formError, saving, set, follow, submit, isShown };
 }

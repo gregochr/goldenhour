@@ -17,8 +17,8 @@ import {
 } from '../../utils/travelDays.js';
 
 /**
- * The panel while a range is being edited: the shared fields, saved with the PUT. A save closes the editor through
- * {@code onSaved}; a refusal shows under its field (or under the form when it names none).
+ * The panel while a range is being edited: the shared fields, saved with the PUT. A save calls {@code onSaved},
+ * saying whether this form is still shown; a refusal shows under its field (or under the form when it names none).
  */
 function RangeEditPanel({
   range, title, meta, held, onSaved, onCancel, onClose, onSavingChange,
@@ -27,7 +27,9 @@ function RangeEditPanel({
   const { out } = useTravelWrites();
   const busy = held || out.some((write) => write.kind === 'save' && write.id === range.id);
   const served = { startDate: range.startDate, endDate: range.endDate, note: range.note ?? '' };
-  const { form, errors, formError, saving, set, submit } = useTravelRangeForm(
+  const {
+    form, errors, formError, saving, set, follow, submit, isShown,
+  } = useTravelRangeForm(
     served,
     async (payload) => { await trackWrite('save', range.id, updateTravelDay(range.id, payload)); },
     'Failed to save travel range',
@@ -41,11 +43,11 @@ function RangeEditPanel({
   if (Object.keys(served).some((field) => served[field] !== seen[field])) {
     setSeen(served);
     Object.keys(served).filter((field) => form[field] === seen[field])
-      .forEach((field) => set(field, served[field]));
+      .forEach((field) => follow(field, served[field]));
   }
   async function handleSave() {
     if (busy) return;
-    if (await submit()) onSaved();
+    if (await submit()) onSaved(isShown());
   }
   const footer = (
     <div className="flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4">

@@ -2,12 +2,14 @@
  * The travel-day writes that are out, the ids removed, the removals refused and the other refusals no form was left to
  * show. Held by the module, not a component, because
  * the screen can be left and reopened before a write answers: the new view has to know, or it shows the old list and
- * lets the same write be sent again. A page reload forgets all of it.
+ * lets the same write be sent again. Sign-out and a page reload forget all of it.
  */
 const out = new Set();
 let failed = [];
 let removed = [];
 let refusals = [];
+// Counts the times the store was forgotten, so an answer can tell it was sent before the last.
+let session = 0;
 let snapshot = {
   out: [], failed, removed, refusals,
 };
@@ -47,7 +49,8 @@ export function isWriteOut(kind, id) {
  * @param {'add'|'save'|'remove'} kind what it does
  * @param {number|null} id the range it does it to (null for an add)
  * @param {Promise<*>} request the request
- * @returns {Promise<*>} the request, unchanged
+ * @returns {Promise<*>} the request's answer; one that arrives after the store was forgotten never settles, so that
+ *   nothing is recorded or said for it
  */
 export function trackWrite(kind, id, request) {
   const write = { kind, id };
@@ -59,7 +62,15 @@ export function trackWrite(kind, id, request) {
   // A new try answers the last refusal of the same thing.
   refusals = refusals.filter((other) => other.kind !== kind || other.id !== id);
   publish();
-  return request;
+  const sent = session;
+  const forgotten = () => new Promise(() => {});
+  return request.then(
+    (answer) => (sent === session ? answer : forgotten()),
+    (error) => {
+      if (sent === session) throw error;
+      return forgotten();
+    },
+  );
 }
 
 /** Keeps, or with {@code refused} false forgets, that removing this range was refused. */
@@ -89,8 +100,9 @@ export function clearAddRefusals() {
   publish();
 }
 
-/** Forgets everything; for tests. */
-export function resetTravelWrites() {
+/** Forgets everything, at sign-out: the next account must not be told of this one's writes. */
+export function forgetTravelWrites() {
+  session += 1;
   out.clear();
   failed = [];
   removed = [];

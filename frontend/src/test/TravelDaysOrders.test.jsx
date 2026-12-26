@@ -1,6 +1,8 @@
 import { screen, act, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
+import { setRemoved } from '../utils/travelWrites.js';
+import { deferred } from './travelCalendarHarness.jsx';
 import {
   LONDON, MADE, SINGLE, TAKEN, addTravelDay, allById, byId, comeBack, deleteTravelDay, draftDays,
   fetchTravelDays, fillAdd, held, leave, mount, openRow, pinViewWorld, pressId, removeBothWithHeldReads,
@@ -247,5 +249,200 @@ describe('the address opening a range over the Add panel', () => {
     });
     pressId('travel-panel-close');
     expect(screen.queryByTestId('travel-draft-bar')).not.toBeInTheDocument();
+  });
+});
+
+describe('a range just made and a read sent before it', () => {
+  /** A removal whose read hangs, then an add whose own read fails, so the new range is merged in and opened. */
+  async function addBehindAHungRead() {
+    await mount();
+    deleteTravelDay.mockResolvedValue();
+    const older = held(fetchTravelDays);
+    openRow(2);
+    await settle(() => pressId('travel-day-delete-2'));
+    addTravelDay.mockResolvedValue(MADE);
+    fetchTravelDays.mockRejectedValueOnce(down());
+    pressId('travel-day-add-open');
+    fillAdd();
+    await settle(() => pressId('travel-day-add'));
+    return older;
+  }
+
+  it('keeps the range and its panel when that read answers without it', async () => {
+    const older = await addBehindAHungRead();
+    await settle(() => older.resolve([LONDON]));
+    expect(byId('travel-days-row-10')).toBeInTheDocument();
+    expect(window.location.hash).toBe('#manage/traveldays/10');
+  });
+
+  it('believes a read sent after it that no longer lists it', async () => {
+    await addBehindAHungRead();
+    fetchTravelDays.mockResolvedValue([SINGLE]);
+    openRow(1);
+    await settle(() => pressId('travel-day-delete-1'));
+    expect(screen.queryByTestId('travel-days-row-10')).not.toBeInTheDocument();
+  });
+});
+
+describe('what a save that answers leaves alone', () => {
+  it('keeps the typing in an editor opened again on the same range', async () => {
+    await mount();
+    const save = held(updateTravelDay);
+    editLondon();
+    pressId('travel-edit-save');
+    openRow(2);
+    openRow(1);
+    pressId('travel-panel-edit');
+    type('travel-edit-note', 'Half typed');
+    fetchTravelDays.mockResolvedValue([MOVED, SINGLE]);
+    await settle(() => save.resolve({}));
+    expect(byId('travel-edit-note')).toHaveValue('Half typed');
+    expect(byId('travel-range-1')).toHaveTextContent('Sat 7 Nov');
+  });
+
+  it('keeps a refusal under the form when the range is read back changed', async () => {
+    await mount();
+    const removal = held(deleteTravelDay);
+    openRow(2);
+    pressId('travel-day-delete-2');
+    updateTravelDay.mockRejectedValue(TAKEN);
+    editLondon();
+    await settle(() => pressId('travel-edit-save'));
+    fetchTravelDays.mockResolvedValue([MOVED]);
+    await settle(() => removal.resolve());
+    expect(byId('travel-edit-end')).toHaveValue(MOVED.endDate);
+    expect(byId('travel-split-panel')).toHaveTextContent('Those days are taken.');
+  });
+});
+
+describe('the order of reads', () => {
+  it('drops an older answer that arrives after a newer one', async () => {
+    const { older, newer } = await removeBothWithHeldReads();
+    await settle(() => newer.resolve([MADE]));
+    await settle(() => older.resolve([]));
+    expect(byId('travel-days-row-10')).toBeInTheDocument();
+  });
+
+  it('takes the failure banner down after a later good read', async () => {
+    const { newer } = await removeBothWithHeldReads();
+    await settle(() => newer.reject(down()));
+    expect(byId('travel-error')).toBeInTheDocument();
+    addTravelDay.mockResolvedValue(MADE);
+    fetchTravelDays.mockResolvedValue([MADE]);
+    pressId('travel-day-add-open');
+    fillAdd();
+    await settle(() => pressId('travel-day-add'));
+    expect(screen.queryByTestId('travel-error')).not.toBeInTheDocument();
+  });
+
+  it('keeps every removed range off the screen', async () => {
+    await removeBothWithHeldReads();
+    expect(screen.queryByTestId('travel-days-row-1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('travel-days-row-2')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Add panel', () => { pressId('travel-day-add-open'); fillAdd(); return 'travel-day-add'; }],
+    ['draft bar', () => { draftDays(); return 'travel-draft-add'; }],
+  ])('does not open a range already removed, added from the %s', async (_, fill) => {
+    await mount();
+    addTravelDay.mockResolvedValue(MADE);
+    const own = held(fetchTravelDays);
+    const button = fill();
+    await settle(() => pressId(button));
+    await settle(() => setRemoved(MADE.id));
+    const entries = window.history.length;
+    await settle(() => own.resolve([LONDON, SINGLE, MADE]));
+    expect(window.history.length).toBe(entries);
+    expect(window.location.hash).toBe('#manage/traveldays');
+  });
+});
+
+describe('the waits a returning view holds', () => {
+  /** An add and a save go out; the reader leaves, comes back and drafts two days. */
+  async function returnBehindTwoWrites() {
+    const view = await mount();
+    const add = held(addTravelDay);
+    draftDays();
+    pressId('travel-draft-add');
+    const save = held(updateTravelDay);
+    editLondon();
+    pressId('travel-edit-save');
+    leave(view);
+    await comeBack();
+    draftDays();
+    return { add, save };
+  }
+
+  it('keeps one wait when the other write answers', async () => {
+    const { save } = await returnBehindTwoWrites();
+    await settle(() => save.resolve({}));
+    expect(byId('travel-draft-add')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('holds until the read after the write is in', async () => {
+    const { add } = await returnBehindTwoWrites();
+    // Every read from here waits, the one the old view makes included.
+    const read = deferred();
+    fetchTravelDays.mockReturnValue(read.promise);
+    await settle(() => add.resolve(MADE));
+    expect(byId('travel-draft-add')).toHaveAttribute('aria-disabled', 'true');
+    await settle(() => read.resolve([LONDON, SINGLE]));
+    expect(byId('travel-draft-add')).not.toHaveAttribute('aria-disabled');
+  });
+});
+
+describe('which refusals the banner keeps', () => {
+  /** London's save and Single's are both refused after the reader has moved off them. */
+  async function twoRefusedSaves() {
+    await mount();
+    const first = held(updateTravelDay);
+    editLondon();
+    pressId('travel-edit-save');
+    const second = held(updateTravelDay);
+    openRow(2);
+    pressId('travel-panel-edit');
+    pressId('travel-edit-save');
+    openRow(1);
+    await settle(() => first.reject(TAKEN));
+    await settle(() => second.reject(TAKEN));
+  }
+
+  it('keeps the other range\'s when one save is tried again', async () => {
+    await twoRefusedSaves();
+    held(updateTravelDay);
+    editLondon();
+    pressId('travel-edit-save');
+    expect(allById('travel-notice')).toEqual(['Changes to Tue 10 Nov were not saved: Those days are taken.']);
+  });
+
+  it('keeps both when Add is opened', async () => {
+    await twoRefusedSaves();
+    pressId('travel-day-add-open');
+    expect(allById('travel-notice')).toHaveLength(2);
+  });
+
+  it('names a range that has left the list by the days sent', async () => {
+    const view = await mount();
+    const save = held(updateTravelDay);
+    editLondon();
+    pressId('travel-edit-save');
+    leave(view);
+    await comeBack([SINGLE]);
+    await settle(() => save.reject(TAKEN));
+    expect(allById('travel-notice')).toEqual(['Changes to Wed 4 Nov → Fri 6 Nov were not saved: Those days are taken.']);
+  });
+
+  it.each([
+    ['Save', updateTravelDay, () => { editLondon(); pressId('travel-edit-save'); }],
+    ['the Add panel', addTravelDay, () => { pressId('travel-day-add-open'); fillAdd(); pressId('travel-day-add'); }],
+  ])('says nothing of a refusal its own form is showing: %s', async (_, write, send) => {
+    useIsSplitLayout.mockReturnValue(false);
+    await mount();
+    write.mockRejectedValue(TAKEN);
+    send();
+    await settle();
+    expect(byId('travel-split-panel')).toHaveTextContent('Those days are taken.');
+    expect(allById('travel-notice')).toEqual([]);
   });
 });
