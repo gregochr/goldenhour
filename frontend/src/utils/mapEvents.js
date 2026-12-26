@@ -1,7 +1,7 @@
 import { eventWord } from './windowFirstCards.js';
 import { dayName, eventName } from './dayNames.js';
 import { resolveConfidence, daysOut } from './confidenceUtils.js';
-import { isNightOver, ukDateStr } from './mapDates.js';
+import { isNightOver, nextUkMidnightMs } from './mapDates.js';
 import { windowKey } from './windowKeys.js';
 import { appNow } from './rewind.js';
 import { bigSeasWindowAhead } from './bigSeasWindow.js';
@@ -1158,18 +1158,6 @@ export function isForwardableRow(row, { todayStr, currentNightDate = null }) {
  */
 export function findEvIndex(events, eventType, date) {
   return events.findIndex((e) => e.eventType === eventType && e.date === date);
-}
-
-/** The first instant after {@code nowMs} whose UK civil date differs (bisection; the date is monotonic). */
-function nextUkMidnightMs(nowMs) {
-  const today = ukDateStr(new Date(nowMs));
-  let lo = nowMs;
-  let hi = nowMs + 26 * 60 * 60 * 1000;
-  while (hi - lo > 1) {
-    const mid = Math.floor((lo + hi) / 2);
-    if (ukDateStr(new Date(mid)) === today) lo = mid; else hi = mid;
-  }
-  return hi;
 }
 
 /**

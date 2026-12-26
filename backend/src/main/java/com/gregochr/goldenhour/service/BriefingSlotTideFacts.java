@@ -15,7 +15,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -24,9 +26,9 @@ import java.util.Set;
  * extreme of either kind against the light, and the map tab's tide-fit curve facts.
  *
  * <p>Split out of {@link BriefingSlotBuilder}, which owns the slot's weather, verdict and assembly;
- * this class owns the one question "what is the water doing at the light". It is a plain
- * collaborator the builder constructs from its own dependencies (not a bean), so the builder's
- * constructor is unchanged.
+ * this class owns the one question "what is the water doing at the light", and the build-wide
+ * snapshot of tide extremes that answers it. It is a plain collaborator the builder constructs from
+ * its own dependencies (not a bean), so the builder's constructor is unchanged.
  */
 final class BriefingSlotTideFacts {
 
@@ -196,6 +198,26 @@ final class BriefingSlotTideFacts {
      */
     record FitDisplay(Double level, String direction, String height, String shortfall,
             String fitPhrase) {
+    }
+
+    /**
+     * Loads one build's tide snapshot: one query for every coastal location over the window the
+     * dates need.
+     *
+     * @param locations the build's locations (inland ones are skipped)
+     * @param dates     the build's dates, ascending
+     * @return the snapshot, covering no locations when none is coastal or there are no dates
+     */
+    TideExtremeSnapshot snapshotFor(Collection<LocationEntity> locations, List<LocalDate> dates) {
+        List<Long> ids = dates.isEmpty() ? List.of() : locations.stream()
+                .filter(locationService::isCoastal)
+                .map(LocationEntity::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        TideExtremeSnapshot.Window window = dates.isEmpty()
+                ? new TideExtremeSnapshot.Window(LocalDateTime.MIN, LocalDateTime.MIN)
+                : TideExtremeSnapshot.windowFor(dates);
+        return TideExtremeSnapshot.load(tideExtremeRepository, ids, window);
     }
 
     /**
