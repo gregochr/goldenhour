@@ -145,6 +145,7 @@ public class WorldTidesIngestionService {
     private final Clock clock;
     private final TideFetchWindows fetchWindows;
     private final TideSourceComparison sourceComparison;
+    private Consumer<Integer> onFailedStatus = status -> { };
 
     /**
      * Constructs a {@code WorldTidesIngestionService} that tells nobody when it writes.
@@ -215,6 +216,11 @@ public class WorldTidesIngestionService {
         this.onExtremesWritten = onExtremesWritten;
         this.fetchWindows = new TideFetchWindows(tideExtremeRepository, tideFetchRepository);
         this.sourceComparison = new TideSourceComparison(tideExtremeRepository, tideFetchRepository);
+    }
+
+    /** Sets who is told the status, maybe null, of each call that stored nothing; it must not throw. */
+    void onFailedStatus(Consumer<Integer> listener) {
+        this.onFailedStatus = listener;
     }
 
     /**
@@ -469,7 +475,8 @@ public class WorldTidesIngestionService {
     }
 
     /** The result of a fetch that stored nothing, telling an account refusal from any other failure. */
-    private static TideFetchResult failedResult(Integer status) {
+    private TideFetchResult failedResult(Integer status) {
+        onFailedStatus.accept(status);
         return WorldTidesRefusals.refusesAccount(status)
                 ? TideFetchResult.accountRefused() : TideFetchResult.failed();
     }
@@ -832,7 +839,8 @@ public class WorldTidesIngestionService {
     }
 
     /** What a chunk that stored nothing amounts to, by the status WorldTides gave, if any. */
-    private static ChunkOutcome failedChunk(Integer status) {
+    private ChunkOutcome failedChunk(Integer status) {
+        onFailedStatus.accept(status);
         if (WorldTidesRefusals.refusesAccount(status)) {
             return ChunkOutcome.ACCOUNT_REFUSED;
         }

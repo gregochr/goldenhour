@@ -495,4 +495,31 @@ class AdminAlertServiceTest {
         verify(appUserRepository, never()).findByRoleAndEnabledTrue(UserRole.ADMIN);
         verify(mailSender, never()).createMimeMessage();
     }
+
+    @Test
+    @DisplayName("the WorldTides refusal alert names the status, both usual causes and what to do")
+    void worldTidesRefusedAlert_saysWhatAndWhatToDo() throws Exception {
+        when(appUserRepository.findByRoleAndEnabledTrue(UserRole.ADMIN))
+                .thenReturn(List.of(admin("boss", "boss@example.com", true)));
+        MimeMessage message = newMimeMessage();
+        when(mailSender.createMimeMessage()).thenReturn(message);
+
+        enabledService().sendWorldTidesRefusedAlert(402);
+
+        verify(mailSender, times(1)).send(message);
+        assertThat(message.getSubject()).isEqualTo("PhotoCast: WorldTides is refusing our requests (HTTP 402)");
+        assertThat((String) message.getContent())
+                .contains("used-up credits or a key that is no longer accepted; the answer does not say which")
+                .contains("tide times for places will run out as the stored days pass. Nothing else is affected.")
+                .contains("check the credits and the key at WorldTides, then run the tide refresh in Operations");
+    }
+
+    @Test
+    @DisplayName("with admin alerts disabled the WorldTides refusal alert sends nothing")
+    void worldTidesRefusedAlert_silentWhenDisabled() {
+        new AdminAlertService(mailSender, appUserRepository, false).sendWorldTidesRefusedAlert(402);
+
+        verify(appUserRepository, never()).findByRoleAndEnabledTrue(UserRole.ADMIN);
+        verify(mailSender, never()).createMimeMessage();
+    }
 }

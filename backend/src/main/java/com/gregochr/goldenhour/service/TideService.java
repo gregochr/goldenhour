@@ -37,6 +37,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /**
@@ -157,6 +158,16 @@ public class TideService {
                 restClient, tideExtremeRepository, tideFetchRepository, tideFetchRecorder, worldTidesProperties,
                 jobRunService,
                 this::evictTideStats, clock);
+    }
+
+    /**
+     * Sets who is told the status of each fetch or backfill call that stored nothing, {@code null} when WorldTides
+     * gave none. {@code WorldTidesRefusalAlert} calls this once from its constructor.
+     *
+     * @param listener given the status; must be cheap and must not throw
+     */
+    public void onFailedStatus(Consumer<Integer> listener) {
+        ingestionService.onFailedStatus(listener);
     }
 
     /**
