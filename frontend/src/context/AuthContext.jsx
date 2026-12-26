@@ -11,6 +11,7 @@ import { forgetSharedWrites } from '../api/sharedWrites.js';
 import { forgetTravelWrites } from '../utils/travelWrites.js';
 import { forgetPlaceWrites } from '../utils/placeWrites.js';
 import { forgetModelSaves } from '../utils/modelSaves.js';
+import { forgetRunAnswers } from '../utils/paidRuns.js';
 
 const TOKEN_KEY = 'goldenhour_token';
 const REFRESH_KEY = 'goldenhour_refresh';
@@ -78,6 +79,7 @@ function clearAccountCaches() {
   forgetTravelWrites();
   forgetPlaceWrites();
   forgetModelSaves();
+  forgetRunAnswers();
 }
 
 /**

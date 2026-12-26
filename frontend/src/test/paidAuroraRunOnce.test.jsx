@@ -257,15 +257,16 @@ describe('Start a run after the panel is left during an aurora run', () => {
   });
 
   it.each([
-    ['succeeds', (request) => answer(request, { nights: [] })],
-    ['fails', (request) => refuse(request, 500)],
-    ['is refused', (request) => refuse(request, 409)],
-  ])('offers Start again once the run %s', async (_, settleRun) => {
+    ['succeeds', (request) => answer(request, { nights: [] }), ''],
+    ['fails', (request) => refuse(request, 500), 'Aurora forecast run failed. Check the logs for details.'],
+    ['is refused', (request) => refuse(request, 409), BUSY],
+  ])('offers Start again once the run %s, saying what came back', async (_, settleRun, said) => {
     const { request } = await leaveDuringRun();
 
     await settleRun(request);
 
-    expectStartOffered();
+    expect(start()).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.getByTestId('start-run-status').textContent).toBe(said);
   });
 
   it('offers Start again after an answer that came with nothing mounted', async () => {

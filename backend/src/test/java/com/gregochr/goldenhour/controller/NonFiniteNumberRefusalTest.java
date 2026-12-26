@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.controller;
 
+import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.client.OpenMeteoForecastApi;
 import com.gregochr.goldenhour.client.PostcodesIoClient;
 import com.gregochr.goldenhour.client.LightPollutionClient;
@@ -158,7 +159,7 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
                         new AuroraAdminController(mock(BortleEnrichmentService.class),
                                 aurora, auroraState, mock(AuroraPollingJob.class),
                                 mock(JobRunService.class), Runnable::run, locations,
-                                mock(AuroraAlertSnapshotStore.class)))
+                                mock(AuroraAlertSnapshotStore.class), mock(PaidWork.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(jsonMapper))
                 .build();

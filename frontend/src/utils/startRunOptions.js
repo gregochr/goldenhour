@@ -48,6 +48,9 @@ export const START_GROUPS = [
 /** The sentence a 409 shows, whichever option was started. */
 export const BUSY_MESSAGE = 'A run is already in progress. Wait for it to finish.';
 
+/** What a start says when no answer came back (a timeout or a lost connection): it may well be running. */
+export const UNANSWERED_START = 'No answer came back, so it may have started. Check Runs before starting it again.';
+
 /** Whether the option is a batch (its scope is the region checklist). */
 export const isBatchOption = (key) => key === 'scheduled-batch' || key === 'jfdi-batch';
 
