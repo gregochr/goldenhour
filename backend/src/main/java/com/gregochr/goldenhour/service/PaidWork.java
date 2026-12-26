@@ -70,7 +70,7 @@ public class PaidWork {
     }
 
     /** A row started longer ago than this is taken to be stuck and no longer blocks. */
-    static final Duration STALE_AFTER = Duration.ofHours(24);
+    public static final Duration STALE_AFTER = Duration.ofHours(24);
 
     private static final ZoneId UK = ZoneId.of("Europe/London");
     private static final DateTimeFormatter UK_TIME = DateTimeFormatter.ofPattern("HH:mm");

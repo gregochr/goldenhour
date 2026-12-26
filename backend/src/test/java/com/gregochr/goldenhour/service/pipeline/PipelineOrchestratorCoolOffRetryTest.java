@@ -1,6 +1,8 @@
 package com.gregochr.goldenhour.service.pipeline;
 
 import com.gregochr.goldenhour.entity.CycleType;
+import com.gregochr.goldenhour.entity.ForecastBatchEntity;
+import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
 import com.gregochr.goldenhour.entity.PipelinePhase;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
@@ -317,6 +319,42 @@ class PipelineOrchestratorCoolOffRetryTest {
 
         verify(pipelineRunService).degradeRun(RUN_ID, text);
         assertThat(queuedTail).isEmpty();
+    }
+
+    private static ForecastBatchEntity batchAt(BatchType type, Instant submittedAt) {
+        ForecastBatchEntity batch = new ForecastBatchEntity("msgbatch_button", type, 1, T0.plusSeconds(86400));
+        batch.setSubmittedAt(submittedAt);
+        return batch;
+    }
+
+    @ParameterizedTest(name = "armed by {0}, {1} batch {2} s after the abort: retry runs {3}")
+    @CsvSource({"MANUAL,FORECAST,1,false", "MANUAL,FORECAST,0,true", "MANUAL,AURORA,1,true",
+            "SCHEDULED,FORECAST,1,true"})
+    @DisplayName("only a retry armed by Run now is skipped when a batch button has submitted since the abort")
+    void batchButtonAfterTheAbort(SchedulerFireTrigger armedBy, BatchType type, long after, boolean runs) {
+        stubNightlySubmit(abortedOutcome(coolOff(CoolOffReason.TIMEOUTS, Duration.ofMinutes(8))));
+        when(pipelineRunService.findById(RUN_ID)).thenReturn(Optional.of(run(CycleType.NIGHTLY)));
+        fire(armedBy, orchestrator::runNightlyCycle);
+        Runnable retry = capturedRetryBody(KEY, Instant.parse("2026-05-26T01:10:00Z"));
+        if (armedBy == SchedulerFireTrigger.MANUAL) {
+            when(forecastBatchRepository.findTop20ByOrderBySubmittedAtDesc())
+                    .thenReturn(List.of(batchAt(type, T0.plusSeconds(after))));
+        }
+        if (runs) {
+            when(dynamicSchedulerService.isJobActive(KEY)).thenReturn(true);
+        }
+
+        SchedulerFireOutcome.Report report = fire(SchedulerFireTrigger.RETRY, retry);
+
+        verify(pipelineRunService, times(runs ? 2 : 1)).startRun(CycleType.NIGHTLY);
+        if (armedBy != SchedulerFireTrigger.MANUAL) {
+            verify(forecastBatchRepository, never()).findTop20ByOrderBySubmittedAtDesc();
+        }
+        if (!runs) {
+            assertThat(report.status()).isEqualTo(SchedulerFireStatus.SKIPPED);
+            assertThat(report.summary())
+                    .isEqualTo("Retry skipped — a forecast batch has been submitted since the abort");
+        }
     }
 
     @Test
