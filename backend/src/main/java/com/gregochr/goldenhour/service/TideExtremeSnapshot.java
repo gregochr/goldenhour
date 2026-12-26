@@ -35,7 +35,7 @@ public final class TideExtremeSnapshot {
 
     /**
      * Days either side of a solar event that every tide read covers. The single source for
-     * {@code TideService}'s extremes fetch and {@code BriefingSlotBuilder}'s curve fetch.
+     * {@code TideService}'s extremes fetch and {@code BriefingSlotTideFacts}'s curve fetch.
      */
     public static final int READ_WINDOW_DAYS = 2;
 

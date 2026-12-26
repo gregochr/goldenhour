@@ -42,27 +42,21 @@ export const RETRY_MS = 30000;
 export const FavouritesContext = createContext(OFF_FAVOURITES);
 
 /**
- * Your places (find-and-favourites-plan.md F4): the reader's served favourites, shared so the sheets, the map, Find,
- * the pickers and the watchlist never each ask.
- *
- * <p><b>A Lite reader never calls the endpoint</b> ({@code pro} false: the provider fetches nothing and its status is
- * {@code 'locked'}); the server's 403 is the real enforcement, this is only the courtesy of not asking.
- *
- * <p>The served body is already merged (D2): {@code locationIds} is the stars plus the members of the bookmarked areas,
- * so nothing here walks membership. The area directory is read only to NAME the bookmarked areas for the pickers and
- * Find, and only when at least one area is bookmarked.
- *
- * <p><b>Toggling is optimistic, with a revert.</b> The star moves at once; the server's whole merged list replaces it
- * when it lands, and only the NEWEST request's answer is applied (writes are ordered by submission, never arrival). A
- * failure puts back exactly that one change (never a snapshot, so a second change made meanwhile survives) and says
- * why in the toast: the server's own sentence for the cap (409, "You can keep up to 25 places."), a generic line
- * otherwise. A success shows a toast with Undo.
- *
- * @param {object} props
- * @param {boolean} props.pro true for PRO_USER and ADMIN (a boolean, never the role)
- * @param {React.ReactNode} props.children
+ * One number per reader session: bumped when the provider unmounts or {@code pro} changes, so a queued write, a retry or
+ * a re-read that outlives the session finds it stale and does nothing (no request, no state, no toast). The provider
+ * calls it first, which keeps the effect order it had before the hooks were split out.
  */
-export function FavouritesProvider({ pro, children }) {
+function useReaderSession(pro) {
+  const sessionRef = useRef(0);
+  useEffect(() => {
+    sessionRef.current += 1;
+    return () => { sessionRef.current += 1; };
+  }, [pro]);
+  return sessionRef;
+}
+
+/** The served list, its first load, and the area directory that names the bookmarked areas. */
+function useFavouritesList(pro) {
   const [body, setBodyState] = useState(null);
   const [failed, setFailed] = useState(false);
   const [directory, setDirectory] = useState(null);
@@ -70,29 +64,6 @@ export function FavouritesProvider({ pro, children }) {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [directoryAttempt, setDirectoryAttempt] = useState(0);
   const bodyRef = useRef(null);
-  // Changes are SERIALISED: each waits for the one before it, so the server sees them in submission order and the
-  // last answer is the truth about all of them. `pending` counts those not yet answered; `epoch` moves on every press.
-  const chain = useRef(Promise.resolve());
-  const pending = useRef(0);
-  const epoch = useRef(0);
-  // The newest setStar, so an Undo press made later calls the current one (a callback cannot name itself).
-  const setStarRef = useRef(null);
-  // Where a date about to be watched will live: registered by the This week strip, which owns the one-home rule (a lane
-  // on its day, or Watching), so the toast can say where the date went. Read at press time.
-  const watchHomeRef = useRef(null);
-  const registerWatchHome = useCallback((resolve) => {
-    watchHomeRef.current = resolve;
-    return () => { if (watchHomeRef.current === resolve) watchHomeRef.current = null; };
-  }, []);
-  // One number per reader session: bumped when the provider unmounts or `pro` changes, so a queued write, a retry or a
-  // re-read that outlives the session finds it stale and does nothing (no request, no state, no toast).
-  const session = useRef(0);
-  useEffect(() => {
-    session.current += 1;
-    return () => { session.current += 1; };
-  }, [pro]);
-  const toast = useUndoToast();
-  const { show } = toast;
 
   const setBody = useCallback((next) => {
     bodyRef.current = next;
@@ -136,17 +107,34 @@ export function FavouritesProvider({ pro, children }) {
     () => (directory ? directory.filter((entry) => sets.areaIds.has(entry.id)) : []),
     [directory, sets],
   );
+  return { body, bodyRef, setBody, failed, sets, bookmarkedAreas };
+}
+
+/**
+ * The writes: one optimistic change at a time, sent in the order pressed, with its toast and Undo.
+ *
+ * @returns {function} {@code setStar}
+ */
+function useStarWrites({ sessionRef, bodyRef, setBody, watchHomeRef, show }) {
+  // Changes are SERIALISED: each waits for the one before it, so the server sees them in submission order and the
+  // last answer is the truth about all of them. `pendingRef` counts those not yet answered; `epochRef` moves on every
+  // press.
+  const chainRef = useRef(Promise.resolve());
+  const pendingRef = useRef(0);
+  const epochRef = useRef(0);
+  // The newest setStar, so an Undo press made later calls the current one (a callback cannot name itself).
+  const setStarRef = useRef(null);
 
   /** Re-reads the served list after a refused change, so state converges on the server's whatever was dropped. */
   const reconcile = useCallback(() => {
-    const at = epoch.current;
-    const mine = session.current;
+    const at = epochRef.current;
+    const mine = sessionRef.current;
     fetchFavourites()
       .then((data) => {
-        if (mine === session.current && at === epoch.current && pending.current === 0) setBody(data);
+        if (mine === sessionRef.current && at === epochRef.current && pendingRef.current === 0) setBody(data);
       })
       .catch(() => { /* the optimistic revert stands; the next change or load reconciles */ });
-  }, [setBody]);
+  }, [sessionRef, setBody]);
 
   /**
    * Sets one place or area to a given state: optimistic, then the server's merged list, with the toast.
@@ -155,27 +143,29 @@ export function FavouritesProvider({ pro, children }) {
    * @param {number|string} id the location or area id, or a watched date's key
    * @param {string} name what the toast calls it
    * @param {boolean} on the state to move to
-   * @param {boolean} [undo] true for an Undo press: the toast then says "Undone." and offers no second Undo
-   * @param {?Array<number|string>} [group] every id one press changes together (un-watching several matched dates), so the
-   *        one Undo on the last answer's toast puts them ALL back; omitted, the Undo restores just {@code id}
-   * @param {?function(): ?Element} [focusBack] an Undo press only: the original press's lazy focus target, so "Undone."
-   *        returns focus to where the reader was and not to the toast's own (unmounting) Undo button
+   * @param {object} [options]
+   * @param {boolean} [options.undo] true for an Undo press: the toast then says "Undone." and offers no second Undo
+   * @param {?Array<number|string>} [options.group] every id one press changes together (un-watching several matched
+   *        dates), so the one Undo on the last answer's toast puts them ALL back; omitted, the Undo restores just
+   *        {@code id}
+   * @param {?function(): ?Element} [options.focusBack] an Undo press only: the original press's lazy focus target, so
+   *        "Undone." returns focus to where the reader was and not to the toast's own (unmounting) Undo button
    * @returns {Promise<boolean>} whether the server took it
    */
-  const setStar = useCallback((kind, id, name, on, undo = false, group = null, focusBack = null) => {
+  const setStar = useCallback((kind, id, name, on, { undo = false, group = null, focusBack = null } = {}) => {
     if (bodyRef.current == null) return Promise.resolve(false);
     // What had focus at PRESS time, so the toast can hand focus back there however late the answer lands. A function
     // resolved at Undo time, because the control may have MOVED by then (a watched date's card changes lists).
     const returnTo = focusBack ?? lazyReturnTo(document.activeElement);
     const home = kind === 'date' && on && !undo ? (watchHomeRef.current?.(id) ?? null) : null;
     setBody(applyStar(bodyRef.current, kind, id, on));
-    epoch.current += 1;
-    pending.current += 1;
-    const mySession = session.current;
-    const run = chain.current.then(async () => {
+    epochRef.current += 1;
+    pendingRef.current += 1;
+    const mySession = sessionRef.current;
+    const run = chainRef.current.then(async () => {
       // The session this press belongs to has ended (sign-out, a different reader): the request must never go out,
       // because the shared HTTP client would send it with whoever is signed in NOW.
-      if (mySession !== session.current) return false;
+      if (mySession !== sessionRef.current) return false;
       let next = null;
       let error = null;
       try {
@@ -183,12 +173,12 @@ export function FavouritesProvider({ pro, children }) {
       } catch (err) {
         error = err;
       }
-      pending.current -= 1;
-      if (mySession !== session.current) return false;
+      pendingRef.current -= 1;
+      if (mySession !== sessionRef.current) return false;
       if (error == null) {
         // Only the LAST answer is applied or announced: it reflects every change before it, a dropped older one is
         // not shown as if it were current.
-        if (pending.current === 0) {
+        if (pendingRef.current === 0) {
           setBody(next);
           show(undo
             ? { message: 'Undone.', returnTo }
@@ -197,9 +187,9 @@ export function FavouritesProvider({ pro, children }) {
               returnTo,
               // Void: Undo is a press handler, nothing waits on the second request.
               onUndo: () => {
-                (group ?? [id]).forEach((each) => {
-                  void setStarRef.current(kind, each, name, !on, true, null, returnTo);
-                });
+                for (const each of group ?? [id]) {
+                  void setStarRef.current(kind, each, name, !on, { undo: true, focusBack: returnTo });
+                }
               },
             });
         }
@@ -211,13 +201,50 @@ export function FavouritesProvider({ pro, children }) {
         message: error?.response?.status === 409 ? apiErrorMessage(error, FAVOURITE_FAILED) : FAVOURITE_FAILED,
         returnTo,
       });
-      if (pending.current === 0) reconcile();
+      if (pendingRef.current === 0) reconcile();
       return false;
     });
-    chain.current = run;
+    chainRef.current = run;
     return run;
-  }, [setBody, show, reconcile]);
+  }, [sessionRef, bodyRef, watchHomeRef, setBody, show, reconcile]);
   useEffect(() => { setStarRef.current = setStar; }, [setStar]);
+  return setStar;
+}
+
+/**
+ * Your places (find-and-favourites-plan.md F4): the reader's served favourites, shared so the sheets, the map, Find,
+ * the pickers and the watchlist never each ask.
+ *
+ * <p><b>A Lite reader never calls the endpoint</b> ({@code pro} false: the provider fetches nothing and its status is
+ * {@code 'locked'}); the server's 403 is the real enforcement, this is only the courtesy of not asking.
+ *
+ * <p>The served body is already merged (D2): {@code locationIds} is the stars plus the members of the bookmarked areas,
+ * so nothing here walks membership. The area directory is read only to NAME the bookmarked areas for the pickers and
+ * Find, and only when at least one area is bookmarked.
+ *
+ * <p><b>Toggling is optimistic, with a revert.</b> The star moves at once; the server's whole merged list replaces it
+ * when it lands, and only the NEWEST request's answer is applied (writes are ordered by submission, never arrival). A
+ * failure puts back exactly that one change (never a snapshot, so a second change made meanwhile survives) and says
+ * why in the toast: the server's own sentence for the cap (409, "You can keep up to 25 places."), a generic line
+ * otherwise. A success shows a toast with Undo.
+ *
+ * @param {object} props
+ * @param {boolean} props.pro true for PRO_USER and ADMIN (a boolean, never the role)
+ * @param {React.ReactNode} props.children
+ */
+export function FavouritesProvider({ pro, children }) {
+  // Where a date about to be watched will live: registered by the This week strip, which owns the one-home rule (a lane
+  // on its day, or Watching), so the toast can say where the date went. Read at press time.
+  const watchHomeRef = useRef(null);
+  const registerWatchHome = useCallback((resolve) => {
+    watchHomeRef.current = resolve;
+    return () => { if (watchHomeRef.current === resolve) watchHomeRef.current = null; };
+  }, []);
+  // The order of these three calls is the order of the provider's effects: session, toast timer, loads, writes.
+  const sessionRef = useReaderSession(pro);
+  const toast = useUndoToast();
+  const { body, bodyRef, setBody, failed, sets, bookmarkedAreas } = useFavouritesList(pro);
+  const setStar = useStarWrites({ sessionRef, bodyRef, setBody, watchHomeRef, show: toast.show });
 
   const value = useMemo(() => {
     let status = 'locked';

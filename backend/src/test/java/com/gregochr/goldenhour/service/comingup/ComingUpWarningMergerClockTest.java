@@ -96,13 +96,13 @@ class ComingUpWarningMergerClockTest {
     }
 
     private static ComingUpResponse emptyFeed() {
-        return new ComingUpResponse(LocalDate.of(2026, 11, 18), null, null, List.of());
+        return new ComingUpResponse(LocalDate.of(2026, 11, 18), null, null, List.of(), false);
     }
 
     private static ComingUpResponse oneAlmanac() {
         return new ComingUpResponse(LocalDate.of(2026, 11, 18), null, null, List.of(ComingUpEntry.from(
                 new AlmanacEvent(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 1), AlmanacKind.ALMANAC,
-                        "solstice", "t", "d", Map.of(), List.of()), LocalDate.of(2026, 9, 1))));
+                        "solstice", "t", "d", Map.of(), List.of()), LocalDate.of(2026, 9, 1))), false);
     }
 
     @Test

@@ -170,16 +170,25 @@ public class WarningOverlay {
         }
         List<ForecastListDto> out = new ArrayList<>(rows.size());
         for (ForecastListDto row : rows) {
-            LocationEntity location = byName.get(row.locationName());
-            LocalDateTime event = row.solarEventTime();
-            if (location != null && event == null && row.targetDate() != null && row.targetType() != null) {
-                event = solarEventFreshness.eventTime(location, row.targetDate(), row.targetType());
-            }
-            List<String> ids = location == null || event == null ? List.of()
-                    : snapshot.idsFor(location.getId(), event.toInstant(ZoneOffset.UTC));
+            List<String> ids = warningIdsFor(row, byName.get(row.locationName()), snapshot);
             out.add(ids.isEmpty() ? row : row.withWarningIds(ids));
         }
         return out;
+    }
+
+    /**
+     * One row's warning ids, at its own event time or, when it has none, its place's solar event for that date and
+     * type. A row whose place is unknown, or whose time cannot be found, carries none.
+     */
+    private List<String> warningIdsFor(ForecastListDto row, LocationEntity location, Snapshot snapshot) {
+        if (location == null) {
+            return List.of();
+        }
+        LocalDateTime event = row.solarEventTime();
+        if (event == null && row.targetDate() != null && row.targetType() != null) {
+            event = solarEventFreshness.eventTime(location, row.targetDate(), row.targetType());
+        }
+        return event == null ? List.of() : snapshot.idsFor(location.getId(), event.toInstant(ZoneOffset.UTC));
     }
 
     private static BriefingEventSummary overlay(BriefingEventSummary summary, Snapshot snapshot) {

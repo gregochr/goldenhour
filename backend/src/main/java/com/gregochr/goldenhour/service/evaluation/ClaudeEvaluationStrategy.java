@@ -13,7 +13,6 @@ import com.gregochr.goldenhour.exception.ClaudeEvaluationFailedException;
 import com.gregochr.goldenhour.exception.ClaudeRefusalException;
 import com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException;
 import com.gregochr.goldenhour.model.AtmosphericData;
-import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.EvaluationDetail;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
 import com.gregochr.goldenhour.model.TokenUsage;
@@ -28,9 +27,7 @@ import java.util.List;
  * {@link SunsetEvaluationParser}. The model used is determined by the
  * {@link EvaluationModel} passed at construction time.
  *
- * <p>Cross-cutting concerns (timing, logging, metrics) are handled by
- * {@link MetricsLoggingDecorator}, not here. This class focuses purely on
- * the core evaluation pipeline: prompt → API → parse.
+ * <p>This class focuses purely on the core evaluation pipeline: prompt → API → parse.
  */
 public class ClaudeEvaluationStrategy implements EvaluationStrategy {
 
@@ -123,8 +120,7 @@ public class ClaudeEvaluationStrategy implements EvaluationStrategy {
         }
         long durationMs = System.currentTimeMillis() - startMs;
 
-        return new EvaluationDetail(result, userMessage, text, durationMs, tokenUsage,
-                CacheDiagnostics.from(response));
+        return new EvaluationDetail(result, userMessage, text, durationMs, tokenUsage);
     }
 
     /**

@@ -3,6 +3,8 @@ package com.gregochr.goldenhour.controller;
 import com.gregochr.goldenhour.model.AuroraForecastPreview;
 import com.gregochr.goldenhour.model.AuroraForecastResultDto;
 import com.gregochr.goldenhour.model.AuroraForecastRunResponse;
+import com.gregochr.goldenhour.exception.RunInProgressException;
+import com.gregochr.goldenhour.model.AuroraForecastRunRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -223,5 +225,19 @@ class AuroraForecastControllerTest extends AbstractControllerTest {
 
         mockMvc.perform(get("/api/aurora/forecast/results/available-dates"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("POST /run answers 409 with a plain message while a run is already going")
+    @WithMockUser(roles = "ADMIN")
+    void run_whileOneIsGoing_returns409() throws Exception {
+        when(forecastRunService.runForecast(new AuroraForecastRunRequest(List.of(LocalDate.of(2026, 3, 21)))))
+                .thenThrow(new RunInProgressException("An aurora forecast run is already in progress."));
+
+        mockMvc.perform(post("/api/aurora/forecast/run")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nights\":[\"2026-03-21\"]}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("An aurora forecast run is already in progress."));
     }
 }

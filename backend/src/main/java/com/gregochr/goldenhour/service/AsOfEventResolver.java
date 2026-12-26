@@ -205,58 +205,84 @@ public class AsOfEventResolver {
         List<String> names = slots.stream().map(s -> s.location().getName()).toList();
 
         // Step 2's pool, read once: scored by the latest event of interest, newest submission first.
+        Map<Long, List<ForecastEvaluationEntity>> rowsByLocation = scoredRows(ids, date, type, latestEvent);
+        Map<String, List<Instant>> skipsByName = stabilitySkips(names, date, type, latestEvent);
+        Memos memos = Memos.empty();
+
+        Map<Long, AsOfEvent> out = new LinkedHashMap<>();
+        for (Slot slot : slots) {
+            LocationEntity location = slot.location();
+            boolean canopy = isCanopyBearing(location);
+            ForecastEvaluationEntity candidate = candidate(
+                    rowsByLocation.getOrDefault(location.getId(), List.of()),
+                    skipsByName.getOrDefault(location.getName(), List.of()), slot.event());
+            BriefingEvaluationResult served = servedByEvent(slot, canopy, date, type, servedByRegion, memos);
+            out.put(location.getId(), asOfEvent(served, candidate, canopy, memos));
+        }
+        return out;
+    }
+
+    private Map<Long, List<ForecastEvaluationEntity>> scoredRows(List<Long> ids, LocalDate date,
+            TargetType type, Instant latestEvent) {
         Map<Long, List<ForecastEvaluationEntity>> rowsByLocation = new HashMap<>();
         for (ForecastEvaluationEntity row : forecastEvaluationRepository
                 .findScoredByEventInstant(ids, date, type, latestEvent)) {
             rowsByLocation.computeIfAbsent(row.getLocation().getId(), k -> new ArrayList<>()).add(row);
         }
+        return rowsByLocation;
+    }
+
+    private Map<String, List<Instant>> stabilitySkips(List<String> names, LocalDate date, TargetType type,
+            Instant latestEvent) {
         Map<String, List<Instant>> skipsByName = new HashMap<>();
         for (Object[] skip : dispositionRepository
                 .findStabilitySkipInstantsUpTo(names, date, type.name(), latestEvent)) {
             skipsByName.computeIfAbsent((String) skip[0], k -> new ArrayList<>()).add((Instant) skip[1]);
         }
+        return skipsByName;
+    }
 
-        Map<String, Map<String, BriefingEvaluationResult>> servedMemo = new HashMap<>();
-        Map<String, Optional<Instant>> entryMemo = new HashMap<>();
-        Map<Instant, Optional<Long>> runIdMemo = new HashMap<>();
+    /** What one call has already read, so no region's results or entry, and no cycle, is read twice. */
+    private record Memos(Map<String, Map<String, BriefingEvaluationResult>> served,
+            Map<String, Optional<Instant>> entry, Map<Instant, Optional<Long>> runId) {
 
-        Map<Long, AsOfEvent> out = new LinkedHashMap<>();
-        for (Slot slot : slots) {
-            LocationEntity location = slot.location();
-            Instant event = slot.event();
-            boolean canopy = isCanopyBearing(location);
-
-            ForecastEvaluationEntity candidate = candidate(
-                    rowsByLocation.getOrDefault(location.getId(), List.of()),
-                    skipsByName.getOrDefault(location.getName(), List.of()), event);
-
-            BriefingEvaluationResult served = null;
-            if (location.getRegion() != null) {
-                String region = location.getRegion().getName();
-                BriefingEvaluationResult live = servedMemo
-                        .computeIfAbsent(region, servedByRegion)
-                        .get(location.getName());
-                if (arrivedBy(live, event) && (!canopy || entryWrittenBy(entryMemo, region, date, type, event))) {
-                    served = live;
-                }
-            }
-
-            Long candidateId = candidate != null ? candidate.getId() : null;
-            if (served != null) {
-                Instant runAt = served.submittedAt() != null ? served.submittedAt() : served.evaluatedAt();
-                Long runId = served.submittedAt() == null ? null
-                        : runIdMemo.computeIfAbsent(served.submittedAt(), this::cycleOf).orElse(null);
-                out.put(location.getId(),
-                        new AsOfEvent(served, candidateId, runAt, runId, served.rating(), candidate));
-            } else if (candidate != null) {
-                Integer star = canopy ? null : candidate.getRating();
-                out.put(location.getId(), new AsOfEvent(null, candidateId,
-                        candidate.getForecastRunAt().toInstant(ZoneOffset.UTC), null, star, candidate));
-            } else {
-                out.put(location.getId(), AsOfEvent.NONE);
-            }
+        static Memos empty() {
+            return new Memos(new HashMap<>(), new HashMap<>(), new HashMap<>());
         }
-        return out;
+    }
+
+    /** Step 1: the served result, if the place has a region and the result was available by the event. */
+    private BriefingEvaluationResult servedByEvent(Slot slot, boolean canopy, LocalDate date, TargetType type,
+            Function<String, Map<String, BriefingEvaluationResult>> servedByRegion, Memos memos) {
+        LocationEntity location = slot.location();
+        if (location.getRegion() == null) {
+            return null;
+        }
+        String region = location.getRegion().getName();
+        BriefingEvaluationResult live = memos.served()
+                .computeIfAbsent(region, servedByRegion)
+                .get(location.getName());
+        boolean available = arrivedBy(live, slot.event())
+                && (!canopy || entryWrittenBy(memos.entry(), region, date, type, slot.event()));
+        return available ? live : null;
+    }
+
+    /** Step 1's result where it answered, else the step-2 row, else nothing. */
+    private AsOfEvent asOfEvent(BriefingEvaluationResult served, ForecastEvaluationEntity candidate,
+            boolean canopy, Memos memos) {
+        Long candidateId = candidate != null ? candidate.getId() : null;
+        if (served != null) {
+            Instant runAt = served.submittedAt() != null ? served.submittedAt() : served.evaluatedAt();
+            Long runId = served.submittedAt() == null ? null
+                    : memos.runId().computeIfAbsent(served.submittedAt(), this::cycleOf).orElse(null);
+            return new AsOfEvent(served, candidateId, runAt, runId, served.rating(), candidate);
+        }
+        if (candidate == null) {
+            return AsOfEvent.NONE;
+        }
+        Integer star = canopy ? null : candidate.getRating();
+        return new AsOfEvent(null, candidateId,
+                candidate.getForecastRunAt().toInstant(ZoneOffset.UTC), null, star, candidate);
     }
 
     /** Step 1's availability gate: the served result had ARRIVED by the event. */

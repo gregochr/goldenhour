@@ -316,4 +316,69 @@ class CoverageReasonsTest {
         assertThat(CoverageReasons.of(slots(2), DATE, TYPE, 1, null))
                 .isEqualTo(CoverageReason.UNKNOWN);
     }
+
+    /** Slot i gets the i-th entry: how many of each, in this order. */
+    private static Map<String, LatestDisposition> counted(int away, int stability, int triaged, int errors,
+            int submissionFailed, int ended, int running) {
+        List<Object> record = new ArrayList<>();
+        record.addAll(java.util.Collections.nCopies(away, DispositionCategory.SKIPPED_TRAVEL_DAY));
+        record.addAll(java.util.Collections.nCopies(stability, DispositionCategory.SKIPPED_STABILITY));
+        record.addAll(java.util.Collections.nCopies(triaged, DispositionCategory.SKIPPED_TRIAGED));
+        record.addAll(java.util.Collections.nCopies(errors, DispositionCategory.SKIPPED_ERROR));
+        record.addAll(java.util.Collections.nCopies(submissionFailed, DispositionCategory.SUBMISSION_FAILED));
+        record.addAll(java.util.Collections.nCopies(ended, evaluated(true)));
+        record.addAll(java.util.Collections.nCopies(running, evaluated(false)));
+        return latest(record.toArray());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "of {0} at T+{1}: {2}/{3}/{4}/{5}/{6}/{7}/{8} is {9}")
+    @org.junit.jupiter.params.provider.CsvSource({
+        // total, days, away, stability, triaged, errors, submissionFailed, ended, running, reason
+        "4, 3, 4, 0, 0, 0, 0, 0, 0, AWAY",
+        "4, 3, 3, 1, 0, 0, 0, 0, 0, UNKNOWN",
+        // T+4 boundary: the same record either side of the horizon
+        "3, 4, 0, 0, 3, 0, 0, 0, 0, NOT_ATTEMPTED",
+        "3, 3, 0, 0, 3, 0, 0, 0, 0, STOOD_DOWN",
+        // T+4 errors: one under half, exactly half, one over
+        "4, 4, 0, 3, 0, 1, 0, 0, 0, NOT_ATTEMPTED",
+        "4, 4, 0, 2, 0, 2, 0, 0, 0, UNKNOWN",
+        "4, 4, 0, 1, 0, 3, 0, 0, 0, UNKNOWN",
+        "3, 4, 0, 2, 0, 1, 0, 0, 0, NOT_ATTEMPTED",
+        "3, 4, 0, 1, 0, 2, 0, 0, 0, UNKNOWN",
+        // T+4: one submission of either kind stops NOT_ATTEMPTED
+        "4, 4, 0, 3, 0, 0, 1, 0, 0, UNKNOWN",
+        "4, 4, 0, 3, 0, 0, 0, 1, 0, UNKNOWN",
+        "4, 4, 0, 3, 0, 0, 0, 0, 1, UNKNOWN",
+        // FAILED: one under half, exactly half, by each contributor
+        "4, 3, 0, 3, 0, 0, 1, 0, 0, UNKNOWN",
+        "4, 3, 0, 2, 0, 0, 2, 0, 0, FAILED",
+        "4, 3, 0, 2, 0, 0, 0, 2, 0, FAILED",
+        "4, 3, 0, 2, 0, 0, 0, 1, 1, UNKNOWN",
+        "4, 3, 0, 2, 0, 2, 0, 0, 0, FAILED",
+        "5, 3, 0, 1, 0, 1, 1, 0, 0, UNKNOWN",
+        "3, 3, 0, 2, 0, 0, 1, 0, 0, UNKNOWN",
+        "3, 3, 0, 1, 0, 0, 2, 0, 0, FAILED",
+        // every slot skipped, or all but one
+        "4, 3, 0, 2, 2, 0, 0, 0, 0, NOT_ATTEMPTED",
+        "4, 3, 0, 1, 3, 0, 0, 0, 0, STOOD_DOWN",
+        "5, 3, 0, 2, 2, 0, 0, 0, 0, UNKNOWN",
+        "3, 3, 0, 1, 1, 1, 0, 0, 0, NOT_ATTEMPTED",
+        "5, 3, 0, 1, 3, 1, 0, 0, 0, STOOD_DOWN",
+    })
+    void boundaries(int total, int daysAhead, int away, int stability, int triaged, int errors,
+            int submissionFailed, int ended, int running, CoverageReason expected) {
+        assertThat(fold(total, daysAhead,
+                counted(away, stability, triaged, errors, submissionFailed, ended, running)))
+                .isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("FORCE_EVALUATED counts as EVALUATED does, and an ended cycle only matters for those two")
+    void forceEvaluatedAndEndedFlag() {
+        LatestDisposition forced = new LatestDisposition(DispositionCategory.FORCE_EVALUATED, true);
+        assertThat(fold(2, 3, latest(forced, DispositionCategory.SKIPPED_STABILITY)))
+                .isEqualTo(CoverageReason.FAILED);
+        LatestDisposition endedSkip = new LatestDisposition(DispositionCategory.SKIPPED_STABILITY, true);
+        assertThat(fold(2, 3, latest(endedSkip, endedSkip))).isEqualTo(CoverageReason.NOT_ATTEMPTED);
+    }
 }

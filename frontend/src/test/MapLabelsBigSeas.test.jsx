@@ -514,7 +514,7 @@ describe('MapLabels — big-seas chips', () => {
   });
 
   describe('closeCallout\'s focus return', () => {
-    // MapView's `closeCallout` focuses the first node matching this selector. Pinned against the
+    // `closeCallout` (`hooks/useMapSelection.js`) focuses the first node matching this selector. Pinned against the
     // source below, so a change to either side fails here rather than dropping focus to <body>.
     const SELECTOR = '[data-testid="map-label-chip"][data-selected="true"]';
 
@@ -527,7 +527,7 @@ describe('MapLabels — big-seas chips', () => {
       expect(document.activeElement).toBe(found);
     });
 
-    it('is the selector MapView.closeCallout queries', () => {
+    it('is the selector MapView looks for on closeCallout\'s behalf', () => {
       const source = readFileSync(resolve(process.cwd(), 'src/components/MapView.jsx'), 'utf8');
       expect(source).toContain(`'${SELECTOR}`);
     });

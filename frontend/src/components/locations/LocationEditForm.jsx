@@ -4,13 +4,14 @@ import PanelShell from '../data/PanelShell.jsx';
 import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
 import DrivePointField from './DrivePointField.jsx';
 import LocationEditMore from './LocationEditMore.jsx';
-import { Field, FieldError, RegionSelect, SubRegionSelect, ToggleGroup } from './LocationFormParts.jsx';
+import {
+  Field, FieldError, RegionSelect, SubRegionSelect, heldButtonClass, heldFieldClass,
+} from './LocationFormParts.jsx';
+import LocationShootingFields from './LocationShootingFields.jsx';
+import PanelFormFooter from '../data/PanelFormFooter.jsx';
 import { inputClass, textButtonClass } from '../users/userFormClasses.js';
-import { LOCATION_TYPES, TIDE_TYPES } from '../../utils/locationEdit.js';
-import { LIGHT_TOKENS, locationMeta } from '../../utils/locationAdmin.js';
+import { locationMeta } from '../../utils/locationAdmin.js';
 
-const LIGHT_OPTIONS = LIGHT_TOKENS.map((t) => ({ value: t.value, label: t.word }));
-const TIDE_OPTIONS = TIDE_TYPES.map((t) => ({ value: t.value, label: t.fullLabel }));
 const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
 const MONO_INPUT = `${inputClass} tabular-nums`;
 
@@ -19,6 +20,98 @@ function errorFor(editor, field) {
   return editor.errorField === field ? editor.error : '';
 }
 
+/** Name, then Latitude and Longitude side by side, each with its own error. */
+function EditPinFields({ editor, held }) {
+  const v = editor.values;
+  return (
+    <>
+      <Field label="Name" htmlFor="location-edit-name">
+        <input
+          id="location-edit-name"
+          type="text"
+          autoComplete="off"
+          className={heldFieldClass(inputClass, held)}
+          readOnly={held}
+          value={v.name}
+          onChange={(e) => editor.change('name', e.target.value)}
+          aria-invalid={editor.errorField === 'name' || undefined}
+          data-testid="location-edit-name"
+        />
+        <FieldError message={errorFor(editor, 'name')} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Latitude" htmlFor="location-edit-lat">
+          <input
+            id="location-edit-lat"
+            type="number"
+            step="any"
+            className={heldFieldClass(MONO_INPUT, held)}
+            readOnly={held}
+            value={v.lat}
+            onChange={(e) => editor.change('lat', e.target.value)}
+            aria-invalid={editor.errorField === 'lat' || undefined}
+            data-testid="location-edit-lat"
+          />
+          <FieldError message={errorFor(editor, 'lat')} />
+        </Field>
+        <Field label="Longitude" htmlFor="location-edit-lon">
+          <input
+            id="location-edit-lon"
+            type="number"
+            step="any"
+            className={heldFieldClass(MONO_INPUT, held)}
+            readOnly={held}
+            value={v.lon}
+            onChange={(e) => editor.change('lon', e.target.value)}
+            aria-invalid={editor.errorField === 'lon' || undefined}
+            data-testid="location-edit-lon"
+          />
+          <FieldError message={errorFor(editor, 'lon')} />
+        </Field>
+      </div>
+    </>
+  );
+}
+
+EditPinFields.propTypes = { editor: PropTypes.object.isRequired, held: PropTypes.bool.isRequired };
+
+/** Region (the enabled ones and the location's own) and Sub-region. */
+function EditRegionFields({ editor, regions, subRegions, held }) {
+  const v = editor.values;
+  const regionOptions = regions.filter((r) => r.enabled || String(r.id) === v.regionId);
+  return (
+    <div className={BLOCK}>
+      <Field label="Region" htmlFor="location-edit-region">
+        <RegionSelect
+          id="location-edit-region"
+          regions={regionOptions}
+          value={v.regionId}
+          onChange={(value) => editor.change('regionId', value)}
+          testId="location-edit-region"
+          held={held}
+        />
+      </Field>
+      <SubRegionSelect
+        id="location-edit-sub-region"
+        subRegions={subRegions}
+        regionId={v.regionId}
+        value={v.subRegionId}
+        onChange={(value) => editor.change('subRegionId', value)}
+        canBeEmpty={!v.subRegionBaseline || v.regionId !== v.regionBaseline}
+        testId="location-edit-sub-region"
+        held={held}
+      />
+    </div>
+  );
+}
+
+EditRegionFields.propTypes = {
+  editor: PropTypes.object.isRequired,
+  regions: PropTypes.arrayOf(PropTypes.object).isRequired,
+  subRegions: PropTypes.arrayOf(PropTypes.object).isRequired,
+  held: PropTypes.bool.isRequired,
+};
+
 /**
  * The location edit form, in the panel (data-tabs-redesign-plan.md §6.4): Name; Latitude and Longitude; the Drive point; Type, Light and
  * Tides worth shooting (each a multi-select whose last choice is sticky); Region and Sub-region; then a More section
@@ -26,7 +119,8 @@ function errorFor(editor, field) {
  *
  * <p>The state and the save sequence live in {@code useLocationEditor}; this only draws them. Each validation message
  * shows under its own field, and a refusal that belongs to no single field (a server error) shows under the form.
- * Esc in any field of this form cancels the edit (the {@link PANEL_EDIT_FORM_ATTR} marks it for {@code usePanelEscape}).
+ * While a save is out the form is held: fields read-only, everything else `aria-disabled` (never `disabled`, which
+ * would drop focus). Esc in any field of this form cancels the edit (the {@link PANEL_EDIT_FORM_ATTR} marks it for {@code usePanelEscape}).
  *
  * @param {object} props
  * @param {object} props.location the location being edited, as the list holds it
@@ -39,8 +133,7 @@ function errorFor(editor, field) {
  */
 export default function LocationEditForm({ location, editor, regions, subRegions, aliasesFailed, onClose, onCancel }) {
   const v = editor.values;
-  const coastal = v.locationTypes.includes('SEASCAPE');
-  const regionOptions = regions.filter((r) => r.enabled || String(r.id) === v.regionId);
+  const held = editor.saving;
 
   // The message sits under its field, which may be scrolled out of sight behind the pinned footer: bring it in.
   const body = useRef(null);
@@ -49,20 +142,23 @@ export default function LocationEditForm({ location, editor, regions, subRegions
   }, [editor.error, editor.errorField]);
 
   const footer = (
-    <div className="flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4">
-      <button type="button" className={textButtonClass} onClick={onCancel} disabled={editor.saving} data-testid="location-edit-cancel">
-        Cancel
-      </button>
+    <PanelFormFooter
+      onCancel={onCancel}
+      cancelDisabled={editor.saving}
+      cancelTestId="location-edit-cancel"
+      cancelClassName={`${textButtonClass} disabled:opacity-50`}
+    >
       <button
         type="button"
-        className="btn-primary max-[639px]:min-h-11"
+        className={`btn-primary max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
         onClick={editor.save}
-        disabled={editor.saving || v.floorBusy === true}
+        disabled={v.floorBusy === true}
+        aria-disabled={held || undefined}
         data-testid="location-edit-save"
       >
         {editor.saving ? 'Saving…' : 'Save changes'}
       </button>
-    </div>
+    </PanelFormFooter>
   );
 
   // An error with no field of its own (a refused save) shows under the whole form.
@@ -79,47 +175,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
     >
       <div ref={body} {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
         <div className={BLOCK}>
-          <Field label="Name" htmlFor="location-edit-name">
-            <input
-              id="location-edit-name"
-              type="text"
-              autoComplete="off"
-              className={inputClass}
-              value={v.name}
-              onChange={(e) => editor.change('name', e.target.value)}
-              aria-invalid={editor.errorField === 'name' || undefined}
-              data-testid="location-edit-name"
-            />
-            <FieldError message={errorFor(editor, 'name')} />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Latitude" htmlFor="location-edit-lat">
-              <input
-                id="location-edit-lat"
-                type="number"
-                step="any"
-                className={MONO_INPUT}
-                value={v.lat}
-                onChange={(e) => editor.change('lat', e.target.value)}
-                aria-invalid={editor.errorField === 'lat' || undefined}
-                data-testid="location-edit-lat"
-              />
-              <FieldError message={errorFor(editor, 'lat')} />
-            </Field>
-            <Field label="Longitude" htmlFor="location-edit-lon">
-              <input
-                id="location-edit-lon"
-                type="number"
-                step="any"
-                className={MONO_INPUT}
-                value={v.lon}
-                onChange={(e) => editor.change('lon', e.target.value)}
-                aria-invalid={editor.errorField === 'lon' || undefined}
-                data-testid="location-edit-lon"
-              />
-              <FieldError message={errorFor(editor, 'lon')} />
-            </Field>
-          </div>
+          <EditPinFields editor={editor} held={held} />
           <DrivePointField
             value={v.drivePoint}
             onChange={editor.setDrivePoint}
@@ -129,64 +185,23 @@ export default function LocationEditForm({ location, editor, regions, subRegions
             error={errorFor(editor, 'drivePoint')}
             testIdPrefix="location-edit-drive-point"
             errorTestId="location-edit-error"
+            held={held}
           />
         </div>
 
         <div className={BLOCK}>
-          <Field label="Type">
-            <ToggleGroup
-              label="Type"
-              options={LOCATION_TYPES}
-              selected={v.locationTypes}
-              onChange={(next) => editor.change('locationTypes', next)}
-              testIdPrefix="type-chip"
-            />
-            <FieldError message={errorFor(editor, 'types')} />
-          </Field>
-          <Field label="Light">
-            <ToggleGroup
-              label="Light"
-              options={LIGHT_OPTIONS}
-              selected={v.solarEventTypes}
-              onChange={(next) => editor.patch({ solarEventTypes: next })}
-              variant="tint"
-              testIdPrefix="solar-chip"
-            />
-          </Field>
-          <Field label="Tides worth shooting" hint="Seascapes need at least one.">
-            <ToggleGroup
-              label="Tides worth shooting"
-              options={TIDE_OPTIONS}
-              selected={v.tideTypes}
-              onChange={(next) => editor.patch({ tideTypes: next })}
-              variant="tint"
-              disabled={!coastal}
-              testIdPrefix="tide-chip"
-            />
-            <FieldError message={errorFor(editor, 'tides')} />
-          </Field>
-        </div>
-
-        <div className={BLOCK}>
-          <Field label="Region" htmlFor="location-edit-region">
-            <RegionSelect
-              id="location-edit-region"
-              regions={regionOptions}
-              value={v.regionId}
-              onChange={(value) => editor.change('regionId', value)}
-              testId="location-edit-region"
-            />
-          </Field>
-          <SubRegionSelect
-            id="location-edit-sub-region"
-            subRegions={subRegions}
-            regionId={v.regionId}
-            value={v.subRegionId}
-            onChange={(value) => editor.change('subRegionId', value)}
-            canBeEmpty={!v.subRegionBaseline || v.regionId !== v.regionBaseline}
-            testId="location-edit-sub-region"
+          <LocationShootingFields
+            values={v}
+            held={held}
+            onTypesChange={(next) => editor.change('locationTypes', next)}
+            onLightChange={(next) => editor.patch({ solarEventTypes: next })}
+            onTidesChange={(next) => editor.patch({ tideTypes: next })}
+            typesError={<FieldError message={errorFor(editor, 'types')} />}
+            tidesError={<FieldError message={errorFor(editor, 'tides')} />}
           />
         </div>
+
+        <EditRegionFields editor={editor} regions={regions} subRegions={subRegions} held={held} />
 
         <LocationEditMore editor={editor} aliasesFailed={aliasesFailed} />
 

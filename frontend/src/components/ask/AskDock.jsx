@@ -50,6 +50,35 @@ function useKeepFocusAlive(ref, inert, fallbackFocus) {
 }
 
 /**
+ * Escape closes the dock only while focus is inside it.
+ *
+ * <p>A native listener on the dock's own node, not a React prop: a keydown reaches it only when the
+ * focused element is inside the dock, which is exactly the rule, and stopping it here stops it for
+ * every {@code document}-level Escape rule too (React's own listener is further up, at the root).
+ * {@code onClose} is held in a ref so a fresh one each render does not re-subscribe.
+ *
+ * @param {{current: ?HTMLElement}} ref the dock
+ * @param {function(): void} onClose closes the dock and returns focus
+ */
+function useDockEscape(ref, onClose) {
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      // The stacked place panel answers its own Escape (Back to Ask); a press inside it is not the dock's.
+      if (event.target instanceof Element && event.target.closest('[data-place-slot]')) return;
+      event.stopPropagation();
+      onCloseRef.current();
+    };
+    node.addEventListener('keydown', onKeyDown);
+    return () => node.removeEventListener('keydown', onKeyDown);
+  }, [ref]);
+}
+
+/**
  * Ask PhotoCast's docked column — the answer surface from 1024px up (plan §2.6; design README, "Where
  * Ask lives": a 380px column docked right, main content narrows). The shell mounts it as a SIBLING of
  * the whole shell column (masthead, tab row and panel), so the masthead and the panel narrow together
@@ -126,25 +155,7 @@ export default function AskDock({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inputRef]);
 
-  // A native listener on the dock's own node, not a React prop: a keydown reaches it only when the
-  // focused element is inside the dock, which is exactly the rule, and stopping it here stops it for
-  // every `document`-level Escape rule too (React's own listener is further up, at the root).
-  // Held in a ref so a fresh `onClose` each render does not re-subscribe.
-  const onCloseRef = useRef(onClose);
-  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
-  useEffect(() => {
-    const node = dockRef.current;
-    if (!node) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
-      // The stacked place panel answers its own Escape (Back to Ask); a press inside it is not the dock's.
-      if (event.target instanceof Element && event.target.closest('[data-place-slot]')) return;
-      event.stopPropagation();
-      onCloseRef.current();
-    };
-    node.addEventListener('keydown', onKeyDown);
-    return () => node.removeEventListener('keydown', onKeyDown);
-  }, []);
+  useDockEscape(dockRef, onClose);
 
   // Whether a place panel stands over the dock's body (the Map's K5): the body stays mounted, so the conversation, its
   // scroll and the typed text are kept by construction, and is inert and hidden from assistive technology meanwhile.

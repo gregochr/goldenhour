@@ -134,7 +134,7 @@ const refreshWarnings = () => refreshRef.current();
 const NO_OP = () => {};
 function Pane({
   date: initial = TODAY, locations, planHandoff = null, screenOpen = undefined, heldDate = null,
-  slotIndex = null, scoreIndex = null, regionVerdictIndex = null,
+  slotIndex = null, scoreIndex = null, regionVerdictIndex = null, pastSolarWindows = undefined, heat = heatProp(),
 }) {
   const [date, setDate] = useState(initial);
   const map = (
@@ -145,11 +145,12 @@ function Pane({
       onSelectDate={setDate}
       forecastDates={[TODAY, NEXT]}
       autoEventType="SUNSET"
-      heat={heatProp()}
+      heat={heat}
       planHandoff={planHandoff}
       slotIndex={slotIndex}
       scoreIndex={scoreIndex}
       regionVerdictIndex={regionVerdictIndex}
+      pastSolarWindows={pastSolarWindows}
     />
   );
   // Inside the map VIEW (`MapScreen`) the pane learns it was closed through the context's `open`, never by a handoff
@@ -411,6 +412,32 @@ describe('the strip', () => {
     expect(screen.getAllByTestId('warning-attribution').length).toBeGreaterThan(0);
     // With the rows on screen the footer is the rows' own and the strip adds none.
     expect(within(strip()).queryByTestId('warning-attribution')).toBeNull();
+  });
+
+  it('a stale feed with no warning for the window keeps the attribution in the rows\' box alone', async () => {
+    await renderPane(response([NIGHT], { stale: true }), {
+      planHandoff: {
+        source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
+        locationName: null, warnFilter: { warningId: 'night', regionId: null }, nonce: 1,
+      },
+    });
+    expect(screen.getByTestId('wf-map-warnings')).toBeInTheDocument();
+    expect(screen.getAllByTestId('warning-attribution')).toHaveLength(1);
+    expect(within(strip()).queryByTestId('warning-attribution')).toBeNull();
+  });
+
+  it('takes the attribution over when the window passes under the lens, even over a stale feed', async () => {
+    const live = heatProp();
+    const { rerender } = await renderPane(response([RAIN], { stale: true }), { heat: live });
+    await pickOutFromRow();
+    expect(within(strip()).queryByTestId('warning-attribution')).toBeNull();
+    // Half an hour after sunset the served lists move today's window from the forecast to the past ones.
+    vi.setSystemTime(new Date(`${TODAY}T18:30:00Z`));
+    const later = { ...live, windows: live.windows.filter((w) => w.date !== TODAY) };
+    const gone = [{ date: TODAY, targetType: 'SUNSET', earliestEventTime: `${TODAY}T17:12:00` }];
+    await act(async () => { rerender(<Pane locations={roster()} heat={later} pastSolarWindows={gone} />); });
+    expect(screen.queryByTestId('wf-map-warnings')).toBeNull();
+    expect(within(strip()).getByTestId('warning-attribution')).toBeInTheDocument();
   });
 
   it('says how many covered places the reader\'s own filters hide, and never counts the unrated ones', async () => {

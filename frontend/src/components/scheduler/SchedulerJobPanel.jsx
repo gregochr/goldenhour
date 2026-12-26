@@ -57,6 +57,50 @@ function Subtitle({ job }) {
 
 Subtitle.propTypes = { job: PropTypes.object.isRequired };
 
+/** The plain-English "What it does"; a job with no catalogue entry shows its stored description, if it has one. */
+function WhatItDoes({ job }) {
+  const c = job.catalogue;
+  if (c) {
+    return (
+      <PanelSection label="What it does" testId="scheduler-panel-what">
+        <p className="text-read leading-relaxed text-ink" data-testid="scheduler-panel-what-text">{c.what}</p>
+      </PanelSection>
+    );
+  }
+  return (
+    job.description && (
+      <p className="border-b border-line px-[18px] py-3 text-ctl text-ink-2 max-[639px]:px-4">
+        {job.description}
+      </p>
+    )
+  );
+}
+
+WhatItDoes.propTypes = { job: PropTypes.object.isRequired };
+
+/** Under the schedule rule while it is not being edited: a status that is not Active, why it runs then, the fires. */
+function ScheduleNotes({ job }) {
+  const status = jobStatusView(job.status);
+  const why = job.catalogue?.why;
+  return (
+    <>
+      {job.status !== STATUS_ACTIVE && (
+        <p className="mt-3" data-testid="scheduler-panel-status">
+          <StatusDot tone={status.tone} tintText>{status.label}</StatusDot>
+        </p>
+      )}
+      {why && (
+        <p className="mt-3 text-ctl leading-relaxed text-ink-2" data-testid="scheduler-panel-why">
+          {why}
+        </p>
+      )}
+      <NextFiresList fires={job.nextFires} paused={job.status === STATUS_PAUSED} />
+    </>
+  );
+}
+
+ScheduleNotes.propTypes = { job: PropTypes.object.isRequired };
+
 /**
  * The Scheduler job panel (scheduler-redesign-plan.md S4a), the drawer's contents. Top to bottom: What it does,
  * Schedule (the rule, why it runs then, the next three fires; Edit opens the S4b editors), Next fires
@@ -82,6 +126,8 @@ Subtitle.propTypes = { job: PropTypes.object.isRequired };
  * @param {(job: object, value: string, options?: {timeZone?: string}) => Promise<void>} props.onInlineSave saves a cron (with its
  *   time zone) or a delay
  * @param {() => void} props.onSwitch opens the schedule switch dialog
+ * @param {string|null} [props.saveFailure] a save's failure that arrived after its editor was left
+ * @param {(message: string) => void} props.onLateFailure keeps such a failure for this job
  * @param {() => void} props.onRunNow triggers the job
  * @param {() => void} props.onPause pauses the job
  * @param {() => void} props.onResume resumes it
@@ -89,12 +135,12 @@ Subtitle.propTypes = { job: PropTypes.object.isRequired };
 export default function SchedulerJobPanel({
   job, jobs, preview = null, previewFailed = false, editing, actions, onClose, onSelectJob, onEditStart,
   onEditCancel, onSolarSaved, onPartial, onInlineSave, onSwitch, onRunNow, onPause, onResume,
+  saveFailure = null, onLateFailure,
 }) {
   const { detail, loading: detailLoading, error: detailError } = useJobDetail(job.jobKey);
   const solar = job.scheduleType === SCHEDULE_SOLAR;
   const showNextFires = solar || isForecastCycleJob(job.jobKey);
   const c = job.catalogue;
-  const status = jobStatusView(job.status);
   return (
     <PanelShell
       title={job.displayName}
@@ -102,17 +148,7 @@ export default function SchedulerJobPanel({
       onClose={onClose}
       testIdPrefix="scheduler-panel"
     >
-      {c ? (
-        <PanelSection label="What it does" testId="scheduler-panel-what">
-          <p className="text-read leading-relaxed text-ink" data-testid="scheduler-panel-what-text">{c.what}</p>
-        </PanelSection>
-      ) : (
-        job.description && (
-          <p className="border-b border-line px-[18px] py-3 text-ctl text-ink-2 max-[639px]:px-4">
-            {job.description}
-          </p>
-        )
-      )}
+      <WhatItDoes job={job} />
       <JobSchedule
         job={job}
         preview={preview}
@@ -124,22 +160,10 @@ export default function SchedulerJobPanel({
         onPartial={onPartial}
         onInlineSave={onInlineSave}
         onSwitch={onSwitch}
+        saveFailure={saveFailure}
+        onLateFailure={onLateFailure}
       >
-        {!editing && (
-          <>
-            {job.status !== STATUS_ACTIVE && (
-              <p className="mt-3" data-testid="scheduler-panel-status">
-                <StatusDot tone={status.tone} tintText>{status.label}</StatusDot>
-              </p>
-            )}
-            {c?.why && (
-              <p className="mt-3 text-ctl leading-relaxed text-ink-2" data-testid="scheduler-panel-why">
-                {c.why}
-              </p>
-            )}
-            <NextFiresList fires={job.nextFires} paused={job.status === STATUS_PAUSED} />
-          </>
-        )}
+        {!editing && <ScheduleNotes job={job} />}
       </JobSchedule>
       {showNextFires && (
         <JobNextFires jobKey={job.jobKey} status={job.status} preview={preview} failed={previewFailed} showReference={!solar} />
@@ -181,6 +205,8 @@ SchedulerJobPanel.propTypes = {
   onPartial: PropTypes.func.isRequired,
   onInlineSave: PropTypes.func.isRequired,
   onSwitch: PropTypes.func.isRequired,
+  saveFailure: PropTypes.string,
+  onLateFailure: PropTypes.func.isRequired,
   onRunNow: PropTypes.func.isRequired,
   onPause: PropTypes.func.isRequired,
   onResume: PropTypes.func.isRequired,

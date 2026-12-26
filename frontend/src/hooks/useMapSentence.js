@@ -12,16 +12,16 @@ import { TOPIC_ANNOUNCE_MS } from '../utils/mapViewConstants.js';
 /**
  * The sentence's state and the two refs that travel with it.
  *
- * @returns {{topicAnnounce: string, setTopicAnnounce: Function, clearedForRow: object, pendingTopicAnnounce: object}}
+ * @returns {{topicAnnounce: string, setTopicAnnounce: Function, clearedForRow: object, pendingTopicAnnounceRef: object}}
  *          the sentence; {@code clearedForRow}, the window row the region was last cleared for (it differs from the
- *          active row only in the changing commit); {@code pendingTopicAnnounce}, a sentence parked for the next row
+ *          active row only in the changing commit); {@code pendingTopicAnnounceRef}, a sentence parked for the next row
  */
 export function useMapSentenceState() {
   const [topicAnnounce, setTopicAnnounce] = useState('');
   const clearedForRow = useRef(null);
-  const pendingTopicAnnounce = useRef(null);
+  const pendingTopicAnnounceRef = useRef(null);
   return {
-    topicAnnounce, setTopicAnnounce, clearedForRow, pendingTopicAnnounce,
+    topicAnnounce, setTopicAnnounce, clearedForRow, pendingTopicAnnounceRef,
   };
 }
 
@@ -45,7 +45,7 @@ export function useMapSentenceClears({
     clearedForRowRef.current = topicRowId;
     setTopicAnnounce('');
   }, [topicRowId, clearedForRowRef, setTopicAnnounce]);
-  // A move of the window (the High-water jump, its expiry, or a warning's entry step): the sentence is parked in `pendingTopicAnnounce` and
+  // A move of the window (the High-water jump, its expiry, or a warning's entry step): the sentence is parked in `pendingTopicAnnounceRef` and
   // spoken here, once, AFTER the row-change clear above has run (declaration order).
   useEffect(() => {
     const pending = pendingTopicAnnounceRef.current;

@@ -18,7 +18,6 @@ import org.mockito.ArgumentCaptor;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -33,6 +32,7 @@ import java.util.function.Function;
 import static com.gregochr.goldenhour.service.ask.ReadyFixtures.oct;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -182,15 +182,9 @@ class AskReadyPrecomputeTest {
     }
 
     private List<String> storedKeys() {
-        ArgumentCaptor<String> scope = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<ReadyQuestion> question = ArgumentCaptor.forClass(ReadyQuestion.class);
-        verify(store, org.mockito.Mockito.atLeast(0)).upsert(scope.capture(), question.capture(), any(), any(),
-                any(), any(), any(), any());
-        List<String> keys = new ArrayList<>();
-        for (int i = 0; i < scope.getAllValues().size(); i++) {
-            keys.add(scope.getAllValues().get(i) + "/" + question.getAllValues().get(i));
-        }
-        return keys;
+        ArgumentCaptor<AskReadyStore.Write> writes = ArgumentCaptor.forClass(AskReadyStore.Write.class);
+        verify(store, org.mockito.Mockito.atLeast(0)).upsert(writes.capture());
+        return writes.getAllValues().stream().map(w -> w.scopeKey() + "/" + w.question()).toList();
     }
 
     // -- what a precompute does -------------------------------------------------------------
@@ -212,7 +206,7 @@ class AskReadyPrecomputeTest {
                 .doesNotContain("Any rare events coming up?", "Is there snow on the tops?");
         List<Object> upsertedQuestions = mockingDetails(store).getInvocations().stream()
                 .filter(i -> i.getMethod().getName().equals("upsert"))
-                .map(i -> i.getArgument(1))
+                .map(i -> (Object) i.<AskReadyStore.Write>getArgument(0).question())
                 .toList();
         assertThat(upsertedQuestions).hasSize(11)
                 .doesNotContain(ReadyQuestion.RARE_EVENTS, ReadyQuestion.SNOW_TOPS);
@@ -236,10 +230,9 @@ class AskReadyPrecomputeTest {
             assertThat(c.options().readyJobRunId()).isEqualTo(JOB_RUN_ID);
             assertThat(c.question().view()).isEqualTo("plan");
         });
-        ArgumentCaptor<ReadyQuestion.Offer> offer = ArgumentCaptor.forClass(ReadyQuestion.Offer.class);
-        verify(store, org.mockito.Mockito.times(17)).upsert(any(), any(), offer.capture(), any(), any(), any(),
-                any(), any());
-        assertThat(offer.getAllValues()).extracting(ReadyQuestion.Offer::text).contains("Best spot this weekend?",
+        ArgumentCaptor<AskReadyStore.Write> writes = ArgumentCaptor.forClass(AskReadyStore.Write.class);
+        verify(store, org.mockito.Mockito.times(17)).upsert(writes.capture());
+        assertThat(writes.getAllValues()).extracting(w -> w.offer().text()).contains("Best spot this weekend?",
                 "Best spot this evening?", "Best coastal spot at high tide?", "Sunrise or sunset tomorrow?",
                 "Any rare events coming up?", "Is there snow on the tops?");
     }
@@ -277,8 +270,9 @@ class AskReadyPrecomputeTest {
         verify(jobRunService).startRun(RunType.ASK_READY, false, EvaluationModel.HAIKU, null, 42L);
         verify(jobRunService).completeRun(job, 17, 0);
         assertThat(job.getLocationsProcessed()).isEqualTo(17);
-        verify(store, org.mockito.Mockito.times(17)).upsert(any(), any(), any(), any(), eq(snapshot.generatedAt()),
-                eq(42L), isNull(), any());
+        verify(store, org.mockito.Mockito.times(17)).upsert(argThat(w -> snapshot.generatedAt()
+                .equals(w.briefingGeneratedAt()) && Long.valueOf(42L).equals(w.pipelineRunId())
+                && w.astroVersion() == null));
     }
 
     @Test
@@ -307,21 +301,19 @@ class AskReadyPrecomputeTest {
 
         service.precompute(42L);
 
-        ArgumentCaptor<String> scope = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<ReadyQuestion> question = ArgumentCaptor.forClass(ReadyQuestion.class);
-        verify(store, org.mockito.Mockito.times(17)).upsert(scope.capture(), question.capture(), any(), any(),
-                eq(snapshot.generatedAt()), eq(42L), any(), eq(EvaluationModel.HAIKU_55));
-        List<String> keys = new ArrayList<>();
-        for (int i = 0; i < scope.getAllValues().size(); i++) {
-            keys.add(scope.getAllValues().get(i) + "/" + question.getAllValues().get(i));
-        }
-        assertThat(keys).containsExactly(
+        ArgumentCaptor<AskReadyStore.Write> writes = ArgumentCaptor.forClass(AskReadyStore.Write.class);
+        verify(store, org.mockito.Mockito.times(17)).upsert(writes.capture());
+        assertThat(writes.getAllValues()).allSatisfy(w -> {
+            assertThat(w.briefingGeneratedAt()).isEqualTo(snapshot.generatedAt());
+            assertThat(w.pipelineRunId()).isEqualTo(42L);
+            assertThat(w.model()).isEqualTo(EvaluationModel.HAIKU_55);
+        });
+        assertThat(writes.getAllValues()).extracting(w -> w.scopeKey() + "/" + w.question()).containsExactly(
                 "ALL/BEST_WEEKEND", "ALL/BEST_NEXT", "ALL/COASTAL_HIGH", "ALL/AM_OR_PM", "ALL/RARE_EVENTS",
                 "ALL/SNOW_TOPS",
                 "1/BEST_WEEKEND", "1/BEST_NEXT", "1/COASTAL_HIGH", "1/AM_OR_PM", "1/RARE_EVENTS", "1/SNOW_TOPS",
                 "2/BEST_WEEKEND", "2/BEST_NEXT", "2/AM_OR_PM", "2/RARE_EVENTS", "2/SNOW_TOPS");
-        verify(store, never()).upsert(any(), any(), any(), any(), any(), any(), any(),
-                org.mockito.ArgumentMatchers.argThat(m -> m != EvaluationModel.HAIKU_55));
+        verify(store, never()).upsert(argThat(w -> w.model() != EvaluationModel.HAIKU_55));
     }
 
     @Test
@@ -331,8 +323,8 @@ class AskReadyPrecomputeTest {
 
         assertThat(result.written()).isEqualTo(17);
         verify(jobRunService).startRun(RunType.ASK_READY, true, EvaluationModel.HAIKU);
-        verify(store, org.mockito.Mockito.times(17)).upsert(any(), any(), any(), any(), any(), isNull(),
-                isNull(), any());
+        verify(store, org.mockito.Mockito.times(17)).upsert(argThat(w -> w.pipelineRunId() == null
+                && w.astroVersion() == null));
     }
 
     @Test
@@ -368,7 +360,7 @@ class AskReadyPrecomputeTest {
         assertThat(result.written() + result.skipped() + result.failed()).isZero();
         assertThat(calls).isEmpty();
         verifyNoInteractions(jobRunService);
-        verify(store, never()).upsert(any(), any(), any(), any(), any(), any(), any(), any());
+        verify(store, never()).upsert(any());
     }
 
     @Test
@@ -498,8 +490,8 @@ class AskReadyPrecomputeTest {
     @Test
     @DisplayName("a store failure for one answer is counted and the next question is still stored")
     void storeFailureDoesNotStopTheRest() {
-        doThrow(new IllegalStateException("db down")).when(store).upsert(eq("ALL"),
-                eq(ReadyQuestion.BEST_WEEKEND), any(), any(), any(), any(), any(), any());
+        doThrow(new IllegalStateException("db down")).when(store).upsert(argThat(w -> w != null
+                && "ALL".equals(w.scopeKey()) && w.question() == ReadyQuestion.BEST_WEEKEND));
 
         AskReadyPrecompute.Result result = service.precompute(1L);
 
@@ -540,17 +532,13 @@ class AskReadyPrecomputeTest {
 
     /** The answer stored for a scope and question, from the captured upserts. */
     private AskAnswer storedAnswer(String scope, ReadyQuestion question) {
-        ArgumentCaptor<String> scopes = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<ReadyQuestion> questions = ArgumentCaptor.forClass(ReadyQuestion.class);
-        ArgumentCaptor<AskAnswer> answers = ArgumentCaptor.forClass(AskAnswer.class);
-        verify(store, org.mockito.Mockito.atLeast(0)).upsert(scopes.capture(), questions.capture(), any(),
-                answers.capture(), any(), any(), any(), any());
-        for (int i = 0; i < scopes.getAllValues().size(); i++) {
-            if (scopes.getAllValues().get(i).equals(scope) && questions.getAllValues().get(i) == question) {
-                return answers.getAllValues().get(i);
-            }
-        }
-        return null;
+        ArgumentCaptor<AskReadyStore.Write> writes = ArgumentCaptor.forClass(AskReadyStore.Write.class);
+        verify(store, org.mockito.Mockito.atLeast(0)).upsert(writes.capture());
+        return writes.getAllValues().stream()
+                .filter(w -> w.scopeKey().equals(scope) && w.question() == question)
+                .map(AskReadyStore.Write::answer)
+                .findFirst()
+                .orElse(null);
     }
 
     @Test
@@ -822,19 +810,16 @@ class AskReadyPrecomputeTest {
         // ALL and Northumberland offer it; Teesdale's only spot is a 3 star, so it is skipped, not asked.
         assertThat(result).isEqualTo(new AskReadyPrecompute.Result(19, NOT_OFFERED - 2, 0, null));
         assertThat(storedKeys()).contains("ALL/NIGHT_SKY", "1/NIGHT_SKY").doesNotContain("2/NIGHT_SKY");
-        ArgumentCaptor<ReadyQuestion> questions = ArgumentCaptor.forClass(ReadyQuestion.class);
-        ArgumentCaptor<ReadyQuestion.Offer> offers = ArgumentCaptor.forClass(ReadyQuestion.Offer.class);
-        ArgumentCaptor<String> versions = ArgumentCaptor.forClass(String.class);
-        verify(store, org.mockito.Mockito.times(19)).upsert(any(), questions.capture(), offers.capture(), any(), any(),
-                any(), versions.capture(), any());
-        for (int i = 0; i < questions.getAllValues().size(); i++) {
-            if (questions.getAllValues().get(i) == ReadyQuestion.NIGHT_SKY) {
-                assertThat(offers.getAllValues().get(i).text()).isEqualTo(NIGHT_TEXT);
-                assertThat(offers.getAllValues().get(i).windowIds()).containsExactly(NIGHT_ID);
-                assertThat(versions.getAllValues().get(i))
+        ArgumentCaptor<AskReadyStore.Write> writes = ArgumentCaptor.forClass(AskReadyStore.Write.class);
+        verify(store, org.mockito.Mockito.times(19)).upsert(writes.capture());
+        for (AskReadyStore.Write write : writes.getAllValues()) {
+            if (write.question() == ReadyQuestion.NIGHT_SKY) {
+                assertThat(write.offer().text()).isEqualTo(NIGHT_TEXT);
+                assertThat(write.offer().windowIds()).containsExactly(NIGHT_ID);
+                assertThat(write.astroVersion())
                         .isEqualTo("n1;2026-10-09=" + AskNightFixtures.GENERATION.toEpochMilli());
             } else {
-                assertThat(versions.getAllValues().get(i)).isNull();
+                assertThat(write.astroVersion()).isNull();
             }
         }
         Call call = callFor(NIGHT_TEXT, List.of());
@@ -922,9 +907,9 @@ class AskReadyPrecomputeTest {
         assertThat(result).isEqualTo(new AskReadyPrecompute.Result(2, 1, 0, null));
         assertThat(storedKeys()).containsExactly("ALL/NIGHT_SKY", "1/NIGHT_SKY");
         assertThat(calls).extracting(c -> c.question().sanitised()).containsExactly(NIGHT_TEXT, NIGHT_TEXT);
-        verify(store, never()).upsert(any(), eq(ReadyQuestion.BEST_NEXT), any(), any(), any(), any(), any(), any());
-        verify(store, never()).upsert(any(), eq(ReadyQuestion.RARE_EVENTS), any(), any(), any(), any(), any(), any());
-        verify(store, never()).upsert(any(), eq(ReadyQuestion.SNOW_TOPS), any(), any(), any(), any(), any(), any());
+        verify(store, never()).upsert(argThat(w -> w.question() == ReadyQuestion.BEST_NEXT));
+        verify(store, never()).upsert(argThat(w -> w.question() == ReadyQuestion.RARE_EVENTS));
+        verify(store, never()).upsert(argThat(w -> w.question() == ReadyQuestion.SNOW_TOPS));
     }
 
     @Test

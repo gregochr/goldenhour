@@ -342,7 +342,7 @@ class HttpCachingIntegrationTest extends AbstractControllerTest {
                                 "base")), ComingUpFact.Kind.EVENT_WATER)))
                 .withCoincidence(List.of(new ComingUpCoincidenceLine("coastal", "Spring tide run",
                         "Sun 16 – Tue 18 Aug · HW 15:48", "spring-tide", "Sun 16 – Tue 18 Aug")));
-        return new ComingUpResponse(LocalDate.of(2026, 8, 16), null, null, List.of(entry));
+        return new ComingUpResponse(LocalDate.of(2026, 8, 16), null, null, List.of(entry), false);
     }
 
     @Test

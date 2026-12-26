@@ -100,7 +100,7 @@ describe('the four figures equal the place card’s builders for the same fixtur
     const fact = lookupForWindow(tideIndexOf(days), card.locationId, card.name, card.date, card.targetType);
 
     expect(figures.tide).toEqual({
-      tier: 'match', state: fact.state, shortfall: null, clause: 'high water, right here',
+      tier: 'match', state: fact.state, timed: true, shortfall: null, clause: 'high water, right here',
     });
     expect(fact.state).toBe('HIGH');
   });
@@ -140,10 +140,12 @@ describe('what each figure does when its input is missing', () => {
   it('a known drive with no event time gives no departure — the sheet agrees', () => {
     const days = briefing().days;
     delete days[0].eventSummaries[0].regions[0].slots[0].solarEventTime;
-    const { card, figures } = both({ days });
+    const { card, figures, row } = both({ days });
 
-    expect(card).toBeUndefined;
+    // The pick keeps its card (it has a slot): only the event time is unknown.
+    expect(card).toMatchObject({ locationId: WHITBY, eventTime: null, eventInstant: null, driveMinutes: 95 });
     expect(figures.leave).toBeNull();
+    expect(row.leave).toBeNull();
     expect(figures.drive).toBe('1h 35min');
   });
 

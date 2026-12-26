@@ -86,7 +86,7 @@ class SkyRatingEvalBatchServiceBranchTest {
         synchronous.registerJob();
 
         ArgumentCaptor<Runnable> target = ArgumentCaptor.forClass(Runnable.class);
-        verify(scheduler).registerJobTarget(eq(SkyRatingEvalService.JOB_KEY), target.capture());
+        verify(scheduler).registerOneAtATimeJobTarget(eq(SkyRatingEvalService.JOB_KEY), target.capture());
         target.getValue().run();
         verify(evalService).runScheduled();
     }
@@ -208,8 +208,8 @@ class SkyRatingEvalBatchServiceBranchTest {
         for (int f = 0; f < FIXTURES; f++) {
             SkyRatingEvalFixture fixture = SkyRatingEvalFixtures.ALL.get(f);
             for (int r = 1; r <= RUNS; r++) {
-                verify(evalService).persistResult(eq(live), eq(fixture), eq(r), eq(evaluation), isNull(),
-                        isNull(), eq(true), agg.capture());
+                verify(evalService).persistResult(eq(live), eq(fixture), eq(r),
+                        eq(new SkyEvalReply(evaluation, null, null, true)), agg.capture());
             }
         }
         verify(evalService).finalise(eq(live), agg.capture(), eq(SkyRatingEvalStatus.COMPLETED), isNull(),

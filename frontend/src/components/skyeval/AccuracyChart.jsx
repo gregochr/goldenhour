@@ -13,7 +13,7 @@ import AccuracyVersions from './AccuracyVersions.jsx';
 import { CARD_CLASS } from './parts.jsx';
 
 /** The series, scale, lines, ticks and empty sentence for one period and choice of models. */
-function useAccuracyGeometry({ sessions, models, versions, inUse, shown, selection, range, now }) {
+function useAccuracyGeometry({ sessions, models, versions, production, shown, selection, range, now }) {
   return useMemo(() => {
     const time = chartWindow(now, range, sessions);
     const { startMs, endMs } = time;
@@ -23,12 +23,12 @@ function useAccuracyGeometry({ sessions, models, versions, inUse, shown, selecti
       .map((s) => s.model);
     return {
       scale,
-      series: plotSeries(collected, inUse, time, scale),
+      series: plotSeries(collected, production, time, scale),
       markers: versionMarkers(versions, startMs, endMs),
       ticks: timeTicks(startMs, endMs),
       message: emptyMessage({ selection, shown, range, inRange }),
     };
-  }, [sessions, models, versions, inUse, shown, selection, range, now]);
+  }, [sessions, models, versions, production, shown, selection, range, now]);
 }
 
 /** Which version line is pointed at, else chosen (by focus or click); forgets one that has left the period. */
@@ -68,7 +68,7 @@ function ChartHeader({ range, onRangeChange }) {
     <div className="flex flex-wrap items-baseline gap-2.5">
       <h3 className="text-sm font-semibold">Ratings within expected ranges</h3>
       <span className="tabular-nums text-meta text-ink-3">
-        % of fixture ratings within their expected range {'·'} thicker lines are models in use {'·'} dashed lines are new versions
+        % of fixture ratings within their expected range {'·'} thicker lines are what production runs now {'·'} dashed lines are new versions
       </span>
       <span className="ml-auto">
         <Segmented
@@ -97,7 +97,7 @@ ChartHeader.propTypes = { range: RANGE_TYPE.isRequired, onRangeChange: PropTypes
  * @param {Array<object>} props.sessions the served sessions
  * @param {Array<object>} props.models the served model rows
  * @param {Array<object>} props.versions the served versions
- * @param {string[]} props.inUse the models production runs now (drawn thicker, on top)
+ * @param {string[]} props.production the models production runs now (drawn thicker, on top)
  * @param {string[]} props.available the models with ratings, one chip each
  * @param {string[]} props.shown the models drawn
  * @param {{kind: string}} props.selection the reader's choice of models
@@ -108,10 +108,10 @@ ChartHeader.propTypes = { range: RANGE_TYPE.isRequired, onRangeChange: PropTypes
  * @param {Date} props.now the right edge of the time axis
  */
 export default function AccuracyChart({
-  sessions, models, versions, inUse, available, shown, selection, onQuick, onToggle, range, onRangeChange, now,
+  sessions, models, versions, production, available, shown, selection, onQuick, onToggle, range, onRangeChange, now,
 }) {
   const { scale, series, markers, ticks, message } = useAccuracyGeometry({
-    sessions, models, versions, inUse, shown, selection, range, now,
+    sessions, models, versions, production, shown, selection, range, now,
   });
   const { containerRef, slotProps } = useRovingSlots(markers.length);
   const { active, setHover, select } = useActiveVersion(markers);
@@ -154,7 +154,7 @@ AccuracyChart.propTypes = {
   sessions: PropTypes.array.isRequired,
   models: PropTypes.array.isRequired,
   versions: PropTypes.array.isRequired,
-  inUse: PropTypes.arrayOf(PropTypes.string).isRequired,
+  production: PropTypes.arrayOf(PropTypes.string).isRequired,
   available: PropTypes.arrayOf(PropTypes.string).isRequired,
   shown: PropTypes.arrayOf(PropTypes.string).isRequired,
   selection: PropTypes.shape({ kind: PropTypes.oneOf(['all', 'inUse', 'custom']).isRequired }).isRequired,

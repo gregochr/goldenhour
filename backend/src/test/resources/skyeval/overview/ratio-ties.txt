@@ -1,0 +1,341 @@
+RESULT
+{
+  "head" : {
+    "sha" : "a91b0e2c4d5e6f708192a3b4c5d6e7f801234567",
+    "shortSha" : "a91b0e2",
+    "message" : null,
+    "committedAt" : null
+  },
+  "schedule" : {
+    "label" : "no weekly schedule",
+    "jobStatus" : null,
+    "models" : [ "HAIKU", "SONNET_55" ]
+  },
+  "lanes" : [ {
+    "runType" : "BATCH_NEAR_TERM",
+    "label" : "T and T+1 forecasts",
+    "purpose" : "Prioritise rating quality",
+    "model" : "SONNET_55",
+    "previousModel" : null,
+    "compared" : [ ]
+  }, {
+    "runType" : "BATCH_FAR_TERM",
+    "label" : "T+2 and T+3 look-ahead",
+    "purpose" : "Balance rating quality and cost",
+    "model" : "HAIKU",
+    "previousModel" : null,
+    "compared" : [ ]
+  } ],
+  "fixtures" : [ {
+    "name" : "copt-hill-5mar-washout",
+    "bandLo" : 1,
+    "bandHi" : 2,
+    "firstSeenAt" : null
+  }, {
+    "name" : "st-marys-10mar-moderate",
+    "bandLo" : 4,
+    "bandHi" : 4,
+    "firstSeenAt" : "2031-10-28T09:00:00Z"
+  }, {
+    "name" : "copt-hill-11mar-false-positive",
+    "bandLo" : 1,
+    "bandHi" : 3,
+    "firstSeenAt" : null
+  }, {
+    "name" : "copt-hill-15mar-overcast",
+    "bandLo" : 1,
+    "bandHi" : 3,
+    "firstSeenAt" : null
+  }, {
+    "name" : "copt-hill-16mar-horizon-strip",
+    "bandLo" : 3,
+    "bandHi" : 4,
+    "firstSeenAt" : null
+  }, {
+    "name" : "st-marys-7apr-clear-sky-cap",
+    "bandLo" : 1,
+    "bandHi" : 3,
+    "firstSeenAt" : null
+  }, {
+    "name" : "middling-hazy-mixed",
+    "bandLo" : 2,
+    "bandHi" : 3,
+    "firstSeenAt" : null
+  }, {
+    "name" : "far-corridor-blanket-canvas",
+    "bandLo" : 1,
+    "bandHi" : 2,
+    "firstSeenAt" : null
+  }, {
+    "name" : "low-hauxley-4oct-worth-going",
+    "bandLo" : 4,
+    "bandHi" : 4,
+    "firstSeenAt" : null
+  }, {
+    "name" : "steel-rigg-24oct-worth-going",
+    "bandLo" : 4,
+    "bandHi" : 4,
+    "firstSeenAt" : null
+  }, {
+    "name" : "copt-hill-2dec-cloudless",
+    "bandLo" : 2,
+    "bandHi" : 2,
+    "firstSeenAt" : null
+  } ],
+  "versions" : [ {
+    "sha" : "a91b0e2c4d5e6f708192a3b4c5d6e7f801234567",
+    "shortSha" : "a91b0e2",
+    "message" : null,
+    "committedAt" : "2031-10-28T09:00:00Z"
+  } ],
+  "sessions" : [ {
+    "id" : 2,
+    "trigger" : "MANUAL",
+    "version" : "a91b0e2c4d5e6f708192a3b4c5d6e7f801234567",
+    "startedAt" : "2031-10-28T12:00:00Z",
+    "status" : "DONE",
+    "costGbp" : 0.0,
+    "runs" : [ {
+      "id" : 2,
+      "model" : "SONNET_55",
+      "startedAt" : "2031-10-28T12:00:00Z",
+      "fixtureCount" : 11,
+      "runsPerFixture" : 8,
+      "ratings" : 0,
+      "inBand" : 0,
+      "below" : 0,
+      "above" : 0,
+      "inBandPct" : null,
+      "costGbp" : 0.0,
+      "durationMs" : null,
+      "status" : "COMPLETED",
+      "errorMessage" : null,
+      "progress" : null
+    } ],
+    "byModel" : [ {
+      "model" : "SONNET_55",
+      "runCount" : 1,
+      "inBandPct" : null
+    } ]
+  }, {
+    "id" : 3,
+    "trigger" : "MANUAL",
+    "version" : "a91b0e2c4d5e6f708192a3b4c5d6e7f801234567",
+    "startedAt" : "2031-10-28T11:00:00Z",
+    "status" : "DONE",
+    "costGbp" : 0.0,
+    "runs" : [ {
+      "id" : 3,
+      "model" : "OPUS",
+      "startedAt" : "2031-10-28T11:00:00Z",
+      "fixtureCount" : 11,
+      "runsPerFixture" : 8,
+      "ratings" : 0,
+      "inBand" : 0,
+      "below" : 0,
+      "above" : 0,
+      "inBandPct" : null,
+      "costGbp" : 0.0,
+      "durationMs" : null,
+      "status" : "COMPLETED",
+      "errorMessage" : null,
+      "progress" : null
+    } ],
+    "byModel" : [ {
+      "model" : "OPUS",
+      "runCount" : 1,
+      "inBandPct" : null
+    } ]
+  }, {
+    "id" : 1,
+    "trigger" : "MANUAL",
+    "version" : "a91b0e2c4d5e6f708192a3b4c5d6e7f801234567",
+    "startedAt" : "2031-10-28T10:00:00Z",
+    "status" : "DONE",
+    "costGbp" : 0.0,
+    "runs" : [ {
+      "id" : 1,
+      "model" : "OPUS",
+      "startedAt" : "2031-10-28T10:00:00Z",
+      "fixtureCount" : 11,
+      "runsPerFixture" : 8,
+      "ratings" : 0,
+      "inBand" : 0,
+      "below" : 0,
+      "above" : 0,
+      "inBandPct" : null,
+      "costGbp" : 0.0,
+      "durationMs" : null,
+      "status" : "COMPLETED",
+      "errorMessage" : null,
+      "progress" : null
+    } ],
+    "byModel" : [ {
+      "model" : "OPUS",
+      "runCount" : 1,
+      "inBandPct" : null
+    } ]
+  }, {
+    "id" : 4,
+    "trigger" : "MANUAL",
+    "version" : "a91b0e2c4d5e6f708192a3b4c5d6e7f801234567",
+    "startedAt" : "2031-10-28T09:00:00Z",
+    "status" : "DONE",
+    "costGbp" : 0.0,
+    "runs" : [ {
+      "id" : 4,
+      "model" : "SONNET_55",
+      "startedAt" : "2031-10-28T09:00:00Z",
+      "fixtureCount" : 11,
+      "runsPerFixture" : 8,
+      "ratings" : 2,
+      "inBand" : 0,
+      "below" : 0,
+      "above" : 0,
+      "inBandPct" : 0.0,
+      "costGbp" : 0.0,
+      "durationMs" : null,
+      "status" : "COMPLETED",
+      "errorMessage" : null,
+      "progress" : null
+    } ],
+    "byModel" : [ {
+      "model" : "SONNET_55",
+      "runCount" : 1,
+      "inBandPct" : 0.0
+    } ]
+  } ],
+  "runFixtures" : [ {
+    "runId" : 4,
+    "fixture" : "copt-hill-5mar-washout",
+    "n" : 2,
+    "inBand" : 0,
+    "below" : 0,
+    "above" : 0,
+    "mean" : null,
+    "min" : null,
+    "max" : null
+  } ],
+  "models" : [ {
+    "model" : "SONNET_55",
+    "label" : "Sonnet 5.5",
+    "lanes" : [ "BATCH_NEAR_TERM" ],
+    "last4WeeklyPct" : null,
+    "last4Below" : 0,
+    "last4Above" : 0,
+    "last4Ratings" : 0,
+    "onHeadPct" : 0.0,
+    "onHeadRuns" : 2,
+    "previousVersionPct" : null,
+    "deltaPts" : null,
+    "status" : "NO_BASELINE",
+    "costPerRunGbp" : null,
+    "costPerRatingGbp" : null,
+    "secondsPerRating" : null,
+    "lastTestedAt" : "2031-10-28T12:00:00Z",
+    "fresh" : true,
+    "outputTokensPerRating" : 100.0,
+    "nearTermMonthlyGbp" : 5100.333333333333,
+    "farTermMonthlyGbp" : null
+  }, {
+    "model" : "OPUS",
+    "label" : "Opus",
+    "lanes" : [ ],
+    "last4WeeklyPct" : null,
+    "last4Below" : 0,
+    "last4Above" : 0,
+    "last4Ratings" : 0,
+    "onHeadPct" : null,
+    "onHeadRuns" : 2,
+    "previousVersionPct" : null,
+    "deltaPts" : null,
+    "status" : "NO_BASELINE",
+    "costPerRunGbp" : null,
+    "costPerRatingGbp" : null,
+    "secondsPerRating" : null,
+    "lastTestedAt" : "2031-10-28T11:00:00Z",
+    "fresh" : true,
+    "outputTokensPerRating" : 500.0,
+    "nearTermMonthlyGbp" : 7301.0,
+    "farTermMonthlyGbp" : null
+  }, {
+    "model" : "HAIKU",
+    "label" : "Haiku 4.5",
+    "lanes" : [ "BATCH_FAR_TERM" ],
+    "last4WeeklyPct" : null,
+    "last4Below" : 0,
+    "last4Above" : 0,
+    "last4Ratings" : 0,
+    "onHeadPct" : null,
+    "onHeadRuns" : 0,
+    "previousVersionPct" : null,
+    "deltaPts" : null,
+    "status" : "UNCHECKED",
+    "costPerRunGbp" : null,
+    "costPerRatingGbp" : null,
+    "secondsPerRating" : null,
+    "lastTestedAt" : null,
+    "fresh" : false,
+    "outputTokensPerRating" : null,
+    "nearTermMonthlyGbp" : null,
+    "farTermMonthlyGbp" : null
+  } ],
+  "modelFixtures" : [ {
+    "model" : "SONNET_55",
+    "fixture" : "copt-hill-5mar-washout",
+    "last4Misses" : 0,
+    "last4Pct" : 0.0
+  } ],
+  "verdict" : {
+    "kind" : "UNCHECKED",
+    "headline" : "a91b0e2 hasn't been checked on Haiku 4.5 yet.",
+    "model" : "HAIKU",
+    "lines" : [ {
+      "model" : "SONNET_55",
+      "label" : "Sonnet 5.5",
+      "beforePct" : null,
+      "afterPct" : 0.0
+    }, {
+      "model" : "HAIKU",
+      "label" : "Haiku 4.5",
+      "beforePct" : null,
+      "afterPct" : null
+    } ],
+    "droppedNonProduction" : false
+  },
+  "comparisons" : [ ],
+  "checkDefaults" : {
+    "models" : [ "SONNET_55", "HAIKU" ],
+    "runsPerFixture" : 3,
+    "missedLastTime" : [ ]
+  },
+  "monthlyNotes" : [ "No Near-term figure for Haiku 4.5: run it in the same check as Sonnet 5.5.", "No Far-term figures: Haiku 4.5 has no Far-term sky forecast calls in the last 30 days." ]
+}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.aggregateByRunAndFixture[[1, 2, 3, 4]]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+GitInfoService.getCommitMessage[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.monthlyGbp[LaneBasis[inputTokens=1000.0, outputTokens=200.0, cacheWriteTokens=400.0, cacheReadTokens=4000.0, callsPerDay=100.0], SONNET_55, 1.0, 1.0]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.monthlyGbp[LaneBasis[inputTokens=1000.0, outputTokens=200.0, cacheWriteTokens=400.0, cacheReadTokens=4000.0, callsPerDay=100.0], OPUS, 3.0, 3.0]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+ExchangeRateService.getRate[2031-10-28]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+LOGS
+

@@ -43,7 +43,7 @@ wait_for() {
     local i=0
     until "$@" 2>/dev/null; do
         i=$((i + 1))
-        [ "$i" -lt 200 ] || return 1
+        [[ "$i" -lt 200 ]] || return 1
         sleep 0.05
     done
 }

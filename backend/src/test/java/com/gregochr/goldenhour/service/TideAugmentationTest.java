@@ -406,4 +406,18 @@ class TideAugmentationTest {
                         .isEqualTo("Surge calculation failed for Craster — continuing without surge: boom"));
         verifyNoInteractions(calibrationLogger);
     }
+
+    @Test
+    @DisplayName("context carries tideGood from the derivation, apart from alignment")
+    void contextCarriesTideGood() {
+        when(tideFactDeriver.derive(7L, EVENT, TYPES, 55.5, -1.6, TargetType.SUNSET)).thenReturn(Optional.of(
+                new TideDerivation(TideState.MID, null, null, null, null, false, false, null, null,
+                        LunarTideType.REGULAR_TIDE, "NEW_MOON", null, false, false, null, null, null, null,
+                        true, 12.0)));
+
+        TideContext context = tide.context(7L, EVENT, TYPES, 55.5, -1.6, TargetType.SUNSET).orElseThrow();
+
+        assertThat(context.tideGood()).isTrue();
+        assertThat(context.snapshot().tideAligned()).isFalse();
+    }
 }

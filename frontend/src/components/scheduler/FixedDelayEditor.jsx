@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Segmented from '../data/Segmented.jsx';
 import EditorFooter from './EditorFooter.jsx';
-import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
-import { delayOptions } from '../../utils/schedulerEdit.js';
+import { PANEL_EDIT_FORM_ATTR, PANEL_SAVE_OUT_ATTR } from '../../hooks/usePanelEscape.js';
+import { delayOptions, saveFailureText } from '../../utils/schedulerEdit.js';
 
 /**
  * The editor for a fixed-delay job: the presets (1, 5, 10, 30 minutes, 1 hour) as one segmented control. A stored
@@ -15,8 +15,9 @@ import { delayOptions } from '../../utils/schedulerEdit.js';
  * @param {(job: object, value: string) => Promise<void>} props.onSave saves the delay in milliseconds; rejects on
  *   failure
  * @param {() => void} props.onCancel closes the editor
+ * @param {(message: string) => void} [props.onFailed] told a failed save's sentence
  */
-export default function FixedDelayEditor({ job, onSave, onCancel }) {
+export default function FixedDelayEditor({ job, onSave, onCancel, onFailed = undefined }) {
   const stored = String(job.fixedDelayMs);
   const [value, setValue] = useState(stored);
   const [error, setError] = useState(null);
@@ -37,8 +38,10 @@ export default function FixedDelayEditor({ job, onSave, onCancel }) {
     setError(null);
     try {
       await onSave(job, value);
-    } catch {
-      setError(`Couldn't save ${job.displayName}'s schedule.`);
+    } catch (err) {
+      const message = saveFailureText(job, err);
+      setError(message);
+      onFailed?.(message);
     } finally {
       sending.current = false;
       setSaving(false);
@@ -49,7 +52,7 @@ export default function FixedDelayEditor({ job, onSave, onCancel }) {
     <div
       ref={root}
       className="flex flex-col gap-2"
-      {...{ [PANEL_EDIT_FORM_ATTR]: '' }}
+      {...{ [PANEL_EDIT_FORM_ATTR]: '', [PANEL_SAVE_OUT_ATTR]: saving ? '' : undefined }}
       data-testid={`fixed-delay-edit-${job.jobKey}`}
     >
       <span className="text-xs text-ink-2">Delay between runs</span>
@@ -64,7 +67,8 @@ export default function FixedDelayEditor({ job, onSave, onCancel }) {
       <EditorFooter
         jobKey={job.jobKey}
         error={error}
-        saveDisabled={value === stored || saving}
+        saveDisabled={value === stored}
+        saving={saving}
         onSave={handleSave}
         onCancel={onCancel}
       />
@@ -80,4 +84,5 @@ FixedDelayEditor.propTypes = {
   }).isRequired,
   onSave: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
+  onFailed: PropTypes.func,
 };

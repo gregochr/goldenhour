@@ -117,7 +117,7 @@ describe('MapPeekTideSection — every line from one fixture', () => {
       />,
     );
     expect(screen.getByTestId('wf-tide-strip-footer')).toHaveTextContent(
-      '6 of 6 coastal spots have the water they want',
+      '6 of 6 coastal spots have good water',
     );
   });
 

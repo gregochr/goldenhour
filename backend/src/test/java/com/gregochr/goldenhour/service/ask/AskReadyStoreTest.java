@@ -180,9 +180,9 @@ class AskReadyStoreTest {
             + "and a night pick round-trips with a null verdict")
     void nightVersionRoundTrips() {
         String version = "n1;2026-10-05=1760000000000";
-        store().upsert("ALL", ReadyQuestion.NIGHT_SKY,
+        store().upsert(new AskReadyStore.Write("ALL", ReadyQuestion.NIGHT_SKY,
                 new ReadyQuestion.Offer("Anything for the night sky tonight?", List.of("2026-10-05_astro"), null),
-                nightAnswer(), BUILT, null, version, EvaluationModel.HAIKU);
+                nightAnswer(), BUILT, null, version, EvaluationModel.HAIKU));
 
         AskReadyStore.Stored found = store().findScope("ALL").getFirst();
 
@@ -236,10 +236,10 @@ class AskReadyStoreTest {
     void aLaterWriteReplacesTheVersion() {
         ReadyQuestion.Offer offer = new ReadyQuestion.Offer("Anything for the night sky tonight?",
                 List.of("2026-10-05_astro"), null);
-        store().upsert("ALL", ReadyQuestion.NIGHT_SKY, offer, nightAnswer(), BUILT, null, "n1;2026-10-05=1",
-                EvaluationModel.HAIKU);
-        store().upsert("ALL", ReadyQuestion.NIGHT_SKY, offer, nightAnswer(), BUILT, null, "n1;2026-10-05=2",
-                EvaluationModel.HAIKU);
+        store().upsert(new AskReadyStore.Write("ALL", ReadyQuestion.NIGHT_SKY, offer, nightAnswer(), BUILT, null,
+                "n1;2026-10-05=1", EvaluationModel.HAIKU));
+        store().upsert(new AskReadyStore.Write("ALL", ReadyQuestion.NIGHT_SKY, offer, nightAnswer(), BUILT, null,
+                "n1;2026-10-05=2", EvaluationModel.HAIKU));
         assertThat(store().findScope("ALL").getFirst().astroVersion()).isEqualTo("n1;2026-10-05=2");
 
         store().upsert("ALL", ReadyQuestion.NIGHT_SKY, offer, nightAnswer(), BUILT, null, EvaluationModel.HAIKU);
@@ -302,9 +302,9 @@ class AskReadyStoreTest {
     @Test
     @DisplayName("a night-bound or events question stores no covered windows, and reads back with none")
     void nightAndEventsStoreNoCoveredWindows() {
-        store().upsert("ALL", ReadyQuestion.NIGHT_SKY,
+        store().upsert(new AskReadyStore.Write("ALL", ReadyQuestion.NIGHT_SKY,
                 new ReadyQuestion.Offer("Anything for the night sky tonight?", List.of("2026-10-05_astro"), null),
-                nightAnswer(), BUILT, null, "n1;2026-10-05=1", EvaluationModel.HAIKU);
+                nightAnswer(), BUILT, null, "n1;2026-10-05=1", EvaluationModel.HAIKU));
         store().upsert("ALL", ReadyQuestion.RARE_EVENTS, new ReadyQuestion.Offer("Any?", List.of(), null),
                 answer("Events."), BUILT, null, EvaluationModel.HAIKU);
 

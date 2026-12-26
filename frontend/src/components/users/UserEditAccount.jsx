@@ -1,11 +1,9 @@
-import { useState } from 'react';
 import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
-import { updateUserEmail, updateUserRole } from '../../api/userApi.js';
+import useAccountEdit from '../../hooks/useAccountEdit.js';
 import {
   ROLE_OPTIONS, STATUS_LABELS, roleChangeNote, roleLabel, statusOf,
 } from '../../utils/userAdmin.js';
-import { EMAIL_PATTERN } from '../../utils/emailPattern.js';
 import { inputClass, labelClass, selectClass } from './userFormClasses.js';
 
 /**
@@ -25,56 +23,16 @@ import { inputClass, labelClass, selectClass } from './userFormClasses.js';
  *   when it said something beyond "Updated"
  * @param {(message: string|null) => Promise<void>|void} props.onPartial told when the email saved but the role
  *   did not: the list must refetch, and the email message stays visible beside the error
+ * @param {(message: string) => void} props.onToast says a refusal that lands after the form has gone
  */
-export default function UserEditAccount({ user, pickCount, limit, onClose, onCancel, onSaved, onPartial }) {
-  const [email, setEmail] = useState(user.email || '');
-  const [role, setRole] = useState(user.role);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState(null);
+export default function UserEditAccount({ user, pickCount, limit, onClose, onCancel, onSaved, onPartial, onToast }) {
+  const {
+    email, setEmail, role, setRole, saving, error, notice, handleSave,
+  } = useAccountEdit({ user, onSaved, onPartial, onToast });
 
   const note = pickCount == null
     ? null
     : roleChangeNote({ from: user.role, to: role, username: user.username, pickCount, limit });
-
-  async function handleSave() {
-    const trimmed = email.trim();
-    if (!trimmed) {
-      setError('Email address is required.');
-      return;
-    }
-    if (!EMAIL_PATTERN.test(trimmed)) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-    setError('');
-    setSaving(true);
-    try {
-      let message = null;
-      let emailSaved = false;
-      if (trimmed !== (user.email || '')) {
-        const result = await updateUserEmail(user.id, trimmed);
-        emailSaved = true;
-        if (result?.message && result.message !== 'Updated') message = result.message;
-      }
-      if (role !== user.role) {
-        try {
-          await updateUserRole(user.id, role);
-        } catch (err) {
-          if (emailSaved) {
-            setNotice(message);
-            await onPartial();
-          }
-          throw err;
-        }
-      }
-      onSaved(message);
-    } catch (err) {
-      setError(err?.response?.data?.error ?? 'Failed to save changes.');
-    } finally {
-      setSaving(false);
-    }
-  }
 
   return (
     <PanelShell
@@ -162,4 +120,5 @@ UserEditAccount.propTypes = {
   onCancel: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
   onPartial: PropTypes.func.isRequired,
+  onToast: PropTypes.func.isRequired,
 };

@@ -156,6 +156,7 @@ public class LocationController {
      * @param lat latitude in decimal degrees
      * @param lon longitude in decimal degrees
      * @return enrichment result with nullable fields for any failed API source
+     * @throws IllegalArgumentException if the coordinates are out of range (HTTP 400)
      */
     @GetMapping("/enrich")
     @PreAuthorize("hasRole('ADMIN')")

@@ -46,7 +46,7 @@ class ComingUpRoleShaperTest {
     }
 
     private static ComingUpResponse feed(ComingUpEntry... entries) {
-        return new ComingUpResponse(BUILT, null, null, List.of(entries));
+        return new ComingUpResponse(BUILT, null, null, List.of(entries), false);
     }
 
     @Test

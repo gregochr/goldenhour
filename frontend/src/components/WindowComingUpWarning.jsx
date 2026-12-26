@@ -30,8 +30,7 @@ import { warningOverlapsHorizon } from '../utils/warningLens.js';
  * @param {function} props.onGoToPlan switches to the Plan tab; takes the door's date
  */
 export default function WindowComingUpWarning({
-  entry, open, onGoToPlan, panelId = undefined, locations = undefined, onShowWarningOnMap = undefined,
-  todayStr = undefined,
+  entry, open, onGoToPlan, panelId, locations, onShowWarningOnMap, todayStr,
 }) {
   const served = useWarnings();
   const { warning, action } = entry;
