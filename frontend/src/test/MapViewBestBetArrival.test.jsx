@@ -160,6 +160,39 @@ describe('a reader who picks the dropped place again while the best bet is still
   });
 });
 
+describe('a best bet whose card lands late', () => {
+  it.each([
+    ['pressed', () => fireEvent.pointerDown(document.body)],
+    ['typed', () => fireEvent.keyDown(document.body, { key: 'a' })],
+  ])('does not open once the reader has %s anything while it waited', async (_how, touch) => {
+    const view = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
+    await act(async () => { touch(); });
+
+    await view.again({ windowCardsByKey: cardsByKey() });
+
+    expect(selected()).toBeNull();
+  });
+
+  it('still opens for a press made before its door arrived', async () => {
+    const view = await renderMap({ planHandoff: null });
+    await act(async () => { fireEvent.pointerDown(document.body); });
+    await view.again({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
+
+    await view.again({ planHandoff: WINDOW_DOOR, windowCardsByKey: cardsByKey() });
+
+    expect(selected()).toBe('Wastwater');
+  });
+
+  it('gives the next door its own chance', async () => {
+    const view = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
+    await act(async () => { fireEvent.pointerDown(document.body); });
+
+    await view.again({ planHandoff: { ...WINDOW_DOOR, nonce: 2 }, windowCardsByKey: cardsByKey() });
+
+    expect(selected()).toBe('Wastwater');
+  });
+});
+
 /** The Escape ladder the view publishes (one press, one layer): true when it closed a layer. */
 const pressEscape = async () => {
   let closed;

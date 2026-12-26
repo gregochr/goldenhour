@@ -15,7 +15,8 @@ import { bestBetArrival } from '../utils/mapDoorPlans.js';
  * on arrival; the best place's sheet carries the same "Why it's the best bet" when the reader opens it.
  *
  * <p>One chance per door: spent once the best bet opened, or the door named a place of its own, or the reader chose
- * something first. Called in `MapView` below the camera's hook, so `markLateArrival`'s mark is read by a camera whose
+ * something first. A best bet still waiting for its card is also spent by any press or key: it would land late, over
+ * whatever the reader opened meanwhile (Ask's answer, a menu) and take focus from it. Called in `MapView` below the camera's hook, so `markLateArrival`'s mark is read by a camera whose
  * own effects have already run (mapview-split-plan.md, order hazards).
  *
  * @param {object} args the door, the phone flag, what the door landing dropped, the selection and its setter, the
@@ -32,6 +33,8 @@ export function useBestBetArrival({
   /** The door nonce whose own window has been on screen, and the place the arrival opened until the reader touches the map. */
   const arrivalLandedNonceRef = useRef(null);
   const arrivalOpenNameRef = useRef(null);
+  /** The door whose best bet is still waiting for its window or card. */
+  const waitingNonceRef = useRef(null);
   useEffect(() => {
     if (planHandoff?.source !== 'plan' || arrivalSpentNonceRef.current === planHandoff.nonce) return;
     // A phone never opens the best bet on arrival, and a door that arrived there stays spent if the screen widens later.
@@ -48,6 +51,7 @@ export function useBestBetArrival({
       wasLanded: arrivalLandedNonceRef.current === planHandoff.nonce,
     });
     if (arrival.landed) arrivalLandedNonceRef.current = planHandoff.nonce;
+    waitingNonceRef.current = arrival.wait ? planHandoff.nonce : null;
     if (arrival.wait) return;
     arrivalSpentNonceRef.current = planHandoff.nonce;
     if (arrival.name != null) {
@@ -76,5 +80,16 @@ export function useBestBetArrival({
     events.forEach((n) => document.addEventListener(n, touched, true));
     return () => events.forEach((n) => document.removeEventListener(n, touched, true));
   }, [mapPaneRef]);
+  // Anywhere on the page: Ask's dock is beside the map, not in it.
+  useEffect(() => {
+    const acted = () => {
+      if (waitingNonceRef.current == null) return;
+      arrivalSpentNonceRef.current = waitingNonceRef.current;
+      waitingNonceRef.current = null;
+    };
+    const events = ['pointerdown', 'keydown'];
+    events.forEach((n) => document.addEventListener(n, acted, true));
+    return () => events.forEach((n) => document.removeEventListener(n, acted, true));
+  }, []);
   return { arrivalSpentNonceRef, arrivalOpenNameRef };
 }
