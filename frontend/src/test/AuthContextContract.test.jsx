@@ -234,12 +234,13 @@ describe('AuthContext: identity and subscriptions', () => {
     CALLBACKS.forEach((name) => expect(auth[name], name).toBe(first[name]));
   });
 
-  it('subscribes to its three window events in order, once, and removes them on unmount', async () => {
+  it('subscribes to its four window events in order, once, and removes them on unmount', async () => {
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');
     const ours = (spy) => spy.mock.calls.map(([name]) => name).filter((name) => name.startsWith('goldenhour:'));
     const events = [
       'goldenhour:token-refreshed', 'goldenhour:password-change-required', 'goldenhour:session-expired',
+      'goldenhour:session-gone',
     ];
 
     const view = mount();
