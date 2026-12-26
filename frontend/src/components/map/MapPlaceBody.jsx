@@ -185,7 +185,7 @@ function statesTide(tide) {
 /** An ADMIN's access note (access-notes-plan A2), on any window not past; anyone else mounts nothing. */
 function AccessSection({ event, location, state }) {
   if (!state.isAdmin || event?.past || location.id == null) return null;
-  return <PlaceAccessNote read={state.accessNote} onDrawn={state.askAccessNote} />;
+  return <PlaceAccessNote key={location.id} read={state.accessNote} onDrawn={state.askAccessNote} />;
 }
 
 AccessSection.propTypes = {

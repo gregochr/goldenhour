@@ -9205,6 +9205,16 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   align-items: center;
   gap: 4px 8px;
 }
+/* Try again takes the docked panel's control height: 44px, or 34px for a mouse. */
+.wf-place-panel .wf-place-access-failed .wf-btn {
+  min-height: var(--side-ctl-h);
+}
+/* Holds focus after a retry. */
+.wf-place-access-slot:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--r-ctl);
+}
 .wf-place-panel .wf-place-breakdown,
 .wf-place-panel .wf-place-light,
 .wf-place-panel .wf-place-topline,
