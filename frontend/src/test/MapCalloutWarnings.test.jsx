@@ -19,42 +19,11 @@ vi.mock('../api/warningsApi.js', () => ({ getWarnings: vi.fn() }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
 import { openFullView } from './sheetKit.js';
+import { setUpCallout } from './calloutMapKit.js';
 import { getWarnings } from '../api/warningsApi.js';
 import { WarningsProvider } from '../context/WarningsContext.jsx';
 import { buildScoreIndex, buildSlotIndex } from '../utils/locationSheet.js';
 import { ATTRIBUTION, METOFFICE_URL, response, warning } from './warningsFixture.js';
-
-function withMeasuredCard(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
-
-function makeMap() {
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  Object.defineProperty(container, 'offsetWidth', { value: 800, configurable: true });
-  return {
-    zoom: 9,
-    getZoom() { return this.zoom; },
-    getSize: () => ({ x: 800, y: 500 }),
-    getContainer: () => container,
-    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 100, y: (56 - lat) * 100 }),
-    panInside() {},
-    flyTo() {},
-    on() {},
-    off() {},
-  };
-}
 
 const NOW = new Date('2026-06-15T10:00:00Z');
 const TODAY = '2026-06-15';
@@ -85,29 +54,15 @@ const EVENT = {
   badges: [],
 };
 
-let frames = [];
-let originalRaf;
-let originalCancel;
-let restore;
+let callout;
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
-  frames = [];
-  originalRaf = global.requestAnimationFrame;
-  originalCancel = global.cancelAnimationFrame;
-  global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
-  global.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
-  currentMap = makeMap();
-  restore = withMeasuredCard(286, 260);
+  callout = setUpCallout(NOW);
+  currentMap = callout.map;
   getWarnings.mockReset();
 });
 afterEach(() => {
-  restore();
-  vi.useRealTimers();
-  global.requestAnimationFrame = originalRaf;
-  global.cancelAnimationFrame = originalCancel;
+  callout.restore();
   currentMap = null;
-  document.body.innerHTML = '';
 });
 
 async function mount(served, props = {}) {

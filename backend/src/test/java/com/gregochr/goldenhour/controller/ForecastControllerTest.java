@@ -1,5 +1,9 @@
 package com.gregochr.goldenhour.controller;
 
+import java.util.ArrayList;
+import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.startsWith;
+import static org.mockito.Mockito.times;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.TargetType;
@@ -525,6 +529,28 @@ class ForecastControllerTest extends AbstractControllerTest {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.status").value("Tide backfill started (12 months, SEASCAPE locations)"))
                 .andExpect(jsonPath("$.runType").value("TIDE"));
+    }
+
+    @Test
+    @WithMockUser(roles = {"ADMIN"})
+    @DisplayName("POST /run/tide/backfill while one is running is refused with 409, and runs nothing more")
+    void backfillTideData_whileRunning_returns409() throws Exception {
+        List<Runnable> held = new ArrayList<>();
+        doAnswer(invocation -> held.add(invocation.getArgument(0)))
+                .when(forecastExecutor).execute(any(Runnable.class));
+        mockMvc.perform(post("/api/forecast/run/tide/backfill")).andExpect(status().isAccepted());
+
+        mockMvc.perform(post("/api/forecast/run/tide/backfill"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error", startsWith("A tide history backfill started at ")))
+                .andExpect(jsonPath("$.error", endsWith(" is still going. Its results will arrive by themselves.")));
+
+        assertThat(held).hasSize(1);
+        // Running it frees the claim, so the shared context is left as it was found.
+        held.getFirst().run();
+        mockMvc.perform(post("/api/forecast/run/tide/backfill")).andExpect(status().isAccepted());
+        held.getLast().run();
+        verify(scheduledForecastService, times(2)).backfillTideExtremes();
     }
 
     @Test

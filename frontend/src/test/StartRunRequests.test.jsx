@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import StartRunPanel from '../components/runs/StartRunPanel.jsx';
 import apiClient from '../api/axiosClient.js';
+import { claimPaidRun, isPaidRunOut, startRunKey } from '../utils/paidRuns.js';
 
 // The panel over the real API modules and the real aurora dialogs, with only the HTTP client faked: what each option
 // puts on the wire.
@@ -28,22 +29,10 @@ const onRunStarted = vi.fn();
 const onFinished = vi.fn();
 const onClose = vi.fn();
 
-/** A lifted state object with every setter a spy, so which flag each option raises is visible. */
+/** A lifted state object with every setter a spy. */
 function liftedState(overrides = {}) {
-  return {
-    runningTide: false, setRunningTide: vi.fn(),
-    runningBackfill: false, setRunningBackfill: vi.fn(),
-    runningLightPollution: false, setRunningLightPollution: vi.fn(),
-    runningBriefing: false, setRunningBriefing: vi.fn(),
-    runningScheduledBatch: false, setRunningScheduledBatch: vi.fn(),
-    runningJfdiBatch: false, setRunningJfdiBatch: vi.fn(),
-    runStatus: null, setRunStatus: vi.fn(), taken: false, setTaken: vi.fn(),
-    ...overrides,
-  };
+  return { runStatus: null, setRunStatus: vi.fn(), taken: false, setTaken: vi.fn(), isHere: () => true, ...overrides };
 }
-
-const FLAGS = ['setRunningTide', 'setRunningBackfill', 'setRunningLightPollution', 'setRunningBriefing',
-  'setRunningScheduledBatch', 'setRunningJfdiBatch'];
 
 const panel = (runState) => (
   <StartRunPanel onRunStarted={onRunStarted} onFinished={onFinished} onClose={onClose} runState={runState} />
@@ -75,31 +64,34 @@ beforeEach(() => {
 });
 
 const SIMPLE = [
-  ['scheduled-batch', ['/api/admin/batches/submit-scheduled', { regionIds: null }], 'setRunningScheduledBatch',
+  ['scheduled-batch', ['/api/admin/batches/submit-scheduled', { regionIds: null }],
     'Scheduled batch submission failed. Check the logs.'],
-  ['jfdi-batch', ['/api/admin/batches/submit-jfdi', { regionIds: null }], 'setRunningJfdiBatch',
-    'JFDI batch submission failed. Check the logs.'],
-  ['briefing', ['/api/briefing/run'], 'setRunningBriefing', 'Briefing refresh failed. Check the logs.'],
-  ['tide-data', ['/api/forecast/run/tide'], 'setRunningTide', 'Tide data refresh failed. Check the logs.'],
-  ['tide-history', ['/api/forecast/run/tide/backfill'], 'setRunningBackfill', 'Tide backfill failed. Check the logs.'],
-  ['light-pollution', ['/api/aurora/admin/enrich-bortle'], 'setRunningLightPollution',
-    'Light pollution refresh failed.'],
+  ['jfdi-batch', ['/api/admin/batches/submit-jfdi', { regionIds: null }], 'JFDI batch submission failed. Check the logs.'],
+  ['briefing', ['/api/briefing/run'], 'Briefing refresh failed. Check the logs.'],
+  ['tide-data', ['/api/forecast/run/tide'], 'Tide data refresh failed. Check the logs.'],
+  ['tide-history', ['/api/forecast/run/tide/backfill'], 'Tide backfill failed. Check the logs.'],
+  ['light-pollution', ['/api/aurora/admin/enrich-bortle'], 'Light pollution refresh failed.'],
 ];
 
+/** The options whose request is out. */
+const outKeys = () => SIMPLE.map(([key]) => key).filter((key) => isPaidRunOut(startRunKey(key)));
+
 describe('What each option puts on the wire', () => {
-  it.each(SIMPLE)('%s sends one POST and raises and lowers its own flag only', async (key, request, flag) => {
-    const state = liftedState();
-    await mount(state);
+  it.each(SIMPLE)('%s sends one POST and holds its own key only until the answer', async (key, request) => {
+    let finish;
+    apiClient.post.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    await mount(liftedState());
 
     await start(key);
 
     expect(apiClient.post.mock.calls).toEqual([request]);
     expect(apiClient.put).not.toHaveBeenCalled();
-    expect(state[flag].mock.calls).toEqual([[true], [false]]);
-    FLAGS.filter((f) => f !== flag).forEach((f) => expect(state[f]).not.toHaveBeenCalled());
+    expect(outKeys()).toEqual([key]);
+    await act(async () => { finish({ data: {} }); });
+    expect(outKeys()).toEqual([]);
   });
 
-  it.each(SIMPLE)('%s clears the status line before it sends, then shows its failure', async (key, request, flag, failure) => {
+  it.each(SIMPLE)('%s clears the status line before it sends, then shows its failure', async (key, request, failure) => {
     apiClient.post.mockRejectedValue({ response: { status: 500 } });
     const state = liftedState();
     await mount(state);
@@ -109,7 +101,7 @@ describe('What each option puts on the wire', () => {
     await press();
 
     expect(state.setRunStatus.mock.calls).toEqual([[null], [{ type: 'error', message: failure }]]);
-    expect(state[flag].mock.calls).toEqual([[true], [false]]);
+    expect(outKeys()).toEqual([]);
     expect(onFinished).not.toHaveBeenCalled();
     expect(onRunStarted).not.toHaveBeenCalled();
   });
@@ -194,11 +186,9 @@ describe('What each option puts on the wire', () => {
 });
 
 describe('While something is running', () => {
-  const FLAG_NAMES = ['runningTide', 'runningBackfill', 'runningLightPollution', 'runningBriefing',
-    'runningScheduledBatch', 'runningJfdiBatch'];
-
-  it.each(FLAG_NAMES)('%s alone disables every option and a press sends nothing', async (flag) => {
-    const state = liftedState({ [flag]: true });
+  it.each(SIMPLE.map(([key]) => key))('%s out alone disables every option and a press sends nothing', async (key) => {
+    claimPaidRun(startRunKey(key));
+    const state = liftedState();
     await mount(state);
 
     await press();
@@ -210,9 +200,9 @@ describe('While something is running', () => {
   });
 
   it.each(SIMPLE.map(([key]) => key))('%s chosen before the run began sends nothing', async (key) => {
-    const view = await mount(liftedState());
+    await mount(liftedState());
     fireEvent.click(option(key));
-    view.rerender(panel(liftedState({ runningTide: true })));
+    act(() => { claimPaidRun(startRunKey('tide-data')); });
 
     await press();
 
@@ -220,9 +210,9 @@ describe('While something is running', () => {
   });
 
   it('opens no aurora dialog for an option chosen before the run began', async () => {
-    const view = await mount(liftedState());
+    await mount(liftedState());
     fireEvent.click(option('aurora-forecast'));
-    view.rerender(panel(liftedState({ runningBriefing: true })));
+    act(() => { claimPaidRun(startRunKey('briefing')); });
 
     await press();
 
@@ -288,7 +278,7 @@ describe('What the panel shows around the options', () => {
 
   it('reads the regions and locations once, however often it is drawn', async () => {
     const view = await mount(liftedState());
-    view.rerender(panel(liftedState({ runningTide: true })));
+    view.rerender(panel(liftedState({ taken: true })));
     await act(async () => {});
     expect(apiClient.get).toHaveBeenCalledTimes(2);
   });

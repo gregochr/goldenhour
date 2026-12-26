@@ -122,7 +122,7 @@ They were ADMIN-only backtesting tools with no frontend caller. They are no long
 > handed to the executor, so there is no accepted-but-not-started gap. Two overlapping refreshes both
 > paid WorldTides for the same window, and the slower one's inserts could collide on
 > `uq_tide_extreme`. A refused schedule fire or Run Now is only logged — Run Now still shows
-> "Triggered ✓", because `triggerNow` queues before the guard is consulted. The backfill is not guarded.
+> "Triggered ✓", because `triggerNow` queues before the guard is consulted. The backfill has its own guard (below).
 
 > **Paid runs (`PaidWork`): a press is refused with 409 while paid work of that kind is unfinished; a timetabled,
 > catch-up or retry fire is not.** It covers `POST /api/admin/scheduler/jobs/{key}/trigger` for
@@ -132,7 +132,14 @@ They were ADMIN-only backtesting tools with no frontend caller. They are no long
 > `SUBMITTED` `AURORA` batch; sky-rating work is a `RUNNING` `sky_rating_eval_run` with a batch id; an earlier press that has stored nothing yet holds an in-memory claim. Rows started
 > more than 24 hours ago are ignored. The body is `{"error": "A forecast run started at 14:05 is still going. Its
 > results will arrive by themselves."}` ("An aurora run …", "A weekly sky-rating check …"; " yesterday" after the time when it started the day
-> before, UK time). There is no override (`/reset-guards` forgets only the in-memory claim of a submission that hangs). **One timetabled fire is skipped too: the weekly sky-rating check's**, recorded SKIPPED with the same sentence, because it is only a test. The owner's manual check (`POST /api/admin/sky-rating-eval/check` and `/run`) is separate: it neither blocks the weekly run nor is blocked by it. A timetabled aurora fire that is still choosing places has no row and no claim, so a press then answers 200 and is logged SKIPPED; nothing is paid twice. Run Now on any other job answers 200 as before.
+> before, UK time). There is no override (`/reset-guards` forgets only the in-memory claim of a forecast, aurora or sky-check submission that hangs). **One timetabled fire is skipped too: the weekly sky-rating check's**, recorded SKIPPED with the same sentence, because it is only a test. The owner's manual check (`POST /api/admin/sky-rating-eval/check` and `/run`) is separate: it neither blocks the weekly run nor is blocked by it. A timetabled aurora fire that is still choosing places has no row and no claim, so a press then answers 200 and is logged SKIPPED; nothing is paid twice. Run Now on any other job answers 200 as before.
+>
+> **`POST /api/forecast/run/tide/backfill` and `POST /api/aurora/admin/enrich-bortle` answer 409 while an earlier
+> one is running** (`PaidWork`, claim only, in memory: both die with the process). The body is `{"error": "A tide
+> history backfill started at 14:05 is still going. Its results will arrive by themselves."}` ("A light pollution
+> run …"). `/reset-guards` leaves these claims. The light pollution 409 opens no job run. The backfill and the
+> tide refresh do not refuse each other: they meet only in the backfill's last chunk, and a refusal would drop the
+> weekly refresh for a week.
 >
 > **`POST /api/admin/scheduler/jobs/sky_rating_eval/trigger` answers 409 while that job is running**, by hand or on
 > its timetable (`registerOneAtATimeJobTarget`, `OneAtATimeTarget`, in memory). A timetabled fire that meets a manual
