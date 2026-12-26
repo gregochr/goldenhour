@@ -2,6 +2,7 @@ import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { watchDeparture } from '../utils/watchDeparture.js';
 import { SET_POSTCODE_DESKTOP, SET_POSTCODE_SHORT } from '../utils/postcodeNudge.js';
+import useDisclosureDismiss from '../hooks/useDisclosureDismiss.js';
 
 /** The sun-up glyph (the drawing's `i-rise`): decoration, so hidden from assistive technology. */
 function SunUp({ className = '' }) {
@@ -150,22 +151,8 @@ LightPopover.propTypes = {
 function TodayPhone({
   light, away, awayName, open, onOpenChange, onAnotherPlace, buttonRef, searchOpen,
 }) {
-  const wrapRef = useRef(null);
   const heading = away ? `At ${awayName}` : 'Today at Home';
-  const close = () => {
-    buttonRef.current?.focus({ preventScroll: true });
-    onOpenChange(false);
-  };
-  const onKeyDown = (e) => {
-    if (e.key !== 'Escape' || !open) return;
-    e.preventDefault();
-    e.stopPropagation();
-    close();
-  };
-  const onBlur = (e) => {
-    const next = e.relatedTarget;
-    if (open && next && !wrapRef.current?.contains(next)) onOpenChange(false);
-  };
+  const { wrapRef, close, onKeyDown, onBlur } = useDisclosureDismiss(buttonRef, open, onOpenChange);
   // Without times there is nothing to disclose: the place is named, as plain text.
   if (!light) {
     return (

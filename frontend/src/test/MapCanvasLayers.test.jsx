@@ -441,6 +441,15 @@ describe('MapCanvasLayers selection card', () => {
     expect(seen['place-panel'].topicMarks).toBe(topicMarks);
   });
 
+  it('hands the window\'s served topics to the card and to the panel, for the place filter', () => {
+    const topicIndex = new Map();
+    const { view } = mount({ isMobile: true, selection: { loc: LOC, activeMapEvent: SOLAR }, card: { topicIndex } });
+    expect(seen.callout.topicIndex).toBe(topicIndex);
+    view.unmount();
+    mount({ selection: { loc: LOC, activeMapEvent: SOLAR }, card: { topicIndex } });
+    expect(seen['place-panel'].topicIndex).toBe(topicIndex);
+  });
+
   it('gives the laptop panel the Ask stack props, and the phone card none', () => {
     const stackNode = document.createElement('div');
     const { p, view } = mount({

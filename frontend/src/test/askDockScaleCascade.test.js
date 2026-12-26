@@ -64,6 +64,7 @@ describe('the rules read the scale with today\'s value as the fallback', () => {
     ['.wf-ask-in-go', 'font-size', 'var(--side-row, 16px)'],
     ['.wf-ask-clear', 'min-height', 'var(--side-ctl-h, 44px)'],
     ['.wf-ask-act', 'min-height', 'var(--side-ctl-h, 34px)'],
+    ['.wf-ask-q .wf-btn', 'min-height', 'var(--side-ctl-h, 44px)'],
   ];
 
   it.each(READS)('%s %s is %s', (selector, prop, value) => {

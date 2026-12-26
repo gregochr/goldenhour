@@ -12633,6 +12633,21 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
 }
 .wf-ask-ready-h { margin-bottom: 2px; }
 
+/* The question buttons (ask-question-buttons-plan.md B7): `.wf-btn--secondary` at the side column's control height (34px
+   only in the fine-pointer dock), wrapping a long place name rather than truncating it. */
+.wf-ask-q { min-width: 0; }
+.wf-ask-q-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.wf-ask-q .wf-btn {
+  min-height: var(--side-ctl-h, 44px);
+  max-width: 100%;
+  padding-block: 6px;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.wf-ask-q-mark,
+.wf-ask-q .wf-bookmark { flex: none; }
+
 /* "Asking about" chips */
 .wf-ask-ctx {
   display: flex;
