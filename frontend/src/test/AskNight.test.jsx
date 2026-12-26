@@ -343,6 +343,51 @@ describe('the thread carries the night version', () => {
     expect(lastBody().thread[0]).toMatchObject({ ready: true, nightVersion: 'astro:2026-10-05T14:30' });
   });
 
+  it.each([
+    ['charged with figures', {}, 'Answered, 2 of 3 questions left today'],
+    ['a cache hit', { charged: false }, 'Answered, no question used'],
+    ['charged with no figures', { allowanceLeft: null, allowanceLimit: null }, 'Answered'],
+    ['of kind ready', { kind: 'ready', charged: false }, 'Ready answer, no question used'],
+  ])('names no forecast time under a typed night answer %s, though it has a runLabel', async (_, over, footer) => {
+    ask.mockResolvedValueOnce(nightAnswer({ runLabel: '14:00', ...over }));
+    await renderAsk();
+
+    await askTyped('Clear skies tonight?');
+
+    expect(conv.answer.runLabel).toBe('14:00');
+    expect((await screen.findByTestId('ask-footer')).textContent).toBe(footer);
+  });
+
+  it.each([
+    ['the question', { nightVersion: 'astro:2026-10-05T14:30' }, {}],
+    ['its answer', {}, { nightVersion: 'astro:2026-10-05T14:30' }],
+  ])('names no forecast time under a Ready night answer versioned on %s', async (_, onQuestion, onAnswer) => {
+    await renderAsk();
+    const readyQuestion = {
+      id: 'NIGHT_SKY',
+      text: 'Anything for the night sky tonight?',
+      tabs: ['plan'],
+      generatedAt: '2026-10-05T14:00:00',
+      runLabel: '14:00',
+      ...onQuestion,
+      answer: {
+        answerable: true,
+        kind: 'ready',
+        summary: 'Kielder is clear.',
+        picks: [nightPick()],
+        events: [],
+        try: [],
+        ...onAnswer,
+      },
+    };
+
+    await act(async () => { conv.openReady(readyQuestion, { view: 'plan' }); });
+    await waitFor(() => expect(conv.phase).toBe('answer'));
+
+    expect(conv.answer.runLabel).toBe('14:00');
+    expect(screen.getByTestId('ask-footer').textContent).toBe('Ready answer, no question used');
+  });
+
   it('tells the reader the NIGHT forecast moved when the server says so', async () => {
     ask.mockResolvedValueOnce(nightAnswer());
     await renderAsk();
