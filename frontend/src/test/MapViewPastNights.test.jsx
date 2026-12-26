@@ -28,34 +28,12 @@
  * `src/test/setup.js`) name different days for an hour after UK midnight — the hour this change is
  * most exposed to.
  */
+import './mapViewLeafletMocks.jsx';
 import React, { useCallback, useState } from 'react';
 import PropTypes from 'prop-types';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div>{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500, clientWidth: 800 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-  }),
-}));
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 
 /** A chip that selects the fixture's one location, so the callout — and its strip — can mount. */

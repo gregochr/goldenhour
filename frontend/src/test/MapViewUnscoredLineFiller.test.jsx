@@ -22,29 +22,8 @@ import {
 } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => ({ getZoom: () => 9 }),
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    fitBounds: () => {},
-    getZoom: () => 9,
-    flyTo: () => {},
-    panInside: () => {},
-  }),
-}));
+fakeMap.events = () => ({ getZoom: () => 9 });
+fakeMap.extras = { getContainer: () => ({ clientHeight: 500 }), panInside: () => {} };
 
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div data-testid="map-heat-layer" /> }));
 vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => <div /> }));
@@ -53,6 +32,7 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 
+import { fakeMap } from './mapViewLeafletMocks.jsx';
 import MapView from '../components/MapView.jsx';
 import { getAstroConditions } from '../api/astroApi.js';
 

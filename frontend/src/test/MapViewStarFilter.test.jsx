@@ -4,32 +4,11 @@
  * MapView mounts Leaflet, which needs heavy mocking in JSDOM. Everything map-related
  * is stubbed here; tests focus solely on the star filter UI behaviour.
  */
+import './mapViewLeafletMocks.jsx';
+import { rosterHeat } from './rosterHeat.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-
-// ── Leaflet / react-leaflet stubs ────────────────────────────────────────────
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = () => ({});
-  return { default: { icon, divIcon }, icon, divIcon };
-});
-
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-  }),
-}));
-
 
 // ── App dependencies ─────────────────────────────────────────────────────────
 
@@ -103,21 +82,6 @@ function makeLocations(ratings = [4, 3, 2]) {
   }));
 }
 
-/** A roster join over the rendered locations, so the heat field is offered and the counts footer mounts. */
-function heatFor(locations) {
-  const spots = locations.map((l) => ({ id: l.id, name: l.name, lat: l.lat, lng: l.lon, rid: l.regionName ?? 'North East' }));
-  return {
-    enabled: true,
-    hasHome: false,
-    spots,
-    areaSpots: spots,
-    pointsByKey: new Map(),
-    windows: [],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [56.4, -1.3]],
-  };
-}
-
 /**
  * How many locations the map draws: the N of the counts footer's "N of M shown" (the filtered set).
  */
@@ -143,7 +107,7 @@ function renderMap({ openFilters = true, ...overrides } = {}) {
     autoEventType: null,
     ...overrides,
   };
-  const result = render(<MapView {...props} heat={props.heat ?? heatFor(props.locations)} />);
+  const result = render(<MapView {...props} heat={props.heat ?? rosterHeat(props.locations)} />);
   if (openFilters) fireEvent.click(screen.getByTestId('wf-filters-chip'));
   return result;
 }
