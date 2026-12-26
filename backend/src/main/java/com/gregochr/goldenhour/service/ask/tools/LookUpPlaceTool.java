@@ -299,7 +299,7 @@ public final class LookUpPlaceTool {
         }
         // The nearest high or low water goes only on a tide miss of the one place the answer is about: a
         // match's fit sentence already carries it (ask-place-tide plan T-2).
-        if (aboutThisPlace && row.slot().coastal() && !row.slot().tideAligned()
+        if (aboutThisPlace && row.slot().coastal() && !row.slot().tideGood()
                 && row.slot().nearestTide() != null && !row.slot().nearestTide().isBlank()) {
             nearestTide = cap(row.slot().nearestTide(), NEAREST_TIDE_CAP);
             rows.anyDetail = true;
@@ -344,10 +344,10 @@ public final class LookUpPlaceTool {
             }
             AskSnapshot.LaterTide t = row.tide();
             AskSnapshot.LaterWindow w = row.window();
-            String nearest = t.coastal() && !t.tideAligned() && t.nearestTide() != null
+            String nearest = t.coastal() && !t.tideGood() && t.nearestTide() != null
                     && !t.nearestTide().isBlank() ? cap(t.nearestTide(), NEAREST_TIDE_CAP) : null;
             out.add(new LaterTideInfo(w.id(), ctx.dayWord(w.date()), w.targetType().name().toLowerCase(Locale.ROOT),
-                    t.tideState(), t.tideAligned(), t.tideFitPhrase(), nearest));
+                    t.tideState(), t.tideGood(), t.tideFitPhrase(), nearest));
         }
         return out;
     }
@@ -484,7 +484,7 @@ public final class LookUpPlaceTool {
         return new PlaceInfo(locationId, s.name(), row.region().name(), row.window().id(),
                 ctx.dayWord(row.window().date()), row.window().targetType().name().toLowerCase(Locale.ROOT),
                 rating, s.verdict() == null ? null : s.verdict().name(), cap(s.headline(), HEADLINE_CAP),
-                s.tideState(), s.coastal() ? s.tideAligned() : null, s.tideFitPhrase(), status.name(),
+                s.tideState(), s.coastal() ? s.tideGood() : null, s.tideFitPhrase(), status.name(),
                 matchedAlias, detail, nearestTide);
     }
 }

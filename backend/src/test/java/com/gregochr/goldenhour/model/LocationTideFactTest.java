@@ -67,6 +67,37 @@ class LocationTideFactTest {
         assertThat(fact.forLite().tideMatch()).isNull();
     }
 
+    @Test
+    @DisplayName("from() copies tideGood and forLite() removes it")
+    void fromCopiesTideGoodAndForLiteRemovesIt() {
+        BriefingSlot.TideInfo tide = new BriefingSlot.TideInfo("MID", false, null, null, false, false, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, 80, true);
+        LocationTideFact fact = LocationTideFact.from(new BriefingSlot(7L, "Bamburgh", null, Verdict.GO, null,
+                tide, java.util.List.of()));
+
+        assertThat(fact.tideGood()).isTrue();
+        assertThat(fact.goodOrAligned()).isTrue();
+        assertThat(fact.forLite().tideGood()).isNull();
+    }
+
+    @Test
+    @DisplayName("JSON cached before tideGood existed reads back, and goodOrAligned falls back to tideAligned")
+    void oldJsonFallsBackToTideAligned() throws Exception {
+        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper()
+                .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+
+        LocationTideFact fact = mapper.readValue(
+                "{\"locationName\":\"Bamburgh\",\"tideState\":\"HIGH\",\"tideAligned\":true}",
+                LocationTideFact.class);
+        BriefingSlot.TideInfo info = mapper.readValue("{\"tideState\":\"HIGH\",\"tideAligned\":false}",
+                BriefingSlot.TideInfo.class);
+
+        assertThat(fact.tideGood()).isNull();
+        assertThat(fact.goodOrAligned()).isTrue();
+        assertThat(info.tideGood()).isNull();
+        assertThat(info.goodOrAligned()).isFalse();
+    }
+
     private static Class<?> boxed(Class<?> type) {
         if (type == boolean.class) {
             return Boolean.class;

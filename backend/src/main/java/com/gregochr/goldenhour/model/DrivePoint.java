@@ -52,11 +52,16 @@ public record DrivePoint(String name, double lat, double lon) {
             throw new IllegalArgumentException("A drive point name must be at most " + MAX_NAME_LENGTH
                     + " characters");
         }
-        if (!Double.isFinite(lat) || !Double.isFinite(lon)
-                || lat < MIN_LAT || lat > MAX_LAT || lon < MIN_LON || lon > MAX_LON) {
+        if (!inRange(lat, lon)) {
             throw new IllegalArgumentException("Drive point coordinates are out of range");
         }
         return new DrivePoint(trimmed, lat, lon);
+    }
+
+    /** Whether both coordinates are finite numbers inside their ranges. */
+    private static boolean inRange(double lat, double lon) {
+        return Double.isFinite(lat) && Double.isFinite(lon)
+                && lat >= MIN_LAT && lat <= MAX_LAT && lon >= MIN_LON && lon <= MAX_LON;
     }
 
     /**
