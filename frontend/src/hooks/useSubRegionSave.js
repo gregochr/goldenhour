@@ -1,10 +1,12 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { persistSubRegions } from '../utils/subRegionSave.js';
 import { clearSwrCache } from '../utils/swrCache.js';
 import { apiErrorMessage } from '../utils/apiError.js';
-import { sameSet, sectionFacts } from '../utils/subRegionFacts.js';
-import { ukDateStr } from '../utils/mapDates.js';
-import { formatCivilDay, SAVE_FAILED, SAVE_UNKNOWN, savedToast } from '../utils/subRegionCopy.js';
+import { sameSet } from '../utils/subRegionFacts.js';
+import {
+  formatCivilDay, SAVE_FAILED, SAVE_NOT_YET, SAVE_UNKNOWN, savedToast,
+} from '../utils/subRegionCopy.js';
+import { useSubRegionRedate } from './useSubRegionRedate.js';
 import { useUkDayWatch } from './useUkDayWatch.js';
 
 const LOCKED_CODE = 'SUB_REGIONS_LOCKED';
@@ -40,9 +42,11 @@ async function settleLostAnswer(err, { state, draft, read, accept, setConfirming
     setError(SAVE_UNKNOWN);
     return;
   }
-  // Unchanged picks: nothing saved, so the edit stands. Anything else is a change from elsewhere.
-  accept(fresh, { keepDraft: sameSet(heldIds(fresh), heldIds(state)) });
-  setError(apiErrorMessage(err, SAVE_FAILED));
+  // Unchanged picks: the edit stands. Anything else is a change from elsewhere.
+  const unchanged = sameSet(heldIds(fresh), heldIds(state));
+  accept(fresh, { keepDraft: unchanged });
+  // Only a 500 says the save broke. A timeout or a dropped line may still land, and a repeat is no change.
+  setError(unchanged && err?.response?.status !== 500 ? SAVE_NOT_YET : apiErrorMessage(err, SAVE_FAILED));
 }
 
 /**
@@ -54,7 +58,7 @@ async function settleLostAnswer(err, { state, draft, read, accept, setConfirming
  * have saved, and the lock may be running.
  *
  * <p>The server's "if saved today" dates belong to the UK day the state was read, so a state read on an earlier
- * day is read again before either press acts on it, and while the confirmation is up.
+ * day is read again before either press acts on it ({@code useSubRegionRedate}), and while the confirmation is up.
  *
  * @param {object} options
  * @param {object|null} options.state the server's state, with the UK day it was read ({@code readOn})
@@ -70,9 +74,9 @@ export function useSubRegionSave({ state, draft, accept, read, collapse, setErro
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
   const clearToast = useCallback(() => setToast(null), []);
-  // A press waiting on a re-read; a second one must not start another.
-  const readingRef = useRef(false);
-
+  const { isOld, redate, heldRedate, pressingRef, abandon } = useSubRegionRedate({
+    state, draft, read, accept, setConfirming, setBusy,
+  });
   function saved(next) {
     accept(next);
     setConfirming(false);
@@ -102,24 +106,11 @@ export function useSubRegionSave({ state, draft, accept, read, collapse, setErro
     }
   }
 
-  const isOld = () => state.readOn !== ukDateStr();
-
-  /** Reads today's state, keeping the edit; closes a confirmation the fresh state no longer calls for. */
-  async function redate() {
-    readingRef.current = true;
-    const fresh = await read();
-    readingRef.current = false;
-    if (!fresh) return null;
-    accept(fresh, { keepDraft: true });
-    const facts = sectionFacts(fresh, draft, true);
-    if (!facts.needsConfirm) setConfirming(false);
-    return facts;
-  }
-
   /** Save pressed: ask first when it would stamp a lock, on today's state. */
   async function save(shown) {
-    if (!shown.canSave || busy || readingRef.current) return;
-    const facts = isOld() ? await redate() : shown;
+    if (!shown.canSave || busy || pressingRef.current) return;
+    const facts = isOld() ? await heldRedate() : shown;
+    if (facts === undefined) return;
     if (!facts) setError(SAVE_FAILED);
     else if (facts.needsConfirm) setConfirming(true);
     else if (facts.canSave) void doSave();
@@ -127,12 +118,12 @@ export function useSubRegionSave({ state, draft, accept, read, collapse, setErro
 
   /** Save and lock pressed. A date from an earlier day is replaced first, for the reader to press again. */
   async function confirm() {
-    if (busy || readingRef.current) return;
+    if (busy || pressingRef.current) return;
     if (!isOld()) {
       void doSave();
       return;
     }
-    if (await redate()) return;
+    if (await heldRedate() !== null) return;
     setConfirming(false);
     setError(SAVE_FAILED);
   }
@@ -143,5 +134,5 @@ export function useSubRegionSave({ state, draft, accept, read, collapse, setErro
     if (!busy) setConfirming(false);
   };
 
-  return { confirming, setConfirming, keepEditing, busy, toast, clearToast, confirm, save };
+  return { confirming, setConfirming, keepEditing, abandon, busy, toast, clearToast, confirm, save };
 }

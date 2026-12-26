@@ -195,6 +195,21 @@ describe('Back with a sub-region dialog over Settings: the top layer first', () 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('phone: with the save out, Back closes the sheet, then Settings', async () => {
+    setPhone(true);
+    saveSubRegions.mockReturnValue(new Promise(() => {}));
+    const onClose = vi.fn();
+    const user = await askToSwap(onClose);
+    await user.click(screen.getByTestId('sub-region-confirm-save'));
+    await b.settle();
+
+    await b.back();
+    await waitFor(() => expect(screen.queryByTestId('bottom-sheet')).toBeNull());
+    expect(onClose).not.toHaveBeenCalled();
+    await b.back();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('desktop: with the save out, Back closes Settings rather than the confirmation', async () => {
     saveSubRegions.mockReturnValue(new Promise(() => {}));
     const onClose = vi.fn();

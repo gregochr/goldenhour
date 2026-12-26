@@ -1,6 +1,9 @@
 import apiClient from './axiosClient.js';
 
 const BASE_URL = '/api/user/settings/sub-regions';
+/** A read or a save that never answers has to end, so the screen can say something. */
+const READ_TIMEOUT_MS = 10000;
+const SAVE_TIMEOUT_MS = 30000;
 
 /**
  * @typedef {object} SubRegionOption
@@ -32,7 +35,7 @@ const BASE_URL = '/api/user/settings/sub-regions';
  * @returns {Promise<SubRegionState>}
  */
 export async function getSubRegions() {
-  const response = await apiClient.get(BASE_URL);
+  const response = await apiClient.get(BASE_URL, { timeout: READ_TIMEOUT_MS });
   return response.data;
 }
 
@@ -44,6 +47,6 @@ export async function getSubRegions() {
  * @returns {Promise<SubRegionState>} the new state
  */
 export async function saveSubRegions(areaIds) {
-  const response = await apiClient.put(BASE_URL, { areaIds });
+  const response = await apiClient.put(BASE_URL, { areaIds }, { timeout: SAVE_TIMEOUT_MS });
   return response.data;
 }

@@ -6,6 +6,7 @@ import SubRegionSheetHeader from './SubRegionSheetHeader.jsx';
 import SubRegionSheetFooter from './SubRegionSheetFooter.jsx';
 import SubRegionError from './SubRegionError.jsx';
 import useBackLayer from '../../hooks/useBackLayer.js';
+import { confirmPropTypes } from './subRegionPropTypes.js';
 
 /**
  * What the section draws over Settings: the phone's picker sheet, or the desktop's confirmation.
@@ -58,14 +59,7 @@ export default function SubRegionDialogs({
 SubRegionDialogs.propTypes = {
   layout: PropTypes.shape({ sheetOpen: PropTypes.bool, confirmModal: PropTypes.bool }).isRequired,
   confirming: PropTypes.bool.isRequired,
-  confirmProps: PropTypes.shape({
-    date: PropTypes.string,
-    adding: PropTypes.arrayOf(PropTypes.string).isRequired,
-    removing: PropTypes.arrayOf(PropTypes.string).isRequired,
-    onConfirm: PropTypes.func.isRequired,
-    onKeepEditing: PropTypes.func.isRequired,
-    busy: PropTypes.bool.isRequired,
-  }).isRequired,
+  confirmProps: PropTypes.shape(confirmPropTypes).isRequired,
   onClose: PropTypes.func.isRequired,
   header: PropTypes.object.isRequired,
   footer: PropTypes.object.isRequired,

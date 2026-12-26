@@ -34,6 +34,16 @@ describe('pendingSave', () => {
     expect(pendingSave()).toBeNull();
   });
 
+  it('is not another reader’s', () => {
+    localStorage.setItem('goldenhour_username', 'bob');
+    answerLater();
+    persistSubRegions([1]);
+
+    localStorage.setItem('goldenhour_username', 'carol');
+
+    expect(pendingSave()).toBeNull();
+  });
+
   it('is over once a save fails', async () => {
     saveSubRegions.mockRejectedValueOnce(new Error('offline'));
     const request = persistSubRegions([1]);

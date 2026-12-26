@@ -4,6 +4,9 @@ import { pickerApplies } from '../utils/subRegionCopy.js';
 import { pendingSave } from '../utils/subRegionSave.js';
 import { ukDateStr } from '../utils/mapDates.js';
 
+/** How long a new window waits for an earlier window's save before it reads anyway. */
+const SAVE_WAIT_MS = 5000;
+
 /** The area ids the server says are held. */
 function heldIds(answer) {
   return answer.picks.map((p) => p.areaId);
@@ -20,9 +23,47 @@ async function readState() {
 }
 
 /**
+ * The section's one read on mount (not for an Admin, who has no section). A save still out from an earlier window
+ * is waited for, up to {@link SAVE_WAIT_MS}; when it answers the state is read again. A later answer never
+ * gives way to an earlier one, and a draft the reader has changed is left alone.
+ */
+function useReadOnMount({ userRole, setState, setDraft, editedRef }) {
+  useEffect(() => {
+    if (userRole === 'ADMIN') return undefined;
+    let cancelled = false;
+    let asked = 0;
+    let applied = 0;
+    const load = async () => {
+      const mine = ++asked;
+      const answer = await readState();
+      if (cancelled || mine < applied || !answer) return;
+      applied = mine;
+      setState(answer);
+      if (!editedRef.current) setDraft(answer.status === 'FIRST_CHOICE' ? answer.suggested : heldIds(answer));
+    };
+    const show = () => load().catch(() => {});
+    const saving = pendingSave();
+    let timer = null;
+    if (saving) {
+      timer = setTimeout(show, SAVE_WAIT_MS);
+      void saving.then(() => {
+        clearTimeout(timer);
+        if (!cancelled) show();
+      });
+    } else {
+      show();
+    }
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [userRole, setState, setDraft, editedRef]);
+}
+
+/**
  * The Settings section's copy of the server's state, the reader's draft and whether the picker is open.
- * One draft serves every surface (inline, sheet, confirmation). It reads once on mount (not for an Admin,
- * who has no section; after any save still out from an earlier window), and when the section was asked for ({@code autoOpen}) it opens the picker and
+ * One draft serves every surface (inline, sheet, confirmation). It reads once on mount ({@code useReadOnMount}),
+ * and when the section was asked for ({@code autoOpen}) it opens the picker and
  * scrolls the section up once the state has loaded.
  *
  * @param {object} options
@@ -36,23 +77,18 @@ export function useSubRegionState({ userRole, autoOpen }) {
   const [error, setError] = useState('');
   const sectionRef = useRef(null);
   const returnFocusRef = useRef(false);
+  // The reader has changed the draft since it was last set from the server.
+  const editedRef = useRef(false);
 
-  // One read on mount. An Admin has no section, so no request either.
-  useEffect(() => {
-    if (userRole === 'ADMIN') return undefined;
-    let cancelled = false;
-    const load = async () => {
-      const answer = await readState();
-      if (cancelled || !answer) return;
-      setState(answer);
-      setDraft(answer.status === 'FIRST_CHOICE' ? answer.suggested : heldIds(answer));
-    };
-    const saving = pendingSave();
-    (saving ? saving.then(load) : load()).catch(() => {});
-    return () => { cancelled = true; };
-  }, [userRole]);
+  useReadOnMount({ userRole, setState, setDraft, editedRef });
 
   const applies = pickerApplies(state);
+
+  /** The reader's own change to the draft. */
+  function editDraft(ids) {
+    editedRef.current = true;
+    setDraft(ids);
+  }
 
   function openPicker() {
     setDraft(heldIds(state));
@@ -80,6 +116,7 @@ export function useSubRegionState({ userRole, autoOpen }) {
 
   /** Closes the picker and drops the edit. */
   function discardPicker() {
+    editedRef.current = false;
     setDraft(heldIds(state));
     setError('');
     collapse();
@@ -91,7 +128,9 @@ export function useSubRegionState({ userRole, autoOpen }) {
    */
   function accept(answer, { keepDraft = false } = {}) {
     setState({ readOn: ukDateStr(), ...answer });
-    if (!keepDraft) setDraft(heldIds(answer));
+    if (keepDraft) return;
+    editedRef.current = false;
+    setDraft(heldIds(answer));
   }
 
   /** Asks the server for its state without taking it; null when that fails. */
@@ -104,7 +143,7 @@ export function useSubRegionState({ userRole, autoOpen }) {
   }
 
   return {
-    state, applies, draft, setDraft, expanded, error, setError, sectionRef, returnFocusRef,
+    state, applies, draft, setDraft: editDraft, expanded, error, setError, sectionRef, returnFocusRef,
     openPicker, discardPicker, collapse, accept, read,
   };
 }

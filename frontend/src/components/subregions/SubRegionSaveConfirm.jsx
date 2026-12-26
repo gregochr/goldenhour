@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { BUSY_BUTTON, BUSY_BUTTON_SECONDARY } from '../../utils/busyButton.js';
+import { confirmPropTypes } from './subRegionPropTypes.js';
 
 /** Keep editing, as a full-width secondary button (phone) or a text button beside Save and lock (desktop). */
 const STACKED_KEEP = `btn-secondary order-2 w-full ${BUSY_BUTTON_SECONDARY}`;
@@ -12,7 +13,8 @@ const INLINE_KEEP = 'text-sm text-ink-2 hover:text-ink rounded-sm py-1.5 focus-v
  * picker's own bottom sheet on a phone (so a phone never stacks a third dialog), hence the {@code stacked}
  * layout switch for full-width buttons.
  *
- * <p>On a phone it replaces the sheet's content, taking the pressed button with it, so the title takes focus.
+ * <p>On a phone it replaces the sheet's content, taking the pressed button with it, so the title takes focus. So
+ * it does, at any width, when the date changes under the reader: nothing else would say that it had.
  *
  * <p>The date is the server's ({@code nextChangeOnIfSavedToday}); nothing here adds days to a date.
  *
@@ -29,9 +31,11 @@ export default function SubRegionSaveConfirm({
   date, adding, removing, onConfirm, onKeepEditing, busy = false, stacked = false,
 }) {
   const titleRef = useRef(null);
+  const dateRef = useRef(date);
   useEffect(() => {
-    if (stacked) titleRef.current.focus();
-  }, [stacked]);
+    if (stacked || dateRef.current !== date) titleRef.current.focus();
+    dateRef.current = date;
+  }, [stacked, date]);
   const title = date ? `Save and lock until ${date}?` : 'Save and lock your sub-regions?';
   return (
     <div className="flex flex-col gap-4" data-testid="sub-region-confirm">
@@ -85,11 +89,6 @@ export default function SubRegionSaveConfirm({
 }
 
 SubRegionSaveConfirm.propTypes = {
-  date: PropTypes.string,
-  adding: PropTypes.arrayOf(PropTypes.string).isRequired,
-  removing: PropTypes.arrayOf(PropTypes.string).isRequired,
-  onConfirm: PropTypes.func.isRequired,
-  onKeepEditing: PropTypes.func.isRequired,
-  busy: PropTypes.bool,
+  ...confirmPropTypes,
   stacked: PropTypes.bool,
 };

@@ -1,8 +1,11 @@
 import { saveSubRegions } from '../api/subRegionApi.js';
 import { clearSwrCache } from './swrCache.js';
 
-/** Settles when the save that is out does, or null when none is. */
+/** The save that is out and whose it is, or null when none is. */
 let pending = null;
+
+/** Who is signed in, as `AuthContext` stores it: a sign-in without a page reload must not inherit a save. */
+const signedIn = () => localStorage.getItem('goldenhour_username');
 
 /**
  * Saves the reader's sub-region picks and, once the server has accepted them, drops every cached
@@ -20,22 +23,23 @@ export function persistSubRegions(areaIds) {
     clearSwrCache();
     return state;
   });
+  const mine = { reader: signedIn() };
   const done = () => {
-    if (pending === settled) pending = null;
+    if (pending === mine) pending = null;
   };
-  const settled = request.then(done, done);
-  pending = settled;
+  mine.settled = request.then(done, done);
+  pending = mine;
   return request;
 }
 
 /**
- * The save that is still out, if any: a Settings window closed and opened again waits for it, so it shows what
- * the server holds and not the picks from before the save.
+ * The signed-in reader's save that is still out, if any: a Settings window closed and opened again waits for it
+ * a while, so it shows what the server holds and not the picks from before the save.
  *
  * @returns {Promise<void>|null} resolves when that save has answered, either way
  */
 export function pendingSave() {
-  return pending;
+  return pending?.reader === signedIn() ? pending.settled : null;
 }
 
 /** Test seam: a save a test never answers must not hold up the next test. */

@@ -13,6 +13,7 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn(), saveSubRegions: vi.fn() }));
 
 const SAVE_WORDS = "Couldn't save your sub-regions. Try again.";
+const NOT_YET_WORDS = "Your sub-regions haven't changed yet. Try again.";
 const byId = (id) => screen.getByTestId(id);
 const gone = (id) => expect(screen.queryByTestId(id)).toBeNull();
 const box = (name) => screen.getByRole('checkbox', { name: new RegExp(name) });
@@ -560,7 +561,7 @@ describe('a save whose answer is lost', () => {
   it('that did not save says so and keeps the edit', async () => {
     await lose(OPEN);
 
-    expect(byId('sub-regions-error')).toHaveTextContent(SAVE_WORDS);
+    expect(byId('sub-regions-error')).toHaveTextContent(NOT_YET_WORDS);
     expect(box('Keswick')).toBeChecked();
     expect(box('Newcastle')).not.toBeChecked();
   });
@@ -633,5 +634,288 @@ describe('past UK midnight', () => {
 
     expect(title()).toHaveTextContent('26 November');
     expect(byId('sub-region-confirm-changes')).toHaveTextContent('Keswick');
+  });
+});
+
+/** A read the test answers by hand. */
+function slowRead() {
+  const read = deferred();
+  getSubRegions.mockReturnValueOnce(read.promise);
+  return read;
+}
+
+const later = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+describe('a press that has to read first', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-26T23:59:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  /** An add in the free week, saved after midnight: no confirmation, so the read is all that is in the way. */
+  async function pressSaveTomorrow({ phone = false } = {}) {
+    mockIsMobile = phone;
+    const view = await draw(FREE_WEEK);
+    await addBerwick();
+    vi.setSystemTime(new Date('2026-10-27T00:00:10Z'));
+    const read = slowRead();
+    saveSubRegions.mockResolvedValue(FREE_WEEK);
+    await press('sub-regions-save');
+    return { read, view };
+  }
+
+  it('holds Cancel and the ticks, says Saving, and then saves what was pressed', async () => {
+    const { read } = await pressSaveTomorrow();
+
+    expect(byId('sub-regions-save')).toHaveTextContent('Saving…');
+    await press('sub-regions-cancel');
+    await click(box('Alnwick'));
+    expect(box('Alnwick')).toBeChecked();
+    await act(async () => read.resolve(FREE_WEEK));
+
+    expect(saveSubRegions.mock.calls).toEqual([[[12, 13, 10]]]);
+  });
+
+  it('sends one PUT for two presses', async () => {
+    const { read } = await pressSaveTomorrow();
+
+    await press('sub-regions-save');
+    await act(async () => read.resolve(FREE_WEEK));
+
+    expect(saveSubRegions).toHaveBeenCalledTimes(1);
+  });
+
+  it('is dropped when the phone sheet is closed meanwhile', async () => {
+    const { read } = await pressSaveTomorrow({ phone: true });
+
+    await press('bottom-sheet-close');
+    await act(async () => read.resolve(FREE_WEEK));
+
+    expect(saveSubRegions).not.toHaveBeenCalled();
+    gone('sub-region-toast');
+  });
+
+  it('is dropped when Settings goes meanwhile', async () => {
+    const { read, view } = await pressSaveTomorrow();
+
+    view.unmount();
+    await act(async () => read.resolve(FREE_WEEK));
+
+    expect(saveSubRegions).not.toHaveBeenCalled();
+  });
+
+  it('that cannot be made says so on Save and sends nothing', async () => {
+    const { read } = await pressSaveTomorrow();
+
+    await act(async () => read.reject(new Error('offline')));
+
+    expect(byId('sub-regions-error')).toHaveTextContent(SAVE_WORDS);
+    expect(saveSubRegions).not.toHaveBeenCalled();
+  });
+
+  it('that cannot be made closes the confirmation on Save and lock, and sends nothing', async () => {
+    await confirmation();
+    vi.setSystemTime(new Date('2026-10-27T00:00:10Z'));
+    getSubRegions.mockRejectedValueOnce(new Error('offline'));
+
+    await press('sub-region-confirm-save');
+
+    gone('sub-region-confirm');
+    expect(byId('sub-regions-error')).toHaveTextContent(SAVE_WORDS);
+    expect(saveSubRegions).not.toHaveBeenCalled();
+  });
+});
+
+describe('the confirmation and the day', () => {
+  const TOMORROW = { ...OPEN, nextChangeOnIfSavedToday: '2026-11-26' };
+  const toMidnight = () => vi.setSystemTime(new Date('2026-10-27T00:00:10Z'));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-26T23:59:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each([['desktop', false], ['phone', true]])('moves focus to the new date on %s', async (_width, phone) => {
+    await confirmation({ phone });
+    byId('sub-region-confirm-save').focus();
+    toMidnight();
+    getSubRegions.mockResolvedValueOnce(TOMORROW);
+
+    await press('sub-region-confirm-save');
+
+    expect(byId('sub-region-confirm-title')).toHaveFocus();
+  });
+
+  it('starts one read at a time however long it takes', async () => {
+    await confirmation();
+    slowRead();
+
+    await later(180000);
+
+    expect(getSubRegions).toHaveBeenCalledTimes(2);
+  });
+
+  it('is not watched while the save is out', async () => {
+    await confirmation();
+    saveSubRegions.mockReturnValue(deferred().promise);
+    await press('sub-region-confirm-save');
+
+    await later(180000);
+
+    expect(getSubRegions).toHaveBeenCalledTimes(1);
+  });
+
+  it('is read as soon as a hidden tab comes back', async () => {
+    await confirmation();
+    toMidnight();
+    getSubRegions.mockResolvedValueOnce(TOMORROW);
+
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+
+    expect(byId('sub-region-confirm-title')).toHaveTextContent('26 November');
+  });
+
+  it('is closed when the new day no longer asks for one', async () => {
+    await confirmation();
+    getSubRegions.mockResolvedValueOnce(LOCKED_ROOM);
+
+    await later(90000);
+
+    gone('sub-region-confirm');
+  });
+
+  it('counts a state from the day it was asked for, not the day it arrived', async () => {
+    const first = deferred();
+    getSubRegions.mockReturnValueOnce(first.promise);
+    render(<SubRegionSettingsSection userRole="LITE_USER" />);
+    toMidnight();
+    await act(async () => first.resolve(OPEN));
+    await swap();
+    getSubRegions.mockResolvedValueOnce(TOMORROW);
+
+    await press('sub-regions-save');
+
+    expect(getSubRegions).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts a saved answer as today’s, so the next press does not read again', async () => {
+    await draw(FREE_WEEK);
+    await addBerwick();
+    saveSubRegions.mockResolvedValue(FREE_WEEK);
+    await press('sub-regions-save');
+    await addBerwick();
+
+    await press('sub-regions-save');
+
+    expect(saveSubRegions).toHaveBeenCalledTimes(2);
+    expect(getSubRegions).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('an answer that is no refusal', () => {
+  const SAVED = makeState({ picks: [12, 20], status: 'LOCKED', nextChangeOn: '2026-11-25' });
+
+  /** Confirms the swap, answers the PUT with {@code status} and leaves the read-back to the caller. */
+  async function answerWith(status, { phone = false } = {}) {
+    await confirmation({ phone });
+    saveSubRegions.mockRejectedValue(refusal(status));
+    const read = slowRead();
+    await press('sub-region-confirm-save');
+    return read;
+  }
+
+  it.each([408, 500, 504])('a %i that did save says so', async (status) => {
+    const read = await answerWith(status);
+
+    await act(async () => read.resolve(SAVED));
+
+    expect(byId('sub-region-toast')).toHaveTextContent('Sub-regions saved.');
+    gone('sub-regions-error');
+  });
+
+  it.each([[408, NOT_YET_WORDS], [504, NOT_YET_WORDS], [500, SAVE_WORDS]])(
+    'a %i over unchanged picks says "%s"', async (status, words) => {
+      const read = await answerWith(status);
+
+      await act(async () => read.resolve(OPEN));
+
+      expect(byId('sub-regions-error')).toHaveTextContent(words);
+    },
+  );
+
+  it('keeps the confirmation held while the picks are read back', async () => {
+    await answerWith(504);
+
+    await press('sub-region-confirm-keep');
+
+    expect(byId('sub-region-confirm-save')).toHaveTextContent('Saving…');
+  });
+
+  it('on a phone, over picks changed elsewhere, leaves focus on the sheet when Save cannot take it', async () => {
+    const read = await answerWith(504, { phone: true });
+
+    await act(async () => read.resolve(makeState({ picks: [10], status: 'OPEN' })));
+
+    expect(byId('sub-regions-save')).toBeDisabled();
+    expect(byId('bottom-sheet')).toHaveFocus();
+  });
+});
+
+describe('opening on a phone', () => {
+  it('leaves focus to the sheet, not the heading behind it', async () => {
+    mockIsMobile = true;
+    await draw(FREE_WEEK);
+
+    await press('sub-regions-open');
+
+    expect(document.getElementById('sub-regions-heading')).not.toHaveFocus();
+  });
+});
+
+describe('a window opened while a save is still unanswered', () => {
+  const NOW_HELD = makeState({ picks: [20], status: 'FREE_UNTIL', freeUntil: '2026-11-02' });
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** Leaves a save out, closes the window and opens another, which has {@code answers} to read. */
+  async function reopen(...answers) {
+    await draw(FREE_WEEK);
+    await addBerwick();
+    const put = deferred();
+    saveSubRegions.mockReturnValue(put.promise);
+    await press('sub-regions-save');
+    cleanup();
+    answers.forEach((answer) => getSubRegions.mockReturnValueOnce(answer));
+    render(<SubRegionSettingsSection userRole="LITE_USER" />);
+    await act(async () => {});
+    return put;
+  }
+
+  it('waits five seconds, then draws what the server holds, and keeps an edit begun since', async () => {
+    const put = await reopen(Promise.resolve(FREE_WEEK), Promise.resolve(FREE_WEEK));
+    await later(4999);
+    gone('sub-regions-section');
+    await later(1);
+    await addBerwick();
+
+    await act(async () => put.resolve(FREE_WEEK));
+
+    expect(getSubRegions).toHaveBeenCalledTimes(3);
+    expect(box('Berwick')).toBeChecked();
+  });
+
+  it('never gives way to the read it began before the save answered', async () => {
+    const early = deferred();
+    const put = await reopen(early.promise, Promise.resolve(NOW_HELD));
+    await later(5000);
+    await act(async () => put.resolve(FREE_WEEK));
+
+    await act(async () => early.resolve(FREE_WEEK));
+    await press('sub-regions-open');
+
+    expect(box('Keswick')).toBeChecked();
   });
 });

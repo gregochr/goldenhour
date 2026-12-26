@@ -62,7 +62,7 @@ export default function SubRegionSettingsSection({
     openPicker, discardPicker, collapse, accept, read,
   } = useSubRegionState({ userRole, autoOpen });
   const {
-    confirming, setConfirming, keepEditing, busy, toast, clearToast, confirm, save,
+    confirming, setConfirming, keepEditing, abandon, busy, toast, clearToast, confirm, save,
   } = useSubRegionSave({ state, draft, accept, read, collapse, setError, onSaved });
   const layout = sectionLayout(state, { expanded, isMobile, confirming });
   useSettingsStacked(onStackedChange, layout.overlayOpen);
@@ -87,6 +87,7 @@ export default function SubRegionSettingsSection({
   const cancel = () => { if (!busy) closePicker(); };
 
   function closePicker() {
+    abandon();
     setConfirming(false);
     discardPicker();
   }
