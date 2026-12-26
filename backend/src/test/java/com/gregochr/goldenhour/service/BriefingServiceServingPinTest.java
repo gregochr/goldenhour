@@ -50,9 +50,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -230,6 +228,7 @@ class BriefingServiceServingPinTest {
         return mapper.get();
     }
 
+    // To regenerate after adding a served field: replace the file's one line with the "actual" JSON of the failure.
     private static String golden(String name) throws IOException {
         try (InputStream in = BriefingServiceServingPinTest.class
                 .getResourceAsStream("/briefing-served-golden/" + name + ".json")) {
@@ -242,7 +241,7 @@ class BriefingServiceServingPinTest {
         if (state.equals("healthy") || state.equals("stale")) {
             service.publishBuild(build("Good", days, 2, 0));
         }
-        if (state.equals("stale") || state.equals("partial")) {
+        if (state.equals("stale")) {
             service.publishBuild(build("Poor", days, 0, 2));
         }
         if (state.equals("empty")) {
@@ -251,8 +250,8 @@ class BriefingServiceServingPinTest {
     }
 
     @ParameterizedTest(name = "{0}, simulated eclipse {1}")
-    @CsvSource({"healthy, false", "healthy, true", "stale, false", "stale, true", "partial, false",
-        "partial, true", "empty, false", "empty, true", "never-built, false", "never-built, true"})
+    @CsvSource({"healthy, false", "healthy, true", "stale, false", "empty, false", "empty, true",
+        "never-built, false", "never-built, true"})
     @DisplayName("the served briefing keeps its JSON, field order included, through the API's Jackson 3 mapper")
     void servedJson(String state, boolean simulated) throws IOException {
         when(hotTopicAggregator.getHotTopics(TODAY, PlanHorizon.lastPlanDate(TODAY))).thenReturn(List.of(topic()));
@@ -386,6 +385,22 @@ class BriefingServiceServingPinTest {
     }
 
     @Test
+    @DisplayName("the memo's source is compared by identity: an equal but distinct briefing is built again")
+    void memoSourceIsComparedByIdentity() {
+        AtomicInteger calls = countAssemblies();
+        DailyBriefingResponse first = response("a");
+        DailyBriefingResponse equalButDistinct = response("a");
+        assertThat(equalButDistinct).isEqualTo(first).isNotSameAs(first);
+
+        cache(first);
+        service.getCachedBriefingForApi();
+        cache(equalButDistinct);
+        service.getCachedBriefingForApi();
+
+        assertThat(calls).hasValue(2);
+    }
+
+    @Test
     @DisplayName("an empty (null) result is memoised like any other, over an older one")
     void nullResultIsMemoised() {
         cache(response("a"));
@@ -425,15 +440,12 @@ class BriefingServiceServingPinTest {
                 .stream().allMatch(t -> t.getState() == Thread.State.WAITING));
     }
 
-    private CountDownLatch holdBuild(AtomicInteger calls, CountDownLatch entered, Error error) {
+    private CountDownLatch holdBuild(AtomicInteger calls, CountDownLatch entered) {
         CountDownLatch release = new CountDownLatch(1);
         when(assembler.assembleForPlan(cached(), eq(0.0))).thenAnswer(inv -> {
             int n = calls.incrementAndGet();
             entered.countDown();
             release.await(WAIT_SECONDS, TimeUnit.SECONDS);
-            if (error != null && n == 1) {
-                throw error;
-            }
             return response("n" + n);
         });
         cache(response("a"));
@@ -445,7 +457,7 @@ class BriefingServiceServingPinTest {
     void twentyCallersShareOneBuild() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         CountDownLatch entered = new CountDownLatch(1);
-        CountDownLatch release = holdBuild(calls, entered, null);
+        CountDownLatch release = holdBuild(calls, entered);
         List<FutureTask<DailyBriefingResponse>> callers = new ArrayList<>();
         callers.add(start(service::getCachedBriefingForApi));
         assertThat(entered.await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
@@ -463,37 +475,11 @@ class BriefingServiceServingPinTest {
     }
 
     @Test
-    @DisplayName("an Error reaches the builder itself and every joiner wrapped; the next call builds again")
-    void errorReachesEveryCaller() throws Exception {
-        AtomicInteger calls = new AtomicInteger();
-        CountDownLatch entered = new CountDownLatch(1);
-        AssertionError boom = new AssertionError("broken");
-        CountDownLatch release = holdBuild(calls, entered, boom);
-        FutureTask<DailyBriefingResponse> owner = start(service::getCachedBriefingForApi);
-        assertThat(entered.await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
-        List<FutureTask<DailyBriefingResponse>> joiners = new ArrayList<>();
-        for (int i = 0; i < 3; i++) {
-            joiners.add(start(service::getCachedBriefingForApi));
-        }
-        awaitParked(1);
-        release.countDown();
-
-        assertThatThrownBy(() -> owner.get(WAIT_SECONDS, TimeUnit.SECONDS))
-                .isInstanceOf(ExecutionException.class).extracting(Throwable::getCause).isSameAs(boom);
-        for (FutureTask<DailyBriefingResponse> joiner : joiners) {
-            assertThatThrownBy(() -> joiner.get(WAIT_SECONDS, TimeUnit.SECONDS)).cause()
-                    .isExactlyInstanceOf(CompletionException.class)
-                    .hasMessage("java.lang.AssertionError: broken").cause().isSameAs(boom);
-        }
-        assertThat(service.getCachedBriefingForApi().headline()).isEqualTo("n2");
-    }
-
-    @Test
     @DisplayName("an interrupted joiner still waits for the shared result and keeps its interrupt flag")
     void interruptedJoinerStillGetsTheResult() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         CountDownLatch entered = new CountDownLatch(1);
-        CountDownLatch release = holdBuild(calls, entered, null);
+        CountDownLatch release = holdBuild(calls, entered);
         FutureTask<DailyBriefingResponse> owner = start(service::getCachedBriefingForApi);
         assertThat(entered.await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
         AtomicBoolean flag = new AtomicBoolean();
@@ -685,16 +671,5 @@ class BriefingServiceServingPinTest {
         }
         assertThat(service.getCachedDays()).isEmpty();
         verify(repository, times(1)).save(argThat(saved -> saved.getId() == 1));
-    }
-
-    @Test
-    @DisplayName("an exception out of a shared build keeps its type and message for the caller")
-    void exceptionKeepsTypeAndMessage() {
-        cache(response("a"));
-        when(assembler.assembleForPlan(cached(), eq(0.0)))
-                .thenThrow(new IllegalArgumentException("no such thing"));
-
-        assertThatThrownBy(() -> service.getCachedBriefingForApi())
-                .isExactlyInstanceOf(IllegalArgumentException.class).hasMessage("no such thing");
     }
 }

@@ -20,6 +20,12 @@ import java.util.function.Supplier;
  */
 class ServedBriefingFlight {
 
+    /**
+     * How long {@link #serve()} reuses an assembled result, in seconds: the value (and clock style) of
+     * {@code AskSnapshotBuilder.MEMO_SECONDS}.
+     */
+    static final int SERVED_MEMO_SECONDS = 30;
+
     private final Clock clock;
     private final ServedBriefingEpoch servedEpoch;
     private final AtomicReference<DailyBriefingResponse> cache;
@@ -168,6 +174,6 @@ class ServedBriefingFlight {
 
     /** Whether a memo of this age may be reused: not negative, and under the memo window. */
     private static boolean isMemoFresh(Duration age) {
-        return !age.isNegative() && age.compareTo(Duration.ofSeconds(BriefingService.SERVED_MEMO_SECONDS)) < 0;
+        return !age.isNegative() && age.compareTo(Duration.ofSeconds(SERVED_MEMO_SECONDS)) < 0;
     }
 }

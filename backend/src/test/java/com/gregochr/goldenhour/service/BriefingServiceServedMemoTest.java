@@ -448,7 +448,7 @@ class BriefingServiceServedMemoTest {
 
         @Override
         public Clock withZone(ZoneId zone) {
-            return this;
+            return Clock.fixed(now, zone);
         }
 
         @Override

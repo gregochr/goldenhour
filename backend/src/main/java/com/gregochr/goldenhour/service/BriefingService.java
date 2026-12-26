@@ -107,12 +107,6 @@ public class BriefingService {
     private final AtomicReference<DailyBriefingResponse> lastKnownGood = new AtomicReference<>();
 
     /**
-     * How long {@link #getCachedBriefingForApi()} reuses its assembled result, in seconds: the value
-     * (and clock style) of {@code AskSnapshotBuilder.MEMO_SECONDS}.
-     */
-    static final int SERVED_MEMO_SECONDS = 30;
-
-    /**
      * Held for the whole of a briefing build, so two builds never run at once.
      *
      * <p>Two concurrent builds each fetch the whole roster's weather, each pay for the gloss
@@ -270,7 +264,8 @@ public class BriefingService {
      *
      * <p>Not memoised: the internal, unfiltered path (the batch collector, the SSE drill-down) always
      * overlays afresh. The API-facing {@link #getCachedBriefingForApi()} memoises the assembly built
-     * on top of this for {@value #SERVED_MEMO_SECONDS} seconds, so on the served path hot topics are
+     * on top of this for
+     * {@value ServedBriefingFlight#SERVED_MEMO_SECONDS} seconds, so on the served path hot topics are
      * recomputed per assembly, not per request; a simulation toggle bumps {@link ServedBriefingEpoch}
      * and shows on the next request.
      *
@@ -322,7 +317,7 @@ public class BriefingService {
      * #getCachedBriefing()} so they see the untransformed triage data they
      * depend on. See {@link BriefingHonestyFilter} for the rationale. That method is NOT memoised.
      *
-     * <p><b>Memoised for {@value #SERVED_MEMO_SECONDS} seconds</b> (performance plan P1b). What is
+     * <p><b>Memoised for {@value ServedBriefingFlight#SERVED_MEMO_SECONDS} seconds</b> (performance plan P1b). What is
      * served is not a function of the build alone: hot topics and aurora are recomputed per
      * assembly, ratings are re-read, pastness reads the clock. So the memo is keyed by the identity
      * of the cached briefing, the UK civil date and the {@link ServedBriefingEpoch}, which every
