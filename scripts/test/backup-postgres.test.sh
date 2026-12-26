@@ -508,7 +508,7 @@ export FAKE_DATE=2027-01-03
 seed "$D" goldenhour_ 2026-12-{24,25,26,27,28,29,30,31} 2027-01-{01,02}
 seed "$W" goldenhour_week_ 2026-12-{06,13,20,27} 2026-11-29
 mkdir -p "$BACKUP_DIR/pre-release"
-for f in "$D/notes.txt" "$D/other_2000-01-01.sql.gz" "$D/goldenhour_2000-01-01.sql.gz.partial" \
+for f in "$D/notes.txt" "$D/other_2000-01-01.sql.gz" \
     "$D/goldenhour_2000-01-01.sql" "$W/notes.txt" "$W/other_2000-01-01.sql.gz" \
     "$BACKUP_DIR/goldenhour_2000-01-01.sql.gz" "$BACKUP_DIR/pre-release/goldenhour_pre-v1.sql.gz"; do
     echo keep > "$f"
@@ -516,7 +516,7 @@ done
 run_backup
 assert_eq "exit 0" 0 "$RC"
 assert_eq "daily" \
-    "goldenhour_2000-01-01.sql goldenhour_2000-01-01.sql.gz.partial $(printf 'goldenhour_%s.sql.gz ' \
+    "goldenhour_2000-01-01.sql $(printf 'goldenhour_%s.sql.gz ' \
         2026-12-{28,29,30,31} 2027-01-{01,02,03})notes.txt other_2000-01-01.sql.gz " "$(listing "$D")"
 assert_eq "weekly" \
     "$(printf 'goldenhour_week_%s.sql.gz ' 2026-12-{13,20,27} 2027-01-03)notes.txt other_2000-01-01.sql.gz " \
@@ -560,6 +560,22 @@ run_backup
 assert_eq "exit 0" 0 "$RC"
 assert_file_exists "today's daily" "$D/goldenhour_2026-11-01.sql.gz"
 assert_file_exists "this week's weekly" "$W/goldenhour_week_2026-11-01.sql.gz"
+
+echo "-- partials left by earlier runs are removed, and only ours"
+new_case
+mkdir -p "$D" "$W" "$D/archive"
+for f in "$D/goldenhour_2026-10-01.sql.gz.partial" "$W/goldenhour_week_2026-10-04.sql.gz.partial" \
+    "$D/goldenhour_mine.sql.gz.partial" "$D/other.partial" "$D/archive/goldenhour_2026-10-01.sql.gz.partial"; do
+    echo half > "$f"
+done
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_file_missing "old daily partial" "$D/goldenhour_2026-10-01.sql.gz.partial"
+assert_file_missing "old weekly partial" "$W/goldenhour_week_2026-10-04.sql.gz.partial"
+assert_contains "logged" "$ERR" "Removed a partial file left by an earlier run: $D/goldenhour_2026-10-01.sql.gz.partial"
+assert_file_exists "a hand-made one stays" "$D/goldenhour_mine.sql.gz.partial"
+assert_file_exists "another's stays" "$D/other.partial"
+assert_file_exists "one in a subfolder stays" "$D/archive/goldenhour_2026-10-01.sql.gz.partial"
 
 # --- Off-box copy ----------------------------------------------------------------------------------------------
 echo "-- off-box copy works"

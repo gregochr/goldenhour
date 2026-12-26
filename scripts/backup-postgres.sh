@@ -110,6 +110,17 @@ command -v docker >/dev/null 2>&1 \
 exec 9>"${BACKUP_DIR}/.lock"
 flock -n 9 || die "another backup is running."
 
+# Only the names this script writes: a hand-made goldenhour_*.sql.gz is neither counted nor deleted.
+DATE_GLOB='[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+
+# A run that was killed leaves its .partial behind. Holding the lock, nobody else is writing one.
+find "$DAILY_DIR" "$WEEKLY_DIR" -maxdepth 1 -type f \
+    \( -name "goldenhour_${DATE_GLOB}.sql.gz.partial" -o -name "goldenhour_week_${DATE_GLOB}.sql.gz.partial" \) \
+    | while read -r f; do
+        rm -f "$f"
+        log "Removed a partial file left by an earlier run: $f"
+    done
+
 # --- Daily backup -------------------------------------------------------------
 DAILY_FILE="${DAILY_DIR}/goldenhour_${DATE}.sql.gz"
 
@@ -220,8 +231,6 @@ rotate() {
     find "$dir" -maxdepth 1 -name "$pattern" -type f | wc -l | tr -d ' '
 }
 
-# Only the names this script writes: a hand-made goldenhour_*.sql.gz is neither counted nor deleted.
-DATE_GLOB='[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
 DAILY_COUNT=$(rotate "$DAILY_DIR" "goldenhour_${DATE_GLOB}.sql.gz" "$DAILY_KEEP" "$DAILY_FILE")
 WEEKLY_COUNT=$(rotate "$WEEKLY_DIR" "goldenhour_week_${DATE_GLOB}.sql.gz" "$WEEKLY_KEEP" "$WEEKLY_FILE")
 
