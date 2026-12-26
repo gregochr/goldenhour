@@ -1,11 +1,15 @@
 import React, {
-  useEffect, useId, useLayoutEffect, useRef, useState,
+  useId, useRef,
 } from 'react';
 import PropTypes from 'prop-types';
-import { useHeatCanvas } from '../hooks/useHeatCanvas.js';
 import { useHeatThumbFrames } from '../hooks/useHeatThumbFrames.js';
 import { useHeatStripModel } from '../hooks/useHeatStripModel.js';
+import { useDayTileHeight } from '../hooks/useDayTileHeight.js';
+import { useHeatStripPaint } from '../hooks/useHeatStripPaint.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
+import { useStripFocusRescue } from '../hooks/useStripFocusRescue.js';
+import { useAskHighlightScroll } from '../hooks/useAskHighlightScroll.js';
+import { useWatchHome, useLaneEntryIds } from '../hooks/useHeatStripWatch.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import { MATRIX_ROW } from '../utils/windowFirstMatrix.js';
 import { isFoldedQuiet, topicLaneCount } from '../utils/quietDays.js';
@@ -15,11 +19,10 @@ import {
 import { withStripDefaults } from '../utils/heatStripProps.js';
 import WindowGlanceLanes from './WindowGlanceLanes.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
-import { buildWatchedLanes } from '../utils/watchedDates.js';
-import { prefersReducedMotion } from '../utils/askCamera.js';
 import { heatCardView } from '../utils/heatCardView.js';
-import HeatThumbLabels from './heatstrip/HeatThumbLabels.jsx';
 import HeatCardBody from './heatstrip/HeatCardBody.jsx';
+import HeatCardShell from './heatstrip/HeatCardShell.jsx';
+import HeatCardWell from './heatstrip/HeatCardWell.jsx';
 import HeatQuietFold from './heatstrip/HeatQuietFold.jsx';
 import HeatQuietCell from './heatstrip/HeatQuietCell.jsx';
 import HeatEmptyCell from './heatstrip/HeatEmptyCell.jsx';
@@ -34,30 +37,6 @@ import HeatStripBeyond from './heatstrip/HeatStripBeyond.jsx';
 export { bestReachLine } from '../utils/bestReachLine.js';
 export { AREA_FULL, AREA_TINY, TINY_NAME_WIDTH } from '../utils/heatAreaLabel.js';
 export { THUMB_ASPECT_MIN, THUMB_ASPECT_MAX, thumbAspect } from '../utils/heatStripModel.js';
-
-/**
- * The strip's own measurement floor, handed to {@link useHeatCanvas}.
- *
- * <p><b>26, not 21, and the extra five pixels are the height gate.</b> {@code drawGeo} tests BOTH
- * dimensions ({@code !(w > 20) || !(h > 20)}) while this measures width alone, and the height is
- * {@code width × frameAspect} with the aspect floored at {@link THUMB_ASPECT_MIN}. At a width just
- * above the floor the measurement passes, the height lands at 20 or below, and {@code drawGeo}
- * declines with the retry budget already spent — a permanently blank canvas from a gate the retry
- * cannot see.
- *
- * <p>⚠️ <b>It is derived from the aspect floor and MOVED WITH IT.</b> At P2's floor of 0.85 it was
- * 25; the v3 clamp is 0.78, where 25 × 0.78 = 19.5 and the height gate fires. The derivation is
- * {@code ceil(20 / aspectFloor)} = {@code ceil(25.64)} = <b>26</b> — and it works because the hook's
- * own test is STRICT ({@code !(width > minPx)}), so the smallest width that ever reaches
- * {@code drawGeo} is 27 and {@code round(27 × 0.78) = 21 > 20}. Anyone re-tuning
- * {@link THUMB_ASPECT_MIN} must re-derive this in the same edit.
- *
- * <p>Unreachable at any supported viewport (a 26px cell needs a ~120px container), so it closes a
- * latent mismatch rather than a live defect. The hook carries the general form of the rule as well
- * ({@code MIN_CANVAS_PX}); this constant is what makes it unreachable here, and is the boundary
- * this component's own tests pin.
- */
-const MIN_THUMB_PX = 26;
 
 /**
  * The Plan pane's matrix — the week as day columns, sunrise over sunset, and the plan itself.
@@ -139,8 +118,8 @@ const MIN_THUMB_PX = 26;
  * not spoken as glyphs: an icon is not a word, so 2.5.3 does not ask for them and the sentence
  * spells them out.
  *
- * <p>Relying on name-from-contents instead does not survive a browser — see the note at the render
- * site.
+ * <p>Relying on name-from-contents instead does not survive a browser — see the note in
+ * {@code heatstrip/HeatCardShell}.
  *
  * <h2>An away window is not a button, and an unscored one is marked</h2>
  *
@@ -243,17 +222,10 @@ export default function WindowFirstHeatStrip(props) {
     forecastDates, onShowOnMap, onOpenLaneOnMap, onOpenWatched, favourites, servedWarnings, shaped, groundSets,
     stoodSets, unratedSets,
   });
-  // Where a date about to be watched will live, for the toast: its day's lane when its plan has a window in the strip.
   const { registerWatchHome } = favourites;
-  useEffect(() => registerWatchHome?.((key) => {
-    if (!lanesDrawn) return null;
-    const [lane] = buildWatchedLanes({
-      dates: [{ key }], entries: comingUpEntries, windows: cards, hotTopics, todayStr,
-    });
-    if (!lane || !matrix.days.some((day) => day.date === lane.date)) return null;
-    const dow = lane.plan?.dow ?? cards.find((card) => card.date === lane.date)?.dow;
-    return dow ? { dow } : null;
-  }), [registerWatchHome, lanesDrawn, comingUpEntries, cards, hotTopics, todayStr, matrix]);
+  useWatchHome({
+    registerWatchHome, lanesDrawn, comingUpEntries, cards, hotTopics, todayStr, matrix,
+  });
   const {
     tapWatched, tapTopic, tapWarning, laneRoute,
   } = laneActions({ onOpenWatched, onShowOnMap, onOpenLaneOnMap });
@@ -262,11 +234,7 @@ export default function WindowFirstHeatStrip(props) {
   const footerFor = (dayDate) => warningFooterFor(servedWarnings, warningLanes, firstMatrixDate, dayDate);
   // Quiet days (screen-spec.md D5): the fold's ids hang off one prefix.
   const foldBase = useId();
-  useEffect(() => {
-    onLaneEntryIds?.(new Set(laneEntryKey === '' ? [] : laneEntryKey.split('\n')));
-    // A strip that goes (a viewport flip, the Plan pane unmounting) leaves no lanes behind.
-    return () => onLaneEntryIds?.(new Set());
-  }, [laneEntryKey, onLaneEntryIds]);
+  useLaneEntryIds(laneEntryKey, onLaneEntryIds);
   // The thumbnails' painting, their per-card frames and the label placement pass (hooks/useHeatThumbFrames.js).
   const {
     frames, labelPlacements, registerLabelNode, paint, measureKey,
@@ -275,139 +243,22 @@ export default function WindowFirstHeatStrip(props) {
     framed, scopeNames, origin, homeCoords, shaped, groundSets, matrix, quietDates, quietOpen,
   });
 
-  const {
-    attachFrame, canvasRef, geoFailed, repaintNow,
-  } = useHeatCanvas({
-    enabled: cards.some((card) => !card.away),
-    // The first PLACED card's well is the GATE's measured box — see `paint` for why it is no longer
-    // the width every canvas is drawn at.
-    measureKey,
-    aspect: frameAspect,
-    minPx: MIN_THUMB_PX,
-    paint,
-  });
-
   // The row-rails restructure (matrix-axis plan §6, D3): one structure for a tablet/desktop reader
   // (day tiles + two rails, both sticky), the phone's own single day-major grid for the other. The
   // same 639px query the phone CSS block already keys on, so the JS branch and the CSS flip
   // together — see `useIsMobile`'s own doc.
   const isMobile = useIsMobile();
-
-  /**
-   * `.wf-dhrow`'s own rendered height, published as `--wf-dh-h` for the two rails' sticky `top`
-   * calc (matrix-axis plan D11(b)) — the day-tile row sits ABOVE both rails, so each rail has to
-   * know how tall it is to pin directly beneath it.
-   *
-   * <p>A STATE-carrying callback ref, not a plain {@code useRef}: the node exists only in the
-   * desktop branch and arrives and leaves on every viewport flip, and a plain ref plus an effect
-   * with an empty dependency array would run once against whatever was mounted at that moment and
-   * never again — the exact defect `plan-matrix-plan.md`'s M3 already recorded against a
-   * conditionally-mounted sentinel. Depending on the NODE itself is what makes the effect re-run on
-   * arrival and on departure.
-   */
-  const [dhrowNode, setDhrowNode] = useState(null);
-
-  useEffect(() => {
-    if (!dhrowNode || typeof ResizeObserver === 'undefined') return undefined;
-    // The property lands on the SECTION, the common ancestor of the tile row and both rails' sticky
-    // `top` calcs — the same reasoning `useLensReserve` already applies to `--wf-lens-h`.
-    const section = dhrowNode.closest('.wf-hstrip-block');
-    if (!section) return undefined;
-    // Synchronous measure on attach (the `useLensReserve` shape) — the observer covers everything
-    // after. A resize/RO write while the pane is `hidden` (a background tab) is inert and simply
-    // self-corrects on return; that is not the forbidden zero FALLBACK, which is a literal baked
-    // into the stylesheet rather than a real, if stale, measurement.
-    const write = () => {
-      section.style.setProperty('--wf-dh-h', `${Math.round(dhrowNode.getBoundingClientRect().height)}px`);
-    };
-    write();
-    const observer = new ResizeObserver(write);
-    observer.observe(dhrowNode);
-    return () => {
-      observer.disconnect();
-      section.style.removeProperty('--wf-dh-h');
-    };
-  }, [dhrowNode]);
-
-  /**
-   * Forces a repaint on the branch flip itself, rather than depending on the resize/RO events that
-   * ordinarily accompany a viewport crossing (the risk §2 already names, and its own sanctioned
-   * fix — "bumping the observer nonce on branch change" — rather than a rewrite of the hook).
-   *
-   * <p>{@code useHeatCanvas}'s paint effect re-runs only on ITS OWN nonces (a resize/RO observation,
-   * or the vendored coastline resolving) — neither of which {@code isMobile} toggling is guaranteed
-   * to produce. An ordinary drag across 639px keeps firing further resize events after the branch
-   * swaps, which self-correct it; but a single, discrete jump (a window-manager snap, the last
-   * settled resize of a gesture landing exactly at the boundary) can leave the freshly-mounted
-   * canvases of the NEW branch blank — {@code attachFrame} re-seeds `lastSizeRef` to the new
-   * container's current box on attach, so even that container's first `ResizeObserver` callback
-   * reads as "unchanged" and skips the repaint it would otherwise deliver.
-   *
-   * <p>Skipped on the FIRST commit: the hook's own mount effect already paints the initial branch,
-   * and calling {@code repaintNow} again immediately would be the doubled first paint this file's
-   * other guards (`alreadyLoaded`, the seeded `lastSizeRef`) exist to avoid.
-   */
-  const mountedRef = useRef(false);
-  useEffect(() => {
-    if (!mountedRef.current) {
-      mountedRef.current = true;
-      return;
-    }
-    repaintNow();
-  }, [isMobile, repaintNow]);
-
-  // Opening a fold (or a day ceasing to be quiet) gives its hidden cards a layout box for the first time: repaint them,
-  // since the hook's own repaint triggers compare only the frame's width. Not on the first commit (the mount paints).
+  // The quiet days as one string: what the fold repaint and the focus rescue re-run on.
   const quietKey = [...quietDates].sort((a, b) => a.localeCompare(b)).join('|');
-  const quietPaintedRef = useRef(false);
-  useLayoutEffect(() => {
-    if (!quietPaintedRef.current) {
-      quietPaintedRef.current = true;
-      return;
-    }
-    repaintNow();
-  }, [quietOpen, quietKey, repaintNow]);
+  // The canvas host and the two extra repaints (hooks/useHeatStripPaint.js).
+  const { attachFrame, canvasRef, geoFailed } = useHeatStripPaint({
+    cards, measureKey, frameAspect, paint, isMobile, quietOpen, quietKey,
+  });
+  const setDhrowNode = useDayTileHeight();
 
-  // Focus never drops to the body (plan 1): if the element the reader had focus on has gone, or sits inside a body that
-  // is now hidden, it moves to its day's fold button; if that has vanished (the day stopped being quiet), to the day's
-  // first card.
-  const lastFocusRef = useRef(null);
-  useLayoutEffect(() => {
-    const last = lastFocusRef.current;
-    if (!last) return;
-    const gone = !last.el.isConnected;
-    if (!gone && !last.el.closest('[hidden]')) return;
-    const root = stripRef.current;
-    const date = last.date;
-    const target = root?.querySelector(`[data-testid="wf-quiet-fold"][data-date="${date}"]`)
-      ?? root?.querySelector(`[data-testid="wf-heat-card"][data-date="${date}"] .wf-hc-hit`);
-    if (target) {
-      target.focus({ preventScroll: true });
-      lastFocusRef.current = { el: target, date };
-    }
-  }, [quietOpen, quietKey]);
-
-  /**
-   * Ask PhotoCast's highlight, scrolled into view when it ARRIVES or MOVES (F5, plan §2.8) — never on
-   * an unrelated re-render, which is why the effect keys on the highlight's own signature and not on
-   * the cards. {@code block: 'nearest'} moves the page only as far as the card needs (the lens bar's
-   * {@code scroll-margin-top} is what keeps it from landing under the sticky bar), and a reader who
-   * asked the system for less motion gets none. {@code scrollIntoView} is guarded because jsdom has no
-   * layout and no such method.
-   */
   const stripRef = useRef(null);
-  const highlightSignature = highlightKeys && highlightKeys.size > 0
-    ? [...highlightKeys].map(([key, rank]) => `${key}#${rank}`).join('|')
-    : '';
-  useEffect(() => {
-    if (!highlightSignature) return;
-    const node = stripRef.current?.querySelector('[data-ask-highlight="true"]');
-    if (node && typeof node.scrollIntoView === 'function') {
-      node.scrollIntoView({
-        block: 'nearest', inline: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      });
-    }
-  }, [highlightSignature]);
+  const focusRescue = useStripFocusRescue(stripRef, quietOpen, quietKey);
+  useAskHighlightScroll(stripRef, highlightKeys);
 
   // Nothing to index. The matrix is a picture of the field, so with no catalogue joined — a scores
   // fetch that failed, a session with no roster — it withdraws entirely rather than drawing six
@@ -438,8 +289,8 @@ export default function WindowFirstHeatStrip(props) {
    * and the open handler off this render, and hoisting it would mean threading every one of them through a prop list
    * for an element with exactly one call site. It is a thin orchestrator: {@link heatCardView} derives everything the
    * card says (Ask rank, not-scored words, the accessible name, the class list), the parts under
-   * `heatstrip/` draw the self-contained blocks, and what stays here is the cell's own element, its handlers and its
-   * canvas well.
+   * `heatstrip/` draw the self-contained blocks ({@code HeatCardShell} the cell and its button, {@code HeatCardWell} the
+   * canvas), and what stays here is which of them a card gets and what it hands them.
    *
    * @param {object} card   the thumbnail descriptor
    * @param {number} column the grid column, 1-based
@@ -448,118 +299,31 @@ export default function WindowFirstHeatStrip(props) {
    */
   const renderCard = (card, column, row, solo) => {
     const view = heatCardView(card, cardCtx, solo);
-    const {
-      askRank, notScored, accessibleName, nameId, className,
-    } = view;
-    // The thumbnail overlay's geometry for this card, and its placement once measured. `measured`
-    // is false on the very first render after a paint — before the layout effect has had a chance
-    // to run — which is exactly when the candidates below must render off-screen for measurement
-    // rather than at a stale or absent position.
-    const geoFrame = frames.get(card.key) ?? null;
-    const placement = labelPlacements.get(card.key);
-    const measured = Boolean(placement && placement.frame === geoFrame);
     const place = { '--c': column, '--r': row };
     // ⚠️ No canvas for an AWAY card, in either layout: it has no ratings to paint, and a canvas merely hidden
     // would still be in the measuring pass (a hidden one measures 0).
-    // The well carries the frame's aspect (the same number the painter is given) so the canvas has its final height
-    // before the coastline arrives and nothing below moves when it paints (`.wf-hc-cv canvas` in index.css).
     const well = !geoFailed && !card.away && (
-      <span data-testid="wf-heat-well" className="wf-hc-cv" style={{ '--wf-thumb-aspect': frameAspect }}>
-        <canvas
-          aria-hidden="true"
-          data-testid="wf-heat-canvas"
-          ref={canvasRef(card.key)}
-        />
-        <HeatThumbLabels
-          cardKey={card.key}
-          geoFrame={geoFrame}
-          placement={placement}
-          measured={measured}
-          registerLabelNode={registerLabelNode}
-        />
-      </span>
+      <HeatCardWell
+        cardKey={card.key}
+        aspect={frameAspect}
+        canvasRef={canvasRef(card.key)}
+        geoFrame={frames.get(card.key) ?? null}
+        placement={labelPlacements.get(card.key)}
+        registerLabelNode={registerLabelNode}
+      />
     );
     const body = <HeatCardBody card={card} view={view} anySky={anySky} well={well} />;
-    // An away window has no row to open — see the class comment. It keeps its cell and its sun
-    // time and simply is not a control.
-    return card.away ? (
-      <div
+    return (
+      <HeatCardShell
         key={card.key}
-        data-testid="wf-heat-card"
-        data-date={card.date}
-        data-away="true"
-        className={`${className} wf-hc-away`}
-        style={place}
+        date={card.date}
+        away={card.away}
+        view={view}
+        place={place}
+        onOpen={() => onOpenWindow?.(card.key)}
       >
         {body}
-      </div>
-    ) : (
-      // ⚠️ A `div` holding a stretched button, not a `<button>` holding the visible spans (WCAG 2.5.3, axe
-      // `label-content-name-mismatch`, a11y-heat-card-plan.md). axe counts an `aria-hidden` child as visible
-      // text and joins the siblings with no separator, then wants that run INSIDE the name; the card's visible
-      // text (sun word, time, verdict, region labels, the Spread numbers, the pick legend) is in no sentence a
-      // person would want read aloud. The rule only applies to a control that HAS visible text, so the control
-      // is now a transparent button whose only content is the sentence, and the visible card is its sibling
-      // text. A reader hears exactly what they did.
-      //
-      // The pointer and the keyboard take different routes, on purpose (plan A1). `.wf-hc-hit` is
-      // `pointer-events: none`, so a pointer lands on the CARD: its `title` tooltips, the pick legend's overhang
-      // and `cursor: pointer` all stay as they were. The keyboard and assistive tech activate the focused
-      // button, whose `click` bubbles up to this `onClick` (once, because no pointer ever targets the button).
-      // A pointer click focuses the button first: a `div` takes no focus, and without it `activeElement` would
-      // be `<body>` when the window sheet opens, so focus restore and Back would return there.
-      // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the keyboard and AT path is the inner `.wf-hc-hit` button; the div's click only serves the pointer
-      <div
-        key={card.key}
-        data-testid="wf-heat-card"
-        data-date={card.date}
-        data-control="true"
-        // The same attribute name the region band's swatch uses for the same state, so the two
-        // unscored marks on the Plan screen are one convention rather than two. It drives no
-        // colour here: the mark is the canvas hatch, and dimming the verdict word instead would
-        // put "Poor" — measured to AA in `index.css`, and the one word a reader most needs at a
-        // glance — back under the floor that measurement set.
-        data-unscored={notScored ? 'true' : undefined}
-        // Ask PhotoCast's selected pick (F5): a highlight only, it never opens a window.
-        data-ask-highlight={askRank !== null ? 'true' : undefined}
-        className={className}
-        style={place}
-        onClick={(event) => {
-          event.currentTarget.querySelector('.wf-hc-hit')?.focus({ preventScroll: true });
-          onOpenWindow?.(card.key);
-        }}
-      >
-        {/* ⚠️ A plain button: since G2a a card opens the Map tab with its window selected (no dialog, no
-            disclosure), so neither `aria-haspopup` nor `aria-expanded` applies; its name opens with
-            "Open <window> on the map".
-
-            `aria-labelledby` at the visually-hidden sentence, rather than leaving
-            name-from-contents to find it. Both routes end at the same string, but this one is
-            explicit: every accessible-name implementation honours an IDREF, whereas
-            name-from-contents has to walk into a clipped 1px box — and a tree dump of the running
-            app showed these buttons with NO computed name while every sibling control that uses an
-            IDREF or a label was named. Still not an `aria-label`: the label is real text in the
-            document, built from the same values the visible words are, so it cannot drift and WCAG
-            2.5.3's label-in-name holds by construction.
-
-            ⚠️ FIRST in the card, and the position is load-bearing. It is an absolutely positioned box over the
-            whole card, and one placed AFTER the canvas well paints above it, which makes the engine promote it
-            to its own compositing layer over the canvas: measured in Chromium, that alone shifted the heat
-            field's pixels by one level on ~40,000 of them. First, it paints below the positioned canvas well
-            and the pick legend (tree order within the z-index: auto layer) and above only the unpositioned
-            text, so nothing is promoted and the card renders pixel-for-pixel as it did. The focus ring it
-            draws sits outside the card and is hidden behind the legend where they cross, as the card's own
-            ring always was. */}
-        <button
-          type="button"
-          className="wf-hc-hit"
-          data-testid="wf-heat-card-button"
-          aria-labelledby={nameId}
-        >
-          <span id={nameId} className="sr-only">{accessibleName}</span>
-        </button>
-        {body}
-      </div>
+      </HeatCardShell>
     );
   };
 
@@ -656,16 +420,8 @@ export default function WindowFirstHeatStrip(props) {
       ref={stripRef}
       data-testid="wf-heat-strip"
       className="wf-hstrip-block"
-      onFocus={(event) => {
-        const el = event.target;
-        lastFocusRef.current = { el, date: el.closest?.('[data-date]')?.dataset.date ?? null };
-      }}
-      onBlur={(event) => {
-        // Focus that went to a real element OUTSIDE the strip is not ours to bring back; a null target is ambiguous
-        // (the focused element was removed), so it is kept.
-        const next = event.relatedTarget;
-        if (next && !event.currentTarget.contains(next)) lastFocusRef.current = null;
-      }}
+      onFocus={focusRescue.onFocus}
+      onBlur={focusRescue.onBlur}
     >
       {/* ⚠️ Two structures from one matrix, never both mounted at once (matrix-axis plan D3). A
           desktop reader gets sticky day tiles plus two row-scoped rails, which needs `.wf-dhrow` and
