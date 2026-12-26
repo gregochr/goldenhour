@@ -513,7 +513,9 @@ describe('the Edit form errors and late answers', () => {
     await screen.findByText('No.');
     const node = expectError('location-edit-error', 'No.');
     expect(node).toBe(node.closest('[data-panel-edit-form]').lastElementChild);
-    expect(node.className).toBe('px-[18px] pb-4 text-xs text-danger max-[639px]:px-4');
+    expect(node.className).toBe(
+      'px-[18px] pb-4 text-xs text-danger max-[639px]:px-4 max-[639px]:scroll-mb-24 max-[639px]:scroll-mt-16',
+    );
     expect(scrolled()).toEqual([['location-edit-error', 'No.', { block: 'nearest' }]]);
     type('location-edit-name', '  ');
     press('location-edit-save');
@@ -529,15 +531,17 @@ describe('the Edit form errors and late answers', () => {
     expectError('location-edit-error', 'Network Error');
   });
 
-  it('writes nothing to a form reopened after the panel was closed by its X', async () => {
+  it('gives the answer to the form reopened after the panel was closed by its X', async () => {
     const save = deferred();
     updateLocation.mockReturnValueOnce(save.promise);
     await edit();
     press('location-edit-save');
     press('location-panel-close');
     await openEdit(9);
+    expect(byId('location-edit-save')).toHaveTextContent('Saving…');
     await act(async () => { save.reject({ response: { status: 400, data: { error: 'No.' } } }); });
-    expect(screen.queryByText('No.')).not.toBeInTheDocument();
+    expectError('location-edit-error', 'No.');
+    expect(screen.queryByTestId('place-notice')).not.toBeInTheDocument();
     expect(byId('location-edit-save')).toHaveTextContent('Save changes');
     expect(byId('location-edit-save')).not.toHaveAttribute('aria-disabled');
   });

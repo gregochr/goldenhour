@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Field, FieldError, heldFieldClass, miniButtonClass } from './LocationFormParts.jsx';
 import { fetchDrivePointPlaces } from '../../api/driveTimesAdminApi.js';
@@ -65,6 +65,33 @@ function useDrivePointLookup({ lat, lon, onChange, held }) {
   }
 
   return { query, setQuery: type, results, status, busy, canLookUp, lookUp, pick, clear };
+}
+
+/**
+ * Picking a result or pressing Clear removes the button pressed, which drops focus to the page: put it on Clear (after
+ * a pick) or the query box (after a clear), unless the reader has put it somewhere else.
+ *
+ * @param {?object} value the drive point held
+ * @param {string} testIdPrefix the field's test id prefix
+ * @returns {{root: {current: HTMLElement|null}, choose: (action: () => void) => void}} a ref for the field and a
+ *   wrapper for a pick or a clear
+ */
+function useFocusAfterChoice(value, testIdPrefix) {
+  const root = useRef(null);
+  const chosen = useRef(false);
+  useEffect(() => {
+    if (!chosen.current) return;
+    chosen.current = false;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const next = value ? 'clear' : 'query';
+    root.current?.querySelector(`[data-testid="${testIdPrefix}-${next}"]`)?.focus();
+  }, [value, testIdPrefix]);
+  const choose = (action) => {
+    chosen.current = true;
+    action();
+  };
+  return { root, choose };
 }
 
 /** The places a lookup found, each a button that picks it. */
@@ -195,11 +222,13 @@ export default function DrivePointField({
   const {
     query, setQuery, results, status, busy, canLookUp, lookUp, pick, clear,
   } = useDrivePointLookup({ lat, lon, onChange, held });
+  const { root, choose } = useFocusAfterChoice(value, testIdPrefix);
 
   return (
     <Field label={required ? 'Drive point (required)' : 'Drive point'}>
+      <div ref={root}>
       <div className="flex flex-wrap items-center gap-2" data-testid={testIdPrefix} data-required={required || undefined}>
-        <DrivePointValue value={value} onClear={clear} testIdPrefix={testIdPrefix} held={held} />
+        <DrivePointValue value={value} onClear={() => choose(clear)} testIdPrefix={testIdPrefix} held={held} />
       </div>
       <DrivePointQuery
         query={query}
@@ -215,7 +244,7 @@ export default function DrivePointField({
         <p className="mt-1.5 text-xs text-ink-2" data-testid={`${testIdPrefix}-status`}>{status}</p>
       )}
       {results && results.length > 0 && (
-        <DrivePointResults results={results} onPick={pick} testIdPrefix={testIdPrefix} held={held} />
+        <DrivePointResults results={results} onPick={(place) => choose(() => pick(place))} testIdPrefix={testIdPrefix} held={held} />
       )}
       <p
         className={`mt-1.5 text-xs ${required ? 'text-danger' : 'text-ink-3'}`}
@@ -224,6 +253,7 @@ export default function DrivePointField({
         {required ? DRIVE_POINT_REQUIRED_HINT : OPTIONAL_HINT}
       </p>
       <FieldError message={error} testId={errorTestId ?? `${testIdPrefix}-error`} />
+      </div>
     </Field>
   );
 }

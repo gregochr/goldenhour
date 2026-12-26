@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import DataSplitLayout from './data/DataSplitLayout.jsx';
 import ErrorBanner from './shared/ErrorBanner.jsx';
+import PlaceNotices from './shared/PlaceNotices.jsx';
 import LocationListPane from './locations/LocationListPane.jsx';
 import LocationPanelSlot from './locations/LocationPanelSlot.jsx';
 import useCloseWhenFilteredOut from '../hooks/useCloseWhenFilteredOut.js';
@@ -15,6 +16,8 @@ import useLocationsData from '../hooks/useLocationsData.js';
 import useUnroutableLocations from '../hooks/useUnroutableLocations.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
 import useSettledPress from '../hooks/useSettledPress.js';
+import quietly from '../utils/quietly.js';
+import { clearPlaceNoticesFor } from '../utils/placeWrites.js';
 import { needsAttention } from '../utils/locationAdmin.js';
 import { unroutableById } from '../utils/unroutableLocations.js';
 import {
@@ -62,11 +65,17 @@ function usePanelState(selectedId) {
     live.current = { selectedId, adding };
     return () => { live.current = { selectedId, adding: false }; };
   }, [selectedId, adding]);
-  return { adding, setAdding, panelRef, live };
+  const isAddShown = useCallback(() => live.current.adding, []);
+  return { adding, setAdding, panelRef, live, isAddShown };
+}
+
+/** Tells the page a location changed; what follows a good write must not turn it into a failure, or get it sent again. */
+function useGuardedChange(onLocationsChanged) {
+  return useCallback(() => { void quietly(onLocationsChanged); }, [onLocationsChanged]);
 }
 
 /** The four write hooks: the edit form, the add form, the on/off toggle and the failure reset. */
-function useLocationWrites({ data, refreshAll, onLocationsChanged }) {
+function useLocationWrites({ data, refreshAll, onLocationsChanged, isAddShown }) {
   const { locations, areas, subRegions, refreshAreas } = data;
   const editor = useLocationEditor({
     areas,
@@ -77,7 +86,7 @@ function useLocationWrites({ data, refreshAll, onLocationsChanged }) {
     refreshAreas,
     onLocationsChanged,
   });
-  const add = useLocationAdd({ refreshLocations: refreshAll, refreshAreas });
+  const add = useLocationAdd({ refreshLocations: refreshAll, refreshAreas, isShown: isAddShown });
   const toggle = useLocationToggle({
     locations, setLocations: data.setLocations, refreshLocations: refreshAll, refreshAreas, onChanged: onLocationsChanged,
   });
@@ -174,6 +183,7 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
     press(() => {
       cancelEdit();
       add.reset();
+      clearPlaceNoticesFor('location-add:');
       setAdding(true);
       clear();
     });
@@ -219,6 +229,7 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
  *   after each change, for the sub-tab's count
  */
 export default function LocationManagementView({ onLocationsChanged, onAttentionCountChange = undefined }) {
+  const changed = useGuardedChange(onLocationsChanged);
   const data = useLocationsData();
   const { unroutable, refetchUnroutable } = useUnroutableLookup();
   const { locations, regions, loading, loadError, subRegions, aliasesFailed } = data;
@@ -226,9 +237,9 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
   const hash = useHashSelection(TAB);
   const { selectedId, clear } = hash;
   const panelState = usePanelState(selectedId);
-  const { adding, setAdding, panelRef } = panelState;
+  const { adding, setAdding, panelRef, isAddShown } = panelState;
 
-  const writes = useLocationWrites({ data, refreshAll, onLocationsChanged });
+  const writes = useLocationWrites({ data, refreshAll, onLocationsChanged: changed, isAddShown });
   const { editor, add, toggle, failureReset } = writes;
 
   const shown = toggle.locations;
@@ -249,7 +260,7 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
   }, [loading, loadError, selectedId, selected, clear]);
 
   const { cancelEdit, closePanel, selectLocation, startAdd, handleAdd } = usePanelActions({
-    view: { editing, panelOpen, filters }, writes, hash, panelState, data, onLocationsChanged,
+    view: { editing, panelOpen, filters }, writes, hash, panelState, data, onLocationsChanged: changed,
   });
 
   const panel = !panelOpen ? null : (
@@ -277,6 +288,7 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
     <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="location-management">
       {loading && <p className="p-4 text-sm text-ink-3 animate-pulse">Loading locations...</p>}
       <ErrorBanner message={loadError ? "Couldn't load locations." : ''} className="m-4" data-testid="locations-load-error" />
+      <PlaceNotices />
 
       {!loading && !loadError && (
         <DataSplitLayout

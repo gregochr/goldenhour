@@ -11,6 +11,7 @@ import LocationShootingFields from './LocationShootingFields.jsx';
 import PanelFormFooter from '../data/PanelFormFooter.jsx';
 import { inputClass, textButtonClass } from '../users/userFormClasses.js';
 import { bortleBlurb } from '../../utils/locationAdmin.js';
+import useShownError from '../../hooks/useShownError.js';
 
 const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
 const MONO_INPUT = `${inputClass} tabular-nums`;
@@ -184,6 +185,21 @@ function manualFields(add, held, errorFor) {
   );
 }
 
+/**
+ * Switching between the place lookup and manual coordinates removes the button pressed, which drops focus to the page:
+ * put it on the first field of what appeared, unless the reader has put it somewhere else.
+ */
+function useFocusOnSwitch(body, manualEntry) {
+  const shown = useRef(manualEntry);
+  useEffect(() => {
+    if (shown.current === manualEntry) return;
+    shown.current = manualEntry;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    body.current?.querySelector(manualEntry ? '#manual-name' : '#place-name')?.focus();
+  }, [body, manualEntry]);
+}
+
 /** Overlooks water, Coastal tidal and Mist-prone. */
 function AddToggles({ add, held }) {
   const { form } = add;
@@ -286,10 +302,8 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
     : (form.geocodeResult ? { lat: form.geocodeResult.lat, lon: form.geocodeResult.lon } : null);
 
   // The message may be out of sight behind the pinned footer: bring it in, as the edit form does.
-  const body = useRef(null);
-  useEffect(() => {
-    if (add.error) body.current?.querySelector('[data-testid="location-add-error"]')?.scrollIntoView?.({ block: 'nearest' });
-  }, [add.error, add.errorField]);
+  const body = useShownError(add.error, add.errorField, 'location-add-error');
+  useFocusOnSwitch(body, form.manualEntry);
 
   const footer = (
     <PanelFormFooter

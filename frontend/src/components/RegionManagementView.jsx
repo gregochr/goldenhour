@@ -6,12 +6,14 @@ import { fetchLocations } from '../api/forecastApi.js';
 import { fetchAreas } from '../api/areaApi.js';
 import DataSplitLayout from './data/DataSplitLayout.jsx';
 import ErrorBanner from './shared/ErrorBanner.jsx';
+import PlaceNotices from './shared/PlaceNotices.jsx';
 import RegionListPane from './regions/RegionListPane.jsx';
 import RegionPanelSlot from './regions/RegionPanelSlot.jsx';
 import useHashSelection from '../hooks/useHashSelection.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
 import useSettledPress from '../hooks/useSettledPress.js';
 import { apiErrorMessage } from '../utils/apiError.js';
+import { clearPlaceNoticesFor } from '../utils/placeWrites.js';
 import { buildRegionRows } from '../utils/regionAdmin.js';
 import {
   decorationFrom, isSubMode, offSelectedIdOf, panelLabelOf, selectionKeyOf, toggleRegionEnabled, withSavedRegion,
@@ -105,6 +107,7 @@ function usePanelActions({ state, hash, setRegions, panelOpen, panelRef }) {
 
   function startAdd() {
     press(() => {
+      clearPlaceNoticesFor('region-add:');
       setAdding(true);
       clear();
     });
@@ -231,6 +234,7 @@ export default function RegionManagementView() {
     <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="region-management">
       {loading && <p className="p-4 text-sm text-ink-3 animate-pulse">Loading regions...</p>}
       <ErrorBanner message={loadError} className="m-4" data-testid="regions-load-error" />
+      <PlaceNotices />
 
       {!loading && !loadError && (
         <DataSplitLayout

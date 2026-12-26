@@ -1,6 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addRegion, updateRegion, setRegionBase } from '../api/regionApi.js';
 import { apiErrorMessage } from '../utils/apiError.js';
+import quietly from '../utils/quietly.js';
+import { clearPlaceNotice, placeNoticeSender } from '../utils/placeWrites.js';
 
 const PARTIAL_BASE = 'A base town needs a name, a latitude and a longitude — or leave all three blank.';
 
@@ -37,6 +39,9 @@ function readBaseForm({ name: rawName, lat: rawLat, lon: rawLon }, region) {
  * omission; Edit base sends only the base, and only when it changed, because moving the base discards that region's
  * whole shared drive-time matrix (an ORS sweep). A base has to be all three fields or none.
  *
+ * <p>A save can outlive its form (another row, or Esc). A refusal that answers then is said in the list's notices,
+ * naming the region.
+ *
  * <p>⚠️ The list is re-read even when a save fails: the region may have changed under the form, and the list must not
  * keep showing the old name under an error. The form stays open on the failed field.
  *
@@ -56,9 +61,15 @@ export default function useRegionForm({ mode, region, onSaved, onRefresh }) {
   const [error, setError] = useState('');
   // A ref as well as state: a second Enter lands before the re-render that would disable Save.
   const savingRef = useRef(false);
+  const shownRef = useRef(false);
+  useEffect(() => {
+    shownRef.current = true;
+    return () => { shownRef.current = false; };
+  }, []);
 
   const nameForm = mode !== 'base';
-  const saveDisabled = saving || (nameForm && !name.trim());
+  // Not while saving: a disabled button drops keyboard focus, so the form marks it `aria-disabled` then.
+  const saveDisabled = nameForm && !name.trim();
 
   async function handleSave() {
     if (savingRef.current) return;
@@ -75,6 +86,10 @@ export default function useRegionForm({ mode, region, onSaved, onRefresh }) {
       }
     }
     savingRef.current = true;
+    const report = placeNoticeSender();
+    const typed = name.trim();
+    const noticeKey = mode === 'add' ? `region-add:${typed}` : `region:${region.id}`;
+    clearPlaceNotice(noticeKey);
     setSaving(true);
     setError('');
     try {
@@ -82,11 +97,16 @@ export default function useRegionForm({ mode, region, onSaved, onRefresh }) {
       if (mode === 'add') saved = await addRegion({ name: name.trim() });
       else if (mode === 'rename') await updateRegion(region.id, { name: name.trim() });
       else if (base.changed) await setRegionBase(region.id, base.body);
-      await onRefresh();
+      await quietly(onRefresh);
       await onSaved(saved);
     } catch (err) {
-      setError(apiErrorMessage(err, 'Failed to save region.'));
-      await onRefresh().catch(() => {});
+      const message = apiErrorMessage(err, 'Failed to save region.');
+      if (!shownRef.current) {
+        const what = mode === 'add' ? `${typed} was not added` : `Changes to ${region.name} were not saved`;
+        report(noticeKey, `${what}: ${message}`);
+      }
+      setError(message);
+      await quietly(onRefresh);
     } finally {
       savingRef.current = false;
       setSaving(false);

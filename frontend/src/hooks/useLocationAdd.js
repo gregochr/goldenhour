@@ -4,6 +4,8 @@ import {
   ALL_TIDE_TYPES, EMPTY_ENRICHMENT, emptyAddForm, locationSaveFailure, planAdd,
 } from '../utils/locationEdit.js';
 import useHeldActions from './useHeldActions.js';
+import quietly from '../utils/quietly.js';
+import { clearPlaceNotice, placeNoticeSender } from '../utils/placeWrites.js';
 import { isAddOut, setAddOut, useAddOut } from '../utils/addInFlight.js';
 
 /** Shown when the add timed out: the server may have saved the place all the same. */
@@ -173,8 +175,10 @@ function usePlaceLookup({ placeName, setForm, set, clearDrivePointError }) {
  * @param {object} options
  * @param {() => Promise<void>} options.refreshLocations re-reads the locations
  * @param {() => Promise<void>} options.refreshAreas re-reads the areas
+ * @param {() => boolean} [options.isShown] whether the Add form is on screen: a failed add that is not said there goes
+ *   to the list's notices
  */
-export default function useLocationAdd({ refreshLocations, refreshAreas }) {
+export default function useLocationAdd({ refreshLocations, refreshAreas, isShown = () => true }) {
   const {
     form, setForm, error, setError, errorField, setErrorField, clearDrivePointError, set, setDrivePoint, resetForm,
     changeTypes, changeRegion, enterManually, backToLookup,
@@ -226,17 +230,25 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
     }
     if (!plan.payload) return null;
     ownAddRef.current = true;
+    const report = placeNoticeSender();
+    const { name } = plan.payload;
+    const noticeKey = `location-add:${name}`;
+    clearPlaceNotice(noticeKey);
     setSaving(true);
     setError('');
     setErrorField(null);
     try {
       const created = await sendAdd(plan.payload);
-      await refreshLocations();
-      await refreshAreas();
+      await quietly(refreshLocations);
+      await quietly(refreshAreas);
       return created ?? {};
     } catch (err) {
-      if (isTimeout(err)) return await recoverFromTimeout();
+      if (isTimeout(err)) {
+        if (!isShown()) report(noticeKey, `${name}: ${ADD_TIMED_OUT_MESSAGE}`);
+        return await recoverFromTimeout();
+      }
       const { message, noRoute } = locationSaveFailure(err);
+      if (!isShown()) report(noticeKey, `${name} was not added: ${message}`);
       setError(message);
       setErrorField(noRoute ? 'drivePoint' : null);
       if (noRoute) set('drivePointRequired', true);

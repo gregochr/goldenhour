@@ -3,7 +3,9 @@ import PanelShell from '../data/PanelShell.jsx';
 import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
 import PanelFormFooter from '../data/PanelFormFooter.jsx';
 import useRegionForm from '../../hooks/useRegionForm.js';
+import useShownError, { ERROR_SCROLL_MARGIN } from '../../hooks/useShownError.js';
 import { inputClass, labelClass } from '../users/userFormClasses.js';
+import { heldButtonClass } from '../locations/LocationFormParts.jsx';
 
 const TITLES = { add: 'Add region', rename: 'Rename region', base: 'Edit base' };
 
@@ -88,15 +90,17 @@ export default function RegionForm({ mode, region = undefined, onClose, onCancel
     saveDisabled, handleSave,
   } = useRegionForm({ mode, region, onSaved, onRefresh });
 
+  const body = useShownError(error, null, 'region-form-error');
   const onEnter = (e) => { if (e.key === 'Enter') void handleSave(); };
 
   const footer = (
     <PanelFormFooter onCancel={onCancel} cancelDisabled={saving} cancelTestId="region-form-cancel">
       <button
         type="button"
-        className="btn-primary max-[639px]:min-h-11"
+        className={`btn-primary max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
         onClick={handleSave}
         disabled={saveDisabled}
+        aria-disabled={saving || undefined}
         data-testid="save-region-btn"
       >
         {saving ? 'Saving…' : 'Save'}
@@ -113,7 +117,7 @@ export default function RegionForm({ mode, region = undefined, onClose, onCancel
       testId={`region-form-${mode}`}
       footer={footer}
     >
-      <div className="flex flex-col gap-4 px-[18px] py-4 max-[639px]:px-4" {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
+      <div ref={body} className="flex flex-col gap-4 px-[18px] py-4 max-[639px]:px-4" {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
         {nameForm && (
           <div>
             <label htmlFor="region-name" className={labelClass}>Region name</label>
@@ -143,7 +147,9 @@ export default function RegionForm({ mode, region = undefined, onClose, onCancel
           />
         )}
 
-        {error && <p className="text-xs text-danger" role="alert" data-testid="region-form-error">{error}</p>}
+        {error && (
+          <p className={`text-xs text-danger ${ERROR_SCROLL_MARGIN}`} role="alert" data-testid="region-form-error">{error}</p>
+        )}
       </div>
     </PanelShell>
   );
