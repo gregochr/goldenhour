@@ -196,14 +196,6 @@
       "count": 1
     }
   },
-  "src/components/users/UserReaderPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/hooks/usePlaceBodyState.js": {
     "complexity": {
       "count": 1
