@@ -27,47 +27,15 @@
  * its rating — the question is whether the row exists, never whether it has passed; and the frozen
  * Plan-tab overlay, which builds no EV list at all, is exempt.
  */
+import './mapViewLeafletMocks.jsx';
+import './mapViewQuietMocks.jsx';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500, clientWidth: 800 }),
-    getZoom: () => 9,
-    flyTo: () => {},
-  }),
-}));
-
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'ADMIN' }) }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 // `MapLabels` needs a real Leaflet pane and measured DOM boxes to place a chip, which is
 // `MapLabels.test.jsx`'s harness and its job. What THIS file needs is the other end of the wire:
 // the `spots` array `MapView` builds and hands over, whose `rating` becomes the chip's `N★` and

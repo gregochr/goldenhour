@@ -4,11 +4,7 @@ import JobSchedule from '../components/scheduler/JobSchedule.jsx';
 import { PREVIEW_DEBOUNCE_MS } from '../hooks/useSchedulePreview.js';
 import { INTRADAY, pollingJob, schedulePreview, solarIntradayJob, solarJob, tideJob } from './schedulerFixtures.js';
 
-vi.mock('../api/schedulerApi', () => ({
-  previewSchedule: vi.fn(),
-  updateJobSchedule: vi.fn(),
-  switchScheduleType: vi.fn(),
-}));
+vi.mock('../api/schedulerApi', async () => (await import('./schedulerApiMocks.js')).schedulerApiMock());
 
 import { previewSchedule } from '../api/schedulerApi';
 

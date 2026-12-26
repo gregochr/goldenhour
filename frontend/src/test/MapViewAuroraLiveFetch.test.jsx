@@ -43,22 +43,6 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({ eachLayer: () => {}, getContainer: () => ({ clientHeight: 500, clientWidth: 800 }) }),
-}));
-
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'ADMIN' }) }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 // ⚠️ `useAuroraStatus` and `AuroraStatusContext` are deliberately NOT mocked — see the file header.
@@ -89,6 +73,9 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
   },
 }));
 
+import './mapViewLeafletMocks.jsx';
+import { rosterHeat } from './rosterHeat.js';
+import { deferred } from './askFixtures.js';
 import { focusPastGap } from './pollGap.js';
 import MapView from '../components/MapView.jsx';
 import { AuroraStatusProvider } from '../context/AuroraStatusContext.jsx';
@@ -117,17 +104,7 @@ const LOCATIONS = [
 ];
 
 /** A roster join, so the heat field is offered and `MapLabels` (the drawn places) is mounted. */
-const HEAT_SPOTS = LOCATIONS.map((l) => ({ id: l.id, name: l.name, lat: l.lat, lng: l.lon, rid: l.regionName }));
-const HEAT = {
-  enabled: true,
-  hasHome: false,
-  spots: HEAT_SPOTS,
-  areaSpots: HEAT_SPOTS,
-  pointsByKey: new Map(),
-  windows: [],
-  areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-  catalogueBounds: [[54.3, -3.4], [56.4, -1.3]],
-};
+const HEAT = rosterHeat(LOCATIONS);
 
 /** How many places the map is drawing right now. */
 const drawn = () => (labelSpotsSeen.last ?? []).length;
@@ -148,14 +125,6 @@ const LATER = [live('Kielder', 4, 'Clear to the north'), live('Cheviot', 5, 'Arc
 
 /** What `GET /api/aurora/status` answers with right now — each test moves it. */
 let serverStatus;
-
-/** A request this test settles by hand, so it — not the scheduler — decides which lands first. */
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
-}
 
 /**
  * Settles a hand-held request inside an AWAITED `act`, which is what makes a negative safe to assert.

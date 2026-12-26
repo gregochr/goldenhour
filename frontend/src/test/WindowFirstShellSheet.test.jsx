@@ -4,6 +4,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { pressMenuRow } from './shellMapDoor.js';
+import { BAMBURGH_HEAT_SPOT, shellContext, stripDescriptor } from './shellContextFixtures.js';
 
 /**
  * The shell's own dialog wiring: the routes into settings, search, and the closer `App` is handed. (The window popup and the drill-down opened from it went in G2b, glance-to-map-plan.md; the Map's
@@ -67,74 +68,15 @@ const LOCATIONS = [
 
 const ctx = (overrides = {}) => {
   const cards = overrides.windowCards ?? [card()];
-  return {
-    briefing: { generatedAt: `${TODAY}T12:00:00`, hotTopics: [] },
-    loading: false,
-    // ⚠️ The matrix needs a descriptor and a catalogue since M2, because the drill-down's trigger
-    // lives inside the popup a matrix cell opens — an empty catalogue withdraws the matrix and with
-    // it every route this file tests. One card and one spot: enough to open, nothing that paints
-    // (jsdom has no canvas), so the file stays about the shell's wiring.
-    heatStripCards: cards.map((c) => ({
-      key: c.key,
-      date: c.date,
-      targetType: c.targetType,
-      dow: 'Sat',
-      sunrise: false,
-      label: 'Tonight Sunset',
-      time: c.time,
-      verdict: c.verdict,
-      verdictLabel: c.verdictLabel,
-      pickKind: c.pick?.kind ?? null,
-      away: false,
-      confidence: c.confidence,
-      pool: c.spots,
-      badges: [],
-    })),
-    heatSpots: [{
-      id: 1,
-      name: 'Bamburgh Beach',
-      lat: 55.61,
-      lng: -1.71,
-      regionName: 'Northumberland & Tyneside',
-      rid: 'Northumberland & Tyneside',
-      skySubject: true,
-      bortleClass: 3,
-      scores: [4],
-    }],
-    heatPointSets: new Map(),
-    windowCards: cards,
-    paneItems: cards.map((c) => ({ kind: 'card', key: c.key, card: c })),
-    upcomingEvents: [],
-    travelDayDates: new Set(),
-    evaluationScores: new Map(),
-    scoreIndex: new Map(),
-    reachById: new Map(),
-    todayStr: TODAY,
-    tomorrowStr: '2026-08-09',
-    homePlace: 'Newcastle',
-    isPro: true,
-    isLiteUser: false,
-    reachLens: {
-      tier: { id: '45', label: '45 min', limitMinutes: 45 },
-      tierId: '45',
-      defaultTier: { id: '45', label: '45 min', limitMinutes: 45 },
-      defaultTierId: '45',
-      weekend: false,
-      overridden: false,
-      locked: false,
-      selectTier: vi.fn(),
-      resetToDefault: vi.fn(),
-    },
-    // The second axis, as the provider hands it over. Frozen rather than the live hook, for the
-    // same reason the reach lens is: these files are about the shell's wiring.
-    ratingLens: {
-      floor: { id: 'any', min: null, label: 'Any rating' },
-      floorId: 'any',
-      minRating: null,
-      selectFloor: vi.fn(),
-    },
+  // ⚠️ The matrix needs a descriptor and a catalogue since M2, because the drill-down's trigger
+  // lives inside the popup a matrix cell opens — an empty catalogue withdraws the matrix and with
+  // it every route this file tests. One card and one spot: enough to open, nothing that paints
+  // (jsdom has no canvas), so the file stays about the shell's wiring.
+  return shellContext({
+    heatStripCards: cards.map((c) => stripDescriptor(c, { pickKind: c.pick?.kind ?? null, pool: c.spots })),
+    heatSpots: [BAMBURGH_HEAT_SPOT],
     ...overrides,
-  };
+  }, { today: TODAY, cards });
 };
 
 const renderShell = (overrides = {}, extraProps = {}) => {

@@ -2,7 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import ComingUpOutsideDoor from './subregions/ComingUpOutsideDoor.jsx';
 import WindowComingUpWarning from './WindowComingUpWarning.jsx';
-import { EntryPanel, EntryRow } from './WindowComingUpEntryParts.jsx';
+import { DAY_CHIP_FIELDS, EntryPanel, EntryRow } from './WindowComingUpEntryParts.jsx';
 import {
   entryClassName,
   entryPanelId,
@@ -159,21 +159,7 @@ WindowComingUpEntry.propTypes = {
     warning: PropTypes.object,
     actionWithheld: PropTypes.bool,
     actionNote: PropTypes.string,
-    dayChips: PropTypes.arrayOf(PropTypes.shape({
-      date: PropTypes.string.isRequired,
-      dow: PropTypes.string.isRequired,
-      day: PropTypes.string.isRequired,
-      monthWord: PropTypes.string,
-      dateLabel: PropTypes.string.isRequired,
-      today: PropTypes.bool.isRequired,
-      gone: PropTypes.bool.isRequired,
-      peak: PropTypes.bool.isRequired,
-      marks: PropTypes.arrayOf(PropTypes.shape({
-        label: PropTypes.string.isRequired,
-        family: PropTypes.string.isRequired,
-      })),
-      live: PropTypes.bool.isRequired,
-    })),
+    dayChips: PropTypes.arrayOf(PropTypes.shape(DAY_CHIP_FIELDS)),
     doorNoun: PropTypes.string,
     tide: PropTypes.shape({
       range: PropTypes.number.isRequired,

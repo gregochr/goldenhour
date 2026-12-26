@@ -6,6 +6,7 @@ import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { getAlmanac } from '../api/almanacApi.js';
 import { markComingUpSeen } from '../api/settingsApi.js';
 import { withFavourites } from './favouritesKit.jsx';
+import { shellContext, tonightCard } from './shellContextFixtures.js';
 
 /**
  * The NEW badge on the "Further ahead ↓" jump and on Further ahead's heading, the `lastSeenAt` bootstrap
@@ -69,68 +70,10 @@ const INTERRUPT_ENTRY = {
 
 const FEED = (entries) => ({ builtFor: TODAY, bands: BANDS, counts: null, conditions: [], entries });
 
-const card = () => ({
-  key: `${TODAY}:SUNSET`,
-  date: TODAY,
-  targetType: 'SUNSET',
-  lead: true,
-  kicker: 'Tonight',
-  when: 'Sunset',
-  time: '20:41',
-  verdict: 'WORTH_IT',
-  verdictLabel: 'Worth it',
-  bestRating: 5,
-  confidence: 'high',
-  badges: [],
-  rows: [],
-  pick: null,
-  spots: [],
-  allSpots: [],
-  reachTotal: 0,
-});
-
-const ctx = (overrides = {}) => {
-  const cards = overrides.windowCards ?? [card()];
-  return {
-    briefing: { generatedAt: `${TODAY}T12:00:00`, hotTopics: [] },
-    loading: false,
-    heatStripCards: [],
-    heatSpots: [],
-    heatPointSets: new Map(),
-    windowCards: cards,
-    paneItems: cards.map((c) => ({ kind: 'card', key: c.key, card: c })),
-    upcomingEvents: [],
-    travelDayDates: new Set(),
-    evaluationScores: new Map(),
-    scoreIndex: new Map(),
-    reachById: new Map(),
-    todayStr: TODAY,
-    tomorrowStr: '2026-08-09',
-    homePlace: 'Newcastle',
-    isPro: true,
-    isLiteUser: false,
-    comingUpLastSeenDate: undefined,
-    setComingUpLastSeenAt: vi.fn(),
-    reachLens: {
-      tier: { id: '45', label: '45 min', limitMinutes: 45 },
-      tierId: '45',
-      defaultTier: { id: '45', label: '45 min', limitMinutes: 45 },
-      defaultTierId: '45',
-      weekend: false,
-      overridden: false,
-      locked: false,
-      selectTier: vi.fn(),
-      resetToDefault: vi.fn(),
-    },
-    ratingLens: {
-      floor: { id: 'any', min: null, label: 'Any rating' },
-      floorId: 'any',
-      minRating: null,
-      selectFloor: vi.fn(),
-    },
-    ...overrides,
-  };
-};
+const ctx = (overrides = {}) => shellContext(
+  { comingUpLastSeenDate: undefined, setComingUpLastSeenAt: vi.fn(), ...overrides },
+  { today: TODAY, cards: [tonightCard(TODAY)] },
+);
 
 const renderShell = (overrides = {}, favourites = null) => {
   const useBriefing = vi.spyOn(briefingContext, 'useWindowFirstBriefing');

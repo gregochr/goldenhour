@@ -10,6 +10,7 @@ import { forgetPlaceWrites } from '../utils/placeWrites.js';
 import { READ_LIMIT_MS } from '../utils/readInTime.js';
 import { FULL_PLACE, deferred, openEdit } from './locationHookKit.js';
 
+vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
 vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
 vi.mock('../api/regionApi', async () => (await import('./locationManagementMocks.js')).regionApiMock());
 vi.mock('../api/areaApi', async () => (await import('./locationManagementMocks.js')).areaApiMock());

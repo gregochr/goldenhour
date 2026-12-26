@@ -185,6 +185,17 @@ They were ADMIN-only backtesting tools with no frontend caller. They are no long
 > journey from the old town — unknown is safe, wrong is not — and the nightly
 > `region_drive_time_refresh` job refills them.
 
+### Access notes (ADMIN; access-notes-plan A1)
+`GET|PUT|DELETE /api/admin/location-notes/{locationId}` (**ADMIN** `@PreAuthorize`; 403 for Pro and Lite, 401
+anonymous; never ETag-shared, `no-store`). No other payload carries a note. `GET` answers 200 with
+`{locationId, beforeText, parkingText, otherHoursText, tideText, source, checkedOn, statusLine, updatedAt}`, or **204**
+when there is none. `statusLine` is the server's wording of `checkedOn`: "Not checked by PhotoCast yet" or "Checked by
+PhotoCast, 14 March 2027". `PUT` takes `{beforeText, parkingText, otherHoursText, tideText, source, checkedOn}` and
+creates or replaces the whole note (200 with it as stored; last write wins): text is trimmed and a blank is null; 400
+names the field for a section over 600 characters or a source over 200, for a note with no section filled, and for a
+`checkedOn` after today (the UK date). `DELETE` answers 204, also when there was none. All three are 404 for an unknown
+location.
+
 ### Sub-region pick limit (ADMIN)
 `GET /api/admin/sub-region-policy[?candidate=n]` (`{liteLimit, maxLimit, liteUsersOverLimit, candidateLimit, updatedAt, updatedBy}`; `maxLimit` is the number of sub-regions, at most 24; `liteUsersOverLimit` counts Lite readers holding more picks than `candidate`, or than the saved limit when none is asked about, so the Operations control can warn BEFORE a lowered value is saved) | `PUT /api/admin/sub-region-policy` `{liteLimit}` (400 unless 1..`maxLimit`; answers the same body with the count against the new limit; readers over it keep their picks until they next change).
 
