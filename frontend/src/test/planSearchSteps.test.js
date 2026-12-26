@@ -420,9 +420,12 @@ describe('full row shapes', () => {
     });
   });
 
-  it('map region row has exactly these keys and values', () => {
+  it.each([
+    ['map', { context: 'map' }, 'Show', 'Frame on the map'],
+    ['screen', {}, 'Plan from here', 'Plan from Alnwick'],
+  ])('%s region row has exactly these keys and values', (_surface, options, action, sub) => {
     const r = region();
-    const row = rowsOf(buildSearchGroups('north', { regions: [r], context: 'map' }), 'regions')[0];
+    const row = rowsOf(buildSearchGroups('north', { regions: [r], ...options }), 'regions')[0];
     expect(Object.keys(row)).toStrictEqual(ROW_KEYS.region);
     expect(row).toStrictEqual({
       kind: 'region',
@@ -432,29 +435,9 @@ describe('full row shapes', () => {
       glyph: '◎',
       marks: [0, 5],
       figure: null,
-      action: 'Show',
-      subParts: [{ text: 'Frame on the map', tone: null }],
-      sub: 'Frame on the map',
-      disabled: false,
-      reason: null,
-    });
-  });
-
-  it('screen region row has exactly these keys and values', () => {
-    const r = region();
-    const row = rowsOf(buildSearchGroups('north', { regions: [r] }), 'regions')[0];
-    expect(Object.keys(row)).toStrictEqual(ROW_KEYS.region);
-    expect(row).toStrictEqual({
-      kind: 'region',
-      key: 'region:1',
-      region: r,
-      label: 'Northumberland',
-      glyph: '◎',
-      marks: [0, 5],
-      figure: null,
-      action: 'Plan from here',
-      subParts: [{ text: 'Plan from Alnwick', tone: null }],
-      sub: 'Plan from Alnwick',
+      action,
+      subParts: [{ text: sub, tone: null }],
+      sub,
       disabled: false,
       reason: null,
     });

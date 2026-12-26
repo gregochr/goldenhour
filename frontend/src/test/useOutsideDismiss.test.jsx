@@ -216,13 +216,17 @@ describe('isInsideAskSurface', () => {
   });
 });
 
+/** Mounts the harness and presses on each test id in turn; returns the dismiss spy. */
+function pressOn(...testIds) {
+  const onDismiss = vi.fn();
+  render(<Harness onDismiss={onDismiss} />);
+  testIds.forEach((id) => fireEvent.mouseDown(screen.getByTestId(id)));
+  return onDismiss;
+}
+
 describe('useOutsideDismiss and Ask\'s dock', () => {
   it('⚠️ does NOT dismiss on a press inside the dock — choosing a pick card must not close the drilldown it is compared with', () => {
-    const onDismiss = vi.fn();
-    render(<Harness onDismiss={onDismiss} />);
-
-    fireEvent.mouseDown(screen.getByTestId('pick-card'));
-    fireEvent.mouseDown(screen.getByTestId('ask-surface'));
+    const onDismiss = pressOn('pick-card', 'ask-surface');
 
     expect(onDismiss).not.toHaveBeenCalled();
   });
@@ -245,21 +249,13 @@ describe('useOutsideDismiss and the guide panel', () => {
   });
 
   it('⚠️ does NOT dismiss on a press in the guide\'s own chrome', () => {
-    const onDismiss = vi.fn();
-    render(<Harness onDismiss={onDismiss} />);
-
-    fireEvent.mouseDown(screen.getByTestId('guide-surface'));
-    fireEvent.mouseDown(screen.getByTestId('guide-close-button'));
+    const onDismiss = pressOn('guide-surface', 'guide-close-button');
 
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
   it('still dismisses on a press elsewhere outside the panel', () => {
-    const onDismiss = vi.fn();
-    render(<Harness onDismiss={onDismiss} />);
-
-    fireEvent.mouseDown(screen.getByTestId('guide-surface'));
-    fireEvent.mouseDown(screen.getByTestId('masthead'));
+    const onDismiss = pressOn('guide-surface', 'masthead');
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });

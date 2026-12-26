@@ -16,6 +16,21 @@ describe('createEventSource', () => {
     scripted.push(...responses);
   }
 
+  /** Opens a connection over a stream the test writes into, and lets the request be made. */
+  async function listen(handlers, options) {
+    const stream = openStream();
+    respondWith(stream);
+    createEventSource('/api/test', {}, handlers, options);
+    await settle();
+    return stream;
+  }
+
+  /** The same, with a spy on the `update` event. */
+  async function listenForUpdate() {
+    const handler = vi.fn();
+    return { handler, stream: await listen({ update: handler }) };
+  }
+
   const url = (n = 0) => fetchMock.mock.calls[n][0];
   const init = (n = 0) => fetchMock.mock.calls[n][1];
 
@@ -136,11 +151,7 @@ describe('createEventSource', () => {
     });
 
     it('ignores JSON parse errors and keeps reading', async () => {
-      const handler = vi.fn();
-      const stream = openStream();
-      respondWith(stream);
-      createEventSource('/api/test', {}, { update: handler });
-      await settle();
+      const { handler, stream } = await listenForUpdate();
       stream.push('event: update\ndata: not-json\n\nevent: update\ndata: {"ok":true}\n\n');
       await settle();
       expect(handler).toHaveBeenCalledExactlyOnceWith({ ok: true });
@@ -167,11 +178,7 @@ describe('createEventSource', () => {
     });
 
     it('does not dispatch an event until its blank line arrives', async () => {
-      const handler = vi.fn();
-      const stream = openStream();
-      respondWith(stream);
-      createEventSource('/api/test', {}, { update: handler });
-      await settle();
+      const { handler, stream } = await listenForUpdate();
       stream.push('event: update\ndata: {"a":1}\n');
       await settle();
       expect(handler).not.toHaveBeenCalled();
@@ -180,23 +187,23 @@ describe('createEventSource', () => {
       expect(handler).toHaveBeenCalledOnce();
     });
 
-    it('joins several data lines with a line feed', async () => {
-      const handler = vi.fn();
-      const stream = openStream();
-      respondWith(stream);
-      createEventSource('/api/test', {}, { update: handler });
+    it.each([
+      ['joins several data lines with a line feed', 'event: update\ndata: {"a":\ndata: 1}\n\n', { a: 1 }],
+      // No space, one space, and two spaces (one survives, as JSON whitespace).
+      ['strips exactly one leading space from a field value', 'event:update\ndata:{"a":\ndata:  1}\n\n', { a: 1 }],
+      ['keeps the remaining spaces when more than one leads the value', 'event: update\ndata:   "x"\n\n', 'x'],
+      // `data` alone appends an empty line to the data buffer, so the JSON is "\n{...}".
+      ['treats a line with no colon as a field with an empty value', 'event: update\ndata\ndata: {"a":1}\n\n', { a: 1 }],
+      ['strips a leading byte order mark so the first field still parses', '\uFEFFevent: update\ndata: {"a":1}\n\n', { a: 1 }],
+    ])('%s', async (_title, wire, parsed) => {
+      const { handler, stream } = await listenForUpdate();
+      stream.push(wire);
       await settle();
-      stream.push('event: update\ndata: {"a":\ndata: 1}\n\n');
-      await settle();
-      expect(handler).toHaveBeenCalledExactlyOnceWith({ a: 1 });
+      expect(handler).toHaveBeenCalledExactlyOnceWith(parsed);
     });
 
     it('ignores comment lines, id and retry fields', async () => {
-      const handler = vi.fn();
-      const stream = openStream();
-      respondWith(stream);
-      createEventSource('/api/test', {}, { update: handler });
-      await settle();
+      const { handler, stream } = await listenForUpdate();
       stream.push(': heartbeat\nid: 7\nretry: 100\nevent: update\n: another\ndata: {"a":1}\n\n');
       await settle();
       expect(handler).toHaveBeenCalledExactlyOnceWith({ a: 1 });
@@ -206,58 +213,15 @@ describe('createEventSource', () => {
       expect(handler).toHaveBeenCalledOnce();
     });
 
-    it('strips exactly one leading space from a field value', async () => {
-      const handler = vi.fn();
-      const stream = openStream();
-      respondWith(stream);
-      createEventSource('/api/test', {}, { update: handler });
-      await settle();
-      // No space, one space, and two spaces (one survives, as JSON whitespace).
-      stream.push('event:update\ndata:{"a":\ndata:  1}\n\n');
-      await settle();
-      expect(handler).toHaveBeenCalledExactlyOnceWith({ a: 1 });
-    });
-
-    it('keeps the remaining spaces when more than one leads the value', async () => {
-      const handler = vi.fn();
-      const stream = openStream();
-      respondWith(stream);
-      createEventSource('/api/test', {}, { update: handler });
-      await settle();
-      stream.push('event: update\ndata:   "x"\n\n');
-      await settle();
-      expect(handler).toHaveBeenCalledExactlyOnceWith('x');
-    });
-
-    it('treats a line with no colon as a field with an empty value', async () => {
-      const handler = vi.fn();
-      const stream = openStream();
-      respondWith(stream);
-      createEventSource('/api/test', {}, { update: handler });
-      await settle();
-      // `data` alone appends an empty line to the data buffer, so the JSON is "\n{...}".
-      stream.push('event: update\ndata\ndata: {"a":1}\n\n');
-      await settle();
-      expect(handler).toHaveBeenCalledExactlyOnceWith({ a: 1 });
-    });
-
     it('splits lines on CRLF and on a bare CR', async () => {
-      const handler = vi.fn();
-      const stream = openStream();
-      respondWith(stream);
-      createEventSource('/api/test', {}, { update: handler });
-      await settle();
+      const { handler, stream } = await listenForUpdate();
       stream.push('event: update\r\ndata: {"a":1}\r\n\r\nevent: update\rdata: {"a":2}\r\r');
       await settle();
       expect(handler.mock.calls).toEqual([[{ a: 1 }], [{ a: 2 }]]);
     });
 
     it('reassembles an event split across chunk boundaries', async () => {
-      const handler = vi.fn();
-      const stream = openStream();
-      respondWith(stream);
-      createEventSource('/api/test', {}, { update: handler });
-      await settle();
+      const { handler, stream } = await listenForUpdate();
       for (const piece of ['eve', 'nt: upd', 'ate\nda', 'ta: {"a"', ':1}\n', '\n']) {
         stream.push(piece);
         await settle();
@@ -266,11 +230,7 @@ describe('createEventSource', () => {
     });
 
     it('treats a CRLF split across two chunks as one line break', async () => {
-      const handler = vi.fn();
-      const stream = openStream();
-      respondWith(stream);
-      createEventSource('/api/test', {}, { update: handler });
-      await settle();
+      const { handler, stream } = await listenForUpdate();
       stream.push('event: update\r\ndata: {"a":1}\r');
       await settle();
       stream.push('\n\r');
@@ -283,11 +243,7 @@ describe('createEventSource', () => {
     });
 
     it('decodes a multibyte UTF-8 character split across two chunks', async () => {
-      const handler = vi.fn();
-      const stream = openStream();
-      respondWith(stream);
-      createEventSource('/api/test', {}, { update: handler });
-      await settle();
+      const { handler, stream } = await listenForUpdate();
       const bytes = encoder.encode('event: update\ndata: {"name":"Whitley Bay ☀️ café"}\n\n');
       const sun = bytes.indexOf(0xe2); // first byte of the three-byte sun
       stream.push(bytes.slice(0, sun + 1));
@@ -313,17 +269,6 @@ describe('createEventSource', () => {
       stream.push('event: boom\ndata: {}\n\nevent: later\ndata: {"n":1}\n\n');
       await settle();
       expect(later).toHaveBeenCalledExactlyOnceWith({ n: 1 });
-    });
-
-    it('strips a leading byte order mark so the first field still parses', async () => {
-      const handler = vi.fn();
-      const stream = openStream();
-      respondWith(stream);
-      createEventSource('/api/test', {}, { update: handler });
-      await settle();
-      stream.push('\uFEFFevent: update\ndata: {"a":1}\n\n');
-      await settle();
-      expect(handler).toHaveBeenCalledExactlyOnceWith({ a: 1 });
     });
 
     it('discards an incomplete final event when the stream ends, then reports the end', async () => {
