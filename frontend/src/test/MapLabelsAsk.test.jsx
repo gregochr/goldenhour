@@ -1,20 +1,18 @@
 import React from 'react';
 import {
-  describe, it, expect, vi, beforeEach, afterEach,
+  describe, it, expect, vi, afterEach,
 } from 'vitest';
-import {
-  act, fireEvent, render, screen,
-} from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const DomUtil = { setPosition: () => {} };
-  return { default: { DomUtil }, DomUtil };
-});
+vi.mock('leaflet', async () => (await import('./mapLabelsKit.js')).leafletMock());
 
 let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import MapLabels from './mapLabelsHost.jsx';
+import {
+  chips, isHidden as hidden, makeStubMap as makeMap, renderLabels, setupFrameHarness, spot,
+} from './mapLabelsKit.js';
 import { multiRankLabel } from '../utils/askPickChip.js';
 import { labelInNameResult } from './labelInNameCheck.js';
 
@@ -25,54 +23,8 @@ import { labelInNameResult } from './labelInNameCheck.js';
  * (first, then a bare rank circle, never nothing), and what happens to every other chip (fades).
  */
 
-function withMeasuredLabels(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
-
-/** A map stub with panes, whose projection the test can replace to put anchors exactly where it wants. */
-function makeMap({
-  size = { x: 800, y: 500 }, project = null,
-} = {}) {
-  const handlers = new Map();
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  Object.defineProperty(container, 'offsetWidth', { value: size.x, configurable: true });
-  const panes = {};
-  return {
-    handlers,
-    panes,
-    getZoom: () => 9,
-    getSize: () => size,
-    getContainer: () => container,
-    getCenter: () => ({ lat: 55, lng: -2 }),
-    getBounds: () => ({ contains: () => true }),
-    latLngToContainerPoint: project ?? (([lat, lng]) => ({ x: (lng + 3) * 100, y: (56 - lat) * 100 })),
-    containerPointToLayerPoint: (p) => ({ x: p[0], y: p[1] }),
-    getPane: (name) => panes[name] || null,
-    createPane: (name) => {
-      const el = document.createElement('div');
-      panes[name] = el;
-      container.appendChild(el);
-      return el;
-    },
-    on(events, fn) { for (const e of events.split(' ')) handlers.set(e, [...(handlers.get(e) || []), fn]); },
-    off(events, fn) {
-      for (const e of events.split(' ')) handlers.set(e, (handlers.get(e) || []).filter((x) => x !== fn));
-    },
-    fire(event) { for (const fn of handlers.get(event) || []) fn(); },
-  };
-}
+const h = setupFrameHarness();
+afterEach(() => { currentMap = null; });
 
 const PICK = (rank, over = {}) => ({
   rank,
@@ -84,55 +36,18 @@ const PICK = (rank, over = {}) => ({
   ...over,
 });
 
-const spot = (name, lat, lng, over = {}) => ({
-  name, lat, lng, rid: 'North East', rating: 3, bortleClass: null, driveMinutes: null, ...over,
-});
-
 const BAMBURGH = spot('Bamburgh', 55.6, -1.7, { rating: 5 });
 const WHITBY = spot('Whitby', 54.5, -0.6, { rating: 2, tideTier: 'match', tideState: 'HIGH', tideFitPhrase: 'HW at sunset' });
 const SALTBURN = spot('Saltburn', 54.58, -0.97, { rating: 4 });
 
-let frames = [];
-let restoreMeasure;
-let originalRaf;
-let originalCancel;
+const runFrames = () => h.frames.flush();
 
-beforeEach(() => {
-  frames = [];
-  originalRaf = global.requestAnimationFrame;
-  originalCancel = global.cancelAnimationFrame;
-  global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
-  global.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
-});
-
-afterEach(() => {
-  global.requestAnimationFrame = originalRaf;
-  global.cancelAnimationFrame = originalCancel;
-  currentMap = null;
-  if (restoreMeasure) { restoreMeasure(); restoreMeasure = null; }
-  document.body.innerHTML = '';
-  vi.clearAllMocks();
-});
-
-const runFrames = () => {
-  const due = frames;
-  frames = [];
-  for (const cb of due) if (cb) cb();
-};
-
-async function mount(props = {}) {
-  let result;
-  await act(async () => { result = render(<MapLabels spots={[]} {...props} />); });
-  await act(async () => { runFrames(); });
-  return result;
-}
-const chips = () => [...document.querySelectorAll('[data-testid="map-label-chip"]')];
+const mount = (props = {}) => renderLabels(h, <MapLabels spots={[]} {...props} />);
 const chipFor = (name) => chips().find((c) => c.textContent.includes(name) || c.getAttribute('aria-label')?.includes(name));
-const hidden = (el) => el.style.display === 'none';
 
 describe('a pick chip — built from the pick\'s own window', () => {
   it('draws the rank circle, the name, the short window and that window\'s rating, and carries data-ask="pick"', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     await mount({ spots: [BAMBURGH, { ...WHITBY, askPick: PICK(1) }] });
 
@@ -146,7 +61,7 @@ describe('a pick chip — built from the pick\'s own window', () => {
   });
 
   it('names itself for a screen reader the way the card does: "Pick 1, Whitby, Sat AM, 4 stars, Saturday sunrise"', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     await mount({ spots: [{ ...WHITBY, askPick: PICK(1) }] });
 
@@ -154,7 +69,7 @@ describe('a pick chip — built from the pick\'s own window', () => {
   });
 
   it('⚠️ carries no tide glyph, no tide attribute and no tooltip, even on a coastal spot with a served tide fact', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     await mount({ spots: [{ ...WHITBY, askPick: PICK(1) }] });
     const chip = chips()[0];
@@ -166,7 +81,7 @@ describe('a pick chip — built from the pick\'s own window', () => {
   });
 
   it('(control) the SAME coastal spot as an ordinary chip does carry the tide glyph and attribute', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     await mount({ spots: [WHITBY] });
 
@@ -175,7 +90,7 @@ describe('a pick chip — built from the pick\'s own window', () => {
   });
 
   it('colours the rating by the pick window\'s verdict tier, not the ramp', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating: 2, verdict: 'MAYBE' }) }] });
 
@@ -183,7 +98,7 @@ describe('a pick chip — built from the pick\'s own window', () => {
   });
 
   it('draws no rating when the pick\'s slot had none (the card says "Not scored")', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { rating: null, verdict: 'AWAITING' }) }] });
 
@@ -191,7 +106,7 @@ describe('a pick chip — built from the pick\'s own window', () => {
   });
 
   it('marks the chosen pick (aria-current and data-ask-selected)', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     await mount({ spots: [{ ...WHITBY, askPick: PICK(1, { selected: true }) }] });
 
@@ -200,7 +115,7 @@ describe('a pick chip — built from the pick\'s own window', () => {
   });
 
   it('a hover that is resting on a chip when it BECOMES a pick does not leave a tooltip hanging', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     const view = await mount({ spots: [WHITBY] });
     fireEvent.pointerEnter(chips()[0], { pointerType: 'mouse' });
@@ -215,7 +130,7 @@ describe('a pick chip — built from the pick\'s own window', () => {
 
 describe('the DOM order of the chips is their tab order', () => {
   it('⚠️ picks come first, in RANK order — choosing one does not reorder them', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     const spots = (selected) => [
       BAMBURGH,
@@ -235,7 +150,7 @@ describe('the DOM order of the chips is their tab order', () => {
 
 describe('every other chip steps back, and only while picks are on the map', () => {
   it('marks the rest data-ask="fade", and no chip at all without a pick', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     const view = await mount({ spots: [BAMBURGH, { ...WHITBY, askPick: PICK(1) }] });
     expect(chipFor('Bamburgh')).toHaveAttribute('data-ask', 'fade');
@@ -250,7 +165,7 @@ describe('every other chip steps back, and only while picks are on the map', () 
 
 describe('choosing a pick from the map', () => {
   it('a pick chip calls onSelectAskPick with its RANK, and never onSelect', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     const onSelect = vi.fn();
     const onSelectAskPick = vi.fn();
@@ -263,7 +178,7 @@ describe('choosing a pick from the map', () => {
   });
 
   it('an ordinary chip still selects its location, as it always did', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     const onSelect = vi.fn();
     const onSelectAskPick = vi.fn();
@@ -276,7 +191,7 @@ describe('choosing a pick from the map', () => {
   });
 
   it('⚠️ takes focus itself on a press that did not give it (Safari, iOS), so Escape still reaches the pane', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     await mount({ spots: [{ ...WHITBY, askPick: PICK(1) }], onSelectAskPick: vi.fn() });
     const chip = chips().find((c) => c.dataset.askRank === '1');
@@ -289,7 +204,7 @@ describe('choosing a pick from the map', () => {
   });
 
   it('⚠️ focus stays on the pick chip across the press and the selection it causes — never <body>', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     const onSelectAskPick = vi.fn();
     const view = await mount({
@@ -323,7 +238,7 @@ describe('the label budget never costs the answer a pick', () => {
   const SAME_POINT = () => ({ x: 80, y: 15 });
 
   it('places the pick FIRST even when a better-rated chip would otherwise win the only free spot', async () => {
-    restoreMeasure = withMeasuredLabels(150, 14);
+    h.measure(150, 14);
     currentMap = makeMap({ size: { x: 160, y: 30 }, project: SAME_POINT });
     await mount({ spots: [BAMBURGH, { ...WHITBY, askPick: PICK(1) }] });
 
@@ -332,7 +247,7 @@ describe('the label budget never costs the answer a pick', () => {
   });
 
   it('⚠️ a pick the placer cannot fit falls back to its bare rank circle, shown on its own point — never dropped', async () => {
-    restoreMeasure = withMeasuredLabels(150, 14);
+    h.measure(150, 14);
     currentMap = makeMap({ size: { x: 160, y: 30 }, project: SAME_POINT });
     await mount({ spots: [{ ...WHITBY, askPick: PICK(1) }, { ...SALTBURN, askPick: PICK(2) }] });
 
@@ -347,7 +262,7 @@ describe('the label budget never costs the answer a pick', () => {
   it('puts the bare circle on the nearest clear air when there is some (the ladder, not the last resort)', async () => {
     // A 790px label cannot fit anywhere on an 800px frame from x = 780 (every rung of the ladder runs off
     // one edge); a 25px circle can.
-    restoreMeasure = withMeasuredLabels(790, 14);
+    h.measure(790, 14);
     currentMap = makeMap({ size: { x: 800, y: 500 }, project: () => ({ x: 780, y: 250 }) });
     await mount({ spots: [{ ...WHITBY, askPick: PICK(1) }] });
 
@@ -358,7 +273,7 @@ describe('the label budget never costs the answer a pick', () => {
   });
 
   it('a pick whose point is outside the frame has nowhere to be drawn and is left out', async () => {
-    restoreMeasure = withMeasuredLabels(150, 14);
+    h.measure(150, 14);
     currentMap = makeMap({ project: () => ({ x: -400, y: 250 }) });
     await mount({ spots: [{ ...WHITBY, askPick: PICK(1) }] });
 
@@ -375,7 +290,7 @@ describe('a place that won more than one pick (a ranking follow-up)', () => {
   });
 
   it('is ONE chip, its badge carrying every rank in order ("1·2"), named for both picks', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     await mount({ spots: [BAMBURGH, { ...WHITBY, askPick: TWO() }] });
 
@@ -388,7 +303,7 @@ describe('a place that won more than one pick (a ranking follow-up)', () => {
   });
 
   it('is data-ask="pick" and selected when EITHER of its picks is the chosen one', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     await mount({ spots: [{ ...WHITBY, askPick: TWO({ selected: true, selectedRank: 2 }) }] });
 
@@ -398,7 +313,7 @@ describe('a place that won more than one pick (a ranking follow-up)', () => {
   });
 
   it('a press moves through its picks: the lowest first, then the next, then round to the first', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     const onSelectAskPick = vi.fn();
     const spotWith = (selectedRank) => [{
@@ -416,7 +331,7 @@ describe('a place that won more than one pick (a ranking follow-up)', () => {
   });
 
   it('a single-pick chip is exactly what it was: a plain rank, no multi mark, and its press chooses that rank', async () => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     const onSelectAskPick = vi.fn();
     await mount({ spots: [{ ...WHITBY, askPick: PICK(3) }], onSelectAskPick });
@@ -442,7 +357,7 @@ describe('a pick chip — label in name (WCAG 2.5.3, axe\'s own rule)', () => {
       label: multiRankLabel({ ranks: [1, 2], shortWindow: 'Sat AM', rating: 4 }, 'Whitby', ['Pick 1, a', 'Pick 2, b']),
     })],
   ])('passes: %s', async (_name, askPick) => {
-    restoreMeasure = withMeasuredLabels(60, 14);
+    h.measure(60, 14);
     currentMap = makeMap();
     await mount({ spots: [{ ...WHITBY, askPick }] });
     const chip = chips().find((c) => c.dataset.ask === 'pick');

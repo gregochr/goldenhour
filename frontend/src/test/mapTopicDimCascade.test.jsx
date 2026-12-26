@@ -1,8 +1,9 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll, afterEach,
 } from 'vitest';
+import { sliceRuleList } from './cssTestKit.js';
 
 /**
  * What the topic dim does to a chip or a pin, asserted against the REAL `index.css`
@@ -17,36 +18,12 @@ import {
 
 const INDEX_CSS = resolve(process.cwd(), 'src/index.css');
 
-/** Every top-level rule whose selector mentions {@code needle}, comments stripped, brace-depth aware. */
-function sliceRules(needle) {
-  expect(existsSync(INDEX_CSS), `index.css not found at ${INDEX_CSS} — run vitest from frontend/`).toBe(true);
-  const css = readFileSync(INDEX_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (selector.includes(needle)) rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules;
-}
-
 let style;
 beforeAll(() => {
   const rules = [
-    ...sliceRules('wf-maplab-chip'), ...sliceRules('wf-maplab-pick'),
-    ...sliceRules('wf-topics'), ...sliceRules('wf-tch'), ...sliceRules('wf-topic-alone'),
-    ...sliceRules('wf-map-chrome-tl'), ...sliceRules('wf-win-control'), ...sliceRules('wf-big-seas'),
+    ...sliceRuleList('wf-maplab-chip'), ...sliceRuleList('wf-maplab-pick'),
+    ...sliceRuleList('wf-topics'), ...sliceRuleList('wf-tch'), ...sliceRuleList('wf-topic-alone'),
+    ...sliceRuleList('wf-map-chrome-tl'), ...sliceRuleList('wf-win-control'), ...sliceRuleList('wf-big-seas'),
   ].join('\n');
   expect(rules).toContain('data-topic-selected');
   style = document.createElement('style');
@@ -105,7 +82,7 @@ describe.each([['chip', 'wf-maplab-chip']])('an ordinary %s', (_, className) => 
   });
 
   it('names hover and keyboard focus as exclusions in the selector, so they restore it', () => {
-    const dim = sliceRules('data-topic-selected').filter((r) => r.includes(className) && r.includes('opacity: 0.5'));
+    const dim = sliceRuleList('data-topic-selected').filter((r) => r.includes(className) && r.includes('opacity: 0.5'));
     expect(dim.length).toBeGreaterThan(0);
     for (const rule of dim) {
       expect(rule).toContain(':not(:hover)');
@@ -122,7 +99,7 @@ describe('badges alone (a marked place with no chip)', () => {
   it('still fades to .25 while an answer\'s picks are on the map, restored on hover, focus and selection', () => {
     expect(opacityOf(mark('button', 'wf-topic-alone', { 'data-ask': 'fade' }))).toBe('0.25');
     expect(opacityOf(mark('button', 'wf-topic-alone', { 'data-ask': 'fade', 'data-selected': 'true' }))).toBe('1');
-    const rules = sliceRules('wf-topic-alone').join('\n');
+    const rules = sliceRuleList('wf-topic-alone').join('\n');
     expect(rules).toContain("[data-ask='fade']:hover");
     expect(rules).toContain("[data-ask='fade']:focus-visible");
   });
@@ -148,7 +125,7 @@ describe('the chips row', () => {
 
   it('the phone column is a 36px round icon button, and nothing hides a "where" text any more', () => {
     const css = readFileSync(INDEX_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    const column = sliceRules('.wf-topics--column .wf-tch').filter((r) => r.startsWith('.wf-topics--column .wf-tch '));
+    const column = sliceRuleList('.wf-topics--column .wf-tch').filter((r) => r.startsWith('.wf-topics--column .wf-tch '));
     expect(column.join('\n')).toMatch(/width:\s*36px/);
     expect(column.join('\n')).toMatch(/border-radius:\s*50%/);
     expect(css).not.toMatch(/\.wf-tch-w/);

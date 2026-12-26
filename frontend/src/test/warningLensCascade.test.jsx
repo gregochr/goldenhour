@@ -1,8 +1,7 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll, afterEach,
 } from 'vitest';
+import { sliceRuleList } from './cssTestKit.js';
 
 /**
  * What the warning lens's fade does to a chip, asserted against the REAL `index.css` (weather-warnings-plan.md section
@@ -16,37 +15,11 @@ import {
  * {@code :focus-visible} or resolve custom properties, so those restores are pinned as exclusions in the selector text.
  */
 
-const INDEX_CSS = resolve(process.cwd(), 'src/index.css');
-
-/** Every top-level rule whose selector mentions {@code needle}, comments stripped, brace-depth aware. */
-function sliceRules(needle) {
-  expect(existsSync(INDEX_CSS), `index.css not found at ${INDEX_CSS} — run vitest from frontend/`).toBe(true);
-  const css = readFileSync(INDEX_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (selector.includes(needle)) rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules;
-}
-
 let style;
 beforeAll(() => {
   const rules = [
-    ...sliceRules('wf-maplab-chip'), ...sliceRules('wf-maplab-pick'), ...sliceRules('wf-bsc'),
-    ...sliceRules('wf-fav-mark'), ...sliceRules('wf-topics'), ...sliceRules('wf-tch'), ...sliceRules('wf-topic-alone'),
+    ...sliceRuleList('wf-maplab-chip'), ...sliceRuleList('wf-maplab-pick'), ...sliceRuleList('wf-bsc'),
+    ...sliceRuleList('wf-fav-mark'), ...sliceRuleList('wf-topics'), ...sliceRuleList('wf-tch'), ...sliceRuleList('wf-topic-alone'),
   ].join('\n');
   expect(rules).toContain('data-warn-lens');
   style = document.createElement('style');
@@ -99,10 +72,10 @@ describe('an ordinary chip OUTSIDE the picked-out warning', () => {
   });
 
   it('quietens its ring and sets its text to the muted ink, in the rule text (jsdom does not resolve the token)', () => {
-    const rules = sliceRules('data-warn').filter((r) => r.includes('wf-maplab-chip-n'));
+    const rules = sliceRuleList('data-warn').filter((r) => r.includes('wf-maplab-chip-n'));
     expect(rules.length).toBeGreaterThan(0);
     for (const rule of rules) expect(rule).toContain('var(--color-ink-2)');
-    expect(sliceRules('data-warn').some((r) => r.includes('box-shadow'))).toBe(true);
+    expect(sliceRuleList('data-warn').some((r) => r.includes('box-shadow'))).toBe(true);
   });
 
   it('is not faded without the lens on the pane, or when it is inside', () => {
@@ -146,7 +119,7 @@ describe('an ordinary chip OUTSIDE the picked-out warning', () => {
   });
 
   it('names hover and keyboard focus as exclusions in every fading selector, so they restore it', () => {
-    const fading = sliceRules('data-warn').filter((r) => r.includes('data-warn-lens'));
+    const fading = sliceRuleList('data-warn').filter((r) => r.includes('data-warn-lens'));
     expect(fading.length).toBeGreaterThan(0);
     for (const rule of fading) {
       expect(rule).toContain(':not(:hover)');
@@ -176,7 +149,7 @@ describe('the order of the four fades: Ask .25 < warning .3 < topic .5 < tide mi
 
 describe('what the fade can never reach', () => {
   it('every rule that fades on data-warn is scoped under the label layer\'s chips, so a WarningChip never matches', () => {
-    const rules = sliceRules('data-warn').filter((r) => r.includes('data-warn-lens'));
+    const rules = sliceRuleList('data-warn').filter((r) => r.includes('data-warn-lens'));
     expect(rules.length).toBeGreaterThan(0);
     for (const rule of rules) expect(rule).toMatch(/\.wf-maplab-layer \.(wf-maplab-chip|wf-topic-alone)/);
   });
@@ -198,7 +171,7 @@ describe('what the fade can never reach', () => {
 
 describe('the lens never carries a level colour', () => {
   it('no rule of the lens\'s fade names a warning level hex or a level variable', () => {
-    const rules = sliceRules('data-warn');
+    const rules = sliceRuleList('data-warn');
     expect(rules.length).toBeGreaterThan(0);
     const lens = rules.filter((r) => r.includes('data-warn-lens') || r.includes("[data-warn='out']"));
     expect(lens.length).toBeGreaterThan(0);

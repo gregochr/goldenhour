@@ -1,20 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { lineRuleBody, readRelative } from './cssTestKit.js';
 
 /**
  * Your places as one line of text above This week (docs/engineering/your-places-line-plan.md), asserted as text because
  * jsdom has no layout and the stylesheet is not loaded.
  */
-const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const css = read('../index.css');
+const css = readRelative('../index.css');
 
 /** The declarations of the first rule whose selector is exactly this one. */
-const ruleOf = (selector) => {
-  const at = css.indexOf(`\n${selector} {`);
-  expect(at, `${selector} exists`).toBeGreaterThan(-1);
-  return css.slice(at, css.indexOf('}', at));
-};
+const ruleOf = (selector) => lineRuleBody(css, selector);
 
 /** The body of the phone media query that holds this selector. */
 const phoneRule = (selector) => {

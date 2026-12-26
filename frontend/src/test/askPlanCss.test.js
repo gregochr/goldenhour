@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { ruleBodies } from './cssTestKit.js';
 
 /**
  * The F5 stylesheet block, read as text (jsdom applies no stylesheet: `askCss.test.js` says why). What is
@@ -13,28 +14,11 @@ const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 const start = css.lastIndexOf('/*', css.indexOf('PLAN THIS, AND THE PLAN-CARD HIGHLIGHT (F5'));
 const block = css.slice(start).replace(/\/\*[\s\S]*?\*\//g, '');
 
-/** The body of the first rule in the F5 block whose selector list contains `selector` exactly. */
-function ruleBody(selector) {
-  const rule = /([^{}@]+)\{([^{}]*)\}/g;
-  let m = rule.exec(block);
-  while (m !== null) {
-    if (m[1].split(',').some((entry) => entry.trim() === selector)) return m[2];
-    m = rule.exec(block);
-  }
-  return null;
-}
-
 /** Every rule body in the F5 block whose selector list contains `selector` exactly. */
-function ruleBodies(selector) {
-  const rule = /([^{}@]+)\{([^{}]*)\}/g;
-  const bodies = [];
-  let m = rule.exec(block);
-  while (m !== null) {
-    if (m[1].split(',').some((entry) => entry.trim() === selector)) bodies.push(m[2]);
-    m = rule.exec(block);
-  }
-  return bodies;
-}
+const rulesOf = (selector) => ruleBodies(block, selector);
+
+/** The body of the first of them, or null. */
+const ruleBody = (selector) => rulesOf(selector)[0] ?? null;
 
 describe('the F5 block exists and is the last of the stylesheet’s Ask blocks', () => {
   it('is found, and carries every rule below', () => {
@@ -131,7 +115,7 @@ describe('the Plan-card highlight is a DIFFERENT mark from the open card', () =>
 
   it('draws the rank circle in the pick colour, in the top row’s flow — never hung over the card edge', () => {
     // Two rules name `.wf-hc-ask` (the circle, and the forced-colours edge): read the one that draws it.
-    const body = ruleBodies('.wf-hc-ask').find((b) => /background/.test(b));
+    const body = rulesOf('.wf-hc-ask').find((b) => /background/.test(b));
 
     expect(body).toMatch(/flex:\s*none/);
     expect(body).toMatch(/border-radius:\s*50%/);
