@@ -31,6 +31,8 @@ export default function useRunsStartOutcome({
   // list's head reloads, and, while the Start panel is still the open one, the new run's own panel replaces it.
   const handleRunStarted = (jobRunId) => {
     onActiveRunChange(jobRunId);
+    // A late answer after the reader left Runs: the run is still followed, but nobody is moved and nothing is read.
+    if (!rootRef.current) return;
     refreshAll();
     if (startingRef.current) select({ type: 'job', id: jobRunId });
   };
@@ -38,10 +40,12 @@ export default function useRunsStartOutcome({
   // A start with no id (and the aurora forecast, once its modal finishes): reload the head, toast the line, and close
   // the Start panel if it is still the open one.
   const handleStartFinished = (message) => {
+    // A late answer (the aurora dialog's) after the reader left Runs: this view must not move the address or fetch.
+    if (!rootRef.current) return;
     refreshAll();
     // Not while the Operations pane is hidden (the reader is on the Map or Plan tab): the line would float over it.
     // The counter restarts the toast's timer when the same line comes round again.
-    if (rootRef.current?.closest('[hidden]') == null) {
+    if (rootRef.current.closest('[hidden]') == null) {
       toastCountRef.current += 1;
       setToast({ text: message, count: toastCountRef.current });
     }
