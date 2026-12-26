@@ -27,9 +27,6 @@
     }
   },
   "src/components/TravelDaysView.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -71,58 +68,8 @@
       "count": 1
     }
   },
-  "src/components/map/FiltersPopover.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/map/MapLegendPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/map/MapPeekAsk.jsx": {
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/map/MapRegionPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/map/MapTopicChips.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/map/MapWindowPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/map/RegionsJump.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/map/TideWave.jsx": {
-    "complexity": {
       "count": 1
     }
   },
