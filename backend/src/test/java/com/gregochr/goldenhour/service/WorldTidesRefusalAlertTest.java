@@ -26,6 +26,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -117,6 +118,20 @@ class WorldTidesRefusalAlertTest {
         fetch(1);
 
         verifyNoInteractions(adminAlerts);
+    }
+
+    @ParameterizedTest(name = "{0} then 402")
+    @ValueSource(strings = {"timeout", "429", "500"})
+    @DisplayName("an earlier failure that needs no admin leaves the day's email for a later refusal")
+    void earlierFailureDoesNotUseUpTheDay(String first) {
+        worldTides.answer(uri -> "timeout".equals(first)
+                ? FakeWorldTides.timeout() : FakeWorldTides.http(Integer.parseInt(first)));
+        fetch(1);
+        worldTides.answer(uri -> FakeWorldTides.http(402));
+        fetch(2);
+
+        verify(adminAlerts).sendWorldTidesRefusedAlert(402);
+        verifyNoMoreInteractions(adminAlerts);
     }
 
     @Test

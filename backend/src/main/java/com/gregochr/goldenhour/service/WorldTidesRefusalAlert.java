@@ -43,7 +43,7 @@ public class WorldTidesRefusalAlert {
      * fail because of it.
      */
     private void failed(Integer status) {
-        if (status != null && !WorldTidesRefusals.needsAnAdmin(status)) {
+        if (!WorldTidesRefusals.needsAnAdmin(status)) {
             return;
         }
         LocalDate today = ForecastHorizon.today(clock);
