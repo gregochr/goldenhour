@@ -1,14 +1,15 @@
+import { auth } from './briefingProviderMocks.js';
+import {
+  resetProviderApi,
+} from './briefingProviderFixtures.jsx';
+import { getDailyBriefing } from '../api/briefingApi.js';
+import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getReach, getSettings } from '../api/settingsApi.js';
-import { fetchRegions, fetchRegionDriveTimes } from '../api/regionApi.js';
 import { getSubRegions } from '../api/subRegionApi.js';
 import { OPEN } from './subRegionFixtures.js';
 
@@ -22,15 +23,7 @@ import { OPEN } from './subRegionFixtures.js';
  * list into the cards, the spots and the grounds) lives only there.
  */
 
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
 vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn(), saveSubRegions: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn(), getSettings: vi.fn() }));
-vi.mock('../api/regionApi.js', () => ({ fetchRegions: vi.fn(), fetchRegionDriveTimes: vi.fn() }));
-
-let mockRole = 'LITE_USER';
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
 
 const NOON = new Date('2026-08-04T09:00:00Z');
 const TODAY = '2026-08-04';
@@ -122,14 +115,8 @@ beforeEach(() => {
   localStorage.clear();
   onValue.mockClear();
   getSubRegions.mockReset().mockResolvedValue(OPEN);
-  mockRole = 'LITE_USER';
-  getDailyBriefing.mockReset();
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  getReach.mockReset().mockResolvedValue([]);
-  getSettings.mockReset().mockResolvedValue({ homePostcode: null, homePlaceName: null });
-  fetchRegions.mockReset().mockResolvedValue([]);
-  fetchRegionDriveTimes.mockReset().mockResolvedValue({});
+  auth.role = 'LITE_USER';
+  resetProviderApi();
 });
 
 afterEach(() => {
@@ -215,7 +202,7 @@ describe('WindowFirstBriefingProvider: whether an emptied pool may be spoken for
 
 describe('WindowFirstBriefingProvider: every other body is untouched', () => {
   it.each(['PRO_USER', 'ADMIN'])('%s: no grounds, and cards without the shaped fields', async (role) => {
-    mockRole = role;
+    auth.role = role;
     await mountWith(openBody(), SCORES.map((s) => ({ ...s, rating: 3, gated: undefined })));
 
     expect(last().heatGroundSets.size).toBe(0);
