@@ -373,6 +373,16 @@ describe('UK midnight with the page open', () => {
     expect(result.current.data.date).toBe(after);
   });
 
+  it('asks for the new day on the very millisecond the served day ends', async () => {
+    vi.setSystemTime(new Date('2026-11-03T23:59:30Z'));
+    fetchSchedulerDay.mockResolvedValueOnce(served('2026-11-03', '2026-11-03', '2026-11-03T23:59:30Z'))
+      .mockReturnValue(deferred().promise);
+    await mountHook();
+    await elapse(30_000);
+    // The mount, the 30 second poll and the rollover.
+    expect(asked()).toEqual([null, null, null]);
+  });
+
   it('asks again on the next tick while the served day has ended and no new one has arrived', async () => {
     vi.setSystemTime(new Date('2026-11-03T23:59:40Z'));
     const stale = served('2026-11-03', '2026-11-03', '2026-11-03T23:59:40Z');

@@ -394,6 +394,16 @@ describe('answers out of order, and late ones', () => {
     expect(screen.getByTestId('scheduler-tab-all')).toHaveTextContent('3');
   });
 
+  it('shows no count beside All jobs until the jobs have loaded', async () => {
+    const pending = deferred();
+    fetchSchedulerJobs.mockReturnValue(pending.promise);
+    fetchSchedulerSummary.mockResolvedValue(undefined);
+    await mount(BARE_ALL);
+    expect(screen.getByTestId('scheduler-tab-all')).toHaveTextContent(/^All jobs$/);
+    await act(async () => { pending.resolve(JOBS); });
+    expect(screen.getByTestId('scheduler-tab-all')).toHaveTextContent(/^All jobs\s*3$/);
+  });
+
   it('keeps the last summary when a later one fails', async () => {
     fetchSchedulerSummary.mockResolvedValue(summaryFor(JOBS, { total: 9 }));
     await mount(BARE_ALL);
