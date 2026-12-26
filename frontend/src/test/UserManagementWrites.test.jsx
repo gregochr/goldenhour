@@ -916,10 +916,10 @@ describe('the temporary password window', () => {
 
     await confirm('delete-user-1', 'Delete account');
 
-    expect(byTestId('reset-password-1')).toBeDisabled();
+    expect(byTestId('reset-password-1')).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('puts focus on the panel title after Done', async () => {
+  it('puts focus back on Reset after Done', async () => {
     await renderList();
     await openReader('anna_r');
     const press = (button) => {
@@ -933,7 +933,7 @@ describe('the temporary password window', () => {
 
     fireEvent.click(done);
 
-    expect(screen.getByRole('heading', { name: 'anna_r' })).toHaveFocus();
+    expect(byTestId('reset-password-1')).toHaveFocus();
   });
 
   it('names the reader it was reset for when the answer arrives after switching', async () => {

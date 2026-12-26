@@ -315,12 +315,12 @@ describe('what outlives a change of mode', () => {
     answer('Reset password');
     view.show({ mode });
     view.show({ mode: 'view' });
-    expect(screen.getByTestId('reset-password-1')).toBeDisabled();
+    expect(screen.getByTestId('reset-password-1')).toHaveAttribute('aria-disabled', 'true');
     view.show({ mode });
     out.resolve({ temporaryPassword: 'Tp-9' });
     await settle();
     view.show({ mode: 'view' });
-    expect(screen.getByTestId('reset-password-1')).toBeEnabled();
+    expect(screen.getByTestId('reset-password-1')).not.toHaveAttribute('aria-disabled');
     expect(view.log).toEqual([['temp', { username: 'tom_h', password: 'Tp-9' }]]);
   });
 

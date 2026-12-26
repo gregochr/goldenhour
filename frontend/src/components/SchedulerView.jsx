@@ -73,7 +73,7 @@ export default function SchedulerView() {
   // The open editor, as { jobKey, n }: a new one, numbered, on each press of Edit, so a save knows the opening it came from.
   const [editingJob, setEditingJob] = useState(null);
   const openings = useRef(0);
-  const { toast, say, showSaved, clearToast } = useSchedulerToast();
+  const { toast, say, sayRefusal, showSaved, clearToast } = useSchedulerToast();
   const [switchingJob, setSwitchingJob] = useState(null);
   const {
     filters, search, setSearch, visibleJobs, filterKey, handleType, handleAll, handleStatus, handleFlag,
@@ -86,9 +86,7 @@ export default function SchedulerView() {
   const { view, changeView, dayWord, setDayWord } = useSchedulerTab();
 
   // Run now, Pause and Resume, held per job so a guard survives leaving the panel and coming back.
-  const actions = useSchedulerActions(reload);
-
-  const failures = useScheduleFailures();
+  const actions = useSchedulerActions(reload, selectedKey, sayRefusal);
 
   useVisiblePoll(refresh, POLL_INTERVAL_MS);
 
@@ -97,11 +95,7 @@ export default function SchedulerView() {
     [jobs, selectedKey],
   );
   const panelOpen = selectedJob != null;
-  // Read when a failed save answers, which may be long after the render that sent it.
-  const panelShown = useRef(panelOpen);
-  useEffect(() => {
-    panelShown.current = panelOpen;
-  }, [panelOpen]);
+  const failures = useScheduleFailures(selectedJob?.jobKey ?? null, sayRefusal);
 
   // A hash naming no job (a pasted unknown key) leaves the bare tab address, replacing the entry. Only once the jobs
   // have loaded: a failed first load says nothing about what exists.
@@ -154,13 +148,6 @@ export default function SchedulerView() {
     failures.succeeded(jobKey, editingJob.n);
   };
 
-  // A failure that outlived its editor is kept with its job, and said in the toast too when no panel is open.
-  const keepFailure = (job, message) => {
-    if (failures.report(job.jobKey, editingJob.n, message) && !panelShown.current) {
-      say(message.includes(job.displayName) ? message : `${job.displayName}: ${message}`);
-    }
-  };
-
   const handleSolarSaved = async (job) => {
     closeSentEditor(job.jobKey);
     const [fresh] = await Promise.all([reload(), loadPreview()]);
@@ -185,6 +172,7 @@ export default function SchedulerView() {
     } else {
       return;
     }
+    failures.press(editingJob.n, job.jobKey);
     await updateJobSchedule(job.jobKey, payload);
     closeSentEditor(job.jobKey);
     showSaved(await reload(), job);
@@ -207,12 +195,12 @@ export default function SchedulerView() {
       onClose={closePanel}
       onSelectJob={(jobKey) => select(jobKey)}
       onEditStart={() => {
-        failures.clear(selectedJob.jobKey);
         openings.current += 1;
         setEditingJob({ jobKey: selectedJob.jobKey, n: openings.current });
       }}
+      onSolarSend={() => failures.press(editingJob.n, selectedJob.jobKey)}
       saveFailure={failures.failureOf(selectedJob.jobKey)}
-      onLateFailure={(message) => keepFailure(selectedJob, message)}
+      onLateFailure={(message) => failures.fail(editingJob.n, selectedJob, message)}
       onEditCancel={cancelEdit}
       onSolarSaved={() => handleSolarSaved(selectedJob)}
       onPartial={loadJobs}
@@ -250,6 +238,7 @@ export default function SchedulerView() {
             preview={preview}
             loading={loading}
             error={error}
+            onRetry={reload}
             search={search}
             onSearch={setSearch}
             filters={filters}
@@ -264,6 +253,7 @@ export default function SchedulerView() {
           <DayJobsTab
             jobs={jobs}
             jobsError={error}
+            onRetryJobs={reload}
             selectedKey={openKey}
             onSelect={selectJob}
             onDayWord={setDayWord}
@@ -302,6 +292,8 @@ export default function SchedulerView() {
           cronWords={describeCron(switchTarget.cronExpression)}
           onCancel={() => setSwitchingJob(null)}
           onSwitched={handleSwitched}
+          onSend={() => failures.press('switch', switchTarget.jobKey)}
+          onFailed={(message) => failures.switchFailed(`${switchTarget.displayName}: ${message}`)}
         />
       )}
     </div>

@@ -77,7 +77,7 @@ class SkyRatingEvalBatchServiceTest {
         parser = mock(SunsetEvaluationParser.class);
         objectMapper = mock(ObjectMapper.class);
         service = new SkyRatingEvalBatchService(evalService, batchClient, batchRequestFactory,
-                dynamicSchedulerService, parser, objectMapper, true, POLL_TIMEOUT_SECONDS);
+                dynamicSchedulerService, parser, objectMapper, mock(PaidWork.class), true, POLL_TIMEOUT_SECONDS);
     }
 
     @Test
@@ -87,7 +87,7 @@ class SkyRatingEvalBatchServiceTest {
         ArgumentCaptor<Runnable> weekly = ArgumentCaptor.forClass(Runnable.class);
         ArgumentCaptor<Runnable> poll = ArgumentCaptor.forClass(Runnable.class);
         verify(dynamicSchedulerService).registerOneAtATimeJobTarget(eq(SkyRatingEvalService.JOB_KEY), weekly.capture());
-        verify(dynamicSchedulerService).registerJobTarget(
+        verify(dynamicSchedulerService).registerOneAtATimeJobTarget(
                 eq(SkyRatingEvalBatchService.POLL_JOB_KEY), poll.capture());
 
         // With batching on, the weekly job is the batched run and the poll is the reconciler.
@@ -154,8 +154,9 @@ class SkyRatingEvalBatchServiceTest {
         assertThat(report.summary()).isEqualTo("Batch submitted for 3 models");
         assertThat(runs).hasSize(SCHEDULED.size());
         verify(batchClient).submit(any());
-        verify(evalService, times(SCHEDULED.size()))
-                .attachBatchId(any(), eq("batchX"));
+        ArgumentCaptor<List<SkyRatingEvalRunEntity>> attached = ArgumentCaptor.captor();
+        verify(evalService).attachBatchId(attached.capture(), eq("batchX"));
+        assertThat(attached.getValue()).hasSize(SCHEDULED.size());
         // No synchronous await/collect — the reconciler owns completion.
         verify(batchClient, never()).isEnded(any());
         verify(batchClient, never()).collectResults(any());
