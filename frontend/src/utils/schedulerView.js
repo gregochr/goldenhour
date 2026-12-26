@@ -62,10 +62,16 @@ function normaliseDay(dow) {
  * @returns {Date}
  */
 function nextUtcFire(hour, minute, dayKey, now) {
-  const weekday = Object.keys(DAY_NAMES).indexOf(dayKey);
   const at = new Date(now);
   at.setUTCHours(hour, minute, 0, 0);
-  while (at < now || (weekday >= 0 && (at.getUTCDay() + 6) % 7 !== weekday)) at.setUTCDate(at.getUTCDate() + 1);
+  const passed = at < now;
+  const weekday = Object.keys(DAY_NAMES).indexOf(dayKey);
+  let days = passed ? 1 : 0;
+  if (weekday >= 0) {
+    const ahead = (weekday - ((at.getUTCDay() + 6) % 7) + 7) % 7;
+    days = ahead === 0 && passed ? 7 : ahead;
+  }
+  at.setUTCDate(at.getUTCDate() + days);
   return at;
 }
 

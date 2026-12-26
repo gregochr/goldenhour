@@ -458,6 +458,17 @@ describe('a UTC cron\'s words at the clock changes', () => {
     expect(describeCron('0 15 0,6 * * *')).toBe('Daily at 01:15 BST, 06:15 GMT');
   });
 
+  // Only a clock change tells one next fire from another in the words, so each of these sits beside one.
+  it.each([
+    ['the fire time exactly, which is still the next one', '0 15 6 * * *', '2026-10-24T06:15:00Z', 'Daily at 07:15 BST'],
+    ['its own day once passed, a week on', '0 15 6 * * SUN', '2026-10-18T07:00:00Z', 'Every Sunday at 06:15 GMT'],
+    ['its own day exactly on time, today', '0 15 6 * * SUN', '2026-10-18T06:15:00Z', 'Every Sunday at 07:15 BST'],
+    ['the next month', '0 15 6 * * SUN', '2026-10-31T12:00:00Z', 'Every Sunday at 06:15 GMT'],
+  ])('takes %s', (_name, cron, now, words) => {
+    vi.setSystemTime(new Date(now));
+    expect(describeCron(cron)).toBe(words);
+  });
+
   it('reads a weekly job at its next day, past the change', () => {
     vi.setSystemTime(new Date('2026-10-22T12:00:00Z'));
     expect(describeCron('0 15 6 * * SUN')).toBe('Every Sunday at 06:15 GMT');
