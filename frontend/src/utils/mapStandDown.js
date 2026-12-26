@@ -85,6 +85,23 @@ export function windowHasEvidence(states) {
   return false;
 }
 
+/** The stood places grouped by region, in first-seen order; a place with no region is left out. */
+function byRegionName(stood) {
+  const byRegion = new Map();
+  for (const p of Array.isArray(stood) ? stood : []) {
+    if (!p.rid) continue;
+    if (!byRegion.has(p.rid)) byRegion.set(p.rid, []);
+    byRegion.get(p.rid).push(p);
+  }
+  return byRegion;
+}
+
+/** Whether the served record under this key carries a finite {@code meanRating}. */
+function hasServedMean(regionVerdictIndex, key) {
+  const mean = regionVerdictIndex?.get(key)?.meanRating;
+  return typeof mean === 'number' && Number.isFinite(mean);
+}
+
 /**
  * The regions that earn a "stood down · cause" label. A region qualifies when, over the window's
  * places (already narrowed only by the dark-sky pool and the door lens), ALL hold:
@@ -109,12 +126,7 @@ export function windowHasEvidence(states) {
 export function standDownRegions({
   stood, spots, states, served, regionVerdictIndex, date, targetType,
 }) {
-  const byRegion = new Map();
-  for (const p of Array.isArray(stood) ? stood : []) {
-    if (!p.rid) continue;
-    if (!byRegion.has(p.rid)) byRegion.set(p.rid, []);
-    byRegion.get(p.rid).push(p);
-  }
+  const byRegion = byRegionName(stood);
   if (byRegion.size === 0) return [];
 
   const ratedRegions = new Set();
@@ -125,10 +137,7 @@ export function standDownRegions({
   const out = [];
   for (const [rid, points] of byRegion) {
     if (ratedRegions.has(rid)) continue;
-    if (served) {
-      const mean = regionVerdictIndex?.get(keyOf(date, targetType, rid))?.meanRating;
-      if (typeof mean === 'number' && Number.isFinite(mean)) continue;
-    }
+    if (served && hasServedMean(regionVerdictIndex, keyOf(date, targetType, rid))) continue;
     out.push({ rid, cause: standDownCauseWord(points.map((p) => p.reason)), points });
   }
   return out;

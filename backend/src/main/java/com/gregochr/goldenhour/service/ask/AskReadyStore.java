@@ -140,6 +140,24 @@ public class AskReadyStore {
     }
 
     /**
+     * One answer to write. A Ready answer is read by every visitor, so nothing about a user belongs here.
+     *
+     * @param scopeKey            {@code ALL} or a region id as text
+     * @param question            the Ready question
+     * @param offer               what it was asked under (its text and windows are stored)
+     * @param answer              the validated answer
+     * @param briefingGeneratedAt when the briefing was generated (UTC)
+     * @param pipelineRunId       the triggering pipeline run, or null for an on-demand precompute
+     * @param astroVersion        the night version a night-bound answer was written under
+     *                            ({@link ReadyQuestion#nightVersion}), or null for any other answer
+     * @param model               the Claude model that wrote the answer (the run's pinned model); an update
+     *                            of an existing row overwrites the model along with the answer
+     */
+    record Write(String scopeKey, ReadyQuestion question, ReadyQuestion.Offer offer, AskAnswer answer,
+            LocalDateTime briefingGeneratedAt, Long pipelineRunId, String astroVersion, EvaluationModel model) {
+    }
+
+    /**
      * Writes an answer that is not night-bound, replacing the scope's row for that question if there
      * is one.
      *
@@ -155,39 +173,28 @@ public class AskReadyStore {
     @Transactional
     public void upsert(String scopeKey, ReadyQuestion question, ReadyQuestion.Offer offer,
             AskAnswer answer, LocalDateTime briefingGeneratedAt, Long pipelineRunId, EvaluationModel model) {
-        upsert(scopeKey, question, offer, answer, briefingGeneratedAt, pipelineRunId, null, model);
+        upsert(new Write(scopeKey, question, offer, answer, briefingGeneratedAt, pipelineRunId, null, model));
     }
 
     /**
      * Writes an answer, replacing the scope's row for that question if there is one.
      *
-     * @param scopeKey            {@code ALL} or a region id as text
-     * @param question            the Ready question
-     * @param offer               what it was asked under (its text and windows are stored)
-     * @param answer              the validated answer
-     * @param briefingGeneratedAt when the briefing was generated (UTC)
-     * @param pipelineRunId       the triggering pipeline run, or null for an on-demand precompute
-     * @param astroVersion        the night version a night-bound answer was written under
-     *                            ({@link ReadyQuestion#nightVersion}), or null for any other answer
-     * @param model               the Claude model that wrote the answer (the run's pinned model); an update
-     *                            of an existing row overwrites the model along with the answer
+     * @param write what to store
      * @throws IllegalStateException if the answer cannot be serialised
      */
     @Transactional
-    public void upsert(String scopeKey, ReadyQuestion question, ReadyQuestion.Offer offer,
-            AskAnswer answer, LocalDateTime briefingGeneratedAt, Long pipelineRunId, String astroVersion,
-            EvaluationModel model) {
+    public void upsert(Write write) {
         AskReadyAnswerEntity row = repository
-                .findByScopeKeyAndQuestionId(scopeKey, question.name())
+                .findByScopeKeyAndQuestionId(write.scopeKey(), write.question().name())
                 .orElseGet(AskReadyAnswerEntity::new);
-        row.setScopeKey(scopeKey);
-        row.setQuestionId(question.name());
-        row.setQuestionText(offer.text());
-        row.setWindowIds(String.join(WINDOW_SEPARATOR, offer.windowIds()));
-        row.setBriefingGeneratedAt(briefingGeneratedAt);
-        row.setPipelineRunId(pipelineRunId);
-        row.setAnswerJson(toJson(answer, astroVersion, question, offer));
-        row.setEvaluationModel(model);
+        row.setScopeKey(write.scopeKey());
+        row.setQuestionId(write.question().name());
+        row.setQuestionText(write.offer().text());
+        row.setWindowIds(String.join(WINDOW_SEPARATOR, write.offer().windowIds()));
+        row.setBriefingGeneratedAt(write.briefingGeneratedAt());
+        row.setPipelineRunId(write.pipelineRunId());
+        row.setAnswerJson(toJson(write.answer(), write.astroVersion(), write.question(), write.offer()));
+        row.setEvaluationModel(write.model());
         row.setCreatedAt(clock.instant());
         repository.save(row);
     }

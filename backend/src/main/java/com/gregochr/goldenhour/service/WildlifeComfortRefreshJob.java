@@ -160,46 +160,23 @@ public class WildlifeComfortRefreshJob {
             coords.add(new double[]{hide.getLat(), hide.getLon()});
         }
 
-        List<OpenMeteoForecastResponse> responses;
-        long startMs = System.currentTimeMillis();
-        try {
-            responses = openMeteoClient.fetchForecastBriefingBatch(coords);
-            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                    HttpExchange.get("wildlife-comfort-forecast-batch(" + coords.size() + ")",
-                            System.currentTimeMillis() - startMs, 200),
-                    CallOutcome.ok());
-        } catch (Exception e) {
-            LOG.warn("Wildlife comfort refresh: forecast batch failed — previous rows kept: {}",
-                    e.getMessage());
-            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                    HttpExchange.get("wildlife-comfort-forecast-batch(" + coords.size() + ")",
-                            System.currentTimeMillis() - startMs, null),
-                    CallOutcome.failed(e.getMessage()));
+        ForecastFetch fetch = fetchForecasts(jobRun, coords);
+        if (fetch.failure() != null) {
             jobRunService.completeRun(jobRun, 0, hides.size() * dates.size(), dates);
             SchedulerFireOutcome.report(SchedulerFireStatus.FAILED,
-                    "Open-Meteo forecast failed: " + e.getMessage());
+                    "Open-Meteo forecast failed: " + fetch.failure().getMessage());
             return;
         }
+        List<OpenMeteoForecastResponse> responses = fetch.responses();
 
         LocalDateTime runAt = LocalDateTime.now(clock.withZone(ZoneOffset.UTC));
         int succeeded = 0;
         int failed = 0;
         for (int i = 0; i < hides.size(); i++) {
-            LocationEntity hide = hides.get(i);
             OpenMeteoForecastResponse forecast = i < responses.size() ? responses.get(i) : null;
-            if (forecast == null) {
-                LOG.warn("Wildlife comfort refresh: no forecast returned for '{}' — previous rows kept",
-                        hide.getName());
-                failed += dates.size();
-                continue;
-            }
-            for (LocalDate date : dates) {
-                if (refreshDate(hide, date, forecast, runAt)) {
-                    succeeded++;
-                } else {
-                    failed++;
-                }
-            }
+            int written = refreshHide(hides.get(i), dates, forecast, runAt);
+            succeeded += written;
+            failed += dates.size() - written;
         }
 
         jobRunService.completeRun(jobRun, succeeded, failed, dates);
@@ -209,6 +186,52 @@ public class WildlifeComfortRefreshJob {
         SchedulerFireOutcome.report(SchedulerFireOutcome.statusFor(failed, succeeded + failed),
                 SchedulerFireOutcome.count(hides.size(), "hide", "hides") + " · " + succeeded + " of "
                         + (succeeded + failed) + " days written");
+    }
+
+    /** The batch's responses, or the failure that stopped it. No failure does not mean the responses are non-null. */
+    private record ForecastFetch(List<OpenMeteoForecastResponse> responses, Exception failure) {
+    }
+
+    /** Fetches every hide in one batched request and logs the call, whether it succeeds or fails. */
+    private ForecastFetch fetchForecasts(JobRunEntity jobRun, List<double[]> coords) {
+        long startMs = System.currentTimeMillis();
+        try {
+            List<OpenMeteoForecastResponse> responses = openMeteoClient.fetchForecastBriefingBatch(coords);
+            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
+                    HttpExchange.get("wildlife-comfort-forecast-batch(" + coords.size() + ")",
+                            System.currentTimeMillis() - startMs, 200),
+                    CallOutcome.ok());
+            return new ForecastFetch(responses, null);
+        } catch (Exception e) {
+            LOG.warn("Wildlife comfort refresh: forecast batch failed — previous rows kept: {}",
+                    e.getMessage());
+            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
+                    HttpExchange.get("wildlife-comfort-forecast-batch(" + coords.size() + ")",
+                            System.currentTimeMillis() - startMs, null),
+                    CallOutcome.failed(e.getMessage()));
+            return new ForecastFetch(null, e);
+        }
+    }
+
+    /**
+     * Rewrites one hide's dates from its forecast; with no forecast, every date keeps its previous rows.
+     *
+     * @return the number of dates written
+     */
+    private int refreshHide(LocationEntity hide, List<LocalDate> dates, OpenMeteoForecastResponse forecast,
+            LocalDateTime runAt) {
+        if (forecast == null) {
+            LOG.warn("Wildlife comfort refresh: no forecast returned for '{}' — previous rows kept",
+                    hide.getName());
+            return 0;
+        }
+        int written = 0;
+        for (LocalDate date : dates) {
+            if (refreshDate(hide, date, forecast, runAt)) {
+                written++;
+            }
+        }
+        return written;
     }
 
     /**

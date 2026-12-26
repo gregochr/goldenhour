@@ -87,13 +87,9 @@ public class KeywordAskIntentMatcher implements AskIntentMatcher {
         Set<String> names = new HashSet<>();
         for (AskSnapshot.Window window : snapshot.windows()) {
             for (AskSnapshot.Region region : window.regions()) {
-                if (region.name() != null && !region.name().isBlank()) {
-                    names.add(region.name());
-                }
+                addName(names, region.name());
                 for (AskSnapshot.Slot slot : region.slots()) {
-                    if (slot.name() != null && !slot.name().isBlank()) {
-                        names.add(slot.name());
-                    }
+                    addName(names, slot.name());
                 }
             }
         }
@@ -101,12 +97,8 @@ public class KeywordAskIntentMatcher implements AskIntentMatcher {
         // ("Dark Sky Park") must decline the question just as a solar spot does.
         for (AskSnapshot.Night night : snapshot.nights().nights()) {
             for (AskSnapshot.NightSpot spot : night.spots()) {
-                if (spot.name() != null && !spot.name().isBlank()) {
-                    names.add(spot.name());
-                }
-                if (spot.regionName() != null && !spot.regionName().isBlank()) {
-                    names.add(spot.regionName());
-                }
+                addName(names, spot.name());
+                addName(names, spot.regionName());
             }
         }
         // A named area's name and aliases, and a location's other names ("the Heugh"), name a place as much as

@@ -55,6 +55,38 @@ describe('heatAreaLabel tables', () => {
   });
 });
 
+describe('plainName — what the trailing-conjunct pattern accepts', () => {
+  it.each([
+    ['Moors & Coast', 'Moors'],
+    ['Moors and Coast', 'Moors'],
+    ['Moors AND Coast', 'Moors'],
+    ['Moors   &   Coast', 'Moors'],
+    ['Moors \t\n and \t Coast', 'Moors'],
+    ['Moors\u00a0&\u00a0Coast', 'Moors'],
+    ['North Moors   & Coast', 'North Moors'],
+    ['Dales & Moors and Coast', 'Dales'],
+    ['Moors & and Coast', 'Moors'],
+  ])('drops the conjunct from %j', (name, expected) => {
+    expect(plainName(name)).toBe(expected);
+  });
+
+  it.each([
+    'Moors &Coast',
+    'Moors& Coast',
+    'Moors andCoast',
+    'Moorsand Coast',
+    'Sand Hills',
+    'Andover Vale',
+    'Moors + Coast',
+    'Moors &',
+    'Moors and',
+    '& Coast',
+    'and Coast',
+  ])('leaves %j alone', (name) => {
+    expect(plainName(name)).toBe(name);
+  });
+});
+
 describe('plainName', () => {
   it('drops a leading article', () => {
     expect(plainName('The Lake District')).toBe('Lake District');

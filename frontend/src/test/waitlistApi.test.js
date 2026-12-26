@@ -11,6 +11,12 @@ describe('waitlistApi', () => {
     vi.clearAllMocks();
   });
 
+  it('getWaitlist passes a re-read\'s bound to the request', async () => {
+    apiClient.get.mockResolvedValue({ data: [] });
+    await getWaitlist({ timeout: 10000 });
+    expect(apiClient.get).toHaveBeenCalledWith('/api/admin/waitlist', { timeout: 10000 });
+  });
+
   it('getWaitlist reads the admin list', async () => {
     apiClient.get.mockResolvedValue({ data: [{ id: 1 }] });
 

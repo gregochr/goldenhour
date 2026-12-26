@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.model.CoverageReason;
 import com.gregochr.goldenhour.service.EvaluationViewService.LatestDisposition;
 
 import java.time.LocalDate;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -39,6 +40,14 @@ final class CoverageReasons {
     static final int NEVER_SCORED_FROM_DAYS_AHEAD = 4;
 
     private CoverageReasons() {
+    }
+
+    /** How many slots the record gave each category, and how many queued ones are in an ended cycle. */
+    private record Tally(Map<DispositionCategory, Integer> counts, int endedSubmitted) {
+
+        int of(DispositionCategory category) {
+            return counts.getOrDefault(category, 0);
+        }
     }
 
     /**
@@ -92,46 +101,55 @@ final class CoverageReasons {
             return CoverageReason.UNKNOWN;
         }
         int total = scoreableSlots.size();
-        int away = 0;
-        int stability = 0;
-        int triaged = 0;
-        int errors = 0;
-        int submissionFailed = 0;
-        int submitted = 0;
+        Tally tally = tally(scoreableSlots, date, type, latestBySlot);
+        if (tally.of(DispositionCategory.SKIPPED_TRAVEL_DAY) == total) {
+            return CoverageReason.AWAY;
+        }
+        return daysAhead >= NEVER_SCORED_FROM_DAYS_AHEAD
+                ? beyondTheHorizon(tally, total) : withinTheHorizon(tally, total);
+    }
+
+    /** Counts the recorded slots; one with no entry is counted nowhere. */
+    private static Tally tally(List<BriefingSlot> slots, LocalDate date, TargetType type,
+            Map<String, LatestDisposition> latestBySlot) {
+        Map<DispositionCategory, Integer> counts = new EnumMap<>(DispositionCategory.class);
         int endedSubmitted = 0;
-        for (BriefingSlot slot : scoreableSlots) {
+        for (BriefingSlot slot : slots) {
             LatestDisposition latest = latestBySlot.get(
                     EvaluationViewService.stabilitySkipKey(slot.locationName(), date, type));
             if (latest == null) {
                 continue;
             }
-            switch (latest.category()) {
-                case SKIPPED_TRAVEL_DAY -> away++;
-                case SKIPPED_STABILITY -> stability++;
-                case SKIPPED_TRIAGED -> triaged++;
-                case SKIPPED_ERROR -> errors++;
-                case SUBMISSION_FAILED -> submissionFailed++;
-                case EVALUATED, FORCE_EVALUATED -> {
-                    submitted++;
-                    if (latest.cycleEnded()) {
-                        endedSubmitted++;
-                    }
-                }
-                default -> { }
+            counts.merge(latest.category(), 1, Integer::sum);
+            if (latest.cycleEnded() && isSubmission(latest.category())) {
+                endedSubmitted++;
             }
         }
-        if (away == total) {
-            return CoverageReason.AWAY;
-        }
-        boolean errorsAreAMinority = errors * 2 < total;
-        if (daysAhead >= NEVER_SCORED_FROM_DAYS_AHEAD) {
-            return submitted == 0 && submissionFailed == 0 && errorsAreAMinority
-                    ? CoverageReason.NOT_ATTEMPTED : CoverageReason.UNKNOWN;
-        }
-        int failed = submissionFailed + errors + endedSubmitted;
+        return new Tally(counts, endedSubmitted);
+    }
+
+    private static boolean isSubmission(DispositionCategory category) {
+        return category == DispositionCategory.EVALUATED || category == DispositionCategory.FORCE_EVALUATED;
+    }
+
+    /** T+4 or later: NOT_ATTEMPTED, unless something was sent or errors are half or more, then UNKNOWN. */
+    private static CoverageReason beyondTheHorizon(Tally tally, int total) {
+        boolean errorsAreAMinority = tally.of(DispositionCategory.SKIPPED_ERROR) * 2 < total;
+        boolean nothingSent = tally.of(DispositionCategory.EVALUATED) == 0
+                && tally.of(DispositionCategory.FORCE_EVALUATED) == 0
+                && tally.of(DispositionCategory.SUBMISSION_FAILED) == 0;
+        return nothingSent && errorsAreAMinority ? CoverageReason.NOT_ATTEMPTED : CoverageReason.UNKNOWN;
+    }
+
+    /** T+3 or earlier: failed by half or more, else every slot skipped decides by majority. */
+    private static CoverageReason withinTheHorizon(Tally tally, int total) {
+        int errors = tally.of(DispositionCategory.SKIPPED_ERROR);
+        int failed = tally.of(DispositionCategory.SUBMISSION_FAILED) + errors + tally.endedSubmitted();
         if (failed * 2 >= total) {
             return CoverageReason.FAILED;
         }
+        int stability = tally.of(DispositionCategory.SKIPPED_STABILITY);
+        int triaged = tally.of(DispositionCategory.SKIPPED_TRIAGED);
         // Errors are under half here: half or more would already have been FAILED above.
         if (stability + triaged + errors == total) {
             return stability >= triaged ? CoverageReason.NOT_ATTEMPTED

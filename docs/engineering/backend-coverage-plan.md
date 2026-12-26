@@ -283,6 +283,9 @@ be written in parallel, at most two at a time, because each `mvn verify` is CPU-
 and 95.8% branches (measured locally without the integration tests, rounded down). All the old `<excludes>`
 are gone: with B1 to B6 in, every class they hid clears the default.
 
+(B3 of `backend-debt-plan.md`, 2026-12-25, removed the `service.SpringTideHotTopicStrategy` 94 / 76 override: the
+uncalled method it covered for is deleted, so the class meets the default.)
+
 Overrides, each its own `<rule>` in `backend/pom.xml` at the measured figure rounded down, excluded from the default:
 
 | Class | Lines / branches floor | Reason |
@@ -290,7 +293,6 @@ Overrides, each its own `<rule>` in `backend/pom.xml` at the measured figure rou
 | `util.DayScopedMemo` | 100 / 87 | `generation` is bumped before `today.equals(day)`, so the false arm never runs |
 | `config.OpenMeteoHealthIndicator` | 100 / 83 | the older-than-five-minutes path needs a real wait or the private `cachedAt` |
 | `controller.AuroraForecastController` | 100 / 50 | the request constructor turns a null `nights` into an empty list |
-| `service.SpringTideHotTopicStrategy` | 94 / 76 | all misses are in `isSpringNotKing`, a private method nothing calls |
 | `service.JwtService` | 94 / 100 | the SHA-256 `NoSuchAlgorithmException` catch cannot run on a standard JVM |
 | `service.SnowTopsHotTopicStrategy` | 96 / 77 | `attachFacts` guards repeat checks the detection filter already made |
 | `service.InversionHotTopicStrategy` | 96 / 83 | `attachFacts` guards repeat checks the detection filter already made |

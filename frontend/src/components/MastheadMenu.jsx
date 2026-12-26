@@ -1,59 +1,51 @@
-import React, { useEffect, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 
+/** The frame's way of running a row's handler: focus ☰, close, then act. */
+const MenuPress = createContext(null);
+
 /**
- * The masthead's ☰ menu, one mount at every width (`docs/engineering/one-screen-plan.md` D9, D14): Settings, Change
- * home postcode, Guide, Operations and Sign out, plus, on the phone and for an admin, the status line that opens the
- * health panel. Desktop's old inline ⚙, `?` and Sign out controls fold into it.
+ * One row of the popover.
  *
- * <p><b>Operations is an admin's row and no one else's.</b> It is drawn only when {@code onOperations} is passed, and
- * {@code App} hands that to an admin alone: Pro and Lite get no row, no pill and no greyed stand-in. The backend's 403
- * on {@code /api/admin/**} stays the real enforcement.
- *
- * <h2>A popover, not a dialog</h2>
- *
- * <p>The rows are plain buttons in a labelled group: {@code role="menu"} would promise arrow-key
- * behaviour this does not have. It is CONTROLLED ({@code open} / {@code onOpenChange}) because its
- * state lives in the shell, where {@code closeShellLayers} closes it — every route out of the masthead
- * takes it down, and it is never open beside a dialog it opened.
- *
- * <h2>⚠️ It must not leak into the Map</h2>
- *
- * <p>The popover floats over the map, whose own Escape and outside-press rules know nothing of it.
- * So Escape is handled on this component's container with {@code stopPropagation} (the press
- * dismisses the menu and nothing else), and an outside press lands on a transparent full-viewport
- * CATCHER under the popover that closes it and swallows the press, so the tap that dismisses the
- * menu never also drops a pin or closes a map popover. It also closes when focus Tabs out of the
- * wrapper (a non-null {@code relatedTarget} outside it; a null one is a tap on dead space, which
- * Safari reports for every button press, and must not close the menu before the click lands).
- *
- * <h2>Focus</h2>
- *
- * <p>Closing returns focus to the ☰ button, which the shell also uses as its focus fallback and as where Operations
- * returns focus. A row
- * focuses that button BEFORE calling its handler (R5), synchronously, so the dialog the handler
- * opens records the button as its opener rather than a row that is about to unmount.
+ * @param {object} props
+ * @param {string} props.testId the row's test id
+ * @param {Function} props.onSelect the row's handler, run once ☰ holds focus and the menu has been told to close
+ * @param {React.ReactNode} props.children the row's words
+ * @param {object} [props.rest] further button attributes, such as the guide row's `aria-expanded`
+ */
+function MenuRow({ testId, onSelect, children, ...rest }) {
+  const press = useContext(MenuPress);
+  return (
+    <button
+      type="button"
+      className="wf-mast-menu-row"
+      data-testid={testId}
+      onClick={() => press(onSelect)}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+MenuRow.propTypes = {
+  testId: PropTypes.string.isRequired,
+  onSelect: PropTypes.func.isRequired,
+  children: PropTypes.node.isRequired,
+};
+
+/**
+ * The ☰ button and the popover around the rows: its focus, its Escape, its Tab-out, the outside-press catcher and the
+ * status line's wrapper. The menu's whole contract is described on {@link MastheadMenu}.
  *
  * @param {object} props
  * @param {boolean} props.open whether the popover is shown
  * @param {Function} props.onOpenChange called with the next open state
- * @param {{current: ?HTMLElement}} props.buttonRef the ☰ button's ref, shared with the shell
- * @param {React.ReactNode} [props.statusLine] the admin-only status line, or null
- * @param {Function} props.onSettings the Settings row's handler
- * @param {Function} props.onChangePostcode the Change home postcode row's handler
- * @param {Function} props.onSignOut the Sign out row's handler
- * @param {Function} [props.onWarmSettings] warms the settings chunk on hover and focus of its row
- * @param {Function} [props.onGoHome] the phone's away origin undo ("Plan from home again"); no row when omitted
- * @param {?string} [props.awayFrom] the away origin's base town, named on that row
- * @param {Function} [props.onGuide] the Guide row's handler (G2); no row when omitted
- * @param {boolean} [props.guideOpen] whether the guide is showing: the row then reads "Close guide" and says expanded
- * @param {string} [props.guideControls] the docked guide column's id, named by `aria-controls` while it is open
- * @param {Function} [props.onOperations] the Operations row's handler; no row when omitted (everyone but an admin)
+ * @param {{current: ?HTMLElement}} props.buttonRef the ☰ button's ref
+ * @param {React.ReactNode} props.statusLine the status line, or null
+ * @param {React.ReactNode} props.children the rows
  */
-export default function MastheadMenu({
-  open, onOpenChange, buttonRef, statusLine = null, onSettings, onChangePostcode, onSignOut,
-  onWarmSettings, onGuide = undefined, onGoHome = undefined, awayFrom = null, onOperations = undefined, guideOpen = false, guideControls = undefined,
-}) {
+function MenuFrame({ open, onOpenChange, buttonRef, statusLine, children }) {
   const wrapRef = useRef(null);
 
   // Opening puts focus on the ⋯ button whatever the device did with the press: Safari does not focus
@@ -126,76 +118,120 @@ export default function MastheadMenu({
                 {statusLine}
               </div>
             )}
-            <button
-              type="button"
-              className="wf-mast-menu-row"
-              data-testid="window-first-settings"
-              onClick={() => press(onSettings)}
-              onPointerEnter={onWarmSettings}
-              onFocus={onWarmSettings}
-            >
-              Settings
-            </button>
-            <button
-              type="button"
-              className="wf-mast-menu-row"
-              data-testid="masthead-menu-postcode"
-              onClick={() => press(onChangePostcode)}
-            >
-              Change home postcode
-            </button>
-            {onGoHome && (
-              // The phone's masthead has no origin chip (screen-spec.md P4), so an away origin is undone from here. The lens
-              // caption ("From Keswick") says where the plan is measured from. The press focuses the ☰ button first like
-              // every row, and that button outlives the origin it removes, so focus never falls to <body>.
-              <button
-                type="button"
-                className="wf-mast-menu-row"
-                data-testid="masthead-menu-home"
-                onClick={() => press(onGoHome)}
-              >
-                Plan from home again
-                {awayFrom && <span className="wf-mast-menu-sub">{` · from ${awayFrom}`}</span>}
-              </button>
-            )}
-            {onGuide && (
-              // The guide's door (G2). Absent when the shell passes none (Operations has no guide page).
-              <button
-                type="button"
-                className="wf-mast-menu-row"
-                data-testid="masthead-menu-guide"
-                // The row is a toggle, so it says which way it goes and whether the guide is up; `aria-controls` names the
-                // docked column while that is what is open (a dialog or sheet is not in this tree).
-                aria-expanded={guideOpen}
-                aria-controls={guideOpen ? guideControls : undefined}
-                onClick={() => press(onGuide)}
-              >
-                {guideOpen ? 'Close guide' : 'Guide'}
-              </button>
-            )}
-            {onOperations && (
-              // An admin's only (D9): the full-screen Operations view, opened through the `#manage` address.
-              <button
-                type="button"
-                className="wf-mast-menu-row"
-                data-testid="masthead-menu-operations"
-                onClick={() => press(onOperations)}
-              >
-                Operations
-              </button>
-            )}
-            <button
-              type="button"
-              className="wf-mast-menu-row"
-              data-testid="window-first-signout"
-              onClick={() => press(onSignOut)}
-            >
-              Sign out
-            </button>
+            <MenuPress.Provider value={press}>{children}</MenuPress.Provider>
           </div>
         </>
       )}
     </div>
+  );
+}
+
+MenuFrame.propTypes = {
+  open: PropTypes.bool.isRequired,
+  onOpenChange: PropTypes.func.isRequired,
+  buttonRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
+  statusLine: PropTypes.node,
+  children: PropTypes.node.isRequired,
+};
+
+/**
+ * The masthead's ☰ menu, one mount at every width (`docs/engineering/one-screen-plan.md` D9, D14): Settings, Change
+ * home postcode, Guide, Operations and Sign out, plus, on the phone and for an admin, the status line that opens the
+ * health panel. Desktop's old inline ⚙, `?` and Sign out controls fold into it.
+ *
+ * <p><b>Operations is an admin's row and no one else's.</b> It is drawn only when {@code onOperations} is passed, and
+ * {@code App} hands that to an admin alone: Pro and Lite get no row, no pill and no greyed stand-in. The backend's 403
+ * on {@code /api/admin/**} stays the real enforcement.
+ *
+ * <h2>A popover, not a dialog</h2>
+ *
+ * <p>The rows are plain buttons in a labelled group: {@code role="menu"} would promise arrow-key
+ * behaviour this does not have. It is CONTROLLED ({@code open} / {@code onOpenChange}) because its
+ * state lives in the shell, where {@code closeShellLayers} closes it — every route out of the masthead
+ * takes it down, and it is never open beside a dialog it opened.
+ *
+ * <h2>⚠️ It must not leak into the Map</h2>
+ *
+ * <p>The popover floats over the map, whose own Escape and outside-press rules know nothing of it.
+ * So Escape is handled on this component's container with {@code stopPropagation} (the press
+ * dismisses the menu and nothing else), and an outside press lands on a transparent full-viewport
+ * CATCHER under the popover that closes it and swallows the press, so the tap that dismisses the
+ * menu never also drops a pin or closes a map popover. It also closes when focus Tabs out of the
+ * wrapper (a non-null {@code relatedTarget} outside it; a null one is a tap on dead space, which
+ * Safari reports for every button press, and must not close the menu before the click lands).
+ *
+ * <h2>Focus</h2>
+ *
+ * <p>Closing returns focus to the ☰ button, which the shell also uses as its focus fallback and as where Operations
+ * returns focus. A row
+ * focuses that button BEFORE calling its handler (R5), synchronously, so the dialog the handler
+ * opens records the button as its opener rather than a row that is about to unmount.
+ *
+ * @param {object} props
+ * @param {boolean} props.open whether the popover is shown
+ * @param {Function} props.onOpenChange called with the next open state
+ * @param {{current: ?HTMLElement}} props.buttonRef the ☰ button's ref, shared with the shell
+ * @param {React.ReactNode} [props.statusLine] the admin-only status line, or null
+ * @param {Function} props.onSettings the Settings row's handler
+ * @param {Function} props.onChangePostcode the Change home postcode row's handler
+ * @param {Function} props.onSignOut the Sign out row's handler
+ * @param {Function} [props.onWarmSettings] warms the settings chunk on hover and focus of its row
+ * @param {Function} [props.onGoHome] the phone's away origin undo ("Plan from home again"); no row when omitted
+ * @param {?string} [props.awayFrom] the away origin's base town, named on that row
+ * @param {Function} [props.onGuide] the Guide row's handler (G2); no row when omitted
+ * @param {boolean} [props.guideOpen] whether the guide is showing: the row then reads "Close guide" and says expanded
+ * @param {string} [props.guideControls] the docked guide column's id, named by `aria-controls` while it is open
+ * @param {Function} [props.onOperations] the Operations row's handler; no row when omitted (everyone but an admin)
+ */
+export default function MastheadMenu({
+  open, onOpenChange, buttonRef, statusLine = null, onSettings, onChangePostcode, onSignOut,
+  onWarmSettings, onGuide, onGoHome, awayFrom = null, onOperations, guideOpen = false, guideControls,
+}) {
+  return (
+    <MenuFrame open={open} onOpenChange={onOpenChange} buttonRef={buttonRef} statusLine={statusLine}>
+      <MenuRow
+        testId="window-first-settings"
+        onSelect={onSettings}
+        onPointerEnter={onWarmSettings}
+        onFocus={onWarmSettings}
+      >
+        Settings
+      </MenuRow>
+      <MenuRow testId="masthead-menu-postcode" onSelect={onChangePostcode}>
+        Change home postcode
+      </MenuRow>
+      {onGoHome && (
+        // The phone's masthead has no origin chip (screen-spec.md P4), so an away origin is undone from here. The lens
+        // caption ("From Keswick") says where the plan is measured from. The press focuses the ☰ button first like
+        // every row, and that button outlives the origin it removes, so focus never falls to <body>.
+        <MenuRow testId="masthead-menu-home" onSelect={onGoHome}>
+          Plan from home again
+          {awayFrom && <span className="wf-mast-menu-sub">{` · from ${awayFrom}`}</span>}
+        </MenuRow>
+      )}
+      {onGuide && (
+        // The guide's door (G2). Absent when the shell passes none (Operations has no guide page).
+        // The row is a toggle, so it says which way it goes and whether the guide is up; `aria-controls` names the
+        // docked column while that is what is open (a dialog or sheet is not in this tree).
+        <MenuRow
+          testId="masthead-menu-guide"
+          aria-expanded={guideOpen}
+          aria-controls={guideOpen ? guideControls : undefined}
+          onSelect={onGuide}
+        >
+          {guideOpen ? 'Close guide' : 'Guide'}
+        </MenuRow>
+      )}
+      {onOperations && (
+        // An admin's only (D9): the full-screen Operations view, opened through the `#manage` address.
+        <MenuRow testId="masthead-menu-operations" onSelect={onOperations}>
+          Operations
+        </MenuRow>
+      )}
+      <MenuRow testId="window-first-signout" onSelect={onSignOut}>
+        Sign out
+      </MenuRow>
+    </MenuFrame>
   );
 }
 

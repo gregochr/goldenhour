@@ -95,7 +95,7 @@ function lineLabel(mode, kp) {
  */
 function drawViewline(ctx, projection, lat, colour) {
   const at = projection([REFERENCE_LONGITUDE, lat]);
-  const y0 = at ? at[1] : NaN;
+  const y0 = at ? at[1] : Number.NaN;
   if (!Number.isFinite(y0)) return null;
   const placed = placeLine(y0);
   ctx.save();

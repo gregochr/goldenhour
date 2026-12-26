@@ -1,4 +1,5 @@
 import { windowKey } from './windowKeys.js';
+import { compareText } from './compareText.js';
 
 /**
  * The window ↔ hot-topic join, and the one filter the client is allowed to apply to it.
@@ -213,7 +214,7 @@ export function topicWindowKeys(topic) {
 export function topicCoveredDates(topic) {
   if (!topic?.date) return [];
   const dates = [...new Set(topicWindowKeys(topic).map((key) => key.slice(0, key.indexOf(':'))))];
-  return dates.length > 0 ? dates.sort() : [topic.date];
+  return dates.length > 0 ? dates.sort(compareText) : [topic.date];
 }
 
 /**

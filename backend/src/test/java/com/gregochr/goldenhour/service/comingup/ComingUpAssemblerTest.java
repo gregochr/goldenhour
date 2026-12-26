@@ -1554,8 +1554,9 @@ class ComingUpAssemblerTest {
     @DisplayName("§4.7: a paired partner whose enrichment throws is dropped with a warning — the "
             + "eligible event is still served, unmerged, and the build succeeds")
     void aPartnerWhoseEnrichmentThrowsNeverFailsTheFeed() {
+        // A null answer, not a throwing read: reads degrade, so only a fault past them still drops a partner.
         when(tideRunBuilder.peakRange(eq(datesOf(oct(23), oct(26))), eq(COASTAL_ROSTER)))
-                .thenThrow(new IllegalStateException("db down"));
+                .thenReturn(null);
         AlmanacEvent planRun = event(oct(23), oct(26), "spring-tide", "Spring tide run", runMeta(oct(24), oct(24)));
 
         ComingUpResponse response = assembler.assemble(BUILT,

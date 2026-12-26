@@ -62,17 +62,18 @@ function todayCells(summary, now) {
   ];
 }
 
+/** A past day's spend against the 30-day average: the words and their colour (more than 10% either way). */
+function spendVsAverage({ vsAvgPercent: vs, avg30Gbp }) {
+  if (vs == null) return { sub: 'No 30-day average yet', subClass: 'text-ink-2' };
+  const sub = `${vs > 0 ? '+' : ''}${vs}% vs 30-day avg ${avg30Gbp != null ? formatGbp(avg30Gbp) : ''}`.trim();
+  if (vs > 10) return { sub, subClass: 'text-caution' };
+  return { sub, subClass: vs < -10 ? 'text-ok' : 'text-ink-2' };
+}
+
 /** A past day's four cells: Runs, Need attention, Spend, Slowest cycle vs usual. */
 function pastCells(summary) {
   const attention = summary.needAttention > 0;
-  const vs = summary.vsAvgPercent;
-  let spendSub = 'No 30-day average yet';
-  let spendSubClass = 'text-ink-2';
-  if (vs != null) {
-    spendSub = `${vs > 0 ? '+' : ''}${vs}% vs 30-day avg ${summary.avg30Gbp != null ? formatGbp(summary.avg30Gbp) : ''}`.trim();
-    if (vs > 10) spendSubClass = 'text-caution';
-    else if (vs < -10) spendSubClass = 'text-ok';
-  }
+  const spend = spendVsAverage(summary);
   const slow = summary.slowestCycle;
   return [
     {
@@ -94,8 +95,8 @@ function pastCells(summary) {
       testId: 'runs-summary-spend',
       label: 'Spend',
       value: formatGbp(summary.spendGbp),
-      sub: joined(summary.spendComplete === false ? 'some costs not final' : '', spendSub),
-      subClass: spendSubClass,
+      sub: joined(summary.spendComplete === false ? 'some costs not final' : '', spend.sub),
+      subClass: spend.subClass,
     },
     {
       testId: 'runs-summary-slowest',

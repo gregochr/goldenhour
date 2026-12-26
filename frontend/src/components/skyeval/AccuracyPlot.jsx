@@ -19,7 +19,7 @@ export function AccuracyGrid({ scale }) {
 
 AccuracyGrid.propTypes = { scale: PropTypes.shape({ bottom: PropTypes.number, ticks: PropTypes.array }).isRequired };
 
-/** One line and its points per model, each in the model's colour; models in use are thicker. */
+/** One line and its points per model, each in the model's colour; the models production runs now are thicker. */
 export function AccuracyLines({ series }) {
   return series.map((s) => (
     <g key={s.model} data-testid={`sky-eval-series-${s.model}`} data-production={s.production}>

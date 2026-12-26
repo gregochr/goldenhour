@@ -163,6 +163,23 @@ public class MarineClient {
         if (times == null || times.isEmpty()) {
             return Optional.empty();
         }
+        int best = peakHourIndex(times, hourly.getWaveHeight(), fromUtc, toUtc);
+        if (best < 0) {
+            return Optional.empty();
+        }
+        return Optional.of(new MarineWavePeak(
+                parseStamp(times.get(best)), hourly.getWaveHeight().get(best), intAt(hourly.getWaveDirection(), best),
+                doubleAt(hourly.getWavePeriod(), best), doubleAt(hourly.getSwellWaveHeight(), best),
+                doubleAt(hourly.getSwellWavePeriod(), best)));
+    }
+
+    /**
+     * The index of the hour {@link #peakInWindow} reports: the highest wave among the stamps inside the
+     * window (ties to the earlier), else, when no stamp is inside, the hour nearest the midpoint. -1 when
+     * that choice has no wave height.
+     */
+    private static int peakHourIndex(List<String> times, List<Double> heights,
+            LocalDateTime fromUtc, LocalDateTime toUtc) {
         int best = -1;
         Double bestHeight = null;
         boolean anyInside = false;
@@ -172,25 +189,22 @@ public class MarineClient {
                 continue;
             }
             anyInside = true;
-            Double height = doubleAt(hourly.getWaveHeight(), i);
+            Double height = doubleAt(heights, i);
             if (height != null && (bestHeight == null || height > bestHeight)) {
                 best = i;
                 bestHeight = height;
             }
         }
-        if (!anyInside) {
-            LocalDateTime midpoint = fromUtc.plus(Duration.between(fromUtc, toUtc).dividedBy(2));
-            best = times.indexOf(
-                    midpoint.plusMinutes(HALF_HOUR_MINUTES).truncatedTo(ChronoUnit.HOURS).format(HOUR_FORMAT));
-            bestHeight = best < 0 ? null : doubleAt(hourly.getWaveHeight(), best);
-        }
-        if (best < 0 || bestHeight == null) {
-            return Optional.empty();
-        }
-        return Optional.of(new MarineWavePeak(
-                parseStamp(times.get(best)), bestHeight, intAt(hourly.getWaveDirection(), best),
-                doubleAt(hourly.getWavePeriod(), best), doubleAt(hourly.getSwellWaveHeight(), best),
-                doubleAt(hourly.getSwellWavePeriod(), best)));
+        return anyInside ? best : midpointHourIndex(times, heights, fromUtc, toUtc);
+    }
+
+    /** The index of the hour nearest the window's midpoint, or -1 when absent or without a wave height. */
+    private static int midpointHourIndex(List<String> times, List<Double> heights,
+            LocalDateTime fromUtc, LocalDateTime toUtc) {
+        LocalDateTime midpoint = fromUtc.plus(Duration.between(fromUtc, toUtc).dividedBy(2));
+        int idx = times.indexOf(
+                midpoint.plusMinutes(HALF_HOUR_MINUTES).truncatedTo(ChronoUnit.HOURS).format(HOUR_FORMAT));
+        return idx >= 0 && doubleAt(heights, idx) != null ? idx : -1;
     }
 
     private static LocalDateTime parseStamp(String stamp) {

@@ -253,6 +253,36 @@ export function addMonthsClamped(iso, n) {
 }
 
 /**
+ * The day a calendar key moves the cursor to: the arrows by a day or a week, Page Up and Down by a month keeping the
+ * day, Home and End to the ends of the week row, T to today. Shift changes nothing.
+ *
+ * @param {string} key the {@code KeyboardEvent.key}
+ * @param {string} from the cursor's day
+ * @param {{today: string, cells: Array<{iso: string, col: number}>}} shown today, and the month's cells
+ * @returns {string|null} the day, or null when the key does not move the cursor
+ */
+export function dateForKey(key, from, { today, cells }) {
+  switch (key) {
+    case 'ArrowLeft': return shiftDateStr(from, -1);
+    case 'ArrowRight': return shiftDateStr(from, 1);
+    case 'ArrowUp': return shiftDateStr(from, -7);
+    case 'ArrowDown': return shiftDateStr(from, 7);
+    case 'PageUp': return addMonthsClamped(from, -1);
+    case 'PageDown': return addMonthsClamped(from, 1);
+    case 't':
+    case 'T': return today;
+    case 'Home':
+    case 'End': {
+      const row = cells.find((cell) => cell.iso === from);
+      // A cursor off the shown month (the month paged by hand) falls back to its own week arithmetic.
+      const col = row ? row.col : 0;
+      return shiftDateStr(from, key === 'Home' ? -col : 6 - col);
+    }
+    default: return null;
+  }
+}
+
+/**
  * Whether a calendar day's bar joins its neighbours: it does when the day to the left (or right) is in the same week
  * row and belongs to the same range. Two ranges that touch never join, so a press always has one target.
  *
@@ -313,6 +343,20 @@ export function draftText(span, now = undefined) {
   return { dates, detail: lengthText(span.start, span.end) };
 }
 
+/** A cell's one opacity: a draft day is always full, else past dims more than outside the month. */
+function cellOpacity({ draft, past, outside }) {
+  if (!draft && past) return 'opacity-45';
+  if (!draft && outside) return 'opacity-35';
+  return 'opacity-100';
+}
+
+/** A cell's one ring, or none: the draft ring beats the today ring. */
+function cellRing({ draft, today }) {
+  if (draft) return 'inset-ring-[1.5px] inset-ring-tide/90';
+  if (today) return 'inset-ring-[1.5px] inset-ring-ink';
+  return '';
+}
+
 /**
  * The classes for one calendar cell. Tailwind 4 decides which of two same-property utilities wins by the order of
  * the generated stylesheet, never by className order, so this emits exactly one background, text colour, opacity,
@@ -325,20 +369,12 @@ export function draftText(span, now = undefined) {
  */
 export function cellClasses(state) {
   const {
-    away, selected, draft, today, past, outside, joinLeft, joinRight, cursor,
+    away, selected, draft, today, joinLeft, joinRight, cursor,
   } = state;
   let bg = 'bg-chip';
   if (draft) bg = 'bg-tide/18';
   else if (selected) bg = 'bg-tide/90';
   else if (away) bg = 'bg-tide/55';
-
-  let opacity = 'opacity-100';
-  if (!draft && past) opacity = 'opacity-45';
-  else if (!draft && outside) opacity = 'opacity-35';
-
-  let ring = '';
-  if (draft) ring = 'inset-ring-[1.5px] inset-ring-tide/90';
-  else if (today) ring = 'inset-ring-[1.5px] inset-ring-ink';
 
   const text = away || selected || draft || today ? 'text-ink' : 'text-ink-2';
   const hover = away || selected || draft ? '' : 'hover:bg-wash/8';
@@ -346,7 +382,7 @@ export function cellClasses(state) {
     'flex min-h-9 cursor-pointer select-none items-center justify-center tabular-nums text-row max-[639px]:min-h-11',
     joinLeft ? '-ml-[3px] rounded-l-none' : 'rounded-l-ctl',
     joinRight ? 'rounded-r-none' : 'rounded-r-ctl',
-    bg, text, opacity, ring, hover,
+    bg, text, cellOpacity(state), cellRing(state), hover,
     cursor ? 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-focus' : '',
   ].filter(Boolean).join(' ');
 }

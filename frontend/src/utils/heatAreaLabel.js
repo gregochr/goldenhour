@@ -85,13 +85,14 @@ function areaPatterns() {
      * eating a name.</b> Untrimmed, ` & Coast` matches from index 0 and reduces to the empty string —
      * and an empty label is not a short label, it is a MISSING one: the placement pass skips a
      * zero-measured candidate, so the region silently loses its name, the §2.4 outcome this fallback
-     * exists to prevent. Trimmed, the pattern cannot match a name-final conjunction at all, since the
-     * `\s+` after it would have to be trailing whitespace that no longer exists. This carried a `\S`
+     * exists to prevent. The pattern takes ONE space before the conjunction (`\s+` there backtracks super-linearly),
+     * so {@link plainName} trims the end again after it. Trimmed, the pattern cannot match a name-final conjunction at all, since the
+     * `\s` after it would have to be trailing whitespace that no longer exists. This carried a `\S`
      * as a second guard on that same case; it was removed because, after the trim, no input
      * distinguishes it (swept over every head/separator/tail combination), and an unreachable guard
      * with a paragraph claiming necessity sends the next reader hunting for a test that cannot exist.
      */
-    conjunct: /\s+(?:&|and)\s+[\s\S]*$/i,
+    conjunct: /\s(?:&|and)\s[\s\S]*$/i,
   };
 }
 
@@ -116,7 +117,7 @@ export function plainName(regionName) {
   // TRIM FIRST — see the conjunct pattern's own note; it is the only thing stopping a leading ` & Coast` from
   // matching at index 0 and reducing the whole name to ''.
   const { article, conjunct } = areaPatterns();
-  const words = String(regionName ?? '').trim().replace(conjunct, '').split(/\s+/);
+  const words = String(regionName ?? '').trim().replace(conjunct, '').trimEnd().split(/\s+/);
   if (words.length > 1 && article.test(words[0])) words.shift();
   return words.join(' ');
 }

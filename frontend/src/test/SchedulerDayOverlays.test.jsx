@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor, act, cleanup, within } from '@testi
 import SchedulerView from '../components/SchedulerView.jsx';
 import { setRewind } from '../utils/rewind.js';
 import { EVENING, INTRADAY, NIGHTLY, catalogue, jobDetail, solarIntradayJob, solarJob, summaryFor, tideJob, pollingJob } from './schedulerFixtures.js';
-import { dayData, dayFire, dayJob, dayRepeatingJob } from './schedulerDayFixtures.js';
+import { briefFire as fire, dayData, dayFire, dayJob, dayRepeatingJob } from './schedulerDayFixtures.js';
 
 vi.mock('../api/schedulerApi', () => ({
   fetchSchedulerDay: vi.fn(),
@@ -47,10 +47,6 @@ const TIDE = tideJob({ catalogue: catalogue({ alias: 'The tide fetcher', stagger
 const INTRADAY_JOB = solarIntradayJob({ catalogue: catalogue({ alias: 'The afternoon refresh', staggeredAfter: ['tide_refresh'] }) });
 const POLLING = pollingJob({ catalogue: catalogue({ alias: 'The weather watcher', collectsResultsFrom: [NIGHTLY] }) });
 const JOBS = [SOLAR, TIDE, INTRADAY_JOB, POLLING];
-
-const fire = (at, overrides = {}) => dayFire({
-  at, startedAt: at, completedAt: new Date(Date.parse(at) + 55_000).toISOString().replace('.000Z', 'Z'), ...overrides,
-});
 
 const POLL_ENTRY = dayRepeatingJob({
   ticks: null,

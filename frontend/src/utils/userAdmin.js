@@ -4,6 +4,7 @@
  * summary; this file only names, filters, sorts and spells it. No date is computed from another date.
  */
 import { formatInstantUk, parseUtcInstant } from './conversions.js';
+import { EMAIL_PATTERN } from './emailPattern.js';
 import { appNow } from './rewind.js';
 
 /** The plain role labels (the values stay LITE_USER, PRO_USER and ADMIN on the wire). */
@@ -269,4 +270,48 @@ export function roleChangeNote({ from, to, username, pickCount, limit }) {
   const who = roleLabel(to);
   if (pickCount === 0) return `${who} sees every sub-region.`;
   return `${who} sees every sub-region. ${username}'s ${pickCount} ${pickCount === 1 ? 'pick is' : 'picks are'} kept, and ${pickCount === 1 ? 'comes' : 'come'} back into use if the account returns to Lite.`;
+}
+
+/**
+ * What is wrong with an email address an admin typed for an account, or null when nothing is. Add user and Edit
+ * account both ask this, so both say the same words.
+ *
+ * @param {string} email the address, already trimmed
+ * @returns {string|null}
+ */
+export function emailProblem(email) {
+  if (!email) return 'Email address is required.';
+  return EMAIL_PATTERN.test(email) ? null : 'Please enter a valid email address.';
+}
+
+/**
+ * The names the list-and-panel shell gives the open panel: its accessible name, the phone back button's label, and
+ * the keys focus follows. On the phone page the back button steps back from Change picks or Edit to the reader
+ * ({@code inSubMode}), as Esc does; from the reader (or Add user) it returns to the list.
+ *
+ * @param {object} args
+ * @param {boolean} args.adding Add user is open
+ * @param {{id: number, username: string}|null} args.selectedUser the open reader
+ * @param {'view'|'picks'|'edit'} args.mode the reader panel's body
+ * @returns {{panelLabel: string, backLabel: string, inSubMode: boolean, selectionKey: (string|number|null),
+ *   focusKey: string}}
+ */
+export function panelNaming({ adding, selectedUser, mode }) {
+  const inSubMode = !adding && selectedUser != null && mode !== 'view';
+  let panelLabel = 'Reader';
+  let selectionKey = null;
+  if (adding) {
+    panelLabel = 'Add user';
+    selectionKey = 'add';
+  } else if (selectedUser) {
+    panelLabel = `Reader ${selectedUser.username}`;
+    selectionKey = selectedUser.id;
+  }
+  return {
+    panelLabel,
+    backLabel: inSubMode ? selectedUser.username : 'Users',
+    inSubMode,
+    selectionKey,
+    focusKey: `${selectionKey}:${adding ? 'add' : mode}`,
+  };
 }

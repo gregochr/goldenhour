@@ -34,7 +34,7 @@ export default function useForecastDetail(forecast) {
     // the cache between this render's commit and this effect. Force one re-read so the loading
     // state cannot strand. It cannot loop: a tick-only re-render leaves the deps unchanged.
     if (peekForecastDetail(id).cached) {
-      (async () => setTick((n) => n + 1))();
+      void (async () => setTick((n) => n + 1))();
       return undefined;
     }
     let cancelled = false;

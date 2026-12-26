@@ -29,7 +29,7 @@ commit_file() {
 # run_script DIR [BASE_REF]: output in OUT, exit code in RC, base file at $WORK/out.json
 run_script() {
     rm -f "$WORK/out.json"
-    if [ -n "${2:-}" ]; then
+    if [[ -n "${2:-}" ]]; then
         OUT="$(cd "$1" && BASE_REF="$2" bash "$SCRIPT" count.json "$WORK/out.json" 2>&1)"
     else
         OUT="$(cd "$1" && env -u BASE_REF bash "$SCRIPT" count.json "$WORK/out.json" 2>&1)"

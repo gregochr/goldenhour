@@ -28,6 +28,71 @@ function DaySkeleton() {
 }
 
 /**
+ * The day a date key moves to, or null when the key is not one of ours or would not move: at either edge it stays free
+ * for whatever else wants it.
+ */
+function dateKeyTarget({ key, shiftKey }, { shown, today, earliestDay }) {
+  if (key === 'ArrowLeft' && !shiftKey) return earliestDay == null || shown > earliestDay ? previousDay(shown) : null;
+  if (key === 'ArrowRight' && !shiftKey) return shown < today ? nextDay(shown) : null;
+  return (key === 't' || key === 'T') && shown !== today ? today : null;
+}
+
+/**
+ * The Day view's Left, Right and T keys (F1), read from one document listener. A date move closes an open calendar and
+ * puts focus back on its date button.
+ */
+function useDayKeys({ rootRef, shown, today, earliestDay, panelOpen, calendarOpen, setCalendarOpen, goTo }) {
+  // Through a ref, so the one document listener never re-binds.
+  const keysRef = useRef(null);
+  useEffect(() => {
+    keysRef.current = (event) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (rootRef.current?.closest('[hidden]')) return;
+      if (isTypingTarget(event.target) || visibleDialogOpen() || panelOpen) return;
+      const target = dateKeyTarget(event, { shown, today, earliestDay });
+      if (target == null) return;
+      event.preventDefault();
+      goTo(target);
+      if (calendarOpen) {
+        // The calendar closes with the date; focus goes back to its button rather than to the page.
+        setCalendarOpen(false);
+        rootRef.current?.querySelector('[data-testid="runs-day-date"]')?.focus({ preventScroll: true });
+      }
+    };
+  });
+  useEffect(() => {
+    const onKeyDown = (event) => keysRef.current?.(event);
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+}
+
+/** A first load that failed: the server's words and Retry. */
+function DayError({ error, onRetry }) {
+  return (
+    <div className="rounded-xl border border-danger bg-danger/10 p-4" data-testid="runs-day-error">
+      <p className="text-sm text-danger">{error}</p>
+      <button type="button" className="btn-secondary mt-2 text-xs max-[639px]:min-h-11" onClick={onRetry} data-testid="runs-day-retry">
+        Retry
+      </button>
+    </div>
+  );
+}
+
+DayError.propTypes = { error: PropTypes.string.isRequired, onRetry: PropTypes.func.isRequired };
+
+/** A failed refresh of a day already on screen. */
+function StaleNote({ error }) {
+  return (
+    <p className="text-xs text-danger" role="status" data-testid="runs-day-stale">
+      Couldn&apos;t refresh this day: {error}. Showing what was last loaded.
+    </p>
+  );
+}
+
+StaleNote.propTypes = { error: PropTypes.string.isRequired };
+
+/**
  * Operations → Runs → Day (runs-deep-dive-plan.md §4 D2): the date bar, the summary strip, the 24-hour strip and the
  * run card for one UK day. The data, the date and the filter are the caller's ({@code RunsView} owns the address,
  * the poll and the refresh); this owns what is open on screen: the expanded row (one at a time), the calendar
@@ -78,37 +143,7 @@ export default function RunsDayView({
     onDateChange(target >= today ? null : target);
   }, [earliestDay, today, onDateChange]);
 
-  // The keys, through a ref so the one document listener never re-binds.
-  const keysRef = useRef(null);
-  useEffect(() => {
-    keysRef.current = (event) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (rootRef.current?.closest('[hidden]')) return;
-      if (isTypingTarget(event.target) || visibleDialogOpen() || panelOpen) return;
-      let target = null;
-      if (event.key === 'ArrowLeft' && !event.shiftKey) {
-        if (earliestDay == null || shown > earliestDay) target = previousDay(shown);
-      } else if (event.key === 'ArrowRight' && !event.shiftKey) {
-        if (shown < today) target = nextDay(shown);
-      } else if ((event.key === 't' || event.key === 'T') && shown !== today) {
-        target = today;
-      }
-      // Only a key that moves the date is handled: at the edge it stays free for whatever else wants it.
-      if (target == null) return;
-      event.preventDefault();
-      goTo(target);
-      if (calendarOpen) {
-        // The calendar closes with the date; focus goes back to its button rather than to the page.
-        setCalendarOpen(false);
-        rootRef.current?.querySelector('[data-testid="runs-day-date"]')?.focus({ preventScroll: true });
-      }
-    };
-  });
-  useEffect(() => {
-    const onKeyDown = (event) => keysRef.current?.(event);
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, []);
+  useDayKeys({ rootRef, shown, today, earliestDay, panelOpen, calendarOpen, setCalendarOpen, goTo });
 
   // A strip block opens its row (clearing a filter that hides it) and scrolls it into view.
   const handleStripSelect = (id) => {
@@ -127,24 +162,13 @@ export default function RunsDayView({
 
   let body;
   if (day.error && !data) {
-    body = (
-      <div className="rounded-xl border border-danger bg-danger/10 p-4" data-testid="runs-day-error">
-        <p className="text-sm text-danger">{day.error}</p>
-        <button type="button" className="btn-secondary mt-2 text-xs max-[639px]:min-h-11" onClick={day.refresh} data-testid="runs-day-retry">
-          Retry
-        </button>
-      </div>
-    );
+    body = <DayError error={day.error} onRetry={day.refresh} />;
   } else if (day.loading || !data) {
     body = <DaySkeleton />;
   } else {
     body = (
       <>
-        {day.error && (
-          <p className="text-xs text-danger" role="status" data-testid="runs-day-stale">
-            Couldn&apos;t refresh this day: {day.error}. Showing what was last loaded.
-          </p>
-        )}
+        {day.error && <StaleNote error={day.error} />}
         <DaySummary summary={data.summary} isToday={data.isToday} />
         <DayStrip day={data} selectedId={openId} onSelect={handleStripSelect} />
         <DayRunList

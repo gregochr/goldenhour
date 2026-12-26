@@ -27,7 +27,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,6 +42,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -492,5 +495,147 @@ class ForceSubmitBatchServiceTest {
                 .enabled(true)
                 .tideType(Set.of())
                 .build();
+    }
+
+    /**
+     * Stubs each of the location's eight slots exactly: slots named in {@code noData} come back with
+     * no atmospheric data, slots named in {@code throwing} throw. Keys are {@code date|event}.
+     * Returns the pre-evaluations that have data, by slot, in submission order.
+     */
+    private Map<String, ForecastPreEvalResult> answerSlots(LocationEntity loc, Set<String> noData,
+            Set<String> throwing) {
+        Map<String, ForecastPreEvalResult> withData = new LinkedHashMap<>();
+        for (int d = 0; d < 4; d++) {
+            LocalDate date = JFDI_TODAY.plusDays(d);
+            for (TargetType event : JFDI_EVENTS) {
+                String slot = date + "|" + event;
+                if (throwing.contains(slot)) {
+                    when(forecastService.fetchWeatherAndTriage(loc, date, event, loc.getTideType(),
+                            EvaluationModel.HAIKU, null))
+                            .thenThrow(new RuntimeException("Open-Meteo down"));
+                    continue;
+                }
+                ForecastPreEvalResult preEval = new ForecastPreEvalResult(false, null,
+                        noData.contains(slot) ? null : mock(AtmosphericData.class), loc, date, event,
+                        LocalDateTime.of(date, java.time.LocalTime.of(5, 30)), 270, d,
+                        EvaluationModel.HAIKU, loc.getTideType(), slot, null);
+                when(forecastService.fetchWeatherAndTriage(loc, date, event, loc.getTideType(),
+                        EvaluationModel.HAIKU, null)).thenReturn(preEval);
+                if (!noData.contains(slot)) {
+                    withData.put(slot, preEval);
+                }
+            }
+        }
+        return withData;
+    }
+
+    private static EvaluationTask.Forecast taskFor(ForecastPreEvalResult preEval, long rowId) {
+        return new EvaluationTask.Forecast(preEval.location(), preEval.date(), preEval.targetType(),
+                EvaluationModel.HAIKU, preEval.atmosphericData(), EvaluationTask.Forecast.PromptKind.SKY,
+                rowId);
+    }
+
+    private LocationEntity oneSkyLocation() {
+        LocationEntity loc = skyLocation(10L, "Bamburgh", buildRegion(7L, "Northumberland"));
+        when(locationService.findAllEnabled()).thenReturn(List.of(loc));
+        when(modelSelectionService.getActiveModel(RunType.BATCH_NEAR_TERM))
+                .thenReturn(EvaluationModel.HAIKU);
+        return loc;
+    }
+
+    private void verifyFetched(LocationEntity loc, org.mockito.verification.VerificationMode mode) {
+        for (int d = 0; d < 4; d++) {
+            for (TargetType event : JFDI_EVENTS) {
+                verify(forecastService, mode).fetchWeatherAndTriage(loc, JFDI_TODAY.plusDays(d), event,
+                        loc.getTideType(), EvaluationModel.HAIKU, null);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a slot whose fetch or pending-row write throws is dropped; every other slot is submitted")
+    void submitJfdiBatch_oneSlotThrows_othersSurvive() {
+        LocationEntity loc = oneSkyLocation();
+        Map<String, ForecastPreEvalResult> fetched =
+                answerSlots(loc, Set.of(), Set.of(JFDI_TODAY + "|SUNRISE"));
+        List<EvaluationTask.Forecast> survivors = new java.util.ArrayList<>();
+        long rowId = 5L;
+        for (ForecastPreEvalResult preEval : fetched.values()) {
+            if (preEval.date().equals(JFDI_TODAY)) {
+                when(forecastService.persistPendingEvaluation(preEval))
+                        .thenThrow(new RuntimeException("db down"));
+            } else {
+                when(forecastService.persistPendingEvaluation(preEval)).thenReturn(rowId);
+                survivors.add(taskFor(preEval, rowId++));
+            }
+        }
+        when(evaluationService.submit(survivors, BatchTriggerSource.JFDI))
+                .thenReturn(new EvaluationHandle(null, "msgbatch_survivors", 6));
+
+        BatchSubmitResult result = pinnedService().submitJfdiBatch(null);
+
+        assertThat(survivors).hasSize(6);
+        assertThat(result).isEqualTo(new BatchSubmitResult(null, "msgbatch_survivors", 6));
+    }
+
+    @Test
+    @DisplayName("a slot with no data writes no pending row")
+    void submitJfdiBatch_noData_writesNoPendingRow() {
+        LocationEntity loc = oneSkyLocation();
+        Set<String> all = slotPairs("x", TargetType.SUNRISE, TargetType.SUNSET).stream()
+                .map(pair -> pair.substring(2)).collect(java.util.stream.Collectors.toSet());
+        answerSlots(loc, all, Set.of());
+
+        assertThat(pinnedService().submitJfdiBatch(null)).isNull();
+
+        verifyFetched(loc, times(1));
+        verifyNoMoreInteractions(forecastService);
+        verifyNoInteractions(evaluationService);
+    }
+
+    @Test
+    @DisplayName("a one-region request never fetches, and so never bills, another region's location")
+    void submitJfdiBatch_regionFilter_neverFetchesOtherRegion() {
+        LocationEntity wanted = skyLocation(10L, "Bamburgh", buildRegion(7L, "Northumberland"));
+        LocationEntity other = skyLocation(11L, "Derwentwater", buildRegion(8L, "Lakes"));
+        when(locationService.findAllEnabled()).thenReturn(List.of(wanted, other));
+        when(modelSelectionService.getActiveModel(RunType.BATCH_NEAR_TERM))
+                .thenReturn(EvaluationModel.HAIKU);
+        answerSlots(wanted, slotPairs("x", TargetType.SUNRISE, TargetType.SUNSET).stream()
+                .map(pair -> pair.substring(2)).collect(java.util.stream.Collectors.toSet()), Set.of());
+
+        pinnedService().submitJfdiBatch(List.of(7L));
+
+        verifyFetched(wanted, times(1));
+        verifyFetched(other, never());
+    }
+
+    @Test
+    @DisplayName("the submit log counts both kinds of dropped slot, and a thrown slot is warned")
+    void submitJfdiBatch_logsFailedCount() {
+        LocationEntity loc = oneSkyLocation();
+        Map<String, ForecastPreEvalResult> fetched = answerSlots(loc,
+                Set.of(JFDI_TODAY + "|SUNRISE"), Set.of(JFDI_TODAY + "|SUNSET"));
+        fetched.values().forEach(preEval ->
+                when(forecastService.persistPendingEvaluation(preEval)).thenReturn(5L));
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger)
+                org.slf4j.LoggerFactory.getLogger(ForceSubmitBatchService.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            pinnedService().submitJfdiBatch(null);
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertThat(appender.list)
+                .extracting(e -> e.getLevel() + " " + e.getFormattedMessage())
+                .containsExactly(
+                        "WARN [JFDI BATCH] Failed data assembly for Bamburgh " + JFDI_TODAY
+                                + " SUNSET: Open-Meteo down",
+                        "INFO [JFDI BATCH] Submitting 6 tasks (1 locations x 4 dates x 2 events, "
+                                + "2 failed)");
     }
 }

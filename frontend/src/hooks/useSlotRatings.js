@@ -6,6 +6,20 @@ import { rowKey } from './useOutcomeRatings.js';
 
 const IDLE = Object.freeze({ key: null, status: 'idle', data: null });
 
+/** A slot answer's rows as the list reads them; null until there is an answer. */
+function shapeRows(data) {
+  if (!data) return null;
+  return (Array.isArray(data.ratings) ? data.ratings : []).map((r) => ({
+    username: r.username,
+    rating: r.rating ?? null,
+    updatedAt: r.updatedAt ?? null,
+    mine: Boolean(r.mine),
+    // The "what did you see" tag (valley-mist-plan M3). Dropping it here left the list's tag line
+    // permanently empty: the list reads rows as THIS hook shapes them, not as the server sent them.
+    seen: r.seen ?? null,
+  }));
+}
+
 /**
  * One slot's ratings from EVERY user — the Admin's "All ratings" box under the rating block
  * (`docs/engineering/outcome-rating-plan.md` §2 #7, §3 O5a). A hook of its own beside
@@ -130,18 +144,7 @@ export function useSlotRatings({
 
   const held = slotKey && state.key === slotKey ? state : null;
   const data = held?.data ?? null;
-  const rows = useMemo(() => {
-    if (!data) return null;
-    return (Array.isArray(data.ratings) ? data.ratings : []).map((r) => ({
-      username: r.username,
-      rating: r.rating ?? null,
-      updatedAt: r.updatedAt ?? null,
-      mine: Boolean(r.mine),
-      // The "what did you see" tag (valley-mist-plan M3). Dropping it here left the list's tag line
-      // permanently empty: the list reads rows as THIS hook shapes them, not as the server sent them.
-      seen: r.seen ?? null,
-    }));
-  }, [data]);
+  const rows = useMemo(() => shapeRows(data), [data]);
   const loading = Boolean(slotKey && open && (!held || (held.status === 'loading' && !held.data)));
   const failed = held?.status === 'failed';
 

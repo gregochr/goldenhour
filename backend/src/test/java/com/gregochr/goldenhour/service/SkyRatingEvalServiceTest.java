@@ -47,7 +47,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -198,7 +197,7 @@ class SkyRatingEvalServiceTest {
         List<EvaluationModel> scheduled = EvaluationModel.selectable().stream()
                 .filter(m -> m != EvaluationModel.OPUS).toList();
         for (EvaluationModel model : scheduled) {
-            when(evaluationService.evaluateWithDetails(any(AtmosphericData.class), eq(model), isNull()))
+            when(evaluationService.evaluateWithDetails(oneOfTheFixtures(), eq(model)))
                     .thenReturn(detail);
             when(costCalculator.calculateCostMicroDollars(eq(model), any(), eq(false)))
                     .thenReturn(COST_PER_CALL);
@@ -222,15 +221,21 @@ class SkyRatingEvalServiceTest {
         int callsPerModel = SkyRatingEvalFixtures.ALL.size() * SkyRatingEvalService.DEFAULT_RUNS_PER_FIXTURE;
         for (EvaluationModel model : scheduled) {
             verify(evaluationService, times(callsPerModel))
-                    .evaluateWithDetails(any(AtmosphericData.class), eq(model), isNull());
+                    .evaluateWithDetails(oneOfTheFixtures(), eq(model));
         }
         verify(evaluationService, never())
-                .evaluateWithDetails(any(AtmosphericData.class), eq(EvaluationModel.OPUS), isNull());
+                .evaluateWithDetails(oneOfTheFixtures(), eq(EvaluationModel.OPUS));
     }
 
     private static SkyRatingEvalModelExclusionEntity exclusion(String model) {
         return SkyRatingEvalModelExclusionEntity.builder()
                 .model(model).excludedAt(LocalDateTime.of(2026, 11, 2, 9, 0)).build();
+    }
+
+    /** The atmospheric data of one of the registered fixtures. */
+    private static AtmosphericData oneOfTheFixtures() {
+        List<AtmosphericData> loaded = SkyRatingEvalFixtures.ALL.stream().map(SkyRatingEvalFixtures::load).toList();
+        return argThat(loaded::contains);
     }
 
     private static final int RUNS = 2;
@@ -356,7 +361,7 @@ class SkyRatingEvalServiceTest {
                 .map(SkyRatingEvalFixtures::load).toList();
         assertThat(fixtureData).doesNotHaveDuplicates();
         for (AtmosphericData data : fixtureData) {
-            when(evaluationService.evaluateWithDetails(eq(data), eq(EvaluationModel.HAIKU_55_T), isNull()))
+            when(evaluationService.evaluateWithDetails(eq(data), eq(EvaluationModel.HAIKU_55_T)))
                     .thenReturn(new EvaluationDetail(
                             new SunsetEvaluation(3, 55, 60, "A controlled summary."),
                             "prompt", "raw", 250L, usage));
@@ -366,7 +371,7 @@ class SkyRatingEvalServiceTest {
 
         for (AtmosphericData data : fixtureData) {
             verify(evaluationService, times(RUNS))
-                    .evaluateWithDetails(eq(data), eq(EvaluationModel.HAIKU_55_T), isNull());
+                    .evaluateWithDetails(eq(data), eq(EvaluationModel.HAIKU_55_T));
         }
         verifyNoMoreInteractions(evaluationService);
         int calls = fixtureData.size() * RUNS;
@@ -376,7 +381,7 @@ class SkyRatingEvalServiceTest {
 
     @Test
     void executeRunMarksRunFailedWhenScorerThrows() {
-        when(evaluationService.evaluateWithDetails(any(), eq(EvaluationModel.SONNET), isNull()))
+        when(evaluationService.evaluateWithDetails(oneOfTheFixtures(), eq(EvaluationModel.SONNET)))
                 .thenThrow(new IllegalStateException("API overloaded"));
         SkyRatingEvalRunEntity run = runningRun();
         when(runRepository.findById(run.getId())).thenReturn(Optional.of(run));
@@ -393,7 +398,7 @@ class SkyRatingEvalServiceTest {
     void executeRunAppendsAnthropicRequestIdFoundInTheCauseChain() {
         BadRequestException rejection = AnthropicErrorFixtures.badRequest("Spend limit", null);
         when(evaluationService.evaluateWithDetails(eq(SkyRatingEvalFixtures.load(SkyRatingEvalFixtures.ALL.get(0))),
-                eq(EvaluationModel.SONNET), isNull()))
+                eq(EvaluationModel.SONNET)))
                 .thenThrow(new IllegalStateException("scoring failed", rejection));
         SkyRatingEvalRunEntity run = runningRun();
         when(runRepository.findById(run.getId())).thenReturn(Optional.of(run));
@@ -408,7 +413,7 @@ class SkyRatingEvalServiceTest {
     void executeRunStoresJustTheRequestIdWhenTheFailureHasNoMessage() {
         BadRequestException rejection = AnthropicErrorFixtures.badRequest("Spend limit", null);
         when(evaluationService.evaluateWithDetails(eq(SkyRatingEvalFixtures.load(SkyRatingEvalFixtures.ALL.get(0))),
-                eq(EvaluationModel.SONNET), isNull()))
+                eq(EvaluationModel.SONNET)))
                 .thenThrow(new IllegalStateException((String) null, rejection));
         SkyRatingEvalRunEntity run = runningRun();
         when(runRepository.findById(run.getId())).thenReturn(Optional.of(run));
@@ -422,7 +427,7 @@ class SkyRatingEvalServiceTest {
     @Test
     void executeRunLeavesTheMessageAloneWhenNoCauseCarriesARequestId() {
         when(evaluationService.evaluateWithDetails(eq(SkyRatingEvalFixtures.load(SkyRatingEvalFixtures.ALL.get(0))),
-                eq(EvaluationModel.SONNET), isNull()))
+                eq(EvaluationModel.SONNET)))
                 .thenThrow(new IllegalStateException("scoring failed", new RuntimeException("inner")));
         SkyRatingEvalRunEntity run = runningRun();
         when(runRepository.findById(run.getId())).thenReturn(Optional.of(run));
@@ -438,7 +443,7 @@ class SkyRatingEvalServiceTest {
         EvaluationDetail noRating = new EvaluationDetail(
                 new SunsetEvaluation(null, 40, 50, "No rating produced."),
                 "prompt", "raw", 100L, new TokenUsage(10, 5, 0, 0));
-        when(evaluationService.evaluateWithDetails(any(), eq(EvaluationModel.SONNET), isNull()))
+        when(evaluationService.evaluateWithDetails(oneOfTheFixtures(), eq(EvaluationModel.SONNET)))
                 .thenReturn(noRating);
         when(costCalculator.calculateCostMicroDollars(eq(EvaluationModel.SONNET), any(), eq(false)))
                 .thenReturn(0L);
@@ -463,8 +468,8 @@ class SkyRatingEvalServiceTest {
         EvaluationDetail detail = new EvaluationDetail(
                 new SunsetEvaluation(rating, 55, 60, "A controlled summary."),
                 "prompt", "raw", 250L, new TokenUsage(3_800, 180, 0, 0));
-        when(evaluationService.evaluateWithDetails(any(AtmosphericData.class),
-                eq(EvaluationModel.SONNET), isNull())).thenReturn(detail);
+        when(evaluationService.evaluateWithDetails(oneOfTheFixtures(),
+                eq(EvaluationModel.SONNET))).thenReturn(detail);
         when(costCalculator.calculateCostMicroDollars(eq(EvaluationModel.SONNET), any(), eq(false)))
                 .thenReturn(COST_PER_CALL);
     }
@@ -546,8 +551,8 @@ class SkyRatingEvalServiceTest {
         EvaluationDetail detail = new EvaluationDetail(
                 new SunsetEvaluation(3, 50, 60, "A controlled summary."),
                 "prompt", "raw", 100L, new TokenUsage(100, 20, 0, 0));
-        when(evaluationService.evaluateWithDetails(any(AtmosphericData.class),
-                any(EvaluationModel.class), isNull())).thenReturn(detail);
+        when(evaluationService.evaluateWithDetails(oneOfTheFixtures(),
+                argThat(EvaluationModel.selectable()::contains))).thenReturn(detail);
         when(costCalculator.calculateCostMicroDollars(any(EvaluationModel.class), any(), eq(false)))
                 .thenReturn(COST_PER_CALL);
 
@@ -596,7 +601,7 @@ class SkyRatingEvalServiceTest {
         SkyRatingEvalFixture fixture = SkyRatingEvalFixtures.ALL.get(0);
         AtmosphericData data = SkyRatingEvalFixtures.load(fixture);
         int inBand = fixture.band().min();
-        when(evaluationService.evaluateWithDetails(eq(data), eq(EvaluationModel.SONNET), isNull()))
+        when(evaluationService.evaluateWithDetails(eq(data), eq(EvaluationModel.SONNET)))
                 .thenReturn(scored(inBand))
                 .thenThrow(refusal())
                 .thenReturn(scored(inBand));
@@ -633,7 +638,7 @@ class SkyRatingEvalServiceTest {
     void everyReplyFailedMarksTheRunFailed() {
         SkyRatingEvalRunEntity run = subsetRun(2);
         AtmosphericData data = SkyRatingEvalFixtures.load(SkyRatingEvalFixtures.ALL.get(0));
-        when(evaluationService.evaluateWithDetails(eq(data), eq(EvaluationModel.SONNET), isNull()))
+        when(evaluationService.evaluateWithDetails(eq(data), eq(EvaluationModel.SONNET)))
                 .thenThrow(refusal());
         when(costCalculator.calculateCostMicroDollars(EvaluationModel.SONNET, REFUSED, false)).thenReturn(7L);
 
@@ -652,7 +657,7 @@ class SkyRatingEvalServiceTest {
     void anApiErrorStillFailsTheRun() {
         SkyRatingEvalRunEntity run = subsetRun(2);
         AtmosphericData data = SkyRatingEvalFixtures.load(SkyRatingEvalFixtures.ALL.get(0));
-        when(evaluationService.evaluateWithDetails(eq(data), eq(EvaluationModel.SONNET), isNull()))
+        when(evaluationService.evaluateWithDetails(eq(data), eq(EvaluationModel.SONNET)))
                 .thenThrow(new IllegalStateException("API overloaded"));
 
         assertThatThrownBy(() -> service().executeRun(run.getId()))
@@ -688,8 +693,8 @@ class SkyRatingEvalServiceTest {
         SkyRatingEvalService.Aggregate agg = new SkyRatingEvalService.Aggregate();
         when(costCalculator.calculateCostMicroDollars(EvaluationModel.SONNET, SCORED, true)).thenReturn(10L);
 
-        service.persistResult(run, SkyRatingEvalFixtures.ALL.get(0), 1, scored(3).evaluation(), SCORED, null,
-                true, agg);
+        service.persistResult(run, SkyRatingEvalFixtures.ALL.get(0), 1,
+                new SkyEvalReply(scored(3).evaluation(), SCORED, null, true), agg);
         agg.recordFailure("MISSING");
         service.finalise(run, agg, SkyRatingEvalStatus.COMPLETED, "1 missing", System.currentTimeMillis());
 
@@ -715,7 +720,7 @@ class SkyRatingEvalServiceTest {
         when(runRepository.findById(7L)).thenAnswer(inv -> Optional.of(stored.get()));
         for (SkyRatingEvalFixture fixture : SkyRatingEvalFixtures.ALL) {
             when(evaluationService.evaluateWithDetails(eq(SkyRatingEvalFixtures.load(fixture)),
-                    eq(EvaluationModel.SONNET), isNull())).thenThrow(refusal());
+                    eq(EvaluationModel.SONNET))).thenThrow(refusal());
         }
         when(costCalculator.calculateCostMicroDollars(EvaluationModel.SONNET, REFUSED, false)).thenReturn(7L);
 
@@ -869,8 +874,8 @@ class SkyRatingEvalServiceTest {
                     agg.recordFailure(type, billed, svc.batchCostMicroDollars(run, billed));
                     svc.persistFailureRow(run, fixture, r, type, billed);
                 } else {
-                    svc.persistResult(run, fixture, r, new SunsetEvaluation(inBand, 50, 50, "s"),
-                            usage, null, true, agg);
+                    svc.persistResult(run, fixture, r, new SkyEvalReply(
+                            new SunsetEvaluation(inBand, 50, 50, "s"), usage, null, true), agg);
                 }
             }
         }

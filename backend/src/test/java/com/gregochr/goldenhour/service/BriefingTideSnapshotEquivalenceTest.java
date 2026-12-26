@@ -107,7 +107,7 @@ class BriefingTideSnapshotEquivalenceTest {
                 .thenAnswer(inv -> new Object[] {BigDecimal.valueOf(3), BigDecimal.valueOf(5),
                     BigDecimal.valueOf(1), 1L});
         slotBuilder = new BriefingSlotBuilder(solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService),
+                new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class)),
                 new BriefingVerdictEvaluator(), new WoodlandVerdictEvaluator(), repo,
                 mock(EclipseSightAssembler.class));
 

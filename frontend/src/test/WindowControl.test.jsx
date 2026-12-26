@@ -476,12 +476,13 @@ describe('WindowControl — focus when a row leaves the open menu (D-14)', () =>
   });
 
   it('does nothing once the menu has closed', () => {
-    // Closing the menu from a row drops focus as it always has (`selectRow`'s own note) — a
-    // separate, pre-existing residual this rescue deliberately does not widen into.
+    // Closing the menu from a row hands focus to the pill; the rescue must not act again once it is closed.
     const { rerender, onSelect } = renderControl();
     fireEvent.click(pill());
     option(ASTRO_ID).focus();
     fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(document.activeElement).toBe(pill());
+    pill().blur();
 
     rerender(<WindowControl events={WITHOUT_ASTRO} activeIndex={1} onSelect={onSelect} />);
 
@@ -1010,5 +1011,119 @@ describe('WindowControl — the held time (ux-findings-plan.md F1)', () => {
     renderControl({ events: EVENTS.map((event) => ({ ...event, time: '' })) });
     fireEvent.click(screen.getByTestId('wf-win-pill'));
     expect(screen.queryByTestId('wf-clock-held')).toBeNull();
+  });
+});
+
+describe('WindowControl — focus when a step or a choice would drop it', () => {
+  const last = EVENTS.length - 1;
+
+  it.each([
+    ['wf-win-next', last - 1, {}],
+    ['wf-win-prev', 1, {}],
+  ])('moves focus to the pill when %s is pressed onto the row that disables it', (id, activeIndex, props) => {
+    renderControl({ activeIndex, ...props });
+    screen.getByTestId(id).focus();
+    fireEvent.click(screen.getByTestId(id));
+    expect(document.activeElement).toBe(screen.getByTestId('wf-win-pill'));
+  });
+
+  it('leaves focus on a stepper that stays enabled', () => {
+    renderControl({ activeIndex: 0 });
+    screen.getByTestId('wf-win-next').focus();
+    fireEvent.click(screen.getByTestId('wf-win-next'));
+    expect(document.activeElement).toBe(screen.getByTestId('wf-win-next'));
+  });
+
+  it('leaves focus on ‹ at the first row while an older day can still be loaded', () => {
+    renderControl({ activeIndex: 1, canLoadOlder: true, olderDayLabel: 'Tue 1', onLoadOlderDay: () => {} });
+    screen.getByTestId('wf-win-prev').focus();
+    fireEvent.click(screen.getByTestId('wf-win-prev'));
+    expect(document.activeElement).toBe(screen.getByTestId('wf-win-prev'));
+  });
+
+  it('leaves focus on the other stepper when an arrow key reaches an end', () => {
+    renderControl({ activeIndex: last - 1 });
+    screen.getByTestId('wf-win-prev').focus();
+    fireEvent.keyDown(screen.getByTestId('wf-win-prev'), { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(screen.getByTestId('wf-win-prev'));
+  });
+
+  it('takes no focus from outside the control when a step reaches an end', () => {
+    renderControl({ activeIndex: last - 1 });
+    const outside = document.body.appendChild(document.createElement('button'));
+    outside.focus();
+    fireEvent.click(screen.getByTestId('wf-win-next'));
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
+
+  it('returns focus to the pill when a row holding it is chosen', () => {
+    const { onSelect } = renderControl();
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    const option = screen.getAllByRole('option')[0];
+    option.focus();
+    fireEvent.click(option);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(screen.getByTestId('wf-win-pill'));
+  });
+
+  it('does not let the repeats of a held Enter press the pill, after a row is chosen', () => {
+    renderControl();
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    const option = screen.getAllByRole('option')[0];
+    option.focus();
+    fireEvent.click(option);
+    const pill = screen.getByTestId('wf-win-pill');
+    expect(document.activeElement).toBe(pill);
+    expect(fireEvent.keyDown(pill, { key: 'Enter', repeat: true })).toBe(false);
+  });
+
+  it.each(['Enter', ' '])('leaves a fresh %j on the pill to open the menu', (key) => {
+    renderControl();
+    expect(fireEvent.keyDown(screen.getByTestId('wf-win-pill'), { key })).toBe(true);
+  });
+
+  it('leaves a held Enter on a stepper alone, so it goes on stepping', () => {
+    renderControl({ activeIndex: 0 });
+    expect(fireEvent.keyDown(screen.getByTestId('wf-win-next'), { key: 'Enter', repeat: true })).toBe(true);
+  });
+
+  it.each([['ArrowRight', {}], ['ArrowLeft', {}], ['Escape', {}]])(
+    'moves focus to the pill when %s closes the menu from a focused row', (key) => {
+      renderControl();
+      fireEvent.click(screen.getByTestId('wf-win-pill'));
+      const option = screen.getAllByRole('option')[0];
+      option.focus();
+      fireEvent.keyDown(option, { key });
+      expect(screen.queryByRole('listbox')).toBeNull();
+      expect(document.activeElement).toBe(screen.getByTestId('wf-win-pill'));
+    },
+  );
+
+  it('leaves focus on a stepper when Escape closes the menu from there', () => {
+    renderControl();
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    screen.getByTestId('wf-win-next').focus();
+    fireEvent.keyDown(screen.getByTestId('wf-win-next'), { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('wf-win-next'));
+  });
+
+  it('asks for no scroll when it moves focus to the pill', () => {
+    renderControl({ activeIndex: EVENTS.length - 2 });
+    const focus = vi.spyOn(screen.getByTestId('wf-win-pill'), 'focus');
+    screen.getByTestId('wf-win-next').focus();
+    fireEvent.click(screen.getByTestId('wf-win-next'));
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it('takes no focus from outside the control when a row is chosen', () => {
+    renderControl();
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    const outside = document.body.appendChild(document.createElement('button'));
+    outside.focus();
+    fireEvent.click(screen.getAllByRole('option')[0]);
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
   });
 });

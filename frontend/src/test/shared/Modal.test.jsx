@@ -96,8 +96,15 @@ describe('Modal', () => {
 
   it('does not crash when onClose is omitted and backdrop is clicked', () => {
     render(<Modal label="Test" data-testid="m"><p>Content</p></Modal>);
-    // backdrop click with no onClose should not throw
+    // React reports a handler's throw on window rather than out of fireEvent, so listen for it there.
+    const errors = [];
+    const record = (event) => { errors.push(event.message); event.preventDefault(); };
+    window.addEventListener('error', record);
     fireEvent.click(screen.getByTestId('m-backdrop'));
+    window.removeEventListener('error', record);
+
+    expect(errors).toEqual([]);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Content');
   });
 
   it('merges className onto panel', () => {
