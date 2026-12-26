@@ -1,4 +1,6 @@
-import { test, expect, loginAndWaitForForecast, openMapView, closeMapView } from './fixture.js';
+import {
+  test, expect, loginAndWaitForForecast, openMapView, closeMapView, watchPageSettling,
+} from './fixture.js';
 
 /**
  * Screen spec D6 and P4 in a real browser: the lens belongs to This week (past it, at every width, it is hidden in place and
@@ -154,10 +156,12 @@ for (const W of [360, 375, 390]) {
 
     test('scrolling past This week hides the lens in place, and nothing in the page moves', async ({ page }) => {
       test.setTimeout(60_000);
+      const { settled } = watchPageSettling(page);
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
       const lens = page.getByTestId('window-first-lens');
       await expect(lens).toHaveCSS('visibility', 'visible');
+      await settled();
       const before = await lensProbe(page);
       await scrollPastWeek(page);
       await expect(lens).toHaveCSS('visibility', 'hidden');
@@ -248,9 +252,11 @@ for (const [name, viewport] of [['tablet', { width: 768, height: 1024 }], ['desk
     test.use({ viewport });
 
     test('is hidden in place past This week, and drawn again on the way back', async ({ page }) => {
+      const { settled } = watchPageSettling(page);
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
       const lens = page.getByTestId('window-first-lens');
+      await settled();
       const before = await lensProbe(page);
       await scrollPastWeek(page);
       await expect(lens).toHaveCSS('visibility', 'hidden');
