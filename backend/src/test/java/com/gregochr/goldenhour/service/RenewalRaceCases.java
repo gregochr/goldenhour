@@ -130,7 +130,8 @@ abstract class RenewalRaceCases {
     @BeforeEach
     void setUp() {
         service = new AuthenticationService(users, tokens, jwtService, mock(PasswordEncoder.class),
-                mock(AuthAttemptLimiter.class), issuer, revoker, writer);
+                mock(AuthAttemptLimiter.class), mock(SignInFailureCounter.class), issuer,
+                revoker, writer);
         first = Executors.newSingleThreadExecutor();
         other = Executors.newSingleThreadExecutor();
         userId = insertUser(jdbc, "racer", true);
