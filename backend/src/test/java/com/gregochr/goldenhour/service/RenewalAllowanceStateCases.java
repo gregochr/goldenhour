@@ -371,7 +371,7 @@ abstract class RenewalAllowanceStateCases {
     }
 
     @ParameterizedTest(name = "sign-out with the swapped token, principal {0}, {1}s after -> {2} active, version {3}")
-    @CsvSource({"reader, 10, 0, 1", ", 10, 0, 0", "reader, 60, 0, 1", ", 61, 1, 0", "other, 10, 1, 0"})
+    @CsvSource({"reader, 10, 0, 1", ", 10, 0, 1", "reader, 60, 0, 1", ", 61, 1, 0", "other, 10, 1, 0"})
     void signOutLeavesNothingRenewableBehind(String principal, int age, int active, long version) {
         String raw = login();
         service.refresh(raw);
@@ -389,16 +389,30 @@ abstract class RenewalAllowanceStateCases {
     }
 
     @Test
+    @DisplayName("an anonymous sign-out raises the version once, however often the swapped token is sent")
+    void aRepeatedAnonymousSignOutRaisesTheVersionOnce() {
+        String raw = login();
+        service.refresh(raw);
+
+        service.logout(raw, null);
+        service.logout(raw, null);
+
+        assertThat(version()).isEqualTo(1L);
+    }
+
+    @Test
     @DisplayName("ending a renewal for one account leaves another account's link alone")
     void endingARenewalIsBoundToTheAccount() {
         String raw = login();
         service.refresh(raw);
 
-        issuer.endRenewal(jwtService.hashToken(raw), otherId);
+        assertThat(issuer.endRenewal(jwtService.hashToken(raw), otherId)).isFalse();
 
         assertThat(activeCount()).isEqualTo(1);
-        issuer.endRenewal(jwtService.hashToken(raw), userId);
+        assertThat(issuer.endRenewal(jwtService.hashToken(raw), userId)).isTrue();
+        assertThat(issuer.endRenewal(jwtService.hashToken(raw), userId)).isFalse();
         assertThat(activeCount()).isZero();
+        assertThat(version()).isZero();
     }
 
     @Test

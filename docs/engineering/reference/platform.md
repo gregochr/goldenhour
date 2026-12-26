@@ -342,7 +342,8 @@ Every revocation records its reason (`refresh_token.revoked_reason`). What prese
 
 Where a row says every session ends, a token issued before the account's last credential change is still
 simply refused. A sign-out that presents a swapped token which could still be renewed also revokes a
-replacement whose refresh token is not used (`LOGGED_OUT`), so signing out leaves nothing renewable. Deleting an account and the expired-row
+replacement whose refresh token is not used (`LOGGED_OUT`), so signing out leaves nothing renewable, and
+raises the credential version, so that replacement's access token stops too. Deleting an account and the expired-row
 clean-up remove rows; the clean-up never removes a row the allowance needs, since it needs unexpired ones.
 
 The browser client has not changed: `frontend/src/api/sessionRenewal.js` still ends the session rather than

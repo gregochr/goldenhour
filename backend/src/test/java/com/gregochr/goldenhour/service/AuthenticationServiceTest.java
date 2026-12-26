@@ -1151,7 +1151,7 @@ class AuthenticationServiceTest {
         }
 
         @Test
-        @DisplayName("a used token with no principal ends only its renewal: no version bump, no account lock here")
+        @DisplayName("a used token with no principal and nothing to renew changes nothing on the account")
         void usedTokenWithoutPrincipal_endsItsRenewalOnly() {
             presenting(stored(true, LocalDateTime.now().plusDays(10)));
 
@@ -1161,6 +1161,18 @@ class AuthenticationServiceTest {
             verifyNoInteractions(userRepository);
             verify(refreshTokenRepository).findByTokenHash("hash");
             org.mockito.Mockito.verifyNoMoreInteractions(refreshTokenRepository);
+        }
+
+        @Test
+        @DisplayName("a used token with no principal whose replacement was revoked raises the version once")
+        void usedTokenWithoutPrincipal_raisesTheVersionWhenItEndedAReplacement() {
+            presenting(stored(true, LocalDateTime.now().plusDays(10)));
+            when(tokenIssuer.endRenewal("hash", 1L)).thenReturn(true);
+
+            service.logout("raw", null);
+
+            verify(userRepository).bumpCredentialsVersion(1L);
+            verifyNoMoreInteractions(userRepository);
         }
 
         @Test
