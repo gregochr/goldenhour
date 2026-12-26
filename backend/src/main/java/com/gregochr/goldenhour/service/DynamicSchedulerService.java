@@ -13,7 +13,6 @@ import com.gregochr.goldenhour.entity.SolarEvent;
 import com.gregochr.goldenhour.repository.SchedulerFireLogRepository;
 import com.gregochr.goldenhour.repository.SchedulerJobConfigRepository;
 import com.gregochr.goldenhour.util.ActingUser;
-import com.gregochr.goldenhour.util.ForecastHorizon;
 import com.gregochr.goldenhour.util.LogSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,12 +43,6 @@ public class DynamicSchedulerService {
 
     private static final Logger LOG = LoggerFactory.getLogger(DynamicSchedulerService.class);
 
-    /** The latest UK wall-clock time a fire counts as "later today" for {@link #firesLaterTodayUk}. */
-    private static final java.time.LocalTime LAST_RELIABLE_FIRE = java.time.LocalTime.of(23, 59);
-
-    /** The UK civil zone {@link #firesLaterTodayUk} reasons in. */
-    private static final ZoneId UK_ZONE = ZoneId.of("Europe/London");
-
     /** The most fires {@link #firesBetween} lists for one job, a bound for a cron that fires every second. */
     static final int MAX_FIRES_LISTED = 100;
 
@@ -76,6 +69,7 @@ public class DynamicSchedulerService {
     private final JobFireRecorder fireRecorder;
     private final ConfigGatedJobs configGates;
     private final ScheduleChanges changes;
+    private final CycleJobQuestions questions;
     private final ScheduleFires fires;
     private final ScheduleInstallers installers;
     private final SolarCatchUpPolicy solarCatchUp;
@@ -164,6 +158,7 @@ public class DynamicSchedulerService {
         this.fires = new ScheduleFires(solarTriggers, clock);
         this.installers = new ScheduleInstallers(taskScheduler, solarTriggers);
         this.changes = new ScheduleChanges(installers);
+        this.questions = new CycleJobQuestions(repository, clock, this::calculateNextFireTime);
         this.solarCatchUp = solarCatchUp;
         this.clock = clock;
     }
@@ -632,15 +627,7 @@ public class DynamicSchedulerService {
      *         or a failure reading it
      */
     public boolean isJobActive(String jobKey) {
-        try {
-            return repository.findByJobKey(jobKey)
-                    .map(config -> config.getStatus() == SchedulerJobStatus.ACTIVE)
-                    .orElse(false);
-        } catch (RuntimeException e) {
-            LOG.warn("Could not read the status of job '{}': {}", LogSanitizer.sanitize(jobKey),
-                    LogSanitizer.sanitize(e.toString()));
-            return false;
-        }
+        return questions.isJobActive(jobKey);
     }
 
     /**
@@ -652,21 +639,7 @@ public class DynamicSchedulerService {
      *         paused or has no next fire never counts)
      */
     public Optional<String> otherCycleJobDueWithin(String jobKey, Duration window) {
-        Instant horizon = clock.instant().plus(window);
-        for (ForecastCycleJobs.Job job : ForecastCycleJobs.allCycleJobs()) {
-            if (job.key().equals(jobKey)) {
-                continue;
-            }
-            Optional<SchedulerJobConfigEntity> config = repository.findByJobKey(job.key());
-            if (config.isEmpty()) {
-                continue;
-            }
-            Instant next = calculateNextFireTime(config.get());
-            if (next != null && !next.isAfter(horizon)) {
-                return Optional.of(job.key());
-            }
-        }
-        return Optional.empty();
+        return questions.otherCycleJobDueWithin(jobKey, window);
     }
 
     /**
@@ -807,39 +780,7 @@ public class DynamicSchedulerService {
      * @return {@code true} when the job will fire between now and 23:59 UK time today
      */
     public boolean firesLaterTodayUk(String jobKey) {
-        String safeKey = LogSanitizer.sanitize(jobKey);
-        try {
-            Optional<SchedulerJobConfigEntity> found = repository.findByJobKey(jobKey);
-            if (found.isEmpty()) {
-                LOG.info("Job '{}' has no scheduler row — not relying on it firing tonight", safeKey);
-                return false;
-            }
-            SchedulerJobConfigEntity config = found.get();
-            if (config.getStatus() != SchedulerJobStatus.ACTIVE) {
-                LOG.info("Job '{}' is {} — not relying on it firing tonight", safeKey, config.getStatus());
-                return false;
-            }
-            Instant next = calculateNextFireTime(config);
-            Instant now = clock.instant();
-            if (next == null || !next.isAfter(now)) {
-                LOG.info("Job '{}' has no future fire time ({}) — not relying on it firing tonight",
-                        safeKey, next);
-                return false;
-            }
-            Instant bedtime = ForecastHorizon.today(clock).atTime(LAST_RELIABLE_FIRE)
-                    .atZone(UK_ZONE).toInstant();
-            if (next.isAfter(bedtime)) {
-                LOG.info("Job '{}' next fires at {}, after {} UK today — not relying on it firing tonight",
-                        safeKey, next, LAST_RELIABLE_FIRE);
-                return false;
-            }
-            LOG.info("Job '{}' fires at {} — due tonight", safeKey, next);
-            return true;
-        } catch (RuntimeException e) {
-            LOG.info("Job '{}' could not be read ({}) — not relying on it firing tonight", safeKey,
-                    LogSanitizer.sanitize(String.valueOf(e.getMessage())));
-            return false;
-        }
+        return questions.firesLaterTodayUk(jobKey);
     }
 
     /**
