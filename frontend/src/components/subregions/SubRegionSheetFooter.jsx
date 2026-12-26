@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { BUSY_BUTTON } from '../../utils/busyButton.js';
+import { BUSY_BUTTON, BUSY_BUTTON_SECONDARY } from '../../utils/busyButton.js';
 
 /**
  * The phone sheet's pinned footer: Done for a read-only picker, otherwise Cancel and Save.
@@ -8,10 +8,12 @@ import { BUSY_BUTTON } from '../../utils/busyButton.js';
  * @param {boolean} props.readOnly
  * @param {boolean} props.canSave
  * @param {boolean} props.busy
- * @param {() => void} props.onClose
+ * @param {() => void} props.onClose Done
+ * @param {() => void} props.onCancel Cancel, held by the caller while a save is out
  * @param {() => void} props.onSave
+ * @param {{current: (Element|null)}} props.saveRef the Save button, to hand focus back to
  */
-export default function SubRegionSheetFooter({ readOnly, canSave, busy, onClose, onSave }) {
+export default function SubRegionSheetFooter({ readOnly, canSave, busy, onClose, onCancel, onSave, saveRef }) {
   return (
     <div className="flex gap-2 px-4 py-3 border-t border-line" data-testid="sub-regions-sheet-footer">
       {readOnly ? (
@@ -20,10 +22,17 @@ export default function SubRegionSheetFooter({ readOnly, canSave, busy, onClose,
         </button>
       ) : (
         <>
-          <button type="button" className="btn-secondary flex-1" onClick={onClose} data-testid="sub-regions-cancel">
+          <button
+            type="button"
+            className={`btn-secondary flex-1 ${BUSY_BUTTON_SECONDARY}`}
+            aria-disabled={busy || undefined}
+            onClick={onCancel}
+            data-testid="sub-regions-cancel"
+          >
             Cancel
           </button>
           <button
+            ref={saveRef}
             type="button"
             className={`btn-primary flex-1 ${BUSY_BUTTON}`}
             disabled={!canSave}
@@ -44,5 +53,7 @@ SubRegionSheetFooter.propTypes = {
   canSave: PropTypes.bool.isRequired,
   busy: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
+  onCancel: PropTypes.func.isRequired,
   onSave: PropTypes.func.isRequired,
+  saveRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
 };
