@@ -1,5 +1,5 @@
 import React, {
-  useEffect, useId, useRef,
+  useId, useRef,
 } from 'react';
 import PropTypes from 'prop-types';
 import { useHeatThumbFrames } from '../hooks/useHeatThumbFrames.js';
@@ -8,6 +8,7 @@ import { useDayTileHeight } from '../hooks/useDayTileHeight.js';
 import { useHeatStripPaint } from '../hooks/useHeatStripPaint.js';
 import { useStripFocusRescue } from '../hooks/useStripFocusRescue.js';
 import { useAskHighlightScroll } from '../hooks/useAskHighlightScroll.js';
+import { useWatchHome, useLaneEntryIds } from '../hooks/useHeatStripWatch.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import { MATRIX_ROW } from '../utils/windowFirstMatrix.js';
 import { isFoldedQuiet, topicLaneCount } from '../utils/quietDays.js';
@@ -17,7 +18,6 @@ import {
 import { withStripDefaults } from '../utils/heatStripProps.js';
 import WindowGlanceLanes from './WindowGlanceLanes.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
-import { buildWatchedLanes } from '../utils/watchedDates.js';
 import { heatCardView } from '../utils/heatCardView.js';
 import HeatThumbLabels from './heatstrip/HeatThumbLabels.jsx';
 import HeatCardBody from './heatstrip/HeatCardBody.jsx';
@@ -220,17 +220,10 @@ export default function WindowFirstHeatStrip(props) {
     forecastDates, onShowOnMap, onOpenLaneOnMap, onOpenWatched, favourites, servedWarnings, shaped, groundSets,
     stoodSets, unratedSets,
   });
-  // Where a date about to be watched will live, for the toast: its day's lane when its plan has a window in the strip.
   const { registerWatchHome } = favourites;
-  useEffect(() => registerWatchHome?.((key) => {
-    if (!lanesDrawn) return null;
-    const [lane] = buildWatchedLanes({
-      dates: [{ key }], entries: comingUpEntries, windows: cards, hotTopics, todayStr,
-    });
-    if (!lane || !matrix.days.some((day) => day.date === lane.date)) return null;
-    const dow = lane.plan?.dow ?? cards.find((card) => card.date === lane.date)?.dow;
-    return dow ? { dow } : null;
-  }), [registerWatchHome, lanesDrawn, comingUpEntries, cards, hotTopics, todayStr, matrix]);
+  useWatchHome({
+    registerWatchHome, lanesDrawn, comingUpEntries, cards, hotTopics, todayStr, matrix,
+  });
   const {
     tapWatched, tapTopic, tapWarning, laneRoute,
   } = laneActions({ onOpenWatched, onShowOnMap, onOpenLaneOnMap });
@@ -239,11 +232,7 @@ export default function WindowFirstHeatStrip(props) {
   const footerFor = (dayDate) => warningFooterFor(servedWarnings, warningLanes, firstMatrixDate, dayDate);
   // Quiet days (screen-spec.md D5): the fold's ids hang off one prefix.
   const foldBase = useId();
-  useEffect(() => {
-    onLaneEntryIds?.(new Set(laneEntryKey === '' ? [] : laneEntryKey.split('\n')));
-    // A strip that goes (a viewport flip, the Plan pane unmounting) leaves no lanes behind.
-    return () => onLaneEntryIds?.(new Set());
-  }, [laneEntryKey, onLaneEntryIds]);
+  useLaneEntryIds(laneEntryKey, onLaneEntryIds);
   // The thumbnails' painting, their per-card frames and the label placement pass (hooks/useHeatThumbFrames.js).
   const {
     frames, labelPlacements, registerLabelNode, paint, measureKey,
