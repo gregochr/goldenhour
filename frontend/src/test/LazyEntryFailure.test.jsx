@@ -1,3 +1,5 @@
+import './appApiMocks.js';
+import './appSettingsMocks.jsx';
 import { menuRow } from './shellMapDoor.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -7,11 +9,14 @@ import {
 import App from '../App.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { ukDateStrOffset } from '../utils/mapDates.js';
+import {
+  DERWENTWATER, holdIdle, noHomeSettings, oneWindowContext, releaseIdle, seedAuth, solarRows, stubAppData,
+} from './appFixtures.js';
 
 /**
  * P2d: a settings chunk that fails to load (a stale tab after a deploy, an offline PWA) shows the
  * `ChunkErrorBoundary` over the page instead of unmounting the root, and its Close leaves the Plan
- * as it was. The App harness is `AppSettingsRoutes.test.jsx`'s.
+ * as it was. The App harness is `appFixtures.js` with `appApiMocks.js` and `appSettingsMocks.jsx`.
  */
 
 const g = vi.hoisted(() => {
@@ -25,209 +30,11 @@ vi.mock('../utils/settingsModalChunk.js', () => ({
   warmSettingsModal: () => {},
 }));
 
-vi.mock('../api/forecastApi.js', () => ({
-  fetchForecasts: vi.fn(),
-  fetchLocations: vi.fn(),
-  clearForecastDetailCache: vi.fn(),
-}));
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({
-  getSettings: vi.fn(),
-  getReach: vi.fn(),
-  lookupPostcode: vi.fn(),
-  saveHome: vi.fn(),
-  refreshDriveTimes: vi.fn(),
-  markComingUpSeen: vi.fn(),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/accountApi.js', () => ({ deleteAccount: vi.fn() }));
-vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn().mockResolvedValue({ enforced: false, limit: 3, picks: [], options: [], suggested: [], status: 'FIRST_CHOICE' }), saveSubRegions: vi.fn() }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-// The banner asks for per-location scores whenever a real alert is up (aurora-banner-plan.md B2);
-// empty answers keep it on its pending slot, which is all this suite needs of it.
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraStatus: vi.fn(),
-  getAuroraAlert: vi.fn().mockResolvedValue(null),
-  getAuroraLocations: vi.fn(() => Promise.resolve([])),
-  getAuroraForecastResults: vi.fn(() => Promise.resolve([])),
-}));
-vi.mock('../api/nlcApi.js', () => ({ getNlcSighting: vi.fn() }));
-vi.mock('../api/astroApi.js', () => ({ getAstroConditions: vi.fn() }));
-vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(), ALMANAC_DAYS: 90 }));
-vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
-vi.mock('../api/authApi.js', () => ({
-  login: vi.fn(),
-  logout: vi.fn(),
-  changePassword: vi.fn(),
-  refreshAccessToken: vi.fn(),
-  register: vi.fn(),
-  resendVerification: vi.fn(),
-  verifyEmail: vi.fn(),
-  setPasswordForNewUser: vi.fn(),
-  submitWaitlist: vi.fn(),
-}));
-/**
- * The Map pane, cut down to the control this file drives. Each carries the accessible name
- * its real counterpart has, so the test reads as the reader's route; the test-ids say they are
- * stand-ins.
- */
-vi.mock('../components/WindowFirstMapPane.jsx', () => ({
-  default: ({ onOpenSettings, handoff }) => (
-    <div data-testid="map-pane-stub">
-      {/* What `App` handed the pane as its door, so a test reads the payload straight off it. */}
-      <output data-testid="stub-handoff">{handoff ? JSON.stringify(handoff) : ''}</output>
-      <button type="button" data-testid="stub-home-control" onClick={() => onOpenSettings?.()}>
-        Set your home postcode in Settings
-      </button>
-    </div>
-  ),
-}));
-
-import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getSettings, getReach } from '../api/settingsApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { getAuroraStatus } from '../api/auroraApi.js';
-import { getNlcSighting } from '../api/nlcApi.js';
-import { getAstroConditions } from '../api/astroApi.js';
-import { getAlmanac } from '../api/almanacApi.js';
-import { getTodaysLight } from '../api/lightApi.js';
-
-// ── Fixtures ─────────────────────────────────────────────────────────────────
-
-// The roster and the rows only have to make `App` hand the shell a Map pane: `allDates` is built
-// from the forecast rows, and a Map tab onto no dates is withheld. TOMORROW, by `App`'s own helper,
-// so no assertion depends on the time of day the suite runs (`App.test.jsx` gives the reasoning).
-const TOMORROW = ukDateStrOffset(1);
-const LOCATION_META = [{
-  id: 1, name: 'Derwentwater', lat: 54.58, lon: -3.14, enabled: true,
-  locationType: ['LANDSCAPE'], tideType: [], solarEventType: ['SUNRISE', 'SUNSET'],
-  bortleClass: 3, region: { name: 'Lake District' },
-}];
-const FORECASTS = ['SUNRISE', 'SUNSET'].map((targetType) => ({
-  locationName: 'Derwentwater', locationLat: '54.58', locationLon: '-3.14',
-  targetDate: TOMORROW, targetType, forecastRunAt: '2026-01-01T06:00:00', rating: 3,
-}));
-
-/** No postcode saved — the one state in which the nudge and the ⌂'s settings branch exist. */
-const SETTINGS_NO_HOME = {
-  role: 'PRO_USER', homePostcode: null, homePlaceName: null, homeLatitude: null,
-  homeLongitude: null, driveTimesCalculatedAt: null,
-  comingUpLastSeenDate: null,
-};
-
-const CARD = {
-  key: '2026-08-14:SUNSET',
-  date: '2026-08-14',
-  targetType: 'SUNSET',
-  lead: true,
-  kicker: 'Tonight',
-  when: 'Sunset',
-  time: '20:37',
-  verdict: 'WORTH_IT',
-  verdictLabel: 'Worth it',
-  bestRating: 4,
-  confidence: 'high',
-  badges: [],
-  allBadges: [],
-  rows: [],
-  pick: null,
-  spots: [{
-    key: '1', locationId: 1, locationName: 'Derwentwater', regionName: 'Lake District',
-    solarEventTime: '2026-08-14T19:41:00', rating: 4, driveMinutes: 12,
-  }],
-  allSpots: [],
-  reachTotal: 1,
-  reachedTotal: 1,
-};
-
-const LENS = {
-  tier: { id: '45', limitMinutes: 45, label: '45 min' },
-  tierId: '45',
-  defaultTier: { id: '45', limitMinutes: 45, label: '45 min' },
-  defaultTierId: '45',
-  weekend: false,
-  overridden: false,
-  locked: false,
-  selectTier: vi.fn(),
-  resetToDefault: vi.fn(),
-};
-
-/**
- * The shell's context: one window the matrix can open, one place,
- * and — the point — no home, so the tick line carries the nudge and not the origin button.
- */
-const ctx = () => ({
-  briefing: {
-    generatedAt: '2026-08-14T12:00:00',
-    days: [{
-      date: '2026-08-14',
-      eventSummaries: [{
-        targetType: 'SUNSET',
-        regions: [{
-          regionName: 'Lake District', displayVerdict: 'WORTH_IT', meanRating: 4.2, bestRating: 4,
-          confidence: 'high',
-          slots: [{
-            canopy: false, locationId: 1, locationName: 'Derwentwater',
-            solarEventTime: '2026-08-14T19:41:00',
-          }],
-        }],
-        unregioned: [],
-      }],
-    }],
-  },
-  loading: false,
-  windowCards: [CARD],
-  paneItems: [{ kind: 'card', key: CARD.key, card: CARD }],
-  upcomingEvents: [],
-  travelDayDates: new Set(),
-  reachById: new Map(),
-  effectiveReachById: new Map(),
-  isPro: true,
-  isLiteUser: false,
-  evaluationScores: new Map(),
-  scoresLoaded: true,
-  scoreRows: [{
-    locationId: 1, locationName: 'Derwentwater', date: '2026-08-14', targetType: 'SUNSET',
-    rating: 4, summary: 'Broken cloud clearing from the west.',
-  }],
-  scoreIndex: new Map(),
-  heatStripCards: [{
-    key: CARD.key, date: CARD.date, targetType: CARD.targetType, dow: 'Fri', sunrise: false,
-    label: 'Tonight Sunset', time: CARD.time, verdict: CARD.verdict,
-    verdictLabel: CARD.verdictLabel, pickKind: null, away: false, confidence: 'high',
-  }],
-  heatSpots: [{
-    id: 1, name: 'Derwentwater', lat: 54.58, lng: -3.14, regionName: 'Lake District',
-    rid: 'Lake District', skySubject: true, bortleClass: 3, scores: [4],
-  }],
-  heatPointSets: new Map(),
-  regionSeries: new Map(),
-  todayStr: '2026-08-14',
-  tomorrowStr: '2026-08-15',
-  reachLens: LENS,
-  ratingLens: {
-    floor: { id: 'any', min: null, label: 'Any rating' }, floorId: 'any', minRating: null,
-    selectFloor: vi.fn(),
-  },
-  homePlace: null,
-  origin: null,
-  setOrigin: vi.fn(),
-  regions: [{ id: 7, name: 'Lake District', baseName: 'Keswick', baseLat: 54.6, baseLon: -3.1 }],
-  comingUpLastSeenDate: '2026-08-14',
-  setComingUpLastSeenAt: vi.fn(),
-});
-
-
 // ── Harness ──────────────────────────────────────────────────────────────────
 
 const renderApp = () => {
-  localStorage.setItem('goldenhour_token', 'test-token');
-  localStorage.setItem('goldenhour_role', 'PRO_USER');
-  vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx());
+  seedAuth('PRO_USER');
+  vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(oneWindowContext());
   render(<App />);
 };
 
@@ -241,34 +48,22 @@ async function press(control) {
   await act(async () => { fireEvent.click(control); });
 }
 
-
 beforeEach(() => {
   localStorage.clear();
   window.location.hash = '';
-  fetchForecasts.mockReset().mockResolvedValue(FORECASTS);
-  fetchLocations.mockReset().mockResolvedValue(LOCATION_META);
-  getDailyBriefing.mockReset().mockResolvedValue(null);
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  getSettings.mockReset().mockResolvedValue(SETTINGS_NO_HOME);
-  getReach.mockReset().mockResolvedValue([]);
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
-  getAuroraStatus.mockReset().mockResolvedValue(null);
-  getNlcSighting.mockReset().mockResolvedValue(null);
-  getAstroConditions.mockReset().mockResolvedValue(null);
-  getAlmanac.mockReset().mockResolvedValue({ entries: [] });
-  getTodaysLight.mockReset().mockResolvedValue(null);
-  // Holds `useAfterFirstPaint` at false, so the two SSE streams never open a real `fetch` stream
-  // (`setup.js` makes an unmocked `fetch` throw) — `App.test.jsx`'s reasoning, unchanged.
-  window.requestIdleCallback = () => 1;
-  window.cancelIdleCallback = () => {};
+  // TOMORROW, by `App`'s own helper, so no assertion depends on the time of day the suite runs.
+  stubAppData({
+    forecasts: solarRows(DERWENTWATER, [ukDateStrOffset(1)]),
+    locations: DERWENTWATER,
+    settings: noHomeSettings('PRO_USER'),
+  });
+  holdIdle();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  delete window.requestIdleCallback;
-  delete window.cancelIdleCallback;
+  releaseIdle();
 });
-
 
 describe('the settings dialog when its chunk fails', () => {
   it('shows the error boundary, keeps the Plan, and closes cleanly', async () => {

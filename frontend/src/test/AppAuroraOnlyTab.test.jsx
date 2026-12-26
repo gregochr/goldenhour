@@ -12,51 +12,11 @@
  * Built in the shape of `AppOpenMapTabFromPlan.test.jsx`: the shell and the pane are stubs that
  * record the props `App` hands them, so the decision is read straight off the prop.
  */
+import './appApiMocks.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import App from '../App.jsx';
-
-vi.mock('../api/forecastApi.js', () => ({
-  fetchForecasts: vi.fn(),
-  fetchLocations: vi.fn(),
-  clearForecastDetailCache: vi.fn(),
-}));
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({
-  getSettings: vi.fn(),
-  getReach: vi.fn(),
-  lookupPostcode: vi.fn(),
-  saveHome: vi.fn(),
-  refreshDriveTimes: vi.fn(),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraStatus: vi.fn(),
-  getAuroraAlert: vi.fn().mockResolvedValue(null),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-  getAuroraForecastViewline: vi.fn().mockResolvedValue(null),
-  getAuroraViewline: vi.fn().mockResolvedValue(null),
-}));
-vi.mock('../api/nlcApi.js', () => ({ getNlcSighting: vi.fn() }));
-vi.mock('../api/astroApi.js', () => ({ getAstroConditions: vi.fn() }));
-vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(), ALMANAC_DAYS: 90 }));
-vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
-vi.mock('../api/authApi.js', () => ({
-  login: vi.fn(),
-  logout: vi.fn(),
-  changePassword: vi.fn(),
-  refreshAccessToken: vi.fn(),
-  register: vi.fn(),
-  resendVerification: vi.fn(),
-  verifyEmail: vi.fn(),
-  setPasswordForNewUser: vi.fn(),
-  submitWaitlist: vi.fn(),
-}));
 
 vi.mock('../components/WindowFirstShell.jsx', () => ({
   default: (props) => <div data-testid="stub-shell">{props.mapPane}</div>,
@@ -69,15 +29,10 @@ vi.mock('../components/WindowFirstMapPane.jsx', () => ({
 }));
 
 import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getSettings, getReach } from '../api/settingsApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { getAuroraAlert, getAuroraStatus } from '../api/auroraApi.js';
-import { getNlcSighting } from '../api/nlcApi.js';
-import { getAstroConditions } from '../api/astroApi.js';
-import { getAlmanac } from '../api/almanacApi.js';
-import { getTodaysLight } from '../api/lightApi.js';
+import {
+  BAMBURGH, holdIdle, releaseIdle, seedAuth, solarRows, stubAppData,
+} from './appFixtures.js';
 
 /** 02:00 UK on 14 August: the night in progress began on the 13th and ends at 04:00 UTC. */
 const NOW = '2026-08-14T01:00:00Z';
@@ -85,28 +40,13 @@ const TODAY = '2026-08-14';
 const THE_NIGHT = '2026-08-13';
 const TOMORROW = '2026-08-15';
 
-const LOCATION_META = [
-  {
-    id: 7, name: 'Bamburgh', lat: 55.608, lon: -1.719, enabled: true,
-    locationType: ['SEASCAPE'], tideType: ['HIGH'], solarEventType: ['SUNRISE', 'SUNSET'],
-    bortleClass: 4, region: { name: 'Northumberland' },
-  },
-];
+const LOCATION_META = [BAMBURGH];
 const HIDE_META = {
   id: 21, name: 'Gosforth Nature Reserve', lat: 55.0, lon: -1.62, enabled: true,
   locationType: ['WILDLIFE'], tideType: [], solarEventType: [],
   bortleClass: 5, region: { name: 'Northumberland' },
 };
-const forecastRow = (meta, targetType) => ({
-  locationName: meta.name,
-  locationLat: String(meta.lat),
-  locationLon: String(meta.lon),
-  targetDate: TOMORROW,
-  targetType,
-  forecastRunAt: '2026-01-01T06:00:00',
-  rating: 3,
-});
-const FORECASTS = LOCATION_META.flatMap((m) => [forecastRow(m, 'SUNRISE'), forecastRow(m, 'SUNSET')]);
+const FORECASTS = solarRows(LOCATION_META, [TOMORROW]);
 const hourlyRow = (date) => ({
   locationName: HIDE_META.name,
   locationLat: String(HIDE_META.lat),
@@ -125,8 +65,7 @@ const REAL_STRONG = {
 };
 
 const renderApp = (role = 'PRO_USER') => {
-  localStorage.setItem('goldenhour_token', 'test-token');
-  localStorage.setItem('goldenhour_role', role);
+  seedAuth(role);
   return render(<App />);
 };
 
@@ -159,28 +98,15 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(NOW));
   MapPaneStub.lastProps = null;
-  fetchForecasts.mockReset().mockResolvedValue([]);
-  fetchLocations.mockReset().mockResolvedValue(LOCATION_META);
-  getDailyBriefing.mockReset().mockResolvedValue(null);
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  getSettings.mockReset().mockResolvedValue({});
-  getReach.mockReset().mockResolvedValue([]);
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
-  getAuroraStatus.mockReset().mockResolvedValue(null);
+  stubAppData({ locations: LOCATION_META });
   getAuroraAlert.mockReset().mockResolvedValue(null);
-  getNlcSighting.mockReset().mockResolvedValue(null);
-  getAstroConditions.mockReset().mockResolvedValue(null);
-  getAlmanac.mockReset().mockResolvedValue({ entries: [] });
-  getTodaysLight.mockReset().mockResolvedValue(null);
-  window.requestIdleCallback = () => 1;
-  window.cancelIdleCallback = () => {};
+  holdIdle();
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-  delete window.requestIdleCallback;
-  delete window.cancelIdleCallback;
+  releaseIdle();
 });
 
 describe('App - the Map tab without a solar forecast (C3)', () => {

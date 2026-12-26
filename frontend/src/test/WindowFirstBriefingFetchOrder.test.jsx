@@ -35,29 +35,21 @@
  * `WindowFirstBriefingContext.test.jsx`: that file's clock advances with real time
  * (`shouldAdvanceTime`), where these tests want intervals that fire only when a test says so.
  */
+import { deferred } from './homeLookupFixtures.js';
+import { auth } from './briefingProviderMocks.js';
+import {
+  resetProviderApi, land,
+} from './briefingProviderFixtures.jsx';
+import { getDailyBriefing } from '../api/briefingApi.js';
+import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
 import React, { StrictMode } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn(), getSettings: vi.fn() }));
-vi.mock('../api/regionApi.js', () => ({
-  fetchRegions: vi.fn(),
-  fetchRegionDriveTimes: vi.fn(),
-}));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-
 import { focusPastGap } from './pollGap.js';
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { getReach, getSettings } from '../api/settingsApi.js';
-import { fetchRegions, fetchRegionDriveTimes } from '../api/regionApi.js';
 import { clearSwrCache, readSwrCache } from '../utils/swrCache.js';
 
 /** The provider's poll. Not exported by it; a changed cadence fails the poll tests' call counts. */
@@ -130,26 +122,6 @@ function row(rating, { date = TODAY, targetType = 'SUNSET' } = {}) {
     goldenHourPotential: rating * 20,
     summary: `Rated ${rating}`,
   };
-}
-
-/** A request the test settles by hand, so the test — not the scheduler — decides which lands first. */
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
-}
-
-/**
- * Settles a hand-held request inside an AWAITED `act`, which is what makes a negative safe to
- * assert: the provider's continuation has run and its update has committed before the test resumes,
- * so an answer that is not on screen (or in the cache) afterwards was dropped, not merely still on
- * its way. Every positive control below settles through this same helper, so a helper that stopped
- * flushing would fail at the control rather than let a negative pass (frontend test standards, "A
- * late response is only 'dropped' once it has landed").
- */
-async function land(settle) {
-  await act(async () => { settle(); });
 }
 
 /**
@@ -227,13 +199,10 @@ beforeEach(() => {
   // failed with a request still queued would hand it to the next test's mount. Each test queues
   // every answer it expects from the fetch under test; one it does not expect answers `undefined`
   // and fails the call-count preconditions below rather than landing silently.
-  getDailyBriefing.mockReset();
+  resetProviderApi();
+  // No default answer for the ratings: each test queues the ones it expects.
   getAllEvaluationScores.mockReset();
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
-  getReach.mockReset().mockResolvedValue([]);
-  getSettings.mockReset().mockResolvedValue({ homePostcode: null, homePlaceName: null });
-  fetchRegions.mockReset().mockResolvedValue([]);
-  fetchRegionDriveTimes.mockReset().mockResolvedValue({});
+  auth.role = 'PRO_USER';
 });
 
 afterEach(() => {
