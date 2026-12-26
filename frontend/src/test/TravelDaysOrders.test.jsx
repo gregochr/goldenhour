@@ -422,6 +422,20 @@ describe('which refusals the banner keeps', () => {
     expect(allById('travel-notice')).toHaveLength(2);
   });
 
+  it('drops a range\'s refused save once that range is removed', async () => {
+    await mount();
+    const save = held(updateTravelDay);
+    editLondon();
+    pressId('travel-edit-save');
+    openRow(2);
+    await settle(() => save.reject(TAKEN));
+    expect(allById('travel-notice')).toHaveLength(1);
+    deleteTravelDay.mockResolvedValue();
+    openRow(1);
+    await settle(() => pressId('travel-day-delete-1'));
+    expect(allById('travel-notice')).toEqual([]);
+  });
+
   it('names a range that has left the list by the days sent', async () => {
     const view = await mount();
     const save = held(updateTravelDay);
