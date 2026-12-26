@@ -63,7 +63,7 @@ const TIDE_BADGE_TYPES = new Set(['SPRING_TIDE', 'KING_TIDE']);
  * {@code pick} (a best bet, Pro) goes too. Only whole fields go; no prose is edited. Defence in depth ahead
  * of the server strip (B1), and it scrubs a pre-B1 body still held in the Lite SWR entry.
  */
-export function stripTideLight(briefing) {
+export function stripTideLightAndPicks(briefing) {
   if (!briefing) return briefing;
   const stripWindow = (win) => {
     if (!win) return win;

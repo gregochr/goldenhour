@@ -16,6 +16,7 @@ import {
   markedBriefing, markedScores, NOON, PLACES, REGION_NAME, TODAY,
 } from './briefingSentinels.js';
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
+import { setRewind } from '../utils/rewind.js';
 import { clearSwrCache, writeSwrCache } from '../utils/swrCache.js';
 
 const net = vi.hoisted(() => ({
@@ -156,6 +157,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setRewind(null);
   vi.useRealTimers();
 });
 
@@ -423,6 +425,12 @@ describe('the UK day', () => {
     vi.setSystemTime(new Date(instant));
     await mount();
     expect([last().todayStr, last().tomorrowStr]).toEqual([today, tomorrow]);
+  });
+
+  it('reads the app\'s clock, so a rewind moves today and tomorrow', async () => {
+    setRewind('2026-08-01T03:00:00Z');
+    await mount();
+    expect([last().todayStr, last().tomorrowStr]).toEqual(['2026-08-01', '2026-08-02']);
   });
 
   it('reads the clock once for the pair, so tomorrow is the day after today however the reads fall', async () => {
