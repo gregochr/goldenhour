@@ -10,9 +10,6 @@
   "src/components/MapScreen.jsx": {
     "complexity": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/components/MapView.jsx": {
