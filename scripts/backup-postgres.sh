@@ -192,20 +192,22 @@ fi
 rotate() {
     local dir="$1" pattern="$2" keep="$3"
     local count
-    count=$(find "$dir" -name "$pattern" -type f | wc -l | tr -d ' ')
+    count=$(find "$dir" -maxdepth 1 -name "$pattern" -type f | wc -l | tr -d ' ')
     if [[ "$count" -gt "$keep" ]]; then
-        find "$dir" -name "$pattern" -type f | sort | head -n "$((count - keep))" | while read -r f; do
+        find "$dir" -maxdepth 1 -name "$pattern" -type f | sort | head -n "$((count - keep))" | while read -r f; do
             rm "$f"
             log "Rotated old backup: $f"
         done
     fi
     # Recount after rotating so the summary reports what is actually on disk,
     # not the pre-rotation figure.
-    find "$dir" -name "$pattern" -type f | wc -l | tr -d ' '
+    find "$dir" -maxdepth 1 -name "$pattern" -type f | wc -l | tr -d ' '
 }
 
-DAILY_COUNT=$(rotate "$DAILY_DIR" "goldenhour_*.sql.gz" "$DAILY_KEEP")
-WEEKLY_COUNT=$(rotate "$WEEKLY_DIR" "goldenhour_week_*.sql.gz" "$WEEKLY_KEEP")
+# Only the names this script writes: a hand-made goldenhour_*.sql.gz is neither counted nor deleted.
+DATE_GLOB='[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+DAILY_COUNT=$(rotate "$DAILY_DIR" "goldenhour_${DATE_GLOB}.sql.gz" "$DAILY_KEEP")
+WEEKLY_COUNT=$(rotate "$WEEKLY_DIR" "goldenhour_week_${DATE_GLOB}.sql.gz" "$WEEKLY_KEEP")
 
 # --- Success marker -----------------------------------------------------------
 # Reached only when everything above succeeded.

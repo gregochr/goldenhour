@@ -409,12 +409,21 @@ assert_file_exists "a file beside the folders" "$BACKUP_DIR/goldenhour_2000-01-0
 assert_file_exists "a pre-release dump" "$BACKUP_DIR/pre-release/goldenhour_pre-v1.sql.gz"
 assert_contains "summary" "$ERR" "Daily: 7 (keep 7), Weekly: 4 (keep 4)"
 
-echo "-- KNOWN GAP: a hand-named goldenhour_*.sql.gz in daily/ takes one of the seven places"
+echo "-- only files named for a date are counted and pruned"
 new_case
+export FAKE_DATE=2026-11-01
 seed "$D" goldenhour_ before-upgrade 2026-10-{01,02,03,04,05,06}
+seed "$W" goldenhour_week_ before-upgrade 2026-09-{13,20,27}
+seed "$D/archive" goldenhour_ 2020-01-01
 run_backup
-assert_file_exists "the hand-made file stays" "$D/goldenhour_before-upgrade.sql.gz"
-assert_file_missing "a real daily is deleted instead" "$D/goldenhour_2026-10-01.sql.gz"
+assert_eq "exit 0" 0 "$RC"
+assert_not_contains "nothing rotated" "$ERR" "Rotated"
+assert_file_exists "the hand-made daily stays" "$D/goldenhour_before-upgrade.sql.gz"
+assert_file_exists "the hand-made weekly stays" "$W/goldenhour_week_before-upgrade.sql.gz"
+assert_file_exists "the oldest real daily keeps its place" "$D/goldenhour_2026-10-01.sql.gz"
+assert_file_exists "the oldest real weekly keeps its place" "$W/goldenhour_week_2026-09-13.sql.gz"
+assert_file_exists "a file in a subfolder is not ours" "$D/archive/goldenhour_2020-01-01.sql.gz"
+assert_contains "summary counts ours only" "$ERR" "Daily: 7 (keep 7), Weekly: 4 (keep 4)"
 
 # --- Off-box copy ----------------------------------------------------------------------------------------------
 echo "-- off-box copy works"
