@@ -21,7 +21,7 @@ ActionRow.propTypes = { title: PropTypes.string.isRequired, hint: PropTypes.stri
  * The reader panel's Account actions section: the last refusal, then Reset, Disable or Enable (not while awaiting
  * verification) and Delete.
  */
-export default function AccountActions({ user, awaiting, actions }) {
+export default function ReaderAccountActions({ user, awaiting, actions }) {
   return (
     <PanelSection label="Account actions">
       <ErrorBanner message={actions.actionError} className="mb-2" data-testid="panel-action-error" />
@@ -66,7 +66,7 @@ export default function AccountActions({ user, awaiting, actions }) {
   );
 }
 
-AccountActions.propTypes = {
+ReaderAccountActions.propTypes = {
   user: PropTypes.object.isRequired,
   awaiting: PropTypes.bool.isRequired,
   actions: PropTypes.shape({

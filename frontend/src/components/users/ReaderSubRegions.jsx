@@ -119,7 +119,7 @@ LiteSubRegions.propTypes = {
  * The reader panel's Sub-regions section: the read's progress and failure, then the line that covers everything for a
  * Pro or Admin reader, or a Lite reader's picks and standing.
  */
-export default function SubRegionsSection({ user, sub, awaiting, onChangePicks, onClearLock }) {
+export default function ReaderSubRegions({ user, sub, awaiting, onChangePicks, onClearLock }) {
   const isLite = user.role === 'LITE_USER';
   const state = sub.state;
   const counts = locationCounts(state);
@@ -163,7 +163,7 @@ export default function SubRegionsSection({ user, sub, awaiting, onChangePicks, 
   );
 }
 
-SubRegionsSection.propTypes = {
+ReaderSubRegions.propTypes = {
   user: PropTypes.object.isRequired,
   sub: PropTypes.shape({ loading: PropTypes.bool, state: PropTypes.object, error: PropTypes.bool }).isRequired,
   awaiting: PropTypes.bool.isRequired,

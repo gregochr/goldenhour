@@ -1,8 +1,8 @@
 import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
-import AccountActions from './ReaderAccountActions.jsx';
+import ReaderAccountActions from './ReaderAccountActions.jsx';
 import { AccountSection, PreferencesSection } from './ReaderFacts.jsx';
-import SubRegionsSection from './ReaderSubRegions.jsx';
+import ReaderSubRegions from './ReaderSubRegions.jsx';
 import {
   STATUS, STATUS_LABELS, formatJoinedPhrase, formatSentWhen, roleLabel, statusOf,
 } from '../../utils/userAdmin.js';
@@ -57,7 +57,7 @@ export default function UserReaderView({ user, sub, actions, hideEdit, onModeCha
     >
       {awaiting && <AwaitingBox user={user} busy={actions.busy} onResend={actions.resend} />}
       <AccountSection user={user} hideEdit={hideEdit} onEdit={() => onModeChange('edit')} />
-      <SubRegionsSection
+      <ReaderSubRegions
         user={user}
         sub={sub}
         awaiting={awaiting}
@@ -65,7 +65,7 @@ export default function UserReaderView({ user, sub, actions, hideEdit, onModeCha
         onClearLock={actions.clearLock}
       />
       <PreferencesSection user={user} onOptOut={actions.marketingOptOut} />
-      <AccountActions user={user} awaiting={awaiting} actions={actions} />
+      <ReaderAccountActions user={user} awaiting={awaiting} actions={actions} />
     </PanelShell>
   );
 }
