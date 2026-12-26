@@ -503,19 +503,11 @@ public class AuthenticationService {
      */
     @Transactional
     public void logout(String rawRefreshToken, String principalName) {
-        String hash = null;
-        Long userId = null;
-        RefreshTokenEntity stored = null;
-        if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
-            hash = jwtService.hashToken(rawRefreshToken);
-            stored = refreshTokenRepository.findByTokenHash(hash).orElse(null);
-            if (stored != null && !stored.isRevoked() && !stored.getExpiresAt().isBefore(LocalDateTime.now())) {
-                userId = stored.getUserId();
-            }
-        }
-        if (userId == null && principalName != null) {
-            userId = userRepository.findByUsername(principalName).map(AppUserEntity::getId).orElse(null);
-        }
+        String hash = rawRefreshToken == null || rawRefreshToken.isBlank() ? null
+                : jwtService.hashToken(rawRefreshToken);
+        RefreshTokenEntity stored = hash == null ? null
+                : refreshTokenRepository.findByTokenHash(hash).orElse(null);
+        Long userId = signingOutAccount(stored, principalName);
         if (userId == null) {
             if (stored != null && stored.isRevoked()) {
                 tokenIssuer.endRenewal(hash, stored.getUserId());
@@ -525,6 +517,20 @@ public class AuthenticationService {
         if (userRepository.lockAccount(userId).isEmpty()) {
             return;
         }
+        endPresentedToken(hash, stored, userId);
+        userRepository.bumpCredentialsVersion(userId);
+        LOG.info("Logout: user id {}", userId);
+    }
+
+    /**
+     * Revokes the token a sign-out presented, and ends any renewal it could still be granted. The caller
+     * holds the account's row lock.
+     *
+     * @param hash   the presented token's hash, or null if none was presented
+     * @param stored the presented token's row as first read, or null
+     * @param userId the account signing out
+     */
+    private void endPresentedToken(String hash, RefreshTokenEntity stored, Long userId) {
         if (hash != null) {
             refreshTokenRepository.revokeIfActive(hash, RefreshRevocationReason.LOGGED_OUT.name());
         }
@@ -532,8 +538,23 @@ public class AuthenticationService {
             // A renewal may have swapped the token since it was read: end what it could still renew.
             tokenIssuer.endRenewal(hash, userId);
         }
-        userRepository.bumpCredentialsVersion(userId);
-        LOG.info("Logout: user id {}", userId);
+    }
+
+    /**
+     * The account a sign-out is for: a live refresh token's, else the signed-in principal's.
+     *
+     * @param stored        the presented token's row, or null
+     * @param principalName the authenticated username, or null
+     * @return the account's id, or null if neither identifies one
+     */
+    private Long signingOutAccount(RefreshTokenEntity stored, String principalName) {
+        if (stored != null && !stored.isRevoked() && !stored.getExpiresAt().isBefore(LocalDateTime.now())) {
+            return stored.getUserId();
+        }
+        if (principalName == null) {
+            return null;
+        }
+        return userRepository.findByUsername(principalName).map(AppUserEntity::getId).orElse(null);
     }
 
     /**
