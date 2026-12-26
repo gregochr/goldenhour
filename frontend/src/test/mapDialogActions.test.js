@@ -39,3 +39,13 @@ describe('buildDialogActions: the Best bet toggle', () => {
     expect(flip('tonight')).toBeNull();
   });
 });
+
+describe('buildDialogActions: closing the drilldown', () => {
+  it('puts focus on the window pill', () => {
+    const pill = document.body.appendChild(document.createElement('button'));
+    buildDialogActions(args({ winPillRef: { current: pill } })).closeDrilldown();
+
+    expect(document.activeElement).toBe(pill);
+    pill.remove();
+  });
+});

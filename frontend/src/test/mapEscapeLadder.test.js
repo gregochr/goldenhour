@@ -51,17 +51,19 @@ describe('buildEscapeLadder', () => {
   });
 
   it.each([
-    ['the region panel', { panelRegionRow: { name: 'North East' } }, 'setPanelReturnTo'],
-    ['the warning', { warningShown: true }, 'closeWarning'],
-    ['the Best bet reason', { bestBetShown: true }, 'closeBestBet'],
-    ['a menu', { openMapMenu: 'filters' }, 'setOpenMapMenu'],
-  ])('closes %s without reaching the topic door, and marks the press answered', (_, open, closer) => {
+    ['the region panel', { panelRegionRow: { name: 'North East' } }, (g) => g.setPanelReturnTo, 0],
+    ['the warning', { warningShown: true }, (g) => g.closeWarning, 0],
+    ['the Best bet reason', { bestBetShown: true }, (g) => g.closeBestBet, 0],
+    ['a menu', { openMapMenu: 'filters' }, (g) => g.setOpenMapMenu, 0],
+    ['the selected topics', { selectedTopicTypes: ['DUST'] }, (g) => g.topicSel.clear, 1],
+    ['the warning lens', { lensWarning: { warningId: 'a' } }, (g) => g.clearWarnLens, 1],
+  ])('closes %s, marking the press answered', (_, open, closer, doorSpends) => {
     const given = closed(open);
     const event = keyDown('Escape');
     press(given, event);
 
-    expect(given[closer]).toHaveBeenCalledTimes(1);
-    expect(given.spendTopicDoor).not.toHaveBeenCalled();
+    expect(closer(given)).toHaveBeenCalledTimes(1);
+    expect(given.spendTopicDoor).toHaveBeenCalledTimes(doorSpends);
     expect(escapeAnswered(event)).toBe(true);
   });
 });

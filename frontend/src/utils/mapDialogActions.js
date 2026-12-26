@@ -73,6 +73,6 @@ export function buildDialogActions({
   }
 
   return {
-  closeWarning, closeBestBet, toggleBestBet, openDrilldown, closeDrilldown,
+    closeWarning, closeBestBet, toggleBestBet, openDrilldown, closeDrilldown,
   };
 }

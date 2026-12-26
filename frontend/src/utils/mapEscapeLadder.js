@@ -75,16 +75,16 @@ export function buildEscapeLadder({
    */
   function closeInnerLayer() {
     // ⚠️ **These rungs run after the key handler's foreign-modal stand-down, and an adversarial review is why.** The
-  // first cut of that phase put the panel branch ahead of the stand-down, which made the stand-down unreachable
-  // whenever any panel was open — and L3 is what makes "panel open behind a foreign modal" an ordinary state,
-  // because a press on the map no longer closes the panel on the way to opening the sheet. One
-  // Escape then closed a sheet over the map AND the panel behind it (`map-tab-v2-plan.md` O-20's
-  // named defect), and with `UserSettingsModal` up it
-  // silently closed a panel the reader could not even see (Settings now closes on Escape itself;
-  // the `mapForeignModal` stand-down keeps the press from also acting on the map). The rule the key handler's own doc
-  // states is absolute: a key pressed while a modal is up must not operate the page behind it.
-  //
-  // Escape CLOSES an open panel rather than standing down for it (map-landing-plan.md §3 L3).
+    // first cut of that phase put the panel branch ahead of the stand-down, which made the stand-down unreachable
+    // whenever any panel was open — and L3 is what makes "panel open behind a foreign modal" an ordinary state,
+    // because a press on the map no longer closes the panel on the way to opening the sheet. One
+    // Escape then closed a sheet over the map AND the panel behind it (`map-tab-v2-plan.md` O-20's
+    // named defect), and with `UserSettingsModal` up it
+    // silently closed a panel the reader could not even see (Settings now closes on Escape itself;
+    // the `mapForeignModal` stand-down keeps the press from also acting on the map). The rule the key handler's own doc
+    // states is absolute: a key pressed while a modal is up must not operate the page behind it.
+    //
+    // Escape CLOSES an open panel rather than standing down for it (map-landing-plan.md §3 L3).
     // Standing down was sufficient only while a press on the map closed panels: focus was then
     // necessarily still inside the panel, so its own subtree-scoped `onKeyDown` saw the key. Now a
     // reader can very ordinarily have a panel open with focus on the map, where that listener never
