@@ -108,8 +108,8 @@ final class CycleRetry {
         this.clock = clock;
         this.batchWaiter = batchWaiter;
         this.rerun = rerun;
-        this.guardWait = new CycleGuardWait(scheduledBatchEvaluationService, dynamicSchedulerService,
-                adminAlertService, clock, rerun);
+        this.guardWait = new CycleGuardWait(pipelineRunService, forecastBatchRepository,
+                scheduledBatchEvaluationService, dynamicSchedulerService, adminAlertService, clock, rerun);
     }
 
     /**

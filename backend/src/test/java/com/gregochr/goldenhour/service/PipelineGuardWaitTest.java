@@ -2,7 +2,10 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.config.SchedulerConfig;
 import com.gregochr.goldenhour.entity.CycleType;
+import com.gregochr.goldenhour.entity.ForecastBatchEntity;
+import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
+import com.gregochr.goldenhour.entity.PipelineRunStatus;
 import com.gregochr.goldenhour.entity.SchedulerFireTrigger;
 import com.gregochr.goldenhour.entity.SchedulerJobStatus;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
@@ -60,6 +63,9 @@ class PipelineGuardWaitTest {
     private WeatherPrefetchReport abort;
     private PipelineOrchestrator orchestrator;
     private int ran;
+    private final List<PipelineRunEntity> rows = new ArrayList<>();
+    private final List<ForecastBatchEntity> batchRows = new ArrayList<>();
+    private final List<String> failures = new ArrayList<>();
 
     private final class ManualClock extends Clock {
         @Override
@@ -87,13 +93,20 @@ class PipelineGuardWaitTest {
                         runs.add(type);
                         PipelineRunEntity run = new PipelineRunEntity(type, now);
                         run.setId((long) runs.size());
+                        rows.add(run);
                         return run;
                     }
                     if ("findRunning".equals(call.getMethod().getName())) {
-                        return List.of();
+                        return rows.stream().filter(r -> r.getStatus() == PipelineRunStatus.RUNNING).toList();
                     }
                     if ("findById".equals(call.getMethod().getName())) {
-                        return Optional.empty();
+                        Long id = call.getArgument(0);
+                        return rows.stream().filter(r -> r.getId().equals(id)).findFirst();
+                    }
+                    if ("failRun".equals(call.getMethod().getName())) {
+                        Long id = call.getArgument(0);
+                        rows.get((int) (id - 1)).setStatus(PipelineRunStatus.FAILED);
+                        failures.add(call.getArgument(1));
                     }
                     if ("anyRunStartedAfter".equals(call.getMethod().getName())) {
                         return false;
@@ -121,12 +134,32 @@ class PipelineGuardWaitTest {
                     }
                     return null;
                 }));
+        ForecastBatchRepository batchRepository = mock(ForecastBatchRepository.class);
+        when(batchRepository.findTop20ByOrderBySubmittedAtDesc()).thenAnswer(call -> List.copyOf(batchRows));
         orchestrator = new PipelineOrchestrator(runService, batches, mock(BriefingService.class),
-                mock(ForecastBatchRepository.class), new ManualClock(), task -> { }, Duration.ofMillis(1),
+                batchRepository, new ManualClock(), task -> { }, Duration.ofMillis(1),
                 Duration.ofHours(1), world.service, mock(BatchRetryService.class), alertService,
                 mock(LocationFailureService.class));
         world.service.registerJobTarget(NIGHTLY, orchestrator::runNightlyCycle);
         world.service.registerJobTarget(EVENING, orchestrator::runEveningCycle);
+    }
+
+    /** A run of a cycle, started elsewhere, in the given state. */
+    private PipelineRunEntity existingRun(CycleType type, PipelineRunStatus status) {
+        PipelineRunEntity run = new PipelineRunEntity(type, now);
+        run.setId((long) rows.size() + 1);
+        run.setStatus(status);
+        rows.add(run);
+        runs.add(type);
+        return run;
+    }
+
+    private void submittedBatch(Long pipelineRunId, Instant at) {
+        ForecastBatchEntity batch = new ForecastBatchEntity("msgbatch_" + batchRows.size(), BatchType.FORECAST, 1,
+                at.plusSeconds(86400));
+        batch.setPipelineRunId(pipelineRunId);
+        batch.setSubmittedAt(at);
+        batchRows.add(batch);
     }
 
     /** Arms the job's timetable and answers the run of its next timetabled fire. */
@@ -312,7 +345,7 @@ class PipelineGuardWaitTest {
         guardHeld = false;
 
         first.run();
-        assertThat(lastEnd()).isEqualTo("end SKIPPED Stopped waiting — another NIGHTLY cycle has started");
+        assertThat(lastEnd()).isEqualTo("end SKIPPED Stopped waiting — a newer wait for this cycle has begun");
         second.run();
 
         assertThat(runs).containsExactly(CycleType.NIGHTLY);
@@ -331,7 +364,7 @@ class PipelineGuardWaitTest {
         queued.run();
 
         assertThat(runs).containsExactly(CycleType.NIGHTLY);
-        assertThat(lastEnd()).isEqualTo("end SKIPPED Stopped waiting — another NIGHTLY cycle has started");
+        assertThat(lastEnd()).isEqualTo("end SKIPPED Stopped waiting — pipeline run 1 of this cycle is doing the work");
     }
 
     @Test
@@ -493,7 +526,7 @@ class PipelineGuardWaitTest {
         queued.run();
 
         assertThat(runs).containsExactly(CycleType.NIGHTLY);
-        assertThat(lastEnd()).isEqualTo("end SKIPPED Stopped waiting — another NIGHTLY cycle has started");
+        assertThat(lastEnd()).isEqualTo("end SKIPPED Stopped waiting — pipeline run 1 of this cycle is doing the work");
     }
 
     @Test
@@ -508,6 +541,81 @@ class PipelineGuardWaitTest {
 
         assertThat(runs).isEmpty();
         assertThat(world.armed).hasSize(armed);
+    }
+
+    @Test
+    @DisplayName("the same cycle already running: dropped at once, recorded, no wait, no alert, nothing submitted")
+    void sameCycleUnfinishedAtTheFire() {
+        Runnable timetable = timetabled(NIGHTLY);
+        existingRun(CycleType.NIGHTLY, PipelineRunStatus.RUNNING);
+        guardHeld = true;
+
+        fire(timetable);
+
+        assertThat(tryAgain()).isFalse();
+        assertThat(submissions).isEmpty();
+        assertThat(failures).containsExactly(
+                "Forecast batch submission dropped — pipeline run 1 of this cycle is doing the work");
+        assertThat(lastEnd()).isEqualTo("end SKIPPED Dropped — pipeline run 1 of this cycle is doing the work");
+        assertThat(alerts).isEmpty();
+    }
+
+    @Test
+    @DisplayName("another cycle running is a different holder: the fire waits")
+    void otherCycleUnfinishedAtTheFire() {
+        Runnable timetable = timetabled(NIGHTLY);
+        existingRun(CycleType.INTRADAY, PipelineRunStatus.RUNNING);
+        guardHeld = true;
+
+        fire(timetable);
+        guardHeld = false;
+
+        assertThat(tryAgain()).isTrue();
+        assertThat(submissions).containsExactly(FREE);
+    }
+
+    @ParameterizedTest(name = "{0} run of {1}, batch {2} s after the fire: runs {3}")
+    @CsvSource({
+        "COMPLETED, NIGHTLY, 30, false",
+        "FAILED, NIGHTLY, 30, false",
+        "DEGRADED, NIGHTLY, 0, false",
+        "COMPLETED, NIGHTLY, -1, true",
+        "COMPLETED, INTRADAY, 30, true",
+        "FAILED, NIGHTLY, , true"
+    })
+    @DisplayName("a run that ends between two tries stops the wait only when it submitted since the fire")
+    void runEndedBetweenTries(PipelineRunStatus status, CycleType type, Integer after, boolean goesAhead) {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        assertThat(tryAgain()).isTrue();
+        PipelineRunEntity other = existingRun(type, status);
+        if (after != null) {
+            submittedBatch(other.getId(), DynamicSchedulerWorld.NOW.plusSeconds(after));
+        }
+        guardHeld = false;
+
+        tryAgain();
+
+        assertThat(submissions).hasSize(goesAhead ? 1 : 0);
+        if (!goesAhead) {
+            assertThat(lastEnd())
+                    .isEqualTo("end SKIPPED Stopped waiting — pipeline run 1 of this cycle is doing the work");
+        }
+    }
+
+    @Test
+    @DisplayName("a batch button's submission makes no run: the wait goes on and the cycle runs")
+    void buttonBatchDuringTheWait() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        submittedBatch(null, now);
+        guardHeld = false;
+
+        tryAgain();
+
+        assertThat(submissions).containsExactly(FREE);
     }
 
     @Test

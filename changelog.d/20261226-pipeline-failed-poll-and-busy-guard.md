@@ -4,7 +4,7 @@ If the database fails for a moment while a cycle is waiting for its batches, the
 failing and leaving paid results unused. It still gives up at the same time limit as before.
 
 If a timetabled cycle comes round while another submission is still running, it now tries again every minute for
-up to ten minutes. If it still cannot start, the admins get an email. "Run now" behaves as before.
+up to ten minutes, unless the same cycle is already doing that work. If it still cannot start, the admins get an email. "Run now" behaves as before.
 
 If "Run now" is cut off by the weather service and you then use a batch button, the planned second try is now
 skipped, so the same forecasts are not paid for twice.
