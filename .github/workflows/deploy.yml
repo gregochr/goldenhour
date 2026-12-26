@@ -219,6 +219,9 @@ jobs:
             # or not at all — which is why today's CSP and security headers would
             # otherwise never have reached production.
             git show "${RELEASE_VERSION}:nginx.conf" > nginx.conf
+            # The frontend runs nginx as an unprivileged user, so the mounted file must be readable by others.
+            # Writing keeps an existing file's mode (and a new one gets the umask), so say it here.
+            chmod a+r nginx.conf
             git show "${RELEASE_VERSION}:docker-compose.yml" > docker-compose.yml
 
             # Refuse to start Postgres against a directory that holds no database.

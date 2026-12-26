@@ -30,6 +30,10 @@ services:
     container_name: goldenhour-frontend
     ports:
       - "80:80"
+    # The image runs nginx as an unprivileged user and it still listens on 80. Docker (20.10+) already allows that
+    # inside a container's own network; this states it, so the host's engine default is not what it rests on.
+    sysctls:
+      - net.ipv4.ip_unprivileged_port_start=0
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:

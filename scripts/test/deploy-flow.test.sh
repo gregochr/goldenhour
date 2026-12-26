@@ -117,10 +117,13 @@ run_deploy() {
 
 echo "-- everything passes"
 new_case
+# A host copy left owner-only: the frontend's unprivileged nginx must still be able to read the new one.
+chmod 600 "$HOME/goldenhour/nginx.conf"
 run_deploy
 assert_eq "exit 0" 0 "$RC"
 assert_contains "the backup saw the OUTGOING nginx.conf (it runs before the new one is written)" "$EV" "backup v9 nginx=OLD nginx"
 assert_eq "the new nginx.conf was then written" "NEW nginx" "$(cat "$HOME/goldenhour/nginx.conf")"
+assert_eq "and others can read it" "-rw-r--r--" "$(find "$HOME/goldenhour/nginx.conf" -printf '%M')"
 assert_contains "the backup is told where the compose directory is" "$EV" "compose_dir=$HOME/goldenhour"
 assert_contains "pull then up" "$EV" "docker compose"
 assert_contains "health runs with --deploy --classify" "$EV" "health --deploy --classify"
