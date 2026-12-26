@@ -5083,6 +5083,22 @@ describe('WindowFirstHeatStrip — grid identity, paint counts and effect order'
     expect(screen.getByTestId('wf-heat-grid')).toBe(grid);
   });
 
+  // A card that remounted on a refreshed forecast would drop focus and blank its canvas.
+  it.each([['a phone', true], ['desktop and tablet', false]])(
+    'on %s: keeps each card\'s node when its data changes',
+    async (_name, mobile) => {
+      useIsMobile.mockReturnValue(mobile);
+      const { change } = await renderChangeable();
+      const before = screen.getAllByTestId('wf-heat-card');
+
+      await change({ cards: CARDS.map((card) => ({ ...card, time: '21:12', bestRating: 5, verdictLabel: 'Maybe' })) });
+
+      const after = screen.getAllByTestId('wf-heat-card');
+      expect(after).toHaveLength(before.length);
+      after.forEach((node, index) => expect(node).toBe(before[index]));
+    },
+  );
+
   it('paints each card once on mount, and not again on a re-render that changed nothing', async () => {
     await withMeasuredThumbs(180, async () => {
       const { change } = await renderChangeable();
