@@ -5843,11 +5843,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 /* The wave sits INSIDE the name cell, which is `nowrap` + `text-overflow: ellipsis` — so it is
    inline-block rather than the `flex: none` the bundle gives it, and a long name ellipses through
    the glyph rather than the glyph being pushed out of the box. `--color-tide` is this app's
-   objective-tide channel (`.wf-maplab-chip-tw` reads the same token) — kept for BOTH tiers here,
-   deliberately: unlike the chip (T4 item 2), this row carries no opacity-dimming treatment of its
-   own, so nothing about this glyph's ink needs to change for a miss to still read as legible; the
-   tier decides only WHETHER the row wears a glyph and WHICH shape it wears
-   (tide-window-plan.md §3 T4 item 6). */
+   objective-tide channel (`.wf-maplab-chip-tw` reads the same token) for a match; a miss is muted
+   below, as the chip's is, because an untimed match and a straddling miss both draw the plain wave.
+   The row itself carries no opacity dimming. */
 .wf-reg-tide {
   display: inline-block;
   width: 14px;
@@ -5857,6 +5855,10 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 /* The arrow variant's wider box — see `.wf-maplab-chip-tw[data-wide]`'s identical note. */
 .wf-reg-tide[data-wide='true'] {
   width: 19px;
+}
+/* A miss reads in the chip's muted ink: a plain wave alone would not tell it from a match. */
+.wf-reg-tide[data-tier='miss'] {
+  color: var(--color-ink-3);
 }
 /* The region's served narrative. The region's prose is set in the sans at the row size, like the callout's
    own `.wf-callout-reason`, so the one piece of real writing on either panel reads as prose rather

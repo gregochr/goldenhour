@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
 import { createUser } from '../../api/userApi.js';
 import { ROLE_OPTIONS, emailProblem } from '../../utils/userAdmin.js';
 import { EMAIL_PATTERN } from '../../utils/emailPattern.js';
 import { inputClass, labelClass, selectClass } from './userFormClasses.js';
+import useLateRefusal from '../../hooks/useLateRefusal.js';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,30}$/;
 
@@ -92,20 +93,26 @@ NewPasswordField.propTypes = { value: PropTypes.string.isRequired, onChange: Pro
  *
  * @param {object} props
  * @param {() => void} props.onClose closes the panel
- * @param {(created: object) => void} props.onCreated told the created user once the server has made it
+ * @param {(created: object) => Promise<void>|void} props.onCreated told the created user once the server has made
+ *   it; the form stays busy until it has finished
+ * @param {(message: string) => void} props.onToast says a refusal that lands after the form has gone
  */
-export default function UserAddPanel({ onClose, onCreated }) {
+export default function UserAddPanel({ onClose, onCreated, onToast }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('LITE_USER');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  // Set at once, so that two presses before the form has redrawn send one request.
+  const sending = useRef(false);
+  const report = useLateRefusal(onToast);
 
   const usernameValid = USERNAME_PATTERN.test(username.trim());
   const emailValid = EMAIL_PATTERN.test(email.trim());
 
   async function handleCreate() {
+    if (sending.current) return;
     const trimmedUsername = username.trim();
     const trimmedEmail = email.trim();
     if (!trimmedUsername || !password.trim()) {
@@ -121,14 +128,17 @@ export default function UserAddPanel({ onClose, onCreated }) {
       setError(problem);
       return;
     }
+    sending.current = true;
     setError('');
     setSaving(true);
     try {
       const created = await createUser({ username: trimmedUsername, password, email: trimmedEmail, role });
-      onCreated(created);
+      await onCreated(created);
     } catch (err) {
-      setError(err?.response?.data?.error ?? 'Failed to create user.');
+      const reason = err?.response?.data?.error;
+      report(setError, reason ?? 'Failed to create user.', `Couldn't add ${trimmedUsername}: ${reason ?? 'try again.'}`);
     } finally {
+      sending.current = false;
       setSaving(false);
     }
   }
@@ -177,4 +187,5 @@ export default function UserAddPanel({ onClose, onCreated }) {
 UserAddPanel.propTypes = {
   onClose: PropTypes.func.isRequired,
   onCreated: PropTypes.func.isRequired,
+  onToast: PropTypes.func.isRequired,
 };

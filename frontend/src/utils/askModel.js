@@ -29,7 +29,7 @@ import { windowKey } from './windowKeys.js';
  * so Ask and the Plan tab cannot disagree about one slot. The one figure that is per-user, drive
  * time, is joined from the reader's HOME reach map (§1 #24).
  *
- * <p>The tide fact is the PREFERENCE axis ({@code tideAligned}, via {@link tierOf}), never
+ * <p>The tide fact is the PREFERENCE axis ({@code tideGood}, else {@code tideAligned}, via {@link tierOf}), never
  * {@code tideOnTheLight} — CLAUDE.md's two-tide-axes rule, the same one the map's chip answers.
  *
  * <p>No module-level state: a logout must not carry an answer to the next reader.
@@ -293,8 +293,9 @@ function tideOf(fact) {
     ? {
       tier,
       state: fact.state ?? null,
+      timed: fact.aligned === true,
       shortfall: fact.shortfall ?? null,
-      clause: tideAccessibleClause(tier, fact.shortfall, fact.state),
+      clause: tideAccessibleClause(tier, fact.shortfall, fact.state, fact.aligned === true),
     }
     : null;
 }
