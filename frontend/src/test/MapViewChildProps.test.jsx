@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import {
-  describe, it, expect,
+  describe, it, expect, beforeEach,
 } from 'vitest';
 import {
   act, fireEvent, render, screen,
@@ -22,15 +22,18 @@ import {
   ON_EVERY_WIDTH, ON_DESKTOP_ONLY, ON_A_PHONE_ONLY, SHARED_VALUES,
 } from './mapViewChildPropsExpected.js';
 import { getWarnings } from '../api/warningsApi.js';
+import { getAuroraForecastAvailableDates, getAuroraForecastResults } from '../api/auroraApi.js';
 import { WarningsProvider } from '../context/WarningsContext.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { response } from './warningsFixture.js';
 import MapView from '../components/MapView.jsx';
+import { MapScreenContext } from '../context/MapScreenContext.jsx';
 
 installGlanceHooks();
+beforeEach(() => { mapViewState.liteAlert = null; });
 
 /** The view over props that keep their identity from render to render; `again` renders it with nothing else changed. */
-async function renderFixed(extra = {}) {
+async function renderFixed(extra = {}, Around = React.Fragment) {
   getWarnings.mockResolvedValue(response([AMBER]));
   const fixed = {
     locations: locations(),
@@ -45,7 +48,7 @@ async function renderFixed(extra = {}) {
   };
   // `tick` is no prop of the view's: it only gets past `React.memo`.
   const element = (tick) => (
-    <WarningsProvider><MapView {...fixed} tick={tick} /></WarningsProvider>
+    <Around><WarningsProvider><MapView {...fixed} tick={tick} /></WarningsProvider></Around>
   );
   let view;
   await act(async () => { view = render(element(0)); });
@@ -132,5 +135,96 @@ describe('the props that are there only in their state', () => {
     const line = childProps().get('lensLine');
     expect(keysOf(line)).toEqual(['onClear', 'text']);
     expect(line.text).toMatch(/1 spot/);
+  });
+});
+
+describe('what a prop holds in the states the shared fixtures do not reach', () => {
+  const press = (testId) => act(async () => { fireEvent.click(screen.getByTestId(testId)); });
+  const select = (name) => act(async () => { mapViewState.labelProps.onSelect(name); });
+  const latest = (child) => childProps().get(child);
+
+  it('hands on no best bet, and no List reason, with no card for the window and no List door', async () => {
+    forgetChildProps();
+    await renderFixed({ windowCardsByKey: new Map(), onOpenList: null });
+    await select('Bamburgh');
+
+    expect(latest('canvas').card.bestPick).toBeNull();
+    expect(latest('toolbar').list).toMatchObject({ offered: false, reason: null });
+  });
+
+  it('pads Ask\'s camera by the phone place sheet\'s height and its own resting height', async () => {
+    mapViewState.isMobile = true;
+    forgetChildProps();
+    await renderFixed();
+    await select('Bamburgh');
+    await act(async () => { mapViewState.onSheetHeight(200); });
+
+    expect(latest('canvas').camera.placeCover).toBe(274);
+    expect(latest('canvas').camera.askInset).toEqual({
+      top: 0, right: 0, bottom: 0, left: 0,
+    });
+  });
+
+  it('leaves the origin row out of the desktop\'s pull-down', async () => {
+    const Around = ({ children }) => (
+      <MapScreenContext.Provider value={{ open: true, originSlot: <span>Home</span> }}>
+        {children}
+      </MapScreenContext.Provider>
+    );
+    forgetChildProps();
+    await renderFixed({}, Around);
+
+    expect(latest('topLeft').pulldown.origin).toBeNull();
+  });
+
+  it('keys no ground in the legend on an aurora window', async () => {
+    getAuroraForecastAvailableDates.mockResolvedValue([TODAY]);
+    getAuroraForecastResults.mockResolvedValue([{ locationName: 'Bamburgh', stars: 4 }]);
+    forgetChildProps();
+    await renderFixed({ autoEventType: 'AURORA' });
+
+    expect(latest('canvas').isAuroraMode).toBe(true);
+    expect(latest('bottomLeft').legend.groundKey).toBe(false);
+  });
+
+  it('draws the viewline offer in the corner only while no place is open on a desktop', async () => {
+    mapViewState.role = 'LITE_USER';
+    mapViewState.liteAlert = { active: true, level: 'STRONG', currentNightEndsAt: null };
+    forgetChildProps();
+    await renderFixed();
+    expect(latest('bottomLeft').viewlineUpsell.show).toBe(true);
+    await select('Bamburgh');
+
+    expect(latest('bottomLeft').viewlineUpsell.show).toBe(false);
+  });
+
+  it('keeps the viewline offer in the phone\'s corner with a place open', async () => {
+    mapViewState.role = 'LITE_USER';
+    mapViewState.isMobile = true;
+    mapViewState.liteAlert = { active: true, level: 'STRONG', currentNightEndsAt: null };
+    forgetChildProps();
+    await renderFixed();
+    await select('Bamburgh');
+
+    expect(latest('bottomLeft').viewlineUpsell.show).toBe(true);
+  });
+
+  it('will not show an Ask pick at a place that is switched off', async () => {
+    mapViewState.isMobile = true;
+    forgetChildProps();
+    await renderFixed({ locations: locations().map((l) => ({ ...l, enabled: l.name !== 'Tynemouth' })) });
+
+    const { canShowPick } = latest('phonePeek').ask;
+    expect(canShowPick({ locationId: 2, name: 'Tynemouth' })).toBe(false);
+    expect(canShowPick({ locationId: 1, name: 'Bamburgh' })).toBe(true);
+  });
+
+  it('draws the drilldown\'s panels as the map frame\'s own children', async () => {
+    forgetChildProps();
+    await renderFixed();
+    await press('wf-win-pill');
+    await press('wf-win-more');
+
+    expect(screen.getByTestId('wf-win-panel').parentElement).toBe(screen.getByTestId('map-container'));
   });
 });

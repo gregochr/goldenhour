@@ -100,7 +100,8 @@ const kit = vi.hoisted(() => {
     nothing,
     auth: () => ({ useAuth: () => ({ role: state.role }) }),
     isMobile: () => ({ useIsMobile: () => state.isMobile }),
-    auroraStatus: () => ({ useAuroraStatus: () => ({ status: null }) }),
+    // `state.liteAlert` is the role-free alert a LITE reader's offer reads; null unless a test sets it.
+    auroraStatus: () => ({ useAuroraStatus: () => ({ status: null, liteAlert: state.liteAlert ?? null }) }),
     auroraViewline: () => ({ useAuroraViewline: () => ({ viewline: null }) }),
     auroraApi: () => ({
       getAuroraLocations: settled([]),
