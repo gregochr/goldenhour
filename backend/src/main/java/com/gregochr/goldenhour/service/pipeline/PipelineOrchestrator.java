@@ -1,21 +1,15 @@
 package com.gregochr.goldenhour.service.pipeline;
 
 import com.gregochr.goldenhour.entity.CycleType;
-import com.gregochr.goldenhour.entity.ForecastBatchEntity;
-import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchStatus;
 import com.gregochr.goldenhour.entity.PipelinePhase;
-import com.gregochr.goldenhour.entity.PipelinePhaseStatus;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
-import com.gregochr.goldenhour.entity.PipelineRunStatus;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
-import com.gregochr.goldenhour.entity.SchedulerFireTrigger;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.service.AlmanacService;
 import com.gregochr.goldenhour.service.BriefingService;
 import com.gregochr.goldenhour.service.DynamicSchedulerService;
 import com.gregochr.goldenhour.service.ForecastCycleJobs;
 import com.gregochr.goldenhour.service.LocationFailureService;
-import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.SchedulerFireOutcome;
 import com.gregochr.goldenhour.service.ask.AskReadyPrecompute;
 import com.gregochr.goldenhour.service.batch.BatchSubmissionSummary;
@@ -30,8 +24,6 @@ import com.gregochr.goldenhour.service.batch.BatchRetryService;
 import com.gregochr.goldenhour.service.batch.NightlyCandidateCollectionStrategy;
 import com.gregochr.goldenhour.service.batch.NightlyEligibilityPolicy;
 import com.gregochr.goldenhour.service.batch.ReclassSummary;
-import com.gregochr.goldenhour.service.batch.RetrySelection;
-import com.gregochr.goldenhour.service.batch.RetrySubmitResult;
 import com.gregochr.goldenhour.service.batch.WeatherPrefetchReport;
 import com.gregochr.goldenhour.service.batch.ScheduledBatchEvaluationService;
 import com.gregochr.goldenhour.service.notification.AdminAlertService;
@@ -47,14 +39,7 @@ import java.time.Duration;
 import java.util.EnumMap;
 import java.util.Map;
 import java.time.Instant;
-import java.time.LocalTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.time.ZoneOffset;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -78,13 +63,20 @@ import java.util.function.Consumer;
  *   5. mark COMPLETED
  * </pre>
  *
+ * <p><b>Where the parts live.</b> This class keeps the order of a run: it starts the run, moves it through
+ * its phases, fails it, and dispatches the tail. The wait for batches is {@link CycleBatchWaiter}. Whether
+ * an aborted or failed cycle is tried again is {@link CycleRetry}, which writes the RETRY_FAILED phase's
+ * rows. {@link CycleFinisher} records a finished run as COMPLETED or DEGRADED, tells the admins and hands
+ * on the work that follows.
+ *
  * <p><b>Cycle parameterisation.</b> The strategy + policy are the ONLY
  * difference between cycles. Everything else — submit, wait-for-batches,
  * briefing, complete — is shared single code path. The
  * intraday refresh is a different {@link CycleType} + different strategy +
  * different policy and reuses this sequencer end-to-end.
  *
- * <p><b>The DB poll in step 3 is deliberately simple and synchronous.</b> It is
+ * <p><b>The DB poll in step 3 is deliberately simple and synchronous</b> (it lives in
+ * {@link CycleBatchWaiter}). It is
  * the one and only "wait" in this sequencer. We chose DB polling over callbacks
  * or futures because (a) state is durable across a process restart and (b) the
  * waiting_on string is a queryable fact that powers the observability UX.
@@ -132,33 +124,6 @@ public class PipelineOrchestrator {
      */
     public static final Duration DEFAULT_SAFETY_TIMEOUT = Duration.ofMinutes(210);
 
-    /**
-     * The least budget a retry batch is worth submitting with. A retry of a nightly cycle
-     * typically lands within minutes; with less than this left it could not be awaited, and a
-     * batch submitted only to be abandoned would fail an otherwise good run on the timeout.
-     */
-    static final Duration MIN_RETRY_BUDGET = Duration.ofMinutes(10);
-
-    /**
-     * The longest cool-off still worth waiting out: a cycle cut short by an Open-Meteo pause with no more than
-     * this left is re-run once after the pause. A longer pause (the daily limit, say) would outlive the cycle's
-     * usefulness and clash with the next cycle.
-     */
-    static final Duration RETRY_MAX_COOL_OFF = Duration.ofMinutes(15);
-
-    /** How long after the cool-off ends the retry fires, so the first request is not made into the last second. */
-    static final Duration RETRY_AFTER_COOL_OFF = Duration.ofMinutes(2);
-
-    /** A retry is skipped when another forecast cycle is due to fire within this long of it. */
-    static final Duration RETRY_CYCLE_CLASH_WINDOW = Duration.ofMinutes(60);
-
-    /** The latest UK wall-clock time an evening retry may still start. */
-    private static final LocalTime RETRY_LATEST_UK = LocalTime.of(23, 59);
-
-    private static final ZoneId UK_ZONE = ZoneId.of("Europe/London");
-
-    private static final DateTimeFormatter UTC_HH_MM = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC);
-
     /** What the submit phase decided the caller does next. */
     enum SubmitResult {
         /** The submission was dropped (guard held elsewhere); the run is already failed, no tail. */
@@ -178,18 +143,15 @@ public class PipelineOrchestrator {
     private final PipelineRunService pipelineRunService;
     private final ScheduledBatchEvaluationService scheduledBatchEvaluationService;
     private final BriefingService briefingService;
-    private final ForecastBatchRepository forecastBatchRepository;
     private final Clock clock;
     private final Executor backgroundExecutor;
-    private final Duration pollInterval;
+    private final CycleBatchWaiter batchWaiter;
+    private final CycleRetry cycleRetry;
+    private final CycleFinisher finisher;
     private final Duration safetyTimeout;
     private final Map<CycleType, Duration> cycleBudgets;
     private final DynamicSchedulerService dynamicSchedulerService;
-    private final BatchRetryService batchRetryService;
-    private final AdminAlertService adminAlertService;
     private final LocationFailureService locationFailureService;
-    private final AskReadyPrecompute askReadyPrecompute;
-    private final AlmanacService almanacService;
 
     /**
      * Production constructor — uses a virtual-thread executor so the wait phase
@@ -400,17 +362,17 @@ public class PipelineOrchestrator {
         this.pipelineRunService = pipelineRunService;
         this.scheduledBatchEvaluationService = scheduledBatchEvaluationService;
         this.briefingService = briefingService;
-        this.forecastBatchRepository = forecastBatchRepository;
         this.clock = clock;
         this.backgroundExecutor = backgroundExecutor;
-        this.pollInterval = pollInterval;
+        this.batchWaiter = new CycleBatchWaiter(pipelineRunService, forecastBatchRepository, clock, pollInterval);
         this.safetyTimeout = safetyTimeout;
         this.dynamicSchedulerService = dynamicSchedulerService;
-        this.adminAlertService = adminAlertService;
-        this.batchRetryService = batchRetryService;
         this.locationFailureService = locationFailureService;
-        this.askReadyPrecompute = askReadyPrecompute;
-        this.almanacService = almanacService;
+        this.cycleRetry = new CycleRetry(pipelineRunService, forecastBatchRepository, batchRetryService,
+                scheduledBatchEvaluationService, dynamicSchedulerService, clock, batchWaiter,
+                this::runCycleOfType);
+        this.finisher = new CycleFinisher(pipelineRunService, adminAlertService, almanacService,
+                askReadyPrecompute, backgroundExecutor);
     }
 
     /**
@@ -520,6 +482,15 @@ public class PipelineOrchestrator {
         runCycle(CycleType.EVENING,
                 new EveningCandidateCollectionStrategy(clock),
                 EveningEligibilityPolicy.INSTANCE);
+    }
+
+    /** Runs the cycle of a type again from its start: what an armed retry fires. */
+    private void runCycleOfType(CycleType cycleType) {
+        switch (cycleType) {
+            case NIGHTLY -> runNightlyCycle();
+            case INTRADAY -> runIntradayCycle();
+            case EVENING -> runEveningCycle();
+        }
     }
 
     /**
@@ -686,8 +657,8 @@ public class PipelineOrchestrator {
      * <p><b>An aborted weather pre-fetch is not a clean "nothing to submit".</b> The FORECAST_BATCH_SUBMIT
      * phase fails with the abort reason (so the run ends DEGRADED and the admin alert fires) and the fire is
      * reported FAILED. When the abort came with an Open-Meteo cool-off that ends within
-     * {@link #RETRY_MAX_COOL_OFF} (and is not the daily limit), and this fire is not itself a retry, the
-     * cycle is scheduled to run again {@link #RETRY_AFTER_COOL_OFF} after the cool-off ends, the run is ended
+     * {@link CycleRetry#RETRY_MAX_COOL_OFF} (and is not the daily limit), and this fire is not itself a retry, the
+     * cycle is scheduled to run again {@link CycleRetry#RETRY_AFTER_COOL_OFF} after the cool-off ends, the run is ended
      * DEGRADED here and the tail is skipped; otherwise the tail runs as it always did.
      *
      * @return {@link SubmitResult#DROPPED} if the submission was dropped because another run already held the
@@ -775,110 +746,16 @@ public class PipelineOrchestrator {
      * reason, reports the fire FAILED, and, when the cool-off that caused it is short, schedules one re-run.
      */
     private SubmitResult handlePrefetchAbort(Long runId, CycleType cycleType, WeatherPrefetchReport abort) {
-        OpenMeteoClient.CoolOffState coolOff = abort.coolOffAtAbort();
-        Instant retryAt = scheduleCycleRetry(runId, cycleType, coolOff);
-        String detail = abortDetail(abort, coolOff, retryAt);
+        Instant retryAt = cycleRetry.scheduleCycleRetry(runId, cycleType, abort.coolOffAtAbort());
+        String detail = CycleRetry.abortDetail(abort, retryAt);
         LOG.warn("Pipeline run {} ({}): {}", runId, cycleType, detail);
         pipelineRunService.failPhase(runId, PipelinePhase.FORECAST_BATCH_SUBMIT, detail);
         SchedulerFireOutcome.report(SchedulerFireStatus.FAILED, detail);
         if (retryAt == null) {
             return SubmitResult.DISPATCH_TAIL;
         }
-        pipelineRunService.degradeRun(runId, detail);
-        alertAdminsOfDegradedRun(runId, detail);
+        finisher.degrade(runId, detail);
         return SubmitResult.RETRY_SCHEDULED;
-    }
-
-    /**
-     * The text recorded for an aborted pre-fetch. The retry clause comes before any " (" because the admin
-     * alert's subject is cut there.
-     */
-    private static String abortDetail(WeatherPrefetchReport abort, OpenMeteoClient.CoolOffState coolOff,
-            Instant retryAt) {
-        StringBuilder text = new StringBuilder("Weather pre-fetch aborted");
-        if (retryAt != null) {
-            text.append(", retry at ").append(UTC_HH_MM.format(retryAt)).append(" UTC");
-        }
-        text.append(" — ").append(abort.abortReason());
-        if (coolOff != null) {
-            text.append(" (Open-Meteo cooling off until ").append(UTC_HH_MM.format(coolOff.until()))
-                    .append(" UTC (").append(coolOff.reason().label()).append("))");
-        }
-        return text.toString();
-    }
-
-    /**
-     * Schedules the one-shot re-run of this cycle when the cool-off that aborted it is short, unless this fire
-     * is itself a retry.
-     *
-     * @return when the retry fires, or {@code null} when none was scheduled (no short cool-off, a retry fire, no
-     *         scheduler, or the scheduler refused)
-     */
-    private Instant scheduleCycleRetry(Long runId, CycleType cycleType, OpenMeteoClient.CoolOffState coolOff) {
-        if (coolOff == null || dynamicSchedulerService == null
-                || SchedulerFireOutcome.currentTrigger() == SchedulerFireTrigger.RETRY
-                || coolOff.reason() == OpenMeteoClient.CoolOffReason.DAILY_LIMIT) {
-            return null;
-        }
-        Instant now = clock.instant();
-        if (Duration.between(now, coolOff.until()).compareTo(RETRY_MAX_COOL_OFF) > 0) {
-            return null;
-        }
-        String jobKey = ForecastCycleJobs.jobKeyOf(cycleType);
-        Instant retryAt = coolOff.until().plus(RETRY_AFTER_COOL_OFF);
-        Instant abortedAt = pipelineRunService.findById(runId).map(PipelineRunEntity::getTriggerTime).orElse(now);
-        try {
-            dynamicSchedulerService.scheduleRetry(jobKey, retryAt,
-                    () -> runCycleRetry(jobKey, cycleType, abortedAt));
-            LOG.info("Pipeline run {} ({}): retry scheduled for {} UTC", runId, cycleType,
-                    UTC_HH_MM.format(retryAt));
-            return retryAt;
-        } catch (RuntimeException e) {
-            LOG.warn("Pipeline run {} ({}): could not schedule the retry, running the tail as usual: {}", runId,
-                    cycleType, e.getMessage());
-            return null;
-        }
-    }
-
-    /** The body of the one-shot retry fire: the guards, then the same cycle again, or a reported skip. */
-    private void runCycleRetry(String jobKey, CycleType cycleType, Instant abortedAt) {
-        String skip = retrySkipReason(jobKey, cycleType, abortedAt);
-        if (skip != null) {
-            LOG.info("Retry of {} skipped: {}", cycleType, skip);
-            SchedulerFireOutcome.report(SchedulerFireStatus.SKIPPED, "Retry skipped — " + skip);
-            return;
-        }
-        switch (cycleType) {
-            case NIGHTLY -> runNightlyCycle();
-            case INTRADAY -> runIntradayCycle();
-            case EVENING -> runEveningCycle();
-        }
-    }
-
-    /** The first retry guard that trips, as words for the fire summary, or {@code null} when none does. */
-    private String retrySkipReason(String jobKey, CycleType cycleType, Instant abortedAt) {
-        if (pipelineRunService.anyRunStartedAfter(abortedAt)) {
-            return "a newer pipeline run has started";
-        }
-        if (!dynamicSchedulerService.isJobActive(jobKey)) {
-            return "the job is no longer active";
-        }
-        if (scheduledBatchEvaluationService.currentOpenMeteoCoolOff().isPresent()) {
-            return "Open-Meteo is cooling off again";
-        }
-        Optional<String> clash = dynamicSchedulerService.otherCycleJobDueWithin(jobKey, RETRY_CYCLE_CLASH_WINDOW);
-        if (clash.isPresent()) {
-            return "another forecast cycle (" + clash.get() + ") is due within an hour";
-        }
-        if (cycleType == CycleType.EVENING) {
-            Instant now = clock.instant();
-            boolean pastMidnight = !now.atZone(UK_ZONE).toLocalDate().equals(abortedAt.atZone(UK_ZONE).toLocalDate());
-            boolean pastBedtime = now.atZone(UK_ZONE).toLocalTime().isAfter(RETRY_LATEST_UK);
-            if (pastMidnight || pastBedtime) {
-                return "it is past 23:59 UK time and the overnight cycle owns tomorrow";
-            }
-        }
-        return null;
     }
 
     /**
@@ -919,7 +796,7 @@ public class PipelineOrchestrator {
                 pipelineRunService.startPhase(runId, PipelinePhase.FORECAST_BATCH_WAIT);
             }
             if (!atOrPastRetry) {
-                BatchCompletionResult result = waitForBatchSetComplete(runId, budget);
+                BatchCompletionResult result = batchWaiter.awaitBatchSet(runId, budget);
                 pipelineRunService.completePhase(runId, PipelinePhase.FORECAST_BATCH_WAIT,
                         result.summary());
             }
@@ -929,7 +806,7 @@ public class PipelineOrchestrator {
             // records no phase. Placed before BRIEFING so recovered locations are in
             // the data the briefing synthesises.
             if (!atOrPastBrief) {
-                retryFailedPhase(runId, phase == PipelinePhase.RETRY_FAILED, budget);
+                cycleRetry.retryFailedPhase(runId, phase == PipelinePhase.RETRY_FAILED, budget);
             }
 
             // A run resumed mid-BRIEFING already has a BRIEFING phase row — reuse it
@@ -953,9 +830,7 @@ public class PipelineOrchestrator {
                 return;
             }
 
-            finishRun(runId);
-            dispatchAlmanacRefresh(runId);
-            dispatchAskReady(runId);
+            finisher.finish(runId);
         } catch (BatchSafetyTimeoutException e) {
             // Safety backstop fired — log loudly and mark the run failed so the
             // next cron schedules a fresh cycle. The user-visible failureReason
@@ -972,73 +847,6 @@ public class PipelineOrchestrator {
         } catch (RuntimeException e) {
             LOG.error("Pipeline run {}: wait/brief tail failed — {}", runId, e.getMessage(), e);
             pipelineRunService.failRun(runId, "Wait/brief tail failed: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Hands the "Coming up" feed's cache refresh to the background executor, <b>after</b>
-     * {@link #finishRun} for the same reasons {@link #dispatchAskReady} gives: the run is terminal
-     * first, the work is never on the run's thread, and nothing it does can reach the run.
-     *
-     * <p>Why here: the feed's chronology is rebuilt from the data this cycle has just written, and the
-     * feed is cached for the whole UK day, so without a refresh it would stay as the day's first
-     * request left it. The refresh builds the new feed completely
-     * before replacing the old one, so no reader sees an empty cache while it runs. This method must
-     * never throw, for the same reason as the Ask dispatch.
-     *
-     * @param runId the pipeline run that has just finished
-     */
-    private void dispatchAlmanacRefresh(Long runId) {
-        if (almanacService == null) {
-            return;
-        }
-        dispatchAfterRun(runId, "the Coming up feed refresh", almanacService::refresh);
-    }
-
-    /**
-     * Hands Ask PhotoCast's Ready precompute to the background executor, <b>after</b>
-     * {@link #finishRun} has marked the run terminal and never before.
-     *
-     * <p>Why after: a run held RUNNING makes every later tail settle {@code RESETS_ONLY} (see
-     * {@link #settleLocationFailures}), and a precompute makes up to ~35 model calls under a
-     * 5-minute deadline. So the run is COMPLETED (or DEGRADED) first, and nothing the precompute does
-     * is on the run's thread, in its phases or in its status: the work is queued on the executor, and
-     * a failure to queue it, an exception inside it or an overrun of its deadline is logged and
-     * stops there. This method must never throw: it runs inside {@link #waitAndBriefPhase}'s try,
-     * whose catch would otherwise mark an already-finished run FAILED.
-     *
-     * @param runId the pipeline run that has just finished
-     */
-    private void dispatchAskReady(Long runId) {
-        if (askReadyPrecompute == null) {
-            return;
-        }
-        dispatchAfterRun(runId, "the Ask Ready precompute", () -> askReadyPrecompute.precompute(runId));
-    }
-
-    /**
-     * Queues one piece of after-the-run work on the background executor. Both catches are the
-     * invariant: this must never throw, because it runs inside {@link #waitAndBriefPhase}'s try, whose
-     * catch would otherwise mark an already-finished run FAILED. A failure to queue the work and an
-     * exception inside it are each logged and stop there.
-     *
-     * @param runId the pipeline run that has just finished
-     * @param what  what the work is, for the log line
-     * @param work  the work to run off the run's thread
-     */
-    private void dispatchAfterRun(Long runId, String what, Runnable work) {
-        try {
-            backgroundExecutor.execute(() -> {
-                try {
-                    work.run();
-                } catch (RuntimeException e) {
-                    LOG.warn("Pipeline run {}: {} raised an exception — logged and ignored "
-                            + "(the run is already finished): {}", runId, what, e.toString());
-                }
-            });
-        } catch (RuntimeException e) {
-            LOG.warn("Pipeline run {}: {} could not be dispatched — logged and ignored "
-                    + "(the run is already finished): {}", runId, what, e.toString());
         }
     }
 
@@ -1076,287 +884,6 @@ public class PipelineOrchestrator {
             LOG.error("Pipeline run {}: location failure settle raised an exception, the cycle "
                     + "is left unsettled for the next sweep (the briefing continues): {}",
                     run.getId(), e.getMessage(), e);
-        }
-    }
-
-    /**
-     * Marks the run terminal on the success path — {@link PipelineRunStatus#COMPLETED} in the
-     * ordinary case, or {@link PipelineRunStatus#DEGRADED} when EITHER this cycle's own
-     * {@code FORECAST_BATCH_SUBMIT} phase (see {@code submitPhase}) OR its {@code RETRY_FAILED}
-     * phase (see {@link #retryFailedPhase}) was left {@code FAILED}. The two are independent
-     * facts — a cycle can lose a forecast batch, a retry batch, or both — and when both failed the
-     * DEGRADED reason names both, not just the first one checked.
-     *
-     * <p>Reads both phase rows back from {@link PipelineRunService#findLatestPhase} rather than
-     * carrying anything through in memory, so the decision is correct even when this call is
-     * reached after a process restart resumed the cycle from {@code FORECAST_BATCH_WAIT},
-     * {@code RETRY_FAILED} or {@code BRIEFING} — the phase rows, not an in-memory value, are the
-     * durable record of whether submission fully succeeded. Called from exactly one place, the
-     * success tail of {@link #waitAndBriefPhase}; every other exit from that method already marks
-     * the run FAILED for an unrelated reason and returns before reaching here, so FAILED always
-     * outranks DEGRADED by construction.
-     *
-     * <p>Fires the {@code AdminAlertService} email exactly on the DEGRADED branch, after the
-     * status write — never on the COMPLETED branch and never for a FAILED run (those exit through
-     * a different path entirely). The alert is best-effort: a null {@code adminAlertService}
-     * (tests) or the call throwing synchronously before its {@code @Async} dispatch is caught and
-     * logged, never allowed to undo the status write that already happened.
-     *
-     * @param runId pipeline run id
-     */
-    private void finishRun(Long runId) {
-        String submitFailure = failureDetailIfFailed(runId, PipelinePhase.FORECAST_BATCH_SUBMIT,
-                "One or more forecast batch submissions failed");
-        String retryFailure = failureDetailIfFailed(runId, PipelinePhase.RETRY_FAILED,
-                "Retry batch submission failed");
-        if (submitFailure != null || retryFailure != null) {
-            String reason = combineDegradeReasons(submitFailure, retryFailure);
-            pipelineRunService.degradeRun(runId, reason);
-            alertAdminsOfDegradedRun(runId, reason);
-        } else {
-            pipelineRunService.completeRun(runId);
-        }
-    }
-
-    /**
-     * @return the phase's own detail when its latest row is FAILED, {@code defaultDetail} when it
-     *         is FAILED with no detail recorded, or {@code null} when the phase never ran or did
-     *         not fail
-     */
-    private String failureDetailIfFailed(Long runId, PipelinePhase phase, String defaultDetail) {
-        return pipelineRunService.findLatestPhase(runId, phase)
-                .filter(row -> row.getStatus() == PipelinePhaseStatus.FAILED)
-                .map(row -> row.getDetail() != null ? row.getDetail() : defaultDetail)
-                .orElse(null);
-    }
-
-    /**
-     * Builds the DEGRADED {@code failureReason} naming whichever of FORECAST_BATCH_SUBMIT /
-     * RETRY_FAILED actually failed — either alone, or both concatenated when both did (a batch
-     * submission failure this cycle and a retry submission failure are independent facts, and a
-     * reader should see both rather than only the first one checked).
-     */
-    private static String combineDegradeReasons(String submitFailure, String retryFailure) {
-        if (submitFailure != null && retryFailure != null) {
-            return submitFailure + "; " + retryFailure;
-        }
-        return submitFailure != null ? submitFailure : retryFailure;
-    }
-
-    /**
-     * Best-effort dispatch of the pipeline-degraded admin email. Never throws: a null service
-     * (tests that pass {@code null} to skip alerting) is a no-op, and any exception the call
-     * raises synchronously — before {@code AdminAlertService}'s own {@code @Async} boundary takes
-     * over — is caught and logged rather than escaping into the orchestrator's success path.
-     *
-     * @param runId  the degraded run's id
-     * @param reason the same detail recorded as the run's {@code failureReason}
-     */
-    private void alertAdminsOfDegradedRun(Long runId, String reason) {
-        if (adminAlertService == null) {
-            return;
-        }
-        try {
-            PipelineRunEntity run = pipelineRunService.findById(runId).orElse(null);
-            if (run == null) {
-                LOG.warn("Pipeline run {}: degraded but could not be re-read for the admin "
-                        + "alert — skipping", runId);
-                return;
-            }
-            adminAlertService.sendPipelineDegradedAlert(
-                    runId, run.getCycleType(), run.getTriggerTime(), reason);
-        } catch (RuntimeException e) {
-            LOG.warn("Pipeline run {}: admin alert dispatch raised an exception — logged and "
-                    + "ignored (run stays DEGRADED): {}", runId, e.getMessage());
-        }
-    }
-
-    /**
-     * The conditional RETRY_FAILED phase: after the precursor batches are terminal,
-     * re-submit the cycle's genuinely-failed forecast requests (parse failures / API
-     * errors) once, capped, and wait for the recovered results to land.
-     *
-     * <ul>
-     *   <li><b>NONE</b> (no failures): on a fresh run records no phase at all (keeps
-     *       the timeline clean for the common clean cycle); on a resume records the
-     *       no-op detail to close the already-started phase row.</li>
-     *   <li><b>SYSTEMATIC</b> (over cap): records the phase with a "not retried —
-     *       systematic failure" detail. Not retried — re-submitting en masse would be
-     *       expensive and useless.</li>
-     *   <li><b>RETRY</b> (within cap): submits one retry batch tagged with this cycle
-     *       (idempotent — skipped if a retry batch already exists from a pre-restart
-     *       attempt), waits for it to reach terminal status (sharing the safety
-     *       timeout; recovered results merge into the cache via the normal polling
-     *       path before the batch is terminal), then records the recovery summary.</li>
-     * </ul>
-     *
-     * @param runId    pipeline run id
-     * @param resuming {@code true} when re-entering an already-started RETRY_FAILED
-     *                 phase after a restart (do not re-start the phase row)
-     * @param budget   the cycle type's wait budget
-     */
-    private void retryFailedPhase(Long runId, boolean resuming, Duration budget) {
-        RetrySelection selection = batchRetryService.selectFailures(runId);
-
-        if (selection.decision() == RetrySelection.Decision.NONE && !resuming) {
-            return;
-        }
-        if (!resuming) {
-            pipelineRunService.startPhase(runId, PipelinePhase.RETRY_FAILED);
-        }
-
-        switch (selection.decision()) {
-            case NONE -> pipelineRunService.completePhase(runId, PipelinePhase.RETRY_FAILED,
-                    "0 failed, nothing to retry");
-            case SYSTEMATIC -> pipelineRunService.completePhase(runId, PipelinePhase.RETRY_FAILED,
-                    selection.failureCount() + " failed — exceeds cap " + selection.cap()
-                            + ", NOT retried (systematic failure — investigate)");
-            case RETRY -> {
-                Duration remaining = remainingBudget(runId, budget);
-                // Only a retry batch that already exists (a restart after submitRetry created it)
-                // is exempt from the cutoff: it is paid for, and waiting on it is all that is left.
-                // A resume that restarted BEFORE the batch was created submits a new one, so it
-                // must observe the cutoff exactly as a first entry does.
-                boolean retryAlreadySubmitted = resuming
-                        && !forecastBatchRepository.findByPipelineRunIdAndRetryTrue(runId).isEmpty();
-                if (!retryAlreadySubmitted && remaining.compareTo(MIN_RETRY_BUDGET) < 0) {
-                    // WAIT used (nearly) all of the cycle's one budget. A retry batch submitted now
-                    // could not be awaited and would fail the whole run on the timeout, discarding
-                    // a cycle whose original batches all landed. Skip it instead, as the
-                    // SYSTEMATIC case does: the run proceeds to BRIEFING with the locations that
-                    // failed left failed.
-                    String detail = selection.failureCount() + " failed — NOT retried: only "
-                            + Math.max(0, remaining.toMinutes()) + " min of the "
-                            + budget.toMinutes() + " min cycle budget left (minimum "
-                            + MIN_RETRY_BUDGET.toMinutes() + ")";
-                    LOG.info("Pipeline run {}: RETRY_FAILED — {}", runId, detail);
-                    pipelineRunService.completePhase(runId, PipelinePhase.RETRY_FAILED, detail);
-                    return;
-                }
-                RetrySubmitResult retryResult;
-                try {
-                    retryResult = batchRetryService.submitRetry(runId, selection);
-                } catch (RuntimeException e) {
-                    // The retry's evidence for this cycle may be incomplete (a retry-triage
-                    // disposition could not be written): fail the phase and rethrow so
-                    // waitAndBriefPhase fails the run BEFORE its tail settle. The cycle stays
-                    // unclaimed and the sweep settles it later, RESETS_ONLY.
-                    pipelineRunService.failPhase(runId, PipelinePhase.RETRY_FAILED,
-                            "retry could not be completed: " + e.getMessage());
-                    throw e;
-                }
-                waitForBatchSetComplete(runId, budget);
-                if (retryResult.submissionFailed()) {
-                    // A real, reconstructed retry batch never reached Anthropic — this is not
-                    // "some failures stayed failed" (summariseRecovery's ordinary shape), it is
-                    // an infrastructure failure of the retry attempt itself, so the phase is
-                    // FAILED rather than completed with a recovery summary. finishRun reads this
-                    // back, alongside FORECAST_BATCH_SUBMIT, to decide DEGRADED.
-                    String reason = "retry batch submission failed ("
-                            + retryResult.taskCount() + " requests)";
-                    LOG.error("Pipeline run {}: RETRY_FAILED — {}", runId, reason);
-                    pipelineRunService.failPhase(runId, PipelinePhase.RETRY_FAILED, reason);
-                } else {
-                    String detail = batchRetryService.summariseRecovery(
-                            runId, selection.failureCount());
-                    pipelineRunService.completePhase(runId, PipelinePhase.RETRY_FAILED, detail);
-                    LOG.info("Pipeline run {}: RETRY_FAILED — {}", runId, detail);
-                }
-            }
-            default -> throw new IllegalStateException(
-                    "Unhandled retry decision: " + selection.decision());
-        }
-    }
-
-    /**
-     * Polls {@code forecast_batch} until every row tagged with this cycle id
-     * reaches a terminal status, or the cycle's safety budget is spent.
-     *
-     * <p>The budget is one per cycle: {@code min(submitted_at)} of the run's batches plus the
-     * safety timeout, re-read from the database on every poll (see the class javadoc). When no
-     * batch carries a submission instant the deadline is fixed at "now + timeout" on entry, which
-     * is the pre-D3 behaviour; with no batches at all the loop returns on its first read anyway.
-     *
-     * @param runId  pipeline run id
-     * @param budget the cycle type's wait budget
-     * @return summary of the final state
-     * @throws BatchSafetyTimeoutException if the safety budget is spent
-     */
-    private BatchCompletionResult waitForBatchSetComplete(Long runId, Duration budget) {
-        Instant fallbackDeadline = clock.instant().plus(budget);
-
-        while (true) {
-            List<ForecastBatchEntity> batches = forecastBatchRepository.findByPipelineRunId(runId);
-            BatchCompletionResult state = completionStateOf(batches);
-            if (state.allTerminal()) {
-                LOG.info("Pipeline run {}: batch set complete — {}", runId, state.summary());
-                return state;
-            }
-            Instant deadline = budgetDeadline(batches, budget).orElse(fallbackDeadline);
-            if (clock.instant().isAfter(deadline)) {
-                throw new BatchSafetyTimeoutException(
-                        "Batch set did not reach terminal status within " + budget
-                                + " of the cycle's first submission — " + state.summary());
-            }
-            pipelineRunService.updateWaitingOn(runId, state.waitingOnText());
-            sleepUninterruptibly(pollInterval);
-        }
-    }
-
-    /**
-     * The cycle's single deadline: its earliest batch submission plus the safety timeout.
-     *
-     * @param batches the run's batches
-     * @param budget  the cycle type's wait budget
-     * @return the deadline, empty when no batch carries a submission instant
-     */
-    private Optional<Instant> budgetDeadline(List<ForecastBatchEntity> batches, Duration budget) {
-        return batches.stream()
-                .map(ForecastBatchEntity::getSubmittedAt)
-                .filter(Objects::nonNull)
-                .min(Comparator.naturalOrder())
-                .map(first -> first.plus(budget));
-    }
-
-    /**
-     * How much of the cycle's safety budget is left.
-     *
-     * @param runId  pipeline run id
-     * @param budget the cycle type's wait budget
-     * @return the remaining budget (negative once spent); the full timeout when no batch carries
-     *         a submission instant
-     */
-    private Duration remainingBudget(Long runId, Duration budget) {
-        Instant now = clock.instant();
-        return budgetDeadline(forecastBatchRepository.findByPipelineRunId(runId), budget)
-                .map(deadline -> Duration.between(now, deadline))
-                .orElse(budget);
-    }
-
-    /**
-     * Computes the current "is the cycle's batch set complete?" state from the DB.
-     * Zero-batch case (no batches were submitted — e.g. empty briefing, fully
-     * cached) counts as terminal so the orchestrator advances straight to
-     * briefing rather than waiting forever for a set that doesn't exist.
-     */
-    BatchCompletionResult currentCompletionState(Long runId) {
-        return completionStateOf(forecastBatchRepository.findByPipelineRunId(runId));
-    }
-
-    private static BatchCompletionResult completionStateOf(List<ForecastBatchEntity> batches) {
-        int total = batches.size();
-        int terminal = (int) batches.stream()
-                .filter(b -> b.getStatus() != BatchStatus.SUBMITTED)
-                .count();
-        return new BatchCompletionResult(total, terminal);
-    }
-
-    private void sleepUninterruptibly(Duration d) {
-        try {
-            Thread.sleep(d.toMillis());
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted during batch wait", ie);
         }
     }
 
