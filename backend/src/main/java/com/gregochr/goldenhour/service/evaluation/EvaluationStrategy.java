@@ -10,9 +10,6 @@ import com.gregochr.goldenhour.model.SunsetEvaluation;
  *
  * <p>Implementations differ in the model used, but share the same contract:
  * given atmospheric data, return an evaluation with scores and summary.
- *
- * <p>Cross-cutting concerns (timing, logging, metrics) are handled by
- * {@link MetricsLoggingDecorator}, not by strategy implementations.
  */
 public interface EvaluationStrategy {
 

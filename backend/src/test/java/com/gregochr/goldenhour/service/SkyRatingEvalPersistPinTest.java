@@ -99,7 +99,7 @@ class SkyRatingEvalPersistPinTest {
     }
 
     private void stubScorer(SunsetEvaluation evaluation, TokenUsage usage, long durationMs) {
-        when(evaluationService.evaluateWithDetails(SkyRatingEvalFixtures.load(FIXTURE), MODEL, null))
+        when(evaluationService.evaluateWithDetails(SkyRatingEvalFixtures.load(FIXTURE), MODEL))
                 .thenReturn(new EvaluationDetail(evaluation, "p", "r", durationMs, usage));
     }
 
