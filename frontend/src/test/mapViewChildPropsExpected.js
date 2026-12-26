@@ -1,0 +1,310 @@
+/**
+ * The props `MapView` hands each child (not a test file): every path, and which paths are a new object or function on a
+ * render in which nothing changed. Recorded from `MapView` before mapview-split-plan.md M24 moved the props into builders.
+ */
+const words = (text) => text.split(/\s+/).filter(Boolean);
+const under = (prefix, keys) => keys.map((key) => `${prefix}${key}`);
+
+const FILTERS_KEYS = words(`
+  activeCount activeTypeFilters areaLabel darkSkyFilter darkSkyThreshold doorLens driveLocked
+  driveTimeFilter driveUnmeasured filteredCount hasHome hasStandDown hasUnrated heatArea isAstroMode
+  isAuroraMode minStars onClearAll onOpenChange onSelectDriveTime onSelectMinStars onSelectScope
+  onToggleDarkSky onToggleStandDown onToggleType onToggleUnrated open picksScope role scopeCount
+  seasonalFeatures showAdminRow showStandDown showUnrated subjectChips
+`);
+const FILTERS_NEW = words(`
+  onClearAll onOpenChange onSelectScope onToggleDarkSky onToggleType seasonalFeatures
+`);
+const REGIONS_KEYS = words(`
+  activeFavourite activeRegion onOpenChange onReset onSelectFavourite onSelectRegion open resetLabel rows
+`);
+const REGIONS_NEW = words(`
+  onOpenChange onReset onSelectFavourite onSelectRegion rows
+`);
+const MODEL_KEYS = words(`
+  dimmed dominantWant dominantWantCount fitKnown matched namedCoastal nextFitAny nextFitRow representative
+  unserved visible
+`);
+const MODEL_NEW = words(`
+  dimmed matched namedCoastal
+`);
+const COLOUR = words(`
+  gradient high label low
+`);
+const COUNTS = words(`
+  noPicks scopeOwnCount scopedOwnCount scopedRatedCount standFooterCount
+`);
+
+export const ON_EVERY_WIDTH = {
+  canvas: {
+    names: words(`
+      askActive camera.askAnswerId camera.askInset camera.askPanelRoom camera.askPickSpots camera.askSelection
+      camera.doorNonce camera.fitBoundsTarget camera.flyTarget camera.overtakenAnswerId camera.paneVisible
+      camera.panelWouldDock camera.placeCover camera.setFlyInFlight camera.stampAskMove
+      camera.stampOwnCameraMove camera.stampViewTaken card.allowedIds card.astroConditionsByDate
+      card.auroraAlertLevel card.auroraAlertNight card.auroraNightRows card.auroraScores card.backToAsk
+      card.bestPick card.bigSeasSelection card.closeCallout card.date card.distanceMilesFor
+      card.driveMinutesFor card.driveToFor card.flyInFlightRef card.getEclipseForLocation
+      card.getRatingForLocation card.getTideOnLightForLocation card.isAuroraMode card.liveAuroraOnScreen
+      card.mapEvents card.onSheetHeight card.outcomeRatings card.panelPickNav card.pendingNightRowIds
+      card.ratingFor card.ratingKnown card.ratingRetrying card.regionGlossIndex card.role card.scoreIndex
+      card.scoresKnown card.selectEvRow card.shaped card.slotIndex card.stackNode card.stampOwnCameraMove
+      card.storedAuroraResults card.topicMarks card.travelRanges card.viewTakenRef
+      card.viewlineUpsell.mapPaneRef card.viewlineUpsell.onDismiss card.viewlineUpsell.show
+      chrome.handleTideBounds chrome.homeCoords chrome.onOpenSettings chrome.origin chrome.resetToMyArea
+      chrome.setZoom dismiss.askMode dismiss.askMoveClockRef dismiss.askPhase dismiss.closeTideUpsell
+      dismiss.resizeNonce dismiss.setOpenMapMenu dismiss.setSelectedLocationName dismiss.sheetSection
+      dismiss.tideUpsellMoveClocks dismiss.tideUpsellOpen heatBounds.bounds heatBounds.doorNonce
+      heatBounds.fallbackBounds heatBounds.jumpStanding heatBounds.keepViewMark heatBounds.nonce
+      heatBounds.ownMoveUntil heatBounds.padding heatBounds.readerMark heatBounds.readerPick
+      heatBounds.tappedMark heatLayer.activeWindowTier heatLayer.astroConfidence heatLayer.auroraConfidence
+      heatLayer.heatWindow heatLayer.isAstroMode heatLayer.outsideGround heatLayer.points heatLayer.stood
+      heatLayer.unrated heatOffered homeGeo isAuroraMode isMobile labels.bigSeasChips labels.chromeBlNonce
+      labels.chromeTlNonce labels.eventLabel labels.markOnlySpots labels.onSelect labels.onSelectAskPick
+      labels.openMapMenu labels.peekTarget labels.placeShiftNonce labels.reachMeasured labels.regionPicks
+      labels.selectedName labels.spots labels.standRegions labels.stoodPlaces labels.topicChipsKey
+      labels.warnCovered labels.warnRegions panelShown placePanelOpen ringsEnabled selection.activeMapEvent
+      selection.eventType selection.hideDayCard selection.loc selection.sunriseAzimuth selection.sunsetAzimuth
+      viewline.eligible viewline.viewline zoom
+    `),
+    renewed: words(`
+      camera.askPanelRoom camera.askPickSpots camera.stampAskMove card.backToAsk card.closeCallout
+      card.getRatingForLocation card.pendingNightRowIds card.ratingFor card.selectEvRow
+      card.viewlineUpsell.onDismiss chrome.resetToMyArea dismiss.closeTideUpsell heatBounds.fallbackBounds
+      heatBounds.padding labels.onSelect labels.spots
+    `),
+  },
+  status: {
+    names: words(`
+      doors.backOn doors.onBack doors.onPick doors.pickOn doors.placeOpen status.activeMapEvent
+      status.getRatingForLocation status.paneVisible status.ratingRetrying status.selectedLoc
+      status.tideModeSaveFailed status.topicAnnounce status.unscoredLineShown
+    `),
+    renewed: words(`
+      doors.onBack doors.onPick status.getRatingForLocation
+    `),
+  },
+  emptyPills: {
+    names: words(`
+      heatOffered hideDayCard hidesOnlyForecast noForecastLineShown placesCount
+    `),
+    renewed: [],
+  },
+  drilldown: {
+    names: words(`
+      activeMapEvent bestBet.onClose bestBet.pick bestBet.shown region.doorFacts region.driveMap
+      region.glossIndex region.onClose region.onJumpToRegion region.onSelectLocation region.onSetRegion
+      region.onSetReturnTo region.picks region.points region.row region.scoreIndex region.tideIndex
+      region.winPillRef window.focusRegion window.onClose window.onSetRegion window.reachVerdictSource
+      window.regionPicks window.rows window.scopeIsArea window.verdicts windowPanelOpen
+    `),
+    renewed: words(`
+      bestBet.onClose region.onClose region.onJumpToRegion region.onSelectLocation window.onClose
+    `),
+  },
+  bottomLeft: {
+    names: [
+      ...words(`
+      chromeBlRef heatOffered isMobile legend.countsProps.activeMapEvent legend.countsProps.bigSeasCount
+      legend.countsProps.filterActiveCount legend.countsProps.secondLine legend.groundKey
+      legend.handoverFraction legend.hasHome legend.onOpenChange legend.onToggleRings legend.open legend.picks
+      legend.reachMeasured legend.ringsEnabled legend.seasKey legend.stoodKey legend.unscoredLineShown
+      legend.unscoredLineText legend.variant legend.viewlineShown legend.windowUnscored mapPaneRef topicSky
+      viewlineUpsell.onDismiss viewlineUpsell.show
+    `),
+      ...under('legend.countsProps.counts.', COUNTS),
+      ...under('legend.colourKey.', COLOUR),
+    ],
+    renewed: words(`
+      legend.onOpenChange viewlineUpsell.onDismiss
+    `),
+  },
+  legendCounts: {
+    names: [
+      ...words(`
+      activeMapEvent bigSeasCount filterActiveCount secondLine srOnly
+    `),
+      ...under('counts.', COUNTS),
+    ],
+    renewed: [],
+  },
+  toast: {
+    names: words(`
+      briefingScores date eventType isAstroMode isAuroraMode isMobile solarWindowOnScreen
+    `),
+    renewed: words(`
+      briefingScores
+    `),
+  },
+  container: {
+    names: words(`
+      bounds boundsOptions.padding style.height style.width zoomControl zoomSnap
+    `),
+    renewed: words(`
+      boundsOptions.padding
+    `),
+  },
+};
+
+export const ON_DESKTOP_ONLY = {
+  topLeft: {
+    names: words(`
+      bestBet.onToggle bestBet.open bestBet.pick chromeTlRef find.area find.note find.onClearArea
+      find.onDismissNote lens olderDay.canLoad olderDay.emptyLabel olderDay.label olderDay.loadingLabel
+      pulldown.bigSeas.bigSeas pulldown.bigSeas.evRow pulldown.bigSeas.events pulldown.bigSeas.hwTicks
+      pulldown.bigSeas.onSelectEv pulldown.bigSeas.onSelectHw pulldown.light pulldown.onOpenChange
+      pulldown.open pulldown.origin pulldown.phone pulldown.tideDetail toolbar topicSky warnings.event
+      warnings.eventKey warnings.hiddenById warnings.lensWarningId warnings.locations warnings.onPickPlaces
+      warnings.onToggle warnings.onToggleLens warnings.openId warnings.openPlaceId warnings.scoreIndex
+      warnings.slotIndex windowControl.activeIndex windowControl.auroraAlertLevel
+      windowControl.auroraAlertNight windowControl.auroraDoor windowControl.betterNext windowControl.events
+      windowControl.onLoadOlderDay windowControl.onOpenChange windowControl.onOpenWindowPanel
+      windowControl.onSelect windowControl.open windowControl.pillOverride windowControl.pillRef
+      windowControl.ratedCounts windowControl.registerStep windowControl.scopeIsArea windowControl.shaped
+      windowControl.thinCounts windowControl.todayStr windowControl.verdicts windowSlot
+    `),
+    renewed: words(`
+      bestBet.onToggle find.onClearArea find.onDismissNote pulldown.bigSeas.onSelectEv
+      pulldown.bigSeas.onSelectHw pulldown.onOpenChange toolbar warnings.hiddenById warnings.onPickPlaces
+      warnings.onToggleLens windowControl.onLoadOlderDay windowControl.onOpenChange
+      windowControl.onOpenWindowPanel windowControl.onSelect windowControl.registerStep
+    `),
+  },
+  toolbar: {
+    names: [
+      ...words(`
+      list.offered list.onPress list.reason tide.activeRow tide.locked tide.onClose tide.onSelectEv
+      tide.onToggle tide.open tide.sunriseTime tide.sunsetTime tide.tide tide.upsell.id tide.upsell.onClose
+      tide.upsell.onFocusAway tide.upsell.onOpen tide.upsell.onTeaserGone tide.upsell.open
+      tide.upsell.openerRef tide.upsell.rootRef topics.chips topics.doorDisabled topics.doorPopup
+      topics.fallbackFocus topics.lockedTopicTypes topics.onToggle topics.selectedTypes topics.upsellId
+      topics.upsellOpen
+    `),
+      ...under('filtersPopoverProps.', FILTERS_KEYS),
+      ...under('regionsJumpProps.', REGIONS_KEYS),
+      ...under('tide.model.', MODEL_KEYS),
+    ],
+    renewed: [
+      ...words(`
+      list.onPress tide.onClose tide.onSelectEv tide.onToggle tide.upsell.onClose tide.upsell.onFocusAway
+      tide.upsell.onOpen tide.upsell.onTeaserGone topics.fallbackFocus topics.onToggle
+    `),
+      ...under('filtersPopoverProps.', FILTERS_NEW),
+      ...under('regionsJumpProps.', REGIONS_NEW),
+      ...under('tide.model.', MODEL_NEW),
+    ],
+  },
+  topicRow: {
+    names: words(`
+      chips doorDisabled doorPopup fallbackFocus layout lockedTopicTypes onToggle selectedTypes upsellId
+      upsellOpen
+    `),
+    renewed: words(`
+      fallbackFocus onToggle
+    `),
+  },
+};
+
+export const ON_A_PHONE_ONLY = {
+  topLeft: {
+    names: words(`
+      bestBet.onToggle bestBet.open bestBet.pick chromeTlRef find.area find.note find.onClearArea
+      find.onDismissNote lens olderDay.canLoad olderDay.emptyLabel olderDay.label olderDay.loadingLabel
+      pulldown.bigSeas.bigSeas pulldown.bigSeas.evRow pulldown.bigSeas.events pulldown.bigSeas.hwTicks
+      pulldown.bigSeas.onSelectEv pulldown.bigSeas.onSelectHw pulldown.light pulldown.onOpenChange
+      pulldown.open pulldown.origin pulldown.phone pulldown.tideDetail toolbar topicSky warnings.event
+      warnings.eventKey warnings.hiddenById warnings.lensWarningId warnings.locations warnings.onPickPlaces
+      warnings.onToggle warnings.onToggleLens warnings.openId warnings.openPlaceId warnings.scoreIndex
+      warnings.slotIndex windowControl.activeIndex windowControl.auroraAlertLevel
+      windowControl.auroraAlertNight windowControl.auroraDoor windowControl.betterNext windowControl.events
+      windowControl.onLoadOlderDay windowControl.onOpenChange windowControl.onOpenWindowPanel
+      windowControl.onSelect windowControl.open windowControl.pillOverride.controlsId
+      windowControl.pillOverride.expanded windowControl.pillOverride.onPress windowControl.pillRef
+      windowControl.ratedCounts windowControl.registerStep windowControl.scopeIsArea windowControl.shaped
+      windowControl.thinCounts windowControl.todayStr windowControl.verdicts windowSlot
+    `),
+    renewed: words(`
+      bestBet.onToggle find.onClearArea find.onDismissNote pulldown.bigSeas.onSelectEv
+      pulldown.bigSeas.onSelectHw pulldown.onOpenChange warnings.hiddenById warnings.onPickPlaces
+      warnings.onToggleLens windowControl.onLoadOlderDay windowControl.onOpenChange
+      windowControl.onOpenWindowPanel windowControl.onSelect windowControl.pillOverride.onPress
+      windowControl.registerStep
+    `),
+  },
+  phonePeek: {
+    names: [
+      ...words(`
+      activeEvent ask.canShowPick ask.onOpenSettings ask.onSeenError ask.onShowPick ask.rowOn ask.seenError
+      ask.setSelectedLocationName askMode layers.bigSeasShown layers.filterActiveCount layers.heatOffered
+      layers.isAstroMode layers.isAuroraMode layers.legendPicks layers.stoodPoints layers.unscoredLineShown
+      layers.unscoredLineText layers.windowUnscored onPeekPress openMapMenu refs.askButtonRef refs.askDoorRef
+      refs.layersPeekBtnRef refs.mapPaneRef refs.tidePeekBtnRef refs.windowsPeekBtnRef section setOpenMapMenu
+      tide.locked tide.mode tide.onButtonBlur tide.onButtonFocus tide.onModePress tide.onPulseEnd
+      tide.onSelectEv tide.pulse tide.shown tide.sunriseTime tide.sunsetTime windows.auroraAlertLevel
+      windows.auroraAlertNight windows.auroraDoor windows.canLoadOlder windows.emptyOlderDayLabel
+      windows.listSpotCount windows.nextTwo windows.noSolarEvent windows.olderDayLabel
+      windows.olderDayLoadingLabel windows.onLoadOlder windows.onOpenDrilldown windows.onOpenList
+      windows.onPressList windows.onSelect windows.otherRow windows.otherVerdict windows.ratedCounts
+      windows.rows windows.selectedCard windows.shaped windows.verdicts
+    `),
+      ...under('hosts.filtersPopoverProps.', FILTERS_KEYS),
+      ...under('hosts.regionsJumpProps.', REGIONS_KEYS),
+      ...under('layers.colourKey.', COLOUR),
+      ...under('tide.model.', MODEL_KEYS),
+    ],
+    renewed: [
+      ...words(`
+      ask.canShowPick ask.onShowPick onPeekPress tide.onModePress tide.onSelectEv windows.listSpotCount
+      windows.nextTwo windows.onLoadOlder windows.onOpenDrilldown windows.onPressList windows.onSelect
+    `),
+      ...under('hosts.filtersPopoverProps.', FILTERS_NEW),
+      ...under('hosts.regionsJumpProps.', REGIONS_NEW),
+      ...under('tide.model.', MODEL_NEW),
+    ],
+  },
+  topicColumn: {
+    names: words(`
+      chips doorDisabled doorPopup fallbackFocus layout lockedTopicTypes onToggle selectedTypes upsellId
+      upsellOpen
+    `),
+    renewed: words(`
+      fallbackFocus onToggle
+    `),
+  },
+};
+
+/**
+ * Paths that hold one and the same function, ref, list or index. A group lists every child it was seen in; on a width
+ * that does not draw a child its paths are dropped, and a group left with one path is no longer a pair.
+ */
+export const SHARED_VALUES = [
+  `bottomLeft:legend.countsProps.activeMapEvent.badges canvas:selection.activeMapEvent.badges
+    drilldown:activeMapEvent.badges legendCounts:activeMapEvent.badges phonePeek:activeEvent.badges
+    status:status.activeMapEvent.badges toolbar:tide.activeRow.badges topLeft:pulldown.bigSeas.evRow.badges
+    topLeft:warnings.event.badges`,
+  'bottomLeft:mapPaneRef canvas:card.viewlineUpsell.mapPaneRef phonePeek:refs.mapPaneRef',
+  'canvas:camera.stampOwnCameraMove canvas:card.stampOwnCameraMove',
+  'canvas:card.backToAsk status:doors.onBack',
+  'canvas:card.getRatingForLocation status:status.getRatingForLocation',
+  'canvas:card.mapEvents phonePeek:windows.rows topLeft:pulldown.bigSeas.events topLeft:windowControl.events',
+  `canvas:card.selectEvRow phonePeek:tide.onSelectEv phonePeek:windows.onSelect toolbar:tide.onSelectEv
+    topLeft:windowControl.onSelect`,
+  'canvas:dismiss.closeTideUpsell toolbar:tide.upsell.onClose',
+  'canvas:dismiss.setOpenMapMenu phonePeek:setOpenMapMenu',
+  'canvas:dismiss.setSelectedLocationName phonePeek:ask.setSelectedLocationName',
+  'canvas:dismiss.tideUpsellMoveClocks canvas:heatBounds.ownMoveUntil',
+  'canvas:heatBounds.bounds container:bounds',
+  `canvas:heatLayer.stood canvas:heatLayer.unrated canvas:labels.standRegions drilldown:region.points
+    phonePeek:layers.stoodPoints`,
+  'drilldown:region.onClose drilldown:window.onClose',
+  'drilldown:region.onJumpToRegion phonePeek:hosts.regionsJumpProps.onSelectRegion toolbar:regionsJumpProps.onSelectRegion',
+  'drilldown:region.onSetRegion drilldown:window.onSetRegion',
+  'drilldown:region.winPillRef topLeft:windowControl.pillRef',
+  'drilldown:window.verdicts phonePeek:windows.verdicts topLeft:windowControl.verdicts',
+  'phonePeek:windows.onOpenDrilldown topLeft:windowControl.onOpenWindowPanel',
+  'toolbar:topics.chips topicRow:chips',
+  'toolbar:topics.fallbackFocus topicRow:fallbackFocus',
+  'toolbar:topics.lockedTopicTypes topicRow:lockedTopicTypes',
+  'toolbar:topics.onToggle topicRow:onToggle',
+  'toolbar:topics.selectedTypes topicRow:selectedTypes',
+];

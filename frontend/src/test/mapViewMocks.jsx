@@ -49,7 +49,11 @@ const kit = vi.hoisted(() => {
       const { createElement: h } = await import('react');
       const geometry = geometryNode(h);
       return {
-        MapContainer: ({ children }) => h('div', null, children),
+        // The container's own props are kept (`state.containerProps`), for a test of what MapView hands it.
+        MapContainer: ({ children, ...props }) => {
+          state.containerProps = props;
+          return h('div', null, children);
+        },
         TileLayer: () => null,
         Popup: ({ children }) => h('div', null, children),
         // Any geometry layer drawn through react-leaflet shows up as a node, so a test can assert none is.
