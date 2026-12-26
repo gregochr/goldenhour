@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.controller;
 
+import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.config.SubRegionProperties;
 import com.gregochr.goldenhour.config.WarningsProperties;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
@@ -120,7 +121,8 @@ class ForecastControllerWarningOverlayTest {
                 locations, properties, NOW, solarEventFreshness);
         return new ForecastController(repository, locationService, scheduledForecastService, dtoMapper,
                 evaluationViewService, progressTracker, Runnable::run, NOW, resolver, solarEventFreshness,
-                new LitePickShaper(mock(UserSubRegionService.class), new SubRegionProperties()), overlay);
+                new LitePickShaper(mock(UserSubRegionService.class), new SubRegionProperties()), overlay,
+                mock(PaidWork.class));
     }
 
     private ForecastEvaluationEntity row(long id, LocationEntity place, Integer rating, LocalDateTime event) {

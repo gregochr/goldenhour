@@ -8,6 +8,7 @@ import { shareWhileOut, writesStillOut } from '../api/sharedWrites.js';
 import {
   reportRefusal, setRemovalRefused, trackWrite, travelWrites,
 } from '../utils/travelWrites.js';
+import { keepRunAnswer, runAnswer, runSession } from '../utils/paidRuns.js';
 
 vi.mock('../api/authApi.js');
 vi.mock('../api/forecastApi.js', () => ({ clearForecastDetailCache: vi.fn() }));
@@ -277,6 +278,17 @@ describe('AuthContext.logout', () => {
 
     expect(modelSavesOut()).toEqual([]);
     put.mockRestore();
+  });
+
+  it('forgets the start answer not yet said, and any still to come', async () => {
+    const sentIn = runSession();
+    keepRunAnswer({ option: 'briefing', type: 'error', message: 'Refused.' }, sentIn);
+    renderProbe();
+
+    await click('do-logout');
+    keepRunAnswer({ option: 'briefing', type: 'error', message: 'Late.' }, sentIn);
+
+    expect(runAnswer()).toBeNull();
   });
 
   it('restores the marketing default to opted-in', async () => {
