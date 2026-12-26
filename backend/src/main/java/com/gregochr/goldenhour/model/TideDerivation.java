@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
  * single seam through which all tide-fact derivation flows. Both consumers adapt their own existing
  * presentation type from this record: the scoring path maps it to {@link TideSnapshot} (collapsing
  * the two statistical booleans into {@link #statisticalSize()}), and the hot-topic / briefing path
- * maps it to {@code BriefingSlotBuilder.TideResult} (applying its own high-tide alignment gate
+ * maps it to {@code BriefingSlotTideFacts.TideResult} (applying its own high-tide alignment gate
  * around the two booleans). Neither consumer derives tide facts itself.
  *
  * <p>The two statistical signals are carried as <em>independent raw booleans</em> rather than as the

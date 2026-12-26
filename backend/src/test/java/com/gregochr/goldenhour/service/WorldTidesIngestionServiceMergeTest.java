@@ -139,6 +139,11 @@ class WorldTidesIngestionServiceMergeTest {
         return e;
     }
 
+    /** A usable answer for the tests that care only that something was stored. */
+    private static WorldTidesResponse response() {
+        return response(extreme("2027-03-05T06:00:00Z", 4.0, "High"));
+    }
+
     private static WorldTidesResponse response(WorldTidesResponse.Extreme... extremes) {
         WorldTidesResponse r = new WorldTidesResponse();
         r.setStatus(200);
@@ -211,17 +216,17 @@ class WorldTidesIngestionServiceMergeTest {
     }
 
     @Test
-    @DisplayName("an empty answer still deletes the window, so it still reports the write")
-    void emptyAnswer_stillDeletesAndEvicts() {
+    @DisplayName("an answer with no extremes keeps the stored window: nothing deleted, saved or evicted")
+    void emptyAnswer_keepsTheStoredWindow() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
-        recordRepositoryOrder();
 
-        TideFetchResult result = service(clientReturning(response()))
+        TideFetchResult result = service(clientReturning(response(new WorldTidesResponse.Extreme[0])))
                 .fetchAndStoreTideExtremesWithOutcome(location(), null);
 
-        assertThat(events).containsExactly("delete", "save", "evict:1");
-        assertThat(result.status()).isEqualTo(TideFetchResult.Status.STORED);
-        assertThat(recordedRow().getExtremesStored()).isZero();
+        verify(tideExtremeRepository, never())
+                .deleteByLocationIdAndEventTimeBetween(1L, START_OF_DAY, HORIZON);
+        assertThat(result).isEqualTo(TideFetchResult.failed());
+        assertThat(recordedRow().isSuccess()).isFalse();
     }
 
     @Test
@@ -817,7 +822,7 @@ class WorldTidesIngestionServiceMergeTest {
         verify(tideExtremeRepository, never()).saveAll(anyList());
         assertThat(events).isEmpty();
         ArgumentCaptor<TideFetchEntity> rows = ArgumentCaptor.forClass(TideFetchEntity.class);
-        verify(tideFetchRecorder, times(53)).record(rows.capture());
+        verify(tideFetchRecorder, times(3)).record(rows.capture());
         assertThat(rows.getAllValues()).allSatisfy(r -> {
             assertThat(r.isSuccess()).isFalse();
             assertThat(r.getReason()).isEqualTo(TideFetchEntity.BACKFILL);
@@ -892,7 +897,7 @@ class WorldTidesIngestionServiceMergeTest {
         assertThat(service(clientReturning(noExtremes)).backfillTideExtremes(location(), jobRun)).isZero();
 
         // anyLong(): the call duration is wall-clock; every other argument is pinned.
-        verify(jobRunService, times(53)).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
+        verify(jobRunService, times(3)).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
                 argThat(e -> "GET".equals(e.requestMethod()) && e.requestBody() == null
                         && Integer.valueOf(200).equals(e.statusCode()) && e.responseBody() == null
                         && e.requestUrl().startsWith("https://www.worldtides.info/api/v3?extremes&date=")
@@ -914,7 +919,7 @@ class WorldTidesIngestionServiceMergeTest {
                 JobRunEntity.builder().id(9L).build())).isZero();
 
         ArgumentCaptor<TideFetchEntity> rows = ArgumentCaptor.forClass(TideFetchEntity.class);
-        verify(tideFetchRecorder, times(53)).record(rows.capture());
+        verify(tideFetchRecorder, times(3)).record(rows.capture());
         assertThat(rows.getAllValues()).allSatisfy(r -> {
             assertThat(r.isSuccess()).isFalse();
             assertThat(r.getReason()).isEqualTo(TideFetchEntity.BACKFILL);
@@ -924,7 +929,7 @@ class WorldTidesIngestionServiceMergeTest {
         });
         ArgumentCaptor<HttpExchange> exchanges = ArgumentCaptor.forClass(HttpExchange.class);
         // The captured exchanges' durations are wall-clock; every other field is pinned.
-        verify(jobRunService, times(53)).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
+        verify(jobRunService, times(3)).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
                 exchanges.capture(), eq(CallOutcome.failed("down")));
         assertThat(exchanges.getAllValues()).allSatisfy(e -> {
             assertThat(e.requestMethod()).isEqualTo("GET");

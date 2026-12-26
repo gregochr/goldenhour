@@ -24,7 +24,7 @@ import java.util.Set;
  *
  * <p>Before this component existed, two paths derived "the same" tide facts independently and could
  * drift: {@code ForecastDataAugmentor.buildTideSnapshot} (the scoring path) and
- * {@code BriefingSlotBuilder.calculateTideData} (the hot-topic / briefing path). Both bottomed out
+ * {@code BriefingSlotTideFacts.calculate} (the hot-topic / briefing path). Both bottomed out
  * in the same library calls ({@link TideService#deriveTideData}, {@link TideService#calculateTideAligned},
  * {@link TideService#getTideStats}, {@link LunarPhaseService#classifyTide} and friends) but assembled
  * them separately. This component performs that assembly <em>once</em>; both callers now adapt their

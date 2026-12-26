@@ -1,5 +1,11 @@
 package com.gregochr.goldenhour.service;
 
+import java.util.Map;
+import java.time.LocalDateTime;
+import org.slf4j.LoggerFactory;
+import ch.qos.logback.core.read.ListAppender;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.Logger;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RunType;
@@ -17,6 +23,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.stubbing.Answer;
 
 import java.util.List;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
@@ -390,19 +397,19 @@ class ScheduledForecastServiceTest {
     // -------------------------------------------------------------------------
 
     @Test
-    @DisplayName("backfillTideExtremes() calls tideService.backfillTideExtremes for SEASCAPE locations")
+    @DisplayName("backfillTideExtremes() asks tideService for SEASCAPE locations")
     void backfillTideExtremes_callsBackfill_forSeascapeLocations() {
         LocationEntity bamburgh = LocationEntity.builder().name("Bamburgh")
                 .locationType(Set.of(LocationType.SEASCAPE)).build();
         when(locationService.findAllEnabled()).thenReturn(List.of(bamburgh));
         when(locationService.isCoastal(bamburgh)).thenReturn(true);
-        when(tideService.backfillTideExtremes(org.mockito.ArgumentMatchers.eq(bamburgh),
-                org.mockito.ArgumentMatchers.isNull())).thenReturn(52);
+        when(tideService.backfillTideExtremesWithOutcome(org.mockito.ArgumentMatchers.eq(bamburgh),
+                org.mockito.ArgumentMatchers.isNull())).thenReturn(TideFetchResult.stored(null));
 
         scheduledForecastService.backfillTideExtremes();
 
         ArgumentCaptor<LocationEntity> locCaptor = ArgumentCaptor.forClass(LocationEntity.class);
-        verify(tideService, times(1)).backfillTideExtremes(locCaptor.capture(),
+        verify(tideService, times(1)).backfillTideExtremesWithOutcome(locCaptor.capture(),
                 org.mockito.ArgumentMatchers.isNull());
         assertThat(locCaptor.getValue().getName()).isEqualTo("Bamburgh");
     }
@@ -416,7 +423,7 @@ class ScheduledForecastServiceTest {
 
         scheduledForecastService.backfillTideExtremes();
 
-        verify(tideService, never()).backfillTideExtremes(any(), any());
+        verifyNoInteractions(tideService);
     }
 
     @Test
@@ -429,20 +436,141 @@ class ScheduledForecastServiceTest {
         when(locationService.findAllEnabled()).thenReturn(List.of(loc1, loc2));
         when(locationService.isCoastal(loc1)).thenReturn(true);
         when(locationService.isCoastal(loc2)).thenReturn(true);
-        when(tideService.backfillTideExtremes(org.mockito.ArgumentMatchers.eq(loc1),
+        when(tideService.backfillTideExtremesWithOutcome(org.mockito.ArgumentMatchers.eq(loc1),
                 org.mockito.ArgumentMatchers.isNull()))
                 .thenThrow(new RuntimeException("API error"));
-        when(tideService.backfillTideExtremes(org.mockito.ArgumentMatchers.eq(loc2),
+        when(tideService.backfillTideExtremesWithOutcome(org.mockito.ArgumentMatchers.eq(loc2),
                 org.mockito.ArgumentMatchers.isNull()))
-                .thenReturn(52);
+                .thenReturn(TideFetchResult.stored(null));
 
         scheduledForecastService.backfillTideExtremes();
 
         ArgumentCaptor<LocationEntity> locCaptor = ArgumentCaptor.forClass(LocationEntity.class);
-        verify(tideService, times(2)).backfillTideExtremes(locCaptor.capture(),
+        verify(tideService, times(2)).backfillTideExtremesWithOutcome(locCaptor.capture(),
                 org.mockito.ArgumentMatchers.isNull());
         assertThat(locCaptor.getAllValues()).extracting(LocationEntity::getName)
                 .containsExactly("Loc1", "Loc2");
+    }
+
+    private LocationEntity placed(long id, String name) {
+        LocationEntity location = coastalLocation(name);
+        location.setId(id);
+        return location;
+    }
+
+    /** Runs a refresh in which every place reports unchanged, and returns the names in the order asked. */
+    private List<String> refreshOrder(LocationEntity... places) {
+        when(locationService.findAllEnabled()).thenReturn(List.of(places));
+        List<String> asked = new ArrayList<>();
+        for (LocationEntity place : places) {
+            when(tideService.fetchAndStoreTideExtremesWithOutcome(place, null)).thenAnswer(invocation -> {
+                asked.add(place.getName());
+                return TideFetchResult.unchanged();
+            });
+        }
+        scheduledForecastService.refreshTideExtremes();
+        return asked;
+    }
+
+    @Test
+    @DisplayName("places with no stored tide come first, then the shortest reach; one date keeps name order")
+    void refreshTideExtremes_asksShortestReachFirst() {
+        when(tideService.storedTideReach(List.of(1L, 2L, 3L, 4L))).thenReturn(Map.of(
+                1L, LocalDateTime.of(2027, 6, 9, 23, 0),
+                2L, LocalDateTime.of(2027, 6, 9, 1, 0),
+                3L, LocalDateTime.of(2027, 6, 2, 12, 0)));
+
+        assertThat(refreshOrder(placed(1, "Alnmouth"), placed(2, "Bamburgh"), placed(3, "Craster"),
+                placed(4, "Druridge")))
+                .containsExactly("Druridge", "Craster", "Alnmouth", "Bamburgh");
+    }
+
+    @Test
+    @DisplayName("if the stored reach cannot be read, the refresh runs in name order and says so")
+    void refreshTideExtremes_fallsBackToNameOrder() {
+        when(tideService.storedTideReach(List.of(1L, 2L))).thenThrow(new IllegalStateException("db"));
+
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        Logger logger = (Logger) LoggerFactory.getLogger(ScheduledForecastService.class);
+        logger.addAppender(logs);
+        try {
+            assertThat(refreshOrder(placed(1, "Alnmouth"), placed(2, "Bamburgh")))
+                    .containsExactly("Alnmouth", "Bamburgh");
+        } finally {
+            logger.detachAppender(logs);
+        }
+        assertThat(logs.list).extracting(ILoggingEvent::getFormattedMessage)
+                .contains("Could not read how far stored tides reach — refreshing in name order");
+    }
+
+    @Test
+    @DisplayName("a failed place counts as failed on the job run, not as succeeded")
+    void refreshTideExtremes_countsAFailedFetchAsFailed() {
+        LocationEntity alnmouth = coastalLocation("Alnmouth");
+        LocationEntity bamburgh = coastalLocation("Bamburgh");
+        when(locationService.findAllEnabled()).thenReturn(List.of(alnmouth, bamburgh));
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(alnmouth, null))
+                .thenReturn(TideFetchResult.failed());
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(bamburgh, null))
+                .thenReturn(TideFetchResult.stored(null));
+
+        scheduledForecastService.refreshTideExtremes();
+
+        verify(jobRunService).completeRun(null, 1, 1);
+    }
+
+    @Test
+    @DisplayName("stored and unchanged places both count as succeeded on the job run")
+    void refreshTideExtremes_countsStoredAndUnchangedAsSucceeded() {
+        LocationEntity alnmouth = coastalLocation("Alnmouth");
+        LocationEntity bamburgh = coastalLocation("Bamburgh");
+        LocationEntity craster = coastalLocation("Craster");
+        when(locationService.findAllEnabled()).thenReturn(List.of(alnmouth, bamburgh, craster));
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(alnmouth, null))
+                .thenReturn(TideFetchResult.stored(null));
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(bamburgh, null))
+                .thenReturn(TideFetchResult.unchanged());
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(craster, null))
+                .thenReturn(TideFetchResult.failed());
+
+        scheduledForecastService.refreshTideExtremes();
+
+        verify(jobRunService).completeRun(null, 2, 1);
+    }
+
+    /** Refreshes three places whose first and third are refused, the second answering with {@code between}. */
+    private SchedulerFireOutcome.Report refusedAroundA(Answer<TideFetchResult> between) {
+        LocationEntity alnmouth = coastalLocation("Alnmouth");
+        LocationEntity bamburgh = coastalLocation("Bamburgh");
+        LocationEntity craster = coastalLocation("Craster");
+        when(locationService.findAllEnabled()).thenReturn(List.of(alnmouth, bamburgh, craster));
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(alnmouth, null))
+                .thenReturn(TideFetchResult.accountRefused());
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(bamburgh, null)).thenAnswer(between);
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(craster, null))
+                .thenReturn(TideFetchResult.accountRefused());
+        return refreshReport();
+    }
+
+    @Test
+    @DisplayName("an unchanged place made no request, so two refusals around it still stop the run")
+    void refreshTideExtremes_unchangedDoesNotResetRefusals() {
+        SchedulerFireOutcome.Report report = refusedAroundA(invocation -> TideFetchResult.unchanged());
+
+        assertThat(report.summary())
+                .isEqualTo("0 refreshed · 1 unchanged · 2 not fetched: WorldTides refused the account");
+    }
+
+    @Test
+    @DisplayName("a place that throws between two refusals resets the count")
+    void refreshTideExtremes_throwResetsRefusals() {
+        SchedulerFireOutcome.Report report = refusedAroundA(invocation -> {
+            throw new IllegalStateException("db");
+        });
+
+        assertThat(report.summary()).isEqualTo("0 refreshed · 0 unchanged · 3 failed");
+        verify(jobRunService).completeRun(null, 0, 3);
     }
 
     private SchedulerFireOutcome.Report refreshReport() {
@@ -529,6 +657,7 @@ class ScheduledForecastServiceTest {
 
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.SKIPPED);
         assertThat(report.summary()).isEqualTo("WorldTides key not configured");
+        verify(jobRunService).completeRun(null, 2, 0);
     }
 
     @Test
