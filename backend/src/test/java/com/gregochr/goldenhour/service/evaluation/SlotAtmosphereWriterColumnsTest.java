@@ -291,6 +291,20 @@ class SlotAtmosphereWriterColumnsTest {
     }
 
     @Test
+    @DisplayName("a mist band is stored even when there is no mist score")
+    void mistPotentialWithoutScore() {
+        stubFind(null);
+        AtmosphericData bandOnly = snapshot(null, null, null, null, null, null, MistPotential.LIKELY,
+                null, null);
+
+        writerAt(FIRST_AT).write(location, DATE, TargetType.SUNSET, bandOnly);
+
+        SlotAtmosphereEntity row = savedRow();
+        assertThat(row.getMistScore()).isNull();
+        assertThat(row.getMistPotential()).isEqualTo("LIKELY");
+    }
+
+    @Test
     @DisplayName("SUNRISE is found and stored under SUNRISE")
     void sunrise() {
         when(repository.findByLocationIdAndEvaluationDateAndEventType(LOCATION_ID, DATE, TargetType.SUNRISE))
@@ -406,6 +420,8 @@ class SlotAtmosphereWriterColumnsTest {
         assertThat(Modifier.isPublic(annotated.getFirst().getModifiers())).isTrue();
         assertThat(annotated.getFirst().getAnnotation(Transactional.class).propagation())
                 .isEqualTo(Propagation.REQUIRES_NEW);
+        assertThat(annotated.getFirst().getAnnotation(Transactional.class).readOnly()).isFalse();
+        assertThat(annotated.getFirst().getAnnotation(Transactional.class).noRollbackFor()).isEmpty();
         assertThat(SlotAtmosphereWriter.class.isAnnotationPresent(Transactional.class)).isFalse();
     }
 
