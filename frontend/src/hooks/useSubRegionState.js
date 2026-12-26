@@ -25,9 +25,10 @@ async function readState() {
 /**
  * The section's one read on mount (not for an Admin, who has no section). A save still out from an earlier window
  * is waited for, up to {@link SAVE_WAIT_MS}; when it answers the state is read again. A later answer never
- * gives way to an earlier one, and a draft the reader has changed is left alone.
+ * gives way to an earlier one, nor to a state taken since it was asked for ({@code acceptedRef} moved), and a
+ * draft the reader has changed is left alone.
  */
-function useReadOnMount({ userRole, setState, setDraft, editedRef }) {
+function useReadOnMount({ userRole, setState, setDraft, editedRef, acceptedRef }) {
   useEffect(() => {
     if (userRole === 'ADMIN') return undefined;
     let cancelled = false;
@@ -35,8 +36,9 @@ function useReadOnMount({ userRole, setState, setDraft, editedRef }) {
     let applied = 0;
     const load = async () => {
       const mine = ++asked;
+      const acceptedBefore = acceptedRef.current;
       const answer = await readState();
-      if (cancelled || mine < applied || !answer) return;
+      if (cancelled || mine < applied || acceptedRef.current !== acceptedBefore || !answer) return;
       applied = mine;
       setState(answer);
       if (!editedRef.current) setDraft(answer.status === 'FIRST_CHOICE' ? answer.suggested : heldIds(answer));
@@ -57,7 +59,7 @@ function useReadOnMount({ userRole, setState, setDraft, editedRef }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [userRole, setState, setDraft, editedRef]);
+  }, [userRole, setState, setDraft, editedRef, acceptedRef]);
 }
 
 /**
@@ -79,8 +81,10 @@ export function useSubRegionState({ userRole, autoOpen }) {
   const returnFocusRef = useRef(false);
   // The reader has changed the draft since it was last set from the server.
   const editedRef = useRef(false);
+  // Counts the states taken by `accept`: a mount read asked for before the latest one is stale.
+  const acceptedRef = useRef(0);
 
-  useReadOnMount({ userRole, setState, setDraft, editedRef });
+  useReadOnMount({ userRole, setState, setDraft, editedRef, acceptedRef });
 
   const applies = pickerApplies(state);
 
@@ -127,6 +131,7 @@ export function useSubRegionState({ userRole, autoOpen }) {
    * reader's edit stands over the fresh state.
    */
   function accept(answer, { keepDraft = false } = {}) {
+    acceptedRef.current += 1;
     setState({ readOn: ukDateStr(), ...answer });
     if (keepDraft) return;
     editedRef.current = false;

@@ -694,6 +694,47 @@ describe('a press that has to read first', () => {
 
     expect(saveSubRegions).not.toHaveBeenCalled();
     gone('sub-region-toast');
+    gone('sub-regions-error');
+  });
+
+  it('is dropped without a word when the sheet closes under Save and lock', async () => {
+    await confirmation({ phone: true });
+    vi.setSystemTime(new Date('2026-10-27T00:00:10Z'));
+    const read = slowRead();
+    await press('sub-region-confirm-save');
+
+    await press('bottom-sheet-close');
+    await act(async () => read.resolve(OPEN));
+
+    gone('sub-regions-error');
+    expect(saveSubRegions).not.toHaveBeenCalled();
+  });
+
+  it('gives up after four seconds, keeps the edit, and takes the answer when it comes', async () => {
+    const { read } = await pressSaveTomorrow();
+    await later(3999);
+    expect(byId('sub-regions-save')).toHaveTextContent('Saving…');
+
+    await later(1);
+    expect(byId('sub-regions-error')).toHaveTextContent(SAVE_WORDS);
+    expect(box('Berwick')).toBeChecked();
+    await act(async () => read.resolve(FREE_WEEK));
+    await press('sub-regions-save');
+
+    expect(saveSubRegions.mock.calls).toEqual([[[12, 13, 10]]]);
+    expect(getSubRegions).toHaveBeenCalledTimes(2);
+  });
+
+  it('is read for again on the next night', async () => {
+    const { read } = await pressSaveTomorrow();
+    saveSubRegions.mockRejectedValue(refusal(400));
+    await act(async () => read.resolve(FREE_WEEK));
+    vi.setSystemTime(new Date('2026-10-28T00:00:10Z'));
+    getSubRegions.mockResolvedValueOnce(FREE_WEEK);
+
+    await press('sub-regions-save');
+
+    expect(getSubRegions).toHaveBeenCalledTimes(3);
   });
 
   it('is dropped when Settings goes meanwhile', async () => {
@@ -784,6 +825,23 @@ describe('the confirmation and the day', () => {
     await later(90000);
 
     gone('sub-region-confirm');
+  });
+
+  it('judges a read it shares with the watch by the edit as it is now', async () => {
+    await confirmation();
+    toMidnight();
+    const read = slowRead();
+    await later(30000);
+    await press('sub-region-confirm-keep');
+    // Newcastle back: what was a swap is now only an addition, which needs no confirmation.
+    await click(box('Newcastle'));
+    saveSubRegions.mockResolvedValue(TOMORROW);
+    await press('sub-regions-save');
+
+    await act(async () => read.resolve(TOMORROW));
+
+    gone('sub-region-confirm');
+    expect(saveSubRegions).toHaveBeenCalledTimes(1);
   });
 
   it('counts a state from the day it was asked for, not the day it arrived', async () => {
@@ -907,6 +965,21 @@ describe('a window opened while a save is still unanswered', () => {
 
     expect(getSubRegions).toHaveBeenCalledTimes(3);
     expect(box('Berwick')).toBeChecked();
+  });
+
+  it('drops a read that was out when a newer save answered', async () => {
+    const stale = deferred();
+    const first = await reopen(Promise.resolve(FREE_WEEK), stale.promise);
+    await later(5000);
+    await addBerwick();
+    saveSubRegions.mockResolvedValue(NOW_HELD);
+    await act(async () => first.resolve(FREE_WEEK));
+    await press('sub-regions-save');
+
+    await act(async () => stale.resolve(FREE_WEEK));
+    await press('sub-regions-open');
+
+    expect(box('Keswick')).toBeChecked();
   });
 
   it('never gives way to the read it began before the save answered', async () => {
