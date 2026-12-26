@@ -139,7 +139,7 @@ function farOnlyLine(w) {
     title: w.scopedWord
       ? `${w.scopedLead} are beyond ${w.tier}`
       : `${w.lead} its rated places are all further than ${w.tier} away`,
-    tideAligned: false,
+    tideGood: false,
     tideState: null,
     // The visible words, said as written (SC 2.5.3): the colon is punctuation, not speech.
     spoken: `nearest ${w.region}, beyond ${w.tier}`,
@@ -163,7 +163,7 @@ function noRouteLine(w, mixed) {
     muted: false,
     beyond: true,
     title: noRouteTitle(w, mixed),
-    tideAligned: false,
+    tideGood: false,
     tideState: null,
     spoken: `nearest ${w.region}, ${clause}`,
   };
@@ -237,7 +237,7 @@ function reachActed(card) {
  * @param {?Array<object>} [topics] the window's scope-filtered topic rows ({@code windowTopics}), which decide
  *        whether the rest line may show; omitted means unknown, and the line fails closed
  * @returns {?{rating: ?number, label: ?string, value: string, muted: boolean, title: ?string,
- *          tideAligned: boolean, tideState: ?string, spoken: string}} what to draw and what to say; null where
+ *          tideGood: boolean, tideState: ?string, spoken: string}} what to draw and what to say; null where
  *          the row is omitted (a shaped reader whose empty pool may not be spoken for)
  */
 export function bestReachLine(card, topics) {
@@ -258,6 +258,9 @@ export function bestReachLine(card, topics) {
   return unscoredLine(card, topics);
 }
 
+/** What the card says of water that is good but not timed to the light. */
+const GOOD_WATER = 'good water here';
+
 /**
  * The line for a served best place.
  *
@@ -270,14 +273,23 @@ function servedBestLine(best) {
   // Only the parts that exist: a user with no postcode has no drive and no leave time, and a
   // title reading "Region, , leave " is worse than a title naming the region alone.
   const parts = [best.regionName, drive, leave ? `leave ${leave}` : null].filter(Boolean);
-  // The preference-axis glyph (tide-plan-card-plan.md §3 C2 task 1) — `bestReach.tideAligned`
-  // alone, `=== true` so a miss (`false`) and an inland spot (`null`) both read as no mark. Never
+  // The preference-axis glyph (tide-plan-card-plan.md §3 C2 task 1) — `bestReach.tideGood`,
+  // `=== true` so a miss (`false`) and an inland spot (`null`) both read as no mark. Never
   // `tideOnTheLight`'s timing question — the two-tide-axes rule (§1 #6, §4 #3). A miss is
   // silent: no glyph, no tooltip clause, no spoken clause, anywhere below.
-  const tideAligned = best.tideAligned === true;
-  const tideStateWord = tideAligned ? STATE_WORD[best.tideState] : null;
+  const tideGood = best.tideGood === true;
+  // The water is named only where it is timed to the light: good water that is not can be in a state
+  // the place does not ask for, so it says so of the level alone and draws no state letter.
+  const timed = tideGood && best.tideAligned === true;
+  const tideStateWord = timed ? STATE_WORD[best.tideState] : null;
   const titleParts = [...parts];
-  if (tideAligned && tideStateWord) titleParts.push(`${tideStateWord} — the water it wants`);
+  if (tideStateWord) titleParts.push(`${tideStateWord} — the water it wants`);
+  else if (tideGood && !timed) titleParts.push(GOOD_WATER);
+  const spokenTide = [];
+  if (tideGood) {
+    if (!timed) spokenTide.push(GOOD_WATER);
+    else spokenTide.push(tideStateWord ? `${tideStateWord}, right here` : 'the tide is right here');
+  }
   return {
     rating: best.rating,
     label: null,
@@ -289,10 +301,10 @@ function servedBestLine(best) {
     // it (not on a stood-down, withheld or beyond-reach pick) and says its word in the sentence.
     sky: best.sky ?? null,
     title: titleParts.join(', ') || null,
-    tideAligned,
+    tideGood,
     // The matched state (tide-window-plan.md §4 #21) — the glyph's own letter reads this, never
-    // a level or threshold computed here. Null on a miss or an inland pick, matching `tideAligned`.
-    tideState: tideAligned ? (best.tideState ?? null) : null,
+    // a level or threshold computed here. Null on a miss, an inland pick, or water not timed to the light.
+    tideState: timed ? (best.tideState ?? null) : null,
     // ⚠️ THE SAME PARTS THE TITLE CARRIES, joined for speech rather than for a tooltip. A `title`
     // on a non-focusable span inside a button named by `aria-labelledby` reaches nobody: not the
     // accessible name, not touch, not the keyboard. Leaving the region, the drive and the
@@ -304,7 +316,7 @@ function servedBestLine(best) {
     // (tide-window-plan.md §4 #21), mirroring `mapTideFit.tideAccessibleClause`'s own match
     // wording, rather than the state-blind "the tide is right here" it used to read.
     spoken: [`best ${best.locationName}`, starsSpoken(best.rating), ...parts,
-      ...(tideAligned ? [tideStateWord ? `${tideStateWord}, right here` : 'the tide is right here'] : [])]
+      ...spokenTide]
       .join(', '),
   };
 }
@@ -324,7 +336,7 @@ function withheldLine(card) {
     value: 'no clear pick',
     muted: true,
     title: `The highest rating ${where}, so none is named.`,
-    tideAligned: false,
+    tideGood: false,
     tideState: null,
     // Begins with the visible label's own word (WCAG 2.5.3). The reason rides here too: the
     // `title` above reaches a pointer only, and "no clear pick" with no why is a dead end for
@@ -354,7 +366,7 @@ function picksScopedLine(card) {
     value,
     muted: true,
     title: null,
-    tideAligned: false,
+    tideGood: false,
     tideState: null,
     spoken: `best, ${value}`,
   };
@@ -392,7 +404,7 @@ function restLine(card) {
     // The plain meaning, for a pointer: the card's own sentence already carries the note's reason, so the spoken
     // form does not repeat it.
     title: card.blankedReason === 'FOG' ? 'Stood down for fog' : 'Stood down by the weather',
-    tideAligned: false,
+    tideGood: false,
     tideState: null,
     spoken: `best, ${value}`,
   };
@@ -423,7 +435,7 @@ function unscoredLine(card, topics) {
     value: empty ? emptyWord : 'not scored yet',
     muted: true,
     title: waiting ? 'Rated once the pattern settles' : null,
-    tideAligned: false,
+    tideGood: false,
     tideState: null,
     // Both forms keep the visible label's own word, so WCAG 2.5.3's label-in-name holds for a
     // speech-input user reading "Best" off the row.

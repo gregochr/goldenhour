@@ -79,7 +79,7 @@ describe('buildPickCards — a served pick joined to the briefing', () => {
     const [card] = buildPickCards([pick()], briefing().days, null);
 
     expect(card.tide).toEqual({
-      tier: 'match', state: 'HIGH', shortfall: null, clause: 'high water, right here',
+      tier: 'match', state: 'HIGH', timed: true, shortfall: null, clause: 'high water, right here',
     });
   });
 

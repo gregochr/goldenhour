@@ -78,7 +78,7 @@ describe('nextAlignedRow: how the place is looked up', () => {
   ];
   const byId = (id, fact) => ({ byId: new Map([[`${id}|${DATE}|SUNSET`, fact]]), byName: new Map() });
   const byName = (name, fact) => ({ byId: new Map(), byName: new Map([[`${name}|${DATE}|SUNSET`, fact]]) });
-  const aligned = { aligned: true, state: 'HIGH' };
+  const aligned = { aligned: true, good: true, state: 'HIGH' };
 
   it('keeps an id of 0 rather than falling back to the name', () => {
     expect(nextAlignedRow(rows, byId(0, aligned), { id: 0, name: 'x' }, 0)).toBe(rows[1]);
@@ -90,12 +90,12 @@ describe('nextAlignedRow: how the place is looked up', () => {
   });
 
   it('refuses a fact that is not aligned, even in the wanted water', () => {
-    const idx = byId(5, { aligned: false, state: 'HIGH' });
+    const idx = byId(5, { aligned: false, good: false, state: 'HIGH' });
     expect(nextAlignedRow(rows, idx, { id: 5 }, 0, 'HIGH')).toBe(-1);
   });
 
   it('with no want accepts an aligned fact in any water', () => {
-    expect(nextAlignedRow(rows, byId(5, { aligned: true }), { id: 5 }, 0, null)).toBe(rows[1]);
+    expect(nextAlignedRow(rows, byId(5, { aligned: true, good: true }), { id: 5 }, 0, null)).toBe(rows[1]);
   });
 });
 
