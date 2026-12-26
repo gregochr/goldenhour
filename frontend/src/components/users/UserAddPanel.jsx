@@ -6,7 +6,7 @@ import { ROLE_OPTIONS, emailProblem, unansweredAct } from '../../utils/userAdmin
 import { EMAIL_PATTERN } from '../../utils/emailPattern.js';
 import { inputClass, labelClass, selectClass } from './userFormClasses.js';
 import useLateRefusal from '../../hooks/useLateRefusal.js';
-import { noAnswer } from '../../utils/placeSentences.js';
+import { noAnswer } from '../../utils/noAnswer.js';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,30}$/;
 
