@@ -26,6 +26,23 @@ import {
   sparklineDrawn,
 } from './windowComingUpEntryModel.js';
 
+/** The fields of a served day chip that the entry and its door row both declare. */
+export const DAY_CHIP_FIELDS = {
+  date: PropTypes.string.isRequired,
+  dow: PropTypes.string.isRequired,
+  day: PropTypes.string.isRequired,
+  monthWord: PropTypes.string,
+  dateLabel: PropTypes.string.isRequired,
+  today: PropTypes.bool.isRequired,
+  gone: PropTypes.bool.isRequired,
+  peak: PropTypes.bool.isRequired,
+  marks: PropTypes.arrayOf(PropTypes.shape({
+    label: PropTypes.string.isRequired,
+    family: PropTypes.string.isRequired,
+  })),
+  live: PropTypes.bool.isRequired,
+};
+
 /** One day chip's small third line: the month word and the served marks, or the unmerged `third` text. */
 function DayChipSub({ chip, third }) {
   return (
@@ -180,23 +197,11 @@ DayChips.propTypes = {
     doorNoun: PropTypes.string.isRequired,
     action: PropTypes.shape({ kind: PropTypes.string }).isRequired,
     dayChips: PropTypes.arrayOf(PropTypes.shape({
-      date: PropTypes.string.isRequired,
-      dow: PropTypes.string.isRequired,
-      day: PropTypes.string.isRequired,
-      monthWord: PropTypes.string,
-      dateLabel: PropTypes.string.isRequired,
-      today: PropTypes.bool.isRequired,
-      gone: PropTypes.bool.isRequired,
-      peak: PropTypes.bool.isRequired,
-      marks: PropTypes.arrayOf(PropTypes.shape({
-        label: PropTypes.string.isRequired,
-        family: PropTypes.string.isRequired,
-      })),
+      ...DAY_CHIP_FIELDS,
       rangeMetres: PropTypes.number,
       rangePeak: PropTypes.bool,
       rangePercentile: PropTypes.number,
       shoulder: PropTypes.bool,
-      live: PropTypes.bool.isRequired,
     })).isRequired,
     rangeScale: PropTypes.shape({
       min: PropTypes.number.isRequired,
