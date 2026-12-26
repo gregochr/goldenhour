@@ -35,8 +35,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -539,7 +541,8 @@ class TideServiceTest {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
 
         RestClient mockClient = mock(RestClient.class);
-        RestClientMocks.stubGet(mockClient, WorldTidesResponse.class, buildWorldTidesResponse());
+        RestClientMocks.stubGet(mockClient, WorldTidesResponse.class,
+                buildWorldTidesResponse(LocalDateTime.of(2027, 3, 5, 0, 0)));
 
         TideService service = new TideService(
                 mockClient, tideExtremeRepository, tideFetchRepository, tideFetchRecorder,
@@ -562,7 +565,8 @@ class TideServiceTest {
         // restated here as a literal on purpose — a test that reads the constant it is checking
         // cannot fail.
         assertThat(from).isEqualTo(LocalDateTime.of(2027, 3, 5, 0, 0));
-        assertThat(to).isEqualTo(from.plusDays(97));
+        // The answer's last tide is six hours short of the horizon; the delete reaches three past it.
+        assertThat(to).isEqualTo(from.plusDays(97).minusHours(3));
 
         // The lower bound is what protects history: it is pinned to today regardless of the
         // window length, so lengthening the horizon can only ever extend forwards. Backfilled
@@ -798,7 +802,7 @@ class TideServiceTest {
         LocalDateTime windowTo = deleteBounds.getAllValues().get(1);
 
         verify(tideExtremeRepository).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                eq(1L), eq(windowFrom.minusDays(1)), eq(windowTo));
+                eq(1L), eq(windowFrom.minusDays(1)), eq(windowTo.plusHours(3)));
     }
 
     @Test
@@ -866,9 +870,10 @@ class TideServiceTest {
     void backfillTideExtremes_existingData_skipsChunk() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
         // All chunks already have data
-        when(tideExtremeRepository.existsByLocationIdAndEventTimeBetween(
-                eq(1L), any(LocalDateTime.class), any(LocalDateTime.class)))
-                .thenReturn(true);
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS);
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                eq(1L), argThat(from -> from.getHour() == 15), argThat(to -> to.getHour() == 9)))
+                .thenReturn(InMemoryTides.rowsEverySixHours(now.minusDays(380), now.plusDays(10)));
 
         int fetched = tideService.backfillTideExtremes(locationEntity(), null);
 
@@ -891,22 +896,18 @@ class TideServiceTest {
     @DisplayName("backfillTideExtremes() fetches and stores data for missing chunks")
     void backfillTideExtremes_missingData_fetchesAndStores() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
-        // All chunks missing
-        when(tideExtremeRepository.existsByLocationIdAndEventTimeBetween(
-                eq(1L), any(LocalDateTime.class), any(LocalDateTime.class)))
-                .thenReturn(false);
-
-        RestClient mockClient = mock(RestClient.class);
-        RestClientMocks.stubGet(mockClient, WorldTidesResponse.class, buildWorldTidesResponse());
 
         TideService service = new TideService(
-                mockClient, tideExtremeRepository, tideFetchRepository, tideFetchRecorder,
+                new FakeWorldTides().client(), tideExtremeRepository, tideFetchRepository, tideFetchRecorder,
                 worldTidesProperties, jobRunService);
 
         int fetched = service.backfillTideExtremes(locationEntity(), null);
 
         assertThat(fetched).isGreaterThan(0);
-        verify(tideExtremeRepository, org.mockito.Mockito.atLeastOnce()).saveAll(any());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<TideExtremeEntity>> saved = ArgumentCaptor.forClass(List.class);
+        verify(tideExtremeRepository, org.mockito.Mockito.times(fetched)).saveAll(saved.capture());
+        assertThat(saved.getAllValues()).allSatisfy(week -> assertThat(week).hasSize(28));
     }
 
     // -------------------------------------------------------------------------
@@ -1134,12 +1135,8 @@ class TideServiceTest {
             + "same day")
     void backfill_evictsStats() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
-        when(tideExtremeRepository.existsByLocationIdAndEventTimeBetween(
-                eq(1L), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(false);
-        RestClient mockClient = mock(RestClient.class);
-        RestClientMocks.stubGet(mockClient, WorldTidesResponse.class, buildWorldTidesResponse());
         TideService service = new TideService(
-                mockClient, tideExtremeRepository, tideFetchRepository, tideFetchRecorder,
+                new FakeWorldTides().client(), tideExtremeRepository, tideFetchRepository, tideFetchRecorder,
                 worldTidesProperties, jobRunService);
         stubSmallSample(1L);
         service.getTideStats(1L);
@@ -1711,20 +1708,24 @@ class TideServiceTest {
                 .build();
     }
 
+    /** A full answer from the start of today, by the wall clock the service under test reads. */
     private WorldTidesResponse buildWorldTidesResponse() {
-        WorldTidesResponse.Extreme high = new WorldTidesResponse.Extreme();
-        high.setDt(1771961798L); // some epoch
-        high.setHeight(1.488);
-        high.setType("High");
+        return buildWorldTidesResponse(LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS));
+    }
 
-        WorldTidesResponse.Extreme low = new WorldTidesResponse.Extreme();
-        low.setDt(1771984200L);
-        low.setHeight(-1.359);
-        low.setType("Low");
-
+    /** A high and a low water by turns, every six hours of the 97 days from {@code start}. */
+    private static WorldTidesResponse buildWorldTidesResponse(LocalDateTime start) {
+        List<WorldTidesResponse.Extreme> extremes = new ArrayList<>();
+        for (int i = 0; i < 97 * 4; i++) {
+            WorldTidesResponse.Extreme extreme = new WorldTidesResponse.Extreme();
+            extreme.setDt(start.plusHours(6L * i).toEpochSecond(ZoneOffset.UTC));
+            extreme.setHeight(i % 2 == 0 ? 1.488 : -1.359);
+            extreme.setType(i % 2 == 0 ? "High" : "Low");
+            extremes.add(extreme);
+        }
         WorldTidesResponse response = new WorldTidesResponse();
         response.setStatus(200);
-        response.setExtremes(List.of(high, low));
+        response.setExtremes(extremes);
         return response;
     }
 }
