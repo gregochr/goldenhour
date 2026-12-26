@@ -20,3 +20,6 @@ On Operations → Travel days:
   not vanish. A newer copy that failed no longer throws away a good one.
 - The Remove button no longer jumps as it changes to "Removing…", and keyboard focus is no longer lost while a draft is
   being added or after a range is removed.
+- Straight after a save, Save waits until the list has been read again, so a second save cannot put the old values back.
+  Adding from the calendar's draft bar no longer closes a range you are editing. A range deleted in another tab can still
+  show until the next read.

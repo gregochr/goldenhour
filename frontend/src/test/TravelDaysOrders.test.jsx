@@ -1,5 +1,8 @@
-import { screen, act, fireEvent } from '@testing-library/react';
+import {
+  render, screen, act, fireEvent,
+} from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import TravelDaysView from '../components/TravelDaysView.jsx';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import { setRemoved } from '../utils/travelWrites.js';
 import { deferred } from './travelCalendarHarness.jsx';
@@ -458,5 +461,87 @@ describe('which refusals the banner keeps', () => {
     await settle();
     expect(byId('travel-split-panel')).toHaveTextContent('Those days are taken.');
     expect(allById('travel-notice')).toEqual([]);
+  });
+});
+
+describe('a save whose read back is late', () => {
+  /** London's save has landed; the read after it is held, and its editor is opened again. */
+  async function savedAndReopened() {
+    await mount();
+    updateTravelDay.mockResolvedValue({});
+    const read = held(fetchTravelDays);
+    editLondon();
+    type('travel-edit-end', MOVED.endDate);
+    await settle(() => pressId('travel-edit-save'));
+    pressId('travel-panel-edit');
+    return read;
+  }
+
+  it('holds Save until the list shows what was saved', async () => {
+    const read = await savedAndReopened();
+    pressId('travel-edit-save');
+    expect(updateTravelDay).toHaveBeenCalledTimes(1);
+    await settle(() => read.resolve([MOVED, SINGLE]));
+    expect(byId('travel-edit-save')).not.toHaveAttribute('aria-disabled');
+    expect(byId('travel-edit-end')).toHaveValue(MOVED.endDate);
+  });
+
+  it('lets Save go when that read fails', async () => {
+    const read = await savedAndReopened();
+    await settle(() => read.reject(down()));
+    expect(byId('travel-edit-save')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('holds nothing on another range', async () => {
+    await savedAndReopened();
+    openRow(2);
+    pressId('travel-panel-edit');
+    expect(byId('travel-edit-save')).not.toHaveAttribute('aria-disabled');
+  });
+});
+
+describe('a draft-bar add that lands under an open editor', () => {
+  it('leaves the editor and its typing alone', async () => {
+    await mount();
+    const add = held(addTravelDay);
+    // Open before the press, so the selection is the same when the add lands.
+    openRow(1);
+    draftDays();
+    pressId('travel-draft-add');
+    pressId('travel-panel-edit');
+    type('travel-edit-note', 'Half typed');
+    fetchTravelDays.mockResolvedValue([LONDON, SINGLE, MADE]);
+    await settle(() => add.resolve(MADE));
+    expect(byId('travel-edit-note')).toHaveValue('Half typed');
+    expect(window.location.hash).toBe('#manage/traveldays/1');
+  });
+});
+
+describe('a refused save while the list loads', () => {
+  /** London's save is refused with the view gone, and a new view opens whose read is held. */
+  async function reopenedMidLoad() {
+    const view = await mount();
+    const save = held(updateTravelDay);
+    editLondon();
+    pressId('travel-edit-save');
+    leave(view);
+    await settle(() => save.reject(TAKEN));
+    const read = deferred();
+    fetchTravelDays.mockReturnValue(read.promise);
+    render(<TravelDaysView />);
+    return read;
+  }
+
+  it('is worded once, from the range as it now is', async () => {
+    const read = await reopenedMidLoad();
+    expect(allById('travel-notice')).toEqual([]);
+    await settle(() => read.resolve([MOVED, SINGLE]));
+    expect(allById('travel-notice')).toEqual(['Changes to Wed 4 Nov → Sat 7 Nov were not saved: Those days are taken.']);
+  });
+
+  it('is said with the days sent when the list cannot be read', async () => {
+    const read = await reopenedMidLoad();
+    await settle(() => read.reject(down()));
+    expect(allById('travel-notice')).toEqual(['Changes to Wed 4 Nov → Fri 6 Nov were not saved: Those days are taken.']);
   });
 });

@@ -62,6 +62,8 @@ export default function TravelDaysView() {
   // The writes already out when this view opened, each until the list has been read again after it.
   const [atOpen] = useState(() => travelWrites().out);
   const [behind, setBehind] = useState(atOpen);
+  // One entry for each save made here whose read back has not ended: the list may still show what was there before.
+  const [unread, setUnread] = useState([]);
   // The range a calendar cell last opened (consumed once, so Back to it later still moves the month), the day that
   // opened the open panel, and the request that puts focus back on it.
   const [cellSelectId, setCellSelectId] = useState(null);
@@ -73,6 +75,7 @@ export default function TravelDaysView() {
   const savingRef = useRef(false);
   const draftPosting = useRef(false);
   const selectedIdRef = useRef(null);
+  const editingRef = useRef(false);
   const addKeyRef = useRef(null);
 
   const { selectedId, select, clear } = useHashSelection(TAB);
@@ -160,7 +163,8 @@ export default function TravelDaysView() {
   useEffect(() => {
     selectedIdRef.current = selectedId;
     addKeyRef.current = adding?.key ?? null;
-  }, [selectedId, adding]);
+    editingRef.current = editing;
+  }, [selectedId, adding, editing]);
 
   // A save or remove in flight is never interrupted: Esc, the ×, the scrim and Back do nothing until it ends.
   const handleSavingChange = useCallback((saving) => { savingRef.current = saving; }, []);
@@ -253,7 +257,7 @@ export default function TravelDaysView() {
   }, [loadWith, select, dropAddDraft]);
 
   // The draft bar's Add range: posts the draft with no note. The draft is cleared only if it is still the one posted
-  // (a newer drag survives), and the new range is opened only if the reader has not opened a panel meanwhile. A
+  // (a newer drag survives), and the new range is opened only if the reader has not opened a panel or an editor meanwhile. A
   // refusal shows under the bar and keeps the draft.
   const addDraft = useCallback(async () => {
     if (draftPosting.current || addHeld || !draft?.end) return;
@@ -271,7 +275,7 @@ export default function TravelDaysView() {
       setDraft((current) => (current && current.start === posted.start && current.end === posted.end ? null : current));
       await loadWith(created);
       if (travelWrites().removed.includes(created.id)) return;
-      if (addKeyRef.current == null && selectedIdRef.current === selectionAtPress) {
+      if (addKeyRef.current == null && selectedIdRef.current === selectionAtPress && !editingRef.current) {
         setCellSelectId(null);
         setViewMonth(monthOf(created.startDate ?? posted.start));
         select(created.id);
@@ -293,9 +297,13 @@ export default function TravelDaysView() {
   }, [draft, addHeld, loadWith, select]);
 
   // Only the form that sent the save is closed: one opened since, on this range or another, may be being typed in.
-  const handleSaved = useCallback(async (senderShown) => {
+  // Save waits for that range until the read ends, however it ends: a second save would put the old values back.
+  const handleSaved = useCallback(async (savedId, senderShown) => {
     if (senderShown) setEditingId(null);
+    const wait = { id: savedId };
+    setUnread((current) => [...current, wait]);
     await load();
+    setUnread((current) => current.filter((other) => other !== wait));
   }, [load]);
 
   // Only the removed range's own panel is closed: if the reader has since opened another, it stays.
@@ -333,9 +341,9 @@ export default function TravelDaysView() {
         editing={editing}
         onEditStart={() => setEditingId(selectedRange.id)}
         onEditCancel={cancelEdit}
-        onSaved={handleSaved}
+        onSaved={(senderShown) => handleSaved(selectedRange.id, senderShown)}
         onRemoved={() => handleRemoved(selectedRange.id)}
-        saveHeld={isBehind('save', selectedRange.id)}
+        saveHeld={isBehind('save', selectedRange.id) || unread.some((wait) => wait.id === selectedRange.id)}
         removeHeld={isBehind('remove', selectedRange.id) && !failed.includes(selectedRange.id)}
         onClose={closePanel}
         onSavingChange={handleSavingChange}
@@ -353,8 +361,9 @@ export default function TravelDaysView() {
       kind, id, days, message,
     }) => {
       if (kind === 'add') return [`${rangeText(days, new Date())} was not added: ${message}`];
-      // A range that has left the list is named by the days that were sent.
-      const range = ranges.find((other) => other.id === id) ?? days;
+      // A range that has left the list is named by the days sent; not while the list is loading, or it is named twice.
+      const range = ranges.find((other) => other.id === id) ?? (loading ? null : days);
+      if (!range) return [];
       return [`Changes to ${rangeText(range, new Date())} were not saved: ${message}`];
     }),
   ];

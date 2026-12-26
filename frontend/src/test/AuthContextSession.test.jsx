@@ -3,7 +3,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AuthProvider, useAuth } from '../context/AuthContext.jsx';
 import * as AuthApi from '../api/authApi.js';
 import { shareWhileOut, writesStillOut } from '../api/sharedWrites.js';
-import { reportRefusal, trackWrite, travelWrites } from '../utils/travelWrites.js';
+import {
+  reportRefusal, setRemovalRefused, trackWrite, travelWrites,
+} from '../utils/travelWrites.js';
 
 vi.mock('../api/authApi.js');
 vi.mock('../api/forecastApi.js', () => ({ clearForecastDetailCache: vi.fn() }));
@@ -256,11 +258,12 @@ describe('AuthContext.logout', () => {
   it('forgets the travel-day writes and what was refused, so the next account is told of neither', async () => {
     void trackWrite('add', null, new Promise(() => {}));
     reportRefusal({ kind: 'save', id: 1, message: 'Refused.' });
+    setRemovalRefused(2, true);
     renderProbe();
 
     await click('do-logout');
 
-    expect(travelWrites()).toMatchObject({ out: [], refusals: [] });
+    expect(travelWrites()).toMatchObject({ out: [], refusals: [], failed: [] });
   });
 
   it('restores the marketing default to opted-in', async () => {
