@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import useHashSelection from './useHashSelection.js';
 import usePanelEscape from './usePanelEscape.js';
+import useSettledPress from './useSettledPress.js';
 import { PANEL_TITLE_ATTR } from '../components/data/DataSplitLayout.jsx';
 
 /** The Manage tab key; a selected reader adds `/{id}` ({@code #manage/users/12}). */
@@ -62,11 +63,14 @@ export default function useUserPanel({ users, loading, loadError, refreshUsers, 
     if (!loading && !loadError && selectedId != null && selectedUser == null) clear({ replace: true });
   }, [loading, loadError, selectedId, selectedUser, clear]);
 
-  const closePanel = useCallback(() => {
+  // Each press below changes the panel and the address together, so after a closing dialog both wait.
+  const press = useSettledPress();
+
+  const closePanel = useCallback((how) => press(() => {
     setAdding(false);
     setMode('view');
     clear();
-  }, [clear]);
+  }, how), [clear, press]);
 
   // Esc steps back from Change picks or Edit account to the reader first, then closes the panel. The hook leaves it
   // alone when a dialog is open, when focus is in a text field (the search box, the Add user fields) and when the
@@ -78,24 +82,29 @@ export default function useUserPanel({ users, loading, loadError, refreshUsers, 
   });
 
   function selectUser(user) {
-    setAdding(false);
-    setMode('view');
-    select(user.id);
+    press(() => {
+      setAdding(false);
+      setMode('view');
+      select(user.id);
+    });
   }
 
   function startAdd() {
-    setAdding(true);
-    clear();
+    press(() => {
+      setAdding(true);
+      clear();
+    });
   }
 
   async function handleCreated(created) {
     // The list is read before the new account is selected: an id the list does not hold yet would be dropped.
     await refreshUsers();
-    // Only the Add form that sent it gives way to the new account.
-    if (now.current.adding && now.current.visit === visit.number) {
+    // Only the Add form that sent it gives way to the new account, and never over a press that is waiting.
+    press(() => {
+      if (!now.current.adding || now.current.visit !== visit.number) return;
       setAdding(false);
       if (created?.id != null) select(created.id);
-    }
+    }, { yielding: true });
     onToast(`Added ${created?.username ?? 'the user'}.`);
   }
 
@@ -108,7 +117,7 @@ export default function useUserPanel({ users, loading, loadError, refreshUsers, 
   async function handleDeleted(id) {
     // The list is read first, so that the deleted row has gone and focus lands on the search box.
     await refreshUsers();
-    if (now.current.selectedId === id) closePanel();
+    if (now.current.selectedId === id) closePanel({ yielding: true });
   }
 
   /** The open panel's title, where focus goes when a dialog's opener cannot take it back. */

@@ -516,7 +516,7 @@ public class SkyRatingEvalService {
             AtmosphericData data, int runIndex, Aggregate agg) {
         EvaluationDetail detail;
         try {
-            detail = evaluationService.evaluateWithDetails(data, run.getModel(), null);
+            detail = evaluationService.evaluateWithDetails(data, run.getModel());
         } catch (ClaudeEvaluationFailedException e) {
             LOG.warn("Sky-rating eval run {}: fixture {} run {} failed ({}), counted as a non-pass",
                     run.getId(), fixture.name(), runIndex, e.status(), e);

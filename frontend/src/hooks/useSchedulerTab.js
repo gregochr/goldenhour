@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { isSchedulerHash, readSchedulerQuery, writeSchedulerQuery } from '../utils/schedulerQuery.js';
 import { dayInRange, dayWord as wordForDay } from '../utils/schedulerDay.js';
 import { ukDateStr } from '../utils/mapDates.js';
+import useSettledPress from './useSettledPress.js';
 
 /**
  * The Day tab's sub-label for the date in the address: "Today" with none, or one outside the reach of the navigation
@@ -34,10 +35,12 @@ export default function useSchedulerTab() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  const changeView = useCallback((next) => {
+  // A press: straight after a closed dialog it waits for the history ({@code useSettledPress}).
+  const press = useSettledPress();
+  const changeView = useCallback((next) => press(() => {
     setView(next);
     writeSchedulerQuery({ view: next });
-  }, []);
+  }), [press]);
 
   return { view, changeView, dayWord, setDayWord };
 }
