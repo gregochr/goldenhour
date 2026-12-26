@@ -199,7 +199,9 @@ Proven on Postgres only in CI (`AccountDeletionIntegrationTest`).
 > `GET /api/admin/stability/summary` (`StabilityController`; `StabilitySnapshotProvider` stays),
 > `GET /api/admin/build-info` (`AdminBuildInfoController`),
 > `POST /api/admin/batches/force-submit` and `GET /api/admin/batches/force-result/{batchId}`
-> (`POST /api/admin/batches/submit-jfdi` stays and is the way to force a batch),
+> (`POST /api/admin/batches/submit-jfdi` stays and is the way to force a batch; it answers 409 when a batch is already
+> SUBMITTED, and 409 with a sentence while an earlier JFDI request is still building or sending its batch,
+> `ForceSubmitBatchService`, in memory),
 > `GET /api/locations/grid-cells`, `GET /api/user/settings/drive-times`
 > (`POST /api/user/settings/drive-times/refresh` and `GET /api/user/settings/reach` stay) and
 > `GET /api/admin/sky-rating-eval/runs/{id}/results` (the run list, single run, trend and `POST /run` stay).

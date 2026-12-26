@@ -4,6 +4,7 @@ import { enrichBortle } from '../api/auroraApi';
 import { submitScheduledBatch, submitJfdiBatch } from '../api/batchApi';
 import { runBriefing } from '../api/briefingApi.js';
 import { BUSY_MESSAGE } from '../utils/startRunOptions.js';
+import { apiErrorMessage } from '../utils/apiError.js';
 
 /**
  * Starts the runs that need no further choice (all but the aurora forecast). A start raises the option's in-flight
@@ -29,7 +30,9 @@ export default function useStartRun({ runState, onRunStarted, onFinished }) {
   const anyRunning = runningTide || runningBackfill || runningLightPollution || runningBriefing
     || runningScheduledBatch || runningJfdiBatch || Boolean(runningAuroraForecast);
 
-  const execute = async (setRunning, call, failure, noIdMessage = (result) => result?.status || 'Started.') => {
+  const execute = async (
+    setRunning, call, failure, noIdMessage = (result) => result?.status || 'Started.', busy = () => BUSY_MESSAGE,
+  ) => {
     if (anyRunning || sending.current) return;
     sending.current = true;
     setRunning(true);
@@ -42,7 +45,7 @@ export default function useStartRun({ runState, onRunStarted, onFinished }) {
         onFinished(noIdMessage(result));
       }
     } catch (err) {
-      const message = err?.response?.status === 409 ? BUSY_MESSAGE : failure(err);
+      const message = err?.response?.status === 409 ? busy(err) : failure(err);
       setRunStatus({ type: 'error', message });
     } finally {
       sending.current = false;
@@ -60,6 +63,8 @@ export default function useStartRun({ runState, onRunStarted, onFinished }) {
       (result) => (result?.batchId
         ? `${label} submitted: ${result.requestCount} request(s), batch ${result.batchId}.`
         : 'Started.'),
+      // A JFDI refused while one is being sent says so in its own words.
+      (err) => apiErrorMessage(err, BUSY_MESSAGE),
     );
   };
 

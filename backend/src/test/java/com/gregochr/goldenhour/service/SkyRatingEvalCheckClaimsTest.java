@@ -27,10 +27,8 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.isA;
-import static org.mockito.Mockito.lenient;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -58,21 +56,36 @@ class SkyRatingEvalCheckClaimsTest {
     private final AtomicLong ids = new AtomicLong();
     private final List<SkyRatingEvalRunEntity> saved = new ArrayList<>();
     private SkyRatingEvalService service;
+    private Runnable beforeSave = () -> { };
 
     @BeforeEach
     void setUp() {
         service = new SkyRatingEvalService(evaluationService, costCalculator, gitInfoService,
                 runRepository, resultRepository, exclusionRepository);
-        lenient().when(runRepository.save(isA(SkyRatingEvalRunEntity.class))).thenAnswer(invocation -> {
-            SkyRatingEvalRunEntity run = invocation.getArgument(0);
-            if (run.getId() == null) {
-                run.setId(ids.incrementAndGet());
-                saved.add(run);
-            }
-            return run;
-        });
-        lenient().when(runRepository.findById(anyLong())).thenAnswer(invocation -> saved.stream()
-                .filter(run -> run.getId().equals(invocation.getArgument(0))).findFirst());
+        when(runRepository.save(argThat(row -> row != null && row.getTriggerSource() != null)))
+                .thenAnswer(invocation -> {
+                    beforeSave.run();
+                    SkyRatingEvalRunEntity run = invocation.getArgument(0);
+                    if (run.getId() == null) {
+                        run.setId(ids.incrementAndGet());
+                        saved.add(run);
+                    }
+                    return run;
+                });
+    }
+
+    private static boolean await(CountDownLatch latch) {
+        try {
+            return latch.await(20, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    /** A saved or to-be-saved row scoring with the model. */
+    private static SkyRatingEvalRunEntity rowOf(EvaluationModel model) {
+        return argThat(row -> row != null && row.getModel() == model);
     }
 
     private List<SkyRatingEvalRunEntity> check(List<EvaluationModel> models, int runs, List<String> fixtures) {
@@ -82,6 +95,7 @@ class SkyRatingEvalCheckClaimsTest {
     /** Executes a run with nothing to score, so it completes without a Claude call. */
     private void finish(SkyRatingEvalRunEntity run) {
         run.setFixtureNames("no-such-fixture");
+        when(runRepository.findById(run.getId())).thenReturn(Optional.of(run));
         service.executeRun(run.getId());
     }
 
@@ -152,7 +166,9 @@ class SkyRatingEvalCheckClaimsTest {
             return Optional.of(run);
         });
 
-        finish(run);
+        run.setFixtureNames("no-such-fixture");
+
+        service.executeRun(run.getId());
 
         assertThat(refusals).hasPositiveValue();
         assertThat(saved).hasSize(1);
@@ -198,10 +214,8 @@ class SkyRatingEvalCheckClaimsTest {
     @Test
     @DisplayName("a start that fails part-way releases every model it claimed")
     void releasedWhenTheStartFails() {
-        when(runRepository.save(isA(SkyRatingEvalRunEntity.class)))
-                .thenReturn(SkyRatingEvalRunEntity.builder().id(50L).build())
-                .thenThrow(new IllegalStateException("database gone"))
-                .thenReturn(SkyRatingEvalRunEntity.builder().id(51L).build());
+        doThrow(new IllegalStateException("database gone"))
+                .when(runRepository).save(rowOf(EvaluationModel.HAIKU));
 
         assertThatThrownBy(() -> check(List.of(EvaluationModel.SONNET, EvaluationModel.HAIKU), 3, null))
                 .hasMessage("database gone");
@@ -255,15 +269,12 @@ class SkyRatingEvalCheckClaimsTest {
         CountDownLatch firstSaving = new CountDownLatch(1);
         CountDownLatch letFirstSave = new CountDownLatch(1);
         AtomicLong saves = new AtomicLong();
-        when(runRepository.save(any(SkyRatingEvalRunEntity.class))).thenAnswer(invocation -> {
+        beforeSave = () -> {
             if (saves.incrementAndGet() == 1) {
                 firstSaving.countDown();
-                assertThat(letFirstSave.await(20, TimeUnit.SECONDS)).isTrue();
+                assertThat(await(letFirstSave)).isTrue();
             }
-            SkyRatingEvalRunEntity run = invocation.getArgument(0);
-            run.setId(saves.get());
-            return run;
-        });
+        };
         CompletableFuture<List<SkyRatingEvalRunEntity>> first =
                 CompletableFuture.supplyAsync(() -> check(SONNET, 3, null));
         assertThat(firstSaving.await(20, TimeUnit.SECONDS)).isTrue();
@@ -272,6 +283,6 @@ class SkyRatingEvalCheckClaimsTest {
 
         letFirstSave.countDown();
         assertThat(first.get(20, TimeUnit.SECONDS)).hasSize(1);
-        verify(runRepository, times(1)).save(isA(SkyRatingEvalRunEntity.class));
+        verify(runRepository, times(1)).save(rowOf(EvaluationModel.SONNET));
     }
 }

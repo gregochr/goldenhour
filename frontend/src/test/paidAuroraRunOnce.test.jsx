@@ -8,6 +8,7 @@ import AuroraSimulateModal from '../components/AuroraSimulateModal.jsx';
 import useStartRun from '../hooks/useStartRun.js';
 import { getAuroraForecastPreview, runAuroraForecast, simulateAurora, clearSimulation } from '../api/auroraApi.js';
 import { runBriefing } from '../api/briefingApi.js';
+import { submitJfdiBatch } from '../api/batchApi';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
 import { pressEnter } from './heldKey.js';
 
@@ -296,6 +297,21 @@ describe('Start held down on the panel', () => {
   });
 });
 
+describe('A JFDI batch refused while one is being sent', () => {
+  it('shows the server sentence and offers Start again', async () => {
+    submitJfdiBatch.mockRejectedValue(Object.assign(new Error('refused'), {
+      response: { status: 409, data: { error: 'A JFDI batch is already being submitted.' } },
+    }));
+    const { result, statuses } = renderStartRun();
+
+    await act(async () => { result.current.start('jfdi-batch', null); });
+    await act(async () => { result.current.start('jfdi-batch', null); });
+
+    expect(statuses.current).toEqual({ type: 'error', message: 'A JFDI batch is already being submitted.' });
+    expect(submitJfdiBatch).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('The simulate dialog while a request is out', () => {
   it.each([
     ['activating', simulateAurora, 'simulate-submit-btn'],
@@ -336,11 +352,13 @@ describe('useStartRun', () => {
 /** The hook over real state, its result held for the test. */
 function renderStartRun() {
   const result = { current: null };
+  const statuses = { current: null };
   function Probe({ onReady }) {
-    onReady(useStartRun({ runState: useStartRunState(), onRunStarted: vi.fn(), onFinished: vi.fn() }));
+    const runState = useStartRunState();
+    onReady(useStartRun({ runState, onRunStarted: vi.fn(), onFinished: vi.fn() }), runState.runStatus);
     return null;
   }
   Probe.propTypes = { onReady: PropTypes.func.isRequired };
-  render(<Probe onReady={(value) => { result.current = value; }} />);
-  return { result };
+  render(<Probe onReady={(value, status) => { result.current = value; statuses.current = status; }} />);
+  return { result, statuses };
 }

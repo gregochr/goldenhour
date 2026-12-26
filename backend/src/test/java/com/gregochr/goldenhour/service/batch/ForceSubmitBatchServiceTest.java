@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.batch;
 
+import com.gregochr.goldenhour.exception.RunInProgressException;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
@@ -33,6 +34,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -637,5 +639,48 @@ class ForceSubmitBatchServiceTest {
                                 + " SUNSET: Open-Meteo down",
                         "INFO [JFDI BATCH] Submitting 6 tasks (1 locations x 4 dates x 2 events, "
                                 + "2 failed)");
+    }
+
+    // ── one JFDI submission at a time ──────────────────────────────────────
+
+    private static final String BUSY = "A JFDI batch is already being submitted. Wait for it to finish.";
+
+    @Test
+    @DisplayName("a second submission while the first is building its tasks is refused before anything is read")
+    void secondSubmissionWhileBuildingIsRefused() {
+        when(locationService.findAllEnabled()).thenAnswer(invocation -> {
+            assertThatThrownBy(() -> service.submitJfdiBatch(null))
+                    .isInstanceOf(RunInProgressException.class).hasMessage(BUSY);
+            assertThatThrownBy(() -> service.submitJfdiBatch(null)).hasMessage(BUSY);
+            return List.of();
+        });
+
+        service.submitJfdiBatch(null);
+
+        verify(locationService, times(1)).findAllEnabled();
+    }
+
+    @Test
+    @DisplayName("a finished submission lets the next one in")
+    void releasedAfterSubmission() {
+        when(locationService.findAllEnabled()).thenReturn(List.of());
+
+        service.submitJfdiBatch(null);
+        service.submitJfdiBatch(null);
+
+        verify(locationService, times(2)).findAllEnabled();
+    }
+
+    @Test
+    @DisplayName("a submission that dies, even on an Error, lets the next one in")
+    void releasedAfterAnError() {
+        when(locationService.findAllEnabled())
+                .thenThrow(new StackOverflowError("deep"))
+                .thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.submitJfdiBatch(null)).isInstanceOf(StackOverflowError.class);
+
+        assertThat(service.submitJfdiBatch(null)).isNull();
+        verify(locationService, times(2)).findAllEnabled();
     }
 }

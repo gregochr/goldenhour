@@ -153,7 +153,8 @@ public class BatchAdminController {
      * Submits a JFDI batch — bypasses all triage gates, evaluates all dates T+0 to T+3
      * with both SUNRISE and SUNSET for every location in the selected regions.
      *
-     * <p>Returns 409 if a batch is already in SUBMITTED status.
+     * <p>Returns 409 if a batch is already in SUBMITTED status, or, with a sentence, while an earlier JFDI request is
+     * still building or sending its batch.
      *
      * @param request optional region IDs — null or empty means all regions
      * @return submission result with batch ID and request count

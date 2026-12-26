@@ -1,5 +1,9 @@
 package com.gregochr.goldenhour.service;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.ScheduleType;
 import com.gregochr.goldenhour.entity.SchedulerFireLogEntity;
@@ -16,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.support.CronTrigger;
 
@@ -30,6 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doReturn;
@@ -179,6 +185,43 @@ class DynamicSchedulerOneAtATimeTest {
         manualRuns().get(0).run();
         timetabled.run();
         assertThat(runs).hasValue(2);
+    }
+
+    @Test
+    @DisplayName("a timetabled run that throws frees the job")
+    void failedTimetabledFireFreesTheJob() {
+        service.registerOneAtATimeJobTarget(KEY, () -> {
+            throw new IllegalStateException("boom");
+        });
+        Runnable timetabled = timetabledFire();
+
+        assertThatThrownBy(timetabled::run).hasMessage("boom");
+
+        service.triggerNow(KEY);
+        verify(taskScheduler).schedule(any(Runnable.class), any(Instant.class));
+    }
+
+    @Test
+    @DisplayName("a skipped timetabled fire is logged as a warning naming the job")
+    void skippedTimetabledFireIsWarned() {
+        Logger logger = (Logger) LoggerFactory.getLogger(OneAtATimeTarget.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            service.registerOneAtATimeJobTarget(KEY, runs::incrementAndGet);
+            Runnable timetabled = timetabledFire();
+            service.triggerNow(KEY);
+
+            timetabled.run();
+
+            assertThat(appender.list)
+                    .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
+                    .containsExactly(tuple(Level.WARN,
+                            "Timetabled fire of job 'sky_rating_eval' skipped: a run is already going"));
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 
     @Test

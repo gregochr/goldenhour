@@ -32,7 +32,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -94,9 +93,9 @@ class AuroraForecastRunGuardTest {
         double lat = AuroraForecastRunService.DURHAM_LAT;
         double lon = AuroraForecastRunService.DURHAM_LON;
         ZoneId utc = ZoneId.of("UTC");
-        lenient().when(solarCalculator.civilDusk(eq(lat), eq(lon), any(LocalDate.class), eq(utc)))
+        when(solarCalculator.civilDusk(eq(lat), eq(lon), any(LocalDate.class), eq(utc)))
                 .thenAnswer(inv -> inv.<LocalDate>getArgument(2).atTime(20, 0));
-        lenient().when(solarCalculator.civilDawn(eq(lat), eq(lon), any(LocalDate.class), eq(utc)))
+        when(solarCalculator.civilDawn(eq(lat), eq(lon), any(LocalDate.class), eq(utc)))
                 .thenAnswer(inv -> inv.<LocalDate>getArgument(2).atTime(4, 0));
     }
 

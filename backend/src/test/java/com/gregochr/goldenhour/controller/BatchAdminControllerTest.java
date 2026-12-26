@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.controller;
 
+import com.gregochr.goldenhour.exception.RunInProgressException;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchStatus;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
@@ -463,6 +464,22 @@ class BatchAdminControllerTest extends AbstractControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"regionIds\":[2]}"))
                     .andExpect(status().isConflict());
+        }
+
+        @Test
+        @WithMockUser(roles = {"ADMIN"})
+        @DisplayName("returns 409 with the sentence while a JFDI submission is still being sent")
+        void conflictWhileSending() throws Exception {
+            when(batchRepository.findByStatusOrderBySubmittedAtDesc(BatchStatus.SUBMITTED))
+                    .thenReturn(List.of());
+            when(forceSubmitBatchService.submitJfdiBatch(eq(List.of(2L))))
+                    .thenThrow(new RunInProgressException("A JFDI batch is already being submitted."));
+
+            mockMvc.perform(post("/api/admin/batches/submit-jfdi")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"regionIds\":[2]}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error").value("A JFDI batch is already being submitted."));
         }
 
         @Test

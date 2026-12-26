@@ -1,4 +1,4 @@
-### Fixed — a paid run can no longer be started twice
+### Fixed — fewer ways to start a paid run twice
 
 - The server now runs one aurora forecast at a time and refuses (409) a Sky Eval check identical to one still running.
 - In Operations, the aurora forecast and simulation dialogs no longer close on a press outside them while working, and
@@ -7,3 +7,6 @@
 - A double press or a held Enter sends one request. After a failed aurora run the night list stays on screen beside the error.
 - Scheduler: Run now stays held after you leave the screen and come back, and the server refuses (409) a second run of
   the weekly Sky Eval job while it is running.
+- A second JFDI batch request is refused (409) while the first is still being built and sent.
+- Not yet refused: a Sky Eval batch, a forecast cycle or an aurora batch that has been sent and is still being worked on
+  at Anthropic can be run again.
