@@ -19,7 +19,7 @@ function chrome() {
 }
 
 /** A box of the given size inside the parent, marked as one of the chrome's controls. */
-function put(parent, testid, left, top, width, height) {
+function put(parent, testid, [left, top, width, height]) {
   const el = boxed('div', left, top, width, height);
   el.dataset.testid = testid;
   parent.append(el);
@@ -38,11 +38,11 @@ describe('controlObstacles', () => {
 
   it('keeps the top-left controls where they are, measured from the container', () => {
     const { root, container } = chrome();
-    const topLeft = put(root, 'wf-map-chrome-tl', 0, 0, 0, 0);
-    put(topLeft, 'search', 22, 32, 100, 40);
-    put(root, 'wf-win-control', 30, 80, 200, 30);
-    const bottomLeft = put(root, 'wf-map-chrome-bl', 0, 0, 0, 0);
-    put(bottomLeft, 'key', 14, 420, 60, 50);
+    const topLeft = put(root, 'wf-map-chrome-tl', [0, 0, 0, 0]);
+    put(topLeft, 'search', [22, 32, 100, 40]);
+    put(root, 'wf-win-control', [30, 80, 200, 30]);
+    const bottomLeft = put(root, 'wf-map-chrome-bl', [0, 0, 0, 0]);
+    put(bottomLeft, 'key', [14, 420, 60, 50]);
 
     expect(controlObstacles(container, SIZE, PANEL)).toEqual([
       { left: 12, right: 112, top: 12, bottom: 52 },
@@ -53,7 +53,7 @@ describe('controlObstacles', () => {
 
   it('puts the right-hand controls where they will rest once the panel is open', () => {
     const { root, container } = chrome();
-    put(root, 'photocast-scored-legend', 700, 40, 50, 100);
+    put(root, 'photocast-scored-legend', [700, 40, 50, 100]);
     const corner = boxed('div', 600, 460, 120, 30);
     corner.className = 'leaflet-bottom leaflet-right';
     container.append(corner);
@@ -70,8 +70,8 @@ describe('controlObstacles', () => {
     ['is a hairline down', 40, 1],
   ])('ignores a control that %s, on either side', (_name, width, height) => {
     const { root, container } = chrome();
-    put(root, 'photocast-scored-legend', 700, 40, width, height);
-    put(root, 'wf-win-control', 30, 80, width, height);
+    put(root, 'photocast-scored-legend', [700, 40, width, height]);
+    put(root, 'wf-win-control', [30, 80, width, height]);
 
     expect(controlObstacles(container, SIZE, PANEL)).toEqual([]);
   });
