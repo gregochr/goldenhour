@@ -37,7 +37,7 @@ In code the prefix is `tripPlan` / `TripPlan`: "Plan" already names the old tab 
 - `trip_plan_place`: `trip_plan_id` (cascade), `location_id` (FK `locations`, cascade), `added_at`. Unique on the pair.
 
 **Rules.** At most **4 places** per plan, enforced under the user row's lock as `UserFavouritesService` does; the fifth is a
-409, "A plan holds four places. Remove one first." An add is a 400 for a passed event, a date past the plan horizon, a
+409, "Four places maximum. Remove one first." An add is a 400 for a passed event, a date past the plan horizon, a
 woodland, bluebell or pure wildlife place, or a disabled place; a removal always works. Removing the last place deletes the
 plan. When a reader adds a place, their plans more than 7 days past are deleted; no scheduled job.
 
@@ -98,7 +98,7 @@ it cannot differ from the card's. The leave-by is already a licensed client deri
 
 **The button** (P2, `MapPlaceActions`): a 64px square beside the directions button and the same height: "＋" over "Plan", then
 "✓" over "Planned". It follows `FavouriteToggle` for pressing, failure, focus and accessible naming, and names the place and
-event. Undo toast: "Added to your Tomorrow sunrise plan." / "Removed from…". Hidden for Lite, a past window, a night, High
+event. Undo toast: "Added to your plan for tomorrow's sunrise." / "Removed from your plan for…" (a later day: "for Tue 29 sunrise"). Hidden for Lite, a past window, a night, High
 water, day mode, a travel day, Rewind and an ineligible place. ⚠️ At 320 and at 200% text the directions label must not be
 cut; the button may drop under it. The fifth place shows the server's sentence in the toast.
 
@@ -108,39 +108,42 @@ wins; a second plan is mentioned and the page switches between them.
 
 | When | Line 1 | Line 2 |
 |---|---|---|
-| Before it opens | Tomorrow sunrise plan · 3 places | Update from about 05:10 |
-| After | the page's headline, once read; until then the first row's | Today sunrise plan · latest forecast 04:30 |
-| Two plans | the nearest's | "… · and Today sunset" |
+| Before it opens | Tomorrow's sunrise plan · 3 places | Opens by itself from about 05:10 |
+| After | the page's headline, once read; until then the first row's. With no place fresh, "No new forecast since 21:10", never "still" | Today's sunrise plan · latest forecast 04:30 |
+| Two plans | the nearest's | "… · and today's sunset" |
+
+A later day reads "Tue 29 sunrise plan". Only today and tomorrow take the possessive.
 
 **The page** (P2, `components/plan/TripPlanPage.jsx`): a full-screen layer on a phone, a centred 560px column on wider
 screens, on the shared dialog shell with `back="close"`, taken down by `closeShellLayers`. Top to bottom: event name and ✕;
 "Latest forecast 04:30"; warnings through `WarningStrip`, naming the place; the headline; one line per place that changed,
 then those that did not; a card per place (name, the map's rating pill, `MovedGraph` in a compact form, "Leave by 06:10" or
 "Sunrise 08:21", Remove); **one** amber directions button for the best place; plain "Directions to …" for the others; "See
-them on the map", through `openMap` at that window. It reads on opening and again when the app returns to the front. ⚠️ Pills,
+on the map", through `openMap` at that window. It reads on opening and again when the app returns to the front. ⚠️ Pills,
 headline, best and changes all come from that one answer, never from the map's separately refreshed ratings. It renders
 outside the screen column, which is `inert` while the map is open, and joins `shellLayersUp`, so Find, Ask and the list know
 it is up.
 
 | State | Headline | Amber |
 |---|---|---|
-| Before it opens by itself | Example Castle looks best so far, 4★. Then: "This opens by itself from about 05:10." | none |
+| Before it opens by itself | Example Castle looks best so far, 4★. Then: "Your plan opens by itself from about 05:10." | none |
 | Best unchanged | Example Castle still looks best, 4★. | best |
 | Best is different | Example Castle now looks best, 4★. | best |
-| Nothing changed, every place fresh | No change overnight. Example Castle still looks best, 4★. (sunset: No change since this morning.) | best |
+| Nothing changed, every place fresh | No change in ratings overnight. Example Castle still looks best, 4★. (sunset: No change in ratings since this morning.) | best |
 | No place fresh | No new forecast since 21:10. Example Castle looked best then, 4★. | best |
 | Some places fresh | the row that fits, never "overnight"; each other place's line says "no new forecast since 21:10" | best |
 | Best had nothing to compare | Example Castle looks best, 4★. | best |
-| One place | Example Castle: 3★, down from 4★. / Example Castle: 4★, no change overnight. | it, if 3★ or more |
-| Tie | A tie: Example Castle and Example Bay, both 4★. | none |
-| Best under 3★ | None of your three looks good. Then: "The best is Example Bay, at 2★." | none |
-| None rated | None of your three could be rated. | none |
+| One place | Example Castle: 3★, previously 4★. / Example Castle: still 4★. No change in rating overnight. | it, if 3★ or more |
+| Tie | Example Castle and Example Bay both look best, at 4★. / Three places look best, at 4★. | none |
+| Best under 3★ | None of your three looks promising. (two: Neither place looks promising.) Then: "Example Bay is highest rated, at 2★." (a tie names both) | none |
+| None rated | None of your three has a rating. (two: Neither place has a rating.) | none |
 | Could not load | the shared failure line and Try again; directions still work | none |
 
-Change lines: "Example Farm shore is down to 3★, previously 4★: more low cloud expected on the horizon." · "… is up to 4★,
-previously 3★." · "… was stood down: the weather looked poor. Previously 4★." · "… wasn't rated: the weather was too
-changeable." (the reason only with `tooChangeable`) · "Example Castle: no change." (fresh, and the same as `before`) ·
-"Example Bay is now rated 4★." (no star before) · "Example Moor is no longer available." (with Remove). The words live in one pure file and reuse
+Change lines, each opening with the place and how it stands now: "Example Farm shore: 3★, previously 4★. More low cloud
+expected on the horizon." · "Example Farm shore: 4★, previously 3★." · "Example Farm shore: stood down. The weather looked
+poor. Previously 4★." · "Example Farm shore: not rated. The weather was too changeable." (the reason only with
+`tooChangeable`) · "Example Castle: still 4★." (fresh, and the same as `before`) · "Example Bay: now rated 4★." (no star
+before) · "Example Bay: 4★. No new forecast since 21:10." · "Example Moor is no longer available." (with Remove). The words live in one pure file and reuse
 `movedWords.js` for days and times.
 
 **Opening by itself** (P3): on the first load, or return to the front, after the opening time and before the event, unless
@@ -150,20 +153,47 @@ devices. Opening it from the strip after that time counts too.
 **Marks** (P3): the planned window's cell in the place card's row, and planned places' map labels in that window, carry ✓
 with words for a screen reader. No clustering and no colour meaning.
 
-**How was it?** (P3): from 30 minutes after the event, when the rating block appears, until noon (sunrise) or 22:00 (sunset) the strip asks "How was this morning's
-sunrise?", with "Rate Example Castle, if you went" and "Not now". Pressing opens the map at that past window and place,
-where `OutcomeRatingBlock` already is. Rating any planned place, or Not now, posts `outcome-done`.
+**How was it?** (P3): from 30 minutes after the event, when the rating block appears, until noon (sunrise) or 22:00 (sunset)
+the strip asks "How was this morning's sunrise?", with "If you went, rate the place you chose" and "Not now". ⚠️ It never
+names a place unless there is only one: naming the highest rated would steer readers to rate somewhere they did not go, and
+those ratings are evidence. With one place, pressing opens the map at that past window and place, where
+`OutcomeRatingBlock` already is. With more, it opens the page, which after the event asks "Which one did you go to?" with a
+button per place that does the same. Rating any planned place, or Not now, posts `outcome-done`. An Undo that recreates a
+plan whose page had already opened posts `opened` again.
 
-**Lite:** nothing new on the card or screen, and no request. The existing "Scores and the why" upsell gains "and plan a
-sunrise or sunset between a few places".
+**Lite:** nothing new on the card or screen, and no request. The existing "Scores and the why" upsell gains "and compare
+a few places before heading out".
 
 ## 5. Public text (P3)
 
-Read `website-editorial-guide.md` first; add, do not rewrite. The owner has ChatGPT review the wording before merge.
-- `landing/index.html` Pro list: "Plan between a few places, and see what has changed before you leave" (extend `PRO_MAP`).
-- The guide's Lite and Pro table, the FAQ and the Terms: the same feature in a few words.
-- `guide/planning.html`: a section on planning between places. It says the page shows the latest forecast and does not make a
-  new one, and that it is in the app, not a notification.
+Read `website-editorial-guide.md` first; add, do not rewrite. The owner had the wording reviewed on 2026-12-27; it is settled below.
+- `landing/index.html` Pro list: "Compare a few places for a shoot and see what's changed before you leave" (extend `PRO_MAP`).
+- The guide's table: "Plan: compare up to four places for a sunrise or sunset and see what's changed before you leave". The FAQ
+  and the Terms: "planning a sunrise or sunset with a choice of places".
+- `guide/planning.html`, a new section marked Pro, "Choosing between a few places":
+
+  > Sometimes you've narrowed a sunrise or sunset down to two or three places and want to see how the forecast settles before
+  > you choose.
+  >
+  > Open each place on the map and press ＋ Plan. You can have one plan for each sunrise or sunset, with up to four places, up
+  > to three days ahead.
+  >
+  > A strip on the main screen and on the map shows your plan. Press it at any time to see how your places compare.
+  >
+  > From about an hour before the earliest time you'd need to leave, the plan opens the next time you open or return to
+  > PhotoCast, normally once the latest forecast is in. It only opens by itself once. After that, use the strip.
+  >
+  > The plan shows which place has the highest star rating, what has changed since the evening before and, when PhotoCast can
+  > say, why. For a sunset, it compares with that morning. If places share the highest rating, it says so and leaves the
+  > choice to you.
+  >
+  > Each place has its own directions and, with a home postcode set, the time to leave by.
+  >
+  > The plan shows the latest available forecast. It doesn't make a new one or send a notification, so open PhotoCast before
+  > you set off.
+  >
+  > Afterwards, the strip asks how it was. If you went, your rating helps me compare the forecast with what the sky did.
+
 - `guide/map.html`: one sentence. Screenshots after the release: `landing-screenshots-to-replace.md`.
 
 Also: `api-endpoints.md`, `roles-and-gating.md`, `map-tab.md`, `plan-tab.md` (layers), `screen-spec.md` (the strip's height
