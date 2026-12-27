@@ -11,6 +11,13 @@ describe('MapLayerNote', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it('takes the default reload without throwing when given no other', () => {
+    // jsdom's location.reload is a not-implemented no-op that cannot be observed (as PlanErrorBoundary's tests say).
+    render(<MapLayerNote labels={['the place labels']} onDismiss={vi.fn()} mapPaneRef={{ current: null }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(screen.getByTestId('map-layer-note')).toBeInTheDocument();
+  });
 });
 
 describe('useLayerFailures', () => {
