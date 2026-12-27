@@ -8,6 +8,7 @@ import com.gregochr.goldenhour.service.DriveTimeResolver;
 import com.gregochr.goldenhour.service.ask.AskEvidence;
 import com.gregochr.goldenhour.service.ask.AskLocationNames;
 import com.gregochr.goldenhour.service.ask.AskScope;
+import com.gregochr.goldenhour.service.ask.AskClock;
 import com.gregochr.goldenhour.service.ask.AskSnapshot;
 import com.gregochr.goldenhour.service.ask.AskToolResult;
 import com.gregochr.goldenhour.service.ask.AskTools.CompanionPairing;
@@ -225,7 +226,8 @@ public final class AskToolContext {
                 cap(s.headline(), HEADLINE_CAP), kind.map(Enum::name).orElse(null), minutes,
                 user.hasUser() ? s.fierySky() : null, user.hasUser() ? s.goldenHour() : null,
                 marks && user.isFavourite(s.locationId()) ? Boolean.TRUE : null,
-                marks ? user.favouriteAreaOf(s.locationId()) : null);
+                marks ? user.favouriteAreaOf(s.locationId()) : null,
+                AskClock.londonHHmm(s.solarEventTime()));
     }
 
     /** {@code Today}, {@code Tomorrow} or the weekday: the shared relative day, capitalised for a tool result. */

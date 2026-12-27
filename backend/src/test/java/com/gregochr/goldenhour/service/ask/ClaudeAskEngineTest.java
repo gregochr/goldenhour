@@ -1110,7 +1110,7 @@ class ClaudeAskEngineTest {
             You asked: "anything for sunset?"
             I answered: "Bamburgh looks best."
               Picks:
-                1. Bamburgh (Northumberland) · locationId 1 · windowId 2026-10-05_sunset · Today sunset · \
+                1. Bamburgh (Northumberland) · locationId 1 · windowId 2026-10-05_sunset · Today sunset at 19:00 · \
             5★ · WORTH_IT · 55 min from home · tide suits
             Now the reader asks: "Best spot tonight?\"""";
 
