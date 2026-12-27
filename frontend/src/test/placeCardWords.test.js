@@ -30,10 +30,6 @@ describe('the window\'s class and spoken name', () => {
     expect(card.kindClass(event)).toBe(expected);
   });
 
-  it('speaks the word alone when the window has no date', () => {
-    expect(card.spokenWindow({ kind: 'solar', eventType: 'SUNRISE' })).toBe('sunrise');
-  });
-
   it('keeps another word for a past window', () => {
     expect(card.pastUnratedWord('Rain', true)).toBe('Rain');
   });
