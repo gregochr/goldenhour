@@ -5,7 +5,7 @@ import { test, expect, loginAs } from './fixture.js';
  * held in place, Further ahead is not displayed until the cards are drawn, and Your places keeps its remembered height.
  * "Cold" is a signed-in load with nothing cached; "warm" is the reload after it. The one looser bound is a first
  * desktop load: with no remembered height, the places hint and the cards land in one frame and the This week heading
- * moves by the hint's height (measured 0.035 to 0.13; it was 0.5 to 0.9 before the screen was held).
+ * moves by the hint's height (measured 0.035 to 0.17; it was 0.5 to 0.9 before the screen was held).
  */
 const OBSERVE = () => {
   window.__shifts = [];

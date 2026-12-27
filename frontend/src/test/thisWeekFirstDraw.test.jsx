@@ -25,6 +25,7 @@ class DisplayObserver {
 }
 
 const furtherAhead = () => screen.getByTestId('further-ahead');
+const heading = () => document.getElementById('wf-further-ahead-h');
 /** `usePendingSlow`'s threshold, past which a stalled screen is shown below the fold. */
 const SLOW_MS = 10_000;
 const pastTheCap = async () => {
@@ -76,17 +77,42 @@ describe('This week\'s first drawing, through the shell', () => {
     expect(markComingUpSeen).toHaveBeenCalledTimes(1);
   });
 
-  it('answers a Further ahead jump pressed during the hold once the section is back', async () => {
+  it('shows Further ahead and answers a jump at once, pressed before the cards are drawn', async () => {
     vi.useFakeTimers();
     await renderShellWithCtx(drawable, { settingsPending: true });
-    const heading = () => document.getElementById('wf-further-ahead-h');
+    expect(furtherAhead()).not.toBeVisible();
 
     await act(async () => { fireEvent.click(screen.getByTestId('further-ahead-jump')); });
-    expect(heading()).not.toHaveFocus();
+
+    expect(furtherAhead()).toBeVisible();
+    expect(heading()).toHaveFocus();
+    expect(screen.getByTestId('draw-reserve')).toBeInTheDocument();
+    expect(screen.getByTestId('window-first-pane-status')).not.toHaveTextContent('taking longer');
+  });
+
+  it.each([
+    ['puts the reader back at Further ahead when the cards land above', () => {}, 1],
+    ['leaves a reader who has scrolled since where they are', () => { fireEvent.wheel(window); }, 0],
+    ['leaves the page alone when focus has moved on', () => { heading().blur(); }, 0],
+    ['leaves the page alone under a dialog', () => {
+      const dialog = document.body.appendChild(document.createElement('div'));
+      dialog.setAttribute('aria-modal', 'true');
+    }, 0],
+  ])('after an early jump, %s', async (_, between, realigns) => {
+    vi.useFakeTimers();
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    await renderShellWithCtx(drawable, { settingsPending: true });
+    await act(async () => { fireEvent.click(screen.getByTestId('further-ahead-jump')); });
+    between();
+    scroll.mockClear();
 
     await pastTheCap();
 
-    expect(heading()).toHaveFocus();
+    expect(screen.queryByTestId('draw-reserve')).toBeNull();
+    expect(scroll).toHaveBeenCalledTimes(realigns);
+    delete Element.prototype.scrollIntoView;
+    document.querySelectorAll('body > [aria-modal="true"]').forEach((node) => node.remove());
   });
 
   it('hides Further ahead behind the reserve while a first visit\'s briefing loads, and shows it once slow', async () => {

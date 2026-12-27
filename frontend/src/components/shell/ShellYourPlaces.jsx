@@ -13,14 +13,21 @@ export default function ShellYourPlaces({
   hintDue, onDismissHint, onSettleHint, spots, windows, scoreIndex, reachById, allowedLocationIds, hasMapDoor,
   openYourPlace, openPlaceOnMap, areaOpenerRef, setAreaSheet, phase, settingsPending = false,
 }) {
-  const { status } = useFavourites();
-  // The height held for the section until what draws it has answered, so it does not push This week down when it lands.
-  const reserve = useYourPlacesReserve(phase === 'drawn' && !settingsPending && status !== 'loading');
+  const { status, placeIds, areaIds, areasUnresolved } = useFavourites();
+  // What the section draws from is in: the answers, and for a reader with bookmarks their places and area names too.
+  const hasBookmarks = status === 'ready' && (placeIds.size > 0 || areaIds.size > 0);
+  const placesIn = !hasBookmarks || (spots.length > 0 && areasUnresolved === 0);
+  const drawn = phase === 'drawn';
+  // The height last drawn is held until then, so the section does not push This week down when it lands.
+  const { held, ref } = useYourPlacesReserve(drawn && !settingsPending && status !== 'loading' && placesIn, drawn);
   return (
-    <>
-    {reserve > 0 && (
-      <div className="wf-yp-reserve" aria-hidden="true" data-testid="your-places-reserve" style={{ height: reserve }} />
-    )}
+    <div
+      ref={ref}
+      className="wf-yp-slot"
+      data-testid="your-places-slot"
+      data-held={held > 0 ? '' : undefined}
+      style={held > 0 ? { minHeight: held } : undefined}
+    >
     <YourPlacesRow
       hintDue={hintDue}
       onDismissHint={onDismissHint}
@@ -38,7 +45,7 @@ export default function ShellYourPlaces({
         setAreaSheet(area);
       }}
     />
-    </>
+    </div>
   );
 }
 

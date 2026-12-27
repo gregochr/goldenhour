@@ -3,6 +3,7 @@ import useFurtherAheadFeed from './useFurtherAheadFeed.js';
 import useFurtherAheadShellState from './useFurtherAheadShellState.js';
 import useFirstDrawHold from './useFirstDrawHold.js';
 import useThisWeekDrawn from './useThisWeekDrawn.js';
+import useEarlyFurtherAhead from './useEarlyFurtherAhead.js';
 
 /**
  * `WindowFirstShell`'s Further ahead: the feed, the state of the screen around it and the two jumps between the
@@ -21,7 +22,7 @@ import useThisWeekDrawn from './useThisWeekDrawn.js';
  * @param {boolean} [input.placesPending] whether the places are still being fetched
  * @returns {object} the reader's favourites, the feed, the screen state, `goToPlan` / `openFurtherAhead`,
  *        `holding` (whether the screen's first drawing is held back), and `phase` / `onStripDrawn`
- *        ({@code useThisWeekDrawn}: Further ahead is not displayed while the phase is `'waiting'`)
+ *        ({@code useThisWeekDrawn}), and `furtherAheadHidden`: the phase is `'waiting'` and no jump has been pressed
  */
 export default function useShellFurtherAhead({
   todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, closeShellLayers, paneItems = [], settingsPending = false,
@@ -33,6 +34,8 @@ export default function useShellFurtherAhead({
   const { phase, onStripDrawn } = useThisWeekDrawn({
     loading, hasCards: heatStripCards.length > 0, hasSpots: heatSpots.length > 0, placesPending, holding,
   });
+  const { asked, ask } = useEarlyFurtherAhead(phase);
+  const furtherAheadHidden = phase === 'waiting' && !asked;
   // The Further ahead feed and the screen's state around it (shell-app-split-plan.md W4a). `useFavourites` is read here and
   // returned, because the sheets read it too; the feed hook takes it for the "watching" count.
   const favouritesState = useFavourites();
@@ -57,6 +60,7 @@ export default function useShellFurtherAhead({
    * dialogs down, in that order.
    */
   const openFurtherAhead = () => {
+    ask();
     requestFurtherAheadFocus();
     closeShellLayers();
   };
@@ -64,7 +68,8 @@ export default function useShellFurtherAhead({
     favouritesState, comingUp, comingUpEntryIds, comingUpBadge, watchingCount, furtherAheadJumpLabel, graduatedIds,
     setGraduatedIds, markSeen, handleFurtherAheadSeen, handleComingUpFocusHandled, openQuietDays,
     toggleQuietDay, goToPlan, openFurtherAhead, holding, phase, onStripDrawn,
-    // A jump pressed while Further ahead is hidden is answered when the section is shown again.
-    comingUpFocus: phase === 'waiting' ? null : comingUpFocus,
+    furtherAheadHidden,
+    // A request made while the section is hidden is answered when it is shown again.
+    comingUpFocus: furtherAheadHidden ? null : comingUpFocus,
   };
 }

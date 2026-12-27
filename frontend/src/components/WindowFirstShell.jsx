@@ -239,7 +239,7 @@ export default function WindowFirstShell(props) {
   const {
     favouritesState, comingUp, comingUpEntryIds, comingUpBadge, watchingCount, furtherAheadJumpLabel, graduatedIds,
     setGraduatedIds, markSeen, handleFurtherAheadSeen, comingUpFocus, handleComingUpFocusHandled, openQuietDays,
-    toggleQuietDay, goToPlan, openFurtherAhead, holding, phase, onStripDrawn,
+    toggleQuietDay, goToPlan, openFurtherAhead, holding, phase, onStripDrawn, furtherAheadHidden,
   } = useShellFurtherAhead({
     todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, closeShellLayers, paneItems, settingsPending, loading,
     heatStripCards, heatSpots, placesPending });
@@ -549,7 +549,7 @@ export default function WindowFirstShell(props) {
         onRetry={comingUp.retry}
         onGoToPlan={goToPlan}
         onShowOnMap={showOnMap ?? NO_MAP_DOOR}
-        focusRequest={comingUpFocus} hidden={phase === 'waiting'}
+        focusRequest={comingUpFocus} hidden={furtherAheadHidden}
         onFocusHandled={handleComingUpFocusHandled}
         comingUpLastSeenDate={comingUpLastSeenDate}
         forecastDates={showOnMap ? forecastDates : NO_FORECAST_DATES}
