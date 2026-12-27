@@ -27,6 +27,14 @@ function mount(token = null, onNewLink = undefined) {
   return renderHook(({ session }) => useAuthLinkTokens(session, onNewLink), { initialProps: { session: token } });
 }
 
+/** What the browser does when only the fragment changes: no load, just the event. */
+function paste(url) {
+  act(() => {
+    window.history.pushState({ kept: true }, '', url);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+}
+
 describe('useAuthLinkTokens', () => {
   beforeEach(() => {
     takeLinkToken.mockClear();
@@ -230,14 +238,6 @@ describe('useAuthLinkTokens', () => {
   });
 
   describe('a new link pasted into the same tab', () => {
-    /** What the browser does when only the fragment changes: no load, just the event. */
-    function paste(url) {
-      act(() => {
-        window.history.pushState({ kept: true }, '', url);
-        window.dispatchEvent(new HashChangeEvent('hashchange'));
-      });
-    }
-
     it('on /verify, takes the new token and cleans the address as the first load does', () => {
       openAt('/verify#token=old');
       const { result } = mount();
@@ -301,14 +301,6 @@ describe('useAuthLinkTokens', () => {
   });
 
   describe('a reset or invitation link opened in a tab already on its path', () => {
-    /** What the browser does when only the fragment changes: no load, just the event. */
-    function paste(url) {
-      act(() => {
-        window.history.pushState({ kept: true }, '', url);
-        window.dispatchEvent(new HashChangeEvent('hashchange'));
-      });
-    }
-
     it.each([
       ['signed out', null],
       ['signed in', 'access'],

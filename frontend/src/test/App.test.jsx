@@ -2216,6 +2216,15 @@ describe('App — an emailed link opened over the same page', () => {
     delete window.turnstile;
   });
 
+  /** The signed-out pages a link can arrive over, each with how a reader gets to it. */
+  const SIGNED_OUT_PAGES = [
+    ['the sign-in page', async () => { await screen.findByTestId('login-submit'); }],
+    ['the forgot-password page', async (user) => {
+      await user.click(await screen.findByTestId('login-forgot-link'));
+      await screen.findByTestId('forgot-form');
+    }],
+  ];
+
   /** Fills the registration form and sends it. */
   async function sendRegistration(user) {
     await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
@@ -2285,11 +2294,7 @@ describe('App — an emailed link opened over the same page', () => {
   });
 
   it.each([
-    ['the sign-in page', async () => { await screen.findByTestId('login-submit'); }],
-    ['the forgot-password page', async (user) => {
-      await user.click(await screen.findByTestId('login-forgot-link'));
-      await screen.findByTestId('forgot-form');
-    }],
+    ...SIGNED_OUT_PAGES,
     ['the registration form', async (user) => {
       await user.click(await screen.findByRole('button', { name: "Don't have an account? Create one" }));
       await screen.findByTestId('register-form');
@@ -2340,11 +2345,7 @@ describe('App — an emailed link opened over the same page', () => {
   });
 
   it.each([
-    ['the sign-in page', async () => { await screen.findByTestId('login-submit'); }],
-    ['the forgot-password page', async (user) => {
-      await user.click(await screen.findByTestId('login-forgot-link'));
-      await screen.findByTestId('forgot-form');
-    }],
+    ...SIGNED_OUT_PAGES,
   ])('/register: signed out, opens registration over %s', async (_, reach) => {
     const user = userEvent.setup();
     openLink('/register');
