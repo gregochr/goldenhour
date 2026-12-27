@@ -58,6 +58,37 @@ async function picksFromTheBriefing(page) {
     }));
 }
 
+test.describe('Ask PhotoCast’s follow-ups, one after another, on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+  test('the newest question is brought to the top, with its follow-ups in view', async ({ page }) => {
+    await page.route(/\/api\/user\/settings$/, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), homePlaceName: 'Newcastle' } });
+    });
+    await loginAndWaitForForecast(page);
+    const picks = await picksFromTheBriefing(page);
+    let answers = 0;
+    // The first answer has two picks; a follow-up's answer has none, as a real "Why" answer does, so it is short.
+    await page.route('**/api/ask', (route) => {
+      answers += 1;
+      return route.fulfill({ json: typedAnswer(answers === 1 ? picks : []) });
+    });
+
+    await page.getByTestId('ask-bar').click();
+    await page.getByTestId('ask-input').fill('Best spot?');
+    await page.getByTestId('ask-send').click();
+    await page.getByTestId('ask-question-button-why').click();
+    await page.getByTestId('ask-question-button-compare').click();
+
+    await expect.poll(() => answers).toBe(3);
+    const question = page.getByTestId('ask-question');
+    await expect(question).toContainText('Which is better');
+    await expect(question).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('ask-question-buttons').getByRole('button').first()).toBeInViewport({ ratio: 1 });
+  });
+});
+
 test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
   test.use({ viewport: { width: 800, height: 900 } });
 
@@ -243,7 +274,7 @@ for (const W of [320, 390]) {
 
       const group = page.getByTestId('ask-question-buttons');
       await expect(group.getByRole('button')).toHaveText(
-        [/Worth going out in the next few days\?/, /Best near home\?/, /Best of my places\?/, /How is Bamburgh Beach\?/],
+        [/Worth going out\?/, /Best near home\?/, /Best of my places\?/, /How is Bamburgh Beach\?/],
       );
       await expectButtonsFit(page, group, W);
     });

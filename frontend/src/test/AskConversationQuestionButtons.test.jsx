@@ -227,3 +227,63 @@ describe('the picks a follow-up carries, on the real conversation', () => {
     expect(screen.getByRole('button', { name: 'Saltburn or Whitby?' })).toBeInTheDocument();
   });
 });
+
+describe('what the session keeps, on the real conversation', () => {
+  const why = () => screen.queryByRole('button', { name: 'Why Saltburn?' });
+  const press = (name) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+
+  it('sends a follow-up with its window though that window\'s chip was removed', async () => {
+    await renderConversation();
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('Where is good?');
+    await act(async () => { conv.removeContextWindow('2026-10-05_sunset'); });
+    ask.mockResolvedValueOnce(ownResponse({ picks: [], events: [] }));
+
+    await press('Why Saltburn?');
+
+    expect(ask.mock.calls.at(-1)[0]).toMatchObject({ windowId: '2026-10-05_sunset' });
+  });
+
+  it('does not offer a question again that was "not in the forecast", until a new conversation', async () => {
+    await renderConversation();
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('Where is good?');
+    ask.mockResolvedValueOnce(cantResponse());
+    await press('Why Saltburn?');
+    const sent = ask.mock.calls.at(-1)[0].question;
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('And later?');
+
+    expect(conv.askedQuestions).toEqual(['Where is good?', sent, 'And later?']);
+    expect(why()).toBeNull();
+    for (const [body] of ask.mock.calls) expect(body).not.toHaveProperty('askedQuestions');
+
+    await act(async () => { conv.clear(); });
+    expect(conv.askedQuestions).toEqual([]);
+  });
+
+  it('starts the list again when the server ends the thread', async () => {
+    await renderConversation();
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('Where is good?');
+    ask.mockResolvedValueOnce(ownResponse({ events: [], threadReset: true, threadResetReason: 'forecast updated' }));
+
+    await askTyped('And now?');
+
+    expect(conv.askedQuestions).toEqual(['And now?']);
+  });
+
+  it('keeps the list through a failure and a refusal, and leaves a refused question off it', async () => {
+    await renderConversation();
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('Where is good?');
+    ask.mockRejectedValueOnce(new AskApiError({ status: 500, code: null, error: null }));
+    await askTyped('Broken?');
+    expect(conv.askedQuestions).toEqual(['Where is good?']);
+
+    ask.mockRejectedValueOnce(new AskApiError({ status: 429, code: 'RATE_LIMITED', error: 'Slow down.' }));
+    await askTyped('Too fast?');
+
+    expect(conv.askedQuestions).toEqual(['Where is good?']);
+  });
+});

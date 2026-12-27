@@ -54,7 +54,7 @@ describe('what is drawn', () => {
 
     expect(screen.getByRole('group', { name: /^Ask about tomorrow's sunrise.*uses 1 question$/ })).toBe(group());
     expect(names()).toEqual([
-      'Worth going out in the next few days?', 'Best near home?', 'Best of my places?', 'How is Low Hauxley?',
+      'Worth going out?', 'Best near home?', 'Best of my places?', 'How is Low Hauxley?',
     ]);
     for (const name of names()) {
       // The mark is decorative, so the accessible name is the words alone.

@@ -54,7 +54,7 @@ beforeEach(() => {
     removedWindow: null,
     selectedPick: null,
     asked: null,
-    thread: [{ question: 'Where on Saturday?' }],
+    askedQuestions: ['Where on Saturday?'],
     answer: { picks: [pick(1, 1), pick(2, 2)] },
     askTyped: vi.fn(),
   };
@@ -129,22 +129,34 @@ describe('under an answer with a subject', () => {
     expect(names()).toEqual(['Best near home?']);
   });
 
-  it('show nothing once every one has been asked', () => {
-    mockAsk.thread = [
+  it('give way to the opening row once every one has been asked, never a dead end', () => {
+    mockAsk.askedQuestions = [
       "Why is Bamburgh rated 4★ for Saturday's sunrise?",
       "Which is better for Saturday's sunrise, Bamburgh or Low Hauxley?",
       "Is Bamburgh better for Sunday's sunrise than Saturday's sunrise?",
       "Where is best near home for Saturday's sunrise?",
-    ].map((question) => ({ question }));
+    ];
+    render(tree());
+    expect(screen.getByRole('group', { name: /^Ask next about tomorrow's sunrise, all regions/ })).toBe(group());
+    expect(names()).toEqual(['Best near home?']);
+  });
+
+  it('give way to nothing when the opening row has nothing left either', () => {
+    mockBriefing.homePlace = null;
+    mockAsk.askedQuestions = [
+      "Why is Bamburgh rated 4★ for Saturday's sunrise?",
+      "Which is better for Saturday's sunrise, Bamburgh or Low Hauxley?",
+      "Is Bamburgh better for Sunday's sunrise than Saturday's sunrise?",
+    ];
     render(tree());
     expect(group()).toBeNull();
   });
 
   it('never offer the question on screen again', () => {
     mockAsk.question = "Why is Bamburgh rated 4★ for Saturday's sunrise?";
-    mockAsk.thread = [];
+    mockAsk.askedQuestions = [];
     render(tree());
-    expect(names()).toEqual(['Bamburgh or Low Hauxley?', 'Sunday instead?', 'Best near home?']);
+    expect(names()).toEqual(['Bamburgh or Low Hauxley?', 'Sunday instead?', 'Best near home on Saturday?']);
   });
 
   it.each(['busy', 'plan', 'error'])('are absent in the %s phase', (phase) => {
@@ -162,9 +174,9 @@ describe('under an answer with a subject', () => {
   it('are not drawn on the opening view, whatever the last answer held', () => {
     mockAsk.phase = 'empty';
     mockAsk.question = '';
-    mockAsk.thread = [];
+    mockAsk.askedQuestions = [];
     render(tree());
-    expect(names()).toEqual(['Worth going out in the next few days?', 'Best near home?']);
+    expect(names()).toEqual(['Worth going out?', 'Best near home?']);
   });
 
   it('are not drawn while rewound: the opening row stands', () => {
@@ -253,13 +265,25 @@ describe('"Worth going out?"', () => {
   beforeEach(() => {
     mockAsk.phase = 'empty';
     mockAsk.question = '';
-    mockAsk.thread = [];
+    mockAsk.askedQuestions = [];
     mockAsk.answer = null;
   });
 
-  it('is first in the opening row, says it is not about the window, and sends no window and no region', () => {
+  it('is first in the opening row and asks about the window the next question carries, in every region', () => {
     render(tree());
-    expect(names()).toEqual(['Worth going out in the next few days?', 'Best near home?']);
+    expect(names()).toEqual(['Worth going out?', 'Best near home?']);
+
+    press('worth');
+
+    expect(mockAsk.askTyped).toHaveBeenCalledWith("Is it worth going out for tomorrow's sunrise?", {
+      regionIds: [], windowId: '2026-10-06_sunrise', windowLabel: 'Tomorrow sunrise', view: 'map',
+      viewLabel: 'Map · all regions',
+    });
+  });
+
+  it('asks about the next few days once no window is carried', () => {
+    mockAsk.removedWindow = '2026-10-06_sunrise';
+    render(tree());
 
     press('worth');
 
@@ -268,7 +292,19 @@ describe('"Worth going out?"', () => {
     });
   });
 
-  it('is offered to a reader with no home and no bookmarks, short under a heading that names no window', () => {
+  it('after UK midnight changed its words, sends nothing and redraws', () => {
+    vi.setSystemTime(new Date('2026-10-05T22:59:00Z'));
+    render(tree());
+    vi.setSystemTime(new Date('2026-10-05T23:00:05Z'));
+
+    press('worth');
+
+    expect(mockAsk.askTyped).not.toHaveBeenCalled();
+    press('worth');
+    expect(mockAsk.askTyped.mock.calls[0][0]).toBe("Is it worth going out for this morning's sunrise?");
+  });
+
+  it('is offered to a reader with no home and no bookmarks', () => {
     mockBriefing.homePlace = null;
     mockContext.regionIds = [];
     mockContext.windowId = null;
@@ -287,11 +323,11 @@ describe('"Worth going out?"', () => {
   });
 
   it('is not offered once asked, and is not on the reply view', () => {
-    mockAsk.thread = [{ question: 'Is it worth going out in the next few days?' }];
+    mockAsk.askedQuestions = ["Is it worth going out for tomorrow's sunrise?"];
     const view = render(tree());
     expect(names()).toEqual(['Best near home?']);
 
-    mockAsk.thread = [];
+    mockAsk.askedQuestions = [];
     mockAsk.phase = 'cant';
     mockAsk.answer = { picks: [] };
     view.rerender(tree());
@@ -303,14 +339,15 @@ describe('focus', () => {
   beforeEach(() => { keepFocus.mockClear(); });
 
   it('is parked when the last follow-up goes from under it', () => {
+    mockBriefing.homePlace = null;
     const view = render(tree());
     screen.getByTestId('ask-question-button-why').focus();
-    mockAsk.thread = [
+    mockAsk.askedQuestions = [
       "Why is Bamburgh rated 4★ for Saturday's sunrise?",
       "Which is better for Saturday's sunrise, Bamburgh or Low Hauxley?",
       "Is Bamburgh better for Sunday's sunrise than Saturday's sunrise?",
       "Where is best near home for Saturday's sunrise?",
-    ].map((question) => ({ question }));
+    ];
 
     view.rerender(tree());
 

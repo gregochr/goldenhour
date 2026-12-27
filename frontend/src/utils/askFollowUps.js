@@ -43,8 +43,9 @@ function eligibleCards(picks, { days, reachById, travelDayDates, now }) {
   const solar = picks.filter((pick) => SOLAR_TYPES.has(pick?.targetType));
   return buildPickCards(solar, days, reachById)
     .filter((card) => !travelDayDates.has(card.date)
-      && !isEventPast(summaryOf(days, card.date, card.targetType), card.date, now)
-      && card.date >= ukDateStr(now));
+      // A date before today has no weekday word, even where its slot's time says it is still to come.
+      && card.date >= ukDateStr(now)
+      && !isEventPast(summaryOf(days, card.date, card.targetType), card.date, now));
 }
 
 /**
@@ -78,6 +79,12 @@ function nextDayOf(subject, {
   return card && card.rating != null ? date : null;
 }
 
+/** A window's day as a button says it: "tomorrow", "this evening", "on Tuesday". */
+function dayOf(words) {
+  const day = words.about.replace(/'s \w+$/, '');
+  return day.startsWith('this ') || day === 'tomorrow' ? day : `on ${day}`;
+}
+
 /** Every follow-up that could apply to the subject, in the table's order, before any is left out. */
 function candidates(subject, cards, facts) {
   const { homePlace, now } = facts;
@@ -103,6 +110,8 @@ function candidates(subject, cards, facts) {
       label: `${subject.name} or ${other.name}?`,
       names: [subject.name, other.name],
       question: `Which is better ${words.when}, ${subject.name} or ${other.name}?`,
+      // The same question the other way round: asked already, it is not offered again.
+      sameAs: `Which is better ${words.when}, ${other.name} or ${subject.name}?`,
       ...about,
     });
   }
@@ -122,7 +131,7 @@ function candidates(subject, cards, facts) {
   }
   if (homePlace?.trim()) {
     list.push({
-      kind: 'near', label: 'Best near home?', names: [], question: nearHomeQuestion(words.when), ...about,
+      kind: 'near', label: `Best near home ${dayOf(words)}?`, names: [], question: nearHomeQuestion(words.when), ...about,
     });
   }
   return list;
@@ -168,7 +177,8 @@ export function followUps({
   if (cards.length === 0) return null;
   const subject = cards[0];
   const offers = candidates(subject, cards, facts)
-    .filter((offer) => offer.names.every((name) => acceptable(name, offer.question)) && !asked.has(offer.question))
+    .filter((offer) => offer.names.every((name) => acceptable(name, offer.question))
+      && !asked.has(offer.question) && !asked.has(offer.sameAs))
     .slice(0, MAX_FOLLOW_UPS)
     .map(({
       kind, label, question, windowId, windowLabel,

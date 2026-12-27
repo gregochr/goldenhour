@@ -8,9 +8,7 @@ import { useClockBoundary } from '../../hooks/useClockBoundary.js';
 import BookmarkMark from '../shared/BookmarkMark.jsx';
 import Facts from '../shared/Facts.jsx';
 import { followUps } from '../../utils/askFollowUps.js';
-import {
-  questionButtons, windowWords, WORTH_GOING_OUT, WORTH_GOING_OUT_LONG_LABEL,
-} from '../../utils/askQuestionButtons.js';
+import { questionButtons, windowWords, worthGoingOut } from '../../utils/askQuestionButtons.js';
 import { nextUkMidnightMs } from '../../utils/mapDates.js';
 import { appNow, getRewindTo } from '../../utils/rewind.js';
 
@@ -73,12 +71,9 @@ QuestionButton.propTypes = {
   keepFocus: PropTypes.func.isRequired,
 };
 
-/**
- * The questions asked this session: the earlier exchanges', the live one's and the one on screen. None of them is
- * offered again.
- */
+/** The questions asked this session, can't-answers included, and the one on screen. None is offered again. */
 function askedThisSession(ask) {
-  return new Set([...(ask.thread ?? []).map((x) => x.question), ask.question]);
+  return new Set([...(ask.askedQuestions ?? []), ask.question]);
 }
 
 /**
@@ -122,10 +117,8 @@ function openingRow({
   const own = questionButtons({
     words, homePlace: facts.homePlace, favourites, placeName, asked,
   });
-  const worthLabel = windowId ? WORTH_GOING_OUT_LONG_LABEL : WORTH_GOING_OUT.label;
-  const worth = ask.phase === 'empty' && !asked.has(WORTH_GOING_OUT.question)
-    ? [{ ...WORTH_GOING_OUT, label: worthLabel }] : [];
-  const offers = [...worth, ...own];
+  const worth = worthGoingOut(windowId, words);
+  const offers = ask.phase === 'empty' && !asked.has(worth.question) ? [worth, ...own] : own;
   if (offers.length === 0) return null;
   // A map scope narrower than everywhere is named by the chip beside this, so the heading says these are not.
   const scope = requestContext.regionIds.length > 0 ? ', all regions' : '';
@@ -157,12 +150,14 @@ export default function AskQuestionButtons({ view, viewLabel, keepFocus }) {
   const headingId = useId();
   const now = appNow();
   // Decided before the map's window is looked at: a follow-up carries its own.
-  const follow = PHASES.has(ask.phase) ? followUpsFor(ask, facts, now) : null;
+  const found = PHASES.has(ask.phase) ? followUpsFor(ask, facts, now) : null;
   // "Tomorrow" is read from the clock, and a window passes: the group draws again at UK midnight or then.
-  useClockBoundary(Math.min(nextUkMidnightMs(now.getTime()), follow?.expiresAt ?? Infinity));
+  useClockBoundary(Math.min(nextUkMidnightMs(now.getTime()), found?.expiresAt ?? Infinity));
   const [, setStaleDraws] = useState(0);
 
   if (ask.typedDisabled || !PHASES.has(ask.phase)) return null;
+  // A subject whose follow-ups have all been asked leaves the opening row, not a dead end.
+  const follow = found?.offers.length > 0 ? found : null;
   const row = follow ? null : openingRow({
     ask, requestContext, facts, favourites, now,
   });
@@ -176,7 +171,6 @@ export default function AskQuestionButtons({ view, viewLabel, keepFocus }) {
       const current = followUpsFor(ask, facts, pressedAt)?.offers.find((o) => o.kind === offer.kind);
       return current?.question === offer.question ? current : null;
     }
-    if (offer.kind === WORTH_GOING_OUT.kind) return { windowId: null, windowLabel: null };
     return windowWords(row.windowId, pressedAt)?.when === row.words.when ? row : null;
   };
   const press = (offer) => {

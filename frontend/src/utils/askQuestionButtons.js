@@ -73,13 +73,20 @@ export function nearHomeQuestion(when) {
   return `Where is best near home ${when}?`;
 }
 
-/** The one question with no window and no region, on the opening view only (ask-follow-ups-plan.md §3). */
-export const WORTH_GOING_OUT = Object.freeze({
-  kind: 'worth', label: 'Worth going out?', question: 'Is it worth going out in the next few days?',
-});
+/** The question "Worth going out?" asks when the next question carries no window. */
+const WORTH_NEXT_DAYS = 'Is it worth going out in the next few days?';
 
-/** {@link WORTH_GOING_OUT}'s label under a heading that names one window, which it is not about. */
-export const WORTH_GOING_OUT_LONG_LABEL = 'Worth going out in the next few days?';
+/**
+ * "Worth going out?", on the opening view only (ask-follow-ups-plan.md §3): about the window the next question
+ * carries, or about the next few days when it carries none. No region.
+ *
+ * @param {?string} windowId the window the next question carries, or null
+ * @param {{when: string}} words {@link windowWords}'s answer for it
+ * @returns {{kind: 'worth', label: string, question: string}}
+ */
+export function worthGoingOut(windowId, words) {
+  return { kind: 'worth', label: 'Worth going out?', question: windowId ? `Is it worth going out ${words.when}?` : WORTH_NEXT_DAYS };
+}
 
 /**
  * The buttons on offer, in the order they are drawn.

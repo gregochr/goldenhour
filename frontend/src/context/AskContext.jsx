@@ -111,6 +111,8 @@ const EMPTY_THREAD = [];
  *           carries to the server
  * @property {Array<object>} history {@code thread} without the answer on screen: the earlier exchanges,
  *           drawn collapsed above the live turn. Empty for a first question
+ * @property {Array<string>} askedQuestions every question answered this session, can't-answers included, so no button
+ *           offers it again; never sent. Emptied by {@code clear()}, started afresh by a thread reset
  * @property {?string} resetReason set while the answer on screen is the first of a thread the server
  *           ended because the forecast moved; cleared by the next question
  * @property {?number} selectedPick the selected card's rank, or null
@@ -185,6 +187,7 @@ const AskContext = createContext({
   pickCards: EMPTY_CARDS,
   thread: EMPTY_THREAD,
   history: EMPTY_THREAD,
+  askedQuestions: EMPTY_THREAD,
   resetReason: null,
   asked: null,
   selectedPick: null,
@@ -264,6 +267,7 @@ export function AskProvider({ children }) {
     pickCards,
     thread,
     history,
+    askedQuestions: conv.askedQuestions,
     resetReason: conv.resetReason,
     asked: conv.asked,
     selectedPick,

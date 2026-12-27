@@ -21,7 +21,10 @@ const summary = (targetType, slots) => ({
   targetType, regions: [{ regionName: 'Northumberland', slots }], unregioned: [],
 });
 /** A day with a sunrise holding the given places. */
-const day = (date, slots) => ({ date, eventSummaries: [summary('SUNRISE', slots)] });
+const day = (date, slots) => ({
+  date,
+  eventSummaries: [summary('SUNRISE', slots), summary('SUNSET', slots.map((s) => ({ ...s, solarEventTime: `${date}T17:00:00` })))],
+});
 const places = (date, over = {}) => [
   slot(BAMBURGH, 'Bamburgh', date, over), slot(HAUXLEY, 'Low Hauxley', date), slot(ALNMOUTH, 'Alnmouth', date),
 ];
@@ -63,7 +66,7 @@ describe('the table', () => {
 
   it('gives "Best near home?" when one above it does not apply', () => {
     expect(offers({ answerPicks: [pick(1, BAMBURGH)] }).at(-1)).toEqual({
-      kind: 'near', label: 'Best near home?', question: CLOSER, ...SATURDAY,
+      kind: 'near', label: 'Best near home on Saturday?', question: CLOSER, ...SATURDAY,
     });
   });
 
@@ -90,6 +93,7 @@ describe('the table', () => {
     ['no other pick', [pick(1, BAMBURGH)]],
     ['the other pick is for another window', [pick(1, BAMBURGH), pick(2, HAUXLEY, { date: SUN })]],
     ['the other pick is the same place', [pick(1, BAMBURGH), pick(2, BAMBURGH)]],
+    ['the other pick is the same day\'s sunset', [pick(1, BAMBURGH), pick(2, HAUXLEY, { targetType: 'SUNSET' })]],
   ])('has no comparison when %s', (_name, answerPicks) => {
     expect(kinds({ answerPicks })).toEqual(['why', 'day', 'near']);
   });
@@ -109,6 +113,26 @@ describe('the table', () => {
 
   it.each([['none set', null], ['blank', '  ']])('has no "Best near home?" with home %s', (_name, homePlace) => {
     expect(kinds({ homePlace, answerPicks: [pick(1, BAMBURGH)] })).toEqual(['why', 'day']);
+  });
+});
+
+describe('the home follow-up names its day', () => {
+  const on = (date, targetType, now) => {
+    const at = `${date}T${targetType === 'SUNRISE' ? '06:00:00' : '17:00:00'}`;
+    const days = [{ date, eventSummaries: [summary(targetType, [slot(BAMBURGH, 'Bamburgh', date, { solarEventTime: at })])] }];
+    return offers({
+      days, now, upcomingEvents: [], answerPicks: [pick(1, BAMBURGH, { date, targetType })],
+    }).at(-1).label;
+  };
+
+  it.each([
+    ['tomorrow', '2026-10-06', 'SUNRISE', 'Best near home tomorrow?'],
+    ['this morning', '2026-10-05', 'SUNRISE', 'Best near home this morning?'],
+    ['this evening', '2026-10-05', 'SUNSET', 'Best near home this evening?'],
+    ['a weekday', '2026-10-06', 'SUNSET', 'Best near home tomorrow?'],
+    ['two days out', '2026-10-07', 'SUNSET', 'Best near home on Wednesday?'],
+  ])('%s', (_name, date, targetType, label) => {
+    expect(on(date, targetType, new Date('2026-10-05T01:00:00Z'))).toBe(label);
   });
 });
 
@@ -179,6 +203,19 @@ describe('the subject', () => {
 describe('what is left out', () => {
   it('a question already asked, and the next one moves up', () => {
     expect(kinds({ asked: new Set([WHY]) })).toEqual(['compare', 'day', 'near']);
+  });
+
+  it.each([
+    ['the answer\'s own order', {}],
+    ['the picks the other way round', { answerPicks: [pick(1, HAUXLEY), pick(2, BAMBURGH)] }],
+    ['the second pick highlighted', { selectedPick: 2 }],
+  ])('a comparison already asked in either order, with %s', (_name, over) => {
+    expect(kinds({ asked: new Set([COMPARE]), ...over })).not.toContain('compare');
+  });
+
+  it('a pick dated before today, even where its slot\'s time is still to come', () => {
+    const late = [day('2026-10-04', [slot(BAMBURGH, 'Bamburgh', '2026-10-04', { solarEventTime: '2026-10-09T06:00:00' })])];
+    expect(offers({ days: late, answerPicks: [pick(1, BAMBURGH, { date: '2026-10-04' })] })).toBeNull();
   });
 
   it('every follow-up when all were asked: an empty list, not the opening row', () => {

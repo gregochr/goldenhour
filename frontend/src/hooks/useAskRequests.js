@@ -25,8 +25,9 @@ export default function useAskRequests({
   } = {}) => {
     const text = typeof question === 'string' ? question.trim() : '';
     if (text === '' || !isPro) return 'ignored';
-    // A window whose chip the reader removed is left out; any other window is sent.
-    const sentWindow = windowId && windowId !== removedWindow ? windowId : null;
+    // A window whose chip the reader removed is left out; any other window is sent. A follow-up names its window in
+    // its own words, so the removed chip does not apply to it.
+    const sentWindow = windowId && (offeredFrom || windowId !== removedWindow) ? windowId : null;
     return send(text, {
       view,
       viewLabel: viewLabel ?? null,
