@@ -74,7 +74,8 @@ export const SILENT_RETRY_MS = 30 * 1000;
  *                           testability and because it stays a generally useful gate
  * @param {string}  todayStr the reader's today, `YYYY-MM-DD`; the latch key
  * @param {string}  [warningsKey] {@code warningsKey(useWarnings())}: when it changes the feed is refetched silently
- *                           (no loading state), because the server merges the Met Office warning entries per
+ *                           (no loading state, as for a new day once a feed has been shown), because the server
+ *                           merges the Met Office warning entries per
  *                           request and the licence bounds how long a new or withdrawn warning may take to show
  * @returns {{status: string, events: ?object, retry: function}} `status` is
  *          `idle` before the fetch has fired, then `loading`, then `ready` or `error`; `events` is
@@ -117,6 +118,8 @@ export default function useComingUpFeed(enabled, todayStr, warningsKey = '') {
     silentRetryDueRef.current = false;
     if (!dayChanged && !warningsChanged && !silentRetry) return;
     clearTimeout(silentRetryTimerRef.current);
+    // A day that rolled over under a feed already shown keeps it on screen; `retry` clears the latch, so it is not one.
+    const keepsList = everReadyRef.current && fetchedForRef.current !== null;
     fetchedForRef.current = todayStr;
     // Which request this is. Two can only ever overlap one way — the date rolls past midnight while
     // the tab is open and the latch reopens on a request that has not come back — and responses
@@ -133,7 +136,8 @@ export default function useComingUpFeed(enabled, todayStr, warningsKey = '') {
     // The inline async IIFE is this codebase's answer to `react-hooks/set-state-in-effect`: the
     // state changes happen inside the async body rather than in the effect's own synchronous run.
     void (async () => {
-      if (dayChanged) setStatus('loading');
+      // A new day keeps the old list, and the reader's place in it, until the new one arrives.
+      if (dayChanged && !keepsList) setStatus('loading');
       try {
         const data = await getAlmanac();
         if (isStale()) return;
@@ -150,10 +154,10 @@ export default function useComingUpFeed(enabled, todayStr, warningsKey = '') {
         setStatus('ready');
       } catch {
         if (isStale()) return;
-        // The latch stays SET on failure so a re-render does not retry in a loop; `retry` is the
-        // only way back, and it is a button the reader presses. A silent refetch that fails keeps the feed on
-        // screen (the polled warnings still reconcile it); only a feed that never loaded shows the error.
-        if (dayChanged) {
+        // The latch stays SET on failure so a re-render does not retry in a loop. A first load that fails shows the
+        // error, and `retry`, a button the reader presses, is the way back. A feed already on screen stays there (the
+        // polled warnings still reconcile it) and is asked for again after a short backoff.
+        if (dayChanged && !keepsList) {
           setStatus('error');
           return;
         }

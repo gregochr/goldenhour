@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sectionFacts } from '../utils/subRegionFacts.js';
+import { draftStillValid, sectionFacts } from '../utils/subRegionFacts.js';
 import { FREE_WEEK, LOCKED_FULL, LOCKED_ROOM, OPEN, OVER_LIMIT, makeState } from './subRegionFixtures.js';
 
 const facts = (state, draft, expanded = false) => sectionFacts(state, draft, expanded);
@@ -71,5 +71,23 @@ describe('sectionFacts', () => {
       .toBe('You can add up to 1 more now. Removing one waits until 25 November.');
     expect(facts(LOCKED_FULL, [12, 13, 20], true).statusLine).toBe('You can next change these on 25 November.');
     expect(facts({ ...LOCKED_ROOM, nextChangeOn: null }, [12, 13], true).statusLine).toBeNull();
+  });
+});
+
+describe('draftStillValid', () => {
+  const overLimit = makeState({ picks: [12, 13, 20], limit: 2, status: 'OPEN', overLimit: true });
+
+  it.each([
+    ['an addition within the limit', FREE_WEEK, [12, 13, 20], true],
+    ['nothing at all', FREE_WEEK, [], false],
+    ['an id that is no longer offered', FREE_WEEK, [12, 999], false],
+    ['more than the limit', makeState({ picks: [12], limit: 1 }), [12, 13], false],
+    ['only removals over a lowered limit', overLimit, [12, 13], true],
+    ['a swap over a lowered limit', overLimit, [12, 999], false],
+    ['an addition to a locked reader with room', LOCKED_ROOM, [12, 13, 20], true],
+    ['a removal by a locked reader', LOCKED_ROOM, [12, 20], false],
+    ['a reader who no longer picks', { ...FREE_WEEK, enforced: false }, [12, 13], false],
+  ])('answers for %s', (_name, state, draft, expected) => {
+    expect(draftStillValid(state, draft)).toBe(expected);
   });
 });

@@ -155,7 +155,7 @@ function LabelsLayer({
         omitUnrated={isAuroraMode}
         bigSeasChips={labels.bigSeasChips}
         // The open map menu is a key too: a menu is a label obstacle, and nothing moves the map when it closes.
-        chromeKey={`${labels.openMapMenu ? `${labels.openMapMenu}|` : ''}${labels.chromeTlNonce}.${labels.chromeBlNonce}.${labels.topicChipsKey}.${placePanelOpen ? 'p' : 'n'}${labels.placeShiftNonce}`}
+        chromeKey={`${labels.openMapMenu ? `${labels.openMapMenu}|` : ''}${labels.chromeTlNonce}.${labels.chromeBlNonce}.${labels.topicChipsKey}.${placePanelOpen ? 'p' : 'n'}`}
         // A shaped body only (S5a-2): the region labels' third line, from the served picks.
         regionPicks={labels.regionPicks}
         // The warning lens: the names inside the picked-out warning (null when it is off).
@@ -185,7 +185,6 @@ LabelsLayer.propTypes = {
     chromeTlNonce: PropTypes.any,
     chromeBlNonce: PropTypes.any,
     topicChipsKey: PropTypes.any,
-    placeShiftNonce: PropTypes.any,
     openMapMenu: PropTypes.string,
     regionPicks: PropTypes.any,
     warnCovered: PropTypes.any,

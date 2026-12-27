@@ -149,7 +149,7 @@ const EMPTY_THREAD = [];
  * @property {boolean} isPro PRO_USER or ADMIN
  * @property {function(string, {windowId?: string, regionIds?: Array<number>, view?: string,
  *           viewLabel?: string, windowLabel?: string}=):
- *           Promise<'ignored'|'answered'|'refused'|'failed'|'superseded'>} askTyped resolves with what
+ *           Promise<'ignored'|'duplicate'|'answered'|'refused'|'failed'|'superseded'>} askTyped resolves with what
  *           became of the question, so a field knows whether to keep the text it typed.
  *           {@code viewLabel}/{@code windowLabel} are only what the chips will say about it
  * @property {function(object, object=): void} openReady takes a question from the Ready list; the

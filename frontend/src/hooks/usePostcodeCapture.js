@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveHome } from '../api/settingsApi.js';
 import useGeolocationPostcode from './useGeolocationPostcode.js';
 import useLatestLookup from './useLatestLookup.js';
+import { postcodeLookupFailure } from '../utils/postcodeLookupError.js';
 
 /*
  * The three hooks of the home-postcode capture (components/auth/PostcodeCapture.jsx), in the order it calls
@@ -126,9 +127,6 @@ function returnToField(inputRef, pressed) {
   if (!at || at === document.body || at.disabled || at === pressed) inputRef.current?.focus();
 }
 
-/** The one lookup failure sentence — the same string Settings uses. */
-const INVALID_POSTCODE = 'Invalid postcode';
-
 /**
  * The two ways the postcode capture finds a place: the typed lookup and "Use my location".
  *
@@ -144,13 +142,13 @@ const INVALID_POSTCODE = 'Invalid postcode';
  * @returns {{postcode: string, setPostcode: function, lookingUp: boolean, lookupError: ?string,
  *            error: ?string, available: boolean, locating: boolean, lookUp: function(): Promise<void>,
  *            locate: function(): Promise<void>, dropLocation: function(): void}} {@code error} is the
- *   location sentence if there is one, else the lookup's; only {@code lookupError} marks the field
+ *   location sentence if there is one, else the lookup's; only {@code lookupError}, a refused postcode, marks the field
  */
 export function usePostcodeLookup({ setResult, inputRef, writing }) {
   const {
     postcode, fill, lookingUp, isOut, forget, run,
   } = useLatestLookup();
-  const [lookupError, setLookupError] = useState(null);
+  const [lookupFailure, setLookupFailure] = useState(null);
   const {
     available, locate: requestLocation, locating, error: locateError, clearError, cancel,
   } = useGeolocationPostcode();
@@ -172,11 +170,11 @@ export function usePostcodeLookup({ setResult, inputRef, writing }) {
     if (!asked || writing || isOut(asked)) return;
     dropLocation();
     clearError();
-    setLookupError(null);
+    setLookupFailure(null);
     await run(asked, {
       found: setResult,
-      failed: () => {
-        setLookupError(INVALID_POSTCODE);
+      failed: (error) => {
+        setLookupFailure(postcodeLookupFailure(error));
         // The Look up button the reader pressed was disabled for the request.
         returnToField(inputRef);
       },
@@ -186,7 +184,7 @@ export function usePostcodeLookup({ setResult, inputRef, writing }) {
   async function locate() {
     if (locating || lookingUp || writing) return;
     forget();
-    setLookupError(null);
+    setLookupFailure(null);
     const seq = lookupSeq.current;
     const pressed = document.activeElement;
     const found = await requestLocation();
@@ -200,8 +198,11 @@ export function usePostcodeLookup({ setResult, inputRef, writing }) {
     }
   }
 
+  // Only a refusal of the postcode marks the field.
+  const lookupError = lookupFailure?.refused ? lookupFailure.message : null;
+
   return {
-    postcode, setPostcode, lookingUp, lookupError, error: locateError || lookupError,
+    postcode, setPostcode, lookingUp, lookupError, error: locateError || (lookupFailure?.message ?? null),
     available, locating, lookUp, locate, dropLocation,
   };
 }

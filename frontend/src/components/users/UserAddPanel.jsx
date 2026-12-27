@@ -105,9 +105,8 @@ function addRefusal(username, err) {
  * @param {() => void} props.onClose closes the panel
  * @param {(created: object) => Promise<void>|void} props.onCreated told the created user once the server has made
  *   it; the form stays busy until it has finished
- * @param {(message: string) => void} props.onToast says a refusal that lands after the form has gone
  */
-export default function UserAddPanel({ onClose, onCreated, onToast }) {
+export default function UserAddPanel({ onClose, onCreated }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
@@ -116,7 +115,7 @@ export default function UserAddPanel({ onClose, onCreated, onToast }) {
   const [saving, setSaving] = useState(false);
   // Set at once, so that two presses before the form has redrawn send one request.
   const sending = useRef(false);
-  const begin = useLateRefusal(onToast);
+  const begin = useLateRefusal();
 
   const usernameValid = USERNAME_PATTERN.test(username.trim());
   const emailValid = EMAIL_PATTERN.test(email.trim());
@@ -197,5 +196,4 @@ export default function UserAddPanel({ onClose, onCreated, onToast }) {
 UserAddPanel.propTypes = {
   onClose: PropTypes.func.isRequired,
   onCreated: PropTypes.func.isRequired,
-  onToast: PropTypes.func.isRequired,
 };

@@ -432,7 +432,7 @@ describe('refusals that answer while the Users screen is up', () => {
   const two = [makeUser(), makeUser({ id: 2, username: 'bea' })];
   const toast = () => screen.queryByTestId('sub-region-toast')?.textContent ?? '';
 
-  it('are both said in the toast', async () => {
+  it('are both kept, each about its own reader', async () => {
     const outs = [deferred(), deferred()];
     updateUserEnabled.mockReturnValueOnce(outs[0].promise).mockReturnValueOnce(outs[1].promise);
     await renderList(two);
@@ -444,7 +444,7 @@ describe('refusals that answer while the Users screen is up', () => {
 
     await act(async () => outs.forEach((out) => out.reject(refusal('Not now'))));
 
-    expect(toast()).toBe("Couldn't disable tom_h: Not now Couldn't disable bea: Not now");
+    expect(notices()).toEqual(["Couldn't disable tom_h: Not now", "Couldn't disable bea: Not now"]);
   });
 
   it('say nothing of an older try once a newer one has worked', async () => {
@@ -468,6 +468,7 @@ describe('refusals that answer while the Users screen is up', () => {
 
     expect(updateUserEmail).toHaveBeenCalledTimes(2);
     expect(toast()).toBe(said);
+    expect(notices()).toEqual([]);
   });
 });
 
@@ -500,6 +501,20 @@ describe('the notices', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss the message about tom_h' }));
     expect(notices()).toEqual([]);
     expect(userRefusals()).toEqual([]);
+  });
+
+  // A reader far down a long list must still see it, and a phone's back bar must not cover it.
+  it.each([
+    ['at the head of the screen', false, []],
+    ['below a phone\'s back bar while a reader is open', true, ['max-[639px]:top-[60px]']],
+  ])('is pinned %s', async (_where, open, extra) => {
+    keep();
+    await renderList([makeUser()]);
+    if (open) await openReader('tom_h');
+
+    const stack = screen.getByTestId('users-notice').closest('[data-notices]');
+
+    expect(stack).toHaveClass('sticky', 'top-2', 'max-h-[33dvh]', 'overflow-y-auto', ...extra);
   });
 
   it('says no answer came back when the connection was lost, rather than that it could not', async () => {
@@ -616,7 +631,7 @@ describe('a true refusal that nothing else may silence', () => {
 
     await act(async () => { slow.reject(refusal('Not now')); });
 
-    expect(toast()).toBe("Couldn't save tom_h: Not now");
+    expect(notices()).toEqual(["Couldn't save tom_h: Not now"]);
   });
 
   it('is an Enable\'s, when the Disable pressed before it succeeds after it', async () => {
@@ -634,7 +649,7 @@ describe('a true refusal that nothing else may silence', () => {
 
     await act(async () => { enable.reject(refusal('Not now')); });
 
-    expect(toast()).toBe("Couldn't enable tom_h: Not now");
+    expect(notices()).toEqual(["Couldn't enable tom_h: Not now"]);
   });
 
   it('is a new notice\'s, announced beside an old one that is not', async () => {
@@ -650,7 +665,7 @@ describe('a true refusal that nothing else may silence', () => {
     expect(screen.getAllByRole('alert').map((node) => node.textContent)).toEqual(['New.']);
   });
 
-  it('is not joined onto a success message', async () => {
+  it('stays when a success message arrives after it, and is not joined onto one before it', async () => {
     const slow = deferred();
     updateUserEnabled.mockReturnValueOnce(slow.promise);
     optOutUserMarketing.mockResolvedValue({});
@@ -664,6 +679,15 @@ describe('a true refusal that nothing else may silence', () => {
 
     await act(async () => { slow.reject(refusal('Not now')); });
 
-    expect(toast()).toBe("Couldn't disable tom_h: Not now");
+    expect(notices()).toEqual(["Couldn't disable tom_h: Not now"]);
+    expect(toast()).toContain('Opted bea out');
+
+    await openReader('bea');
+    fireEvent.click(screen.getByRole('button', { name: /^Change/ }));
+    fireEvent.click(screen.getByTestId('save-picks'));
+    await settle();
+
+    expect(toast()).toContain("Saved bea's picks.");
+    expect(notices()).toEqual(["Couldn't disable tom_h: Not now"]);
   });
 });

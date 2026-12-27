@@ -11,7 +11,8 @@ import { lookupPostcode } from '../api/settingsApi.js';
  *
  * @returns {{postcode: string, fill: function(string): void, lookingUp: boolean,
  *            isOut: function(string): boolean, forget: function(): void,
- *            run: function(string, {found: function, failed: function}): Promise<void>}} {@code fill} sets the
+ *            run: function(string, {found: function, failed: function}): Promise<void>}} {@code failed} is given what the
+ *   lookup rejected with; {@code fill} sets the
  *   field's text; {@code isOut} says whether that text is the one the current lookup is asking about
  */
 export default function useLatestLookup() {
@@ -46,8 +47,8 @@ export default function useLatestLookup() {
     try {
       const answer = await lookupPostcode(asked);
       if (!stale()) found(answer);
-    } catch {
-      if (!stale()) failed();
+    } catch (error) {
+      if (!stale()) failed(error);
     } finally {
       if (!replaced()) forget();
     }
