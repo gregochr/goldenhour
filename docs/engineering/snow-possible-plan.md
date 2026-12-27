@@ -27,9 +27,17 @@ Today both are called "Fresh snow".
   from 1 cm, else "Snow on the ground". No "overnight" or "last 24 hours".
 - `SNOW_POSSIBLE` glance: "~N cm forecast", else "forecast". Detail: "Snow in the forecast, which may still change". Description: snow still to
   fall often changes in the forecast, so check again nearer the time. Never says the ground is bare. Priority just below `SNOW_FRESH`.
-- `SNOW_MIST` keeps its words, including "lying" in its fact; the shared `snowFact` is split by topic.
+- The 24 h snowfall figure ends at the event, so for a day after the UK civil today (`ForecastHorizon.today`) it is still a forecast.
+  `SNOW_FRESH` then says "~N cm more forecast" and "Snow on the ground, with more in the forecast"; `SNOW_MIST` says "~N cm more forecast"
+  with the "Snow lying with mist" detail, never "Fresh snow overnight". Below 1 cm nothing changes.
+- `SNOW_MIST` keeps its words for today, including "lying" in its fact; the shared `snowFact` is split by topic.
 - `SNOW_TOPS` still fires on forecast summit snow (summits were not measured), but its "White from valley floor to summit" variant also needs
-  snow now at the place, so it cannot contradict "Snow possible". No star, verdict or Best pick changes. No role gating change.
+  snow now at the place, so it cannot contradict "Snow possible". The day's topic lists every ringed place, so one place forecast to be
+  lying without snow now drops it to the neutral "Tops white". No star, verdict or Best pick changes. No role gating change.
+
+## After the release
+
+Run Snow State once from Operations: every row's now value is null until then, so all snow reads as "possible".
 
 ## Where a new type must be registered
 

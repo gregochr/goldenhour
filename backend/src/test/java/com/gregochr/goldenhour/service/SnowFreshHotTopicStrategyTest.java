@@ -63,7 +63,7 @@ class SnowFreshHotTopicStrategyTest {
     @BeforeEach
     void setUp() {
         strategy = new SnowFreshHotTopicStrategy(slotSignalReader, locationRepository,
-                new SnowStateReader(snowStateRepository, CLOCK), freshnessAt(CLOCK));
+                new SnowStateReader(snowStateRepository, CLOCK), freshnessAt(CLOCK), CLOCK);
     }
 
     private static SolarEventFreshness freshnessAt(Clock clock) {
@@ -73,7 +73,7 @@ class SnowFreshHotTopicStrategyTest {
     private SnowFreshHotTopicStrategy strategyAt(String instant) {
         Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
         return new SnowFreshHotTopicStrategy(slotSignalReader, locationRepository,
-                new SnowStateReader(snowStateRepository, clock), freshnessAt(clock));
+                new SnowStateReader(snowStateRepository, clock), freshnessAt(clock), clock);
     }
 
     private static LocationEntity place(long id, String name, String regionName) {
@@ -452,6 +452,66 @@ class SnowFreshHotTopicStrategyTest {
                         notYet(plain, FROM, TargetType.SUNRISE, 0.0, 4.0))));
 
         assertThat(topics).isEmpty();
+    }
+
+    // ── fallen today, or forecast for a later day ──
+
+    @Test
+    @DisplayName("today's snowfall figure is stated as fallen; tomorrow's as more in the forecast")
+    void detect_laterDay_snowfallIsForecast() {
+        LocationEntity place = place(1, "Rydal Water", LAKES);
+        LocalDate next = FROM.plusDays(1);
+
+        List<HotTopic> topics = detect(List.of(place),
+                List.of(lying(place, FROM, 8.0, 5.4), lying(place, next, 8.0, 5.4)), List.of());
+
+        assertThat(topics).extracting(HotTopic::date, HotTopic::detail, t -> t.facts().get(0).value())
+                .containsExactly(tuple(FROM, "Snow on the ground, with fresh snow on top", "fresh ~5 cm"),
+                        tuple(next, "Snow on the ground, with more in the forecast", "~5 cm more forecast"));
+        assertThat(new HotTopicGlanceDecorator().decorate(topics)).extracting(t -> t.glance().value())
+                .containsExactly("fresh ~5 cm", "~5 cm more forecast");
+    }
+
+    @Test
+    @DisplayName("below 1 cm a later day reads as today does")
+    void detect_laterDay_underOneCentimetre_unchanged() {
+        LocationEntity place = place(1, "Rydal Water", LAKES);
+
+        HotTopic topic = detect(List.of(place), List.of(lying(place, FROM.plusDays(1), 8.0, 0.9)), List.of()).get(0);
+
+        assertThat(topic.detail()).isEqualTo("Snow on the ground");
+        assertThat(topic.facts()).extracting(HotTopicFact::value).containsExactly("on the ground");
+    }
+
+    @Test
+    @DisplayName("a later misty sunrise never says snow fell overnight")
+    void detect_laterDay_mist_snowfallIsForecast() {
+        LocationEntity place = place(1, "Rydal Water", LAKES);
+        LocalDate next = FROM.plusDays(1);
+
+        HotTopic topic = detect(List.of(place), List.of(lying(place, next, 8.0, 6.0)),
+                List.of(likely(place, next, 2.0))).get(0);
+
+        assertThat(topic.type()).isEqualTo("SNOW_MIST");
+        assertThat(topic.detail()).isEqualTo("Snow lying with mist — exceptional conditions");
+        assertThat(topic.facts().get(0).value()).isEqualTo("~6 cm more forecast");
+    }
+
+    @ParameterizedTest(name = "at {0} the 1 July event reads {1}")
+    @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', value = {
+        "2024-06-30T22:59:00Z | ~5 cm more forecast",
+        "2024-06-30T23:00:00Z | fresh ~5 cm"})
+    @DisplayName("today is the UK civil day: in BST it turns over at 23:00 UTC")
+    void detect_ukMidnightInBst(String instant, String expected) {
+        LocationEntity place = place(1, "Rydal Water", LAKES);
+        LocalDate july = LocalDate.of(2024, 7, 1);
+        SnowStateEntity row = lying(place, july, 8.0, 5.4);
+
+        List<HotTopic> topics = strategyAt(instant).detect(july, july,
+                HotTopicInputs.ofSnow(List::of, () -> List.of(place), () -> List.of(row)));
+
+        assertThat(topics).singleElement()
+                .satisfies(t -> assertThat(t.facts().get(0).value()).isEqualTo(expected));
     }
 
     // ── SNOW_MIST ──

@@ -23,15 +23,19 @@ label, detail and fact wording, and the SNOW_MIST and white-throughout condition
 run, the same on every row the run updates, written (null included) for an event still ahead and left alone for one already passed.
 Null is unknown and counts as "possible". What fires a topic is unchanged (lying at the event). At the event:
 
-- lying with snow now, misty sunrise: `SNOW_MIST`, words as before (its fact still says "lying");
+- lying with snow now, misty sunrise: `SNOW_MIST`, words as before for today (its fact still says "lying");
 - lying with snow now otherwise: `SNOW_FRESH`, label "Snow lying", detail "Snow on the ground, with fresh snow on top" from 1 cm,
   else "Snow on the ground"; fact "fresh ~N cm", else "on the ground"; priority 2;
 - lying without it, misty or not: `SNOW_POSSIBLE`, label "Snow possible", detail "Snow in the forecast, which may still change",
   fact "~N cm forecast", else "forecast"; priority 3, rarity rank 13; one per (date, event), only while that event is ahead.
 
+The 24 h snowfall figure ends at the event, so for a date after the UK civil today (`ForecastHorizon.today`) `SNOW_FRESH` says "~N cm
+more forecast" and "Snow on the ground, with more in the forecast", and `SNOW_MIST` says "~N cm more forecast" with the "Snow lying
+with mist" detail; below 1 cm nothing changes. After a release, run Snow State once from Operations (now values start null).
+
 So a misty sunrise whose snow has not fallen is not `SNOW_MIST` (the MIST or FROST_MIST topic covers its mist). `SNOW_TOPS` still
 fires on forecast summit snow, but "White from valley floor to summit" also needs snow now at the place; a place lying at the event
-without it takes the "Tops white" variant. Runs are at 06:30, 14:30 and 21:30 UTC, so snow that falls overnight is "possible" until
+without it takes the "Tops white" variant, and so does a day's whole topic when any place it lists is in that state. Runs are at 06:30, 14:30 and 21:30 UTC, so snow that falls overnight is "possible" until
 06:30. No star, verdict or Best pick changes, and no role gating changes. Order: SNOW_MIST, sunrise then sunset SNOW_FRESH, sunrise
 then sunset SNOW_POSSIBLE.
 

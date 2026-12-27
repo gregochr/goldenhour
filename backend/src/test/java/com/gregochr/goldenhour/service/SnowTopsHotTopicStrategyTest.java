@@ -134,7 +134,7 @@ class SnowTopsHotTopicStrategyTest {
         List<HotTopic> tops = strategy.detect(FROM, TO, inputs);
         List<HotTopic> fresh = new SnowFreshHotTopicStrategy(null, locationRepository,
                 new SnowStateReader(snowStateRepository, CLOCK),
-                new SolarEventFreshness(new SolarService(), CLOCK)).detect(FROM, TO, inputs);
+                new SolarEventFreshness(new SolarService(), CLOCK), CLOCK).detect(FROM, TO, inputs);
 
         assertThat(tops).extracting(HotTopic::type, HotTopic::detail)
                 .containsExactly(tuple("SNOW_TOPS", "White from valley floor to summit"));
@@ -181,6 +181,23 @@ class SnowTopsHotTopicStrategyTest {
         settled.setSnowWaterNowMm(3.0);
         assertThat(detect(List.of(grasmere), List.of(helvellyn, settled)).get(0).detail())
                 .isEqualTo("White from valley floor to summit");
+    }
+
+    @Test
+    @DisplayName("one ringed place still awaiting its snow drops 'white from valley floor' for the whole day's topic")
+    void detect_mixedPlaces_oneAwaitingSnow_topsWhite() {
+        LocationEntity a = nearHelvellyn(1, "A");
+        LocationEntity b = nearHelvellyn(2, "B");
+        LocationEntity c = nearHelvellyn(3, "C");
+        SnowStateEntity due = own(c, FROM, 8.0, 30);
+        due.setSnowWaterNowMm(0.0);
+
+        HotTopic topic = detect(List.of(a, b, c),
+                List.of(summit("helvellyn", FROM, 40.0), own(a, FROM, 8.0, 30), own(b, FROM, 8.0, 30), due)).get(0);
+
+        assertThat(topic.locationNames()).containsExactly("A", "B", "C");
+        assertThat(topic.detail()).isEqualTo("Tops white");
+        assertThat(topic.description()).isEqualTo("Fell tops are capped with snow.");
     }
 
     @Test

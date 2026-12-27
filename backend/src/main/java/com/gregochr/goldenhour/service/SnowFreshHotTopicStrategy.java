@@ -8,8 +8,10 @@ import com.gregochr.goldenhour.model.HotTopicFact;
 import com.gregochr.goldenhour.model.SlotSignals;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.SnowRows.PointDay;
+import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -40,6 +42,9 @@ import java.util.TreeMap;
  * <p>SNOW_FRESH and SNOW_POSSIBLE come from SUNRISE and SUNSET rows alike, one topic per (date, event), and only while
  * that event is still ahead ({@link SolarEventFreshness}). SNOW_MIST reads SUNRISE rows only and stays until
  * midnight. Makes no external API calls.
+ *
+ * <p>The snowfall figure is the 24 hours before the event, so for a day after the UK civil today it is a forecast:
+ * SNOW_FRESH and SNOW_MIST then word it as more to come, never as snow that has fallen.
  */
 @Component
 public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
@@ -67,6 +72,8 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
     private static final String FRESH_DETAIL_LYING = "Snow on the ground";
 
     private static final String POSSIBLE_DETAIL = "Snow in the forecast, which may still change";
+
+    private static final String FRESH_DETAIL_MORE = "Snow on the ground, with more in the forecast";
 
     private static final String MIST_DETAIL_FELL = "Fresh snow overnight with mist — exceptional conditions";
 
@@ -110,6 +117,7 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
     private final LocationRepository locationRepository;
     private final SnowStateReader snowStateReader;
     private final SolarEventFreshness freshness;
+    private final Clock clock;
 
     /** One place with snow lying at one solar event; {@code mist} is its LIKELY-band slot row, or null. */
     private record Lying(LocationEntity place, SnowStateEntity row, SlotSignals mist) {
@@ -127,13 +135,15 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
      * @param locationRepository the enabled location roster
      * @param snowStateReader    the fresh {@code snow_state} rows
      * @param freshness          shared filter dropping SNOW_FRESH events already past
+     * @param clock              clock resolving "today" on the UK civil calendar
      */
     public SnowFreshHotTopicStrategy(SlotSignalReader slotSignalReader, LocationRepository locationRepository,
-            SnowStateReader snowStateReader, SolarEventFreshness freshness) {
+            SnowStateReader snowStateReader, SolarEventFreshness freshness, Clock clock) {
         this.slotSignalReader = slotSignalReader;
         this.locationRepository = locationRepository;
         this.snowStateReader = snowStateReader;
         this.freshness = freshness;
+        this.clock = clock;
     }
 
     /**
@@ -247,14 +257,23 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
                 .toList();
     }
 
+    /** Whether the date is after the UK civil today, so its 24 h snowfall figure has still to fall. */
+    private boolean isLaterDay(LocalDate date) {
+        return date.isAfter(ForecastHorizon.today(clock));
+    }
+
     /** A day's snow-on-the-ground topic for one event: the exact places, with the snow fact line. */
     private HotTopic buildFreshTopic(LocalDate date, List<Lying> rows, TargetType event) {
         double freshCm = maxFreshCm(rows);
-        String detail = freshCm >= FRESH_FELL_CM ? FRESH_DETAIL_FELL : FRESH_DETAIL_LYING;
+        boolean later = isLaterDay(date);
+        String detail = FRESH_DETAIL_LYING;
+        if (freshCm >= FRESH_FELL_CM) {
+            detail = later ? FRESH_DETAIL_MORE : FRESH_DETAIL_FELL;
+        }
         return new HotTopic("SNOW_FRESH", FRESH_LABEL, detail,
                 date, PRIORITY_FRESH, null, regionsOf(rows), FRESH_DESCRIPTION, null)
                 .withLocations(namesOf(rows))
-                .withScience(List.of(groundFact(freshCm)), event == TargetType.SUNSET ? SUNSET_NOTE : FRESH_NOTE)
+                .withScience(List.of(groundFact(freshCm, later)), event == TargetType.SUNSET ? SUNSET_NOTE : FRESH_NOTE)
                 .withEvent(event.name(), null);
     }
 
@@ -281,16 +300,18 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
         Double temperature = rep.mist().readings().temperatureCelsius();
         boolean frost = temperature != null && temperature < 0;
         double freshCm = maxFreshCm(rows);
+        boolean later = isLaterDay(date);
 
         List<HotTopicFact> facts = new ArrayList<>();
-        facts.add(mistSnowFact(freshCm));
+        facts.add(mistSnowFact(freshCm, later));
         if (frost) {
             facts.add(FrostAir.fact(temperature));
         }
         facts.add(new HotTopicFact("mist", "mist likely", null, false, true));
 
         String label = frost ? FROST_LABEL : MIST_LABEL;
-        String detail = frost ? FROST_DETAIL : (freshCm >= FRESH_FELL_CM ? MIST_DETAIL_FELL : MIST_DETAIL_LYING);
+        boolean fallen = !later && freshCm >= FRESH_FELL_CM;
+        String detail = frost ? FROST_DETAIL : (fallen ? MIST_DETAIL_FELL : MIST_DETAIL_LYING);
         // The (i) "science" tooltip explains the frost only when the air is provably sub-zero;
         // otherwise it keeps the general snow-mist copy (no over-claiming what forms).
         String description = frost ? FROST_DESCRIPTION : MIST_DESCRIPTION;
@@ -300,14 +321,20 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
                 .withScience(facts, frost ? FROST_NOTE : MIST_NOTE);
     }
 
-    /** SNOW_MIST: {@code fresh ~N cm} when at least a centimetre fell in the last 24 h, else {@code lying}. */
-    private static HotTopicFact mistSnowFact(double freshCm) {
-        return snowFact(freshCm >= FRESH_FELL_CM ? "fresh ~" + Math.round(freshCm) + " cm" : "lying");
+    /** SNOW_MIST: the snowfall figure from a centimetre, else {@code lying}. */
+    private static HotTopicFact mistSnowFact(double freshCm, boolean later) {
+        return snowFact(freshCm >= FRESH_FELL_CM ? fallenOrForecast(freshCm, later) : "lying");
     }
 
-    /** SNOW_FRESH: {@code fresh ~N cm} as SNOW_MIST, else {@code on the ground} (the label already says lying). */
-    private static HotTopicFact groundFact(double freshCm) {
-        return snowFact(freshCm >= FRESH_FELL_CM ? "fresh ~" + Math.round(freshCm) + " cm" : "on the ground");
+    /** SNOW_FRESH: as SNOW_MIST, but {@code on the ground} below a centimetre (the label already says lying). */
+    private static HotTopicFact groundFact(double freshCm, boolean later) {
+        return snowFact(freshCm >= FRESH_FELL_CM ? fallenOrForecast(freshCm, later) : "on the ground");
+    }
+
+    /** {@code fresh ~N cm} for today; {@code ~N cm more forecast} for a later day. */
+    private static String fallenOrForecast(double freshCm, boolean later) {
+        long cm = Math.round(freshCm);
+        return later ? "~" + cm + " cm more forecast" : "fresh ~" + cm + " cm";
     }
 
     /** SNOW_POSSIBLE: {@code ~N cm forecast} from a centimetre, else {@code forecast}. */

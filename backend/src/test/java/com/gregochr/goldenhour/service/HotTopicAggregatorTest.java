@@ -183,7 +183,8 @@ class HotTopicAggregatorTest {
         HotTopicAggregator aggregator = new HotTopicAggregator(
                 List.of(new SnowFreshHotTopicStrategy(slotSignalReader, locationRepository, snowStateReader,
                         new SolarEventFreshness(new SolarService(), java.time.Clock.fixed(
-                                Instant.parse("2026-04-25T00:00:00Z"), java.time.ZoneOffset.UTC)))),
+                                Instant.parse("2026-04-25T00:00:00Z"), java.time.ZoneOffset.UTC)),
+                        java.time.Clock.fixed(Instant.parse("2026-04-25T00:00:00Z"), java.time.ZoneOffset.UTC))),
                 simulationService, travelDayService, eventEnricher, glanceDecorator,
                 slotSignalReader, locationRepository, snowStateReader);
 
