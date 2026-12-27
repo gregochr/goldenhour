@@ -1,9 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { useWarnings } from '../context/WarningsContext.jsx';
 import { warningsForWindow } from '../utils/warnings.js';
 import { warningInputsFor } from '../utils/locationSheet.js';
 import { isWildlifeOnly } from '../utils/locationTypes.js';
 import { parseUtcInstant } from '../utils/conversions.js';
+import { hasPlaceCard, isDayCard } from '../utils/placeCardRules.js';
+import { noteSignpost } from '../utils/locationNote.js';
 import { rowKey } from './useOutcomeRatings.js';
 import { useSlotRatings } from './useSlotRatings.js';
 import useLocationNote from './useLocationNote.js';
@@ -87,16 +89,40 @@ function warningLayoutOf(served, warnings) {
 }
 
 /**
- * The place's access note (access-notes-plan A2), read for an ADMIN only and only once its block has been drawn for
- * this place ({@code askAccessNote}); the answer is then held while the block is unmounted (a collapsed sheet, a past
- * window). Anyone else passes no id, so nothing is asked.
+ * The place's access note (access-notes-plan A2), for an ADMIN only, asked when a card is drawn on a window not past
+ * ({@code wanted}). Once asked for a place it stays asked, so stepping onto a past window neither cancels nor repeats the
+ * read, and a collapsed sheet keeps the answer. Anyone else passes no id, so nothing is asked.
  */
-function useAccessNote(isAdmin, location) {
+function useAccessNote(isAdmin, location, wanted) {
   const placeId = isAdmin ? (location?.id ?? null) : null;
   const [askedFor, setAskedFor] = useState(null);
-  const askAccessNote = useCallback(() => setAskedFor(placeId), [placeId]);
-  const accessNote = useLocationNote(placeId != null && askedFor === placeId ? placeId : null);
-  return { accessNote, askAccessNote };
+  if (wanted && placeId != null && askedFor !== placeId) setAskedFor(placeId);
+  return useLocationNote(placeId != null && askedFor === placeId ? placeId : null);
+}
+
+/**
+ * The note's state: the read, its signpost's words, the title the signposts go to (held by a callback ref, because it
+ * remounts when a past window gives way to a live one) and whether its other sections are open.
+ */
+function useNoteState(isAdmin, location, event, drawn, locKey) {
+  const past = Boolean(event?.past);
+  const accessNote = useAccessNote(isAdmin, location, drawn && !past);
+  const [noteTitle, setNoteTitle] = useState(null);
+  const [noteOpen, setNoteOpen] = useState(false);
+  // The note's other sections start closed on a new place; a window step keeps them as they are.
+  const [prevPlace, setPrevPlace] = useState(locKey);
+  if (locKey !== prevPlace) {
+    setPrevPlace(locKey);
+    setNoteOpen(false);
+  }
+  return {
+    accessNote,
+    noteSignpost: past ? null : noteSignpost(accessNote.note),
+    noteTitle,
+    setNoteTitle,
+    noteOpen,
+    setNoteOpen,
+  };
 }
 
 /**
@@ -116,6 +142,7 @@ function useAccessNote(isAdmin, location) {
  * @param {object} args
  * @param {?object} args.location the selected location
  * @param {?object} args.event the active EV row
+ * @param {boolean} [args.dayMode] the tab has no event: a wildlife hide then still has a card
  * @param {?string} args.userRole the reader's role
  * @param {?object} args.ratings {@code useOutcomeRatings}'s return value, or null
  * @param {?object} args.slotIndex the briefing slot index
@@ -123,7 +150,7 @@ function useAccessNote(isAdmin, location) {
  * @returns {object} the state; see the keys below
  */
 export function usePlaceBodyState({
-  location, event, userRole, ratings, slotIndex, scoreIndex,
+  location, event, dayMode, userRole, ratings, slotIndex, scoreIndex,
 }) {
   // The shared Met Office warnings (a hook, so called unconditionally by the parent).
   const served = useWarnings();
@@ -163,7 +190,8 @@ export function usePlaceBodyState({
   });
   const adminLayout = adminLayoutOf(isAdmin && showRating, adminOpen, slotRatings);
 
-  const { accessNote, askAccessNote } = useAccessNote(isAdmin, location);
+  const drawn = hasPlaceCard(location, event, isDayCard(event, dayMode, isHide));
+  const note = useNoteState(isAdmin, location, event, drawn, locKey);
 
   // Met Office warnings for this window (weather-warnings-plan.md W2).
   const windowWarnings = warningsHere(served, {
@@ -179,7 +207,6 @@ export function usePlaceBodyState({
     setChanging(false);
     setAdminOpen(false);
   }
-
   return {
     locKey,
     blockKey,
@@ -201,7 +228,6 @@ export function usePlaceBodyState({
     adminLayout,
     windowWarnings,
     warningLayout,
-    accessNote,
-    askAccessNote,
+    ...note,
   };
 }

@@ -185,7 +185,15 @@ function statesTide(tide) {
 /** An ADMIN's access note (access-notes-plan A2), on any window not past; anyone else mounts nothing. */
 function AccessSection({ event, location, state }) {
   if (!state.isAdmin || event?.past || location.id == null) return null;
-  return <PlaceAccessNote key={location.id} read={state.accessNote} onDrawn={state.askAccessNote} />;
+  return (
+    <PlaceAccessNote
+      key={location.id}
+      read={state.accessNote}
+      titleRef={state.setNoteTitle}
+      open={state.noteOpen}
+      onToggle={() => state.setNoteOpen((was) => !was)}
+    />
+  );
 }
 
 AccessSection.propTypes = {
@@ -195,8 +203,8 @@ AccessSection.propTypes = {
 };
 
 /**
- * The full view: an ADMIN's access note, the written why, the Pro figures, the light and conditions, and a hide's hourly
- * days.
+ * The full view: the written why, the Pro figures, the light and conditions, a hide's hourly days, and last an ADMIN's
+ * access note.
  */
 function Rest({
   view, event, location, isDay, eclipseSight, state,
@@ -204,7 +212,6 @@ function Rest({
   const rated = view.verdict?.state === 'rating';
   return (
     <>
-      <AccessSection event={event} location={location} state={state} />
       {!view.isHide && (
         <PlaceReason
           ownReason={view.ownReason}
@@ -236,6 +243,7 @@ function Rest({
           now={view.now}
         />
       )}
+      <AccessSection event={event} location={location} state={state} />
     </>
   );
 }
@@ -245,8 +253,8 @@ Rest.propTypes = sectionPropTypes;
 /**
  * The place card's CONTENT, shared by the phone's `MapCallout` sheet and the docked `MapPlacePanel`
  * (docs/engineering/one-place-card-plan.md §5). Between the header and the actions: the row of windows, the verdict,
- * what must show under it, the breakdown, the topics, the rating block on a past window, then an ADMIN's access note,
- * the written why, the Pro figures, the light, the conditions and a hide's hourly days. It positions nothing and keeps no layout state of its
+ * what must show under it, the breakdown, the topics, the rating block on a past window, then the written why, the Pro
+ * figures, the light, the conditions, a hide's hourly days and an ADMIN's access note. It positions nothing and keeps no layout state of its
  * own: that lives in `usePlaceBodyState`, called by the parent and passed in as `state`.
  *
  * <p>The phone sheet (`arrange`) splits the blocks between its first view (`lead`), its foot (`rating`) and its full

@@ -163,7 +163,7 @@ class HotTopicInputsEquivalenceTest {
                     new SeaMistHotTopicStrategy(reader, freshness, clock),
                     new DustHotTopicStrategy(reader, freshness, new DustFactsBuilder(solar)),
                     new InversionHotTopicStrategy(reader, freshness),
-                    new SnowFreshHotTopicStrategy(reader, locations, snowReader),
+                    new SnowFreshHotTopicStrategy(reader, locations, snowReader, freshness),
                     new SnowTopsHotTopicStrategy(locations, snowReader),
                     new SupermoonHotTopicStrategy(lunar, locations, mock(LunarCalculator.class),
                             mock(MoonriseMoonsetCalculator.class), solar),

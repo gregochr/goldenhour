@@ -77,11 +77,11 @@ describe('calloutFacts — the event the leave-by fact names', () => {
   }).find((fact) => fact.key === 'leave');
 
   it('names a sunrise and a sunset by their own word', () => {
-    expect(leave('SUNRISE').detail).toBe(`arrive 04:32, ${SETUP_MINUTES} min before sunrise`);
-    expect(leave('SUNSET').detail).toBe(`arrive 04:32, ${SETUP_MINUTES} min before sunset`);
+    expect(leave('SUNRISE')).toMatchObject({ arrive: '04:32', setupMinutes: SETUP_MINUTES, eventWord: 'sunrise' });
+    expect(leave('SUNSET')).toMatchObject({ arrive: '04:32', setupMinutes: SETUP_MINUTES, eventWord: 'sunset' });
   });
 
-  it('adds no detail for any other kind of window', () => {
-    expect(leave('ASTRO')).not.toHaveProperty('detail');
+  it('adds no arrival for any other kind of window', () => {
+    expect(leave('ASTRO')).not.toHaveProperty('arrive');
   });
 });
