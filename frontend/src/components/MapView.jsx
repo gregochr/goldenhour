@@ -72,6 +72,7 @@ import { buildMapFrame } from '../utils/mapFrame.js';
 import { useMapFilters } from '../hooks/useMapFilters.js';
 import { buildDoorLens, useDoorLens, useDoorLensLifetime } from '../hooks/useDoorLens.js';
 import { useMapReach } from '../hooks/useMapReach.js';
+import { showsAllNamed } from '../utils/mapDoorPlans.js';
 import { buildReachFacts } from '../utils/mapReachFacts.js';
 import { buildFilterSummary } from '../utils/mapFilterSummary.js';
 import { useMapMeasurements } from '../hooks/useMapMeasurements.js';
@@ -198,15 +199,6 @@ function MapView(props) {
     activeTypeFilters, minStars, showUnrated, showStandDown, darkSkyFilter,
     setActiveTypeFilters, setShowUnrated, setDarkSkyFilter,
   } = filters;
-  // Drive and reach: the accessors, the shared tier and a Find pick's relaxation (`hooks/useMapReach.js`).
-  const reach = useMapReach({ heat, reachById, reachLens, reachMeasured, driveLocked, selectedLocationName });
-  const {
-    driveOverride, driveMinutesFor, reachEntryFor, driveTier, driveTierMeasured,
-    effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
-  } = reach;
-  // Travel-day ranges — drive the "forecast not executed (away)" popup badge.
-  const [travelRanges, setTravelRanges] = useState([]);
-  useEffect(() => { fetchTravelDayRanges().then(setTravelRanges).catch(() => {}); }, []);
   /**
    * The door's TEMPORARY spot-set lens (overlay convergence C1, `planHandoff.focusNames`): the exact
    * spots a Coming up card named, as a Set of location names, or null. ⚠️ A NAMED lens, never a
@@ -217,6 +209,18 @@ function MapView(props) {
    * replaced).
    */
   const [focusLensNames, setFocusLensNames] = useState(null);
+  // Drive and reach: the accessors, the shared tier and a Find pick's relaxation (`hooks/useMapReach.js`).
+  const reach = useMapReach({
+    heat, reachById, reachLens, reachMeasured, driveLocked, selectedLocationName,
+    driveOff: showsAllNamed(planHandoff, focusLensNames),
+  });
+  const {
+    driveOverride, driveMinutesFor, reachEntryFor, driveTier, driveTierMeasured,
+    effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
+  } = reach;
+  // Travel-day ranges — drive the "forecast not executed (away)" popup badge.
+  const [travelRanges, setTravelRanges] = useState([]);
+  useEffect(() => { fetchTravelDayRanges().then(setTravelRanges).catch(() => {}); }, []);
   /** The last `planHandoff` night this map followed - see `useNightDoor`. */
   const appliedPlanNightNonce = useRef(null);
   /**
