@@ -1,14 +1,15 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /**
  * When the map offers its "My area" framing, and the past heat of a pane that has none. What breaks if these fail:
  * the reader is shown a "My area / Everywhere" switch whose two halves are identical or empty, or a pane with no past
- * window draws one. The module is imported afresh so its shared empty value is the one under test.
+ * window draws one. The module is imported afresh for each test so its shared empty value is the one
+ * under test: imported once for the file, Stryker cannot say which test reaches it.
  */
 
 let paneHeat;
 
-beforeAll(async () => {
+beforeEach(async () => {
   vi.resetModules();
   paneHeat = await import('../utils/paneHeat.js');
 });

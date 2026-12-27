@@ -1,15 +1,16 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /**
  * The Sky Eval chart's fixed tables and the drawing rules on its edges. What breaks if these fail: a period button
  * covers the wrong span, the chart frame or its fitted scale moves, a version label runs off the left edge or two
  * labels print on top of each other, or a press on a model chip lands on the wrong selection. The module is imported
- * afresh so the module constants are read by the tests that check them.
+ * afresh for each test so the module constants are read by the tests that check them: imported once for the file,
+ * Stryker cannot say which test reaches them.
  */
 
 let chart;
 
-beforeAll(async () => {
+beforeEach(async () => {
   vi.resetModules();
   chart = await import('../utils/skyEvalChart.js');
 });

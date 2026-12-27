@@ -1,15 +1,15 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /**
  * The words and cells of the place card at their edges. What breaks if these fail: a sunrise wears the sunset's
  * colour, a high-water cell claims a night rating or a travel day, a missing figure is printed as "0%" or "no rain",
- * or the card fails outright while the night conditions are still loading. The module is imported afresh so its
- * headline-sky table is the one under test.
+ * or the card fails outright while the night conditions are still loading. The module is imported afresh for each test so its
+ * headline-sky table is the one under test: imported once for the file, Stryker cannot say which test reaches it.
  */
 
 let card;
 
-beforeAll(async () => {
+beforeEach(async () => {
   vi.resetModules();
   card = await import('../utils/placeCard.js');
 });

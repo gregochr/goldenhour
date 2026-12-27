@@ -1,15 +1,15 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /**
  * The colour tables the canvas and SVG layers read, which CSS variables cannot reach. What breaks if these fail: a
  * theme draws the map with a colour missing (black or nothing), the browser chrome keeps the wrong colour, or a
  * layer can rewrite the shared palette for every other layer. The tables are module constants, so the module is
- * imported afresh.
+ * imported afresh for each test: imported once for the file, Stryker cannot say which test reaches them.
  */
 
 let palette;
 
-beforeAll(async () => {
+beforeEach(async () => {
   vi.resetModules();
   palette = await import('../utils/palette.js');
 });
