@@ -154,9 +154,11 @@ Directions.propTypes = {
  * @param {?function(): void} props.onShowOnMap opens the map at this window; null with no map
  * @param {function(number): void} props.onRemove takes a place off this plan
  * @param {function(): ?Element} props.restoreFocusFallback
+ * @param {boolean} [props.stacked] the guide is over it: inert, no {@code aria-modal}, Escape withheld
  */
 export default function TripPlanPage({
   entries, entry, view, now, scoreIndex, slotIndex, onSelect, onClose, onShowOnMap, onRemove, restoreFocusFallback,
+  stacked = false,
 }) {
   const { plan, places } = entry;
   const { answer, opened } = view;
@@ -174,7 +176,8 @@ export default function TripPlanPage({
       label={`${planEventName(plan)} plan`}
       onClose={onClose}
       bare
-      closeOnEscape
+      closeOnEscape={!stacked}
+      stacked={stacked}
       back="close"
       restoreFocusFallback={restoreFocusFallback}
       data-testid="trip-plan-page"
@@ -247,4 +250,5 @@ TripPlanPage.propTypes = {
   onShowOnMap: PropTypes.func,
   onRemove: PropTypes.func.isRequired,
   restoreFocusFallback: PropTypes.func.isRequired,
+  stacked: PropTypes.bool,
 };

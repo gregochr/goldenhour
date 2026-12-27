@@ -71,6 +71,14 @@ describe('planPlaces', () => {
     });
   });
 
+  it('writes a departure the evening before with its day, as the card does', () => {
+    const [first] = planPlaces({ ...plan, locationIds: [1] }, {
+      locations, scoreIndex, slotIndex, reachById: new Map([[1, { driveMinutes: 360, driveTo: null }]]), away: false,
+    });
+    expect(first.atLabel).toMatch(/^Leave by \d\d:\d\d \(Sat\)$/);
+    expect(new Date(first.leaveMs).toISOString().slice(0, 10)).toBe('2026-05-09');
+  });
+
   it('works with no roster at all', () => {
     const [first] = planPlaces({ ...plan, type: 'SUNSET' }, { scoreIndex: null, slotIndex: null, reachById: null, away: true });
     expect(first.go).toBeNull();

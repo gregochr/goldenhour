@@ -10,6 +10,7 @@ describe('shellLayersUp', () => {
     ['nothing', {}, false, false],
     ['the spot list', { sheetCard: { key: 'k' } }, true, true],
     ['the area sheet', { areaSheet: { id: 1 } }, true, true],
+    ['the plan page', { planPage: '2026-05-10-SUNRISE' }, true, true],
     ['Find, seeded empty', { searchSeed: '' }, false, true],
     ['the guide as a dialog', { guideModal: true }, false, true],
   ])('with %s up', (_name, over, stackedOverLayer, modalOpenOverLayer) => {

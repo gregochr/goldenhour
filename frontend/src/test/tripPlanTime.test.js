@@ -24,10 +24,10 @@ describe('planInstants', () => {
     expect(got.fallbackMs).toBe(at('2026-05-10T07:00:00Z'));
   });
 
-  it('with no drive times opens two hours before and falls back half an hour before the event', () => {
+  it('with no drive times opens two hours before and falls back an hour and a half before the event', () => {
     const got = planInstants([{ eventMs: at('2026-05-10T08:00:00Z'), leaveMs: null }]);
     expect(got.nominalMs).toBe(at('2026-05-10T06:00:00Z'));
-    expect(got.fallbackMs).toBe(at('2026-05-10T07:30:00Z'));
+    expect(got.fallbackMs).toBe(at('2026-05-10T06:30:00Z'));
   });
 
   it('is null when no event instant is known', () => {

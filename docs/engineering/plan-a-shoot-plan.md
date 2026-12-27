@@ -92,7 +92,8 @@ No Claude call, no weather call, no batch. Logs carry ids only.
 
 **When it opens by itself** (`utils/tripPlanTime.js`, pure): 60 minutes before the earliest leave-by among the places, never
 later than 2 hours before the event; with no drive times, 2 hours before. ⚠️ **Not until every available place is `fresh`, or
-30 minutes before that leave-by, whichever is first**: a long drive would otherwise open it before the overnight forecast
+30 minutes before that leave-by, whichever is first** (with no leave-by: 90 minutes before the event, the same half
+hour past the two): a long drive would otherwise open it before the overnight forecast
 lands and spend its one opening on old ratings. Shown rounded to 5 minutes as "about". The leave-by, on the page and here,
 is `placeGo`'s, with the card's own drive map, `driveFits` and `leaveByParts` (a departure can fall the evening before), so
 it cannot differ from the card's. The leave-by is already a licensed client derivation; add this one beside it.

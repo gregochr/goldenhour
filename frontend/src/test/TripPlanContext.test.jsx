@@ -174,4 +174,43 @@ describe('TripPlanProvider', () => {
     expect(ids()).toHaveTextContent(/^1$/);
     expect(fetchTripPlans).toHaveBeenCalledTimes(2);
   });
+
+  it('⚠️ sends nothing queued, confirms nothing and re-reads nothing once the reader has signed out', async () => {
+    let first;
+    setTripPlanPlace.mockReturnValueOnce(new Promise((resolve, reject) => { first = reject; }));
+    const view = mount();
+    await screen.findByText('ready');
+    let both;
+    await act(async () => {
+      both = Promise.all([
+        spy.current.setPlanned(DATE, 'SUNRISE', 2, true), spy.current.setPlanned(DATE, 'SUNRISE', 3, true),
+      ]);
+    });
+    view.unmount();
+    await act(async () => { first(new Error('401')); await both; });
+    expect(setTripPlanPlace).toHaveBeenCalledTimes(1);
+    expect(fetchTripPlans).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a queued change for no one once the role no longer has plans', async () => {
+    let first;
+    setTripPlanPlace.mockReturnValueOnce(new Promise((resolve) => { first = resolve; }));
+    const tree = (on) => (
+      <FavouritesProvider pro={on}>
+        <TripPlanProvider on={on}><Spy /></TripPlanProvider>
+      </FavouritesProvider>
+    );
+    const view = render(tree(true));
+    await screen.findByText('ready');
+    let both;
+    await act(async () => {
+      both = Promise.all([
+        spy.current.setPlanned(DATE, 'SUNRISE', 2, true), spy.current.setPlanned(DATE, 'SUNRISE', 3, true),
+      ]);
+    });
+    view.rerender(tree(false));
+    await act(async () => { first({ plans: [plan(1, 2)] }); await both; });
+    expect(setTripPlanPlace).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Added to your plan/)).not.toBeInTheDocument();
+  });
 });

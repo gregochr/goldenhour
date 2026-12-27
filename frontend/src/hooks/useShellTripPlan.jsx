@@ -7,9 +7,9 @@ import { stampWords } from '../utils/movedWords.js';
 import { ukDateStr } from '../utils/mapDates.js';
 import { focusMain } from '../utils/focusReturn.js';
 
-// The map view's strip first: while it is up, This week's is inert behind it.
-const stripButton = () => document.querySelector('[data-testid="map-trip-plan-strip"]')
-  ?? document.querySelector('[data-testid="trip-plan-strip"]');
+// Whichever strip can take focus: This week's is inert while the map is open, and the map's is hidden while it is shut.
+const stripButton = () => [...document.querySelectorAll('[data-testid$="trip-plan-strip"]')]
+  .find((strip) => !strip.closest('[hidden], [inert]')) ?? null;
 
 /** Where the Undo toast of a removal returns: the page's ✕ while it is up, else the strip. */
 const afterRemoval = () => document.querySelector('[data-testid="trip-plan-close"]') ?? stripButton();
@@ -39,10 +39,11 @@ function linesOf({ nearest, second, view, now }) {
  * @param {function} input.openMap the shell's one door onto the map
  * @param {?function} input.onOpenMapTab with {@code mapPane}, whether there is a map to show the places on
  * @param {?React.ReactNode} input.mapPane
+ * @param {boolean} [input.guideModal] the guide is up as a dialog over the page
  * @returns {{strip: ?React.ReactNode, mapStrip: ?React.ReactNode, page: ?React.ReactNode}}
  */
 export default function useShellTripPlan({
-  locations, planPage, setPlanPage, openMap, onOpenMapTab, mapPane,
+  locations, planPage, setPlanPage, openMap, onOpenMapTab, mapPane, guideModal = false,
 }) {
   const { setPlanned } = useTripPlans();
   const {
@@ -67,6 +68,7 @@ export default function useShellTripPlan({
   const page = shown && (
     <TripPlanPage
       entries={upcoming}
+      stacked={guideModal}
       entry={shown}
       view={shownView}
       now={now}

@@ -10,6 +10,8 @@ export const LEAD_BEFORE_LEAVE_MIN = 60;
 export const LEAD_BEFORE_EVENT_MIN = 120;
 /** With a place still without its overnight forecast, it opens this long before that leave-by anyway. */
 export const FALLBACK_BEFORE_LEAVE_MIN = 30;
+/** With no leave-by it waits the same half hour past the two hours, so it opens this long before the event anyway. */
+export const FALLBACK_BEFORE_EVENT_MIN = 90;
 
 const earliest = (values) => (values.length > 0 ? Math.min(...values) : null);
 
@@ -17,8 +19,8 @@ const earliest = (values) => (values.length > 0 ? Math.min(...values) : null);
  * The plan's instants, from its places.
  *
  * <p>The event is the earliest of the places' own event instants. The leave-by is the earliest among places that have one
- * (a departure can fall the evening before); with none, the event stands in for it in the fallback, so a plan with no
- * drive times opens two hours before, and not later than half an hour before.
+ * (a departure can fall the evening before); with none, a plan opens two hours before the event once fresh, and an
+ * hour and a half before it anyway.
  *
  * @param {Array<{eventMs: ?number, leaveMs: ?number}>} places
  * @returns {?{eventMs: number, nominalMs: number, fallbackMs: number}} null when no event instant is known
@@ -29,7 +31,9 @@ export function planInstants(places) {
   const leaveMs = earliest(places.map((p) => p.leaveMs).filter((v) => v != null));
   const beforeEvent = eventMs - LEAD_BEFORE_EVENT_MIN * MINUTE;
   const nominalMs = leaveMs == null ? beforeEvent : Math.min(leaveMs - LEAD_BEFORE_LEAVE_MIN * MINUTE, beforeEvent);
-  const fallbackMs = Math.max(nominalMs, (leaveMs ?? eventMs) - FALLBACK_BEFORE_LEAVE_MIN * MINUTE);
+  const latest = leaveMs == null
+    ? eventMs - FALLBACK_BEFORE_EVENT_MIN * MINUTE : leaveMs - FALLBACK_BEFORE_LEAVE_MIN * MINUTE;
+  const fallbackMs = Math.max(nominalMs, latest);
   return { eventMs, nominalMs, fallbackMs };
 }
 

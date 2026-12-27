@@ -6,10 +6,17 @@ import { planButtonWords } from '../../utils/tripPlanWords.js';
 /** A wood's and a bluebell wood's star is not a sky forecast, so neither can be planned (plan-a-shoot-plan.md §3). */
 const NOT_PLANNABLE = ['WOODLAND', 'BLUEBELL'];
 
+/** The server's own test ({@code supportsTargetType}): no light types, or ALLDAY, is every event. */
+function forecastFor(solarEventType, eventType) {
+  const types = [solarEventType ?? []].flat();
+  return types.length === 0 || types.includes('ALLDAY') || types.includes(eventType);
+}
+
 /** Whether this place and window may be planned: a live sunrise or sunset of an enabled sky place, on a day at home. */
 export function plannable(location, event, travelDay) {
   if (event?.kind !== 'solar' || event.past || travelDay || location?.id == null) return false;
   if (location.enabled === false || isWildlifeOnly(location.locationType)) return false;
+  if (!forecastFor(location.solarEventType, event.eventType)) return false;
   return ![location.locationType ?? []].flat().some((type) => NOT_PLANNABLE.includes(type));
 }
 
@@ -56,6 +63,7 @@ PlanButton.propTypes = {
     id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
     name: PropTypes.string,
     enabled: PropTypes.bool,
+    solarEventType: PropTypes.oneOfType([PropTypes.string, PropTypes.arrayOf(PropTypes.string)]),
     locationType: PropTypes.oneOfType([PropTypes.string, PropTypes.arrayOf(PropTypes.string)]),
   }).isRequired,
   event: PropTypes.shape({

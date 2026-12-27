@@ -38,6 +38,12 @@ export function timeWords(ms) {
   return formatInstantUk(new Date(ms), { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
+/** The time, with its day where that is not the event's, as the card writes a departure: "20:40 (Mon)". */
+function timeOn(ms, eventDate) {
+  const date = ukDateStr(new Date(ms));
+  return date === eventDate ? timeWords(ms) : `${timeWords(ms)} (${dayName(date).weekday})`;
+}
+
 /** "A", "A and B", "A, B and C". */
 function andList(names) {
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
@@ -122,9 +128,11 @@ export function changeLines(update, now) {
 }
 
 /** "Example Castle: still 4★. No change in rating overnight." and its kin, for a plan of one place. */
-function onePlace(place, { sunset, since }) {
+function onePlace(place, { opened, sunset, since }) {
   const name = nameOf(place);
   if (place.state === 'UNAVAILABLE') return `${name} is no longer available.`;
+  // Before it opens nothing is compared: a move or "no change overnight" said the evening before would be a claim too soon.
+  if (!opened) return `${name}: ${standing(place)}.`;
   if (place.state !== 'RATED') {
     return place.fresh && place.before && changed(place) ? changedLine(place) : `${name}: ${standing(place)}.`;
   }
@@ -167,29 +175,20 @@ function staleSince(update, open, now) {
     ? stampWords(update.latestForecastAt, now) : null;
 }
 
-/**
- * The headline, the line under it and the best place to drive to (null when none is offered: a tie, all poor, none rated).
- *
- * @param {object} args
- * @param {object} args.update the served update
- * @param {boolean} args.opened the opening time has come
- * @param {Date} args.now
- * @returns {{headline: string, sub: ?string, bestId: ?number}}
- */
-export function headlineFor({ update, opened, now }) {
+/** The row of the plan's table the served update reads as, and the place it offers to drive to. */
+function rowFor(update, { opened, sunset, since }) {
   const open = update.places.filter((p) => p.state !== 'UNAVAILABLE');
   const rated = open.filter((p) => p.state === 'RATED');
-  const sunset = update.type === 'SUNSET';
-  const since = opened ? staleSince(update, open, now) : null;
-  const none = { sub: null, bestId: null };
   if (update.places.length === 1) {
     const place = update.places[0];
     return {
-      headline: onePlace(place, { sunset, since }),
+      headline: onePlace(place, { opened, sunset, since }),
       sub: null,
       bestId: place.state === 'RATED' && place.stars >= GOOD_STARS ? place.locationId : null,
+      namesTime: true,
     };
   }
+  const none = { sub: null, bestId: null };
   const pair = update.places.length === 2;
   const count = NUMBER_WORDS[update.places.length] ?? update.places.length;
   const best = rated.filter((p) => update.best.includes(p.locationId));
@@ -209,7 +208,30 @@ export function headlineFor({ update, opened, now }) {
     const many = NUMBER_WORDS[best.length] ?? String(best.length);
     return { ...none, headline: `${many.charAt(0).toUpperCase()}${many.slice(1)} places look best, at ${top}★.` };
   }
-  return { ...bestHeadline(update, best[0], { opened, sunset, since }), bestId: best[0].locationId };
+  return {
+    ...bestHeadline(update, best[0], { opened, sunset, since }), bestId: best[0].locationId, namesTime: true,
+  };
+}
+
+/**
+ * The headline, the line under it and the best place to drive to. There is none before the opening time, nor for a tie,
+ * all poor or none rated. With no place fresh, every row leads with the last forecast's time.
+ *
+ * @param {object} args
+ * @param {object} args.update the served update
+ * @param {boolean} args.opened the opening time has come
+ * @param {Date} args.now
+ * @returns {{headline: string, sub: ?string, bestId: ?number}}
+ */
+export function headlineFor({ update, opened, now }) {
+  const open = update.places.filter((p) => p.state !== 'UNAVAILABLE');
+  const since = opened ? staleSince(update, open, now) : null;
+  const row = rowFor(update, { opened, sunset: update.type === 'SUNSET', since });
+  const bestId = opened ? row.bestId : null;
+  if (since && !row.namesTime) {
+    return { headline: `No new forecast since ${since}.`, sub: [row.headline, row.sub].filter(Boolean).join(' '), bestId };
+  }
+  return { headline: row.headline, sub: row.sub, bestId };
 }
 
 /**
@@ -235,7 +257,7 @@ export function stripLines({
     const forecast = latest ? ` · latest forecast ${latest}` : '';
     return { line1: headline, line2: `${planTitle(plan, today)}${next ? also : forecast}` };
   }
-  const from = openFrom != null ? `Update from about ${timeWords(openFrom)}` : 'Your plan';
+  const from = openFrom != null ? `Update from about ${timeOn(openFrom, plan.date)}` : 'Your plan';
   return {
     line1: `${planTitle(plan, today)} · ${placesWords(plan.locationIds.length)}`,
     line2: `${from}${also}`,

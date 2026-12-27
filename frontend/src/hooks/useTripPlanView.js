@@ -7,11 +7,18 @@ import { planKey } from '../utils/tripPlanList.js';
 import { isOpen, openFromMs, planInstants } from '../utils/tripPlanTime.js';
 import { planPlaces } from '../utils/tripPlanPlaces.js';
 import { ukDateStr } from '../utils/mapDates.js';
+import { formatInstantUk } from '../utils/conversions.js';
 import { appNow } from '../utils/rewind.js';
 
-/** Whether the plan's event has not come yet: by its own instant, else by its day. */
-function stillAhead({ plan, instants }, nowMs, today) {
-  return instants ? instants.eventMs > nowMs : plan.date >= today;
+/**
+ * Whether the plan's event has not come yet: by its own instant. With no instant it is not judged until the forecast has
+ * settled, then by its day, and today's sunrise only while it is still morning in the UK.
+ */
+function stillAhead({ plan, instants }, { nowMs, today, settled }) {
+  if (instants) return instants.eventMs > nowMs;
+  if (!settled || plan.date < today) return false;
+  if (plan.date > today || plan.type === 'SUNSET') return true;
+  return Number(formatInstantUk(new Date(nowMs), { hour: '2-digit', hour12: false })) < 12;
 }
 
 /** The nearest event first. */
@@ -29,7 +36,7 @@ function byEvent(a, b) {
 export function useUpcomingPlans(locations) {
   const { plans } = useTripPlans();
   const {
-    scoreRows, briefing, effectiveReachById, origin,
+    scoreRows, scoresLoaded, loading, briefing, effectiveReachById, origin,
   } = useWindowFirstBriefing();
   const wanted = plans.length > 0;
   const scoreIndex = useMemo(() => (wanted ? buildScoreIndex(scoreRows) : null), [wanted, scoreRows]);
@@ -42,7 +49,8 @@ export function useUpcomingPlans(locations) {
     });
     return { plan, places, instants: planInstants(places) };
   });
-  const upcoming = all.filter((each) => stillAhead(each, nowMs, today)).sort(byEvent);
+  const clock = { nowMs, today, settled: Boolean(scoresLoaded) || !loading };
+  const upcoming = all.filter((each) => stillAhead(each, clock)).sort(byEvent);
   // Re-render when the next of the plan's moments passes: it opens, falls back, or its event comes.
   const next = upcoming
     .flatMap((each) => (each.instants ? Object.values(each.instants) : []))

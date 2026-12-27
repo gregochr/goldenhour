@@ -1,19 +1,23 @@
 import {
-  test, expect, loginAndWaitForForecast, openMapView,
+  test, expect, loginAndWaitForForecast, openMapView, fetchForecast,
 } from './fixture.js';
+import { pinnedNow } from './pinned-clock.js';
 
 /**
  * A plan (plan-a-shoot-plan.md §4): the card's "＋ Plan", the strip in the map view and on This week, the page, Back and
  * ✕, at the two phone widths and on a desktop. The server's half is answered by this spec, with the bodies of the plan's
- * §3 kept in memory; the place, its window and its star are the seeded app's own.
+ * §3 kept in memory (only bodies the server can send: nothing is compared until the baseline has passed); the places and
+ * their window are the seeded app's own.
  */
 
 const PLACE = 'Coniston Old Man';
+const SECOND = 'Bamburgh Beach';
+const NAMES = [PLACE, SECOND];
 
 /** The plan server, held in memory: PUT and DELETE change it, and the update answers for whatever it holds. */
-async function servePlans(page, { fail = false } = {}) {
-  const plans = [];
+async function servePlans(page, { plans = [], opened = false } = {}) {
   const calls = [];
+  const names = new Map();
   await page.route('**/api/user/plans**', async (route) => {
     const request = route.request();
     const parts = new URL(request.url()).pathname.split('/').slice(4);
@@ -28,42 +32,51 @@ async function servePlans(page, { fail = false } = {}) {
         plans.push(plan);
       }
       plan.locationIds = plan.locationIds.filter((each) => each !== Number(id));
-      if (request.method() === 'PUT') plan.locationIds.push(Number(id));
+      if (request.method() === 'PUT') {
+        plan.locationIds.push(Number(id));
+        // The specs add in NAMES' order, so an id's name is the one at its first arrival.
+        if (!names.has(Number(id))) names.set(Number(id), NAMES[names.size]);
+      }
       if (plan.locationIds.length === 0) plans.splice(plans.indexOf(plan), 1);
       return route.fulfill({ json: { plans } });
     }
     if (leaf === 'update') {
-      if (fail) return route.fulfill({ status: 404, json: { error: 'none' } });
       const plan = plans.find((p) => p.date === date && p.type === type);
       const now = await page.evaluate(() => new Date().toISOString());
-      return route.fulfill({ json: update(date, type, plan?.locationIds ?? [], now) });
+      const places = (plan?.locationIds ?? []).map((each) => [each, names.get(each) ?? PLACE]);
+      return route.fulfill({ json: update(date, type, places, now, opened) });
     }
     return route.fulfill({ json: { plans } });
   });
   return { plans, calls };
 }
 
-function update(date, type, ids, now) {
+/** The first place is the best, at 4★; the others stand at 3★. */
+function update(date, type, places, now, opened) {
+  const best = places.slice(0, 1).map(([locationId]) => locationId);
   return {
     date,
     type,
     baselineAt: now,
-    baselinePassed: false,
+    baselinePassed: opened,
     latestForecastAt: now,
-    places: ids.map((locationId) => ({
-      locationId,
-      name: PLACE,
-      state: 'RATED',
-      stars: 4,
-      tooChangeable: false,
-      before: { state: 'RATED', stars: 4 },
-      reason: null,
-      latestAt: now,
-      fresh: false,
-      history: { points: [] },
-    })),
-    best: ids.slice(0, 1),
-    bestBefore: ids.slice(0, 1),
+    places: places.map(([locationId, name], i) => {
+      const stars = i === 0 ? 4 : 3;
+      return {
+        locationId,
+        name,
+        state: 'RATED',
+        stars,
+        tooChangeable: false,
+        before: opened ? { state: 'RATED', stars } : null,
+        reason: null,
+        latestAt: now,
+        fresh: opened,
+        history: { points: [] },
+      };
+    }),
+    best,
+    bestBefore: opened ? best : [],
   };
 }
 
@@ -76,13 +89,17 @@ const enlargeText = (page) => page.evaluate((tokens) => {
   Object.entries(tokens).forEach(([name, size]) => document.documentElement.style.setProperty(name, size, 'important'));
 }, BIG_TEXT);
 
+async function findPlace(page, name) {
+  await page.getByTestId('map-screen-find').click();
+  await page.getByTestId('plan-search-input').fill(name);
+  await page.getByRole('option', { name: new RegExp(name) }).first().click();
+  await expect(page.getByTestId('map-callout')).toContainText(name);
+}
+
 async function openPlace(page) {
   await loginAndWaitForForecast(page, 'pro');
   await openMapView(page, 2, { plain: true });
-  await page.getByTestId('map-screen-find').click();
-  await page.getByTestId('plan-search-input').fill(PLACE);
-  await page.getByRole('option', { name: new RegExp(PLACE) }).first().click();
-  await expect(page.getByTestId('map-callout')).toBeVisible();
+  await findPlace(page, PLACE);
 }
 
 /** The directions button's two lines are inside their box: nothing is cut. */
@@ -110,6 +127,10 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
       await expect.poll(() => served.calls.some((c) => c.startsWith('PUT '))).toBe(true);
 
       await expect(page.getByTestId('map-trip-plan-strip')).toContainText('plan · 1 place');
+      await findPlace(page, SECOND);
+      await add.click();
+      await expect(add).toHaveAccessibleName(new RegExp(`^Planned: ${SECOND} for `));
+      await expect(page.getByTestId('map-trip-plan-strip')).toContainText('plan · 2 places');
       await page.getByTestId('map-screen-close').click();
       const strip = page.getByTestId('trip-plan-strip');
       await expect(strip).toContainText('Update from about');
@@ -119,13 +140,13 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
       await strip.click();
       const dialog = page.getByRole('dialog', { name: / plan$/ });
       await expect(dialog.getByTestId('trip-plan-headline')).toContainText(PLACE);
-      await expect(dialog.getByTestId('trip-plan-card')).toHaveCount(1);
-      await expect(dialog.getByTestId('trip-plan-go')).toBeVisible();
+      await expect(dialog.getByTestId('trip-plan-card')).toHaveCount(2);
+      // Before it opens no place is the one to drive to: plain directions on both.
+      await expect(dialog.getByTestId('trip-plan-go')).toHaveCount(0);
+      await expect(dialog.getByTestId('trip-plan-directions')).toHaveCount(2);
       expect(await sideways(page)).toBe(0);
 
       await enlargeText(page);
-      await dialog.getByTestId('trip-plan-go').scrollIntoViewIfNeeded();
-      expect(await labelCut(page, 'trip-plan-go')).toBe(false);
       expect(await dialog.locator('.wf-plan-body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 
       for (const link of await dialog.locator('.wf-plan-go > a').all()) {
@@ -141,12 +162,52 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
       await expect(dialog).toHaveCount(0);
 
       await strip.click();
+      await dialog.getByRole('button', { name: 'See on the map' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByTestId('map-trip-plan-strip')).toBeVisible();
+      await page.getByTestId('map-screen-close').click();
+
+      await strip.click();
       await page.getByRole('button', { name: `Remove ${PLACE}` }).click();
+      await page.getByRole('button', { name: `Remove ${SECOND}` }).click();
       await expect(dialog).toHaveCount(0);
       await expect(strip).toHaveCount(0);
     });
   });
 }
+
+test.describe('A plan that has opened', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  test('has one amber button, whose words are not cut at 200% text', async ({ page }) => {
+    test.setTimeout(60_000);
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' })
+      .format(new Date(pinnedNow().getTime() + 24 * 3_600_000));
+    await loginAndWaitForForecast(page, 'pro');
+    const rows = await fetchForecast(page);
+    const row = rows.find((r) => r.locationName === PLACE && r.targetDate === date && r.targetType === 'SUNRISE');
+    const locations = await (await page.request.get('/api/locations', {
+      headers: { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('goldenhour_token'))}` },
+    })).json();
+    const { id } = locations.find((l) => l.name === PLACE);
+    await servePlans(page, {
+      opened: true,
+      plans: [{
+        date, type: 'SUNRISE', locationIds: [id], openedAt: null, outcomeDoneAt: null,
+      }],
+    });
+    await page.clock.setSystemTime(new Date(Date.parse(`${row.solarEventTime.replace('Z', '')}Z`) - 80 * 60_000));
+    await page.goto('/');
+    await page.getByTestId('trip-plan-strip').click();
+    const dialog = page.getByRole('dialog', { name: / plan$/ });
+    await expect(dialog.getByTestId('trip-plan-go')).toBeVisible();
+    await enlargeText(page);
+    await dialog.getByTestId('trip-plan-go').scrollIntoViewIfNeeded();
+    expect(await labelCut(page, 'trip-plan-go')).toBe(false);
+    // The dialog's own body: at this size the feed on the page behind already scrolls sideways, plan or no plan.
+    expect(await dialog.locator('.wf-plan-body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  });
+});
 
 test.describe('A plan for a Lite reader', () => {
   test.use({ viewport: { width: 390, height: 844 } });

@@ -30,6 +30,20 @@ export const OFF_TRIP_PLANS = Object.freeze({
 
 export const TripPlanContext = createContext(OFF_TRIP_PLANS);
 
+/**
+ * One number per reader session, as the bookmarks keep: bumped when the provider unmounts or {@code on} changes (sign-out,
+ * another reader, a role that no longer has plans), so a queued or late write finds it stale and does nothing: no request,
+ * no state, no toast.
+ */
+function useReaderSession(on) {
+  const sessionRef = useRef(0);
+  useEffect(() => {
+    sessionRef.current += 1;
+    return () => { sessionRef.current += 1; };
+  }, [on]);
+  return sessionRef;
+}
+
 /** The list, read on load and again each time the app returns to the front. */
 function usePlanList(on) {
   const [plans, setPlansState] = useState(null);
@@ -94,7 +108,9 @@ function usePlanUpdates() {
 }
 
 /** One optimistic change at a time, sent in the order pressed, with its toast and Undo (as the bookmark's). */
-function usePlanWrites({ plansRef, setPlans, writesRef, notify }) {
+function usePlanWrites({
+  sessionRef, plansRef, setPlans, writesRef, notify,
+}) {
   const chainRef = useRef(Promise.resolve());
   const pendingRef = useRef(0);
   const setRef = useRef(null);
@@ -104,11 +120,17 @@ function usePlanWrites({ plansRef, setPlans, writesRef, notify }) {
   const setPlanned = useCallback((date, type, locationId, on, { undo = false, focusBack = null } = {}) => {
     if (plansRef.current == null) return Promise.resolve(false);
     const returnTo = focusBack ?? lazyReturnTo(document.activeElement);
+    const mine = sessionRef.current;
+    const over = () => mine !== sessionRef.current;
     setPlans(applyPlanPlace(plansRef.current, date, type, locationId, on));
     pendingRef.current += 1;
     writesRef.current += 1;
     setSaving(true);
     const run = chainRef.current.then(async () => {
+      if (over()) {
+        pendingRef.current -= 1;
+        return false;
+      }
       let body = null;
       let error = null;
       try {
@@ -117,6 +139,7 @@ function usePlanWrites({ plansRef, setPlans, writesRef, notify }) {
         error = err;
       }
       pendingRef.current -= 1;
+      if (over()) return false;
       // Counted again as it lands: a list read sent while it was on its way may not know of it.
       writesRef.current += 1;
       if (pendingRef.current === 0) setSaving(false);
@@ -126,7 +149,9 @@ function usePlanWrites({ plansRef, setPlans, writesRef, notify }) {
           notify(undo ? { message: 'Undone.', returnTo } : {
             message: addedWords(on, date, type),
             returnTo,
-            onUndo: () => { void setRef.current(date, type, locationId, !on, { undo: true, focusBack: returnTo }); },
+            onUndo: () => {
+              if (!over()) void setRef.current(date, type, locationId, !on, { undo: true, focusBack: returnTo });
+            },
           });
         }
         return true;
@@ -141,7 +166,7 @@ function usePlanWrites({ plansRef, setPlans, writesRef, notify }) {
       if (pendingRef.current === 0) {
         const at = writesRef.current;
         await fetchTripPlans().then(
-          (fresh) => { if (at === writesRef.current) setPlans(plansOf(fresh)); },
+          (fresh) => { if (!over() && at === writesRef.current) setPlans(plansOf(fresh)); },
           () => {},
         );
       }
@@ -149,7 +174,7 @@ function usePlanWrites({ plansRef, setPlans, writesRef, notify }) {
     });
     chainRef.current = run;
     return run;
-  }, [plansRef, setPlans, writesRef, notify]);
+  }, [sessionRef, plansRef, setPlans, writesRef, notify]);
   useEffect(() => { setRef.current = setPlanned; }, [setPlanned]);
   return { saving, setPlanned };
 }
@@ -166,12 +191,13 @@ function usePlanWrites({ plansRef, setPlans, writesRef, notify }) {
  */
 export function TripPlanProvider({ on, children }) {
   const { notify } = useFavourites();
+  const sessionRef = useReaderSession(on);
   const {
     plans, failed, visit, plansRef, setPlans, writesRef,
   } = usePlanList(on);
   const { updates, readUpdate } = usePlanUpdates();
   const { saving, setPlanned } = usePlanWrites({
-    plansRef, setPlans, writesRef, notify,
+    sessionRef, plansRef, setPlans, writesRef, notify,
   });
 
   const value = useMemo(() => {

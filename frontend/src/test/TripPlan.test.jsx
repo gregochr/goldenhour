@@ -40,10 +40,10 @@ const fact = (locationId, name, stars) => ({
   state: 'RATED',
   stars,
   tooChangeable: false,
-  before: { state: 'RATED', stars },
+  before: null,
   reason: null,
   latestAt: '2026-05-09T11:00:00Z',
-  fresh: true,
+  fresh: false,
   history: { points: [] },
 });
 const UPDATE = {
@@ -54,21 +54,33 @@ const UPDATE = {
   latestForecastAt: '2026-05-09T11:00:00Z',
   places: [fact(1, 'Sample Tor', 4), fact(2, 'Invented Pool', 3)],
   best: [1],
+  bestBefore: [],
+};
+/** The morning's answer: the baseline has passed and every place has a newer forecast. */
+const OPENED = {
+  ...UPDATE,
+  baselinePassed: true,
+  latestForecastAt: '2026-05-10T02:00:00Z',
+  places: UPDATE.places.map((p) => ({
+    ...p, before: { state: 'RATED', stars: p.stars }, fresh: true, latestAt: '2026-05-10T02:00:00Z',
+  })),
   bestBefore: [1],
 };
 
 let openMap;
 
 /** The shell as far as a plan needs it: the two strips and the page. */
-function Shell({ map = true }) {
+function Shell({ map = true, mapOpen = false, guideModal = false }) {
   const [planPage, setPlanPage] = useState(null);
   const plan = useShellTripPlan({
     locations: LOCATIONS, planPage, setPlanPage, openMap, onOpenMapTab: map ? () => {} : null, mapPane: map ? <div /> : null,
+    guideModal,
   });
   return (
     <>
-      <div data-testid="week">{plan.strip}</div>
-      <div data-testid="map">{plan.mapStrip}</div>
+      {/* As the app has them: This week inert under the open map, the map view hidden while shut. */}
+      <div data-testid="week" inert={mapOpen}>{plan.strip}</div>
+      <div data-testid="map" hidden={!mapOpen}>{plan.mapStrip}</div>
       {plan.page}
     </>
   );
@@ -120,6 +132,7 @@ describe('the strip', () => {
 
   it('leads with the headline once the opening time has passed', async () => {
     vi.setSystemTime(new Date('2026-05-10T03:00:00Z'));
+    fetchTripPlanUpdate.mockResolvedValue(OPENED);
     mount();
     expect(await screen.findAllByText('No change in ratings overnight.')).toHaveLength(2);
   });
@@ -131,17 +144,34 @@ describe('the strip', () => {
     expect(screen.queryByTestId('trip-plan-strip')).not.toBeInTheDocument();
   });
 
+  const noTimes = (over) => useWindowFirstBriefing.mockReturnValue({
+    scoreRows: [], briefing: { days: [] }, effectiveReachById: new Map(), origin: null, ...over,
+  });
+
   it('keeps a plan whose event time is unknown until its day is over', async () => {
-    useWindowFirstBriefing.mockReturnValue({
-      scoreRows: [], briefing: { days: [] }, effectiveReachById: new Map(), origin: null,
-    });
+    noTimes();
     mount();
     expect(await screen.findByTestId('trip-plan-strip')).toHaveTextContent('Your plan');
+  });
+
+  it.each([
+    ['while the forecast is still loading', NOW, 'SUNRISE', { loading: true }, false],
+    ['for today\'s sunrise after midday', '2026-05-10T12:00:00Z', 'SUNRISE', {}, false],
+    ['for today\'s sunrise in the morning', '2026-05-10T05:00:00Z', 'SUNRISE', {}, true],
+    ['for today\'s sunset in the afternoon', '2026-05-10T12:00:00Z', 'SUNSET', {}, true],
+    ['for a day gone by', '2026-05-11T08:00:00Z', 'SUNSET', {}, false],
+  ])('with no event time, %s', async (_name, now, type, briefing, shown) => {
+    vi.setSystemTime(new Date(now));
+    noTimes(briefing);
+    fetchTripPlans.mockResolvedValue({ plans: [planOf('2026-05-10', type, 1)] });
+    mount();
+    await act(async () => {});
+    expect(Boolean(screen.queryByTestId('trip-plan-strip'))).toBe(shown);
   });
 });
 
 describe('the page', () => {
-  it('shows the served answer, a card per place and one amber button for the best', async () => {
+  it('shows the served answer and a card per place, with no amber button before it opens', async () => {
     mount();
     const page = await openPage();
     expect(within(page).getByTestId('trip-plan-headline')).toHaveTextContent('Sample Tor looks best so far, 4★.');
@@ -149,9 +179,22 @@ describe('the page', () => {
     const cards = within(page).getAllByTestId('trip-plan-card');
     expect(cards).toHaveLength(2);
     expect(cards[0]).toHaveTextContent('Sample Tor4★');
+    expect(within(page).queryByTestId('trip-plan-go')).not.toBeInTheDocument();
+    expect(cards[0]).not.toHaveAttribute('data-best');
+    ['Sample Tor', 'Invented Pool'].forEach((name) => {
+      expect(within(page).getByRole('link', { name: `Directions to ${name}. Opens maps in a new tab.` }))
+        .toHaveAttribute('target', '_blank');
+    });
+  });
+
+  it('draws one amber button for the best once it has opened', async () => {
+    vi.setSystemTime(new Date('2026-05-10T03:00:00Z'));
+    fetchTripPlanUpdate.mockResolvedValue(OPENED);
+    mount();
+    const page = await openPage();
     expect(within(page).getByTestId('trip-plan-go')).toHaveTextContent(/Leave by/);
-    expect(within(page).getByRole('link', { name: 'Directions to Invented Pool. Opens maps in a new tab.' }))
-      .toHaveAttribute('target', '_blank');
+    expect(within(page).getAllByTestId('trip-plan-card')[0]).toHaveAttribute('data-best', 'true');
+    expect(within(page).getAllByTestId('trip-plan-directions')).toHaveLength(1);
   });
 
   it('closes by its ✕ and shows the places on the map', async () => {
@@ -162,7 +205,25 @@ describe('the page', () => {
     page = await openPage();
     fireEvent.click(within(page).getByRole('button', { name: 'See on the map' }));
     expect(openMap).toHaveBeenCalledWith({ window: { date: '2026-05-10', eventType: 'SUNRISE' }, from: expect.any(Function) });
+    // The map is shut again when focus comes back: its strip is hidden, so This week's takes it.
+    expect(openMap.mock.calls[0][0].from()).toBe(screen.getByTestId('trip-plan-strip'));
+  });
+
+  it('returns focus to the map view\'s strip while the map is open', async () => {
+    mount({ mapOpen: true });
+    const page = await openPage();
+    fireEvent.click(within(page).getByRole('button', { name: 'See on the map' }));
     expect(openMap.mock.calls[0][0].from()).toBe(screen.getByTestId('map-trip-plan-strip'));
+  });
+
+  it('stands down under the guide\'s dialog', async () => {
+    const view = mount();
+    await openPage();
+    view.rerender(<TripPlanProvider on><Shell guideModal /></TripPlanProvider>);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    const page = screen.getByTestId('trip-plan-page');
+    expect(page).toHaveAttribute('inert');
+    expect(page).not.toHaveAttribute('aria-modal');
   });
 
   it('offers no map with none', async () => {
@@ -338,5 +399,9 @@ describe('the card button', () => {
     expect(plannable({ ...at, locationType: ['WOODLAND'] }, event, false)).toBe(false);
     expect(plannable({ ...at, locationType: 'BLUEBELL' }, event, false)).toBe(false);
     expect(plannable({ ...at, locationType: undefined }, event, false)).toBe(true);
+    expect(plannable({ ...at, solarEventType: ['SUNSET'] }, event, false)).toBe(false);
+    expect(plannable({ ...at, solarEventType: ['ALLDAY'] }, event, false)).toBe(true);
+    expect(plannable({ ...at, solarEventType: [] }, event, false)).toBe(true);
+    expect(plannable({ ...at, solarEventType: ['SUNRISE', 'SUNSET'] }, event, false)).toBe(true);
   });
 });
