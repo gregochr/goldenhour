@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   applyEditChange, buildEditValues, coordinatesChanged, coordsValid, crossesInversionThreshold, emptyAddForm,
-  parseMetres, planAdd, planEditSave, storedDrivePoint, tidePointBaseline, tidePointPayload, typesOrDefault,
+  locationSaveFailure, parseMetres, planAdd, planEditSave, storedDrivePoint, tidePointBaseline, tidePointPayload, typesOrDefault,
   withSavedBaselines,
 } from '../utils/locationEdit.js';
 
@@ -521,5 +521,14 @@ describe('tidePointPayload: the fields it sends', () => {
     };
 
     expect(tidePointPayload(values)).toEqual({ fields: { tideLat: 56, tideLng: -1 } });
+  });
+});
+
+describe('locationSaveFailure: a save that went unanswered', () => {
+  it.each([
+    ['timed out', { code: 'ECONNABORTED' }],
+    ['never got an answer', { request: {} }],
+  ])('does not ask for a drive point when the save %s', (_how, err) => {
+    expect(locationSaveFailure(err).noRoute).toBe(false);
   });
 });
