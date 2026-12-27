@@ -5,10 +5,9 @@
  * 2026-12-05): the min-height is what makes that independent of the feed's length.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readAppCss } from './appCss.js';
 
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 
 const ruleBodies = css.match(/\.wf-sec\.wf-further-ahead\s*\{[^}]*\}/g) ?? [];
 

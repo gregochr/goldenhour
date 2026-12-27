@@ -5,9 +5,13 @@ import { composite, contrast } from './colourContrast.js';
 import { deltaE2000 } from './colourDelta.js';
 import { sourceFiles } from './srcFiles.js';
 import { regexEscape } from './regexEscape.js';
-import { css, hexToken, themeBlocksText, tokenValue } from './themeCss.js';
+import { hexToken, themeBlocksText, tokenValue } from './themeCss.js';
+import { readCssNoComments } from './cssTestKit.js';
 import { THEME_COLOR_META } from '../utils/palette.js';
 import { WARNING_LEVELS } from '../utils/warnings.js';
+
+/** Both of the app's sheets (the map's own rules are in `map.css`); the token helpers above read `index.css`. */
+const css = readCssNoComments();
 
 /**
  * The Fell palette, measured per theme (docs/engineering/fell-restyle-plan.md, F2b for dark, F4b for light). Reads

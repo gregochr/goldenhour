@@ -11,9 +11,8 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import WindowControl from '../components/map/WindowControl.jsx';
+import { readAppCss } from './appCss.js';
 
 function row(overrides = {}) {
   return {
@@ -152,7 +151,7 @@ describe('WindowControl — a past row in the open dropdown', () => {
 });
 
 describe('.wf-win-past — the design\'s .wpast on existing tokens', () => {
-  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+  const css = readAppCss()
     .replace(/\/\*[\s\S]*?\*\//g, '');
   const match = css.match(/\.wf-win-past\s*\{([^}]*)\}/);
   const body = match ? match[1] : '';

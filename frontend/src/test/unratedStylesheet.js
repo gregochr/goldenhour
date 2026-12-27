@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readAppCss } from './appCss.js';
 
 /**
  * `index.css` as rules, for the UNRATED stylesheet pins (unrated-verdict-plan.md U2, review F7).
@@ -10,7 +9,7 @@ import { resolve } from 'node:path';
  * answer the two questions that matter: which rules can match an UNRATED element, and whether any of
  * them sets a verdict hue.
  */
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 
 /**
  * Every flat `selector { body }` pair in `text`, nested at-rule bodies included. It walks braces and the text between

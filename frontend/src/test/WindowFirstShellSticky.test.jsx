@@ -1,6 +1,4 @@
 import React from 'react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -9,6 +7,7 @@ import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { shellContext } from './shellContextFixtures.js';
 import { stubHeightsByClass } from './stubHeightsByClass.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The chrome model: the lens bar is the pane's ONE sticky element and it anchors at the top of the
@@ -51,7 +50,7 @@ import { stubHeightsByClass } from './stubHeightsByClass.js';
  * <p>Declared once at module scope rather than per describe: they were copied verbatim into both,
  * six-line doc comment included, and two copies of a comment-stripping helper diverge.
  */
-const readCss = () => readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const readCss = () => readAppCss();
 
 /** One rule's text, comments and all, from its selector to its closing brace. */
 const block = (selector) => {

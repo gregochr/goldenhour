@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { auroraRampGradientCss } from '../utils/auroraRamp.js';
 import { ruleBodies } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The aurora banner's stylesheet, read as text. jsdom applies no stylesheet, so a component test
@@ -11,7 +12,7 @@ import { ruleBodies } from './cssTestKit.js';
  * how it looks is a browser check (docs/engineering/aurora-banner-plan.md §8).
  */
 const SRC = resolve(process.cwd(), 'src');
-const css = readFileSync(join(SRC, 'index.css'), 'utf8');
+const css = readAppCss();
 const startAt = css.indexOf('Aurora alert banner (docs/engineering/aurora-banner-plan.md B1)');
 // The banner's block, header comment to its end marker (the Ask block after it has tests that slice
 // to the end of the file, so this block sits before it): comments stripped, so prose that names a

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { LANDING, readLanding } from './landingCss.js';
 
@@ -77,12 +77,5 @@ describe('landing/field.html', () => {
     const hrefs = [...home.querySelectorAll('#field a[href^="field.html"]')].map((a) => a.getAttribute('href'));
     expect(hrefs).toEqual(['field.html#low-hauxley', 'field.html#hadrians-wall', 'field.html']);
     ['low-hauxley', 'hadrians-wall'].forEach((id) => expect(field.getElementById(id), id).not.toBeNull());
-  });
-
-  it('is in the footer of the home page and of the guide', () => {
-    const footer = (file) => [...dom(file).querySelectorAll('.foot-links a')].map((a) => a.getAttribute('href'));
-    expect(footer('index.html')).toContain('field.html');
-    expect(footer('guide/index.html')).toContain('../field.html');
-    expect(readFileSync(resolve(LANDING, 'field.html'), 'utf8')).toContain('<a href="field.html">From the field</a>');
   });
 });

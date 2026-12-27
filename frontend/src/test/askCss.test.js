@@ -1,13 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { readAppCss } from './appCss.js';
 
 /**
  * Ask's stylesheet, read as text. jsdom applies no stylesheet here, so a component test cannot see a
  * rule that hides the safety note at some width or for some role; these pins read `index.css` itself.
  * They are cheap and narrow on purpose — the mock-fidelity of the rest is a browser check.
  */
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const css = readAppCss();
 // Comments stripped, so prose that names a selector can never satisfy (or fail) a rule check.
 const askBlock = css
   .slice(css.indexOf('Ask PhotoCast — the conversation'))

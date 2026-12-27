@@ -7,8 +7,6 @@
  * cannot back, or the phone loses its only line for them.
  */
 import React from 'react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { computeAccessibleName } from 'dom-accessibility-api';
@@ -17,6 +15,7 @@ import MapWindowPanel from '../components/map/MapWindowPanel.jsx';
 import { MapPeekWindowsSection, OtherWindowValue } from '../components/map/MapPeekSheet.jsx';
 import { windowPanelNote } from '../utils/mapDrilldown.js';
 import { verdictScopeSpoken, verdictScopeText } from '../utils/reachLens.js';
+import { readAppCss } from './appCss.js';
 
 const SUNRISE_ID = 'solar:2026-09-02:SUNRISE';
 const EVENTS = [
@@ -147,7 +146,7 @@ describe('the pill\'s verdict cell', () => {
 });
 
 describe('the phone: the scope words take the hidden region line\'s slot', () => {
-  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const css = readAppCss();
 
   it('hides the region and its separator at ≤639px, never the scope, and no longer the `· N rated` count (strip-back SB1)', () => {
     // The window control lives in the map view's header now, so the phone rules reach it through `:is(...)` as well.

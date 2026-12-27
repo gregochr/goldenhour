@@ -3,8 +3,6 @@
  * and in the menu, the phone sheet's line, and when each goes away.
  */
 import React from 'react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, vi,
 } from 'vitest';
@@ -17,6 +15,7 @@ import { OlderDayFailureProvider } from '../context/OlderDayFailureContext.jsx';
 import { MapScreenContext } from '../context/MapScreenContext.jsx';
 import AppMain from '../components/app/AppMain.jsx';
 import MapTopLeftChrome from '../components/map/MapTopLeftChrome.jsx';
+import { readAppCss } from './appCss.js';
 
 let mobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mobile }));
@@ -329,7 +328,7 @@ describe('a failed older-day load on the phone’s map', () => {
   });
 
   it('lets a press through to the map', () => {
-    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
+    const css = readAppCss();
     expect(css.match(/\n\.wf-map-older-failed \{[^}]*\}/)[0]).toContain('pointer-events: none;');
   });
 

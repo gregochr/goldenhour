@@ -252,7 +252,7 @@ const chipOf = (root) => root?.querySelector('[data-testid="wf-jump-chip"]') ?? 
  *
  * <p>A jump is a completed navigation, so its inverse belongs beside the action that caused it.
  * Before this, undoing one meant `CentreOnHomeControl`'s `⌂` or `FiltersPopover`'s scope
- * segment — and on the phone the first is hidden outright (`index.css`'s
+ * segment — and on the phone the first is hidden outright (`map.css`'s
  * `.wf-map-tab .map-home-control { display: none }`, because the bottom bar covers Leaflet's
  * bottom-right corner) while the second is withheld whenever the area frame does not narrow
  * (`heat.hasHome`). A phone reader with no saved postcode therefore had NO way back at all, and one

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { lineRuleBody, readRelative } from './cssTestKit.js';
+import { lineRuleBody } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The day lanes, and the slim empty slots and best-location name that ship with them, asserted as TEXT —
@@ -20,7 +21,7 @@ import { lineRuleBody, readRelative } from './cssTestKit.js';
  * <p>The geometry itself (lanes aligned with the date chips, no overflow, "Not forecast" not spilling) is a browser
  * measurement.
  */
-const css = readRelative('../index.css');
+const css = readAppCss();
 
 /** The text of the first rule with exactly this selector (the one before the next `}`). */
 const ruleBody = (selector) => lineRuleBody(css, selector);

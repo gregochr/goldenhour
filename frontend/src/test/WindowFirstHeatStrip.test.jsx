@@ -1,6 +1,4 @@
 import React from 'react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, cleanup, render, screen, fireEvent, within } from '@testing-library/react';
 import WindowFirstHeatStrip, {
@@ -17,6 +15,7 @@ import { favouritesValue, withFavourites } from './favouritesKit.jsx';
 import { FavouritesContext } from '../context/FavouritesContext.jsx';
 import { withMeasuredLayout } from './measuredLayoutKit.js';
 import { stubHeightsByClass } from './stubHeightsByClass.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The Plan pane's heat strip — six solar-window thumbnails, replacing the day rail (plan D1, §1.1).
@@ -2961,7 +2960,7 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
    * grep. Brace-depth matching — the technique `mapChipFlipCascade.test.jsx` uses — is what makes
    * "scoped to the block" true rather than aspirational.
    */
-  const readCss = () => readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const readCss = () => readAppCss();
 
   describe('the place line and the gone note (strip-back-plan.md SB1)', () => {
     const css = () => readCss().replace(/\/\*[\s\S]*?\*\//g, '');

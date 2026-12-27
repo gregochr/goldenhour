@@ -1,12 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { readAppCss } from './appCss.js';
 
 /**
  * The stylesheet half of the U2 close migration (docs/engineering/ui-controls-plan.md section 5), read from the real
  * `index.css` because jsdom measures no layout.
  */
-const CSS = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const CSS = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** The body of the first rule whose selector is exactly `selector`, inside `scope` (the whole sheet by default). */
 function body(selector, scope = CSS) {

@@ -1,6 +1,5 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { readAppCss } from './appCss.js';
 
 /**
  * The rating block's rules, asserted against the REAL `index.css` (outcome-rating-plan.md §3 O4a
@@ -16,13 +15,10 @@ import { describe, it, expect } from 'vitest';
  * plan's §7 measurement, in headless Chromium over the compiled stylesheet.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
 
 /** `index.css` with comments stripped, so a value quoted in prose can never satisfy a test. */
 function css() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`)
-    .toBe(true);
-  return readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  return readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

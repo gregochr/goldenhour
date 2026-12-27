@@ -10,8 +10,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import WindowControl, { KindChip } from '../components/map/WindowControl.jsx';
 import { MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
 import BigSeasLine from '../components/map/BigSeasLine.jsx';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readAppCss } from './appCss.js';
 
 const FRI = '2026-10-23';
 
@@ -69,7 +68,7 @@ describe('WindowControl: the High-water pill', () => {
   });
 
   it('the tide-light chip is styled from the token: 16% fill, 34% inset border', () => {
-    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
+    const css = readAppCss();
     const rule = css.match(/\.wf-hc-sun\.hw \{[^}]*\}/)?.[0] ?? '';
     expect(rule).toMatch(/var\(--color-tide-light\)/);
     expect(rule).toMatch(/16%/);

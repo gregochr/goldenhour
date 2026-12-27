@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { readAppCss } from './appCss.js';
 
 /**
  * The masthead's nudge colours, pinned against the stylesheet.
@@ -20,7 +21,7 @@ const cssToken = (css, name) => {
 };
 
 describe('the masthead nudge and the sun glyph colours', () => {
-  const css = read('../index.css');
+  const css = readAppCss();
   const today = read('../components/MastheadToday.jsx');
 
   it('pins the unset nudge to the calm `nudge` tokens, in the stylesheet and nowhere else', () => {

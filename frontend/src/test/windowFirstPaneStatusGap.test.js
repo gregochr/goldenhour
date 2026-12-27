@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { readAppCss } from './appCss.js';
 
 /**
  * The Plan pane has ONE always-mounted live-region child of `.wf-body`, which is a flex column
@@ -28,7 +27,7 @@ import { describe, it, expect } from 'vitest';
  * and opposite to `.wf-body`'s own gap and declares no second, opposite-direction margin.
  */
 
-const readCss = () => readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const readCss = () => readAppCss();
 
 /**
  * One rule's text, comments and all, from its selector to its MATCHING closing brace —

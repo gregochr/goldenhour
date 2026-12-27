@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { contrast } from './colourContrast.js';
+import { readAppCss } from './appCss.js';
 
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+const css = readAppCss()
   .replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** The body of a top-level block, from its opening line to its matching brace. */

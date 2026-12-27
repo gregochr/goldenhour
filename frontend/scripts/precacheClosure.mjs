@@ -6,6 +6,9 @@ import { posix } from 'node:path';
 /** Precache-style path of the lazy sign-in chunk: not in the entry closure, but needed offline. */
 export const AUTH_PAGES_RE = /^assets\/AuthPages-[^/]*\.js$/;
 
+/** The stylesheet of the lazy map pane chunk (`src/map.css`): precached, and never part of the first load. */
+export const MAP_SHEET_RE = /\/assets\/WindowFirstMapPane-[^/]*\.css$/;
+
 /**
  * Every `/assets/*` href that `index.html` loads before first paint: script, modulepreload and
  * stylesheet tags (and `preload` links when `includePreload` is set).
