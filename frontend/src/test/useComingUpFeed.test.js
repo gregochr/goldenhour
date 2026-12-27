@@ -188,19 +188,46 @@ describe('useComingUpFeed', () => {
     }
   });
 
-  it('a new day still shows the loading state, with or without a warning change', async () => {
-    getAlmanac.mockResolvedValue({ entries: [] });
+  // A day change used to go back to loading: at midnight the open list went, and the focus in it with it.
+  it.each([
+    ['lands', () => Promise.resolve({ entries: ['new'] })],
+    ['fails', () => Promise.reject(new Error('down'))],
+  ])('a new day keeps the old list on screen while its refetch %s', async (_outcome, answer) => {
+    getAlmanac.mockResolvedValueOnce({ entries: ['old'] });
     const { result, rerender } = renderHook(({ day }) => useComingUpFeed(true, day, 'k'), {
       initialProps: { day: TODAY },
     });
     await flush();
 
+    getAlmanac.mockImplementationOnce(answer);
     rerender({ day: '2026-08-29' });
-    expect(result.current.status).toBe('loading');
+    expect(result.current.status).toBe('ready');
+    expect(result.current.events).toEqual({ entries: ['old'] });
     await flush();
 
     expect(getAlmanac).toHaveBeenCalledTimes(2);
     expect(result.current.status).toBe('ready');
+    expect(result.current.events.entries).toHaveLength(1);
+  });
+
+  it('takes the new day\'s list from the retry after its refetch failed', async () => {
+    vi.useFakeTimers();
+    try {
+      getAlmanac.mockResolvedValueOnce({ entries: ['old'] })
+        .mockRejectedValueOnce(new Error('down'))
+        .mockResolvedValue({ entries: ['new'] });
+      const { result, rerender } = renderHook(({ day }) => useComingUpFeed(true, day), { initialProps: { day: TODAY } });
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      rerender({ day: '2026-08-29' });
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(result.current.events).toEqual({ entries: ['old'] });
+
+      await act(() => vi.advanceTimersByTimeAsync(SILENT_RETRY_MS));
+
+      expect(result.current.events).toEqual({ entries: ['new'] });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does not fetch while disabled', () => {

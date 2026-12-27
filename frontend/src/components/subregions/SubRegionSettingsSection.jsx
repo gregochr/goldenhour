@@ -42,8 +42,9 @@ const NOOP = () => {};
  * held and a tick is ignored. Leaving (✕, Back, closing Settings) is still allowed.
  *
  * <p>After a successful PUT the SWR cache is cleared ({@code persistSubRegions}) and {@code onSaved} asks
- * the app to refetch the briefing and forecasts. A 409 {@code SUB_REGIONS_LOCKED} closes the dialog,
- * refetches, and the status line then states when the reader can next change.
+ * the app to refetch the briefing and forecasts. A 409 {@code SUB_REGIONS_LOCKED} closes the dialog; any other
+ * 409 keeps the picker open with the reader's picks where they can still be saved. After a lock the status line
+ * states when the reader can next change.
  *
  * @param {object} props
  * @param {string} props.userRole the reader's role (from the settings read)

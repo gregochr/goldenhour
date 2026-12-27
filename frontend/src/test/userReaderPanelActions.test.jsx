@@ -16,6 +16,7 @@ import {
 import {
   renderReader, settle, press, dialog, answer, dialogWords, actionError,
 } from './readerPanelKit.jsx';
+import { forgetUserRefusals, userRefusals } from '../utils/userRefusals.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
 
 vi.mock('../api/userApi.js', async () => (await import('./userApiMock.js')).userApiMock());
@@ -188,6 +189,9 @@ describe('a success', () => {
 });
 
 describe('a refusal', () => {
+  const kept = () => userRefusals().map((one) => one.message);
+  beforeEach(forgetUserRefusals);
+
   it.each(TABLE)('keeps a refused %s in the panel, in its own words when the server says nothing', async (_, action) => {
     const view = await open(action);
     action.api.mockRejectedValue(new Error('boom'));
@@ -219,7 +223,7 @@ describe('a refusal', () => {
     expect(actionError()).toBeNull();
   });
 
-  it.each(TABLE)('says a %s refused after the panel has gone in a toast naming the reader', async (_, action) => {
+  it.each(TABLE)('says a %s refused after the panel has gone in a notice naming the reader', async (_, action) => {
     const view = await open(action);
     const out = deferred();
     action.api.mockReturnValue(out.promise);
@@ -227,10 +231,11 @@ describe('a refusal', () => {
     view.unmount();
     out.reject(refusal('Too late.'));
     await settle();
-    expect(view.log).toEqual([['toast', `Couldn't ${action.late} tom_h: Too late.`]]);
+    expect(kept()).toEqual([`Couldn't ${action.late} tom_h: Too late.`]);
+    expect(view.log).toEqual([]);
   });
 
-  it('says "try again." in that toast when the server gave no words', async () => {
+  it('says "try again." in that notice when the server gave no words', async () => {
     const view = await open(BY_NAME.enable);
     const out = deferred();
     updateUserEnabled.mockReturnValue(out.promise);
@@ -238,7 +243,7 @@ describe('a refusal', () => {
     view.unmount();
     out.reject(new Error('boom'));
     await settle();
-    expect(view.log).toEqual([['toast', "Couldn't enable tom_h: try again."]]);
+    expect(kept()).toEqual(["Couldn't enable tom_h: try again."]);
   });
 });
 

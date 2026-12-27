@@ -360,14 +360,14 @@ describe('MapCallout — what the block is handed', () => {
     expect(fetchAllRatingsForSlot.mock.calls.length).toBeGreaterThan(before);
   });
 
-  it('clears the failed-save line for this key when the block asks (Change, or unmounting)', async () => {
+  it('clears the failed-save line for this key on Change, and not when the card closes', async () => {
     const ratings = ratingsFor({ mine: [[KEY, { rating: 3, updatedAt: 'x' }]] });
     const { unmount } = await mount({ ratings });
     fireEvent.click(screen.getByTestId('outcome-rating-change'));
     expect(ratings.clearSaveError).toHaveBeenCalledWith(KEY);
     ratings.clearSaveError.mockClear();
     unmount();
-    expect(ratings.clearSaveError).toHaveBeenCalledWith(KEY);
+    expect(ratings.clearSaveError).not.toHaveBeenCalled();
   });
 });
 

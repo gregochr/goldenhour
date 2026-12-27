@@ -40,6 +40,10 @@ for (const W of [1024, 1280, 1440]) {
       await expect(page.getByTestId('map-best-bet-why')).toHaveCount(0);
       // Focus stayed where the door put it: on the view's title, not in the panel.
       await expect(page.getByTestId('map-screen-title')).toBeFocused();
+      // The action is pinned in view and says where it goes; nothing scrolls sideways.
+      await expect(go).toBeInViewport({ ratio: 0.99 });
+      await expect(page.getByTestId('map-callout-go-sub')).toHaveText(/ (to|drive to) \S|^To \S/);
+      await expectNoSidewaysScroll(page);
 
       const panelBox = await panel.boundingBox();
       // The chrome wrappers have no box of their own and the window control is slotted elsewhere, so judge every visible
@@ -93,7 +97,7 @@ async function ringAboveSheet(page) {
   return ring.y + ring.height <= sheet.y ? 'clear' : 'under the sheet';
 }
 
-/** The sheet spans the frame and nothing in the page, or in the sheet, scrolls sideways. */
+/** The card (sheet or panel) spans the frame and nothing in the page, or in the sheet, scrolls sideways. */
 async function expectNoSidewaysScroll(page) {
   const width = page.viewportSize().width;
   const sheet = await page.getByTestId('map-callout').boundingBox();
@@ -102,12 +106,14 @@ async function expectNoSidewaysScroll(page) {
   const overflow = await page.evaluate(() => {
     // The phone sheet's body; the desktop panel's one scroller.
     const body = document.querySelector('[data-testid="map-sheet-body"], [data-testid="map-callout-scroll"]');
+    const inner = document.querySelector('[data-testid="map-sheet-scroll"]');
     return {
       page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       body: body.scrollWidth - body.clientWidth,
+      inner: inner ? inner.scrollWidth - inner.clientWidth : 0,
     };
   });
-  expect(overflow).toEqual({ page: 0, body: 0 });
+  expect(overflow).toEqual({ page: 0, body: 0, inner: 0 });
 }
 
 /** A real finger: CDP touch events, from one point to another in steps. */
@@ -173,6 +179,8 @@ for (const [W, H] of [[390, 844], [320, 568]]) {
       await secondary.scrollIntoViewIfNeeded();
       // Sub-pixel rounding at the sheet's clipped edge: all but a fraction of a pixel.
       await expect(secondary).toBeInViewport({ ratio: 0.95 });
+      // Scrolled away from the top, the action is still pinned in view.
+      await expect(go).toBeInViewport({ ratio: 0.99 });
       await expectNoSidewaysScroll(page);
       const full = await sheet.boundingBox();
       expect(full.height).toBeGreaterThan(first.height);

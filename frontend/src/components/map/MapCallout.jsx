@@ -167,7 +167,7 @@ export default function MapCallout(props) {
   const restId = useId();
   const sheet = useSheetExpansion(locKey);
   const {
-    expanded, toggle, restRef, drag,
+    expanded, setExpanded, toggle, restRef, drag,
   } = sheet;
   const point = useMapPoint(map, location?.lat ?? null, location?.lon ?? null);
   useSheetPan(map, {
@@ -212,6 +212,7 @@ export default function MapCallout(props) {
           onClose={() => props.onClose?.()}
           dragHandlers={drag}
           driveMinutes={props.driveMinutes}
+          driveTo={props.driveTo}
           past={Boolean(event?.past)}
         />
         <FavouriteUpsell upsell={favouriteUpsell} />
@@ -223,6 +224,10 @@ export default function MapCallout(props) {
               actions={actions}
               expanded={expanded}
               onToggle={toggle}
+              onOpen={setExpanded}
+              locKey={locKey}
+              signpost={state.noteSignpost}
+              noteTitle={state.noteTitle}
               restRef={restRef}
               restId={restId}
             />

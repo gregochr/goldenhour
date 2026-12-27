@@ -103,9 +103,9 @@ NextQuestionRow.propTypes = {
  *
  * <p>Mounted only while its surface is open, so its text resets with every opening.
  *
- * <p><b>Submits on Enter and on ↑, and never while an answer is being fetched</b>: the provider has no
- * in-flight guard — a second question would supersede the first and drop a charged answer — so this
- * is the guard. The field is cleared on submit and the text PUT BACK when the question was refused or
+ * <p><b>Submits on Enter and on ↑, and never while an answer is being fetched</b>: a different question
+ * would supersede the first and drop a charged answer, so this is the guard. (The provider refuses only the
+ * same question sent twice before the busy state is drawn, answering {@code 'duplicate'}.) The field is cleared on submit and the text PUT BACK when the question was refused or
  * ignored, so a typo costs the reader nothing to correct; an answer, a failure (which has its own
  * "Try again") and a superseded question leave it empty.
  *

@@ -87,12 +87,15 @@ describe('useHomeLocation', () => {
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
   });
 
-  it('calls a failed lookup an invalid postcode', async () => {
-    lookupPostcode.mockRejectedValue(new Error('down'));
+  it.each([
+    ['a refused', { response: { status: 400 } }, 'Invalid postcode', 'Invalid postcode'],
+    ['an unanswered', new Error('down'), "Couldn't look that up. Try again.", null],
+  ])('says %s lookup, marking the field only for a refusal', async (_kind, failure, shownError, lookupError) => {
+    lookupPostcode.mockRejectedValue(failure);
     const { result } = draw();
     type(result, 'NOPE');
     await run(() => result.current.handleLookup());
-    expect(result.current).toMatchObject({ shownError: 'Invalid postcode', lookupResult: null, lookingUp: false });
+    expect(result.current).toMatchObject({ shownError, lookupError, lookupResult: null, lookingUp: false });
   });
 
   it('saves what was found: settles the radius error, forgets an unmeasured home, reports and lands', async () => {

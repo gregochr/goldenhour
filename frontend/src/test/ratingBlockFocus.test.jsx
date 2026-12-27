@@ -217,18 +217,18 @@ describe.each(SURFACES)('focus and nodes on the %s', (surface) => {
     await refusePut(server);
     expect(q('.wf-rate-status').textContent).toBe('');
     await move(view, { surface, userRole: 'PRO_USER' });
-    expect(q('.wf-rate-status').textContent).toBe('Not saved. Tap a star again.');
+    await waitFor(() => expect(q('.wf-rate-status').textContent).toBe('Not saved. Tap a star again.'));
   });
 
   it.each([
     ['another place', { location: OTHER_PLACE }],
     ['another window', { event: PAST_SUNRISE }],
-  ])('forgets a shown failure on %s and back', async (_name, next) => {
+  ])('still says a shown failure after %s and back', async (_name, next) => {
     const { server, view } = await savingOneStar(surface);
     await refusePut(server);
     await move(view, { surface, userRole: 'PRO_USER', ...next });
     await move(view, { surface, userRole: 'PRO_USER' });
-    expect(q('.wf-rate-status').textContent).toBe('');
+    await waitFor(() => expect(q('.wf-rate-status').textContent).toBe('Not saved. Tap a star again.'));
   });
 
   it('Change clears a refused tag\'s line', async () => {

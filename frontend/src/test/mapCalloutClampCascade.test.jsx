@@ -65,9 +65,28 @@ describe('the phone place sheet\'s two views (one-place-card-plan.md section 4)'
     expect(declared('.wf-psheet > :not(.wf-callout-body)', 'flex')).toBe('none');
     expect(declared('.wf-callout-body', 'overflow-y')).toBe('auto');
     expect(declared('.wf-callout-body', 'min-height')).toBe('0');
-    // The first view scrolls its middle, so the foot (Leave by) stays on screen.
-    expect(declared('.wf-psheet[data-view=\'first\'] .wf-psheet-body', 'overflow')).toBe('hidden');
+    // The first view scrolls its middle, so the pinned action stays on screen. The body itself stays a scroller
+    // (getting-there-placement-plan.md §3: nothing may clip out of reach at 200% text).
     expect(declared('.wf-psheet[data-view=\'first\'] .wf-psheet-first', 'overflow-y')).toBe('auto');
+  });
+
+  it('is one tree in both views: no box round the blocks in the first, their scroller in the full one', () => {
+    expect(declared('.wf-psheet-scroll', 'display')).toBe('contents');
+    expect(declared('.wf-psheet[data-view=\'full\'] .wf-psheet-scroll', 'flex')).toBe('1 1 auto');
+    expect(declared('.wf-psheet[data-view=\'full\'] .wf-psheet-scroll', 'overflow-y')).toBe('auto');
+    expect(declared('.wf-psheet[data-view=\'full\'] .wf-psheet-scroll', 'min-height')).toBe('88px');
+    // A live window's foot, the toggle row alone, keeps its whole height at any text size.
+    expect(declared('.wf-psheet[data-view=\'first\'] .wf-psheet-foot:has(> .wf-psheet-morerow:only-child)', 'flex-shrink'))
+      .toBe('0');
+    // The rating and toggle block never shrinks below the toggle's 44px.
+    expect(declared('.wf-psheet[data-view=\'first\'] .wf-psheet-foot', 'min-height')).toBe('44px');
+  });
+
+  it('passes a swipe on from the inner scrollers to the body, which alone contains it for the map', () => {
+    expect(declared('.wf-callout-body', 'overscroll-behavior')).toBe('contain');
+    ['full\'] .wf-psheet-scroll', 'first\'] .wf-psheet-first', 'first\'] .wf-psheet-foot'].forEach((tail) => {
+      expect(declared(`.wf-psheet[data-view='${tail}`, 'overscroll-behavior')).toBeNull();
+    });
   });
 
   it('fights no scroll or pan: only the grabber and head claim the touch', () => {

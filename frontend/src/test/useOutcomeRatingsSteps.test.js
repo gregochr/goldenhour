@@ -246,3 +246,24 @@ describe('useOutcomeRatings steps — the per-slot queue', () => {
     expect(putRating).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('a failed mark that the next read disproves', () => {
+  /** A save of 4 fails (its answer lost, or a true failure), then the forecasts refresh and the range is read. */
+  async function failThenRead(rows) {
+    const view = await mountRead();
+    await start(view, 'rate', ...SLOT, 4);
+    await act(async () => { puts[0].reject(new Error('lost')); });
+    await act(async () => { view.rerender({ ...PROPS, refreshKey: 'b' }); });
+    await act(async () => { fetches[1].resolve(rows); });
+    return view.result.current;
+  }
+
+  it.each([
+    ['is dropped when the read shows the star saved', [ROW(7, 4)], false],
+    ['stays when the read shows nothing saved', [], true],
+  ])('%s', async (_name, rows, failed) => {
+    const ratings = await failThenRead(rows);
+
+    expect(ratings.saveError.has(KEY)).toBe(failed);
+  });
+});
