@@ -75,16 +75,24 @@ function AuthGate() {
   const { token, mustChangePassword, registrationPending } = useAuth();
   const [showRegister, setShowRegister] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
+  // A reset or invitation link opened in this tab goes to its own page, not the one the reader had chosen.
+  const leaveChosenPage = useCallback(() => {
+    setShowForgot(false);
+    setShowRegister(false);
+  }, []);
   const {
     resetToken, setResetToken, verifyToken, setVerifyToken, inviteToken, setInviteToken,
-  } = useAuthLinkTokens(token);
+  } = useAuthLinkTokens(token, leaveChosenPage);
 
   if (resetToken) {
     return (
       <AuthSuspense>
+        {/* Keyed by the token, so that a new link starts a clean form. */}
         <ResetPasswordPage
+          key={resetToken}
           token={resetToken}
-          onDone={() => setResetToken(null)}
+          // A submit still out for an earlier link must not clear the newer one.
+          onDone={() => setResetToken((current) => (current === resetToken ? null : current))}
           onRequestNewLink={() => {
             setResetToken(null);
             setShowForgot(true);
@@ -125,7 +133,9 @@ function AuthGate() {
     if (showRegister || inviteToken) {
       return (
         <AuthSuspense>
+          {/* Keyed by the invitation, so that a new one starts from the first step. */}
           <RegisterPage
+            key={inviteToken ?? 'register'}
             inviteToken={inviteToken}
             onBackToLogin={() => {
               setInviteToken(null);
