@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Spring Data repository for {@link AskReadyOpenEntity}.
@@ -86,4 +87,12 @@ public interface AskReadyOpenRepository extends JpaRepository<AskReadyOpenEntity
     @Query("SELECT o.question AS question, o.readerRole AS readerRole, SUM(o.opens) AS opens "
             + "FROM AskReadyOpenEntity o WHERE o.openedOn >= :from GROUP BY o.question, o.readerRole")
     List<QuestionOpens> sumOpensSince(@Param("from") LocalDate from);
+
+    /**
+     * The first day anything was counted.
+     *
+     * @return the earliest {@code opened_on}, or empty when nothing has been counted
+     */
+    @Query("SELECT MIN(o.openedOn) FROM AskReadyOpenEntity o")
+    Optional<LocalDate> firstCountedDay();
 }

@@ -1,24 +1,44 @@
 import PropTypes from 'prop-types';
 import { ViewError, ViewStaleNote } from '../RunsViewState.jsx';
 import { ASK_METRICS_DAYS } from '../../../hooks/useRunsServed.js';
-import { formatUsd } from '../../../utils/runsDay.js';
+import { formatGbp } from '../../../utils/runsDay.js';
 
 const CARD = 'rounded-xl border border-line bg-surface p-4 max-[639px]:px-3';
+const COUNT_HEAD = 'w-11 py-1.5 pl-2 text-right font-semibold';
+const COUNT_CELL = 'py-1.5 pl-2 text-right align-top tabular-nums text-ink';
+
+/** "28 December" from an ISO date. */
+const dayMonth = (iso) => new Date(`${iso}T00:00:00Z`)
+  .toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 /** Each ready question with how often its answer was opened, or the line that says none was. */
 function Opens({ questions }) {
   if (questions.every((q) => q.opens === 0)) {
-    return <p className="mt-2 text-row text-ink-2" data-testid="runs-ask-none">No ready question has been opened yet</p>;
+    return (
+      <p className="mt-2 text-row text-ink-2" data-testid="runs-ask-none">
+        {`No ready question has been opened in the last ${ASK_METRICS_DAYS} days`}
+      </p>
+    );
   }
   return (
-    <ul className="mt-2 flex flex-col gap-1">
-      {questions.map((q) => (
-        <li key={q.id} className="flex items-baseline justify-between gap-3 text-row text-ink-2" data-testid={`runs-ask-row-${q.id}`}>
-          <span className="min-w-0">{q.text}</span>
-          <span className="shrink-0 tabular-nums text-ink">{`You (admin) ${q.adminOpens} · Pro readers ${q.proOpens}`}</span>
-        </li>
-      ))}
-    </ul>
+    <table className="mt-2 w-full table-fixed border-collapse text-left text-row" data-testid="runs-ask-table">
+      <thead>
+        <tr className="border-b border-line text-kicker text-ink-2">
+          <th scope="col" className="py-1.5 font-semibold">Question</th>
+          <th scope="col" className={COUNT_HEAD}>You</th>
+          <th scope="col" className={COUNT_HEAD}>Pro</th>
+        </tr>
+      </thead>
+      <tbody>
+        {questions.map((q) => (
+          <tr key={q.id} className="border-t border-line first:border-t-0" data-testid={`runs-ask-row-${q.id}`}>
+            <th scope="row" className="py-1.5 align-top font-normal text-ink-2">{q.text}</th>
+            <td className={COUNT_CELL}>{q.adminOpens}</td>
+            <td className={COUNT_CELL}>{q.proOpens}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -46,8 +66,8 @@ Card.propTypes = { children: PropTypes.node.isRequired };
 
 /**
  * Operations → Runs → Cost trends: how often the admin and Pro readers opened each Ask ready answer, how many typed
- * questions a ready answer met, and what the ready and typed answers cost (ask-follow-ups-plan.md §4). Read only; the server counts and serves every figure. Nothing is
- * drawn while Ask is switched off.
+ * questions a ready answer covered, and what the ready and typed answers cost (ask-follow-ups-plan.md §4). Read only;
+ * the server counts, serves and converts every figure. Nothing is drawn while Ask is switched off.
  *
  * @param {object} props
  * @param {{data: object|null, loading: boolean, error: string|null, refresh: () => void}} props.ask the served data
@@ -58,7 +78,9 @@ export default function AskReadyPanel({ ask }) {
   } = ask;
   if (data?.off) return null;
   if (!data) {
-    if (error) return <ViewError message={error} onRetry={refresh} testId="runs-ask-error" />;
+    if (error) {
+      return <ViewError message={`Could not load the Ask figures (${error})`} onRetry={refresh} testId="runs-ask-error" />;
+    }
     if (!loading) return null;
     return (
       <Card>
@@ -66,16 +88,20 @@ export default function AskReadyPanel({ ask }) {
       </Card>
     );
   }
+  const since = data.readyOpensSince;
   return (
     <Card>
-      {error && <ViewStaleNote message={error} onRetry={refresh} testId="runs-ask-stale" />}
+      {error && <ViewStaleNote message={`Ask figures: ${error}`} onRetry={refresh} testId="runs-ask-stale" />}
       <p className="mt-1 text-row text-ink-2">How often each ready answer was opened.</p>
+      {since != null && since > data.from && (
+        <p className="mt-1 text-row text-ink-2" data-testid="runs-ask-since">{`Counted since ${dayMonth(since)}.`}</p>
+      )}
       <Opens questions={data.readyOpens} />
       <p className="mt-3 tabular-nums text-row text-ink-2" data-testid="runs-ask-matched">
-        {`Typed questions answered by a ready answer: ${data.outcomes.READY_MATCH}`}
+        {`Typed questions that a ready answer covered: ${data.outcomes.READY_MATCH} (yours included)`}
       </p>
       <p className="mt-1 tabular-nums text-row text-ink-2" data-testid="runs-ask-spend">
-        {`Ready answers cost ${formatUsd(data.readySpendUsd)}. Typed questions cost ${formatUsd(data.typedSpendUsd)}.`}
+        {`In the last ${ASK_METRICS_DAYS} days, ready answers cost ${formatGbp(data.readySpendGbp)} and typed questions ${formatGbp(data.typedSpendGbp)}.`}
       </p>
     </Card>
   );

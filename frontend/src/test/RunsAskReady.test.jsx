@@ -34,8 +34,10 @@ const metrics = (over = {}) => ({
       },
     ],
     outcomes: { READY_MATCH: 6, CLAUDE_OK: 2 },
-    typedSpendUsd: 0.02,
-    readySpendUsd: 1.5,
+    typedSpendGbp: 0.02,
+    readySpendGbp: 1.19,
+    from: '2026-10-04',
+    readyOpensSince: '2026-10-04',
     ...over,
   },
 });
@@ -68,18 +70,20 @@ describe('Ask ready questions panel', () => {
   it('asks for 30 days and lists every question with its count, zeros included, and both spends', async () => {
     openCost();
 
-    expect(await screen.findByTestId('runs-ask-row-BEST_WEEKEND')).toHaveTextContent(
-      'Best spot this weekend?You (admin) 3 · Pro readers 1',
+    await screen.findByTestId('runs-ask-row-BEST_WEEKEND');
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(
+      expect.arrayContaining(['Question', 'You', 'Pro']),
     );
-    expect(screen.getByTestId('runs-ask-row-SNOW_TOPS')).toHaveTextContent(
-      'Is there snow on the tops?You (admin) 0 · Pro readers 0',
-    );
+    const cells = (id) => [...screen.getByTestId(`runs-ask-row-${id}`).children].map((c) => c.textContent);
+    expect(cells('BEST_WEEKEND')).toEqual(['Best spot this weekend?', '3', '1']);
+    expect(cells('SNOW_TOPS')).toEqual(['Is there snow on the tops?', '0', '0']);
     expect(screen.getByTestId('runs-ask-matched')).toHaveTextContent(
-      'Typed questions answered by a ready answer: 6',
+      'Typed questions that a ready answer covered: 6 (yours included)',
     );
     expect(screen.getByTestId('runs-ask-spend')).toHaveTextContent(
-      'Ready answers cost $1.50. Typed questions cost $0.02.',
+      'In the last 30 days, ready answers cost £1.19 and typed questions £0.02.',
     );
+    expect(screen.queryByTestId('runs-ask-since')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ask ready questions, last 30 days' })).toBeInTheDocument();
     expect(getAskMetrics).toHaveBeenCalledWith(30);
   });
@@ -92,9 +96,26 @@ describe('Ask ready questions panel', () => {
     }));
     openCost();
 
-    expect(await screen.findByTestId('runs-ask-none')).toHaveTextContent('No ready question has been opened yet');
+    expect(await screen.findByTestId('runs-ask-none')).toHaveTextContent(
+      'No ready question has been opened in the last 30 days',
+    );
     expect(screen.queryByTestId('runs-ask-row-SNOW_TOPS')).not.toBeInTheDocument();
     expect(screen.getByTestId('runs-ask-spend')).toBeInTheDocument();
+  });
+
+  it('says when counting began while that is later than the first day of the window', async () => {
+    getAskMetrics.mockResolvedValue(metrics({ readyOpensSince: '2026-12-28' }));
+    openCost();
+
+    expect(await screen.findByTestId('runs-ask-since')).toHaveTextContent('Counted since 28 December.');
+  });
+
+  it('says nothing about a start date while nothing has ever been counted', async () => {
+    getAskMetrics.mockResolvedValue(metrics({ readyOpensSince: null }));
+    openCost();
+
+    await screen.findByTestId('runs-ask-table');
+    expect(screen.queryByTestId('runs-ask-since')).not.toBeInTheDocument();
   });
 
   it('says it is loading until the figures arrive', async () => {
@@ -118,7 +139,9 @@ describe('Ask ready questions panel', () => {
     getAskMetrics.mockRejectedValueOnce({ response: { status: 500, data: { error: 'The log is unavailable' } } });
     openCost();
 
-    expect(await screen.findByTestId('runs-ask-error')).toHaveTextContent('The log is unavailable');
+    expect(await screen.findByTestId('runs-ask-error')).toHaveTextContent(
+      'Could not load the Ask figures (The log is unavailable)',
+    );
     fireEvent.click(screen.getByTestId('runs-ask-error-retry'));
 
     expect(await screen.findByTestId('runs-ask-row-BEST_WEEKEND')).toBeInTheDocument();
@@ -132,7 +155,7 @@ describe('Ask ready questions panel', () => {
 
     fireEvent.click(screen.getByTestId('runs-refresh-btn'));
 
-    expect(await screen.findByTestId('runs-ask-stale')).toHaveTextContent('Down');
+    expect(await screen.findByTestId('runs-ask-stale')).toHaveTextContent('Ask figures: Down');
     expect(screen.getByTestId('runs-ask-row-BEST_WEEKEND')).toBeInTheDocument();
   });
 

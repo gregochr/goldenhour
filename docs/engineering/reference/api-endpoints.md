@@ -524,7 +524,9 @@ interrupt — the design's own ~10/year, one-or-two-interrupts target.
 > (clamped 1..90, default 7, non-numeric 400): outcome counts, `cacheHitRate`, `readyMatchRate`, `cantRate` (each null on a zero denominator),
 > the top `missing` phrases, the typed and Ready spend, and `readyOpens: [{id, text, opens, adminOpens, proOpens}]` (every `ReadyQuestion` in catalogue
 > order with its opens over the window, zero included, `opens` being the two roles' sum; `text` is the question in words that do not depend on the day; an unknown stored name is ignored);
-> it never returns a reader's question, raw or normalised.
+> it never returns a reader's question, raw or normalised. Also `typedSpendGbp` / `readySpendGbp` (the same spend converted run by run
+> with each run's stored rate, as the Runs cost table does; no rate is fetched) and `readyOpensSince` (the first day any open was counted,
+> else null).
 
 ### Astro Conditions (Bearer)
 `GET /api/astro/conditions` | `GET /api/astro/conditions/available-dates`

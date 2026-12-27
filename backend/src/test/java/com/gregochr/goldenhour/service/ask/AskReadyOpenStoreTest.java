@@ -113,6 +113,19 @@ class AskReadyOpenStoreTest {
     }
 
     @Test
+    @DisplayName("the first counted day is the earliest stored, and empty before anything is counted")
+    void firstCountedDay() {
+        assertThat(repository.firstCountedDay()).isEmpty();
+
+        store().record(ReadyQuestion.BEST_NEXT, PRO);
+        new AskReadyOpenStore(repository,
+                Clock.fixed(Instant.parse("2026-06-29T12:00:00Z"), ZoneOffset.UTC))
+                .record(ReadyQuestion.SNOW_TOPS, PRO);
+
+        assertThat(repository.firstCountedDay()).contains(LocalDate.of(2026, 6, 29));
+    }
+
+    @Test
     @DisplayName("a second insert for the same day and question is refused by the unique key")
     void insertIsUniquePerDayAndQuestion() {
         repository.insertFirst(UK_DAY, "BEST_NEXT", "PRO_USER");

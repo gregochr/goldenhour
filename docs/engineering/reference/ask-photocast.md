@@ -73,12 +73,13 @@ Ask's empty state carries a `?` (`GuideLink`, `ask-photocast#typed`) at the end 
 whether the answers bought ahead of every forecast are read. Now:
 
 - **Client** (`hooks/useAskSend.js`): when a Ready answer actually appears (after the 400 ms busy line, so a clear or a newer tap counts
-  nothing) it sends `POST /api/ask/ready/{id}/opened`, not awaited, a failure dropped. Never under an admin's Rewind. One call per open.
+  nothing) it sends `POST /api/ask/ready/{id}/opened`, not awaited, a failure dropped. It is sent with `SKIP_AUTH_REFRESH`, so an
+  expired token loses the count rather than starting a renewal whose failure would end the session. Never under an admin's Rewind. One call per open.
 - **Server**: `AskController` → `AskReadyOpenStore.record`: an atomic `UPDATE opens = opens + 1`; no row yet is a plain insert, and the loser
   of that race repeats the update (each statement its own transaction). It never throws. **No user is recorded**, only the role (`ADMIN` or
   `PRO_USER`, from the caller's authority, so the owner's presses can be told from readers'), and the allowance, rate
   limit, admission and body filter (all mapped to exactly `/api/ask`) are not involved. A Pro caller could raise a count by hand; the figures
   are a guide, not billing.
 - **Read**: `GET /api/admin/ask/metrics` carries `readyOpens` (every question, zeros included, admin and Pro apart); Operations → Runs → Cost
-  trends shows it with `outcomes.READY_MATCH` and the Ready and typed spend for 30 days (`components/runs/cost/AskReadyPanel.jsx`), and nothing while Ask is off.
+  trends shows it with `outcomes.READY_MATCH`, `readyOpensSince` and the Ready and typed spend in pounds (`RunTypeSpendPounds`) for 30 days (`components/runs/cost/AskReadyPanel.jsx`), and nothing while Ask is off.
 

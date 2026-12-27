@@ -5,10 +5,12 @@ import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.repository.ApiCallLogRepository;
 import com.gregochr.goldenhour.repository.AskLogRepository;
 import com.gregochr.goldenhour.repository.AskReadyOpenRepository;
+import com.gregochr.goldenhour.service.runs.RunTypeSpendPounds;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Clock;
 import java.time.Instant;
@@ -111,15 +113,20 @@ public class AskMetricsService {
      * @param typedSpendUsd  recorded cost of typed (and dry-run) questions in the window, US dollars
      * @param readySpendUsd  recorded cost of Ready precompute in the window, US dollars
      * @param readyOpens     every Ready question with its opens in the window, zero included
+     * @param typedSpendGbp  {@code typedSpendUsd} in pounds, converted run by run as the Runs cost table does
+     * @param readySpendGbp  {@code readySpendUsd} in pounds, converted the same way
+     * @param readyOpensSince the first day any open was counted, or null when none has been
      */
     public record Metrics(int days, LocalDate from, long total, Map<String, Long> outcomes,
             Double cacheHitRate, Double readyMatchRate, Double cantRate, List<MissingPhrase> topMissing,
-            double typedSpendUsd, double readySpendUsd, List<ReadyOpens> readyOpens) {
+            double typedSpendUsd, double readySpendUsd, List<ReadyOpens> readyOpens,
+            BigDecimal typedSpendGbp, BigDecimal readySpendGbp, LocalDate readyOpensSince) {
     }
 
     private final AskLogRepository logRepository;
     private final ApiCallLogRepository apiCallLogRepository;
     private final AskReadyOpenRepository readyOpenRepository;
+    private final RunTypeSpendPounds spendPounds;
     private final Clock clock;
 
     /**
@@ -128,13 +135,15 @@ public class AskMetricsService {
      * @param logRepository        the question log
      * @param apiCallLogRepository the recorded cost of every call
      * @param readyOpenRepository  the Ready answers opened
+     * @param spendPounds          the same cost in pounds
      * @param clock                the application clock (the UK civil day)
      */
     public AskMetricsService(AskLogRepository logRepository, ApiCallLogRepository apiCallLogRepository,
-            AskReadyOpenRepository readyOpenRepository, Clock clock) {
+            AskReadyOpenRepository readyOpenRepository, RunTypeSpendPounds spendPounds, Clock clock) {
         this.logRepository = logRepository;
         this.apiCallLogRepository = apiCallLogRepository;
         this.readyOpenRepository = readyOpenRepository;
+        this.spendPounds = spendPounds;
         this.clock = clock;
     }
 
@@ -205,7 +214,9 @@ public class AskMetricsService {
                         / MICRO_PER_DOLLAR,
                 apiCallLogRepository.sumCostMicroDollarsByRunTypeStartedSince(RunType.ASK_READY, startUtc)
                         / MICRO_PER_DOLLAR,
-                readyOpensSince(from));
+                readyOpensSince(from),
+                spendPounds.since(RunType.ASK, startUtc), spendPounds.since(RunType.ASK_READY, startUtc),
+                readyOpenRepository.firstCountedDay().orElse(null));
     }
 
     private List<ReadyOpens> readyOpensSince(LocalDate from) {

@@ -1,4 +1,4 @@
-import apiClient from './axiosClient.js';
+import apiClient, { SKIP_AUTH_REFRESH } from './axiosClient.js';
 
 /**
  * Ask PhotoCast's four reader endpoints (`docs/engineering/ask-photocast-plan.md` §2.9).
@@ -76,13 +76,16 @@ export async function getReady(scope = 'all') {
 /**
  * Counts that a Ready answer was opened: no body, no reader recorded, nothing charged.
  *
+ * <p>It never renews the session: an expired token must not let a background count end it, so that count
+ * is lost instead.
+ *
  * @param {string} id the Ready question's id
  * @returns {Promise<void>}
  * @throws {AskApiError}
  */
 export async function markReadyOpened(id) {
   try {
-    await apiClient.post(`/api/ask/ready/${encodeURIComponent(id)}/opened`);
+    await apiClient.post(`/api/ask/ready/${encodeURIComponent(id)}/opened`, undefined, { [SKIP_AUTH_REFRESH]: true });
   } catch (err) {
     throw toAskApiError(err);
   }

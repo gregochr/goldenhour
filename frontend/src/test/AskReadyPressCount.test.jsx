@@ -6,113 +6,114 @@
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { act } from '@testing-library/react';
-import {
-  auth, ctx, finishOpening, installAskConversationMocks, openReadyById, removeAskConversationMocks, renderAsk,
-} from './askConversationHarness.jsx';
-import { readyResponse } from './askFixtures.js';
+import { act, renderHook } from '@testing-library/react';
+import useAskSend, { READY_OPEN_MS } from '../hooks/useAskSend.js';
 import { markReadyOpened } from '../api/askApi.js';
 import { setRewind } from '../utils/rewind.js';
+import { ACTION } from '../utils/askConversation.js';
+import { readyResponse } from './askFixtures.js';
 
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn(), getSettings: vi.fn() }));
-vi.mock('../api/regionApi.js', () => ({ fetchRegions: vi.fn(), fetchRegionDriveTimes: vi.fn() }));
-vi.mock('../api/astroApi.js', () => ({ getAstroConditions: vi.fn() }));
-vi.mock('../api/askApi.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getReady: vi.fn(),
-  ask: vi.fn(),
-  getAskSettings: vi.fn(),
-  markReadyOpened: vi.fn(),
-}));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: auth.role }) }));
+vi.mock('../api/askApi.js', () => ({ ask: vi.fn(), markReadyOpened: vi.fn() }));
+
+const question = (id) => readyResponse().questions.find((q) => q.id === id);
+const dispatch = vi.fn();
+const actions = () => dispatch.mock.calls.map(([action]) => action.type);
+
+function mount() {
+  const { result } = renderHook(() => useAskSend({
+    dispatch, thread: [], isPro: true, refetchAllowance: vi.fn(), applyServed: vi.fn(),
+  }));
+  return result;
+}
+
+const open = (hook, value) => act(() => hook.current.openReady(value));
+const finishOpening = () => act(() => vi.advanceTimersByTime(READY_OPEN_MS));
 
 beforeEach(() => {
-  installAskConversationMocks();
+  vi.useFakeTimers();
+  vi.clearAllMocks();
   markReadyOpened.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
-  removeAskConversationMocks();
+  vi.useRealTimers();
   setRewind(null);
 });
 
 describe('counting a Ready answer that opens', () => {
-  it('counts it once, by its id, when the answer is on screen and not before', async () => {
-    await renderAsk();
-    await openReadyById('BEST_NEXT');
+  it('counts it once, by its id, when the answer is on screen and not before', () => {
+    const hook = mount();
+    open(hook, question('BEST_NEXT'));
     expect(markReadyOpened).not.toHaveBeenCalled();
 
-    await finishOpening();
+    finishOpening();
 
-    expect(ctx.current.phase).toBe('answer');
+    expect(actions()).toEqual([ACTION.READY_OPENED, ACTION.ANSWERED]);
     expect(markReadyOpened).toHaveBeenCalledTimes(1);
     expect(markReadyOpened).toHaveBeenCalledWith('BEST_NEXT');
   });
 
-  it('counts two presses before the answer opens as one open, the one that opened', async () => {
-    await renderAsk();
-    await openReadyById('BEST_NEXT');
-    await openReadyById('AM_OR_PM');
+  it('counts two presses before the answer opens as one open, the one that opened', () => {
+    const hook = mount();
+    open(hook, question('BEST_NEXT'));
+    open(hook, question('AM_OR_PM'));
 
-    await finishOpening();
+    finishOpening();
 
     expect(markReadyOpened).toHaveBeenCalledTimes(1);
     expect(markReadyOpened).toHaveBeenCalledWith('AM_OR_PM');
   });
 
-  it('does not count an answer cleared before it opened', async () => {
-    await renderAsk();
-    await openReadyById('BEST_NEXT');
-    act(() => ctx.current.clear());
+  it('does not count an answer cleared before it opened', () => {
+    const hook = mount();
+    open(hook, question('BEST_NEXT'));
+    act(() => hook.current.clear());
 
-    await finishOpening();
-
-    expect(markReadyOpened).not.toHaveBeenCalled();
-  });
-
-  it('does not count a question whose answer cannot open', async () => {
-    await renderAsk();
-    act(() => ctx.current.openReady({ ...readyResponse().questions[0], answer: null }));
-
-    await finishOpening();
+    finishOpening();
 
     expect(markReadyOpened).not.toHaveBeenCalled();
   });
 
-  it('sends nothing under a Rewind, and the answer still opens', async () => {
-    await renderAsk();
+  it('does not count a question whose answer cannot open', () => {
+    const hook = mount();
+    open(hook, { ...question('BEST_NEXT'), answer: null });
+
+    finishOpening();
+
+    expect(markReadyOpened).not.toHaveBeenCalled();
+    expect(actions()).toEqual([]);
+  });
+
+  it('sends nothing under a Rewind, and the answer still opens', () => {
     setRewind('2026-10-04T09:00:00Z');
-    await openReadyById('BEST_NEXT');
+    const hook = mount();
+    open(hook, question('BEST_NEXT'));
 
-    await finishOpening();
+    finishOpening();
 
-    expect(ctx.current.phase).toBe('answer');
+    expect(actions()).toContain(ACTION.ANSWERED);
     expect(markReadyOpened).not.toHaveBeenCalled();
   });
 
-  it('keeps the answer on screen when the count fails', async () => {
+  it('drops a failed count: the answer is on screen and nothing else is dispatched', async () => {
     markReadyOpened.mockRejectedValue(new Error('offline'));
-    await renderAsk();
-    await openReadyById('BEST_NEXT');
+    const hook = mount();
+    open(hook, question('BEST_NEXT'));
 
-    await finishOpening();
+    finishOpening();
+    await act(async () => {});
 
     expect(markReadyOpened).toHaveBeenCalledTimes(1);
-    expect(ctx.current.phase).toBe('answer');
-    expect(ctx.current.question).toBe(readyResponse().questions.find((q) => q.id === 'BEST_NEXT').text);
+    expect(actions()).toEqual([ACTION.READY_OPENED, ACTION.ANSWERED]);
   });
 
-  it('shows the answer without waiting for a count that never returns', async () => {
+  it('shows the answer without waiting for a count that never returns', () => {
     markReadyOpened.mockReturnValue(new Promise(() => {}));
-    await renderAsk();
-    await openReadyById('BEST_NEXT');
+    const hook = mount();
+    open(hook, question('BEST_NEXT'));
 
-    await finishOpening();
+    finishOpening();
 
-    expect(ctx.current.phase).toBe('answer');
-    expect(ctx.current.answer).not.toBeNull();
+    expect(actions()).toContain(ACTION.ANSWERED);
   });
 });

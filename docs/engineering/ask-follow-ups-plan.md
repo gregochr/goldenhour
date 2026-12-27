@@ -95,9 +95,10 @@ stay, so the opening row can hold four. It is not drawn while the map's window i
   the owner presses them. No user id is recorded.
 - The client sends it when a ready answer opens, without waiting, and ignores a failure. It is not sent in Rewind.
 - `GET /api/admin/ask/metrics` gains `readyOpens`: every ready question as `{id, text, opens, adminOpens, proOpens}` over the
-  window, zero included. A small read-only panel in Operations → Runs → Cost trends asks for `days=30` and shows the two
-  counts as "You (admin)" and "Pro readers", how many typed questions a ready answer answered (`outcomes.READY_MATCH`), and
-  the ready and typed spend, so nobody has to call the endpoint.
+  window, zero included, and `readyOpensSince`, the first day anything was counted. A small read-only panel in Operations →
+  Runs → Cost trends asks for `days=30` and shows the two counts in "You" and "Pro" columns, "Counted since …" while counting
+  is younger than the window, how many typed questions a ready answer covered (`outcomes.READY_MATCH`), and the ready and
+  typed spend in pounds, so nobody has to call the endpoint. The client's count never renews a session: a 401 loses it.
 
 ## 5. What it costs to run
 

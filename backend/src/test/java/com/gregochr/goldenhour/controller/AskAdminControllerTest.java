@@ -31,6 +31,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -444,7 +445,8 @@ class AskAdminControllerTest extends AbstractControllerTest {
         return new AskMetricsService.Metrics(days, LocalDate.of(2026, 10, 6), 12,
                 Map.of("CLAUDE_OK", 12L), 0.25, 0.0, 0.1,
                 List.of(new AskMetricsService.MissingPhrase("car park information", 4)), 0.31, 1.2,
-                List.of(new AskMetricsService.ReadyOpens("BEST_NEXT", "Best spot at the next window?", 5, 2, 3)));
+                List.of(new AskMetricsService.ReadyOpens("BEST_NEXT", "Best spot at the next window?", 5, 2, 3)),
+                new BigDecimal("0.24"), new BigDecimal("0.95"), LocalDate.of(2026, 10, 1));
     }
 
     @Test
@@ -468,6 +470,9 @@ class AskAdminControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.readyOpens[0].opens").value(5))
                 .andExpect(jsonPath("$.readyOpens[0].adminOpens").value(2))
                 .andExpect(jsonPath("$.readyOpens[0].proOpens").value(3))
+                .andExpect(jsonPath("$.typedSpendGbp").value(0.24))
+                .andExpect(jsonPath("$.readySpendGbp").value(0.95))
+                .andExpect(jsonPath("$.readyOpensSince").value("2026-10-01"))
                 .andExpect(content().string(not(containsStringIgnoringCase("question"))));
     }
 

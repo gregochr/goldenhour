@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../api/axiosClient.js', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
+vi.mock('../api/axiosClient.js', () => ({
+  default: { get: vi.fn(), post: vi.fn() }, SKIP_AUTH_REFRESH: 'skipAuthRefresh',
+}));
 import apiClient from '../api/axiosClient.js';
 import {
   ASK_TIMEOUT_MS, ask, AskApiError, getAskSettings, getReady, markReadyOpened,
@@ -67,7 +69,9 @@ describe('askApi — counting an opened Ready answer', () => {
 
     await markReadyOpened('BEST_NEXT');
 
-    expect(apiClient.post).toHaveBeenCalledWith('/api/ask/ready/BEST_NEXT/opened');
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/ask/ready/BEST_NEXT/opened', undefined, { skipAuthRefresh: true },
+    );
   });
 
   it('rejects with the server\'s code, for the caller to drop', async () => {
