@@ -14,6 +14,9 @@ export const PLAN_SAVE_FAILED = "Couldn't update your plan. Try again.";
 
 const NOTHING = Object.freeze([]);
 
+/** One more try at the list, for a phone that came to the front before its network did. */
+export const LIST_RETRY_MS = 3000;
+
 /**
  * What a consumer reads outside a provider, and what a Lite reader or a rewound admin has: no plans, no button, no
  * request. {@code status} is 'off', 'loading', 'error' or 'ready'.
@@ -65,6 +68,10 @@ function usePlanList(on) {
   }, []);
   // Counts the writes on their way, so that a read that started before one cannot put the old list back.
   const writesRef = useRef(0);
+  const visitRef = useRef(0);
+  useEffect(() => { visitRef.current = visit; }, [visit]);
+  /** A write's answer is the server's list too, so it counts as this visit's read. */
+  const confirmList = useCallback(() => setListVisit(visitRef.current), []);
 
   useEffect(() => {
     if (!on) return undefined;
@@ -76,21 +83,32 @@ function usePlanList(on) {
   useEffect(() => {
     if (!on) return undefined;
     let live = true;
-    const at = writesRef.current;
-    fetchTripPlans()
-      .then((body) => {
-        if (!live) return;
-        if (at === writesRef.current) {
-          setPlans(plansOf(body));
-          setListVisit(visit);
-        }
-      })
-      .catch(() => { if (live) setFailed(true); });
-    return () => { live = false; };
+    let timer = null;
+    const read = (again) => {
+      const at = writesRef.current;
+      fetchTripPlans()
+        .then((body) => {
+          if (!live) return;
+          if (at === writesRef.current) {
+            setPlans(plansOf(body));
+            setListVisit(visit);
+          }
+        })
+        .catch(() => {
+          if (!live) return;
+          setFailed(true);
+          if (again) timer = setTimeout(() => read(false), LIST_RETRY_MS);
+        });
+    };
+    read(true);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [on, visit, setPlans]);
 
   return {
-    plans, failed, visit, listVisit, plansRef, setPlans, writesRef,
+    plans, failed, visit, listVisit, plansRef, setPlans, writesRef, confirmList,
   };
 }
 
@@ -129,7 +147,7 @@ function reopened(plans, date, type, marks) {
 
 /** One optimistic change at a time, sent in the order pressed, with its toast and Undo (as the bookmark's). */
 function usePlanWrites({
-  sessionRef, plansRef, setPlans, writesRef, notify, marks,
+  sessionRef, plansRef, setPlans, writesRef, notify, marks, confirmList,
 }) {
   const chainRef = useRef(Promise.resolve());
   const pendingRef = useRef(0);
@@ -151,6 +169,8 @@ function usePlanWrites({
     const over = () => mine !== sessionRef.current;
     // Read before the change: removing a plan's last place deletes it, and with it the server's note that it opened.
     const hadOpened = marks.hasOpened(date, type);
+    const restoring = reopen && on;
+    if (restoring) marks.noteOpened(date, type);
     setPlans(applyPlanPlace(plansRef.current, date, type, locationId, on));
     pendingRef.current += 1;
     writesRef.current += 1;
@@ -172,9 +192,10 @@ function usePlanWrites({
       // Counted again as it lands: a list read sent while it was on its way may not know of it.
       writesRef.current += 1;
       if (error == null) {
+        if (restoring) reopened(plansOf(body), date, type, marks);
         if (pendingRef.current === 0) {
           setPlans(plansOf(body));
-          if (reopen) reopened(plansOf(body), date, type, marks);
+          confirmList();
           notify(undo ? { message: 'Undone.', returnTo } : {
             message: addedWords(on, date, type),
             returnTo,
@@ -204,7 +225,7 @@ function usePlanWrites({
     });
     chainRef.current = run;
     return run;
-  }, [sessionRef, plansRef, setPlans, writesRef, notify, settle, marks]);
+  }, [sessionRef, plansRef, setPlans, writesRef, notify, settle, marks, confirmList]);
   useEffect(() => { setRef.current = setPlanned; }, [setPlanned]);
   return { saving, setPlanned };
 }
@@ -223,12 +244,12 @@ export function TripPlanProvider({ on, children }) {
   const { notify } = useFavourites();
   const sessionRef = useReaderSession(on);
   const {
-    plans, failed, visit, listVisit, plansRef, setPlans, writesRef,
+    plans, failed, visit, listVisit, plansRef, setPlans, writesRef, confirmList,
   } = usePlanList(on);
   const { updates, readUpdate } = usePlanUpdates();
   const marks = usePlanMarks(on, plans);
   const { saving, setPlanned } = usePlanWrites({
-    sessionRef, plansRef, setPlans, writesRef, notify, marks,
+    sessionRef, plansRef, setPlans, writesRef, notify, marks, confirmList,
   });
 
   const value = useMemo(() => {

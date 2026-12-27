@@ -153,6 +153,10 @@ poor. Previously 4★." · "Example Farm shore: not rated. The weather was too c
 before) · "Example Bay: 4★. No new forecast since 21:10." · "Example Moor is no longer available." (with Remove). The words live in one pure file and reuse
 `movedWords.js` for days and times.
 
+⚠️ **P2 left out the two lines that say the page opens by itself, which was not yet true.** P3 must change the strip's
+line 2 before opening from "Update from about 05:10" to "Opens by itself from about 05:10", and add "Your plan opens by
+itself from about 05:10." under the page's headline.
+
 **Opening by itself** (P3): on the first load, or return to the front, after the opening time and before the event, unless
 `openedAt` is set, another dialog is open, the reader is typing, or Rewind is on. Then post `opened`. Once per event, across
 devices. Opening it from the strip after that time counts too.

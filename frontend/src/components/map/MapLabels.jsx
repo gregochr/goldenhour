@@ -7,7 +7,7 @@ import useChipTipPosition from '../../hooks/useChipTipPosition.js';
 import { BigSeasTipLines } from './BigSeasChip.jsx';
 import { useFavourites } from '../../context/FavouritesContext.jsx';
 import {
-  chromeRootOf, favouritesStarKey, labelProps, OUTSIDE_PICKS_WORDS, visibleSpots,
+  chromeRootOf, favouritesStarKey, plannedNamesKey, labelProps, OUTSIDE_PICKS_WORDS, visibleSpots,
 } from '../../utils/mapLabelLayout.js';
 import MapLabelLayer, { ChipTipLines } from './MapLabelLayer.jsx';
 import { useLabelEngine, useLabelHover, useLabelPane } from './mapLabelHooks.js';
@@ -139,14 +139,14 @@ export default function MapLabels(props) {
     placement,
     setPlacement,
     starKey: favouritesStarKey(favourites),
+    plannedKey: plannedNamesKey(props.plannedNames),
     bottomInset,
     pillClearance: PEEK_PILL_CLEARANCE,
     chromeKey,
     warnRegions,
     selectedName,
     paintInputs: {
-      spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, bigSeasChips, warnCovered, markOnlySpots,
-      plannedNames },
+      spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, bigSeasChips, warnCovered, markOnlySpots },
   });
 
   const isMeasured = placement?.frame === frame;

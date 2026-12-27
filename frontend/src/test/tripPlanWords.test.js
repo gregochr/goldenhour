@@ -231,7 +231,7 @@ describe('stripLines', () => {
     expect(stripLines(base)).toStrictEqual({
       line1: "Tomorrow's sunrise plan · 3 places", line2: 'Opens by itself from about 05:10',
     });
-    expect(stripLines({ ...base, openFrom: null }).line2).toBe('Your plan');
+    expect(stripLines({ ...base, openFrom: null }).line2).toBe('See how your places compare');
     expect(stripLines({ ...base, next }).line2).toBe("Opens by itself from about 05:10 · and today's sunset");
   });
 

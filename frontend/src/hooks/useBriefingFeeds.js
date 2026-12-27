@@ -70,6 +70,8 @@ export default function useBriefingFeeds(briefingCacheKey, subRegionsVersion) {
    * (Re-set on every briefing-beat refresh; true→true is a no-op.)
    */
   const [scoresLoaded, setScoresLoaded] = useState(false);
+  // Answered or failed: what a judgement made once (the plan's opening) waits for, so it is not made before the times.
+  const [scoresSettled, setScoresSettled] = useState(false);
 
   // The two polled fetches' request numbering ({@code WindowFirstBriefingProvider}'s comment): per fetch, how many requests have
   // been made, and the number of the newest one whose answer has been applied.
@@ -133,6 +135,7 @@ export default function useBriefingFeeds(briefingCacheKey, subRegionsVersion) {
         // Before the early returns: a response carrying no rows is still an ANSWER, and it is the
         // one case where every window genuinely is unscored.
         setScoresLoaded(true);
+        setScoresSettled(true);
         if (!views || views.length === 0) return;
         if (request < scoresAppliedRef.current) return; // newer rows are already on screen
         scoresAppliedRef.current = request;
@@ -141,7 +144,7 @@ export default function useBriefingFeeds(briefingCacheKey, subRegionsVersion) {
         // The identical array when the reply was unchanged (`getAllEvaluationScores` memoises the parse).
         setRawScoreRows(views);
       })
-      .catch(() => {});
+      .catch(() => { setScoresSettled(true); });
   }, []);
 
   const fetchBriefing = useCallback(async () => {
@@ -193,6 +196,6 @@ export default function useBriefingFeeds(briefingCacheKey, subRegionsVersion) {
   }, []);
 
   return {
-    rawBriefing, loading, travelRanges, rawScoreRows, scoresLoaded,
+    rawBriefing, loading, travelRanges, rawScoreRows, scoresLoaded, scoresSettled,
   };
 }

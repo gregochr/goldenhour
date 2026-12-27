@@ -49,7 +49,7 @@ export default function usePlanAutoOpen({
     status, visit, listVisit, saving, hasOpened,
   } = useTripPlans();
   const judged = useRef(null);
-  const { answer, readVisit } = view;
+  const { answer, readVisit, readFailed } = view;
   const settled = status === 'ready' && listVisit === visit && ready && !saving;
   useEffect(() => {
     if (!settled || judged.current === visit || document.visibilityState !== 'visible') return;
@@ -61,9 +61,10 @@ export default function usePlanAutoOpen({
     // The answer read since this return: an older one could be a day old.
     if (readVisit !== visit) return;
     judged.current = visit;
-    if (!busy && answer && isOpen(nearest.instants, answer, nowMs) && !dialogShown()
+    // A re-read that failed leaves an older answer, which must not open anything.
+    if (!busy && !readFailed && answer && isOpen(nearest.instants, answer, nowMs) && !dialogShown()
       && !isTyping(document.activeElement)) {
       open(entryKey(nearest));
     }
-  }, [settled, visit, busy, nearest, answer, readVisit, hasOpened, open]);
+  }, [settled, visit, busy, nearest, answer, readVisit, readFailed, hasOpened, open]);
 }

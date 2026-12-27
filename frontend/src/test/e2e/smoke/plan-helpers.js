@@ -39,6 +39,10 @@ export async function servePlans(page, { plans = [], opened = false } = {}) {
       const places = (plan?.locationIds ?? []).map((each) => [each, names.get(each) ?? PLACE]);
       return route.fulfill({ json: update(date, type, places, now, opened) });
     }
+    if (leaf === 'opened' || leaf === 'outcome-done') {
+      const plan = plans.find((p) => p.date === date && p.type === type);
+      if (plan) plan[leaf === 'opened' ? 'openedAt' : 'outcomeDoneAt'] = new Date().toISOString();
+    }
     return route.fulfill({ json: { plans } });
   });
   return { plans, calls };
