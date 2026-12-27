@@ -32,13 +32,16 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  *                      point other than the pin, so the drive line can say where the minutes are to; omitted when
  *                      the location has none (reach-scoped-card-plan R1c). The same for every reader, so it adds
  *                      nothing personal to the payload
+ * @param walkMinutes   the walk from the drive point to the place in minutes (parking-spots-plan); omitted unless
+ *                      {@code driveMinutes} were measured to a drive point that has a recorded walk. Role-free
  */
 public record ReachEntry(
         Long locationId,
         @JsonInclude(JsonInclude.Include.NON_NULL) Integer driveMinutes,
         @JsonInclude(JsonInclude.Include.NON_NULL) Integer distanceMiles,
         DriveStatus driveStatus,
-        @JsonInclude(JsonInclude.Include.NON_NULL) String driveTo) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) String driveTo,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer walkMinutes) {
 
     /**
      * An entry with no drive point: {@code driveTo} reads as absent.
@@ -49,6 +52,20 @@ public record ReachEntry(
      * @param driveStatus   whether the drive is measured, not measured yet, or confirmed to have no route
      */
     public ReachEntry(Long locationId, Integer driveMinutes, Integer distanceMiles, DriveStatus driveStatus) {
-        this(locationId, driveMinutes, distanceMiles, driveStatus, null);
+        this(locationId, driveMinutes, distanceMiles, driveStatus, null, null);
+    }
+
+    /**
+     * An entry with no recorded walk: {@code walkMinutes} reads as absent.
+     *
+     * @param locationId    the location this describes
+     * @param driveMinutes  driving time from the caller's home, or null
+     * @param distanceMiles straight-line distance from the caller's home, or null
+     * @param driveStatus   whether the drive is measured, not measured yet, or confirmed to have no route
+     * @param driveTo       the drive point name, or null
+     */
+    public ReachEntry(Long locationId, Integer driveMinutes, Integer distanceMiles, DriveStatus driveStatus,
+            String driveTo) {
+        this(locationId, driveMinutes, distanceMiles, driveStatus, driveTo, null);
     }
 }

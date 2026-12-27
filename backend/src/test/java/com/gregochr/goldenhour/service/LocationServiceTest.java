@@ -69,6 +69,9 @@ class LocationServiceTest {
     private UserDriveTimeWriter userDriveTimeWriter;
 
     @Mock
+    private ParkingSpotService parkingSpotService;
+
+    @Mock
     private RegionDriveTimeWriter regionDriveTimeWriter;
 
     private LocationService locationService;
@@ -78,7 +81,7 @@ class LocationServiceTest {
     void setUp() {
         locationService = new LocationService(locationRepository, regionRepository,
                 tideService, locationEnrichmentService, nameGuard, subRegionMembership, epoch,
-                userDriveTimeWriter, regionDriveTimeWriter);
+                userDriveTimeWriter, regionDriveTimeWriter, parkingSpotService);
     }
 
     @Test
@@ -2076,7 +2079,7 @@ class LocationServiceTest {
         LocationEntity result = locationService.update(1L,
                 drivePointUpdate(null, null, "Glenridding", 54.5442, -2.9505, null));
 
-        verify(locationRepository).updateDrivePoint(1L, "Glenridding", 54.5442, -2.9505);
+        verify(locationRepository).updateDrivePoint(1L, "Glenridding", 54.5442, -2.9505, null);
         assertThat(result.getDrivePointName()).isEqualTo("Glenridding");
         assertThat(result.routingLat()).isEqualTo(54.5442);
         ArgumentCaptor<LocalDateTime> bumped = ArgumentCaptor.forClass(LocalDateTime.class);
@@ -2095,7 +2098,7 @@ class LocationServiceTest {
 
         LocationEntity result = locationService.update(1L, drivePointUpdate(null, null, null, null, null, true));
 
-        verify(locationRepository).updateDrivePoint(1L, null, null, null);
+        verify(locationRepository).updateDrivePoint(1L, null, null, null, null);
         assertThat(result.hasDrivePoint()).isFalse();
         assertThat(result.routingLat()).isEqualTo(54.5275);
         verify(userDriveTimeWriter).clearForLocation(1L);
@@ -2112,8 +2115,8 @@ class LocationServiceTest {
         locationService.update(1L, drivePointUpdate(null, null, "Glenridding", 54.5442, -2.9505, null));
         locationService.update(1L, drivePointUpdate(null, null, null, null, null, false));
 
-        verify(locationRepository, never()).updateDrivePoint(1L, "Glenridding", 54.5442, -2.9505);
-        verify(locationRepository, never()).updateDrivePoint(1L, null, null, null);
+        verify(locationRepository, never()).updateDrivePoint(1L, "Glenridding", 54.5442, -2.9505, null);
+        verify(locationRepository, never()).updateDrivePoint(1L, null, null, null, null);
         verifyNoInteractions(userDriveTimeWriter, regionDriveTimeWriter);
     }
 
@@ -2141,7 +2144,7 @@ class LocationServiceTest {
 
         locationService.update(1L, drivePointUpdate(null, null, "Glenridding village", 54.5442, -2.9505, null));
 
-        verify(locationRepository).updateDrivePoint(1L, "Glenridding village", 54.5442, -2.9505);
+        verify(locationRepository).updateDrivePoint(1L, "Glenridding village", 54.5442, -2.9505, null);
         verifyNoInteractions(userDriveTimeWriter, regionDriveTimeWriter);
     }
 

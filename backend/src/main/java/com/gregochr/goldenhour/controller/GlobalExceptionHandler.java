@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.client.PostcodeLookupException;
 import com.gregochr.goldenhour.client.PostcodeLookupUnavailableException;
 import com.gregochr.goldenhour.exception.AreaConflictException;
 import com.gregochr.goldenhour.exception.FavouritesLimitException;
+import com.gregochr.goldenhour.exception.InvalidParkingSpotException;
 import com.gregochr.goldenhour.exception.JobDisabledByConfigException;
 import com.gregochr.goldenhour.exception.NameClashException;
 import com.gregochr.goldenhour.exception.NoRoadRouteException;
@@ -37,6 +38,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
@@ -192,17 +194,38 @@ public class GlobalExceptionHandler {
     /**
      * Maps {@link NoRoadRouteException} to HTTP 422 {@code {error, code: NO_ROAD_ROUTE, field: drivePoint}}: the
      * save would leave a location with a point no road route reaches (reach-scoped-card-plan R1c). The form reads
-     * {@code code} to show its drive-point field as required.
+     * {@code code} to show its drive-point field as required. A refused parking spot answers
+     * {@code field: parkingSpot} with its {@code spotIndex} instead (parking-spots-plan).
      *
      * @param ex the exception, whose message is a plain sentence for the admin
      * @return the 422 response
      */
     @ExceptionHandler(NoRoadRouteException.class)
-    public ResponseEntity<Map<String, String>> handleNoRoadRoute(NoRoadRouteException ex) {
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(Map.of(
+    public ResponseEntity<Map<String, Object>> handleNoRoadRoute(NoRoadRouteException ex) {
+        Integer spot = ex.spotIndex();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("error", ex.getMessage());
+        body.put("code", NoRoadRouteException.CODE);
+        body.put("field", spot == null ? NoRoadRouteException.FIELD : InvalidParkingSpotException.FIELD);
+        if (spot != null) {
+            body.put("spotIndex", spot);
+        }
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(body);
+    }
+
+    /**
+     * Maps {@link InvalidParkingSpotException} to HTTP 400 {@code {error, field: parkingSpot, spotIndex}}, so the
+     * form can put the sentence on the spot's row.
+     *
+     * @param ex the exception, whose message names the spot
+     * @return the 400 response
+     */
+    @ExceptionHandler(InvalidParkingSpotException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidParkingSpot(InvalidParkingSpotException ex) {
+        return ResponseEntity.badRequest().body(Map.of(
                 "error", ex.getMessage(),
-                "code", NoRoadRouteException.CODE,
-                "field", NoRoadRouteException.FIELD));
+                "field", InvalidParkingSpotException.FIELD,
+                "spotIndex", ex.spotIndex()));
     }
 
     /**

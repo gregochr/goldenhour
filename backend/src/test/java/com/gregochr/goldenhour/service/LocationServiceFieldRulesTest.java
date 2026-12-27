@@ -58,6 +58,9 @@ class LocationServiceFieldRulesTest {
     private static final double PIN_LON = -1.5;
 
     @Mock
+    private ParkingSpotService parkingSpots;
+
+    @Mock
     private LocationRepository locationRepository;
     @Mock
     private RegionRepository regionRepository;
@@ -80,7 +83,7 @@ class LocationServiceFieldRulesTest {
     @BeforeEach
     void setUp() {
         service = new LocationService(locationRepository, regionRepository, tideService, enrichment, nameGuard,
-                membership, epoch, userDriveTimes, regionDriveTimes);
+                membership, epoch, userDriveTimes, regionDriveTimes, parkingSpots);
     }
 
     private static AddLocationRequest add(String name, double lat, double lon, Double gridLat, Double gridLng,
@@ -676,7 +679,7 @@ class LocationServiceFieldRulesTest {
         order.verify(membership).requireAssignable(3L, on);
         order.verify(enrichment).fetchGridCell(55.01, -1.5);
         order.verify(locationRepository).save(location);
-        order.verify(locationRepository).updateDrivePoint(1L, "p", 55.02, -1.5);
+        order.verify(locationRepository).updateDrivePoint(1L, "p", 55.02, -1.5, null);
         order.verify(locationRepository).updateDriveTargetChangedAt(1L, location.getDriveTargetChangedAt());
         order.verify(userDriveTimes).clearForLocation(1L);
         order.verify(regionDriveTimes).clearForLocation(1L);

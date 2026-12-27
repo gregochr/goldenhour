@@ -31,7 +31,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
  * them, so only a read from the database shows that the scoped update ran.
  */
 @DataJpaTest
-@Import({LocationService.class, NameNamespaceGuard.class, SubRegionMembershipService.class,
+@Import({LocationService.class, ParkingSpotService.class, NameNamespaceGuard.class, SubRegionMembershipService.class,
         ServedBriefingEpoch.class})
 class LocationServiceScopedWritePersistenceTest {
 

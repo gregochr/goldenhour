@@ -107,7 +107,11 @@ public class ReachService {
                                 DriveTimeRefreshJob.ROSTER_VISIBILITY_MARGIN),
                         // Said on the reach payload so the drive line names where the minutes are to. Miles above
                         // stay measured to the pin itself (reach-scoped-card-plan R1c).
-                        location.hasDrivePoint() ? location.getDrivePointName() : null))
+                        location.hasDrivePoint() ? location.getDrivePointName() : null,
+                        // The walk travels with the minutes it belongs to: none without minutes measured to the
+                        // drive point (parking-spots-plan).
+                        location.hasDrivePoint() && minutesByLocation.get(location.getId()) != null
+                                ? location.getDrivePointWalkMinutes() : null))
                 .toList();
     }
 }

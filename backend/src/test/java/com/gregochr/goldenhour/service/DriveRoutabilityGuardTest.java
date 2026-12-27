@@ -62,11 +62,14 @@ class DriveRoutabilityGuardTest {
     @Mock
     private LocationService locationService;
 
+    @Mock
+    private ParkingSpotService parkingSpotService;
+
     private DriveRoutabilityGuard guard;
 
     @BeforeEach
     void setUp() {
-        guard = new DriveRoutabilityGuard(orsClient, regionRepository, locationService);
+        guard = new DriveRoutabilityGuard(orsClient, regionRepository, locationService, parkingSpotService);
     }
 
     private static RegionEntity region(long id, String name, Double baseLat, Double baseLon) {
