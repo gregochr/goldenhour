@@ -6,8 +6,9 @@ package com.gregochr.goldenhour.model;
  *
  * @param status the outcome
  * @param change the source change the fetch detected (only for {@link Status#STORED}), or {@code null}
+ * @param refusal the status WorldTides refused with (only for {@link Status#ACCOUNT_REFUSED}), or {@code null}
  */
-public record TideFetchResult(Status status, TideSourceChange change) {
+public record TideFetchResult(Status status, TideSourceChange change, Integer refusal) {
 
     /** The outcome of a fetch. */
     public enum Status {
@@ -36,7 +37,7 @@ public record TideFetchResult(Status status, TideSourceChange change) {
      * @return the result
      */
     public static TideFetchResult stored(TideSourceChange change) {
-        return new TideFetchResult(Status.STORED, change);
+        return new TideFetchResult(Status.STORED, change, null);
     }
 
     /**
@@ -45,7 +46,7 @@ public record TideFetchResult(Status status, TideSourceChange change) {
      * @return the result
      */
     public static TideFetchResult unchanged() {
-        return new TideFetchResult(Status.UNCHANGED, null);
+        return new TideFetchResult(Status.UNCHANGED, null, null);
     }
 
     /**
@@ -54,16 +55,17 @@ public record TideFetchResult(Status status, TideSourceChange change) {
      * @return the result
      */
     public static TideFetchResult failed() {
-        return new TideFetchResult(Status.FAILED, null);
+        return new TideFetchResult(Status.FAILED, null, null);
     }
 
     /**
      * A fetch WorldTides refused on the account's behalf.
      *
+     * @param refusal the status refused with
      * @return the result
      */
-    public static TideFetchResult accountRefused() {
-        return new TideFetchResult(Status.ACCOUNT_REFUSED, null);
+    public static TideFetchResult accountRefused(int refusal) {
+        return new TideFetchResult(Status.ACCOUNT_REFUSED, null, refusal);
     }
 
     /**
@@ -72,6 +74,6 @@ public record TideFetchResult(Status status, TideSourceChange change) {
      * @return the result
      */
     public static TideFetchResult notConfigured() {
-        return new TideFetchResult(Status.NOT_CONFIGURED, null);
+        return new TideFetchResult(Status.NOT_CONFIGURED, null, null);
     }
 }

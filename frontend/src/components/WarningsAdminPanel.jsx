@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { getWarningsStatus } from '../api/warningsAdminApi.js';
+import { useLayoutEffect, useRef } from 'react';
 import useSimulatedWarningActions from '../hooks/useSimulatedWarningActions.js';
+import useWarningsStatus from '../hooks/useWarningsStatus.js';
 import { sectionLabelClass } from './users/userFormClasses.js';
 import ActiveWarnings from './warnings/ActiveWarnings.jsx';
 import IngestSection from './warnings/IngestSection.jsx';
@@ -14,31 +14,8 @@ import { BUTTON_CLASS } from './warnings/warningsAdminShared.js';
  * nothing is hidden here by UI alone.
  */
 export default function WarningsAdminPanel() {
-  const [status, setStatus] = useState(null);
-  const [error, setError] = useState(null);
-
   const rootRef = useRef(null);
-  const heldFocus = useRef(false);
-
-  const load = useCallback(async () => {
-    // Asked just before the answer is put in place: the reader may have moved since the press.
-    const holdFocus = () => { heldFocus.current = rootRef.current?.contains(document.activeElement) === true; };
-    try {
-      const next = await getWarningsStatus();
-      holdFocus();
-      setStatus(next);
-      setError(null);
-    } catch {
-      holdFocus();
-      setError('Failed to load the warnings status');
-    }
-  }, []);
-
-  useEffect(() => {
-    getWarningsStatus()
-      .then(setStatus)
-      .catch(() => setError('Failed to load the warnings status'));
-  }, []);
+  const { status, error, load, heldFocus } = useWarningsStatus(rootRef);
 
   const actions = useSimulatedWarningActions(load);
 
@@ -49,15 +26,16 @@ export default function WarningsAdminPanel() {
     if (!heldFocus.current || (document.activeElement && document.activeElement !== document.body)) return;
     rootRef.current?.querySelector(`[data-testid="warnings-admin-${failed ? 'retry' : 'refresh'}"]`)
       ?.focus({ preventScroll: true });
-  }, [failed]);
+  }, [failed, heldFocus]);
 
-  // Clearing removes the button that was pressed: focus goes to its neighbour, the Simulate button.
+  // Clearing removes the button that was pressed. Focus goes to the section's heading, not to Simulate: a second
+  // Enter, or a held one, on a submit button would create new warnings.
   const hasSimulated = (status?.simulatedVersions ?? 0) > 0;
   useLayoutEffect(() => {
     if (hasSimulated || !heldFocus.current) return;
     if (document.activeElement && document.activeElement !== document.body) return;
-    rootRef.current?.querySelector('[data-testid="warnings-simulate-submit"]')?.focus({ preventScroll: true });
-  }, [hasSimulated]);
+    rootRef.current?.querySelector('[data-testid="warnings-simulate-heading"]')?.focus({ preventScroll: true });
+  }, [hasSimulated, heldFocus]);
 
   if (error) {
     return (

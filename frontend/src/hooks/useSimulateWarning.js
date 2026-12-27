@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { simulateWarning } from '../api/warningsAdminApi.js';
 
 const DEFAULT_FORM = {
@@ -52,25 +52,23 @@ function toRequest(form) {
  * both survive the form being taken down by a failed reload.
  *
  * @param {() => Promise<void>} load re-reads the status once a warning has been stored
+ * @param {{current: boolean}} sendingRef true while any action on simulated warnings is out; shared with clearing
  */
-export default function useSimulateWarning(load) {
+export default function useSimulateWarning(load, sendingRef) {
   const [form, setForm] = useState(DEFAULT_FORM);
   const [formError, setFormError] = useState(null);
   const [created, setCreated] = useState(null);
   const [busy, setBusy] = useState(false);
-  // Set at once, so a second press in the same instant as the first sends nothing.
-  const sending = useRef(false);
-
   const setField = (name) => (event) => setForm((f) => ({ ...f, [name]: event.target.value }));
 
   const submit = async (event) => {
     event.preventDefault();
-    if (sending.current) return;
+    if (sendingRef.current) return;
     const problem = formProblem(form);
     setCreated(null);
     setFormError(problem);
     if (problem) return;
-    sending.current = true;
+    sendingRef.current = true;
     setBusy(true);
     try {
       const stored = await simulateWarning(toRequest(form));
@@ -79,12 +77,15 @@ export default function useSimulateWarning(load) {
     } catch {
       setFormError('The warning could not be simulated');
     } finally {
-      sending.current = false;
+      sendingRef.current = false;
       setBusy(false);
     }
   };
 
-  const forgetCreated = () => setCreated(null);
+  const forgetOutcome = () => {
+    setCreated(null);
+    setFormError(null);
+  };
 
-  return { form, setField, submit, busy, formError, created, forgetCreated };
+  return { form, setField, submit, busy, formError, created, forgetOutcome };
 }

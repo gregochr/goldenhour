@@ -278,31 +278,52 @@ public class AdminAlertService {
     }
 
     /**
+     * Whether admin alerts are switched on ({@code notifications.admin-alerts.enabled}).
+     *
+     * @return true when the send methods send
+     */
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    /**
      * Sends the "WorldTides is refusing our requests" alert. The caller sends it at most once per UK day.
      *
      * <p>Same channel, recipients and best-effort rules as {@link #sendPipelineDegradedAlert}.
      *
-     * @param status the status WorldTides refused with: 401, 402 or 403
+     * @param status   the status WorldTides refused with: 401, 402 or 403
+     * @param backfill true when the run that stopped was the backfill, false for the tide refresh
      */
     @Async
-    public void sendWorldTidesRefusedAlert(int status) {
+    public void sendWorldTidesRefusedAlert(int status, boolean backfill) {
         if (!enabled) {
             LOG.debug("notifications.admin-alerts.enabled=false — skipping worldtides-refused admin alert (HTTP {})",
                     status);
             return;
         }
         Supplier<String> subject = () -> "PhotoCast: WorldTides is refusing our requests (HTTP " + status + ")";
-        deliver(subject, () -> buildWorldTidesRefusedBody(status), "worldtides-refused", status);
+        deliver(subject, () -> buildWorldTidesRefusedBody(status, backfill), "worldtides-refused", status);
     }
 
-    private static String buildWorldTidesRefusedBody(int status) {
-        return "WorldTides is refusing our requests (HTTP " + status + "). The usual causes are used-up credits "
-                + "or a key that is no longer accepted; the answer does not say which.\n\n"
-                + "What it means: no new tide times are being stored, so tide times for places will run out as "
-                + "the stored days pass. Nothing else is affected.\n\n"
-                + "What to do: check the credits and the key at WorldTides, then run the tide refresh in "
-                + "Operations.\n\n"
-                + "This email is sent at most once a day while the refusals go on.\n";
+    private static String buildWorldTidesRefusedBody(int status, boolean backfill) {
+        String happened = backfill
+                ? "The tide history backfill stopped: WorldTides is refusing our requests (HTTP " + status + "). "
+                : "The tide refresh stopped: WorldTides is refusing our requests (HTTP " + status + "). ";
+        String means = backfill
+                ? "past tide times are missing for the places it had not finished, and while the refusals last no "
+                        + "new tide times are stored either, so tide times for places will run out as the stored "
+                        + "days pass."
+                : "no new tide times are being stored, so tide times for places will run out as the stored days "
+                        + "pass.";
+        String button = backfill
+                ? "choose Tide history and press Start tide history. It asks only for what is still missing."
+                : "choose Tide data and press Start tide data.";
+        return happened + "The usual causes are used-up credits or a key that is no longer accepted; the answer "
+                + "does not say which.\n\n"
+                + "What it means: " + means + " Nothing else is affected.\n\n"
+                + "What to do: check the credits and the key at WorldTides. Then in Operations, open Runs, press "
+                + "Start a run, " + button + "\n\n"
+                + "You will get at most one email a day while this goes on.\n";
     }
 
     private static String buildTideSourceChangeBody(List<TideSourceChange> changes) {

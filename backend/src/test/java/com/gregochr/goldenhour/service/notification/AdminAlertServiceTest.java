@@ -10,6 +10,8 @@ import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mail.MailSendException;
@@ -496,29 +498,40 @@ class AdminAlertServiceTest {
         verify(mailSender, never()).createMimeMessage();
     }
 
-    @Test
-    @DisplayName("the WorldTides refusal alert names the status, both usual causes and what to do")
-    void worldTidesRefusedAlert_saysWhatAndWhatToDo() throws Exception {
+    @ParameterizedTest(name = "backfill {0}")
+    @CsvSource(delimiter = '|', value = {
+            "false | The tide refresh stopped | choose Tide data and press Start tide data.",
+            "true  | The tide history backfill stopped | choose Tide history and press Start tide history.",
+    })
+    @DisplayName("the WorldTides refusal alert names the run, the status, both usual causes and the button to press")
+    void worldTidesRefusedAlert_saysWhatAndWhatToDo(boolean backfill, String happened, String button)
+            throws Exception {
         when(appUserRepository.findByRoleAndEnabledTrue(UserRole.ADMIN))
                 .thenReturn(List.of(admin("boss", "boss@example.com", true)));
         MimeMessage message = newMimeMessage();
         when(mailSender.createMimeMessage()).thenReturn(message);
 
-        enabledService().sendWorldTidesRefusedAlert(402);
+        enabledService().sendWorldTidesRefusedAlert(402, backfill);
 
         verify(mailSender, times(1)).send(message);
         assertThat(message.getSubject()).isEqualTo("PhotoCast: WorldTides is refusing our requests (HTTP 402)");
         assertThat((String) message.getContent())
+                .startsWith(happened)
                 .contains("used-up credits or a key that is no longer accepted; the answer does not say which")
                 .contains("tide times for places will run out as the stored days pass. Nothing else is affected.")
-                .contains("check the credits and the key at WorldTides, then run the tide refresh in Operations");
+                .contains("Then in Operations, open Runs, press Start a run, " + button)
+                .contains("at most one email a day while this goes on");
     }
 
     @Test
-    @DisplayName("with admin alerts disabled the WorldTides refusal alert sends nothing")
+    @DisplayName("with admin alerts disabled the WorldTides refusal alert sends nothing and says it is off")
     void worldTidesRefusedAlert_silentWhenDisabled() {
-        new AdminAlertService(mailSender, appUserRepository, false).sendWorldTidesRefusedAlert(402);
+        AdminAlertService disabled = new AdminAlertService(mailSender, appUserRepository, false);
 
+        disabled.sendWorldTidesRefusedAlert(402, false);
+
+        assertThat(disabled.isEnabled()).isFalse();
+        assertThat(enabledService().isEnabled()).isTrue();
         verify(appUserRepository, never()).findByRoleAndEnabledTrue(UserRole.ADMIN);
         verify(mailSender, never()).createMimeMessage();
     }

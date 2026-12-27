@@ -301,7 +301,8 @@ describe('WarningsAdminPanel pins', () => {
     fillPlace();
     getWarningsStatus.mockReturnValueOnce(reload.promise);
     await act(async () => press('warnings-simulate-submit'));
-    expect(screen.getByRole('status')).toHaveTextContent('Created SIM-4');
+    expect(screen.getByTestId('warnings-simulate-done')).toHaveTextContent('Created SIM-4');
+    expect(screen.getByTestId('warnings-simulate-done')).toHaveAttribute('role', 'status');
     expect(screen.getByTestId('warnings-simulate-submit')).toHaveAttribute('aria-disabled', 'true');
     await act(async () => reload.resolve(STATUS));
     expect(screen.getByTestId('warnings-simulate-submit')).not.toHaveAttribute('aria-disabled');

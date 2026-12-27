@@ -183,11 +183,15 @@ detail), last success, fresh or stale, the failure reason in words, the last pol
 gone and malformed counts, stored and simulated version counts, unknown weather types with counts, and every warning in
 force with its simulated and upgraded flags and how many enabled places it covers) and a **Simulate a warning** form
 posting to `POST /api/admin/warnings/simulate`, with a **Clear simulated warnings** button beside it, drawn only while
-`simulatedVersions` is above zero (`hooks/useSimulatedWarningActions`; when clearing removes the button, focus goes to
-Simulate if nothing else took it). Not a dialog; Tailwind only; reads the real clock only to format
-instants. The endpoint 403s a non-admin, and the tab sits in the admin-only Operations area.
-A failed reload moves focus to Retry (and a successful Retry to Refresh) when it was in the panel, a button or a box, at the moment the answer arrives; the Simulate button
-is `aria-disabled` while it sends, and one press at a time is sent.
+`simulatedVersions` is above zero (`hooks/useSimulatedWarningActions`; `components/warnings/ClearSimulated`). Not a
+dialog; Tailwind only; reads the real clock only to format instants. The endpoint 403s a non-admin, and the tab sits in
+the admin-only Operations area.
+When clearing removes the button, focus goes to the "Simulate a warning" heading (`tabIndex -1`) if nothing else took
+it. Not to Simulate: it is a submit button, so a second Enter or a held key would create warnings again. Simulate and
+Clear share one sending guard (both `aria-disabled` while either is out), and `hooks/useWarningsStatus` ignores every
+status answer but the newest. A failed clear reads the status again, since a lost answer may have worked.
+A failed reload moves focus to Retry (and a successful Retry to Refresh) when it was in the panel, a button or a box, at
+the moment the answer arrives.
 
 ## The feed shape (recorded from the real v1.1 feed, plan section 11)
 

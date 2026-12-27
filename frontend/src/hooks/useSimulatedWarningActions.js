@@ -10,13 +10,12 @@ import useSimulateWarning from './useSimulateWarning.js';
  * @param {() => Promise<void>} load re-reads the status once a warning has been stored or removed
  */
 export default function useSimulatedWarningActions(load) {
-  const { form, setField, submit, busy, formError, created, forgetCreated } = useSimulateWarning(load);
+  // One guard for both actions, set at once: a second press, of either button, sends nothing while one is out.
+  const sendingRef = useRef(false);
+  const { form, setField, submit, busy, formError, created, forgetOutcome } = useSimulateWarning(load, sendingRef);
   const [clearing, setClearing] = useState(false);
   const [clearError, setClearError] = useState(null);
   const [cleared, setCleared] = useState(false);
-  // Set at once, so a second press in the same instant as the first sends nothing.
-  const sending = useRef(false);
-
   // Takes the last clear's outcome off the screen, for when another action replaces it.
   const resetClear = () => {
     setClearError(null);
@@ -24,25 +23,27 @@ export default function useSimulatedWarningActions(load) {
   };
 
   const onSubmit = (event) => {
-    resetClear();
+    if (!sendingRef.current) resetClear();
     submit(event);
   };
 
   const onClear = async () => {
-    if (sending.current) return;
-    sending.current = true;
+    if (sendingRef.current) return;
+    sendingRef.current = true;
     setClearing(true);
     resetClear();
     try {
       await clearSimulatedWarnings();
-      // The "Created" line would name a warning that is gone.
-      forgetCreated();
+      // A "Created" line would name a warning that is gone, and a form problem is from before.
+      forgetOutcome();
       setCleared(true);
       await load();
     } catch {
       setClearError('The simulated warnings could not be cleared');
+      // A lost answer may still have removed them.
+      await load();
     } finally {
-      sending.current = false;
+      sendingRef.current = false;
       setClearing(false);
     }
   };
