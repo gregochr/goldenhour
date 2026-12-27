@@ -1,0 +1,145 @@
+package com.gregochr.goldenhour.service;
+
+import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
+import com.gregochr.goldenhour.entity.LocationEntity;
+import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.BriefingEvaluationResult;
+import com.gregochr.goldenhour.model.ForecastHistory;
+import com.gregochr.goldenhour.model.ForecastHistory.State;
+import com.gregochr.goldenhour.model.LocationEvaluationView;
+import com.gregochr.goldenhour.model.TriageReason;
+import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
+import com.gregochr.goldenhour.repository.ForecastRunDispositionRepository;
+import com.gregochr.goldenhour.service.AsOfEventResolver.AsOfEvent;
+import com.gregochr.goldenhour.service.ForecastHistoryBuilder.Served;
+import org.springframework.stereotype.Service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+
+/**
+ * Reads how one slot's forecast has moved. Read only: it never causes a forecast.
+ *
+ * <p>What the card shows is taken from the serve paths themselves, never re-decided here:
+ * {@link EvaluationViewService#forLocation} for a slot still ahead and {@link AsOfEventResolver} for a
+ * passed one. Woodland and bluebell places and pure wildlife hides have no history.
+ */
+@Service
+public class ForecastHistoryService {
+
+    private final LocationService locationService;
+    private final SolarEventFreshness solarEventFreshness;
+    private final EvaluationViewService evaluationViewService;
+    private final AsOfEventResolver asOfEventResolver;
+    private final ForecastEvaluationRepository forecastEvaluationRepository;
+    private final ForecastRunDispositionRepository dispositionRepository;
+    private final Clock clock;
+
+    /**
+     * Creates the service.
+     *
+     * @param locationService              the enabled places
+     * @param solarEventFreshness          each place's own sunrise or sunset
+     * @param evaluationViewService        what the card shows for a slot still ahead
+     * @param asOfEventResolver            what the card showed for a passed slot
+     * @param forecastEvaluationRepository the scored rows
+     * @param dispositionRepository        the stability skips
+     * @param clock                        supplies "now"
+     */
+    public ForecastHistoryService(LocationService locationService,
+            SolarEventFreshness solarEventFreshness, EvaluationViewService evaluationViewService,
+            AsOfEventResolver asOfEventResolver,
+            ForecastEvaluationRepository forecastEvaluationRepository,
+            ForecastRunDispositionRepository dispositionRepository, Clock clock) {
+        this.locationService = locationService;
+        this.solarEventFreshness = solarEventFreshness;
+        this.evaluationViewService = evaluationViewService;
+        this.asOfEventResolver = asOfEventResolver;
+        this.forecastEvaluationRepository = forecastEvaluationRepository;
+        this.dispositionRepository = dispositionRepository;
+        this.clock = clock;
+    }
+
+    /**
+     * How one slot's forecast has moved.
+     *
+     * @param locationId the place
+     * @param date       the event date
+     * @param type       SUNRISE or SUNSET
+     * @return the history, empty where there is none
+     * @throws NoSuchElementException if no enabled place has the id
+     */
+    public ForecastHistory history(long locationId, LocalDate date, TargetType type) {
+        LocationEntity location = locationService.findAllEnabled().stream()
+                .filter(l -> l.getId() == locationId)
+                .findFirst()
+                .orElseThrow(() -> new NoSuchElementException("Location not found"));
+        if (AsOfEventResolver.isCanopyBearing(location) || location.isWildlifeOnly()) {
+            return ForecastHistory.EMPTY;
+        }
+        LocalDateTime eventTime = solarEventFreshness.eventTime(location, date, type);
+        if (eventTime == null) {
+            return ForecastHistory.EMPTY;
+        }
+        Instant event = eventTime.toInstant(ZoneOffset.UTC);
+        List<ForecastEvaluationEntity> rows = forecastEvaluationRepository
+                .findScoredByEventInstant(List.of(location.getId()), date, type, event);
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+        Served served = PlanWindowProjector.hasPassed(eventTime, now)
+                ? servedAtEvent(asOfEventResolver.resolve(location, date, type, event))
+                : servedNow(evaluationViewService.forLocation(location.getId(), date, type), rows);
+        return ForecastHistoryBuilder.build(rows,
+                dispositionRepository.findStabilitySkipsOfSlot(location.getName(), date, type.name(), event),
+                event, served);
+    }
+
+    /** A passed slot: the served result, else the as-of-event row. */
+    private static Served servedAtEvent(AsOfEvent asOf) {
+        BriefingEvaluationResult result = asOf.result();
+        if (result != null) {
+            return served(result.rating(), result.triageReason(), result.evaluatedAt(), null);
+        }
+        ForecastEvaluationEntity row = asOf.forecastRow();
+        if (row == null) {
+            return Served.NOTHING;
+        }
+        TriageReason reason = row.getTriage() == null ? null : row.getTriage().getReason();
+        return served(asOf.forecastRating(), reason, row.getScoredAt(), row);
+    }
+
+    /**
+     * A slot still ahead: the merged view. A view served from the cache is as old as the cache
+     * write; one served from a row became visible when that row was scored.
+     */
+    private static Served servedNow(LocationEvaluationView view, List<ForecastEvaluationEntity> rows) {
+        if (view.source() == LocationEvaluationView.Source.NONE) {
+            return Served.NOTHING;
+        }
+        if (view.source() == LocationEvaluationView.Source.CACHED_EVALUATION) {
+            return served(view.rating(), view.triageReason(), view.evaluatedAt(), null);
+        }
+        ForecastEvaluationEntity row = rows.stream()
+                .filter(r -> Objects.equals(EvaluationViewService.forecastRunInstant(r), view.evaluatedAt())
+                        && Objects.equals(r.getRating(), view.rating()))
+                .findFirst()
+                .orElse(null);
+        return served(view.rating(), view.triageReason(), row == null ? null : row.getScoredAt(), row);
+    }
+
+    private static Served served(Integer stars, TriageReason triageReason, Instant at,
+            ForecastEvaluationEntity row) {
+        if (stars != null) {
+            return new Served(State.RATED, stars, at, row);
+        }
+        if (triageReason != null) {
+            return new Served(State.STOOD_DOWN, null, at, row);
+        }
+        return Served.NOTHING;
+    }
+}

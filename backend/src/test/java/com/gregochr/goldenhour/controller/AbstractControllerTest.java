@@ -354,6 +354,10 @@ abstract class AbstractControllerTest {
     @MockitoBean
     protected com.gregochr.goldenhour.service.OutcomeRatingService outcomeRatingService;
 
+    /** Reads a slot's history for {@code ForecastHistoryController}. */
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.ForecastHistoryService forecastHistoryService;
+
     // ── Aurora services ───────────────────────────────────────────────────────
 
     /**
