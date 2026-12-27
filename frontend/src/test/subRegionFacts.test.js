@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { draftStillValid, sectionFacts } from '../utils/subRegionFacts.js';
+import {
+  confirmWords, draftStillValid, pickerSettings, sectionFacts, sectionLayout,
+} from '../utils/subRegionFacts.js';
 import { FREE_WEEK, LOCKED_FULL, LOCKED_ROOM, OPEN, OVER_LIMIT, makeState } from './subRegionFixtures.js';
 
 const facts = (state, draft, expanded = false) => sectionFacts(state, draft, expanded);
@@ -89,5 +91,55 @@ describe('draftStillValid', () => {
     ['a reader who no longer picks', { ...FREE_WEEK, enforced: false }, [12, 13], false],
   ])('answers for %s', (_name, state, draft, expected) => {
     expect(draftStillValid(state, draft)).toBe(expected);
+  });
+});
+
+describe('draftStillValid over the limit', () => {
+  it.each([
+    ['only held sub-regions', [12], true],
+    ['a new one among the held', [12, 20], false],
+  ])('lets %s through only by removing', (_name, draft, expected) => {
+    const state = makeState({
+      picks: [12, 13], limit: 0, overLimit: true, status: 'LOCKED',
+    });
+
+    expect(draftStillValid(state, draft)).toBe(expected);
+  });
+});
+
+describe('what the picker and its confirmation are given', () => {
+  it('locks nothing outside a locked week with room', () => {
+    expect(pickerSettings({ options: [], limit: 2 }, { pickIds: [1], lockedAdd: false }).lockedIds).toEqual([]);
+  });
+
+  it('names only the sub-regions it knows', () => {
+    const words = confirmWords({ nextChangeOnIfSavedToday: '2026-11-09' }, {
+      added: [1, 2], removed: [3, 4], names: new Map([[1, 'Coast'], [3, 'Dales']]),
+    });
+
+    expect([words.adding, words.removing]).toEqual([['Coast'], ['Dales']]);
+  });
+});
+
+describe('sectionLayout', () => {
+  const open = makeState({ picks: [] });
+  const view = (over) => ({
+    expanded: false, isMobile: false, confirming: false, ...over,
+  });
+
+  it('opens only the confirmation for a state that does not pick', () => {
+    expect(sectionLayout(null, view({ confirming: true }))).toEqual({ overlayOpen: true });
+  });
+
+  it('lists no picks when there are none', () => {
+    expect(sectionLayout(open, view()).showPicks).toBe(false);
+  });
+
+  it.each([
+    ['closed on a desktop', view(), false],
+    ['open on a desktop', view({ expanded: true }), true],
+    ['open on a phone', view({ expanded: true, isMobile: true }), false],
+  ])('shows Done for the picker %s only where it is inline', (_name, given, expected) => {
+    expect(sectionLayout(open, given).showDone).toBe(expected);
   });
 });

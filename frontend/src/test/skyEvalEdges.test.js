@@ -3,7 +3,7 @@ import {
   formatPct, formatPts, formatSeconds, formatAgo, formatDayUk,
   comparedTone, barWidthPct, laneShortLabel,
   paginateSessions, SESSIONS_SHOWN, modelRunColumns, fixtureRows, cellTitle, historyX,
-  dotKind, historyWindow, buildFixtureHistory, historyY,
+  dotKind, historyWindow, buildFixtureHistory, historyY, laneMonthlyGbp,
 } from '../utils/skyEval.js';
 
 /**
@@ -240,5 +240,11 @@ describe('skyEval edges — a short session list', () => {
   it('holds nothing back at exactly the number the page shows, and one back for one more', () => {
     expect(paginateSessions(make(SESSIONS_SHOWN), false).hidden).toBe(0);
     expect(paginateSessions(make(SESSIONS_SHOWN + 1), false)).toEqual({ shown: make(SESSIONS_SHOWN), hidden: 1 });
+  });
+});
+
+describe('a lane with no served stats', () => {
+  it.each(['BATCH_NEAR_TERM', 'BATCH_FAR_TERM'])('has no monthly figure for %s', (runType) => {
+    expect(laneMonthlyGbp(undefined, runType)).toBeUndefined();
   });
 });
