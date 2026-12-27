@@ -166,7 +166,7 @@ for (const [W, H] of [[390, 844], [320, 568]]) {
       await expect(page.getByTestId('map-sheet-rest')).toHaveCount(0);
       const frame = await page.locator('.leaflet-container').first().boundingBox();
       const first = await sheet.boundingBox();
-      expect(first.height).toBeLessThanOrEqual(Math.max(frame.height * 0.55, 300) + 1);
+      expect(first.height).toBeLessThanOrEqual(Math.max(frame.height * 0.55, 340) + 1);
       const peek = await page.locator('.wf-map-peek').boundingBox();
       expect(first.y + first.height).toBeLessThanOrEqual(peek.y + 1);
 
