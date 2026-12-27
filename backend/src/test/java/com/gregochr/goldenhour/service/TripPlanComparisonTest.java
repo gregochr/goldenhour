@@ -47,7 +47,7 @@ class TripPlanComparisonTest {
     private static TripPlanComparison.Reading reading(long id, State state, Integer stars, Move move,
             String reason, Point... points) {
         return new TripPlanComparison.Reading(id, "Example " + id, state, stars,
-                new ForecastHistory(List.of(points), move, reason));
+                new ForecastHistory(List.of(points), move, reason), false);
     }
 
     private static TripPlanComparison.Reading star(long id, int before, int now) {
@@ -198,19 +198,22 @@ class TripPlanComparisonTest {
     }
 
     @Test
-    @DisplayName("too changeable is said only for a place not rated because of a changeable skip")
+    @DisplayName("too changeable is what the reading says, with or without a history")
     void tooChangeable() {
-        Point skip = new Point(OVERNIGHT, ForecastHistory.State.NOT_RATED, null, true);
-        Point plainSkip = new Point(OVERNIGHT, ForecastHistory.State.NOT_RATED, null, false);
-
         TripPlanUpdate update = sunrise(morning(),
-                reading(1, State.NOT_RATED, null, null, null, rated(EVENING, 4), skip),
-                reading(2, State.NOT_RATED, null, null, null, rated(EVENING, 4), plainSkip),
-                reading(3, State.NOT_RATED, null, null, null, rated(EVENING, 4)),
-                reading(4, State.NOT_RATED, null, null, null),
-                reading(5, State.RATED, 4, null, null, skip));
+                new TripPlanComparison.Reading(1, "Example 1", State.NOT_RATED, null, ForecastHistory.EMPTY, true),
+                reading(2, State.NOT_RATED, null, null, null));
 
-        assertThat(update.places()).extracting(Place::tooChangeable)
-                .containsExactly(true, false, false, false, false);
+        assertThat(update.places()).extracting(Place::tooChangeable).containsExactly(true, false);
+    }
+
+    @Test
+    @DisplayName("with a place gone nothing is said about who was best before, and the best now still is")
+    void noBestBeforeWhenAPlaceIsGone() {
+        TripPlanUpdate update = sunrise(morning(), star(1, 3, 3),
+                reading(2, State.UNAVAILABLE, null, null, null));
+
+        assertThat(update.bestBefore()).isEmpty();
+        assertThat(update.best()).containsExactly(1L);
     }
 }

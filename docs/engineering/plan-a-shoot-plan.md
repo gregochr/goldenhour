@@ -38,7 +38,7 @@ In code the prefix is `tripPlan` / `TripPlan`: "Plan" already names the old tab 
 
 **Rules.** At most **4 places** per plan, enforced under the user row's lock as `UserFavouritesService` does; the fifth is a
 409, "A plan holds four places. Remove one first." An add is a 400 for a passed event, a date past the plan horizon, a
-woodland, bluebell or pure wildlife place, or a disabled place; a removal always works. Removing the last place deletes the
+woodland, bluebell or pure wildlife place, a disabled place, or an event the place is not forecast for; a removal always works. Removing the last place deletes the
 plan. When a reader adds a place, their plans more than 7 days past are deleted; no scheduled job.
 
 **Endpoints**, `/api/user/plans`, PRO_USER and ADMIN from a `SecurityConfig` matcher before `/api/**`, Lite 403, `no-store`,
@@ -62,12 +62,13 @@ added to `HttpCachingConfigTest.personalDataPathsAreNeverFiltered`:
   false until then, and nothing is compared before it. Null when there is no such point: ⚠️ that means "nothing to compare",
   never "no change".
 - `reason`: the history's, only when its move is exactly this change (`before.stars` to `stars`).
-- `best`: the ids at the highest star among rated places; more than one is a tie. `bestBefore`: the same at the baseline.
+- `best`: the ids at the highest star among rated places; more than one is a tie. `bestBefore`: the same at the baseline, and empty when any place is `UNAVAILABLE`.
 - For each place, `latestAt` (its newest point) and `fresh` (that point is after a baseline that has passed). The overnight
   run starts 255 minutes before sunrise and the afternoon run 240 before sunset, and either can land late or leave a place
   alone, so freshness is never judged from another place.
 - A place that is now disabled or gone comes back as `state: UNAVAILABLE` with its id and name where known; it never fails the
-  whole answer. (`ForecastHistoryService.history` throws for one; local H2 has no foreign keys.)
+  whole answer. (`ForecastHistoryService.history` throws for one; local H2 has no foreign keys.) Any other failure to read a
+  place fails the request, so the page never calls a place gone because of a passing fault.
 
 No Claude call, no weather call, no batch. Logs carry ids only.
 

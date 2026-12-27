@@ -17,8 +17,7 @@ import java.util.NoSuchElementException;
 /**
  * Reads what a plan's page shows. It stores nothing and causes no forecast.
  *
- * <p>Deliberately not transactional: each place is read on its own, so one that fails cannot poison the reads
- * of the others.
+ * <p>Not transactional: each place is read on its own, as the history endpoint reads it.
  */
 @Service
 public class TripPlanUpdateService {
@@ -60,21 +59,23 @@ public class TripPlanUpdateService {
         return comparison.compare(date, type, ids.stream().map(id -> read(id, date, type)).toList());
     }
 
+    /**
+     * One place. Only a place that is disabled or gone is UNAVAILABLE; any other failure is thrown, so the page
+     * says it could not load rather than telling the reader a place has gone.
+     */
     private TripPlanComparison.Reading read(Long locationId, LocalDate date, TargetType type) {
-        String name = null;
-        try {
-            LocationEntity location = locationRepository.findById(locationId).orElse(null);
-            if (location != null) {
-                name = location.getName();
-                if (location.isEnabled()) {
-                    ForecastHistoryService.Reading reading = historyService.read(locationId, date, type);
-                    return new TripPlanComparison.Reading(locationId, name,
-                            State.valueOf(reading.state().name()), reading.stars(), reading.history());
-                }
+        LocationEntity location = locationRepository.findById(locationId).orElse(null);
+        String name = location == null ? null : location.getName();
+        if (location != null && location.isEnabled()) {
+            try {
+                ForecastHistoryService.Reading reading = historyService.read(location, date, type);
+                return new TripPlanComparison.Reading(locationId, name, State.valueOf(reading.state().name()),
+                        reading.stars(), reading.history(), reading.tooChangeable());
+            } catch (NoSuchElementException e) {
+                LOG.warn("Trip plan: location id={} went while being read for {} {}", locationId, date, type, e);
             }
-        } catch (RuntimeException e) {
-            LOG.warn("Trip plan: could not read location id={} for {} {}", locationId, date, type, e);
         }
-        return new TripPlanComparison.Reading(locationId, name, State.UNAVAILABLE, null, ForecastHistory.EMPTY);
+        return new TripPlanComparison.Reading(locationId, name, State.UNAVAILABLE, null, ForecastHistory.EMPTY,
+                false);
     }
 }

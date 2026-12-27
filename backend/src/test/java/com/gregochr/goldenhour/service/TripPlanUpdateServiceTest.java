@@ -51,44 +51,56 @@ class TripPlanUpdateServiceTest {
                 new TripPlanComparison(Clock.fixed(Instant.parse("2026-12-28T05:00:00Z"), ZoneOffset.UTC)));
     }
 
-    private void place(long id, String name, boolean enabled) {
-        when(locationRepository.findById(id)).thenReturn(Optional.of(LocationEntity.builder()
-                .id(id).name(name).enabled(enabled).build()));
+    private LocationEntity place(long id, String name, boolean enabled) {
+        LocationEntity location = LocationEntity.builder().id(id).name(name).enabled(enabled).build();
+        when(locationRepository.findById(id)).thenReturn(Optional.of(location));
+        return location;
     }
 
-    private void reading(long id, int stars) {
-        when(historyService.read(id, DATE, TargetType.SUNRISE)).thenReturn(new ForecastHistoryService.Reading(
+    private void reading(LocationEntity location, int stars) {
+        when(historyService.read(location, DATE, TargetType.SUNRISE)).thenReturn(new ForecastHistoryService.Reading(
                 ForecastHistory.State.RATED, stars,
                 new ForecastHistory(List.of(new Point(AT, ForecastHistory.State.RATED, stars, false)), null,
-                        null)));
+                        null), false));
     }
 
     @Test
-    @DisplayName("a disabled, gone, or unreadable place is UNAVAILABLE and the others are still answered")
-    void oneBadPlaceNeverFailsTheAnswer() {
-        when(tripPlanService.placesOf("pat", DATE, TargetType.SUNRISE)).thenReturn(List.of(1L, 2L, 3L, 4L, 5L));
-        place(1, "Example Castle", true);
-        reading(1, 4);
+    @DisplayName("a disabled or gone place is UNAVAILABLE and the others are still answered")
+    void disabledOrGoneNeverFailsTheAnswer() {
+        when(tripPlanService.placesOf("pat", DATE, TargetType.SUNRISE)).thenReturn(List.of(1L, 2L, 3L, 4L));
+        reading(place(1, "Example Castle", true), 4);
         place(2, "Example Moor", false);
         when(locationRepository.findById(3L)).thenReturn(Optional.empty());
-        place(4, "Example Bay", true);
-        when(historyService.read(4L, DATE, TargetType.SUNRISE)).thenThrow(new IllegalStateException("boom"));
-        when(locationRepository.findById(5L)).thenThrow(new IllegalStateException("database"));
+        LocationEntity bay = place(4, "Example Bay", true);
+        when(historyService.read(bay, DATE, TargetType.SUNRISE)).thenThrow(new NoSuchElementException("gone"));
 
         TripPlanUpdate update = service.update("pat", DATE, TargetType.SUNRISE);
 
-        assertThat(update.places()).extracting(TripPlanUpdate.Place::locationId)
-                .containsExactly(1L, 2L, 3L, 4L, 5L);
+        assertThat(update.places()).extracting(TripPlanUpdate.Place::locationId).containsExactly(1L, 2L, 3L, 4L);
         assertThat(update.places()).extracting(TripPlanUpdate.Place::name)
-                .containsExactly("Example Castle", "Example Moor", null, "Example Bay", null);
+                .containsExactly("Example Castle", "Example Moor", null, "Example Bay");
         assertThat(update.places()).extracting(TripPlanUpdate.Place::state).containsExactly(State.RATED,
-                State.UNAVAILABLE, State.UNAVAILABLE, State.UNAVAILABLE, State.UNAVAILABLE);
+                State.UNAVAILABLE, State.UNAVAILABLE, State.UNAVAILABLE);
         assertThat(update.places().get(1).history()).isEqualTo(ForecastHistory.EMPTY);
         assertThat(update.places().get(1).stars()).isNull();
         assertThat(update.best()).containsExactly(1L);
         assertThat(update.latestForecastAt()).isEqualTo(AT);
     }
 
+    @Test
+    @DisplayName("any other failure to read a place fails the request rather than calling the place gone")
+    void otherFailuresFailTheRequest() {
+        when(tripPlanService.placesOf("pat", DATE, TargetType.SUNRISE)).thenReturn(List.of(1L));
+        LocationEntity castle = place(1, "Example Castle", true);
+        when(historyService.read(castle, DATE, TargetType.SUNRISE)).thenThrow(new IllegalStateException("boom"));
+
+        assertThatThrownBy(() -> service.update("pat", DATE, TargetType.SUNRISE))
+                .isInstanceOf(IllegalStateException.class).hasMessage("boom");
+
+        when(locationRepository.findById(1L)).thenThrow(new IllegalStateException("database"));
+        assertThatThrownBy(() -> service.update("pat", DATE, TargetType.SUNRISE))
+                .isInstanceOf(IllegalStateException.class).hasMessage("database");
+    }
     @Test
     @DisplayName("no plan is not found and nothing else is read")
     void noPlan() {

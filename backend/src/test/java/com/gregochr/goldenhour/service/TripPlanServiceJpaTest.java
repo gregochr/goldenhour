@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.service;
 import com.gregochr.goldenhour.entity.AppUserEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
+import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.exception.TripPlanLimitException;
@@ -201,6 +202,28 @@ class TripPlanServiceJpaTest {
         add(TODAY, TargetType.SUNSET, good);
         add(TODAY.plusDays(3), TargetType.SUNSET, good);
         assertThat(plans()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("a place is planned only for the events it is forecast for")
+    void unsupportedEvent() {
+        Long evenings = location("Example Point", SolarEventType.SUNSET);
+        Long mornings = location("Example Sands", SolarEventType.SUNRISE);
+        Long any = location("Example Fell", SolarEventType.ALLDAY);
+
+        assertThatThrownBy(() -> add(TOMORROW, TargetType.SUNRISE, evenings))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("That place is not forecast at sunrise.");
+        assertThatThrownBy(() -> add(TOMORROW, TargetType.SUNSET, mornings))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("That place is not forecast at sunset.");
+        add(TOMORROW, TargetType.SUNSET, evenings);
+        add(TOMORROW, TargetType.SUNRISE, mornings);
+        add(TOMORROW, TargetType.SUNRISE, any);
+        assertThat(placeRows()).isEqualTo(3);
+    }
+
+    private Long location(String name, SolarEventType solar) {
+        return locations.save(LocationEntity.builder().name(name).lat(55.0).lon(-2.0).enabled(true)
+                .solarEventType(Set.of(solar)).createdAt(LocalDateTime.of(2019, 1, 1, 12, 0)).build()).getId();
     }
 
     @ParameterizedTest

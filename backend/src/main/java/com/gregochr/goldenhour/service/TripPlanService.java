@@ -195,6 +195,10 @@ public class TripPlanService {
         if (AsOfEventResolver.isCanopyBearing(location) || location.isWildlifeOnly()) {
             throw new IllegalArgumentException("That place cannot be added to a plan.");
         }
+        if (!location.supportsTargetType(type)) {
+            throw new IllegalArgumentException(type == TargetType.SUNRISE
+                    ? "That place is not forecast at sunrise." : "That place is not forecast at sunset.");
+        }
         if (date.isAfter(PlanHorizon.lastPlanDate(ForecastHorizon.today(clock)))) {
             throw new IllegalArgumentException("That date is too far ahead to plan.");
         }

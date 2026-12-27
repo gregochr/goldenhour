@@ -53,13 +53,15 @@ public class TripPlanComparison {
     /**
      * One place as it was read.
      *
-     * @param locationId the place
-     * @param name       its name, or null
-     * @param state      what the card shows now
-     * @param stars      the star, null unless rated
-     * @param history    how it moved
+     * @param locationId    the place
+     * @param name          its name, or null
+     * @param state         what the card shows now
+     * @param stars         the star, null unless rated
+     * @param history       how it moved
+     * @param tooChangeable whether it is not rated because the weather was too changeable
      */
-    record Reading(long locationId, String name, State state, Integer stars, ForecastHistory history) {
+    record Reading(long locationId, String name, State state, Integer stars, ForecastHistory history,
+            boolean tooChangeable) {
     }
 
     /**
@@ -90,20 +92,21 @@ public class TripPlanComparison {
         List<Place> places = readings.stream().map(r -> place(r, baseline, passed)).toList();
         Instant latest = places.stream().map(Place::latestAt).filter(Objects::nonNull)
                 .max(Comparator.naturalOrder()).orElse(null);
+        // A place that led at the baseline and has since gone must not let another be called "still" best.
+        boolean anyGone = places.stream().anyMatch(p -> p.state() == State.UNAVAILABLE);
+        List<Long> bestBefore = anyGone ? List.of()
+                : best(places, p -> p.before() == null ? null : p.before().stars());
         return new TripPlanUpdate(date, type, baseline, passed, latest, places,
-                best(places, p -> p.state() == State.RATED ? p.stars() : null),
-                best(places, p -> p.before() == null ? null : p.before().stars()));
+                best(places, p -> p.state() == State.RATED ? p.stars() : null), bestBefore);
     }
 
     private static Place place(Reading reading, Instant baseline, boolean passed) {
         List<Point> points = reading.history().points();
         Point last = points.isEmpty() ? null : points.getLast();
         Instant latestAt = last == null ? null : last.at();
-        boolean tooChangeable = reading.state() == State.NOT_RATED && last != null
-                && last.state() == ForecastHistory.State.NOT_RATED && last.tooChangeable();
         Before before = passed ? before(points, baseline) : null;
-        return new Place(reading.locationId(), reading.name(), reading.state(), reading.stars(), tooChangeable,
-                before, reason(reading, before), latestAt,
+        return new Place(reading.locationId(), reading.name(), reading.state(), reading.stars(),
+                reading.tooChangeable(), before, reason(reading, before), latestAt,
                 passed && latestAt != null && latestAt.isAfter(baseline), reading.history());
     }
 

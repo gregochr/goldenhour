@@ -50,7 +50,7 @@ public record TripPlanUpdate(LocalDate date, TargetType type, Instant baselineAt
         NOT_RATED,
         /** No rating: the weather looked poor. */
         STOOD_DOWN,
-        /** The place is disabled or gone, or it could not be read. */
+        /** The place is disabled or gone. */
         UNAVAILABLE
     }
 
