@@ -162,6 +162,7 @@ class HotTopicAggregatorTest {
         return com.gregochr.goldenhour.entity.SnowStateEntity.builder()
                 .pointKey(com.gregochr.goldenhour.entity.SnowStateEntity.locationKey(place.getId()))
                 .evaluationDate(date).eventType(TargetType.SUNRISE).snowWaterMm(8.0).snowfall24hCm(0.0)
+                .snowWaterNowMm(8.0)
                 .computedAt(java.time.LocalDateTime.of(2026, 4, 25, 4, 0)).build();
     }
 

@@ -242,7 +242,7 @@ class HotTopicInputsEquivalenceTest {
 
     private static SnowStateEntity snowRow(String key, LocalDate day, double snowWaterMm, Integer lowCloudPct) {
         return SnowStateEntity.builder().pointKey(key).evaluationDate(day).eventType(TargetType.SUNRISE)
-                .snowWaterMm(snowWaterMm).snowfall24hCm(0.0).lowCloudPct(lowCloudPct)
+                .snowWaterMm(snowWaterMm).snowWaterNowMm(snowWaterMm).snowfall24hCm(0.0).lowCloudPct(lowCloudPct)
                 .computedAt(LocalDateTime.of(2026, 8, 10, 4, 0)).build();
     }
 

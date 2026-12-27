@@ -52,7 +52,8 @@ class SnowTopicsReplayTest {
 
     private static SnowStateEntity row(String key, LocalDate date, double waterMm, Integer lowCloud) {
         return SnowStateEntity.builder().pointKey(key).evaluationDate(date).eventType(TargetType.SUNRISE)
-                .snowWaterMm(waterMm).snowfall24hCm(0.0).lowCloudPct(lowCloud).computedAt(COMPUTED).build();
+                .snowWaterMm(waterMm).snowfall24hCm(0.0).snowWaterNowMm(waterMm).lowCloudPct(lowCloud)
+                .computedAt(COMPUTED).build();
     }
 
     private static List<SnowStateEntity> replayRows() {

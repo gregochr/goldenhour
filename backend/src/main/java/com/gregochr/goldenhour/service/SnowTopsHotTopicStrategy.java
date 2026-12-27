@@ -30,9 +30,9 @@ import java.util.TreeMap;
  * km great-circle, <em>and</em> the place's own sunrise low cloud is at most {@value #LOW_CLOUD_MAX_PCT} per cent
  * (tops in cloud cannot be seen; a missing value means the gate is not met). It fires whatever the place's own
  * ground, so it is independent of SNOW_FRESH/SNOW_MIST: an all-white place carries both. The place's own row
- * picks a variant (green below, white throughout, or unknown below when its snow water is null), and a day's one
- * topic takes the variant most of its ringed places hold. Makes no external API calls and no longer reads a
- * location's elevation or a freezing level.
+ * picks a variant (green below, white throughout, or unknown below when its snow water is null, or when snow is
+ * forecast to lie there but the place has none now), and a day's one topic takes the variant most of its ringed
+ * places hold. Makes no external API calls and no longer reads a location's elevation or a freezing level.
  */
 @Component
 public class SnowTopsHotTopicStrategy implements HotTopicStrategy {
@@ -167,7 +167,11 @@ public class SnowTopsHotTopicStrategy implements HotTopicStrategy {
         if (own.getSnowWaterMm() == null) {
             return Variant.UNKNOWN_BELOW;
         }
-        return SnowRows.isLying(own) ? Variant.WHITE_THROUGHOUT : Variant.GREEN_BELOW;
+        if (!SnowRows.isLying(own)) {
+            return Variant.GREEN_BELOW;
+        }
+        // Snow still to fall is not promised: without snow there now, claim nothing about the valley.
+        return SnowRows.hasSnowNow(own) ? Variant.WHITE_THROUGHOUT : Variant.UNKNOWN_BELOW;
     }
 
     /** A day's one topic: the majority variant (a tie goes green below, then white throughout). */

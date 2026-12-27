@@ -22,20 +22,24 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * Detects the two snow-underfoot hot topics (SNOW_FRESH and SNOW_MIST) from each place's own modelled
- * snowpack ({@code snow_state}, snow-topics-truth-plan §3.3 rule 1).
+ * Detects the three snow-underfoot hot topics (SNOW_FRESH "Snow lying", SNOW_MIST and SNOW_POSSIBLE) from each
+ * place's own modelled snowpack ({@code snow_state}, snow-topics-truth-plan §3.3 rule 1; snow-possible-plan).
  *
  * <p>A place has snow lying at an event when its own row for that event is fresh and its modelled snow water is at
  * or above
  * {@code PointSnowpack.LYING_MM}, at any height: a snowy summit viewpoint is "snow underfoot". A missing, stale
- * or null row means unknown, so the place gets no topic (null never fires). Lying places whose valley mist band is
- * {@code LIKELY} at that sunrise ({@link MistHotTopicStrategy#isLikely}, the same rule as the MIST topic) become
- * SNOW_MIST; a place with no slot row is not misty, so it stays SNOW_FRESH. Humidity no longer decides mist (see
+ * or null row means unknown, so the place gets no topic (null never fires).
+ *
+ * <p>Whether the snow can be relied on turns on whether the place already has it: {@link SnowRows#hasSnowNow} (the
+ * snow water at the last snow run). A lying place with snow now whose valley mist band is {@code LIKELY} at that
+ * sunrise ({@link MistHotTopicStrategy#isLikely}, the same rule as the MIST topic) becomes SNOW_MIST; other places with
+ * snow now are SNOW_FRESH; places with none now, or an unknown value, are SNOW_POSSIBLE, misty or not. A place with
+ * no slot row is not misty. Humidity no longer decides mist (see
  * {@code docs/engineering/snow-mist-valley-band-plan.md}).
  *
- * <p>SNOW_FRESH comes from SUNRISE and SUNSET rows alike, one topic per (date, event), and only while that event is
- * still ahead ({@link SolarEventFreshness}). SNOW_MIST reads SUNRISE rows only and stays until midnight. Makes no
- * external API calls.
+ * <p>SNOW_FRESH and SNOW_POSSIBLE come from SUNRISE and SUNSET rows alike, one topic per (date, event), and only while
+ * that event is still ahead ({@link SolarEventFreshness}). SNOW_MIST reads SUNRISE rows only and stays until
+ * midnight. Makes no external API calls.
  */
 @Component
 public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
@@ -55,11 +59,14 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
                     + " as rime. It's densest before dawn and goes as the sun warms the ground, so first"
                     + " light is the window.";
 
-    private static final String FRESH_DETAIL_FELL = "Fresh snow overnight";
+    private static final String POSSIBLE_DESCRIPTION =
+            "Snow still to fall often changes in the forecast, so check again nearer the time.";
 
-    private static final String FRESH_DETAIL_LYING = "Snow lying";
+    private static final String FRESH_DETAIL_FELL = "Snow on the ground, with fresh snow on top";
 
-    private static final String SUNSET_DETAIL_FELL = "Fresh snow in the last 24 hours";
+    private static final String FRESH_DETAIL_LYING = "Snow on the ground";
+
+    private static final String POSSIBLE_DETAIL = "Snow in the forecast, which may still change";
 
     private static final String MIST_DETAIL_FELL = "Fresh snow overnight with mist — exceptional conditions";
 
@@ -67,14 +74,19 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
 
     private static final String FROST_DETAIL = "Freezing mist and frost over lying snow";
 
-    private static final String FRESH_LABEL = "Fresh snow";
+    private static final String FRESH_LABEL = "Snow lying";
+
+    private static final String POSSIBLE_LABEL = "Snow possible";
 
     private static final String MIST_LABEL = "Fresh snow with mist";
 
     private static final String FROST_LABEL = "Snow, mist & frost";
 
-    /** Topic priority for plain fresh snow — act-on-it, sorts above the calendar heads-ups. */
+    /** Topic priority for snow on the ground — act-on-it, sorts above the calendar heads-ups. */
     private static final int PRIORITY_FRESH = 2;
+
+    /** Topic priority for snow that has yet to fall: just below snow already on the ground. */
+    private static final int PRIORITY_POSSIBLE = 3;
 
     /** Topic priority when mist co-occurs — the standout condition, ranks above plain fresh snow. */
     private static final int PRIORITY_MIST = 1;
@@ -101,6 +113,11 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
 
     /** One place with snow lying at one solar event; {@code mist} is its LIKELY-band slot row, or null. */
     private record Lying(LocationEntity place, SnowStateEntity row, SlotSignals mist) {
+    }
+
+    /** One event's places by day: SNOW_MIST, SNOW_FRESH and SNOW_POSSIBLE. */
+    private record Split(Map<LocalDate, List<Lying>> misty, Map<LocalDate, List<Lying>> lying,
+            Map<LocalDate, List<Lying>> possible) {
     }
 
     /**
@@ -137,11 +154,12 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
      *
      * <p>Builds from each place's own snow rows and emits one topic per day and event, each carrying that event's
      * regions and the exact places with snow lying in {@code locationNames}, so the map rings only them.
-     * At sunrise, the lying places whose valley mist band is {@code LIKELY} yield a SNOW_MIST topic (higher
-     * priority, mist-aware label and description), which has no dawn cut-off: today's stays until midnight. The
-     * remaining places lying at sunrise, and separately the places lying at sunset (misty at sunrise or not), are
-     * SNOW_FRESH, kept only while that place's event is still ahead. Order: SNOW_MIST topics, then sunrise
-     * SNOW_FRESH, then sunset SNOW_FRESH. Returns empty when no topic is left.
+     * At sunrise, the lying places with snow now whose valley mist band is {@code LIKELY} yield a SNOW_MIST topic
+     * (higher priority, mist-aware label and description), which has no dawn cut-off: today's stays until midnight.
+     * The remaining places lying at sunrise, and separately the places lying at sunset (misty at sunrise or not), are
+     * SNOW_FRESH when they have snow now and SNOW_POSSIBLE when not, kept only while that place's event is still
+     * ahead. Order: SNOW_MIST topics, then sunrise and sunset SNOW_FRESH, then sunrise and sunset SNOW_POSSIBLE.
+     * Returns empty when no topic is left.
      */
     @Override
     public List<HotTopic> detect(LocalDate fromDate, LocalDate toDate) {
@@ -165,44 +183,55 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
         List<Map.Entry<PointDay, SnowStateEntity>> sunsetRows =
                 lyingRows(inputs, placesByKey, TargetType.SUNSET, fromDate, toDate);
 
-        // Slot signals are only needed to split sunrise snow, so they stay unread when there is none.
-        Map<PointDay, SlotSignals> mistySignals = new HashMap<>();
-        if (!sunriseRows.isEmpty()) {
-            for (SlotSignals s : inputs.slotSignals()) {
-                String key = SnowRows.keyOf(s.location());
-                if (key != null && isMisty(s)) {
-                    mistySignals.putIfAbsent(new PointDay(key, s.date()), s);
-                }
-            }
-        }
-
-        Map<LocalDate, List<Lying>> mistyByDate = new TreeMap<>();
-        Map<LocalDate, List<Lying>> sunriseByDate = new TreeMap<>();
-        for (Map.Entry<PointDay, SnowStateEntity> e : sunriseRows) {
-            LocationEntity place = placesByKey.get(e.getKey().pointKey());
-            LocalDate date = e.getKey().date();
-            SlotSignals mist = mistySignals.get(e.getKey());
-            // A misty (place, sunrise) is SNOW_MIST only, even once that sunrise has passed.
-            if (mist != null) {
-                mistyByDate.computeIfAbsent(date, d -> new ArrayList<>()).add(new Lying(place, e.getValue(), mist));
-            } else if (freshness.isAhead(place, date, TargetType.SUNRISE)) {
-                sunriseByDate.computeIfAbsent(date, d -> new ArrayList<>()).add(new Lying(place, e.getValue(), null));
-            }
-        }
-        Map<LocalDate, List<Lying>> sunsetByDate = new TreeMap<>();
-        for (Map.Entry<PointDay, SnowStateEntity> e : sunsetRows) {
-            LocationEntity place = placesByKey.get(e.getKey().pointKey());
-            LocalDate date = e.getKey().date();
-            if (freshness.isAhead(place, date, TargetType.SUNSET)) {
-                sunsetByDate.computeIfAbsent(date, d -> new ArrayList<>()).add(new Lying(place, e.getValue(), null));
-            }
-        }
+        Split sunrise = splitByDate(sunriseRows, placesByKey, TargetType.SUNRISE, mistySignals(inputs, sunriseRows));
+        Split sunset = splitByDate(sunsetRows, placesByKey, TargetType.SUNSET, Map.of());
 
         List<HotTopic> topics = new ArrayList<>();
-        mistyByDate.forEach((date, rows) -> topics.add(buildMistTopic(date, rows)));
-        sunriseByDate.forEach((date, rows) -> topics.add(buildFreshTopic(date, rows, TargetType.SUNRISE)));
-        sunsetByDate.forEach((date, rows) -> topics.add(buildFreshTopic(date, rows, TargetType.SUNSET)));
+        sunrise.misty().forEach((date, rows) -> topics.add(buildMistTopic(date, rows)));
+        sunrise.lying().forEach((date, rows) -> topics.add(buildFreshTopic(date, rows, TargetType.SUNRISE)));
+        sunset.lying().forEach((date, rows) -> topics.add(buildFreshTopic(date, rows, TargetType.SUNSET)));
+        sunrise.possible().forEach((date, rows) -> topics.add(buildPossibleTopic(date, rows, TargetType.SUNRISE)));
+        sunset.possible().forEach((date, rows) -> topics.add(buildPossibleTopic(date, rows, TargetType.SUNSET)));
         return topics;
+    }
+
+    /** The LIKELY-band sunrise slot rows by place and day; the signals stay unread when no sunrise snow lies. */
+    private static Map<PointDay, SlotSignals> mistySignals(HotTopicInputs inputs,
+            List<Map.Entry<PointDay, SnowStateEntity>> sunriseRows) {
+        Map<PointDay, SlotSignals> misty = new HashMap<>();
+        if (sunriseRows.isEmpty()) {
+            return misty;
+        }
+        for (SlotSignals s : inputs.slotSignals()) {
+            String key = SnowRows.keyOf(s.location());
+            if (key != null && isMisty(s)) {
+                misty.putIfAbsent(new PointDay(key, s.date()), s);
+            }
+        }
+        return misty;
+    }
+
+    /**
+     * Sorts one event's lying rows into misty, lying-now and only-forecast places by day. A misty sunrise with snow
+     * now is SNOW_MIST only and is kept even once that sunrise has passed; without snow now the badge is not given
+     * (the MIST or FROST_MIST topic already covers its mist). Everything else is kept while its event is ahead.
+     */
+    private Split splitByDate(List<Map.Entry<PointDay, SnowStateEntity>> rows,
+            Map<String, LocationEntity> placesByKey, TargetType event, Map<PointDay, SlotSignals> mistySignals) {
+        Split split = new Split(new TreeMap<>(), new TreeMap<>(), new TreeMap<>());
+        for (Map.Entry<PointDay, SnowStateEntity> e : rows) {
+            LocationEntity place = placesByKey.get(e.getKey().pointKey());
+            LocalDate date = e.getKey().date();
+            boolean snowNow = SnowRows.hasSnowNow(e.getValue());
+            SlotSignals mist = snowNow ? mistySignals.get(e.getKey()) : null;
+            if (mist != null) {
+                split.misty().computeIfAbsent(date, d -> new ArrayList<>()).add(new Lying(place, e.getValue(), mist));
+            } else if (freshness.isAhead(place, date, event)) {
+                (snowNow ? split.lying() : split.possible())
+                        .computeIfAbsent(date, d -> new ArrayList<>()).add(new Lying(place, e.getValue(), null));
+            }
+        }
+        return split;
     }
 
     /** One event's lying rows for enabled places within the range, ordered by date then place name. */
@@ -218,16 +247,23 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
                 .toList();
     }
 
-    /** A day's plain fresh-snow topic for one event: the exact lying places, with the fresh-snow fact line. */
+    /** A day's snow-on-the-ground topic for one event: the exact places, with the snow fact line. */
     private HotTopic buildFreshTopic(LocalDate date, List<Lying> rows, TargetType event) {
         double freshCm = maxFreshCm(rows);
-        boolean sunset = event == TargetType.SUNSET;
-        String fellDetail = sunset ? SUNSET_DETAIL_FELL : FRESH_DETAIL_FELL;
-        String detail = freshCm >= FRESH_FELL_CM ? fellDetail : FRESH_DETAIL_LYING;
+        String detail = freshCm >= FRESH_FELL_CM ? FRESH_DETAIL_FELL : FRESH_DETAIL_LYING;
         return new HotTopic("SNOW_FRESH", FRESH_LABEL, detail,
                 date, PRIORITY_FRESH, null, regionsOf(rows), FRESH_DESCRIPTION, null)
                 .withLocations(namesOf(rows))
-                .withScience(List.of(snowFact(freshCm)), sunset ? SUNSET_NOTE : FRESH_NOTE)
+                .withScience(List.of(groundFact(freshCm)), event == TargetType.SUNSET ? SUNSET_NOTE : FRESH_NOTE)
+                .withEvent(event.name(), null);
+    }
+
+    /** A day's snow-in-the-forecast topic for one event, for places with no snow on the ground that is known of. */
+    private HotTopic buildPossibleTopic(LocalDate date, List<Lying> rows, TargetType event) {
+        return new HotTopic("SNOW_POSSIBLE", POSSIBLE_LABEL, POSSIBLE_DETAIL,
+                date, PRIORITY_POSSIBLE, null, regionsOf(rows), POSSIBLE_DESCRIPTION, null)
+                .withLocations(namesOf(rows))
+                .withScience(List.of(forecastFact(maxFreshCm(rows))), null)
                 .withEvent(event.name(), null);
     }
 
@@ -247,7 +283,7 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
         double freshCm = maxFreshCm(rows);
 
         List<HotTopicFact> facts = new ArrayList<>();
-        facts.add(snowFact(freshCm));
+        facts.add(mistSnowFact(freshCm));
         if (frost) {
             facts.add(FrostAir.fact(temperature));
         }
@@ -264,9 +300,22 @@ public class SnowFreshHotTopicStrategy implements HotTopicStrategy {
                 .withScience(facts, frost ? FROST_NOTE : MIST_NOTE);
     }
 
-    /** {@code fresh ~N cm} when at least a centimetre fell in the last 24 h, else {@code lying}. */
-    private static HotTopicFact snowFact(double freshCm) {
-        String value = freshCm >= FRESH_FELL_CM ? "fresh ~" + Math.round(freshCm) + " cm" : "lying";
+    /** SNOW_MIST: {@code fresh ~N cm} when at least a centimetre fell in the last 24 h, else {@code lying}. */
+    private static HotTopicFact mistSnowFact(double freshCm) {
+        return snowFact(freshCm >= FRESH_FELL_CM ? "fresh ~" + Math.round(freshCm) + " cm" : "lying");
+    }
+
+    /** SNOW_FRESH: {@code fresh ~N cm} as SNOW_MIST, else {@code on the ground} (the label already says lying). */
+    private static HotTopicFact groundFact(double freshCm) {
+        return snowFact(freshCm >= FRESH_FELL_CM ? "fresh ~" + Math.round(freshCm) + " cm" : "on the ground");
+    }
+
+    /** SNOW_POSSIBLE: {@code ~N cm forecast} from a centimetre, else {@code forecast}. */
+    private static HotTopicFact forecastFact(double freshCm) {
+        return snowFact(freshCm >= FRESH_FELL_CM ? "~" + Math.round(freshCm) + " cm forecast" : "forecast");
+    }
+
+    private static HotTopicFact snowFact(String value) {
         return new HotTopicFact(null, value, null, true, false);
     }
 

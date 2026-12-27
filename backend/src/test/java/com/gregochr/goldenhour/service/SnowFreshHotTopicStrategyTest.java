@@ -35,7 +35,8 @@ import static org.mockito.Mockito.when;
 /**
  * Unit tests for {@link SnowFreshHotTopicStrategy}: SNOW_FRESH and SNOW_MIST from each place's own
  * {@code snow_state} rows (snow-topics-truth-plan §3.3 rule 1; SNOW_FRESH at sunset too), the valley-mist-band
- * rule that decides SNOW_MIST, the per-day and per-event exact-place topics and the 3.0 mm lying boundary.
+ * rule that decides SNOW_MIST, the per-day and per-event exact-place topics and the 3.0 mm lying boundary. A row built
+ * by {@code row} already had its snow at the last run ("snow now"); {@code notYet} is snow still to fall.
  */
 @ExtendWith(MockitoExtension.class)
 class SnowFreshHotTopicStrategyTest {
@@ -92,7 +93,15 @@ class SnowFreshHotTopicStrategyTest {
             Double freshCm) {
         return SnowStateEntity.builder().pointKey(SnowStateEntity.locationKey(place.getId()))
                 .evaluationDate(date).eventType(event).snowWaterMm(waterMm).snowfall24hCm(freshCm)
-                .computedAt(FRESH_AT).build();
+                .snowWaterNowMm(waterMm).computedAt(FRESH_AT).build();
+    }
+
+    /** A lying row whose place had {@code nowMm} on the ground at the last run (null: unknown). */
+    private static SnowStateEntity notYet(LocationEntity place, LocalDate date, TargetType event, Double nowMm,
+            double freshCm) {
+        SnowStateEntity row = row(place, date, event, 8.0, freshCm);
+        row.setSnowWaterNowMm(nowMm);
+        return row;
     }
 
     private static SnowStateEntity lying(LocationEntity place, LocalDate date, double waterMm, Double freshCm) {
@@ -135,7 +144,7 @@ class SnowFreshHotTopicStrategyTest {
         assertThat(topics).hasSize(1);
         HotTopic topic = topics.get(0);
         assertThat(topic.type()).isEqualTo("SNOW_FRESH");
-        assertThat(topic.label()).isEqualTo("Fresh snow");
+        assertThat(topic.label()).isEqualTo("Snow lying");
         assertThat(topic.priority()).isEqualTo(2);
         assertThat(topic.date()).isEqualTo(FROM);
         assertThat(topic.regions()).containsExactly(LAKES);
@@ -144,19 +153,19 @@ class SnowFreshHotTopicStrategyTest {
     }
 
     @Test
-    @DisplayName("nothing fell in the last 24 h: 'Snow lying' detail and a 'lying' fact")
-    void detect_nothingFellRecently_snowLyingCopy() {
+    @DisplayName("nothing fell in the last 24 h: 'Snow on the ground' detail and an 'on the ground' fact")
+    void detect_nothingFellRecently_onTheGroundCopy() {
         LocationEntity mallerstang = place(2, "Mallerstang", LAKES);
 
         HotTopic topic = detect(List.of(mallerstang),
                 List.of(lying(mallerstang, FROM, 8.0, 0.9)), List.of()).get(0);
 
-        assertThat(topic.detail()).isEqualTo("Snow lying");
-        assertThat(topic.facts()).extracting(HotTopicFact::value).containsExactly("lying");
+        assertThat(topic.detail()).isEqualTo("Snow on the ground");
+        assertThat(topic.facts()).extracting(HotTopicFact::value).containsExactly("on the ground");
     }
 
     @Test
-    @DisplayName("snow that fell in the last 24 h (1 cm or more): 'Fresh snow overnight' and 'fresh ~N cm'")
+    @DisplayName("snow that fell in the last 24 h (1 cm or more): 'with fresh snow on top' and 'fresh ~N cm'")
     void detect_snowFellRecently_freshOvernightCopy() {
         LocationEntity mallerstang = place(2, "Mallerstang", LAKES);
         LocationEntity rydal = place(1, "Rydal Water", LAKES);
@@ -164,12 +173,12 @@ class SnowFreshHotTopicStrategyTest {
         HotTopic topic = detect(List.of(mallerstang, rydal),
                 List.of(lying(mallerstang, FROM, 8.0, 5.4), lying(rydal, FROM, 4.0, 1.0)), List.of()).get(0);
 
-        assertThat(topic.detail()).isEqualTo("Fresh snow overnight");
+        assertThat(topic.detail()).isEqualTo("Snow on the ground, with fresh snow on top");
         assertThat(topic.facts()).extracting(HotTopicFact::value).containsExactly("fresh ~5 cm");
     }
 
     @Test
-    @DisplayName("exactly 1 cm is fresh; a row with no snowfall figure reads as lying")
+    @DisplayName("exactly 1 cm is fresh; a row with no snowfall figure reads as on the ground")
     void detect_freshBoundaryAndNullSnowfall() {
         LocationEntity a = place(1, "A", LAKES);
         LocationEntity b = place(2, "B", MOORS);
@@ -182,7 +191,7 @@ class SnowFreshHotTopicStrategyTest {
         assertThat(topics.get(0).regions()).containsExactly(LAKES, MOORS);
 
         assertThat(detect(List.of(b), List.of(lying(b, FROM, 4.0, null)), List.of()).get(0).facts())
-                .extracting(HotTopicFact::value).containsExactly("lying");
+                .extracting(HotTopicFact::value).containsExactly("on the ground");
     }
 
     @Test
@@ -258,15 +267,15 @@ class SnowFreshHotTopicStrategyTest {
         assertThat(topics).hasSize(1);
         HotTopic topic = topics.get(0);
         assertThat(topic.type()).isEqualTo("SNOW_FRESH");
-        assertThat(topic.label()).isEqualTo("Fresh snow");
+        assertThat(topic.label()).isEqualTo("Snow lying");
         assertThat(topic.date()).isEqualTo(FROM);
         assertThat(topic.eventType()).isEqualTo("SUNSET");
         assertThat(topic.eventTime()).isNull();
-        assertThat(topic.detail()).isEqualTo("Snow lying");
+        assertThat(topic.detail()).isEqualTo("Snow on the ground");
         assertThat(topic.note()).isEqualTo("low sun rakes across the snow, then blue hour cools it");
         assertThat(topic.regions()).containsExactly(LAKES);
         assertThat(topic.locationNames()).containsExactly("Rydal Water");
-        assertThat(topic.facts()).extracting(HotTopicFact::value).containsExactly("lying");
+        assertThat(topic.facts()).extracting(HotTopicFact::value).containsExactly("on the ground");
         verifyNoInteractions(slotSignalReader);
     }
 
@@ -282,9 +291,10 @@ class SnowFreshHotTopicStrategyTest {
         assertThat(topics).extracting(HotTopic::eventType, HotTopic::detail, HotTopic::note, HotTopic::locationNames,
                         HotTopic::regions)
                 .containsExactly(
-                        tuple("SUNRISE", "Fresh snow overnight", "clean at first light, before wind and footprints",
+                        tuple("SUNRISE", "Snow on the ground, with fresh snow on top",
+                                "clean at first light, before wind and footprints",
                                 List.of("Rydal Water"), List.of(LAKES)),
-                        tuple("SUNSET", "Fresh snow in the last 24 hours",
+                        tuple("SUNSET", "Snow on the ground, with fresh snow on top",
                                 "low sun rakes across the snow, then blue hour cools it",
                                 List.of("Rosedale"), List.of(MOORS)));
         assertThat(topics).extracting(t -> t.facts().get(0).value())
@@ -331,6 +341,117 @@ class SnowFreshHotTopicStrategyTest {
                 .containsExactly(tuple("SNOW_MIST", null, next),
                         tuple("SNOW_FRESH", "SUNRISE", FROM), tuple("SNOW_FRESH", "SUNRISE", next),
                         tuple("SNOW_FRESH", "SUNSET", FROM), tuple("SNOW_FRESH", "SUNSET", next));
+    }
+
+    // ── snow lying now, or only forecast ──
+
+    @Test
+    @DisplayName("3.0 mm on the ground at the last run is Snow lying; just under, or unknown, is Snow possible")
+    void detect_snowNowBoundary() {
+        LocationEntity a = place(1, "A", LAKES);
+
+        for (TargetType event : new TargetType[] {TargetType.SUNRISE, TargetType.SUNSET}) {
+            assertThat(detect(List.of(a), List.of(notYet(a, FROM, event, 3.0, 0.0)), List.of()))
+                    .extracting(HotTopic::type, HotTopic::label)
+                    .containsExactly(tuple("SNOW_FRESH", "Snow lying"));
+            for (Double now : new Double[] {2.99, 0.0, null}) {
+                assertThat(detect(List.of(a), List.of(notYet(a, FROM, event, now, 0.0)), List.of()))
+                        .as("now %s at %s", now, event)
+                        .extracting(HotTopic::type, HotTopic::label, HotTopic::eventType)
+                        .containsExactly(tuple("SNOW_POSSIBLE", "Snow possible", event.name()));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("snow on the ground now that will have gone by the event gives no topic")
+    void detect_snowNowButNotLyingAtEvent_nothing() {
+        LocationEntity a = place(1, "A", LAKES);
+        SnowStateEntity melted = row(a, FROM, TargetType.SUNRISE, 2.99, 0.0);
+        melted.setSnowWaterNowMm(20.0);
+
+        assertThat(detect(List.of(a), List.of(melted), List.of())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Snow possible says what was forecast, never that the ground is bare, at a priority just below lying")
+    void detect_possibleWording() {
+        LocationEntity a = place(1, "A", LAKES);
+
+        HotTopic topic = detect(List.of(a), List.of(notYet(a, FROM, TargetType.SUNRISE, 0.0, 5.4)), List.of()).get(0);
+
+        assertThat(topic.detail()).isEqualTo("Snow in the forecast, which may still change");
+        assertThat(topic.description())
+                .isEqualTo("Snow still to fall often changes in the forecast, so check again nearer the time.");
+        assertThat(topic.priority()).isEqualTo(3);
+        assertThat(topic.note()).isNull();
+        assertThat(topic.regions()).containsExactly(LAKES);
+        assertThat(topic.locationNames()).containsExactly("A");
+        assertThat(topic.facts()).extracting(HotTopicFact::value).containsExactly("~5 cm forecast");
+        assertThat(new HotTopicGlanceDecorator().decorate(List.of(topic)).get(0).glance().value())
+                .isEqualTo("~5 cm forecast");
+    }
+
+    @ParameterizedTest(name = "{0} cm falling reads as ''{1}''")
+    @org.junit.jupiter.params.provider.CsvSource({"1.0, ~1 cm forecast", "0.9, forecast", "0.0, forecast"})
+    @DisplayName("the forecast figure is printed from 1 cm")
+    void detect_possibleFactBoundary(double freshCm, String expected) {
+        LocationEntity a = place(1, "A", LAKES);
+
+        HotTopic topic = detect(List.of(a), List.of(notYet(a, FROM, TargetType.SUNRISE, 0.0, freshCm)),
+                List.of()).get(0);
+
+        assertThat(topic.facts()).extracting(HotTopicFact::value).containsExactly(expected);
+    }
+
+    @Test
+    @DisplayName("places on one event split into Snow lying and Snow possible, with disjoint places, lying first")
+    void detect_mixedPlaces_disjointTopics() {
+        LocationEntity lies = place(1, "Has Snow", LAKES);
+        LocationEntity due = place(2, "Snow Due", MOORS);
+
+        List<HotTopic> topics = detect(List.of(lies, due),
+                List.of(notYet(due, FROM, TargetType.SUNRISE, 0.0, 4.0),
+                        notYet(due, FROM, TargetType.SUNSET, 0.0, 4.0),
+                        lying(lies, FROM, 8.0, 0.0), lyingAtSunset(lies, FROM, 8.0, 0.0)),
+                List.of());
+
+        assertThat(topics).extracting(HotTopic::type, HotTopic::eventType, HotTopic::locationNames)
+                .containsExactly(tuple("SNOW_FRESH", "SUNRISE", List.of("Has Snow")),
+                        tuple("SNOW_FRESH", "SUNSET", List.of("Has Snow")),
+                        tuple("SNOW_POSSIBLE", "SUNRISE", List.of("Snow Due")),
+                        tuple("SNOW_POSSIBLE", "SUNSET", List.of("Snow Due")));
+    }
+
+    @Test
+    @DisplayName("a misty sunrise is SNOW_MIST only with snow now; without it the place is Snow possible")
+    void detect_mistyNeedsSnowNow() {
+        LocationEntity lies = place(1, "Misty Lying", LAKES);
+        LocationEntity due = place(2, "Misty Due", LAKES);
+        LocationEntity unknown = place(3, "Misty Unknown", LAKES);
+
+        List<HotTopic> topics = detect(List.of(lies, due, unknown),
+                List.of(lying(lies, FROM, 8.0, 0.0), notYet(due, FROM, TargetType.SUNRISE, 2.99, 4.0),
+                        notYet(unknown, FROM, TargetType.SUNRISE, null, 4.0)),
+                List.of(likely(lies, FROM, -3.0), likely(due, FROM, -3.0), likely(unknown, FROM, -3.0)));
+
+        assertThat(topics).extracting(HotTopic::type, HotTopic::locationNames)
+                .containsExactly(tuple("SNOW_MIST", List.of("Misty Lying")),
+                        tuple("SNOW_POSSIBLE", List.of("Misty Due", "Misty Unknown")));
+    }
+
+    @Test
+    @DisplayName("once today's sunrise has passed, a place with no snow now has no topic, misty or not")
+    void detect_passedSunrise_possibleGone() {
+        LocationEntity misty = place(1, "Misty Due", LAKES);
+        LocationEntity plain = place(2, "Plain Due", LAKES);
+
+        List<HotTopic> topics = strategyAt("2024-01-15T18:00:00Z").detect(FROM, TO, HotTopicInputs.ofSnow(
+                () -> List.of(likely(misty, FROM, 2.0)), () -> List.of(misty, plain),
+                () -> List.of(notYet(misty, FROM, TargetType.SUNRISE, 0.0, 4.0),
+                        notYet(plain, FROM, TargetType.SUNRISE, 0.0, 4.0))));
+
+        assertThat(topics).isEmpty();
     }
 
     // ── SNOW_MIST ──
@@ -510,7 +631,7 @@ class SnowFreshHotTopicStrategyTest {
         assertThat(topics.get(0).locationNames()).containsExactly("Rydal Water");
         assertThat(topics.get(1).regions()).containsExactly(MOORS);
         assertThat(topics.get(1).locationNames()).containsExactly("Rosedale");
-        assertThat(topics).extracting(HotTopic::detail).containsOnly("Snow lying");
+        assertThat(topics).extracting(HotTopic::detail).containsOnly("Snow on the ground");
     }
 
     @Test
