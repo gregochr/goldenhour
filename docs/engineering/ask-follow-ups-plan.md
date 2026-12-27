@@ -1,6 +1,7 @@
 # Ask PhotoCast: suggested follow-ups, and whether to keep the ready answers
 
-Status: PROPOSED 2026-12-27, for the owner to read. Nothing is built.
+Status: APPROVED 2026-12-27 (owner: "build the follow-ups, Worth going out and press counter"). §2 and §3 were tightened
+against the code before building.
 
 ## 1. Why
 
@@ -18,33 +19,44 @@ measurements say:
 
 ## 2. Part A: follow-ups drawn from the answer
 
-Under an answer, up to three buttons built from its own picks:
+Under an answer, up to three buttons built from the conversation's own picks. First three that apply, in this order:
 
-| Button | Question sent | Shown when | Ask's tool for it |
-|---|---|---|---|
-| Why Bamburgh? | Why is Bamburgh rated 4★ for Saturday's sunrise? | the answer has a pick | `look_up_place` returns the forecast's own reason |
-| Bamburgh or Low Hauxley? | Which is better for Saturday's sunrise, Bamburgh or Low Hauxley? | two picks for the same window | `look_up_place` for each |
-| Is another day better? | Is Bamburgh better at another sunrise or sunset in the next few days? | one pick, or picks for different windows | `look_up_place` over the windows |
-| Closer to home? | Where is best near home for Saturday's sunrise? | a home is set | `rank_spots` with `nearHome` |
+| Button | Question sent | Shown when |
+|---|---|---|
+| Why Bamburgh? | Why is Bamburgh rated 4★ for Saturday's sunrise? | the subject pick has a rating |
+| Bamburgh or Low Hauxley? | Which is better for Saturday's sunrise, Bamburgh or Low Hauxley? | another pick is for the same window |
+| Sunday instead? | Is Bamburgh better for Sunday's sunrise than Saturday's sunrise? | the next day has the same event in the briefing, not a travel day, and the place has a slot in it |
+| Closer to home? | Where is best near home for Saturday's sunrise? | a home is set |
 
-- **A1 No model call to make them.** The browser words them from facts already served with the answer. Offering them costs
-  nothing. `submit_answer` has no suggestions field on purpose, and that stays.
-- **A2 Each question stands on its own.** It names the place and the window. If the forecast has been rebuilt, the server
-  drops the conversation so far, and "is it better on Sunday?" would then mean nothing.
-- **A3 Only questions Ask can answer.** "What could spoil it?" was considered and left out: no tool returns a risk, so the
-  answer would be a guess or "Not in the forecast".
-- **A4 They replace #2702's three buttons under an answer that has picks.** Those three stay on the opening view, and under
-  a reply with no picks. There are never more than three at once.
-- **A5 First version, sunrise and sunset picks only.** Night picks get none, as in #2702 (B3).
-- **A6 The rest follows #2702:** "uses 1 question" is said, a window that has passed offers nothing, names the server would
-  refuse are left out, focus is kept, and the button for the question on screen is hidden.
-- **A7 They work after a ready answer too.** Opening a ready answer is free, so it becomes a starting point to explore from.
+- **A1 No model call to make them.** The browser words them from facts already served. `submit_answer` has no suggestions
+  field on purpose, and that stays.
+- **A2 The subject.** The subject pick is the highlighted pick, else the first solar pick of the answer on screen. When the
+  answer has no pick (a "Why" answer never has: `look_up_place` records no evidence, so the validator drops any pick made
+  from it), the subject is the first solar pick of the newest earlier exchange in the session that had one, joined to the live briefing
+  the same way (`buildPickCards`). So exploring continues past the first follow-up.
+- **A3 Each question stands on its own.** It names the place and the window. If the forecast has been rebuilt the server
+  drops the conversation, and "is Sunday better?" would then mean nothing.
+- **A4 Why one named day.** `look_up_place` returns rows in window order, four at most when they carry detail, so "another
+  day in the next few days" would be answered from the first two days only. Two named windows are two rows.
+- **A5 Only questions Ask can answer.** "What could spoil it?" is left out: no tool returns a risk.
+- **A6 They replace #2702's three buttons whenever there is a subject.** Those stay on the opening view, and after a reply
+  with no subject. Never more than three at once. A question already asked in this session is not offered again.
+- **A7 Sunrise and sunset picks only.** A night pick is never a subject. A pick whose window has passed, or whose slot has
+  left the briefing, is not one either.
+- **A8 The window.** The sentences name the pick's window, by the same words as `askQuestionButtons.windowWords`. The request
+  carries that window id and `regionIds: []`, so the chips over the reply agree with the question. The "Sunday instead?"
+  request carries no window id, because it is about two. The heading is "Ask next", with "uses 1 question".
+- **A9 The rest follows #2702 (B1, B6, B7, B8):** names the server would refuse are left out, a press whose words have gone
+  stale at midnight redraws instead of sending, focus is kept, absent while busy, over an error, in the plan view and while
+  typed questions are off.
+- **A10 They work after a ready answer too.**
 
 ## 3. Part B: one open question to start from
 
-Add "Worth going out?" to the opening view. It sends "Is it worth going out in the next few days?", which Ask's rules
-already cover (`list_windows`, then say plainly whether it is a stay-home spell). As a button it costs only when pressed.
-As a ready question it would cost on every forecast run.
+On the opening view only, first in #2702's row: "Worth going out?", sending "Is it worth going out in the next few days?"
+with no window and no region. Ask's rules already cover it (`list_windows`, then say plainly whether it is a stay-home
+spell). It is offered whether or not a home or bookmarks are set, so a new reader sees at least one button. #2702's three
+stay, so the opening row can hold four. It is not drawn while the map's window is a night or a travel day, as the row is not.
 
 "What's unusual in the next few days?" is not added: the ready question "Any rare events coming up?" already asks it.
 
@@ -74,6 +86,15 @@ As a ready question it would cost on every forecast run.
   recorded) as part of the build. After a month: any that are not pressed go; if other readers have arrived and press them,
   move to option 2; if nobody does, option 3.
 
+### The press counter
+
+- `POST /api/ask/ready/{id}/opened`, no body, 204. `{id}` must be a `ReadyQuestion` name, else 400 `INVALID`. Pro and Admin
+  only by the existing `/api/ask/**` rule; 404 while Ask is off. It never touches the allowance, the rate limit or Claude.
+- `ask_ready_open (opened_on, question, opens)`, one row per UK civil day and question. No reader is recorded.
+- The client sends it when a ready answer opens, without waiting, and ignores a failure. It is not sent in Rewind.
+- `GET /api/admin/ask/metrics` gains `readyOpens`: every ready question with its total over the window, zero included. A small
+  read-only panel in Operations → Runs shows those with the ready and typed spend, so nobody has to call the endpoint.
+
 ## 5. What it costs to run
 
 A press costs what a typed question costs (about 0.1p, `ask-question-buttons-plan.md` §6) and one of the reader's 30 a day.
@@ -81,10 +102,7 @@ There is no new daily cost.
 
 ## 6. Order
 
-1. The owner releases #2702 and tries its buttons. They are merged and have not been used yet.
-2. Read the 43 typed questions on production, and change §2's table if they show a better follow-up.
-3. Build A and B as one frontend PR, with an adversarial review. No prompt or answer-schema change is expected. The press
-   count in part C is a second, small PR with a server side.
-4. After release, try each question once for real: local tests use a stand-in for Claude, so they prove the screen, not the
-   answers.
-5. Decide part C about a month later.
+1. Two PRs, in either order: the follow-ups with "Worth going out?" (frontend only), and the press counter.
+2. After release, the owner tries each question once for real: local tests use a stand-in for Claude, so they prove the
+   screen, not the answers. The 43 typed questions are still unread and could change the table.
+3. Decide part C after about a month of counts.
