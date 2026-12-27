@@ -111,6 +111,7 @@ export const INITIAL_CONVERSATION = Object.freeze({
   restored: false,
   settled: null,
   thread: Object.freeze([]),
+  askedQuestions: Object.freeze([]),
   resetReason: null,
 });
 
@@ -227,6 +228,8 @@ function answered(conv, answer) {
     thread: answer.answerable
       ? [...conv.thread, exchangeOf(conv.question, answer)].slice(-THREAD_MAX_EXCHANGES)
       : conv.thread,
+    // Every question that got a reply, a can't-answer included, so no button offers it again. Client only.
+    askedQuestions: [...conv.askedQuestions, conv.question],
     resetReason: conv.resetReason,
   };
 }
@@ -240,6 +243,8 @@ function threadReset(conv, reason) {
   return {
     ...conv,
     thread: INITIAL_CONVERSATION.thread,
+    // The fresh answer's own question is added when it lands.
+    askedQuestions: INITIAL_CONVERSATION.askedQuestions,
     resetReason: reason ?? 'forecast updated',
     asked,
   };
@@ -252,6 +257,7 @@ function refused(conv, inputError) {
   return {
     ...back,
     thread: conv.thread,
+    askedQuestions: conv.askedQuestions,
     settled: null,
     restored: true,
     inputError: inputError ?? back.inputError,
@@ -294,6 +300,7 @@ export function reduce(conv, action) {
         asked: action.asked,
         settled: settledOf(conv),
         thread: conv.thread,
+        askedQuestions: conv.askedQuestions,
       };
     case ACTION.READY_OPENED:
       return {
@@ -305,6 +312,7 @@ export function reduce(conv, action) {
         busyRunLabel: action.runLabel,
         settled: settledOf(conv),
         thread: conv.thread,
+        askedQuestions: conv.askedQuestions,
       };
     case ACTION.ANSWERED:
       return answered(conv, action.answer);
@@ -320,6 +328,7 @@ export function reduce(conv, action) {
         asked: conv.asked,
         error: action.error,
         thread: conv.thread,
+        askedQuestions: conv.askedQuestions,
       };
     case ACTION.REFUSED:
       return refused(conv, action.inputError);

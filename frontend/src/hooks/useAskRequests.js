@@ -21,18 +21,22 @@ export default function useAskRequests({
   const [removedWindow, setRemovedWindow] = useState(null);
 
   const askTyped = useCallback(async (question, {
-    windowId, regionIds = [], view, viewLabel, windowLabel,
+    windowId, regionIds = [], view, viewLabel, windowLabel, offeredFrom,
   } = {}) => {
     const text = typeof question === 'string' ? question.trim() : '';
     if (text === '' || !isPro) return 'ignored';
-    // A window whose chip the reader removed is left out; any other window is sent.
-    const sentWindow = windowId && windowId !== removedWindow ? windowId : null;
+    // A window whose chip the reader removed is left out; any other window is sent. A follow-up names its window in
+    // its own words, so the removed chip does not apply to it.
+    const sentWindow = windowId && (offeredFrom || windowId !== removedWindow) ? windowId : null;
     return send(text, {
       view,
       viewLabel: viewLabel ?? null,
       regionIds,
       windowId: sentWindow,
       windowLabel: sentWindow ? (windowLabel ?? null) : null,
+      // A follow-up button's own picks (ask-follow-ups-plan.md). Kept with the question for the next follow-ups
+      // and for "Try again"; never part of a request body or of the thread.
+      ...(offeredFrom ? { offeredFrom } : null),
     });
   }, [isPro, removedWindow, send]);
 

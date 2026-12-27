@@ -19,44 +19,62 @@ measurements say:
 
 ## 2. Part A: follow-ups drawn from the answer
 
-Under an answer, up to three buttons built from the conversation's own picks. First three that apply, in this order:
+Under an answer, up to three buttons built from its picks. First three that apply, in this order:
 
 | Button | Question sent | Shown when |
 |---|---|---|
 | Why Bamburgh? | Why is Bamburgh rated 4★ for Saturday's sunrise? | the subject pick has a rating |
 | Bamburgh or Low Hauxley? | Which is better for Saturday's sunrise, Bamburgh or Low Hauxley? | another pick is for the same window |
-| Sunday instead? | Is Bamburgh better for Sunday's sunrise than Saturday's sunrise? | the next day has the same event in the briefing, not a travel day, and the place has a slot in it |
-| Closer to home? | Where is best near home for Saturday's sunrise? | a home is set |
+| Sunday instead? | Is Bamburgh better for Sunday's sunrise than Saturday's sunrise? | the next day has the same event in `upcomingEvents`, is not a travel day, has not passed, and the place has a rated slot in it |
+| Best near home on Saturday? | Where is best near home for Saturday's sunrise? | a home is set |
 
 - **A1 No model call to make them.** The browser words them from facts already served. `submit_answer` has no suggestions
   field on purpose, and that stays.
-- **A2 The subject.** The subject pick is the highlighted pick, else the first solar pick of the answer on screen. When the
-  answer has no pick (a "Why" answer never has: `look_up_place` records no evidence, so the validator drops any pick made
-  from it), the subject is the first solar pick of the newest earlier exchange in the session that had one, joined to the live briefing
-  the same way (`buildPickCards`). So exploring continues past the first follow-up.
-- **A3 Each question stands on its own.** It names the place and the window. If the forecast has been rebuilt the server
-  drops the conversation, and "is Sunday better?" would then mean nothing.
+- **A2 The subject.** A follow-up press keeps, on the client's `asked` context (`offeredFrom`), the solar picks it was
+  offered from as `{locationId, windowId}`, subject first. It is never part of the request body, the thread or an
+  exchange's picks, and "Try again" keeps it. Earlier exchanges are not read.
+  - The answer on screen has live solar picks: use them; the subject is the highlighted pick, else the first.
+  - It has no picks at all and came from a follow-up button (a "Why" answer never has any: `look_up_place` records no
+    evidence, so the validator drops the pick): use the carried list joined to the live briefing, so "Why Low Hauxley?"
+    keeps Low Hauxley as the subject and Bamburgh as the other pick.
+  - Anything else (a typed "How is Whitby?", an events answer, only night picks, a can't-answer to a typed question):
+    no follow-ups; #2702's row shows.
+- **A3 Each question stands on its own.** It names the place and the window. The heading names the subject too, "Ask next
+  about Bamburgh, Saturday's sunrise", with "uses 1 question", so "Sunday instead?" is never ambiguous. If the forecast
+  has been rebuilt the server drops the conversation, and "is Sunday better?" would then mean nothing.
 - **A4 Why one named day.** `look_up_place` returns rows in window order, four at most when they carry detail, so "another
-  day in the next few days" would be answered from the first two days only. Two named windows are two rows.
-- **A5 Only questions Ask can answer.** "What could spoil it?" is left out: no tool returns a risk.
-- **A6 They replace #2702's three buttons whenever there is a subject.** Those stay on the opening view, and after a reply
-  with no subject. Never more than three at once. A question already asked in this session is not offered again.
-- **A7 Sunrise and sunset picks only.** A night pick is never a subject. A pick whose window has passed, or whose slot has
-  left the briefing, is not one either.
-- **A8 The window.** The sentences name the pick's window, by the same words as `askQuestionButtons.windowWords`. The request
-  carries that window id and `regionIds: []`, so the chips over the reply agree with the question. The "Sunday instead?"
-  request carries no window id, because it is about two. The heading is "Ask next", with "uses 1 question".
+  day in the next few days" would be answered from the first two days only. Two named windows are two rows. The button
+  reads "Tomorrow instead?" when that day is tomorrow, else the weekday.
+- **A5 Only questions Ask can answer.** "What could spoil it?" is left out: no tool returns a risk. The fourth button
+  names its day ("Best near home tomorrow?", "on Tuesday?", "this evening?"), so it neither repeats the opening "Best near
+  home?" nor sits oddly under a heading about one place; nothing makes its result closer than the answer's.
+- **A6 They replace #2702's row whenever there is a subject,** also while the map's window is a night or a travel day,
+  because each names its own. Never more than three at once. A question asked in this session is not offered again: the
+  client keeps its own list of them, can't-answers included, never sent; "New conversation" empties it and a thread reset
+  starts it again from the current question. A comparison asked in either order counts. When a subject has no follow-up
+  left, #2702's row shows instead (less anything already asked).
+- **A7 Sunrise and sunset picks only.** A night pick is never a subject. Neither is a pick whose window has passed (the
+  client's `isEventPast`, asked at render and again at press, with a redraw at the moment it passes), whose day is a travel
+  day, or whose slot has left the briefing. Every window a sentence names must pass the same tests.
+- **A8 The window.** The sentences name the pick's window, by the same words as `askQuestionButtons.windowWords`. The
+  request carries that window id and `regionIds: []`, even where the reader removed that window's chip earlier: the
+  sentence names it. The "Sunday instead?" request carries no window id, because it is about two.
 - **A9 The rest follows #2702 (B1, B6, B7, B8):** names the server would refuse are left out, a press whose words have gone
   stale at midnight redraws instead of sending, focus is kept, absent while busy, over an error, in the plan view and while
   typed questions are off.
-- **A10 They work after a ready answer too.**
+- **A11 The new answer is brought into view.** A follow-up's question goes to the top of the conversation's scroller when
+  it is sent and again when its answer lands; never for a first question, an answer put back or a redraw.
+- **A10 They work after a ready answer too.** None is offered while an admin views a past instant (Rewind): a sentence
+  built from a rewound rating would be answered from the live forecast and charged.
 
 ## 3. Part B: one open question to start from
 
-On the opening view only, first in #2702's row: "Worth going out?", sending "Is it worth going out in the next few days?"
-with no window and no region. Ask's rules already cover it (`list_windows`, then say plainly whether it is a stay-home
-spell). It is offered whether or not a home or bookmarks are set, so a new reader sees at least one button. #2702's three
-stay, so the opening row can hold four. It is not drawn while the map's window is a night or a travel day, as the row is not.
+On the opening view only, first in #2702's row, labelled "Worth going out?". It asks about the window the next question
+carries, like its neighbours: "Is it worth going out for tomorrow's sunset?", sending that window id and no region; with
+no window, "Is it worth going out in the next few days?". Ask's rules already cover it (`list_windows`, then say plainly
+whether it is a stay-home spell). It is offered whether or not a home or bookmarks are set, so a new reader sees at least
+one button. #2702's three stay, so the opening row can hold four. It is not drawn while the map's window is a night or a
+travel day, as the row is not.
 
 "What's unusual in the next few days?" is not added: the ready question "Any rare events coming up?" already asks it.
 
@@ -102,8 +120,9 @@ stay, so the opening row can hold four. It is not drawn while the map's window i
 
 ## 5. What it costs to run
 
-A press costs what a typed question costs (about 0.1p, `ask-question-buttons-plan.md` §6) and one of the reader's 30 a day.
-There is no new daily cost.
+A press uses one of the reader's 30 questions a day. A follow-up carries the conversation, so it skips the ready match and
+the shared typed cache, is never shared between readers, and costs somewhat more than a first question (about 0.1p,
+`ask-question-buttons-plan.md` §6). There is no new daily cost.
 
 ## 6. Order
 

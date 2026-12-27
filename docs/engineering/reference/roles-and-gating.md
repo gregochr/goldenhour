@@ -22,6 +22,9 @@
 > **Ask PhotoCast is Pro and Admin only** (2026-10-24 owner decision, `ask-pro-gating-plan.md`). LITE is 403 `NOT_ENTITLED` on `POST /api/ask` and `GET /api/ask/ready`, flag on or off, from a `SecurityConfig` matcher in the security chain (backed by a class-level `@PreAuthorize` and a guard at the top of `AskService.admit` and `ask`); `GET /api/user/settings/ask` stays 200 for every role, so the client can still tell the flag being on from it being off, and the client derives the lock from the role, as the drive filter does, with no `entitled` field. There is no LITE allowance (`limit-lite` is removed). History: until 2026-10-24 Ask was open to every role with a daily allowance (LITE 3, PRO and ADMIN 30).
 > The aurora rule below is kept because `AskUserContext.canSeeAurora()` still serves a user-less Ready conversation: an aurora RATING (from `aurora_forecast_result` or `AuroraStateCache`, which `GET /api/aurora/forecast/results` serves to PRO_USER and ADMIN only) is withheld from anyone who is not ADMIN or PRO_USER, and from a user-less conversation.
 
+> **How a forecast has moved is Pro and Admin only** (owner, 2026-12-27, `forecast-moved-plan.md`): `GET /api/forecast/history`
+> is a 403 for LITE, from a `SecurityConfig` matcher. The star the card shows stays free; only its earlier values are Pro.
+
 > **Account deletion is open to every role except ADMIN, and the postcode prompt is for every role** (login-registration series,
 > 2026-10-17). `DELETE /api/user/account` is `isAuthenticated()` with a password re-check, so a LITE reader deletes their own
 > account as freely as a PRO one; an ADMIN's attempt is a 409 (another admin deletes an admin through `DELETE /api/users/{id}`).

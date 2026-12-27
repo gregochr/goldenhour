@@ -1,6 +1,6 @@
 # How a forecast has moved, on the place card (plan)
 
-Status: **planned 2026-12-27, not built**. Pro and Admin only (owner, 2026-12-27). Design: Claude Design hand-off, pictures
+Status: **both phases built 2026-12-27** (P1 the endpoint, P2 the card and the public text). Pro and Admin only (owner, 2026-12-27). Design: Claude Design hand-off, pictures
 in `docs/design/forecast-moved/`. Where a picture and this plan differ, **this plan wins**. Shortlists and the timed check
 (part B) are a later, separate series: ignore the "+ Shortlist" square in the pictures. Example places are invented.
 
@@ -65,7 +65,10 @@ by 20 points or more and the star fell: "more low cloud expected on the horizon"
 "less low cloud expected on the horizon". Otherwise null. 20 points is the size `SolarCloudTrend` already treats as real.
 Never read from Claude's text.
 
-No migration. Check the query uses an existing index.
+No migration. The queries use existing indexes (V128's `forecast_evaluation` slot index, V160's disposition slot index).
+
+As built (P1): where the served state is older than a disagreeing stored point, that point was never shown and is dropped
+before the served state is added. Where more than 12 changes exist, the oldest points are dropped to hold 12.
 
 ## 4. Frontend
 

@@ -79,13 +79,26 @@ function useConversationFocus(ask, rootRef, planRef) {
 }
 
 /**
- * A follow-up has gone out: put its question at the top of the scroller, so the answer that lands under it is in
- * view rather than below the earlier exchanges. Scroller only, never focus.
+ * A follow-up's question is put at the top of the scroller, when it goes out and again when its answer lands (only
+ * then is there enough under it to scroll), so the answer is in view rather than below the earlier exchanges.
+ * Scroller only, never focus; the move is a jump, so there is no motion to reduce. A first question, an answer put
+ * back ({@code restored}: a refusal, the plan view) and a redraw of the answer on screen do not move anything.
  */
-function useFollowUpScroll(questionRef, phase, historyCount) {
+function useFollowUpScroll(questionRef, ask) {
+  const { phase, restored } = ask;
+  const historyCount = ask.history.length;
+  const answerId = ask.answer?.id;
+  // The answer on screen when this surface opened is not news.
+  const seenRef = useRef(answerId);
   useEffect(() => {
-    if (phase === 'busy' && historyCount > 0) scrollToTopOfScroller(questionRef.current);
-  }, [phase, historyCount, questionRef]);
+    if (phase === 'busy') {
+      if (historyCount > 0) scrollToTopOfScroller(questionRef.current);
+      return;
+    }
+    if ((phase !== 'answer' && phase !== 'cant') || answerId === seenRef.current) return;
+    seenRef.current = answerId;
+    if (historyCount > 0 && !restored) scrollToTopOfScroller(questionRef.current);
+  }, [phase, historyCount, answerId, restored, questionRef]);
 }
 
 /** The busy line: said by a status region that is always mounted, and drawn beside its dots while busy. */
@@ -287,7 +300,7 @@ export default function AskConversation({
   const planRef = useRef(null);
   const questionRef = useRef(null);
   const { openPlan, backToAnswer } = useConversationFocus(ask, root, planRef);
-  useFollowUpScroll(questionRef, ask.phase, ask.history.length);
+  useFollowUpScroll(questionRef, ask);
   // Moves focus somewhere that survives the press. Called first, before the state change that
   // unmounts the control.
   const keepFocus = () => root.current?.focus({ preventScroll: true });
