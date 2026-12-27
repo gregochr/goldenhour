@@ -1,0 +1,162 @@
+# Plan: choose a few places, and see what changed before you leave
+
+Status: **planned 2026-12-27, not built**. Pro and Admin only (owner, 2026-12-27). Design: Claude Design hand-off, pictures
+in `docs/design/plan-a-shoot/`, which still say "Shortlist". Where a picture and this plan differ, **this plan wins**.
+Builds on `forecast-moved-plan.md`; starts after its card (#2725) has merged. Example places are invented.
+
+## 1. What it is
+
+A photographer choosing between a few places for one sunrise or sunset marks them on the card. Before they would leave, the
+app opens on one page that says which looks best, what has changed and why, with directions. A slim strip brings it back.
+Nothing appears for a reader with no plan.
+
+**Owner decisions (2026-12-27):** the name is **Plan** ("＋ Plan", "✓ Planned", "Tomorrow sunrise plan"); **no extra
+forecast run**; in the app, not by message; Pro and Admin only; it opens by itself at a set time.
+
+## 2. What differs from the hand-off, and why
+
+1. **No check job and no stored result.** The hand-off polls every five minutes and keeps a copy of the answer. A check
+   that makes no forecast has nothing to add to a read, and a copy can contradict the card. The page reads the latest
+   ratings whenever it opens. The set time decides only when it opens by itself. So nothing is "Checked at 05:10": the page
+   names the forecast it shows.
+2. **The strip is on This week and in the map view.** Every device opens on This week, so a strip on the map alone would be
+   missed.
+3. **Net change, not the last move.** The page compares now with the rating the evening before, so 4★, 3★, 4★ overnight
+   is "no change".
+4. **The app's day names** (`eventName`: "Tomorrow sunrise", "Tue 29 sunrise"), its ✕ and its Undo toast, not new ones.
+5. **"changed", not "moved"**, and the settled words "after being stood down" and "previously 4★".
+6. **The guide's existing "Planning a shoot" page** gets the section. No new page.
+
+In code the prefix is `tripPlan` / `TripPlan`: "Plan" already names the old tab and `plan-tab.md`.
+
+## 3. The server (P1)
+
+**Tables** (one migration; next number from the tree):
+- `trip_plan`: `user_id` (FK `app_user`, cascade), `event_date`, `event_type` (SUNRISE or SUNSET), `created_at`,
+  `opened_at`, `outcome_done_at`. Unique on user, date, type.
+- `trip_plan_place`: `trip_plan_id` (cascade), `location_id` (FK `locations`, cascade), `added_at`. Unique on the pair.
+
+**Rules.** At most **4 places** per plan, enforced under the user row's lock as `UserFavouritesService` does; the fifth is a
+409, "A plan holds four places. Remove one first." An add is a 400 for a passed event, a date past the plan horizon, a
+woodland, bluebell or pure wildlife place, or a disabled place; a removal always works. Removing the last place deletes the
+plan. When a reader adds a place, their plans more than 7 days past are deleted; no scheduled job.
+
+**Endpoints**, `/api/user/plans`, PRO_USER and ADMIN from a `SecurityConfig` matcher before `/api/**`, Lite 403, `no-store`,
+added to `HttpCachingConfigTest.personalDataPathsAreNeverFiltered`:
+
+| Method and path | Does |
+|---|---|
+| `GET /` | the reader's plans from yesterday on: date, type, place ids in the order added, `openedAt`, `outcomeDoneAt` |
+| `PUT /{date}/{type}/places/{locationId}` | add; repeating it changes nothing |
+| `DELETE` the same | remove; repeating it changes nothing |
+| `GET /{date}/{type}/update` | the page's facts, below |
+| `POST /{date}/{type}/opened` | the page has opened by itself; first call wins |
+| `POST /{date}/{type}/outcome-done` | "How was it?" is finished with |
+
+**The update** is computed on each read and stores nothing:
+- For each place: `state`, `stars`, and its `history` from `ForecastHistoryService`. The current state is the one that service
+  already resolves for its last point; expose it, so a place with an empty history still has a state. ⚠️ A place's star is
+  always the card's star.
+- `before`: the state and star at the baseline, from the history's last point at or before it. The baseline is **22:00 UK the
+  evening before** a sunrise (after the evening update) and **09:00 UK the same day** for a sunset. Null when there is no
+  such point.
+- `reason`: the history's, only when its move is exactly this change (`before.stars` to `stars`).
+- `best`: the ids at the highest star among rated places; more than one is a tie. `bestBefore`: the same at the baseline.
+- `latestForecastAt`: the newest point among the places; `newSinceBaseline`: whether it is after the baseline.
+
+No Claude call, no weather call, no batch. Logs carry ids only.
+
+## 4. The app (P2 and P3)
+
+**When it opens by itself** (`utils/tripPlanTime.js`, pure): the earliest leave-by among the places less 60 minutes, from the
+card's own `leaveBy` with home drive times; never later than 2 hours before the event, never earlier than 6 hours (sunrise)
+or 8 hours (sunset) before; with no drive times, 2 hours before. Shown rounded to 5 minutes. The leave-by is already a
+licensed client derivation; add this one beside it.
+
+**The button** (P2, `MapPlaceActions`): a 64px square beside the directions button and the same height: "＋" over "Plan", then
+"✓" over "Planned". It follows `FavouriteToggle` for pressing, failure, focus and accessible naming, and names the place and
+event. Undo toast: "Added to your Tomorrow sunrise plan." / "Removed from…". Hidden for Lite, a past window, a night, High
+water, day mode, a travel day, Rewind and an ineligible place. ⚠️ At 320 and at 200% text the directions label must not be
+cut; the button may drop under it. The fifth place shows the server's sentence in the toast.
+
+**The strip** (P2, `components/plan/TripPlanStrip.jsx`): one button, at least 48px, two lines and "›", never amber, not
+dismissible before the event. On This week it sits above Your places; in the map view, under its header. The nearest event
+wins; a second plan is mentioned and the page switches between them.
+
+| When | Line 1 | Line 2 |
+|---|---|---|
+| Before it opens | Tomorrow sunrise plan · 3 places | Update from about 05:10 |
+| After | Example Castle still looks best, 4★ | Today sunrise plan · latest forecast 04:30 |
+| Two plans | the nearest's | "… · and Today sunset" |
+
+**The page** (P2, `components/plan/TripPlanPage.jsx`): a full-screen layer on a phone, a centred 560px column on wider
+screens, on the shared dialog shell with `back="close"`, taken down by `closeShellLayers`. Top to bottom: event name and ✕;
+"Latest forecast 04:30"; warnings through `WarningStrip`, naming the place; the headline; one line per place that changed,
+then those that did not; a card per place (name, the map's rating pill, `MovedGraph` in a compact form, "Leave by 06:10" or
+"Sunrise 08:21", Remove); **one** amber directions button for the best place; plain "Directions to …" for the others; "See
+them on the map", through `openMap` at that window. It reads on opening and again when the app returns to the front.
+
+| State | Headline | Amber |
+|---|---|---|
+| Before it opens by itself | Example Castle looks best so far, 4★. Then: "This opens by itself from about 05:10." | none |
+| Best unchanged | Example Castle still looks best, 4★. | best |
+| Best is different | Example Castle now looks best, 4★. | best |
+| Nothing changed | No change overnight. Example Castle still looks best, 4★. (sunset: No change since this morning.) | best |
+| No new forecast | No new forecast since 21:10. Example Castle looked best then, 4★. | best |
+| One place | Example Castle: 3★, down from 4★. / Example Castle: 4★, no change overnight. | it, if 3★ or more |
+| Tie | A tie: Example Castle and Example Bay, both 4★. | none |
+| Best under 3★ | None of your three looks good. Then: "The best is Example Bay, at 2★." | none |
+| None rated | None of your three could be rated. | none |
+| Could not load | the shared failure line and Try again; directions still work | none |
+
+Change lines: "Example Farm shore is down to 3★, previously 4★: more low cloud expected on the horizon." · "… is up to 4★,
+previously 3★." · "… was stood down: the weather looked poor. Previously 4★." · "… wasn't rated: the weather was too
+changeable." (the reason only with `tooChangeable`) · "Example Castle: no change." The words live in one pure file and reuse
+`movedWords.js` for days and times.
+
+**Opening by itself** (P3): on the first load, or return to the front, after the opening time and before the event, unless
+`openedAt` is set, another dialog is open, the reader is typing, or Rewind is on. Then post `opened`. Once per event, across
+devices. Opening it from the strip after that time counts too.
+
+**Marks** (P3): the planned window's cell in the place card's row, and planned places' map labels in that window, carry ✓
+with words for a screen reader. No clustering and no colour meaning.
+
+**How was it?** (P3): from the event until noon (sunrise) or 22:00 (sunset) the strip asks "How was this morning's
+sunrise?", with "Rate Example Castle, if you went" and "Not now". Pressing opens the map at that past window and place,
+where `OutcomeRatingBlock` already is. Rating any planned place, or Not now, posts `outcome-done`.
+
+**Lite:** nothing new on the card or screen, and no request. The existing "Scores and the why" upsell gains "and plan a
+sunrise or sunset between a few places".
+
+## 5. Public text (P3)
+
+Read `website-editorial-guide.md` first; add, do not rewrite. The owner has ChatGPT review the wording before merge.
+- `landing/index.html` Pro list: "Plan between a few places, and see what has changed before you leave" (extend `PRO_MAP`).
+- The guide's Lite and Pro table, the FAQ and the Terms: the same feature in a few words.
+- `guide/planning.html`: a section on planning between places. It says the page shows the latest forecast and does not make a
+  new one, and that it is in the app, not a notification.
+- `guide/map.html`: one sentence. Screenshots after the release: `landing-screenshots-to-replace.md`.
+
+Also: `api-endpoints.md`, `roles-and-gating.md`, `map-tab.md`, `plan-tab.md` (layers), `screen-spec.md` (the strip's height
+and what it displaces, the 64px button as an exception to C4), `architecture-decisions.md`, `database-migrations.md`,
+`changelog.d/`.
+
+## 6. Tests
+
+Server: every rule and status in section 3; the cap under two simultaneous adds; Lite and anonymous; another reader's plan is
+never visible; account and place deletion (Testcontainers); each place's star equals the history's last point; the baseline
+either side of 22:00 and 09:00 and across the clock change; 4, 3, 4 is no change; reason only for the exact change; ties;
+none rated.
+App: the opening time with every cap; each headline, change line and strip state as whole sentences; the button's states,
+failure and Undo; no request for Lite or under Rewind; opens once, and not over another dialog or while typing; Back and ✕;
+two plans; the page never says anything the pills contradict.
+E2E smoke at 390, 320 × 568 and 1280 (⚠️ CI sends a CSP: no injected styles): add two, strip on This week, open, close, map.
+Browser: light and dark, 200% text, Pro and Lite.
+
+## 7. Phases
+
+- **P1** the server.
+- **P2** the button, the strip and the page, opened by hand.
+- **P3** opening by itself, the marks, "How was it?", and all public text, so nothing is advertised before it works.
+
+One PR each, in order.
