@@ -1,9 +1,8 @@
 /** Ask's sheet chunk fails to load: closing the failure never leaves focus on <body>. */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MAP_PANE, registerAskShellLifecycle, renderAskShell } from './askShellHarness.jsx';
-import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
-import { CHUNK_GONE, expectFailedDialog, nextFrame } from './lazyFailureKit.js';
+import { CHUNK_GONE, expectFailedDialog, nextFrame, registerFailureBrowser } from './lazyFailureKit.js';
 
 vi.mock('../components/ask/AskSheet.jsx', () => { throw new Error(CHUNK_GONE); });
 vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(() => new Promise(() => {})), ALMANAC_DAYS: 90 }));
@@ -13,11 +12,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
 
 registerAskShellLifecycle();
 
-beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
-  installBackBrowser();
-});
-afterEach(() => { uninstallBackBrowser(); });
+registerFailureBrowser();
 
 const bar = () => screen.getByTestId('ask-bar');
 

@@ -13,7 +13,7 @@ export function useLayerFailures() {
   const [failed, setFailed] = useState([]);
   const [dismissed, setDismissed] = useState(dismissedThisPageLoad);
   const report = useCallback((label) => {
-    setFailed((before) => (before.includes(label) ? before : [...before, label].sort()));
+    setFailed((before) => (before.includes(label) ? before : [...before, label].sort((a, b) => a.localeCompare(b))));
   }, []);
   const dismiss = useCallback(() => {
     dismissedThisPageLoad = true;

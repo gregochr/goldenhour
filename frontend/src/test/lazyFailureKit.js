@@ -1,6 +1,7 @@
 /** What the `lazyFailure*` suites share: how a rejected chunk reads on screen, and a press that leaves focus behind. */
-import { expect } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
+import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
 
 /** The rejection a browser gives for a chunk that did not arrive. */
 export const CHUNK_GONE = 'Failed to fetch dynamically imported module';
@@ -26,4 +27,20 @@ export async function expectFailedDialog(name) {
 /** Lets the boundary's deferred focus return (a `requestAnimationFrame`) run, so it cannot land in the next step. */
 export async function nextFrame() {
   await act(async () => { await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }); });
+}
+
+/**
+ * Registers what a failing surface needs round each test: the console kept quiet (the boundary logs the failure) and
+ * the fake history Back runs over.
+ *
+ * @returns {{browser: ?object}} holds the current test's fake browser
+ */
+export function registerFailureBrowser() {
+  const rig = { browser: null };
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    rig.browser = installBackBrowser();
+  });
+  afterEach(() => { uninstallBackBrowser(); });
+  return rig;
 }

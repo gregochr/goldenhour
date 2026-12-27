@@ -1,11 +1,10 @@
 /** The map view's and Operations' chunks fail to load: the view says so, and its own way out still works. */
 import { openMapView } from './shellMapDoor.js';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { buildMapPane, buildOperationsPane } from '../components/app/appPanes.jsx';
 import { registerAskShellLifecycle, renderAskShell } from './askShellHarness.jsx';
-import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
-import { CHUNK_GONE, failureFor } from './lazyFailureKit.js';
+import { CHUNK_GONE, failureFor, registerFailureBrowser } from './lazyFailureKit.js';
 
 vi.mock('../components/WindowFirstMapPane.jsx', () => { throw new Error(CHUNK_GONE); });
 vi.mock('../components/ManageView.jsx', () => { throw new Error(CHUNK_GONE); });
@@ -16,12 +15,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
 
 registerAskShellLifecycle();
 
-let browser;
-beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
-  browser = installBackBrowser();
-});
-afterEach(() => { uninstallBackBrowser(); });
+const rig = registerFailureBrowser();
 
 const mapPane = () => buildMapPane({
   dateDomain: { visibleLocations: [], allDates: [] }, handoffs: {}, forecasts: {}, reader: {},
@@ -61,8 +55,8 @@ describe('a map chunk that fails to load', () => {
 
   it('closes on Back, which the view still holds its history entry for', async () => {
     await openFailingMap();
-    await browser.settle();
-    await browser.back();
+    await rig.browser.settle();
+    await rig.browser.back();
     await waitFor(() => expect(viewClosed()).toBe(true));
     expect(screen.getByTestId('this-week')).toBeInTheDocument();
   });

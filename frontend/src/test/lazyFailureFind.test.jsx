@@ -1,10 +1,9 @@
 /** Find's chunk fails to load (a stale tab after a deploy): only Find fails, and it closes like any dialog. */
 import { openMapView } from './shellMapDoor.js';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { act, screen, waitFor } from '@testing-library/react';
 import { MAP_PANE, registerAskShellLifecycle, renderAskShell } from './askShellHarness.jsx';
-import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
-import { CHUNK_GONE, expectFailedDialog, nextFrame, pressFocused } from './lazyFailureKit.js';
+import { CHUNK_GONE, expectFailedDialog, nextFrame, pressFocused, registerFailureBrowser } from './lazyFailureKit.js';
 
 vi.mock('../components/PlanSearch.jsx', () => { throw new Error(CHUNK_GONE); });
 vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(() => new Promise(() => {})), ALMANAC_DAYS: 90 }));
@@ -14,12 +13,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
 
 registerAskShellLifecycle();
 
-let browser;
-beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
-  browser = installBackBrowser();
-});
-afterEach(() => { uninstallBackBrowser(); });
+const rig = registerFailureBrowser();
 
 const findButton = () => screen.getByTestId('window-first-search');
 
@@ -61,8 +55,8 @@ describe('a Find chunk that fails to load', () => {
 
   it('closes on Back, which is the shell\'s own layer for Find', async () => {
     await openFailingFind();
-    await browser.settle();
-    await browser.back();
+    await rig.browser.settle();
+    await rig.browser.back();
     await expectClosed();
     expect(screen.getByTestId('this-week')).toBeInTheDocument();
   });
