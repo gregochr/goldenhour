@@ -59,7 +59,7 @@ export function addedWords(on, date, type, today = null) {
 
 /** The card button's visible word and its accessible name, which starts with that word (label in name). */
 export function planButtonWords(on, name, date, type, today = null) {
-  const when = planEventName({ date, type }, today);
+  const when = planWhen({ date, type }, today);
   return on
     ? { visible: 'Planned', name: `Planned: ${name} for ${when}. Remove from the plan.` }
     : { visible: 'Plan', name: `Plan ${name} for ${when}` };
@@ -160,10 +160,10 @@ function bestHeadline(update, best, { opened, sunset, since }) {
   const still = comparable && update.bestBefore.includes(best.locationId);
   const open = update.places.filter((p) => p.state !== 'UNAVAILABLE');
   if (still && nothingChanged(open)) {
-    return {
-      headline: `No change in ratings ${sunset ? 'since this morning' : 'overnight'}.`,
-      sub: `${name} still looks best, ${stars}.`,
-    };
+    const headline = `No change in ratings ${sunset ? 'since this morning' : 'overnight'}.`;
+    const sub = `${name} still looks best, ${stars}.`;
+    // The strip has one line for both: without the second sentence it would not say which place.
+    return { headline, sub, strip: `${headline} ${sub}` };
   }
   if (!comparable) return { headline: `${name} looks best, ${stars}.`, sub: null };
   return { headline: `${name} ${still ? 'still' : 'now'} looks best, ${stars}.`, sub: null };
@@ -221,7 +221,8 @@ function rowFor(update, { opened, sunset, since }) {
  * @param {object} args.update the served update
  * @param {boolean} args.opened the opening time has come
  * @param {Date} args.now
- * @returns {{headline: string, sub: ?string, bestId: ?number}}
+ * @returns {{headline: string, sub: ?string, bestId: ?number, strip: (string|undefined)}} {@code strip} is the strip's line
+ *   one where the headline alone would not do
  */
 export function headlineFor({ update, opened, now }) {
   const open = update.places.filter((p) => p.state !== 'UNAVAILABLE');
@@ -231,7 +232,9 @@ export function headlineFor({ update, opened, now }) {
   if (since && !row.namesTime) {
     return { headline: `No new forecast since ${since}.`, sub: [row.headline, row.sub].filter(Boolean).join(' '), bestId };
   }
-  return { headline: row.headline, sub: row.sub, bestId };
+  return {
+    headline: row.headline, sub: row.sub, bestId, ...(row.strip ? { strip: row.strip } : {}),
+  };
 }
 
 /**
@@ -255,7 +258,7 @@ export function stripLines({
   const also = next ? ` · and ${planWhen(next, today)}` : '';
   if (after) {
     const forecast = latest ? ` · latest forecast ${latest}` : '';
-    return { line1: headline, line2: `${planTitle(plan, today)}${next ? also : forecast}` };
+    return { line1: headline, line2: `${planTitle(plan, today)}${forecast}${also}` };
   }
   const from = openFrom != null ? `Update from about ${timeOn(openFrom, plan.date)}` : 'Your plan';
   return {

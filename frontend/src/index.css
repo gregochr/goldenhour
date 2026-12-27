@@ -15304,7 +15304,8 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   border-radius: var(--r-ctl);
 }
 /* Beside the Plan button the directions button is narrower: its sub-line takes the lines it needs, never a clamp. */
-.wf-place-go-row .wf-place-go-sub { display: block; overflow: visible; }
+.wf-place-go-row .wf-place-go-sub,
+.wf-plan-go .wf-place-go-sub { display: block; overflow: visible; }
 .wf-plan-mark { font-size: var(--fs-title); font-weight: 800; line-height: 1; }
 
 /* The strip: one button, two lines and "›", never amber. */
@@ -15331,6 +15332,18 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .wf-plan-strip-2 { font-size: var(--fs-meta); color: var(--color-ink-2); line-height: 1.3; font-variant-numeric: tabular-nums; }
 .wf-plan-strip-go { flex: none; font-size: var(--fs-title); color: var(--color-ink-2); }
 .wf-map-screen-box > .wf-plan-strip { flex: none; width: auto; margin: 6px 12px; }
+/* In the map view the strip is one line per strip line (the whole text stays in its name), and on a short screen it gives
+   way to an open place card. This week's may wrap. */
+.wf-map-screen-box > .wf-plan-strip .wf-plan-strip-text { flex: 1; }
+.wf-map-screen-box > .wf-plan-strip .wf-plan-strip-1,
+.wf-map-screen-box > .wf-plan-strip .wf-plan-strip-2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-height: 600px) {
+  .wf-map-screen-box:has([data-testid="map-callout"]) > .wf-plan-strip { display: none; }
+}
+/* While a toast shows on a phone, the plan page scrolls far enough to bring its last link above it. */
+@media (max-width: 639px) {
+  body:has([data-testid="undo-toast"]) .wf-plan-body { padding-bottom: calc(150px + var(--safe-b)); }
+}
 .wf-body > .wf-plan-strip { flex: none; }
 
 /* The page: full screen on a phone, a 560px column on wider screens. */

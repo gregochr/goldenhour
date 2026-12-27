@@ -134,7 +134,18 @@ describe('the strip', () => {
     vi.setSystemTime(new Date('2026-05-10T03:00:00Z'));
     fetchTripPlanUpdate.mockResolvedValue(OPENED);
     mount();
-    expect(await screen.findAllByText('No change in ratings overnight.')).toHaveLength(2);
+    // Both strips carry both sentences: the first alone would not say which place.
+    expect(await screen.findAllByText('No change in ratings overnight. Sample Tor still looks best, 4★.')).toHaveLength(2);
+  });
+
+  it('offers no time that has already gone by while the update is unread', async () => {
+    vi.setSystemTime(new Date('2026-05-10T03:00:00Z'));
+    fetchTripPlanUpdate.mockRejectedValue(new Error('offline'));
+    mount();
+    await act(async () => {});
+    const strip = screen.getByTestId('trip-plan-strip');
+    expect(strip).toHaveTextContent('Your plan');
+    expect(strip).not.toHaveTextContent('Update from about');
   });
 
   it('goes once the event has passed', async () => {
@@ -204,7 +215,13 @@ describe('the page', () => {
     expect(screen.queryByTestId('trip-plan-page')).not.toBeInTheDocument();
     page = await openPage();
     fireEvent.click(within(page).getByRole('button', { name: 'See on the map' }));
-    expect(openMap).toHaveBeenCalledWith({ window: { date: '2026-05-10', eventType: 'SUNRISE' }, from: expect.any(Function) });
+    expect(openMap).toHaveBeenCalledWith({
+      window: { date: '2026-05-10', eventType: 'SUNRISE' },
+      focus: {
+        kind: 'names', showAll: true, focusNames: ['Sample Tor', 'Invented Pool'], focusPoints: [[1, 2], [3, 4]],
+      },
+      from: expect.any(Function),
+    });
     // The map is shut again when focus comes back: its strip is hidden, so This week's takes it.
     expect(openMap.mock.calls[0][0].from()).toBe(screen.getByTestId('trip-plan-strip'));
   });
@@ -372,10 +389,10 @@ describe('the card button', () => {
     fetchTripPlans.mockResolvedValue({ plans: [] });
     setTripPlanPlace.mockResolvedValue({ plans: [planOf('2026-05-10', 'SUNRISE', 2)] });
     button();
-    const add = await screen.findByRole('button', { name: 'Plan Invented Pool for Tomorrow sunrise' });
+    const add = await screen.findByRole('button', { name: "Plan Invented Pool for tomorrow's sunrise" });
     await act(async () => { fireEvent.click(add); });
     expect(setTripPlanPlace).toHaveBeenCalledWith('2026-05-10', 'SUNRISE', 2, true);
-    expect(screen.getByRole('button', { name: 'Planned: Invented Pool for Tomorrow sunrise. Remove from the plan.' }))
+    expect(screen.getByRole('button', { name: "Planned: Invented Pool for tomorrow's sunrise. Remove from the plan." }))
       .toHaveTextContent('Planned');
   });
 

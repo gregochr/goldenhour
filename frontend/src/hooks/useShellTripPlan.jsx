@@ -14,6 +14,20 @@ const stripButton = () => [...document.querySelectorAll('[data-testid$="trip-pla
 /** Where the Undo toast of a removal returns: the page's ✕ while it is up, else the strip. */
 const afterRemoval = () => document.querySelector('[data-testid="trip-plan-close"]') ?? stripButton();
 
+const stripHeadline = ({ headline, strip }) => strip ?? headline;
+
+/** The map's focus on a plan's places: all of them, framed, whatever its filters would hide. */
+function allOf(places) {
+  const known = places.map((p) => p.location).filter(Boolean);
+  if (known.length === 0) return null;
+  return {
+    kind: 'names',
+    showAll: true,
+    focusNames: known.map((l) => l.name),
+    focusPoints: known.filter((l) => Number.isFinite(l.lat) && Number.isFinite(l.lon)).map((l) => [l.lat, l.lon]),
+  };
+}
+
 /** The two lines of the strip for the nearest plan. */
 function linesOf({ nearest, second, view, now }) {
   const { answer, opened } = view;
@@ -22,8 +36,9 @@ function linesOf({ nearest, second, view, now }) {
     next: second?.plan ?? null,
     today: ukDateStr(),
     opened,
-    headline: answer ? headlineFor({ update: answer, opened, now }).headline : null,
-    openFrom: view.openFrom,
+    headline: answer ? stripHeadline(headlineFor({ update: answer, opened, now })) : null,
+    // A time already gone by is never offered as the time to expect: the update has not loaded, or failed.
+    openFrom: view.openFrom > now.getTime() ? view.openFrom : null,
     latest: answer?.latestForecastAt ? stampWords(answer.latestForecastAt, now) : null,
   });
 }
@@ -77,7 +92,7 @@ export default function useShellTripPlan({
       onSelect={setPlanPage}
       onClose={() => setPlanPage(null)}
       onShowOnMap={onOpenMapTab && mapPane != null ? () => openMap({
-        window: { date: shown.plan.date, eventType: shown.plan.type }, from: stripButton,
+        window: { date: shown.plan.date, eventType: shown.plan.type }, focus: allOf(shown.places), from: stripButton,
       }) : null}
       onRemove={(id) => {
         void setPlanned(shown.plan.date, shown.plan.type, id, false, { focusBack: afterRemoval });

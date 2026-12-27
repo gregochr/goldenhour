@@ -6,7 +6,9 @@ import TripPlanCard from './TripPlanCard.jsx';
 import TripPlanWarnings from './TripPlanWarnings.jsx';
 import { dayName } from '../../utils/dayNames.js';
 import { stampWords } from '../../utils/movedWords.js';
-import { changeLines, headlineFor, planEventName } from '../../utils/tripPlanWords.js';
+import {
+  changeLines, headlineFor, planEventName, planTitle,
+} from '../../utils/tripPlanWords.js';
 import { entryKey } from '../../hooks/useTripPlanView.js';
 
 /** The page's ✕: where focus goes when the control the reader pressed is about to leave the page. */
@@ -173,7 +175,7 @@ export default function TripPlanPage({
   };
   return (
     <Modal
-      label={`${planEventName(plan)} plan`}
+      label={planTitle(plan)}
       onClose={onClose}
       bare
       closeOnEscape={!stacked}

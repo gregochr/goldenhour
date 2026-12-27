@@ -56,9 +56,9 @@ describe('names', () => {
 
   it('starts the button name with the visible word', () => {
     expect(planButtonWords(false, 'Sample Tor', '2026-05-10', 'SUNRISE', TODAY))
-      .toStrictEqual({ visible: 'Plan', name: 'Plan Sample Tor for Tomorrow sunrise' });
+      .toStrictEqual({ visible: 'Plan', name: 'Plan Sample Tor for tomorrow\'s sunrise' });
     expect(planButtonWords(true, 'Sample Tor', '2026-05-10', 'SUNRISE', TODAY))
-      .toStrictEqual({ visible: 'Planned', name: 'Planned: Sample Tor for Tomorrow sunrise. Remove from the plan.' });
+      .toStrictEqual({ visible: 'Planned', name: "Planned: Sample Tor for tomorrow's sunrise. Remove from the plan." });
   });
 });
 
@@ -73,7 +73,8 @@ describe('headlineFor, several places', () => {
 
   it('says no change overnight when every place is fresh and reads the same', () => {
     expect(headline(update([a(), b()])))
-      .toStrictEqual({ headline: 'No change in ratings overnight.', sub: 'Sample Tor still looks best, 4★.', bestId: 1 });
+      .toStrictEqual({ headline: 'No change in ratings overnight.', sub: 'Sample Tor still looks best, 4★.',
+      strip: 'No change in ratings overnight. Sample Tor still looks best, 4★.', bestId: 1 });
   });
 
   it('says since this morning for a sunset', () => {
@@ -245,6 +246,6 @@ describe('stripLines', () => {
       line1: 'No change in ratings overnight.', line2: "Tomorrow's sunrise plan · latest forecast 04:30",
     });
     expect(stripLines({ ...open, latest: null }).line2).toBe("Tomorrow's sunrise plan");
-    expect(stripLines({ ...open, next }).line2).toBe("Tomorrow's sunrise plan · and today's sunset");
+    expect(stripLines({ ...open, next }).line2).toBe("Tomorrow's sunrise plan · latest forecast 04:30 · and today's sunset");
   });
 });

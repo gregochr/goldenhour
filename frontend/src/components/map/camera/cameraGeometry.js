@@ -203,3 +203,20 @@ export function sunLinePoints(lat, lon, bearingDeg) {
   }
   return points;
 }
+
+/**
+ * The frame of a door whose places must all be seen: clear of the controls over the map's top and bottom, as a share of
+ * the frame so that a short one (a phone turned sideways) is not all inset and zoomed out past its own labels.
+ *
+ * @param {boolean} isMobile the phone layout
+ * @param {number} frameHeight the map frame's height, px (0 while unmeasured)
+ * @returns {{paddingTopLeft: number[], paddingBottomRight: number[], maxZoom: number}}
+ */
+export function showAllFrame(isMobile, frameHeight) {
+  const height = frameHeight > 0 ? frameHeight : 600;
+  const side = isMobile ? 56 : 80;
+  const top = Math.round(Math.min(70, height * 0.2));
+  // On a phone the resting bar (74px) lies over the frame's foot.
+  const bottom = Math.round(isMobile ? Math.min(110, height * 0.3) : Math.min(60, height * 0.2));
+  return { paddingTopLeft: [side, top], paddingBottomRight: [side, bottom], maxZoom: HOME_AND_PLACE_MAX_ZOOM };
+}

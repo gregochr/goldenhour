@@ -106,7 +106,11 @@ cut; the button may drop under it. The fifth place shows the server's sentence i
 
 **The strip** (P2, `components/plan/TripPlanStrip.jsx`): one button, at least 48px, two lines and "›", never amber, not
 dismissible before the event. On This week it sits above Your places; in the map view, under its header. The nearest event
-wins; a second plan is mentioned and the page switches between them.
+wins; a second plan is mentioned and the page switches between them. In the map view each of the two lines is one line with
+an ellipsis (the whole text stays in the button's name), and on a viewport 600px high or less there is no strip while a
+place card is open; This week's strip may wrap. After the opening time the no-change row's line 1 is both its sentences
+("No change in ratings overnight. Example Castle still looks best, 4★."), and a time already gone by is never offered
+as the time to expect. On a phone the Undo toast sits above the open place card.
 
 | When | Line 1 | Line 2 |
 |---|---|---|
@@ -121,7 +125,8 @@ screens, on the shared dialog shell with `back="close"`, taken down by `closeShe
 "Latest forecast 04:30"; warnings through `WarningStrip`, naming the place; the headline; one line per place that changed,
 then those that did not; a card per place (name, the map's rating pill, `MovedGraph` in a compact form, "Leave by 06:10" or
 "Sunrise 08:21", Remove); **one** amber directions button for the best place; plain "Directions to …" for the others; "See
-on the map", through `openMap` at that window. It reads on opening and again when the app returns to the front. ⚠️ Pills,
+on the map", through `openMap` at that window, showing every place of the plan: its own floor, subject chips, dark sky
+and drive tier stand aside in memory and no saved filter is written (as Find does for one place). It reads on opening and again when the app returns to the front. ⚠️ Pills,
 headline, best and changes all come from that one answer, never from the map's separately refreshed ratings. It renders
 outside the screen column, which is `inert` while the map is open, and joins `shellLayersUp`, so Find, Ask and the list know
 it is up.
