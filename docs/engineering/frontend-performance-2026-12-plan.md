@@ -59,22 +59,24 @@ already fit. First check a real iPhone for the existing `[swrCache] dropped "…
 not build it. If it is built: a synchronous localStorage marker must gate the IndexedDB record (so a logout holds across a
 reload), reads are capped, and a late hydrate never overwrites a network answer.
 
-## P4a — entry size limit (lands after P1b)
+## P4a — entry size limit (lands after P1b; reviewed 2026-12-27)
 
-`check-entry-closure.mjs` fails when the entry closure's gzip total, JS and CSS each against its own ceiling, passes the
-number committed beside it. The ceilings are the measured size after P1b plus about 3 KB; raising one is a deliberate edit
-in the PR that needs it, and the failure message says so and names the largest files. A cleanup lowers it.
+`check:entry` fails when the gzip total of the files `index.html` references passes its ceiling, JS and CSS separately.
+The numbers and a pure `overCeiling` live in `scripts/entryBudget.mjs`: measured after P1b, plus 3 KB for JS and 1 KB for
+CSS. Raising one is a deliberate edit in the PR that needs it. AuthPages does not count (lazy, precached only for offline
+sign-in). Tailwind stops scanning `src/test` first (`@source not`, −1.5 KB gzip), or every new test could move the CSS.
 
-## P4b — map-only CSS leaves the entry (lands last)
+## P4b — map-only CSS leaves the entry (lands last; reviewed 2026-12-27)
 
-Rules whose every class is used only by modules behind the map view's `lazy()` boundary move from `src/index.css` to a
-stylesheet the map chunk imports. Vite's preload awaits a lazy chunk's CSS, so the map never paints unstyled.
-- A rule moves only if it is proven map-only. Shared rules, tokens, `@theme`, `@layer base` and reduced-motion or theme
-  blocks covering both stay.
-- The moved sheet loads after the entry's, so equal-specificity ties flip. Proof is a computed-style comparison of every
-  element on This week and the map view, 390 / 768 / 1440 px, both themes, before and after.
-- About 30 tests read `index.css` as text and `controlsStandard` scans it: they must see both files.
-- The P4a CSS ceiling comes down with it.
+Trial build: entry CSS 60,964 → 46,438 bytes gzip. First visits only; returning readers have it precached. A SOURCE split
+(`src/map.css`, imported by `WindowFirstMapPane.jsx`), not a build plugin, which would hide the order from dev and tests.
+- **Criterion:** every selector carries at least one class no non-map module mentions, and no later staying rule ties with
+  it on the same element. Mixed selector lists, tokens and `@keyframes` stay. A guard test walks the import graph.
+- `@reference "./index.css"` is required: without it Tailwind skips the file and drops its `color-mix` fallbacks.
+- Never wrap it in `@layer`: unlayered `leaflet.css` and every staying rule would beat it.
+- ⚠️ `.wf-callout-actions .wf-btn.wf-place-go` stays: it ties with `.wf-place-go-row .wf-btn.wf-place-go` and must lose.
+- The idle preload applies the sheet on This week, so the computed-style comparison has three states: This week and
+  Operations with the map chunk blocked, This week after the preload, and the map view.
 
 ## Phase log
 
