@@ -7,7 +7,11 @@ import {
 } from '@testing-library/react';
 
 vi.mock('../api/tripPlanApi.js', () => ({
-  fetchTripPlans: vi.fn(), setTripPlanPlace: vi.fn(), fetchTripPlanUpdate: vi.fn(),
+  fetchTripPlans: vi.fn(),
+  setTripPlanPlace: vi.fn(),
+  fetchTripPlanUpdate: vi.fn(),
+  postTripPlanOpened: vi.fn(() => Promise.resolve()),
+  postTripPlanOutcomeDone: vi.fn(() => Promise.resolve()),
 }));
 vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({ useWindowFirstBriefing: vi.fn() }));
 vi.mock('../context/WarningsContext.jsx', () => ({ useWarnings: vi.fn(() => ({ warnings: [] })) }));
@@ -125,7 +129,7 @@ describe('the strip', () => {
     mount();
     const button = await screen.findByTestId('trip-plan-strip');
     expect(button).toHaveTextContent("Tomorrow's sunrise plan · 2 places");
-    expect(button).toHaveTextContent(/Update from about \d\d:\d\d/);
+    expect(button).toHaveTextContent(/Opens by itself from about \d\d:\d\d/);
     expect(screen.getByTestId('map-trip-plan-strip')).toHaveTextContent("Tomorrow's sunrise plan");
     expect(fetchTripPlanUpdate).not.toHaveBeenCalled();
   });
@@ -145,11 +149,12 @@ describe('the strip', () => {
     await act(async () => {});
     const strip = screen.getByTestId('trip-plan-strip');
     expect(strip).toHaveTextContent('Your plan');
-    expect(strip).not.toHaveTextContent('Update from about');
+    expect(strip).not.toHaveTextContent('from about');
   });
 
-  it('goes once the event has passed', async () => {
-    vi.setSystemTime(new Date('2026-05-10T05:00:00Z'));
+  it('goes once the event has passed, until there is something to ask about', async () => {
+    // Twenty minutes after sunrise: the rating block is not there yet.
+    vi.setSystemTime(new Date('2026-05-10T04:20:00Z'));
     mount();
     await act(async () => {});
     expect(screen.queryByTestId('trip-plan-strip')).not.toBeInTheDocument();

@@ -63,7 +63,7 @@ export const ON_EVERY_WIDTH = {
       heatLayer.heatWindow heatLayer.isAstroMode heatLayer.outsideGround heatLayer.points heatLayer.stood
       heatLayer.unrated heatOffered homeGeo isAuroraMode isMobile labels.bigSeasChips labels.chromeBlNonce
       labels.chromeTlNonce labels.eventLabel labels.markOnlySpots labels.onSelect labels.onSelectAskPick
-      labels.openMapMenu labels.peekTarget labels.reachMeasured labels.regionPicks
+      labels.openMapMenu labels.peekTarget labels.plannedNames labels.reachMeasured labels.regionPicks
       labels.selectedName labels.spots labels.standRegions labels.stoodPlaces labels.topicChipsKey
       labels.warnCovered labels.warnRegions panelShown placePanelOpen ringsEnabled selection.activeMapEvent
       selection.eventType selection.hideDayCard selection.loc selection.sunriseAzimuth selection.sunsetAzimuth
@@ -83,7 +83,7 @@ export const ON_EVERY_WIDTH = {
       card.auroraAlertLevel card.outcomeRatings card.panelPickNav card.regionGlossIndex card.scoreIndex
       card.slotIndex card.stackNode chrome.onOpenSettings chrome.origin dismiss.resizeNonce
       dismiss.sheetSection heatBounds.doorNonce heatLayer.astroConfidence heatLayer.auroraConfidence
-      heatLayer.outsideGround labels.onSelectAskPick labels.openMapMenu labels.regionPicks labels.selectedName
+      heatLayer.outsideGround labels.onSelectAskPick labels.openMapMenu labels.plannedNames labels.regionPicks labels.selectedName
       labels.warnCovered selection.loc selection.sunriseAzimuth selection.sunsetAzimuth viewline.viewline
     `),
   },

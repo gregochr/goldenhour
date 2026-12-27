@@ -394,7 +394,7 @@ export default function WindowFirstShell(props) {
     heatSpots, openMap, showOnMap, heatStripCards, forecastDates, todayStr, areaFind, setAreaSheet,
   });
   // The plan strip (This week's and the map view's) and the page (plan-a-shoot-plan.md §4).
-  const tripPlan = useShellTripPlan({ locations, planPage, setPlanPage, openMap, onOpenMapTab, mapPane, guideModal });
+  const tripPlan = useShellTripPlan({ locations, planPage, setPlanPage, openMap, onOpenMapTab, mapPane, guideModal, operationsShown });
   // `/` opens or focuses the dock. Here, after Find's key listener and `openAskDock`.
   useAskSlashKey({
     askDockEntry, askKeyRefused, shellRef, openAskDock,

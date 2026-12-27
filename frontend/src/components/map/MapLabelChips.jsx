@@ -125,6 +125,11 @@ ChipMark.propTypes = {
   rampHex: PropTypes.func.isRequired,
 };
 
+/** The ✓ of a planned place (plan-a-shoot-plan.md §4): a mark only, its words in the chip's name. */
+export function PlannedMark() {
+  return <span className="wf-plan-tick" aria-hidden="true" data-testid="planned-mark">✓</span>;
+}
+
 /**
  * An ordinary location chip: the rating swatch, the bookmark mark, the name, the tide glyph, the star rating
  * and, on a past window the reader rated, the rated badge.
@@ -137,6 +142,7 @@ ChipMark.propTypes = {
  * @param {boolean} props.askActive whether an answer's picks are on the map (every other chip steps back)
  * @param {?Set<string>} props.warnCovered the names inside the picked-out warning, or null
  * @param {boolean} props.bookmarked whether the reader bookmarked the place
+ * @param {boolean} props.planned whether the place is in the reader's plan for this window
  * @param {Function} props.rampHex score to {@code '#rrggbb'}
  * @param {Function} props.onPress called when the chip is pressed (hides any tooltip, then selects)
  * @param {Function} props.onTipEnter called with the pointer-enter event
@@ -145,11 +151,11 @@ ChipMark.propTypes = {
  * @returns {import('react').ReactElement} the chip's button
  */
 function placeButton({
-  spot, refCallback, style, selectedName, askActive, warnCovered, bookmarked, rampHex, onPress, onTipEnter,
+  spot, refCallback, style, selectedName, askActive, warnCovered, bookmarked, planned, rampHex, onPress, onTipEnter,
   onTipMove, onTipLeave,
 }) {
   const model = placeChipModel({
-    spot, selectedName, askActive, warnCovered, bookmarked,
+    spot, selectedName, askActive, warnCovered, bookmarked, planned,
   });
   const { tideTier } = model;
   return (
@@ -181,6 +187,7 @@ function placeButton({
       {/* Your places (F4): a mark and nothing more, for a place the reader bookmarked itself. No z-order, no
           ranking: chip selection above never reads it. */}
       <FavouriteMark id={spot.id} />
+      {planned && <PlannedMark />}
       <b className="wf-maplab-chip-n">{spot.name}</b>
       {/* A text separator between the flex items: axe's label-in-name check glues sibling text
           ("Ridge4"), and a space between flex items renders nothing. Do not remove. */}
@@ -238,6 +245,7 @@ LocationChip.propTypes = {
   askActive: PropTypes.bool,
   warnCovered: PropTypes.instanceOf(Set),
   bookmarked: PropTypes.bool,
+  planned: PropTypes.bool,
   rampHex: PropTypes.func,
   onSelect: PropTypes.func,
   onSelectAskPick: PropTypes.func,

@@ -68,6 +68,7 @@ function renderChip(entry, view) {
       onSelectAskPick={view.onSelectAskPick}
       askActive={view.askActive}
       bookmarked={isBookmarked(view.favourites, spot)}
+      planned={Boolean(view.plannedNames?.has(spot.name))}
       rampHex={view.rampHex}
       onPress={view.press(spot.name)}
       onTipEnter={(e) => tip.showTip(spot.name, e)}
@@ -286,6 +287,7 @@ export default function MapLabelLayer(props) {
           tiny={frame.tiny}
           askActive={askActive}
           warnCovered={warnCovered}
+          planned={Boolean(props.plannedNames?.has(place.name))}
           onPress={view.press(place.name)}
         />
       ))}
@@ -333,6 +335,7 @@ MapLabelLayer.propTypes = {
   askActive: PropTypes.bool.isRequired,
   warnCovered: PropTypes.instanceOf(Set),
   regionPicks: PropTypes.instanceOf(Map),
+  plannedNames: PropTypes.instanceOf(Set),
   warnRegions: PropTypes.instanceOf(Map),
   rampHex: PropTypes.func.isRequired,
   onSelect: PropTypes.func,

@@ -3,7 +3,12 @@
  * licensed in `architecture-decisions.md` ("Backend-heavy"), built on the leave-by the card already shows.
  */
 
+import { AFTERGLOW_MS } from './briefingDisplay.js';
+import { formatInstantUk } from './conversions.js';
+
 const MINUTE = 60000;
+/** "How was it?" is asked until this UK hour of the event's own day: noon after a sunrise, 22:00 after a sunset. */
+export const ASK_UNTIL_HOUR = Object.freeze({ SUNRISE: 12, SUNSET: 22 });
 /** Opens this long before the earliest leave-by... */
 export const LEAD_BEFORE_LEAVE_MIN = 60;
 /** ...and never later than this before the event. */
@@ -72,4 +77,27 @@ export function roundToFive(ms) {
  */
 export function openFromMs(instants, nowMs) {
   return roundToFive(nowMs < instants.nominalMs ? instants.nominalMs : instants.fallbackMs);
+}
+
+/** The instant of an hour on the UK clock: UTC, or an hour earlier in British Summer Time. */
+function ukHourMs(date, hour) {
+  const [year, month, day] = date.split('-').map(Number);
+  const utc = Date.UTC(year, month - 1, day, hour);
+  return Number(formatInstantUk(new Date(utc), { hour: '2-digit', hour12: false })) === hour ? utc : utc - 60 * MINUTE;
+}
+
+/**
+ * When "How was it?" is asked about a plan: from the moment the rating block appears for every place (30 minutes after
+ * the latest of their events, the block's own strictly-after rule) until noon (sunrise) or 22:00 (sunset) UK.
+ *
+ * @param {{date: string, type: 'SUNRISE'|'SUNSET'}} plan
+ * @param {Array<{eventMs: ?number}>} places
+ * @returns {?{fromMs: number, untilMs: number}} null with no event time, or an event too late in the day to ask about
+ */
+export function askWindow(plan, places) {
+  const events = places.map((p) => p.eventMs).filter((v) => v != null);
+  if (events.length === 0) return null;
+  const fromMs = Math.max(...events) + AFTERGLOW_MS + 1;
+  const untilMs = ukHourMs(plan.date, ASK_UNTIL_HOUR[plan.type]);
+  return fromMs < untilMs ? { fromMs, untilMs } : null;
 }

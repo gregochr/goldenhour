@@ -237,6 +237,21 @@ export function headlineFor({ update, opened, now }) {
   };
 }
 
+/** "from about 05:10", with the day where that is not the event's: the one way an opening time is said. */
+const aboutWords = (ms, eventDate) => `from about ${timeOn(ms, eventDate)}`;
+
+/** The line under the page's headline before it opens by itself. */
+export const opensByItselfWords = (ms, eventDate) => `Your plan opens by itself ${aboutWords(ms, eventDate)}.`;
+
+/** The question the strip and the page ask after the event, and what the strip says under it. */
+export function howWasWords(type) {
+  return {
+    question: `How was ${type === 'SUNRISE' ? "this morning's sunrise" : "this evening's sunset"}?`,
+    hint: 'If you went, rate the place you chose',
+    which: 'Which one did you go to?',
+  };
+}
+
 /**
  * The strip's two lines. Before the opening time (or before the update is read) line one names the plan; after it line one
  * is the page's headline.
@@ -247,7 +262,7 @@ export function headlineFor({ update, opened, now }) {
  * @param {string} args.today
  * @param {boolean} args.opened
  * @param {?string} args.headline the page's headline, once read
- * @param {?number} args.openFrom the time the update is from, epoch ms
+ * @param {?number} args.openFrom when it opens by itself, epoch ms; null when that time has gone or it has opened
  * @param {?string} args.latest the served latest forecast time, already in words
  * @returns {{line1: string, line2: string}}
  */
@@ -260,7 +275,7 @@ export function stripLines({
     const forecast = latest ? ` · latest forecast ${latest}` : '';
     return { line1: headline, line2: `${planTitle(plan, today)}${forecast}${also}` };
   }
-  const from = openFrom != null ? `Update from about ${timeOn(openFrom, plan.date)}` : 'Your plan';
+  const from = openFrom != null ? `Opens by itself ${aboutWords(openFrom, plan.date)}` : 'Your plan';
   return {
     line1: `${planTitle(plan, today)} · ${placesWords(plan.locationIds.length)}`,
     line2: `${from}${also}`,
