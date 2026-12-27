@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { useMap } from 'react-leaflet';
 
-/** The class a tap puts on Leaflet's attribution control to show its full, wrapped text (`index.css`). */
+/** The class a tap puts on Leaflet's attribution control to show its full, wrapped text (`map.css`). */
 export const ATTRIBUTION_FULL_CLASS = 'wf-attr-full';
 /** The same tap's class on the control's CORNER: the control's z-index counts only inside the corner's own. */
 export const ATTRIBUTION_OPEN_CLASS = 'wf-attr-open';

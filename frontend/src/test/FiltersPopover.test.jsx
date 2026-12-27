@@ -6,8 +6,6 @@
  * fully-controlled component instead, so a prop-wiring mistake shows up here without a whole map
  * to render around it.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -16,6 +14,7 @@ import {
 } from '@testing-library/react';
 import FiltersPopover, { DRIVE_TIME_TIERS } from '../components/map/FiltersPopover.jsx';
 import { mockOpenGuide } from './guideContextMock.js';
+import { readAppCss } from './appCss.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
@@ -517,7 +516,7 @@ describe('FiltersPopover — the panel fits the map frame', () => {
   });
 
   it('the stylesheet lets the panel grow to the measured room and scrolls inside it', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+    const css = readAppCss()
       .replace(/\/\*[\s\S]*?\*\//g, '');
     const blocks = [...css.matchAll(/(?<=^|})(\s*)([^{}]+)\{([^{}]*)\}/g)]
       .filter(([, , selector]) => selector.split(',').some((s) => s.trim() === '.wf-filters-panel'));
@@ -531,7 +530,7 @@ describe('FiltersPopover — the panel fits the map frame', () => {
   });
 
   it('the open panel lifts its cluster to the menus rung, above the bottom-left chrome', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+    const css = readAppCss()
       .replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toMatch(
       /\.wf-map-chrome-tl:has\(> \.wf-map-toolbar > \.wf-filters > \.wf-filters-panel\)[^{}]*\{\s*z-index:\s*1500;\s*\}/,

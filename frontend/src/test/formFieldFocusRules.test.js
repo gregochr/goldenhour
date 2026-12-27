@@ -7,6 +7,7 @@ import { REGISTER_FOLDER, REGISTER_SOURCES } from './registerSources.js';
 import {
   compileAppCss, declarationsIn, onlyBlock, pathOf, read, skipBraces, skipQuoted, skipTemplate,
 } from './focusRuleKit.js';
+import { readAppCss } from './appCss.js';
 
 // Relative to src/ — the containers useDialogFocus focuses programmatically; no indicator wanted.
 // The two that currently HAVE an outline utility to exempt — useDialogFocus's other consumer,
@@ -289,7 +290,7 @@ describe('the shared .field class carries the forced-colours-safe outline', () =
   // scan above cannot see. `outline-none` here would put the 28-site defect back for every auth
   // input at once, so the class's own definition is pinned as text.
   it('.field applies focus:outline-hidden and focus:ring-1, never outline-none', () => {
-    const css = read('../index.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     const start = css.indexOf('.field {');
     expect(start).toBeGreaterThan(-1);
     const block = css.slice(start, css.indexOf('}', start));

@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, afterEach,
 } from 'vitest';
 import { blocksText, flattenRules, readCssNoComments, topLevelBlocks } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The Map tab's PHONE chrome (map-tab-v2-plan.md §3 P12, `docs/design/map-tab-v2/README.md`
@@ -29,7 +28,6 @@ import { blocksText, flattenRules, readCssNoComments, topLevelBlocks } from './c
  * split the jsdom-cascade technique draws everywhere else, applied one level deeper.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
 
 /**
  * Every rule in `index.css` whose selector contains ANY of {@code needles} — top-level OR one
@@ -347,7 +345,7 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
     // both rules unconditionally would let the reduced-motion arm's `transition: none` win the
     // cascade by source order, regardless of which media condition a real browser would apply. The
     // raw-text check pins the base rule's own declaration without dragging that second rule in.
-    const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toMatch(/\.wf-map-tab \.wf-map-scored-legend\s*\{[^}]*transition:\s*opacity/);
   });
 
@@ -355,7 +353,7 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
     // A standalone top-level block (this file's own convention, `index.css` ~1694/~2889/~9624) —
     // pinned by raw text for the same reason as the test above: injecting it through this file's
     // media-stripping extractor would make it indistinguishable from an unconditional override.
-    const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.wf-map-tab \.wf-map-scored-legend\s*\{\s*transition:\s*none;?\s*\}/,
     );
@@ -385,7 +383,7 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
     // still win the cascade for `bottom`, re-introducing a `bottom` value alongside the base rule's
     // `top: 62px` and over-constraining the box (`height: auto` with both set stretches it to fill
     // the gap rather than sizing to content) — see index.css's own note at this rule's old site.
-    const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).not.toMatch(/\.wf-map-tab\.wf-tide-strip-on\s+\.wf-map-scored-legend/);
   });
 
@@ -609,7 +607,7 @@ describe('the phone tide strip is retired (map-mobile-sheet-plan.md §3 M3)', ()
   });
 
   it('`.wf-map-tab.wf-tide-strip-on .wf-map-chrome-bl` no longer exists — the phone chain never branches on `--tsh`', () => {
-    const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).not.toMatch(/\.wf-map-tab\.wf-tide-strip-on\s+\.wf-map-chrome-bl/);
   });
 
@@ -629,7 +627,7 @@ describe('the phone tide strip is retired (map-mobile-sheet-plan.md §3 M3)', ()
   });
 
   it('the counts footer is no longer a positioned element: the legend popover owns it, `sr-only` on the phone (Fell F5f)', () => {
-    const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).not.toMatch(/\.wf-map-counts-footer\s*\{/);
     expect(css).toMatch(/\.wf-legend-counts\s*\{/);
   });
@@ -673,7 +671,7 @@ describe('the phone attribution is ONE tappable line, below the sheet (C2)', () 
   });
 
   it('every phone attribution rule sits inside the (max-width: 639px) query — desktop and tablet are provably unchanged', () => {
-    const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     const phone = topLevelBlocks(css).filter((b) => b.selector.startsWith('@media') && b.selector.includes('max-width: 639px'));
     const inPhone = phone.map((b) => b.body).join('\n');
     expect(inPhone).toContain('.wf-map-tab .leaflet-control-attribution {');

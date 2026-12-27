@@ -1,19 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   HEAT_SEA, HEAT_PLATE, AURORA_RAMP_STOPS, AURORA_STRONG, AURORA_MODERATE, VIEWLINE_LIVE, VIEWLINE_THUMB,
   HEAT_STAND_FILL, HEAT_STAND_HATCH_INK,
   HEAT_COAST_STROKE, HEAT_HATCH_INK, HEAT_OUTLINE_INK, mapCoastStroke, MAP_RING_STROKE,
   AURORA_RAMP_GRADIENT,
 } from '../utils/palette.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * Fell F2c: `utils/palette.js` holds the colours a canvas, a Leaflet layer or a CSS gradient string must paint with,
  * and a few of them are byte copies of a token in `index.css`. A canvas takes no CSS, so the copy is real; this file
  * reads the stylesheet as text (jsdom resolves no `var()`) and fails when a token is retuned and its copy is not.
  */
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const css = readAppCss();
 
 const token = (name) => {
   const match = new RegExp(`--color-${name}:\\s*(#[0-9A-Fa-f]{6})\\s*;`).exec(css);

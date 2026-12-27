@@ -14,8 +14,6 @@
  * (and passes) rather than being inapplicable; the assertion is on VIOLATIONS either way.
  */
 import React from 'react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeEach, afterEach, vi,
 } from 'vitest';
@@ -26,6 +24,7 @@ import userEvent from '@testing-library/user-event';
 import WindowFirstHeatStrip from '../components/WindowFirstHeatStrip.jsx';
 import { REST_LINES } from '../utils/restLine.js';
 import { labelInNameResult } from './labelInNameCheck.js';
+import { readAppCss } from './appCss.js';
 
 vi.mock('../utils/heatField.js', async (importOriginal) => {
   const actual = await importOriginal();
@@ -334,7 +333,7 @@ describe('the routes into the control', () => {
 });
 
 describe('the hit button\'s stylesheet (jsdom applies none, so it is read as text, like askPlanCss.test.js)', () => {
-  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
   const body = (selector) => {
     const at = css.indexOf(`\n${selector} {`);
     expect(at, `${selector} must have a rule`).toBeGreaterThanOrEqual(0);

@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, afterEach,
 } from 'vitest';
 import { blocksText, flattenRules, readCssNoComments } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The phone masthead chrome (map-mobile-compact-plan.md C1, README §1–§3 and §6), asserted against the
@@ -16,7 +15,6 @@ import { blocksText, flattenRules, readCssNoComments } from './cssTestKit.js';
  * <p>(The phone tab bar's hit-area tests lived here until the tabs went, one-screen-plan.md O3.)
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
 
 /**
  * Rules whose selector contains any needle, in source order.
@@ -71,7 +69,7 @@ describe('the masthead line (README §1)', () => {
   });
 
   it('has no light-time rules at all: the phone masthead draws no times (screen-spec.md P4)', () => {
-    const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).not.toContain('.wf-mast-times');
     expect(css).not.toContain('.wf-mast-time ');
     expect(css).not.toContain('.wf-mast-arrow');

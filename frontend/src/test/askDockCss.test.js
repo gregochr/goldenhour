@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { blockFrom, ruleBodies } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The dock's stylesheet, read as text (F2). jsdom loads no stylesheet and has no layout, so what the
@@ -9,7 +10,7 @@ import { blockFrom, ruleBodies } from './cssTestKit.js';
  * query that collapses the field — is pinned here, the way `askCss.test.js` pins the safety note.
  * Cheap and narrow on purpose: whether it LOOKS right is a browser check.
  */
-const raw = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const raw = readAppCss();
 const css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
 const shellSource = readFileSync(resolve(process.cwd(), 'src/components/WindowFirstShell.jsx'), 'utf8');
 

@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { readAppCss } from './appCss.js';
 
 /**
  * CSS-text pins for the lens bar's verdict line (lens-verdict-line-plan.md). jsdom evaluates no
@@ -9,7 +8,7 @@ import { describe, it, expect } from 'vitest';
  * way `windowFirstPaneStatusGap.test.js` does for the pane gap.
  */
 
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const css = readAppCss();
 
 /** The declarations of the first rule that starts with this exact selector line. */
 const ruleBody = (selector) => {

@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { rampFor } from '../utils/scoreRamp.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The warm heat colours are copied into stylesheets that cannot import `palette.js`. This file is the sync guard for
@@ -13,7 +12,7 @@ import { rampFor } from '../utils/scoreRamp.js';
  * The dark block is pinned to the ramp by `heatTokens.test.js`; here the light block is pinned to the light ramp, and
  * the night-island copy to the dark block.
  */
-const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
+const css = readAppCss();
 
 /** Every `--color-heat-<n>: #hex;` declaration in the file, in source order, as `{ n, hex }`. */
 const declarations = [...css.matchAll(/--color-heat-([1-5]):\s*(#[0-9A-Fa-f]{6})\s*;/g)]

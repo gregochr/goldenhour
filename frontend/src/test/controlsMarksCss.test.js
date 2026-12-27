@@ -1,12 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readAppCss } from './appCss.js';
 
 /**
  * U3's stylesheet pins (docs/engineering/ui-controls-plan.md), read as text because jsdom applies no stylesheet.
  * Comments are stripped so prose naming a selector can never satisfy a check.
  */
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** Every rule body whose selector list has `selector` as an entry (media-scoped rules included). */
 function bodies(selector) {

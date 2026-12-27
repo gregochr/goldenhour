@@ -1,7 +1,6 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { SHEET_FIRST_VIEW_MIN, SHEET_FIRST_VIEW_SHARE } from '../utils/placeSheet.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The place card's written why and the phone sheet's two views, asserted against the REAL `index.css`.
@@ -10,13 +9,10 @@ import { SHEET_FIRST_VIEW_MIN, SHEET_FIRST_VIEW_SHARE } from '../utils/placeShee
  * the rules are WRITTEN as intended, not that Chrome honours them (the browser half is a measurement, on the PR).
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
 
 /** `index.css` with comments stripped, so a value quoted in prose can never satisfy a test. */
 function css() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`)
-    .toBe(true);
-  return readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  return readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
 /** Every rule body whose selector is exactly `selector`, in source order. */

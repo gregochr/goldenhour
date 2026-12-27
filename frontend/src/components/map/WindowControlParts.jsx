@@ -102,7 +102,7 @@ function VerdictLine({ verdict, ratedCount }) {
     <>
       {/* ⚠️ `mode="swap"`: "TOO FEW RATED" (91px) clipped the day label at 320–430px and itself at
           640–700px (measured), so the pill swaps to the short form at 811px and below on one media
-          query (`.wf-vw-short` / `.wf-vw-full` in index.css) and the full word stays in the
+          query (`.wf-vw-short` / `.wf-vw-full` in map.css) and the full word stays in the
           accessible name (unrated-verdict-plan.md U2, review F3). From 812px the full word is drawn. */}
       <span className="wf-win-verdict-line">
         <b className="wf-win-verdict-word" data-testid="wf-win-verdict-word"><VerdictWord tier={verdict.tier} mode="swap" /></b>

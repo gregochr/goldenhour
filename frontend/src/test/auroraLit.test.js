@@ -6,8 +6,12 @@ import { VIEWLINE_CASING, VIEWLINE_FORECAST, VIEWLINE_LIVE, VIEWLINE_THUMB } fro
 import { readableInkOn } from '../utils/windowFirstSpots.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { contrast, composite, luminance, deltaE76, VISIONS } from './colourContrast.js';
-import { css, DARK, ISLAND, LIGHT, hexToken, lightBody, tokenValue } from './themeCss.js';
+import { DARK, ISLAND, LIGHT, hexToken, lightBody, tokenValue } from './themeCss.js';
+import { readCssNoComments } from './cssTestKit.js';
 import { field, paint } from './heatHost.js';
+
+/** Both of the app's sheets (the map's own rules are in `map.css`); the token helpers above read `index.css`. */
+const css = readCssNoComments();
 
 /**
  * Fell F4c, the aurora "lit" pass (docs/engineering/fell-restyle-plan.md, "F4b: aurora lit addendum" B, C, D). The numbers
