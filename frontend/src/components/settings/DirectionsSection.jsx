@@ -18,7 +18,8 @@ export default function DirectionsSection() {
   return (
     <section data-testid="settings-directions">
       <h3 className="text-xs font-semibold text-ink-3 mb-2">Directions</h3>
-      <div className="wf-seg" role="group" aria-label="Directions" data-testid="settings-directions-choice">
+      {/* Wraps: at 320px and 200% text the two do not fit a row, and `.wf-seg` clips what overflows. */}
+      <div className="wf-seg flex-wrap" role="group" aria-label="Directions" data-testid="settings-directions-choice">
         {OPTIONS.map((option) => (
           <button
             key={option.value}

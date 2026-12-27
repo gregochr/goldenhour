@@ -138,7 +138,8 @@ describe('the Settings control', () => {
     onDevice(IPHONE);
     render(<DirectionsSection />);
     const group = screen.getByRole('group', { name: 'Directions' });
-    expect(group).toHaveClass('wf-seg');
+    // Wraps rather than clipping the second name on a narrow screen at large text.
+    expect(group).toHaveClass('wf-seg', 'flex-wrap');
     expect(group.querySelectorAll('button.wf-seg-btn')).toHaveLength(2);
     expect(pressed('Apple Maps')).toBe('true');
     expect(pressed('Google Maps')).toBe('false');
