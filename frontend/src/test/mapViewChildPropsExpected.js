@@ -41,8 +41,8 @@ export const ON_EVERY_WIDTH = {
   canvas: {
     names: words(`
       askActive camera.askAnswerId camera.askInset camera.askPanelRoom camera.askPickSpots camera.askSelection
-      camera.doorNonce camera.fitBoundsTarget camera.flyTarget camera.overtakenAnswerId camera.paneVisible
-      camera.panelWouldDock camera.placeCover camera.setFlyInFlight camera.stampAskMove
+      camera.chromeTlNonce camera.doorNonce camera.fitBoundsTarget camera.flyTarget camera.overtakenAnswerId camera.paneVisible
+      camera.panelWouldDock camera.placeCover camera.placeSelected camera.setFlyInFlight camera.stampAskMove
       camera.stampOwnCameraMove camera.stampViewTaken card.allowedIds card.astroConditionsByDate
       card.auroraAlertLevel card.auroraAlertNight card.auroraNightRows card.auroraScores card.backToAsk
       card.bestPick card.bigSeasSelection card.closeCallout card.date card.distanceMilesFor
@@ -162,7 +162,7 @@ export const ON_EVERY_WIDTH = {
   },
   toast: {
     names: words(`
-      briefingScores date eventType isAstroMode isAuroraMode isMobile solarWindowOnScreen
+      briefingScores date eventType isAstroMode isAuroraMode isMobile onFadedChange solarWindowOnScreen
     `),
     renewed: [],
     unset: [],

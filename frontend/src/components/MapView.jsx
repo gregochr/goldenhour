@@ -190,6 +190,7 @@ function MapView(props) {
   // Publishes the chrome-tl group's height on EVERY day (not only big-seas days) - §1.12.
   // The nonce is the label layers' repaint key: it moves when that published height does.
   const [chromeTlRef, chromeTlNonce] = useChromeTlHeight();
+  const [toastFaded, setToastFaded] = useState(false);
   // The bottom-left stack's height, on EVERY render it exists (hot-topics-by-day-plan §3 M2): its nonce joins the label
   // repaint key.
   const [chromeBlRef, chromeBlNonce] = useChromeBlHeight();
@@ -1019,7 +1020,9 @@ function MapView(props) {
     askActive, panelShown, placePanelOpen, homeGeo, ringsEnabled, zoom, jumpFitOverride, keepViewMark,
     tideUpsellMoveClocks, heat, planHandoff, tappedMark, bounds, activeWindowTier, mapReachMeasured,
     selectedLocationName, onSelectAskPick, handleSelectAskPick, mapEventLabel, bigSeasChips, chromeTlNonce,
-    chromeBlNonce, openMapMenu, regionPickCounts, warnCovered, warnRegionLines, peekTarget, plannedNames,
+    // A faded scored toast is no longer an obstacle: the labels are placed again when it goes.
+    chromeBlNonce: `${chromeBlNonce}${toastFaded ? 'f' : ''}`,
+    openMapMenu, regionPickCounts, warnCovered, warnRegionLines, peekTarget, plannedNames,
     paneVisible, askAnswerId, askPickSpots, askSelection, askInset, askPlaceCover, stampAskMove, panelWouldDock,
     askPanelRoom, mapScreen, setZoom, homeCoords, origin, resetToMyArea, onOpenSettings, handleTideBounds,
     sheetSection, askMode, askPhase, setOpenMapMenu, askMoveClockRef, setSelectedLocationName, resizeNonce,
@@ -1279,6 +1282,7 @@ function MapView(props) {
           isAuroraMode={isAuroraMode}
           isAstroMode={isAstroMode}
           solarWindowOnScreen={solarWindowOnScreen}
+          onFadedChange={setToastFaded}
         />
 
         {/* The counts moved into the legend popover's footer (Fell F5f). The phone has no popover, so it keeps the

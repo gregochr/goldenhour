@@ -14,10 +14,11 @@ import PropTypes from 'prop-types';
  * @param {boolean} props.isAuroraMode an aurora window is on screen
  * @param {boolean} props.isAstroMode an astro window is on screen
  * @param {Function} props.solarWindowOnScreen whether the EV list carries this solar window
+ * @param {function(boolean): void} [props.onFadedChange] told when the phone's fade happens or is undone
  * @returns {JSX.Element|null} the toast, or null
  */
 export default function MapScoredToast({
-  isMobile, briefingScores, date, eventType, isAuroraMode, isAstroMode, solarWindowOnScreen,
+  isMobile, briefingScores, date, eventType, isAuroraMode, isAstroMode, solarWindowOnScreen, onFadedChange = undefined,
 }) {
   /**
    * The scored-locations toast's phone fade (map-mobile-sheet-plan.md §3 M1 task 2,
@@ -64,6 +65,10 @@ export default function MapScoredToast({
     const timer = setTimeout(() => setToastGone(true), 3000);
     return () => clearTimeout(timer);
   }, [isMobile, toastShown, date, eventType]);
+
+  // The labels placed around the chip while it showed are placed again once it has gone.
+  const faded = isMobile && toastGone;
+  useEffect(() => { onFadedChange?.(faded); }, [faded, onFadedChange]);
 
   if (!toastShown) return null;
   /* ⚠️ Gated on {@code solarWindowOnScreen()} as well as on the score map. This chip
@@ -120,4 +125,5 @@ MapScoredToast.propTypes = {
   isAuroraMode: PropTypes.bool,
   isAstroMode: PropTypes.bool,
   solarWindowOnScreen: PropTypes.func.isRequired,
+  onFadedChange: PropTypes.func,
 };

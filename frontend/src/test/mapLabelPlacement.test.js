@@ -58,7 +58,7 @@ describe('obstacleSelector', () => {
       '[data-testid="wf-reg-panel"]',
       '[data-testid="viewline-upsell-chip"]',
       '[data-testid="viewline-upsell-popover"]',
-      '[data-testid="photocast-scored-legend"]',
+      '[data-testid="photocast-scored-legend"]:not(.wf-map-scored-legend-gone)',
       '[data-testid="map-callout"][data-variant="panel"]',
     ]);
   });
