@@ -58,20 +58,27 @@ added to `HttpCachingConfigTest.personalDataPathsAreNeverFiltered`:
   already resolves for its last point; expose it, so a place with an empty history still has a state. ⚠️ A place's star is
   always the card's star.
 - `before`: the state and star at the baseline, from the history's last point at or before it. The baseline is **22:00 UK the
-  evening before** a sunrise (after the evening update) and **09:00 UK the same day** for a sunset. Null when there is no
-  such point.
+  evening before** a sunrise (after the evening update) and **09:00 UK the same day** for a sunset. `baselinePassed` is
+  false until then, and nothing is compared before it. Null when there is no such point: ⚠️ that means "nothing to compare",
+  never "no change".
 - `reason`: the history's, only when its move is exactly this change (`before.stars` to `stars`).
 - `best`: the ids at the highest star among rated places; more than one is a tie. `bestBefore`: the same at the baseline.
-- `latestForecastAt`: the newest point among the places; `newSinceBaseline`: whether it is after the baseline.
+- For each place, `latestAt` (its newest point) and `fresh` (that point is after a baseline that has passed). The overnight
+  run starts 255 minutes before sunrise and the afternoon run 240 before sunset, and either can land late or leave a place
+  alone, so freshness is never judged from another place.
+- A place that is now disabled or gone comes back as `state: UNAVAILABLE` with its id and name where known; it never fails the
+  whole answer. (`ForecastHistoryService.history` throws for one; local H2 has no foreign keys.)
 
 No Claude call, no weather call, no batch. Logs carry ids only.
 
 ## 4. The app (P2 and P3)
 
-**When it opens by itself** (`utils/tripPlanTime.js`, pure): the earliest leave-by among the places less 60 minutes, from the
-card's own `leaveBy` with home drive times; never later than 2 hours before the event, never earlier than 6 hours (sunrise)
-or 8 hours (sunset) before; with no drive times, 2 hours before. Shown rounded to 5 minutes. The leave-by is already a
-licensed client derivation; add this one beside it.
+**When it opens by itself** (`utils/tripPlanTime.js`, pure): 60 minutes before the earliest leave-by among the places, never
+later than 2 hours before the event; with no drive times, 2 hours before. ⚠️ **Not until every available place is `fresh`, or
+30 minutes before that leave-by, whichever is first**: a long drive would otherwise open it before the overnight forecast
+lands and spend its one opening on old ratings. Shown rounded to 5 minutes as "about". The leave-by, on the page and here,
+is `placeGo`'s, with the card's own drive map, `driveFits` and `leaveByParts` (a departure can fall the evening before), so
+it cannot differ from the card's. The leave-by is already a licensed client derivation; add this one beside it.
 
 **The button** (P2, `MapPlaceActions`): a 64px square beside the directions button and the same height: "＋" over "Plan", then
 "✓" over "Planned". It follows `FavouriteToggle` for pressing, failure, focus and accessible naming, and names the place and
@@ -86,7 +93,7 @@ wins; a second plan is mentioned and the page switches between them.
 | When | Line 1 | Line 2 |
 |---|---|---|
 | Before it opens | Tomorrow sunrise plan · 3 places | Update from about 05:10 |
-| After | Example Castle still looks best, 4★ | Today sunrise plan · latest forecast 04:30 |
+| After | the page's headline, once read; until then the first row's | Today sunrise plan · latest forecast 04:30 |
 | Two plans | the nearest's | "… · and Today sunset" |
 
 **The page** (P2, `components/plan/TripPlanPage.jsx`): a full-screen layer on a phone, a centred 560px column on wider
@@ -94,15 +101,20 @@ screens, on the shared dialog shell with `back="close"`, taken down by `closeShe
 "Latest forecast 04:30"; warnings through `WarningStrip`, naming the place; the headline; one line per place that changed,
 then those that did not; a card per place (name, the map's rating pill, `MovedGraph` in a compact form, "Leave by 06:10" or
 "Sunrise 08:21", Remove); **one** amber directions button for the best place; plain "Directions to …" for the others; "See
-them on the map", through `openMap` at that window. It reads on opening and again when the app returns to the front.
+them on the map", through `openMap` at that window. It reads on opening and again when the app returns to the front. ⚠️ Pills,
+headline, best and changes all come from that one answer, never from the map's separately refreshed ratings. It renders
+outside the screen column, which is `inert` while the map is open, and joins `shellLayersUp`, so Find, Ask and the list know
+it is up.
 
 | State | Headline | Amber |
 |---|---|---|
 | Before it opens by itself | Example Castle looks best so far, 4★. Then: "This opens by itself from about 05:10." | none |
 | Best unchanged | Example Castle still looks best, 4★. | best |
 | Best is different | Example Castle now looks best, 4★. | best |
-| Nothing changed | No change overnight. Example Castle still looks best, 4★. (sunset: No change since this morning.) | best |
-| No new forecast | No new forecast since 21:10. Example Castle looked best then, 4★. | best |
+| Nothing changed, every place fresh | No change overnight. Example Castle still looks best, 4★. (sunset: No change since this morning.) | best |
+| No place fresh | No new forecast since 21:10. Example Castle looked best then, 4★. | best |
+| Some places fresh | the row that fits, never "overnight"; each other place's line says "no new forecast since 21:10" | best |
+| Best had nothing to compare | Example Castle looks best, 4★. | best |
 | One place | Example Castle: 3★, down from 4★. / Example Castle: 4★, no change overnight. | it, if 3★ or more |
 | Tie | A tie: Example Castle and Example Bay, both 4★. | none |
 | Best under 3★ | None of your three looks good. Then: "The best is Example Bay, at 2★." | none |
@@ -111,7 +123,8 @@ them on the map", through `openMap` at that window. It reads on opening and agai
 
 Change lines: "Example Farm shore is down to 3★, previously 4★: more low cloud expected on the horizon." · "… is up to 4★,
 previously 3★." · "… was stood down: the weather looked poor. Previously 4★." · "… wasn't rated: the weather was too
-changeable." (the reason only with `tooChangeable`) · "Example Castle: no change." The words live in one pure file and reuse
+changeable." (the reason only with `tooChangeable`) · "Example Castle: no change." (fresh, and the same as `before`) ·
+"Example Bay is now rated 4★." (no star before) · "Example Moor is no longer available." (with Remove). The words live in one pure file and reuse
 `movedWords.js` for days and times.
 
 **Opening by itself** (P3): on the first load, or return to the front, after the opening time and before the event, unless
@@ -121,7 +134,7 @@ devices. Opening it from the strip after that time counts too.
 **Marks** (P3): the planned window's cell in the place card's row, and planned places' map labels in that window, carry ✓
 with words for a screen reader. No clustering and no colour meaning.
 
-**How was it?** (P3): from the event until noon (sunrise) or 22:00 (sunset) the strip asks "How was this morning's
+**How was it?** (P3): from 30 minutes after the event, when the rating block appears, until noon (sunrise) or 22:00 (sunset) the strip asks "How was this morning's
 sunrise?", with "Rate Example Castle, if you went" and "Not now". Pressing opens the map at that past window and place,
 where `OutcomeRatingBlock` already is. Rating any planned place, or Not now, posts `outcome-done`.
 
@@ -138,7 +151,7 @@ Read `website-editorial-guide.md` first; add, do not rewrite. The owner has Chat
 - `guide/map.html`: one sentence. Screenshots after the release: `landing-screenshots-to-replace.md`.
 
 Also: `api-endpoints.md`, `roles-and-gating.md`, `map-tab.md`, `plan-tab.md` (layers), `screen-spec.md` (the strip's height
-and what it displaces, the 64px button as an exception to C4), `architecture-decisions.md`, `database-migrations.md`,
+and what it displaces, the 64px button and the page's one amber directions button as exceptions to C4), `architecture-decisions.md`, `database-migrations.md`,
 `changelog.d/`.
 
 ## 6. Tests
@@ -146,14 +159,20 @@ and what it displaces, the 64px button as an exception to C4), `architecture-dec
 Server: every rule and status in section 3; the cap under two simultaneous adds; Lite and anonymous; another reader's plan is
 never visible; account and place deletion (Testcontainers); each place's star equals the history's last point; the baseline
 either side of 22:00 and 09:00 and across the clock change; 4, 3, 4 is no change; reason only for the exact change; ties;
-none rated.
-App: the opening time with every cap; each headline, change line and strip state as whole sentences; the button's states,
+none rated; before the baseline; no earlier point; a disabled place; one place fresh and one not.
+App: the opening time: short and long drives, no drive, places not yet fresh, the 30-minute fallback, a departure the evening before; each headline, change line and strip state as whole sentences; the button's states,
 failure and Undo; no request for Lite or under Rewind; opens once, and not over another dialog or while typing; Back and ✕;
 two plans; the page never says anything the pills contradict.
 E2E smoke at 390, 320 × 568 and 1280 (⚠️ CI sends a CSP: no injected styles): add two, strip on This week, open, close, map.
 Browser: light and dark, 200% text, Pro and Lite.
 
-## 7. Phases
+## 7. Review
+
+One independent review against the code (2026-12-27): opening before the overnight forecast lands, "no change" said without a
+forecast or a baseline behind it, a disabled place failing the page, a leave-by that could differ from the card's, pills from
+a second source, "How was it?" starting before the rating block exists, and the page's place in the shell. All folded in.
+
+## 8. Phases
 
 - **P1** the server.
 - **P2** the button, the strip and the page, opened by hand.
