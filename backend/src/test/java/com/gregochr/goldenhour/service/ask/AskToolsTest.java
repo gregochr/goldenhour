@@ -1479,7 +1479,7 @@ class AskToolsTest {
         assertThat(direct).isEqualTo(new SpotInfo(viaTool.locationId(), viaTool.name(), viaTool.region(),
                 viaTool.windowId(), viaTool.rating(), viaTool.verdict(), viaTool.tideState(),
                 viaTool.tideAligned(), viaTool.tideFitPhrase(), viaTool.headline(), viaTool.pick(), 12,
-                null, null));
+                null, null, null, null, "19:00"));
         assertThat(AskTools.dayWord(TODAY, TODAY)).isEqualTo("Today");
         assertThat(AskTools.dayWord(TODAY.plusDays(1), TODAY)).isEqualTo("Tomorrow");
         assertThat(AskTools.dayWord(TODAY.plusDays(2), TODAY)).isEqualTo("Wednesday");

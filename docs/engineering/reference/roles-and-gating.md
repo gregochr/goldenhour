@@ -25,6 +25,9 @@
 > **How a forecast has moved is Pro and Admin only** (owner, 2026-12-27, `forecast-moved-plan.md`): `GET /api/forecast/history`
 > is a 403 for LITE, from a `SecurityConfig` matcher. The star the card shows stays free; only its earlier values are Pro.
 
+> **Plans are Pro and Admin only** (owner, 2026-12-27, `plan-a-shoot-plan.md`): every `/api/user/plans` endpoint is a 403
+> for LITE, from a `SecurityConfig` matcher. No page for them exists yet (server only).
+
 > **Account deletion is open to every role except ADMIN, and the postcode prompt is for every role** (login-registration series,
 > 2026-10-17). `DELETE /api/user/account` is `isAuthenticated()` with a password re-check, so a LITE reader deletes their own
 > account as freely as a PRO one; an ADMIN's attempt is a 409 (another admin deletes an admin through `DELETE /api/users/{id}`).

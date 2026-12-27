@@ -470,11 +470,43 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
      *                       ({@code LocationTideFact.nearestSolarOffsetPhrase}), or null; it is of
      *                       either kind, so it never says when the tide would suit
      * @param tideGood       whether the water is good here: aligned, or a top-quarter level at the event
+     * @param solarEventTime this location's own sunrise or sunset time (UTC), or null; never the window's
+     *                       {@link Window#eventTime}, which is the earliest across all places
      */
     public record Slot(Long locationId, String name, Integer rating, DisplayVerdict verdict,
             String headline, boolean canopy, String tideState, boolean tideAligned,
             String tideFitPhrase, boolean neighbourOutlier, String summary, Integer skyRating,
-            Integer fierySky, Integer goldenHour, String nearestTide, boolean tideGood) {
+            Integer fierySky, Integer goldenHour, String nearestTide, boolean tideGood,
+            LocalDateTime solarEventTime) {
+
+        /**
+         * A slot with no event time of its own.
+         *
+         * @param locationId       the location id, or null
+         * @param name             the location name
+         * @param rating           the served rating, or null
+         * @param verdict          the slot's served display verdict
+         * @param headline         the served headline, or null
+         * @param canopy           true when this is a wood
+         * @param tideState        the served tide state band, or null for an inland place
+         * @param tideAligned      the preference fact
+         * @param tideFitPhrase    the served tide-fit sentence, or null
+         * @param neighbourOutlier true when the neighbour guard marked this slot
+         * @param summary          the served prose reason, or null
+         * @param skyRating        the sky's own component score, or null
+         * @param fierySky         the served Red Sky potential, or null
+         * @param goldenHour       the served Golden Hour potential, or null
+         * @param nearestTide      the nearest water phrase, or null
+         * @param tideGood         whether the water is good here
+         */
+        public Slot(Long locationId, String name, Integer rating, DisplayVerdict verdict,
+                String headline, boolean canopy, String tideState, boolean tideAligned,
+                String tideFitPhrase, boolean neighbourOutlier, String summary, Integer skyRating,
+                Integer fierySky, Integer goldenHour, String nearestTide, boolean tideGood) {
+            this(locationId, name, rating, verdict, headline, canopy, tideState, tideAligned,
+                    tideFitPhrase, neighbourOutlier, summary, skyRating, fierySky, goldenHour, nearestTide,
+                    tideGood, null);
+        }
 
         /**
          * A slot with no water-level knowledge: the tide is good exactly when it is aligned.

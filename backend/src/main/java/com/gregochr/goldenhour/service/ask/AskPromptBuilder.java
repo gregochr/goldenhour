@@ -209,6 +209,10 @@ public class AskPromptBuilder {
             the event; tideAligned is whether it is the water that spot wants.
             - Never give advice about access, parking, walking, crowds, opening times or safety, \
             and never state a score, time or drive time that a tool did not return.
+            - Sunrise and sunset times differ from place to place. For a named place, quote only the \
+            time on that place's own row. A sunrise or sunset window's time is the earliest across all \
+            places: with no named place, give it only as "from HH:mm". If a named place's row has no \
+            time, give none.
             - If the tools cannot answer the question, do not guess: submit answerable false with \
             one plain sentence in summary and a short "missing" phrase (under 8 words) naming what \
             PhotoCast does not have.
