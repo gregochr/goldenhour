@@ -25,6 +25,8 @@ class DisplayObserver {
 }
 
 const furtherAhead = () => screen.getByTestId('further-ahead');
+/** `usePendingSlow`'s threshold, past which a stalled screen is shown below the fold. */
+const SLOW_MS = 10_000;
 const pastTheCap = async () => {
   await act(async () => { vi.advanceTimersByTime(FIRST_DRAW_CAP_MS); });
 };
@@ -41,7 +43,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const drawable = { loading: false, heatStripCards: [{ key: 'k' }], paneItems: [{ key: 'k' }] };
+const drawable = {
+  loading: false, heatStripCards: [{ key: 'k' }], paneItems: [{ key: 'k' }], heatSpots: [{ id: 1 }],
+};
 
 describe('This week\'s first drawing, through the shell', () => {
   it('shows the loading line and hands the strip no cards while the reader\'s settings are out', async () => {
@@ -85,10 +89,45 @@ describe('This week\'s first drawing, through the shell', () => {
     expect(heading()).toHaveFocus();
   });
 
-  it('keeps Further ahead displayed while a first visit\'s briefing is still loading', async () => {
+  it('hides Further ahead behind the reserve while a first visit\'s briefing loads, and shows it once slow', async () => {
+    vi.useFakeTimers();
     await renderShellWithCtx({ loading: true, paneItems: [] }, { settingsPending: true });
 
+    expect(furtherAhead()).not.toBeVisible();
+    expect(screen.getByTestId('draw-reserve')).toBeInTheDocument();
+    expect(markComingUpSeen).not.toHaveBeenCalled();
+
+    await act(async () => { vi.advanceTimersByTime(SLOW_MS); });
+
     expect(furtherAhead()).toBeVisible();
+    expect(screen.getByTestId('window-first-pane-status')).toHaveTextContent('taking longer than usual');
+    expect(screen.getByTestId('draw-reserve')).toBeInTheDocument();
+  });
+
+  it('keeps Further ahead hidden over cards with no places until the places arrive', async () => {
+    const view = await renderShellWithCtx(
+      { ...drawable, heatSpots: [] }, { settingsPending: false, placesPending: true },
+    );
+
+    expect(furtherAhead()).not.toBeVisible();
+    expect(screen.getByTestId('window-first-pane-status')).toHaveTextContent('Loading the forecast…');
+
+    await view.rerender({ ...drawable, heatSpots: [{ id: 1 }] }, { settingsPending: false, placesPending: false });
+
+    expect(furtherAhead()).toBeVisible();
+    expect(screen.queryByTestId('draw-reserve')).toBeNull();
+    expect(screen.queryByText('Loading the forecast…')).toBeNull();
+  });
+
+  it('shows Further ahead once the places have answered with none', async () => {
+    const view = await renderShellWithCtx(
+      { ...drawable, heatSpots: [] }, { settingsPending: false, placesPending: true },
+    );
+
+    await view.rerender({ ...drawable, heatSpots: [] }, { settingsPending: false, placesPending: false });
+
+    expect(furtherAhead()).toBeVisible();
+    expect(screen.queryByTestId('draw-reserve')).toBeNull();
   });
 
   it('says there is no forecast, not that one is loading, over an empty briefing', async () => {

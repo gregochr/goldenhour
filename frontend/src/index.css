@@ -11472,6 +11472,13 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
 
    z-index 17: above the day tiles (15) and the rails (14) it sits over, below the lens bar (20). A solid ground, not
    the tiles' fade: the cards it covers are real content scrolling under a line of type. */
+/* Holds the space under This week while it is still to be drawn (`useThisWeekDrawn`), so the footer stays below the
+   fold and nothing jumps when the cards arrive. Gone once drawn; never put this height on `.wf-this-week`. */
+.wf-draw-reserve { visibility: hidden; flex: none; height: 100vh; height: 100dvh; }
+/* The remembered height of Your places (`useYourPlacesReserve`, set on the element); gone as soon as the section draws. */
+.wf-yp-reserve { visibility: hidden; flex: none; }
+.wf-yp-reserve:has(+ .wf-yp) { display: none; }
+
 .wf-sec {
   display: flex;
   flex-direction: column;

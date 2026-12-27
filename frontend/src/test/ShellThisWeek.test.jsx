@@ -26,7 +26,7 @@ async function mount(over = {}) {
     forecastDates: ['2026-10-05'], setGraduatedIds: fn(), openQuietDays: new Set(['d']), toggleQuietDay: fn(),
     openWindowOnMap: fn(), openYourPlace: fn(), askHighlight: new Map([['k', 1]]), todayStr: '2026-10-05',
     light: { sunrise: '07:00' }, origin: { name: 'Lakes', baseName: 'Keswick' }, homeCoords: { lat: 1, lon: 2 },
-    picksLocked: true, searchHeld: false, setSearchSeed: fn(), loading: false, empty: true, pendingSlow: true,
+    picksLocked: true, searchHeld: false, setSearchSeed: fn(), loading: false, empty: true, phase: 'drawn', onStripDrawn: fn(),
     ...over,
   };
   render(<ShellThisWeek {...props} />);
@@ -44,7 +44,7 @@ describe('ShellThisWeek', () => {
       comingUpBadge: props.comingUpBadge,
     });
     expect(seen.note).toStrictEqual({ safety: props.safety });
-    expect(seen.status).toStrictEqual({ loading: false, empty: true, pendingSlow: true });
+    expect(seen.status).toStrictEqual({ loading: false, empty: true, pendingSlow: false });
     expect(props.setWeekNode).toHaveBeenCalledWith(screen.getByTestId('this-week'));
   });
 
@@ -72,6 +72,33 @@ describe('ShellThisWeek', () => {
     expect(seen.strip.origin).toBeNull();
     expect(seen.strip.forecastDates).toStrictEqual([]);
     expect(seen.strip.onShowOnMap).toStrictEqual(expect.any(Function));
+  });
+
+  it.each([['waiting', false], ['slow', true]])(
+    'while %s, says it is loading and holds the space below, whatever the briefing says',
+    async (phase, pendingSlow) => {
+      await mount({ phase, empty: false });
+
+      expect(seen.status).toStrictEqual({ loading: true, empty: true, pendingSlow });
+      expect(screen.getByTestId('draw-reserve')).toHaveAttribute('aria-hidden', 'true');
+    },
+  );
+
+  it('holds no space once drawn', async () => {
+    await mount({ phase: 'drawn' });
+
+    expect(screen.queryByTestId('draw-reserve')).toBeNull();
+  });
+
+  it.each([
+    ['there are cards and places and nothing is held', {}, 1],
+    ['the first drawing is held', { holding: true }, 0],
+    ['there are no cards', { heatStripCards: [] }, 0],
+    ['there are no places', { heatSpots: [] }, 0],
+  ])('reports the strip as drawn only when %s', async (_, over, calls) => {
+    const props = await mount({ phase: 'waiting', ...over });
+
+    expect(props.onStripDrawn).toHaveBeenCalledTimes(calls);
   });
 
   it("seeds Find with a region's name unless something holds it", async () => {

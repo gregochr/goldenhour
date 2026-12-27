@@ -6,6 +6,9 @@ import { FavouritesContext } from '../context/FavouritesContext.jsx';
 import { favouritesValue } from './favouritesKit.jsx';
 
 const warnings = vi.hoisted(() => ({ pending: false }));
+const pending = vi.hoisted(() => ({ trips: 'off', aurora: false }));
+vi.mock('../context/TripPlanContext.jsx', () => ({ useTripPlans: () => ({ status: pending.trips }) }));
+vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ loading: pending.aurora }) }));
 vi.mock('../context/WarningsContext.jsx', () => ({ useWarnings: () => ({ pending: warnings.pending }) }));
 
 let favouritesStatus;
@@ -21,6 +24,8 @@ const hold = (ready = true, settingsPending = false) => renderHook(
 beforeEach(() => {
   vi.useFakeTimers();
   warnings.pending = false;
+  pending.trips = 'off';
+  pending.aurora = false;
   favouritesStatus = 'ready';
 });
 
@@ -75,6 +80,22 @@ describe('useFirstDrawHold', () => {
     warnings.pending = true;
     favouritesStatus = 'loading';
     rerender({ ready: true, settingsPending: true });
+
+    expect(result.current).toBe(false);
+  });
+});
+
+describe('useFirstDrawHold, for the trip plans and the aurora status', () => {
+  it.each([
+    ['the trip plans', () => { pending.trips = 'loading'; }, () => { pending.trips = 'error'; }],
+    ['the aurora status', () => { pending.aurora = true; }, () => { pending.aurora = false; }],
+  ])('holds for %s until they answer or fail', (_, start, settle) => {
+    start();
+    const { result, rerender } = hold();
+    expect(result.current).toBe(true);
+
+    settle();
+    rerender({ ready: true, settingsPending: false });
 
     expect(result.current).toBe(false);
   });

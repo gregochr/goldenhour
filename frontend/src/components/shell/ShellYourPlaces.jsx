@@ -2,6 +2,8 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import YourPlacesRow from '../YourPlacesRow.jsx';
 import { warmStackedChunks } from './shellChunks.js';
+import { useFavourites } from '../../context/FavouritesContext.jsx';
+import useYourPlacesReserve from '../../hooks/useYourPlacesReserve.js';
 
 /**
  * Your places as the shell wires it (`shell-app-split-plan.md` F7): whether its chips are doors onto the map, and what
@@ -9,9 +11,16 @@ import { warmStackedChunks } from './shellChunks.js';
  */
 export default function ShellYourPlaces({
   hintDue, onDismissHint, onSettleHint, spots, windows, scoreIndex, reachById, allowedLocationIds, hasMapDoor,
-  openYourPlace, openPlaceOnMap, areaOpenerRef, setAreaSheet,
+  openYourPlace, openPlaceOnMap, areaOpenerRef, setAreaSheet, phase, settingsPending = false,
 }) {
+  const { status } = useFavourites();
+  // The height held for the section until what draws it has answered, so it does not push This week down when it lands.
+  const reserve = useYourPlacesReserve(phase === 'drawn' && !settingsPending && status !== 'loading');
   return (
+    <>
+    {reserve > 0 && (
+      <div className="wf-yp-reserve" aria-hidden="true" data-testid="your-places-reserve" style={{ height: reserve }} />
+    )}
     <YourPlacesRow
       hintDue={hintDue}
       onDismissHint={onDismissHint}
@@ -29,6 +38,7 @@ export default function ShellYourPlaces({
         setAreaSheet(area);
       }}
     />
+    </>
   );
 }
 
@@ -46,4 +56,7 @@ ShellYourPlaces.propTypes = {
   openPlaceOnMap: PropTypes.func.isRequired,
   areaOpenerRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
   setAreaSheet: PropTypes.func.isRequired,
+  /** `useThisWeekDrawn`: at 'drawn' the places the section draws from are in. */
+  phase: PropTypes.string,
+  settingsPending: PropTypes.bool,
 };
