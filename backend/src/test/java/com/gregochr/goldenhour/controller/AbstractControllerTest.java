@@ -170,6 +170,9 @@ abstract class AbstractControllerTest {
     @MockitoBean
     protected LocationService locationService;
 
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.ParkingSpotService parkingSpotService;
+
     /** Backs {@code AreaController}. */
     @MockitoBean
     protected com.gregochr.goldenhour.service.AreaService areaService;
@@ -353,6 +356,14 @@ abstract class AbstractControllerTest {
     /** Records and reads per-user outcome ratings for {@code OutcomeRatingController}. */
     @MockitoBean
     protected com.gregochr.goldenhour.service.OutcomeRatingService outcomeRatingService;
+
+    /** The caller's plans for {@code TripPlanController}. */
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.TripPlanService tripPlanService;
+
+    /** A plan's update for {@code TripPlanController}. */
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.TripPlanUpdateService tripPlanUpdateService;
 
     /** Reads a slot's history for {@code ForecastHistoryController}. */
     @MockitoBean

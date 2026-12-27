@@ -99,13 +99,14 @@ Key.propTypes = { states: PropTypes.arrayOf(PropTypes.string).isRequired };
  * @param {boolean} [props.past] the window has passed: no "now"
  * @param {?string} [props.eventAt] the event instant of a past window
  * @param {?number} [props.mine] the reader's rating of a past window
+ * @param {boolean} [props.compact] the plan page's small form, without row or day labels
  */
 export default function MovedGraph({
-  points, name, kind, past = false, eventAt = null, mine = null,
+  points, name, kind, past = false, eventAt = null, mine = null, compact = false,
 }) {
   const { ref, width, scale } = useMeasured();
   const layout = graphLayout({
-    points, width, scale, past, eventAt, mine,
+    points, width, scale, past, eventAt, mine, compact,
   });
   return (
     <div className="wf-moved-graph" ref={ref}>
@@ -113,13 +114,13 @@ export default function MovedGraph({
         {layout.rows.map(({ stars, y }) => (
           <g key={stars}>
             <line className="wf-moved-row" x1={layout.left - 6 * scale} x2={width} y1={y} y2={y} />
-            <text className="wf-moved-label" x={0} y={y + 4 * scale}>{`${stars}★`}</text>
+            {!compact && <text className="wf-moved-label" x={0} y={y + 4 * scale}>{`${stars}★`}</text>}
           </g>
         ))}
         {layout.days.map((d) => (
           <line key={d.x} className="wf-moved-day" x1={d.x} x2={d.x} y1={layout.rows[0].y} y2={layout.bottom} />
         ))}
-        {layout.dayLabels.map((d) => (
+        {!compact && layout.dayLabels.map((d) => (
           <text key={d.x} className="wf-moved-label" x={d.x} y={layout.labelY} textAnchor="middle">{d.label}</text>
         ))}
         {layout.steps.map((d) => <path key={d} className="wf-moved-step" d={d} />)}
@@ -143,4 +144,5 @@ MovedGraph.propTypes = {
   past: PropTypes.bool,
   eventAt: PropTypes.string,
   mine: PropTypes.number,
+  compact: PropTypes.bool,
 };

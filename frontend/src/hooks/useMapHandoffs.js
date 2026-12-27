@@ -110,7 +110,9 @@ export function useMapHandoffs({ rewind, selectDate, visibleLocations, briefingS
     // that night's row exists (`followWindowRow`). Moved here, the date ran ahead of the event, and the map showed a
     // passed window or "No forecast" until the row came, or for good if it never did.
     if (!door.night && door.date) selectDate(door.date);
-    if (door.inPlace) {
+    // A show-all door (a plan's "See on the map") is taken whole even over the open map: its lens and its relaxed
+    // filters are the whole point of the press, and it writes no saved filter.
+    if (door.inPlace && !door.showAll) {
       // ⚠️ The reader is ALREADY on the map view (Ask's dock or sheet beside or over it). A door PAYLOAD here would
       // be actively destructive: `MapView`'s landing effect writes `minRating` (and PERSISTS it), writes
       // `limitMinutes`, and calls `resetToMyArea()`, so a reader who had set a 4★ floor and jumped to a region on

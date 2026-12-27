@@ -1,7 +1,7 @@
 personal=false
 uncacheable=false
-charsUsed=1292
-trace=[ToolCall[tool=look_up_place, error=false, chars=1292]]
+charsUsed=1382
+trace=[ToolCall[tool=look_up_place, error=false, chars=1382]]
 pairs=[]
 events=[]
 listedWindows=[]

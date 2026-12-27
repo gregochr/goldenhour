@@ -452,7 +452,7 @@ class LocationRepositoryTest {
         LocationEntity stale = repository.findById(saved.getId()).orElseThrow();
         entityManager.clear();
 
-        assertThat(repository.updateDrivePoint(saved.getId(), "Glenridding", 54.5442, -2.9505)).isEqualTo(1);
+        assertThat(repository.updateDrivePoint(saved.getId(), "Glenridding", 54.5442, -2.9505, 25)).isEqualTo(1);
         stale.setName("Helvellyn Summit");
         stale.setDrivePointName("Stale Name");
         repository.save(stale);
@@ -464,11 +464,12 @@ class LocationRepositoryTest {
         assertThat(stored.getDrivePointName()).isEqualTo("Glenridding");
         assertThat(stored.getDrivePointLat()).isEqualTo(54.5442);
         assertThat(stored.getDrivePointLon()).isEqualTo(-2.9505);
+        assertThat(stored.getDrivePointWalkMinutes()).isEqualTo(25);
 
-        assertThat(repository.updateDrivePoint(saved.getId(), null, null, null)).isEqualTo(1);
+        assertThat(repository.updateDrivePoint(saved.getId(), null, null, null, null)).isEqualTo(1);
         entityManager.clear();
         assertThat(repository.findById(saved.getId()).orElseThrow().hasDrivePoint()).isFalse();
-        assertThat(repository.updateDrivePoint(999_999L, "Nowhere", 1.0, 2.0)).isZero();
+        assertThat(repository.updateDrivePoint(999_999L, "Nowhere", 1.0, 2.0, null)).isZero();
     }
 
     @Test

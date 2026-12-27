@@ -1,6 +1,6 @@
 # Plan: choose a few places, and see what changed before you leave
 
-Status: **planned 2026-12-27, not built**. Pro and Admin only (owner, 2026-12-27). Design: Claude Design hand-off, pictures
+Status: **planned 2026-12-27; P1 (the server) built, P2 and P3 not yet**. Pro and Admin only (owner, 2026-12-27). Design: Claude Design hand-off, pictures
 in `docs/design/plan-a-shoot/`, which still say "Shortlist". Where a picture and this plan differ, **this plan wins**.
 Builds on `forecast-moved-plan.md`; whose card merged in #2725. Example places are invented.
 
@@ -38,7 +38,7 @@ In code the prefix is `tripPlan` / `TripPlan`: "Plan" already names the old tab 
 
 **Rules.** At most **4 places** per plan, enforced under the user row's lock as `UserFavouritesService` does; the fifth is a
 409, "Four places maximum. Remove one first." An add is a 400 for a passed event, a date past the plan horizon, a
-woodland, bluebell or pure wildlife place, or a disabled place; a removal always works. Removing the last place deletes the
+woodland, bluebell or pure wildlife place, a disabled place, or an event the place is not forecast for; a removal always works. Removing the last place deletes the
 plan. When a reader adds a place, their plans more than 7 days past are deleted; no scheduled job.
 
 **Endpoints**, `/api/user/plans`, PRO_USER and ADMIN from a `SecurityConfig` matcher before `/api/**`, Lite 403, `no-store`,
@@ -62,12 +62,13 @@ added to `HttpCachingConfigTest.personalDataPathsAreNeverFiltered`:
   false until then, and nothing is compared before it. Null when there is no such point: ⚠️ that means "nothing to compare",
   never "no change".
 - `reason`: the history's, only when its move is exactly this change (`before.stars` to `stars`).
-- `best`: the ids at the highest star among rated places; more than one is a tie. `bestBefore`: the same at the baseline.
+- `best`: the ids at the highest star among rated places; more than one is a tie. `bestBefore`: the same at the baseline, and empty when any place is `UNAVAILABLE`.
 - For each place, `latestAt` (its newest point) and `fresh` (that point is after a baseline that has passed). The overnight
   run starts 255 minutes before sunrise and the afternoon run 240 before sunset, and either can land late or leave a place
   alone, so freshness is never judged from another place.
 - A place that is now disabled or gone comes back as `state: UNAVAILABLE` with its id and name where known; it never fails the
-  whole answer. (`ForecastHistoryService.history` throws for one; local H2 has no foreign keys.)
+  whole answer. (`ForecastHistoryService.history` throws for one; local H2 has no foreign keys.) Any other failure to read a
+  place fails the request, so the page never calls a place gone because of a passing fault.
 
 No Claude call, no weather call, no batch. Logs carry ids only.
 
@@ -91,7 +92,8 @@ No Claude call, no weather call, no batch. Logs carry ids only.
 
 **When it opens by itself** (`utils/tripPlanTime.js`, pure): 60 minutes before the earliest leave-by among the places, never
 later than 2 hours before the event; with no drive times, 2 hours before. ⚠️ **Not until every available place is `fresh`, or
-30 minutes before that leave-by, whichever is first**: a long drive would otherwise open it before the overnight forecast
+30 minutes before that leave-by, whichever is first** (with no leave-by: 90 minutes before the event, the same half
+hour past the two): a long drive would otherwise open it before the overnight forecast
 lands and spend its one opening on old ratings. Shown rounded to 5 minutes as "about". The leave-by, on the page and here,
 is `placeGo`'s, with the card's own drive map, `driveFits` and `leaveByParts` (a departure can fall the evening before), so
 it cannot differ from the card's. The leave-by is already a licensed client derivation; add this one beside it.
@@ -104,7 +106,11 @@ cut; the button may drop under it. The fifth place shows the server's sentence i
 
 **The strip** (P2, `components/plan/TripPlanStrip.jsx`): one button, at least 48px, two lines and "›", never amber, not
 dismissible before the event. On This week it sits above Your places; in the map view, under its header. The nearest event
-wins; a second plan is mentioned and the page switches between them.
+wins; a second plan is mentioned and the page switches between them. In the map view each of the two lines is one line with
+an ellipsis (the whole text stays in the button's name), and on a viewport 600px high or less there is no strip while a
+place card is open; This week's strip may wrap. After the opening time the no-change row's line 1 is both its sentences
+("No change in ratings overnight. Example Castle still looks best, 4★."), and a time already gone by is never offered
+as the time to expect. On a phone the Undo toast sits above the open place card.
 
 | When | Line 1 | Line 2 |
 |---|---|---|
@@ -119,7 +125,8 @@ screens, on the shared dialog shell with `back="close"`, taken down by `closeShe
 "Latest forecast 04:30"; warnings through `WarningStrip`, naming the place; the headline; one line per place that changed,
 then those that did not; a card per place (name, the map's rating pill, `MovedGraph` in a compact form, "Leave by 06:10" or
 "Sunrise 08:21", Remove); **one** amber directions button for the best place; plain "Directions to …" for the others; "See
-on the map", through `openMap` at that window. It reads on opening and again when the app returns to the front. ⚠️ Pills,
+on the map", through `openMap` at that window, showing every place of the plan: its own floor, subject chips, dark sky
+and drive tier stand aside in memory and no saved filter is written (as Find does for one place). It reads on opening and again when the app returns to the front. ⚠️ Pills,
 headline, best and changes all come from that one answer, never from the map's separately refreshed ratings. It renders
 outside the screen column, which is `inert` while the map is open, and joins `shellLayersUp`, so Find, Ask and the list know
 it is up.
@@ -145,6 +152,10 @@ poor. Previously 4★." · "Example Farm shore: not rated. The weather was too c
 `tooChangeable`) · "Example Castle: still 4★." (fresh, and the same as `before`) · "Example Bay: now rated 4★." (no star
 before) · "Example Bay: 4★. No new forecast since 21:10." · "Example Moor is no longer available." (with Remove). The words live in one pure file and reuse
 `movedWords.js` for days and times.
+
+⚠️ **P2 left out the two lines that say the page opens by itself, which was not yet true.** P3 must change the strip's
+line 2 before opening from "Update from about 05:10" to "Opens by itself from about 05:10", and add "Your plan opens by
+itself from about 05:10." under the page's headline.
 
 **Opening by itself** (P3): on the first load, or return to the front, after the opening time and before the event, unless
 `openedAt` is set, another dialog is open, the reader is typing, or Rewind is on. Then post `opened`. Once per event, across

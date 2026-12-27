@@ -143,6 +143,46 @@ class ReachServiceTest {
     }
 
     @Nested
+    @DisplayName("the walk from the drive point (parking-spots-plan)")
+    class Walk {
+
+        private LocationEntity withWalk(Integer walk, boolean drivePoint) {
+            LocationEntity.LocationEntityBuilder builder = LocationEntity.builder().id(ID_BAMBURGH)
+                    .name("Example Head").lat(55.6).lon(-1.7).drivePointWalkMinutes(walk);
+            if (drivePoint) {
+                builder.drivePointName("Example car park").drivePointLat(55.61).drivePointLon(-1.7);
+            }
+            return builder.build();
+        }
+
+        private ReachEntry reachOf(LocationEntity location, Map<Long, Integer> minutes) {
+            stubHome(HOME_LAT, HOME_LON);
+            stubRoster(location);
+            when(driveTimeResolver.getAllMinutes(USER_ID)).thenReturn(minutes);
+            return service.getReach(auth).get(0);
+        }
+
+        @Test
+        @DisplayName("is served beside the minutes measured to the drive point")
+        void servedWithMinutes() {
+            assertThat(reachOf(withWalk(45, true), Map.of(ID_BAMBURGH, 70)).walkMinutes()).isEqualTo(45);
+        }
+
+        @Test
+        @DisplayName("is absent without measured minutes")
+        void absentWithoutMinutes() {
+            assertThat(reachOf(withWalk(45, true), Map.of()).walkMinutes()).isNull();
+        }
+
+        @Test
+        @DisplayName("is absent with no drive point, and when not recorded")
+        void absentWithoutDrivePointOrWalk() {
+            assertThat(reachOf(withWalk(45, false), Map.of(ID_BAMBURGH, 70)).walkMinutes()).isNull();
+            assertThat(reachOf(withWalk(null, true), Map.of(ID_BAMBURGH, 70)).walkMinutes()).isNull();
+        }
+    }
+
+    @Nested
     @DisplayName("drive status: measured, pending or unroutable")
     class Status {
 

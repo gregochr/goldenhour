@@ -164,6 +164,14 @@ public class LocationEntity {
     @Column(name = "drive_point_lon", updatable = false)
     private Double drivePointLon;
 
+    /**
+     * The walk from the drive point to the place in minutes (parking-spots-plan), or null when not recorded. Only
+     * meaningful beside a drive point (the service enforces that). Not updatable through the entity: written only by
+     * {@code LocationRepository.updateDrivePoint} and the insert.
+     */
+    @Column(name = "drive_point_walk_minutes", updatable = false)
+    private Integer drivePointWalkMinutes;
+
     /** Number of consecutive forecast failures for this location. Used for auto-disabling. */
     @Column(name = "consecutive_failures", updatable = false)
     @Builder.Default

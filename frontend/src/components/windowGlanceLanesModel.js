@@ -1,9 +1,9 @@
 import { compareWarnings } from '../utils/warnings.js';
+import { formatDate } from '../utils/intlFormat.js';
 
 /** `Friday` — long weekday for a spoken form, noon UTC so no zone moves the date. */
 export function longWeekday(dateStr) {
-  return new Date(`${dateStr}T12:00:00Z`)
-    .toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+  return formatDate(new Date(`${dateStr}T12:00:00Z`), 'en-GB', { weekday: 'long', timeZone: 'UTC' });
 }
 
 /**

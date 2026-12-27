@@ -343,8 +343,11 @@ function lensText(carried, lensed) {
 export function buildDoorLens({ planDoor, dropPlanDoor, filters, drive, scope, spots, clearDoorLens, focus }) {
   /** What the door's one Clear lifts: five resets in the retired breadcrumb's order (see {@code doorLens}), then the door. */
   function liftDoorLens() {
-    filters.resetMinStars();
-    drive.setDriveTimeFilter(0);
+    // A show-all door wrote no saved filter, so clearing it writes none either.
+    if (!planDoor?.showAll) {
+      filters.resetMinStars();
+      drive.setDriveTimeFilter(0);
+    }
     scope.resetToMyArea();
     clearDoorLens();
     dropPlanDoor();
