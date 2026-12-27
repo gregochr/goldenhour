@@ -9,8 +9,12 @@ import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';
 /**
  * @returns {object} {@code driveOverride}, the four per-place accessors, the drive tier and its setter, the effective
  *   filter in minutes (0 is Any) and {@code setDriveRelaxedFor}
+ *
+ * <p>{@code driveOff} sets the tier aside without writing it: a door whose named places must all be seen.
  */
-export function useMapReach({ heat, reachById, reachLens, reachMeasured, driveLocked, selectedLocationName }) {
+export function useMapReach({
+  heat, reachById, reachLens, reachMeasured, driveLocked, selectedLocationName, driveOff = false,
+}) {
   /**
    * How far a location is, from wherever the caller is planning from.
    *
@@ -77,7 +81,7 @@ export function useMapReach({ heat, reachById, reachLens, reachMeasured, driveLo
   // selection, so the reader's own tier is back the moment they look at anything else.
   const [driveRelaxedFor, setDriveRelaxedFor] = useState(null);
   const driveRelaxed = driveRelaxedFor != null && driveRelaxedFor === selectedLocationName;
-  const effectiveDriveTimeFilter = driveLocked || !driveTierMeasured || driveRelaxed
+  const effectiveDriveTimeFilter = driveLocked || !driveTierMeasured || driveRelaxed || driveOff
     ? 0 : (driveTier?.limitMinutes ?? 0);
   /** Sets the shared tier from the popover's minutes (0 is Any). */
   const setDriveTimeFilter = useCallback((minutes) => {

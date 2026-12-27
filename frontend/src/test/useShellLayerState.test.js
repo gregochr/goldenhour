@@ -13,6 +13,7 @@ const STATES = [
   ['lensPopover', 'setLensPopover', 'rating', null],
   ['askSheetOpen', 'setAskSheetOpen', true, false],
   ['askUpsellFor', 'setAskUpsellFor', 'bar', null],
+  ['planPage', 'setPlanPage', '2026-05-10-SUNRISE', null],
 ];
 const SHEET = { sheetKey: 'k', sheetScope: { floorId: 'any' } };
 
@@ -35,7 +36,7 @@ describe('useShellLayerState', () => {
     expect(read(result)).toStrictEqual(CLOSED);
   });
 
-  it('closes all nine states at once', () => {
+  it('closes all ten states at once', () => {
     const { result } = renderHook(() => useShellLayerState());
     openEverything(result);
     expect(read(result)).toStrictEqual({

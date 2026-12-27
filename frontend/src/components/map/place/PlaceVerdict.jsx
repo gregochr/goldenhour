@@ -6,9 +6,20 @@ import { verdictWord } from '../../../utils/verdictWord.js';
 import { readableInkOn } from '../../../utils/windowFirstSpots.js';
 import { kindClass, verdictWhen } from '../../../utils/placeCard.js';
 
+/** The map's rating pill: the star on the ramp, in a readable ink. */
+export function RatingPill({ rating }) {
+  const fill = rampFor(useTheme()).hex(rating);
+  return (
+    <span className="wf-callout-verdict-score" style={{ background: fill, color: readableInkOn(fill) }}>
+      {`${rating}★`}
+    </span>
+  );
+}
+
+RatingPill.propTypes = { rating: PropTypes.number.isRequired };
+
 /** The rating pill and its word, or the state that stands in for them. */
 function Score({ verdict }) {
-  const ramp = rampFor(useTheme());
   const { state, rating, word } = verdict;
   if (state === 'hw') {
     return (
@@ -16,12 +27,9 @@ function Score({ verdict }) {
     );
   }
   if (state === 'rating') {
-    const fill = ramp.hex(rating);
     return (
       <span className="wf-place-score" data-testid="map-callout-score">
-        <span className="wf-callout-verdict-score" style={{ background: fill, color: readableInkOn(fill) }}>
-          {`${rating}★`}
-        </span>
+        <RatingPill rating={rating} />
         {' '}
         <b className="wf-place-score-word">{verdictWord(rating)}</b>
       </span>

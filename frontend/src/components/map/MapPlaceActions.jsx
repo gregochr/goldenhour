@@ -4,23 +4,24 @@ import { focusAtTop } from '../../utils/focusAtTop.js';
 import Chevron from '../shared/Chevron.jsx';
 import { placeGo } from '../../utils/mapPlaceGo.js';
 import ViewlineUpsellChip from './ViewlineUpsellChip.jsx';
+import PlanButton from './PlanButton.jsx';
 
 /** The go action: a link to an external maps page (a new tab), its label over its sub-line, ↗ at the label's level. */
-function GoLink({ go }) {
+export function GoLink({ go, testId = 'map-callout-go' }) {
   return (
     <a
       className="wf-btn wf-btn--go wf-place-go"
-      data-testid="map-callout-go"
+      data-testid={testId}
       href={go.href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={go.name}
     >
       <span className="wf-place-go-text">
-        <span className="wf-place-go-label" data-testid="map-callout-go-label">{go.label}</span>
+        <span className="wf-place-go-label" data-testid={`${testId}-label`}>{go.label}</span>
         {/* A real space: without it the two lines read as one word to a label-in-name check. */}
         {' '}
-        <span className="wf-place-go-sub" data-testid="map-callout-go-sub">{go.sub}</span>
+        <span className="wf-place-go-sub" data-testid={`${testId}-sub`}>{go.sub}</span>
       </span>
       <svg className="wf-place-go-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
         <path d="M6 14 14 6M7 6h7v7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -36,6 +37,7 @@ GoLink.propTypes = {
     name: PropTypes.string.isRequired,
     href: PropTypes.string.isRequired,
   }).isRequired,
+  testId: PropTypes.string,
 };
 
 /** Extends the scroller's observed area far upward, so a node above the view still counts as reached. */
@@ -144,11 +146,12 @@ ViewlineOffer.propTypes = {
  * @param {?{show: boolean, onDismiss: function(): void, mapPaneRef: object}} [props.viewlineUpsell] the Lite offer
  * @param {?string} [props.signpost] the signpost's words, or null for none
  * @param {?HTMLElement} [props.noteTitle] the note's title, which the signpost goes to
+ * @param {boolean} [props.travelDay] the window falls on a travel day: no Plan button
  */
 export default function MapPlaceActions({
   location, event = null, scoreIndex = null, driveMinutes = null, distanceMiles = null, driveTo = null, className,
   testId = undefined, onZoom, viewlineUpsell = null,
-  signpost = null, noteTitle = null,
+  signpost = null, noteTitle = null, travelDay,
 }) {
   const past = Boolean(event?.past);
   const go = past ? null : placeGo({
@@ -158,7 +161,11 @@ export default function MapPlaceActions({
     <div className={className} data-testid={testId}>
       <ViewlineOffer offer={viewlineUpsell} />
       {go && <NoteSignpost words={signpost} title={noteTitle} />}
-      {go && <GoLink go={go} />}
+      {go && (
+        <PlanButton location={location} event={event} travelDay={travelDay}>
+          <GoLink go={go} />
+        </PlanButton>
+      )}
       {past && <ZoomAction onZoom={onZoom} />}
     </div>
   );
@@ -183,6 +190,7 @@ MapPlaceActions.propTypes = {
   onZoom: PropTypes.func.isRequired,
   signpost: PropTypes.string,
   noteTitle: PropTypes.instanceOf(Element),
+  travelDay: PropTypes.bool,
   viewlineUpsell: PropTypes.shape({
     show: PropTypes.bool,
     onDismiss: PropTypes.func,

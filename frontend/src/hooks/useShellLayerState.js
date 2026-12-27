@@ -4,8 +4,8 @@ import useSheetLayers from './useSheetLayers.js';
 
 /**
  * The state of every layer `WindowFirstShell` closes, and {@code closeShellLayers}, the one list that closes them
- * (`shell-app-split-plan.md` §3.2, F3): the spot list, Find, the area sheet, Ask's sheet and upsell, the ☰ menu and the
- * phone's two popovers.
+ * (`shell-app-split-plan.md` §3.2, F3): the spot list, Find, the area sheet, Ask's sheet and upsell, the ☰ menu, the
+ * phone's two popovers and the plan page.
  *
  * <p>State only: no effects, no refs, no release. The setters are React's own, so the closer may run during render, on
  * the settings and Operations edges. It must be called above those edges and above `useAreaFind`, which reads the Find
@@ -16,7 +16,7 @@ import useSheetLayers from './useSheetLayers.js';
  *   mastMenuOpen: boolean, setMastMenuOpen: function, lightPopOpen: boolean, setLightPopOpen: function,
  *   lensPopover: ?string, setLensPopover: function, askSheetOpen: boolean, setAskSheetOpen: function,
  *   askUpsellFor: ?string, setAskUpsellFor: function, sheetKey: ?string, sheetScope: ?object,
- *   openSheetLayer: function, closeShellLayers: function}} {@code openSheetLayer} and the setters are stable;
+ *   openSheetLayer: function, closeShellLayers: function, planPage: ?string, setPlanPage: function}} {@code openSheetLayer} and the setters are stable;
  *   {@code closeShellLayers} is new each render
  */
 export default function useShellLayerState() {
@@ -53,6 +53,8 @@ export default function useShellLayerState() {
    * {@code AskContext}, which holds the conversation and nothing about a surface.
    */
   const [askSheetOpen, setAskSheetOpen] = useState(false);
+  // The plan page (plan-a-shoot-plan.md §4): the key of the plan it shows, or null. A dialog of the shell like the rest.
+  const [planPage, setPlanPage] = useState(null);
   /**
    * The kind of Ask entry that opened the Ask UPSELL (a LITE reader's worded door, docs/engineering/
    * ask-upsell-plan.md §3.2): {@code 'bar'} (the phone's), {@code 'field'} (the tablet's) or
@@ -106,10 +108,11 @@ export default function useShellLayerState() {
     setLightPopOpen(false);
     // ...and the phone lens's Drive and Rating popovers.
     setLensPopover(null);
+    setPlanPage(null);
   };
   return {
     searchSeed, setSearchSeed, areaSheet, setAreaSheet, mastMenuOpen, setMastMenuOpen, lightPopOpen, setLightPopOpen,
     lensPopover, setLensPopover, askSheetOpen, setAskSheetOpen, askUpsellFor, setAskUpsellFor, sheetKey, sheetScope,
-    openSheetLayer, closeShellLayers,
+    openSheetLayer, closeShellLayers, planPage, setPlanPage,
   };
 }

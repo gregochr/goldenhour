@@ -13,7 +13,7 @@ import { MapListContext } from '../../context/MapListContext.jsx';
  */
 export default function ShellMapView({
   askOvertaken, askOvertakenAnswer, overtakeAsk, open, onClose, closeMap, scrimHeld, onRoute, titleRef, right, note,
-  setNote, isMobile, openFind, origin, homePlace, setOrigin, ask, mapListDoor, mapPane,
+  setNote, isMobile, openFind, origin, homePlace, setOrigin, ask, mapListDoor, mapPane, strip,
 }) {
   /** There is somewhere to name: the away origin's base, or the reader's home. */
   const originNamed = Boolean(origin?.baseName || homePlace);
@@ -50,6 +50,7 @@ export default function ShellMapView({
         <MapScreenOriginFact origin={origin} homePlace={homePlace} openFind={openFind} />
       ) : null}
       ask={ask}
+      strip={strip}
     >
       <MapListContext.Provider value={mapListDoor}>{mapPane}</MapListContext.Provider>
     </MapScreen>
@@ -77,4 +78,5 @@ ShellMapView.propTypes = {
   ask: PropTypes.node,
   mapListDoor: PropTypes.object,
   mapPane: PropTypes.node.isRequired,
+  strip: PropTypes.node,
 };

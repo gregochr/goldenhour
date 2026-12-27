@@ -1,9 +1,43 @@
-import React, { useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import PropTypes from 'prop-types';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { focusMain, resolveReturnTo } from '../../utils/focusReturn.js';
 import CloseButton from '../shared/CloseButton.jsx';
+
+/** The open place card a phone's toast must not cover, unless a dialog is over it. */
+const placeCard = () => (document.querySelector('[aria-modal="true"]') ? null
+  : [...document.querySelectorAll('[data-testid="map-callout"]')].find((card) => !card.closest('[hidden], [inert]')) ?? null);
+
+/**
+ * On a phone, lifts the toast above the open place card, whose foot holds the buttons the reader is using (and, after a
+ * failed save, the one to try again). Kept on screen when the card is nearly the whole height.
+ *
+ * @param {{current: ?HTMLElement}} boxRef the toast
+ * @param {?number} toastId the toast showing, null off a phone or with none
+ */
+function useAbovePlaceCard(boxRef, toastId) {
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const card = toastId == null ? null : placeCard();
+    if (!card) return undefined;
+    const place = () => {
+      const { top, height } = card.getBoundingClientRect();
+      if (height === 0) box.style.removeProperty('--wf-toast-bottom');
+      else {
+        const lift = Math.min(window.innerHeight - top + 8, window.innerHeight - box.offsetHeight - 8);
+        box.style.setProperty('--wf-toast-bottom', `${Math.round(lift)}px`);
+      }
+    };
+    place();
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
+    watch?.observe(card);
+    return () => {
+      watch?.disconnect();
+      box.style.removeProperty('--wf-toast-bottom');
+    };
+  }, [boxRef, toastId]);
+}
 
 /**
  * A one-line toast with an Undo action (find-and-favourites-plan.md F4): "Bookmarked Steel Rigg." and a
@@ -24,7 +58,7 @@ import CloseButton from '../shared/CloseButton.jsx';
  * the screen only and a short sentence wraps. {@code w-max} sizes it to its sentence instead, still capped at the
  * viewport less 2rem; the buttons never shrink, so a long name wraps in the sentence. Desktop and tablet are unchanged.
  *
- * <p><b>Height on a phone.</b> It sits on the line just above the Ask bar ({@code .wf-ask-bar}: 10px + the safe area
+ * <p><b>Height on a phone.</b> With a place card open it sits above the card; otherwise on the line just above the Ask bar ({@code .wf-ask-bar}: 10px + the safe area
  * + 48px, then an 8px gap), so it no longer covers the bar, and it has more room over a browser's bottom toolbar.
  * Why a real iPhone's Safari toolbar covered it at the old height has not been established.
  *
@@ -36,6 +70,8 @@ import CloseButton from '../shared/CloseButton.jsx';
  */
 export default function UndoToast({ toast, onDismiss, onPause, onResume }) {
   const isMobile = useIsMobile();
+  const boxRef = useRef(null);
+  useAbovePlaceCard(boxRef, isMobile ? toast?.id ?? null : null);
   // Hover and focus are tracked separately: the timer runs again only when BOTH are out of the toast.
   const inside = useRef({ hover: false, focus: false });
   const sync = (part, value) => {
@@ -65,8 +101,9 @@ export default function UndoToast({ toast, onDismiss, onPause, onResume }) {
   return createPortal(
     // The wrapper only listens, so the pause is the same for a mouse and a keyboard reader.
     <div
+      ref={boxRef}
       className={`fixed left-1/2 z-[10001] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg border border-line bg-chip px-4 py-2 text-sm text-ink shadow-lg ${
-        isMobile ? 'w-max bottom-[calc(10px+var(--safe-b)+48px+8px)]' : 'bottom-6'
+        isMobile ? 'w-max bottom-[var(--wf-toast-bottom,calc(10px+var(--safe-b)+48px+8px))]' : 'bottom-6'
       } ${toast ? '' : 'pointer-events-none opacity-0'}`}
       data-testid={toast ? 'undo-toast' : 'undo-toast-idle'}
       onMouseEnter={() => sync('hover', true)}
