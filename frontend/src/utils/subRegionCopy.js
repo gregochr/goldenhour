@@ -4,6 +4,8 @@
  * computed (backend-heavy).
  */
 
+import { formatDate } from './intlFormat.js';
+
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 
 /**
@@ -29,7 +31,7 @@ export function formatCivilDay(civilDate) {
   if (!match) return null;
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return formatDate(date, 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
 
 /**

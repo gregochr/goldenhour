@@ -8,13 +8,14 @@
 import { DARK_SKY_THRESHOLD } from './darkSky.js';
 import { NEIGHBOUR_NAMED_FLOOR } from './windowFirstCards.js';
 import { dayName } from './dayNames.js';
+import { formatDate } from './intlFormat.js';
 
 /** Formats an ISO datetime's clock time as "HH:MM" (local London), or '' when absent. */
 function formatClock(iso) {
   if (!iso) return '';
   const d = new Date(iso.endsWith('Z') ? iso : `${iso}Z`);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('en-GB', {
+  return formatDate(d, 'en-GB', {
     hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/London',
   });
 }
