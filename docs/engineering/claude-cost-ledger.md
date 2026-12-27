@@ -205,6 +205,10 @@ before. Query: `overnight-and-ask-daily.sql` (production, 40 days, UTC days).
     so the cache saves little, and cost per day hardly fell ($0.68–1.02).
   - Next: decide whether the evening needs a full Ask precompute (or only the answers about tomorrow),
     and find out why the cache prefix is written fresh on most calls. Not started.
+  - **Closed (noted 2026-12-27).** The cause was measured on 3 November (`ask-ready-cost-plan.md` §2): the shared
+    prompt was under Haiku 4.5's 4,096-token minimum, so it was never cached. Ready answers have run on Haiku 5.5
+    since December, where the comparison read almost all input from the cache and 23 answers cost $0.0109 against
+    $0.2576. Whether to keep buying them at all is `ask-follow-ups-plan.md` §4.
 
 ## Whole-day render horizon (2026-11-10, `whole-day-horizon-plan.md` P1)
 
