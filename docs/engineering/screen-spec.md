@@ -80,6 +80,8 @@ A new element must state its height and what it displaces, and must fit this tab
 
 *Ask's question buttons (amended 2026-12-26, owner, `ask-question-buttons-plan.md`):* inside Ask's conversation, never fixed above the field, up to three buttons, "Best near home?", "Best of my places?" and "How is <the last place opened in this map visit>?". They sit above the Ready questions, and under an answer or a "Not in the forecast" reply; each asks about the window the next question carries, across all regions, and says it uses 1 question. Absent on a night window, while a question is out, in the plan view, over an error and while typed questions are off.
 
+*Ask's question buttons (amended 2026-12-27, owner, `ask-follow-ups-plan.md`):* under an answer they are built from its picks, at most three, in this order: "Why <place>?", "<place> or <place>?", "<weekday> instead?" and "Closer to home?", headed "Ask next". A pick for a night, a passed window, a travel day or one gone from the briefing is never used; when the answer has no pick they use the newest earlier answer in the session that had a usable one, and with none the buttons above stand instead. A question already asked in the session is not offered again. On the opening view "Worth going out?" leads the row, so it can hold four.
+
 ## 6. Changes from v2.42.0
 Each D below is one change. Files are starting points; the planner confirms them in the code.
 

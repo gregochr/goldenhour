@@ -89,7 +89,8 @@ describe('where the question buttons sit', () => {
     const live = screen.getByTestId('ask-live');
     expect(within(live).queryByTestId('ask-question-buttons')).toBeNull();
     expect(before(live, buttons())).toBe(true);
-    expect(screen.getByRole('group', { name: /^Ask next about the next few days/ })).toBe(buttons());
+    // An answer with picks has a subject, so these are its follow-ups (ask-follow-ups-plan.md A6).
+    expect(screen.getByRole('group', { name: /^Ask next.*uses 1 question$/ })).toBe(buttons());
   });
 
   it('under a "not in the forecast" reply', async () => {

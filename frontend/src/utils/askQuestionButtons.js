@@ -9,7 +9,7 @@ import { ukDateStr, ukDateStrOffset } from './mapDates.js';
  */
 
 /** The window id of a solar window ({@code askMapContext.askWindowId}'s encoding). */
-const SOLAR_ID = /^(\d{4}-\d{2}-\d{2})_(sunrise|sunset)$/;
+export const SOLAR_ID = /^(\d{4}-\d{2}-\d{2})_(sunrise|sunset)$/;
 
 /** What the sentences say when the next question carries no window. */
 const NEXT_DAYS = Object.freeze({ about: 'the next few days', when: 'over the next few days' });
@@ -51,11 +51,32 @@ export function windowWords(windowId, now) {
   return { about, when: `for ${about}` };
 }
 
-/** Whether the server would take a question about this place: its characters and the sentence's length. */
-function acceptable(name, question) {
+/**
+ * Whether the server would take a question about a place: the name's characters and the sentence's length.
+ *
+ * @param {string} name a place's name, as the sentence holds it
+ * @param {string} question the whole sentence
+ * @returns {boolean}
+ */
+export function acceptable(name, question) {
   const collapsed = question.normalize('NFC').replace(/\s+/g, ' ').trim();
   return ACCEPTED_NAME.test(name.normalize('NFC')) && [...collapsed].length <= MAX_QUESTION_CODE_POINTS;
 }
+
+/**
+ * The home question, as both the opening row and the follow-ups word it.
+ *
+ * @param {string} when {@link windowWords}'s {@code when}
+ * @returns {string}
+ */
+export function nearHomeQuestion(when) {
+  return `Where is best near home ${when}?`;
+}
+
+/** The one question with no window and no region, on the opening view only (ask-follow-ups-plan.md §3). */
+export const WORTH_GOING_OUT = Object.freeze({
+  kind: 'worth', label: 'Worth going out?', question: 'Is it worth going out in the next few days?',
+});
 
 /**
  * The buttons on offer, in the order they are drawn.
@@ -65,15 +86,15 @@ function acceptable(name, question) {
  * @param {?string} [facts.homePlace] the reader's home place; absent or blank offers no home button
  * @param {{status: string, locationIds: Set<number>}} facts.favourites {@code useFavourites()}
  * @param {?string} [facts.placeName] the last opened place with a slot in the window
- * @param {?string} [facts.asked] the question on screen, so the place button never offers it again
+ * @param {Set<string>} [facts.asked] the questions asked this session, none of which is offered again
  * @returns {Array<{kind: 'home'|'places'|'place', label: string, question: string}>}
  */
 export function questionButtons({
-  words, homePlace, favourites, placeName, asked,
+  words, homePlace, favourites, placeName, asked = new Set(),
 }) {
   const offered = [];
   if (homePlace?.trim()) {
-    offered.push({ kind: 'home', label: 'Best near home?', question: `Where is best near home ${words.when}?` });
+    offered.push({ kind: 'home', label: 'Best near home?', question: nearHomeQuestion(words.when) });
   }
   if (favourites.status === 'ready' && favourites.locationIds.size > 0) {
     offered.push({
@@ -82,9 +103,9 @@ export function questionButtons({
   }
   if (placeName?.trim()) {
     const question = `How is ${placeName} ${words.when}?`;
-    if (question !== asked && acceptable(placeName, question)) {
+    if (acceptable(placeName, question)) {
       offered.push({ kind: 'place', label: `How is ${placeName}?`, question });
     }
   }
-  return offered;
+  return offered.filter((offer) => !asked.has(offer.question));
 }
