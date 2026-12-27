@@ -17,8 +17,31 @@ jobs:
       # refresh .zap/known-rules-*.txt and review the "Rule drift" section of the
       # job summary.
       ZAP_IMAGE: ghcr.io/zaproxy/zaproxy@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
+      # The one add-on the image does not bundle, pinned to a release file and its
+      # SHA-256. Bumping the image digest may mean bumping this too: the add-on
+      # states the commonlib and ZAP versions it needs, and if the image does not
+      # meet them it does not load, its rules drop out of the log and the gate fails.
+      ZAP_PSCAN_BETA_FILE: pscanrulesBeta-beta-50.zap
+      ZAP_PSCAN_BETA_URL: https://github.com/zaproxy/zap-extensions/releases/download/pscanrulesBeta-v50/pscanrulesBeta-beta-50.zap
+      ZAP_PSCAN_BETA_SHA256: a979f7cd5d8be10e0338b417e006ec1e2f6ec79101010d570ddb5199892e921b
     steps:
       - uses: actions/checkout@v4
+
+      # First step on purpose: a failed download or checksum stops the job before
+      # any database snapshot or container exists.
+      - name: Fetch the pinned passive-rules add-on
+        run: |
+          set -euo pipefail
+          mkdir -p zap-addons
+          curl --fail --silent --show-error --location \
+            --retry 5 --retry-delay 5 --retry-all-errors --max-time 120 \
+            --output "zap-addons/$ZAP_PSCAN_BETA_FILE" "$ZAP_PSCAN_BETA_URL"
+          if ! echo "$ZAP_PSCAN_BETA_SHA256  zap-addons/$ZAP_PSCAN_BETA_FILE" | sha256sum --check --strict; then
+            echo "::error::$ZAP_PSCAN_BETA_FILE does not match the SHA-256 pinned in zap.yml — not scanning with it."
+            exit 1
+          fi
+          # The scan container runs as another user and has to read it.
+          chmod 644 "zap-addons/$ZAP_PSCAN_BETA_FILE"
 
       - name: Snapshot production database
         run: |
@@ -234,8 +257,12 @@ jobs:
           # code, a missing report, or too few imported URLs also fail the job.
           # -silent stops the scan updating add-ons at run time, which also stops
           # the scripts' implicit install of the beta passive rules (pscanrulesBeta),
-          # and the pinned image does not bundle it. That one add-on is therefore
-          # installed explicitly with -addoninstall; everything else stays frozen.
+          # and the pinned image does not bundle it. That one file is fetched and
+          # checksummed above and mounted read-only into the image's own plugin
+          # directory, so ZAP loads it at start-up and downloads nothing.
+          # Do not go back to -addoninstall: it also upgrades the add-on's
+          # dependencies to whatever is newest that day, and swapping commonlib in a
+          # running ZAP dropped script rule 100043 (red every week from 30 Nov 2026).
           # The gate also fails if a rule listed in .zap/known-rules-<target>.txt
           # does not appear in that scan's log, since a rule that did not run
           # cannot alert.
@@ -248,6 +275,7 @@ jobs:
           docker run --rm --network pentest_default \
             -v "$(pwd)/zap-reports:/zap/wrk:rw" \
             -v "$(pwd)/zap-conf:/zap/conf:ro" \
+            -v "$(pwd)/zap-addons/$ZAP_PSCAN_BETA_FILE:/zap/plugin/$ZAP_PSCAN_BETA_FILE:ro" \
             "$ZAP_IMAGE" \
             zap-api-scan.py \
               -t http://pentest-backend:8082/v3/api-docs \
@@ -256,7 +284,7 @@ jobs:
               -x backend-report.xml \
               -J backend-report.json \
               -I \
-              -z "-silent -addoninstall pscanrulesBeta -configfile /zap/conf/auth.prop" \
+              -z "-silent -configfile /zap/conf/auth.prop" \
             2>&1 | tee zap-reports/backend.log
           rc=${PIPESTATUS[0]}
           set -e
@@ -270,6 +298,7 @@ jobs:
           set +e
           docker run --rm --network pentest_default \
             -v "$(pwd)/zap-reports:/zap/wrk:rw" \
+            -v "$(pwd)/zap-addons/$ZAP_PSCAN_BETA_FILE:/zap/plugin/$ZAP_PSCAN_BETA_FILE:ro" \
             "$ZAP_IMAGE" \
             zap-baseline.py \
               -t http://pentest-frontend:80 \
@@ -277,7 +306,7 @@ jobs:
               -x frontend-report.xml \
               -J frontend-report.json \
               -I \
-              -z "-silent -addoninstall pscanrulesBeta" \
+              -z "-silent" \
             2>&1 | tee zap-reports/frontend.log
           rc=${PIPESTATUS[0]}
           set -e
