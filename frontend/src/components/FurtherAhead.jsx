@@ -135,6 +135,7 @@ export default function FurtherAhead({
         setHeadingNode={focus.setHeadingNode}
         badge={view.badge}
         showChips={chipsShown(status, view.totalEntries)}
+        reserveChips={status !== 'ready'}
         chips={chipBarProps(view, focus, chooseFilter)}
       />
       <div className="wf-cu">

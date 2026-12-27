@@ -147,6 +147,20 @@ describe('FurtherAhead — the four states', () => {
     expect(screen.getByTestId('coming-up-loading')).toBeInTheDocument();
   });
 
+  it.each(['idle', 'loading', 'error'])('holds the chip row, unannounced, while %s, so the bar does not grow later', (status) => {
+    renderPane({ status, events: null });
+    const reserve = screen.getByTestId('coming-up-chips-reserve');
+    expect(reserve).toHaveClass('wf-cu-chips', 'invisible');
+    expect(reserve).toHaveAttribute('aria-hidden', 'true');
+    expect(within(screen.getByTestId('further-ahead-bar')).queryByRole('button')).toBeNull();
+  });
+
+  it('gives the held row up to the chips once listed', () => {
+    renderPane();
+    expect(screen.getByTestId('coming-up-chips')).toBeInTheDocument();
+    expect(screen.queryByTestId('coming-up-chips-reserve')).toBeNull();
+  });
+
   it('never claims there is nothing coming up while the request is still in flight', () => {
     renderPane({ status: 'loading', events: null });
     expect(screen.queryByTestId('coming-up-empty')).toBeNull();

@@ -34,7 +34,23 @@ public class LocationDtoMapper {
      */
     public List<LocationDto> toDtoList(List<LocationEntity> entities,
             Map<Long, LocationSubRegionRow> subRegions) {
-        return entities.stream().map(entity -> toDto(entity, subRegions.get(entity.getId()))).toList();
+        return toDtoList(entities, subRegions, Map.of());
+    }
+
+    /**
+     * Maps a list of location entities to DTOs, with each one's sub-region and other parking spots.
+     *
+     * @param entities     the location entities
+     * @param subRegions   each member location's sub-region, keyed by location id (one batched read)
+     * @param parkingSpots each location's other parking spots, keyed by location id (one batched read)
+     * @return the mapped DTOs in the same order
+     */
+    public List<LocationDto> toDtoList(List<LocationEntity> entities,
+            Map<Long, LocationSubRegionRow> subRegions, Map<Long, List<ParkingSpot>> parkingSpots) {
+        return entities.stream()
+                .map(entity -> toDto(entity, subRegions.get(entity.getId()),
+                        parkingSpots.getOrDefault(entity.getId(), List.of())))
+                .toList();
     }
 
     /**
@@ -55,6 +71,11 @@ public class LocationDtoMapper {
      * @return the mapped DTO
      */
     public LocationDto toDto(LocationEntity entity, LocationSubRegionRow subRegion) {
+        return toDto(entity, subRegion, List.of());
+    }
+
+    private LocationDto toDto(LocationEntity entity, LocationSubRegionRow subRegion,
+            List<ParkingSpot> parkingSpots) {
         return new LocationDto(
                 entity.getId(),
                 entity.getName(),
@@ -95,7 +116,9 @@ public class LocationDtoMapper {
                 entity.getTideLng(),
                 entity.getDrivePointName(),
                 entity.getDrivePointLat(),
-                entity.getDrivePointLon());
+                entity.getDrivePointLon(),
+                entity.getDrivePointWalkMinutes(),
+                parkingSpots);
     }
 
     private LocationRegionDto toRegionDto(RegionEntity region) {

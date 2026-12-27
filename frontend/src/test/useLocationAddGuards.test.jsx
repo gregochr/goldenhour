@@ -160,12 +160,16 @@ describe('the drive-point refusal', () => {
     expect(result.current.errorField).toBeNull();
   });
 
-  it.each(['manualLat', 'manualLon'])('goes, with the point, when %s is typed', async (field) => {
+  it.each(['manualLat', 'manualLon'])('goes when %s is typed, and the point and its walk stay', async (field) => {
     const { result } = manualSetup();
+    act(() => result.current.setDrivePoint(POINT));
+    act(() => result.current.setWalk('12'));
     await refused(result);
 
     act(() => result.current.set(field, '50'));
 
+    expect(result.current.form.drivePoint).toEqual(POINT);
+    expect(result.current.form.drivePointWalk).toBe('12');
     expect(result.current.form.drivePointRequired).toBe(false);
     expect(result.current.error).toBe('');
     expect(result.current.errorField).toBeNull();

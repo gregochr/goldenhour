@@ -2,6 +2,7 @@ import {
   test, expect, loginAndWaitForForecast, openMapView, fetchForecast,
 } from './fixture.js';
 import { pinnedNow } from './pinned-clock.js';
+import { PLACE, SECOND, servePlans } from './plan-helpers.js';
 
 /**
  * A plan (plan-a-shoot-plan.md §4): the card's "＋ Plan", the strip in the map view and on This week, the page, Back and
@@ -9,80 +10,6 @@ import { pinnedNow } from './pinned-clock.js';
  * §3 kept in memory (only bodies the server can send: nothing is compared until the baseline has passed); the places and
  * their window are the seeded app's own. Then the plan opening by itself, the ✓ marks and "How was it?".
  */
-
-const PLACE = 'Coniston Old Man';
-const SECOND = 'Bamburgh Beach';
-const NAMES = [PLACE, SECOND];
-
-/** The plan server, held in memory: PUT and DELETE change it, and the update answers for whatever it holds. */
-async function servePlans(page, { plans = [], opened = false } = {}) {
-  const calls = [];
-  const names = new Map();
-  await page.route('**/api/user/plans**', async (route) => {
-    const request = route.request();
-    const parts = new URL(request.url()).pathname.split('/').slice(4);
-    calls.push(`${request.method()} ${parts.join('/')}`);
-    const [date, type, leaf, id] = parts;
-    if (leaf === 'places') {
-      let plan = plans.find((p) => p.date === date && p.type === type);
-      if (!plan) {
-        plan = {
-          date, type, locationIds: [], openedAt: null, outcomeDoneAt: null,
-        };
-        plans.push(plan);
-      }
-      plan.locationIds = plan.locationIds.filter((each) => each !== Number(id));
-      if (request.method() === 'PUT') {
-        plan.locationIds.push(Number(id));
-        // The specs add in NAMES' order, so an id's name is the one at its first arrival.
-        if (!names.has(Number(id))) names.set(Number(id), NAMES[names.size]);
-      }
-      if (plan.locationIds.length === 0) plans.splice(plans.indexOf(plan), 1);
-      return route.fulfill({ json: { plans } });
-    }
-    if (leaf === 'update') {
-      const plan = plans.find((p) => p.date === date && p.type === type);
-      const now = await page.evaluate(() => new Date().toISOString());
-      const places = (plan?.locationIds ?? []).map((each) => [each, names.get(each) ?? PLACE]);
-      return route.fulfill({ json: update(date, type, places, now, opened) });
-    }
-    if (leaf === 'opened' || leaf === 'outcome-done') {
-      const plan = plans.find((p) => p.date === date && p.type === type);
-      if (plan) plan[leaf === 'opened' ? 'openedAt' : 'outcomeDoneAt'] = new Date().toISOString();
-    }
-    return route.fulfill({ json: { plans } });
-  });
-  return { plans, calls };
-}
-
-/** The first place is the best, at 4★; the others stand at 3★. */
-function update(date, type, places, now, opened) {
-  const best = places.slice(0, 1).map(([locationId]) => locationId);
-  return {
-    date,
-    type,
-    baselineAt: now,
-    baselinePassed: opened,
-    latestForecastAt: now,
-    places: places.map(([locationId, name], i) => {
-      const stars = i === 0 ? 4 : 3;
-      return {
-        locationId,
-        name,
-        state: 'RATED',
-        stars,
-        tooChangeable: false,
-        before: opened ? { state: 'RATED', stars } : null,
-        reason: null,
-        latestAt: now,
-        fresh: opened,
-        history: { points: [] },
-      };
-    }),
-    best,
-    bestBefore: opened ? best : [],
-  };
-}
 
 const BIG_TEXT = {
   '--fs-kicker': '20px', '--fs-meta': '22px', '--fs-row': '25px', '--fs-ctl': '26px', '--fs-read': '28px', '--fs-title': '32px',
@@ -267,7 +194,7 @@ test.describe('A plan that has opened', () => {
     await enlargeText(page);
     await dialog.getByTestId('trip-plan-go').scrollIntoViewIfNeeded();
     expect(await labelCut(page, 'trip-plan-go')).toBe(false);
-    // The dialog's own body: at this size the feed on the page behind already scrolls sideways, plan or no plan.
+    // The dialog's own body; the page behind is `large-text-width.spec.js`'s.
     expect(await dialog.locator('.wf-plan-body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
 });

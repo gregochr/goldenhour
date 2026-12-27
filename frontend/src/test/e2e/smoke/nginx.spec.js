@@ -188,6 +188,24 @@ test.describe('The production nginx config', () => {
     expect(result.ms).toBeLessThan(STATUS_STREAM_FIRST_EVENT_MS);
   });
 
+  test('an API reply is compressed for a request that came through a proxy, and its weak ETag revalidates', async ({ page }) => {
+    await loginAndWaitForForecast(page);
+    // `Via` is what Cloudflare adds, and nginx's default (`gzip_proxied off`) then compresses nothing.
+    const headers = {
+      Authorization: `Bearer ${await tokenOf(page)}`,
+      Via: '2.0 e2e-proxy',
+      'Accept-Encoding': 'gzip',
+    };
+    const first = await page.request.get('/api/forecast', { headers });
+    expect(first.status()).toBe(200);
+    expect(await valuesOf(first, 'Content-Encoding')).toEqual(['gzip']);
+    expect((await valuesOf(first, 'Vary')).join(', ')).toContain('Accept-Encoding');
+    const [etag] = await valuesOf(first, 'ETag');
+    expect(etag, 'nginx weakens the ETag of a reply it compresses').toMatch(/^W\//);
+    const again = await page.request.get('/api/forecast', { headers: { ...headers, 'If-None-Match': etag } });
+    expect(again.status()).toBe(304);
+  });
+
   test('no inline <style> element appears on any screen (style-src is self only)', async ({ page }) => {
     const styleCount = () => page.evaluate(() => document.querySelectorAll('style').length);
     await loginAndWaitForForecast(page);
