@@ -328,6 +328,9 @@ Two routes back, both recorded so neither is re-derived from scratch:
 - **(b) Reconstruct it historically** from Open-Meteo's historical-forecast / previous-runs archive
   for the fired-promptable population, which would size cap-2 in days rather than months. Raised by
   Chris 2026-08-18. **Separate task, separate plan — not part of the demotion.**
+  **Closed 2026-12-27: withdrawn** (`trend-peak-reconstruction-plan.md`, its status). The prompt's trend series has been
+  stored for 30 days since V164 (`forecast_evaluation_prompt.user_message`), so recent peaks can be read from there, and
+  the 11 March fixture peaks at 35, so no high-peak rule could reach it.
 
 Until one of them lands, the pre-registered rule's no-data arm stands: **cap-3 as specified**, and
 the two March fixtures carry `{1,3}` bands whose upper edge is the guard.
