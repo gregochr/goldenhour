@@ -128,6 +128,10 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
       expect(await labelCut(page, 'trip-plan-go')).toBe(false);
       expect(await dialog.locator('.wf-plan-body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 
+      for (const link of await dialog.locator('.wf-plan-go > a').all()) {
+        expect(await link.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+      }
+
       await page.goBack();
       await expect(dialog).toHaveCount(0);
       await expect(strip).toBeFocused();
