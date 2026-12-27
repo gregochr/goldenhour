@@ -6,7 +6,9 @@ import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.exception.RegionStateConflictException;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
+import com.gregochr.goldenhour.exception.InvalidParkingSpotException;
 import com.gregochr.goldenhour.model.AddLocationRequest;
+import com.gregochr.goldenhour.model.ParkingSpot;
 import com.gregochr.goldenhour.model.UpdateLocationRequest;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.repository.RegionRepository;
@@ -2191,6 +2193,82 @@ class LocationServiceTest {
         assertThatThrownBy(() -> locationService.update(1L,
                 drivePointUpdate(null, null, "London", 51.5, -0.1, null)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("25 km");
+        verify(locationRepository, never()).save(existing);
+    }
+
+    // ---- walk and parking spots (parking-spots-plan) ----
+
+    @Test
+    @DisplayName("add() refuses a walk with no drive point, and one outside 0 to 180, as a 400")
+    void add_badWalk_isRefused() {
+        when(locationRepository.existsByName("Example Head")).thenReturn(false);
+        when(nameGuard.locationNameClash("Example Head", null)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> locationService.add(new AddLocationRequest("Example Head", 55.0, -1.5, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, 10, null)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("needs a drive point");
+        assertThatThrownBy(() -> locationService.add(new AddLocationRequest("Example Head", 55.0, -1.5, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, "Example car park", 55.01, -1.5,
+                181, null))).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("180");
+        verifyNoInteractions(parkingSpotService);
+    }
+
+    @Test
+    @DisplayName("update() refuses a walk with no drive point, a walk with its clear flag, and a walk left by a clear")
+    void update_badWalkCombinations_areRefused() {
+        LocationEntity bare = buildEntity("Helvellyn", 54.5275, -3.0162);
+        when(locationRepository.findById(1L)).thenReturn(Optional.of(bare));
+        assertThatThrownBy(() -> locationService.update(1L, LocationRequests.update().walk(10).build()))
+                .hasMessageContaining("needs a drive point");
+
+        LocationEntity existing = helvellynWithDrivePoint();
+        when(locationRepository.findById(2L)).thenReturn(Optional.of(existing));
+        assertThatThrownBy(() -> locationService.update(2L,
+                LocationRequests.update().walk(10).clearWalk(true).build())).hasMessageContaining("not both");
+        assertThatThrownBy(() -> locationService.update(2L,
+                LocationRequests.update().walk(10).clearDrive(true).build()))
+                .hasMessageContaining("needs a drive point");
+        verify(locationRepository, never()).save(bare);
+        verify(locationRepository, never()).save(existing);
+    }
+
+    @Test
+    @DisplayName("update() with clearDrivePointWalk removes the walk by the scoped write")
+    void update_clearWalk() {
+        LocationEntity existing = helvellynWithDrivePoint();
+        existing.setDrivePointWalkMinutes(30);
+        when(locationRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(locationRepository.save(existing)).thenReturn(existing);
+
+        LocationEntity result = locationService.update(1L, LocationRequests.update().clearWalk(true).build());
+
+        verify(locationRepository).updateDrivePoint(1L, "Glenridding", 54.5442, -2.9505, null);
+        assertThat(result.getDrivePointWalkMinutes()).isNull();
+    }
+
+    @Test
+    @DisplayName("update() that touches no parking rule never reads the spots")
+    void update_unrelatedEdit_doesNotReadSpots() {
+        LocationEntity existing = helvellynWithDrivePoint();
+        when(locationRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(locationRepository.save(existing)).thenReturn(existing);
+
+        locationService.update(1L, LocationRequests.update().mistProne(true).build());
+
+        verifyNoInteractions(parkingSpotService);
+    }
+
+    @Test
+    @DisplayName("update() refuses renaming the drive point to a stored spot's name, before saving")
+    void update_mainRenamedOntoStoredSpot_isRefused() {
+        LocationEntity existing = helvellynWithDrivePoint();
+        when(locationRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(parkingSpotService.forLocation(1L))
+                .thenReturn(List.of(new ParkingSpot("Example Bay", 54.55, -2.95, null, null)));
+
+        assertThatThrownBy(() -> locationService.update(1L,
+                drivePointUpdate(null, null, "Example Bay", 54.5442, -2.9505, null)))
+                .isInstanceOf(InvalidParkingSpotException.class);
         verify(locationRepository, never()).save(existing);
     }
 
