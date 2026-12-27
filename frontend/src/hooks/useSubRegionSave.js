@@ -4,7 +4,7 @@ import { clearSwrCache } from '../utils/swrCache.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 import { draftStillValid, sameSet } from '../utils/subRegionFacts.js';
 import {
-  formatCivilDay, SAVE_FAILED, SAVE_NOT_YET, SAVE_UNKNOWN, savedToast,
+  CHANGED_ELSEWHERE, formatCivilDay, SAVE_FAILED, SAVE_NOT_YET, SAVE_UNKNOWN, savedToast,
 } from '../utils/subRegionCopy.js';
 import { useSubRegionRedate } from './useSubRegionRedate.js';
 import { useUkDayWatch } from './useUkDayWatch.js';
@@ -16,11 +16,16 @@ const heldIds = (state) => state.picks.map((p) => p.areaId);
 /** A 4xx says the server changed nothing; a timeout, a 5xx or no answer at all does not. */
 const isRefusal = (status) => status >= 400 && status < 500 && status !== 408;
 
+/** Whether there is anything of the reader's own left to save over {@code fresh}; a first choice starts again. */
+const worthKeeping = (state, draft, fresh) => state.status !== 'FIRST_CHOICE'
+  && !sameSet(draft, heldIds(fresh)) && draftStillValid(fresh, draft);
+
 /**
  * Locked since the page loaded, or a concurrent change: read again and say what the reader can do. A lock closes the
- * picker; a concurrent change leaves it open with the reader's picks, if they can still be saved.
+ * picker. A concurrent change leaves it open with the reader's picks only when there is something of theirs left to
+ * save: they differ from what is now held and can still be saved, and this was not a first choice.
  */
-async function explainConflict(err, { draft, read, accept, collapse, setError }) {
+async function explainConflict(err, { state, draft, read, accept, collapse, setBusy, setError }) {
   // For the lock the status line then says when the reader can next change; its own words stand in only if the
   // read fails too.
   const day = formatCivilDay(err.response.data?.nextChangeOn);
@@ -28,10 +33,13 @@ async function explainConflict(err, { draft, read, accept, collapse, setError })
   if (locked) collapse();
   const lockedNow = locked && day;
   const fresh = await read();
-  const keepDraft = !locked && Boolean(fresh) && draftStillValid(fresh, draft);
+  const keepDraft = !locked && Boolean(fresh) && worthKeeping(state, draft, fresh);
+  // Free the controls in the same render that closes the picker: focus cannot land on a disabled button.
+  if (!locked) setBusy(false);
   if (!locked && !keepDraft) collapse();
   if (fresh) accept(fresh, { keepDraft });
-  if (!lockedNow) setError(apiErrorMessage(err, SAVE_FAILED));
+  if (keepDraft) setError(CHANGED_ELSEWHERE);
+  else if (!lockedNow) setError(apiErrorMessage(err, SAVE_FAILED));
   else if (!fresh) setError(`You can next change these on ${day}.`);
 }
 
@@ -101,7 +109,7 @@ export function useSubRegionSave({ state, draft, accept, read, collapse, setErro
       const status = err?.response?.status;
       if (status === 409) {
         setConfirming(false);
-        const explained = explainConflict(err, { draft, read, accept, collapse, setError });
+        const explained = explainConflict(err, { state, draft, read, accept, collapse, setBusy, setError });
         // A lock has already closed the picker; a concurrent change holds the controls until the picks are read.
         if (err.response.data?.code !== LOCKED_CODE) await explained;
       } else if (isRefusal(status)) {

@@ -210,6 +210,26 @@ describe('useComingUpFeed', () => {
     expect(result.current.events.entries).toHaveLength(1);
   });
 
+  it('takes the new day\'s list from the retry after its refetch failed', async () => {
+    vi.useFakeTimers();
+    try {
+      getAlmanac.mockResolvedValueOnce({ entries: ['old'] })
+        .mockRejectedValueOnce(new Error('down'))
+        .mockResolvedValue({ entries: ['new'] });
+      const { result, rerender } = renderHook(({ day }) => useComingUpFeed(true, day), { initialProps: { day: TODAY } });
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      rerender({ day: '2026-08-29' });
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(result.current.events).toEqual({ entries: ['old'] });
+
+      await act(() => vi.advanceTimersByTimeAsync(SILENT_RETRY_MS));
+
+      expect(result.current.events).toEqual({ entries: ['new'] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not fetch while disabled', () => {
     renderHook(() => useComingUpFeed(false, TODAY));
     expect(getAlmanac).not.toHaveBeenCalled();

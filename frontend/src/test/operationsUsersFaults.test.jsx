@@ -503,6 +503,20 @@ describe('the notices', () => {
     expect(userRefusals()).toEqual([]);
   });
 
+  // A reader far down a long list must still see it, and a phone's back bar must not cover it.
+  it.each([
+    ['at the head of the screen', false, []],
+    ['below a phone\'s back bar while a reader is open', true, ['max-[639px]:top-[60px]']],
+  ])('is pinned %s', async (_where, open, extra) => {
+    keep();
+    await renderList([makeUser()]);
+    if (open) await openReader('tom_h');
+
+    const stack = screen.getByTestId('users-notice').closest('[data-notices]');
+
+    expect(stack).toHaveClass('sticky', 'top-2', 'max-h-[33dvh]', 'overflow-y-auto', ...extra);
+  });
+
   it('says no answer came back when the connection was lost, rather than that it could not', async () => {
     const out = deferred();
     updateUserEnabled.mockReturnValue(out.promise);

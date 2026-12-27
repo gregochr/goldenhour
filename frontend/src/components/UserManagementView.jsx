@@ -67,7 +67,7 @@ export default function UserManagementView() {
   const { panelLabel, backLabel, inSubMode, selectionKey, focusKey } = panelNaming({ adding, selectedUser, mode });
 
   return (
-    <UsersScreen loading={loading} loadError={loadError} onRetry={retry}>
+    <UsersScreen loading={loading} loadError={loadError} onRetry={retry} panelOpen={panelOpen}>
       {!loading && !loadError && (
         <DataSplitLayout
           list={(

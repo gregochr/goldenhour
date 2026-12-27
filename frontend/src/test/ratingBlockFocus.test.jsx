@@ -217,7 +217,7 @@ describe.each(SURFACES)('focus and nodes on the %s', (surface) => {
     await refusePut(server);
     expect(q('.wf-rate-status').textContent).toBe('');
     await move(view, { surface, userRole: 'PRO_USER' });
-    expect(q('.wf-rate-status').textContent).toBe('Not saved. Tap a star again.');
+    await waitFor(() => expect(q('.wf-rate-status').textContent).toBe('Not saved. Tap a star again.'));
   });
 
   it.each([
@@ -228,7 +228,7 @@ describe.each(SURFACES)('focus and nodes on the %s', (surface) => {
     await refusePut(server);
     await move(view, { surface, userRole: 'PRO_USER', ...next });
     await move(view, { surface, userRole: 'PRO_USER' });
-    expect(q('.wf-rate-status').textContent).toBe('Not saved. Tap a star again.');
+    await waitFor(() => expect(q('.wf-rate-status').textContent).toBe('Not saved. Tap a star again.'));
   });
 
   it('Change clears a refused tag\'s line', async () => {

@@ -11,7 +11,7 @@
  */
 import React, { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import OutcomeRatingBlock, { showsSeenChips } from '../components/map/OutcomeRatingBlock.jsx';
 import { SEEN_TAGS, TAG_SAVE_FAILED, seenLabel, LITE_LOCKED } from '../components/map/outcomeRatingCopy.js';
@@ -191,9 +191,11 @@ describe('the "what did you see" chips — pressing', () => {
 });
 
 describe('the "what did you see" chips — a failed save', () => {
-  it('says so in the status region beside the chips, the done layout kept', () => {
+  it('says so in the status region beside the chips, the done layout kept', async () => {
     render(<Harness tagSaveError />);
-    expect(screen.getByTestId('outcome-rating-tag-status').textContent).toContain(TAG_SAVE_FAILED);
+    const status = screen.getByTestId('outcome-rating-tag-status');
+    expect(status.textContent).toBe('');
+    await waitFor(() => expect(status.textContent).toContain(TAG_SAVE_FAILED));
     expect(screen.getByTestId('outcome-rating-change')).toBeTruthy();
   });
 
@@ -204,9 +206,9 @@ describe('the "what did you see" chips — a failed save', () => {
     expect(status.textContent).toBe('');
   });
 
-  it('says it on the changing grid too, in that layout\'s own status line', () => {
+  it('says it on the changing grid too, in that layout\'s own status line', async () => {
     render(<Harness initialChanging tagSaveError />);
-    expect(screen.getByTestId('outcome-rating-status').textContent).toContain(TAG_SAVE_FAILED);
+    await waitFor(() => expect(screen.getByTestId('outcome-rating-status').textContent).toContain(TAG_SAVE_FAILED));
   });
 });
 

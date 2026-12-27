@@ -168,21 +168,41 @@ describe('the save path', () => {
   });
 
   // A concurrent change (another tab, an admin) used to throw away what the reader had just ticked.
-  it.each([
-    ['keeps the reader\'s picks when they can still be saved', FREE_WEEK, true],
-    ['drops them when they no longer fit the limit', makeState({ limit: 1 }), false],
-  ])('after a 409 that is not the lock, %s', async (_name, fresh, kept) => {
-    await draw(FREE_WEEK);
-    await addBerwick();
+  const collide = async (state, fresh, change) => {
+    await draw(state);
+    await change();
     saveSubRegions.mockRejectedValue(refusal(409, { error: 'Changed elsewhere' }));
-    getSubRegions.mockResolvedValueOnce(fresh);
-
+    getSubRegions.mockReturnValueOnce(fresh);
     await press('sub-regions-save');
+  };
+
+  it('keeps the reader\'s picks after a 409 that is not the lock, and says to save again', async () => {
+    await collide(FREE_WEEK, Promise.resolve(FREE_WEEK), addBerwick);
+
+    expect(byId('sub-regions-error'))
+      .toHaveTextContent('Your sub-regions were changed elsewhere. Check your picks and save again.');
+    expect(box('Berwick')).toBeChecked();
+  });
+
+  it.each([
+    ['the picks no longer fit the limit', FREE_WEEK, makeState({ limit: 1 }), addBerwick],
+    ['the other save made the same picks', FREE_WEEK, makeState({ picks: [12, 13, 10] }), addBerwick],
+    ['it was a first choice', FIRST_CHOICE, FREE_WEEK, async () => {}],
+  ])('closes on the server sentence, focus on Change, when %s', async (_why, state, fresh, change) => {
+    await collide(state, Promise.resolve(fresh), change);
 
     expect(byId('sub-regions-error')).toHaveTextContent('Changed elsewhere');
-    expect(screen.queryByTestId('sub-regions-open') === null).toBe(kept);
-    if (!kept) await press('sub-regions-open');
-    expect(screen.queryByRole('checkbox', { name: /Berwick/ })?.checked === true).toBe(kept);
+    expect(byId('sub-regions-open')).toHaveFocus();
+  });
+
+  it('holds the controls while the picks are read after a 409', async () => {
+    const read = deferred();
+    await collide(FREE_WEEK, read.promise, addBerwick);
+
+    expect(byId('sub-regions-save')).toHaveAttribute('aria-disabled', 'true');
+
+    await act(async () => read.resolve(FREE_WEEK));
+    expect(byId('sub-regions-save')).not.toHaveAttribute('aria-disabled');
   });
 
   it('keeps the toast timer running through a re-render', async () => {
@@ -229,8 +249,9 @@ describe('the save path', () => {
   });
 
   it.each([
-    ['a 409 that is not the lock shows the server sentence', refusal(409, { error: 'Changed elsewhere' }), OPEN,
-      'Changed elsewhere'],
+    ['a 409 that leaves the reader\'s picks to save asks for another press, not a reload',
+      refusal(409, { error: 'Changed elsewhere' }), OPEN,
+      'Your sub-regions were changed elsewhere. Check your picks and save again.'],
     ['a lock with no date shows the server sentence', refusal(409, { code: 'SUB_REGIONS_LOCKED', error: 'locked' }),
       OPEN, 'locked'],
     ['a lock whose fresh read fails says the day itself', LOCKED_409, null,

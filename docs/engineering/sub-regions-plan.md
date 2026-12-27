@@ -374,7 +374,7 @@ is later. Tested on a fixed `Clock`, including a BST midnight (`UserSubRegionSer
 - *Toasts* are a small portalled status line (`SubRegionToast`); the app has no toast system. A failed save is an
   inline alert, and the picker stays open for a retry. On 409 `SUB_REGIONS_LOCKED` the dialog closes, the state is
   read again, and the status line states the date. Any other 409 (a concurrent change) reads the state again and
-  keeps the picker open with the reader's unsaved picks while they can still be saved (offered, within the limit).
+  keeps the picker open with the reader's unsaved picks, saying to check and save again, while there is something of theirs to save (it differs from what is held, is offered and fits the limit, and this was not a first choice).
 - *"30 days"* in the copy is the config default (`lock-days`); the server sends no lock length, so a changed config
   would need the copy revisited.
 - *Refetch after a save*: the briefing provider gains a `subRegionsVersion` prop (refetches briefing and ratings

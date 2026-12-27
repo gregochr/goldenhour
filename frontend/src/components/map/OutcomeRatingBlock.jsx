@@ -1,4 +1,6 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect, useId, useLayoutEffect, useRef, useState,
+} from 'react';
 import PropTypes from 'prop-types';
 import ProPill from '../shared/ProPill.jsx';
 import OutcomeAdminList from './OutcomeAdminList.jsx';
@@ -284,6 +286,25 @@ function Failure({ words }) {
 
 Failure.propTypes = { words: PropTypes.string };
 
+/**
+ * The live region a failed save is said in. Mounted empty and filled after: a region mounted with its text in it, as
+ * on a reopened card, is often not announced.
+ */
+function StatusLine({ testId, words }) {
+  const [filled, setFilled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setFilled(true), 0);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className="wf-rate-status" role="status" data-testid={testId}>
+      <Failure words={filled ? words : null} />
+    </div>
+  );
+}
+
+StatusLine.propTypes = { testId: PropTypes.string.isRequired, words: PropTypes.string };
+
 /** The grid layout's last line: the Lite sentence, or the live region a failed save is said in. */
 function GridFooter({
   locked, tapped, saveError, tagSaveError,
@@ -298,11 +319,7 @@ function GridFooter({
   let words = null;
   if (saveError) words = SAVE_FAILED;
   else if (tagSaveError) words = TAG_SAVE_FAILED;
-  return (
-    <div className="wf-rate-status" role="status" data-testid="outcome-rating-status">
-      <Failure words={words} />
-    </div>
-  );
+  return <StatusLine testId="outcome-rating-status" words={words} />;
 }
 
 GridFooter.propTypes = {
@@ -367,9 +384,7 @@ function DoneTail({ chips, withStatus, tagSaveError }) {
     <>
       {chips}
       {withStatus && (
-        <div className="wf-rate-status" role="status" data-testid="outcome-rating-tag-status">
-          <Failure words={tagSaveError ? TAG_SAVE_FAILED : null} />
-        </div>
+        <StatusLine testId="outcome-rating-tag-status" words={tagSaveError ? TAG_SAVE_FAILED : null} />
       )}
     </>
   );
