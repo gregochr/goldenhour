@@ -2,7 +2,7 @@
 
 Status: **planned 2026-12-27, not built**. Pro and Admin only (owner, 2026-12-27). Design: Claude Design hand-off, pictures
 in `docs/design/plan-a-shoot/`, which still say "Shortlist". Where a picture and this plan differ, **this plan wins**.
-Builds on `forecast-moved-plan.md`; starts after its card (#2725) has merged. Example places are invented.
+Builds on `forecast-moved-plan.md`; whose card merged in #2725. Example places are invented.
 
 ## 1. What it is
 
@@ -70,6 +70,22 @@ added to `HttpCachingConfigTest.personalDataPathsAreNeverFiltered`:
   whole answer. (`ForecastHistoryService.history` throws for one; local H2 has no foreign keys.)
 
 No Claude call, no weather call, no batch. Logs carry ids only.
+
+**The bodies** (P1 and P2 are built against these; null fields are present). `GET /`, `PUT` and `DELETE` answer the same list:
+
+```
+{ "plans": [ { "date", "type": "SUNRISE"|"SUNSET", "locationIds": [], "openedAt": instant|null, "outcomeDoneAt": instant|null } ] }
+```
+
+`GET /{date}/{type}/update` (404 when the reader has no such plan); the two `POST`s answer 204:
+
+```
+{ "date", "type", "baselineAt": instant, "baselinePassed": bool, "latestForecastAt": instant|null,
+  "places": [ { "locationId", "name": string|null, "state": "RATED"|"NOT_RATED"|"STOOD_DOWN"|"UNAVAILABLE",
+                "stars": 1-5|null, "tooChangeable": bool, "before": { "state", "stars" }|null, "reason": string|null,
+                "latestAt": instant|null, "fresh": bool, "history": { "points", "move", "reason" } } ],
+  "best": [ids], "bestBefore": [ids] }
+```
 
 ## 4. The app (P2 and P3)
 
