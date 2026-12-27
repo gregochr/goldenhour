@@ -166,9 +166,9 @@ height. Retake from production, keeping the file name and figure id, and rewrite
 
 The new guide text has no picture yet. After the release, capture from production:
 
-- [ ] a place card whose line reads "4★ until …" and whose panel shows How it's moved with its graph, for
+- [ ] a place card whose line reads "4★ until …" and whose panel shows How it's changed with its graph, for
   `guide/reading-the-forecast.html#changes`
-- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): retake so it shows How it's moved, and rewrite
+- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): retake so it shows How it's changed, and rewrite
   the alt text to match
 
 ## Shots that still show the old go button (`getting-there-placement-plan.md`, 2026-12-26)

@@ -1,5 +1,5 @@
 /**
- * "How it's moved" on the place card, in both parents (forecast-moved-plan §4): who asks and how often, the first view's
+ * "How it's changed" on the place card, in both parents (forecast-moved-plan §4): who asks and how often, the first view's
  * line, the block in every state, and the disagreement with the pill. Every place here is invented.
  */
 import React from 'react';
@@ -81,7 +81,7 @@ describe('who asks', () => {
   it.each(['ADMIN', 'PRO_USER'])('%s asks once for the place and window and sees the block', async (userRole) => {
     await mount(panel({ userRole }));
     expect(fetchForecastHistory.mock.calls).toEqual([[7, TODAY, 'SUNSET']]);
-    expect(screen.getByRole('region', { name: 'How it\'s moved' })).toBe(block());
+    expect(screen.getByRole('region', { name: 'How it\'s changed' })).toBe(block());
   });
 
   it.each(['LITE_USER', null])('%s asks nothing and sees no block and no line', async (userRole) => {
@@ -211,13 +211,13 @@ describe('where the new words would be cut', () => {
 describe('the full view', () => {
   it('has the sentence, the graph with its name, and the reason', async () => {
     await mount(panel());
-    expect(screen.getByRole('heading', { name: 'How it\'s moved' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'How it\'s changed' })).toBeInTheDocument();
     expect(screen.getByTestId('map-callout-moved-sentence').textContent)
       .toBe('3★ now, 4★ before. A one-star change is common.');
     expect(screen.getByRole('img', { name: /^Rating at each forecast: 4★ on Fri at 13:00, 3★ last night at 02:00\.$/ }))
       .toBeInTheDocument();
     expect(screen.getByTestId('map-callout-moved-why').textContent)
-      .toBe('Why: more low cloud expected on the horizon.');
+      .toBe('What changed: more low cloud expected on the horizon.');
     expect(screen.getByText('now')).toBeInTheDocument();
     expect(screen.queryByTestId('moved-key')).toBeNull();
   });
@@ -267,7 +267,7 @@ describe('the full view', () => {
     let answer;
     fetchForecastHistory.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
     await mount(panel());
-    expect(screen.getByTestId('map-callout-moved-loading').textContent).toBe('Loading how it\'s moved…');
+    expect(screen.getByTestId('map-callout-moved-loading').textContent).toBe('Loading how it\'s changed…');
     await act(async () => { answer(MOVED); });
     expect(screen.queryByTestId('map-callout-moved-loading')).toBeNull();
   });
@@ -275,7 +275,7 @@ describe('the full view', () => {
   it('says so when the answer has no points at all', async () => {
     fetchForecastHistory.mockResolvedValue({});
     await mount(panel());
-    expect(screen.getByRole('alert')).toHaveTextContent('Couldn\'t load how it\'s moved');
+    expect(screen.getByRole('alert')).toHaveTextContent('Couldn\'t load how it\'s changed');
   });
 
   it('on a past window ends with the reader\'s rating, a dotted line and a diamond, and no "now"', async () => {
@@ -289,7 +289,7 @@ describe('the full view', () => {
     };
     await mount(panel({ location, event: PAST, ratings }));
     expect(screen.getByTestId('map-callout-moved-sentence').textContent)
-      .toBe('It ended at 3★, after 4★ before. You gave it 4★.');
+      .toBe('The final forecast was 3★, previously 4★. You gave it 4★.');
     expect(screen.getByTestId('moved-mine')).toBeInTheDocument();
     expect(screen.queryByText('now')).toBeNull();
     expect(screen.getByRole('img', { name: /You gave it 4★\.$/ })).toBeInTheDocument();
@@ -384,11 +384,11 @@ describe('Try again', () => {
       const { answer } = await failThenRetry(card());
       expect(screen.getByTestId('map-callout-moved-loading')).toBeInTheDocument();
       expect(document.activeElement).toBe(slot());
-      expect(slot().querySelector('[role="status"]')).toHaveTextContent('Loading how it’s moved…');
+      expect(slot().querySelector('[role="status"]')).toHaveTextContent('Loading how it’s changed…');
       await act(async () => { answer(MOVED); });
       expect(block()).toBeInTheDocument();
       expect(document.activeElement).toBe(slot());
-      expect(slot().querySelector('[role="status"]')).toHaveTextContent('How it’s moved loaded');
+      expect(slot().querySelector('[role="status"]')).toHaveTextContent('How it’s changed loaded');
     },
   );
 

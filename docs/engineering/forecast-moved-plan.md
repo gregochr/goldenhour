@@ -89,21 +89,21 @@ change is under 24 hours old and the window is not past, "sunrise Tue 08:21" giv
 be cut, the window's name stays. The window's name stays for a screen
 reader (`sr-only`). ⚠️ The verdict block never gets taller, at 390 and 320, before or after the answer arrives.
 
-**Full view: "How it's moved"** (`place/PlaceMoved.jsx`), after `PlaceReason`, before `PlaceScores`: a rule above, title
-13/700 `ink-2`, a sentence 15/600 `ink`, the graph, then "Why: …" 13 `ink-2` when there is a reason.
+**Full view: "How it's changed"** (`place/PlaceMoved.jsx`), after `PlaceReason`, before `PlaceScores`: a rule above, title
+13/700 `ink-2`, a sentence 15/600 `ink`, the graph, then "What changed: …" 13 `ink-2` when there is a reason.
 
 | Case | Sentence |
 |---|---|
 | Steady | Steady at 4★ since Thu. |
 | One star | 3★ now, 4★ before. A one-star change is common. |
-| Two or more | Dropped from 4★ to 1★ last night. / Up from 2★ to 4★ on Sat. |
-| Changed over 24 hours ago | 4★ since yesterday, after 3★ before. |
+| Two or more | Down from 4★ to 1★ last night. / Up from 2★ to 4★ on Sat. |
+| Changed over 24 hours ago | 3★ since Fri, previously 4★. |
 | One forecast | First forecast for this sunrise, made at 21:10. Nothing to compare yet. (no graph) |
-| Last not rated | Not rated at 02:00: the weather is too changeable. 4★ before that. (the reason only when `tooChangeable`; "was" on a past window) |
+| Last not rated | Not rated at 02:00: the weather was too changeable. 4★ before that. (the reason only when `tooChangeable`) |
 | Last stood down | Stood down at 02:00: the weather looked poor. 4★ before that. (the last sentence only when there was a star) |
-| First star after a gap | Rated 3★ last night, after standing down before. / Rated 3★ last night. Not rated just before that. |
-| Same star since a gap (live window) | Rated 3★ last night, after standing down before. It was 4★ before the gap. / Rated 3★ last night. Not rated just before that. It was 4★ before the gap. (also when it was the same star; replaces the steady and move sentences, and no "Why:") |
-| Past | It ended at 3★, after 4★ before. (plus "You gave it 4★." when they did) |
+| First star after a gap | Rated 3★ last night, after being stood down. / Rated 3★ last night, after a period without a rating. |
+| Same star since a gap (live window) | Rated 3★ last night, after being stood down. Previously 4★. / Rated 3★ last night, after a period without a rating. Previously 4★. (also when it was the same star; replaces the steady and move sentences, and no "What changed:") |
+| Past | The final forecast was 3★, previously 4★. (plus "You gave it 4★." when they did) / The final forecast was 3★. (no move) |
 | No points | the block is not drawn |
 
 Loading, failure and Try again follow `PlaceAccessNote`, focus included.

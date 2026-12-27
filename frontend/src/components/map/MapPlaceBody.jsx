@@ -204,7 +204,7 @@ AccessSection.propTypes = {
   state: PropTypes.object.isRequired,
 };
 
-/** "How it's moved", keyed on the place and window so a retry's count never carries over; nothing without a history. */
+/** "How it's changed", keyed on the place and window so a retry's count never carries over; nothing without a history. */
 function MovedSection({ event, state }) {
   if (!state.moved) return null;
   return (

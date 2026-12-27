@@ -9,7 +9,7 @@ function Frame({ testId = undefined, children }) {
   const headingId = useId();
   return (
     <section className="wf-place-moved" aria-labelledby={headingId} data-testid={testId}>
-      <h3 id={headingId} className="wf-place-moved-head">How it&apos;s moved</h3>
+      <h3 id={headingId} className="wf-place-moved-head">How it&apos;s changed</h3>
       {children}
     </section>
   );
@@ -56,8 +56,8 @@ History.propTypes = {
 
 /** What the live region says once the reader has pressed Try again; a second failure is the alert's to say. */
 function retrySaid(moved) {
-  if (moved.status === 'loading') return 'Loading how it’s moved…';
-  if (moved.status === 'loaded' && moved.history.points.length > 0) return 'How it’s moved loaded';
+  if (moved.status === 'loading') return 'Loading how it’s changed…';
+  if (moved.status === 'loaded' && moved.history.points.length > 0) return 'How it’s changed loaded';
   return '';
 }
 
@@ -69,7 +69,7 @@ function Answer({
     return (
       <Frame>
         <div className="wf-place-moved-failed" role="alert" data-testid="map-callout-moved-error">
-          <p className="wf-place-moved-status">Couldn&apos;t load how it&apos;s moved</p>
+          <p className="wf-place-moved-status">Couldn&apos;t load how it&apos;s changed</p>
           <button type="button" className="wf-btn wf-btn--secondary" onClick={onRetry} data-testid="map-callout-moved-retry">
             Try again
           </button>
@@ -80,7 +80,7 @@ function Answer({
   if (moved.status === 'loading') {
     return (
       <Frame>
-        <p className="wf-place-moved-status" data-testid="map-callout-moved-loading">Loading how it&apos;s moved…</p>
+        <p className="wf-place-moved-status" data-testid="map-callout-moved-loading">Loading how it&apos;s changed…</p>
       </Frame>
     );
   }
@@ -100,7 +100,7 @@ const answerProps = {
 Answer.propTypes = { ...answerProps, onRetry: PropTypes.func.isRequired };
 
 /**
- * "How it's moved" on the place card (docs/engineering/forecast-moved-plan.md §4), for a Pro or Admin reader. It asks
+ * "How it's changed" on the place card (docs/engineering/forecast-moved-plan.md §4), for a Pro or Admin reader. It asks
  * nothing itself: {@code usePlaceBodyState} holds the read. Pressing Try again takes the button away, so focus moves to
  * the block's wrapper, which stays through the loading line, the history and a second failure; only a retry does this.
  * The caller keys the block on the place and window.

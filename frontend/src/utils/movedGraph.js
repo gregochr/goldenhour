@@ -1,5 +1,5 @@
 /**
- * Where "How it's moved" draws things (docs/engineering/forecast-moved-plan.md §4), in pixels, for a plot of a measured
+ * Where "How it's changed" draws things (docs/engineering/forecast-moved-plan.md §4), in pixels, for a plot of a measured
  * width and a text scale. Pure: time runs left to right in proportion, the rows are 5★ to 1★, gaps sit on a lane under
  * them, and points that would touch are nudged apart in order.
  */

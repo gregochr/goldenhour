@@ -1,5 +1,5 @@
 /**
- * The words of "How it's moved" (docs/engineering/forecast-moved-plan.md §4). Pure functions over the served history:
+ * The words of "How it's changed" (docs/engineering/forecast-moved-plan.md §4). Pure functions over the served history:
  * the server decides the move and the reason, and nothing here re-derives either. Every day word is on the UK civil
  * calendar; the caller hands in {@code now} ({@code appNow()}).
  */
@@ -79,13 +79,12 @@ export function firstViewLine(history, { past, now }) {
 }
 
 /** The sentence for a last point that is a gap, and the star before it where there was one. */
-function gapSentence(points, now, past) {
+function gapSentence(points, now) {
   const last = points.at(-1);
   const stamp = stampWords(last.at, now);
   let opening = `Stood down at ${stamp}: the weather looked poor.`;
   if (last.state === 'NOT_RATED') {
-    const changeable = `Not rated at ${stamp}: the weather ${past ? 'was' : 'is'} too changeable.`;
-    opening = last.tooChangeable ? changeable : `Not rated at ${stamp}.`;
+    opening = last.tooChangeable ? `Not rated at ${stamp}: the weather was too changeable.` : `Not rated at ${stamp}.`;
   }
   const before = points.findLast((p) => p.state === 'RATED');
   return before ? `${opening} ${before.stars}★ before that.` : opening;
@@ -107,20 +106,20 @@ function returnSentence(points, start, now) {
   const first = points[start];
   const opening = `Rated ${first.stars}★ ${onDay(first.at, now)}`;
   const sentence = points[start - 1].state === 'STOOD_DOWN'
-    ? `${opening}, after standing down before.`
-    : `${opening}. Not rated just before that.`;
+    ? `${opening}, after being stood down.`
+    : `${opening}, after a period without a rating.`;
   const before = points.slice(0, start).findLast((p) => p.state === 'RATED');
-  return before ? `${sentence} It was ${before.stars}★ before the gap.` : sentence;
+  return before ? `${sentence} Previously ${before.stars}★.` : sentence;
 }
 
 /** The sentence for a rating that changed: how big it was, and how long ago. */
 function moveSentence(move, now) {
   const { from, to, at } = move;
   if (Math.abs(to - from) >= 2) {
-    return `${to > from ? 'Up' : 'Dropped'} from ${from}★ to ${to}★ ${onDay(at, now)}.`;
+    return `${to > from ? 'Up' : 'Down'} from ${from}★ to ${to}★ ${onDay(at, now)}.`;
   }
   if (now.getTime() - parseUtcInstant(at).getTime() >= DAY_MS) {
-    return `${to}★ since ${dayWord(at, now).word}, after ${from}★ before.`;
+    return `${to}★ since ${dayWord(at, now).word}, previously ${from}★.`;
   }
   return `${to}★ now, ${from}★ before. A one-star change is common.`;
 }
@@ -148,10 +147,10 @@ export function movedSentence({
   const { points, move } = history;
   const last = points.at(-1);
   const gaveIt = past && mine != null ? ` You gave it ${mine}★.` : '';
-  if (last.state !== 'RATED') return `${gapSentence(points, now, past)}${gaveIt}`;
+  if (last.state !== 'RATED') return `${gapSentence(points, now)}${gaveIt}`;
   if (past) {
-    const after = move ? `, after ${move.from}★ before` : '';
-    return `It ended at ${last.stars}★${after}.${gaveIt}`;
+    const previously = move ? `, previously ${move.from}★` : '';
+    return `The final forecast was ${last.stars}★${previously}.${gaveIt}`;
   }
   if (points.length === 1) {
     return `First forecast for this ${kind}, made at ${stampWords(last.at, now)}. Nothing to compare yet.`;
@@ -162,7 +161,7 @@ export function movedSentence({
 }
 
 /**
- * "Why: more low cloud expected on the horizon.", or null. The server computes the move and its reason over rated points
+ * "What changed: more low cloud expected on the horizon.", or null. The server computes the move and its reason over rated points
  * alone, so both can arrive under a sentence that describes no move: a last point that is a gap, or (on a live window) a
  * rating that has only come back after one. The line is drawn under neither.
  */
@@ -170,7 +169,7 @@ export function reasonLine(history, { past = false } = {}) {
   const { points, move, reason } = history;
   if (!reason || !move || points.length < 2 || points.at(-1).state !== 'RATED') return null;
   if (!past && returnAfterGap(points) != null) return null;
-  return `Why: ${reason.replace(/\.$/, '')}.`;
+  return `What changed: ${reason.replace(/\.$/, '')}.`;
 }
 
 /** One point as the graph's name says it. */

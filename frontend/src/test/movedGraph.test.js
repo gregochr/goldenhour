@@ -1,5 +1,5 @@
 /**
- * The geometry of "How it's moved" (forecast-moved-plan §4): time runs left to right in proportion, steps break at gaps,
+ * The geometry of "How it's changed" (forecast-moved-plan §4): time runs left to right in proportion, steps break at gaps,
  * points that would touch are nudged apart, and a past window carries its event and the reader's rating.
  */
 import { describe, it, expect } from 'vitest';

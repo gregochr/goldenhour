@@ -9479,7 +9479,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 /* The Lite viewline offer keeps its natural width: it is a pill, not a bar. */
 .wf-place-actions .wf-viewline-upsell { align-self: flex-start; }
-/* "How it's moved" (forecast-moved-plan §4): a rule above it, the sentence, the graph and the reason. No colour carries
+/* "How it's changed" (forecast-moved-plan §4): a rule above it, the sentence, the graph and the reason. No colour carries
    meaning on the graph. */
 .wf-place-moved {
   display: flex;
