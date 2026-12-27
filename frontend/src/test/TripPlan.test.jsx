@@ -17,6 +17,7 @@ import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.js
 import { useWarnings } from '../context/WarningsContext.jsx';
 import { TripPlanProvider } from '../context/TripPlanContext.jsx';
 import useShellTripPlan from '../hooks/useShellTripPlan.jsx';
+import { MAPS_APP_KEY, setMapsApp } from '../utils/mapsApp.js';
 import PlanButton, { plannable } from '../components/map/PlanButton.jsx';
 
 const NOW = '2026-05-09T12:00:00Z';
@@ -206,6 +207,27 @@ describe('the page', () => {
     expect(within(page).getByTestId('trip-plan-go')).toHaveTextContent(/Leave by/);
     expect(within(page).getAllByTestId('trip-plan-card')[0]).toHaveAttribute('data-best', 'true');
     expect(within(page).getAllByTestId('trip-plan-directions')).toHaveLength(1);
+  });
+
+  it('redraws every directions link on the open page when the maps app changes', async () => {
+    vi.setSystemTime(new Date('2026-05-10T03:00:00Z'));
+    fetchTripPlanUpdate.mockResolvedValue(OPENED);
+    mount();
+    const page = await openPage();
+    const hrefs = () => [
+      within(page).getByTestId('trip-plan-go').getAttribute('href'),
+      within(page).getByTestId('trip-plan-directions').getAttribute('href'),
+    ];
+    expect(hrefs()).toEqual([
+      'https://www.google.com/maps/dir/?api=1&destination=1,2',
+      'https://www.google.com/maps/dir/?api=1&destination=3,4',
+    ]);
+    act(() => setMapsApp('apple'));
+    expect(hrefs()).toEqual([
+      'https://maps.apple.com/?daddr=1,2&dirflg=d',
+      'https://maps.apple.com/?daddr=3,4&dirflg=d',
+    ]);
+    localStorage.removeItem(MAPS_APP_KEY);
   });
 
   it('closes by its ✕ and shows the places on the map', async () => {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import SettingsDialogHost from '../components/app/SettingsDialogHost.jsx';
@@ -8,9 +8,10 @@ import SettingsDialogHost from '../components/app/SettingsDialogHost.jsx';
  * (shell-app-split-plan.md, step A6): the overlay names Settings and its Dismiss control calls the host's `onClose`.
  */
 
-vi.mock('../utils/settingsModalChunk.js', () => ({
-  loadSettingsModal: () => Promise.reject(new Error('chunk gone')),
-}));
+vi.mock('../utils/settingsModalChunk.js', async () => {
+  const { default: asChunkLoad } = await import('../utils/chunkLoad.js');
+  return { loadSettingsModal: () => asChunkLoad(Promise.reject(new Error('chunk gone'))) };
+});
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -22,28 +23,27 @@ afterEach(() => {
 });
 
 describe('SettingsDialogHost when the chunk fails', () => {
+  const host = (onClose, restoreFocusFallback = null) => (
+    <SettingsDialogHost
+      focusField={null}
+      restoreFocusFallback={restoreFocusFallback}
+      onClose={onClose}
+      startSettingsRead={vi.fn()}
+      onHomeSaved={vi.fn()}
+      onDriveTimesRecalculated={vi.fn()}
+      onDriveTimesRefreshed={vi.fn()}
+      onSignOut={vi.fn()}
+      onSubRegionsSaved={vi.fn()}
+    />
+  );
   const mount = async (onClose) => {
-    await act(async () => {
-      render(
-        <SettingsDialogHost
-          focusField={null}
-          restoreFocusFallback={null}
-          onClose={onClose}
-          startSettingsRead={vi.fn()}
-          onHomeSaved={vi.fn()}
-          onDriveTimesRecalculated={vi.fn()}
-          onDriveTimesRefreshed={vi.fn()}
-          onSignOut={vi.fn()}
-          onSubRegionsSaved={vi.fn()}
-        />,
-      );
-    });
+    await act(async () => { render(host(onClose)); });
   };
 
   it('names Settings in the failure overlay', async () => {
     await mount(vi.fn());
 
-    expect(await screen.findByTestId('chunk-error')).toHaveTextContent("Couldn't load — Settings didn't arrive.");
+    expect(await screen.findByTestId('chunk-error')).toHaveTextContent("Couldn't load Settings. Check your connection, then reload.");
   });
 
   it('shows the failure in a modal dialog named Settings', async () => {
@@ -59,5 +59,23 @@ describe('SettingsDialogHost when the chunk fails', () => {
     fireEvent.click(await screen.findByTestId('chunk-error-close'));
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes to the fallback when nothing held the opener', async () => {
+    function Opening() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" data-testid="fallback">Menu</button>
+          {open && host(() => setOpen(false), () => screen.getByTestId('fallback'))}
+        </>
+      );
+    }
+    await act(async () => { render(<Opening />); });
+
+    await act(async () => { fireEvent.click(await screen.findByTestId('chunk-error-close')); });
+
+    expect(screen.queryByTestId('chunk-error')).toBeNull();
+    expect(screen.getByTestId('fallback')).toHaveFocus();
   });
 });

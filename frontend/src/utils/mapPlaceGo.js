@@ -1,6 +1,7 @@
 import { calloutFacts } from './mapCallout.js';
 import { eventInstantOf, lookupForWindow } from './locationSheet.js';
 import { formatDriveDuration } from './briefingDisplay.js';
+import { getMapsApp } from './mapsApp.js';
 
 /**
  * The place panel's one "go" action (Fell F5g, `docs/engineering/screen-spec.md` C4): "Leave by 06:13" with the arrival,
@@ -11,11 +12,14 @@ import { formatDriveDuration } from './briefingDisplay.js';
  * button and builds the link.
  */
 
-/** The maps link every "go" button opens: a destination and nothing else (no origin, no postcode). */
-const DIRECTIONS_BASE = 'https://www.google.com/maps/dir/?api=1&destination=';
+/** The maps links a "go" button can open: a destination and nothing else (no origin, no postcode, no place name). */
+const DIRECTIONS_URL = {
+  apple: (at) => `https://maps.apple.com/?daddr=${at}&dirflg=d`,
+  google: (at) => `https://www.google.com/maps/dir/?api=1&destination=${at}`,
+};
 
 /**
- * A maps URL that carries ONLY a pair of coordinates. The reader's maps app supplies the start (their own position),
+ * A maps URL that carries ONLY a pair of coordinates, for the maps app in force ({@link getMapsApp}). The reader's maps app supplies the start (their own position),
  * so neither the home postcode nor the planning origin can leave the app through this link.
  *
  * @param {number} lat the destination's latitude
@@ -23,7 +27,7 @@ const DIRECTIONS_BASE = 'https://www.google.com/maps/dir/?api=1&destination=';
  * @returns {string} the URL
  */
 export function directionsUrl(lat, lon) {
-  return `${DIRECTIONS_BASE}${lat},${lon}`;
+  return DIRECTIONS_URL[getMapsApp()](`${lat},${lon}`);
 }
 
 /** The place's drive point, when it has one that can be navigated to and named; else null. */

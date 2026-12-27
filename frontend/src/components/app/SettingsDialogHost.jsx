@@ -36,6 +36,7 @@ export default function SettingsDialogHost({
       variant="overlay"
       label="Settings"
       onClose={onClose}
+      restoreFocus={restoreFocusFallback}
     >
     <Suspense fallback={<SettingsFallback onBack={onClose} />}>
     <UserSettingsModal

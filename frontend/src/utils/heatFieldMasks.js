@@ -278,7 +278,7 @@ export function paintMask(target, m, opts, rule) {
   tc.globalCompositeOperation = 'destination-in';
   tc.drawImage(mk, 0, 0);
   const soft = Boolean(opts.clipPath && opts.clipSoft);
-  if (soft) applySoftMask(tc, w, h, sx, opts);
+  if (soft) applySoftMask(tc, w, h, { sx }, opts);
   ctx.save();
   if (!soft) applyHardClip(ctx, opts);
   // The hatch is part of the field, so it takes the field's own opacity (the Map tab's zoom handover

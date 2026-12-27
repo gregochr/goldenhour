@@ -1,7 +1,8 @@
 # Tidal causeways: tell readers to check the crossing times (plan)
 
-Status: **planned, not started** (2026-12-26). Written against `9b3aa74` and reviewed once against the code (§10).
-Stage 1 is three PRs (§5), and **the design is settled first** (§4a, a precondition). Stage 2 (§6) is not scheduled: it waits on permission to reuse the official times.
+Status: **planned, not started** (2026-12-26; brought up to date 2026-12-27 for Plan, the parking work and the maps app
+choice, and with the owner's answers to Q1 and Q2). The design brief is `docs/design/tidal-causeway/BRIEF.md`; the design has not come back yet. Written against `9b3aa74` and reviewed once against the code (§10).
+Stage 1 is four PRs (§5), and **the design is settled first** (§4a, a precondition). Stage 2 (§6) is not scheduled: it waits on permission to reuse the official times.
 
 ## 1. The problem
 
@@ -15,6 +16,9 @@ Nothing on any screen says that the place is reached by a road the sea covers.
 - Ask refuses crossing and safety questions (`ask-place-tide-plan.md` T-5; `AskPromptBuilder.java:136-137`, and the
   general rule at `:210`). It can still give Lindisfarne Castle as a pick with no caution beside it.
 - The terms page already says to "be aware of tidal cut-off risks" (`landing/terms.html:61`). Nobody reads that at 5am.
+
+Since this was written, three more surfaces carry the same promise: the plan page and its cards ("Leave by 06:10"), the
+Leave by that now includes the walk, and "Other places to park", whose links start directions of their own.
 
 ## 2. What was checked
 
@@ -96,12 +100,18 @@ from web search extracts, not from reading the pages. Treat it as leads to check
 | **D11** | No email or alert changes. | `UserEmailService` sends account mail only (welcome, verification, password, deletion, invite). None recommends a place. |
 | **D12** | No icon, no Met Office level chip, no colour that ranks danger. Plain ink text with a bold first sentence. | The chip and its colours belong to official warnings (`screen-spec.md` §3 Warnings). This is a standing fact. |
 | **D13** | Shown on live windows, nights included. Not on past windows. | A past window has no trip to make; its button is "Zoom to it" (`MapPlaceActions.jsx`). |
+| **D14** | **The plan page** (`plan-a-shoot-plan.md`): a **beyond** place's card says "Sunrise 08:21" where "Leave by" would be, and its go button reads "Directions" with the drive. Every flagged place's card carries the short label. The full line and link sit directly above the directions buttons, once per crossing, however many of the plan's places need it. | The page is read half asleep and its button starts the drive, so it needs the line as much as the place card does. |
+| **D15** | **When the plan page opens by itself does not change.** `departureMs` keeps the drive sum for a beyond place; only the printed time goes. The strip and the best place do not change either. | Without the sum it would open two hours before the event, later than today for a long drive. It is a reminder time and is never printed as a departure. ⚠️ A crossing may need an earlier start than the page's opening; that is why the line is on the place card the evening before. |
+| **D16** | The walk (`drivePointWalkMinutes`) is not named on a beyond place's button. Its parking links stay. | The walk is only worded as part of an arrival time, and there is none. The parking links are on the same side of the crossing and sit below the line. |
 
 ### What each surface says
 
 | Surface | Beyond | Beside |
 |---|---|---|
 | Place panel and phone sheet (first and full view) | Full line and link; "Directions" | Full line and link; "Leave by" as today |
+| Plan page | "Tidal causeway" and the event time on the card; the full line and link above the directions | "Tidal causeway" on the card; "Leave by" as today; the full line above the directions |
+| Plan strip, and "How was it?" afterwards | Unchanged | Unchanged |
+| "Other places to park" | Unchanged, below the line | Unchanged |
 | This week card, best place | "Tidal causeway"; no leave time in the tooltip or spoken sentence | Unchanged |
 | This week heading (the week's best) and Your places | Unchanged: both open the map on that place, where the line is | Unchanged |
 | Find | Unchanged: a place pick opens the same card | Unchanged |
@@ -157,6 +167,14 @@ Heights marked *est.* are worked out from the stylesheet, not measured in a brow
 | **Ask "Plan this"** (TA3) | "Leave home" reads: Check crossing times first | One cell of a two-by-two grid; wraps to two or three lines | The other three figures |
 | **Ask refusal** (TA3) | Official crossing times: Holy Island crossing times ↗ · St Mary's crossing times ↗ | Full width, one or two lines | The "Try asking" suggestions |
 
+**Added 2026-12-27** (all on `main` by the time this is built):
+
+| Surface | Wording | Space on a 390px phone | Must not push out |
+|---|---|---|---|
+| **The go row** (TA1) | The line sits above the row that holds the go button **and "＋ Plan"** | Full width | Either button |
+| **Plan page card** (TA4) | Tidal causeway | One line beside or under the event time | The name, the stars, Remove |
+| **Plan page, above the directions** (TA4) | The full line and its link, once per crossing | Full width | The amber button for the best place, without scrolling, on a one-place plan |
+
 ### The place sheet's first view
 
 This is the tight one. The sheet is capped at 55% of the map's height and never under 300px (`index.css:8301-8311`). On an
@@ -167,12 +185,14 @@ This is the tight one. The sheet is capped at 55% of the map's height and never 
 | Grabber, name and bookmark row (fixed) | ~75px |
 | "More about this place" | 44px |
 | **The causeway line** | **~100px** |
-| Go button | 64px, more if its second line wraps |
+| Go button, with ＋ Plan beside it | 82px with two lines under "Leave by"; a beyond place's "Directions" has one, ~64px |
 | Gaps and padding in the foot | ~30px |
 | **Left for the window row, verdict, warnings, breakdown and topics (scrolls)** | **~150px at best** |
 
 Without the line that last figure is about 250px. So the window row and verdict should fit, but a weather warning or the
-hot topics may need a scroll. At 320 × 568 the cap is 300px and the foot itself scrolls. Questions this leaves for the design:
+hot topics may need a scroll. At 320 × 568 the cap is 300px and the
+foot itself scrolls. A browser check on 2026-12-27 found that at 320 the stars are already on the edge of the first view
+with no line there at all, so at that size something has to give: this is the design's hardest case. Questions this leaves for the design:
 
 - Can the line be shorter, about two lines, and still say both directions and that PhotoCast does not check?
 - If something must give way, is it "More about this place" (which the grabber duplicates) or the topics?
@@ -187,27 +207,30 @@ hot topics may need a scroll. At 320 × 568 the cap is 300px and the foot itself
 | **Best bet** | On a This week card: the place's name, then the line, then the topics. On the phone sheet "Why it's the best bet" is in the full view, below the line; on the panel it is in the scroller, above it | The line qualifies the recommendation. It never removes or reorders it (D8) |
 | **"Getting there"** (admin only, coming) | Below the line. That plan puts the block first in the sheet's **full** view, under the foot, and in the panel's scroller | It must not replace or repeat the line, or sit between the line and the button. Readers never see it, so the line cannot depend on it |
 
-"Getting there" is `access-notes-plan.md` A2, read on its unmerged branch (`d3dee88`) and so liable to change. Its notes
-have a *Tide* section but are not allowed crossing advice, so the line stays the only place a crossing is mentioned. For an
-admin both can show on one place: design the full view and the panel with both.
+"Getting there" shipped for admins and now sits **last** in the full view and the panel, directly above the pinned go
+button, with a signpost to it above the button. So on a flagged place an admin has, in order: the block, the signpost, the
+line, the go row. Its notes may also tell the reader to check the crossing times. For an admin both can show on one place:
+design the full view and the panel with both.
 
 ### What the design pass should return
 
-The sheet at 390 and 320, plain and worst case; the panel with "Getting there"; a This week card with and without the
-label, side by side; an Ask pick; both themes; and the final wording for each code in §4.
+The sheet at 390 and 320, plain and worst case, with the go button and ＋ Plan; the panel with "Getting there"; the plan
+page with one flagged place and with three, two of them flagged; a This week card with and without the label, side by side;
+an Ask pick; both themes; and the final wording for each code in §4.
 
-## 5. Stage 1: three PRs
+## 5. Stage 1: four PRs
 
 **Do not start until the design in §4a is settled.**
 
 Each is built by a Sonnet subagent, reviewed and merged as `CLAUDE.md` sets out, and branched from the updated `main`.
-TA1 alone fixes the worst case. TA2 should follow at once: until it ships, lists still print a leave time for the island.
+TA1 alone fixes the worst case. TA4 (the plan page) and then TA2 should follow at once: until TA2 ships, lists still print a
+leave time for the island.
 
 ### TA1: the fact, the line and the button
 
 **Backend**
 
-- `V243__location_tidal_access.sql` (take the next free number from the tree): add `tidal_access VARCHAR(30)`, nullable,
+- `V<next>__location_tidal_access.sql` (take the next free number from the tree): add `tidal_access VARCHAR(30)`, nullable,
   and set the codes by name. Compare names folded as `V191` does (case, apostrophes, full stops), because the lighthouse is
   stored as "St. Mary's Lighthouse" and written both ways. End with a count and `RAISE WARNING` if it is not the expected
   number, as `V188` does: an exception would block a production restart.
@@ -225,9 +248,10 @@ TA1 alone fixes the worst case. TA2 should follow at once: until it ships, lists
   without this line the server sends the fact and no screen shows it.
 - `components/map/TidalAccessNote.jsx`: with a url, the whole box is one link (at least 44px high on a phone, new tab,
   `rel="noopener noreferrer"`, "opens in a new tab" for screen readers); without one, a paragraph.
-- `MapPlaceActions.jsx`: draw it immediately before the go button on a live window, after the Lite viewline offer.
+- `MapPlaceActions.jsx`: draw it immediately before `PlanButton` (which wraps the go button and draws the row) on a live
+  window, after the Lite viewline offer and the admin's signpost. Outside `PlanButton`, so it shows with or without ＋ Plan.
 - `utils/mapPlaceGo.js` `placeGo`: when `location.tidalAccess?.crossingRequired`, drop the leave fact, so the label is
-  "Directions" and the line under it is the drive alone.
+  "Directions" and the line under it is the drive alone, to the drive point as named today, with no walk (D16).
 - `index.css`: text at `--fs-ctl` (13px) in `ink`, not the 11px secondary `.wf-callout-note`. Prop types in
   `placeCardPropTypes.js` and `MapPlaceActions`.
 
@@ -264,9 +288,11 @@ that also has a weather warning and hot topics, the tightest case. Measure the s
   header gains no line.
 - `WindowSpotCard.jsx` (:120,186) and `utils/mapDrilldown.js` `locationRow` (:461) with `MapRegionPanel.jsx` (:245-257):
   the label in place of the leave time.
+- **Leave by now takes the walk** and is built by `departureWithDay` and `leaveByParts` (`leaveBy()` is gone). `leaveByWalk.
+  contract.test.jsx` reads the time from every surface: extend it with a beyond place, which must print none.
 - One helper, `utils/tidalAccess.js`, answers "may a leave time be shown for this place?". Every caller uses it, so the
   rule has one home. **A guard test** lists the files that import from `leaveBy.js` or call `calloutLeaveBy` or
-  `departureWithDay`, and fails when a new one appears without being added.
+  `departureWithDay` (`tripPlanPlaces.js` is one, for the opening time only), and fails when a new one appears without being added.
 - Tests: each surface, beyond and beside; the best place, its order and its stars are identical with and without the flag.
 - Browser checks: the strip at 390, 320 and four columns, with a flagged card beside an unflagged one; the label stays on
   one line at 320 (it is 14 characters; the rest line's limit there is 16).
@@ -289,6 +315,22 @@ that also has a weather warning and hot topics, the tightest case. Measure the s
 - Tests: typed, night and Ready picks each carry the caution; a flagged pick keeps its rank; the refusal links appear for
   "tidal crossing times" and not for "car park information". The Ready and tool golden files do not change.
 - Docs: `reference/ask-photocast.md`; the T-5 row of `ask-place-tide-plan.md` gains a pointer here; changelog.
+
+### TA4: the plan page
+
+Build it straight after TA1, before TA2 and TA3: it prints a leave time too.
+
+- `placeGo` already stops printing "Leave by" for a beyond place after TA1, so the plan's button and the card's
+  `atLabel` (`utils/tripPlanPlaces.js` `atLabelOf` reads the button's label) follow without a second rule. Pin that with
+  a test rather than adding one.
+- `departureMs` in the same file is **not** changed (D15). Test: the opening time of a plan is the same with and without
+  the flag.
+- `TripPlanCard.jsx`: the short label. `TripPlanPage.jsx`: the full line above `Directions`, once per distinct crossing,
+  using the same `TidalAccessNote` component. Not on the "How was it?" version of the page.
+- The page is a lazy chunk; the note component must not join the first download twice or pull the page in.
+- Tests: one beyond place; one beside place; two places on Holy Island (one line); Holy Island and St Mary's (two lines);
+  the best place, order and words of the update are identical with and without the flag.
+- Docs: `plan-a-shoot-plan.md` §4, `screen-spec.md`, changelog.
 
 ## 6. Stage 2: a warning for a window (not scheduled)
 
@@ -329,6 +371,10 @@ two are separate: St Mary's may be possible while Holy Island is not. No scrapin
 | King tide text says "causeways & foreshore submerged — shoot reflections" (`CoastalTideFactsBuilder.java:42`, `TideRunBuilder.java:104`) | It is a general remark, drawn from the tide and not from any crossing. It makes no claim that a causeway is passable, but it does invite people towards one. Q3. |
 
 ## 9. Questions for the owner
+
+**Answered 2026-12-27.** Q2: yes, the island's four places lose "Leave by". Q1: go ahead with the six certain places.
+Church Hill is left out until the owner confirms which approach floods; no other place was named. Q3, Q4 and Q5 are open;
+none of them holds up Stage 1.
 
 1. **Which places?** Confirm the seven in §2.1, and say which approach to Church Hill floods. Is Guile Point's pin on a
    tidal island? Are there places added since the snapshot? *Recommendation: ship the six certain ones; add Church
