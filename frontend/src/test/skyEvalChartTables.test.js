@@ -52,6 +52,11 @@ describe('series', () => {
     const [series] = chart.collectSeries(sessions, ['A'], START, NOW.getTime());
 
     expect(series.points.map((p) => p.pct)).toEqual([90]);
+    expect(series.leadPct).toBeNull();
+  });
+
+  it('does not stretch all time back for a session with no readable start', () => {
+    expect(chart.chartWindow(NOW, 'all', [sess(undefined, 50)]).startMs).toBe(NOW.getTime() - 30 * DAY);
   });
 
   it('counts a rating from its own date when it runs all time', () => {
@@ -85,16 +90,13 @@ describe('version labels', () => {
     expect(marker.labelX).toBe(marker.x);
   });
 
-  it('puts two labels that just fit on one row, and a crowded third on none', () => {
-    // A label is 28 wide; a day is 10.8 units across 60 days, so these are 28 apart and then 1 apart.
-    const step = 28 / ((700 - 40 - 12) / 60);
-    const [a, b, c] = markers(
-      version(-20, 'aaaa'), version(-20 + step, 'bbbb'), version(-20 + step + 0.1, 'cccc'),
-    );
+  it('puts two labels that just fit on one row, and a crowded one on the row below', () => {
+    // A window of 648ms is one unit to a millisecond, so the first and last marks are exactly a label apart.
+    const made = chart.versionMarkers([100, 127, 128].map((ms) => ({
+      sha: `v${ms}`, committedAt: new Date(ms).toISOString(), message: 'm',
+    })), 0, 648);
 
-    expect(c.labelY).toBe(12);
-    expect(b.labelY).toBe(1);
-    expect(a.labelY).toBe(12);
+    expect(made.map((m) => m.labelY)).toEqual([12, 1, 12]);
   });
 });
 
