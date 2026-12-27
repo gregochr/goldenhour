@@ -54,64 +54,6 @@ class EvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("evaluate() with SONNET delegates to the Sonnet strategy")
-    void evaluate_sonnet_delegatesToSonnetStrategy() {
-        AtmosphericData data = TestAtmosphericData.defaults();
-        SunsetEvaluation expected = new SunsetEvaluation(4, 70, 75, "Promising conditions.");
-        when(sonnetStrategy.evaluate(data)).thenReturn(expected);
-
-        SunsetEvaluation result = evaluationService.evaluate(data, EvaluationModel.SONNET);
-
-        assertThat(result).isSameAs(expected);
-        verify(sonnetStrategy).evaluate(data);
-        verifyNoInteractions(haikuStrategy);
-        verifyNoInteractions(opusStrategy);
-    }
-
-    @Test
-    @DisplayName("evaluate() with HAIKU delegates to the Haiku strategy")
-    void evaluate_haiku_delegatesToHaikuStrategy() {
-        AtmosphericData data = TestAtmosphericData.defaults();
-        SunsetEvaluation expected = new SunsetEvaluation(4, 65, 70, "Good conditions.");
-        when(haikuStrategy.evaluate(data)).thenReturn(expected);
-
-        SunsetEvaluation result = evaluationService.evaluate(data, EvaluationModel.HAIKU);
-
-        assertThat(result).isSameAs(expected);
-        verify(haikuStrategy).evaluate(data);
-        verifyNoInteractions(sonnetStrategy);
-        verifyNoInteractions(opusStrategy);
-    }
-
-    @Test
-    @DisplayName("evaluate() with OPUS delegates to the Opus strategy")
-    void evaluate_opus_delegatesToOpusStrategy() {
-        AtmosphericData data = TestAtmosphericData.defaults();
-        SunsetEvaluation expected = new SunsetEvaluation(5, 85, 80, "Outstanding conditions.");
-        when(opusStrategy.evaluate(data)).thenReturn(expected);
-
-        SunsetEvaluation result = evaluationService.evaluate(data, EvaluationModel.OPUS);
-
-        assertThat(result).isSameAs(expected);
-        verify(opusStrategy).evaluate(data);
-        verifyNoInteractions(haikuStrategy);
-        verifyNoInteractions(sonnetStrategy);
-    }
-
-    @Test
-    @DisplayName("evaluate() with WILDLIFE delegates to the NoOp strategy")
-    void evaluate_wildlife_delegatesToNoOpStrategy() {
-        AtmosphericData data = TestAtmosphericData.defaults();
-        SunsetEvaluation expected = new SunsetEvaluation(null, null, null, null);
-        when(noOpStrategy.evaluate(data)).thenReturn(expected);
-
-        SunsetEvaluation result = evaluationService.evaluate(data, EvaluationModel.WILDLIFE);
-
-        assertThat(result).isSameAs(expected);
-        verify(noOpStrategy).evaluate(data);
-    }
-
-    @Test
     @DisplayName("evaluateWithDetails() with HAIKU delegates to Haiku strategy")
     void evaluateWithDetails_haiku_delegatesToHaikuStrategy() {
         AtmosphericData data = TestAtmosphericData.defaults();
@@ -154,30 +96,17 @@ class EvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("evaluate() calls the strategy's evaluate, not evaluateWithDetails")
-    void evaluate_callsEvaluateDirectly() {
+    @DisplayName("evaluateWithDetails() with WILDLIFE delegates to the NoOp strategy only")
+    void evaluateWithDetails_wildlife_delegatesToNoOpStrategy() {
         AtmosphericData data = TestAtmosphericData.defaults();
-        SunsetEvaluation expected = new SunsetEvaluation(3, 50, 55, "Moderate.");
-        when(sonnetStrategy.evaluate(data)).thenReturn(expected);
+        EvaluationDetail expected = new EvaluationDetail(
+                new SunsetEvaluation(null, null, null, null), "prompt", "raw", 1L, TokenUsage.EMPTY);
+        when(noOpStrategy.evaluateWithDetails(data)).thenReturn(expected);
 
-        SunsetEvaluation result = evaluationService.evaluate(data, EvaluationModel.SONNET);
+        EvaluationDetail result = evaluationService.evaluateWithDetails(data, EvaluationModel.WILDLIFE);
 
         assertThat(result).isSameAs(expected);
-        verify(sonnetStrategy).evaluate(data);
-    }
-
-    @Test
-    @DisplayName("evaluate() with unknown model throws IllegalArgumentException")
-    void evaluate_unknownModel_throwsIllegalArgumentException() {
-        AtmosphericData data = TestAtmosphericData.defaults();
-        // Create a service with only HAIKU — requesting SONNET should fail
-        Map<EvaluationModel, EvaluationStrategy> limited = Map.of(
-                EvaluationModel.HAIKU, haikuStrategy);
-        EvaluationService limitedService = new EvaluationService(limited);
-
-        assertThatThrownBy(() -> limitedService.evaluate(data, EvaluationModel.SONNET))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("SONNET");
+        verifyNoInteractions(haikuStrategy, sonnetStrategy, opusStrategy);
     }
 
     @Test

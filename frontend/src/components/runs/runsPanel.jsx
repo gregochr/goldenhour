@@ -14,7 +14,7 @@ import { selectionView } from '../../utils/runsSelection.js';
  * @param {(id: number) => object|null} args.cycleRow the cycle's Day row, when on screen
  * @param {{activeRunId: number|null, progress: import('react').ReactNode, progressInPanel: boolean}} args.run the
  *   followed run and its live panel
- * @param {{onRunStarted: Function, onFinished: Function, runState: object}} args.start the Start a run panel's props
+ * @param {{onRunStarted: Function, onFinished: Function, onHeldSaid: Function, runState: object}} args.start the Start a run panel's props
  * @param {{onClose: Function, onBackToCycle: Function, onOpenBatch: Function}} args.actions
  * @returns {import('react').ReactElement|null}
  */
@@ -25,6 +25,7 @@ export default function runsPanel({ selection, job, cycle, cycleRow, run, start,
       <StartRunPanel
         onRunStarted={start.onRunStarted}
         onFinished={start.onFinished}
+        onHeldSaid={start.onHeldSaid}
         onClose={actions.onClose}
         runState={start.runState}
       />

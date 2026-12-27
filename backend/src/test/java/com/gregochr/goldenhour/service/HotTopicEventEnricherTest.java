@@ -141,6 +141,15 @@ class HotTopicEventEnricherTest {
     }
 
     @Test
+    @DisplayName("SNOW_FRESH stamped SUNSET keeps it and gains the sunset clock time")
+    void snowFresh_stampedSunset_gainsSunsetTime() {
+        HotTopic result = enrichOne(topic("SNOW_FRESH", null).withEvent("SUNSET", null));
+
+        assertThat(result.eventType()).isEqualTo("SUNSET");
+        assertThat(result.eventTime()).isEqualTo("21:41");
+    }
+
+    @Test
     @DisplayName("MIST with no stamped event (the admin simulation) falls back to SUNRISE")
     void mist_noStampedEvent_fallsBackToSunrise() {
         HotTopic result = enrichOne(topic("MIST", null));

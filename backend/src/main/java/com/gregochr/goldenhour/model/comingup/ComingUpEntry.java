@@ -120,7 +120,7 @@ public record ComingUpEntry(
         Objects.requireNonNull(enteredWindow, "enteredWindow");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(family, "family");
-        meta = meta == null ? Map.of() : Map.copyOf(meta);
+        meta = AlmanacEvent.sortedByKey(meta);
         regions = regions == null ? List.of() : List.copyOf(regions);
         facts = facts == null ? List.of() : List.copyOf(facts);
         coincidence = coincidence == null ? List.of() : List.copyOf(coincidence);
