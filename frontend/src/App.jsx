@@ -30,12 +30,13 @@ import { TripPlanProvider } from './context/TripPlanContext.jsx';
 import ChunkErrorBoundary from './components/shared/ChunkErrorBoundary.jsx';
 import { bootDialogHistory } from './utils/dialogHistory.js';
 import { takeMapRoute } from './utils/mapRoute.js';
+import asChunkLoad from './utils/chunkLoad.js';
 
 // Sign-in and the other auth pages, as ONE route chunk (`components/auth/AuthPages.jsx` re-exports all
 // five; five `lazy()` calls on one module fetch it once). A signed-in reader never loads it, except
 // the forced password change. `PostcodeCapture` is NOT among them: `PostcodePromptOverlay` imports it
 // statically for every signed-in reader.
-const authPages = () => import('./components/auth/AuthPages.jsx');
+const authPages = () => asChunkLoad(import('./components/auth/AuthPages.jsx'));
 const LoginPage = lazy(() => authPages().then((m) => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => authPages().then((m) => ({ default: m.RegisterPage })));
 const ChangePasswordPage = lazy(() => authPages().then((m) => ({ default: m.ChangePasswordPage })));
@@ -55,7 +56,7 @@ function AuthFallback() {
  */
 function AuthSuspense({ children }) {
   return (
-    <ChunkErrorBoundary variant="page" label="The sign-in page">
+    <ChunkErrorBoundary variant="page" label="the sign-in page">
       <Suspense fallback={<AuthFallback />}>{children}</Suspense>
     </ChunkErrorBoundary>
   );
