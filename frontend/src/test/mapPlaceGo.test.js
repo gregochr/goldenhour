@@ -172,3 +172,31 @@ describe('where "go" goes, and whether the minutes fit it', () => {
     expect(directionsUrl(1.5, -2.25)).toBe('https://www.google.com/maps/dir/?api=1&destination=1.5,-2.25');
   });
 });
+
+describe('placeGo, the walk from the drive point (parking-spots-plan)', () => {
+  it('leaves earlier for a long walk and says so, the arrival and walk first', () => {
+    expect(atPoint({ walkMinutes: 45 })).toMatchObject({
+      label: 'Leave by 19:05',
+      sub: 'Arrive 20:15 for a 45 min walk, 1h 10min drive to Example village car park',
+      name: 'Leave by 19:05, Arrive 20:15 for a 45 min walk, 1h 10min drive to Example village car park, '
+        + 'arriving 55 minutes before sunset. Opens maps in a new tab.',
+    });
+  });
+
+  it.each([
+    [10, 'Arrive 20:50, 1h 10min drive to Example village car park'],
+    [null, 'Arrive 20:50, 1h 10min drive to Example village car park'],
+    [11, 'Arrive 20:49 for an 11 min walk, 1h 10min drive to Example village car park'],
+    [18, 'Arrive 20:42 for an 18 min walk, 1h 10min drive to Example village car park'],
+    [85, 'Arrive 19:35 for an 85 min walk, 1h 10min drive to Example village car park'],
+    [180, 'Arrive 18:00 for a 180 min walk, 1h 10min drive to Example village car park'],
+  ])('a walk of %s minutes', (walkMinutes, sub) => {
+    expect(atPoint({ walkMinutes }).sub).toBe(sub);
+  });
+
+  it('drops the walk with the minutes when they were not measured to the destination', () => {
+    expect(go({ location: POINT, driveTo: null, walkMinutes: 45 })).toMatchObject({
+      label: 'Directions', sub: 'To Example village car park',
+    });
+  });
+});
