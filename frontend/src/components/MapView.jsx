@@ -173,7 +173,9 @@ function MapView(props) {
   const {
     userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, localNightDate, setLocalNightDate,
     forwardedDateRef, auroraJumpSpentRef, nightDate,
-  } = useMapWindowState({ locations, date, dateChoice, isLite: role === 'LITE_USER' });
+  } = useMapWindowState({
+    locations, date, dateChoice, isLite: role === 'LITE_USER', planHandoff, autoEventType,
+  });
   // The map's one selected place, with what remembers how it was chosen (`hooks/useMapSelection.js`).
   const { selectedLocationName, setSelectedLocationName, placeOpenerRef, stepPlaceRef } = useMapSelectionState();
   const [zoom, setZoom] = useState(9);

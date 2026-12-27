@@ -363,27 +363,30 @@ function writeBloomCell(fc, k, s0, cov) {
  * @param {{blur?: number, opacity?: number, bloomBlur?: number, bloomPasses?: Array<{blur: number, alpha: number}>}} opts
  *        {@link paint}'s own blur/opacity/bloomBlur dials, and `bloomPasses` (aurora only: overrides `bloomBlur` with explicit
  *        blur-px and alpha-factor passes) — not {@link field}'s, which this function never calls
+ * @param {number} [k] multiplies every blur length. ⚠️ A `ctx.filter` blur is in the surface's BITMAP px and ignores
+ *        the transform, so a caller painting on a surface smaller than its target (the soft route) passes
+ *        surface scale / target scale, to keep the blur the same size on screen. Default 1.
  */
-function blitField(ctx, f, opts) {
+function blitField(ctx, f, opts, k = 1) {
   ctx.imageSmoothingEnabled = true;
-  ctx.filter = `blur(${(opts.blur || 3) + f.unc * 2.6}px)`;
+  ctx.filter = `blur(${((opts.blur || 3) + f.unc * 2.6) * k}px)`;
   ctx.globalAlpha = opts.opacity == null ? 0.92 : opts.opacity;
   ctx.drawImage(f.canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols * f.gp, f.rows * f.gp);
   if (f.bloom) {
     ctx.globalCompositeOperation = opts.bloomComposite || 'lighter';
     if (Array.isArray(opts.bloomPasses) && opts.bloomPasses.length > 0) {
-      // The aurora's two-pass bloom (Fell F4c): each pass is its own blur radius (CSS px, plus the same uncertainty
-      // widening) and a factor on the layer's alpha, drawn in order, so a wide halo and a tight core stack.
+      // The aurora's two-pass bloom (Fell F4c): each pass is its own blur radius (px of the bitmap it is painted on,
+      // times `k`, plus the same uncertainty widening) and a factor on the layer's alpha, drawn in order, so a wide halo and a tight core stack.
       const base = ctx.globalAlpha;
       opts.bloomPasses.forEach((pass) => {
-        ctx.filter = `blur(${pass.blur + f.unc * 3}px)`;
+        ctx.filter = `blur(${(pass.blur + f.unc * 3) * k}px)`;
         ctx.globalAlpha = base * pass.alpha;
         ctx.drawImage(f.bloom, 0, 0, f.cols, f.rows, 0, 0, f.cols * f.gp, f.rows * f.gp);
       });
       ctx.globalAlpha = base;
       return;
     }
-    ctx.filter = `blur(${(opts.blur || 3) * (opts.bloomBlur == null ? 2.4 : opts.bloomBlur) + f.unc * 3}px)`;
+    ctx.filter = `blur(${((opts.blur || 3) * (opts.bloomBlur == null ? 2.4 : opts.bloomBlur) + f.unc * 3) * k}px)`;
     ctx.drawImage(f.bloom, 0, 0, f.cols, f.rows, 0, 0, f.cols * f.gp, f.rows * f.gp);
   }
 }
@@ -399,17 +402,19 @@ function blitField(ctx, f, opts) {
  * @param {CanvasRenderingContext2D} tc the temp surface, already drawn into at scale {@code sx}
  * @param {number} w surface width in CSS px
  * @param {number} h surface height in CSS px
- * @param {number} sx backing-store px per CSS px
+ * @param {{sx: number, k?: number}} scale `sx`: the surface's px per CSS px; `k`: multiplies `clipSoft`, a
+ *        bitmap-px blur (see {@link blitField}), default 1. `clipGrow`, `clipDx` and `clipDy` follow the
+ *        transform and need no factor.
  * @param {{clipPath: *, clipSoft: number, clipGrow?: number, clipDx?: number,
  *          clipDy?: number}} opts the soft route's dials
  */
-export function applySoftMask(tc, w, h, sx, opts) {
+export function applySoftMask(tc, w, h, { sx, k = 1 }, opts) {
   const mk = document.createElement('canvas');
   mk.width = tc.canvas.width;
   mk.height = tc.canvas.height;
   const mc = mk.getContext('2d');
   mc.setTransform(sx, 0, 0, sx, 0, 0);
-  mc.filter = `blur(${opts.clipSoft}px)`;
+  mc.filter = `blur(${opts.clipSoft * k}px)`;
   mc.translate(opts.clipDx || 0, opts.clipDy || 0);
   mc.fillStyle = '#fff';
   mc.strokeStyle = '#fff';
@@ -454,6 +459,25 @@ export function applyHardClip(ctx, opts) {
 }
 
 /**
+ * The soft route's temp surface: one px per CSS px at most, or the target's own size where `ctx.filter` is
+ * unsupported (nothing would blur, so shrinking would only coarsen the mask edge) or the target is not larger.
+ * The support test reads a fresh context, before anything has assigned `filter` to it.
+ *
+ * @param {HTMLCanvasElement} target the canvas the surface will be drawn back onto
+ * @param {number} w target width in CSS px
+ * @param {number} h target height in CSS px
+ * @returns {{t: HTMLCanvasElement, tc: CanvasRenderingContext2D}} the surface and its context
+ */
+function softSurface(target, w, h) {
+  const t = document.createElement('canvas');
+  const tc = t.getContext('2d');
+  const shrink = 'filter' in tc && target.width > w;
+  t.width = shrink ? Math.round(w) : target.width;
+  t.height = shrink ? Math.round(h) : target.height;
+  return { t, tc };
+}
+
+/**
  * Paints a field into any 2d context, blurred and composited.
  *
  * <p>Three clip routes, in order of precedence:
@@ -468,7 +492,12 @@ export function applyHardClip(ctx, opts) {
  *   `mk` below — and applied to the temp surface in a SINGLE `destination-in` draw. Filling then
  *   stroking the SAME path directly onto the field with `destination-in` already set would make
  *   the two draws INTERSECT rather than union, which erases the land the dilation (`clipGrow`)
- *   was meant to extend and leaves only the dilation band. `clipPath` is treated as opaque
+ *   was meant to extend and leaves only the dilation band. The temp surface and its mask are
+ *   sized at no more than ONE px per CSS px (the field is blurred, so a DPR-2 backing store only
+ *   costs time: blurring it was about half of every window step), then scaled back up onto the
+ *   target; every blur length is multiplied by surface scale / target scale so it looks the same.
+ *   Where `ctx.filter` is unsupported nothing blurs, so the surface stays full size rather than
+ *   coarsening an unblurred mask edge. `clipPath` is treated as opaque
  *   throughout — handed only to `fill`/`stroke`/`clip`, never constructed or introspected, so it
  *   can be a `Path2D` in a browser or any object a caller's clip abstraction produces.</li>
  *   <li>{@code opts.clipPath} alone — the HARD clip route. `clipPath` lives in absolute pixel
@@ -492,15 +521,14 @@ export function paint(ctx, w, h, pts, opts) {
   const f = field(pts, w, h, opts);
   if (!f) return null;
   if (opts.clipPath && opts.clipSoft) {
-    const t = document.createElement('canvas');
-    t.width = ctx.canvas.width;
-    t.height = ctx.canvas.height;
-    const tc = t.getContext('2d');
+    const { t, tc } = softSurface(ctx.canvas, w, h);
     const sx = t.width / w;
+    const k = t.width / ctx.canvas.width;
     tc.setTransform(sx, 0, 0, sx, 0, 0);
-    blitField(tc, f, opts);
-    applySoftMask(tc, w, h, sx, opts);
+    blitField(tc, f, opts, k);
+    applySoftMask(tc, w, h, { sx, k }, opts);
     ctx.save();
+    ctx.imageSmoothingEnabled = true;
     ctx.globalAlpha = 1;
     ctx.filter = 'none';
     ctx.globalCompositeOperation = 'source-over';
