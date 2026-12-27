@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
+import ChunkErrorBoundary from './shared/ChunkErrorBoundary.jsx';
 
 /**
  * Operations as a full-screen view (`docs/engineering/one-screen-plan.md` D9): the admin's console, reached from the
@@ -48,7 +49,10 @@ export default function OperationsScreen({ onClose, children }) {
           Operations
         </h2>
       </div>
-      <div className="wf-body" data-testid="operations-body">{children}</div>
+      <div className="wf-body" data-testid="operations-body">
+        {/* The view is a lazy chunk (`appPanes`): if it does not arrive, it says so under this heading. */}
+        <ChunkErrorBoundary variant="block" label="Operations" onlyChunkErrors>{children}</ChunkErrorBoundary>
+      </div>
     </section>
   );
 }

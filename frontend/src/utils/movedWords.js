@@ -51,7 +51,7 @@ function onDay(at, now) {
 }
 
 /** "02:00", and the day with it once the instant is a day or more old, when a bare time would not say which. */
-function stampWords(at, now) {
+export function stampWords(at, now) {
   const time = formatInstantUk(at, { hour: '2-digit', minute: '2-digit', hour12: false });
   return now.getTime() - parseUtcInstant(at).getTime() < DAY_MS ? time : `${time} ${onDay(at, now)}`;
 }

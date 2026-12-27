@@ -208,7 +208,7 @@ describe('UndoToast', () => {
   it('sits above the Ask bar line and the safe area on a phone, and takes no Escape', () => {
     mockIsMobile = true;
     setup({ id: 6, message: 'Added.', onUndo: vi.fn() });
-    expect(screen.getByTestId('undo-toast').className).toContain('bottom-[calc(10px+var(--safe-b)+48px+8px)]');
+    expect(screen.getByTestId('undo-toast').className).toContain('bottom-[var(--wf-toast-bottom,calc(10px+var(--safe-b)+48px+8px))]');
     const onKey = vi.fn();
     document.addEventListener('keydown', onKey);
     fireEvent.keyDown(screen.getByTestId('undo-toast'), { key: 'Escape' });
@@ -216,5 +216,51 @@ describe('UndoToast', () => {
     expect(screen.getByTestId('undo-toast')).toBeInTheDocument();
     document.removeEventListener('keydown', onKey);
     mockIsMobile = false;
+  });
+});
+
+describe('UndoToast on a phone with a place card open', () => {
+  const card = (top, attrs = {}) => {
+    const el = document.createElement('div');
+    el.setAttribute('data-testid', 'map-callout');
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    el.getBoundingClientRect = () => ({ top, height: window.innerHeight - top });
+    document.body.appendChild(el);
+    return el;
+  };
+  const show = (phone) => {
+    mockIsMobile = phone;
+    render(<UndoToast toast={{ id: 1, message: 'Saved.' }} onDismiss={() => {}} onPause={() => {}} onResume={() => {}} />);
+    return screen.getByTestId('undo-toast').style.getPropertyValue('--wf-toast-bottom');
+  };
+  afterEach(() => {
+    mockIsMobile = false;
+    document.querySelectorAll('[data-testid="map-callout"], [aria-modal]').forEach((el) => el.remove());
+  });
+
+  it('sits above the card', () => {
+    card(400);
+    expect(show(true)).toBe(`${window.innerHeight - 400 + 8}px`);
+  });
+
+  it('stays on screen over a card nearly the whole height', () => {
+    card(0);
+    expect(show(true)).toBe(`${window.innerHeight - 8}px`);
+  });
+
+  it.each([
+    ['on a desktop', false, {}],
+    ['for a card that is hidden', true, { hidden: '' }],
+  ])('keeps its own place %s', (_name, phone, attrs) => {
+    card(400, attrs);
+    expect(show(phone)).toBe('');
+  });
+
+  it('keeps its own place under a dialog', () => {
+    card(400);
+    const dialog = document.createElement('div');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.appendChild(dialog);
+    expect(show(true)).toBe('');
   });
 });

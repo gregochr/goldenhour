@@ -30,7 +30,14 @@ export default function ShellAskSheet({
           Its fallback is a stand-in dialog (`DialogFallback`), portalled past the inert app, only while the sheet is
           open: the latch keeps this mounted, closed, afterwards. */}
       {askEntry !== null && (askSheetShown || askSheetLoaded) && (
-        <ChunkErrorBoundary variant="overlay" label="Ask PhotoCast" open={askSheetShown} onClose={closeAskSheet} backLayer={false}>
+        <ChunkErrorBoundary
+          variant="overlay"
+          label="Ask PhotoCast"
+          open={askSheetShown}
+          onClose={closeAskSheet}
+          restoreFocus={askRestoreFallback}
+          backLayer={false}
+        >
         <Suspense
           fallback={askSheetShown ? (
             <DialogFallback

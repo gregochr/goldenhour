@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { updateLocation } from '../api/forecastApi.js';
 import { setLocationAliases } from '../api/areaApi.js';
 import { parseAliases } from '../utils/aliasText.js';
-import { locationSaveFailure, withSavedBaselines } from '../utils/locationEdit.js';
+import { locationSaveFailure, saveErrorField, withSavedBaselines } from '../utils/locationEdit.js';
 import { noAnswer } from '../utils/noAnswer.js';
 import {
   notRefreshed, refusedSave, unknownNames, unknownSave,
@@ -107,9 +107,10 @@ export default function useFollowedSave(draft, { refreshLocations, refreshAreas,
   /** Shows the answer in the draft. Returns true when it was fully saved. */
   const show = useCallback(({ error: failure, namesFailure }, values) => {
     if (failure) {
-      const { message, noRoute } = locationSaveFailure(failure);
+      const refused = locationSaveFailure(failure);
+      const { message, noRoute } = refused;
       setError(message);
-      setErrorField(noRoute ? 'drivePoint' : null);
+      setErrorField(saveErrorField(refused));
       if (noRoute) setValues((prev) => (prev ? { ...prev, drivePointRequired: true } : prev));
       return false;
     }

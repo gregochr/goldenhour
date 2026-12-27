@@ -1,5 +1,6 @@
 import React, { lazy, Suspense } from 'react';
 import { loadMapChunk } from '../../utils/mapChunk.js';
+import asChunkLoad from '../../utils/chunkLoad.js';
 
 // Code-split the heavy subtrees so they stay out of the initial bundle: the Leaflet map stack and
 // the admin-only Manage view. They load on demand behind the Suspense boundaries. The map chunk is
@@ -7,7 +8,7 @@ import { loadMapChunk } from '../../utils/mapChunk.js';
 // first open of the map view is instant; the pane itself mounts on that first open
 // (`docs/engineering/one-screen-plan.md` D10).
 const WindowFirstMapPane = lazy(loadMapChunk);
-const ManageView = lazy(() => import('../ManageView.jsx'));
+const ManageView = lazy(() => asChunkLoad(import('../ManageView.jsx')));
 
 /** Lightweight fallback shown while a lazily-loaded view chunk is fetched. */
 function ViewFallback() {

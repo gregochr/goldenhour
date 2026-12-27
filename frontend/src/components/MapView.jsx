@@ -21,6 +21,7 @@ import { useMapWarnings } from './map/MapWarningChips.jsx';
 import {
   regionWarningLines,
 } from '../utils/warningLens.js';
+import { MapLayerFailureContext } from '../context/MapLayerFailureContext.jsx';
 import MapCanvasLayers from './map/MapCanvasLayers.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
 import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
@@ -38,6 +39,8 @@ import MapLensLine from './map/MapLensLine.jsx';
 import MapLegendCounts from './map/MapLegendCounts.jsx';
 import MapScoredToast from './map/MapScoredToast.jsx';
 import MapBottomLeftChrome from './map/MapBottomLeftChrome.jsx';
+import MapLayerNote from './map/MapLayerNote.jsx';
+import { useLayerFailures } from '../hooks/useLayerFailures.js';
 import MapToolbar from './map/MapToolbar.jsx';
 import MapTopicChips from './map/MapTopicChips.jsx';
 import MapEmptyPills from './map/MapEmptyPills.jsx';
@@ -72,6 +75,7 @@ import { buildMapFrame } from '../utils/mapFrame.js';
 import { useMapFilters } from '../hooks/useMapFilters.js';
 import { buildDoorLens, useDoorLens, useDoorLensLifetime } from '../hooks/useDoorLens.js';
 import { useMapReach } from '../hooks/useMapReach.js';
+import { showsAllNamed } from '../utils/mapDoorPlans.js';
 import { buildReachFacts } from '../utils/mapReachFacts.js';
 import { buildFilterSummary } from '../utils/mapFilterSummary.js';
 import { useMapMeasurements } from '../hooks/useMapMeasurements.js';
@@ -172,7 +176,9 @@ function MapView(props) {
   const {
     userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, localNightDate, setLocalNightDate,
     forwardedDateRef, auroraJumpSpentRef, nightDate,
-  } = useMapWindowState({ locations, date, dateChoice, isLite: role === 'LITE_USER' });
+  } = useMapWindowState({
+    locations, date, dateChoice, isLite: role === 'LITE_USER', planHandoff, autoEventType,
+  });
   // The map's one selected place, with what remembers how it was chosen (`hooks/useMapSelection.js`).
   const { selectedLocationName, setSelectedLocationName, placeOpenerRef, stepPlaceRef } = useMapSelectionState();
   const [zoom, setZoom] = useState(9);
@@ -198,15 +204,6 @@ function MapView(props) {
     activeTypeFilters, minStars, showUnrated, showStandDown, darkSkyFilter,
     setActiveTypeFilters, setShowUnrated, setDarkSkyFilter,
   } = filters;
-  // Drive and reach: the accessors, the shared tier and a Find pick's relaxation (`hooks/useMapReach.js`).
-  const reach = useMapReach({ heat, reachById, reachLens, reachMeasured, driveLocked, selectedLocationName });
-  const {
-    driveOverride, driveMinutesFor, reachEntryFor, driveTier, driveTierMeasured,
-    effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
-  } = reach;
-  // Travel-day ranges — drive the "forecast not executed (away)" popup badge.
-  const [travelRanges, setTravelRanges] = useState([]);
-  useEffect(() => { fetchTravelDayRanges().then(setTravelRanges).catch(() => {}); }, []);
   /**
    * The door's TEMPORARY spot-set lens (overlay convergence C1, `planHandoff.focusNames`): the exact
    * spots a Coming up card named, as a Set of location names, or null. ⚠️ A NAMED lens, never a
@@ -217,6 +214,18 @@ function MapView(props) {
    * replaced).
    */
   const [focusLensNames, setFocusLensNames] = useState(null);
+  // Drive and reach: the accessors, the shared tier and a Find pick's relaxation (`hooks/useMapReach.js`).
+  const reach = useMapReach({
+    heat, reachById, reachLens, reachMeasured, driveLocked, selectedLocationName,
+    driveOff: showsAllNamed(planHandoff, focusLensNames),
+  });
+  const {
+    driveOverride, driveMinutesFor, reachEntryFor, driveTier, driveTierMeasured,
+    effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
+  } = reach;
+  // Travel-day ranges — drive the "forecast not executed (away)" popup badge.
+  const [travelRanges, setTravelRanges] = useState([]);
+  useEffect(() => { fetchTravelDayRanges().then(setTravelRanges).catch(() => {}); }, []);
   /** The last `planHandoff` night this map followed - see `useNightDoor`. */
   const appliedPlanNightNonce = useRef(null);
   /**
@@ -241,6 +250,8 @@ function MapView(props) {
   } = camera;
   /** The door already waiting when this map first mounted: its fit jumps (see `FitBoundsController`'s `instant`). */
   const [mountDoorNonce] = useState(() => planHandoff?.nonce ?? null);
+  /** Which of the map's layers failed to load, for the one note that says so. */
+  const layerFailures = useLayerFailures();
   /** Moves with each place the reader taps: the area fit counts the view as theirs. */
   const [tappedMark, setTappedMark] = useState(0);
   /**
@@ -1147,7 +1158,9 @@ function MapView(props) {
              `undefined`, which would shadow the prototype's default of `1` as falsy. */
           zoomSnap={0}
         >
-          <MapCanvasLayers {...canvasProps} />
+          <MapLayerFailureContext.Provider value={layerFailures.report}>
+            <MapCanvasLayers {...canvasProps} />
+          </MapLayerFailureContext.Provider>
         </MapContainer>
         </MapSurfaceThemeContext.Provider>
 
@@ -1246,7 +1259,14 @@ function MapView(props) {
 
         {/* Bottom-left chrome: `components/map/MapBottomLeftChrome.jsx`. Mounted unconditionally: it owns the
             tide strip's and the topic strip's session state and decides itself whether the corner is occupied. */}
-        <MapBottomLeftChrome {...bottomLeftProps} />
+        <MapBottomLeftChrome
+          {...bottomLeftProps}
+          {...(layerFailures.labels.length > 0 && {
+            layerNote: (
+              <MapLayerNote labels={layerFailures.labels} onDismiss={layerFailures.dismiss} mapPaneRef={mapPaneRef} />
+            ),
+          })}
+        />
 
         {/* The scored-locations toast and its phone fade: `components/map/MapScoredToast.jsx`. */}
         <MapScoredToast

@@ -151,8 +151,19 @@ const PLACE = (value) => [
 const DRIVE = (prefix) => [
   'label:Drive point', 'label:Village name or postcode',
   input(`${prefix}-query`, '', 'text', 'Village name or postcode'), button(`${prefix}-lookup`, { disabled: true }),
+  'p:Or paste coordinates',
+  'label:Name of the pasted point', input(`${prefix}-paste-name`, '', 'text', 'Name'),
+  'label:Coordinates', input(`${prefix}-paste-coords`, '', 'text', '55.1234, -1.5678'),
+  button(`${prefix}-paste-use`),
   'p:The nearest village or car park, if no road reaches the pin. Drive times are measured to it.',
 ];
+/** The other places to park, with no rows yet. */
+const PARKING = (prefix) => [
+  'label:Other places to park',
+  'p:Every reader is shown these names, notes and walks. The access note is admin only.',
+  button(`${prefix}-spot-add`),
+];
+const NO_DRIVE_POINT_WALK = 'p:To record a walk, set a drive point at the car park.';
 const ADD_REST = (submitExtra = {}) => [
   ...shooting(['LANDSCAPE'], ['SUNRISE', 'SUNSET'], [], { disabled: true }),
   ...check('Overlooks water', 'overlooks-water-checkbox'),
@@ -176,7 +187,7 @@ describe('the Add location form as it is drawn', () => {
     expect(outline(await lookUp())).toEqual([
       ...ADD_HEAD, ...PLACE('Latrigg'),
       'p:54.6000, -3.1000', 'p:Latrigg, UK', 'p:Added as Latrigg', 'p:Auto-detected', button('manual-entry-btn'),
-      ...DRIVE('location-add-drive-point'),
+      ...DRIVE('location-add-drive-point'), NO_DRIVE_POINT_WALK, ...PARKING('location-add-parking'),
       ...ADD_REST(),
     ]);
   });
@@ -188,7 +199,7 @@ describe('the Add location form as it is drawn', () => {
       'label:Latitude', input('manual-lat-input', '55', 'number', 'e.g. 55.6089'),
       'label:Longitude', input('manual-lon-input', '-1', 'number', 'e.g. -1.7099'),
       button('back-to-geocode-btn'),
-      ...DRIVE('location-add-drive-point'),
+      ...DRIVE('location-add-drive-point'), NO_DRIVE_POINT_WALK, ...PARKING('location-add-parking'),
       ...ADD_REST(),
     ]);
   });
@@ -231,6 +242,9 @@ const EDIT_REST = [
   'label:Latitude', input('location-edit-lat', '54.6', 'number'),
   'label:Longitude', input('location-edit-lon', '-3.1', 'number'),
   'label:Drive point', button('location-edit-drive-point-clear'), ...DRIVE('location-edit-drive-point').slice(1),
+  'label:Walk from here (minutes)', input('location-edit-parking-walk', '', 'text'),
+  'p:The walk from the car at the drive point, if there is one.',
+  ...PARKING('location-edit-parking'),
   ...shooting(['SEASCAPE'], ['SUNRISE', 'SUNSET'], ['HIGH', 'LOW']),
   'label:Region', { id: 'location-edit-region', value: '2' },
   'label:Sub-region', { id: 'location-edit-sub-region', value: '30', 'aria-label': 'Sub-region' },

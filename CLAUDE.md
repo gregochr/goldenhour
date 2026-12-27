@@ -60,7 +60,8 @@ plans and this file may be written by the planning session.)
    Anthropic money; skipped is normal. Never block a merge on them; report a red run in the PR summary.
    **One extra gate (owner, 2026-11-28):** a PR that changes the sky prompt, its user message or the output schema
    waits for the owner's Haiku 5.5 (thinking) Sky-Rating Eval (Operations → Sky Eval, 8 runs) before it merges: at least 99% in band
-   and no fixture worse than on `main` (one miss in 88: run it again and pool both). Ask for it in the PR body: CI runs Sonnet only, both batches run on Haiku 5.5 (thinking), and #1967 broke Haiku with CI green (`dev-and-testing.md`).
+   and no fixture worse than on `main` (one miss in 88: run it again and pool both). Ask for it in the PR body: CI runs Sonnet
+   only, both batches run on Haiku 5.5 (thinking), and #1967 broke Haiku with CI green (`dev-and-testing.md`).
 7. **Multi-phase plans repeat steps 2–6 for each phase**: one PR per phase, each branched from the
    updated `main` after the previous phase merged.
 
@@ -190,7 +191,7 @@ cd backend && ./mvnw clean verify --batch-mode --no-transfer-progress \
 
 The last command is the local equivalent of CI's backend job (it reaches `jacoco:check`, 95% line and 90% branch coverage **per class**, and `spotbugs:check`); PRs also run a changed-lines check (90% of changed `src/main` lines; see `dev-and-testing.md`). Run Maven in the foreground with a timeout, not as a background task. `validate` also runs a second Checkstyle execution, `metrics` (`checkstyle-metrics.xml`, warnings only); after a build, `python3 -I scripts/quality/checkstyle_budget.py check` must exit 0 against `backend/checkstyle-metrics-budget.json` (a cleanup runs `write` to lower it; the sum never rises and anything over a limit may grow by at most its allowance; exemptions are the owner's call; `dev-and-testing.md`, "Code-metrics budget").
 
-Frontend CI is lint, jscpd duplication ceiling, Vitest with a coverage floor (two shards, merged; `vite.config.js` `test.coverage.thresholds`; raise, never lower), `npm audit --audit-level=high` and build, plus a PR-only changed-lines check (`diff-cover`, 90% of changed `src` lines; see `dev-and-testing.md`); run the five before pushing. The size and complexity rules' baseline is `frontend/eslint-suppressions.json`: prune it when a cleanup lands, never re-suppress (`eslint-suppressions.README.md`):
+Frontend CI is lint, jscpd duplication ceiling, Vitest with a coverage floor (two shards, merged; `vite.config.js` `test.coverage.thresholds`; raise, never lower), `npm audit --audit-level=high` and build (then `npm run check:entry`, which fails on a gzip first-load size over its ceiling: `frontend/scripts/entryBudget.mjs`), plus a PR-only changed-lines check (`diff-cover`, 90% of changed `src` lines; see `dev-and-testing.md`); run the five before pushing. The size and complexity rules' baseline is `frontend/eslint-suppressions.json`: prune it when a cleanup lands, never re-suppress (`eslint-suppressions.README.md`):
 
 ```bash
 cd frontend && npm run lint && npm run dup && npm run test:coverage && npm audit --audit-level=high && npm run build

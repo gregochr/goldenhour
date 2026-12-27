@@ -1,6 +1,7 @@
 import { laneDates, lastPlanDateStr, PLAN_OWNED_DAYS } from './comingUpHandoff.js';
 import { shiftDateStr } from './mapDates.js';
 import { topicStyle } from './topicPalette.js';
+import { formatDate } from './intlFormat.js';
 
 /**
  * The "Next four days" topic tiles' model — now the source of This week's day lanes, which
@@ -102,14 +103,12 @@ const RELATIVE_SHORT = ['today', 'tmrw', '+2', '+3'];
 
 /** `Fri` — short weekday, en-GB, noon UTC so no zone moves the date. */
 function dow(dateStr) {
-  return new Date(`${dateStr}T12:00:00Z`)
-    .toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+  return formatDate(new Date(`${dateStr}T12:00:00Z`), 'en-GB', { weekday: 'short', timeZone: 'UTC' });
 }
 
 /** `12` — day of the month. */
 function dayNum(dateStr) {
-  return new Date(`${dateStr}T12:00:00Z`)
-    .toLocaleDateString('en-GB', { day: 'numeric', timeZone: 'UTC' });
+  return formatDate(new Date(`${dateStr}T12:00:00Z`), 'en-GB', { day: 'numeric', timeZone: 'UTC' });
 }
 
 /** Whether an almanac entry is, or carries (in a coincidence line), one of these almanac types. */

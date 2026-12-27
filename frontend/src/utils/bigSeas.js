@@ -13,6 +13,7 @@ import { degreesToCompass16, formatEventTimeUk } from './conversions.js';
 import { bigSeasWindowAhead } from './bigSeasWindow.js';
 import { findEvIndex, HIGH_WATER } from './mapEvents.js';
 import { appNow } from './rewind.js';
+import { formatDate } from './intlFormat.js';
 
 /** Stable result for "no line": a fresh object per call would defeat memo comparisons downstream. */
 const NO_LINE = Object.freeze({ form: null, day: null, aligned: false, jumpRow: null });
@@ -79,7 +80,7 @@ export function bigSeasFor(bigSeas, evRow, events, now = appNow()) {
 export function bigSeasDayName(dateStr) {
   const d = new Date(`${dateStr}T12:00:00Z`);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+  return formatDate(d, 'en-GB', { weekday: 'long', timeZone: 'UTC' });
 }
 
 /** {@code 'sunset'} or {@code 'sunrise'} from the served enum, or null. */

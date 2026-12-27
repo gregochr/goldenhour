@@ -6,9 +6,13 @@ import { comingUpEntryIdsOf } from '../utils/shellDerivations.js';
 import { watchedStillToCome } from '../utils/watchedDates.js';
 import useComingUpFeed from './useComingUpFeed.js';
 import useListedFeed from './useListedFeed.js';
+import useSettledWithin from './useSettledWithin.js';
 
 /** No lane carries an almanac entry: the starting value of the graduated set, shared so it costs no allocation. */
 const NO_ENTRY_IDS = new Set();
+
+/** The longest the first almanac request waits for the first warnings read to answer or fail (ms). */
+export const WARNINGS_FIRST_READ_CAP_MS = 3000;
 
 /**
  * The Further ahead feed and everything the shell derives from it (`shell-app-split-plan.md` W4a): the almanac fetch
@@ -31,14 +35,19 @@ const NO_ENTRY_IDS = new Set();
 export default function useFurtherAheadFeed({
   todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, favouritesState,
 }) {
-  // `true`, unconditionally — the "Further ahead" jump's badge (plan D3/D4/D13) needs to know about arrivals
-  // whether or not the reader ever scrolls there, so the fetch fires after first paint for every reader.
-  // See useComingUpFeed.js's own class doc for the reversal.
+  // The feed is fetched for every reader, scrolled to or not: the "Further ahead" jump's badge (plan D3/D4/D13)
+  // needs to know about arrivals. See useComingUpFeed.js's own class doc for the reversal.
   // The polled warning set keys a silent refetch: the server merges the Met Office warning entries per request, and the
   // feed is otherwise fetched once a day, so without this a new or withdrawn warning could stay unseen for hours.
   const polledWarnings = useWarnings();
   const warningSetKey = useMemo(() => warningsKey(polledWarnings), [polledWarnings]);
-  const comingUp = useComingUpFeed(true, todayStr, warningSetKey);
+  // The first request waits for the first warnings read to answer or fail (capped), so a live warning does not fetch
+  // the feed twice at load: once under the empty key, again under the set that just arrived. Latched: every later key
+  // change still refetches, which is what bounds how long a new warning may take to show.
+  const warningsSettled = useSettledWithin(!polledWarnings.pending, WARNINGS_FIRST_READ_CAP_MS);
+  const feed = useComingUpFeed(warningsSettled, todayStr, warningSetKey);
+  // Not asked for yet reads as loading: the pane draws nothing for `idle`.
+  const comingUp = feed.status === 'idle' ? { ...feed, status: 'loading' } : feed;
   // The almanac entries This week already draws as lanes, reported by the heat strip (one-screen-plan.md D5). Further
   // ahead lists everything else. The strip reports only when the SET changes (it keys on the sorted ids), so a
   // re-render that draws the same lanes writes nothing; the setter is stable, so it never re-fires the strip's effect.

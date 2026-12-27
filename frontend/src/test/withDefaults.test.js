@@ -46,6 +46,7 @@ describe('SHELL_DEFAULTS', () => {
       placesHintDue: false,
       onDismissPlacesHint: null,
       onSettlePlacesHint: null,
+      placesPending: false,
     });
     expect(Object.isFrozen(SHELL_DEFAULTS)).toBe(true);
   });

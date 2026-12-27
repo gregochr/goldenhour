@@ -8,12 +8,12 @@ const ZOOM_TO_FLOOR = 12.6;
 /**
  * @param {?object} map the Leaflet map "Zoom to it" flies; one with no {@code flyTo} or {@code getZoom} is survived
  * @param {object} card the card's own props: {@code location}, {@code event}, {@code scoreIndex}, {@code driveMinutes},
- *        {@code distanceMiles} and {@code driveTo} are read
+ *        {@code distanceMiles}, {@code driveTo} and {@code travelDay} are read
  * @returns {object} the action props both cards share
  */
 export function placeActionProps(map, card) {
   const {
-    location, event, scoreIndex, driveMinutes, distanceMiles, driveTo,
+    location, event, scoreIndex, driveMinutes, distanceMiles, driveTo, travelDay,
   } = card;
   return {
     location,
@@ -22,6 +22,7 @@ export function placeActionProps(map, card) {
     driveMinutes,
     distanceMiles,
     driveTo,
+    travelDay,
     onZoom: () => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR)),
   };
 }
