@@ -4,6 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { filterManifest, requiredPrecache } from './scripts/precacheClosure.mjs';
+import { createBundleErrorRecorder } from './scripts/bundleErrorRecorder.mjs';
 
 // `loadEnv`, not bare `process.env`. Vite's .env files populate `import.meta.env` for CLIENT
 // code; this config runs in Node, where `process.env` holds only what the shell exported. So a
@@ -15,9 +16,12 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const apiTarget = env.VITE_API_TARGET || 'http://localhost:8082';
   let outDir = resolve(process.cwd(), 'dist'); // replaced by configResolved above
+  // Lets the precache step below rethrow a bundling error instead of masking it with its own.
+  const bundleErrors = createBundleErrorRecorder();
   return {
   plugins: [
     react(),
+    bundleErrors.plugin,
     // Captures the RESOLVED output directory for the precache transform below (a custom
     // `build.outDir` or `--outDir` would otherwise be missed).
     {
@@ -77,9 +81,8 @@ export default defineConfig(({ mode }) => {
         manifestTransforms: [
           async (entries) => {
             const htmlPath = resolve(outDir, 'index.html');
-            if (!existsSync(htmlPath)) {
-              throw new Error(`precache: ${htmlPath} not found; cannot derive the entry closure`);
-            }
+            // Workbox still runs after a failed bundle: this rethrows that error, else requires index.html.
+            bundleErrors.assertIndexHtml(htmlPath);
             const readChunk = (url) => {
               const file = resolve(outDir, url);
               return existsSync(file) ? readFileSync(file, 'utf8') : null;
