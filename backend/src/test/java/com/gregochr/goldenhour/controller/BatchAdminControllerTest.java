@@ -10,6 +10,7 @@ import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.service.batch.BatchSubmitResult;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.ResultActions;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
@@ -37,6 +38,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -351,7 +353,10 @@ class BatchAdminControllerTest extends AbstractControllerTest {
                             .content("{\"regionIds\":[1]}"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.batchId").value("batch-123"))
-                    .andExpect(jsonPath("$.requestCount").value(42));
+                    .andExpect(jsonPath("$.requestCount").value(42))
+                    // Left out, not null, when no half is missing.
+                    .andExpect(content().json("""
+                            {"jobRunId":null,"batchId":"batch-123","requestCount":42}""", JsonCompareMode.STRICT));
 
             verify(scheduledBatchEvaluationService)
                     .submitScheduledBatchForRegions(eq(List.of(1L)));

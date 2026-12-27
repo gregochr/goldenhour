@@ -683,6 +683,26 @@ describe('Runs: a start that returns a run id', () => {
     expect(screen.queryByTestId('sub-region-toast')).toBeNull();
   });
 
+  it('toasts a half not sent over the run it opens, and stops when Start a run says it', async () => {
+    const line = 'The coastal half was not sent. Check the logs. Inland submitted: 42 requests.';
+    const { submitScheduledBatch } = await import('../api/batchApi');
+    submitScheduledBatch.mockResolvedValue({
+      jobRunId: 88, batchId: 'msgbatch_1', requestCount: 42, failedHalf: 'coastal',
+    });
+    fetchJobRun.mockResolvedValue(jobDetail({ id: 88 }));
+    renderView();
+
+    await chooseAndStart('scheduled-batch');
+
+    expect(await screen.findByTestId('job-run-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('sub-region-toast')).toHaveTextContent(line);
+
+    await act(async () => { window.location.hash = '#manage/runs/start'; });
+
+    await waitFor(() => expect(screen.getByTestId('start-run-status-error')).toHaveTextContent(line));
+    expect(screen.queryByTestId('sub-region-toast')).toBeNull();
+  });
+
   it('does not close a panel the reader opened while a start with no id was in flight', async () => {
     let finish;
     runBriefing.mockReturnValue(new Promise((resolve) => { finish = resolve; }));

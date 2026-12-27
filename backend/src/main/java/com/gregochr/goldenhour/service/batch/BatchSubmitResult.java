@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.service.batch;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 /**
  * Result of a successful batch submission to the Anthropic Batch API.
  *
@@ -20,6 +22,21 @@ package com.gregochr.goldenhour.service.batch;
  *                     creation itself failed but the batch still went out)
  * @param batchId      the Anthropic batch ID
  * @param requestCount number of requests submitted
+ * @param failedHalf   for a region batch sent in two halves where one was accepted and the other was
+ *                     not, the half that was not ({@code "inland"} or {@code "coastal"}); otherwise
+ *                     null and left out of the answer
  */
-public record BatchSubmitResult(Long jobRunId, String batchId, int requestCount) {
+public record BatchSubmitResult(Long jobRunId, String batchId, int requestCount,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String failedHalf) {
+
+    /**
+     * A submission with no half missing.
+     *
+     * @param jobRunId     id of the job run, or null
+     * @param batchId      the Anthropic batch ID
+     * @param requestCount number of requests submitted
+     */
+    public BatchSubmitResult(Long jobRunId, String batchId, int requestCount) {
+        this(jobRunId, batchId, requestCount, null);
+    }
 }

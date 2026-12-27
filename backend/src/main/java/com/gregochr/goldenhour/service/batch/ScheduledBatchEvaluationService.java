@@ -562,7 +562,20 @@ public class ScheduledBatchEvaluationService {
         // is not enough here, because a failed submission still returns a non-null
         // EvaluationHandle.empty() (batchId=null), so a plain null-coalescing ternary
         // would pick a failed inland handle over a genuinely submitted coastal one.
-        return handleToResult(firstSubmitted(inlandHandle, coastalHandle));
+        BatchSubmitResult result = handleToResult(firstSubmitted(inlandHandle, coastalHandle));
+        String failedHalf = failedHalf(inlandHandle, coastalHandle);
+        if (result == null || failedHalf == null) {
+            return result;
+        }
+        return new BatchSubmitResult(result.jobRunId(), result.batchId(), result.requestCount(), failedHalf);
+    }
+
+    /** Names the bucket that was sent but not accepted, or {@code null} when none was. */
+    private static String failedHalf(EvaluationHandle inland, EvaluationHandle coastal) {
+        if (inland != null && inland.batchId() == null) {
+            return "inland";
+        }
+        return coastal != null && coastal.batchId() == null ? "coastal" : null;
     }
 
     /** Sends one admin bucket, or returns {@code null} when it has no tasks. */

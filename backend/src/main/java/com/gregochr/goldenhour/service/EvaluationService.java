@@ -3,7 +3,6 @@ package com.gregochr.goldenhour.service;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.EvaluationDetail;
-import com.gregochr.goldenhour.model.SunsetEvaluation;
 import com.gregochr.goldenhour.service.evaluation.EvaluationStrategy;
 import org.springframework.stereotype.Service;
 
@@ -27,17 +26,6 @@ public class EvaluationService {
      */
     public EvaluationService(Map<EvaluationModel, EvaluationStrategy> strategies) {
         this.strategies = strategies;
-    }
-
-    /**
-     * Evaluates the colour potential for a solar event using the specified model.
-     *
-     * @param data  the atmospheric forecast data to evaluate
-     * @param model which Claude model to use
-     * @return Claude's colour potential evaluation and plain-English explanation
-     */
-    public SunsetEvaluation evaluate(AtmosphericData data, EvaluationModel model) {
-        return getStrategy(model).evaluate(data);
     }
 
     /**
