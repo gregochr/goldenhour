@@ -180,7 +180,9 @@ class HotTopicAggregatorTest {
         when(travelDayService.isTravelDay(FROM.plusDays(1))).thenReturn(false);
 
         HotTopicAggregator aggregator = new HotTopicAggregator(
-                List.of(new SnowFreshHotTopicStrategy(slotSignalReader, locationRepository, snowStateReader)),
+                List.of(new SnowFreshHotTopicStrategy(slotSignalReader, locationRepository, snowStateReader,
+                        new SolarEventFreshness(new SolarService(), java.time.Clock.fixed(
+                                Instant.parse("2026-04-25T00:00:00Z"), java.time.ZoneOffset.UTC)))),
                 simulationService, travelDayService, eventEnricher, glanceDecorator,
                 slotSignalReader, locationRepository, snowStateReader);
 

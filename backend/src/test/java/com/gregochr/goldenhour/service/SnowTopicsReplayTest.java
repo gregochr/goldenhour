@@ -9,8 +9,11 @@ import com.gregochr.goldenhour.repository.LocationRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -74,7 +77,8 @@ class SnowTopicsReplayTest {
     @DisplayName("replay: Rydal, Grasmere, Durham and Tynemouth are never SNOW_FRESH, on any replayed day")
     void valleyPlacesNeverFreshSnow() {
         SnowFreshHotTopicStrategy fresh = new SnowFreshHotTopicStrategy(null, mock(LocationRepository.class),
-                mock(SnowStateReader.class));
+                mock(SnowStateReader.class), new SolarEventFreshness(new SolarService(),
+                        Clock.fixed(Instant.parse("2026-11-25T04:00:00Z"), ZoneOffset.UTC)));
 
         List<HotTopic> topics = fresh.detect(DAY_25, DAY_28, inputs());
 
