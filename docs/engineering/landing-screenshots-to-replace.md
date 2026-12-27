@@ -161,3 +161,13 @@ height. Retake from production, keeping the file name and figure id, and rewrite
 
 - [ ] `guide/shots/ask-on-map.webp` (`ask-photocast.html#shot-ask`): retaken for the footer wording above, it should also
   show the question buttons; rewrite the alt text to match.
+
+## Shots that still show the old go button (`getting-there-placement-plan.md`, 2026-12-26)
+
+The button now has a ↗ at the right in place of the navigation arrow, and the line under it gives the arrival, the drive
+and the destination. Retake from production, keeping the file name and figure id, and rewrite the alt text if needed:
+
+- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`)
+- [ ] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`)
+- [ ] `field-decide.webp` (home page): a genuine historical capture, so per the rule above never replace it; listed only
+  so it is known

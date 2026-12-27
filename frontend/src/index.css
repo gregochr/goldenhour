@@ -8351,7 +8351,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   background: var(--color-edge);
 }
 .wf-psheet-grab:focus-visible,
-.wf-psheet-more:focus-visible {
+.wf-psheet-more:focus-visible,
+.wf-place-access-row:focus-visible,
+.wf-place-access-head:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
   border-radius: var(--r-ctl);
@@ -8380,22 +8382,43 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-psheet-rest > * {
   flex: none;
 }
-/* The first view: the middle scrolls, the foot (Leave by, or a past window's rating block) stays put. */
-.wf-psheet[data-view='first'] .wf-psheet-body {
-  overflow: hidden;
+/* One tree for both views, so the toggle and the action are never remounted. In the first view the wrapper has no box
+   and its blocks are the body's own flex items: the middle gives way first, the action stays put (flex: none). If even
+   that leaves too little room (200% text on a short phone), the body scrolls as a whole. */
+.wf-psheet-scroll {
+  display: contents;
+}
+/* The sheet's inner scrollers do not contain their overscroll: a swipe that reaches their end must pass on to the body
+   when the body itself has to scroll. The body contains it, so the map still never pans. */
+/* In the full view the wrapper is the scroller and everything above the action scrolls together. Both attribute
+   selectors, because `.wf-callout-body > * { flex: none }` comes later at lower specificity. */
+.wf-psheet[data-view='full'] .wf-psheet-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 88px;
+  overflow-y: auto;
+}
+.wf-psheet-scroll > * {
+  flex: none;
 }
 /* The middle takes the squeeze (shrink 1000 to the foot's 1) down to one line's worth, then the foot scrolls. */
 .wf-psheet[data-view='first'] .wf-psheet-first {
   flex: 1 1000 auto;
   min-height: 44px;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
+/* The rating and the toggle: never shorter than the toggle. */
 .wf-psheet[data-view='first'] .wf-psheet-foot {
   flex: 0 1 auto;
-  min-height: 0;
+  min-height: 44px;
   overflow-y: auto;
-  overscroll-behavior: contain;
+}
+/* A live window's foot is the toggle row alone: it keeps its whole height at any text size (the body scrolls instead).
+   Only a past window's rating block is squeezed and scrolls. */
+.wf-psheet[data-view='first'] .wf-psheet-foot:has(> .wf-psheet-morerow:only-child) {
+  flex-shrink: 0;
 }
 /* A short phone cuts the middle mid-line: fade it out instead. The padding lets its last line scroll clear of the fade. */
 @media (max-height: 600px) {
@@ -8404,15 +8427,30 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
     mask-image: linear-gradient(to bottom, var(--color-ink) calc(100% - 16px), transparent calc(100% - 4px));
   }
 }
+.wf-psheet-morerow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
 .wf-psheet-more {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   min-height: 44px;
+  padding: 0 12px;
   border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   background: none;
   font-size: var(--fs-ctl);
   font-weight: 600;
+  text-align: left;
   color: var(--color-ink-2);
   cursor: pointer;
+}
+.wf-psheet-signpost {
+  flex: 0 1 auto;
 }
 /* The one flexible child, and it is ALWAYS rendered. `flex: 1 1 auto` + `min-height: 0` lets a card
    at its band ceiling squeeze this and only this; `overscroll-behavior` keeps a scroll that runs out
@@ -9162,14 +9200,18 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-size: var(--fs-row);
   color: var(--color-ink);
 }
-/* The access note (access-notes-plan A2), ADMIN only. */
+/* The access note (access-notes-plan A2), ADMIN only, last on the card: a rule above it with 16px either side (the
+   margin makes up each parent's own gap), no box, no colour. */
 .wf-place-access {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--r-ctl);
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-line);
+}
+.wf-place-panel .wf-place-access {
+  margin-top: 6px;
 }
 .wf-place-access p,
 .wf-place-access-head,
@@ -9177,35 +9219,74 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   margin: 0;
 }
 .wf-place-access-head {
-  font-size: var(--fs-read);
+  font-size: var(--fs-title);
   font-weight: 700;
   color: var(--color-ink);
 }
+.wf-place-access-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wf-place-access-others {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wf-place-access-before {
+  border-left: 3px solid var(--color-ink);
+  padding-left: 12px;
+}
 .wf-place-access-label {
-  font-size: var(--fs-meta);
+  font-size: var(--fs-ctl);
   font-weight: 600;
   color: var(--color-ink-2);
 }
+.wf-place-access-before .wf-place-access-label {
+  font-weight: 700;
+  color: var(--color-ink);
+}
 .wf-place-access-text {
-  font-size: var(--side-prose, var(--fs-row));
+  font-size: var(--fs-read);
   line-height: 1.5;
   color: var(--color-ink);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-.wf-place-access-status {
-  margin: 0;
-  font-size: var(--fs-meta);
-  line-height: 1.5;
+.wf-place-access-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--r-ctl);
+  background: none;
+  font-size: var(--fs-ctl);
+  font-weight: 600;
+  text-align: left;
   color: var(--color-ink-2);
+  cursor: pointer;
+}
+.wf-place-access-status {
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-ink-3);
 }
 .wf-place-access-failed {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 4px 8px;
 }
-/* Try again takes the docked panel's control height: 44px, or 34px for a mouse. */
+/* Try again keeps a 44px target. */
+.wf-place-access-failed .wf-btn {
+  min-height: 44px;
+}
 .wf-place-panel .wf-place-access-failed .wf-btn {
   min-height: var(--side-ctl-h);
 }
@@ -9360,27 +9441,41 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   border-radius: var(--side-radius);
   font-size: var(--side-row);
 }
-/* The go action (Fell F5g), drawn as the design's `.mv .primary` (Fell States.html): a 64px amber button, the icon at the
-   left, the label over the drive and the arrival, both left-aligned. It wraps (the phone card is narrow), so its height
-   is a floor. Scale: 18px label -> `--fs-title`, 14px/600 sub-line -> `--fs-read`. Ink on amber is 9:1 in both themes. */
+/* The go action (Fell F5g; getting-there-placement-plan.md §2): an amber button, the label over the arrival, the drive
+   and where it goes, ↗ at the right of the label. Ink on amber is 9:1 in both themes. */
 .wf-btn.wf-place-go,
 .wf-place-actions .wf-btn.wf-place-go {
   flex: 1 1 100%;
-  justify-content: flex-start;
-  gap: 14px;
-  min-height: 64px;
-  padding: 10px 18px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 12px 16px;
+  border-radius: var(--r-ctl);
   white-space: normal;
   text-align: left;
 }
-.wf-place-go-icon { width: 26px; height: 26px; flex: none; }
+.wf-place-go-icon { width: 20px; height: 20px; flex: none; }
 .wf-place-go-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.wf-place-go-label { font-size: var(--fs-title); font-weight: 700; line-height: 1.2; }
+.wf-place-go-label { font-size: var(--fs-title); font-weight: 800; line-height: 1.25; }
 .wf-place-go-sub {
-  font-size: var(--fs-read);
-  font-weight: 600;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-ctl);
+  font-weight: 500;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
+}
+/* The panel's signpost to the access note: a text button above the go action, at the panel's control height. */
+.wf-place-actions .wf-btn.wf-place-signpost {
+  flex: 1 1 100%;
+  justify-content: flex-start;
+  min-height: var(--side-ctl-h);
+  font-size: var(--fs-ctl);
+  font-weight: 600;
 }
 /* The Lite viewline offer keeps its natural width: it is a pill, not a bar. */
 .wf-place-actions .wf-viewline-upsell { align-self: flex-start; }
