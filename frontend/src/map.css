@@ -15,7 +15,7 @@
    docs/design/map-tab-v2/Map Tab v2.html's `.basewarm`/`.baseref`), applied via the `className`
    prop on the two Esri TileLayers in MapView.jsx. Leaflet's GridLayer adds `options.className`
    straight onto each tile <img>, so these are literal per-tile filters, not app theme tokens —
-   they stay OUT of the `@theme static` block above (a bare declaration here is fine; that block's
+   they stay OUT of `index.css`'s `@theme static` block (a bare declaration here is fine; that block's
    pruning rule only bites a `var()` reference with no consumer). Pure tile dress, not a
     behavioural change.
 

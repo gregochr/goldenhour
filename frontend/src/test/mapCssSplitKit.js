@@ -173,25 +173,43 @@ export function splitTopLevel(text) {
 export function requiredClasses(selector) {
   const required = [];
   let rest = '';
-  for (let i = 0; i < selector.length; i += 1) {
+  let i = 0;
+  while (i < selector.length) {
+    const attributeEnd = selector[i] === '[' ? selector.indexOf(']', i + 1) : -1;
     const call = /^:(not|is|where|has)\(/.exec(selector.slice(i));
-    if (!call) {
+    if (attributeEnd !== -1) {
+      // An attribute selector's value may hold a dot, which is not a class.
+      rest += ' ';
+      i = attributeEnd + 1;
+    } else if (call) {
+      const start = i + call[0].length;
+      const end = closingParen(selector, start);
+      if (call[1] !== 'not') required.push(...sharedClasses(selector.slice(start, end - 1)));
+      rest += ' ';
+      i = end;
+    } else {
       rest += selector[i];
-      continue;
+      i += 1;
     }
-    let depth = 1;
-    let j = i + call[0].length;
-    for (; j < selector.length && depth > 0; j += 1) {
-      if (selector[j] === '(') depth += 1;
-      else if (selector[j] === ')') depth -= 1;
-    }
-    if (call[1] !== 'not') {
-      const each = splitTopLevel(selector.slice(i + call[0].length, j - 1)).map(requiredClasses);
-      required.push(...each.reduce((all, one) => all.filter((c) => one.includes(c))));
-    }
-    rest += ' ';
-    i = j - 1;
   }
-  for (const [, name] of rest.replace(/\[[^\]]*\]/g, ' ').matchAll(/\.(-?[A-Za-z_][\w-]*)/g)) required.push(name);
+  for (const [, name] of rest.matchAll(/\.(-?[A-Za-z_][\w-]*)/g)) required.push(name);
   return required;
+}
+
+/** The index just past the `)` that closes the parenthesis opened before `start` (the string's end if none does). */
+function closingParen(selector, start) {
+  let depth = 1;
+  let j = start;
+  while (j < selector.length && depth > 0) {
+    if (selector[j] === '(') depth += 1;
+    else if (selector[j] === ')') depth -= 1;
+    j += 1;
+  }
+  return j;
+}
+
+/** The classes every alternative of a selector list requires. */
+function sharedClasses(list) {
+  const [first, ...others] = splitTopLevel(list).map(requiredClasses);
+  return others.reduce((all, one) => all.filter((c) => one.includes(c)), first);
 }
