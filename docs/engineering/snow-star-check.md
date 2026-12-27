@@ -1,6 +1,6 @@
 # Should lying snow move a star? The forecast check
 
-**Status: measured 2026-12-27. Recommendation: keep snow a badge; awaiting the owner's decision.** Nothing is built.
+**Status: measured 2026-12-27. The owner agreed: snow moves no star, and the badge will say which kind of snow it is.**
 
 The question: when the app says snow will be lying some mornings ahead, how often is it still there on the day?
 
