@@ -473,8 +473,9 @@ shows is gone (its last place removed, or its event past). Every pill, headline,
 The words are all in `utils/tripPlanWords.js`, which never says "no change" or "overnight" without the `fresh` and
 `before` facts. 
 **Opening by itself (P3, `hooks/usePlanAutoOpen.js`).** Judged once per visit (load or return to the front), and only
-once the plan list was read on that visit, the roster and drive times have settled (`reachSettled`) and that visit's
-update has answered, so a late answer never opens a page over a reader already doing something. Not while a write is in
+once the plan list was read on that visit (retried once if it fails; a write's answer counts), the roster, the scores
+request (`scoresSettled`, answered or failed) and drive times have settled and that visit's update has answered (never
+on a failed re-read), so a late answer never opens a page over a reader already doing something. Not in a hidden tab, while a write is in
 flight, the Plan page or Operations is up, a visible dialog is open, or the focus is in a text field, list or editable
 region; a blocked opening is not spent, because `opened` is posted only when the page shows an answer after the opening
 time (`hooks/usePlanMarks.js`, once per plan per session even if the post fails; an Undo of a removal posts it again for
@@ -482,5 +483,6 @@ a plan that had it). Opening by itself adds a history entry without a tap, so a 
 
 **How was it? (P3).** From 30 minutes after the event until noon (sunrise) or 22:00 UK (sunset) (`askWindow`), while no
 plan ahead has reached its opening time and `outcomeDoneAt` is unset, the strip asks and offers "Not now". One place:
-it opens that past window on the map. More: the page shows "Which one did you go to?" (`TripPlanAfter.jsx`), with no
-forecast. "Not now" and rating any planned place post `outcome-done`. A sunset after about 21:30 is never asked about.
+it opens that past window on the map. More, or a plan ahead too: the page shows "Which one did you go to?" (the
+strip's question for one place; `TripPlanAfter.jsx`) with no forecast and the switch to the plan ahead, which the
+strip also mentions. "Not now" and rating any planned place post `outcome-done`. A sunset after about 21:30 is never asked about.
