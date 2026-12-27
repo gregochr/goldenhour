@@ -34,6 +34,7 @@ jobs:
           set -euo pipefail
           mkdir -p zap-addons
           curl --fail --silent --show-error --location \
+            --proto '=https' --proto-redir '=https' \
             --retry 5 --retry-delay 5 --retry-all-errors --max-time 120 \
             --output "zap-addons/$ZAP_PSCAN_BETA_FILE" "$ZAP_PSCAN_BETA_URL"
           if ! echo "$ZAP_PSCAN_BETA_SHA256  zap-addons/$ZAP_PSCAN_BETA_FILE" | sha256sum --check --strict; then
