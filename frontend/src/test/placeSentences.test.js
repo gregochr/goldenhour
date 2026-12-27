@@ -1,13 +1,14 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /**
  * What Operations' Locations, Regions and Travel days say of a write. What breaks if these fail: an admin is told
- * the wrong thing about whether a change was saved, or the notice stops naming the place it is about.
+ * the wrong thing about whether a change was saved, or the notice stops naming the place it is about. The module is
+ * imported afresh for each test: imported once for the file, Stryker cannot say which test reaches its functions.
  */
 
 let sentences;
 
-beforeAll(async () => {
+beforeEach(async () => {
   vi.resetModules();
   sentences = await import('../utils/placeSentences.js');
 });

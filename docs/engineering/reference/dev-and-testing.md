@@ -840,6 +840,9 @@ It **runs weekly (Wednesday 03:00 UTC) and never blocks a PR**; a failed run ope
 - **Forced runs.** Incremental mode cannot see changes to `setup.js`, `vite.config.js` or dependency
   bumps, so `stryker run --force` re-tests everything: via the `force` input of a manual dispatch, and
   automatically on any scheduled run whose UTC day of the month is 7 or less (the first Wednesday).
+- **Import inside the test for module-level code.** A test meant to cover a module's constants or top-level functions must
+  import the module inside the test or in `beforeEach`. With `beforeAll` the module runs outside any single test, so Stryker
+  cannot attribute those mutants: they stay alive even on a forced run, and incremental mode keeps the old result.
 - **Deliberate trade-offs, revisit once reports exist:** `ignoreStatic: true` (module-level tables are
   static mutants that re-run every covering test) and `mutator.excludedMutations: ['StringLiteral']`
   (strings in `utils` are mostly user-facing labels: low value, high cost). `coverageAnalysis` is not
