@@ -3,6 +3,7 @@ import { lookupForWindow, outsideLabel } from './locationSheet.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { verdictScopeText } from './reachLens.js';
 import { favouriteFirst, YOUR_PLACES } from './favourites.js';
+import { formatDate } from './intlFormat.js';
 
 /**
  * The Plan tab's search — one box over three kinds of thing (plan §4.8).
@@ -371,8 +372,7 @@ function windowTerms(card) {
   // is "Thu 17 sunset" (`dayNames.js`), so the phrase the caption used to spell is indexed whole, or "thursday
   // sunset" would stop being one contiguous run of the folded string.
   if (card.date) {
-    const weekday = new Date(`${card.date}T12:00:00Z`)
-      .toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+    const weekday = formatDate(new Date(`${card.date}T12:00:00Z`), 'en-GB', { weekday: 'long', timeZone: 'UTC' });
     terms.push(weekday, `${weekday} ${event}`);
     terms.push(card.date);
   }
