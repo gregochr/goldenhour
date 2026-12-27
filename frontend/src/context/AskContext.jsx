@@ -49,7 +49,7 @@ import askAvailability from '../utils/askAvailability.js';
  *
  * <h2>Rules this file exists to keep</h2>
  * <ul>
- *   <li><b>A Ready tap makes no request.</b> The answer is already in the list the surface fetched;
+ *   <li><b>A Ready tap asks nothing of Claude.</b> The answer is already in the list the surface fetched;
  *       {@code openReady} only holds the busy line for {@code READY_OPEN_MS}.</li>
  *   <li><b>The allowance is the server's.</b> It is read from {@code GET /api/user/settings/ask}
  *       and replaced by the figure a POST response carries; nothing counts it down here. An answer

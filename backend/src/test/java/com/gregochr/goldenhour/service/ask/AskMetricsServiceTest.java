@@ -3,6 +3,8 @@ package com.gregochr.goldenhour.service.ask;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.repository.ApiCallLogRepository;
 import com.gregochr.goldenhour.repository.AskLogRepository;
+import com.gregochr.goldenhour.repository.AskReadyOpenRepository;
+import com.gregochr.goldenhour.service.runs.RunTypeSpendPounds;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -11,12 +13,14 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.Pageable;
 
 import java.lang.reflect.RecordComponent;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,7 +43,10 @@ class AskMetricsServiceTest {
 
     private final AskLogRepository logs = mock(AskLogRepository.class);
     private final ApiCallLogRepository calls = mock(ApiCallLogRepository.class);
-    private final AskMetricsService service = new AskMetricsService(logs, calls, new MutableClock(NOON));
+    private final AskReadyOpenRepository readyOpens = mock(AskReadyOpenRepository.class);
+    private final RunTypeSpendPounds pounds = mock(RunTypeSpendPounds.class);
+    private final AskMetricsService service = new AskMetricsService(logs, calls, readyOpens, pounds,
+            new MutableClock(NOON));
 
     private static AskLogRepository.OutcomeCount count(String outcome, long total) {
         AskLogRepository.OutcomeCount row = mock(AskLogRepository.OutcomeCount.class);
@@ -178,6 +185,53 @@ class AskMetricsServiceTest {
         verify(calls, atLeastOnce())
                 .sumCostMicroDollarsByRunTypeStartedSince(eq(RunType.ASK), cost.capture());
         assertThat(cost.getAllValues().getFirst()).isEqualTo(LocalDateTime.of(2026, 10, 5, 23, 0));
+    }
+
+    private static AskReadyOpenRepository.QuestionOpens opened(String question, String role, long total) {
+        AskReadyOpenRepository.QuestionOpens row = mock(AskReadyOpenRepository.QuestionOpens.class);
+        when(row.getQuestion()).thenReturn(question);
+        when(row.getReaderRole()).thenReturn(role);
+        when(row.getOpens()).thenReturn(total);
+        return row;
+    }
+
+    @Test
+    @DisplayName("every Ready question is listed in catalogue order with its opens since the window's first UK "
+            + "day, zero included, and a stored name this build does not know is ignored")
+    void readyOpens() {
+        when(logs.countByOutcomeSince(Instant.parse("2026-09-29T23:00:00Z"))).thenReturn(List.of());
+        List<AskReadyOpenRepository.QuestionOpens> rows = List.of(opened("RARE_EVENTS", "PRO_USER", 2),
+                opened("BEST_NEXT", "ADMIN", 11), opened("BEST_NEXT", "PRO_USER", 4),
+                opened("BEST_NEXT", "LITE_USER", 7), opened("RETIRED_QUESTION", "ADMIN", 9));
+        when(readyOpens.sumOpensSince(LocalDate.of(2026, 9, 30))).thenReturn(rows);
+
+        assertThat(service.metrics(7).readyOpens()).containsExactly(
+                new AskMetricsService.ReadyOpens("BEST_WEEKEND", "Best spot this weekend?", 0, 0, 0),
+                new AskMetricsService.ReadyOpens("BEST_SOON", "Best spot in the next few days?", 0, 0, 0),
+                new AskMetricsService.ReadyOpens("BEST_NEXT", "Best spot at the next window?", 15, 11, 4),
+                new AskMetricsService.ReadyOpens("COASTAL_HIGH", "Best coastal spot at high tide?", 0, 0, 0),
+                new AskMetricsService.ReadyOpens("AM_OR_PM", "Sunrise or sunset?", 0, 0, 0),
+                new AskMetricsService.ReadyOpens("NIGHT_SKY", "Anything for the night sky tonight?", 0, 0, 0),
+                new AskMetricsService.ReadyOpens("RARE_EVENTS", "Any rare events coming up?", 2, 0, 2),
+                new AskMetricsService.ReadyOpens("SNOW_TOPS", "Is there snow on the tops?", 0, 0, 0));
+    }
+
+    @Test
+    @DisplayName("spend is also served in pounds from the window's UK midnight, and the first counted day as "
+            + "it is stored, null when nothing has been counted")
+    void poundsAndFirstCountedDay() {
+        LocalDateTime start = LocalDateTime.of(2026, 9, 29, 23, 0);
+        when(logs.countByOutcomeSince(Instant.parse("2026-09-29T23:00:00Z"))).thenReturn(List.of());
+        when(pounds.since(RunType.ASK, start)).thenReturn(new BigDecimal("0.02"));
+        when(pounds.since(RunType.ASK_READY, start)).thenReturn(new BigDecimal("1.19"));
+        when(readyOpens.firstCountedDay()).thenReturn(Optional.of(LocalDate.of(2026, 10, 2)), Optional.empty());
+
+        AskMetricsService.Metrics first = service.metrics(7);
+
+        assertThat(first.typedSpendGbp()).isEqualByComparingTo("0.02");
+        assertThat(first.readySpendGbp()).isEqualByComparingTo("1.19");
+        assertThat(first.readyOpensSince()).isEqualTo(LocalDate.of(2026, 10, 2));
+        assertThat(service.metrics(7).readyOpensSince()).isNull();
     }
 
     @Test

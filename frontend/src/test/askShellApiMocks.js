@@ -15,10 +15,11 @@ export const almanacApiMock = () => ({
   ALMANAC_DAYS: 90,
 });
 
-/** The Ask API with its three endpoints as spies, everything else real. */
+/** The Ask API with its four endpoints as spies, everything else real. */
 export const askApiMock = async (importOriginal) => ({
   ...await importOriginal(),
   getReady: vi.fn(),
   ask: vi.fn(),
   getAskSettings: vi.fn(),
+  markReadyOpened: vi.fn(() => Promise.resolve()),
 });
