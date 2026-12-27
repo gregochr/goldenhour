@@ -71,7 +71,7 @@ function SpotRow({ row, index, count, onChange, onMove, onMakeMain, onRemove, he
       <div className="grid grid-cols-2 gap-3 max-[639px]:grid-cols-1">
         <RowInput id={id('name')} label="Name" value={row.name} onChange={set('name')} held={held} maxLength={MAX_SPOT_NAME} />
         <RowInput id={id('coords')} label="Coordinates" value={row.coords} onChange={set('coords')} held={held} mono placeholder="55.1234, -1.5678" />
-        <RowInput id={id('when')} label="When to use (optional)" value={row.whenToUse} onChange={set('whenToUse')} held={held} maxLength={MAX_WHEN_TO_USE} />
+        <RowInput id={id('when')} label="When to use (optional, shown to everyone)" value={row.whenToUse} onChange={set('whenToUse')} held={held} maxLength={MAX_WHEN_TO_USE} />
         <RowInput id={id('walk')} label="Walk (minutes, optional)" value={row.walk} onChange={set('walk')} held={held} mono inputMode="numeric" />
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
