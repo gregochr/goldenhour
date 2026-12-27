@@ -13,14 +13,15 @@ pages at this directory's top level skips that job, so run them locally first.
 
 ```
 index.html              the marketing page
+field.html              "From the field": real mornings, newest first (see the editorial guide, rule 4)
 faq.html                privacy.html   terms.html   acknowledgements.html
 guide/                  the user guide: twelve pages (plus two redirect stubs), guide.css, guide.js, guide-search.js, shots/*.webp
 photocast.css           the shared skin for all five pages
-home.css                rules for index.html only (kept apart: they style bare elements like section)
-viewer.js               the screenshot viewer (index.html only; plain JS, no dependencies)
-home.js                 phone-only enhancements for index.html (plain JS, no dependencies)
+home.css                rules for index.html and field.html (kept apart: they style bare elements like section)
+viewer.js               the image viewer (any page with an a.zoom link; plain JS, no dependencies)
+home.js                 index.html: the story rotator, and phone-only enhancements (plain JS, no dependencies)
 engineering.js          marks the current section in engineering.html's contents list (plain JS, no dependencies)
-favicon.svg  favicon.png  apple-touch-icon.png   shot-*.webp  field-*.webp (the page screenshots)
+favicon.svg  favicon.png  apple-touch-icon.png   shot-*.webp  field-*.webp (the page screenshots and photographs)
 Dockerfile              docker-compose.yml   nginx.conf
 ```
 
@@ -125,6 +126,14 @@ There is deliberately no `Strict-Transport-Security`: that is a long-lived commi
 
 The live `photocast.css` still needs a one-off Cloudflare purge to clear the copy cached under the
 old plain URL. That only matters for the plain URL: once fingerprinted URLs ship, nothing requests it.
+
+## From the field
+
+`field.html` holds one `<section class="field-entry" id="...">` per morning, newest first. It loads `home.css` and
+`viewer.js` but not `home.js`, so every picture shows at every width. The Hadrian's Wall story lives there, word for
+word. The home page's `#field` section rotates one slide per story (`home.js`, styles in `home.css`): a new story is
+one more `<article class="slide">`, newest first, plus its images' `COPY` lines. The photo frame is 4:3; a portrait
+photograph may need an `object-position` class of its own (see `.pos-hauxley`). Without script the slides stack.
 
 ## Guide pages
 
