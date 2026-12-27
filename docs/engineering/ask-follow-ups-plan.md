@@ -108,10 +108,15 @@ travel day, as the row is not.
 
 - `POST /api/ask/ready/{id}/opened`, no body, 204. `{id}` must be a `ReadyQuestion` name, else 400 `INVALID`. Pro and Admin
   only by the existing `/api/ask/**` rule; 404 while Ask is off. It never touches the allowance, the rate limit or Claude.
-- `ask_ready_open (opened_on, question, opens)`, one row per UK civil day and question. No reader is recorded.
+- `ask_ready_open (opened_on, question, reader_role, opens)`, one row per UK civil day, question and role. `reader_role` is
+  `ADMIN` or `PRO_USER`, taken from the caller's authority, because the decision after a month is whether anyone other than
+  the owner presses them. No user id is recorded.
 - The client sends it when a ready answer opens, without waiting, and ignores a failure. It is not sent in Rewind.
-- `GET /api/admin/ask/metrics` gains `readyOpens`: every ready question with its total over the window, zero included. A small
-  read-only panel in Operations → Runs shows those with the ready and typed spend, so nobody has to call the endpoint.
+- `GET /api/admin/ask/metrics` gains `readyOpens`: every ready question as `{id, text, opens, adminOpens, proOpens}` over the
+  window, zero included, and `readyOpensSince`, the first day anything was counted. A small read-only panel in Operations →
+  Runs → Cost trends asks for `days=30` and shows the two counts in "You" and "Pro" columns, "Counted since …" while counting
+  is younger than the window, how many typed questions a ready answer covered (`outcomes.READY_MATCH`), and the ready and
+  typed spend in pounds, so nobody has to call the endpoint. The client's count never renews a session: a 401 loses it.
 
 ## 5. What it costs to run
 

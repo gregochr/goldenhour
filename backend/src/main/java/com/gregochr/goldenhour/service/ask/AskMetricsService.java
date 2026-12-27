@@ -1,18 +1,23 @@
 package com.gregochr.goldenhour.service.ask;
 
 import com.gregochr.goldenhour.entity.RunType;
+import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.repository.ApiCallLogRepository;
 import com.gregochr.goldenhour.repository.AskLogRepository;
+import com.gregochr.goldenhour.repository.AskReadyOpenRepository;
+import com.gregochr.goldenhour.service.runs.RunTypeSpendPounds;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,9 +27,10 @@ import java.util.Optional;
 /**
  * What the owner reads to judge Ask PhotoCast (plan §2.9, {@code GET /api/admin/ask/metrics}): how
  * answered requests split by outcome, how often a question was free, what the forecast could not
- * answer, and what it cost.
+ * answer, what it cost, and which Ready answers are opened.
  *
- * <p><b>It never returns a question.</b> The only free text it reads is the {@code missing} phrase
+ * <p><b>It never returns a reader's question.</b> The Ready questions named in {@code readyOpens} are the
+ * catalogue's own wording. The only free text it reads is the {@code missing} phrase
  * ("car park information") of a can't-answer — what PhotoCast lacks, from the pre-filter's own fixed
  * table or the engine's word-capped field — and the aggregate queries it calls select no question
  * column at all.
@@ -50,6 +56,10 @@ import java.util.Optional;
  * spend cap reads for today): typed is {@code ASK} (it includes an admin's dry-run with the Claude
  * engine), Ready is {@code ASK_READY}. Cost the engine could not record (the in-memory holder of
  * {@link AskJobRunService}) is not in a multi-day figure.
+ *
+ * <p><b>Ready opens</b> list every {@link ReadyQuestion} in catalogue order with its opens over the window,
+ * zero included, split between the admin's opens and Pro readers'; a stored name or role this build does
+ * not know is ignored.
  */
 @Service
 public class AskMetricsService {
@@ -78,6 +88,18 @@ public class AskMetricsService {
     }
 
     /**
+     * How often one Ready question's answer was opened.
+     *
+     * @param id    the {@link ReadyQuestion} name
+     * @param text  the question in words that do not depend on the day
+     * @param opens      the opens in the window, {@code adminOpens + proOpens}
+     * @param adminOpens opens by ADMIN
+     * @param proOpens   opens by PRO_USER
+     */
+    public record ReadyOpens(String id, String text, long opens, long adminOpens, long proOpens) {
+    }
+
+    /**
      * The metrics.
      *
      * @param days           the window, after clamping
@@ -90,14 +112,21 @@ public class AskMetricsService {
      * @param topMissing     the most common missing phrases, most common first, at most ten
      * @param typedSpendUsd  recorded cost of typed (and dry-run) questions in the window, US dollars
      * @param readySpendUsd  recorded cost of Ready precompute in the window, US dollars
+     * @param readyOpens     every Ready question with its opens in the window, zero included
+     * @param typedSpendGbp  {@code typedSpendUsd} in pounds, converted run by run as the Runs cost table does
+     * @param readySpendGbp  {@code readySpendUsd} in pounds, converted the same way
+     * @param readyOpensSince the first day any open was counted, or null when none has been
      */
     public record Metrics(int days, LocalDate from, long total, Map<String, Long> outcomes,
             Double cacheHitRate, Double readyMatchRate, Double cantRate, List<MissingPhrase> topMissing,
-            double typedSpendUsd, double readySpendUsd) {
+            double typedSpendUsd, double readySpendUsd, List<ReadyOpens> readyOpens,
+            BigDecimal typedSpendGbp, BigDecimal readySpendGbp, LocalDate readyOpensSince) {
     }
 
     private final AskLogRepository logRepository;
     private final ApiCallLogRepository apiCallLogRepository;
+    private final AskReadyOpenRepository readyOpenRepository;
+    private final RunTypeSpendPounds spendPounds;
     private final Clock clock;
 
     /**
@@ -105,12 +134,16 @@ public class AskMetricsService {
      *
      * @param logRepository        the question log
      * @param apiCallLogRepository the recorded cost of every call
+     * @param readyOpenRepository  the Ready answers opened
+     * @param spendPounds          the same cost in pounds
      * @param clock                the application clock (the UK civil day)
      */
     public AskMetricsService(AskLogRepository logRepository, ApiCallLogRepository apiCallLogRepository,
-            Clock clock) {
+            AskReadyOpenRepository readyOpenRepository, RunTypeSpendPounds spendPounds, Clock clock) {
         this.logRepository = logRepository;
         this.apiCallLogRepository = apiCallLogRepository;
+        this.readyOpenRepository = readyOpenRepository;
+        this.spendPounds = spendPounds;
         this.clock = clock;
     }
 
@@ -180,7 +213,29 @@ public class AskMetricsService {
                 apiCallLogRepository.sumCostMicroDollarsByRunTypeStartedSince(RunType.ASK, startUtc)
                         / MICRO_PER_DOLLAR,
                 apiCallLogRepository.sumCostMicroDollarsByRunTypeStartedSince(RunType.ASK_READY, startUtc)
-                        / MICRO_PER_DOLLAR);
+                        / MICRO_PER_DOLLAR,
+                readyOpensSince(from),
+                spendPounds.since(RunType.ASK, startUtc), spendPounds.since(RunType.ASK_READY, startUtc),
+                readyOpenRepository.firstCountedDay().orElse(null));
+    }
+
+    private List<ReadyOpens> readyOpensSince(LocalDate from) {
+        List<AskReadyOpenRepository.QuestionOpens> rows = readyOpenRepository.sumOpensSince(from);
+        return Arrays.stream(ReadyQuestion.values())
+                .map(question -> {
+                    long admin = opensBy(rows, question, UserRole.ADMIN);
+                    long pro = opensBy(rows, question, UserRole.PRO_USER);
+                    return new ReadyOpens(question.name(), question.label(), admin + pro, admin, pro);
+                })
+                .toList();
+    }
+
+    private static long opensBy(List<AskReadyOpenRepository.QuestionOpens> rows, ReadyQuestion question,
+            UserRole role) {
+        return rows.stream()
+                .filter(row -> question.name().equals(row.getQuestion()) && role.name().equals(row.getReaderRole()))
+                .mapToLong(AskReadyOpenRepository.QuestionOpens::getOpens)
+                .sum();
     }
 
     private static Optional<AskLog.Outcome> outcomeOf(String name) {

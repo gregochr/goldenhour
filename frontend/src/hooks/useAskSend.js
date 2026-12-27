@@ -1,11 +1,12 @@
 import {
   useCallback, useEffect, useRef, useState,
 } from 'react';
-import { ask as postAsk } from '../api/askApi.js';
+import { ask as postAsk, markReadyOpened } from '../api/askApi.js';
 import { ACTION, errorFor, normaliseAnswer, threadForWire } from '../utils/askConversation.js';
 import { ukDateStr } from '../utils/mapDates.js';
+import { getRewindTo } from '../utils/rewind.js';
 
-/** How long a Ready answer's busy line is held (design State 2: 400 ms). No request is made. */
+/** How long a Ready answer's busy line is held (design State 2: 400 ms). Nothing is fetched for it. */
 export const READY_OPEN_MS = 400;
 
 /**
@@ -29,6 +30,15 @@ const REFUSAL_SENTENCE = {
 
 /** The two refusals that cannot have moved the allowance, so need no re-read. */
 const NOTHING_MOVED = new Set(['INVALID', 'RATE_LIMITED']);
+
+/**
+ * Tells the server a Ready answer was opened, for the owner's press counts. Not awaited and a failure is
+ * dropped, so it never changes what the reader sees; never under an admin's Rewind, which writes nothing.
+ */
+function countOpen(id) {
+  if (typeof id !== 'string' || getRewindTo() != null) return;
+  markReadyOpened(id).catch(() => {});
+}
 
 /**
  * The context a question is stored with: the one it was asked in, saying how many exchanges came before
@@ -213,7 +223,10 @@ export default function useAskSend({
     dispatch({
       type: ACTION.READY_OPENED, question, asked, runLabel: answer.runLabel,
     });
-    openTimerRef.current = setTimeout(() => dispatch({ type: ACTION.ANSWERED, answer }), READY_OPEN_MS);
+    openTimerRef.current = setTimeout(() => {
+      dispatch({ type: ACTION.ANSWERED, answer });
+      countOpen(readyQuestion.id);
+    }, READY_OPEN_MS);
   }, [isPro, dispatch]);
 
   const clear = useCallback(() => {

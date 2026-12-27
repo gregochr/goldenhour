@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import useRunDay from './useRunDay.js';
-import { useRunsCost, useRunsTiming } from './useRunsServed.js';
+import { useAskMetrics, useRunsCost, useRunsTiming } from './useRunsServed.js';
 import { writeRunsQuery } from '../utils/runsQuery.js';
 import { isCycleType } from '../utils/runsDay.js';
 import {
@@ -15,7 +15,7 @@ import {
  * @param {{query: object, handleDateChange: Function}} args.address from {@code useRunsAddress}
  * @param {object} args.runsLive from {@code useRunsLive}
  * @param {() => boolean} args.isPaused a poll tick is skipped while it returns true
- * @returns {{day: object, cost: object, timing: object, costRange: (number|string), timingRange: number,
+ * @returns {{day: object, cost: object, ask: object, timing: object, costRange: (number|string), timingRange: number,
  *   timingType: string, timingMeasure: string, refreshAll: () => void}}
  */
 export default function useRunsViews({ address, runsLive, isPaused }) {
@@ -32,6 +32,7 @@ export default function useRunsViews({ address, runsLive, isPaused }) {
   const timingMeasure = isCycleType(timingType) ? query.measure : 'cycle';
   const effectiveRange = query.view === 'cost' ? costRange : timingRange;
   const cost = useRunsCost(costRange, { enabled: query.view === 'cost' });
+  const ask = useAskMetrics({ enabled: query.view === 'cost' });
   const timing = useRunsTiming(timingType, timingRange, timingMeasure, { enabled: query.view === 'timing' });
   // An address that names a range this view does not offer (a Cost link with range=14 opened on Timing) is rewritten to
   // the range actually shown, so a reload or a shared link says what is on screen.
@@ -47,13 +48,16 @@ export default function useRunsViews({ address, runsLive, isPaused }) {
   const refreshDay = day.refresh;
   const refreshCost = cost.refresh;
   const refreshTiming = timing.refresh;
+  const refreshAsk = ask.refresh;
   const refreshAll = useCallback(() => {
     refreshLive();
     if (query.view === 'day') refreshDay();
-    else if (query.view === 'cost') refreshCost();
-    else refreshTiming();
-  }, [refreshLive, refreshDay, refreshCost, refreshTiming, query.view]);
+    else if (query.view === 'cost') {
+      refreshCost();
+      refreshAsk();
+    } else refreshTiming();
+  }, [refreshLive, refreshDay, refreshCost, refreshAsk, refreshTiming, query.view]);
   return {
-    day, cost, timing, costRange, timingRange, timingType, timingMeasure, refreshAll,
+    day, cost, ask, timing, costRange, timingRange, timingType, timingMeasure, refreshAll,
   };
 }

@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../api/axiosClient.js', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
+vi.mock('../api/axiosClient.js', () => ({
+  default: { get: vi.fn(), post: vi.fn() }, SKIP_AUTH_REFRESH: 'skipAuthRefresh',
+}));
 import apiClient from '../api/axiosClient.js';
 import {
-  ASK_TIMEOUT_MS, ask, AskApiError, getAskSettings, getReady,
+  ASK_TIMEOUT_MS, ask, AskApiError, getAskSettings, getReady, markReadyOpened,
 } from '../api/askApi.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 import { cantResponse, ownResponse, readyResponse, settings } from './askFixtures.js';
@@ -15,7 +17,7 @@ const refused = (status, body) => Object.assign(new Error(`Request failed with s
 
 beforeEach(() => vi.resetAllMocks());
 
-describe('askApi — the three endpoints', () => {
+describe('askApi — the three endpoints and the press count', () => {
   it('reads the Ready list for a scope, the scope sent as text', async () => {
     apiClient.get.mockResolvedValue({ data: readyResponse() });
 
@@ -58,6 +60,24 @@ describe('askApi — the three endpoints', () => {
     apiClient.post.mockResolvedValue({ data: cantResponse() });
 
     expect((await ask({ question: 'Is the car park busy?', regionIds: [], view: 'plan' })).kind).toBe('cant');
+  });
+});
+
+describe('askApi — counting an opened Ready answer', () => {
+  it('posts to the question\'s own address with no body', async () => {
+    apiClient.post.mockResolvedValue({ data: '' });
+
+    await markReadyOpened('BEST_NEXT');
+
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/api/ask/ready/BEST_NEXT/opened', undefined, { skipAuthRefresh: true },
+    );
+  });
+
+  it('rejects with the server\'s code, for the caller to drop', async () => {
+    apiClient.post.mockRejectedValue({ response: { status: 400, data: { error: 'No.', code: 'INVALID' } } });
+
+    await expect(markReadyOpened('NOPE')).rejects.toMatchObject({ status: 400, code: 'INVALID' });
   });
 });
 
