@@ -125,8 +125,17 @@ async function serveAfternoonMove(page) {
   return { release };
 }
 
-const BIG_TEXT = ':root{--fs-kicker:20px!important;--fs-meta:22px!important;--fs-row:25px!important;'
-  + '--fs-ctl:26px!important;--fs-read:28px!important;--fs-title:32px!important}';
+const BIG_TEXT = {
+  '--fs-kicker': '20px', '--fs-meta': '22px', '--fs-row': '25px', '--fs-ctl': '26px', '--fs-read': '28px', '--fs-title': '32px',
+};
+
+/**
+ * Doubles the text tokens. Through the CSSOM, never `addStyleTag`: the served CSP is `style-src 'self'`, which blocks
+ * an injected style element.
+ */
+const enlargeText = (page) => page.evaluate((tokens) => {
+  Object.entries(tokens).forEach(([name, size]) => document.documentElement.style.setProperty(name, size, 'important'));
+}, BIG_TEXT);
 
 /**
  * What the quiet line shows: the new words whole inside their box, or the window's name with the new words unseen.
@@ -156,8 +165,9 @@ for (const W of [320, 390]) {
           if (!confident) await dropConfidence(page);
           const held = await serveAfternoonMove(page);
           await openPlace(page, 'pro');
-          if (big) await page.addStyleTag({ content: BIG_TEXT });
+          if (big) await enlargeText(page);
           await expect(page.getByTestId('map-callout-when')).toBeVisible();
+          await expect(page.getByTestId('map-callout-when')).toHaveCSS('font-size', big ? '22px' : '11px');
           const before = await verdictHeight(page);
           held.release();
           await expect.poll(() => quietLine(page)).toMatch(big ? /^(words|name)$/ : /^words$/);
