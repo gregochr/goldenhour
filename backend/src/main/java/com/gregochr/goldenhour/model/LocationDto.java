@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -66,6 +67,9 @@ import java.util.Set;
  *                                  reader as {@code driveTo} on the reach payload
  * @param drivePointLat             latitude of the drive point, or {@code null}
  * @param drivePointLon             longitude of the drive point, or {@code null}
+ * @param drivePointWalkMinutes      walk from the drive point in minutes, or {@code null} when not recorded
+ * @param parkingSpots               other places to park, in order; empty, never {@code null}. Role-free facts
+ *                                   (ETag-safe)
  */
 public record LocationDto(
         Long id,
@@ -107,5 +111,7 @@ public record LocationDto(
         Double tideLng,
         String drivePointName,
         Double drivePointLat,
-        Double drivePointLon) {
+        Double drivePointLon,
+        Integer drivePointWalkMinutes,
+        List<ParkingSpot> parkingSpots) {
 }

@@ -1,7 +1,11 @@
 # Horizon-aware cache freshness — implementation plan
 
-Status: plan, awaiting approval. Written 2026-08-11 against `main` at `7581da7`; revised the same
-day after adversarial review (§8). No production code modified. Sibling to [gate-1-cache-freshness-investigation.md](gate-1-cache-freshness-investigation.md),
+**Status: BUILT (label corrected 2026-12-27).** The horizon caps shipped the day this was written (`96dddd075`,
+2026-08-11: `FreshnessResolver`, called from `BriefingCandidateCollector`), and its Phase 2 the next day (`230681bc4`,
+[intraday-settled-refresh-plan.md](intraday-settled-refresh-plan.md)). The caps today are in `FreshnessProperties`: 2h for
+today and 3h for tomorrow, not the 8h below. The text is kept as the reasoning; do not read its figures as current.
+
+Written 2026-08-11 against `main` at `7581da7`; revised the same day after adversarial review (§8). Sibling to [gate-1-cache-freshness-investigation.md](gate-1-cache-freshness-investigation.md),
 which proposed this fix ("Option C") on 2026-05-24 and deferred it pending production data. That data
 now exists and is reproduced below.
 

@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
+import com.gregochr.goldenhour.exception.DrivePointTooFarException;
 import com.gregochr.goldenhour.exception.RegionStateConflictException;
 import com.gregochr.goldenhour.model.AddLocationRequest;
 import com.gregochr.goldenhour.model.UpdateLocationRequest;
@@ -58,6 +59,9 @@ class LocationServiceFieldRulesTest {
     private static final double PIN_LON = -1.5;
 
     @Mock
+    private ParkingSpotService parkingSpots;
+
+    @Mock
     private LocationRepository locationRepository;
     @Mock
     private RegionRepository regionRepository;
@@ -80,7 +84,7 @@ class LocationServiceFieldRulesTest {
     @BeforeEach
     void setUp() {
         service = new LocationService(locationRepository, regionRepository, tideService, enrichment, nameGuard,
-                membership, epoch, userDriveTimes, regionDriveTimes);
+                membership, epoch, userDriveTimes, regionDriveTimes, parkingSpots);
     }
 
     private static AddLocationRequest add(String name, double lat, double lon, Double gridLat, Double gridLng,
@@ -378,10 +382,13 @@ class LocationServiceFieldRulesTest {
     @MethodSource("refusedUpdates")
     @DisplayName("update() refuses with the exact type and message, and saves, bumps and writes nothing")
     void updateRefusals(UpdateLocationRequest request, String message) {
+        // A far drive point is its own class, so the answer can name the field; every other refusal is the plain one.
+        Class<?> type = message.startsWith("The drive point must be within")
+                ? DrivePointTooFarException.class : IllegalArgumentException.class;
         LocationEntity location = existing();
 
         assertThatThrownBy(() -> service.update(1L, request))
-                .isExactlyInstanceOf(IllegalArgumentException.class).hasMessage(message);
+                .isExactlyInstanceOf(type).hasMessage(message);
 
         verify(locationRepository).findById(1L);
         verifyNoMoreInteractions(locationRepository);
@@ -676,7 +683,7 @@ class LocationServiceFieldRulesTest {
         order.verify(membership).requireAssignable(3L, on);
         order.verify(enrichment).fetchGridCell(55.01, -1.5);
         order.verify(locationRepository).save(location);
-        order.verify(locationRepository).updateDrivePoint(1L, "p", 55.02, -1.5);
+        order.verify(locationRepository).updateDrivePoint(1L, "p", 55.02, -1.5, null);
         order.verify(locationRepository).updateDriveTargetChangedAt(1L, location.getDriveTargetChangedAt());
         order.verify(userDriveTimes).clearForLocation(1L);
         order.verify(regionDriveTimes).clearForLocation(1L);
@@ -761,7 +768,7 @@ class LocationServiceFieldRulesTest {
         UpdateLocationRequest request = update().lat(PIN_LAT + 1).build();
 
         assertThatThrownBy(() -> service.update(1L, request))
-                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .isExactlyInstanceOf(DrivePointTooFarException.class)
                 .hasMessage("The drive point must be within 25 km of the location");
 
         verify(locationRepository, never()).save(location);

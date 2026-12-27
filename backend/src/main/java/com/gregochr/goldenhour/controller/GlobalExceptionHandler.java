@@ -38,6 +38,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
@@ -205,17 +206,23 @@ public class GlobalExceptionHandler {
     /**
      * Maps {@link NoRoadRouteException} to HTTP 422 {@code {error, code: NO_ROAD_ROUTE, field: drivePoint}}: the
      * save would leave a location with a point no road route reaches (reach-scoped-card-plan R1c). The form reads
-     * {@code code} to show its drive-point field as required.
+     * {@code code} to show its drive-point field as required. A refused parking spot answers
+     * {@code field: parkingSpot} with its {@code spotIndex} instead (parking-spots-plan).
      *
      * @param ex the exception, whose message is a plain sentence for the admin
      * @return the 422 response
      */
     @ExceptionHandler(NoRoadRouteException.class)
-    public ResponseEntity<Map<String, String>> handleNoRoadRoute(NoRoadRouteException ex) {
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(Map.of(
-                "error", ex.getMessage(),
-                "code", NoRoadRouteException.CODE,
-                "field", NoRoadRouteException.FIELD));
+    public ResponseEntity<Map<String, Object>> handleNoRoadRoute(NoRoadRouteException ex) {
+        Integer spot = ex.spotIndex();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("error", ex.getMessage());
+        body.put("code", NoRoadRouteException.CODE);
+        body.put("field", ex.field());
+        if (spot != null) {
+            body.put("spotIndex", spot);
+        }
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(body);
     }
 
     /**
