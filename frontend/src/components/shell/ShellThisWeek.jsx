@@ -4,6 +4,7 @@ import ThisWeekBar from './ThisWeekBar.jsx';
 import PlanSafetyNote from './PlanSafetyNote.jsx';
 import PaneStatus from './PaneStatus.jsx';
 import { WindowFirstHeatStrip } from './shellChunks.js';
+import ChunkErrorBoundary from '../shared/ChunkErrorBoundary.jsx';
 import { THIS_WEEK_HEADING_ID, THIS_WEEK_ID } from '../../utils/screenSections.js';
 import { NO_FORECAST_DATES, NO_MAP_DOOR } from '../../utils/shellTables.js';
 import { formatRelativeAge } from '../../utils/relativeTime.js';
@@ -22,6 +23,23 @@ function StripDrawn({ ready, onDrawn }) {
 StripDrawn.propTypes = {
   ready: PropTypes.bool.isRequired,
   onDrawn: PropTypes.func.isRequired,
+};
+
+/**
+ * The strip behind its {@code Suspense} and chunk boundary. A strip whose chunk fails will never draw, so what waits for
+ * it is released ({@code onFailed}).
+ */
+function StripBoundary({ onDrawn, children }) {
+  return (
+    <ChunkErrorBoundary variant="block" label="this week's forecast" onFailed={onDrawn} onlyChunkErrors>
+      <Suspense fallback={null}>{children}</Suspense>
+    </ChunkErrorBoundary>
+  );
+}
+
+StripBoundary.propTypes = {
+  onDrawn: PropTypes.func.isRequired,
+  children: PropTypes.node.isRequired,
 };
 
 /** What the strip is handed while its first drawing is held: it draws nothing, and its chunk still loads. */
@@ -72,7 +90,7 @@ export default function ShellThisWeek({
       {/* THE PLAN. Six pictures in a day × event grid, each one the control that opens its own
           window's popup — the strip stopped being an index into a list at M1 and the list itself
           goes at M2. Inside the greyed region, because it is forecast content. */}
-      <Suspense fallback={null}>
+      <StripBoundary onDrawn={onStripDrawn}>
         <WindowFirstHeatStrip
           bestWindow={weekBest ? { date: weekBest.date, eventType: weekBest.eventType } : null}
           cards={holding ? NO_CARDS : heatStripCards}
@@ -113,7 +131,7 @@ export default function ShellThisWeek({
           onSearchRegion={(regionName) => { if (searchHeld) return; setSearchSeed(regionName); }}
         />
         <StripDrawn ready={!holding && heatStripCards.length > 0 && heatSpots.length > 0} onDrawn={onStripDrawn} />
-      </Suspense>
+      </StripBoundary>
 
       {/* ⚠️ Always mounted: `PaneStatus` renders its `role="status"` wrapper from the first render (a live region that
           mounts with its text does not announce). */}

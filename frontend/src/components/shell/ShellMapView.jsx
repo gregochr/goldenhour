@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import MapScreen from '../MapScreen.jsx';
+import ChunkErrorBoundary from '../shared/ChunkErrorBoundary.jsx';
 import MapScreenFind from './MapScreenFind.jsx';
 import MapScreenOrigin from './MapScreenOrigin.jsx';
 import MapScreenOriginFact from './MapScreenOriginFact.jsx';
@@ -52,7 +53,10 @@ export default function ShellMapView({
       ask={ask}
       strip={strip}
     >
-      <MapListContext.Provider value={mapListDoor}>{mapPane}</MapListContext.Provider>
+      {/* The pane is a lazy chunk (`appPanes`): if it does not arrive, the view says so under its own header. */}
+      <ChunkErrorBoundary variant="block" label="the map" onlyChunkErrors>
+        <MapListContext.Provider value={mapListDoor}>{mapPane}</MapListContext.Provider>
+      </ChunkErrorBoundary>
     </MapScreen>
   );
 }

@@ -169,12 +169,12 @@ cards are not held for it. A returning reader's briefing is ready from the local
 cache at once, so the 400ms then counts from boot.
 
 **Holding the screen below (`hooks/useThisWeekDrawn.js`).** Until the heat strip has COMMITTED (`StripDrawn`, a layout
-effect inside the strip's `Suspense`) or never can (briefing settled with no cards, or forecasts settled with no places,
-`placesPending`), Further ahead is mounted but `hidden`, a `.wf-draw-reserve` block (one viewport, `aria-hidden`) holds
+effect inside the strip's `Suspense`) or never can (briefing settled with no cards, forecasts settled with no places,
+`placesPending`, or the strip's chunk failed to load), Further ahead is mounted but `hidden`, a `.wf-draw-reserve` block (one viewport, `aria-hidden`) holds
 the footer below the fold, and the pane keeps its loading line. Strip in, reserve out and Further ahead shown happen in
 one pre-paint commit. It latches: nothing later hides the screen again. After `usePendingSlow`'s 10s the phase is
-`'slow'`: Further ahead shows again under the reserve, so nothing is hidden for good (a failed strip chunk reaches
-`PlanErrorBoundary`, which replaces the shell). While hidden, the heading cannot count as seen. The reserve's height is
+`'slow'`: Further ahead shows again under the reserve, so nothing is hidden for good (a failed strip chunk is caught by
+its own boundary, whose `onFailed` counts as drawn). While hidden, the heading cannot count as seen. The reserve's height is
 never on `.wf-this-week`.
 
 **An early "Further ahead ↓" press (`hooks/useEarlyFurtherAhead.js`)** ends the hiding itself: the section shows under
@@ -201,7 +201,8 @@ The browser or phone Back button closes the top dialog, where Escape closes it t
 `useBackLayer` for raw markup. The URL and hash are never touched. PR 2a wires:
 
 - **close:** Settings (ONE registration in `UserSettingsModal`, so Back closes Settings from the body and from the
-  "drive times updated" view), `SettingsFallback` and the `ChunkErrorBoundary` overlay (with a Close control), the sub-region
+  "drive times updated" view), `SettingsFallback` and the `ChunkErrorBoundary` overlay (with a Close control; Find's and the area sheet's register
+  none, `backLayer={false}`, because the shell already holds their layer), the sub-region
   sheet and its "Save and lock" confirm (on a phone the confirmation replaces the sheet's content and takes a
   layer of its own, so Back steps to the picker and leaves the sheet's entry; opened from the map view that is a fourth
   layer, which the engine handles and only warns about in development; while a save is out neither confirmation has a
@@ -264,6 +265,31 @@ passive cleanup, only when focus is nowhere and no modal dialog has taken its pl
 sheet must not settle for the stand-in, which has Ask's role and name (`findAskSheet`). Pinned by
 `shared/DialogFallback.test.jsx`, `backDialogsPlanCold.test.jsx`, `LazyEntryAsk.test.jsx`,
 `SettingsDialogHostPending.test.jsx`, `smoke/find.spec.js` and `smoke/back.spec.js`.
+
+**A lazy chunk that fails to load takes down only the surface that wanted it** (a stale tab after a deploy, poor
+signal). `shared/ChunkErrorBoundary` sits OUTSIDE each `Suspense` and shows "Couldn't load <label>. Check your
+connection, then reload." with **Reload** (there is no in-place retry: `lazy()` caches its rejection) and, where the
+surface can be dismissed, the shared ✕ named "Close <label>" (screen-spec §3 Controls, C1: no text "Close"). The message
+is a `role="alert"` (`shared/ChunkFailurePanel`). Every lazy loader is wrapped in `utils/chunkLoad.js`, which marks a
+failed load; anything unmarked that reaches a boundary is a bug, and reads "Something went wrong with <label>. Reload to
+try again."
+
+| Surface | Variant | Way out |
+|---|---|---|
+| auth pages (`App`) | `page` | Reload |
+| Settings, Find, the area sheet, Ask's sheet | `overlay`: a modal dialog with focus on Reload | ✕, Escape, Back; focus returns to the opener, or to the surface's `restoreFocus` when nothing held it (the inert app blurs Ask's trigger) |
+| Ask's dock | `inline` | ✕ |
+| the map view (`ShellMapView`), Operations (`OperationsScreen`) | `block` | Reload, or the view's own ✕ / "‹ PhotoCast" |
+| This week's heat strip | `block`, inside the section | Reload |
+| the map's heat and label layers (`MapCanvasLayers`) | `silent`: each reports its name, and `MapView` draws **one** `MapLayerNote` naming them all, in the bottom-left chrome column (above the legend and the phone's peek sheet) | Reload, or the ✕ ("Dismiss map loading message"), which hides it until the next page load and moves focus to the map pane; the map stays usable |
+| the aurora banner's thumbnail | none: its own `FieldBoundary` shows the pending slot | |
+
+The boundaries for Find, the area sheet, the views, the strip and the map layers take `onlyChunkErrors`: anything not
+marked by `chunkLoad.js` is rethrown, so a render bug still reaches `PlanErrorBoundary`, which can clear the cached data
+(a reload alone cannot). Settings, Ask and the auth pages keep it where it is (rethrowing would take down more). A
+failed Find or area-sheet overlay under the guide's stacked dialog (`stacked`) is not modal and leaves Escape and focus
+to the guide. A new lazy surface needs a boundary and a wrapped `import()`. Tests: `lazyFailure*.test.jsx`,
+`ChunkErrorBoundary.test.jsx`, `smoke/lazy-chunk.spec.js`.
 
 Tests: `backDialogsPlan.test.jsx` (the shell, over the fake history) and `smoke/back.spec.js` (the Plan surfaces). See "Back
 (dialog history)" in `dev-and-testing.md`.
