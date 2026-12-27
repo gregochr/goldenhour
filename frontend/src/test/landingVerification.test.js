@@ -46,10 +46,11 @@ describe('landing/index.html numbered sections', () => {
 describe('landing/index.html #checking section', () => {
   const ids = [...home.querySelectorAll('section[id]')].map((s) => s.id);
 
-  it('comes after #field, because its copy refers to the Hadrian\'s Wall sunrise "above"', () => {
+  it('comes after #field and links to the Hadrian\'s Wall story its copy refers to', () => {
     expect(ids.indexOf('field')).toBeGreaterThan(-1);
     expect(ids.indexOf('checking')).toBeGreaterThan(ids.indexOf('field'));
-    expect(home.querySelector('#checking').textContent).toContain("Hadrian's Wall sunrise above");
+    const link = home.querySelector('#checking a[href="field.html#hadrians-wall"]');
+    expect(link.textContent).toBe("the Hadrian's Wall sunrise");
   });
 
   it('links to how-its-built.html', () => {

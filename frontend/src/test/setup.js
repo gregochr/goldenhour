@@ -36,7 +36,15 @@ import { forgetPlaceWrites } from '../utils/placeWrites.js';
 process.env.TZ = 'UTC';
 
 import '@testing-library/jest-dom';
+import { vi } from 'vitest';
 import { resetPaidRunsForTests } from '../utils/paidRuns.js';
+
+// The place card reads a forecast's history as soon as a Pro or Admin card is drawn on a sunrise or sunset, so every
+// suite that draws such a card would otherwise send a real request. Nothing to draw is the answer here; a test about the
+// history declares its own `vi.mock` of this module, which takes its place.
+vi.mock('../api/forecastHistoryApi.js', () => ({
+  fetchForecastHistory: () => Promise.resolve({ points: [], move: null, reason: null }),
+}));
 
 // A test that leaves a paid run unanswered must not leave the next one with the button disabled.
 afterEach(resetPaidRunsForTests);
