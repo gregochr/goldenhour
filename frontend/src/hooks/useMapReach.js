@@ -7,7 +7,7 @@ import { useCallback, useState } from 'react';
 import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';
 
 /**
- * @returns {object} {@code driveOverride}, the four per-place accessors, the drive tier and its setter, the effective
+ * @returns {object} {@code driveOverride}, the five per-place accessors, the drive tier and its setter, the effective
  *   filter in minutes (0 is Any) and {@code setDriveRelaxedFor}
  *
  * <p>{@code driveOff} sets the tier aside without writing it: a door whose named places must all be seen.
@@ -97,6 +97,13 @@ export function useMapReach({
     return entry?.driveTo ?? null;
   }, [driveOverride, reachById]);
   /**
+   * The walk from that drive point, which the leave-by allows for (parking-spots-plan). Read from the SAME map as the
+   * minutes, for the same reason as {@code driveToFor}.
+   */
+  const walkMinutesFor = useCallback((locId) => (
+    (driveOverride ?? reachById)?.get(Number(locId))?.walkMinutes ?? null
+  ), [driveOverride, reachById]);
+  /**
    * Straight-line miles, for the selection callout's facts row ONLY (map-tab-v2-plan.md §3 P9) —
    * `driveMinutesFor` above never carries a mile figure at all (it is minutes-only), so the callout's own {@code distanceMiles} fact reads
    * this separate map instead.
@@ -113,7 +120,7 @@ export function useMapReach({
   ), [driveOverride, reachById]);
 
   return {
-    driveOverride, driveMinutesFor, reachEntryFor, driveToFor, distanceMilesFor, driveTier, driveTierMeasured,
+    driveOverride, driveMinutesFor, reachEntryFor, driveToFor, walkMinutesFor, distanceMilesFor, driveTier, driveTierMeasured,
     effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
   };
 }

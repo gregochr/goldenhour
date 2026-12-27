@@ -84,22 +84,48 @@ import { ukDateStr } from './mapDates.js';
  * bare-{@code HH:mm} surfaces still sit inside the ceiling this section measures. The arithmetic
  * itself is shared rather than copied, so the two cannot answer differently.
  *
- * <p><b>No mention of the twenty minutes.</b> A reader checking the arithmetic against the card's
- * own figures (event time minus drive) lands twenty minutes after this answer, and nothing on the
- * card names the difference. That is the design's own line ({@code ↰ leave 03:50}, bundle §3) and
- * the alternative is a legend on a 10px line; the term is stated here and in {@link SETUP_MINUTES}
- * instead. It becomes visible the moment §9.5 makes it a setting.
+ * <p><b>No mention of the allowance on these lines.</b> A reader checking the arithmetic against the
+ * card's own figures (event time minus drive) lands the allowance after this answer, and the card
+ * line does not name the difference. That is the design's own line ({@code ↰ leave 03:50}, bundle §3).
+ * The one place that says why is the place card's go button, and only where a recorded walk made the
+ * allowance longer than {@link SETUP_MINUTES} ({@code mapPlaceGo.js}; parking-spots-plan).
  */
 
 /**
  * Minutes to park, walk in and set up, before the light matters.
  *
- * <p>A client constant, per plan §3 — nothing on the backend knows it, and the drive time it is
- * added to is per-user data that never rides the shared briefing payload. Making it a user setting
- * is deferred with {@code GLANCE} (§9.5); until then one number for everyone is honest, because
- * the alternative is not a better estimate but a hidden one.
+ * <p>The floor of the allowance ({@link setupMinutesFor}), per plan §3: what a place with a short walk,
+ * or none recorded, gets. A client constant — nothing on the backend knows it, and the drive time it is
+ * added to is per-user data that never rides the shared briefing payload. Making it a user setting is
+ * deferred with {@code GLANCE} (§9.5).
  */
 export const SETUP_MINUTES = 20;
+
+/** Minutes to set up, on top of a recorded walk. */
+const SETUP_AFTER_WALK_MINUTES = 10;
+
+/**
+ * The minutes to allow between parking and being ready: the walk from the drive point plus time to set up,
+ * never less than {@link SETUP_MINUTES}. So a walk of up to ten minutes changes nothing
+ * (parking-spots-plan.md "Leave by"; a client derivation licensed in `architecture-decisions.md`).
+ *
+ * @param {?number} walkMinutes the walk that goes with the drive minutes; null or non-finite when none is recorded
+ * @returns {number} the allowance in minutes
+ */
+export function setupMinutesFor(walkMinutes) {
+  if (!Number.isFinite(walkMinutes)) return SETUP_MINUTES;
+  return Math.max(SETUP_MINUTES, walkMinutes + SETUP_AFTER_WALK_MINUTES);
+}
+
+/**
+ * The allowance a caller passed. There is no default on purpose: a caller that forgets it would otherwise
+ * print a time that ignores the walk, so it throws under test; a reader gets the usual twenty minutes.
+ */
+function givenSetup(setupMinutes) {
+  if (Number.isFinite(setupMinutes)) return setupMinutes;
+  if (import.meta.env.MODE === 'test') throw new Error('leaveBy: setupMinutes is required (setupMinutesFor(walk))');
+  return SETUP_MINUTES;
+}
 
 /**
  * The time to leave for a spot, on the UK clock, or null when it cannot be known.
@@ -115,11 +141,11 @@ export const SETUP_MINUTES = 20;
  *        misses it if it adds {@code localDriveMinutes} beside it. It overwrites: P7 swaps the
  *        whole reach map at the provider ({@code planOrigin.originReachMap}), so the reach line
  *        and the leave line read one journey by construction.
- * @param {number} [setupMinutes] minutes to allow on arrival; defaults to {@link SETUP_MINUTES}.
+ * @param {number} setupMinutes minutes to allow on arrival, from {@link setupMinutesFor}
  * @returns {?string} `HH:mm` on {@code Europe/London}, or null
  */
-export function leaveBy(eventTimeUtc, driveMinutes, setupMinutes = SETUP_MINUTES) {
-  const moment = departure(eventTimeUtc, driveMinutes, setupMinutes);
+export function leaveBy(eventTimeUtc, driveMinutes, setupMinutes) {
+  const moment = departure(eventTimeUtc, driveMinutes, givenSetup(setupMinutes));
   return moment ? formatInstantUk(moment.leave, HH_MM) : null;
 }
 
@@ -154,13 +180,14 @@ function departure(eventTimeUtc, driveMinutes, setupMinutes) {
  * When you arrive: the event instant minus the setup buffer, on the UK clock.
  *
  * @param {string|Date|null} eventTimeUtc the slot's own {@code solarEventTime}
- * @param {number} [setupMinutes] minutes allowed on arrival; defaults to {@link SETUP_MINUTES}
+ * @param {number} setupMinutes minutes allowed on arrival, from {@link setupMinutesFor}
  * @returns {?string} `HH:mm` on {@code Europe/London}, or null for an absent or unparseable event
  */
-export function arrivalTime(eventTimeUtc, setupMinutes = SETUP_MINUTES) {
+export function arrivalTime(eventTimeUtc, setupMinutes) {
+  const setup = givenSetup(setupMinutes);
   const event = parseUtcInstant(eventTimeUtc);
   if (!event) return null;
-  return formatInstantUk(new Date(event.getTime() - setupMinutes * 60000), HH_MM);
+  return formatInstantUk(new Date(event.getTime() - setup * 60000), HH_MM);
 }
 
 /**
@@ -198,14 +225,13 @@ export function arrivalTime(eventTimeUtc, setupMinutes = SETUP_MINUTES) {
  *
  * @param {string|Date|null} eventTimeUtc the slot's own {@code solarEventTime}
  * @param {?number} driveMinutes          this user's drive to the spot; see {@link leaveBy}
- * @param {number} [setupMinutes]         minutes to allow on arrival; defaults to
- *        {@link SETUP_MINUTES}
+ * @param {number} setupMinutes           minutes to allow on arrival, from {@link setupMinutesFor}
  * @returns {?{time: string, date: string, sameDay: boolean}} the departure's UK clock time, the UK
  *          date it falls on, and whether that is the event's own date — or null on the same terms
  *          {@link leaveBy} answers null
  */
-export function leaveByParts(eventTimeUtc, driveMinutes, setupMinutes = SETUP_MINUTES) {
-  const moment = departure(eventTimeUtc, driveMinutes, setupMinutes);
+export function leaveByParts(eventTimeUtc, driveMinutes, setupMinutes) {
+  const moment = departure(eventTimeUtc, driveMinutes, givenSetup(setupMinutes));
   if (!moment) return null;
   const date = ukDateStr(moment.leave);
   return { time: formatInstantUk(moment.leave, HH_MM), date, sameDay: date === ukDateStr(moment.event) };

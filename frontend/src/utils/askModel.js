@@ -175,6 +175,12 @@ function homeDriveMinutes(homeReachById, locationId) {
     : null;
 }
 
+/** The walk that goes with {@link homeDriveMinutes}: null without a drive, or with none recorded. */
+function homeWalkMinutes(homeReachById, locationId) {
+  if (homeDriveMinutes(homeReachById, locationId) == null) return null;
+  return homeReachById.get(locationId)?.walkMinutes ?? null;
+}
+
 /** "Waxing Crescent, 23%": the served moon facts of an astro row, or null with neither. */
 function moonOf(row) {
   const phase = textOrNull(row?.moonPhase);
@@ -271,6 +277,7 @@ function nightCard(pick, nights, homeReachById) {
     shortWindow: shortWindow(pick),
     driveMinutes,
     driveLabel: formatDriveDuration(driveMinutes),
+    walkMinutes: homeWalkMinutes(homeReachById, pick.locationId),
     tide: null,
     label: nightPickLabel({
       rank: pick.rank,
@@ -333,6 +340,7 @@ function solarCard(pick, {
     shortWindow: shortWindow(pick),
     driveMinutes,
     driveLabel: formatDriveDuration(driveMinutes),
+    walkMinutes: homeWalkMinutes(homeReachById, pick.locationId),
     tide: tideOf(fact),
     label: pickLabel({ rank: pick.rank, name, date: pick.date, targetType: pick.targetType, rating }),
   };

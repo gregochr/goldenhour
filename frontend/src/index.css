@@ -9200,6 +9200,62 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-size: var(--fs-row);
   color: var(--color-ink);
 }
+/* Other places to park (parking-spots-plan), above the access note: the same rule above it, no box, no colour. */
+.wf-place-park {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-line);
+}
+.wf-place-panel .wf-place-park {
+  margin-top: 6px;
+}
+.wf-place-park-head,
+.wf-place-park-words p {
+  margin: 0;
+}
+.wf-place-park-head {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.wf-place-park-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wf-place-park-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.wf-place-park-words {
+  flex: 1 1 12ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wf-place-park-name {
+  font-size: var(--fs-read);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.wf-place-park-note {
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+.wf-place-park-link {
+  text-decoration: none;
+}
+
 /* The access note (access-notes-plan A2), ADMIN only, last on the card: a rule above it with 16px either side (the
    margin makes up each parent's own gap), no box, no colour. */
 .wf-place-access {

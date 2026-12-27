@@ -1,6 +1,6 @@
 import { buildSpread } from './windowFirstSpread.js';
 import { formatDriveDuration } from './briefingDisplay.js';
-import { leaveBy } from './leaveBy.js';
+import { leaveBy, setupMinutesFor } from './leaveBy.js';
 import { STATE_WORD } from './windowFirstRows.js';
 import { VERDICT_LABEL } from './windowFirstCards.js';
 import { restLineFor, topicsAllowRestLine } from './restLine.js';
@@ -269,7 +269,7 @@ const GOOD_WATER = 'good water here';
  */
 function servedBestLine(best) {
   const drive = formatDriveDuration(best.driveMinutes);
-  const leave = leaveBy(best.solarEventTime, best.driveMinutes);
+  const leave = leaveBy(best.solarEventTime, best.driveMinutes, setupMinutesFor(best.walkMinutes));
   // Only the parts that exist: a user with no postcode has no drive and no leave time, and a
   // title reading "Region, , leave " is worse than a title naming the region alone.
   const parts = [best.regionName, drive, leave ? `leave ${leave}` : null].filter(Boolean);

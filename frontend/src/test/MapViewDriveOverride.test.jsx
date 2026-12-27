@@ -103,6 +103,23 @@ describe('MapView — driveToFor reads the SAME map as driveMinutesFor (reach-sc
     expect(screen.getByTestId('probe-callout-drive-to')).toHaveTextContent(/^"Glenridding"$/);
   });
 
+  it('hands the card the walk from that same map, at home and away (parking-spots-plan)', async () => {
+    const reachById = new Map([[NEAR_ID, {
+      driveMinutes: 80, distanceMiles: 20, driveTo: 'Example Farm', walkMinutes: 45,
+    }]]);
+    const { unmount } = await renderTab({ reachById, heat: heatProp(undefined) });
+    fireEvent.click(screen.getByTestId('probe-chip-Near'));
+    expect(await screen.findByTestId('probe-callout-walk')).toHaveTextContent(/^45$/);
+    unmount();
+
+    const driveOverrideById = new Map([[NEAR_ID, {
+      driveMinutes: 27, distanceMiles: null, driveTo: 'Example Farm', walkMinutes: 30,
+    }]]);
+    await renderTab({ reachById, heat: heatProp(driveOverrideById) });
+    fireEvent.click(screen.getByTestId('probe-chip-Near'));
+    expect(await screen.findByTestId('probe-callout-walk')).toHaveTextContent(/^30$/);
+  });
+
   it('is null for a place with no drive point, at home and away', async () => {
     const reachById = new Map([[NEAR_ID, { driveMinutes: 20, distanceMiles: 5 }]]);
     await renderTab({ reachById, heat: heatProp(undefined) });

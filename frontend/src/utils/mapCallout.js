@@ -1,4 +1,4 @@
-import { SETUP_MINUTES, arrivalTime, leaveByParts } from './leaveBy.js';
+import { SETUP_MINUTES, arrivalTime, leaveByParts, setupMinutesFor } from './leaveBy.js';
 import { shortDow } from './locationSheet.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { DARK_SKY_THRESHOLD } from './darkSky.js';
@@ -152,18 +152,20 @@ export const NIGHT_RETRY_LINE = 'Couldn’t load — trying again';
  *
  * @param {?string} eventTimeIso  the window's event instant, UTC as served
  * @param {?number} driveMinutes  this user's drive to the spot; null/unmeasured yields no fact at all
+ * @param {?number} [walkMinutes] the walk from the drive point those minutes end at; null when none is recorded
  * @returns {?{time: string, dayWord: ?string, arrive: ?string}} the clock time, plus a short weekday
  *          word ONLY when the departure falls on a different UK day than the event, plus the UK
- *          arrival time ({@code SETUP_MINUTES} before the event) — null when the drive or the event
- *          time is unknown
+ *          arrival time ({@code setupMinutesFor(walkMinutes)} before the event) — null when the drive or the
+ *          event time is unknown
  */
-export function calloutLeaveBy(eventTimeIso, driveMinutes) {
-  const parts = leaveByParts(eventTimeIso, driveMinutes);
+export function calloutLeaveBy(eventTimeIso, driveMinutes, walkMinutes = null) {
+  const setup = setupMinutesFor(walkMinutes);
+  const parts = leaveByParts(eventTimeIso, driveMinutes, setup);
   if (!parts) return null;
   return {
     time: parts.time,
     dayWord: parts.sameDay ? null : shortDow(parts.date),
-    arrive: arrivalTime(eventTimeIso),
+    arrive: arrivalTime(eventTimeIso, setup),
   };
 }
 
@@ -182,8 +184,8 @@ function driveText(driveMinutes, distanceMiles, driveTo) {
 }
 
 /** The Leave by fact, with its arrival's parts when the event has a word; null when it cannot be timed. */
-function leaveFact(eventTimeIso, driveMinutes, eventType) {
-  const leave = calloutLeaveBy(eventTimeIso, driveMinutes);
+function leaveFact(eventTimeIso, driveMinutes, eventType, walkMinutes) {
+  const leave = calloutLeaveBy(eventTimeIso, driveMinutes, walkMinutes);
   if (!leave) return null;
   const eventWord = EVENT_WORDS[eventType];
   const fact = {
@@ -192,7 +194,10 @@ function leaveFact(eventTimeIso, driveMinutes, eventType) {
     value: leave.dayWord ? `${leave.time} (${leave.dayWord})` : leave.time,
   };
   if (eventWord && leave.arrive) {
-    Object.assign(fact, { arrive: leave.arrive, setupMinutes: SETUP_MINUTES, eventWord });
+    const setupMinutes = setupMinutesFor(walkMinutes);
+    Object.assign(fact, { arrive: leave.arrive, setupMinutes, eventWord });
+    // The walk is named only where it is what made the time earlier.
+    if (setupMinutes > SETUP_MINUTES) fact.walkMinutes = walkMinutes;
   }
   return fact;
 }
@@ -210,6 +215,7 @@ function leaveFact(eventTimeIso, driveMinutes, eventType) {
  *        null for an away origin so this never prints a distance measured from the wrong place
  * @param {?string} [args.driveTo] the place's drive point name when the minutes are measured to one; the line then
  *        reads "1h 20min to Glenridding" and prints no miles
+ * @param {?number} [args.walkMinutes] the walk from the drive point the minutes are to, for the leave-by's allowance
  * @param {?string} [args.eventTimeIso] the window's event instant, for the leave-by fact
  * @param {?number} [args.bortleClass] the location's Bortle class, or null when unknown
  * @param {boolean} [args.past] whether the window has gone (outcome-rating-plan.md §2 #2) — Drive
@@ -218,16 +224,17 @@ function leaveFact(eventTimeIso, driveMinutes, eventType) {
  * @param {?string} [args.eventType] {@code 'SUNRISE'} or {@code 'SUNSET'} for a solar window; names the
  *        event in the leave-by fact's arrival (anything else yields none)
  * @returns {Array<{key: string, label: string, value: string}>} the facts to render, in
- *          order; the leave fact alone may carry {@code arrive}, {@code setupMinutes} and {@code eventWord}
+ *          order; the leave fact alone may carry {@code arrive}, {@code setupMinutes}, {@code eventWord} and
+ *          {@code walkMinutes} (only where the walk raised the allowance)
  */
 export function calloutFacts({
   driveMinutes, distanceMiles = null, driveTo = null, eventTimeIso = null, bortleClass = null, past = false,
-  eventType = null,
+  eventType = null, walkMinutes = null,
 }) {
   const facts = [];
   if (!past && Number.isFinite(driveMinutes)) {
     facts.push({ key: 'drive', label: 'Drive', value: driveText(driveMinutes, distanceMiles, driveTo) });
-    const leave = leaveFact(eventTimeIso, driveMinutes, eventType);
+    const leave = leaveFact(eventTimeIso, driveMinutes, eventType, walkMinutes);
     if (leave) facts.push(leave);
   }
   if (bortleClass != null) {

@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
-import { leaveBy } from '../utils/leaveBy.js';
+import { leaveBy, setupMinutesFor } from '../utils/leaveBy.js';
 import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { useTheme } from '../hooks/useTheme.js';
@@ -117,7 +117,7 @@ export default function WindowSpotCard({
   const outside = spot.gated === true;
   const badge = outside ? null : spotBadgeStyle(spot.rating, ramp);
   const reach = reachLine(spot.driveMinutes, spot.distanceMiles);
-  const leave = leaveBy(spot.solarEventTime, spot.driveMinutes);
+  const leave = leaveBy(spot.solarEventTime, spot.driveMinutes, setupMinutesFor(spot.walkMinutes));
   // The region and the types share one line and one separator, so a spot with no region still
   // reads `Seascape` rather than a leading gap. Both halves are independently absent.
   const meta = [spot.regionName, ...(typeLabels || [])].filter(Boolean);
@@ -231,6 +231,8 @@ export const SPOT_SHAPE = {
   solarEventTime: PropTypes.string,
   rating: PropTypes.number,
   driveMinutes: PropTypes.number,
+  /** The walk from the drive point the minutes are to; present only when recorded. */
+  walkMinutes: PropTypes.number,
   distanceMiles: PropTypes.number,
   far: PropTypes.bool,
   /** Outside the reader's sub-regions (S5b-1); present only on a shaped body's spot. */

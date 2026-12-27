@@ -15,7 +15,7 @@
 process.env.TZ = 'America/New_York';
 
 import { describe, it, expect } from 'vitest';
-import { leaveBy, leaveByParts } from '../utils/leaveBy.js';
+import { SETUP_MINUTES, leaveBy, leaveByParts } from '../utils/leaveBy.js';
 
 /** 04:40 BST on 14 August 2026 — the plan's §4.6 sunrise, as its UTC instant. */
 const AUGUST_SUNRISE = '2026-08-14T03:40:00';
@@ -48,7 +48,7 @@ describe('leaveBy on a device abroad', () => {
   it('gives the UK departure time for a UK sunset, not the device\'s own', () => {
     // The leave instant is 18:45 UTC. Britain reads 19:45; this device reads 14:45. A reader in
     // New York planning a drive to Bamburgh needs the first — the drive is in Northumberland.
-    expect(leaveBy(AUGUST_SUNSET, 66)).toBe('19:45');
+    expect(leaveBy(AUGUST_SUNSET, 66, SETUP_MINUTES)).toBe('19:45');
     expect(onTheDeviceClock('2026-08-14T18:45:00Z')).toBe('14 Aug, 14:45');
   });
 
@@ -56,7 +56,7 @@ describe('leaveBy on a device abroad', () => {
     // §4.6's wrapping fixture, where all three clocks part company: the leave instant is 23:35 UTC
     // on the 13th, which is 00:35 on the 14th in Britain and 19:35 on the 13th here. The UK answer
     // is the only one a driver could act on, and it is a different date from the device's.
-    expect(leaveBy(AUGUST_SUNRISE, 225)).toBe('00:35');
+    expect(leaveBy(AUGUST_SUNRISE, 225, SETUP_MINUTES)).toBe('00:35');
     expect(onTheDeviceClock('2026-08-13T23:35:00Z')).toBe('13 Aug, 19:35');
   });
 
@@ -64,15 +64,15 @@ describe('leaveBy on a device abroad', () => {
     // The case the UTC-pinned file cannot cover at all: under GMT its own assertions would pass
     // whether the zone were named or dropped, because Britain and the runner are the same clock.
     // Here they are five hours apart, so the zone is doing visible work.
-    expect(leaveBy(JANUARY_SUNRISE, 66)).toBe('06:44');
+    expect(leaveBy(JANUARY_SUNRISE, 66, SETUP_MINUTES)).toBe('06:44');
     expect(onTheDeviceClock('2026-01-14T06:44:00Z')).toBe('14 Jan, 01:44');
   });
 
   it('refuses to guess here exactly as it does at home', () => {
     // The degrade rules are not zone-dependent, and a reader abroad is the likeliest to have no
     // drive times at all — a home postcode is UK-shaped and may never have been saved.
-    expect(leaveBy(AUGUST_SUNSET, null)).toBeNull();
-    expect(leaveBy(null, 66)).toBeNull();
+    expect(leaveBy(AUGUST_SUNSET, null, SETUP_MINUTES)).toBeNull();
+    expect(leaveBy(null, 66, SETUP_MINUTES)).toBeNull();
   });
 });
 
@@ -83,7 +83,7 @@ describe('leaveByParts on a device abroad', () => {
     // (19:35 EDT). The event is a sunrise on the 14th — so on the UK calendar the departure shares
     // its day and the sheet prints a bare clock time, while a device-calendar reading would mark
     // it "the day before" and send a reader out twenty-four hours early.
-    const parts = leaveByParts(AUGUST_SUNRISE, 225);
+    const parts = leaveByParts(AUGUST_SUNRISE, 225, SETUP_MINUTES);
     expect(parts.time).toBe('00:35');
     expect(parts.date).toBe('2026-08-14');
     expect(parts.sameDay).toBe(true);
@@ -94,7 +94,7 @@ describe('leaveByParts on a device abroad', () => {
   it('marks a genuine wrap as a wrap, from wherever it is read', () => {
     // 4h21 back from an 04:40 BST sunrise crosses UK midnight. The marker must fire on the UK
     // calendar in every zone — under the device's it would fire a day too early here.
-    const parts = leaveByParts(AUGUST_SUNRISE, 261);
+    const parts = leaveByParts(AUGUST_SUNRISE, 261, SETUP_MINUTES);
     expect(parts.time).toBe('23:59');
     expect(parts.date).toBe('2026-08-13');
     expect(parts.sameDay).toBe(false);

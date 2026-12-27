@@ -466,7 +466,7 @@ function locationRow(point, rating, {
   const eventTimeIso = eventInstantOf(
     lookupForWindow(scoreIndex, point.id, name, date, targetType), targetType,
   );
-  const leave = calloutLeaveBy(eventTimeIso, driveMinutes);
+  const leave = calloutLeaveBy(eventTimeIso, driveMinutes, driveMap?.get?.(point.id)?.walkMinutes ?? null);
   const tideFact = lookupForWindow(tideIndex, point.id, name, date, targetType);
   return {
     id: point.id ?? null,

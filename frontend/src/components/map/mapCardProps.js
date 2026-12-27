@@ -13,6 +13,7 @@ function placeFactProps({
     driveMinutesFor: reach.driveMinutesFor,
     distanceMilesFor: reach.distanceMilesFor,
     driveToFor: reach.driveToFor,
+    walkMinutesFor: reach.walkMinutesFor,
     bestPick: selectedCard?.pick ?? null,
     getTideOnLightForLocation: ratings.getTideOnLightForLocation,
     getEclipseForLocation: ratings.getEclipseForLocation,

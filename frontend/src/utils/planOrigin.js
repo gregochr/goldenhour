@@ -178,13 +178,32 @@ function drivePointNames(roster) {
 }
 
 /**
+ * The walk from the drive point, for the places that have a drive point and a walk recorded: the matrix is measured
+ * to that point, so the walk goes with its minutes (parking-spots-plan).
+ *
+ * @param {Array<{id: *, drivePointName: ?string, drivePointWalkMinutes: ?number}>} roster the places
+ * @returns {Map<number, number>} location id to walk minutes
+ */
+function drivePointWalks(roster) {
+  const walks = new Map();
+  for (const location of roster) {
+    const locationId = Number(location?.id);
+    if (Number.isFinite(locationId) && location.drivePointName && location.drivePointWalkMinutes != null) {
+      walks.set(locationId, location.drivePointWalkMinutes);
+    }
+  }
+  return walks;
+}
+
+/**
  * Adds one MEASURED entry to {@code map} for each usable cell of the origin's matrix row.
  *
  * @param {Map} map the reach map being built
  * @param {object} rows {@code {locationId: minutes}}
  * @param {Map<number, string>} names {@link drivePointNames}
+ * @param {Map<number, number>} walks {@link drivePointWalks}
  */
-function addMatrixRows(map, rows, names) {
+function addMatrixRows(map, rows, names, walks) {
   for (const [locationId, minutes] of Object.entries(rows)) {
     if (typeof minutes !== 'number' || !Number.isFinite(minutes)) continue;
     // The keys arrive as JSON object keys, i.e. strings, and every consumer looks a spot up by its
@@ -199,6 +218,7 @@ function addMatrixRows(map, rows, names) {
       // (reach-scoped-card-plan R1c). Served on the roster, which is already passed for the missing-drive status.
       // Only when set, so an entry for an ordinary place is shaped exactly as it was.
       ...(names.has(id) ? { driveTo: names.get(id) } : {}),
+      ...(walks.has(id) ? { walkMinutes: walks.get(id) } : {}),
     });
   }
 }
@@ -238,7 +258,7 @@ export function originReachMap(origin, matrix, { measuredAt = null, locations = 
   const rows = matrix?.[origin.id] ?? matrix?.[String(origin.id)] ?? null;
   const map = new Map();
   const roster = Array.isArray(locations) ? locations : [];
-  if (rows) addMatrixRows(map, rows, drivePointNames(roster));
+  if (rows) addMatrixRows(map, rows, drivePointNames(roster), drivePointWalks(roster));
   for (const location of roster) {
     const id = Number(location?.id);
     if (!Number.isFinite(id) || map.has(id)) continue;

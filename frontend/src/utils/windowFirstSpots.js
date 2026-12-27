@@ -224,6 +224,8 @@ function addReach(spot, reach, farOverMinutes) {
   // The drive point the minutes are measured to ("Glenridding"), when the place has one (R1c). Only when
   // present, so a spot with none is shaped exactly as it was.
   if (reach?.driveTo) spot.driveTo = reach.driveTo;
+  // The walk from that point, which the leave-by allows for (parking-spots-plan). Only when recorded.
+  if (reach?.walkMinutes != null) spot.walkMinutes = reach.walkMinutes;
   spot.far = isFarSpot(spot.driveMinutes, farOverMinutes);
 }
 
