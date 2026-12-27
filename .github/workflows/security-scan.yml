@@ -1,27 +1,28 @@
 name: Security Scan
 
-# Cost model
-# ----------
-# The OWASP scan needs the NVD database (about 419,000 records). A cold download takes
-# anywhere from 2 minutes to over 50 minutes depending on how the NVD API is throttling
-# that day, so the design goal is: the database is downloaded rarely, on `main` only,
-# and everything else reads the cached copy.
+# NVD database
+# ------------
+# The OWASP scan needs a local copy of the NVD database. It is built from NVD's public data
+# feeds (not the rate-limited API, and no API key) and cached between runs.
 #
-#   * Pull requests scan ONLY when they touch dependency inputs (see the `detect` step),
-#     and NEVER download NVD: they run with -DautoUpdate=false against the copy cached by
-#     the last `main` run, and fail with a clear message if there is none. When a PR
-#     touches nothing relevant the job still runs and reports success, so the check name
-#     "OWASP Dependency Check" always reports and can be made a required check.
-#   * Only `main` (the daily schedule, or a manual dispatch on `main`) refreshes the
-#     database and saves it. After saving, older `owasp-db-*` entries are deleted so
-#     exactly one copy is kept.
-#   * The daily schedule exists to keep that cache warm: GitHub evicts caches that have
-#     not been accessed for 7 days, and evicts the least recently used first once the
-#     repository passes its 10 GB cache limit. A daily restore keeps the entry recently
-#     used. Per-push CodeQL TRAP caches used to fill that limit (see codeql.yml).
+#   * A database is "usable" when its directory holds at least NVD_DB_MIN_BYTES. An unusable
+#     one is deleted before anything reads it.
+#   * Pull requests scan ONLY when they touch dependency inputs (see the `detect` step).
+#     They scan the cached database without updating it, and download the feeds themselves
+#     only when there is no usable copy. They never save. When a PR touches nothing relevant
+#     the job still runs and reports success, so the check name "OWASP Dependency Check"
+#     always reports and can be made a required check.
+#   * `main` (the daily schedule, or a manual dispatch on `main`) updates the database, and
+#     saves it only when the download completed and the result is usable. After saving, older
+#     `owasp-db-*` entries are deleted so exactly one copy is kept. A failed download leaves
+#     the last good copy in place.
+#   * The download (`update-only`) and the scan (`check`) are separate steps, so a
+#     part-written database is never saved, while a scan that fails on a CVE still saves.
+#   * The daily schedule also keeps the cache warm: GitHub evicts caches that have not been
+#     accessed for 7 days, and the least recently used first past the 10 GB repository limit.
 #
 # Accepted limits
-#   * A PR scans data as old as the last `main` run (at most about a day).
+#   * A PR using the cache scans data as old as the last successful `main` run.
 #   * A bump of the dependency-check-maven plugin may change the database format. That
 #     PR can fail its own scan against the old cached database; it is then merged by hand
 #     and the next `main` run rebuilds the database.
@@ -52,13 +53,13 @@ jobs:
     permissions:
       actions: write
       contents: read
-    # A cold NVD download ran at ~3,000 records/s on 2026-09-27 (full 398,478-record
-    # database in ~2 minutes) and at ~45 records/s on 2026-10-01 (cancelled at 160,000
-    # of 400,203 records, still inside the hour) — the NVD API throttles unpredictably,
-    # and at the slow rate 400k records take ~2.5h. 60 minutes was only ever enough on
-    # a good day. 240 minutes covers the slow case on main. A PR never downloads, so it
-    # gets a short limit: a hung scan fails fast instead of holding a required check.
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 240 }}
+    # A PR normally only reads the cache; 30 minutes also covers building the database from
+    # the feeds when there is no usable copy. `main` gets more room for a slow feed server.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 60 }}
+    env:
+      # Under 50 MB is not a real database: a healthy one is several times that, and one
+      # left by a failed download was under 1 MB even as a cache entry.
+      NVD_DB_MIN_BYTES: '52428800'
 
     steps:
       - name: Checkout
@@ -128,21 +129,10 @@ jobs:
         if: steps.detect.outputs.run_scan == 'true'
         uses: ./.github/actions/maven-wrapper
 
-      # Split into restore/save (rather than the single actions/cache@v4 action this used
-      # to be) because actions/cache's own post-step skips the save entirely when the job
-      # has already failed — and a failing scan is this job's NORMAL case: `failBuildOnCVSS=7`
-      # is a gate meant to fail the build on a real finding, not an error to avoid. Every run
-      # since 2026-09-13 (the Tomcat CVEs) failed the scan step, so every run's freshly
-      # downloaded NVD data was thrown away before the post-step could cache it —
-      # `gh cache list --key owasp-db` has never had an entry. The one run that worked by
-      # accident (2026-09-27, scheduled run 36316518451) logged
-      # `Cache not found for input keys: owasp-db-Linux-36316518451, owasp-db-Linux-` and
-      # downloaded clean because the NVD API happened to be fast that day (~3,000 records/s).
-      # The restore-keys prefix (dropping the run id) means a run restores the newest DB any
-      # prior run saved, then saves its own refreshed copy under its own run id — so the
-      # cache accumulates across both successful and failing runs instead of resetting.
-      # The key itself is only an exact match for the run that saved it, so `cache-hit` is
-      # never true here; use `cache-matched-key` to tell whether anything was restored.
+      # Restore and save are separate steps because actions/cache's own post-step skips the
+      # save when the job has failed, and a failing scan (failBuildOnCVSS=7) must still save.
+      # The key carries the run id, so it never matches exactly; the restore-keys prefix
+      # picks up the newest saved copy.
       - name: Restore OWASP Dependency-Check DB
         id: owasp-db
         if: steps.detect.outputs.run_scan == 'true'
@@ -153,50 +143,71 @@ jobs:
           restore-keys: |
             owasp-db-${{ runner.os }}-
 
-      # A PR runs with autoUpdate=false and cannot download NVD, so without a restored
-      # database the scan would have nothing to read. Fail early with instructions.
-      - name: Require a cached NVD database (PRs)
-        if: steps.detect.outputs.run_scan == 'true' && github.event_name == 'pull_request'
-        env:
-          MATCHED_KEY: ${{ steps.owasp-db.outputs.cache-matched-key }}
+      # Anything that is not usable is deleted, so the plugin starts from a clean directory.
+      # This also covers a copy that setup-java's Maven cache brought back on `main`.
+      - name: Check the restored NVD database
+        id: restored-db
+        if: steps.detect.outputs.run_scan == 'true'
         run: |
-          if [ -z "$MATCHED_KEY" ]; then
-            echo "::error::No NVD cache restored; dispatch Security Scan on main and re-run."
-            exit 1
+          dir="$HOME/.m2/repository/org/owasp/dependency-check-data"
+          bytes=$(du -sb "$dir" 2>/dev/null | cut -f1)
+          echo "Restored NVD data: ${bytes:-0} bytes (need $NVD_DB_MIN_BYTES)"
+          if [ "${bytes:-0}" -ge "$NVD_DB_MIN_BYTES" ]; then
+            echo "usable=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -rf "$dir"
+            echo "usable=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "Using cached NVD database: $MATCHED_KEY"
 
-      # No continue-on-error: backend/pom.xml sets failBuildOnCVSS=7, a gate that
-      # was deliberately armed and then discarded here — the job reported success
-      # no matter what the scan found. The report upload below is `if: always()`,
-      # so a failing scan still publishes its report.
+      # Runs on `main` always, and on a PR only when there is no usable database.
+      # The URL ends in the file-name pattern; the plugin fills {0} with each year from 2002
+      # and with "modified", and reads the matching .meta files to decide what to fetch.
+      # nvdValidForHours=0 makes it always look for changes (the pom's default is 24).
       #
-      # The plugin version is intentionally NOT pinned in this command. It used to
-      # read `org.owasp:dependency-check-maven:12.2.1:check`, which silently drifted
-      # behind the 12.2.2 declared in backend/pom.xml: Dependabot bumps the pom but
-      # cannot see a version embedded in a shell string. Naming the prefix alone
-      # resolves the pom's version, and picks up its suppression file and threshold.
-      #
-      # On a PR, -DautoUpdate=false stops the plugin contacting NVD at all.
+      # The plugin version is intentionally NOT pinned in these commands. A version in a
+      # shell string drifts behind backend/pom.xml because Dependabot cannot see it; the
+      # prefix alone resolves the pom's version, suppression file and threshold.
+      - name: Update the NVD database from the data feeds
+        id: update-db
+        if: >-
+          steps.detect.outputs.run_scan == 'true' &&
+          (github.event_name != 'pull_request' || steps.restored-db.outputs.usable != 'true')
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd backend && ./mvnw dependency-check:update-only --batch-mode --no-transfer-progress \
+            '-DnvdDatafeedUrl=https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz' \
+            -DnvdValidForHours=0
+
+      # No continue-on-error: backend/pom.xml sets failBuildOnCVSS=7, a gate. The report
+      # upload below is `if: always()`, so a failing scan still publishes its report.
+      # autoUpdate=false: the database was prepared above.
       - name: Run OWASP Dependency-Check
         if: steps.detect.outputs.run_scan == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-          AUTO_UPDATE_FLAG: ${{ github.event_name == 'pull_request' && '-DautoUpdate=false' || '' }}
         run: |
-          # AUTO_UPDATE_FLAG is deliberately unquoted: empty must expand to nothing.
-          # shellcheck disable=SC2086
-          cd backend && ./mvnw dependency-check:check --batch-mode --no-transfer-progress -DossindexAnalyzerEnabled=false -DnvdValidForHours=168 -DnvdApiKeyEnvironmentVariable=NVD_API_KEY $AUTO_UPDATE_FLAG
+          cd backend && ./mvnw dependency-check:check --batch-mode --no-transfer-progress \
+            -DossindexAnalyzerEnabled=false -DautoUpdate=false
 
-      # `always()` is the whole fix — this is the step actions/cache@v4's own post-step
-      # would have skipped on the scan failure above. Runs before the report upload so a
-      # cancellation during the upload step (unlikely, but it is also `if: always()`) still
-      # leaves the DB saved. Saved from main only: a branch-scoped copy is invisible to
-      # other branches and PRs, and would only add to the 10 GB repository cache.
+      # `always()` so that a scan failing on a CVE still saves.
+      - name: Check the NVD database is fit to save
+        id: final-db
+        if: always() && steps.update-db.outcome == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          bytes=$(du -sb "$HOME/.m2/repository/org/owasp/dependency-check-data" 2>/dev/null | cut -f1)
+          echo "NVD data after the run: ${bytes:-0} bytes (need $NVD_DB_MIN_BYTES)"
+          if [ "${bytes:-0}" -ge "$NVD_DB_MIN_BYTES" ]; then
+            echo "usable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::The NVD database is not usable; keeping the previous cache."
+          fi
+
+      # Saved from main only: a branch-scoped copy is invisible to other branches and PRs, and
+      # would only add to the 10 GB repository cache.
       - name: Save OWASP Dependency-Check DB
         id: save-db
-        if: always() && steps.detect.outputs.run_scan == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: always() && steps.final-db.outputs.usable == 'true'
         uses: actions/cache/save@v4
         with:
           path: ~/.m2/repository/org/owasp/dependency-check-data
