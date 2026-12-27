@@ -95,9 +95,19 @@ describe('questionButtons', () => {
   it('offers no place button for no name, or one already asked in exactly these words', () => {
     expect(kinds({ placeName: null })).toEqual([]);
     expect(kinds({ placeName: '' })).toEqual([]);
-    expect(kinds({ placeName: 'Low Hauxley', asked: "How is Low Hauxley for tomorrow's sunrise?" })).toEqual([]);
-    expect(kinds({ placeName: 'Low Hauxley', asked: "How is Low Hauxley for tomorrow's sunset?" }))
+    expect(kinds({ placeName: 'Low Hauxley', asked: new Set(["How is Low Hauxley for tomorrow's sunrise?"]) }))
+      .toEqual([]);
+    expect(kinds({ placeName: 'Low Hauxley', asked: new Set(["How is Low Hauxley for tomorrow's sunset?"]) }))
       .toEqual(['place']);
+  });
+
+  it('offers none of the three again once asked this session', () => {
+    const asked = new Set([
+      "Where is best near home for tomorrow's sunrise?", "Which of my places is best for tomorrow's sunrise?",
+    ]);
+    expect(kinds({
+      homePlace: 'Newcastle', favourites: MINE, placeName: 'Low Hauxley', asked,
+    })).toEqual(['place']);
   });
 
   it('offers the place only while the sentence is at most 200 code points', () => {

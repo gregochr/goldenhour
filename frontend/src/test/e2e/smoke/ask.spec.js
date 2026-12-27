@@ -17,6 +17,26 @@ test.describe('Ask PhotoCast (stub engine)', () => {
   });
 });
 
+/** A typed answer served for whatever is asked next: the stub engine cannot answer one on this fixture. */
+const typedAnswer = (picks) => ({
+  answerable: true, kind: 'own', summary: 'Two good places.', picks, events: [], missing: null, try: [],
+  allowanceLeft: 2, allowanceLimit: 3, charged: true, generatedAt: '2026-01-01T06:00:00', runLabel: '06:00',
+});
+
+/** Every button of the group: at least 44px tall, inside a `width`px screen, and nothing widens the page. */
+async function expectButtonsFit(page, group, width) {
+  for (const button of await group.getByRole('button').all()) {
+    const box = await button.boundingBox();
+    expect(box.height, 'the target is at least 44px tall').toBeGreaterThanOrEqual(44);
+    expect(box.x, 'inside the left edge').toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, 'inside the right edge').toBeLessThanOrEqual(width + 0.5);
+  }
+  expect(await group.evaluate((el) => el.scrollWidth - el.clientWidth), 'nothing overflows the group').toBe(0);
+  expect(await page.evaluate(() => window.innerWidth), 'the layout viewport did not widen').toBe(width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no horizontal scroll')
+    .toBeLessThanOrEqual(width);
+}
+
 /** Two rated places of one served sunset, as the picks of a typed answer. */
 async function picksFromTheBriefing(page) {
   const token = await page.evaluate(() => localStorage.getItem('goldenhour_token'));
@@ -38,6 +58,37 @@ async function picksFromTheBriefing(page) {
     }));
 }
 
+test.describe('Ask PhotoCast’s follow-ups, one after another, on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+  test('the newest question is brought to the top, with its follow-ups in view', async ({ page }) => {
+    await page.route(/\/api\/user\/settings$/, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), homePlaceName: 'Newcastle' } });
+    });
+    await loginAndWaitForForecast(page);
+    const picks = await picksFromTheBriefing(page);
+    let answers = 0;
+    // The first answer has two picks; a follow-up's answer has none, as a real "Why" answer does, so it is short.
+    await page.route('**/api/ask', (route) => {
+      answers += 1;
+      return route.fulfill({ json: typedAnswer(answers === 1 ? picks : []) });
+    });
+
+    await page.getByTestId('ask-bar').click();
+    await page.getByTestId('ask-input').fill('Best spot?');
+    await page.getByTestId('ask-send').click();
+    await page.getByTestId('ask-question-button-why').click();
+    await page.getByTestId('ask-question-button-compare').click();
+
+    await expect.poll(() => answers).toBe(3);
+    const question = page.getByTestId('ask-question');
+    await expect(question).toContainText('Which is better');
+    await expect(question).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('ask-question-buttons').getByRole('button').first()).toBeInViewport({ ratio: 1 });
+  });
+});
+
 test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
   test.use({ viewport: { width: 800, height: 900 } });
 
@@ -46,12 +97,7 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     await loginAndWaitForForecast(page);
     const picks = adapt(await picksFromTheBriefing(page));
     // The stub engine cannot answer a typed question on this fixture, so the answer is served here.
-    await page.route('**/api/ask', (route) => route.fulfill({
-      json: {
-        answerable: true, kind: 'own', summary: 'Two good places.', picks, events: [], missing: null, try: [],
-        allowanceLeft: 2, allowanceLimit: 3, charged: true, generatedAt: '2026-01-01T06:00:00', runLabel: '06:00',
-      },
-    }));
+    await page.route('**/api/ask', (route) => route.fulfill({ json: typedAnswer(picks) }));
     return picks;
   }
 
@@ -212,7 +258,7 @@ for (const W of [320, 390]) {
   test.describe(`Ask PhotoCast’s question buttons on a phone at ${W}`, () => {
     test.use({ viewport: { width: W, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 
-    test('all three fit the width with 44px targets; none is pressed', async ({ page }) => {
+    test('the opening view\'s four fit the width with 44px targets; none is pressed', async ({ page }) => {
       // The home and the bookmarks are served here rather than written, so no shared state moves.
       await page.route(/\/api\/user\/settings$/, async (route) => {
         const response = await route.fetch();
@@ -227,16 +273,32 @@ for (const W of [320, 390]) {
       await page.getByTestId('wf-map-peek-btn-ask').click();
 
       const group = page.getByTestId('ask-question-buttons');
-      await expect(group.getByRole('button')).toHaveText([/Best near home\?/, /Best of my places\?/, /How is Bamburgh Beach\?/]);
-      for (const button of await group.getByRole('button').all()) {
-        const box = await button.boundingBox();
-        expect(box.height, 'the target is at least 44px tall').toBeGreaterThanOrEqual(44);
-        expect(box.x, 'inside the left edge').toBeGreaterThanOrEqual(0);
-        expect(box.x + box.width, 'inside the right edge').toBeLessThanOrEqual(W + 0.5);
-      }
-      expect(await group.evaluate((el) => el.scrollWidth - el.clientWidth), 'nothing overflows the group').toBe(0);
-      expect(await page.evaluate(() => window.innerWidth), 'the layout viewport did not widen').toBe(W);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no horizontal scroll').toBeLessThanOrEqual(W);
+      await expect(group.getByRole('button')).toHaveText(
+        [/Worth going out\?/, /Best near home\?/, /Best of my places\?/, /How is Bamburgh Beach\?/],
+      );
+      await expectButtonsFit(page, group, W);
+    });
+
+    test('the follow-ups under an answer fit the width with 44px targets; none is pressed', async ({ page }) => {
+      await page.route(/\/api\/user\/settings$/, async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), homePlaceName: 'Newcastle' } });
+      });
+      await loginAndWaitForForecast(page);
+      const picks = await picksFromTheBriefing(page);
+      await page.route('**/api/ask', (route) => route.fulfill({ json: typedAnswer(picks) }));
+
+      await page.getByTestId('ask-bar').click();
+      await page.getByTestId('ask-input').fill('Best spot?');
+      await page.getByTestId('ask-send').click();
+
+      const group = page.getByTestId('ask-question-buttons');
+      await expect(group.getByRole('button')).toHaveText([
+        `Why ${picks[0].locationName}?`,
+        `${picks[0].locationName} or ${picks[1].locationName}?`,
+        /instead\?$/,
+      ]);
+      await expectButtonsFit(page, group, W);
     });
   });
 }

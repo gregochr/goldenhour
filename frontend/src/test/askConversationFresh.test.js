@@ -50,6 +50,7 @@ describe('askConversation — the action names and the empty conversation', () =
       restored: false,
       settled: null,
       thread: [],
+      askedQuestions: [],
       resetReason: null,
     });
     expect(Object.isFrozen(INITIAL_CONVERSATION.thread)).toBe(true);

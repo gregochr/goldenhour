@@ -7,17 +7,19 @@ import useAskRequestContext from '../../hooks/useAskRequestContext.js';
 import { useClockBoundary } from '../../hooks/useClockBoundary.js';
 import BookmarkMark from '../shared/BookmarkMark.jsx';
 import Facts from '../shared/Facts.jsx';
-import { questionButtons, windowWords } from '../../utils/askQuestionButtons.js';
+import { followUps } from '../../utils/askFollowUps.js';
+import { questionButtons, windowWords, worthGoingOut } from '../../utils/askQuestionButtons.js';
 import { nextUkMidnightMs } from '../../utils/mapDates.js';
-import { appNow } from '../../utils/rewind.js';
+import { appNow, getRewindTo } from '../../utils/rewind.js';
 
 /** The phases a next question can be asked from: not while busy, in the plan view or over an error. */
 const PHASES = new Set(['empty', 'answer', 'cant']);
 
-/** The mark each button leads with: the app's home glyph, the bookmark ribbon, a map pin. Decorative. */
+/** The mark a button leads with: the app's home glyph, the bookmark ribbon, a map pin, or none. Decorative. */
 function Mark({ kind }) {
   if (kind === 'places') return <BookmarkMark />;
-  if (kind === 'home') return <span aria-hidden="true" className="wf-ask-q-mark">⌂</span>;
+  if (kind === 'home' || kind === 'near') return <span aria-hidden="true" className="wf-ask-q-mark">⌂</span>;
+  if (kind === 'worth' || kind === 'day') return null;
   return (
     <svg className="wf-ask-q-mark" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false">
       <path
@@ -28,7 +30,9 @@ function Mark({ kind }) {
   );
 }
 
-Mark.propTypes = { kind: PropTypes.oneOf(['home', 'places', 'place']).isRequired };
+const KINDS = ['home', 'places', 'place', 'worth', 'why', 'compare', 'day', 'near'];
+
+Mark.propTypes = { kind: PropTypes.oneOf(KINDS).isRequired };
 
 /**
  * One question button. A button that goes while it holds focus (its offer lapsed, or the whole group did) parks
@@ -49,7 +53,7 @@ function QuestionButton({ offer, onPress, keepFocus }) {
       type="button"
       className="wf-btn wf-btn--secondary"
       data-testid={`ask-question-button-${offer.kind}`}
-      onClick={() => onPress(offer.question)}
+      onClick={() => onPress(offer)}
     >
       <Mark kind={offer.kind} />
       <span>{offer.label}</span>
@@ -59,7 +63,7 @@ function QuestionButton({ offer, onPress, keepFocus }) {
 
 QuestionButton.propTypes = {
   offer: PropTypes.shape({
-    kind: PropTypes.string.isRequired,
+    kind: PropTypes.oneOf(KINDS).isRequired,
     label: PropTypes.string.isRequired,
     question: PropTypes.string.isRequired,
   }).isRequired,
@@ -67,10 +71,71 @@ QuestionButton.propTypes = {
   keepFocus: PropTypes.func.isRequired,
 };
 
+/** The questions asked this session, can't-answers included, and the one on screen. None is offered again. */
+function askedThisSession(ask) {
+  return new Set([...(ask.askedQuestions ?? []), ask.question]);
+}
+
 /**
- * The question buttons inside the conversation (`docs/engineering/ask-question-buttons-plan.md`): the best near
- * home, the best of the reader's places, and the last place they opened, each asked for the window the next typed
- * question would carry, and always across all regions.
+ * The follow-ups for the answer on screen, or null when it has no subject (the opening row stays). Nothing is
+ * followed up while nothing is asked.
+ */
+function followUpsFor(ask, facts, now) {
+  if (ask.phase === 'empty') return null;
+  return followUps({
+    answerPicks: ask.answer?.picks,
+    offeredFrom: ask.asked?.offeredFrom,
+    selectedPick: ask.selectedPick,
+    days: facts.briefing?.days,
+    upcomingEvents: facts.upcomingEvents,
+    travelDayDates: facts.travelDayDates,
+    reachById: facts.reachById,
+    homePlace: facts.homePlace,
+    asked: askedThisSession(ask),
+    rewound: getRewindTo() != null,
+    now,
+  });
+}
+
+/**
+ * The map's window as the next question carries it, and the opening-row buttons for it: the best near home, the
+ * best of the reader's places, the last place opened, and on the opening view "Worth going out?". Null when none
+ * can be offered (a travel day's window, a night, a passed window, or nothing to ask).
+ */
+function openingRow({
+  ask, requestContext, facts, favourites, now,
+}) {
+  const {
+    windowId: published, windowLabel, windowAway, placeName,
+  } = requestContext;
+  // The server holds no travel-day window, so a button for one would spend a question on a miss.
+  if (windowAway) return null;
+  const windowId = published !== ask.removedWindow ? published : null;
+  const words = windowWords(windowId, now);
+  if (!words) return null;
+  const asked = askedThisSession(ask);
+  const own = questionButtons({
+    words, homePlace: facts.homePlace, favourites, placeName, asked,
+  });
+  const worth = worthGoingOut(windowId, words);
+  const offers = ask.phase === 'empty' && !asked.has(worth.question) ? [worth, ...own] : own;
+  if (offers.length === 0) return null;
+  // A map scope narrower than everywhere is named by the chip beside this, so the heading says these are not.
+  const scope = requestContext.regionIds.length > 0 ? ', all regions' : '';
+  return {
+    offers,
+    heading: `${ask.phase === 'empty' ? 'Ask about' : 'Ask next about'} ${words.about}${scope}`,
+    windowId,
+    windowLabel: windowId ? windowLabel : null,
+    words,
+  };
+}
+
+/**
+ * The question buttons inside the conversation (`docs/engineering/ask-question-buttons-plan.md`, extended by
+ * `ask-follow-ups-plan.md`). Under an answer with a subject pick they are its follow-ups; otherwise they are the
+ * best near home, the best of the reader's places, the last place they opened and, on the opening view, "Worth going
+ * out?", asked for the window the next typed question would carry. All are asked across all regions.
  *
  * @param {object} props
  * @param {'map'|'plan'} props.view the view the question is sent with
@@ -80,53 +145,60 @@ QuestionButton.propTypes = {
 export default function AskQuestionButtons({ view, viewLabel, keepFocus }) {
   const ask = useAsk();
   const requestContext = useAskRequestContext(view, viewLabel);
-  const { homePlace } = useWindowFirstBriefing();
+  const facts = useWindowFirstBriefing();
   const favourites = useFavourites();
   const headingId = useId();
-  // "Tomorrow" is read from the clock, so the group draws again at UK midnight.
   const now = appNow();
-  useClockBoundary(nextUkMidnightMs(now.getTime()));
+  // Decided before the map's window is looked at: a follow-up carries its own.
+  const found = PHASES.has(ask.phase) ? followUpsFor(ask, facts, now) : null;
+  // "Tomorrow" is read from the clock, and a window passes: the group draws again at UK midnight or then.
+  useClockBoundary(Math.min(nextUkMidnightMs(now.getTime()), found?.expiresAt ?? Infinity));
   const [, setStaleDraws] = useState(0);
 
   if (ask.typedDisabled || !PHASES.has(ask.phase)) return null;
-  const {
-    windowId: published, windowLabel, windowAway, placeName,
-  } = requestContext;
-  // The server holds no travel-day window, so a button for one would spend a question on a miss.
-  if (windowAway) return null;
-  const windowId = published !== ask.removedWindow ? published : null;
-  const words = windowWords(windowId, now);
-  if (!words) return null;
-  const offers = questionButtons({
-    words, homePlace, favourites, placeName, asked: ask.question,
+  // A subject whose follow-ups have all been asked leaves the opening row, not a dead end.
+  const follow = found?.offers.length > 0 ? found : null;
+  const row = follow ? null : openingRow({
+    ask, requestContext, facts, favourites, now,
   });
+  const offers = follow?.offers ?? row?.offers ?? [];
   if (offers.length === 0) return null;
 
-  // A map scope narrower than everywhere is named by the chip beside this, so the heading says these are not.
-  const scope = requestContext.regionIds.length > 0 ? ', all regions' : '';
-  const heading = `${ask.phase === 'empty' ? 'Ask about' : 'Ask next about'} ${words.about}${scope}`;
-  const press = (question) => {
+  /** The window a press sends, or null when the words drawn have gone stale: the group redraws instead. */
+  const requestFor = (offer) => {
+    const pressedAt = appNow();
+    if (follow) {
+      const current = followUpsFor(ask, facts, pressedAt)?.offers.find((o) => o.kind === offer.kind);
+      return current?.question === offer.question ? current : null;
+    }
+    return windowWords(row.windowId, pressedAt)?.when === row.words.when ? row : null;
+  };
+  const press = (offer) => {
     // `askTyped` guards neither of these.
     if (ask.typedDisabled || ask.phase === 'busy') return;
     // The day can turn before the timer fires (a slept tab): never send words other than those drawn, redraw instead.
-    if (windowWords(windowId, appNow())?.when !== words.when) {
+    const request = requestFor(offer);
+    if (!request) {
       setStaleDraws((n) => n + 1);
       return;
     }
     keepFocus();
-    void ask.askTyped(question, {
+    void ask.askTyped(offer.question, {
       regionIds: [],
-      windowId,
-      windowLabel: windowId ? windowLabel : null,
+      windowId: request.windowId,
+      windowLabel: request.windowLabel,
       view,
       viewLabel: view === 'map' ? 'Map · all regions' : viewLabel,
+      ...(follow ? { offeredFrom: follow.offeredFrom } : null),
     });
   };
 
   return (
     <div className="wf-ask-q" role="group" aria-labelledby={headingId} data-testid="ask-question-buttons">
       <p className="wf-ask-k wf-ask-ready-h" id={headingId}>
-        <Facts items={[heading, 'uses 1 question']} />
+        <Facts
+          items={[follow ? `Ask next about ${follow.subject.name}, ${follow.subject.about}` : row.heading, 'uses 1 question']}
+        />
       </p>
       <div className="wf-ask-q-row">
         {offers.map((offer) => (

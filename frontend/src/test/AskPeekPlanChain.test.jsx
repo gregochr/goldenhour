@@ -692,3 +692,82 @@ describe('the place question button, on each surface, through the real shell and
     }
   });
 });
+
+/**
+ * The follow-ups on each surface (ask-follow-ups-plan.md A6, A8, A10): the phone's Ask section, the dock and This
+ * week offer them under an answer, and a press sends the pick's own window whatever the map's pill says.
+ */
+describe('the follow-ups, on each surface, through the real shell and pane', () => {
+  const WHY = "Why is Saltburn rated 4★ for this evening's sunset?";
+  const WHY_SENT = {
+    question: WHY, regionIds: [], windowId: `${TODAY}_sunset`,
+  };
+
+  async function signedIn() {
+    render(<Host onOpenSettings={vi.fn()} />);
+    await waitFor(() => expect(ask$?.availability).toBe('on'));
+  }
+
+  /** Types a question into the open surface; the answer holds today's two sunset picks. */
+  async function askAndFollowUp() {
+    ask.mockResolvedValue(ownResponse({ events: [] }));
+    await sendQuestion('Where is good?');
+    await screen.findByTestId('ask-picks');
+    expect(screen.getByRole('group', { name: /^Ask next/ })).toBeInTheDocument();
+    ask.mockClear();
+    await press('ask-question-button-why');
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(ask.mock.calls[0][0]).toMatchObject(WHY_SENT);
+  }
+
+  it('in the phone\'s Ask section', async () => {
+    installViewport(390);
+    try {
+      await signedIn();
+      openMapView();
+      await screen.findByTestId('wf-map-peek');
+      await press('wf-map-peek-btn-ask');
+
+      await askAndFollowUp();
+    } finally {
+      resetViewport();
+    }
+  });
+
+  it('in the dock beside the map', async () => {
+    chain.isMobile = false;
+    installViewport(1280);
+    try {
+      await signedIn();
+      openMapView();
+      await screen.findByTestId('map-screen-title');
+      await paneBox(800, 500);
+      await press('ask-field');
+      await screen.findByTestId('ask-dock');
+
+      await askAndFollowUp();
+    } finally {
+      resetViewport();
+    }
+  });
+
+  it('off the map, after a ready answer', async () => {
+    installViewport(390);
+    try {
+      await signedIn();
+      await press('ask-bar');
+      await act(async () => { fireEvent.click(await screen.findByTestId('ask-ready-BEST_NEXT')); });
+      await screen.findByTestId('ask-picks');
+
+      expect(await screen.findByRole('button', { name: 'Why Whitby?' })).toBeInTheDocument();
+      ask.mockResolvedValue(ownResponse({ events: [] }));
+      await press('ask-question-button-why');
+
+      expect(ask.mock.calls[0][0]).toMatchObject({
+        question: "Why is Whitby rated 5★ for this evening's sunset?", regionIds: [], windowId: `${TODAY}_sunset`,
+      });
+    } finally {
+      resetViewport();
+    }
+  });
+});

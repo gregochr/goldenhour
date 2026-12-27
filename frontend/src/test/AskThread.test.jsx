@@ -373,7 +373,7 @@ describe('the stack', () => {
     await act(async () => { release(ownResponse()); await pending; });
   });
 
-  it('moves the conversation’s scroller to a follow-up’s question — never for a first question', async () => {
+  it('moves the scroller to a follow-up’s question as it goes out and as its answer lands, never for a first one', async () => {
     await renderAsk();
     // An answer that is still out, so the busy line is what renders (a response that is already in is
     // batched with the question going out, and the busy phase is never drawn).
@@ -394,10 +394,43 @@ describe('the stack', () => {
     expect(scrollToTopOfScroller.mock.calls[0][0]).toBeInstanceOf(HTMLElement);
     expect(scrollToTopOfScroller.mock.calls[0][0]).toHaveTextContent('Two?');
     await settleSecond();
-    expect(scrollToTopOfScroller).toHaveBeenCalledTimes(1);
+    expect(scrollToTopOfScroller).toHaveBeenCalledTimes(2);
+    expect(scrollToTopOfScroller.mock.calls[1][0]).toHaveTextContent('Two?');
 
     const settleThird = await hold('Three?');
-    expect(scrollToTopOfScroller).toHaveBeenCalledTimes(2);
+    expect(scrollToTopOfScroller).toHaveBeenCalledTimes(3);
     await settleThird();
+    expect(scrollToTopOfScroller).toHaveBeenCalledTimes(4);
+  });
+
+  it('moves it for a follow-up answered at once, and "not in the forecast"', async () => {
+    await renderAsk();
+    await askAll('One?');
+    ask.mockResolvedValueOnce(cantResponse());
+
+    await askTyped('Where can I park?', { view: 'plan' });
+
+    expect(scrollToTopOfScroller.mock.calls.at(-1)[0]).toHaveTextContent('Where can I park?');
+  });
+
+  it('leaves it alone for an answer put back: a refusal, or a return from the plan view', async () => {
+    await renderAsk();
+    await askAll('One?', 'Two?');
+    scrollToTopOfScroller.mockClear();
+
+    act(() => ctx.current.openPlan(1));
+    act(() => ctx.current.backToAnswer());
+    expect(scrollToTopOfScroller).not.toHaveBeenCalled();
+
+    let refuse;
+    ask.mockReturnValueOnce(new Promise((resolve, reject) => { refuse = reject; }));
+    let pending;
+    act(() => { pending = ctx.current.askTyped('Three?', { view: 'plan' }); });
+    scrollToTopOfScroller.mockClear();
+    await act(async () => {
+      refuse(refusal(429, 'RATE_LIMITED', 'Slow down.'));
+      await pending;
+    });
+    expect(scrollToTopOfScroller).not.toHaveBeenCalled();
   });
 });

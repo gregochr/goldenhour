@@ -89,7 +89,8 @@ describe('where the question buttons sit', () => {
     const live = screen.getByTestId('ask-live');
     expect(within(live).queryByTestId('ask-question-buttons')).toBeNull();
     expect(before(live, buttons())).toBe(true);
-    expect(screen.getByRole('group', { name: /^Ask next about the next few days/ })).toBe(buttons());
+    // An answer with picks has a subject, so these are its follow-ups (ask-follow-ups-plan.md A6).
+    expect(screen.getByRole('group', { name: /^Ask next.*uses 1 question$/ })).toBe(buttons());
   });
 
   it('under a "not in the forecast" reply', async () => {
@@ -166,5 +167,123 @@ describe('a press, on the real conversation', () => {
     expect(buttons()).toBeNull();
     expect(screen.getByTestId('ask-conversation')).toHaveFocus();
     await act(async () => { out.resolve(ownResponse()); });
+  });
+});
+
+/**
+ * The picks a follow-up button carries (ask-follow-ups-plan.md A2): kept with the question on the client, for
+ * "Try again" and for the follow-ups under its answer, and never sent.
+ */
+describe('the picks a follow-up carries, on the real conversation', () => {
+  const why = () => screen.queryByRole('button', { name: 'Why Saltburn?' });
+  const CARRIED = [
+    { locationId: 124, windowId: '2026-10-05_sunset' },
+    { locationId: 123, windowId: '2026-10-05_sunset' },
+  ];
+  const press = () => act(async () => { fireEvent.click(why()); });
+
+  it('are never sent, survive "Try again", and keep the subject under an answer with no pick', async () => {
+    await renderConversation();
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('Where is good?');
+
+    ask.mockRejectedValueOnce(new AskApiError({ status: 500, code: null, error: null }));
+    await press();
+
+    expect(conv.phase).toBe('error');
+    expect(conv.asked.offeredFrom).toEqual(CARRIED);
+
+    ask.mockResolvedValueOnce(ownResponse({ picks: [], events: [] }));
+    await act(async () => { await conv.retry(); });
+
+    expect(conv.asked.offeredFrom).toEqual(CARRIED);
+    // Its own question is not offered again; the subject is still Saltburn.
+    expect(why()).toBeNull();
+    expect(screen.getByRole('group', { name: /^Ask next about Saltburn, this evening's sunset/ })).toBe(buttons());
+    expect(screen.getByRole('button', { name: 'Saltburn or Whitby?' })).toBeInTheDocument();
+
+    ask.mockResolvedValueOnce(ownResponse({ picks: [], events: [] }));
+    await askTyped('How is Roseberry?');
+
+    for (const [body] of ask.mock.calls) {
+      expect(body).not.toHaveProperty('offeredFrom');
+      expect(JSON.stringify(body)).not.toContain('offeredFrom');
+    }
+    const { thread } = ask.mock.calls.at(-1)[0];
+    expect(thread.map((x) => x.picks.length)).toEqual([2, 0]);
+    // A typed question's answer with no pick has no follow-ups: the opening row stands.
+    expect(screen.getByRole('group', { name: /^Ask next about the next few days/ })).toBe(buttons());
+  });
+
+  it('are kept when the follow-up is answered "not in the forecast"', async () => {
+    await renderConversation();
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('Where is good?');
+    ask.mockResolvedValueOnce(cantResponse());
+
+    await press();
+
+    expect(conv.phase).toBe('cant');
+    expect(screen.getByRole('button', { name: 'Saltburn or Whitby?' })).toBeInTheDocument();
+  });
+});
+
+describe('what the session keeps, on the real conversation', () => {
+  const why = () => screen.queryByRole('button', { name: 'Why Saltburn?' });
+  const press = (name) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+
+  it('sends a follow-up with its window though that window\'s chip was removed', async () => {
+    await renderConversation();
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('Where is good?');
+    await act(async () => { conv.removeContextWindow('2026-10-05_sunset'); });
+    ask.mockResolvedValueOnce(ownResponse({ picks: [], events: [] }));
+
+    await press('Why Saltburn?');
+
+    expect(ask.mock.calls.at(-1)[0]).toMatchObject({ windowId: '2026-10-05_sunset' });
+  });
+
+  it('does not offer a question again that was "not in the forecast", until a new conversation', async () => {
+    await renderConversation();
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('Where is good?');
+    ask.mockResolvedValueOnce(cantResponse());
+    await press('Why Saltburn?');
+    const sent = ask.mock.calls.at(-1)[0].question;
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('And later?');
+
+    expect(conv.askedQuestions).toEqual(['Where is good?', sent, 'And later?']);
+    expect(why()).toBeNull();
+    for (const [body] of ask.mock.calls) expect(body).not.toHaveProperty('askedQuestions');
+
+    await act(async () => { conv.clear(); });
+    expect(conv.askedQuestions).toEqual([]);
+  });
+
+  it('starts the list again when the server ends the thread', async () => {
+    await renderConversation();
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('Where is good?');
+    ask.mockResolvedValueOnce(ownResponse({ events: [], threadReset: true, threadResetReason: 'forecast updated' }));
+
+    await askTyped('And now?');
+
+    expect(conv.askedQuestions).toEqual(['And now?']);
+  });
+
+  it('keeps the list through a failure and a refusal, and leaves a refused question off it', async () => {
+    await renderConversation();
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('Where is good?');
+    ask.mockRejectedValueOnce(new AskApiError({ status: 500, code: null, error: null }));
+    await askTyped('Broken?');
+    expect(conv.askedQuestions).toEqual(['Where is good?']);
+
+    ask.mockRejectedValueOnce(new AskApiError({ status: 429, code: 'RATE_LIMITED', error: 'Slow down.' }));
+    await askTyped('Too fast?');
+
+    expect(conv.askedQuestions).toEqual(['Where is good?']);
   });
 });
