@@ -433,8 +433,11 @@ text sent with every request into a general rule (`haiku-local-caps-plan.md` §1
 schema; CI and the Sonnet ValleyMist run were green, and on Haiku 4.5 the `st-marys-7apr` clear sky fell from 3★ to 1★ on 8 of 8
 runs until #1970 took the cap off. So a PR that changes the sky system prompt, `PromptBuilder`'s user message or
 `buildOutputConfig()` asks, in a "Before merge (owner-run)" section of its body, for the owner's Haiku 5.5 (thinking) Sky-Rating Eval
-(Operations → Sky Eval, 8 runs per fixture), and does not merge until the owner reports it: every fixture in band and none
-worse than on `main`. A single CI run on Haiku was considered and rejected: Haiku varies too much run to run for one draw to
+(Operations → Sky Eval, 8 runs per fixture), and does not merge until the owner reports it: **at least 99% of ratings in band, and
+no fixture worse than on `main`** (owner, 2026-12-27; it was every fixture in band). One eval is 88 ratings (11 fixtures × 8), so
+all 88 in band passes outright. One miss is 87/88 (98.9%), which is under the bar: run the eval once more and pool the two, as
+the model's own approval did, where 175/176 (99.4%) passes. Two or more misses fail. One stray rating does not on its own make
+its fixture worse than on `main`. A single CI run on Haiku was considered and rejected: Haiku varies too much run to run for one draw to
 decide anything.
 
 - **The smoke (owner, 2026-11-27).** The paid jobs run only when the `run-prompt-regression` label is added to the PR (remove and
