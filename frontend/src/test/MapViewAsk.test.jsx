@@ -9,63 +9,14 @@
  * `Date` is fixed: `isForwardableRow` asks whether a window is over by the real calendar, and the
  * fixture's dates must not rot.
  */
+import { quiet } from './mapViewQuietMocks.jsx';
+import { mountCorner, removeCorner } from './mapViewCornerMocks.js';
+import './mapViewCameraMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, render, screen, fireEvent, } from '@testing-library/react';
-
-let cornerEl;
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-
-  class Control {
-    constructor(options = {}) { this.options = options; }
-
-    addTo(map) {
-      this._container = this.onAdd(map);
-      this._container.classList.add('leaflet-control');
-      map._corner.appendChild(this._container);
-      return this;
-    }
-
-    remove() {
-      this._container?.remove();
-      return this;
-    }
-  }
-
-  const DomEvent = {
-    disableClickPropagation: () => {},
-    disableScrollPropagation: () => {},
-  };
-  const L = {
-    icon, divIcon, point, Control, DomEvent,
-  };
-  return { default: L, ...L };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    addControl: () => {},
-    _corner: cornerEl,
-  }),
-}));
 
 /** The field, as a probe that records the `dim` it is handed. */
 const heatLayerCalls = [];
@@ -120,26 +71,13 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 /** The aurora status the hook serves — a test sets it to say which night is in progress. */
 const auroraStatusBox = vi.hoisted(() => ({ status: null }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: auroraStatusBox.status }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
+quiet.auroraStatus = () => ({ status: auroraStatusBox.status });
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 import AskOrderHost from './askOrderHost.jsx';
 import MapView from '../components/MapView.jsx';
+import { MapScreenContext } from '../context/MapScreenContext.jsx';
+import { buildSlotIndex } from '../utils/locationSheet.js';
 import { AskPlaceSlotContext, createCoverStore } from '../context/AskPlaceSlotContext.jsx';
 import { getAstroAvailableDates } from '../api/astroApi.js';
 import { getAuroraForecastAvailableDates } from '../api/auroraApi.js';
@@ -238,15 +176,13 @@ beforeEach(() => {
   filtersPopoverCalls.length = 0;
   drilldownCalls.length = 0;
   selectedChip.drawn = false;
-  cornerEl = document.createElement('div');
-  cornerEl.className = 'leaflet-bottom leaflet-right';
-  document.body.appendChild(cornerEl);
+  mountCorner();
 });
 
 afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
-  cornerEl.remove();
+  removeCorner();
   vi.clearAllMocks();
 });
 
@@ -1855,5 +1791,163 @@ describe('a door and a waiting Ask choice: whichever the reader pressed later wi
     await renderOrdered({ planHandoff, askWindow: CHOICE, latest: 1 });
 
     expect(pill()).toHaveTextContent(/sunset/i);
+  });
+});
+
+describe('the place a question button may name (ask-question-buttons-plan.md B4)', () => {
+  /** A briefing whose slots are what `entries` says: each `[targetType, location]`. */
+  const slots = (...entries) => buildSlotIndex([{
+    date: TODAY,
+    eventSummaries: ['SUNRISE', 'SUNSET'].map((targetType) => ({
+      targetType,
+      regions: [{
+        slots: entries.filter(([type]) => type === targetType).map(([, l]) => ({
+          locationId: l.id, locationName: l.name, solarEventTime: `${TODAY}T12:00:00`,
+        })),
+      }],
+    })),
+  }]);
+  const SLOTS = slots(['SUNSET', NEAR], ['SUNRISE', NEAR], ['SUNSET', FAR], ['SUNRISE', WEAK]);
+  const open = (name) => act(async () => { lastLabels().onSelect(name); });
+  const placeOf = (spy) => spy.mock.lastCall[0].place;
+
+  let onAskContext;
+  beforeEach(() => { onAskContext = vi.fn(); });
+
+  const mount = (over = {}) => renderTab({ onAskContext, slotIndex: SLOTS, ...over });
+
+  it('is none until a place is opened, then names it with its slots', async () => {
+    await mount();
+    expect(placeOf(onAskContext)).toBeUndefined();
+
+    await open('Near');
+
+    expect(placeOf(onAskContext)).toEqual({ name: 'Near', inWindow: true, inAny: true });
+  });
+
+  it('is kept when the panel is closed with its ✕', async () => {
+    await mount();
+    await open('Near');
+
+    await act(async () => { calloutCalls.at(-1).onClose(); });
+
+    expect(screen.queryByTestId('probe-callout')).not.toBeInTheDocument();
+    expect(placeOf(onAskContext)).toEqual({ name: 'Near', inWindow: true, inAny: true });
+  });
+
+  it('is kept when Escape closes the panel', async () => {
+    selectedChip.drawn = true;
+    await mount();
+    await open('Near');
+
+    await act(async () => { fireEvent.keyDown(screen.getByTestId('map-label-chip'), { key: 'Escape' }); });
+
+    expect(screen.queryByTestId('probe-callout')).not.toBeInTheDocument();
+    expect(placeOf(onAskContext).name).toBe('Near');
+  });
+
+  it('is kept when a chosen pick clears the selection', async () => {
+    await mount();
+    await open('Near');
+
+    await rerenderTab({
+      onAskContext, slotIndex: SLOTS, askWindow: { date: TODAY, eventType: 'SUNRISE', nonce: 1 },
+    });
+
+    expect(screen.queryByTestId('probe-callout')).not.toBeInTheDocument();
+    expect(placeOf(onAskContext).name).toBe('Near');
+  });
+
+  it('is replaced when another place opens', async () => {
+    await mount();
+    await open('Near');
+
+    await open('Far');
+
+    expect(placeOf(onAskContext)).toEqual({ name: 'Far', inWindow: true, inAny: true });
+  });
+
+  it('says when the place has no slot in the pill\'s window but has one in another', async () => {
+    await mount();
+
+    await open('Weak');
+
+    expect(placeOf(onAskContext)).toEqual({ name: 'Weak', inWindow: false, inAny: true });
+  });
+
+  it('is none for a place the briefing serves no slot at all, and for one the list disables or does not hold', async () => {
+    await mount({ slotIndex: slots(['SUNSET', NEAR]) });
+    await open('Far');
+    expect(placeOf(onAskContext)).toBeUndefined();
+
+    await open('Near');
+    expect(placeOf(onAskContext).name).toBe('Near');
+
+    await rerenderTab({
+      onAskContext, slotIndex: SLOTS, locations: [{ ...NEAR, enabled: false }, WEAK, FAR],
+    });
+    expect(placeOf(onAskContext)).toBeUndefined();
+
+    await rerenderTab({ onAskContext, slotIndex: SLOTS, locations: [WEAK, FAR] });
+    expect(placeOf(onAskContext)).toBeUndefined();
+  });
+
+  describe('travel days', () => {
+    /** The fixture's windows with the named event types marked away, as the pane's heat windows carry it. */
+    const awayHeat = (...away) => ({
+      ...HEAT,
+      windows: HEAT.windows.map((w) => ({ ...w, away: away.includes(w.targetType) })),
+    });
+
+    it('publishes an away window as away', async () => {
+      await mount({ heat: awayHeat('SUNSET') });
+
+      expect(onAskContext.mock.lastCall[0].window.away).toBe(true);
+    });
+
+    it('does not count a slot in an away window, for the pill\'s or for any', async () => {
+      await mount({ heat: awayHeat('SUNRISE', 'SUNSET') });
+
+      await open('Near');
+
+      expect(placeOf(onAskContext)).toBeUndefined();
+    });
+
+    it('a place with a slot on a day at home still counts for any window', async () => {
+      await mount({ heat: awayHeat('SUNSET') });
+
+      await open('Near');
+
+      expect(placeOf(onAskContext)).toEqual({ name: 'Near', inWindow: false, inAny: true });
+    });
+  });
+
+  it('is dropped when the map view closes, and does not come back on reopening with nothing open', async () => {
+    const screenOffer = (viewOpen) => ({
+      open: viewOpen,
+      windowSlot: null,
+      publishHeader: vi.fn(),
+      publishRoute: vi.fn(),
+      publishEscape: vi.fn(),
+      publishStep: vi.fn(),
+      focusTitle: vi.fn(),
+      overtakeAsk: vi.fn(),
+    });
+    const tree = (offer) => (
+      <MapScreenContext.Provider value={offer}>
+        <MapView {...baseProps({ onAskContext, slotIndex: SLOTS })} />
+      </MapScreenContext.Provider>
+    );
+    const [opened, closed] = [screenOffer(true), screenOffer(false)];
+    await act(async () => { view = render(tree(opened)); });
+    await open('Near');
+    await act(async () => { calloutCalls.at(-1).onClose(); });
+    expect(placeOf(onAskContext).name).toBe('Near');
+
+    await act(async () => { view.rerender(tree(closed)); });
+    expect(placeOf(onAskContext)).toBeUndefined();
+
+    await act(async () => { view.rerender(tree(opened)); });
+    expect(placeOf(onAskContext)).toBeUndefined();
   });
 });

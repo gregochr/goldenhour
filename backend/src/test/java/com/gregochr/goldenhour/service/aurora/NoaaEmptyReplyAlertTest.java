@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
@@ -26,10 +27,16 @@ import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /**
@@ -126,6 +133,26 @@ class NoaaEmptyReplyAlertTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {
+        "[0,70,\"\"]", "[0,70,\"x\"]", "[0,70,\"NaN\"]", "[0,70,null]", "[0,\"x\",9]",
+        "[\"east\",40,9]", "[\"\",40,9]",
+    })
+    @DisplayName("one bad cell away from 55 N keeps the reading and the alert; the line is at worst unavailable")
+    void badCellAwayFromTheTargetKeepsTheAlert(String cell) {
+        raiseAlert("ovation");
+
+        replies.put(url("ovation"), "{\"coordinates\":[[0,55,35]," + cell + "]}");
+        AuroraPollOutcome next = pollAfter(16);
+
+        assertThat(next.action()).isEqualTo(AuroraStateCache.Action.SUPPRESS);
+        assertThat(stateCache.isActive()).isTrue();
+        assertThat(client.fetchOvation().probabilityAtLatitude()).isEqualTo(35.0);
+        assertThat(client.getOrRefreshAsyncViewline().summary())
+                .isIn("Aurora viewline unavailable", "Visible as far south as northern England");
+        verifyScoredOnce();
+    }
+
+    @ParameterizedTest
     @CsvSource({"forecast", "readings", "ovation"})
     @DisplayName("a good reply that shows quiet still clears the alert")
     void quietReplyClearsTheAlert(String feed) {
@@ -184,9 +211,54 @@ class NoaaEmptyReplyAlertTest {
     void gridFetchedByAStatusRequest(int minutes, AuroraStateCache.Action action) {
         replies.put(url("ovation"), STORM_OVATION);
         client.getOrRefreshAsyncOvation();
+        // Shares the request the status read started, so it has landed before the reply changes.
+        client.fetchOvation();
         replies.put(url("ovation"), "{}");
 
         assertThat(pollAfter(minutes).action()).isEqualTo(action);
+    }
+
+    @Test
+    @DisplayName("a reader's request that fails just after a restart neither ends the alert nor scores it again")
+    void failedReaderRequestAfterARestart() throws Exception {
+        raiseAlert("ovation");
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicBoolean first = new AtomicBoolean(true);
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).ignoreExpectOrder(true).build();
+        replies.keySet().forEach(url -> server.expect(ExpectedCount.manyTimes(), requestTo(url))
+                .andRespond(request -> {
+                    if (url.equals(url("ovation")) && first.getAndSet(false)) {
+                        entered.countDown();
+                        try {
+                            assertThat(release.await(5, TimeUnit.SECONDS)).isTrue();
+                        } catch (InterruptedException e) {
+                            throw new IllegalStateException(e);
+                        }
+                        return withServerError().createResponse(request);
+                    }
+                    return withSuccess(replies.get(url), MediaType.APPLICATION_JSON).createResponse(request);
+                }));
+        // The restarted server: nothing kept, the alert restored.
+        NoaaSwpcClient restarted = new NoaaSwpcClient(builder.build(), PROPERTIES, new ObjectMapper(), clock);
+        AuroraOrchestrator after = new AuroraOrchestrator(restarted, weatherTriage, stateCache,
+                locationRepository, PROPERTIES, evaluationService, modelSelectionService, snapshotStore, clock);
+        restarted.fetchKp();
+        restarted.fetchKpForecast();
+        restarted.getOrRefreshAsyncOvation();
+        assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+        AtomicReference<AuroraPollOutcome> outcome = new AtomicReference<>();
+        Thread poll = Thread.startVirtualThread(
+                () -> outcome.set(after.runNightPoll(TONIGHT, ZonedDateTime.now(clock))));
+        await().atMost(5, TimeUnit.SECONDS).until(() -> poll.getState() == Thread.State.WAITING);
+
+        release.countDown();
+
+        assertThat(poll.join(Duration.ofSeconds(5))).isTrue();
+        assertThat(outcome.get().action()).isEqualTo(AuroraStateCache.Action.SUPPRESS);
+        assertThat(stateCache.isActive()).isTrue();
+        verifyScoredOnce();
     }
 
     private void raiseAlert(String feed) {

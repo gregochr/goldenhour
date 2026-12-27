@@ -8,9 +8,12 @@ import {
   CheckRow, Field, FieldError, RegionSelect, SubRegionSelect, heldButtonClass, heldFieldClass,
 } from './LocationFormParts.jsx';
 import LocationShootingFields from './LocationShootingFields.jsx';
+import ParkingSpotsField from './ParkingSpotsField.jsx';
 import PanelFormFooter from '../data/PanelFormFooter.jsx';
 import { inputClass, textButtonClass } from '../users/userFormClasses.js';
 import { bortleBlurb } from '../../utils/locationAdmin.js';
+import { pastePending } from '../../utils/parkingSpots.js';
+import useShownError from '../../hooks/useShownError.js';
 
 const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
 const MONO_INPUT = `${inputClass} tabular-nums`;
@@ -79,9 +82,9 @@ function lookupFields(add, held) {
           <button
             type="button"
             className={`btn-secondary shrink-0 text-xs max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-chip`}
-            onClick={add.geocode}
-            disabled={add.geocoding}
-            aria-disabled={held || undefined}
+            // `aria-disabled` while looking up, not `disabled`, which would drop keyboard focus.
+            onClick={() => { if (!add.geocoding) add.geocode(); }}
+            aria-disabled={held || add.geocoding || undefined}
             data-testid="geocode-btn"
           >
             {add.geocoding ? 'Looking up...' : 'Look up'}
@@ -184,6 +187,21 @@ function manualFields(add, held, errorFor) {
   );
 }
 
+/**
+ * Switching between the place lookup and manual coordinates removes the button pressed, which drops focus to the page:
+ * put it on the first field of what appeared, unless the reader has put it somewhere else.
+ */
+function useFocusOnSwitch(body, manualEntry) {
+  const shown = useRef(manualEntry);
+  useEffect(() => {
+    if (shown.current === manualEntry) return;
+    shown.current = manualEntry;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    body.current?.querySelector(manualEntry ? '#manual-name' : '#place-name')?.focus();
+  }, [body, manualEntry]);
+}
+
 /** Overlooks water, Coastal tidal and Mist-prone. */
 function AddToggles({ add, held }) {
   const { form } = add;
@@ -216,6 +234,49 @@ function AddToggles({ add, held }) {
 }
 
 AddToggles.propTypes = { add: PropTypes.object.isRequired, held: PropTypes.bool.isRequired };
+
+/**
+ * The drive point, the walk from it and the other places to park, once there is a pin to be near (or a refused save,
+ * or rows already typed, which must never be sent unseen).
+ */
+function AddParking({ add, pin, held }) {
+  const { form } = add;
+  const typed = form.parkingSpots.length > 0 || pastePending(form.paste);
+  if (!pin && !form.drivePointRequired && !typed) return null;
+  return (
+    <div className={BLOCK}>
+      <DrivePointField
+        value={form.drivePoint}
+        onChange={add.setDrivePoint}
+        lat={pin?.lat ?? ''}
+        lon={pin?.lon ?? ''}
+        required={form.drivePointRequired}
+        error={add.errorField === 'drivePoint' || add.errorField === 'paste' ? add.error : ''}
+        paste={form.paste}
+        onPaste={add.setPaste}
+        pasteInvalid={add.errorField === 'paste'}
+        testIdPrefix="location-add-drive-point"
+        errorTestId="location-add-error"
+        held={held}
+      />
+      <ParkingSpotsField
+        drivePoint={form.drivePoint}
+        walk={form.drivePointWalk}
+        onWalk={add.setWalk}
+        spots={form.parkingSpots}
+        onSpots={add.setSpots}
+        onMakeMain={add.makeMain}
+        error={add.error}
+        errorField={add.errorField}
+        held={held}
+        testIdPrefix="location-add-parking"
+        errorTestId="location-add-error"
+      />
+    </div>
+  );
+}
+
+AddParking.propTypes = { add: PropTypes.object.isRequired, pin: PropTypes.object, held: PropTypes.bool.isRequired };
 
 /** Region and Sub-region (enabled regions only), and the message for a refusal that belongs to no field. */
 function AddRegionFields({ add, regions, subRegions, held, unplaced }) {
@@ -286,10 +347,8 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
     : (form.geocodeResult ? { lat: form.geocodeResult.lat, lon: form.geocodeResult.lon } : null);
 
   // The message may be out of sight behind the pinned footer: bring it in, as the edit form does.
-  const body = useRef(null);
-  useEffect(() => {
-    if (add.error) body.current?.querySelector('[data-testid="location-add-error"]')?.scrollIntoView?.({ block: 'nearest' });
-  }, [add.error, add.errorField]);
+  const body = useShownError(add.error, add.errorField, 'location-add-error');
+  useFocusOnSwitch(body, form.manualEntry);
 
   const footer = (
     <PanelFormFooter
@@ -326,21 +385,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
           {form.manualEntry ? manualFields(add, held, errorFor) : lookupFields(add, held)}
         </div>
 
-        {(pin || form.drivePointRequired) && (
-          <div className={BLOCK}>
-            <DrivePointField
-              value={form.drivePoint}
-              onChange={add.setDrivePoint}
-              lat={pin?.lat ?? ''}
-              lon={pin?.lon ?? ''}
-              required={form.drivePointRequired}
-              error={errorFor('drivePoint')}
-              testIdPrefix="location-add-drive-point"
-              errorTestId="location-add-error"
-              held={held}
-            />
-          </div>
-        )}
+        <AddParking add={add} pin={pin} held={held} />
 
         <div className={BLOCK}>
           <LocationShootingFields

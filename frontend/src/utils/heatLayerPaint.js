@@ -84,8 +84,9 @@ export function outlineWidthAt(zoom) {
 }
 
 /**
- * The clip's own blur, in px — a hard {@code ctx.clip()} would put a crisp edge through a blurred
- * field, which reads as an artefact wherever the eye knows the line should not be sharp.
+ * The clip's own blur, in px of the target canvas's BITMAP (a {@code ctx.filter} length ignores the transform; the
+ * soft route scales it for its smaller surface, so it looks the same) — a hard {@code ctx.clip()} would put a crisp
+ * edge through a blurred field, which reads as an artefact wherever the eye knows the line should not be sharp.
  */
 const LAND_CLIP_SOFT_PX = 4;
 

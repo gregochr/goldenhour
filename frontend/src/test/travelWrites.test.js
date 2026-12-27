@@ -62,3 +62,17 @@ describe('the travel writes that are out', () => {
     expect(travelWrites().refusals.map((refusal) => refusal.message)).toEqual(['a save']);
   });
 });
+
+describe('sending an add', () => {
+  const refusal = (endDate) => ({
+    kind: 'add', id: null, days: { startDate: '2026-11-04', endDate }, message: endDate,
+  });
+
+  it('answers the refusal of the same days only', () => {
+    forgetTravelWrites();
+    reportRefusal(refusal('2026-11-05'));
+    reportRefusal(refusal('2026-11-06'));
+    void trackWrite('add', null, new Promise(() => {}), { startDate: '2026-11-04', endDate: '2026-11-05' });
+    expect(travelWrites().refusals.map((each) => each.message)).toEqual(['2026-11-06']);
+  });
+});

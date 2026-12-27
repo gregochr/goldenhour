@@ -1,8 +1,10 @@
 # Intraday settled refresh — the decision-time problem
 
-Status: plan, revised 2026-08-11 after adversarial review (§9). Written against `main` at
+**Status: BUILT (label corrected 2026-12-27)** in `230681bc4` (2026-08-12): see `IntradayEligibilityPolicy`.
+
+Revised 2026-08-11 after adversarial review (§9). Written against `main` at
 `d7e3c77`, i.e. with both #471 (horizon-aware cache freshness) and #472 (per-location delta age)
-already merged. No production code modified. This is "Phase 2" as deferred by §4 of
+already merged. This is "Phase 2" as deferred by §4 of
 [horizon-aware-freshness-plan.md](horizon-aware-freshness-plan.md), but the framing has changed
 enough since that section was written that it needs its own document.
 

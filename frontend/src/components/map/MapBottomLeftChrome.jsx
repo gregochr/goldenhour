@@ -59,9 +59,9 @@ BottomLeftLegend.propTypes = {
 
 /** Whether any of the things that belong in the corner is showing. */
 function cornerOccupied({
-  isMobile, heatOffered, viewlineUpsell, topicSky,
+  isMobile, heatOffered, viewlineUpsell, topicSky, layerNote,
 }) {
-  return viewlineUpsell.show || (heatOffered && !isMobile) || topicSky.length > 0;
+  return Boolean(layerNote) || viewlineUpsell.show || (heatOffered && !isMobile) || topicSky.length > 0;
 }
 
 /**
@@ -90,16 +90,19 @@ function cornerOccupied({
  * @param {Array<object>} [props.topicSky] the whole-sky topics that are on, on the PHONE only (Fell F5j T3: it has no
  *        legend here, so their short lines join this stack, stacking up from the peek sheet's resting top; the desktop
  *        and tablet draw them under the toolbar instead)
+ * @param {?React.ReactNode} [props.layerNote] the note for map layers that failed to load (`MapLayerNote`), first in
+ *        the column so it sits above everything else in it
  * @returns {JSX.Element|null} the column, or null while nothing belongs in the corner
  */
 export default function MapBottomLeftChrome({
-  isMobile, chromeBlRef, mapPaneRef, heatOffered, legend, viewlineUpsell, topicSky = NO_SKY_CHIPS,
+  isMobile, chromeBlRef, mapPaneRef, heatOffered, legend, viewlineUpsell, topicSky = NO_SKY_CHIPS, layerNote = null,
 }) {
   if (!cornerOccupied({
-    isMobile, heatOffered, viewlineUpsell, topicSky,
+    isMobile, heatOffered, viewlineUpsell, topicSky, layerNote,
   })) return null;
   return (
     <div ref={chromeBlRef} className="wf-map-chrome-bl" data-testid="wf-map-chrome-bl">
+      {layerNote}
       {viewlineUpsell.show && (
         <ViewlineUpsellChip onDismiss={viewlineUpsell.onDismiss} mapPaneRef={mapPaneRef} />
       )}
@@ -120,4 +123,5 @@ MapBottomLeftChrome.propTypes = {
     onDismiss: PropTypes.func,
   }).isRequired,
   topicSky: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string })),
+  layerNote: PropTypes.node,
 };

@@ -18,7 +18,9 @@ const id = (part) => screen.getByTestId(part ? `drive-${part}` : 'drive');
 const query = (part) => screen.queryByTestId(`drive-${part}`);
 
 function draw(overrides = {}) {
-  const props = { value: null, onChange: vi.fn(), lat: '54.6', lon: '-3.13', testIdPrefix: 'drive', ...overrides };
+  const props = {
+    value: null, onChange: vi.fn(), paste: { name: '', coords: '' }, onPaste: vi.fn(), lat: '54.6', lon: '-3.13', testIdPrefix: 'drive', ...overrides,
+  };
   const view = render(<DrivePointField {...props} />);
   return { ...view, props, redraw: (next) => view.rerender(<DrivePointField {...props} {...next} />) };
 }
@@ -137,7 +139,8 @@ describe('when a lookup can be made', () => {
     act(() => { press(); });
 
     expect(id('lookup')).toHaveTextContent('Looking up…');
-    expect(id('lookup')).toBeDisabled();
+    expect(id('lookup')).toHaveAttribute('aria-disabled', 'true');
+    press();
     fireEvent.keyDown(id('query'), { key: 'Enter' });
     expect(fetchDrivePointPlaces).toHaveBeenCalledTimes(1);
   });

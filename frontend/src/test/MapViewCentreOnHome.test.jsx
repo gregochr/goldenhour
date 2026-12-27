@@ -9,6 +9,7 @@
  * tests assert the thing the user actually gets — a button under the zoom bar in the bottom-right
  * corner — rather than a React element in isolation.
  */
+import { quiet } from './mapViewQuietMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -82,7 +83,6 @@ vi.mock('react-leaflet', () => ({
   useMap: () => mapStub,
 }));
 
-
 // `heatOffered` (map-tab-v2-plan.md §3 P11's own ⌂ tests below) lazily loads this — mocked the same
 // way `MapViewHeat.test.jsx` mocks it, so the field itself never has to actually paint here.
 vi.mock('../components/MapHeatLayer.jsx', () => ({
@@ -97,23 +97,8 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 // idiom — so a test can enter aurora mode (`auroraStatus = { active: true, level: 'QUIET' }`) for
 // the PR #740 review's aurora-mode `⌂` case below, without touching every other test's default.
 let auroraStatus = null;
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: auroraStatus }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
+quiet.auroraStatus = () => ({ status: auroraStatus });
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
 import { latLngBounds } from '../utils/heatGeometry.js';

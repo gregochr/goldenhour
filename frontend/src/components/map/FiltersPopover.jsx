@@ -132,6 +132,7 @@ export default function FiltersPopover({
           open={open}
           onClose={() => onOpenChange(false)}
           label="Map filters"
+          back="close"
           modal={false}
           reserveCloseStrip
           restoreFallback={restoreFallback}

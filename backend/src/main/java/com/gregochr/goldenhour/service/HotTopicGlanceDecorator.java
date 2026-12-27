@@ -36,7 +36,7 @@ public class HotTopicGlanceDecorator {
      */
     public static final Set<String> WEATHER_TYPES = Set.of(
             "STORM_SURGE", "MIST", "SEA_MIST", "FROST_MIST", "INVERSION", "DUST", "CLEARANCE",
-            "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "AURORA", "NLC");
+            "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "SNOW_POSSIBLE", "AURORA", "NLC");
 
     private static final String SURGE = "STORM_SURGE";
     private static final String SPRING_TIDE = "SPRING_TIDE";
@@ -46,7 +46,7 @@ public class HotTopicGlanceDecorator {
 
     /** Types whose chip prints the first served fact value. */
     private static final Set<String> FIRST_FACT_TYPES = Set.of(
-            "CLEARANCE", "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "AURORA", "NLC",
+            "CLEARANCE", "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "SNOW_POSSIBLE", "AURORA", "NLC",
             "METEOR", "EQUINOX", "ECLIPSE", "LUNAR_ECLIPSE", "BLUEBELL");
 
     private static final String RISES_KEY = "rises";

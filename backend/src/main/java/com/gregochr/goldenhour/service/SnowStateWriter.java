@@ -19,7 +19,9 @@ import java.util.Map;
  *
  * <p>A bean of its own so the {@code @Transactional} boundary is real (a self-invoked method would run each
  * statement on its own). <b>Partial runs never erase</b>: only slots the run computed are passed in, so a point
- * that was not fetched keeps its previous row, and within a slot a null value never overwrites a stored one.
+ * that was not fetched keeps its previous row, and within a slot a null value never overwrites a stored one. The one
+ * exception is the snow water at the run itself: for an event still ahead it is written even when null, so an old
+ * value never looks current, and for an event already passed it is left alone.
  */
 @Service
 public class SnowStateWriter {
@@ -38,9 +40,11 @@ public class SnowStateWriter {
      * @param snowWaterMm   modelled snow water equivalent, mm
      * @param snowfall24hCm snow added in the 24 hours before the slot, cm
      * @param lowCloudPct   low cloud cover at the slot hour, percent
+     * @param snowWaterNowMm modelled snow water at the last whole hour at or before the run, mm; null when unknown
+     * @param eventAhead    whether the slot's sunrise or sunset was still ahead when the run was made
      */
     public record Slot(String pointKey, LocalDate date, TargetType eventType, Double snowWaterMm,
-            Double snowfall24hCm, Integer lowCloudPct) {
+            Double snowfall24hCm, Integer lowCloudPct, Double snowWaterNowMm, boolean eventAhead) {
 
         boolean isEmpty() {
             return snowWaterMm == null && snowfall24hCm == null && lowCloudPct == null;
@@ -92,6 +96,9 @@ public class SnowStateWriter {
                 }
                 if (slot.lowCloudPct() != null) {
                     row.setLowCloudPct(slot.lowCloudPct());
+                }
+                if (slot.eventAhead()) {
+                    row.setSnowWaterNowMm(slot.snowWaterNowMm());
                 }
                 row.setComputedAt(computedAt);
                 toSave.add(row);

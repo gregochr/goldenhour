@@ -12,8 +12,11 @@ import { aspect, BBOX, bbox, drawGeo, land, load } from '../utils/heatField.js';
 import { POINT_SCORE_INDEX } from '../utils/heatSpots.js';
 import { GLANCE_MINUTES } from '../utils/planningArea.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
+import { placeAllLabels } from '../utils/heatThumbPaint.js';
 import { favouritesValue, withFavourites } from './favouritesKit.jsx';
 import { FavouritesContext } from '../context/FavouritesContext.jsx';
+import { withMeasuredLayout } from './measuredLayoutKit.js';
+import { stubHeightsByClass } from './stubHeightsByClass.js';
 
 /**
  * The Plan pane's heat strip — six solar-window thumbnails, replacing the day rail (plan D1, §1.1).
@@ -45,6 +48,12 @@ vi.mock('../utils/heatField.js', async (importOriginal) => {
     land: vi.fn(() => ({ type: 'FeatureCollection', features: [] })),
     drawGeo: vi.fn(() => null),
   };
+});
+
+// Passed through, and counted: the order pin below reads when the label placement ran against the paints.
+vi.mock('../utils/heatThumbPaint.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, placeAllLabels: vi.fn(actual.placeAllLabels) };
 });
 
 // `setup.js` stubs `matchMedia` to `matches: false` for the whole suite, so the phone branch is
@@ -452,17 +461,13 @@ describe('WindowFirstHeatStrip — what a card says', () => {
     })).toBeInTheDocument();
   });
 
-  it('adds "best bet" to the name of the window the forecast picked', async () => {
-    await renderStrip({ cards: [stripCard({ pickKind: 'best' })] });
+  it.each([
+    ['adds "best bet" to the name of the window the forecast picked', 'best', 'best bet'],
+    ['adds "also good" for the runner-up, which P2\'s strip had no room to say', 'also', 'also good'],
+  ])('%s', async (_title, pickKind, words) => {
+    await renderStrip({ cards: [stripCard({ pickKind })] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach, best bet',
-    })).toBeInTheDocument();
-  });
-
-  it('adds "also good" for the runner-up, which P2\'s strip had no room to say', async () => {
-    await renderStrip({ cards: [stripCard({ pickKind: 'also' })] });
-    expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach, also good',
+      name: `Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach, ${words}`,
     })).toBeInTheDocument();
   });
 
@@ -2269,13 +2274,7 @@ describe('WindowFirstHeatStrip — the day-tile row\'s measured height (matrix-a
 
       disconnect() {}
     });
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
-      const height = Object.entries(HEIGHTS)
-        .find(([cls]) => this.classList?.contains(cls))?.[1] ?? 0;
-      return {
-        height, width: 0, top: 0, left: 0, right: 0, bottom: height, x: 0, y: 0, toJSON: () => ({}),
-      };
-    });
+    stubHeightsByClass(HEIGHTS);
   });
 
   afterEach(() => {
@@ -2602,18 +2601,24 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
 
   /** A uniform measured size for every label candidate in the test. */
   async function withLabelBox(width, height, run) {
-    const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-    const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
+    const restoreLayout = withMeasuredLayout(width, height);
     try {
       return await run();
     } finally {
-      if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-      else delete HTMLElement.prototype.offsetWidth;
-      if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-      else delete HTMLElement.prototype.offsetHeight;
+      restoreLayout();
     }
+  }
+
+  /**
+   * The area label a thumbnail `thumb` px wide places for a region served as `name`, its box measured `box` x 12: tiny
+   * (150 px, a 40 px box) unless told otherwise.
+   */
+  async function placedAreaLabel(name, { thumb = 150, box = 40 } = {}) {
+    await withMeasuredThumbs(thumb, () => withLabelBox(box, 12, async () => {
+      drawGeo.mockImplementation(() => IDENTITY_PROJ);
+      await renderStrip({ spots: [geoSpot(name, 100, 100)] });
+    }));
+    return screen.getByTestId('wf-heat-area').textContent;
   }
 
   it('renders the home marker at the projected point when origin is home and homeCoords is set', async () => {
@@ -2738,46 +2743,26 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
     // full-width cards: half the name gone where there was room, and a fresh disagreement with
     // `MapLabels.jsx`, which renders `rid` verbatim. Asserted for all four served names because
     // the two article-led ones pass on any implementation and would hide the conjunct regression.
-    await withMeasuredThumbs(300, () => withLabelBox(80, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot(served, 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe(served);
+    expect(await placedAreaLabel(served, { thumb: 300, box: 80 })).toBe(served);
   });
 
   it('⚠️ loops the directional drop instead of stepping once — North West Highlands keeps HIGHLANDS', async () => {
     // The rule dropped exactly one leading word, so a second directional survived as the label:
     // this read `WEST`, which names no region at all.
-    await withMeasuredThumbs(150, () => withLabelBox(40, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot('North West Highlands', 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('Highlands');
+    expect(await placedAreaLabel('North West Highlands')).toBe('Highlands');
   });
 
   it('drops a leading article from an UNMAPPED tiny name too, rather than rendering the article', async () => {
     // The table is non-authoritative by design, so the fallback has to survive the same shape of
     // name the lookup now normalises — otherwise the next region added reintroduces `THE`.
-    await withMeasuredThumbs(150, () => withLabelBox(40, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot('The Cheviots', 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('Cheviots');
+    expect(await placedAreaLabel('The Cheviots')).toBe('Cheviots');
   });
 
   it('leaves the FULL fallback as the served name unchanged, article and all', async () => {
     // The asymmetry is deliberate (§2.4): at full width a long name is legible, so nothing is
     // dropped, and only the tiny set abbreviates. Pinned so a later tidy-up cannot quietly align
     // the two and start editing names on the surface that has room for them.
-    await withMeasuredThumbs(300, () => withLabelBox(80, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot('The Cheviots', 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('The Cheviots');
+    expect(await placedAreaLabel('The Cheviots', { thumb: 300, box: 80 })).toBe('The Cheviots');
   });
 
   it('never derives an EMPTY tiny label — ` & Coast` degrades to `&`, not to nothing', async () => {
@@ -2793,12 +2778,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
     // this test does NOT prove is the placer's own drop: `withLabelBox` stubs a constant
     // offsetWidth/Height on the prototype, so the `w > 0 && h > 0` gate never sees a zero
     // whatever the text says. The string is the whole claim here.)
-    await withMeasuredThumbs(150, () => withLabelBox(40, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot(' & Coast', 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('&');
+    expect(await placedAreaLabel(' & Coast')).toBe('&');
   });
 
   it.each([['North'], ['The']])('keeps its single word for a region named only of droppable noise (%s)', async (name) => {
@@ -2806,12 +2786,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
     // named for nothing but its own droppable word labels itself with the empty string, which
     // places a zero-width box and reads as a missing label. Only the directional floor was pinned
     // — removing the ARTICLE floor left the whole suite green.
-    await withMeasuredThumbs(150, () => withLabelBox(40, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot(name, 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe(name);
+    expect(await placedAreaLabel(name)).toBe(name);
   });
 
   it('takes the fallback for a region whose name collides with Object.prototype', async () => {
@@ -2819,12 +2794,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
     // CONSTRUCTOR here — a function, which React refuses as a child, so the whole matrix drops
     // into PlanErrorBoundary. `__proto__` reaches the same crash by the same route. The
     // Object.hasOwn guard shipped with no test at all: removing it left the suite green.
-    await withMeasuredThumbs(300, () => withLabelBox(80, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot('constructor', 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('constructor');
+    expect(await placedAreaLabel('constructor', { thumb: 300, box: 80 })).toBe('constructor');
   });
 
   it('⚠️ warns for an unmapped region and is SILENT for every name production serves', async () => {
@@ -2862,12 +2832,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
     ['N. York Moors & Coast', 'N.', 'no minimum-length floor: an abbreviated head survives as two characters'],
     ['the lake district', 'lake', 'the table match is byte-exact, so a lower-cased name misses the LAKES curation'],
   ])('records an accepted degrade — %s stays %s', async (served, expected) => {
-    await withMeasuredThumbs(150, () => withLabelBox(40, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot(served, 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe(expected);
+    expect(await placedAreaLabel(served)).toBe(expected);
   });
 
   it('marks data-hot="true" on exactly the card\'s hotRegionName label', async () => {
@@ -4986,6 +4951,178 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
 
       expect(document.getElementById(fold.getAttribute('aria-controls'))).toHaveAttribute('hidden');
       expect(fold).toHaveFocus();
+    });
+
+    /** Drops D6's sunrise window after mount, so the card holding focus goes while its day keeps the sunset. */
+    let dropD6Sunrise;
+    function Dropper({ children }) {
+      const [cards, setCards] = React.useState(WEEK);
+      dropD6Sunrise = () => setCards(WEEK.filter((card) => card.key !== `${D6}:SUNRISE`));
+      return React.cloneElement(children, { cards, quietOpen: new Set() });
+    }
+    const d6Hits = () => [...document.querySelectorAll(`[data-testid="wf-heat-card"][data-date="${D6}"] .wf-hc-hit`)];
+
+    it.each([['a phone', true], ['desktop and tablet', false]])(
+      'on %s: a focused card that goes hands focus to what is left of its day',
+      async (_name, mobile) => {
+        useIsMobile.mockReturnValue(mobile);
+        await strip({ wrap: (node) => <Dropper>{node}</Dropper> });
+        d6Hits()[0].focus();
+
+        await act(async () => { dropD6Sunrise(); });
+
+        expect(d6Hits()).toHaveLength(1);
+        expect(d6Hits()[0]).toHaveFocus();
+      },
+    );
+
+    it('does not call back focus that left the strip', async () => {
+      await strip({
+        wrap: (node) => (
+          <>
+            <button type="button">outside</button>
+            <Dropper>{node}</Dropper>
+          </>
+        ),
+      });
+      const outside = screen.getByRole('button', { name: 'outside' });
+      d6Hits()[0].focus();
+      outside.focus();
+
+      await act(async () => { dropD6Sunrise(); });
+
+      expect(outside).toHaveFocus();
+    });
+  });
+});
+
+/**
+ * Pins for splitting the component: the one grid node, how often a canvas is painted, and the order the effects run.
+ * jsdom draws nothing, so a "paint" is a `drawGeo` call.
+ */
+describe('WindowFirstHeatStrip — grid identity, paint counts and effect order', () => {
+  const CARDS = [
+    stripCard({ key: `${TODAY}:SUNRISE`, targetType: 'SUNRISE', sunrise: true, bestRating: 2 }),
+    stripCard(),
+  ];
+  /** A second day whose two windows are quiet, so there is a fold to open. */
+  const QUIET_DATE = '2026-08-05';
+  const QUIET = ['SUNRISE', 'SUNSET'].map((targetType) => stripCard({
+    key: `${QUIET_DATE}:${targetType}`, date: QUIET_DATE, dow: 'Wed', targetType, sunrise: targetType === 'SUNRISE', bestRating: 1,
+  }));
+
+  /** Props the test swaps after mount; `renderStrip`'s own `rerender` re-reads them through `wrap`. */
+  async function renderChangeable(props = {}) {
+    const changed = {};
+    const result = await renderStrip({ cards: CARDS, ...props, wrap: (node) => React.cloneElement(node, changed) });
+    const change = async (next = {}) => {
+      Object.assign(changed, next);
+      await result.rerender();
+    };
+    return { change };
+  }
+
+  afterEach(() => {
+    useIsMobile.mockReturnValue(false);
+    vi.unstubAllGlobals();
+    delete Element.prototype.scrollIntoView;
+  });
+
+  it('keeps the one card grid node across a width change, both ways', async () => {
+    const { change } = await renderChangeable();
+    const grid = screen.getByTestId('wf-heat-grid');
+
+    useIsMobile.mockReturnValue(true);
+    await change();
+    expect(screen.getByTestId('wf-heat-grid')).toBe(grid);
+
+    useIsMobile.mockReturnValue(false);
+    await change();
+    expect(screen.getByTestId('wf-heat-grid')).toBe(grid);
+  });
+
+  // A card that remounted on a refreshed forecast would drop focus and blank its canvas.
+  it.each([['a phone', true], ['desktop and tablet', false]])(
+    'on %s: keeps each card\'s node when its data changes',
+    async (_name, mobile) => {
+      useIsMobile.mockReturnValue(mobile);
+      const { change } = await renderChangeable();
+      const before = screen.getAllByTestId('wf-heat-card');
+
+      await change({ cards: CARDS.map((card) => ({ ...card, time: '21:12', bestRating: 5, verdictLabel: 'Maybe' })) });
+
+      const after = screen.getAllByTestId('wf-heat-card');
+      expect(after).toHaveLength(before.length);
+      after.forEach((node, index) => expect(node).toBe(before[index]));
+    },
+  );
+
+  it('paints each card once on mount, and not again on a re-render that changed nothing', async () => {
+    await withMeasuredThumbs(180, async () => {
+      const { change } = await renderChangeable();
+      expect(drawGeo).toHaveBeenCalledTimes(CARDS.length);
+
+      await change();
+      expect(drawGeo).toHaveBeenCalledTimes(CARDS.length);
+    });
+  });
+
+  it.each([
+    ['the frame is resized', () => withMeasuredThumbs(200, () => act(async () => { fireEvent(window, new Event('resize')); }))],
+    ['the data changes', (change) => change({ pointSets: scoredWindows(CARDS) })],
+    ['the width crosses the phone break', (change) => {
+      useIsMobile.mockReturnValue(true);
+      return change();
+    }],
+  ])('paints each card exactly once more when %s', async (_name, act1) => {
+    await withMeasuredThumbs(180, async () => {
+      const { change } = await renderChangeable();
+      drawGeo.mockClear();
+      await act1(change);
+      expect(drawGeo).toHaveBeenCalledTimes(CARDS.length);
+    });
+  });
+
+  it('runs its mount effects in one order: placement, watch home, lane ids, paint, Ask scroll, tile height', async () => {
+    const log = [];
+    placeAllLabels.mockImplementationOnce(() => { log.push('place'); return new Map(); });
+    drawGeo.mockImplementation(() => { log.push('paint'); return null; });
+    vi.stubGlobal('ResizeObserver', class {
+      observe(node) { if (node.classList.contains('wf-dhrow')) log.push('tile height'); }
+
+      disconnect() {}
+    });
+    Element.prototype.scrollIntoView = () => { log.push('ask scroll'); };
+    const registerWatchHome = () => { log.push('watch home'); return () => {}; };
+
+    await withMeasuredThumbs(180, () => renderStrip({
+      cards: CARDS,
+      onLaneEntryIds: () => { log.push('lane ids'); },
+      highlightKeys: new Map([[`${TODAY}:SUNSET`, 1]]),
+      wrap: (node) => (
+        <FavouritesContext.Provider value={{ ...favouritesValue(), registerWatchHome }}>{node}</FavouritesContext.Provider>
+      ),
+    }));
+    drawGeo.mockImplementation(() => null);
+
+    expect([...new Set(log)]).toEqual(['place', 'watch home', 'lane ids', 'paint', 'ask scroll', 'tile height']);
+  });
+
+  // A stale repaint shows as a paint with the old rating: the canvas host must hold the new paint callback first.
+  it('repaints an opened fold with the data of the same commit, never the data before it', async () => {
+    const cards = [...CARDS, ...QUIET];
+    const rated = (rating) => new Map([...scoredWindows(cards)].map(([key, points]) => [
+      key, points.map((point) => ({ ...point, r: [rating] })),
+    ]));
+    await withMeasuredThumbs(180, async () => {
+      const { change } = await renderChangeable({ cards, pointSets: rated(4), quietOpen: new Set() });
+      drawGeo.mockClear();
+
+      await change({ quietOpen: new Set([QUIET_DATE]), pointSets: rated(5) });
+
+      const ratings = drawGeo.mock.calls.map((call) => call[3][0].r[0]);
+      expect(ratings.length).toBeGreaterThanOrEqual(cards.length);
+      expect(new Set(ratings)).toEqual(new Set([5]));
     });
   });
 });

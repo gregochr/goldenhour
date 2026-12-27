@@ -1,4 +1,5 @@
 import apiClient from './axiosClient.js';
+import { ADD_LOCATION_TIMEOUT_MS } from './forecastApi.js';
 
 const BASE_URL = '/api';
 
@@ -97,6 +98,8 @@ export async function fetchLocationAliases() {
  * @returns {Promise<string[]>} the saved aliases
  */
 export async function setLocationAliases(id, aliases) {
-  const response = await apiClient.put(`${BASE_URL}/locations/${id}/aliases`, { aliases });
+  const response = await apiClient.put(`${BASE_URL}/locations/${id}/aliases`, { aliases }, {
+    timeout: ADD_LOCATION_TIMEOUT_MS,
+  });
   return response.data;
 }

@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.exception.RegionStateConflictException;
 import com.gregochr.goldenhour.model.AddLocationRequest;
 import com.gregochr.goldenhour.model.DrivePoint;
+import com.gregochr.goldenhour.model.ParkingSpot;
 import com.gregochr.goldenhour.model.UpdateLocationRequest;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.repository.RegionRepository;
@@ -42,6 +43,7 @@ public class LocationService {
     private final ServedBriefingEpoch servedEpoch;
     private final UserDriveTimeWriter userDriveTimeWriter;
     private final RegionDriveTimeWriter regionDriveTimeWriter;
+    private final ParkingSpotService parkingSpotService;
 
     /**
      * Constructs a {@code LocationService}.
@@ -56,6 +58,7 @@ public class LocationService {
      * @param servedEpoch bumped after commit on every location save, enable and failure reset
      * @param userDriveTimeWriter   discards every user's drive time to a location whose coordinates moved
      * @param regionDriveTimeWriter discards every region base's drive time to a moved location
+     * @param parkingSpotService    reads and writes a location's other parking spots
      */
     public LocationService(LocationRepository locationRepository,
                            RegionRepository regionRepository,
@@ -65,7 +68,9 @@ public class LocationService {
                            SubRegionMembershipService subRegionMembership,
                            ServedBriefingEpoch servedEpoch,
                            UserDriveTimeWriter userDriveTimeWriter,
-                           RegionDriveTimeWriter regionDriveTimeWriter) {
+                           RegionDriveTimeWriter regionDriveTimeWriter,
+                           ParkingSpotService parkingSpotService) {
+        this.parkingSpotService = parkingSpotService;
         this.userDriveTimeWriter = userDriveTimeWriter;
         this.regionDriveTimeWriter = regionDriveTimeWriter;
         this.nameGuard = nameGuard;
@@ -145,9 +150,16 @@ public class LocationService {
         if (drivePoint != null) {
             drivePoint.requireWithinRangeOf(request.lat(), request.lon());
         }
+        LocationFields.requireValidWalk(request.drivePointWalkMinutes(), drivePoint);
+        List<ParkingSpot> spots = request.parkingSpots() == null
+                ? List.of() : ParkingSpot.parseList(request.parkingSpots());
+        ParkingSpot.requireFits(spots, request.lat(), request.lon(), drivePoint);
         LocationEntity saved = locationRepository.save(
                 LocationFields.newLocationEntity(request, name, types, region, drivePoint));
         servedEpoch.bump();
+        if (!spots.isEmpty()) {
+            parkingSpotService.replace(saved.getId(), spots);
+        }
         if (request.subRegionId() != null) {
             subRegionMembership.assign(saved, request.subRegionId());
         }
@@ -218,18 +230,43 @@ public class LocationService {
             // The drive point as this request leaves it, against the pin as this request leaves it.
             drivePointChange.next().requireWithinRangeOf(location.getLat(), location.getLon());
         }
+        List<ParkingSpot> newSpots = resolveParkingSpots(location, request, previous, drivePointChange);
 
         boolean coordinatesMoved = Double.compare(previous.lat(), location.getLat()) != 0
                 || Double.compare(previous.lon(), location.getLon()) != 0;
         refreshGridCell(location, coordinatesMoved);
 
         LocationEntity saved = locationRepository.save(location);
+        if (newSpots != null) {
+            parkingSpotService.replace(saved.getId(), newSpots);
+        }
         propagateUpdate(saved, request, previous, regionChanged, drivePointChange);
 
         LOG.info("Updated location '{}' — type={}, solar={}, tide={}",
                 saved.getName(), saved.getLocationType(), saved.getSolarEventType(),
                 saved.getTideType());
         return saved;
+    }
+
+    /**
+     * Checks the parking spots against the location as this request leaves it (so a pin move and a spot fix can be one
+     * save) and returns the list to write. A request that names no list, moves no pin and touches no drive point
+     * cannot break a rule, so the stored spots are not even read.
+     *
+     * @return the list the request replaces them with, or null when the request leaves them alone
+     */
+    private List<ParkingSpot> resolveParkingSpots(LocationEntity location, UpdateLocationRequest request,
+            PreviousPosition previous, LocationFields.DrivePointChange drivePointChange) {
+        List<ParkingSpot> requested = request.parkingSpots() == null
+                ? null : ParkingSpot.parseList(request.parkingSpots());
+        boolean pinMoved = Double.compare(previous.lat(), location.getLat()) != 0
+                || Double.compare(previous.lon(), location.getLon()) != 0;
+        if (requested == null && !pinMoved && !drivePointChange.changed()) {
+            return null;
+        }
+        List<ParkingSpot> effective = requested != null ? requested : parkingSpotService.forLocation(location.getId());
+        ParkingSpot.requireFits(effective, location.getLat(), location.getLon(), drivePointChange.next());
+        return requested;
     }
 
     /**
@@ -335,7 +372,7 @@ public class LocationService {
                                  boolean regionChanged, LocationFields.DrivePointChange drivePointChange) {
         servedEpoch.bump();
         if (drivePointChange.changed()) {
-            writeDrivePoint(saved, drivePointChange.next());
+            writeDrivePoint(saved, drivePointChange.next(), drivePointChange.walkMinutes());
         }
         // The point ORS routes to is the drive point when there is one, else the pin: a pin move behind a drive
         // point, or a drive point set to where the pin already was, changes nothing a stored drive time describes.
@@ -361,22 +398,24 @@ public class LocationService {
     }
 
     /**
-     * Writes a changed drive point through the column-scoped update, and onto the managed copy (the columns are
-     * {@code updatable = false}, so {@code save} writes none of them).
+     * Writes a changed drive point and walk through the column-scoped update, and onto the managed copy (the columns
+     * are {@code updatable = false}, so {@code save} writes none of them).
      *
      * @param saved the saved location
      * @param next  the new drive point, or null to clear
+     * @param walk  the walk from it, or null
      */
-    private void writeDrivePoint(LocationEntity saved, DrivePoint next) {
+    private void writeDrivePoint(LocationEntity saved, DrivePoint next, Integer walk) {
         String name = next == null ? null : next.name();
         Double lat = next == null ? null : next.lat();
         Double lon = next == null ? null : next.lon();
-        locationRepository.updateDrivePoint(saved.getId(), name, lat, lon);
+        locationRepository.updateDrivePoint(saved.getId(), name, lat, lon, walk);
         saved.setDrivePointName(name);
         saved.setDrivePointLat(lat);
         saved.setDrivePointLon(lon);
-        LOG.info("Location '{}' drive point {}", saved.getName(),
-                next == null ? "cleared" : "set to '" + next.name() + "'");
+        saved.setDrivePointWalkMinutes(walk);
+        LOG.info("Location '{}' drive point {}, walk {}", saved.getName(),
+                next == null ? "cleared" : "set to '" + next.name() + "'", walk == null ? "not recorded" : walk);
     }
 
     /**

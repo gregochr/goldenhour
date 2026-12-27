@@ -1,8 +1,9 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll, beforeEach, afterEach,
 } from 'vitest';
+import { sliceRules } from './cssTestKit.js';
 
 /**
  * Which `filter` a tile's warm-dress class resolves to, and which background wins on the
@@ -54,40 +55,8 @@ function normalise(s) {
   return s.replace(/\s+/g, ' ').trim();
 }
 
-/**
- * Every rule in `index.css` whose selector mentions the basemap-dress classes, in source order.
- *
- * <p>Comments are stripped first — they contain both braces and the class names, in the very
- * blocks being extracted — and the scan is brace-depth aware so a rule inside an `@media` block
- * cannot be silently re-associated with the wrong selector. The same slicer, for the same reasons,
- * as `movementToneCascade.test.jsx`/`mapChipFlipCascade.test.jsx`.
- *
- * @returns {string} the concatenated rules, ready to inject
- */
-function extractBasemapRules() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
-  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (/\.wf-basemap-warm\b/.test(selector) || /\.wf-basemap-ref\b/.test(selector)) {
-          rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        }
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules.join('\n');
-}
+/** Every rule in `index.css` whose selector mentions the basemap-dress classes, in source order. */
+const extractBasemapRules = () => sliceRules((selector) => /\.wf-basemap-(warm|ref)\b/.test(selector));
 
 /**
  * Fail loudly if the slice no longer contains the rules under test.
@@ -164,38 +133,6 @@ describe('the basemap-dress classes read their filter from the theme token, and 
 });
 
 /**
- * Every rule in a stylesheet whose selector contains {@code needle}, in source order — the same
- * slicer as `markerInertCascade.test.jsx`, for the same reason: a specificity contest against
- * Leaflet's own sheet needs BOTH sides sliced from their real sources, not paraphrased.
- *
- * @param {string} path   stylesheet to read
- * @param {string} needle substring the selector must contain
- * @returns {string} the concatenated rules, ready to inject
- */
-function sliceFile(path, needle) {
-  expect(existsSync(path), `stylesheet not found at ${path} — run vitest from frontend/`).toBe(true);
-  const css = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (selector.includes(needle)) rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules.join('\n');
-}
-
-/**
  * The attribution restyle's whole reason for existing: it must out-specify Leaflet's own
  * `.leaflet-container .leaflet-control-attribution` rule (two classes, 0,0,2,0) with a plain
  * `.leaflet-control-attribution` (0,0,1,0) — which `!important` is the only thing that can do,
@@ -209,8 +146,8 @@ describe('the attribution restyle out-specifies Leaflet\'s own rule, and needs !
   let container;
 
   beforeAll(() => {
-    const appRules = sliceFile(CSS_PATH, 'leaflet-control-attribution');
-    const leafletRules = sliceFile(LEAFLET_CSS_PATH, 'leaflet-control-attribution');
+    const appRules = sliceRules('leaflet-control-attribution', CSS_PATH);
+    const leafletRules = sliceRules('leaflet-control-attribution', LEAFLET_CSS_PATH);
     // Both sides have to be present or every assertion below passes for the wrong reason: with no
     // Leaflet rule there is nothing to out-specify, and with no rule of ours there is nothing to
     // win with.

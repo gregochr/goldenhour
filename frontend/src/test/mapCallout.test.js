@@ -152,24 +152,25 @@ describe('calloutLeaveBy — arrival', () => {
   });
 });
 
-describe('calloutFacts — the arrival detail on the leave fact', () => {
+describe('calloutFacts — the arrival on the leave fact', () => {
   const EVENT = '2026-11-16T16:02:00';
   const leaveFact = (args) => calloutFacts({ driveMinutes: 22, eventTimeIso: EVENT, ...args })
     .find((f) => f.key === 'leave');
 
   it('names the arrival and the sunset', () => {
-    expect(leaveFact({ eventType: 'SUNSET' }).detail).toBe('arrive 15:42, 20 min before sunset');
+    expect(leaveFact({ eventType: 'SUNSET' }))
+      .toMatchObject({ arrive: '15:42', setupMinutes: 20, eventWord: 'sunset' });
   });
 
   it('names the sunrise for a sunrise window, with the buffer from the constant', () => {
-    expect(leaveFact({ eventType: 'SUNRISE' }).detail)
-      .toBe(`arrive 15:42, ${SETUP_MINUTES} min before sunrise`);
+    expect(leaveFact({ eventType: 'SUNRISE' }))
+      .toMatchObject({ arrive: '15:42', setupMinutes: SETUP_MINUTES, eventWord: 'sunrise' });
   });
 
-  it('carries no detail for a null or non-solar event type', () => {
-    expect(leaveFact({ eventType: null })).not.toHaveProperty('detail');
-    expect(leaveFact({ eventType: 'ASTRO' })).not.toHaveProperty('detail');
-    expect(leaveFact({})).not.toHaveProperty('detail');
+  it('carries no arrival for a null or non-solar event type', () => {
+    expect(leaveFact({ eventType: null })).not.toHaveProperty('arrive');
+    expect(leaveFact({ eventType: 'ASTRO' })).not.toHaveProperty('arrive');
+    expect(leaveFact({})).not.toHaveProperty('eventWord');
   });
 
   it('has no leave fact for a past window or an unmeasured drive', () => {
@@ -215,6 +216,65 @@ describe('filterCalloutTopics', () => {
   it('tolerates a missing/undefined badges array', () => {
     expect(filterCalloutTopics(undefined, true)).toEqual([]);
     expect(filterCalloutTopics(null, false)).toEqual([]);
+  });
+});
+
+describe('filterCalloutTopics by place', () => {
+  const snow = { type: 'SNOW_FRESH', label: 'Fresh snow' };
+  const topic = (names, over = {}) => ({ ...snow, regions: ['Northumberland & Tyneside'], locationNames: names, ...over });
+  const at = (topics, name = 'Cheviot', badges = [snow]) => filterCalloutTopics(badges, false, topics, name);
+
+  it('keeps a badge whose topic names the place and drops one that names others in the same region', () => {
+    const topics = [topic(['Blencathra', 'Cheviot'])];
+    expect(at(topics)).toEqual([snow]);
+    expect(at(topics, 'Low Hauxley')).toEqual([]);
+  });
+
+  it('compares the name byte for byte', () => {
+    expect(at([topic(['cheviot '])])).toEqual([]);
+  });
+
+  it('considers every topic of the type and label, not only the first', () => {
+    expect(at([topic(['Helvellyn']), topic(['Cheviot'])])).toEqual([snow]);
+    expect(at([topic(['Helvellyn']), topic(['Scafell Pike'])])).toEqual([]);
+  });
+
+  it('joins by label as well as type', () => {
+    const tops = { type: 'SNOW_FRESH', label: 'Snow on the tops' };
+    const topics = [topic(['Helvellyn']), topic(['Cheviot'], tops)];
+    expect(at(topics, 'Cheviot', [snow, tops])).toEqual([tops]);
+  });
+
+  it.each([
+    ['there is no matching topic', []],
+    ['the window has no topics', undefined],
+    ['a match has no locationNames', [topic(undefined)]],
+    ['a match has null locationNames', [topic(['Helvellyn']), topic(null)]],
+    ['a match has a non-array locationNames', [topic('Helvellyn')]],
+    ['a match has an empty locationNames', [topic([])]],
+  ])('keeps the badge when %s', (_why, topics) => {
+    expect(at(topics)).toEqual([snow]);
+  });
+
+  it.each(['AURORA', 'NLC', 'METEOR', 'SUPERMOON', 'EQUINOX', 'ECLIPSE', 'LUNAR_ECLIPSE', 'SOMETHING_NEW'])(
+    'never filters %s by place',
+    (type) => {
+      const badge = { type, label: type };
+      expect(at([{ ...badge, locationNames: ['Helvellyn'] }], 'Cheviot', [badge])).toEqual([badge]);
+    },
+  );
+
+  it('leaves the tide rule as it was, whatever the topic names', () => {
+    const tide = { type: 'SPRING_TIDE', label: 'Spring tide' };
+    const topics = [{ ...tide, locationNames: ['Helvellyn'] }];
+    expect(filterCalloutTopics([tide], true, topics, 'Cheviot')).toEqual([tide]);
+    expect(filterCalloutTopics([tide], false, topics, 'Helvellyn')).toEqual([]);
+  });
+
+  it('filters nothing by place without a name, and keeps a null badge', () => {
+    expect(filterCalloutTopics([snow], false, [topic(['Helvellyn'])])).toEqual([snow]);
+    expect(filterCalloutTopics([null], false)).toEqual([null]);
+    expect(filterCalloutTopics([null], false, [], 'Cheviot')).toEqual([null]);
   });
 });
 
@@ -451,14 +511,14 @@ describe('panelFitPadding', () => {
   });
 });
 
-describe('calloutFacts, the leave-by detail', () => {
+describe('calloutFacts, the leave-by arrival', () => {
   const base = {
     driveMinutes: 47, distanceMiles: 25, eventTimeIso: '2026-06-15T03:52:00Z', eventType: 'SUNRISE',
   };
 
-  it('keeps the full detail by default', () => {
+  it('keeps all three parts by default', () => {
     const leave = calloutFacts(base).find((f) => f.key === 'leave');
-    expect(leave.detail).toBe(`arrive 04:32, ${SETUP_MINUTES} min before sunrise`);
+    expect(leave).toMatchObject({ arrive: '04:32', setupMinutes: SETUP_MINUTES, eventWord: 'sunrise' });
   });
 });
 

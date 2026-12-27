@@ -130,6 +130,14 @@ only in CI), frontend **8,398** Vitest tests in **331** files (`npx vitest run`)
 
 ---
 
+## The entry size limit
+
+`npm run check:entry` (CI's frontend build job) fails when the gzip total of the files `index.html` references passes
+its ceiling, JS and CSS separately; lazy chunks, AuthPages included, do not count. The numbers, with the date and the
+sizes they were measured from, are in `frontend/scripts/entryBudget.mjs`, and every run prints the headroom. If it
+fails, make the code lazy or smaller, or raise that number in the same PR and say why there. Lower it after a saving:
+build from a clean `npm ci`, run the check, and set each ceiling to the printed bytes plus 3 KB (JS) or 1 KB (CSS).
+
 ## The E2E smoke gate (Playwright, a required check)
 
 `E2E — Playwright smoke` (the `e2e` job in `.github/workflows/ci.yml`) is a **required, merge-blocking check**,
@@ -235,6 +243,7 @@ window from T-3 to T+4 (T-4 is left empty on purpose, so the window control reac
 | `screen.spec.js` | The one screen (one-screen-plan.md O3): no tab list and no Map button, and every device opens on This week; This week renders its heat cards, Further ahead its almanac list, and a card opens a Leaflet map view. The ☰ menu: the admin's has Operations, a Pro and a Lite reader's have no such row at all; Escape closes it with focus on its button. Operations opens from the menu, hides the screen, closes with "‹ PhotoCast" (focus back on ☰), Back steps out of a sub-view and then out of the view, an admin's `#manage/runs` link opens it on load, and a non-admin's is cleared without ever fetching the `ManageView` chunk. Rewritten from `tabs.spec.js`, which went with the tabs. |
 | `phone.spec.js` | At 390 px there is no tab bar, This week is on screen, and the ☰ menu holds Settings and Sign out. |
 | `map-phone-overflow.spec.js` | At 360, 375 and 390 (Chromium mobile emulation, not a real phone) the Map states (default, Best bet reason, Regions, Filters, windows, List, callout) keep every shown element inside the viewport and add no inner horizontal scroller or clipped overflow. It measures boxes, not `documentElement.scrollWidth` (the Map root and sheets clip). 320 is report-only (`M1_REPORT=1`, known debt); `M1_SHOTS=<dir>` saves screenshots. |
+| `emailed-links.spec.js` | A reset link on `/reset` and an invitation on `/register`, each opened over the sign-in page: no reload, the fragment stripped, the right form shown. Nothing is submitted. |
 | `map.spec.js` | Leaflet draws and tiles are requested (a counter, polled); every visible chip's star equals the served star for the active window; a chip opens the callout whose score agrees; the close button and Escape both close it. Chips are the visible ones **by role** and polled, after `data-placed="true"` on `map-labels` (the placement-settled signal, a one-line frontend seam). |
 | `window-stepping.spec.js` | From the current window forward to the last (`›` disables, no wrap), back through today into the past (`wf-win-past` appears), the keyboard with the pill focused, then `‹` loading the two older days (T-3 with rows, T-4 empty) and stopping at the floor, where `‹` is disabled and the status line explains why. At each step the pill changes and every chip present in both windows changes star. A phone leg uses the peek sheet. |
 | `drilldown-map.spec.js` | Chip, callout and region panel on the seeded scores, and the Escape order back out. Read the spec for the current list. |
@@ -243,6 +252,7 @@ window from T-3 to T+4 (T-4 is left empty on purpose, so the window control reac
 | `roles.spec.js` | Read-only role gating, signed in as `lite` and `pro` (not the admin, so the sign-out hazard does not apply). Every non-admin: (no Operations menu row: `screen.spec.js`), and `GET /api/admin/scheduler/jobs` is 403 through `page.request` (the page's hygiene never sees it), with the admin's 200 as the control. LITE: Pro doors (`wf-heat-bestbets-upsell-*` on the Plan, `wf-scores-upsell-*` on a place card) open a worded popover with a Pro pill and no link; Ask is locked (`ask-field[data-locked]`, the Pro lens, the upsell) and no `/api/ask*` request is made; "How was it?" is locked (`pro-pill`, "Rating is part of Pro.", no write); chips outside the picks carry `data-gated`, the callout says "Outside your sub-regions" and the sheet shows `location-sheet-outside`; and the served `/api/forecast`, `/api/briefing/evaluate/scores` and `/api/briefing` carry no Red Sky/Golden Hour scores, no written why and no picks, with the gated places unrated, against PRO's full bodies as the contrast. PRO: none of the locks. |
 | `roles-write.spec.js` | The Pro reader rates one past window (`outcome-rating-block`): the `PUT /api/outcome/ratings` is 200, the block reads rated, and the row reads back from `GET /api/outcome/ratings`. The only spec that writes shared state, so it is its own serial project, `roles-write` (`dependencies: ['smoke']`, `workers: 1`), before `logout`. |
 | `nginx.spec.js` | The production nginx config, read FROM the mounted file (`E2E_NGINX_CONF`; each parse asserts it matched). **Skips unless `E2E_WEB=nginx`.** The document's CSP equals the config's `$csp` (the mode guard: a silent fall back to `vite preview` fails here); the seven `add_header ... always` names of `location /`, each once with the configured value, on the shell, a hashed asset and a deep link (`page.request` and `headersArray()`); caching (`no-cache` on the shell and a deep link, `public` and `immutable` plus a far `Expires` on assets); the SPA fallback (`try_files` only: the app has no client router); `/assets/missing.js` is a 404 that still carries the headers; the sha256 of the `<script nomodule>` body is in the CSP (Chromium skips that script before CSP, so a stale hash logs nothing); the first `/api/status/stream` event arrives within 8 s through the proxy (measured at about 20 ms; a buffering nginx would hold it to the 30 s heartbeat); no inline `<style>` on any tab or in the window sheet. Not covered: `worker-src` (service workers are blocked). |
+| `large-text-width.spec.js` | At 320 px with text at 200% (the `--fs-*` tokens doubled, then every computed font size doubled, both through the CSSOM) the main screen has no sideways scroll, before or after enlarging, and the sky word stays inside its card: admin with the postcode prompt (also at 125% and 150%, at 320 and 360), Pro at home with the light popover closed and open (the popover wholly on screen) and with a saved plan's strip on This week, admin planning from a long-named place with and without its light times and with the Drive popover open (also at 125% and 390), Lite with every Further ahead row opened (mocked almanac) and with Drive open when away. An open popover must still be open after enlarging, and wholly on screen. At normal text the masthead row is still 51 px, and the ☰ menu and Drive catchers cover the screen and close on a press far down (the masthead and lens are size containers). |
 | `ask.spec.js`, `scheduler.spec.js`, `auth.spec.js`, `logout.spec.js` | As in Phase 2. Ask asserts the box and its allowance only: nothing runs `AskReadyPrecompute`, so no Ready answers exist. |
 
 The browser Back button closes the top dialog (`back-closes-dialogs-plan.md`; PR 2a wires Settings, the guide, the Ask sheet,
@@ -431,14 +441,16 @@ the failure is a transient repository transfer error (429/5xx/timeout/reset). A 
 (CLAUDE.md step 6 names its jobs, `Prompt regression — sky` and `Prompt regression — ask`). The workflow's name still says
 "approval-gated" because it is the check name and `prompt-regression-workflow.test.sh` pins it; the gate itself is off (below).
 
-⚠️ **CI does not cover Far-Term's model (owner rule, 2026-11-28; CLAUDE.md step 6).** The sky job runs on `SKY_MODEL`
-(Sonnet 5.5, the Near-Term model), but production's Batch Far-Term (T+2/T+3) runs on Haiku 4.5, and Haiku turns any cap in
+⚠️ **CI does not cover production's sky model (owner rule, 2026-11-28, moved to Haiku 5.5 (thinking) on 2026-12-26; CLAUDE.md
+step 6).** The sky job runs on `SKY_MODEL` (Sonnet 5.5), but production's Batch Near-Term and Batch Far-Term have both run on
+Haiku 5.5 (thinking), `HAIKU_55_T`, since 2026-12-23. The rule was written when Far-Term ran on Haiku 4.5, which turns any cap in
 text sent with every request into a general rule (`haiku-local-caps-plan.md` §1). #1967 put a FOGBOUND cap on the shared
-schema; CI and the Sonnet ValleyMist run were green, and on Haiku the `st-marys-7apr` clear sky fell from 3★ to 1★ on 8 of 8
+schema; CI and the Sonnet ValleyMist run were green, and on Haiku 4.5 the `st-marys-7apr` clear sky fell from 3★ to 1★ on 8 of 8
 runs until #1970 took the cap off. So a PR that changes the sky system prompt, `PromptBuilder`'s user message or
-`buildOutputConfig()` asks, in a "Before merge (owner-run)" section of its body, for the owner's Haiku 4.5 Sky-Rating Eval
-(Operations → Sky Eval, 8 runs per fixture), and does not merge until the owner reports it: every fixture in band and none
-worse than on `main`. A single CI run on Haiku was considered and rejected: Haiku varies too much run to run for one draw to
+`buildOutputConfig()` asks, in a "Before merge (owner-run)" section of its body, for the owner's Haiku 5.5 (thinking) Sky-Rating Eval
+(Operations → Sky Eval, 8 runs per fixture), and does not merge until the owner reports it: at least 99% of all runs in band
+(one miss in 176), and no fixture worse than on `main`, where one stray run does not count as worse (owner, 2026-12-27; it was
+"every fixture in band", but this model was approved at 175 of 176). A single CI run on Haiku was considered and rejected: Haiku varies too much run to run for one draw to
 decide anything.
 
 - **The smoke (owner, 2026-11-27).** The paid jobs run only when the `run-prompt-regression` label is added to the PR (remove and
@@ -579,6 +591,19 @@ runs mutations.
 
 ---
 
+
+## The production build: propTypes and shared date formatters
+
+`vite build` drops propTypes (React 19 ignores them) through `frontend/scripts/stripPropTypes.mjs` (`apply: 'build'`,
+so `npm run dev` and Vitest keep them and tests may assert them). It removes top-level `X.propTypes = ...`
+statements, the constants built from `PropTypes` that only those read (an exported one keeps its name with `undefined`)
+and then the `prop-types` import. Removed text is overwritten with spaces, so lines, columns and sourcemaps are
+unchanged. The build **fails** if surviving code reads `.propTypes`, or imports a blanked constant and still reads it:
+do not use a shape as runtime data (give the data its own constant).
+
+Dates on a reader's screen go through `utils/intlFormat.js` (`formatDate`, one memoised `Intl.DateTimeFormat` per
+locale and option content), not `toLocale*String` with options, which builds a formatter on every call. Always pass
+`timeZone`, and name the fields to print.
 
 ## Speeding Up the Dev Build Cycle
 
@@ -844,6 +869,9 @@ It **runs weekly (Wednesday 03:00 UTC) and never blocks a PR**; a failed run ope
 - **Forced runs.** Incremental mode cannot see changes to `setup.js`, `vite.config.js` or dependency
   bumps, so `stryker run --force` re-tests everything: via the `force` input of a manual dispatch, and
   automatically on any scheduled run whose UTC day of the month is 7 or less (the first Wednesday).
+- **Import inside the test for module-level code.** A test meant to cover a module's constants or top-level functions must
+  import the module inside the test or in `beforeEach`. With `beforeAll` the module runs outside any single test, so Stryker
+  cannot attribute those mutants: they stay alive even on a forced run, and incremental mode keeps the old result.
 - **Deliberate trade-offs, revisit once reports exist:** `ignoreStatic: true` (module-level tables are
   static mutants that re-run every covering test) and `mutator.excludedMutations: ['StringLiteral']`
   (strings in `utils` are mostly user-facing labels: low value, high cost). `coverageAnalysis` is not

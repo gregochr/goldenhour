@@ -2,6 +2,7 @@ import { isNewEntry } from './comingUpArrivals.js';
 import { lastPlanDateStr } from './comingUpHandoff.js';
 import { isWarningEntry } from './comingUpWarnings.js';
 import { compareText } from './compareText.js';
+import { formatDate } from './intlFormat.js';
 
 /**
  * The "Coming up" chronology's presentation layer — {@code ComingUpEntry[]} from
@@ -52,17 +53,17 @@ function atMidday(dateStr) {
 
 /** `12` — day of the month, no padding. */
 function dayNum(dateStr) {
-  return atMidday(dateStr).toLocaleDateString('en-GB', { day: 'numeric', timeZone: 'UTC' });
+  return formatDate(atMidday(dateStr), 'en-GB', { day: 'numeric', timeZone: 'UTC' });
 }
 
 /** `Sept` — short month, en-GB form (house convention; see the class doc). */
 function monthName(dateStr) {
-  return atMidday(dateStr).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
+  return formatDate(atMidday(dateStr), 'en-GB', { month: 'short', timeZone: 'UTC' });
 }
 
 /** `Wed` — short weekday, en-GB form. Rail-only: nothing else in this file needs a day name. */
 function weekday(dateStr) {
-  return atMidday(dateStr).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+  return formatDate(atMidday(dateStr), 'en-GB', { weekday: 'short', timeZone: 'UTC' });
 }
 
 /**

@@ -14,6 +14,8 @@
  * nothing mocked to a probe), with the phone on and `useMapEvents` collecting what the sheet's map-touch
  * listener registers — the only way to fire a Leaflet event without a map.
  */
+import { mountCorner, removeCorner } from './mapViewCornerMocks.js';
+import { camera } from './mapViewCameraMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -22,56 +24,8 @@ import {
   act, fireEvent, render, screen,
 } from '@testing-library/react';
 
-let cornerEl;
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  class Control {
-    constructor(options = {}) { this.options = options; }
-
-    addTo(map) {
-      this._container = this.onAdd(map);
-      this._container.classList.add('leaflet-control');
-      map._corner.appendChild(this._container);
-      return this;
-    }
-
-    remove() {
-      this._container?.remove();
-      return this;
-    }
-  }
-  const DomEvent = { disableClickPropagation: () => {}, disableScrollPropagation: () => {} };
-  const svg = (options) => ({ options });
-  const L = {
-    icon, divIcon, point, Control, DomEvent, svg,
-  };
-  return { default: L, ...L };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
 /** Every handlers object a `useMapEvents` caller registered — see `touchHandlers`. */
-let mapEventHandlers = [];
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: (handlers) => { mapEventHandlers.push(handlers); return null; },
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    addControl: () => {},
-    _corner: cornerEl,
-  }),
-}));
-
+const mapEventHandlers = camera.eventHandlers;
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div data-testid="map-heat-layer" /> }));
 const mapLabelsCalls = [];
 vi.mock('../components/map/MapLabels.jsx', () => ({
@@ -267,7 +221,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(`${TODAY}T10:00:00Z`));
   localStorage.clear();
   mockIsMobile = true;
-  mapEventHandlers = [];
+  mapEventHandlers.length = 0;
   mapLabelsCalls.length = 0;
   cameraCalls.length = 0;
   calloutCalls.length = 0;
@@ -276,14 +230,12 @@ beforeEach(() => {
   askNonce = 0;
   filtersPopoverCalls.length = 0;
   regionsJumpCalls.length = 0;
-  cornerEl = document.createElement('div');
-  cornerEl.className = 'leaflet-bottom leaflet-right';
-  document.body.appendChild(cornerEl);
+  mountCorner();
 });
 afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
-  cornerEl.remove();
+  removeCorner();
   vi.clearAllMocks();
 });
 

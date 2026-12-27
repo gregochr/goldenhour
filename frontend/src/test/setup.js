@@ -1,6 +1,7 @@
 import { configure } from '@testing-library/react';
 import { beforeEach } from 'vitest';
 import { forgetTravelWrites } from '../utils/travelWrites.js';
+import { forgetPlaceWrites } from '../utils/placeWrites.js';
 // The suite's timezone, pinned so it is a property of the repository rather than of whoever ran it.
 //
 // Nothing pinned it before, so the machine's zone decided: dev machines here are Europe/London and
@@ -35,7 +36,15 @@ import { forgetTravelWrites } from '../utils/travelWrites.js';
 process.env.TZ = 'UTC';
 
 import '@testing-library/jest-dom';
+import { vi } from 'vitest';
 import { resetPaidRunsForTests } from '../utils/paidRuns.js';
+
+// The place card reads a forecast's history as soon as a Pro or Admin card is drawn on a sunrise or sunset, so every
+// suite that draws such a card would otherwise send a real request. Nothing to draw is the answer here; a test about the
+// history declares its own `vi.mock` of this module, which takes its place.
+vi.mock('../api/forecastHistoryApi.js', () => ({
+  fetchForecastHistory: () => Promise.resolve({ points: [], move: null, reason: null }),
+}));
 
 // A test that leaves a paid run unanswered must not leave the next one with the button disabled.
 afterEach(resetPaidRunsForTests);
@@ -129,3 +138,5 @@ globalThis.fetch = function unmockedFetch(input) {
 
 // The travel-day writes that are out are held by their module, so one test's unanswered write would reach the next.
 beforeEach(() => forgetTravelWrites());
+// The same for the location saves that are out and the late refusals of Locations and Regions.
+beforeEach(() => forgetPlaceWrites());

@@ -23,8 +23,16 @@ function openAt(url) {
 const address = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
 /** Mounts the hook with the given session token and lets the test change it through `rerender`. */
-function mount(token = null) {
-  return renderHook(({ session }) => useAuthLinkTokens(session), { initialProps: { session: token } });
+function mount(token = null, onNewLink = undefined) {
+  return renderHook(({ session }) => useAuthLinkTokens(session, onNewLink), { initialProps: { session: token } });
+}
+
+/** What the browser does when only the fragment changes: no load, just the event. */
+function paste(url) {
+  act(() => {
+    window.history.pushState({ kept: true }, '', url);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
 }
 
 describe('useAuthLinkTokens', () => {
@@ -230,14 +238,6 @@ describe('useAuthLinkTokens', () => {
   });
 
   describe('a new link pasted into the same tab', () => {
-    /** What the browser does when only the fragment changes: no load, just the event. */
-    function paste(url) {
-      act(() => {
-        window.history.pushState({ kept: true }, '', url);
-        window.dispatchEvent(new HashChangeEvent('hashchange'));
-      });
-    }
-
     it('on /verify, takes the new token and cleans the address as the first load does', () => {
       openAt('/verify#token=old');
       const { result } = mount();
@@ -297,6 +297,90 @@ describe('useAuthLinkTokens', () => {
       paste('/verify#token=late');
 
       expect(address()).toBe('/verify#token=late');
+    });
+  });
+
+  describe('a reset or invitation link opened in a tab already on its path', () => {
+    it.each([
+      ['signed out', null],
+      ['signed in', 'access'],
+    ])('on /reset, %s, takes the new token and says so once', (_, session) => {
+      openAt('/reset#token=fake-old');
+      const onNewLink = vi.fn();
+      const { result } = mount(session, onNewLink);
+
+      paste('/reset#token=fake-new');
+
+      expect(result.current.resetToken).toBe('fake-new');
+      expect(result.current.verifyToken).toBeNull();
+      expect(address()).toBe('/reset');
+      expect(window.history.state).toEqual({ kept: true });
+      expect(onNewLink).toHaveBeenCalledTimes(1);
+    });
+
+    it('on a bare /reset, takes the first token', () => {
+      openAt('/reset');
+      const { result } = mount();
+
+      paste('/reset#token=fake-new');
+
+      expect(result.current.resetToken).toBe('fake-new');
+    });
+
+    it('on /register, signed out, takes the new invitation and says so', () => {
+      openAt('/register#invite=fake-old');
+      const onNewLink = vi.fn();
+      const { result } = mount(null, onNewLink);
+
+      paste('/register#invite=fake-new');
+
+      expect(result.current.inviteToken).toBe('fake-new');
+      expect(address()).toBe('/register');
+      expect(onNewLink).toHaveBeenCalledTimes(1);
+    });
+
+    it('on /register, signed in, only cleans the address', () => {
+      openAt('/register');
+      const onNewLink = vi.fn();
+      const { result } = mount('access', onNewLink);
+
+      paste('/register#invite=fake-new');
+
+      expect(result.current.inviteToken).toBeNull();
+      expect(address()).toBe('/register');
+      expect(onNewLink).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['/reset#token=', '/reset', 'resetToken'],
+      ['/register#invite=', '/register', 'inviteToken'],
+    ])('%s does not wipe the token already held', (empty, path, key) => {
+      openAt(`${empty}fake-old`);
+      const onNewLink = vi.fn();
+      const { result } = mount(null, onNewLink);
+
+      paste(empty);
+
+      expect(result.current[key]).toBe('fake-old');
+      expect(address()).toBe(path);
+      expect(onNewLink).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      '/reset#manage/users',
+      '/reset#map/2026-01-01/sunrise',
+      '/register#manage/users',
+      '/register#map/2026-01-01/sunrise',
+      '/#invite=fake-elsewhere',
+    ])('%s is not read as a link, and stays as written', (url) => {
+      openAt('/reset');
+      const { result } = mount();
+
+      paste(url);
+
+      expect(result.current.resetToken).toBeNull();
+      expect(result.current.inviteToken).toBeNull();
+      expect(address()).toBe(url);
     });
   });
 });

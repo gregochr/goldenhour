@@ -24,6 +24,7 @@ const { answers } = vi.hoisted(() => ({ answers: {} }));
 /** A request double resolving whatever the test last queued for it. */
 const reply = vi.hoisted(() => (name) => vi.fn(() => Promise.resolve(answers[name])));
 
+// Own mocks, not `briefingProviderMocks.js`: every read here is answered by this suite's own reply table.
 vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: reply('briefing') }));
 vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: reply('scores') }));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: reply('travel') }));

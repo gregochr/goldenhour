@@ -71,7 +71,7 @@ class WorldTidesRefusalTest {
     @CsvSource({"400, false", "401, true", "402, true", "403, true", "429, true"})
     @DisplayName("a refusal, as an HTTP status or inside a 200, ends the backfill at the first request")
     void backfill_refusal(int status, boolean account) {
-        TideFetchResult end = account ? TideFetchResult.accountRefused() : TideFetchResult.failed();
+        TideFetchResult end = account ? TideFetchResult.accountRefused(status) : TideFetchResult.failed();
         assertStoppedAfterOne(FakeWorldTides.http(status), end);
         assertStoppedAfterOne(FakeWorldTides.inside200(status), end);
     }
@@ -133,11 +133,11 @@ class WorldTidesRefusalTest {
 
         worldTides.answer(uri -> FakeWorldTides.http(status));
         assertThat(service.fetchAndStoreTideExtremesWithOutcome(location(), null))
-                .isEqualTo(TideFetchResult.accountRefused());
+                .isEqualTo(TideFetchResult.accountRefused(status));
 
         worldTides.answer(uri -> FakeWorldTides.inside200(status));
         assertThat(service.fetchAndStoreTideExtremesWithOutcome(location(), null))
-                .isEqualTo(TideFetchResult.accountRefused());
+                .isEqualTo(TideFetchResult.accountRefused(status));
     }
 
     @ParameterizedTest(name = "HTTP {0}")

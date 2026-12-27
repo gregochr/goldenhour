@@ -815,10 +815,10 @@ describe('the off switch', () => {
 });
 
 describe('the development warning', () => {
-  it('warns past the two-dialog invariant in development', async () => {
+  it('stays quiet at four layers (the map view plus three) and warns at the fifth, in development', async () => {
     vi.stubEnv('DEV', true);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    for (let i = 0; i < MAX_LAYER_DEPTH; i += 1) registerBackLayer({ onBack: vi.fn() });
+    for (let i = 0; i < 4; i += 1) registerBackLayer({ onBack: vi.fn() });
     expect(warn).not.toHaveBeenCalled();
     registerBackLayer({ onBack: vi.fn() });
     expect(warn).toHaveBeenCalledTimes(1);

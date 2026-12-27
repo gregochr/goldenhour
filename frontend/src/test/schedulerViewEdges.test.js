@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
   countByType,
   describeCron,
@@ -200,5 +200,19 @@ describe('fireTook', () => {
     expect(fireTook({ firedAt: '2026-11-03T01:00:00.000Z', completedAt: '2026-11-03T01:00:00.200Z' })).toBe('<1s');
     expect(fireTook({ firedAt: '2026-11-03T01:00:00Z', completedAt: '2026-11-03T01:00:01Z' })).toBe('1s');
     expect(fireTook({ firedAt: '2026-11-03T01:00:00Z', completedAt: '2026-11-03T01:00:00Z' })).toBe('<1s');
+  });
+});
+
+describe('describeCron names the zone of the next fire, on its weekday', () => {
+  afterEach(() => vi.useRealTimers());
+
+  // The clocks go forward on Sunday 28 March 2027.
+  it.each([
+    ['later this week, still before the clocks go forward', '0 0 7 * * THU', '2027-03-23T12:00:00Z', 'GMT', '07:00'],
+    ['next Monday, after they have', '0 0 7 * * MON', '2027-03-23T12:00:00Z', 'BST', '08:00'],
+  ])('a fire %s', (_when, cron, now, zone, clock) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(now));
+    expect(describeCron(cron)).toContain(`${clock} ${zone}`);
   });
 });

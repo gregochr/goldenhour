@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import { labelClass, selectClass } from '../users/userFormClasses.js';
 import { toggleSticky } from '../../utils/locationEdit.js';
+import { ERROR_SCROLL_MARGIN } from '../../hooks/useShownError.js';
 
 /** How a held button looks while a save is out: `aria-disabled`, never `disabled`, so focus stays. */
 export const heldButtonClass = 'aria-disabled:cursor-default aria-disabled:opacity-50';
@@ -105,17 +106,19 @@ Field.propTypes = {
 };
 
 /** A field's error line, under its control. */
-export function FieldError({ message, children = null, testId = 'location-edit-error' }) {
+export function FieldError({ message, children = null, testId = 'location-edit-error', id = undefined }) {
   if (!message) return null;
   return (
-    <p className="mt-1.5 text-xs text-danger" role="alert" data-testid={testId}>
+    <p id={id} className={`mt-1.5 text-xs text-danger ${ERROR_SCROLL_MARGIN}`} role="alert" data-testid={testId}>
       {message}
       {children}
     </p>
   );
 }
 
-FieldError.propTypes = { message: PropTypes.string, children: PropTypes.node, testId: PropTypes.string };
+FieldError.propTypes = {
+  message: PropTypes.string, children: PropTypes.node, testId: PropTypes.string, id: PropTypes.string,
+};
 
 /**
  * The region select shared by the edit and add forms. The caller decides which regions are offered (Add offers enabled

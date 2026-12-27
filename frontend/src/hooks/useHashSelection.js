@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import useSettledPress from './useSettledPress.js';
 import { replaceAddress } from '../utils/addressWrite.js';
+import followAddress from '../utils/followAddress.js';
 
 /** The hash's path and its query, without the leading {@code #}. */
 function splitHash() {
@@ -91,6 +92,8 @@ export default function useHashSelection(tab, options = undefined) {
   const [selectedId, setSelectedId] = useState(() => selectionFromHash(tab, parse));
 
   const press = useSettledPress();
+  // The hash as first rendered, so that a move made before the listening starts is still followed.
+  const [seenHash] = useState(() => window.location.hash);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -98,9 +101,8 @@ export default function useHashSelection(tab, options = undefined) {
       const next = selectionFromHash(tab, parse);
       setSelectedId((current) => (sameSelection(current, next) ? current : next));
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, [tab, parse]);
+    return followAddress(seenHash, onHashChange);
+  }, [tab, parse, seenHash]);
 
   const select = useCallback((id, selectOptions) => {
     // `{replace: true}` rewrites the current entry: for a selection that has to give way to another (a nested batch

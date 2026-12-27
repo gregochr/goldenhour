@@ -17,9 +17,6 @@ import java.util.OptionalDouble;
  */
 final class TideWaterLevel {
 
-    /** The furthest apart two extremes may be and still be joined by a curve. */
-    static final long MAX_EXTREME_GAP_SECONDS = 9 * 60 * 60;
-
     private static final double PERCENT = 100.0;
 
     private TideWaterLevel() {
@@ -54,7 +51,7 @@ final class TideWaterLevel {
         BigDecimal to = next.getHeightMetres();
         long gap = ChronoUnit.SECONDS.between(seconds(previous), seconds(next));
         if (from == null || to == null || previous.getType() == next.getType()
-                || gap > MAX_EXTREME_GAP_SECONDS) {
+                || gap > TideCoverage.LONGEST_GAP.toSeconds()) {
             return OptionalDouble.empty();
         }
         double fraction = (double) ChronoUnit.SECONDS.between(seconds(previous), at) / gap;

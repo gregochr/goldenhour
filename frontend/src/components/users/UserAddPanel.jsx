@@ -2,10 +2,11 @@ import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
 import { createUser } from '../../api/userApi.js';
-import { ROLE_OPTIONS, emailProblem } from '../../utils/userAdmin.js';
+import { ROLE_OPTIONS, emailProblem, unansweredAct } from '../../utils/userAdmin.js';
 import { EMAIL_PATTERN } from '../../utils/emailPattern.js';
 import { inputClass, labelClass, selectClass } from './userFormClasses.js';
 import useLateRefusal from '../../hooks/useLateRefusal.js';
+import { noAnswer } from '../../utils/noAnswer.js';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,30}$/;
 
@@ -87,6 +88,15 @@ function NewPasswordField({ value, onChange }) {
 
 NewPasswordField.propTypes = { value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired };
 
+/** The notices' key for a refused add. */
+
+/** A refused add: what the form says, what is said elsewhere, and its key. */
+function addRefusal(username, err) {
+  const reason = err?.response?.data?.error;
+  const elsewhere = noAnswer(err) ? unansweredAct(`add ${username}`) : `Couldn't add ${username}: ${reason ?? 'try again.'}`;
+  return [reason ?? 'Failed to create user.', elsewhere, username];
+}
+
 /**
  * Add user, opened in the panel so the list stays where it is (handoff B7). The same fields and checks as the
  * screen it replaces; the role options read Lite, Pro and Admin while the values stay {@code LITE_USER} and so on.
@@ -95,9 +105,8 @@ NewPasswordField.propTypes = { value: PropTypes.string.isRequired, onChange: Pro
  * @param {() => void} props.onClose closes the panel
  * @param {(created: object) => Promise<void>|void} props.onCreated told the created user once the server has made
  *   it; the form stays busy until it has finished
- * @param {(message: string) => void} props.onToast says a refusal that lands after the form has gone
  */
-export default function UserAddPanel({ onClose, onCreated, onToast }) {
+export default function UserAddPanel({ onClose, onCreated }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
@@ -106,7 +115,7 @@ export default function UserAddPanel({ onClose, onCreated, onToast }) {
   const [saving, setSaving] = useState(false);
   // Set at once, so that two presses before the form has redrawn send one request.
   const sending = useRef(false);
-  const report = useLateRefusal(onToast);
+  const begin = useLateRefusal();
 
   const usernameValid = USERNAME_PATTERN.test(username.trim());
   const emailValid = EMAIL_PATTERN.test(email.trim());
@@ -131,12 +140,12 @@ export default function UserAddPanel({ onClose, onCreated, onToast }) {
     sending.current = true;
     setError('');
     setSaving(true);
+    const refused = begin(`add:${trimmedUsername}`);
     try {
       const created = await createUser({ username: trimmedUsername, password, email: trimmedEmail, role });
       await onCreated(created);
     } catch (err) {
-      const reason = err?.response?.data?.error;
-      report(setError, reason ?? 'Failed to create user.', `Couldn't add ${trimmedUsername}: ${reason ?? 'try again.'}`);
+      refused(setError, ...addRefusal(trimmedUsername, err));
     } finally {
       sending.current = false;
       setSaving(false);
@@ -187,5 +196,4 @@ export default function UserAddPanel({ onClose, onCreated, onToast }) {
 UserAddPanel.propTypes = {
   onClose: PropTypes.func.isRequired,
   onCreated: PropTypes.func.isRequired,
-  onToast: PropTypes.func.isRequired,
 };

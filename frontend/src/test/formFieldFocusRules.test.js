@@ -1,67 +1,12 @@
 import {
   describe, it, expect, beforeAll,
 } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { compile } from 'tailwindcss';
+import { readdirSync } from 'node:fs';
 import { SETTINGS_FOLDER, SETTINGS_SOURCES } from './settingsSources.js';
 import { REGISTER_FOLDER, REGISTER_SOURCES } from './registerSources.js';
-
-/**
- * The focus outline of every text input, `<select>` and `<textarea>` that pairs a focus ring
- * (`ring-*`, a `box-shadow`) or a focus-time border-colour change with `outline-none` — 28 call
- * sites across the auth pages, the admin management views, the
- * Plan-overlay drive-time `<select>` and the aurora simulation form.
- *
- * <p>Same defect as the shared `.btn*` classes (see `docs/engineering/frontend-test-standards.md`'s
- * neighbour, and `changelog.d/` for the button fix): forced-colours mode (Windows High Contrast)
- * removes every `box-shadow`, so the ring is invisible there, and `focus:outline-none` — Tailwind
- * 4's name for `outline-style: none`, since the v3→v4 migration (`3e45d18b`, 2026-03-01) kept the
- * v3 name for what v4 calls `outline-hidden` — leaves nothing standing in for it. A focus-time
- * border-colour change is lost too: forced colours repaints border colours regardless of what the
- * author specified. Measured on the built sign-in page (headless Chromium 151 / Firefox 153,
- * `forced-colors: active`, pixel-diffing a 14px frame round the field, blurred vs focused):
- * Chromium already repaints the field's own 1px border on focus (a native, CSS-independent
- * behaviour — 806 of 24,948 pixels), so it degrades rather than vanishes; Firefox changes not one
- * pixel (0/24,948) and is left with only the caret. `outline-hidden` fixes both: Chromium rises to
- * 2,422 (the native repaint plus a real outline), Firefox from 0 to 1,617. Normal (non-forced)
- * rendering is pixel-identical before and after (0/24,948 in both engines) — `outline-hidden` is
- * `outline-style: none` outside forced colours, same as `outline-none`.
- *
- * <p><b>The variant stays `focus:`, not `focus-visible:`.</b> Unlike the shared buttons — which
- * needed `focus-visible:` because Chromium and Firefox focus a *button* on a mouse press, drawing a
- * ring no pointer user asked for — these fields already ring on `focus:`, and that is unchanged
- * existing behaviour, not a defect this task fixes. Measured with a real Tab-driven keyboard focus
- * and a real mouse click against Tailwind's own compiled output (`compile().build([...])`, the
- * project's real theme, no full app scan needed): a `<select>` does not universally get
- * `:focus-visible` on a mouse click — Firefox's does not (`:focus-visible` false there), Chromium's
- * does. Scoping the new outline to `focus-visible:` would have left Firefox's mouse-clicked
- * `<select>` exactly as broken as before (0/15,624 changed) while keyboard focus worked, a defect
- * that would have shipped invisibly since the sign-in page (the only page this project measures
- * live) has no `<select>`. `focus:outline-hidden` shows it either way (1,085/15,624 changed, both
- * origins, both engines) and changes nothing else, since `focus:ring-*`/`focus:border-*` already
- * fire on any focus.
- *
- * <p>jsdom renders no CSS, so the rules are pinned as text: every call site that pairs an outline
- * utility with a focus ring or a focus border-colour change uses `outline-hidden`, never
- * `outline-none`, and only under `focus:`; and what Tailwind's own compiler makes of the bare
- * utility (not `@apply`'d — these are plain `className` utilities, not a shared component class),
- * because the forced-colours outline lives entirely inside `outline-hidden`'s own definition and a
- * Tailwind upgrade has already changed one of these utilities under an unchanged name.
- *
- * <p>Excluded, per CLAUDE.md: the two dialog roots (`shared/Modal.jsx`, `BottomSheet.jsx`) whose
- * `focus:outline-none` sits on a container `useDialogFocus` focuses programmatically, where no
- * indicator is wanted. (A third, `MapOverlay.jsx`, went with the Plan-tab overlay in overlay
- * convergence C5.) ⚠️ These are not "the `useDialogFocus` consumers" — `useDialogFocus.js`'s own
- * docblock names `RegionsJump.jsx` too, which carries no `outline` utility at all (confirmed: `grep
- * outline` on that file returns nothing), so it has nothing to exempt and nothing this scan would
- * flag. Adding one there later needs the same exemption these two already have, not a new category.
- */
-
-const pathOf = (rel) => fileURLToPath(new URL(rel, import.meta.url));
-const read = (rel) => readFileSync(pathOf(rel), 'utf8');
+import {
+  compileAppCss, declarationsIn, onlyBlock, pathOf, read, skipBraces, skipQuoted, skipTemplate,
+} from './focusRuleKit.js';
 
 // Relative to src/ — the containers useDialogFocus focuses programmatically; no indicator wanted.
 // The two that currently HAVE an outline utility to exempt — useDialogFocus's other consumer,
@@ -81,40 +26,6 @@ const EXEMPT_FILES = [
 const OUTLINE_UTILITY = /^focus(-visible)?:outline-(none|hidden)$/;
 /** A focus ring or focus-time border-colour utility — the shape all 28 sites share. */
 const RING_OR_FOCUS_BORDER = /^focus(-visible)?:(ring-|border-)/;
-
-/** Skips the quoted string opening at `i`; returns the index of its closing quote. */
-function skipQuoted(text, i) {
-  for (let j = i + 1; j < text.length; j += 1) {
-    if (text[j] === '\\') j += 1;
-    else if (text[j] === text[i]) return j;
-  }
-  throw new Error(`unterminated string at ${i}`);
-}
-
-/** Skips the template literal opening at `i`, `${…}` included; returns the index of its closing backtick. */
-function skipTemplate(text, i) {
-  for (let j = i + 1; j < text.length; j += 1) {
-    if (text[j] === '\\') j += 1;
-    else if (text[j] === '`') return j;
-    else if (text[j] === '$' && text[j + 1] === '{') j = skipBraces(text, j + 1);
-  }
-  throw new Error(`unterminated template literal at ${i}`);
-}
-
-/** Skips the `{…}` opening at `i`, strings and templates inside it included; returns the index of its `}`. */
-function skipBraces(text, i) {
-  let depth = 0;
-  for (let j = i; j < text.length; j += 1) {
-    const ch = text[j];
-    if (ch === '{') depth += 1;
-    else if (ch === '}') {
-      depth -= 1;
-      if (depth === 0) return j;
-    } else if (ch === '"' || ch === '\'') j = skipQuoted(text, j);
-    else if (ch === '`') j = skipTemplate(text, j);
-  }
-  throw new Error(`unbalanced braces at ${i}`);
-}
 
 /**
  * `source` with every `//` line comment and `/* … *\/` block comment blanked to spaces — length and
@@ -174,51 +85,6 @@ function blankComments(source) {
   }
   return chars.join('');
 }
-
-/**
- * CSS as a tree of blocks — `{ prelude, declarations, children }` — so a rule is found by its WHOLE
- * prelude at any depth, including the `@media` nesting Tailwind compiles a variant's forced-colours
- * branch into. Comments must be stripped first.
- */
-function parseCss(css) {
-  const root = { prelude: '', declarations: [], children: [] };
-  const stack = [root];
-  let start = 0;
-  for (let i = 0; i < css.length; i += 1) {
-    const ch = css[i];
-    if (ch === '"' || ch === '\'') {
-      i = skipQuoted(css, i);
-    } else if (ch === ';' || ch === '{' || ch === '}') {
-      const text = css.slice(start, i).trim();
-      if (ch === '{') {
-        const block = { prelude: text, declarations: [], children: [] };
-        stack.at(-1).children.push(block);
-        stack.push(block);
-      } else {
-        if (text) stack.at(-1).declarations.push(text);
-        if (ch === '}') stack.pop();
-      }
-      start = i + 1;
-    }
-  }
-  if (stack.length !== 1) throw new Error(`${stack.length - 1} block(s) never closed`);
-  return root;
-}
-
-const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
-const allBlocks = (block) => block.children.flatMap((child) => [child, ...allBlocks(child)]);
-
-function onlyBlock(tree, prelude) {
-  const found = allBlocks(tree).filter((block) => block.prelude === prelude);
-  expect(found, `exactly one block for ${prelude}`).toHaveLength(1);
-  return found[0];
-}
-
-/** Every declaration in a block and its descendants, with the preludes of the blocks it sits in. */
-const declarationsIn = (block, path = []) => [
-  ...block.declarations.map((declaration) => ({ path, declaration })),
-  ...block.children.flatMap((child) => declarationsIn(child, [...path, child.prelude])),
-];
 
 /**
  * The value of every `className=` attribute in a source file: a quoted string, or a `{…}`
@@ -467,19 +333,7 @@ describe('form-field focus outlines — what Tailwind compiles the bare utility 
   let compiled;
 
   beforeAll(async () => {
-    // These are plain className utilities, never @apply'd into a component class, so the check
-    // asks Tailwind's own compiler for the bare utility against the project's real theme —
-    // `compiler.build([...])` generates on-demand utilities the way the real build's content scan
-    // would, without needing a full source scan here.
-    const tailwindCss = createRequire(pathOf('../../package.json')).resolve('tailwindcss/index.css');
-    const loadStylesheet = async (id, base) => {
-      const path = id === 'tailwindcss' ? tailwindCss : resolve(base, id);
-      return { path, base: dirname(path), content: readFileSync(path, 'utf8') };
-    };
-    const compiler = await compile(read('../index.css'), { base: pathOf('..'), loadStylesheet });
-    // Candidates generated on demand, the way the real build's content scan would from a
-    // `className`, without needing a full source scan here — a plain utility, never `@apply`'d.
-    compiled = parseCss(stripComments(compiler.build(['focus:outline-hidden', 'focus-visible:outline-hidden'])));
+    compiled = await compileAppCss(['focus:outline-hidden', 'focus-visible:outline-hidden']);
   });
 
   it.each(['.focus\\:outline-hidden:focus', '.focus-visible\\:outline-hidden:focus-visible'])(

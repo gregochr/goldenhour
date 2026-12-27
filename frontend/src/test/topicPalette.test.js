@@ -1,28 +1,29 @@
 import { describe, it, expect } from 'vitest';
 import { DARK_PALETTE, topicStyle } from './topicHost.js';
 import { contrast, deltaE76, CVD_DEFICIENT, VISIONS } from './colourContrast.js';
+import { paletteFor } from '../utils/palette.js';
 
 const SWATCH_COLOR = DARK_PALETTE.topicSwatch;
 const DEFAULT_SWATCH_COLOR = DARK_PALETTE.topicFallback;
 
 /**
  * The one hot-topic palette (hot-topics-by-day-plan §1.7). This file holds its OWN literal copy of
- * the backend's twenty types — the {@code windowFirstTopics.test.js} precedent — so adding a name
+ * the backend's twenty-one types — the {@code windowFirstTopics.test.js} precedent — so adding a name
  * to the module cannot satisfy the test on its own, and neither can adding it to this list.
  */
-const TWENTY = [
+const ALL_TYPES = [
   'KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'INVERSION', 'MIST', 'SEA_MIST', 'FROST_MIST', 'DUST',
-  'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'CLEARANCE', 'BLUEBELL',
+  'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE', 'CLEARANCE', 'BLUEBELL',
   'AURORA', 'NLC', 'METEOR', 'SUPERMOON', 'EQUINOX', 'ECLIPSE', 'LUNAR_ECLIPSE',
 ];
 
 describe('topicStyle', () => {
-  it('has an explicit entry for every one of the twenty types, and no others', () => {
-    expect(TWENTY).toHaveLength(20);
-    expect(Object.keys(SWATCH_COLOR).sort()).toEqual([...TWENTY].sort());
+  it('has an explicit entry for every one of the twenty-one types, and no others', () => {
+    expect(ALL_TYPES).toHaveLength(21);
+    expect(Object.keys(SWATCH_COLOR).sort()).toEqual([...ALL_TYPES].sort());
   });
 
-  it.each(TWENTY)('%s has a real colour and name — never the fallback', (type) => {
+  it.each(ALL_TYPES)('%s has a real colour and name — never the fallback', (type) => {
     const style = topicStyle(type);
     expect(style.colour).toBe(SWATCH_COLOR[type]);
     expect(style.colour).toMatch(/^#[0-9a-fA-F]{6}$/);
@@ -43,7 +44,7 @@ describe('topicStyle', () => {
   });
 
   it('gives placeNoun "coastal" to the tide and surge types, and no other type one', () => {
-    const coastal = TWENTY.filter((type) => topicStyle(type).placeNoun === 'coastal');
+    const coastal = ALL_TYPES.filter((type) => topicStyle(type).placeNoun === 'coastal');
     expect(coastal.sort()).toEqual(['KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE']);
     expect(topicStyle('AURORA').placeNoun).toBeUndefined();
   });
@@ -104,12 +105,14 @@ describe('the Map\'s topic strip name', () => {
     expect(topicStyle('CLEARANCE').name).toBe('Clearance');
     expect(topicStyle('SNOW_TOPS').name).toBe('Snow on the tops');
     expect(topicStyle('SNOW_MIST').name).toBe('Snow and mist');
+    expect(topicStyle('SNOW_FRESH').name).toBe('Snow lying');
+    expect(topicStyle('SNOW_POSSIBLE').name).toBe('Snow possible');
     expect(topicStyle('SPRING_TIDE')).not.toHaveProperty('shortName');
     expect(topicStyle('WEIRD', 'Weird')).not.toHaveProperty('shortName');
   });
 
   it('carries no phone-only chipName key', () => {
-    for (const type of TWENTY) {
+    for (const type of ALL_TYPES) {
       expect(topicStyle(type), type).not.toHaveProperty('chipName');
     }
     expect(topicStyle('WEIRD')).not.toHaveProperty('chipName');
@@ -157,5 +160,17 @@ describe('FROST_MIST swatch', () => {
 
   it('has the planned name', () => {
     expect(topicStyle('FROST_MIST').name).toBe('Frost and mist');
+  });
+});
+
+// Snow that has not fallen must not be drawn as snow that has: a colour of its own in both themes.
+describe.each(['dark', 'light'])('SNOW_POSSIBLE swatch, %s theme', (theme) => {
+  const swatches = paletteFor(theme).topicSwatch;
+  const others = Object.entries(swatches).filter(([type]) => type !== 'SNOW_POSSIBLE');
+
+  it.each(others)('stays at least 10 delta-E from %s under all three visions', (type, hex) => {
+    for (const [vision, matrix] of Object.entries(VISIONS)) {
+      expect(deltaE76(swatches.SNOW_POSSIBLE, hex, matrix), `${type} ${vision}`).toBeGreaterThanOrEqual(10);
+    }
   });
 });

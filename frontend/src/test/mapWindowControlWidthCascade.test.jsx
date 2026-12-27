@@ -1,8 +1,7 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, afterEach,
 } from 'vitest';
+import { blocksText, flattenRules, readCssNoComments, topLevelBlocks } from './cssTestKit.js';
 
 /**
  * The Map tab window control holds ONE width, so the `‹ ›` steppers do not move as the reader
@@ -51,8 +50,6 @@ import {
  * reduced to `pill === 262` a second time, while its comment claimed it guarded the total.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
 /** The classes the control's geometry lives on — the chrome box included, since L2 the bound that
  *  makes "the pill fills" mean "the pill is constant" lives there. */
 const NEEDLES = ['.wf-win-pill', '.wf-win-label', '.wf-win-control', '.wf-win-step', '.wf-map-chrome-tl'];
@@ -71,42 +68,7 @@ const QUERIES = ['max-width: 811px', 'max-width: 639px', 'max-width: 389px'];
 /** Widths at which each viewport name resolves — only queries at or above the width apply. */
 const VIEWPORT_WIDTH = { desktop: 1280, tablet: 700, phone: 390, tiny: 320 };
 
-/** `index.css` with comments stripped — they carry both braces and the class names. */
-function readCss() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
-  return readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-}
-
-/**
- * Every top-level block in `css` — `{selector, bodyInner}` pairs in source order, an at-rule block
- * carrying its nested rules verbatim and unparsed. The brace-depth scanner the sibling cascade
- * files share, factored so it can be re-applied to a nested block's own inner text.
- *
- * @param {string} css
- * @returns {Array<{selector: string, bodyInner: string}>}
- */
-function sliceTopLevelBlocks(css) {
-  const blocks = [];
-  let depth = 0;
-  let selectorStart = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        blocks.push({
-          selector: css.slice(selectorStart, blockStart).trim(),
-          bodyInner: css.slice(blockStart + 1, i),
-        });
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return blocks;
-}
+const readCss = () => readCssNoComments();
 
 /**
  * The rules matching `needles`, for ONE viewport.
@@ -141,18 +103,7 @@ function extractRules(needles, viewport) {
   /** Which of `QUERIES` a viewport of `width` actually matches. */
   const applies = (selector) => QUERIES.some((q) => selector.includes(q)
     && width <= Number(q.match(/(\d+)/)[1]));
-  const rules = [];
-  for (const block of sliceTopLevelBlocks(readCss())) {
-    if (block.selector.startsWith('@')) {
-      if (!applies(block.selector)) continue;
-      for (const nested of sliceTopLevelBlocks(block.bodyInner)) {
-        if (matches(nested.selector)) rules.push(`${nested.selector} {${nested.bodyInner}}`);
-      }
-    } else if (matches(block.selector)) {
-      rules.push(`${block.selector} {${block.bodyInner}}`);
-    }
-  }
-  return rules.join('\n');
+  return blocksText(flattenRules(readCss(), applies).filter((b) => matches(b.selector)));
 }
 
 let cleanupFns = [];
@@ -199,9 +150,9 @@ describe('the slicer sees every rule there is', () => {
   // describing a stylesheet the browser no longer resolves that way.
   it('no rule for these classes hides anywhere the desktop/phone split does not look', () => {
     const stray = [];
-    for (const block of sliceTopLevelBlocks(readCss())) {
+    for (const block of topLevelBlocks(readCss())) {
       if (!block.selector.startsWith('@')) continue;
-      const nested = sliceTopLevelBlocks(block.bodyInner)
+      const nested = topLevelBlocks(block.body)
         .filter((r) => NEEDLES.some((needle) => r.selector.includes(needle)));
       if (nested.length && !QUERIES.some((q) => block.selector.includes(q))) {
         stray.push(`${block.selector} → ${nested.map((r) => r.selector).join(', ')}`);

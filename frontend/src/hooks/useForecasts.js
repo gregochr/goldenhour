@@ -10,6 +10,11 @@ import { compareText } from '../utils/compareText.js';
 /** Stale-while-revalidate window for the cached forecast payload — matches the briefing cache. */
 const FORECASTS_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
+/** The walk from the drive point and the other places to park (parking-spots-plan), as the roster carries them. */
+function parkingFields(l) {
+  return { drivePointWalkMinutes: l.drivePointWalkMinutes ?? null, parkingSpots: l.parkingSpots ?? [] };
+}
+
 /**
  * Shapes the two raw API payloads into the per-location view model the map and the Plan tab's
  * location-derived enrichments consume. Pure, so it runs identically on the live fetch and when
@@ -50,6 +55,7 @@ function buildLocations(forecasts, locationMeta) {
       drivePointName: l.drivePointName ?? null,
       drivePointLat: l.drivePointLat ?? null,
       drivePointLon: l.drivePointLon ?? null,
+      ...parkingFields(l),
       driveTargetChangedAt: l.driveTargetChangedAt ?? null,
     }));
 }

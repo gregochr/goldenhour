@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Assembles what the warnings endpoints serve and inserts admin-simulated warnings.
+ * Assembles what the warnings endpoints serve, and inserts and clears admin-simulated warnings.
  *
  * <p>The shared view ({@link #served()}) never contains a simulated row, for anyone, and only warnings that cover at
  * least one enabled location (Q3 scope: the rest are stored but not surfaced). The admin view
@@ -69,7 +69,7 @@ public class WarningService {
      * @param locations  the location store
      * @param status     the in-memory poll record
      * @param properties warnings configuration
-     * @param epoch      the serve epoch, bumped by a simulation insert
+     * @param epoch      the serve epoch, bumped by a simulation insert or clear
      * @param clock      the injected clock (rewound for a rewound admin GET)
      */
     public WarningService(WeatherWarningVersionRepository repository, WarningTimeline timeline,
@@ -168,6 +168,15 @@ public class WarningService {
         List<LocationEntity> enabled = enabledLocations();
         return toDto(new WarningTimeline.ActiveWarning(saved, null, null),
                 coverage.locationsByWarning(List.of(saved), enabled).get(saved.getWarningId()), byId(enabled));
+    }
+
+    /**
+     * Removes every simulated warning, in force or expired. Real Met Office warnings cannot be touched
+     * ({@link WeatherWarningVersionRepository#deleteSimulated()}). Invalidates what {@link #simulate} invalidates.
+     */
+    public void clearSimulated() {
+        repository.deleteSimulated();
+        epoch.bump();
     }
 
     private static void requireOnTheGlobe(double lat, double lon) {

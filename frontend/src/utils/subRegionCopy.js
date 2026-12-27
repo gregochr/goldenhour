@@ -4,6 +4,8 @@
  * computed (backend-heavy).
  */
 
+import { formatDate } from './intlFormat.js';
+
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 
 /**
@@ -29,7 +31,7 @@ export function formatCivilDay(civilDate) {
   if (!match) return null;
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return formatDate(date, 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
 
 /**
@@ -136,6 +138,9 @@ export function pickerApplies(state) {
 
 /** The toast after a save that started no lock (the free week). */
 export const SAVED_TOAST = 'Sub-regions saved.';
+
+/** A concurrent change, with the reader's own picks still in the picker: a reload would lose them. */
+export const CHANGED_ELSEWHERE = 'Your sub-regions were changed elsewhere. Check your picks and save again.';
 
 /** The toast when a save fails for any reason the server did not word. */
 export const SAVE_FAILED = "Couldn't save your sub-regions. Try again.";

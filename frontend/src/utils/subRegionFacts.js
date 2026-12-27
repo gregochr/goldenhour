@@ -49,6 +49,23 @@ export function sectionFacts(state, draft, expanded) {
 }
 
 /**
+ * Whether the reader's unsaved picks can still be saved on a state read after them: every one is still offered, they
+ * fit the limit (over a lowered one, only removals are allowed), and a lock lets them only add to what is held.
+ *
+ * @param {import('../api/subRegionApi.js').SubRegionState} state an enforced state of a reader who picks
+ * @param {number[]} draft the area ids chosen in the picker
+ */
+export function draftStillValid(state, draft) {
+  if (!pickerApplies(state) || draft.length === 0) return false;
+  const offered = new Set(state.options.flatMap((r) => r.subRegions.map((s) => s.areaId)));
+  if (!draft.every((id) => offered.has(id))) return false;
+  const held = state.picks.map((p) => p.areaId);
+  const keepsHeld = held.every((id) => draft.includes(id));
+  if (state.overLimit === true) return draft.every((id) => held.includes(id));
+  return draft.length <= state.limit && (state.status !== 'LOCKED' || keepsHeld);
+}
+
+/**
  * The picker's rules for this state.
  *
  * @param {import('../api/subRegionApi.js').SubRegionState} state

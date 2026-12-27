@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
 import AuthShell from '../auth/AuthShell.jsx';
@@ -6,14 +6,11 @@ import SubRegionStepCard from './SubRegionStepCard.jsx';
 import SubRegionToast from './SubRegionToast.jsx';
 import useBackLayer from '../../hooks/useBackLayer.js';
 import useModalPresent from '../../hooks/useModalPresent.js';
+import useModalPageHandover from '../../hooks/useModalPageHandover.js';
 import { getSubRegions } from '../../api/subRegionApi.js';
 import { persistSubRegions } from '../../utils/subRegionSave.js';
 import { apiErrorMessage } from '../../utils/apiError.js';
 import { SAVE_FAILED, savedToast } from '../../utils/subRegionCopy.js';
-
-/** Anything a keyboard can land on, for the hand-back when the prompt closes. */
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), '
-  + 'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * The zero-picks prompt at sign-in (sub-regions-plan §4.1, Q9; design handoff A3): a Lite reader with
@@ -48,27 +45,7 @@ function PromptDialog({ state, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  useLayoutEffect(() => {
-    const opener = document.activeElement;
-    let container = anchorRef.current;
-    while (container?.parentElement && container.parentElement !== document.body) {
-      container = container.parentElement;
-    }
-    const usable = container && container !== document.body && container !== document.documentElement;
-    // Not ours to set, nor to clear, if something else already holds it.
-    const owned = Boolean(usable) && !container.hasAttribute('inert');
-    if (owned) container.setAttribute('inert', '');
-    dialogRef.current?.focus();
-    return () => {
-      if (owned) container.removeAttribute('inert');
-      // Never into a container something ELSE holds inert: focus() there is a silent no-op.
-      if (usable && container.isConnected && !container.hasAttribute('inert')) {
-        const target = opener && opener !== document.body && opener.isConnected
-          && container.contains(opener) ? opener : container.querySelector(FOCUSABLE);
-        target?.focus({ preventScroll: true });
-      }
-    };
-  }, []);
+  useModalPageHandover(anchorRef, dialogRef);
 
   async function handleContinue() {
     setBusy(true);

@@ -1,26 +1,30 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { PANEL_TITLE_ATTR } from '../components/data/DataSplitLayout.jsx';
 
 /**
  * Dismissing a kept progress panel removes the thing that held focus, so focus goes to the Runs heading. Only a
- * Dismiss moves focus: a clean run clearing itself leaves it where it was.
+ * Dismiss moves focus: a clean run clearing itself leaves it where it was. Below 1000px the progress can sit in the
+ * job-run panel, over the list: focus then goes to that panel's title.
  *
  * @param {number|null} activeRunId the run whose progress is followed
  * @param {() => void} onActiveRunClear clears it
+ * @param {{current: HTMLElement|null}} panelRef the open panel's root
  * @returns {{headingRef: {current: HTMLElement|null}, handleDismissRun: () => void}}
  */
-export function useDismissedRunFocus(activeRunId, onActiveRunClear) {
+export function useDismissedRunFocus(activeRunId, onActiveRunClear, panelRef) {
   const headingRef = useRef(null);
-  const focusHeadingRef = useRef(false);
+  const dismissedRef = useRef(null);
   const handleDismissRun = () => {
-    focusHeadingRef.current = true;
+    dismissedRef.current = panelRef.current?.querySelector('[data-testid="run-progress-panel"]') ? 'panel' : 'list';
     onActiveRunClear();
   };
   useEffect(() => {
-    if (!activeRunId && focusHeadingRef.current) {
-      focusHeadingRef.current = false;
-      headingRef.current?.focus();
-    }
-  }, [activeRunId]);
+    const from = dismissedRef.current;
+    if (activeRunId || !from) return;
+    dismissedRef.current = null;
+    if (from === 'list') headingRef.current?.focus();
+    else panelRef.current?.querySelector(`[${PANEL_TITLE_ATTR}]`)?.focus({ preventScroll: true });
+  }, [activeRunId, panelRef]);
   return { headingRef, handleDismissRun };
 }
 

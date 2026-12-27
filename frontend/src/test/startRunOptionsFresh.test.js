@@ -64,3 +64,10 @@ describe('startRunOptions table', () => {
     expect(mod.isBatchOption('tide-data')).toBe(false);
   });
 });
+
+describe('a start option read by its key', () => {
+  it('is found by key, and words its waiting line with its name', () => {
+    expect(mod.startOption('briefing').startLabel).toBe('Start briefing');
+    expect(mod.waitingLine('briefing')).toBe('Briefing was sent. Waiting for an answer.');
+  });
+});

@@ -32,6 +32,7 @@ import com.gregochr.goldenhour.service.ForecastCalibrationService;
 import com.gregochr.goldenhour.service.ForecastService;
 import com.gregochr.goldenhour.service.GitInfoService;
 import com.gregochr.goldenhour.service.JobRunService;
+import com.gregochr.goldenhour.service.LocationAccessNoteService;
 import com.gregochr.goldenhour.service.LocationEnrichmentService;
 import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
@@ -137,6 +138,9 @@ abstract class AbstractControllerTest {
     protected DriveRoutabilityGuard routabilityGuard;
 
     @MockitoBean
+    protected LocationAccessNoteService locationAccessNoteService;
+
+    @MockitoBean
     protected TodaysLightService todaysLightService;
 
     @MockitoBean
@@ -165,6 +169,9 @@ abstract class AbstractControllerTest {
 
     @MockitoBean
     protected LocationService locationService;
+
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.ParkingSpotService parkingSpotService;
 
     /** Backs {@code AreaController}. */
     @MockitoBean
@@ -349,6 +356,18 @@ abstract class AbstractControllerTest {
     /** Records and reads per-user outcome ratings for {@code OutcomeRatingController}. */
     @MockitoBean
     protected com.gregochr.goldenhour.service.OutcomeRatingService outcomeRatingService;
+
+    /** The caller's plans for {@code TripPlanController}. */
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.TripPlanService tripPlanService;
+
+    /** A plan's update for {@code TripPlanController}. */
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.TripPlanUpdateService tripPlanUpdateService;
+
+    /** Reads a slot's history for {@code ForecastHistoryController}. */
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.ForecastHistoryService forecastHistoryService;
 
     // ── Aurora services ───────────────────────────────────────────────────────
 

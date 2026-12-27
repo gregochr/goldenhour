@@ -20,37 +20,15 @@
  * `MapLabels.test.jsx`'s job; this file is only about what `onSelect` does once MapView receives
  * it, which needs no real DOM measurement to exercise.
  */
+import './mapViewQuietMocks.jsx';
+import {
+  screenFindProbe, renderSpotMap,
+} from './mapViewSpotMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { act, render, fireEvent, screen } from '@testing-library/react';
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div>{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    flyTo: () => {},
-    fitBounds: () => {},
-  }),
-}));
-
-
-vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div data-testid="map-heat-layer" /> }));
+import { fireEvent, screen } from '@testing-library/react';
 
 /** The probe: a button that calls the exact `onSelect` MapView hands `MapLabels`, plus a readout of
  * the `selectedName` prop so a test can prove the selection landed WITHOUT needing a popup to have
@@ -66,75 +44,11 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
   ),
 }));
 
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
 
-const TODAY = '2026-01-15';
-
-const SPOT = {
-  id: 1, name: 'Bamburgh-0', lat: 55.61, lng: -1.71, rid: 'North East', bortleClass: 4,
-};
-
-function heatProp() {
-  return {
-    enabled: true,
-    hasHome: false,
-    spots: [SPOT],
-    areaSpots: [SPOT],
-    pointsByKey: new Map([[`${TODAY}:SUNSET`, [{
-      id: SPOT.id, name: SPOT.name, lat: SPOT.lat, lng: SPOT.lng, rid: SPOT.rid, r: [5],
-    }]]]),
-    windows: [{
-      key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET', label: 'Tonight sunset', time: '16:12', bestRating: 5, conf: 1,
-    }],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [55.7, -1.3]],
-  };
-}
-
-function makeLocation() {
-  return {
-    id: SPOT.id,
-    name: SPOT.name,
-    lat: SPOT.lat,
-    lon: SPOT.lng,
-    regionName: SPOT.rid,
-    bortleClass: SPOT.bortleClass,
-    locationType: ['LANDSCAPE'],
-    forecastsByDate: new Map([[TODAY, {
-      sunset: { rating: 5, solarEventTime: `${TODAY}T16:12:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-    }]]),
-  };
-}
-
-async function renderMap() {
-  let result;
-  await act(async () => {
-    result = render(
-      <MapView locations={[makeLocation()]} date={TODAY} autoEventType={null} heat={heatProp()} />,
-    );
-  });
-  return result;
-}
+const renderMap = (props) => renderSpotMap(MapView, props);
 
 beforeEach(() => {
   localStorage.clear();
@@ -153,12 +67,3 @@ describe('MapView — what a chip click does (map-tab-v2-plan.md §3 P8 review, 
   });
 });
 
-/** The lazy `MapLabels` mock resolves asynchronously (behind `Suspense`) — wait for its probe. */
-async function screenFindProbe() {
-  await act(async () => {
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
-  });
-  const node = document.querySelector('[data-testid="probe-chip"]');
-  expect(node).toBeTruthy();
-  return node;
-}

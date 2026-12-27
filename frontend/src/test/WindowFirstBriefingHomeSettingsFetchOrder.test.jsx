@@ -51,28 +51,20 @@
  * prints exactly the value this fetch writes, so which answer is on screen is legible without
  * rendering a tab. The API modules are mocked at the boundary the frontend test standards prescribe.
  */
+import { deferred } from './homeLookupFixtures.js';
+import { auth } from './briefingProviderMocks.js';
+import {
+  resetProviderApi, land,
+} from './briefingProviderFixtures.jsx';
+import { getDailyBriefing } from '../api/briefingApi.js';
+import { getReach, getSettings } from '../api/settingsApi.js';
 import React from 'react';
 import {
-  describe, it, expect, vi, beforeEach,
+  describe, it, expect, beforeEach,
 } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn(), getSettings: vi.fn() }));
-vi.mock('../api/regionApi.js', () => ({
-  fetchRegions: vi.fn(),
-  fetchRegionDriveTimes: vi.fn(),
-}));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { getReach, getSettings } from '../api/settingsApi.js';
-import { fetchRegions, fetchRegionDriveTimes } from '../api/regionApi.js';
 
 /** The one location every reach answer below measures (Bamburgh). */
 const LOCATION_ID = 7;
@@ -96,26 +88,6 @@ const REACH_FROM_MORPETH = reachAnswer(41, 19);
 /** Just after a move: the backend clears stored drive times, so only the distance is known. */
 const REACH_KESWICK_BEFORE_RECALCULATION = reachAnswer(null, 104);
 const REACH_FROM_KESWICK = reachAnswer(138, 104);
-
-/** A request the test settles by hand, so the test — not the scheduler — decides which lands first. */
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
-}
-
-/**
- * Settles a hand-held request inside an AWAITED `act`, which is what makes a negative safe to
- * assert: the provider's `.then` — or its `.catch`, a link further down the chain — has run and its
- * update has committed before the test resumes, so an answer that is not on screen afterwards was
- * dropped, not merely still on its way. Every positive control below settles through this same
- * helper, so a helper that stopped flushing would fail at the control rather than let a negative
- * pass (frontend test standards, "A late response is only 'dropped' once it has landed").
- */
-async function land(settle) {
-  await act(async () => { settle(); });
-}
 
 /** A probe rather than a real consumer — see the file comment for why. It prints the reach map. */
 function Probe() {
@@ -154,6 +126,41 @@ async function changed(result, counters) {
 /** What {@link Probe} prints for a reach answer. */
 const reachShown = (answer) => answer.map((e) => `${e.locationId}=${e.driveMinutes}/${e.distanceMiles}`).join(' ');
 
+/**
+ * Holds back the next `count` reach requests, one deferred answer each, in the order they will be asked. With
+ * `onMount`, the mount's own request comes first and is answered up front.
+ */
+function holdRequests(count, { onMount } = {}) {
+  if (onMount) getReach.mockResolvedValueOnce(onMount);
+  return Array.from({ length: count }, () => {
+    const answer = deferred();
+    getReach.mockReturnValueOnce(answer.promise);
+    return answer;
+  });
+}
+
+/** The mount's request still out when a saved postcode asks again: both are in flight at once. */
+async function mountAndSaveBothOut() {
+  const [mountAnswer, saveAnswer] = holdRequests(2);
+  const result = await mountAt();
+  await changed(result, { home: 1 });
+  // Both requests really are out at once — without that there is no race to lose.
+  expect(getReach).toHaveBeenCalledTimes(2);
+  return { mountAnswer, saveAnswer };
+}
+
+/**
+ * Morpeth's figures on screen, then a move to Keswick. The move's answer is still held, and so is the answer to a
+ * recalculation a test may ask for next.
+ */
+async function movedFromMorpeth() {
+  const [moveAnswer, recalcAnswer] = holdRequests(2, { onMount: REACH_FROM_MORPETH });
+  const result = await mountAt();
+  expect(screen.getByTestId('reach')).toHaveTextContent(reachShown(REACH_FROM_MORPETH));
+  await changed(result, { home: 1 });
+  return { result, moveAnswer, recalcAnswer };
+}
+
 beforeEach(() => {
   localStorage.clear();
   // Reset, not cleared: `mockReturnValueOnce` queues survive `vi.clearAllMocks()`, so a test that
@@ -161,12 +168,11 @@ beforeEach(() => {
   // every answer it expects and asserts how many requests went out, so an unexpected one fails the
   // test rather than landing silently.
   getDailyBriefing.mockReset().mockResolvedValue(null);
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
+  resetProviderApi();
+  // No default answer: each test queues the ones it expects.
   getReach.mockReset();
   getSettings.mockReset();
-  fetchRegions.mockReset().mockResolvedValue([]);
-  fetchRegionDriveTimes.mockReset().mockResolvedValue({});
+  auth.role = 'PRO_USER';
 });
 
 describe('WindowFirstBriefingProvider — reach answers the newest request, not the last to land', () => {
@@ -197,16 +203,7 @@ describe('WindowFirstBriefingProvider — reach answers the newest request, not 
   it('drops the mount\'s answer when it lands after a saved postcode\'s — the reach lines stay', async () => {
     // A first-run reader saves a postcode while the mount's request, asked before there was one, is
     // still out — and that one lands last.
-    const mountAnswer = deferred();
-    const saveAnswer = deferred();
-    getReach
-      .mockReturnValueOnce(mountAnswer.promise)
-      .mockReturnValueOnce(saveAnswer.promise);
-
-    const result = await mountAt();
-    await changed(result, { home: 1 });
-    // Both requests really are out at once — without that there is no race to lose.
-    expect(getReach).toHaveBeenCalledTimes(2);
+    const { mountAnswer, saveAnswer } = await mountAndSaveBothOut();
 
     await land(() => saveAnswer.resolve(REACH_FROM_MORPETH));
     // Control: the newest answer is applied.
@@ -223,16 +220,7 @@ describe('WindowFirstBriefingProvider — reach answers the newest request, not 
     // The other source of a superseded request: not the mount's, but an earlier change's. The reader
     // moves home and at once recalculates their drive times, inside one slow round trip — and the
     // move's answer, from before the recalculation, lands last.
-    const moveAnswer = deferred();
-    const recalcAnswer = deferred();
-    getReach
-      .mockResolvedValueOnce(REACH_FROM_MORPETH)
-      .mockReturnValueOnce(moveAnswer.promise)
-      .mockReturnValueOnce(recalcAnswer.promise);
-
-    const result = await mountAt();
-    expect(screen.getByTestId('reach')).toHaveTextContent(reachShown(REACH_FROM_MORPETH));
-    await changed(result, { home: 1 }); // moved to Keswick
+    const { result, moveAnswer, recalcAnswer } = await movedFromMorpeth();
     await changed(result, { home: 1, drives: 1 }); // recalculated the drive times from it
     expect(getReach).toHaveBeenCalledTimes(3);
     // Nothing is cleared when a counter moves: until an answer lands, the mount's figures stand.
@@ -256,11 +244,7 @@ describe('WindowFirstBriefingProvider — reach answers the newest request, not 
     // a move while the mount's request is out. A number guard drops only what is older than the
     // answer already applied, so with nothing applied yet it would draw the old house's drive times
     // for as long as the newest request took.
-    const mountAnswer = deferred();
-    const moveAnswer = deferred();
-    getReach
-      .mockReturnValueOnce(mountAnswer.promise)
-      .mockReturnValueOnce(moveAnswer.promise);
+    const [mountAnswer, moveAnswer] = holdRequests(2);
 
     const result = await mountAt();
     await changed(result, { home: 1 }); // the reader moved from Morpeth to Keswick
@@ -280,13 +264,7 @@ describe('WindowFirstBriefingProvider — reach answers the newest request, not 
     // so a number guard would take the superseded answer that lands after it — the old house's
     // drive times, filling in for the new one's. Empty is the right answer here whether or not
     // anything was on screen before (the next test).
-    const mountAnswer = deferred();
-    const moveAnswer = deferred();
-    const recalcAnswer = deferred();
-    getReach
-      .mockReturnValueOnce(mountAnswer.promise)
-      .mockReturnValueOnce(moveAnswer.promise)
-      .mockReturnValueOnce(recalcAnswer.promise);
+    const [mountAnswer, moveAnswer, recalcAnswer] = holdRequests(3);
 
     const result = await mountAt();
     await changed(result, { home: 1 }); // the reader moved from Morpeth to Keswick
@@ -312,16 +290,7 @@ describe('WindowFirstBriefingProvider — reach answers the newest request, not 
     // only on a real change, so the figures on screen measure a journey that has changed — after a
     // move, from the old house. Empty claims no drive; they would claim one the reader no longer
     // has.
-    const moveAnswer = deferred();
-    const recalcAnswer = deferred();
-    getReach
-      .mockResolvedValueOnce(REACH_FROM_MORPETH)
-      .mockReturnValueOnce(moveAnswer.promise)
-      .mockReturnValueOnce(recalcAnswer.promise);
-
-    const result = await mountAt();
-    expect(screen.getByTestId('reach')).toHaveTextContent(reachShown(REACH_FROM_MORPETH));
-    await changed(result, { home: 1 }); // the reader moved from Morpeth to Keswick
+    const { result, moveAnswer, recalcAnswer } = await movedFromMorpeth();
     expect(getReach).toHaveBeenCalledTimes(2);
 
     await land(() => moveAnswer.reject(new Error('502 from /api/user/settings/reach')));
@@ -341,15 +310,7 @@ describe('WindowFirstBriefingProvider — reach answers the newest request, not 
     // recalculation's while both are out; its failure is not the newest request failing, so the
     // mount's figures stand until the newest settles — nothing is cleared when a counter merely
     // moves. A number guard, with nothing newer applied yet, would let it empty the map.
-    const moveAnswer = deferred();
-    const recalcAnswer = deferred();
-    getReach
-      .mockResolvedValueOnce(REACH_FROM_MORPETH)
-      .mockReturnValueOnce(moveAnswer.promise)
-      .mockReturnValueOnce(recalcAnswer.promise);
-
-    const result = await mountAt();
-    await changed(result, { home: 1 }); // moved to Keswick
+    const { result, moveAnswer, recalcAnswer } = await movedFromMorpeth();
     await changed(result, { home: 1, drives: 1 }); // recalculated the drive times from it
     expect(getReach).toHaveBeenCalledTimes(3);
 
@@ -366,15 +327,7 @@ describe('WindowFirstBriefingProvider — reach answers the newest request, not 
   it('keeps the newest answer when a superseded request FAILS after it', async () => {
     // The guard on the `.catch`, load-bearing because it writes: a failed refetch empties the map,
     // so without the guard a superseded failure landing after the newest answer would wipe it.
-    const mountAnswer = deferred();
-    const saveAnswer = deferred();
-    getReach
-      .mockReturnValueOnce(mountAnswer.promise)
-      .mockReturnValueOnce(saveAnswer.promise);
-
-    const result = await mountAt();
-    await changed(result, { home: 1 });
-    expect(getReach).toHaveBeenCalledTimes(2);
+    const { mountAnswer, saveAnswer } = await mountAndSaveBothOut();
 
     await land(() => saveAnswer.resolve(REACH_FROM_MORPETH));
     // Control: the newest answer is applied.

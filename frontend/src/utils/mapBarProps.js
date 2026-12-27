@@ -42,9 +42,9 @@ function filterChoiceProps({
     subjectChips: MAP_FILTER_CHIPS,
     seasonalFeatures,
     role,
-    // The shared tier as the bar shows it (Any when locked), not the gated value: for a reader whose drives are
-    // unmeasured the tier is still the one the Plan bar shows, though it filters nothing (see `driveTierMeasured`).
-    driveTimeFilter: driveLocked ? 0 : (driveTier?.limitMinutes ?? 0),
+    // The shared tier, shown as Any when it cannot act: for a locked reader, and for one whose drives are
+    // unmeasured (see `driveTierMeasured`), no tier filters anything, so none is shown pressed.
+    driveTimeFilter: driveLocked || !driveTierMeasured ? 0 : (driveTier?.limitMinutes ?? 0),
     driveLocked,
     driveUnmeasured: !driveLocked && !driveTierMeasured,
     onSelectDriveTime: setDriveTimeFilter,

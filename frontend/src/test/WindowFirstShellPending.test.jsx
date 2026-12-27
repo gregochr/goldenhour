@@ -3,6 +3,9 @@ import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
+import {
+  BAMBURGH_HEAT_SPOT, duskCard, ratingLensFixture, reachLensFixture, stripDescriptor,
+} from './shellContextFixtures.js';
 
 // `useComingUpFeed` is called unconditionally at the shell level (`WindowFirstShell.jsx:581`,
 // `useComingUpFeed(true, todayStr)`), regardless of which tab is active, so every render here
@@ -36,53 +39,11 @@ vi.mock('../api/almanacApi.js', () => ({
  * scope here — a distinct "could not load" state is a product call this change does not make.
  */
 
-/** The reach lens exactly as `useReachLens` shapes it — copied rather than imported, because
- * `WindowFirstShell.test.jsx` keeps its own copy un-exported (same fixture-per-file style). */
-const LENS = {
-  tier: { id: '45', limitMinutes: 45, label: '45 min' },
-  tierId: '45',
-  defaultTier: { id: '45', limitMinutes: 45, label: '45 min' },
-  defaultTierId: '45',
-  weekend: false,
-  overridden: false,
-  locked: false,
-  selectTier: () => {},
-  resetToDefault: () => {},
-};
+/** The frozen lenses (the hooks' own files exercise them). */
+const LENS = reachLensFixture();
+const RATING_LENS = ratingLensFixture();
 
-/** The bar's second axis, on the same terms. */
-const RATING_LENS = {
-  floor: { id: 'any', min: null, label: 'Any rating' },
-  floorId: 'any',
-  minRating: null,
-  selectFloor: () => {},
-};
-
-const CARD = {
-  key: '2026-08-04:SUNSET',
-  date: '2026-08-04',
-  targetType: 'SUNSET',
-  lead: true,
-  kicker: 'Tonight',
-  when: 'Sunset',
-  time: '21:11',
-  verdict: 'WORTH_IT',
-  verdictLabel: 'Worth it',
-  bestRating: 4,
-  confidence: 'high',
-  badges: [],
-  rows: [],
-  pick: null,
-  spots: [{
-    key: '1',
-    locationId: 1,
-    locationName: 'Bamburgh Beach',
-    regionName: 'Northumberland & Tyneside',
-    rating: 4,
-    driveMinutes: 66,
-    distanceMiles: 47,
-  }],
-};
+const CARD = duskCard();
 
 /**
  * The context shape `useWindowFirstBriefing` hands the shell — a base every test here overrides
@@ -124,26 +85,8 @@ const loadedWithCards = () => baseContext({
   loading: false,
   windowCards: [CARD],
   paneItems: [{ kind: 'card', key: CARD.key, card: CARD }],
-  heatStripCards: [{
-    key: CARD.key,
-    date: CARD.date,
-    targetType: CARD.targetType,
-    dow: 'Tue',
-    sunrise: false,
-    label: 'Tonight Sunset',
-    time: '21:11',
-    verdict: 'WORTH_IT',
-    verdictLabel: 'Worth it',
-    pickKind: null,
-    away: false,
-    confidence: 'high',
-    pool: [],
-    bestReach: null,
-    badges: [],
-  }],
-  heatSpots: [
-    { id: 1, name: 'Bamburgh Beach', lat: 55.61, lng: -1.71, regionName: 'Northumberland & Tyneside', rid: 'Northumberland & Tyneside', skySubject: true, bortleClass: 3, scores: [4] },
-  ],
+  heatStripCards: [stripDescriptor(CARD, { dow: 'Tue', bestReach: null })],
+  heatSpots: [BAMBURGH_HEAT_SPOT],
   heatPointSets: new Map([
     [CARD.key, [{ id: 1, name: 'Bamburgh Beach', lat: 55.61, lng: -1.71, rid: 'Northumberland & Tyneside', r: [4] }]],
   ]),

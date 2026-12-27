@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { GROUPS, countsShape } from './manageTabs.js';
+import handNavFocus from './handNavFocus.js';
 import TabCount from './TabCount.jsx';
 
 /**
@@ -20,6 +21,7 @@ export default function ManageTabBars({ activeGroup, activeTab, counts, onSelect
 
       {/* Group tabs */}
       <div
+        ref={handNavFocus(activeTab)}
         className="flex flex-wrap gap-x-6 gap-y-2 border-b border-line"
         data-testid="manage-group-bar"
       >
@@ -43,7 +45,7 @@ export default function ManageTabBars({ activeGroup, activeTab, counts, onSelect
       </div>
 
       {/* Sub-tabs */}
-      <div className="flex flex-wrap gap-x-5 gap-y-2" data-testid="manage-tab-bar">
+      <div ref={handNavFocus(activeTab)} className="flex flex-wrap gap-x-5 gap-y-2" data-testid="manage-tab-bar">
         {currentGroup.tabs.map((tab) => (
           <button
             key={tab.value}

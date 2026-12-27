@@ -434,11 +434,11 @@ describe('useLocationAdd.submit when the request times out', () => {
     expect(result.current.error).toBe(ADD_TIMED_OUT_MESSAGE);
   });
 
-  it('takes the old path for any other failure: its own message, and no re-read', async () => {
-    addLocation.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
+  it('takes the old path for a refusal: its own message, and no re-read', async () => {
+    addLocation.mockRejectedValueOnce({ request: {}, response: { status: 400, data: { error: 'No.' } } });
     const { result } = manualSetup();
     await act(async () => { await result.current.submit(); });
-    expect(result.current.error).toBe('Network Error');
+    expect(result.current.error).toBe('No.');
     expect(refreshLocations).not.toHaveBeenCalled();
     expect(result.current.saving).toBe(false);
   });

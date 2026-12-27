@@ -510,4 +510,15 @@ class WarningServiceTest {
         assertThat(service.adminStatus().activeWarnings().get(0).regions())
                 .containsExactly(new WarningDto.Region(3L, "Northumberland", 1, 1));
     }
+
+    @Test
+    @DisplayName("clearing simulated warnings runs the simulated-only delete and moves the serve epoch")
+    void clearSimulated() {
+        long before = epoch.current();
+
+        service.clearSimulated();
+
+        verify(repository).deleteSimulated();
+        assertThat(epoch.current()).isNotEqualTo(before);
+    }
 }

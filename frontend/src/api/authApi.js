@@ -42,11 +42,12 @@ export async function reachServer() {
  * Exchanges a valid refresh token for a new access token.
  *
  * @param {string} refreshToken - The raw refresh token string.
+ * @param {number} [timeout] - how long to wait for the answer.
  * @returns {Promise<{accessToken: string, expiresAt: string}>}
  */
-export async function refreshAccessToken(refreshToken) {
+export async function refreshAccessToken(refreshToken, timeout = REFRESH_TIMEOUT_MS) {
   const response = await apiClient.post(`${BASE_URL}/refresh`, { refreshToken },
-    { [SKIP_AUTH_REFRESH]: true, timeout: REFRESH_TIMEOUT_MS });
+    { [SKIP_AUTH_REFRESH]: true, timeout });
   return response.data;
 }
 

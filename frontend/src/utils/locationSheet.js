@@ -3,6 +3,7 @@ import { formatDriveDuration, formatTime } from './briefingDisplay.js';
 import { GLANCE_MINUTES } from './planningArea.js';
 import { leaveByParts } from './leaveBy.js';
 import { SLOT_VERDICT_LABEL } from './windowFirstCards.js';
+import { formatDate } from './intlFormat.js';
 
 export { windowsOf };
 
@@ -532,8 +533,7 @@ export function warningInputsFor(location, event, slotIndex, scoreIndex) {
  * crossing with the identical day word rather than authoring a second formatter for the same rule.
  */
 export function shortDow(dateStr) {
-  return new Date(`${dateStr}T12:00:00Z`)
-    .toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+  return formatDate(new Date(`${dateStr}T12:00:00Z`), 'en-GB', { weekday: 'short', timeZone: 'UTC' });
 }
 
 /**

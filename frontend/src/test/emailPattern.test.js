@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EMAIL_PATTERN } from '../utils/emailPattern.js';
 
 describe('EMAIL_PATTERN', () => {
@@ -44,5 +44,31 @@ describe('EMAIL_PATTERN', () => {
 
     expect(EMAIL_PATTERN.test(hostile)).toBe(false);
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('EMAIL_PATTERN as loaded by the module', () => {
+  // A fresh import per case, so the pattern is built while the test runs.
+  const load = async () => {
+    vi.resetModules();
+    return (await import('../utils/emailPattern.js')).EMAIL_PATTERN;
+  };
+
+  it.each(['a@b.co', 'ab@cd.co', 'jane.smith+tag@sub.example.co.uk'])(
+    'accepts the whole address %j',
+    async (address) => {
+      expect((await load()).test(address)).toBe(true);
+    },
+  );
+
+  it.each([
+    ['a space before it', ' a@b.co'],
+    ['a space after it', 'a@b.co '],
+    ['a space inside the local part', 'ab c@d.co'],
+    ['two @ signs', 'a@@b.co'],
+    ['a space as the first domain character', 'a@ b.co'],
+    ['no dot in the domain', 'a@bco'],
+  ])('refuses an address with %s', async (_why, address) => {
+    expect((await load()).test(address)).toBe(false);
   });
 });

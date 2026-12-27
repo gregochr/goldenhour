@@ -1,8 +1,10 @@
 import PropTypes from 'prop-types';
+import StaleNote from '../shared/StaleNote.jsx';
 import PanelShell from '../data/PanelShell.jsx';
 import PanelSection from '../data/PanelSection.jsx';
 import KvList from '../data/KvList.jsx';
 import LocationFailureBox from './LocationFailureBox.jsx';
+import LocationNoteSection from './LocationNoteSection.jsx';
 import LocationTidesSection from './LocationTidesSection.jsx';
 import { textButtonClass } from '../users/userFormClasses.js';
 import { driveFlagText } from '../../utils/unroutableLocations.js';
@@ -21,7 +23,10 @@ function withUnit(value, unit) {
   return value == null ? null : `${value} ${unit}`;
 }
 
-/** The Place section's rows. Drive to sits before Elevation; the floor and tide point are added only when held. */
+/**
+ * The Place section's rows. Drive to sits before Elevation; the floor and tide point are added only when held. Drive
+ * to's Edit is drawn only when {@code onEdit} is given.
+ */
 function placeItems(location, onEdit) {
   const place = [
     { label: 'Region', value: location.region?.name },
@@ -43,14 +48,16 @@ function placeItems(location, onEdit) {
       value: (
         <span className="flex flex-wrap items-center gap-2">
           <span data-testid="location-drive-to-name">{location.drivePointName}</span>
-          <button
-            type="button"
-            className={`${textButtonClass} py-0 text-xs`}
-            onClick={onEdit}
-            data-testid="location-drive-to-edit"
-          >
-            Edit
-          </button>
+          {onEdit && (
+            <button
+              type="button"
+              className={`${textButtonClass} py-0 text-xs`}
+              onClick={onEdit}
+              data-testid="location-drive-to-edit"
+            >
+              Edit
+            </button>
+          )}
         </span>
       ),
     });
@@ -111,7 +118,9 @@ LocationActions.propTypes = {
 
 /**
  * The location view panel (data-tabs-redesign-plan.md §6.2), sections in order: the failure box (when the failure
- * tracking has touched the place), Shooting (with Edit), Place, Sky, Tides (seascapes only) and Location actions.
+ * tracking has touched the place), Shooting (with Edit), Place, Getting there (the access note), Sky, Tides
+ * (seascapes only) and Location actions. While the note's form is open, neither Edit that would replace the panel with
+ * the location form is drawn.
  * Turning on and off happens here and nowhere else; a refused change has already reverted in the parent, and the
  * server's sentence shows under the action.
  *
@@ -128,10 +137,13 @@ LocationActions.propTypes = {
  * @param {string|null} props.resetError the server's sentence for the last refused reset
  * @param {(fallback: string) => void} props.onReset resets the failure count (or turns an auto-disabled place back on)
  * @param {object|null} [props.unroutable] admin-only: the served "no route" row for this place, or null
+ * @param {boolean} [props.noteEditing] the access note's form is open
+ * @param {() => void} [props.onNoteEditStart] opens it
+ * @param {() => void} [props.onNoteEditEnd] closes it
  */
 export default function LocationPanel({
   location, failureLocation = undefined, onClose, onEdit, onToggle, toggling, toggleError, resetting, resetError,
-  onReset, unroutable = null,
+  onReset, unroutable = null, noteEditing = false, onNoteEditStart = () => {}, onNoteEditEnd = () => {},
 }) {
   const seascape = isSeascape(location);
   const bortle = location.bortleClass;
@@ -143,6 +155,7 @@ export default function LocationPanel({
       testIdPrefix="location-panel"
       testId="location-view-panel"
     >
+      <StaleNote placeKey={`location:${location.id}`} />
       <LocationFailureBox location={failureLocation ?? location} pending={resetting} error={resetError} onReset={onReset} />
 
       {unroutable && (
@@ -160,7 +173,7 @@ export default function LocationPanel({
       <PanelSection
         label="Shooting"
         testId="location-shooting"
-        action={(
+        action={noteEditing ? null : (
           <button type="button" className={`${textButtonClass} py-0 text-xs`} onClick={onEdit} data-testid={`edit-location-${location.id}`}>
             Edit
           </button>
@@ -177,8 +190,15 @@ export default function LocationPanel({
       </PanelSection>
 
       <PanelSection label="Place" testId="location-place">
-        <KvList items={placeItems(location, onEdit)} />
+        <KvList items={placeItems(location, noteEditing ? null : onEdit)} />
       </PanelSection>
+
+      <LocationNoteSection
+        location={location}
+        editing={noteEditing}
+        onEditStart={onNoteEditStart}
+        onEditEnd={onNoteEditEnd}
+      />
 
       <PanelSection label="Sky" testId="location-sky">
         <KvList
@@ -219,4 +239,7 @@ LocationPanel.propTypes = {
   resetError: PropTypes.string,
   onReset: PropTypes.func.isRequired,
   unroutable: PropTypes.object,
+  noteEditing: PropTypes.bool,
+  onNoteEditStart: PropTypes.func,
+  onNoteEditEnd: PropTypes.func,
 };

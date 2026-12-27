@@ -34,7 +34,8 @@ export function openMapDoor({
   openSheetLayer(null);
   onOpenMapTab?.({
     ...door,
-    minRating: ratingLens?.minRating ?? null,
-    limitMinutes: reachLens?.tier?.limitMinutes ?? null,
+    // A door whose places must all be seen ({@code showAll}) carries no lens: a floor or a drive tier could hide one.
+    minRating: door?.showAll ? null : ratingLens?.minRating ?? null,
+    limitMinutes: door?.showAll ? null : reachLens?.tier?.limitMinutes ?? null,
   });
 }

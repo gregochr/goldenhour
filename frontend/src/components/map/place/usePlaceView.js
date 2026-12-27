@@ -3,7 +3,9 @@ import { lookupForWindow, slotVerdictOf } from '../../../utils/locationSheet.js'
 import {
   buildPlaceCells, starBreakdown, unratedWordFor, windowState,
 } from '../../../utils/placeCard.js';
+import { windowKey } from '../../../utils/windowKeys.js';
 import { appNow } from '../../../utils/rewind.js';
+import { firstViewLine } from '../../../utils/movedWords.js';
 
 const NO_REASONS = { ownReason: null, regionReason: null, region: null };
 
@@ -122,6 +124,12 @@ function blocksShown({ event, isDay }, { isHide, away }) {
   };
 }
 
+/** The window's served badges that apply at this place: the tide rule, then the topic's own list of places. */
+function badgesHere({ event, location, topicIndex }, coastal) {
+  const topics = event ? topicIndex?.get(windowKey(event.date, event.eventType)) : null;
+  return filterCalloutTopics(event?.badges, coastal, topics, location.name);
+}
+
 /** The defaults a parent may leave out. */
 function withDefaults(props) {
   return {
@@ -151,11 +159,13 @@ export function placeView(rawProps) {
   const gates = proGates(props, { isHide, away });
   const coastal = isCoastalTidalLocation(location);
   const why = isHide ? NO_REASONS : reasons(props, entries.scoreEntry);
+  const now = props.now ?? appNow();
   return {
     ...entries,
     ...why,
     ...proFigures(props, gates, { scoreEntry: entries.scoreEntry, verdict, coastal }),
-    now: props.now ?? appNow(),
+    now,
+    movedLine: firstViewLine(props.state.moved?.history, { past: Boolean(event?.past), now }),
     isHide,
     away,
     verdict: headlineWords(verdict, props, entries),
@@ -163,7 +173,7 @@ export function placeView(rawProps) {
     scoresLocked: gates.locked,
     cells: event && !isDay ? cellsFor(props, verdict, isHide) : [],
     pick: isHide ? null : pickHere(props.pick, location),
-    badges: filterCalloutTopics(event?.badges, coastal),
+    badges: badgesHere(props, coastal),
     ...blocksShown({ event, isDay }, { isHide, away }),
   };
 }

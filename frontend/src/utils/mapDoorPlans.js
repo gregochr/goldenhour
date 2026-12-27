@@ -23,6 +23,16 @@ import { windowKey } from './windowKeys.js';
  * @returns {{types: Set<string>, dark: boolean, applied: object}} the filter values to write and the record
  */
 export function doorLensPlan(door, base) {
+  // Every named place must be seen: no subject chip and no dark-sky filter, both put back when the lens is cleared.
+  if (door.showAll) {
+    return {
+      types: new Set(),
+      dark: false,
+      applied: {
+        active: true, before: base, doorTypes: new Set(), doorDark: base.dark === true,
+      },
+    };
+  }
   const nextDark = door.darkSky === true;
   const nextAction = door.filterAction ?? null;
   return {
@@ -45,6 +55,18 @@ export function doorLensPlan(door, base) {
  */
 export function doorFocusNames(door) {
   return door.focusNames?.length ? new Set(door.focusNames) : null;
+}
+
+/**
+ * Whether the named-spot lens on screen is still that of a door whose places must all be seen.
+ *
+ * @param {?object} door the plan handoff
+ * @param {?Set<string>} lensNames the lens in force
+ * @returns {boolean} true while it is, so the reader's drive tier stands aside
+ */
+export function showsAllNamed(door, lensNames) {
+  if (!door?.showAll || !lensNames) return false;
+  return lensNames.size === door.focusNames.length && door.focusNames.every((name) => lensNames.has(name));
 }
 
 /**

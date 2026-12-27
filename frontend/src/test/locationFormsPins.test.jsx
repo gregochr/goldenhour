@@ -8,6 +8,7 @@ import { answerWith, byId, outline, press, type } from './formPinKit.js';
 import { FULL_PLACE, deferred, openEdit } from './locationHookKit.js';
 import LocationManagementView from '../components/LocationManagementView.jsx';
 
+vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
 vi.mock('../api/areaApi', async () => (await import('./locationManagementMocks.js')).areaApiMock());
 vi.mock('../api/driveTimesAdminApi', async () => (await import('./locationManagementMocks.js')).driveTimesAdminApiMock());
 vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
@@ -150,8 +151,19 @@ const PLACE = (value) => [
 const DRIVE = (prefix) => [
   'label:Drive point', 'label:Village name or postcode',
   input(`${prefix}-query`, '', 'text', 'Village name or postcode'), button(`${prefix}-lookup`, { disabled: true }),
+  'p:Or paste coordinates',
+  'label:Name of the pasted point', input(`${prefix}-paste-name`, '', 'text', 'Name'),
+  'label:Coordinates', input(`${prefix}-paste-coords`, '', 'text', '55.1234, -1.5678'),
+  button(`${prefix}-paste-use`),
   'p:The nearest village or car park, if no road reaches the pin. Drive times are measured to it.',
 ];
+/** The other places to park, with no rows yet. */
+const PARKING = (prefix) => [
+  'label:Other places to park',
+  'p:Every reader is shown these names, notes and walks. The access note is admin only.',
+  button(`${prefix}-spot-add`),
+];
+const NO_DRIVE_POINT_WALK = 'p:To record a walk, set a drive point at the car park.';
 const ADD_REST = (submitExtra = {}) => [
   ...shooting(['LANDSCAPE'], ['SUNRISE', 'SUNSET'], [], { disabled: true }),
   ...check('Overlooks water', 'overlooks-water-checkbox'),
@@ -175,7 +187,7 @@ describe('the Add location form as it is drawn', () => {
     expect(outline(await lookUp())).toEqual([
       ...ADD_HEAD, ...PLACE('Latrigg'),
       'p:54.6000, -3.1000', 'p:Latrigg, UK', 'p:Added as Latrigg', 'p:Auto-detected', button('manual-entry-btn'),
-      ...DRIVE('location-add-drive-point'),
+      ...DRIVE('location-add-drive-point'), NO_DRIVE_POINT_WALK, ...PARKING('location-add-parking'),
       ...ADD_REST(),
     ]);
   });
@@ -187,7 +199,7 @@ describe('the Add location form as it is drawn', () => {
       'label:Latitude', input('manual-lat-input', '55', 'number', 'e.g. 55.6089'),
       'label:Longitude', input('manual-lon-input', '-1', 'number', 'e.g. -1.7099'),
       button('back-to-geocode-btn'),
-      ...DRIVE('location-add-drive-point'),
+      ...DRIVE('location-add-drive-point'), NO_DRIVE_POINT_WALK, ...PARKING('location-add-parking'),
       ...ADD_REST(),
     ]);
   });
@@ -230,6 +242,9 @@ const EDIT_REST = [
   'label:Latitude', input('location-edit-lat', '54.6', 'number'),
   'label:Longitude', input('location-edit-lon', '-3.1', 'number'),
   'label:Drive point', button('location-edit-drive-point-clear'), ...DRIVE('location-edit-drive-point').slice(1),
+  'label:Walk from here (minutes)', input('location-edit-parking-walk', '', 'text'),
+  'p:The walk from the car at the drive point, if there is one.',
+  ...PARKING('location-edit-parking'),
   ...shooting(['SEASCAPE'], ['SUNRISE', 'SUNSET'], ['HIGH', 'LOW']),
   'label:Region', { id: 'location-edit-region', value: '2' },
   'label:Sub-region', { id: 'location-edit-sub-region', value: '30', 'aria-label': 'Sub-region' },
@@ -349,7 +364,7 @@ describe('the Add form errors', () => {
     await screen.findByText('No.');
     const node = expectError('location-add-error', 'No.', 'add-region');
     expect(node.parentElement.lastElementChild).toBe(node);
-    expect(scrolled()).toEqual([['location-add-error', 'No.', { block: 'nearest' }]]);
+    await waitFor(() => expect(scrolled()).toEqual([['location-add-error', 'No.', { block: 'nearest' }]]));
     press('location-add-submit');
     await waitFor(() => expect(screen.queryByText('No.')).not.toBeInTheDocument());
   });
@@ -383,7 +398,7 @@ describe('the Add form errors', () => {
     const node = expectError('location-add-error', 'No road.');
     expect(byId('location-add-drive-point').parentElement).toContainElement(node);
     expect(byId('location-add-drive-point')).toHaveAttribute('data-required', 'true');
-    expect(scrolled()).toEqual([['location-add-error', 'No road.', { block: 'nearest' }]]);
+    await waitFor(() => expect(scrolled()).toEqual([['location-add-error', 'No road.', { block: 'nearest' }]]));
   });
 
   it('keeps the drive point shown once required, even with the coordinates emptied', async () => {
@@ -397,7 +412,7 @@ describe('the Add form errors', () => {
 });
 
 describe('Enter, and pressing twice', () => {
-  it('looks up on Enter in the place name, each time, and not on other keys', async () => {
+  it('looks up once on Enter in the place name however often, and not on other keys', async () => {
     geocodePlace.mockReturnValue(new Promise(() => {}));
     await openAdd();
     type('place-name-input', 'Latrigg');
@@ -405,8 +420,8 @@ describe('Enter, and pressing twice', () => {
     expect(geocodePlace).not.toHaveBeenCalled();
     fireEvent.keyDown(byId('place-name-input'), { key: 'Enter' });
     fireEvent.keyDown(byId('place-name-input'), { key: 'Enter' });
-    expect(geocodePlace.mock.calls).toEqual([['Latrigg'], ['Latrigg']]);
-    expect(byId('geocode-btn')).toBeDisabled();
+    expect(geocodePlace.mock.calls).toEqual([['Latrigg']]);
+    expect(byId('geocode-btn')).toHaveAttribute('aria-disabled', 'true');
     expect(byId('geocode-btn')).toHaveTextContent('Looking up...');
   });
 
@@ -513,12 +528,14 @@ describe('the Edit form errors and late answers', () => {
     await screen.findByText('No.');
     const node = expectError('location-edit-error', 'No.');
     expect(node).toBe(node.closest('[data-panel-edit-form]').lastElementChild);
-    expect(node.className).toBe('px-[18px] pb-4 text-xs text-danger max-[639px]:px-4');
-    expect(scrolled()).toEqual([['location-edit-error', 'No.', { block: 'nearest' }]]);
+    expect(node.className).toBe(
+      'px-[18px] pb-4 text-xs text-danger max-[639px]:px-4 max-[639px]:scroll-mb-24 max-[639px]:scroll-mt-16',
+    );
+    await waitFor(() => expect(scrolled()).toEqual([['location-edit-error', 'No.', { block: 'nearest' }]]));
     type('location-edit-name', '  ');
     press('location-edit-save');
     await screen.findByText('Name cannot be blank.');
-    expect(scrolled().map((c) => c[1])).toEqual(['No.', 'Name cannot be blank.']);
+    await waitFor(() => expect(scrolled().map((c) => c[1])).toEqual(['No.', 'Name cannot be blank.']));
   });
 
   it('shows a network failure in its own words', async () => {
@@ -529,30 +546,31 @@ describe('the Edit form errors and late answers', () => {
     expectError('location-edit-error', 'Network Error');
   });
 
-  it('writes nothing to a form reopened after the panel was closed by its X', async () => {
+  it('gives the answer to the form reopened after the panel was closed by its X', async () => {
     const save = deferred();
     updateLocation.mockReturnValueOnce(save.promise);
     await edit();
     press('location-edit-save');
     press('location-panel-close');
     await openEdit(9);
+    expect(byId('location-edit-save')).toHaveTextContent('Saving…');
     await act(async () => { save.reject({ response: { status: 400, data: { error: 'No.' } } }); });
-    expect(screen.queryByText('No.')).not.toBeInTheDocument();
+    expectError('location-edit-error', 'No.');
+    expect(screen.queryByTestId('place-notice')).not.toBeInTheDocument();
     expect(byId('location-edit-save')).toHaveTextContent('Save changes');
     expect(byId('location-edit-save')).not.toHaveAttribute('aria-disabled');
   });
 
-  it('keeps the Add form shut until an add cancelled by X has answered, then opens it clean', async () => {
+  it('shows the held Add form again while an add cancelled by X is out, then its refusal', async () => {
     const add = holdAdd();
     await manual();
     press('location-add-submit');
     press('location-panel-close');
     fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
-    expect(screen.queryByTestId('location-add-panel')).not.toBeInTheDocument();
+    expect(byId('location-add-submit')).toHaveTextContent('Adding…');
+    expect(byId('location-add-submit')).toHaveAttribute('aria-disabled', 'true');
     await act(async () => { add.reject({ response: { status: 400, data: { error: 'Late.' } } }); });
-    fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
-    expect(byId('location-add-submit')).not.toHaveAttribute('aria-disabled');
-    expect(screen.queryByText('Late.')).not.toBeInTheDocument();
-    expect(byId('place-name-input')).toHaveValue('');
+    expect(byId('location-add-error')).toHaveTextContent('Late.');
+    expect(screen.queryByTestId('place-notice')).not.toBeInTheDocument();
   });
 });

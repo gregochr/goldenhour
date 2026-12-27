@@ -26,11 +26,11 @@ const MAX_MEASURE_TRIES = 30;
  * otherwise have to re-derive from its own clamps, and get wrong once. Checking the height the hook
  * just computed is the general form of the same rule.
  *
- * <p>Provably inert for {@code WindowFirstHeatStrip}, whose own floor is sized for it: its gate is
+ * <p>Provably inert for the Plan strip, whose own floor is sized for it: its gate is
  * strict ({@code !(width > minPx)}) at a floor of 26, so the narrowest width that reaches a paint is
  * 27, and at its aspect floor of 0.78 the height is 21 — this gate cannot fire where the width gate
  * passed. That is what makes adding it here a generalisation rather than a behaviour change; see
- * that component's {@code MIN_THUMB_PX} comment for the derivation, and re-check the pair together
+ * {@code useHeatStripPaint}'s {@code MIN_THUMB_PX} comment for the derivation, and re-check the pair together
  * if either the floor or the aspect clamp moves.
  */
 const MIN_CANVAS_PX = 20;

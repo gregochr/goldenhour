@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 import PropTypes from 'prop-types';
+import useDisclosureDismiss from '../hooks/useDisclosureDismiss.js';
 
 /** The frame's way of running a row's handler: focus ☰, close, then act. */
 const MenuPress = createContext(null);
@@ -46,7 +47,7 @@ MenuRow.propTypes = {
  * @param {React.ReactNode} props.children the rows
  */
 function MenuFrame({ open, onOpenChange, buttonRef, statusLine, children }) {
-  const wrapRef = useRef(null);
+  const { wrapRef, close, onKeyDown, onBlur } = useDisclosureDismiss(buttonRef, open, onOpenChange);
 
   // Opening puts focus on the ⋯ button whatever the device did with the press: Safari does not focus
   // a button on tap, and the Escape rule below needs focus inside the wrapper to hear the key.
@@ -54,27 +55,10 @@ function MenuFrame({ open, onOpenChange, buttonRef, statusLine, children }) {
     if (open) buttonRef.current?.focus({ preventScroll: true });
   }, [open, buttonRef]);
 
-  const close = () => {
-    buttonRef.current?.focus({ preventScroll: true });
-    onOpenChange(false);
-  };
-
   const press = (handler) => {
     buttonRef.current?.focus({ preventScroll: true });
     onOpenChange(false);
     handler();
-  };
-
-  const onKeyDown = (e) => {
-    if (e.key !== 'Escape' || !open) return;
-    e.preventDefault();
-    e.stopPropagation();
-    close();
-  };
-
-  const onBlur = (e) => {
-    const next = e.relatedTarget;
-    if (open && next && !wrapRef.current?.contains(next)) onOpenChange(false);
   };
 
   return (

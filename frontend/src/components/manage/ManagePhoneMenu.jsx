@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { GROUPS, countsShape, hasCount } from './manageTabs.js';
+import handNavFocus from './handNavFocus.js';
 
 /** A tab's name with its count in brackets, for the phone menu's options. */
 function tabLabelWithCount(tab, counts) {
@@ -17,7 +18,7 @@ function tabLabelWithCount(tab, counts) {
  */
 export default function ManagePhoneMenu({ activeTab, counts, onSelectTab }) {
   return (
-    <div>
+    <div ref={handNavFocus(activeTab)}>
       <label htmlFor="manage-section-select" className="sr-only">Section</label>
       <select
         id="manage-section-select"

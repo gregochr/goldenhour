@@ -127,6 +127,7 @@ ScheduleNotes.propTypes = { job: PropTypes.object.isRequired };
  *   time zone) or a delay
  * @param {() => void} props.onSwitch opens the schedule switch dialog
  * @param {string|null} [props.saveFailure] a save's failure that arrived after its editor was left
+ * @param {() => void} [props.onSolarSend] told as the sun-relative editor's Save is pressed
  * @param {(message: string) => void} props.onLateFailure keeps such a failure for this job
  * @param {() => void} props.onRunNow triggers the job
  * @param {() => void} props.onPause pauses the job
@@ -135,7 +136,7 @@ ScheduleNotes.propTypes = { job: PropTypes.object.isRequired };
 export default function SchedulerJobPanel({
   job, jobs, preview = null, previewFailed = false, editing, actions, onClose, onSelectJob, onEditStart,
   onEditCancel, onSolarSaved, onPartial, onInlineSave, onSwitch, onRunNow, onPause, onResume,
-  saveFailure = null, onLateFailure,
+  saveFailure = null, onSolarSend, onLateFailure,
 }) {
   const { detail, loading: detailLoading, error: detailError } = useJobDetail(job.jobKey);
   const solar = job.scheduleType === SCHEDULE_SOLAR;
@@ -161,6 +162,7 @@ export default function SchedulerJobPanel({
         onInlineSave={onInlineSave}
         onSwitch={onSwitch}
         saveFailure={saveFailure}
+        onSolarSend={onSolarSend}
         onLateFailure={onLateFailure}
       >
         {!editing && <ScheduleNotes job={job} />}
@@ -206,6 +208,7 @@ SchedulerJobPanel.propTypes = {
   onInlineSave: PropTypes.func.isRequired,
   onSwitch: PropTypes.func.isRequired,
   saveFailure: PropTypes.string,
+  onSolarSend: PropTypes.func,
   onLateFailure: PropTypes.func.isRequired,
   onRunNow: PropTypes.func.isRequired,
   onPause: PropTypes.func.isRequired,

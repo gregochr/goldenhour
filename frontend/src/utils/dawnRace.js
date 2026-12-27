@@ -1,4 +1,5 @@
 import { parseUtcInstant } from './conversions.js';
+import { formatDate } from './intlFormat.js';
 
 /**
  * The eclipse sight's time convention and the per-location eclipse line (`docs/engineering/lunar-eclipse-plan.md`).
@@ -33,7 +34,7 @@ function toMs(value) {
  */
 export function formatRaceTime(ms) {
   if (ms == null) return '';
-  return new Date(ms).toLocaleTimeString('en-GB', {
+  return formatDate(new Date(ms), 'en-GB', {
     hour: '2-digit', minute: '2-digit', timeZone: 'UTC',
   });
 }

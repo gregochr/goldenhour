@@ -2,24 +2,31 @@ package com.gregochr.goldenhour.controller;
 
 import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.CoastalStructure;
+import com.gregochr.goldenhour.entity.LocationAccessNoteEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.LocationSubRegionRow;
+import com.gregochr.goldenhour.model.ParkingSpot;
+import com.gregochr.goldenhour.repository.LocationAccessNoteRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -41,6 +48,35 @@ class LocationJsonContractTest extends AbstractControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private LocationAccessNoteRepository accessNoteRepository;
+
+    @Test
+    @Transactional
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("A place with an admin access note and other places to park serves the spots and none of the note")
+    void getLocations_servesParkingSpotsAndNothingOfTheAccessNote() throws Exception {
+        accessNoteRepository.saveAndFlush(new LocationAccessNoteEntity(41L, "Note-before-text", "Note-parking-text",
+                "Note-other-hours-text", "Note-tide-text", "Note-source-text", LocalDate.of(2001, 2, 3),
+                Instant.parse("2001-02-03T04:05:06Z")));
+        LocationEntity place = LocationEntity.builder()
+                .id(41L).name("Example Point").lat(55.0).lon(-1.5)
+                .createdAt(LocalDateTime.of(2026, 1, 1, 0, 0))
+                .build();
+        when(locationService.findAll()).thenReturn(List.of(place));
+        when(parkingSpotService.byLocation()).thenReturn(Map.of(41L,
+                List.of(new ParkingSpot("Example Bay", 55.001, -1.501, "At low water", 8))));
+
+        String json = mockMvc.perform(get("/api/locations"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(accessNoteRepository.findById(41L)).isPresent();
+        assertThat(json).contains("Example Bay", "At low water")
+                .doesNotContain("Note-before-text", "Note-parking-text", "Note-other-hours-text", "Note-tide-text",
+                        "Note-source-text", "2001-02-03");
+    }
 
     @Test
     @WithMockUser
@@ -90,6 +126,7 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 .drivePointName("Seahouses")
                 .drivePointLat(55.5834)
                 .drivePointLon(-1.6537)
+                .drivePointWalkMinutes(25)
                 .build();
         LocationEntity minimal = LocationEntity.builder()
                 .id(2L).name("Minimal Spot").lat(1.0).lon(2.0)
@@ -100,6 +137,9 @@ class LocationJsonContractTest extends AbstractControllerTest {
         // Bamburgh is in a sub-region; the minimal spot is in none.
         when(subRegionMembershipService.subRegionsByLocation())
                 .thenReturn(Map.of(1L, new LocationSubRegionRow(1L, 71L, "Northumberland Coast")));
+
+        when(parkingSpotService.byLocation()).thenReturn(Map.of(1L,
+                List.of(new ParkingSpot("Example Bay", 55.59, -1.66, "At low water", 8))));
 
         String expectedJson = "["
                 + "{\"id\":1,\"name\":\"Bamburgh Castle\",\"lat\":55.609,\"lon\":-1.7099,"
@@ -120,7 +160,9 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 + "\"woodlandOnly\":false,\"subRegionId\":71,\"subRegionName\":\"Northumberland Coast\","
                 + "\"valleyFloorMetres\":120,\"valleyFloorLat\":55.6,\"valleyFloorLng\":-1.72,"
                 + "\"tideLat\":55.39,\"tideLng\":-1.6,\"drivePointName\":\"Seahouses\","
-                + "\"drivePointLat\":55.5834,\"drivePointLon\":-1.6537},"
+                + "\"drivePointLat\":55.5834,\"drivePointLon\":-1.6537,\"drivePointWalkMinutes\":25,"
+                + "\"parkingSpots\":[{\"name\":\"Example Bay\",\"lat\":55.59,\"lon\":-1.66,"
+                + "\"whenToUse\":\"At low water\",\"walkMinutes\":8}]},"
                 + "{\"id\":2,\"name\":\"Minimal Spot\",\"lat\":1.0,\"lon\":2.0,"
                 + "\"solarEventType\":[],\"tideType\":[],\"locationType\":[],\"region\":null,"
                 + "\"enabled\":true,\"createdAt\":\"2026-01-01T00:00:00\","
@@ -134,7 +176,8 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 + "\"structureLabel\":null,\"woodlandOnly\":false,\"subRegionId\":null,"
                 + "\"subRegionName\":null,\"valleyFloorMetres\":null,\"valleyFloorLat\":null,"
                 + "\"valleyFloorLng\":null,\"tideLat\":null,\"tideLng\":null,\"drivePointName\":null,"
-                + "\"drivePointLat\":null,\"drivePointLon\":null}"
+                + "\"drivePointLat\":null,\"drivePointLon\":null,\"drivePointWalkMinutes\":null,"
+                + "\"parkingSpots\":[]}"
                 + "]";
 
         mockMvc.perform(get("/api/locations"))

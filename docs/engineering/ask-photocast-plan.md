@@ -1349,8 +1349,8 @@ when the provider's origin is away; the live region is empty while hidden; nothi
   hands out a list fetched for the key it is asked about, so a scope change, a rebuilt briefing or a surface shown again
   after being hidden shows an empty list rather than the old one while the new one loads. State is per mount, so a
   surface that unmounts when closed (`BottomSheet` returns `null`) refetches each time it opens, which the browser's
-  ETag revalidation makes cheap. The "READY FROM THE HH:MM RUN · FREE" line names the **newest** run among the questions
-  offered on that tab (each question carries its own `runLabel`); the suggestions are every served question whose `tabs`
+  ETag revalidation makes cheap. The list is headed "Ready questions · free" with no time, because the questions listed can
+  come from different runs (each carries its own `runLabel`); the suggestions are every served question whose `tabs`
   names the view, in served order, not the design's three. A `cant` reply's `try` suggestions are resolved against the
   list the reader already holds, and one that does not resolve is left out.
 - **A pick whose slot is in the client's briefing but has no usable rating keeps its card** (verdict word "Not scored",

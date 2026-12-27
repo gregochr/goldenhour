@@ -26,7 +26,8 @@ function useTopicScopeNames(enabled, spots, reachById, origin, heatArea) {
  * SCOPED catalogue - not `labelSpots`, which drops stood-down and star-floored places - and Big seas joins the FULL
  * roster by id.
  *
- * @returns {{topicRoster: Array, locationsById: Map, topicChips: Array, topicGrid: ?object, pulldownHwTicks: Array}}
+ * @returns {{topicIndex: Map, topicRoster: Array, locationsById: Map, topicChips: Array, topicGrid: ?object,
+ *            pulldownHwTicks: Array}}
  */
 export function useMapTopicData({
   hotTopics, heat, heatArea, reachById, origin, locations, activeMapEvent, palette, bigSeasDay, tideLocked,
@@ -72,6 +73,6 @@ export function useMapTopicData({
   // (`fourDayGrid`), never derived here; only while the grid has a Big seas row to hang them on.
   const pulldownHwTicks = topicGrid?.rows.some((topicRow) => topicRow.bigSeas) ? topicGrid.hwTicks : NO_HW_TICKS;
   return {
-    topicRoster, locationsById, topicChips, topicGrid, pulldownHwTicks,
+    topicIndex, topicRoster, locationsById, topicChips, topicGrid, pulldownHwTicks,
   };
 }

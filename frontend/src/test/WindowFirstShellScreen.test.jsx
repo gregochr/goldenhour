@@ -5,6 +5,7 @@ import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { getAlmanac } from '../api/almanacApi.js';
 import { __inspectForTests } from '../utils/dialogHistory.js';
+import { shellContext, tonightCard } from './shellContextFixtures.js';
 
 /**
  * The one screen the shell became when the tabs went (`docs/engineering/one-screen-plan.md` O3): no tab list, This week
@@ -37,71 +38,7 @@ const FEED_ENTRIES = [{
 /** The wire's wrapped shape ({@code ComingUpResponse}) — `getAlmanac` never resolves a bare array. */
 const FEED = { builtFor: TODAY, bands: null, counts: null, conditions: [], entries: FEED_ENTRIES };
 
-const card = () => ({
-  key: `${TODAY}:SUNSET`,
-  date: TODAY,
-  targetType: 'SUNSET',
-  lead: true,
-  kicker: 'Tonight',
-  when: 'Sunset',
-  time: '20:41',
-  verdict: 'WORTH_IT',
-  verdictLabel: 'Worth it',
-  bestRating: 5,
-  confidence: 'high',
-  badges: [],
-  rows: [],
-  pick: null,
-  spots: [],
-  allSpots: [],
-  reachTotal: 0,
-});
-
-const ctx = (overrides = {}) => {
-  const cards = overrides.windowCards ?? [card()];
-  return {
-    briefing: { generatedAt: `${TODAY}T12:00:00`, hotTopics: [] },
-    loading: false,
-    // The heat strip's thumbnails replaced the day rail's tiles at P2 (plan D1). Empty here, with an
-    // empty catalogue beside it: the strip withdraws entirely without spots to draw, which keeps
-    // these files about the shell's wiring rather than about a canvas.
-    heatStripCards: [],
-    heatSpots: [],
-    heatPointSets: new Map(),
-    windowCards: cards,
-    paneItems: cards.map((c) => ({ kind: 'card', key: c.key, card: c })),
-    upcomingEvents: [],
-    travelDayDates: new Set(),
-    evaluationScores: new Map(),
-    scoreIndex: new Map(),
-    reachById: new Map(),
-    todayStr: TODAY,
-    tomorrowStr: '2026-08-09',
-    homePlace: 'Newcastle',
-    isPro: true,
-    isLiteUser: false,
-    reachLens: {
-      tier: { id: '45', label: '45 min', limitMinutes: 45 },
-      tierId: '45',
-      defaultTier: { id: '45', label: '45 min', limitMinutes: 45 },
-      defaultTierId: '45',
-      weekend: false,
-      overridden: false,
-      locked: false,
-      selectTier: vi.fn(),
-      resetToDefault: vi.fn(),
-    },
-    // The second axis, as the provider hands it over. Frozen rather than the live hook, for the
-    // same reason the reach lens is: these files are about the shell's wiring.
-    ratingLens: {
-      floor: { id: 'any', min: null, label: 'Any rating' },
-      floorId: 'any',
-      minRating: null,
-      selectFloor: vi.fn(),
-    },
-    ...overrides,
-  };
-};
+const ctx = (overrides = {}) => shellContext(overrides, { today: TODAY, cards: [tonightCard(TODAY)] });
 
 const renderShell = (overrides = {}, extraProps = {}) => {
   const useBriefing = vi.spyOn(briefingContext, 'useWindowFirstBriefing');

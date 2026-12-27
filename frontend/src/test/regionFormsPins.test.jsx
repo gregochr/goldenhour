@@ -96,7 +96,9 @@ describe('the region forms as they are drawn', () => {
     const cancel = byId('region-form-cancel');
     expect(cancel.parentElement.className).toBe('flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4');
     expect(cancel.className).not.toContain('disabled:opacity-50');
-    expect(byId('save-region-btn').className).toBe('btn-primary max-[639px]:min-h-11');
+    expect(byId('save-region-btn').className).toBe(
+      'btn-primary max-[639px]:min-h-11 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-on',
+    );
     expect(byId('save-region-btn')).toHaveTextContent('Save');
     expect(cancel).toHaveTextContent('Cancel');
   });
@@ -199,9 +201,11 @@ describe('saving a region', () => {
     });
     expect(addRegion).toHaveBeenCalledTimes(1);
     expect(byId('save-region-btn')).toHaveTextContent('Saving…');
-    expect(byId('save-region-btn')).toBeDisabled();
+    expect(byId('save-region-btn')).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(byId('save-region-btn'));
+    expect(addRegion).toHaveBeenCalledTimes(1);
     expect(byId('region-form-cancel')).toBeDisabled();
-    expect(byId('region-name-input')).not.toHaveAttribute('readonly');
+    expect(byId('region-name-input')).toHaveAttribute('readonly');
     await act(async () => { out.resolve({ id: 1 }); });
     expect(byId('save-region-btn')).toHaveTextContent('Save');
     expect(byId('region-form-cancel')).toBeEnabled();
@@ -229,7 +233,15 @@ describe('saving a region', () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
-  it('still tells the panel of a save that answers after the form was left', async () => {
+  it('shows the sentence when telling the panel of a good save throws', async () => {
+    addRegion.mockResolvedValueOnce({ id: 1 });
+    form('add', undefined, { onSaved: vi.fn(async () => { throw new Error('broke'); }) });
+    type('region-name-input', 'Fens');
+    await save();
+    expect(byId('region-form-error')).toHaveTextContent('Failed to save region.');
+  });
+
+  it('re-reads the list, but tells the panel nothing, when a save answers after the form was left', async () => {
     const out = deferred();
     addRegion.mockReturnValueOnce(out.promise);
     const { view } = form('add');
@@ -237,7 +249,7 @@ describe('saving a region', () => {
     act(() => { press('save-region-btn'); });
     view.unmount();
     await act(async () => { out.resolve({ id: 1 }); });
-    expect(log).toEqual([['refresh'], ['saved', { id: 1 }]]);
+    expect(log).toEqual([['refresh']]);
   });
 });
 

@@ -157,7 +157,7 @@ class NoaaSwpcFeedRepliesTest {
 
     private AuroraViewlineResponse viewlineAfter(String next, boolean unreadable) {
         return secondReply(OVATION_URL, 6, GOOD_OVATION, next, unreadable,
-                NoaaSwpcClient::fetchViewline, "NOAA viewline fetch failed (retaining cached): ");
+                NoaaSwpcTestClients::viewline, "NOAA OVATION fetch failed (retaining cached): ");
     }
 
     private List<SpaceWeatherAlert> alertsAfter(String next, boolean unreadable) {
@@ -237,14 +237,14 @@ class NoaaSwpcFeedRepliesTest {
         NoaaSwpcClient client = client();
 
         assertThat(client.fetchOvation()).isNull();
-        AuroraViewlineResponse line = client.fetchViewline();
+        AuroraViewlineResponse line = NoaaSwpcTestClients.viewline(client);
 
         server.verify();
         assertThat(line.summary()).isEqualTo("Aurora viewline unavailable");
         assertInactive(line);
         assertThat(lines(Level.WARN)).containsExactly(
                 "NOAA OVATION fetch failed (retaining cached): no usable OVATION point at 55 N in the reply",
-                "NOAA viewline fetch failed (retaining cached): no usable OVATION point at 55 N in the reply");
+                "NOAA OVATION fetch failed (retaining cached): no usable OVATION point at 55 N in the reply");
     }
 
     @Test
@@ -261,16 +261,15 @@ class NoaaSwpcFeedRepliesTest {
     @DisplayName("an OVATION grid without a readable point at 55 N keeps the reading and the line")
     void gridWithNothingAtTheTargetLatitude(String body) {
         reply(OVATION_URL, GOOD_OVATION);
-        reply(OVATION_URL, GOOD_OVATION);
         reply(OVATION_URL, body);
         reply(OVATION_URL, body);
         NoaaSwpcClient client = client();
         OvationReading reading = client.fetchOvation();
-        AuroraViewlineResponse line = client.fetchViewline();
+        AuroraViewlineResponse line = NoaaSwpcTestClients.viewline(client);
         clock.advanceMinutes(6);
 
         assertThat(client.fetchOvation()).isSameAs(reading);
-        assertThat(client.fetchViewline()).isSameAs(line);
+        assertThat(NoaaSwpcTestClients.viewline(client)).isSameAs(line);
         server.verify();
     }
 
@@ -281,11 +280,10 @@ class NoaaSwpcFeedRepliesTest {
     @DisplayName("an OVATION grid whose numbers come as text is read")
     void gridWithNumbersAsText(String body) {
         reply(OVATION_URL, body);
-        reply(OVATION_URL, body);
         NoaaSwpcClient client = client();
 
         assertThat(client.fetchOvation().probabilityAtLatitude()).isEqualTo(40.0);
-        assertThat(client.fetchViewline().points()).containsExactly(point(0, 55));
+        assertThat(NoaaSwpcTestClients.viewline(client).points()).containsExactly(point(0, 55));
         server.verify();
     }
 
@@ -427,11 +425,27 @@ class NoaaSwpcFeedRepliesTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "{\"coordinates\":[[0,55,1", "<html>",
-            "{\"coordinates\":[[90,\"north\",9]]}", "{\"coordinates\":[[\"east\",55,9]]}",
-            "{\"coordinates\":[[90,55,\"high\"]]}"})
+            "{\"coordinates\":[[90,\"north\",9]]}", "{\"coordinates\":[[90,55,\"high\"]]}"})
     @DisplayName("an unreadable viewline reply, even a bad value outside the UK, keeps the line and its age")
     void viewlineUnreadable(String body) {
         assertThat(viewlineAfter(body, true).points()).containsExactly(point(0, 55));
+    }
+
+    @Test
+    @DisplayName("a reading whose line cannot be read is kept, and the line answer is the unavailable one")
+    void readingWithoutALine() {
+        reply(OVATION_URL, "{\"coordinates\":[[\"east\",55,9]]}");
+        NoaaSwpcClient client = client();
+
+        assertThat(client.fetchOvation().probabilityAtLatitude()).isEqualTo(9.0);
+        AuroraViewlineResponse line = NoaaSwpcTestClients.viewline(client);
+
+        assertThat(line.summary()).isEqualTo("Aurora viewline unavailable");
+        assertThat(line.points()).isEmpty();
+        assertThat(line.active()).isFalse();
+        assertThat(lines(Level.WARN)).singleElement().asString()
+                .startsWith("NOAA OVATION viewline not read (keeping the reading): ");
+        server.verify();
     }
 
     @ParameterizedTest

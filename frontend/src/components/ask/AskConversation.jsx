@@ -10,12 +10,13 @@ import AskCantAnswer from './AskCantAnswer.jsx';
 import AskEmptyState from './AskEmptyState.jsx';
 import AskErrorState from './AskErrorState.jsx';
 import AskPlanThis from './AskPlanThis.jsx';
+import AskQuestionButtons from './AskQuestionButtons.jsx';
 import AskThreadHistory from './AskThreadHistory.jsx';
 import AskThreadReset from './AskThreadReset.jsx';
 import { objectRefShape, planActionsShape } from './askShapes.js';
 import { scrollToTopOfScroller } from '../../utils/askScroll.js';
 import {
-  KIND, newestRunLabel, questionsForView, readyBusyLine, TYPED_BUSY_LINE,
+  KIND, questionsForView, readyBusyLine, TYPED_BUSY_LINE,
 } from '../../utils/askModel.js';
 
 /** One shared empty list, so a Ready answer opened over the whole catalogue records the same array every time. */
@@ -78,13 +79,26 @@ function useConversationFocus(ask, rootRef, planRef) {
 }
 
 /**
- * A follow-up has gone out: put its question at the top of the scroller, so the answer that lands under it is in
- * view rather than below the earlier exchanges. Scroller only, never focus.
+ * A follow-up's question is put at the top of the scroller, when it goes out and again when its answer lands (only
+ * then is there enough under it to scroll), so the answer is in view rather than below the earlier exchanges.
+ * Scroller only, never focus; the move is a jump, so there is no motion to reduce. A first question, an answer put
+ * back ({@code restored}: a refusal, the plan view) and a redraw of the answer on screen do not move anything.
  */
-function useFollowUpScroll(questionRef, phase, historyCount) {
+function useFollowUpScroll(questionRef, ask) {
+  const { phase, restored } = ask;
+  const historyCount = ask.history.length;
+  const answerId = ask.answer?.id;
+  // The answer on screen when this surface opened is not news.
+  const seenRef = useRef(answerId);
   useEffect(() => {
-    if (phase === 'busy' && historyCount > 0) scrollToTopOfScroller(questionRef.current);
-  }, [phase, historyCount, questionRef]);
+    if (phase === 'busy') {
+      if (historyCount > 0) scrollToTopOfScroller(questionRef.current);
+      return;
+    }
+    if ((phase !== 'answer' && phase !== 'cant') || answerId === seenRef.current) return;
+    seenRef.current = answerId;
+    if (historyCount > 0 && !restored) scrollToTopOfScroller(questionRef.current);
+  }, [phase, historyCount, answerId, restored, questionRef]);
 }
 
 /** The busy line: said by a status region that is always mounted, and drawn beside its dots while busy. */
@@ -286,7 +300,7 @@ export default function AskConversation({
   const planRef = useRef(null);
   const questionRef = useRef(null);
   const { openPlan, backToAnswer } = useConversationFocus(ask, root, planRef);
-  useFollowUpScroll(questionRef, ask.phase, ask.history.length);
+  useFollowUpScroll(questionRef, ask);
   // Moves focus somewhere that survives the press. Called first, before the state change that
   // unmounts the control.
   const keepFocus = () => root.current?.focus({ preventScroll: true });
@@ -297,6 +311,8 @@ export default function AskConversation({
   const { asked, chipView, chipWindow } = askedChips(ask, requestContext);
   const busyText = ask.kind === KIND.READY ? readyBusyLine(ask.busyRunLabel) : TYPED_BUSY_LINE;
   const planCard = phase === 'plan' ? ask.pickCards.find((c) => c.rank === ask.planPick) : null;
+  // Above the Ready questions while nothing is asked; under the reply after that, outside both of its containers.
+  const buttons = <AskQuestionButtons view={view} viewLabel={viewLabel} keepFocus={keepFocus} />;
   const body = (
     <AskReply
       ask={ask}
@@ -335,7 +351,10 @@ export default function AskConversation({
       )}
       <AskBusyLine busy={phase === 'busy'} text={busyText} />
       {phase === 'empty' && (
-        <AskEmptyState questions={offered} runLabel={newestRunLabel(offered)} ask={ask} onOpen={openReady} />
+        <>
+          {buttons}
+          <AskEmptyState questions={offered} ask={ask} onOpen={openReady} />
+        </>
       )}
       {planCard && (
         // Outside the live region on purpose: the whole view is not news, its name is (focus lands on it).
@@ -345,6 +364,7 @@ export default function AskConversation({
         {!ask.restored && body}
       </div>
       {ask.restored && <div className="wf-ask-live" data-testid="ask-restored">{body}</div>}
+      {phase !== 'empty' && buttons}
       <div aria-live="polite" className="wf-ask-notice-region" data-testid="ask-notice-region">
         {ask.inputError && (
           <p className="wf-ask-notice" data-testid="ask-input-error">{ask.inputError}</p>

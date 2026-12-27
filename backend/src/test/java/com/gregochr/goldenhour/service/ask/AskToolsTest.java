@@ -855,6 +855,23 @@ class AskToolsTest {
     }
 
     @Test
+    @DisplayName("the evidence keeps the events in the order the two event tools returned them")
+    void events_keepTheOrderTheToolsReturned() {
+        List<String> types = List.of("AURORA", "KING_TIDE", "DUST", "VALLEY_MIST", "STORM_SURGE", "METEOR_SHOWER");
+        AskSnapshot snapshot = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(),
+                types.stream().map(t -> AskFixtures.topic(t, t + " topic", "d", TODAY, List.of())).toList()),
+                List.of(AskSnapshotBuilderTest.almanacEntry("KING_TIDE", "King tide run", TODAY, TODAY, "d")));
+        AskTools tools = tools(snapshot);
+
+        tools.getHotTopics(new HotTopicsArgs(null, 10));
+        tools.getComingUp(new ComingUpArgs(30, 10));
+
+        assertThat(tools.evidence().events()).extracting(AskEvidence.EventFact::label).containsExactly(
+                "AURORA topic", "KING_TIDE topic", "DUST topic", "VALLEY_MIST topic", "STORM_SURGE topic",
+                "METEOR_SHOWER topic", "King tide run");
+    }
+
+    @Test
     @DisplayName("get_coming_up is the snapshot's timeline cut to the limit, nothing more and nothing less")
     void getComingUp_isTheSnapshotsTimeline() {
         AskSnapshot snapshot = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(), List.of(
@@ -1005,6 +1022,22 @@ class AskToolsTest {
                         tuple("STORM_SURGE", "dawn tide", List.of("Cornwall", "Coast", "Northumberland")),
                         // A region-less half is true of everywhere, so the fold is region-less too.
                         tuple("MIST", "dawn", List.of()));
+    }
+
+    @Test
+    @DisplayName("get_hot_topics: a date's sunrise and sunset SNOW_FRESH fold to one, keeping the sunrise detail")
+    void getHotTopics_snowFreshPair_foldsToOne() {
+        AskSnapshot snapshot = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(), List.of(
+                AskFixtures.topic("SNOW_FRESH", "Fresh snow", "Fresh snow overnight", TODAY, List.of("Dales"))
+                        .withEvent("SUNRISE", null),
+                AskFixtures.topic("SNOW_FRESH", "Fresh snow", "Snow lying", TODAY, List.of("Coast"))
+                        .withEvent("SUNSET", null))));
+
+        HotTopicsResult result = (HotTopicsResult) tools(snapshot).getHotTopics(null).payload();
+
+        assertThat(result.topics()).extracting(AskTools.TopicInfo::type, AskTools.TopicInfo::detail,
+                        AskTools.TopicInfo::regions)
+                .containsExactly(tuple("SNOW_FRESH", "Fresh snow overnight", List.of("Dales", "Coast")));
     }
 
     @Test
@@ -1446,7 +1479,7 @@ class AskToolsTest {
         assertThat(direct).isEqualTo(new SpotInfo(viaTool.locationId(), viaTool.name(), viaTool.region(),
                 viaTool.windowId(), viaTool.rating(), viaTool.verdict(), viaTool.tideState(),
                 viaTool.tideAligned(), viaTool.tideFitPhrase(), viaTool.headline(), viaTool.pick(), 12,
-                null, null));
+                null, null, null, null, "19:00"));
         assertThat(AskTools.dayWord(TODAY, TODAY)).isEqualTo("Today");
         assertThat(AskTools.dayWord(TODAY.plusDays(1), TODAY)).isEqualTo("Tomorrow");
         assertThat(AskTools.dayWord(TODAY.plusDays(2), TODAY)).isEqualTo("Wednesday");

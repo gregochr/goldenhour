@@ -1,6 +1,5 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
+import { blocksText, flattenRules, readCssNoComments, topLevelBlocks } from './cssTestKit.js';
 
 /**
  * The big-seas line's stylesheet contract, asserted against the REAL `index.css`
@@ -13,57 +12,15 @@ import { describe, it, expect, afterEach } from 'vitest';
  * is that arithmetic; where the browser puts the pixels is a browser claim.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
-/** `index.css` with comments stripped — they carry both braces and the class names. */
-function readCss() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
-  return readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-}
-
-/** Every top-level `{selector, bodyInner}` block in source order (an `@media` carries its rules). */
-function sliceTopLevelBlocks(css) {
-  const blocks = [];
-  let depth = 0;
-  let selectorStart = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        blocks.push({
-          selector: css.slice(selectorStart, blockStart).trim(),
-          bodyInner: css.slice(blockStart + 1, i),
-        });
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return blocks;
-}
-
 /**
  * The rules whose selector list contains `selector` exactly, concatenated in source order.
  * `phone: false` keeps top-level rules only; `phone: true` also unwraps the `max-width: 639px`
  * media blocks, which is the cascade once that query matches.
  */
 function rulesFor(selector, { phone }) {
-  const out = [];
-  const take = (b) => {
-    if (b.selector.split(',').map((s) => s.trim()).includes(selector)) {
-      out.push(`${b.selector} {${b.bodyInner}}`);
-    }
-  };
-  for (const block of sliceTopLevelBlocks(readCss())) {
-    if (!block.selector.startsWith('@')) take(block);
-    else if (phone && block.selector.includes('max-width: 639px')) {
-      sliceTopLevelBlocks(block.bodyInner).forEach(take);
-    }
-  }
-  return out.join('\n');
+  const applies = (header) => phone && header.includes('max-width: 639px');
+  return blocksText(flattenRules(readCssNoComments(), applies)
+    .filter((b) => b.selector.split(',').map((s) => s.trim()).includes(selector)));
 }
 
 /** The value of `prop` in the LAST rule for `selector` (media included when `phone`). */
@@ -139,7 +96,7 @@ describe('the big-seas line: width', () => {
 });
 
 describe('the big-seas tokens', () => {
-  const css = readCss();
+  const css = readCssNoComments();
 
   it('adds the two tide tints beside --color-tide, in the --color-* convention', () => {
     expect(css).toMatch(/--color-tide:\s*#6CC3E0;/);
@@ -148,9 +105,9 @@ describe('the big-seas tokens', () => {
   });
 
   it('never draws the storm-surge amber in the big-seas rules', () => {
-    const blocks = sliceTopLevelBlocks(css).filter((b) => /wf-big-seas|wf-win-row-bigseas/.test(b.selector));
+    const blocks = topLevelBlocks(css).filter((b) => /wf-big-seas|wf-win-row-bigseas/.test(b.selector));
     expect(blocks.length).toBeGreaterThan(0);
-    for (const b of blocks) expect(b.bodyInner.toLowerCase()).not.toContain('#f59e0b');
+    for (const b of blocks) expect(b.body.toLowerCase()).not.toContain('#f59e0b');
   });
 });
 

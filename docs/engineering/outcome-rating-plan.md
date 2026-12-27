@@ -651,7 +651,7 @@ and `ratings` too); `locationId` is not a prop (the callout closes it into `onRa
 `onClearError()`); `admin` is not yet a prop (O5a adds it). The callout mounts the block with
 `key={locationId|event.id}` and only once `ratings.covers(event.date)` (a read for a range holding that
 date has landed or failed — Codex, round 1 on #1191: an older day widens the range, and until its own
-read returns a slot there has no record only because nobody asked) and the role is one of the three known; the block's unmount clears that slot's save error.
+read returns a slot there has no record only because nobody asked) and the role is one of the three known; a failed save's "Not saved" survives closing the card (only Change and a later save clear it), so the reader learns of it on reopening.
 
 States and copy, from spec §3 verbatim:
 
@@ -662,7 +662,7 @@ States and copy, from spec §3 verbatim:
 | Rated | `You rated ★★★☆☆ 3★` (stars 15px, filled `#E5A00D`, empty `#4A3A2E`, `aria-hidden`; the numeral mono 12px/600 ink; a visually-hidden "3 out of 5") left, `button.wf-rate-change` `Change` right; the grid hidden |
 | Not seen | `You marked this not seen` + `Change` |
 | Changing | the Unrated layout with the meta reading `Tap to replace your {n}★` / `Tap to replace "not seen"`, the current choice `aria-pressed` and highlighted; one tap replaces it |
-| Save failed | the grid stays (returns to Changing when a value existed) with a `role="status"` line `● Not saved. Tap a star again.` (12px ink-2) — the 8px dot `--color-verdict-marginal` amber, the only amber in the flow. **Lifetime**: the line stays while the retry is saving, and clears on the next successful save, on `Change`, and on re-selection of the spot or the window (the prototype resets `S.err` on step, menu pick and spot pick) |
+| Save failed | the grid stays (returns to Changing when a value existed) with a `role="status"` line `● Not saved. Tap a star again.` (12px ink-2) — the 8px dot `--color-verdict-marginal` amber, the only amber in the flow. **Lifetime**: the line stays while the retry is saving, and clears on the next successful save, on `Change`, and when a later read shows the record changed (the save landed, its answer lost). It survives closing the card and re-selecting the spot or window. The region is mounted empty and filled after, so it is announced |
 | Lite | `How was it?` + `ProPill`; **the five stars dim to opacity .45 and `Didn't see it` keeps full opacity** (the prototype's `.lock` is on `.stars` only — screenshot 08), both `aria-disabled` and both locked: a tap on either calls nothing and swaps the line (12px ink-3) `Rate how the sky turned out.` for `Rating is part of Pro.` (no upgrade route exists in this app beyond the words — §4 #6; the tap is accepted rather than `pointer-events: none`, §4 #18) |
 | Future window | not mounted |
 

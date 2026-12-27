@@ -2,8 +2,9 @@
  * The admin Users screen's fixtures and row helpers, shared by its suites. No mocks live here: each suite
  * declares its own `vi.mock` calls, which Vitest hoists per file.
  */
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { getUsers, getUserSubRegions } from '../api/userApi.js';
+import { AuthProvider, useAuth } from '../context/AuthContext.jsx';
 import UserManagementView from '../components/UserManagementView.jsx';
 
 export const POLICY = {
@@ -156,4 +157,15 @@ export const pressCreate = () => fireEvent.click(screen.getByTestId('create-user
 export async function confirm(testId, label) {
   fireEvent.click(await screen.findByTestId(testId));
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: label }));
+}
+
+function SignOut() {
+  const { logout } = useAuth();
+  return <button type="button" onClick={logout}>out</button>;
+}
+
+/** Signs out through the real AuthProvider, which forgets what is kept for the reader. */
+export async function signOut() {
+  render(<AuthProvider><SignOut /></AuthProvider>);
+  await act(async () => { fireEvent.click(screen.getByText('out')); });
 }

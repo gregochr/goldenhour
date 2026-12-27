@@ -1,3 +1,4 @@
+import './appApiMocks.js';
 import { mapOffered, menuRow, openMapView, openMapWhenOffered, pressMenuRow } from './shellMapDoor.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -26,28 +27,6 @@ import { ukDateStrOffset } from '../utils/mapDates.js';
  * the aurora banner makes no viewline read (it returns in the banner's B3, behind a flag).
  */
 
-vi.mock('../api/forecastApi.js', () => ({
-  fetchForecasts: vi.fn(),
-  fetchLocations: vi.fn(),
-  // AuthContext imports this for its logout sweep.
-  clearForecastDetailCache: vi.fn(),
-}));
-vi.mock('../api/briefingApi.js', () => ({
-  getDailyBriefing: vi.fn(),
-}));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({
-  getSettings: vi.fn(),
-  getReach: vi.fn(),
-  lookupPostcode: vi.fn(),
-  saveHome: vi.fn(),
-  refreshDriveTimes: vi.fn(),
-  saveMapTideMode: vi.fn(),
-  markComingUpSeen: vi.fn(),
-  reverseLookupPostcode: vi.fn(),
-  markPostcodePromptDismissed: vi.fn(),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
 // The sub-region picker (S4). Enforcement is off by default here, which is the shipped state: the app
 // is then exactly what it was. The sign-in prompt's own block at the foot of this file turns it on.
 vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn(), saveSubRegions: vi.fn() }));
@@ -64,53 +43,21 @@ vi.mock('../components/WindowFirstMapPane.jsx', () => ({
     return <div data-testid="map-pane-stub" />;
   },
 }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 // The banner's lazy field thumbnail pulls the heat kernel and a canvas jsdom does not have; this file
 // asks which sites the banner NAMES and which provider it reads, never what is painted.
 vi.mock('../components/AuroraFieldThumb.jsx', () => ({
   default: () => <div data-testid="aurora-field-stub" />,
 }));
-// The banner asks for per-location scores whenever a real alert is up (aurora-banner-plan.md B2);
-// empty answers keep it on its pending slot, which is all this suite needs of it.
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraStatus: vi.fn(),
-  getAuroraAlert: vi.fn().mockResolvedValue(null),
-  getAuroraLocations: vi.fn(() => Promise.resolve([])),
-  getAuroraForecastResults: vi.fn(() => Promise.resolve([])),
-}));
-vi.mock('../api/nlcApi.js', () => ({ getNlcSighting: vi.fn() }));
-vi.mock('../api/astroApi.js', () => ({ getAstroConditions: vi.fn() }));
-vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(), ALMANAC_DAYS: 90 }));
-vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
-vi.mock('../api/authApi.js', () => ({
-  login: vi.fn(),
-  logout: vi.fn(),
-  changePassword: vi.fn(),
-  refreshAccessToken: vi.fn(),
-  register: vi.fn(),
-  resendVerification: vi.fn(),
-  verifyEmail: vi.fn(),
-  setPasswordForNewUser: vi.fn(),
-  submitWaitlist: vi.fn(),
-  requestPasswordReset: vi.fn(),
-  resetPassword: vi.fn(),
-}));
 
 import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
 import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
 import {
   getSettings, getReach, lookupPostcode, saveHome,
   refreshDriveTimes, markComingUpSeen, markPostcodePromptDismissed,
 } from '../api/settingsApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { getSubRegions, saveSubRegions } from '../api/subRegionApi.js';
 import { FIRST_CHOICE, FLAG_OFF, FREE_WEEK } from './subRegionFixtures.js';
 import { getAuroraForecastResults, getAuroraLocations, getAuroraStatus } from '../api/auroraApi.js';
-import { getNlcSighting } from '../api/nlcApi.js';
-import { getAstroConditions } from '../api/astroApi.js';
-import { getAlmanac } from '../api/almanacApi.js';
 import { getTodaysLight } from '../api/lightApi.js';
 import {
   verifyEmail, requestPasswordReset, resetPassword, setPasswordForNewUser, register,
@@ -120,6 +67,9 @@ import { resetLinkTokenForTests } from '../utils/oneTimeLinkToken.js';
 import { resetInviteTokenForTests } from '../utils/inviteLinkToken.js';
 import userEvent from '@testing-library/user-event';
 import { expandBanner } from './auroraBannerHarness.js';
+import {
+  BAMBURGH, holdIdle, releaseIdle, seedAuth, solarRows, stubAppData,
+} from './appFixtures.js';
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -130,29 +80,14 @@ import { expandBanner } from './auroraBannerHarness.js';
 const TOMORROW = ukDateStrOffset(1);
 
 const LOCATION_META = [
-  {
-    id: 7, name: 'Bamburgh', lat: 55.608, lon: -1.719, enabled: true,
-    locationType: ['SEASCAPE'], tideType: ['HIGH'], solarEventType: ['SUNRISE', 'SUNSET'],
-    bortleClass: 4, region: { name: 'Northumberland' },
-  },
+  BAMBURGH,
   {
     id: 9, name: 'Whitby', lat: 54.486, lon: -0.615, enabled: true,
     locationType: ['SEASCAPE'], tideType: ['HIGH'], solarEventType: ['SUNRISE', 'SUNSET'],
     bortleClass: 5, region: { name: 'Yorkshire Coast' },
   },
 ];
-
-const forecastRow = (meta, targetType) => ({
-  locationName: meta.name,
-  locationLat: String(meta.lat),
-  locationLon: String(meta.lon),
-  targetDate: TOMORROW,
-  targetType,
-  forecastRunAt: '2026-01-01T06:00:00',
-  rating: 3,
-});
-
-const FORECASTS = LOCATION_META.flatMap((m) => [forecastRow(m, 'SUNRISE'), forecastRow(m, 'SUNSET')]);
+const FORECASTS = solarRows(LOCATION_META, [TOMORROW]);
 
 // ── Harness ──────────────────────────────────────────────────────────────────
 
@@ -161,8 +96,7 @@ const FORECASTS = LOCATION_META.flatMap((m) => [forecastRow(m, 'SUNRISE'), forec
  * renders App.
  */
 const renderApp = ({ role = 'PRO_USER' } = {}) => {
-  localStorage.setItem('goldenhour_token', 'test-token');
-  localStorage.setItem('goldenhour_role', role);
+  seedAuth(role);
   const providerSpy = vi.spyOn(briefingContext, 'WindowFirstBriefingProvider');
   render(<App />);
   return { providerSpy };
@@ -177,36 +111,19 @@ beforeEach(() => {
   window.location.hash = '';
   // Implementations re-asserted per test, not inherited: `vi.clearAllMocks` clears calls, not
   // implementations, so a value resolved in one test would otherwise leak into the next.
-  fetchForecasts.mockReset().mockResolvedValue(FORECASTS);
-  fetchLocations.mockReset().mockResolvedValue(LOCATION_META);
-  getDailyBriefing.mockReset().mockResolvedValue(null); // 204 — the shell keeps its empty state
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  getSettings.mockReset().mockResolvedValue({}); // no home postcode saved
-  getReach.mockReset().mockResolvedValue([]);
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
+  stubAppData({ forecasts: FORECASTS, locations: LOCATION_META }); // settings `{}`: no home postcode saved
   getSubRegions.mockReset().mockResolvedValue(FLAG_OFF);
   saveSubRegions.mockReset();
   mapPaneProps.last = null;
-  getAuroraStatus.mockReset().mockResolvedValue(null);
   getAuroraLocations.mockReset().mockResolvedValue([]);
   getAuroraForecastResults.mockReset().mockResolvedValue([]);
-  getNlcSighting.mockReset().mockResolvedValue(null);
-  getAstroConditions.mockReset().mockResolvedValue(null);
-  getAlmanac.mockReset().mockResolvedValue({ entries: [] });
-  getTodaysLight.mockReset().mockResolvedValue(null); // 204 — no home postcode saved
-  // Hold `useAfterFirstPaint` at false for the whole test: an idle callback that never fires keeps
-  // the long-lived health-status SSE stream off, so no test ever opens a
-  // real stream. (`setup.js` makes an unmocked `fetch` throw, which is the net under this.) The
-  // 200ms setTimeout fallback would let a slow test open them mid-run.
-  window.requestIdleCallback = () => 1;
-  window.cancelIdleCallback = () => {};
+  holdIdle();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  delete window.requestIdleCallback;
-  delete window.cancelIdleCallback;
+  releaseIdle();
 });
 
 // ── The Plan shell ────────────────────────────────────────────────────────────
@@ -819,8 +736,7 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
     const first = deferred();
     const second = deferred();
     getSettings.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    localStorage.setItem('goldenhour_token', 'test-token');
-    localStorage.setItem('goldenhour_role', 'PRO_USER');
+    seedAuth('PRO_USER');
     const providerSpy = vi.spyOn(briefingContext, 'WindowFirstBriefingProvider');
     render(<React.StrictMode><App /></React.StrictMode>);
     await screen.findByTestId('window-first-pane-empty');
@@ -911,9 +827,7 @@ describe('App — panes handed to WindowFirstShell', () => {
       vi.useRealTimers();
     });
 
-    const forecastsOn = (date) => LOCATION_META.flatMap((m) => ['SUNRISE', 'SUNSET'].map((t) => ({
-      ...forecastRow(m, t), targetDate: date,
-    })));
+    const forecastsOn = (date) => solarRows(LOCATION_META, [date]);
 
     /**
      * Rows on YESTERDAY, so the night is inside the forecast domain, and on LATER, so a
@@ -1620,6 +1534,31 @@ describe('App — the auth gate', () => {
 
 // ── A waitlist invitation (`/register#invite=`) opens registration, signed out only ──────────────
 
+/** A Turnstile that passes at once. */
+function stubTurnstile() {
+  window.turnstile = {
+    render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
+    remove: vi.fn(),
+    reset: vi.fn(),
+  };
+}
+
+/** Fills the registration form and sends it. */
+async function sendRegistration(user) {
+  await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
+  await user.type(screen.getByTestId('reg-username'), 'newuser');
+  await user.click(screen.getByTestId('reg-terms-accepted'));
+  await user.click(screen.getByTestId('reg-submit'));
+}
+
+/** Opens an invitation, then fills the registration form it shows and sends it. */
+async function registerFromInvite(user) {
+  stubTurnstile();
+  openLink('/register#invite=inv-raw');
+  render(<App />);
+  await sendRegistration(user);
+}
+
 describe('App — waitlist invitation link', () => {
   beforeEach(() => {
     register.mockReset().mockResolvedValue({ message: 'Verification email sent', email: 'new@example.com' });
@@ -1644,18 +1583,7 @@ describe('App — waitlist invitation link', () => {
 
   it('signed out: the registration it submits carries the invitation token', async () => {
     const user = userEvent.setup();
-    window.turnstile = {
-      render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
-      remove: vi.fn(),
-      reset: vi.fn(),
-    };
-    openLink('/register#invite=inv-raw');
-    render(<App />);
-
-    await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await registerFromInvite(user);
 
     await waitFor(() => expect(register).toHaveBeenCalledWith({
       username: 'newuser', email: 'new@example.com', turnstileToken: 'ts', marketingEmailOptIn: false,
@@ -1666,17 +1594,7 @@ describe('App — waitlist invitation link', () => {
   it('signed out: Back to sign in leaves the form and does not bring it back', async () => {
     const user = userEvent.setup();
     register.mockRejectedValue({ response: { status: 403, data: { error: 'Early access is currently full' } } });
-    window.turnstile = {
-      render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
-      remove: vi.fn(),
-      reset: vi.fn(),
-    };
-    openLink('/register#invite=inv-raw');
-    render(<App />);
-    await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await registerFromInvite(user);
     await screen.findByTestId('waitlist-step');
 
     await user.click(screen.getByText('Back to sign in'));
@@ -2272,5 +2190,193 @@ describe('App — the postcode prompt dismissal answer', () => {
     await user.click(screen.getByTestId('prompt-secondary'));
 
     await waitFor(() => expect(providerProps(providerSpy).homePlace).toBe('Morpeth'));
+  });
+});
+
+// ── A link opened in a tab already on its path (only the fragment changes, so nothing reloads) ───
+
+describe('App — an emailed link opened over the same page', () => {
+  /** What the browser does then: a new entry and a hashchange, no load. */
+  function openOver(url) {
+    act(() => {
+      openLink(url);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+  }
+
+  beforeEach(() => {
+    resetPassword.mockReset().mockResolvedValue(RESET_SESSION);
+    register.mockReset().mockResolvedValue({ message: 'sent' });
+    verifyEmail.mockReset().mockReturnValue(new Promise(() => {}));
+    stubTurnstile();
+  });
+
+  afterEach(() => {
+    window.history.pushState({}, '', '/');
+    delete window.turnstile;
+  });
+
+  /** The signed-out pages a link can arrive over, each with how a reader gets to it. */
+  const SIGNED_OUT_PAGES = [
+    ['the sign-in page', async () => { await screen.findByTestId('login-submit'); }],
+    ['the forgot-password page', async (user) => {
+      await user.click(await screen.findByTestId('login-forgot-link'));
+      await screen.findByTestId('forgot-form');
+    }],
+  ];
+
+  /** Opens a reset link whose submit is refused with `message`, and waits for `testId` to say so. */
+  async function openRefusedReset(user, message, testId) {
+    resetPassword.mockRejectedValueOnce({ response: { data: { error: message } } });
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await submitReset(user);
+    await screen.findByTestId(testId);
+  }
+
+  it('/reset: the new token replaces the old one, and the form starts clean', async () => {
+    const user = userEvent.setup();
+    await openRefusedReset(user, 'Try again', 'reset-error');
+
+    openOver('/reset#token=fake-new');
+
+    expect(screen.queryByTestId('reset-error')).not.toBeInTheDocument();
+    expect(screen.getByTestId('reset-new-password')).toHaveValue('');
+    expect(screen.getByTestId('reset-confirm-password')).toHaveValue('');
+    expect(window.location.hash).toBe('');
+    await submitReset(user);
+    await waitFor(() => expect(resetPassword).toHaveBeenLastCalledWith('fake-new', 'Abcdef1!'));
+  });
+
+  it('/reset: a dead link is replaced by the new one', async () => {
+    const user = userEvent.setup();
+    await openRefusedReset(user, 'This reset link has expired', 'reset-new-link');
+
+    openOver('/reset#token=fake-new');
+
+    expect(screen.queryByTestId('reset-new-link')).not.toBeInTheDocument();
+    expect(screen.getByTestId('reset-new-password')).toHaveValue('');
+  });
+
+  it('/reset: the same link opened again leaves what has been typed', async () => {
+    const user = userEvent.setup();
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await user.type(await screen.findByTestId('reset-new-password'), 'half');
+
+    openOver('/reset#token=fake-old');
+
+    expect(screen.getByTestId('reset-new-password')).toHaveValue('half');
+    expect(window.location.hash).toBe('');
+    expect(resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('/reset: an answer for the old link does not clear the new one', async () => {
+    const user = userEvent.setup();
+    let answer;
+    resetPassword.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await submitReset(user);
+    openOver('/reset#token=fake-new');
+
+    await act(async () => { answer(RESET_SESSION); });
+
+    expect(localStorage.getItem('goldenhour_token')).toBe('reset-access');
+    expect(screen.getByTestId('reset-form')).toBeInTheDocument();
+  });
+
+  it.each([
+    ...SIGNED_OUT_PAGES,
+    ['the registration form', async (user) => {
+      await user.click(await screen.findByRole('button', { name: "Don't have an account? Create one" }));
+      await screen.findByTestId('register-form');
+    }],
+  ])('/reset: opens the reset form over %s, and the reader lands in the app afterwards', async (_, reach) => {
+    const user = userEvent.setup();
+    openLink('/reset');
+    render(<App />);
+    await reach(user);
+
+    openOver('/reset#token=fake-new');
+
+    expect(await screen.findByTestId('reset-form')).toBeInTheDocument();
+    await submitReset(user);
+    expect(await screen.findByTestId('window-first-shell')).toBeInTheDocument();
+    expect(screen.queryByTestId('forgot-form')).not.toBeInTheDocument();
+  });
+
+  it('/reset: signed in, the app gives way to the reset form', async () => {
+    seedAuth('PRO_USER');
+    openLink('/reset');
+    render(<App />);
+    await screen.findByTestId('window-first-shell');
+
+    openOver('/reset#token=fake-new');
+
+    expect(await screen.findByTestId('reset-form')).toBeInTheDocument();
+    expect(screen.queryByTestId('window-first-shell')).not.toBeInTheDocument();
+    expect(window.location.hash).toBe('');
+    expect(resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('/register: signed out, a new invitation starts again from the first step with its token', async () => {
+    const user = userEvent.setup();
+    openLink('/register#invite=fake-old');
+    render(<App />);
+    await sendRegistration(user);
+    await screen.findByTestId('check-email');
+
+    openOver('/register#invite=fake-new');
+
+    expect(screen.getByTestId('reg-email')).toHaveValue('');
+    expect(window.location.hash).toBe('');
+    await sendRegistration(user);
+    await waitFor(() => expect(register).toHaveBeenLastCalledWith(
+      expect.objectContaining({ inviteToken: 'fake-new' }),
+    ));
+  });
+
+  it.each([
+    ...SIGNED_OUT_PAGES,
+  ])('/register: signed out, opens registration over %s', async (_, reach) => {
+    const user = userEvent.setup();
+    openLink('/register');
+    render(<App />);
+    await reach(user);
+
+    openOver('/register#invite=fake-new');
+
+    expect(await screen.findByTestId('register-form')).toBeInTheDocument();
+  });
+
+  it('/register: signed in, the address is cleaned and the app stays', async () => {
+    seedAuth('PRO_USER');
+    openLink('/register');
+    render(<App />);
+    await screen.findByTestId('window-first-shell');
+
+    openOver('/register#invite=fake-new');
+
+    expect(window.location.hash).toBe('');
+    expect(screen.getByTestId('window-first-shell')).toBeInTheDocument();
+    expect(screen.queryByTestId('register-form')).not.toBeInTheDocument();
+  });
+
+  it('/register: a registration past account creation is not interrupted', async () => {
+    const user = userEvent.setup();
+    verifyEmail.mockResolvedValue({ userId: 7, verified: true, setupToken: 'fake-setup' });
+    setPasswordForNewUser.mockReset().mockResolvedValue(RESET_SESSION);
+    openLink('/register?token=fake-verify');
+    render(<App />);
+    await user.type(await screen.findByTestId('sp-password'), 'Abcdef1!');
+    await user.type(screen.getByTestId('sp-confirm'), 'Abcdef1!');
+    await user.click(screen.getByTestId('sp-submit'));
+    await screen.findByTestId('home-step');
+
+    openOver('/register#invite=fake-new');
+
+    expect(screen.getByTestId('home-step')).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
   });
 });

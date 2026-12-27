@@ -19,6 +19,7 @@ import com.gregochr.goldenhour.service.ask.AskLog;
 import com.gregochr.goldenhour.service.ask.AskPreFilter;
 import com.gregochr.goldenhour.service.ask.AskProperties;
 import com.gregochr.goldenhour.service.ask.AskRateLimiter;
+import com.gregochr.goldenhour.service.ask.AskReadyOpenStore;
 import com.gregochr.goldenhour.service.ask.AskReadyServing;
 import com.gregochr.goldenhour.service.ask.AskService;
 import com.gregochr.goldenhour.service.ask.AskSnapshotBuilder;
@@ -93,7 +94,7 @@ class AskAdmissionTest {
                 mock(AskIntentMatcher.class), mock(AskAnswerCache.class), mock(AskLog.class),
                 new AskDenialCounter(clock), mock(UserFavouritesService.class), clock, 22);
         AskController controller = new AskController(mock(AskReadyServing.class),
-                mock(RegionRepository.class), service);
+                mock(RegionRepository.class), service, mock(AskReadyOpenStore.class));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addMappedInterceptors(new String[] {URL}, new AskFlagInterceptor(properties, false),

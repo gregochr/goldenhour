@@ -1,5 +1,11 @@
 package com.gregochr.goldenhour.controller;
 
+import com.gregochr.goldenhour.entity.RunType;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import static org.hamcrest.Matchers.startsWith;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.times;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
 import com.gregochr.goldenhour.entity.JobRunEntity;
@@ -146,6 +152,32 @@ class AuroraAdminControllerTest extends AbstractControllerTest {
         verify(enrichmentService, org.mockito.Mockito.timeout(2000))
                 .enrichAll(eq("valid-key"), jobRunCaptor.capture());
         assertThat(jobRunCaptor.getValue().getId()).isEqualTo(42L);
+    }
+
+    @Test
+    @DisplayName("POST /enrich-bortle while one is running is refused with 409 and opens no second job run")
+    @WithMockUser(roles = {"ADMIN"})
+    void enrichBortle_whileRunning_returns409() throws Exception {
+        when(auroraProperties.getLightPollutionApiKey()).thenReturn("valid-key");
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch running = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            running.countDown();
+            assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
+            return null;
+        }).when(enrichmentService).enrichAll("valid-key", stubJobRun);
+        mockMvc.perform(post("/api/aurora/admin/enrich-bortle")).andExpect(status().isAccepted());
+        assertThat(running.await(10, TimeUnit.SECONDS)).isTrue();
+
+        try {
+            mockMvc.perform(post("/api/aurora/admin/enrich-bortle"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error", startsWith("A light pollution run started at ")));
+        } finally {
+            release.countDown();
+        }
+
+        verify(jobRunService, times(1)).startRun(RunType.LIGHT_POLLUTION, true, null, null);
     }
 
     @Test

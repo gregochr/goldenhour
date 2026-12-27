@@ -36,7 +36,7 @@ assert_contains "the password comes from a secret" "$ENV_BLOCK" 'SMOKE_DEPLOY_PA
 assert_contains "SMOKE_ENFORCE comes from a repository variable" "$ENV_BLOCK" 'SMOKE_ENFORCE: ${{ vars.SMOKE_ENFORCE }}'
 assert_contains "SMOKE_LOGIN_REQUIRED comes from a repository variable" "$ENV_BLOCK" 'SMOKE_LOGIN_REQUIRED: ${{ vars.SMOKE_LOGIN_REQUIRED }}'
 
-assert_file_has "30 minute command timeout (R5)" "$DEPLOY" "command_timeout: 30m"
+assert_file_has "40 minute command timeout (R5)" "$DEPLOY" "command_timeout: 40m"
 assert_file_has "one deploy at a time (R8): the group" "$DEPLOY" "group: prod-deploy"
 assert_file_has "one deploy at a time (R8): never cancelled" "$DEPLOY" "cancel-in-progress: false"
 

@@ -420,7 +420,8 @@ export default function MapPeekAsk({
       data-testid="wf-map-peek-ask"
       data-mode={mode}
     >
-      {expanded && <FocusLossGuard onLost={reportContentLost} />}
+      {/* Keyed by the lock: a role change swaps the field and the upsell while the section stays open. */}
+      {expanded && <FocusLossGuard key={locked ? 'locked' : 'open'} onLost={reportContentLost} />}
       {/* ⚠️ FIRST branch: a locked reader's expanded section is the upsell, never the field or the conversation. */}
       {expanded && locked && (
         <PeekAskUpsell headingRef={headingRef} onDismiss={() => { park(); onClose(); }} />

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  AURORA_FORECAST_RUN, SKY_CHECK_RUN, claimPaidRun, isPaidRunOut, releasePaidRun, resetPaidRunsForTests, subscribePaidRuns,
+  AURORA_FORECAST_RUN, SKY_CHECK_RUN, claimPaidRun, dropRunAnswer, isPaidRunOut, keepRunAnswer, releasePaidRun,
+  resetPaidRunsForTests, runSession, subscribePaidRuns,
 } from '../utils/paidRuns.js';
 
 describe('paidRuns', () => {
@@ -45,5 +46,19 @@ describe('paidRuns', () => {
     resetPaidRunsForTests();
 
     expect(isPaidRunOut('a')).toBe(false);
+  });
+});
+
+describe('the run answer', () => {
+  it('tells listeners when it is kept and when it is dropped, but not when there was none', () => {
+    resetPaidRunsForTests();
+    const listener = vi.fn();
+    subscribePaidRuns(listener);
+
+    keepRunAnswer('Sent.', runSession());
+    dropRunAnswer();
+    dropRunAnswer();
+
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 });

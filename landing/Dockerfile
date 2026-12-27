@@ -7,6 +7,7 @@ COPY terms.html /usr/share/nginx/html/
 COPY acknowledgements.html /usr/share/nginx/html/
 COPY how-its-built.html /usr/share/nginx/html/
 COPY engineering.html /usr/share/nginx/html/
+COPY field.html /usr/share/nginx/html/
 COPY guide/ /usr/share/nginx/html/guide/
 COPY photocast.css /usr/share/nginx/html/
 COPY home.css /usr/share/nginx/html/
@@ -18,6 +19,10 @@ COPY map-phone.webp /usr/share/nginx/html/
 COPY field-map.webp /usr/share/nginx/html/
 COPY field-decide.webp /usr/share/nginx/html/
 COPY field-steel-rigg.webp /usr/share/nginx/html/
+COPY field-hauxley-ask.webp /usr/share/nginx/html/
+COPY field-hauxley-map.webp /usr/share/nginx/html/
+COPY field-hauxley-camera.webp /usr/share/nginx/html/
+COPY field-hauxley.webp /usr/share/nginx/html/
 COPY engineering-sky-eval-chart.webp /usr/share/nginx/html/
 COPY favicon.svg /usr/share/nginx/html/
 COPY favicon.png /usr/share/nginx/html/

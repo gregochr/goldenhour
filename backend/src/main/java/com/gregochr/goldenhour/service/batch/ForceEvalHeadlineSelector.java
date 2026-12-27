@@ -48,7 +48,7 @@ import java.util.Set;
  * <p>⚠️ <b>The marker travels with the TASK, not with a disposition timestamp — a second Codex
  * review of #943 found the timestamp comparison this paragraph used to describe provably wrong.</b>
  * This selector's own cap writes its {@code FORCE_EVALUATED} disposition at SUBMISSION time, before
- * Claude's answer lands, AND {@code ScheduledBatchEvaluationService.persistCycleDispositions}
+ * Claude's answer lands, AND {@code SubmissionDispositions.persistCycleDispositions}
  * anchors every disposition in a cycle to the cycle's FIRST submitted bucket's job run — not the
  * specific far-term bucket that actually carries this selector's own force-evaluated candidates.
  * The first fix (comparing the disposition's {@code created_at} against the winning result's own

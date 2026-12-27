@@ -109,8 +109,9 @@ public class AskAdminController {
     /**
      * How Ask PhotoCast is being used and what it costs over the last {@code days} UK civil days
      * (including today): the count of each outcome, the cache-hit, Ready-match and can't-answer rates,
-     * the most common things PhotoCast was asked for and does not have, and the typed and Ready spend.
-     * <b>It never returns a question</b>, raw or normalised (see {@link AskMetricsService}).
+     * the most common things PhotoCast was asked for and does not have, the typed and Ready spend, and how
+     * often each Ready answer was opened.
+     * <b>It never returns a reader's question</b>, raw or normalised (see {@link AskMetricsService}).
      *
      * @param days the window as text; a whole number, clamped to 1..90 rather than refused (so an
      *             absurdly large or negative one is a valid request), default 7

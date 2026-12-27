@@ -66,8 +66,12 @@ the sky") and in full on Behind the forecast.
    known dates or other interface functionality. Never present a synthetic forecast as a real one.
    Track captures awaiting replacement in `landing-screenshots-to-replace.md`, not on the page.
 4. **Personal stories stay as written.** The founder's story ("It started with one question about
-   one sunrise.") and the Hadrian's Wall field story are not shortened, merged or rewritten for
-   consistency or brevity. Change one only with the owner's say-so.
+   one sunrise."), the Hadrian's Wall field story and the Low Hauxley story ("It got me out of bed
+   anyway.") are not shortened, merged or rewritten for consistency or brevity. Change one only with
+   the owner's say-so. The Hadrian's Wall story lives in full on `field.html#hadrians-wall`; the home
+   page shows a slide drawn from it, using its words.
+   Entries in the "From the field" gallery (`field.html`) are real mornings, state the forecast as it
+   was, and need not be successes.
 5. **Every claim must be true of the shipped app.** Check entitlements against
    `reference/roles-and-gating.md` and the guide hub's Lite/Pro table before writing "Pro" or
    "free". Never describe a retired feature, and never call a live feature experimental or

@@ -3,14 +3,21 @@ import { subjectWordsOf } from '../../utils/locationTypes.js';
 import FavouriteToggle from '../shared/FavouriteToggle.jsx';
 import CloseButton from '../shared/CloseButton.jsx';
 import { formatDriveDuration } from '../../utils/briefingDisplay.js';
+import { driveFits } from '../../utils/mapPlaceGo.js';
 
-/** The place's facts and, for a window still to come, the drive to it (omitted when unmeasured). */
-function subLine(location, driveMinutes, past) {
+/** The drive to print: none past a window, unmeasured, or measured to somewhere "go" does not go. */
+function headDrive(location, driveMinutes, driveTo, past) {
+  const shown = !past && Number.isFinite(driveMinutes) && driveFits(location, driveTo);
+  return shown ? formatDriveDuration(driveMinutes) : null;
+}
+
+/** The place's facts and, for a window still to come, the drive to it. */
+function subLine(location, driveMinutes, driveTo, past) {
   return [
     location.regionName,
     ...subjectWordsOf(location.locationType),
     Number.isFinite(location.bortleClass) ? `Dark sky ${location.bortleClass}` : null,
-    !past && Number.isFinite(driveMinutes) ? formatDriveDuration(driveMinutes) : null,
+    headDrive(location, driveMinutes, driveTo, past),
   ].filter(Boolean).join(' · ');
 }
 
@@ -26,12 +33,13 @@ function subLine(location, driveMinutes, past) {
  * @param {{current: ?HTMLElement}} props.closeRef the close button, the body's focus survivor
  * @param {?function(): void} [props.onClose] the close press; null draws no close button (the panel stacked over Ask)
  * @param {object} [props.dragHandlers] the sheet's drag on the head
+ * @param {?string} [props.driveTo] the drive point's name when the minutes are measured to one
  */
 export default function MapPlaceHead({
-  location, variant, upsell, closeRef, onClose = null, dragHandlers = undefined, driveMinutes = null, past = false,
+  location, variant, upsell, closeRef, onClose = null, dragHandlers = undefined, driveMinutes = null, driveTo, past = false,
 }) {
   const panel = variant === 'panel';
-  const sub = subLine(location, driveMinutes, past);
+  const sub = subLine(location, driveMinutes, driveTo, past);
   const bookmark = (
     <FavouriteToggle
       kind="place"
@@ -81,6 +89,7 @@ MapPlaceHead.propTypes = {
     bortleClass: PropTypes.number,
   }).isRequired,
   driveMinutes: PropTypes.number,
+  driveTo: PropTypes.string,
   past: PropTypes.bool,
   variant: PropTypes.oneOf(['panel', 'card']).isRequired,
   upsell: PropTypes.object.isRequired,

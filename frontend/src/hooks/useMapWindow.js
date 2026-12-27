@@ -13,6 +13,36 @@ import { EVENT_KIND, HIGH_WATER, isForwardableRow, isNightKind } from '../utils/
  */
 
 /**
+ * The door's window, adopted DURING render. `App` moves `date` in the same batch as the handoff, but `eventType`
+ * used to follow in the door's landing effect (`usePlanDoor`), so the first committed paint was the new date with the
+ * OLD event. Keyed on the nonce, like that effect; `null` to start, so a mount door is adopted (0 and -1 are real
+ * nonces).
+ *
+ * <p>⚠️ Mirrors `applyDoorWindow`'s order: `keepWindow` and `night` adopt nothing, then the named event, else auto.
+ * Event, override flag and kept night go TOGETHER: the event alone would let `useLiveOnlyNight` run in the door's
+ * commit with a stale override flag and queue AURORA after the landing. The effect still runs and writes the same
+ * values. No ref is written here, and the render pass that sets state is discarded by React before it commits.
+ *
+ * @param {object} args the handoff, the auto event, the stored event and the three setters
+ * @returns {string} the event for this render
+ */
+function useDoorWindowAdoption({
+  planHandoff, autoEventType, storedEvent, setEventType, setLocalNightDate, setUserHasOverriddenEvent,
+}) {
+  const [seenDoor, setSeenDoor] = useState(null);
+  const nonce = planHandoff?.nonce ?? null;
+  if (nonce === seenDoor) return storedEvent;
+  setSeenDoor(nonce);
+  if (!planHandoff || planHandoff.keepWindow || planHandoff.night) return storedEvent;
+  const next = planHandoff.eventType || autoEventType;
+  setLocalNightDate(null);
+  setUserHasOverriddenEvent(Boolean(planHandoff.eventType));
+  if (!next) return storedEvent;
+  setEventType(next);
+  return next;
+}
+
+/**
  * The window as state, with the night kept here when `App` would refuse its date.
  *
  * @param {object} args
@@ -20,11 +50,15 @@ import { EVENT_KIND, HIGH_WATER, isForwardableRow, isNightKind } from '../utils/
  * @param {?string} [args.date] the date `App` holds
  * @param {?number} [args.dateChoice] how many times something has chosen `App`'s date; with none, every move is a choice
  * @param {boolean} [args.isLite] a Lite reader, who is never told the night in progress: the calendar answers
+ * @param {?object} [args.planHandoff] the door's handoff, whose window is adopted here, during render
+ * @param {?string} [args.autoEventType] the forecast's own event, for a door that names none
  * @returns {object} the event, the kept night, their setters, the forwarding ref and the night on screen
  */
-export function useMapWindowState({ locations, date, dateChoice = null, isLite = false }) {
+export function useMapWindowState({
+  locations, date, dateChoice = null, isLite = false, planHandoff = null, autoEventType = null,
+}) {
   const [userHasOverriddenEvent, setUserHasOverriddenEvent] = useState(false);
-  const [eventType, setEventType] = useState(() => getNextEventType(locations, date));
+  const [storedEvent, setEventType] = useState(() => getNextEventType(locations, date));
   /**
    * The EV-ownership forwarding rule's local half (map-tab-v2-plan.md §3 P6). A night (astro or
    * aurora) EV row `App` would reject cannot be forwarded through `onSelectDate` — one whose date is
@@ -34,6 +68,9 @@ export function useMapWindowState({ locations, date, dateChoice = null, isLite =
    * override cannot survive past the selection that would have superseded it.
    */
   const [localNightDate, setLocalNightDate] = useState(null);
+  const eventType = useDoorWindowAdoption({
+    planHandoff, autoEventType, storedEvent, setEventType, setLocalNightDate, setUserHasOverriddenEvent,
+  });
   /**
    * The date value THIS component itself just asked the parent to adopt via `onSelectDate` —
    * distinguishes "the `date` prop changed because we forwarded a row" from "the `date` prop
@@ -115,6 +152,24 @@ export function useMapWindowState({ locations, date, dateChoice = null, isLite =
 }
 
 /**
+ * Whether an alert has been seen running since the map entered aurora mode: the only case in which leaving it means
+ * "the alert has ended".
+ */
+function alertSeen(seen, eventType, status) {
+  return eventType === 'AURORA' && (seen || status?.active === true);
+}
+
+/**
+ * Parks what the status region says of a move off a night whose alert has ended. Nothing is said where none was seen
+ * running, or where the date moved in the same commit: the reader or a door chose where the map is.
+ */
+function parkAlertEnded(pendingRef, seen, dateMoved, eventType) {
+  if (!seen || dateMoved) return;
+  const shown = { SUNRISE: 'sunrise', SUNSET: 'sunset', ASTRO: 'the astro night' }[eventType];
+  pendingRef.current = `The aurora alert has ended: now showing ${shown}.`;
+}
+
+/**
  * The two resets no reader asked for: leaving aurora mode when it goes, and following the forecast's own event.
  *
  * <p><b>Leaving aurora mode</b> happens once nothing stands for the night on screen and nothing is on its way
@@ -129,14 +184,16 @@ export function useMapWindowState({ locations, date, dateChoice = null, isLite =
 export function useMapWindowResets({
   eventType, setEventType, setLocalNightDate, auroraAvailable, setShowUnrated, autoEventType, userHasOverriddenEvent,
   locations, date, forecastDates, onSelectDate, forwardedDateRef, auroraJumpSpentRef, localNightDate, auroraNight,
-  auroraAvailableDates, astroAvailableDates = [],
+  auroraAvailableDates, astroAvailableDates = [], pendingTopicAnnounceRef, auroraStatus,
 }) {
   const seenDateRef = useRef(date);
+  const seenAlertRef = useRef(false);
   // A layout effect: the commit that loses aurora mode has both arrows disabled, and a button disabled as the page is
   // painted drops its focus to the body. Leaving here re-enables them before the paint.
   useLayoutEffect(() => {
     const dateMoved = seenDateRef.current !== date;
     seenDateRef.current = date;
+    seenAlertRef.current = alertSeen(seenAlertRef.current, eventType, auroraStatus);
     if (eventType !== 'AURORA' || auroraAvailable) return;
     const jumpComing = !auroraJumpSpentRef.current && localNightDate == null && onSelectDate != null
       && auroraAvailableDates.includes(auroraNight);
@@ -150,6 +207,8 @@ export function useMapWindowResets({
     const nightOnly = !land && !locations.some((loc) => (
       [...loc.forecastsByDate.values()].some((day) => day.sunrise || day.sunset)));
     const fallback = nightOnly && astroAvailableDates.includes(date) ? 'ASTRO' : 'SUNSET';
+    // No reader asked for this move, so the tab's status region says it (`useMapSentenceClears`, on the row change).
+    parkAlertEnded(pendingTopicAnnounceRef, seenAlertRef.current, dateMoved, land ? next.eventType : fallback);
     void (async () => {
       setEventType(land ? next.eventType : fallback);
       // ⚠️ No reader asked for this change, so it leaves what the reader set alone — an owner
@@ -175,6 +234,7 @@ export function useMapWindowResets({
   }, [
     auroraAvailable, eventType, date, localNightDate, onSelectDate, locations, forecastDates, auroraNight,
     auroraAvailableDates, astroAvailableDates, setShowUnrated, setEventType, setLocalNightDate, forwardedDateRef, auroraJumpSpentRef,
+    pendingTopicAnnounceRef, auroraStatus,
   ]);
 
   // Apply the auto-selected event type when forecast data arrives, unless the user

@@ -4,26 +4,11 @@ import { render, screen, fireEvent, waitFor, act, within } from '@testing-librar
 import SchedulerView from '../components/SchedulerView.jsx';
 import { setRewind } from '../utils/rewind.js';
 import {
-  NIGHTLY, inHours, job, lastFire, pollingJob, solarJob, tideJob, jobDetail, summaryFor, schedulePreview,
+  NIGHTLY, inHours, job, lastFire, pollingJob, solarJob, tideJob, jobDetail, schedulePreview,
 } from './schedulerFixtures.js';
 
-vi.mock('../api/schedulerApi', () => ({
-  fetchSchedulerDay: vi.fn(),
-  fetchSchedulerJobs: vi.fn(),
-  updateJobSchedule: vi.fn(),
-  pauseJob: vi.fn(),
-  resumeJob: vi.fn(),
-  triggerJob: vi.fn(),
-  fetchSolarPreview: vi.fn(),
-  switchScheduleType: vi.fn(),
-  fetchSchedulerSummary: vi.fn(),
-  fetchJobDetail: vi.fn(),
-  previewSchedule: vi.fn(),
-}));
-vi.mock('../api/skyRatingEvalApi', () => ({
-  getSkyRatingEvalSchedule: vi.fn(),
-  setSkyRatingEvalScheduled: vi.fn(),
-}));
+vi.mock('../api/schedulerApi', async () => (await import('./schedulerApiMocks.js')).schedulerApiMock());
+vi.mock('../api/skyRatingEvalApi', async () => (await import('./schedulerApiMocks.js')).skyEvalScheduleMock());
 vi.mock('../api/modelsApi', () => ({ getAvailableModels: vi.fn() }));
 // jsdom has no layout: the split breakpoint (1000px) is decided here, so the list stays reachable beside the panel.
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
@@ -42,31 +27,10 @@ import {
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import { getSkyRatingEvalSchedule } from '../api/skyRatingEvalApi';
 import { SCHEDULE } from './skyEvalFixtures.js';
+import { BASE_JOBS, POLLING, TIDE, mount, openPanel, rowOrder } from './schedulerViewKit.jsx';
 
 // The Scheduler tab end to end below ManageView: the served jobs on the list-and-panel shell, the panel by hash, and
 // what moved out of the old cards (Edit, Pause, Resume, Run now) into the panel. The network is mocked at the API module.
-
-const TIDE = tideJob({
-  lastFireTime: new Date(Date.now() - 180_000).toISOString(),
-  nextFireTime: new Date(Date.now() + 86_400_000).toISOString(),
-});
-const POLLING = pollingJob({ status: 'PAUSED' });
-const BASE_JOBS = [TIDE, POLLING];
-
-function mount(jobs = BASE_JOBS, summary = undefined) {
-  fetchSchedulerJobs.mockResolvedValue(jobs);
-  fetchSchedulerSummary.mockResolvedValue(summary === undefined ? summaryFor(jobs) : summary);
-  return render(<SchedulerView />);
-}
-
-/** Opens a job's panel by pressing its row. */
-async function openPanel(jobKey) {
-  fireEvent.click(await screen.findByTestId(`scheduler-row-${jobKey}`));
-  return screen.findByTestId('scheduler-panel');
-}
-
-/** The scheduler row keys in the order they sit in the list. */
-const rowOrder = () => screen.getAllByTestId(/^scheduler-row-/).map((row) => row.dataset.testid.replace('scheduler-row-', ''));
 
 beforeEach(() => {
   vi.clearAllMocks();

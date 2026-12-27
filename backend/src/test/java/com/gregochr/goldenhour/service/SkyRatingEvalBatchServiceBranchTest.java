@@ -22,6 +22,7 @@ import com.gregochr.goldenhour.model.SunsetEvaluation;
 import com.gregochr.goldenhour.service.evaluation.BatchRequestFactory;
 import com.gregochr.goldenhour.service.evaluation.ClaudeBatchOutcome;
 import com.gregochr.goldenhour.service.evaluation.SunsetEvaluationParser;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -61,7 +62,8 @@ class SkyRatingEvalBatchServiceBranchTest {
         parser = mock(SunsetEvaluationParser.class);
         objectMapper = mock(ObjectMapper.class);
         service = new SkyRatingEvalBatchService(evalService, batchClient, batchRequestFactory, scheduler, parser,
-                objectMapper, true, POLL_TIMEOUT_SECONDS);
+                objectMapper, mock(PaidWork.class), true, POLL_TIMEOUT_SECONDS,
+                Clock.systemUTC());
     }
 
     private static SkyRatingEvalRunEntity run(long id, String batchId, LocalDateTime startedAt) {
@@ -81,7 +83,8 @@ class SkyRatingEvalBatchServiceBranchTest {
     @DisplayName("with batching off the weekly job target is the synchronous eval run")
     void registerJob_batchingOff_registersTheSynchronousRun() {
         SkyRatingEvalBatchService synchronous = new SkyRatingEvalBatchService(evalService, batchClient,
-                batchRequestFactory, scheduler, parser, objectMapper, false, POLL_TIMEOUT_SECONDS);
+                batchRequestFactory, scheduler, parser, objectMapper, mock(PaidWork.class), false,
+                POLL_TIMEOUT_SECONDS, Clock.systemUTC());
 
         synchronous.registerJob();
 
@@ -117,7 +120,7 @@ class SkyRatingEvalBatchServiceBranchTest {
         assertThat(report.summary()).isEqualTo("Batch submitted for 1 model");
         assertThat(runs.get()).containsExactly(started);
         assertThat(submitted.getValue()).hasSize(FIXTURES * RUNS).containsOnly(request);
-        verify(evalService).attachBatchId(started, "batch-1");
+        verify(evalService).attachBatchId(List.of(started), "batch-1");
     }
 
     @Test

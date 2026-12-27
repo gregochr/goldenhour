@@ -21,7 +21,7 @@ export default function PlacePanelContent({
   bodyProps, upsell, scrollRef, stacked, map,
 }) {
   const {
-    location, event, driveMinutes, viewlineUpsell, onClose, closeRef,
+    location, event, driveMinutes, driveTo, viewlineUpsell, onClose, closeRef, state,
   } = bodyProps;
   return (
     <>
@@ -32,6 +32,7 @@ export default function PlacePanelContent({
         closeRef={closeRef}
         onClose={stacked ? null : () => onClose?.()}
         driveMinutes={driveMinutes}
+        driveTo={driveTo}
         past={Boolean(event?.past)}
       />
       {/* Between the head and the scroller, never inside the scroller: its trigger is in the fixed head, so an upsell
@@ -44,6 +45,8 @@ export default function PlacePanelContent({
         className="wf-place-actions"
         testId="map-callout-actions"
         viewlineUpsell={viewlineUpsell}
+        signpost={state.noteSignpost}
+        noteTitle={state.noteTitle}
         {...placeActionProps(map, bodyProps)}
       />
     </>

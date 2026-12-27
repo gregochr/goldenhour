@@ -77,8 +77,8 @@ public class AuroraController {
      * that status's night stopped being the current one.
      *
      * <p>Every state-machine field is read once, up front, before the live NOAA calls. Those calls
-     * can wait on NOAA for as long as a cache refresh takes, and the polling job can move the state
-     * machine meanwhile. The level used to be read before them and {@code active}, the counts and
+     * never wait on NOAA, but the polling job can still move the state
+     * machine between two reads. The level used to be read before them and {@code active}, the counts and
      * {@code detectedAt} after, so a transition landing in between answered for two states at once:
      * {@code MODERATE} and not active across a CLEAR, {@code QUIET} and active across a NOTIFY.
      *
@@ -249,7 +249,7 @@ public class AuroraController {
      */
     @GetMapping("/viewline")
     public AuroraViewlineResponse getViewline() {
-        AuroraViewlineResponse live = noaaClient.fetchViewline();
+        AuroraViewlineResponse live = noaaClient.getOrRefreshAsyncViewline();
         LOG.info("Aurora viewline served: source=live southernmost={} points={}",
                 live.southernmostLatitude(), live.points().size());
         return live;
@@ -257,7 +257,8 @@ public class AuroraController {
 
     /**
      * Returns the forecast viewline: {@code AuroraViewlineRule} drawn for the highest Kp NOAA
-     * forecasts for the rest of tonight, read live on every request.
+     * forecasts for the rest of tonight, from the forecast the client keeps
+     * (refreshed in the background; the request never waits on NOAA).
      *
      * <p>The Kp is the poller's own figure ({@code AuroraForecastRunService.maxKpRestOfCurrentNight},
      * the orchestrator's method over the same night), so the line follows NOAA's revisions without
@@ -283,7 +284,7 @@ public class AuroraController {
     }
 
     /**
-     * The Kp the forecast line is drawn for: the highest Kp of the rest of tonight from a live read
+     * The Kp the forecast line is drawn for: the highest Kp of the rest of tonight in the kept copy
      * of NOAA's forecast, else the Kp the current alert was raised on, else {@code null}. A running
      * simulation answers with its own Kp (the state cache stores it as the trigger Kp).
      */
@@ -292,7 +293,7 @@ public class AuroraController {
             return stateCache.getLastTriggerKp();
         }
         try {
-            List<KpForecast> forecast = noaaClient.fetchKpForecast();
+            List<KpForecast> forecast = noaaClient.getOrRefreshAsyncKpForecast();
             if (!forecast.isEmpty()) {
                 double restOfTonight = forecastRunService.maxKpRestOfCurrentNight(forecast);
                 if (restOfTonight > 0.0) {

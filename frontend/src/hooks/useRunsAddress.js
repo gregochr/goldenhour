@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ukDateStr } from '../utils/mapDates.js';
 import { DEFAULT_MEASURE, readRunsQuery, writeRunsQuery } from '../utils/runsQuery.js';
 import useSettledPress from './useSettledPress.js';
+import followAddress from '../utils/followAddress.js';
 
 /** The keys of the address's query, for telling whether it moved. */
 const QUERY_KEYS = ['view', 'date', 'filter', 'range', 'type', 'measure'];
@@ -20,6 +21,8 @@ const QUERY_KEYS = ['view', 'date', 'filter', 'range', 'type', 'measure'];
 export default function useRunsAddress() {
   // The view, the Day's date and its filter ride the hash query (F4); one helper reads and writes them.
   const [query, setQuery] = useState(readRunsQuery);
+  // The hash as first rendered, so that a move made before the listening starts is still followed.
+  const [seenHash] = useState(() => window.location.hash);
   // The address can move under the view: Back after a panel, an inbound link while mounted. Re-read it then (our
   // own writes use replaceState and fire neither event).
   useEffect(() => {
@@ -29,13 +32,8 @@ export default function useRunsAddress() {
       const next = readRunsQuery();
       setQuery((prev) => (QUERY_KEYS.every((key) => prev[key] === next[key]) ? prev : next));
     };
-    window.addEventListener('hashchange', onAddressChange);
-    window.addEventListener('popstate', onAddressChange);
-    return () => {
-      window.removeEventListener('hashchange', onAddressChange);
-      window.removeEventListener('popstate', onAddressChange);
-    };
-  }, []);
+    return followAddress(seenHash, onAddressChange, ['hashchange', 'popstate']);
+  }, [seenHash]);
   const handleDateChange = useCallback((date) => {
     setQuery((q) => ({ ...q, date }));
     writeRunsQuery({ date });
