@@ -52,7 +52,7 @@ export default function AppMain({
 }) {
   const { setActiveScreen, registerCloseDialogs, registerOpenMap } = bridge;
   const { settingsOpen, openSettings, openPostcodeSettings, openHomeSettings } = settings;
-  const { homeCoords, placesHintDue, dismissPlacesHint, settlePlacesHint } = reader;
+  const { homeCoords, placesHintDue, dismissPlacesHint, settlePlacesHint, settingsPending } = reader;
   const { loading: forecastsLoading, error: forecastsError } = forecasts;
   const { visibleLocations, allDates, hasForecastData, mapOffered } = dateDomain;
   const { mapTabHandoff, setMapFindOpen, openMapTabFromPlan, openFindOnMap } = handoffs;
@@ -77,6 +77,7 @@ export default function AppMain({
         <AskWhenLive rewound={Boolean(rewind)}>
           <WindowFirstShell
             placesHintDue={placesHintDue}
+            settingsPending={settingsPending}
             onDismissPlacesHint={dismissPlacesHint}
             onSettlePlacesHint={settlePlacesHint}
             onScreenChange={setActiveScreen}
@@ -167,6 +168,7 @@ AppMain.propTypes = {
   reader: PropTypes.shape({
     homeCoords: PropTypes.shape({ lat: PropTypes.number, lon: PropTypes.number }),
     placesHintDue: PropTypes.bool.isRequired,
+    settingsPending: PropTypes.bool,
     dismissPlacesHint: PropTypes.func.isRequired,
     settlePlacesHint: PropTypes.func.isRequired,
   }).isRequired,

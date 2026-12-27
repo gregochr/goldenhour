@@ -156,6 +156,20 @@ bundle and the codebase were made to disagree on purpose.
 
 **The rendered horizon is whole days (`docs/engineering/whole-day-horizon-plan.md`, P1, 2026-11-10).** The window-first cards render every non-past solar event dated today to T+3, in payload order (`PlanRenderLimits.withinHorizon`, owned by `PlanHorizon`): eight events before today's sunrise (four full columns), seven once it has gone (one worded hole, "this morning has gone"), six after today's sunset (three columns). The lower bound is part of the rule, since an aged briefing's first day is yesterday and an untimed event counts as current. `today` is the UK civil date from one clock read in `ServedBriefingAssembler`. The matrix keeps its "past the end of the forecast" copy only for an old six-event payload (a stale SWR entry or an old backend mid-deploy).
 
+### This week's first drawing (`hooks/useFirstDrawHold.js`, 2026-12-26)
+
+The briefing, the warnings, the reader's settings and their favourites are all requested at boot. The last three each add
+height (a warning lane, the Your places line or hint), so cards drawn before them jumped down. The first drawing of the
+cards waits for all three to answer or fail, at most 400ms after the briefing is ready, keeping the pane's "Loading the
+forecast…" line; past the cap the cards draw and accept the shift. Released once: a poll, a retry, or a return from the
+map or Operations never brings the loading line back. Pending means `useWarnings().pending`, the favourites status
+`'loading'`, and `useReaderSettings().settingsPending`. A returning reader's briefing is ready from the local cache at
+once, so the 400ms then counts from boot.
+
+Further ahead is mounted but `hidden` while holding (only then: not while a first visit's briefing is still loading), so
+it cannot be pressed under the loading line, its heading cannot count as seen, and it reappears in the cards' own render.
+The "Further ahead ↓" jump pressed during the hold is answered then. The hold is run by `useShellFurtherAhead`.
+
 ## Back (back-closes-dialogs-plan.md, PR 2a, 2b and 3)
 
 The browser or phone Back button closes the top dialog, where Escape closes it today. Entries go only through

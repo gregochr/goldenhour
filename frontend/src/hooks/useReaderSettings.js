@@ -258,12 +258,14 @@ function useMapTideMode() {
  *           homeSettingsVersion: number, driveTimesVersion: number,
  *           startSettingsRead: function, homeSaved: function,
  *           driveTimesRecalculated: function,
- *           mapTideMode: ('auto'|'always'|'off'), saveTideMode: function}}
+ *           mapTideMode: ('auto'|'always'|'off'), saveTideMode: function, settingsPending: boolean}}
  */
 export default function useReaderSettings() {
   const [record, dispatch] = useReducer(recordReducer, INITIAL_RECORD);
   const [comingUpLastSeenDate, setComingUpLastSeenDate] = useState(undefined);
   const { mapTideMode, saveTideMode, applyReadTideMode } = useMapTideMode();
+  // A failed mount read counts as an answer for anyone waiting on it: nothing waits on a dropped request.
+  const [mountReadFailed, setMountReadFailed] = useState(false);
   // The answers' order (see above): how many have been numbered, and the newest number applied.
   const order = useRef({ numbered: 0, applied: 0 });
 
@@ -290,7 +292,7 @@ export default function useReaderSettings() {
         applyReadTideMode(settings);
       })
       // Nothing is written: the home and the date stay unknown until the dialog answers.
-      .catch(() => {});
+      .catch(() => setMountReadFailed(true));
   }, [number, claim, applyReadTideMode]);
 
   /**
@@ -370,5 +372,6 @@ export default function useReaderSettings() {
     driveTimesRecalculated,
     mapTideMode,
     saveTideMode,
+    settingsPending: !known && !mountReadFailed,
   };
 }
