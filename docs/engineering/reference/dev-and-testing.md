@@ -577,6 +577,19 @@ runs mutations.
 ---
 
 
+## The production build: propTypes and shared date formatters
+
+`vite build` drops propTypes (React 19 ignores them) through `frontend/scripts/stripPropTypes.mjs` (`apply: 'build'`,
+so `npm run dev` and Vitest keep them and tests may assert them). It removes top-level `X.propTypes = ...`
+statements, the constants built from `PropTypes` that only those read (an exported one keeps its name with `undefined`)
+and then the `prop-types` import. Removed text is overwritten with spaces, so lines, columns and sourcemaps are
+unchanged. The build **fails** if surviving code reads `.propTypes`, or imports a blanked constant and still reads it:
+do not use a shape as runtime data (give the data its own constant).
+
+Dates on a reader's screen go through `utils/intlFormat.js` (`formatDate`, one memoised `Intl.DateTimeFormat` per
+locale and option content), not `toLocale*String` with options, which builds a formatter on every call. Always pass
+`timeZone`, and name the fields to print.
+
 ## Speeding Up the Dev Build Cycle
 
 `./mvnw clean verify` runs Checkstyle → compile → test → JaCoCo → SpotBugs → repackage — ~6–7 min, and

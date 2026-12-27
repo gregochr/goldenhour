@@ -1,6 +1,7 @@
 import { formatTime, getEventTime } from './briefingDisplay.js';
 import { eventWord } from './windowFirstCards.js';
 import { eventName } from './dayNames.js';
+import { formatDate } from './intlFormat.js';
 
 /**
  * The heat strip's thumbnail descriptors — one per rendered solar window, in the payload's own
@@ -36,8 +37,7 @@ import { eventName } from './dayNames.js';
  * defect a second spelling produces.
  */
 export function calDow(dateStr) {
-  return new Date(`${dateStr}T12:00:00Z`)
-    .toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+  return formatDate(new Date(`${dateStr}T12:00:00Z`), 'en-GB', { weekday: 'short', timeZone: 'UTC' });
 }
 
 /**
