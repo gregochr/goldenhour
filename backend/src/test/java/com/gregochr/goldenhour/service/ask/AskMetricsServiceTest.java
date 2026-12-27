@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.service.ask;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.repository.ApiCallLogRepository;
 import com.gregochr.goldenhour.repository.AskLogRepository;
+import com.gregochr.goldenhour.repository.AskReadyOpenRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,7 +40,9 @@ class AskMetricsServiceTest {
 
     private final AskLogRepository logs = mock(AskLogRepository.class);
     private final ApiCallLogRepository calls = mock(ApiCallLogRepository.class);
-    private final AskMetricsService service = new AskMetricsService(logs, calls, new MutableClock(NOON));
+    private final AskReadyOpenRepository readyOpens = mock(AskReadyOpenRepository.class);
+    private final AskMetricsService service = new AskMetricsService(logs, calls, readyOpens,
+            new MutableClock(NOON));
 
     private static AskLogRepository.OutcomeCount count(String outcome, long total) {
         AskLogRepository.OutcomeCount row = mock(AskLogRepository.OutcomeCount.class);
@@ -178,6 +181,35 @@ class AskMetricsServiceTest {
         verify(calls, atLeastOnce())
                 .sumCostMicroDollarsByRunTypeStartedSince(eq(RunType.ASK), cost.capture());
         assertThat(cost.getAllValues().getFirst()).isEqualTo(LocalDateTime.of(2026, 10, 5, 23, 0));
+    }
+
+    private static AskReadyOpenRepository.QuestionOpens opened(String question, String role, long total) {
+        AskReadyOpenRepository.QuestionOpens row = mock(AskReadyOpenRepository.QuestionOpens.class);
+        when(row.getQuestion()).thenReturn(question);
+        when(row.getReaderRole()).thenReturn(role);
+        when(row.getOpens()).thenReturn(total);
+        return row;
+    }
+
+    @Test
+    @DisplayName("every Ready question is listed in catalogue order with its opens since the window's first UK "
+            + "day, zero included, and a stored name this build does not know is ignored")
+    void readyOpens() {
+        when(logs.countByOutcomeSince(any())).thenReturn(List.of());
+        List<AskReadyOpenRepository.QuestionOpens> rows = List.of(opened("RARE_EVENTS", "PRO_USER", 2),
+                opened("BEST_NEXT", "ADMIN", 11), opened("BEST_NEXT", "PRO_USER", 4),
+                opened("BEST_NEXT", "LITE_USER", 7), opened("RETIRED_QUESTION", "ADMIN", 9));
+        when(readyOpens.sumOpensSince(LocalDate.of(2026, 9, 30))).thenReturn(rows);
+
+        assertThat(service.metrics(7).readyOpens()).containsExactly(
+                new AskMetricsService.ReadyOpens("BEST_WEEKEND", "Best spot this weekend?", 0, 0, 0),
+                new AskMetricsService.ReadyOpens("BEST_SOON", "Best spot in the next few days?", 0, 0, 0),
+                new AskMetricsService.ReadyOpens("BEST_NEXT", "Best spot at the next window?", 15, 11, 4),
+                new AskMetricsService.ReadyOpens("COASTAL_HIGH", "Best coastal spot at high tide?", 0, 0, 0),
+                new AskMetricsService.ReadyOpens("AM_OR_PM", "Sunrise or sunset?", 0, 0, 0),
+                new AskMetricsService.ReadyOpens("NIGHT_SKY", "Anything for the night sky tonight?", 0, 0, 0),
+                new AskMetricsService.ReadyOpens("RARE_EVENTS", "Any rare events coming up?", 2, 0, 2),
+                new AskMetricsService.ReadyOpens("SNOW_TOPS", "Is there snow on the tops?", 0, 0, 0));
     }
 
     @Test

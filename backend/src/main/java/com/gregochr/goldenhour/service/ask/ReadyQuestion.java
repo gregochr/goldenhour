@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.util.DayLabels;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -272,6 +273,35 @@ public enum ReadyQuestion {
      */
     public boolean anchored() {
         return anchored;
+    }
+
+    /**
+     * The question a stored name stands for.
+     *
+     * @param name a constant's name
+     * @return the question, or empty for any other text
+     */
+    public static Optional<ReadyQuestion> fromName(String name) {
+        return Arrays.stream(values()).filter(question -> question.name().equals(name)).findFirst();
+    }
+
+    /**
+     * The question in words that do not depend on the day, for figures that span many days. The text a
+     * reader is shown is {@link Offer#text}.
+     *
+     * @return the question's label
+     */
+    public String label() {
+        return switch (this) {
+            case BEST_WEEKEND -> "Best spot this weekend?";
+            case BEST_SOON -> "Best spot in the next few days?";
+            case BEST_NEXT -> "Best spot at the next window?";
+            case COASTAL_HIGH -> "Best coastal spot at high tide?";
+            case AM_OR_PM -> "Sunrise or sunset?";
+            case NIGHT_SKY -> NIGHT_SKY_TEXT;
+            case RARE_EVENTS -> "Any rare events coming up?";
+            case SNOW_TOPS -> "Is there snow on the tops?";
+        };
     }
 
     /**

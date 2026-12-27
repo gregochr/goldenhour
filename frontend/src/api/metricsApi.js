@@ -56,3 +56,13 @@ export const getBatchSummary = (jobRunId) => {
 export const getDispositionBreakdown = (jobRunId) => {
   return apiClient.get(`/api/metrics/disposition-breakdown?jobRunId=${jobRunId}`);
 };
+
+/**
+ * Fetch Ask PhotoCast's metrics (ADMIN): outcomes, spend and how often each ready answer was opened.
+ *
+ * @param {number} days - UK civil days including today (the server clamps to 1..90)
+ * @returns {Promise} Response with the metrics; a 404 while Ask is switched off
+ */
+export const getAskMetrics = (days) => {
+  return apiClient.get('/api/admin/ask/metrics', { params: { days } });
+};

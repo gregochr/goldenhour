@@ -4,12 +4,14 @@ import com.gregochr.goldenhour.config.AskAdmissionInterceptor;
 import com.gregochr.goldenhour.entity.AppUserEntity;
 import com.gregochr.goldenhour.repository.RegionRepository;
 import com.gregochr.goldenhour.service.ask.AskErrorCode;
+import com.gregochr.goldenhour.service.ask.AskReadyOpenStore;
 import com.gregochr.goldenhour.service.ask.AskReadyServing;
 import com.gregochr.goldenhour.service.ask.AskRefusal;
 import com.gregochr.goldenhour.service.ask.AskRequest;
 import com.gregochr.goldenhour.service.ask.AskScope;
 import com.gregochr.goldenhour.service.ask.AskScopes;
 import com.gregochr.goldenhour.service.ask.AskService;
+import com.gregochr.goldenhour.service.ask.ReadyQuestion;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +21,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,8 +32,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Ask PhotoCast's reader-facing endpoints (plan §2.9): {@code GET /api/ask/ready} and the typed
- * {@code POST /api/ask}.
+ * Ask PhotoCast's reader-facing endpoints (plan §2.9): {@code GET /api/ask/ready}, the press counter
+ * {@code POST /api/ask/ready/{id}/opened} and the typed {@code POST /api/ask}.
  *
  * <p>Bearer, <b>PRO_USER and ADMIN only</b> (Ask is a Pro feature). The real gate is
  * {@code SecurityConfig}'s {@code /api/ask/**} matcher, which runs in the security chain ahead of
@@ -51,6 +54,7 @@ public class AskController {
     private final AskReadyServing readyServing;
     private final RegionRepository regionRepository;
     private final AskService askService;
+    private final AskReadyOpenStore readyOpenStore;
 
     /**
      * Constructs the controller.
@@ -58,12 +62,14 @@ public class AskController {
      * @param readyServing     serves the Ready answers
      * @param regionRepository validates a region scope
      * @param askService       answers typed questions
+     * @param readyOpenStore   counts the Ready answers that are opened
      */
     public AskController(AskReadyServing readyServing, RegionRepository regionRepository,
-            AskService askService) {
+            AskService askService, AskReadyOpenStore readyOpenStore) {
         this.readyServing = readyServing;
         this.regionRepository = regionRepository;
         this.askService = askService;
+        this.readyOpenStore = readyOpenStore;
     }
 
     /**
@@ -127,5 +133,21 @@ public class AskController {
                     "The scope must be 'all' or the id of an enabled region."));
         }
         return ResponseEntity.ok(readyServing.serve(resolved.get()));
+    }
+
+    /**
+     * Counts that a Ready answer was opened. No body, and no user recorded, only the caller's role. The
+     * allowance, the rate limit and Claude are not touched, and a count that fails is still 204.
+     *
+     * @param id   a {@link ReadyQuestion} name
+     * @param auth the caller, whose role is counted
+     * @return 204; 400 {@code INVALID} for any other name; 404 while Ask is switched off
+     */
+    @PostMapping("/ready/{id}/opened")
+    public ResponseEntity<Void> opened(@PathVariable("id") String id, Authentication auth) {
+        ReadyQuestion question = ReadyQuestion.fromName(id).orElseThrow(
+                () -> new AskRefusal(AskErrorCode.INVALID, "That is not a ready question."));
+        readyOpenStore.record(question, auth);
+        return ResponseEntity.noContent().build();
     }
 }

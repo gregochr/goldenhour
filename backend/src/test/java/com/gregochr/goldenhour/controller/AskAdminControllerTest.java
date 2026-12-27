@@ -443,7 +443,8 @@ class AskAdminControllerTest extends AbstractControllerTest {
     private static AskMetricsService.Metrics metricsFor(int days) {
         return new AskMetricsService.Metrics(days, LocalDate.of(2026, 10, 6), 12,
                 Map.of("CLAUDE_OK", 12L), 0.25, 0.0, 0.1,
-                List.of(new AskMetricsService.MissingPhrase("car park information", 4)), 0.31, 1.2);
+                List.of(new AskMetricsService.MissingPhrase("car park information", 4)), 0.31, 1.2,
+                List.of(new AskMetricsService.ReadyOpens("BEST_NEXT", "Best spot at the next window?", 5, 2, 3)));
     }
 
     @Test
@@ -462,6 +463,11 @@ class AskAdminControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.topMissing[0].count").value(4))
                 .andExpect(jsonPath("$.typedSpendUsd").value(0.31))
                 .andExpect(jsonPath("$.readySpendUsd").value(1.2))
+                .andExpect(jsonPath("$.readyOpens[0].id").value("BEST_NEXT"))
+                .andExpect(jsonPath("$.readyOpens[0].text").value("Best spot at the next window?"))
+                .andExpect(jsonPath("$.readyOpens[0].opens").value(5))
+                .andExpect(jsonPath("$.readyOpens[0].adminOpens").value(2))
+                .andExpect(jsonPath("$.readyOpens[0].proOpens").value(3))
                 .andExpect(content().string(not(containsStringIgnoringCase("question"))));
     }
 

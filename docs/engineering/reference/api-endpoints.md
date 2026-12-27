@@ -470,7 +470,7 @@ year through the real sources and the real assembler, landing 11 badge arrivals/
 interrupt — the design's own ~10/year, one-or-two-interrupts target.
 
 ### Ask PhotoCast (Bearer / PRO_USER and ADMIN)
-`GET /api/ask/ready?scope=all|<regionId>` | `POST /api/ask` | `GET /api/user/settings/ask` (listed under User Settings) | ADMIN: `POST /api/admin/ask/dry-run` | `POST /api/admin/ask/ready/precompute` | `GET /api/admin/ask/metrics?days=`
+`GET /api/ask/ready?scope=all|<regionId>` | `POST /api/ask/ready/{id}/opened` | `POST /api/ask` | `GET /api/user/settings/ask` (listed under User Settings) | ADMIN: `POST /api/admin/ask/dry-run` | `POST /api/admin/ask/ready/precompute` | `GET /api/admin/ask/metrics?days=`
 
 > `GET /api/ask/ready` and `POST /api/ask` are **PRO_USER and ADMIN only** (owner decision 2026-10-24, `ask-pro-gating-plan.md`): a
 > `SecurityConfig` matcher on `/api/ask` and `/api/ask/**` sits above `/api/**` → `.authenticated()`, in the security chain and so ahead of
@@ -486,6 +486,11 @@ interrupt — the design's own ~10/year, one-or-two-interrupts target.
 > Ask route checks the role first (403) and the flag second (the public routes in the security chain, the admin routes by method security): the interceptor runs before method security, so its admin-route instance stands down
 > unless the caller holds `ROLE_ADMIN` and `@PreAuthorize` answers everyone else; the order 401, 403, 404 is pinned through the real chain in
 > `AskFlagOffPrecedenceTest`. Controllers parse and delegate (`AskDryRunService` holds the dry-run).
+>
+> **`POST /api/ask/ready/{id}/opened`** (no body, **204**; `ask-follow-ups-plan.md` §4, the press counter): counts that a Ready answer was opened,
+> one total per UK civil day, question and reader role (`ADMIN`/`PRO_USER`; `ask_ready_open`, V245; no user recorded). `{id}` must be a `ReadyQuestion` name, else 400
+> `INVALID`. Role gate and flag-off 404 as above. It never touches the allowance, the rate limit or Claude; a count that cannot be written is
+> logged and still 204. Not ETag-filtered.
 >
 > **`GET /api/ask/ready`** → `{scope, questions: [{id, text, tabs, generatedAt, runLabel, answer: {answerable, kind: "ready", summary, picks,
 > events, missing, try}}]}`. `scope` defaults to `all`; anything that is neither `all` nor the id of an ENABLED region is 400 `{error}` (no
@@ -517,7 +522,9 @@ interrupt — the design's own ~10/year, one-or-two-interrupts target.
 > runs the Ready precompute now on the calling thread → 200 `{written, skipped, failed}`, or 409 `{error}` when it was refused whole (no fresh
 > briefing, a simulation active, another precompute running); with the Claude engine it spends real money. **`GET /api/admin/ask/metrics?days=`**
 > (clamped 1..90, default 7, non-numeric 400): outcome counts, `cacheHitRate`, `readyMatchRate`, `cantRate` (each null on a zero denominator),
-> the top `missing` phrases, and the typed and Ready spend; it never returns a question, raw or normalised.
+> the top `missing` phrases, the typed and Ready spend, and `readyOpens: [{id, text, opens, adminOpens, proOpens}]` (every `ReadyQuestion` in catalogue
+> order with its opens over the window, zero included, `opens` being the two roles' sum; `text` is the question in words that do not depend on the day; an unknown stored name is ignored);
+> it never returns a reader's question, raw or normalised.
 
 ### Astro Conditions (Bearer)
 `GET /api/astro/conditions` | `GET /api/astro/conditions/available-dates`
