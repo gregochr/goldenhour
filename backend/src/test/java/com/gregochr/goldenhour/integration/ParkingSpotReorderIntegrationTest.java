@@ -8,6 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,7 +29,8 @@ class ParkingSpotReorderIntegrationTest extends IntegrationTestBase {
     @DisplayName("four spots can be reordered, shrunk and removed without breaking the unique positions")
     void reorderShrinkAndRemove() {
         LocationEntity location = locationRepository.save(
-                LocationEntity.builder().name("Example Reorder Head").lat(55.0).lon(-1.5).build());
+                LocationEntity.builder().name("Example Reorder Head").lat(55.0).lon(-1.5)
+                        .createdAt(LocalDateTime.of(2026, 1, 1, 0, 0)).build());
         List<ParkingSpot> spots = List.of(
                 new ParkingSpot("Example A", 55.01, -1.5, null, null),
                 new ParkingSpot("Example B", 55.02, -1.5, "Summer", 10),
