@@ -1534,6 +1534,31 @@ describe('App — the auth gate', () => {
 
 // ── A waitlist invitation (`/register#invite=`) opens registration, signed out only ──────────────
 
+/** A Turnstile that passes at once. */
+function stubTurnstile() {
+  window.turnstile = {
+    render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
+    remove: vi.fn(),
+    reset: vi.fn(),
+  };
+}
+
+/** Fills the registration form and sends it. */
+async function sendRegistration(user) {
+  await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
+  await user.type(screen.getByTestId('reg-username'), 'newuser');
+  await user.click(screen.getByTestId('reg-terms-accepted'));
+  await user.click(screen.getByTestId('reg-submit'));
+}
+
+/** Opens an invitation, then fills the registration form it shows and sends it. */
+async function registerFromInvite(user) {
+  stubTurnstile();
+  openLink('/register#invite=inv-raw');
+  render(<App />);
+  await sendRegistration(user);
+}
+
 describe('App — waitlist invitation link', () => {
   beforeEach(() => {
     register.mockReset().mockResolvedValue({ message: 'Verification email sent', email: 'new@example.com' });
@@ -1558,18 +1583,7 @@ describe('App — waitlist invitation link', () => {
 
   it('signed out: the registration it submits carries the invitation token', async () => {
     const user = userEvent.setup();
-    window.turnstile = {
-      render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
-      remove: vi.fn(),
-      reset: vi.fn(),
-    };
-    openLink('/register#invite=inv-raw');
-    render(<App />);
-
-    await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await registerFromInvite(user);
 
     await waitFor(() => expect(register).toHaveBeenCalledWith({
       username: 'newuser', email: 'new@example.com', turnstileToken: 'ts', marketingEmailOptIn: false,
@@ -1580,17 +1594,7 @@ describe('App — waitlist invitation link', () => {
   it('signed out: Back to sign in leaves the form and does not bring it back', async () => {
     const user = userEvent.setup();
     register.mockRejectedValue({ response: { status: 403, data: { error: 'Early access is currently full' } } });
-    window.turnstile = {
-      render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
-      remove: vi.fn(),
-      reset: vi.fn(),
-    };
-    openLink('/register#invite=inv-raw');
-    render(<App />);
-    await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await registerFromInvite(user);
     await screen.findByTestId('waitlist-step');
 
     await user.click(screen.getByText('Back to sign in'));
@@ -2204,11 +2208,7 @@ describe('App — an emailed link opened over the same page', () => {
     resetPassword.mockReset().mockResolvedValue(RESET_SESSION);
     register.mockReset().mockResolvedValue({ message: 'sent' });
     verifyEmail.mockReset().mockReturnValue(new Promise(() => {}));
-    window.turnstile = {
-      render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
-      remove: vi.fn(),
-      reset: vi.fn(),
-    };
+    stubTurnstile();
   });
 
   afterEach(() => {
@@ -2225,21 +2225,18 @@ describe('App — an emailed link opened over the same page', () => {
     }],
   ];
 
-  /** Fills the registration form and sends it. */
-  async function sendRegistration(user) {
-    await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+  /** Opens a reset link whose submit is refused with `message`, and waits for `testId` to say so. */
+  async function openRefusedReset(user, message, testId) {
+    resetPassword.mockRejectedValueOnce({ response: { data: { error: message } } });
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await submitReset(user);
+    await screen.findByTestId(testId);
   }
 
   it('/reset: the new token replaces the old one, and the form starts clean', async () => {
     const user = userEvent.setup();
-    resetPassword.mockRejectedValueOnce({ response: { data: { error: 'Try again' } } });
-    openLink('/reset#token=fake-old');
-    render(<App />);
-    await submitReset(user);
-    await screen.findByTestId('reset-error');
+    await openRefusedReset(user, 'Try again', 'reset-error');
 
     openOver('/reset#token=fake-new');
 
@@ -2253,11 +2250,7 @@ describe('App — an emailed link opened over the same page', () => {
 
   it('/reset: a dead link is replaced by the new one', async () => {
     const user = userEvent.setup();
-    resetPassword.mockRejectedValueOnce({ response: { data: { error: 'This reset link has expired' } } });
-    openLink('/reset#token=fake-old');
-    render(<App />);
-    await submitReset(user);
-    await screen.findByTestId('reset-new-link');
+    await openRefusedReset(user, 'This reset link has expired', 'reset-new-link');
 
     openOver('/reset#token=fake-new');
 
