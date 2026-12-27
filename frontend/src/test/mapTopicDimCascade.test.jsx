@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll, afterEach,
 } from 'vitest';
 import { sliceRuleList } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * What the topic dim does to a chip or a pin, asserted against the REAL `index.css`
@@ -16,7 +15,6 @@ import { sliceRuleList } from './cssTestKit.js';
  * the selector rather than by a hover jsdom cannot make.
  */
 
-const INDEX_CSS = resolve(process.cwd(), 'src/index.css');
 
 let style;
 beforeAll(() => {
@@ -124,7 +122,7 @@ describe('the chips row', () => {
   });
 
   it('the phone column is a 36px round icon button, and nothing hides a "where" text any more', () => {
-    const css = readFileSync(INDEX_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     const column = sliceRuleList('.wf-topics--column .wf-tch').filter((r) => r.startsWith('.wf-topics--column .wf-tch '));
     expect(column.join('\n')).toMatch(/width:\s*36px/);
     expect(column.join('\n')).toMatch(/border-radius:\s*50%/);
@@ -132,7 +130,7 @@ describe('the chips row', () => {
   });
 
   it('keeps a real outline on the selected chip in forced colours', () => {
-    const css = readFileSync(INDEX_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toMatch(/@media \(forced-colors: active\) \{\s*\.wf-tch\[aria-pressed='true'\] \{ outline: 2px solid Highlight; \}/);
   });
 });

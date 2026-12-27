@@ -6,11 +6,10 @@
  * are one fact written twice, and a change to one must fail here.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { BADGE_OVERHANG_X, BADGE_OVERHANG_Y } from '../utils/mapLabels.js';
+import { readAppCss } from './appCss.js';
 
-const raw = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const raw = readAppCss();
 const css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const bodyOf = (selector) => {

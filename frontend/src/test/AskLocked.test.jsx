@@ -5,8 +5,6 @@ import {
 import {
   act, cleanup, fireEvent, render, screen,
 } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { AskProvider, useAsk } from '../context/AskContext.jsx';
 import { ASK_UPSELL_BODY, ASK_UPSELL_HEADING } from '../components/ask/AskUpsell.jsx';
@@ -44,6 +42,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
   getAskSettings: vi.fn(),
 }));
 import { ask, getAskSettings, getReady } from '../api/askApi.js';
+import { readAppCss } from './appCss.js';
 
 const LITE = { isPro: false, isLiteUser: true };
 
@@ -90,7 +89,7 @@ function expectNothingOfAskMounted() {
 
 // The stylesheet's disabled dims and the lock, composed: jsdom loads no stylesheet, so the rules the
 // lock depends on are lifted out of `index.css` (source order kept) into a <style> and asked.
-const CSS = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const CSS = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 const RULES = [
   '.wf-lens-locked',
   '.wf-ask-bar:disabled',

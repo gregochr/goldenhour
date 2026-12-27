@@ -1,6 +1,4 @@
 import React from 'react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import WindowFirstHeatStrip from '../components/WindowFirstHeatStrip.jsx';
@@ -20,6 +18,7 @@ vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContext
 
 vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn(), saveSubRegions: vi.fn() }));
 import { getSubRegions } from '../api/subRegionApi.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The Plan strip for a Lite reader whose body the server shaped by their sub-region picks (sub-regions-plan §11 S5b-1,
@@ -507,7 +506,7 @@ describe('the legend line under the strip', () => {
   });
 
   it('puts the swatches and the note in one group that takes its own line on a phone', () => {
-    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
+    const css = readAppCss();
 
     expect(css).toMatch(/@media \(max-width: 639px\)\s*\{\s*\.wf-hstrip-picks \{ flex: 0 0 100%; \}/);
     expect(css).toMatch(/\.wf-hstrip-picks-note \{[^}]*overflow-wrap: anywhere/);

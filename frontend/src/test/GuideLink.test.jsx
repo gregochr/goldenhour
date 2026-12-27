@@ -1,12 +1,11 @@
 import React from 'react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import GuideLink, { GuideWhy } from '../components/guide/GuideLink.jsx';
 import ProUpsellDoor from '../components/shared/ProUpsell.jsx';
 import { GUIDE_SECTIONS } from '../utils/guide.js';
 import { mockOpenGuide } from './guideContextMock.js';
+import { readAppCss } from './appCss.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
@@ -75,7 +74,7 @@ describe('GuideWhy', () => {
 
 describe('the guide link in a centred row', () => {
   it('is centred under each of the four rows, not held to the top by the popover rule', () => {
-    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
+    const css = readAppCss();
 
     expect(css).toMatch(/\.wf-lens > \.wf-guide-why,\s*\.wf-hstrip-key > \.wf-guide-why,\s*\.wf-legend-ground-item > \.wf-guide-why,\s*\.wf-filters-chips > \.wf-guide-why \{ align-self: center; \}/);
     // The popovers keep the base rule.

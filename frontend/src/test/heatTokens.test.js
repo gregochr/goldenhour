@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { rampFor } from '../utils/scoreRamp.js';
+import { readAppCss } from './appCss.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
 const rampHex = rampFor('dark').hex;
@@ -16,7 +15,6 @@ const rampHex = rampFor('dark').hex;
  * appear in that list), so the only honest way to verify them is to ask the ramp for the colour it
  * actually renders at those scores, not to grep the stop table.
  */
-const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
 const cssToken = (css, name) => {
   const match = new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{3,8})\\s*;`).exec(css);
@@ -25,7 +23,7 @@ const cssToken = (css, name) => {
 };
 
 describe('--color-heat-1..5 vs the ramp they sample', () => {
-  const css = read('../index.css');
+  const css = readAppCss();
 
   it.each([1, 2, 3, 4, 5])('matches rampHex(%d)', (score) => {
     expect(cssToken(css, `color-heat-${score}`)).toBe(rampHex(score));

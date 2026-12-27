@@ -5,11 +5,10 @@
 import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { KindChip } from '../components/map/WindowControl.jsx';
 import { SEVERITY } from '../components/AuroraBanner.jsx';
 import { auroraChipLevel, auroraSeverityTier } from '../utils/auroraChipLevel.js';
+import { readAppCss } from './appCss.js';
 
 const D = '2026-10-31';
 const D1 = '2026-11-01';
@@ -71,7 +70,7 @@ describe('auroraChipLevel helper', () => {
 });
 
 describe('aurora chip tokens', () => {
-  const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
+  const css = readAppCss();
   const hex = (name) => css.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6});`))?.[1]?.toLowerCase();
 
   it('pin the four token hexes to the banner SEVERITY rows so they cannot drift', () => {

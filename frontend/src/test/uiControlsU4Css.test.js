@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { readAppCss } from './appCss.js';
 
 /**
  * The stylesheet half of U4 (docs/engineering/ui-controls-plan.md section 7), read from the real `index.css` because
  * jsdom measures no layout: the shared action button and the callers that moved onto it.
  */
 const read = (rel) => readFileSync(resolve(process.cwd(), rel), 'utf8');
-const CSS = read('src/index.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const CSS = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** The body of the first rule whose selector is exactly `selector`. */
 function body(selector) {
@@ -59,7 +60,7 @@ describe('the action pills that became buttons', () => {
 
 describe('the Tailwind button classes', () => {
   it('read the control tokens', () => {
-    const sheet = read('src/index.css');
+    const sheet = readAppCss();
     for (const cls of ['.btn', '.btn-primary', '.btn-secondary', '.btn-danger']) {
       const rule = new RegExp(`${cls.replace('.', '\\.')} \\{\\s*@apply ([^;]*);`).exec(sheet);
       expect(rule, cls).not.toBeNull();

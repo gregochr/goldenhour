@@ -1,6 +1,4 @@
 import React from 'react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, afterEach, beforeAll, afterAll, vi,
 } from 'vitest';
@@ -8,6 +6,7 @@ import { render, screen, cleanup } from '@testing-library/react';
 import WindowComingUpEntry from '../components/WindowComingUpEntry.jsx';
 import { buildEntryView, rangeBarHeight } from '../utils/comingUpFeed.js';
 import { injectRealTokens, tokenColor } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
 
 afterEach(cleanup);
 
@@ -480,7 +479,7 @@ describe('shoulder days beside a tide run', () => {
   });
 
   it('draws the outline with no fill and no glow in the stylesheet', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     const rule = css.match(/\.wf-cu-day-col\[data-tier="shoulder"\] \.wf-cu-day-range-bar \{([^}]*)\}/);
     expect(rule).not.toBeNull();
     expect(rule[1]).toMatch(/background: transparent;/);
@@ -492,7 +491,7 @@ describe('shoulder days beside a tide run', () => {
 });
 
 describe('Coming up range bars — what the rules resolve to', () => {
-  const rawCss = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const rawCss = readAppCss();
   const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
   let styleEl;
   let tokenEl;

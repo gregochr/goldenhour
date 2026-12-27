@@ -15,6 +15,7 @@ import * as AuthApi from '../api/authApi.js';
 import { getSettings } from '../api/settingsApi.js';
 import { SETTINGS_FOLDER, SETTINGS_SOURCES } from './settingsSources.js';
 import { REGISTER_FOLDER, REGISTER_SOURCES } from './registerSources.js';
+import { readAppCss } from './appCss.js';
 
 vi.mock('../api/authApi.js');
 // Only the Settings test below reads the API; PostcodeCapture and the auth pages never call it here.
@@ -28,7 +29,7 @@ vi.mock('../api/settingsApi.js', () => ({
 
 const here = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const read = (rel) => readFileSync(here(rel), 'utf8');
-const css = read('../index.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 
 function installTurnstileMock() {
   window.turnstile = {
