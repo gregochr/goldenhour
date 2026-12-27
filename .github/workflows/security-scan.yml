@@ -5,17 +5,20 @@ name: Security Scan
 # The OWASP scan needs a local copy of the NVD database. It is built from NVD's public data
 # feeds (not the rate-limited API, and no API key) and cached between runs.
 #
-#   * A database is "usable" when its directory holds at least NVD_DB_MIN_BYTES. An unusable
-#     one is deleted before anything reads it.
+#   * A restored database is "usable" when it came from an `nvd-feeds-db-*` cache and its
+#     directory holds at least NVD_DB_MIN_BYTES. Anything else is deleted before it is read.
+#   * The size test only catches an empty copy. Completeness rests on the cache prefix:
+#     `main` saves under it only after a successful download step.
 #   * Pull requests scan ONLY when they touch dependency inputs (see the `detect` step).
 #     They scan the cached database without updating it, and download the feeds themselves
 #     only when there is no usable copy. They never save. When a PR touches nothing relevant
 #     the job still runs and reports success, so the check name "OWASP Dependency Check"
 #     always reports and can be made a required check.
 #   * `main` (the daily schedule, or a manual dispatch on `main`) updates the database, and
-#     saves it only when the download completed and the result is usable. After saving, older
-#     `owasp-db-*` entries are deleted so exactly one copy is kept. A failed download leaves
-#     the last good copy in place.
+#     saves it only when the download completed and the result passes the size test. After
+#     saving, older `nvd-feeds-db-*` entries and any `owasp-db-*` entries left by the old
+#     scheme are deleted so exactly one copy is kept. A failed download leaves the last good
+#     copy in place.
 #   * The download (`update-only`) and the scan (`check`) are separate steps, so a
 #     part-written database is never saved, while a scan that fails on a CVE still saves.
 #   * The daily schedule also keeps the cache warm: GitHub evicts caches that have not been
@@ -57,8 +60,9 @@ jobs:
     # the feeds when there is no usable copy. `main` gets more room for a slow feed server.
     timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 60 }}
     env:
-      # Under 50 MB is not a real database: a healthy one is several times that, and one
-      # left by a failed download was under 1 MB even as a cache entry.
+      # Only catches an empty or near-empty copy. It cannot tell a complete database from a
+      # part-finished one (a 9% download was 159 MB on disk), and a full one's size on disk
+      # has not been measured, so there is no higher floor to set.
       NVD_DB_MIN_BYTES: '52428800'
 
     steps:
@@ -133,26 +137,31 @@ jobs:
       # save when the job has failed, and a failing scan (failBuildOnCVSS=7) must still save.
       # The key carries the run id, so it never matches exactly; the restore-keys prefix
       # picks up the newest saved copy.
+      # Everything under the nvd-feeds-db- prefix came from a completed download. The old
+      # owasp-db- entries are never restored: one held a part-finished database.
       - name: Restore OWASP Dependency-Check DB
         id: owasp-db
         if: steps.detect.outputs.run_scan == 'true'
         uses: actions/cache/restore@v4
         with:
           path: ~/.m2/repository/org/owasp/dependency-check-data
-          key: owasp-db-${{ runner.os }}-${{ github.run_id }}
+          key: nvd-feeds-db-${{ runner.os }}-${{ github.run_id }}
           restore-keys: |
-            owasp-db-${{ runner.os }}-
+            nvd-feeds-db-${{ runner.os }}-
 
       # Anything that is not usable is deleted, so the plugin starts from a clean directory.
-      # This also covers a copy that setup-java's Maven cache brought back on `main`.
+      # That includes a copy setup-java's Maven cache brought back on `main` when no
+      # nvd-feeds-db- cache matched: its origin is unknown.
       - name: Check the restored NVD database
         id: restored-db
         if: steps.detect.outputs.run_scan == 'true'
+        env:
+          MATCHED_KEY: ${{ steps.owasp-db.outputs.cache-matched-key }}
         run: |
           dir="$HOME/.m2/repository/org/owasp/dependency-check-data"
           bytes=$(du -sb "$dir" 2>/dev/null | cut -f1)
-          echo "Restored NVD data: ${bytes:-0} bytes (need $NVD_DB_MIN_BYTES)"
-          if [ "${bytes:-0}" -ge "$NVD_DB_MIN_BYTES" ]; then
+          echo "Restored NVD data: ${bytes:-0} bytes (need $NVD_DB_MIN_BYTES), cache: ${MATCHED_KEY:-none}"
+          if [ -n "$MATCHED_KEY" ] && [ "${bytes:-0}" -ge "$NVD_DB_MIN_BYTES" ]; then
             echo "usable=true" >> "$GITHUB_OUTPUT"
           else
             rm -rf "$dir"
@@ -211,9 +220,10 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ~/.m2/repository/org/owasp/dependency-check-data
-          key: owasp-db-${{ runner.os }}-${{ github.run_id }}
+          key: nvd-feeds-db-${{ runner.os }}-${{ github.run_id }}
 
-      # Keep exactly one NVD copy: delete every owasp-db cache except the one just saved.
+      # Keep exactly one NVD copy: delete every nvd-feeds-db- cache except the one just saved,
+      # and every owasp-db- cache left by the old scheme.
       # Runs only after a save step that reported success, and the script re-checks that the
       # new key is really listed before deleting anything, because a save can "succeed" with
       # only a warning (for example when the key could not be reserved). Without that, a bad
@@ -226,10 +236,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          KEEP_KEY: owasp-db-${{ runner.os }}-${{ github.run_id }}
+          KEEP_KEY: nvd-feeds-db-${{ runner.os }}-${{ github.run_id }}
         run: |
-          if ! LISTING=$(gh cache list --key "owasp-db-${RUNNER_OS}-" --json id,key --limit 100); then
-            echo "::warning::Could not list OWASP DB caches; leaving them in place."
+          if ! LISTING=$(gh cache list --key "nvd-feeds-db-${RUNNER_OS}-" --json id,key --limit 100); then
+            echo "::warning::Could not list NVD DB caches; leaving them in place."
             exit 0
           fi
 
@@ -238,7 +248,12 @@ jobs:
             exit 0
           fi
 
-          IDS=$(echo "$LISTING" | jq -r --arg keep "$KEEP_KEY" '.[] | select(.key != $keep) | .id')
+          if ! OLD=$(gh cache list --key "owasp-db-${RUNNER_OS}-" --json id,key --limit 100); then
+            echo "::warning::Could not list the old owasp-db caches; leaving them in place."
+            OLD='[]'
+          fi
+
+          IDS=$(printf '%s\n%s\n' "$LISTING" "$OLD" | jq -r --arg keep "$KEEP_KEY" '.[] | select(.key != $keep) | .id')
           for id in $IDS; do
             if gh cache delete "$id"; then
               echo "Deleted superseded cache $id"
