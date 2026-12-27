@@ -188,8 +188,11 @@ describe('placeGo, the walk from the drive point (parking-spots-plan)', () => {
     [null, 'Arrive 20:50, 1h 10min drive to Example village car park'],
     [11, 'Arrive 20:49 for an 11 min walk, 1h 10min drive to Example village car park'],
     [18, 'Arrive 20:42 for an 18 min walk, 1h 10min drive to Example village car park'],
-    [85, 'Arrive 19:35 for an 85 min walk, 1h 10min drive to Example village car park'],
-    [180, 'Arrive 18:00 for a 180 min walk, 1h 10min drive to Example village car park'],
+    [59, 'Arrive 20:01 for a 59 min walk, 1h 10min drive to Example village car park'],
+    [60, 'Arrive 20:00 for a 1h walk, 1h 10min drive to Example village car park'],
+    [85, 'Arrive 19:35 for a 1h 25min walk, 1h 10min drive to Example village car park'],
+    [180, 'Arrive 18:00 for a 3h walk, 1h 10min drive to Example village car park'],
+    [480, 'Arrive 13:00 for an 8h walk, 1h 10min drive to Example village car park'],
   ])('a walk of %s minutes', (walkMinutes, sub) => {
     expect(atPoint({ walkMinutes }).sub).toBe(sub);
   });

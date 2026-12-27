@@ -59,10 +59,14 @@ export function driveFits(location, driveTo) {
   return (driveTo || null) === (drivePointOf(location)?.name ?? null);
 }
 
-/** "a 45 min walk", "an 11 min walk": eight, eleven, eighteen and the eighties take "an". */
+/**
+ * "a 45 min walk", "an 11 min walk", "a 1h 15min walk": worded as the drive beside it is, and "an" before eight, eleven
+ * and eighteen (the minutes under an hour, else the hours).
+ */
 function walkWords(minutes) {
-  const an = minutes === 11 || minutes === 18 || /^8(\d)?$/.test(String(minutes));
-  return `${an ? 'an' : 'a'} ${minutes} min walk`;
+  const spokenFirst = minutes < 60 ? minutes : Math.floor(minutes / 60);
+  const an = [8, 11, 18].includes(spokenFirst);
+  return `${an ? 'an' : 'a'} ${formatDriveDuration(minutes)} walk`;
 }
 
 /** The line under the label: the arrival first, so that a long name cannot cut it off. */

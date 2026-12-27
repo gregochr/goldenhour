@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import PropTypes from 'prop-types';
+import { formatDriveDuration } from '../../../utils/briefingDisplay.js';
 import { useMapsApp } from '../../../hooks/useMapsApp.js';
 import { directionsUrl } from '../../../utils/mapPlaceGo.js';
 
@@ -10,7 +11,7 @@ function Spot({ spot }) {
       <div className="wf-place-park-words">
         <p className="wf-place-park-name">{spot.name}</p>
         {spot.whenToUse && <p className="wf-place-park-note">{spot.whenToUse}</p>}
-        {spot.walkMinutes > 0 && <p className="wf-place-park-note">{`${spot.walkMinutes} min walk`}</p>}
+        {spot.walkMinutes > 0 && <p className="wf-place-park-note">{`${formatDriveDuration(spot.walkMinutes)} walk`}</p>}
       </div>
       <a
         className="wf-btn wf-btn--quiet wf-place-park-link"

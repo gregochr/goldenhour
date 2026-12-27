@@ -144,6 +144,15 @@ describe('a recorded walk of 0', () => {
   });
 });
 
+describe('a walk of an hour or more', () => {
+  it('is worded in hours, as a drive is', () => {
+    render(<PlaceParking spots={[{ ...SPOTS[0], walkMinutes: 75 }, { ...SPOTS[1], walkMinutes: 180 }]} />);
+    const [first, second] = screen.getAllByTestId('map-callout-parking-row');
+    expect(first).toHaveTextContent('1h 15min walk');
+    expect(second).toHaveTextContent('3h walk');
+  });
+});
+
 describe('the maps app setting', () => {
   afterEach(() => {
     localStorage.clear();

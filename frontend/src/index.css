@@ -8358,8 +8358,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  /* Never under 300px: at 320x568 a 55% sheet (250px) clips the go link under the head (measured). */
-  max-height: max(55%, 300px);
+  /* Never under 340px: at 320x568 a 55% sheet (250px) clips the go link under the head, and at 300px a go link of
+     three lines (a walk to say) squeezed the verdict row out of the first view (measured). */
+  max-height: max(55%, 340px);
   padding: 0 13px 8px;
   border-top: 1px solid var(--color-line);
   border-radius: var(--r-panel) var(--r-panel) 0 0;
@@ -8371,7 +8372,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 .wf-psheet[data-view='full'] {
   /* Never less than the first view's cap: with warning rows up on a short phone, "More" shrank the sheet. */
-  max-height: max(calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px), 55%, 300px);
+  max-height: max(calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px), 55%, 340px);
 }
 /* Everything but the body is rigid: the squeeze of a capped sheet lands on the body alone. */
 .wf-psheet > :not(.wf-callout-body) {
@@ -9305,6 +9306,10 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 .wf-place-park-link {
   text-decoration: none;
+}
+/* Inset: the link sits on the scroller's right edge, which would cut a ring drawn outside it. */
+.wf-btn.wf-place-park-link:focus-visible {
+  outline-offset: -2px;
 }
 
 /* The access note (access-notes-plan A2), ADMIN only, last on the card: a rule above it with 16px either side (the
@@ -15453,8 +15458,10 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   padding: 6px;
   border-radius: var(--r-ctl);
 }
-/* Beside the Plan button the directions button is narrower: its sub-line takes the lines it needs, never a clamp. */
-.wf-place-go-row .wf-place-go-sub,
+/* Beside the Plan button the directions button is narrower: its sub-line takes a third line, so arrival and walk always
+   show and only a very long destination name is cut (the accessible name is whole). On the plan's own page it is never
+   cut. */
+.wf-place-go-row .wf-place-go-sub { -webkit-line-clamp: 3; }
 .wf-plan-go .wf-place-go-sub { display: block; overflow: visible; }
 .wf-plan-mark { font-size: var(--fs-title); font-weight: 800; line-height: 1; }
 

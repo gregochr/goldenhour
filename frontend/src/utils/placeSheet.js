@@ -6,8 +6,8 @@
 /** The first view's cap, as a share of the map frame's height (the stylesheet's `max-height` states the same figure). */
 export const SHEET_FIRST_VIEW_SHARE = 0.55;
 
-/** The cap's floor, px: on a short phone a 55% sheet would clip the go link (the stylesheet states it too). */
-export const SHEET_FIRST_VIEW_MIN = 300;
+/** The cap's floor, px: on a short phone a 55% sheet would clip the go link and squeeze out the verdict row (the stylesheet states it too). */
+export const SHEET_FIRST_VIEW_MIN = 340;
 
 /** How far a place keeps from the sheet's top, the frame's sides and the top chrome, px (its ring is 17px of radius). */
 const CLEAR_MARGIN = 26;
