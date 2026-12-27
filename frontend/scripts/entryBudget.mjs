@@ -1,0 +1,42 @@
+// The gzip size limit on the first-load closure (the files index.html references), read by
+// check-entry-closure.mjs. To raise or lower it, see docs/engineering/reference/dev-and-testing.md,
+// "The entry size limit".
+
+/**
+ * Ceilings in gzip bytes. Measured 2026-12-27 on a clean `npm ci` build: JS 287,993 and CSS 59,386
+ * bytes. JS is that plus 3 KB, CSS plus 1 KB (1 KB = 1024 bytes).
+ */
+export const ENTRY_CEILINGS = { js: 291065, css: 60410 };
+
+const LARGEST_SHOWN = 3;
+
+/** 'js' or 'css' by extension; anything else has no ceiling, so it is refused rather than ignored. */
+function kindOf(name) {
+  if (name.endsWith('.js')) return 'js';
+  if (name.endsWith('.css')) return 'css';
+  throw new Error(`${name}: no size ceiling for this kind of file; give it one in scripts/entryBudget.mjs`);
+}
+
+/** Gzip bytes per kind of `[{ name, gzip }]`. */
+export function totalsByKind(files) {
+  const totals = { js: 0, css: 0 };
+  for (const file of files) totals[kindOf(file.name)] += file.gzip;
+  return totals;
+}
+
+/** One breach per kind whose total is over its ceiling (at the ceiling passes); empty when all fit. */
+export function overCeiling(files, ceilings) {
+  const totals = totalsByKind(files);
+  return Object.keys(totals)
+    .filter((kind) => totals[kind] > ceilings[kind])
+    .map((kind) => ({
+      kind,
+      size: totals[kind],
+      ceiling: ceilings[kind],
+      over: totals[kind] - ceilings[kind],
+      largest: files
+        .filter((file) => kindOf(file.name) === kind)
+        .sort((a, b) => b.gzip - a.gzip)
+        .slice(0, LARGEST_SHOWN),
+    }));
+}
