@@ -1,3 +1,5 @@
+import asChunkLoad from './chunkLoad.js';
+
 /**
  * The map pane's code-split chunk, loaded by `App`'s `lazy()` and preloaded on idle (`docs/engineering/
  * one-screen-plan.md` D10). Both go through {@link loadMapChunk}, so the browser's module registry hands them the same
@@ -7,7 +9,7 @@
  * @returns {Promise<{default: Function}>} the `WindowFirstMapPane` module
  */
 export function loadMapChunk() {
-  return import('../components/WindowFirstMapPane.jsx');
+  return asChunkLoad(import('../components/WindowFirstMapPane.jsx'));
 }
 
 /** The fallback delay where there is no `requestIdleCallback` (Safari): after first paint has settled. */
@@ -15,7 +17,8 @@ export const PRELOAD_FALLBACK_MS = 1500;
 
 /**
  * Starts fetching the map chunk once the browser is idle, for a reader who has something to map. Fire-and-forget and
- * silent on failure: `lazy()` handles a failed load itself when the view first opens, with its own retry surface.
+ * silent on failure: when the view first opens, `lazy()` rethrows the
+ * failure to the `ChunkErrorBoundary` in `appPanes.jsx`, which offers a reload.
  *
  * @param {Window} [win] the window to schedule on (a parameter so a test need not touch the global)
  * @returns {function(): void} cancels a preload that has not started

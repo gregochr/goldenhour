@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
 import PropTypes from 'prop-types';
+import ChunkErrorBoundary from '../shared/ChunkErrorBoundary.jsx';
 import DialogFallback from '../shared/DialogFallback.jsx';
 import { AreaSheet } from './shellChunks.js';
 
@@ -15,33 +16,44 @@ export default function ShellAreaSheet({
 }) {
   /** A spot row: the map on that place, focus back to Find or the chip the sheet came through. */
   const openSpot = (spot) => openPlaceOnMap(spot, areaFromFindRef.current ? findButton() : areaOpenerRef.current);
+  // Outside the Suspense: a chunk that fails to load takes down this dialog only. Back is the shell's layer
+  // (`useShellBackLayers`), so the boundary registers none.
   return (
-    <Suspense
-      fallback={(
-        <DialogFallback
-          label={areaSheet.name}
-          data-testid="area-sheet-fallback"
-          stacked={guideModal}
-          onClose={() => setAreaSheet(null)}
-          restoreFocus={areaSheetFallback}
-        />
-      )}
+    <ChunkErrorBoundary
+      variant="overlay"
+      label={areaSheet.name}
+      onClose={() => setAreaSheet(null)}
+      restoreFocus={areaSheetFallback}
+      backLayer={false}
+      onlyChunkErrors
     >
-      <AreaSheet
-        key={areaSheet.id}
-        area={areaSheet}
-        spots={heatSpots}
-        windows={heatStripCards}
-        scoreIndex={detailScoreIndex}
-        reachById={effectiveReachById}
-        allowedLocationIds={allowedLocationIds}
-        stacked={guideModal}
-        restoreFocusFallback={areaSheetFallback}
-        onClose={() => setAreaSheet(null)}
-        onOpenSpot={hasMapDoor ? openSpot : null}
-        onShowOnMap={canShowOnMap ? showAreaOnMap : null}
-      />
-    </Suspense>
+      <Suspense
+        fallback={(
+          <DialogFallback
+            label={areaSheet.name}
+            data-testid="area-sheet-fallback"
+            stacked={guideModal}
+            onClose={() => setAreaSheet(null)}
+            restoreFocus={areaSheetFallback}
+          />
+        )}
+      >
+        <AreaSheet
+          key={areaSheet.id}
+          area={areaSheet}
+          spots={heatSpots}
+          windows={heatStripCards}
+          scoreIndex={detailScoreIndex}
+          reachById={effectiveReachById}
+          allowedLocationIds={allowedLocationIds}
+          stacked={guideModal}
+          restoreFocusFallback={areaSheetFallback}
+          onClose={() => setAreaSheet(null)}
+          onOpenSpot={hasMapDoor ? openSpot : null}
+          onShowOnMap={canShowOnMap ? showAreaOnMap : null}
+        />
+      </Suspense>
+    </ChunkErrorBoundary>
   );
 }
 

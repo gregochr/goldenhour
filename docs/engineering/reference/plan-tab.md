@@ -177,7 +177,8 @@ The browser or phone Back button closes the top dialog, where Escape closes it t
 `useBackLayer` for raw markup. The URL and hash are never touched. PR 2a wires:
 
 - **close:** Settings (ONE registration in `UserSettingsModal`, so Back closes Settings from the body and from the
-  "drive times updated" view), `SettingsFallback` and the `ChunkErrorBoundary` overlay (with a Close control), the sub-region
+  "drive times updated" view), `SettingsFallback` and the `ChunkErrorBoundary` overlay (with a Close control; Find's and the area sheet's register
+  none, `backLayer={false}`, because the shell already holds their layer), the sub-region
   sheet and its "Save and lock" confirm (on a phone the confirmation replaces the sheet's content and takes a
   layer of its own, so Back steps to the picker and leaves the sheet's entry; opened from the map view that is a fourth
   layer, which the engine handles and only warns about in development; while a save is out neither confirmation has a
@@ -240,6 +241,28 @@ passive cleanup, only when focus is nowhere and no modal dialog has taken its pl
 sheet must not settle for the stand-in, which has Ask's role and name (`findAskSheet`). Pinned by
 `shared/DialogFallback.test.jsx`, `backDialogsPlanCold.test.jsx`, `LazyEntryAsk.test.jsx`,
 `SettingsDialogHostPending.test.jsx`, `smoke/find.spec.js` and `smoke/back.spec.js`.
+
+**A lazy chunk that fails to load takes down only the surface that wanted it** (a stale tab after a deploy, poor
+signal). `shared/ChunkErrorBoundary` sits OUTSIDE each `Suspense` and shows "Couldn't load <label>. Check your
+connection, then reload." with **Reload** (there is no in-place retry: `lazy()` caches its rejection) and, where the
+surface can be dismissed, the shared ✕ named "Close <label>" (screen-spec §3 Controls, C1: no text "Close"). The message
+is a `role="alert"`.
+
+| Surface | Variant | Way out |
+|---|---|---|
+| auth pages (`App`) | `page` | Reload |
+| Settings, Find, the area sheet, Ask's sheet | `overlay`: a modal dialog with focus on Reload | ✕, Escape, Back; focus returns to the opener |
+| Ask's dock | `inline` | ✕ |
+| the map view, Operations (`app/appPanes.jsx`) | `block` | Reload, or the view's own ✕ / "‹ PhotoCast" |
+| This week's heat strip | `block`, inside the section | Reload |
+| the map's heat and label layers (`MapCanvasLayers`) | `block`, portalled into `.wf-map-layer-notes` over the map | Reload; the map stays usable |
+| the aurora banner's thumbnail | none: its own `FieldBoundary` shows the pending slot | |
+
+The boundaries added for Find, the area sheet, the views, the strip and the map layers take `onlyChunkErrors`: the
+loader is wrapped in `utils/chunkLoad.js`, and anything not marked by it is rethrown, so a render bug still reaches
+`PlanErrorBoundary`, which can clear the cached data (a reload alone cannot). A new lazy surface needs a boundary, and
+its `import()` wrapped if it uses that prop. Tests: `lazyFailure*.test.jsx`, `ChunkErrorBoundary.test.jsx`,
+`smoke/lazy-chunk.spec.js`.
 
 Tests: `backDialogsPlan.test.jsx` (the shell, over the fake history) and `smoke/back.spec.js` (the Plan surfaces). See "Back
 (dialog history)" in `dev-and-testing.md`.

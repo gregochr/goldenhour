@@ -55,7 +55,7 @@ function AuthFallback() {
  */
 function AuthSuspense({ children }) {
   return (
-    <ChunkErrorBoundary variant="page" label="The sign-in page">
+    <ChunkErrorBoundary variant="page" label="the sign-in page">
       <Suspense fallback={<AuthFallback />}>{children}</Suspense>
     </ChunkErrorBoundary>
   );

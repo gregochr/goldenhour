@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ChunkErrorBoundary from '../components/shared/ChunkErrorBoundary.jsx';
+import asChunkLoad from '../utils/chunkLoad.js';
 
 function Boom() {
   throw new Error('chunk gone');
@@ -27,14 +28,14 @@ describe('ChunkErrorBoundary', () => {
 
   it('defaults to a compact inline block naming the generic surface', () => {
     setup({ id: 'dock-1' });
-    expect(screen.getByTestId('chunk-error')).toHaveTextContent("Couldn't load — This part of the app didn't arrive.");
-    const dock = screen.getByRole('complementary', { name: 'This part of the app' });
+    expect(screen.getByTestId('chunk-error')).toHaveTextContent("Couldn't load this part of the app. Check your connection, then reload.");
+    const dock = screen.getByRole('complementary', { name: 'this part of the app' });
     expect(dock).toHaveAttribute('id', 'dock-1');
   });
 
   it('names the failed surface in the message and heading', () => {
     setup({ label: 'Settings' });
-    expect(screen.getByTestId('chunk-error')).toHaveTextContent("Couldn't load — Settings didn't arrive.");
+    expect(screen.getByTestId('chunk-error')).toHaveTextContent("Couldn't load Settings. Check your connection, then reload.");
   });
 
   it('page variant fills the screen without a dialog', () => {
@@ -72,11 +73,11 @@ describe('ChunkErrorBoundary', () => {
     expect(screen.getByTestId('chunk-error-close')).toBeInTheDocument();
   });
 
-  it('ends the error state with a labelled "Dismiss error" button, not a ✕', () => {
+  it('ends the error state with the shared close control, named for what it closes', () => {
     setup({ onClose: vi.fn(), label: 'Ask PhotoCast' });
-    const button = screen.getByRole('button', { name: 'Dismiss error' });
+    const button = screen.getByRole('button', { name: 'Close Ask PhotoCast' });
     expect(button).toBe(screen.getByTestId('chunk-error-close'));
-    expect(button).not.toHaveClass('wf-close');
+    expect(button).toHaveClass('wf-close');
   });
 
   describe('Close focus return', () => {
@@ -128,5 +129,36 @@ describe('ChunkErrorBoundary', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(rafCallbacks).toHaveLength(0);
     });
+  });
+});
+
+describe('ChunkErrorBoundary onlyChunkErrors', () => {
+  const loadError = async () => asChunkLoad(Promise.reject(new Error('gone'))).catch((error) => error);
+
+  function Throws({ error }) {
+    throw error;
+  }
+
+  it('catches a rejected import marked by asChunkLoad', async () => {
+    setup({ onlyChunkErrors: true }, <Throws error={await loadError()} />);
+    expect(screen.getByTestId('chunk-error')).toBeInTheDocument();
+  });
+
+  it('hands a render bug to the boundary above', () => {
+    render(
+      <ChunkErrorBoundary variant="page" label="outer">
+        <ChunkErrorBoundary label="inner" onlyChunkErrors>
+          <Boom />
+        </ChunkErrorBoundary>
+      </ChunkErrorBoundary>,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load outer.");
+  });
+
+  it('turns a non-Error rejection into an Error that still carries the mark', async () => {
+    const error = await asChunkLoad(Promise.reject('offline')).catch((e) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe('offline');
+    expect(error.isChunkLoadError).toBe(true);
   });
 });

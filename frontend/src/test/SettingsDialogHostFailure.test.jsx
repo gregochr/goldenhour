@@ -43,7 +43,7 @@ describe('SettingsDialogHost when the chunk fails', () => {
   it('names Settings in the failure overlay', async () => {
     await mount(vi.fn());
 
-    expect(await screen.findByTestId('chunk-error')).toHaveTextContent("Couldn't load — Settings didn't arrive.");
+    expect(await screen.findByTestId('chunk-error')).toHaveTextContent("Couldn't load Settings. Check your connection, then reload.");
   });
 
   it('shows the failure in a modal dialog named Settings', async () => {

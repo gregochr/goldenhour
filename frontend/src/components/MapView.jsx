@@ -1004,6 +1004,8 @@ function MapView(props) {
     activeMapEvent, bigSeasChips, filterActiveCountWithDoor, noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount,
     standFooterCount, countsSecondLine,
   });
+  /** The box over the map where a layer that failed to load says so. */
+  const [layerNoteHost, setLayerNoteHost] = useState(null);
   // What each child of the screen is handed, one builder each beside the component it feeds (`components/map/`).
   const canvasProps = buildMapCanvasProps({
     field, night, marks, ratings, camera, frame, tideUpsell, selectionActions, isAuroraMode, isAstroMode, isMobile,
@@ -1151,9 +1153,12 @@ function MapView(props) {
              `undefined`, which would shadow the prototype's default of `1` as falsy. */
           zoomSnap={0}
         >
-          <MapCanvasLayers {...canvasProps} />
+          <MapCanvasLayers {...canvasProps} noteHost={layerNoteHost} />
         </MapContainer>
         </MapSurfaceThemeContext.Provider>
+
+        {/* Where a map layer whose chunk failed to load says so (`MapCanvasLayers`). */}
+        <div ref={setLayerNoteHost} className="wf-map-layer-notes" data-testid="map-layer-notes" />
 
         {/* The status region and the Ask doors: `components/map/MapStatusAndDoors.jsx`. */}
         <MapStatusAndDoors

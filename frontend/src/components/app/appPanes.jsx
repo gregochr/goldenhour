@@ -1,5 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import { loadMapChunk } from '../../utils/mapChunk.js';
+import asChunkLoad from '../../utils/chunkLoad.js';
+import ChunkErrorBoundary from '../shared/ChunkErrorBoundary.jsx';
 
 // Code-split the heavy subtrees so they stay out of the initial bundle: the Leaflet map stack and
 // the admin-only Manage view. They load on demand behind the Suspense boundaries. The map chunk is
@@ -7,7 +9,7 @@ import { loadMapChunk } from '../../utils/mapChunk.js';
 // first open of the map view is instant; the pane itself mounts on that first open
 // (`docs/engineering/one-screen-plan.md` D10).
 const WindowFirstMapPane = lazy(loadMapChunk);
-const ManageView = lazy(() => import('../ManageView.jsx'));
+const ManageView = lazy(() => asChunkLoad(import('../ManageView.jsx')));
 
 /** Lightweight fallback shown while a lazily-loaded view chunk is fetched. */
 function ViewFallback() {
@@ -32,42 +34,44 @@ function ViewFallback() {
  * @param {Map<string, object>} inputs.briefingScores the briefing's evaluation scores, lifted from the Plan shell
  * @param {Array<object>} inputs.seasonalFeatures the seasonal features, lifted from the Plan shell
  * @param {function} inputs.onOpenSettings opens the settings dialog on the home field
- * @returns {React.ReactElement} the Suspense boundary around the lazy map pane
+ * @returns {React.ReactElement} the lazy map pane inside its Suspense and chunk error boundary
  */
 export function buildMapPane({
   dateDomain, handoffs, forecasts, reader, briefingScores, seasonalFeatures, onOpenSettings,
 }) {
   return (
-    <Suspense fallback={<ViewFallback />}>
-      <WindowFirstMapPane
-        locations={dateDomain.visibleLocations}
-        dates={dateDomain.allDates}
-        selectedDate={dateDomain.effectiveDate}
-        onSelectDate={dateDomain.selectDate}
-        dateChoice={dateDomain.dateChoice}
-        // Without this the pane's event type is whatever it derived at mount — and
-        // because this pane is never unmounted, opening the map at dawn and returning
-        // after sunset would still show the morning's event.
-        autoEventType={dateDomain.autoSelection?.eventType ?? null}
-        handoff={handoffs.mapTabHandoff}
-        findPick={handoffs.mapFindPick}
-        findOpen={handoffs.mapFindOpen}
-        briefingScores={briefingScores}
-        // The Map tab's older-day fetch (outcome-rating-plan.md §2 #2): `useForecasts` owns
-        // the fetch and merges the day into `locations`, so `allDates` above widens by itself.
-        onLoadOlderDay={forecasts.loadOlderDay}
-        olderDayLoading={forecasts.olderDayLoading}
-        loadedPastDays={forecasts.loadedPastDays}
-        emptyPastDays={forecasts.emptyPastDays}
-        seasonalFeatures={seasonalFeatures}
-        homeCoords={reader.homeCoords}
-        // Threaded to the Map pane (map-mobile-sheet-plan.md M4) — unread by any UI until M5, which is
-        // why nothing in `App` calls `saveTideMode` itself.
-        mapTideMode={reader.mapTideMode}
-        saveTideMode={reader.saveTideMode}
-        onOpenSettings={onOpenSettings}
-      />
-    </Suspense>
+    <ChunkErrorBoundary variant="block" label="the map" onlyChunkErrors>
+      <Suspense fallback={<ViewFallback />}>
+        <WindowFirstMapPane
+          locations={dateDomain.visibleLocations}
+          dates={dateDomain.allDates}
+          selectedDate={dateDomain.effectiveDate}
+          onSelectDate={dateDomain.selectDate}
+          dateChoice={dateDomain.dateChoice}
+          // Without this the pane's event type is whatever it derived at mount — and
+          // because this pane is never unmounted, opening the map at dawn and returning
+          // after sunset would still show the morning's event.
+          autoEventType={dateDomain.autoSelection?.eventType ?? null}
+          handoff={handoffs.mapTabHandoff}
+          findPick={handoffs.mapFindPick}
+          findOpen={handoffs.mapFindOpen}
+          briefingScores={briefingScores}
+          // The Map tab's older-day fetch (outcome-rating-plan.md §2 #2): `useForecasts` owns
+          // the fetch and merges the day into `locations`, so `allDates` above widens by itself.
+          onLoadOlderDay={forecasts.loadOlderDay}
+          olderDayLoading={forecasts.olderDayLoading}
+          loadedPastDays={forecasts.loadedPastDays}
+          emptyPastDays={forecasts.emptyPastDays}
+          seasonalFeatures={seasonalFeatures}
+          homeCoords={reader.homeCoords}
+          // Threaded to the Map pane (map-mobile-sheet-plan.md M4) — unread by any UI until M5, which is
+          // why nothing in `App` calls `saveTideMode` itself.
+          mapTideMode={reader.mapTideMode}
+          saveTideMode={reader.saveTideMode}
+          onOpenSettings={onOpenSettings}
+        />
+      </Suspense>
+    </ChunkErrorBoundary>
   );
 }
 
@@ -79,12 +83,14 @@ export function buildMapPane({
  * @param {object} inputs the hook results the pane's props come from
  * @param {{refresh: function}} inputs.forecasts what {@code useForecasts} returned (its {@code refresh} is what the
  *   view calls when a run completes)
- * @returns {React.ReactElement} the Suspense boundary around the lazy Operations view
+ * @returns {React.ReactElement} the lazy Operations view inside its Suspense and chunk error boundary
  */
 export function buildOperationsPane({ forecasts }) {
   return (
-    <Suspense fallback={<ViewFallback />}>
-      <ManageView onComplete={forecasts.refresh} />
-    </Suspense>
+    <ChunkErrorBoundary variant="block" label="Operations" onlyChunkErrors>
+      <Suspense fallback={<ViewFallback />}>
+        <ManageView onComplete={forecasts.refresh} />
+      </Suspense>
+    </ChunkErrorBoundary>
   );
 }

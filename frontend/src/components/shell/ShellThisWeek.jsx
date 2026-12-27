@@ -4,6 +4,7 @@ import ThisWeekBar from './ThisWeekBar.jsx';
 import PlanSafetyNote from './PlanSafetyNote.jsx';
 import PaneStatus from './PaneStatus.jsx';
 import { WindowFirstHeatStrip } from './shellChunks.js';
+import ChunkErrorBoundary from '../shared/ChunkErrorBoundary.jsx';
 import { THIS_WEEK_HEADING_ID, THIS_WEEK_ID } from '../../utils/screenSections.js';
 import { NO_FORECAST_DATES, NO_MAP_DOOR } from '../../utils/shellTables.js';
 import { formatRelativeAge } from '../../utils/relativeTime.js';
@@ -54,47 +55,49 @@ export default function ShellThisWeek({
       {/* THE PLAN. Six pictures in a day × event grid, each one the control that opens its own
           window's popup — the strip stopped being an index into a list at M1 and the list itself
           goes at M2. Inside the greyed region, because it is forecast content. */}
-      <Suspense fallback={null}>
-        <WindowFirstHeatStrip
-          bestWindow={weekBest ? { date: weekBest.date, eventType: weekBest.eventType } : null}
-          cards={holding ? NO_CARDS : heatStripCards}
-          pointSets={heatPointSets}
-          unratedSets={heatUnratedSets}
-          stoodSets={heatStoodSets}
-          // Outside the reader's sub-regions (S5b-1): a body shaped by their picks hands the strip each window's
-          // two grounds and the facts for its key and note. Both are null/empty for every other reader.
-          groundSets={heatGroundSets}
-          picks={picksFacts}
-          spots={heatSpots}
-          reachById={reachById}
-          fieldReachById={effectiveReachById}
-          /* The served topics, for the matrix's scope filter (plan-matrix A8). Passed on as served, because
-             the join key is the topic's OWN `eventType` + `date` and any client re-shaping is a chance to lose
-             the NIGHT bucketing. */
-          hotTopics={hotTopics}
-          // The day header's topic pills (glance-topic-strip-plan.md): the same Map door, forecast dates and
-          // window keys the Coming up block they replaced was handed, so a pill's routes are unchanged.
-          comingUpEntries={comingUpEntries}
-          renderedEntryIds={comingUpEntryIds}
-          openableKeys={planWindowKeys}
-          forecastDates={showOnMap ? forecastDates : NO_FORECAST_DATES}
-          onLaneEntryIds={setGraduatedIds}
-          quietOpen={openQuietDays}
-          onQuietToggle={toggleQuietDay}
-          onShowOnMap={showOnMap ?? NO_MAP_DOOR}
-          onOpenLaneOnMap={openWindowOnMap}
-          onOpenWatched={openYourPlace}
-          highlightKeys={askHighlight}
-          todayStr={todayStr}
-          runAge={age}
-          light={light}
-          onOpenWindow={openWindowOnMap}
-          origin={origin ?? null}
-          homeCoords={homeCoords}
-          picksLocked={picksLocked}
-          onSearchRegion={(regionName) => { if (searchHeld) return; setSearchSeed(regionName); }}
-        />
-      </Suspense>
+      <ChunkErrorBoundary variant="block" label="this week's forecast" onlyChunkErrors>
+        <Suspense fallback={null}>
+          <WindowFirstHeatStrip
+            bestWindow={weekBest ? { date: weekBest.date, eventType: weekBest.eventType } : null}
+            cards={holding ? NO_CARDS : heatStripCards}
+            pointSets={heatPointSets}
+            unratedSets={heatUnratedSets}
+            stoodSets={heatStoodSets}
+            // Outside the reader's sub-regions (S5b-1): a body shaped by their picks hands the strip each window's
+            // two grounds and the facts for its key and note. Both are null/empty for every other reader.
+            groundSets={heatGroundSets}
+            picks={picksFacts}
+            spots={heatSpots}
+            reachById={reachById}
+            fieldReachById={effectiveReachById}
+            /* The served topics, for the matrix's scope filter (plan-matrix A8). Passed on as served, because
+               the join key is the topic's OWN `eventType` + `date` and any client re-shaping is a chance to lose
+               the NIGHT bucketing. */
+            hotTopics={hotTopics}
+            // The day header's topic pills (glance-topic-strip-plan.md): the same Map door, forecast dates and
+            // window keys the Coming up block they replaced was handed, so a pill's routes are unchanged.
+            comingUpEntries={comingUpEntries}
+            renderedEntryIds={comingUpEntryIds}
+            openableKeys={planWindowKeys}
+            forecastDates={showOnMap ? forecastDates : NO_FORECAST_DATES}
+            onLaneEntryIds={setGraduatedIds}
+            quietOpen={openQuietDays}
+            onQuietToggle={toggleQuietDay}
+            onShowOnMap={showOnMap ?? NO_MAP_DOOR}
+            onOpenLaneOnMap={openWindowOnMap}
+            onOpenWatched={openYourPlace}
+            highlightKeys={askHighlight}
+            todayStr={todayStr}
+            runAge={age}
+            light={light}
+            onOpenWindow={openWindowOnMap}
+            origin={origin ?? null}
+            homeCoords={homeCoords}
+            picksLocked={picksLocked}
+            onSearchRegion={(regionName) => { if (searchHeld) return; setSearchSeed(regionName); }}
+          />
+        </Suspense>
+      </ChunkErrorBoundary>
 
       {/* ⚠️ Always mounted: `PaneStatus` renders its `role="status"` wrapper from the first render (a live region that
           mounts with its text does not announce). */}
