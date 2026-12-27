@@ -45,6 +45,8 @@ export function usePlanMarks(on, plans) {
         if (planAt(date, type)?.openedAt || !add('opened', planKey(date, type))) return;
         postOpened(date, type);
       },
+      /** An Undo is bringing back an opened plan: held at once, so nothing reopens it while that is on its way. */
+      noteOpened: (date, type) => { add('opened', planKey(date, type)); },
       /** Said again for a plan an Undo has recreated. */
       postOpened,
       finishOutcome,

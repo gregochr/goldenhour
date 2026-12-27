@@ -4,7 +4,9 @@ import TripPlanStrip from '../components/plan/TripPlanStrip.jsx';
 import { useTripPlans } from '../context/TripPlanContext.jsx';
 import usePlanAutoOpen from './usePlanAutoOpen.js';
 import { entryKey, usePlanUpdate, useUpcomingPlans } from './useTripPlanView.js';
-import { headlineFor, howWasWords, stripLines } from '../utils/tripPlanWords.js';
+import {
+  headlineFor, howWasWords, planWhen, stripLines,
+} from '../utils/tripPlanWords.js';
 import { stampWords } from '../utils/movedWords.js';
 import { ukDateStr } from '../utils/mapDates.js';
 import { focusMain } from '../utils/focusReturn.js';
@@ -42,6 +44,11 @@ function opensFrom(view, hasOpened, plan, now) {
   return !hasOpened(plan.date, plan.type) && view.openFrom > now.getTime() ? view.openFrom : null;
 }
 
+/** The page's switch: the plans ahead, after the one "How was it?" is about while the strip is asking it. */
+function switchable(upcoming, asked, opened) {
+  return asked && !opened ? [asked, ...upcoming] : upcoming;
+}
+
 /** The map at a past window and one place, where "How was it?" is rated. */
 function openAt(openMap, plan, place) {
   openMap({
@@ -52,18 +59,20 @@ function openAt(openMap, plan, place) {
 }
 
 /**
- * The "How was it?" strip's lines and actions. One place goes straight to the map; more open the page, which asks which.
- * It never names a place.
+ * The "How was it?" strip's lines and actions. One place with no plan ahead goes straight to the map; otherwise the page
+ * opens, which asks which and switches to the plan ahead. It never names a place.
  */
-function askStrip({ asking, openMap, finishOutcome, openPage }) {
+function askStrip({
+  asking, ahead, openMap, finishOutcome, openPage,
+}) {
   const { plan, places } = asking;
   const known = places.filter((p) => p.location);
   const words = howWasWords(plan.type);
   return {
     line1: words.question,
-    line2: words.hint,
+    line2: ahead ? `${words.hint} · and ${planWhen(ahead.plan, ukDateStr())}` : words.hint,
     onOpen: () => {
-      if (plan.locationIds.length === 1 && known[0]) openAt(openMap, plan, known[0]);
+      if (!ahead && plan.locationIds.length === 1 && known[0]) openAt(openMap, plan, known[0]);
       else openPage(entryKey(asking));
     },
     onNotNow: () => {
@@ -87,30 +96,40 @@ function linesOf({ nearest, second, view, now, openFrom }) {
   });
 }
 
-/** Which plan the page shows: one still ahead, or after its event the one being asked about, with more than one place. */
-function shownPlan({ upcoming, asking, planPage, mapDoor }) {
+/**
+ * Which plan the page shows: one still ahead, or after its event the one being asked about. That one has a page only when
+ * there is a choice to make there: more than one place, or a plan ahead to switch to.
+ */
+function shownPlan({ upcoming, asking, planPage }) {
   const ahead = upcoming.find((entry) => entryKey(entry) === planPage) ?? null;
-  const after = !ahead && mapDoor && asking && entryKey(asking) === planPage && asking.plan.locationIds.length > 1
-    ? asking : null;
+  const choice = asking && (asking.plan.locationIds.length > 1 || upcoming.length > 0);
+  const after = !ahead && choice && entryKey(asking) === planPage ? asking : null;
   return { ahead, after };
 }
 
-/** The page seen after its opening time, however it got there, is the one opening: said once. */
+/**
+ * The page seen after its opening time, however it got there, is the one opening: said once. A hidden tab's page is not
+ * seen (its clock still ticks), so it is checked again on each return to the front.
+ */
 function useSeenOpening(ahead, view) {
-  const { markOpened } = useTripPlans();
+  const { markOpened, visit } = useTripPlans();
   const seen = Boolean(ahead && view.answer && view.opened);
   const date = ahead?.plan.date;
   const type = ahead?.plan.type;
   useEffect(() => {
-    if (seen) markOpened(date, type);
-  }, [seen, date, type, markOpened]);
+    if (seen && document.visibilityState === 'visible') markOpened(date, type);
+  }, [seen, date, type, visit, markOpened]);
 }
 
 /** The strip's lines and presses: the plan ahead, or "How was it?" while no plan ahead has reached its opening time. */
 function stripProps({
   nearest, second, view, asking, now, hasOpened, openMap, finishOutcome, openPage,
 }) {
-  if (asking && !view.opened) return askStrip({ asking, openMap, finishOutcome, openPage });
+  if (asking && !view.opened) {
+    return askStrip({
+      asking, ahead: nearest, openMap, finishOutcome, openPage,
+    });
+  }
   if (!nearest) return null;
   const openFrom = opensFrom(view, hasOpened, nearest.plan, now);
   return {
@@ -146,9 +165,9 @@ export default function useShellTripPlan({
   } = useUpcomingPlans(locations);
   const [nearest = null, second] = upcoming;
   const mapDoor = Boolean(onOpenMapTab) && mapPane != null;
-  const { ahead, after } = shownPlan({
-    upcoming, asking, planPage, mapDoor,
-  });
+  // The plan "How was it?" is about, where there is a map to rate on.
+  const asked = mapDoor ? asking : null;
+  const { ahead, after } = shownPlan({ upcoming, asking: asked, planPage });
   const shown = ahead ?? after;
   // The plan the page showed has gone (its last place taken off, or its event come): the page goes with it.
   if (planPage != null && !shown) setPlanPage(null);
@@ -165,12 +184,12 @@ export default function useShellTripPlan({
     if (!document.querySelector('[aria-modal="true"]')) setPlanPage(key);
   };
   const props = stripProps({
-    nearest, second, view: nearestView, asking: mapDoor ? asking : null, now, hasOpened, openMap, finishOutcome, openPage,
+    nearest, second, view: nearestView, asking: asked, now, hasOpened, openMap, finishOutcome, openPage,
   });
   if (!props) return { strip: null, mapStrip: null, page: null };
   const page = shown && (
     <TripPlanPage
-      entries={upcoming}
+      entries={switchable(upcoming, asked, nearestView.opened)}
       stacked={guideModal}
       entry={shown}
       view={shownView}

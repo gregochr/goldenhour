@@ -1708,6 +1708,27 @@ describe('MapLabels — Your places marks (find-and-favourites-plan.md F4)', () 
     await zoomedIn({ spots: IDENTIFIED });
     expect(document.querySelector('[data-testid="favourite-mark"]')).toBeNull();
   });
+
+  it('⚠️ planning a place repaints the layer so the wider chip, now ticked, is re-measured', async () => {
+    h.measure(50, 14);
+    currentMap = makeFullMap({ zoom: 13 });
+    const project = vi.spyOn(currentMap, 'latLngToContainerPoint');
+    let view;
+    await act(async () => { view = render(<MapLabels spots={IDENTIFIED} plannedNames={null} />); });
+    await act(async () => { runFrames(); });
+    const before = project.mock.calls.length;
+    await act(async () => { view.rerender(<MapLabels spots={IDENTIFIED} plannedNames={new Set(['Bamburgh'])} />); });
+    await act(async () => { runFrames(); });
+    expect(project.mock.calls.length).toBeGreaterThan(before);
+    expect(chipFor('Bamburgh').querySelector('[data-testid="planned-mark"]')).not.toBeNull();
+    expect(chipFor('Bamburgh').getAttribute('aria-label')).toContain('in your plan');
+    expect(chipFor('Whitby').querySelector('[data-testid="planned-mark"]')).toBeNull();
+    // The same names in a new Set are the same frame.
+    const painted = project.mock.calls.length;
+    await act(async () => { view.rerender(<MapLabels spots={IDENTIFIED} plannedNames={new Set(['Bamburgh'])} />); });
+    await act(async () => { runFrames(); });
+    expect(project.mock.calls.length).toBe(painted);
+  });
 });
 
 describe('MapLabels chip mark — the unrated ring and the gated dot (Fell F3a)', () => {

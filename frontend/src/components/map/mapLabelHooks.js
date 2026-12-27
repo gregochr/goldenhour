@@ -145,7 +145,7 @@ function useLabelPaint(args) {
  */
 function useLabelRepaint(args) {
   const {
-    map, pane, paint, nodes, bottomInset, chromeKey, starKey, warnRegions,
+    map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions,
   } = args;
   const { paintedZoomRef } = nodes;
   const paintRef = useRef(paint);
@@ -209,7 +209,8 @@ function useLabelRepaint(args) {
   // layout effect above. `repaintNow` rather than a bare call so a frame the throttle owes is not doubled.
   // `starKey`: the bookmark mark widens a chip, so bookmarking a place must produce a new frame to re-measure.
   // `warnRegions`: a region label's warning lines change its box, so they too produce a new frame.
-  useEffect(() => { repaintNow(); }, [paint, repaintNow, bottomInset, chromeKey, starKey, warnRegions]);
+  // `plannedKey`: the ✓ widens a chip as the bookmark mark does.
+  useEffect(() => { repaintNow(); }, [paint, repaintNow, bottomInset, chromeKey, starKey, plannedKey, warnRegions]);
 }
 
 /**
@@ -337,7 +338,7 @@ export function useLabelHover(args) {
  */
 export function useLabelEngine(args) {
   const {
-    map, pane, frame, setFrame, placement, setPlacement, starKey, bottomInset, pillClearance, chromeKey, warnRegions,
+    map, pane, frame, setFrame, placement, setPlacement, starKey, plannedKey, bottomInset, pillClearance, chromeKey, warnRegions,
     selectedName, paintInputs,
   } = args;
   const nodes = useLabelRefs();
@@ -345,7 +346,7 @@ export function useLabelEngine(args) {
     map, ...paintInputs, selectedName, setFrame, nodes,
   });
   useLabelRepaint({
-    map, pane, paint, nodes, bottomInset, chromeKey, starKey, warnRegions,
+    map, pane, paint, nodes, bottomInset, chromeKey, starKey, plannedKey, warnRegions,
   });
   useLabelPlacement({
     frame, placement, setPlacement, map, nodes, bottomInset, pillClearance, selectedName,

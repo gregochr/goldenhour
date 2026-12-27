@@ -230,6 +230,7 @@ export default function TripPlanPage({
         <PageHead plan={plan} latest={onWent ? null : answer?.latestForecastAt} now={now} onClose={onClose} />
         {onWent ? (
           <div className="wf-plan-body">
+            <PlanSwitch entries={entries} current={entryKey(entry)} onSelect={onSelect} />
             <TripPlanAfter entry={entry} onPick={onWent} />
           </div>
         ) : (

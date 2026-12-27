@@ -52,6 +52,7 @@ export function useUpcomingPlans(locations) {
   const { plans, isOutcomeDone } = useTripPlans();
   const {
     scoreRows, scoresLoaded, loading, briefing, effectiveReachById, origin, reachSettled,
+    scoresSettled,
   } = useWindowFirstBriefing();
   const wanted = plans.length > 0;
   const scoreIndex = useMemo(() => (wanted ? buildScoreIndex(scoreRows) : null), [wanted, scoreRows]);
@@ -76,7 +77,7 @@ export function useUpcomingPlans(locations) {
     ])
     .filter((ms) => ms > nowMs);
   useClockBoundary(next.length > 0 ? Math.min(...next) : null);
-  const ready = locations != null && clock.settled && reachSettled !== false;
+  const ready = locations != null && scoresSettled !== false && reachSettled !== false;
   return { upcoming, asking, nowMs, scoreIndex, slotIndex, ready };
 }
 
@@ -112,7 +113,7 @@ function useUpdateRead(entry, always, nowMs, attempt) {
  * @param {boolean} always read now (the page is open)
  * @param {number} nowMs
  * @returns {{answer: ?object, failed: boolean, opened: boolean, openFrom: ?number, readVisit: ?number,
- *           retry: () => void}} {@code readVisit} is the return to the front the held answer (or failure) was read on
+ *           readFailed: boolean, retry: () => void}} {@code readVisit} is the return to the front the held answer (or failure) was read on
  */
 export function usePlanUpdate(entry, always, nowMs) {
   const { updateFor } = useTripPlans();
@@ -121,7 +122,7 @@ export function usePlanUpdate(entry, always, nowMs) {
   const retry = () => setAttempt((n) => n + 1);
   if (!entry) {
     return {
-      answer: null, failed: false, opened: false, openFrom: null, readVisit: null, retry,
+      answer: null, failed: false, opened: false, openFrom: null, readVisit: null, readFailed: false, retry,
     };
   }
   const { plan, instants } = entry;
@@ -133,6 +134,8 @@ export function usePlanUpdate(entry, always, nowMs) {
     opened: isOpen(instants, answer, nowMs),
     openFrom: instants ? openFromMs(instants, nowMs) : null,
     readVisit: held?.visit ?? null,
+    // The last read failed, whatever older answer is still held.
+    readFailed: Boolean(held?.failed),
     retry,
   };
 }

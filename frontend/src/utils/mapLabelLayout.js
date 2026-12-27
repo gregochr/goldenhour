@@ -96,6 +96,11 @@ export function favouritesStarKey(favourites) {
   return favourites.status === 'ready' ? [...favourites.placeIds].sort((a, b) => a - b).join(',') : '';
 }
 
+/** The planned names as a repaint key: the Set is new on every render, its content is not. */
+export function plannedNamesKey(plannedNames) {
+  return plannedNames ? [...plannedNames].sort().join('|') : '';
+}
+
 /**
  * The chrome wrapper the hover tooltips portal into: the Leaflet container's parent, the SAME node `MapView`
  * renders the container and the chrome siblings into.

@@ -14,6 +14,7 @@ import {
   act, fireEvent, render, screen, within,
 } from '@testing-library/react';
 import { buildScoreIndex } from '../utils/locationSheet.js';
+import { OFF_TRIP_PLANS, TripPlanContext } from '../context/TripPlanContext.jsx';
 import {
   LOCATION, SUNSET_EVENT, TODAY, makeMap, scoreRow,
 } from './placePanelKit.jsx';
@@ -37,6 +38,7 @@ const LATER = {
 };
 const ROWS = [SUNSET_EVENT, SUNRISE, LATER];
 const RATINGS = { [SUNSET_EVENT.id]: 4, [SUNRISE.id]: 2, [LATER.id]: 5 };
+
 const TIDE = {
   state: 'HIGH', aligned: true, good: true, onTheLight: true, tideMatch: 82, skyRating: 4, slotRating: 5,
   fitPhrase: 'high water · HW 21:00 · 10m before sunset',
@@ -71,6 +73,18 @@ const cells = () => screen.getAllByTestId('map-callout-window');
 const current = () => cells().find((c) => c.getAttribute('aria-current') === 'true');
 const prev = () => screen.getByTestId('map-callout-window-prev');
 const next = () => screen.getByTestId('map-callout-window-next');
+
+describe('the window row of a planned place', () => {
+  it('ticks the planned window of the place on the card', async () => {
+    const trips = {
+      ...OFF_TRIP_PLANS,
+      isPlanned: (date, type, id) => id === LOCATION.id && date === SUNSET_EVENT.date && type === 'SUNSET',
+    };
+    await act(async () => { render(<TripPlanContext.Provider value={trips}>{card()}</TripPlanContext.Provider>); });
+    expect(screen.getAllByTestId('map-callout-planned')).toHaveLength(1);
+    expect(current()).toHaveAccessibleName(/in your plan$/);
+  });
+});
 
 describe('the window row', () => {
   it('names every cell, marks the window on screen, and dots the best one', async () => {

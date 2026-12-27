@@ -17,6 +17,8 @@ vi.mock('../api/tripPlanApi.js', () => ({
   postTripPlanOpened: vi.fn(),
   postTripPlanOutcomeDone: vi.fn(),
 }));
+const notify = vi.fn();
+vi.mock('../context/FavouritesContext.jsx', () => ({ useFavourites: () => ({ notify }) }));
 vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({ useWindowFirstBriefing: vi.fn() }));
 vi.mock('../context/WarningsContext.jsx', () => ({ useWarnings: vi.fn(() => ({ warnings: [] })) }));
 
@@ -24,7 +26,7 @@ import {
   fetchTripPlans, fetchTripPlanUpdate, postTripPlanOpened, postTripPlanOutcomeDone, setTripPlanPlace,
 } from '../api/tripPlanApi.js';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
-import { TripPlanProvider, useTripPlans } from '../context/TripPlanContext.jsx';
+import { LIST_RETRY_MS, TripPlanProvider, useTripPlans } from '../context/TripPlanContext.jsx';
 import useShellTripPlan from '../hooks/useShellTripPlan.jsx';
 
 const LOCATIONS = [
@@ -114,6 +116,7 @@ function briefing(over = {}) {
     effectiveReachById: new Map(),
     reachSettled: true,
     scoresLoaded: true,
+    scoresSettled: true,
     origin: null,
     ...over,
   });
@@ -270,6 +273,159 @@ describe('opening by itself', () => {
   });
 });
 
+describe('what the opening waits for', () => {
+  const deferred = () => {
+    let resolve;
+    let reject;
+    const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+    return { promise, resolve, reject };
+  };
+  const rerender = async (view) => {
+    view.rerender(<TripPlanProvider on><Shell onApi={(value) => { api = value; }} /></TripPlanProvider>);
+    await flush();
+    await flush();
+  };
+
+  it('waits for the scores, so a long drive is not judged on the two-hour fallback', async () => {
+    // 150 minutes away: it opens at 02:30, long before two hours ahead of the event.
+    vi.setSystemTime(new Date('2026-05-10T01:30:00Z'));
+    const reach = new Map([[1, { driveMinutes: 150, driveTo: null }], [2, { driveMinutes: 150, driveTo: null }]]);
+    briefing({ scoreRows: [], scoresSettled: false, scoresLoaded: false, loading: false, effectiveReachById: reach });
+    const view = await mount();
+    expect(page()).not.toBeInTheDocument();
+    briefing({ effectiveReachById: reach });
+    await rerender(view);
+    expect(page()).toBeInTheDocument();
+  });
+
+  it('judges with no leave-by once the scores have failed', async () => {
+    briefing({ scoreRows: [], scoresSettled: true, scoresLoaded: false });
+    fetchTripPlanUpdate.mockResolvedValue(updateOf([1, 2]));
+    await mount();
+    expect(strip()).toBeInTheDocument();
+  });
+
+  it('does not spend the opening on a hidden tab, and opens on the return', async () => {
+    visibility = 'hidden';
+    await mount();
+    expect(page()).not.toBeInTheDocument();
+    expect(postTripPlanOpened).not.toHaveBeenCalled();
+    await comeBack();
+    expect(page()).toBeInTheDocument();
+    expect(postTripPlanOpened).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not say a page was opened while the tab showing it is hidden, and says it on the return', async () => {
+    vi.setSystemTime(new Date(BEFORE));
+    await mount();
+    await act(async () => { fireEvent.click(strip()); });
+    await flush();
+    visibility = 'hidden';
+    vi.setSystemTime(new Date(OPEN));
+    // The clock ticks on in a hidden tab: a render past the opening time.
+    await act(async () => { api.markOpened('2030-01-01', 'SUNRISE'); });
+    expect(postTripPlanOpened).not.toHaveBeenCalledWith('2026-05-10', 'SUNRISE');
+    await comeBack();
+    expect(postTripPlanOpened).toHaveBeenCalledWith('2026-05-10', 'SUNRISE');
+  });
+
+  it('opens nothing on an update whose re-read failed', async () => {
+    // Past the nominal time with nothing new yet: an answer is read and held, and nothing opens.
+    vi.setSystemTime(new Date('2026-05-10T03:10:00Z'));
+    fetchTripPlanUpdate.mockResolvedValue(updateOf([1, 2], false));
+    await mount();
+    expect(page()).not.toBeInTheDocument();
+    // Past the fallback the old answer would do, but this return's re-read failed.
+    fetchTripPlanUpdate.mockRejectedValue(new Error('offline'));
+    await comeBack('2026-05-10T04:00:00Z');
+    expect(page()).not.toBeInTheDocument();
+    expect(postTripPlanOpened).not.toHaveBeenCalled();
+  });
+
+  it('judges only on a list read since the return', async () => {
+    vi.setSystemTime(new Date(BEFORE));
+    await mount();
+    const list = deferred();
+    fetchTripPlans.mockReturnValue(list.promise);
+    await comeBack(OPEN);
+    // Another device may have opened it: the old list cannot say.
+    expect(page()).not.toBeInTheDocument();
+    await act(async () => { list.resolve({ plans: [planOf([1, 2], { openedAt: '2026-05-10T03:20:00Z' })] }); });
+    await flush();
+    expect(page()).not.toBeInTheDocument();
+  });
+
+  it('asks for the list once more when a waking phone fails the first read', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date(BEFORE));
+    await mount();
+    fetchTripPlans.mockRejectedValueOnce(new Error('no network yet'));
+    await comeBack(OPEN);
+    expect(page()).not.toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(LIST_RETRY_MS); });
+    await flush();
+    await flush();
+    expect(page()).toBeInTheDocument();
+  });
+
+  it('takes a write\'s answer as this visit\'s list', async () => {
+    vi.setSystemTime(new Date(BEFORE));
+    await mount();
+    fetchTripPlans.mockRejectedValue(new Error('offline'));
+    await comeBack(OPEN);
+    expect(api.listVisit).not.toBe(api.visit);
+    setTripPlanPlace.mockResolvedValue({ plans: [planOf([1, 2])] });
+    await act(async () => { await api.setPlanned('2026-05-10', 'SUNRISE', 2, true); });
+    expect(api.listVisit).toBe(api.visit);
+  });
+
+  it('does not open while a change is on its way', async () => {
+    briefing({ reachSettled: false });
+    const view = await mount();
+    setTripPlanPlace.mockReturnValue(new Promise(() => {}));
+    // A place for another window: the nearest plan's answer still fits.
+    await act(async () => { void api.setPlanned('2026-05-10', 'SUNSET', 2, true); });
+    briefing();
+    await rerender(view);
+    expect(page()).not.toBeInTheDocument();
+    expect(postTripPlanOpened).not.toHaveBeenCalled();
+  });
+});
+
+describe('Undo of a removal', () => {
+  const removeAll = async () => {
+    fetchTripPlans.mockResolvedValue({ plans: [planOf([1], { openedAt: '2026-05-10T03:00:00Z' })] });
+    fetchTripPlanUpdate.mockResolvedValue(updateOf([1]));
+    await mount();
+    setTripPlanPlace.mockResolvedValue({ plans: [] });
+    await act(async () => { await api.setPlanned('2026-05-10', 'SUNRISE', 1, false); });
+  };
+  const pressUndo = () => act(async () => { notify.mock.calls.at(-1)[0].onUndo(); });
+
+  it('says again that it had opened, from the toast', async () => {
+    await removeAll();
+    setTripPlanPlace.mockResolvedValue({ plans: [planOf([1])] });
+    await pressUndo();
+    await flush();
+    expect(postTripPlanOpened).toHaveBeenCalledWith('2026-05-10', 'SUNRISE');
+    await comeBack();
+    expect(page()).not.toBeInTheDocument();
+  });
+
+  it('keeps it opened while another change is still on its way, and when saying so fails', async () => {
+    await removeAll();
+    postTripPlanOpened.mockRejectedValue(new Error('offline'));
+    setTripPlanPlace.mockResolvedValueOnce({ plans: [planOf([1])] }).mockReturnValue(new Promise(() => {}));
+    await act(async () => {
+      notify.mock.calls.at(-1)[0].onUndo();
+      void api.setPlanned('2026-05-10', 'SUNRISE', 2, true);
+    });
+    await flush();
+    expect(postTripPlanOpened).toHaveBeenCalledWith('2026-05-10', 'SUNRISE');
+    expect(api.hasOpened('2026-05-10', 'SUNRISE')).toBe(true);
+  });
+});
+
 describe('when the strip and page say it opens by itself', () => {
   it('gives the time on the strip and under the headline', async () => {
     vi.setSystemTime(new Date(BEFORE));
@@ -386,17 +542,44 @@ describe('How was it?', () => {
     }));
   });
 
-  it('gives way to a plan ahead once that one has reached its opening time', async () => {
-    vi.setSystemTime(new Date('2026-05-10T07:00:00Z'));
-    const sunset = planOf([1], { type: 'SUNSET' });
-    fetchTripPlans.mockResolvedValue({ plans: [planOf([1]), sunset] });
-    fetchTripPlanUpdate.mockResolvedValue({ ...updateOf([1]), type: 'SUNSET' });
-    briefing({
-      scoreRows: [row(1), { ...row(1), targetType: 'SUNSET', goldenHourEnd: '2026-05-10T19:00:00' }],
+  const sunsetRow = { ...row(1), targetType: 'SUNSET', goldenHourEnd: '2026-05-10T19:00:00' };
+  const twoPlans = () => {
+    fetchTripPlans.mockResolvedValue({
+      plans: [planOf([1]), planOf([1], { type: 'SUNSET', openedAt: '2026-05-10T09:00:00Z' })],
     });
+    fetchTripPlanUpdate.mockResolvedValue({ ...updateOf([1]), type: 'SUNSET' });
+    // Nine hours away: tonight's plan opens in the morning, while this morning is still being asked about.
+    briefing({
+      scoreRows: [row(1), sunsetRow], effectiveReachById: new Map([[1, { driveMinutes: 540, driveTo: null }]]),
+    });
+  };
+
+  it('mentions the plan ahead, and gives way to it once that one has reached its opening time', async () => {
+    vi.setSystemTime(new Date('2026-05-10T07:00:00Z'));
+    twoPlans();
     await mount();
     expect(strip()).toHaveTextContent("How was this morning's sunrise?");
+    expect(strip()).toHaveTextContent("If you went, rate the place you chose · and today's sunset");
     await comeBack('2026-05-10T10:30:00Z');
-    expect(strip()).toHaveTextContent("How was this morning's sunrise?");
+    expect(strip()).not.toHaveTextContent('How was');
+    expect(strip()).toHaveTextContent(/sunset plan|Sample Tor/);
+  });
+
+  it('opens the page for one asked place while a plan is ahead, so that plan can still be reached', async () => {
+    vi.setSystemTime(new Date('2026-05-10T07:00:00Z'));
+    twoPlans();
+    await mount();
+    await act(async () => { fireEvent.click(strip()); });
+    await flush();
+    expect(openMap).not.toHaveBeenCalled();
+    expect(within(page()).getByTestId('trip-plan-which')).toHaveTextContent("How was this morning's sunrise?");
+    const choices = within(within(page()).getByTestId('trip-plan-switch')).getAllByRole('button');
+    expect(choices.map((b) => b.textContent)).toEqual(['Today sunrise', 'Today sunset']);
+    await act(async () => { fireEvent.click(choices[1]); });
+    await flush();
+    expect(within(page()).queryByTestId('trip-plan-which')).not.toBeInTheDocument();
+    expect(within(page()).getByTestId('trip-plan-headline')).toBeInTheDocument();
+    await act(async () => { fireEvent.click(within(page()).getByRole('button', { name: 'Today sunrise' })); });
+    expect(within(page()).getByTestId('trip-plan-which')).toBeInTheDocument();
   });
 });
