@@ -226,3 +226,13 @@ describe('buildEntryView for a warning entry', () => {
     expect(buildEntryView(wireWarning(), '2026-08-14', null, null).warning).toBeNull();
   });
 });
+
+describe('reconcileFeed — a warning entry with no details', () => {
+  it('drops it rather than failing when the entry carries no meta', () => {
+    const events = { entries: [wireWarning({ meta: undefined }), almanac()], counts: null };
+
+    const out = reconcileFeed(events, served([warning({ warningId: 'w-yellow-wind' })]), NOW);
+
+    expect(out.entries.map((e) => e.id)).toEqual(['meteor:1']);
+  });
+});

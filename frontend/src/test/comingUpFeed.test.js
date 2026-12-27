@@ -1029,3 +1029,17 @@ describe('buildEntryView — what the watch match reads (one-screen-plan.md D16)
     expect(buildEntryView(entry(), TODAY, null, null).dayRanges).toBeNull();
   });
 });
+
+describe('buildEntryView — the range bars\' track holds the served average', () => {
+  const dayRanges = [{ date: '2026-08-16', rangeMetres: 4 }, { date: '2026-08-17', rangeMetres: 5 }];
+
+  it.each([
+    ['above every day', 6, 4, 6],
+    ['below every day', 3, 3, 5],
+    ['between the days', 4.5, 4, 5],
+  ])('stretches to take in an average %s', (_name, rangeAverageMetres, lo, hi) => {
+    const view = buildEntryView(entry({ dayRanges, rangeAverageMetres }), TODAY, null, null);
+
+    expect(view.rangeScale).toMatchObject({ lo, hi, min: 4, max: 5 });
+  });
+});
