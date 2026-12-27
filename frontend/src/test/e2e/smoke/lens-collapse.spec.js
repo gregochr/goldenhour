@@ -222,6 +222,30 @@ for (const W of [360, 375, 390]) {
       expect(heading.y, 'the heading is in the first line of the screen').toBeLessThanOrEqual(24);
     });
 
+    test('a jump pressed before the feed arrives still lands at the section top once the rows and chips are drawn', async ({ page }) => {
+      // The almanac is held until after the jump. The phone bar's chip row is its own line, so a bar that grew when the
+      // feed landed made scroll anchoring move the page, and the section's top went off the screen.
+      let release;
+      const held = new Promise((resolve) => { release = resolve; });
+      await page.route(/\/api\/almanac/, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await loginAndWaitForForecast(page, 'pro');
+      await requireRoomToScroll(page);
+      await page.getByTestId('further-ahead-jump').click();
+      await expect(page.getByTestId('further-ahead-heading')).toBeFocused();
+      await expect(page.getByTestId('coming-up-loading')).toBeVisible();
+      const loadingBar = (await page.getByTestId('further-ahead-bar').boundingBox()).height;
+      release();
+      await expect(page.getByTestId('coming-up-chips')).toBeVisible();
+      await settle(page);
+      const probe = await lensProbe(page);
+      expect(Math.abs(probe.furtherViewportTop), 'the section starts at the top').toBeLessThanOrEqual(2);
+      const listedBar = (await page.getByTestId('further-ahead-bar').boundingBox()).height;
+      expect(Math.abs(listedBar - loadingBar), 'the bar does not grow when the chips arrive').toBeLessThanOrEqual(1);
+    });
+
     test('the This week jump from Further ahead lands with its heading BELOW the lens, which has come back', async ({ page }) => {
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);

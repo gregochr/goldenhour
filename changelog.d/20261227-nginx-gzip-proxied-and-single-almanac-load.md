@@ -4,3 +4,5 @@
   backend never compresses the ETag-revalidated reads itself.
 - While a Met Office warning was live, `/api/almanac` was fetched twice at load. The first request now waits for the
   first warnings read to answer or fail, for at most 3 seconds; later changes to the warnings still refetch.
+- On a phone, pressing the "Further ahead" jump before the dates had arrived left the section 40px off the top once they
+  did. The filter chips' row is now held while loading.
