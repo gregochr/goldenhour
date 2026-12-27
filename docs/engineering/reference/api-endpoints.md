@@ -400,7 +400,12 @@ unchanged and still never writes past T+3, because a component there requires a 
 evaluation and Gate 4 never submits T+4+ to Claude at all — bluebell has no deterministic substitute
 for the Claude rating and stays scored-only by design (cloud inversion's did exist, in
 `InversionScoreCalculator`, and Phase 2 is the strategy moving onto it) — aurora inspects only
-`fromDate` and `fromDate+1`. It is also travel-day filtered and simulation-overridable. `AlmanacSource` is a separate
+`fromDate` and `fromDate+1`. It is also travel-day filtered and simulation-overridable.
+
+Snow topic types on the wire (`snow-possible-plan.md`): `SNOW_FRESH` ("Snow lying"), `SNOW_POSSIBLE` ("Snow possible", for snow
+forecast where none is known to be on the ground), `SNOW_MIST` and `SNOW_TOPS`. `SNOW_FRESH` and `SNOW_POSSIBLE` carry `eventType`.
+
+`AlmanacSource` is a separate
 interface whose contract is *answer for the whole range or do not exist*; seven implementations cover
 tide runs, meteor peaks, supermoons, equinox/solstice, the NLC season, `EclipseAlmanacSource` and
 `LunarEclipseAlmanacSource` (the lunar eclipse catalogue, `docs/engineering/lunar-eclipse-plan.md`).

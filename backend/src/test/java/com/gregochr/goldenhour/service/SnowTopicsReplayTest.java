@@ -52,7 +52,8 @@ class SnowTopicsReplayTest {
 
     private static SnowStateEntity row(String key, LocalDate date, double waterMm, Integer lowCloud) {
         return SnowStateEntity.builder().pointKey(key).evaluationDate(date).eventType(TargetType.SUNRISE)
-                .snowWaterMm(waterMm).snowfall24hCm(0.0).lowCloudPct(lowCloud).computedAt(COMPUTED).build();
+                .snowWaterMm(waterMm).snowfall24hCm(0.0).snowWaterNowMm(waterMm).lowCloudPct(lowCloud)
+                .computedAt(COMPUTED).build();
     }
 
     private static List<SnowStateEntity> replayRows() {
@@ -78,7 +79,8 @@ class SnowTopicsReplayTest {
     void valleyPlacesNeverFreshSnow() {
         SnowFreshHotTopicStrategy fresh = new SnowFreshHotTopicStrategy(null, mock(LocationRepository.class),
                 mock(SnowStateReader.class), new SolarEventFreshness(new SolarService(),
-                        Clock.fixed(Instant.parse("2026-11-25T04:00:00Z"), ZoneOffset.UTC)));
+                        Clock.fixed(Instant.parse("2026-11-25T04:00:00Z"), ZoneOffset.UTC)),
+                Clock.fixed(Instant.parse("2026-11-25T04:00:00Z"), ZoneOffset.UTC));
 
         List<HotTopic> topics = fresh.detect(DAY_25, DAY_28, inputs());
 

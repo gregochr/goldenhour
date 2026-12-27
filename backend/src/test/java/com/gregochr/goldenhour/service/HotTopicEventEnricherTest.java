@@ -159,6 +159,18 @@ class HotTopicEventEnricherTest {
     }
 
     @Test
+    @DisplayName("SNOW_POSSIBLE keeps its stamped SUNSET and gains the clock time; unstamped falls back to sunrise")
+    void snowPossible_stampedEvent_gainsItsTime() {
+        HotTopic stamped = enrichOne(topic("SNOW_POSSIBLE", null).withEvent("SUNSET", null));
+        HotTopic unstamped = enrichOne(topic("SNOW_POSSIBLE", null));
+
+        assertThat(stamped.eventType()).isEqualTo("SUNSET");
+        assertThat(stamped.eventTime()).isEqualTo("21:41");
+        assertThat(unstamped.eventType()).isEqualTo("SUNRISE");
+        assertThat(HotTopicEventEnricher.isStampedByDetector("SNOW_POSSIBLE")).isTrue();
+    }
+
+    @Test
     @DisplayName("SEA_MIST keeps the SUNRISE its detector stamped and gains the sunrise clock time")
     void seaMist_detectorStampedEvent_gainsItsTime() {
         HotTopic stamped = enrichOne(topic("SEA_MIST", null).withEvent("SUNRISE", null));
@@ -321,7 +333,7 @@ class HotTopicEventEnricherTest {
     }
 
     @org.junit.jupiter.params.ParameterizedTest(name = "{0} carrying its snowy places is never widened to the region")
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"SNOW_FRESH", "SNOW_MIST"})
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"SNOW_FRESH", "SNOW_POSSIBLE", "SNOW_MIST"})
     @DisplayName("a snow topic that names its places keeps exactly them, whatever else the region holds")
     void snowTopics_withLocations_neverWidenedByRegionFillIn(String type) {
         LocationEntity snowy = inRegion(1L, "Malham", 54.06, -2.15, "Yorkshire Dales");

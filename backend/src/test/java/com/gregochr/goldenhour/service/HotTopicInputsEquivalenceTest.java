@@ -163,7 +163,7 @@ class HotTopicInputsEquivalenceTest {
                     new SeaMistHotTopicStrategy(reader, freshness, clock),
                     new DustHotTopicStrategy(reader, freshness, new DustFactsBuilder(solar)),
                     new InversionHotTopicStrategy(reader, freshness),
-                    new SnowFreshHotTopicStrategy(reader, locations, snowReader, freshness),
+                    new SnowFreshHotTopicStrategy(reader, locations, snowReader, freshness, clock),
                     new SnowTopsHotTopicStrategy(locations, snowReader),
                     new SupermoonHotTopicStrategy(lunar, locations, mock(LunarCalculator.class),
                             mock(MoonriseMoonsetCalculator.class), solar),
@@ -242,7 +242,7 @@ class HotTopicInputsEquivalenceTest {
 
     private static SnowStateEntity snowRow(String key, LocalDate day, double snowWaterMm, Integer lowCloudPct) {
         return SnowStateEntity.builder().pointKey(key).evaluationDate(day).eventType(TargetType.SUNRISE)
-                .snowWaterMm(snowWaterMm).snowfall24hCm(0.0).lowCloudPct(lowCloudPct)
+                .snowWaterMm(snowWaterMm).snowWaterNowMm(snowWaterMm).snowfall24hCm(0.0).lowCloudPct(lowCloudPct)
                 .computedAt(LocalDateTime.of(2026, 8, 10, 4, 0)).build();
     }
 

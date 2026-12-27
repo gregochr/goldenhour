@@ -180,7 +180,8 @@ public enum ReadyQuestion {
 
         /**
          * The one snow hot-topic type "Is there snow on the tops?" is about: {@code SNOW_TOPS} (a white summit in
-         * view). {@code SNOW_FRESH} and {@code SNOW_MIST} are snow underfoot, a different photograph, so they
+         * view). {@code SNOW_FRESH}, {@code SNOW_MIST} and {@code SNOW_POSSIBLE} are snow underfoot, a different
+         * photograph, so they
          * neither offer the question nor stay on its answer (snow-topics-truth-plan §3.6, owner Q5). No almanac
          * (Coming up) entry type is about snow, so none is listed: a snow almanac type would have to be added
          * here on purpose.

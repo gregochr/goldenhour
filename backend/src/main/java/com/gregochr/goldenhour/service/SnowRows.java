@@ -13,7 +13,7 @@ import java.util.Map;
 /**
  * The shared reading of {@code snow_state} rows by the three snow hot-topic strategies
  * (snow-topics-truth-plan §3.3): rows of one solar event indexed by point and date, with the one "lying" rule.
- * SNOW_MIST and SNOW_TOPS read SUNRISE rows only; SNOW_FRESH reads SUNRISE and SUNSET.
+ * SNOW_MIST and SNOW_TOPS read SUNRISE rows only; SNOW_FRESH and SNOW_POSSIBLE read SUNRISE and SUNSET.
  *
  * <p>A place with no row here is <em>unknown</em>, never "no snow": callers must not read an absent entry as bare
  * ground.
@@ -68,6 +68,17 @@ final class SnowRows {
      */
     static boolean isLying(SnowStateEntity row) {
         return row != null && row.getSnowWaterMm() != null && row.getSnowWaterMm() >= PointSnowpack.LYING_MM;
+    }
+
+    /**
+     * Whether the row says the place had snow on the ground when the last run was made: the snow water at the run at
+     * or above {@link PointSnowpack#LYING_MM}. A null value is unknown, so not "has snow now".
+     *
+     * @param row the place's own row, or {@code null}
+     * @return true when the place has snow now
+     */
+    static boolean hasSnowNow(SnowStateEntity row) {
+        return row != null && row.getSnowWaterNowMm() != null && row.getSnowWaterNowMm() >= PointSnowpack.LYING_MM;
     }
 
     /**

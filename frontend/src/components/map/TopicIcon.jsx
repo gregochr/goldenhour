@@ -17,6 +17,8 @@ const ICONS = {
   SNOW_FRESH: <path d="M8 1.5v13M2.4 4.75l11.2 6.5M2.4 11.25l11.2-6.5M6.3 2.6 8 4.2l1.7-1.6M6.3 13.4 8 11.8l1.7 1.6" />,
   SNOW_TOPS: <path d="M1.5 13.5 6.5 4l3 5.5 1.5-2 3.5 6ZM4.6 7.6l1.9 1.3 1.6-1.3" />,
   SNOW_MIST: <path d="M8 1.3v7.8M4.6 3.2l6.8 4M4.6 7.2l6.8-4M7 2l1 .9 1-.9M7 8.4l1-.9 1 .9M2 11.8h12M4 14.6h8" />,
+  // Snow that has not fallen: the flake over an empty, dashed ground line.
+  SNOW_POSSIBLE: <path d="M8 1.5v8M4.5 3.5l7 4M4.5 7.5l7-4M2 14h2M7 14h2M12 14h2" />,
   MIST: <path d="M2 4.5h10M4 8h10M2 11.5h10" />,
   SEA_MIST: <path d={`${FOG_TOP}M1.5 12.5c2-2.6 4.2-2.6 6.5 0s4.5 2.6 6.5 0`} />,
   FROST_MIST: <path d="M7.5 8.5h7M1.5 12h11M5.5 15h9M4 1.5v5.5M1.6 2.9l4.8 2.7M1.6 5.6l4.8-2.7" />,
@@ -78,7 +80,7 @@ const ICONS = {
 
 /** The types that have a drawn icon, in the order the design lists them. */
 export const TOPIC_ICON_TYPES = Object.freeze([
-  'SNOW_FRESH', 'SNOW_TOPS', 'SNOW_MIST', 'MIST', 'SEA_MIST', 'FROST_MIST', 'INVERSION',
+  'SNOW_FRESH', 'SNOW_TOPS', 'SNOW_MIST', 'SNOW_POSSIBLE', 'MIST', 'SEA_MIST', 'FROST_MIST', 'INVERSION',
   'CLEARANCE', 'DUST', 'BLUEBELL', 'KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'BIG_SEAS',
   'AURORA', 'NLC', 'METEOR', 'SUPERMOON', 'EQUINOX', 'ECLIPSE', 'LUNAR_ECLIPSE',
 ]);
