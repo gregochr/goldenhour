@@ -5,7 +5,7 @@ package com.gregochr.goldenhour.exception;
  * {@link #spotIndex()} says which row of the list it is, so the admin form can put the sentence on that row.
  *
  * <p>Mapped to HTTP 400 {@code {error, field: parkingSpot, spotIndex}} by
- * {@link com.gregochr.goldenhour.controller.GlobalExceptionHandler}.
+ * {@link com.gregochr.goldenhour.controller.ParkingSpotExceptionHandler}.
  */
 public class InvalidParkingSpotException extends IllegalArgumentException {
 

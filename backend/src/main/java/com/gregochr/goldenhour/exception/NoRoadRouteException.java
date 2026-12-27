@@ -49,4 +49,13 @@ public class NoRoadRouteException extends RuntimeException {
     public Integer spotIndex() {
         return spotIndex;
     }
+
+    /**
+     * The {@code field} the 422 body names.
+     *
+     * @return {@link InvalidParkingSpotException#FIELD} for a parking spot, otherwise {@link #FIELD}
+     */
+    public String field() {
+        return spotIndex == null ? FIELD : InvalidParkingSpotException.FIELD;
+    }
 }

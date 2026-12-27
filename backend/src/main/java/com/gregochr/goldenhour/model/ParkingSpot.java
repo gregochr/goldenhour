@@ -66,22 +66,29 @@ public record ParkingSpot(String name, Double lat, Double lon, String whenToUse,
             throw refusal(index, called + ": the name must be at most " + DrivePoint.MAX_NAME_LENGTH
                     + " characters");
         }
+        requireCoordinates(spot, index, called);
+        String when = spot.whenToUse() == null ? "" : spot.whenToUse().trim();
+        requireShortAndWalkable(when, spot.walkMinutes(), index, called);
+        return new ParkingSpot(name, spot.lat(), spot.lon(), when.isEmpty() ? null : when, spot.walkMinutes());
+    }
+
+    private static void requireCoordinates(ParkingSpot spot, int index, String called) {
         if (spot.lat() == null || spot.lon() == null) {
             throw refusal(index, called + " needs a latitude and a longitude");
         }
         if (!inRange(spot.lat(), spot.lon())) {
             throw refusal(index, called + ": the coordinates are out of range");
         }
-        String when = spot.whenToUse() == null ? "" : spot.whenToUse().trim();
+    }
+
+    private static void requireShortAndWalkable(String when, Integer walk, int index, String called) {
         if (when.length() > MAX_WHEN_TO_USE_LENGTH) {
             throw refusal(index, called + ": 'when to use' must be at most " + MAX_WHEN_TO_USE_LENGTH
                     + " characters");
         }
-        Integer walk = spot.walkMinutes();
         if (walk != null && (walk < 0 || walk > MAX_WALK_MINUTES)) {
             throw refusal(index, called + ": the walk must be between 0 and " + MAX_WALK_MINUTES + " minutes");
         }
-        return new ParkingSpot(name, spot.lat(), spot.lon(), when.isEmpty() ? null : when, walk);
     }
 
     private static boolean inRange(double lat, double lon) {

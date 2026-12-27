@@ -8,6 +8,7 @@ import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.LocationSubRegionRow;
+import com.gregochr.goldenhour.model.ParkingSpot;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -90,6 +91,7 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 .drivePointName("Seahouses")
                 .drivePointLat(55.5834)
                 .drivePointLon(-1.6537)
+                .drivePointWalkMinutes(25)
                 .build();
         LocationEntity minimal = LocationEntity.builder()
                 .id(2L).name("Minimal Spot").lat(1.0).lon(2.0)
@@ -100,6 +102,9 @@ class LocationJsonContractTest extends AbstractControllerTest {
         // Bamburgh is in a sub-region; the minimal spot is in none.
         when(subRegionMembershipService.subRegionsByLocation())
                 .thenReturn(Map.of(1L, new LocationSubRegionRow(1L, 71L, "Northumberland Coast")));
+
+        when(parkingSpotService.byLocation()).thenReturn(Map.of(1L,
+                List.of(new ParkingSpot("Example Bay", 55.59, -1.66, "At low water", 8))));
 
         String expectedJson = "["
                 + "{\"id\":1,\"name\":\"Bamburgh Castle\",\"lat\":55.609,\"lon\":-1.7099,"
@@ -120,7 +125,9 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 + "\"woodlandOnly\":false,\"subRegionId\":71,\"subRegionName\":\"Northumberland Coast\","
                 + "\"valleyFloorMetres\":120,\"valleyFloorLat\":55.6,\"valleyFloorLng\":-1.72,"
                 + "\"tideLat\":55.39,\"tideLng\":-1.6,\"drivePointName\":\"Seahouses\","
-                + "\"drivePointLat\":55.5834,\"drivePointLon\":-1.6537},"
+                + "\"drivePointLat\":55.5834,\"drivePointLon\":-1.6537,\"drivePointWalkMinutes\":25,"
+                + "\"parkingSpots\":[{\"name\":\"Example Bay\",\"lat\":55.59,\"lon\":-1.66,"
+                + "\"whenToUse\":\"At low water\",\"walkMinutes\":8}]},"
                 + "{\"id\":2,\"name\":\"Minimal Spot\",\"lat\":1.0,\"lon\":2.0,"
                 + "\"solarEventType\":[],\"tideType\":[],\"locationType\":[],\"region\":null,"
                 + "\"enabled\":true,\"createdAt\":\"2026-01-01T00:00:00\","
@@ -134,7 +141,8 @@ class LocationJsonContractTest extends AbstractControllerTest {
                 + "\"structureLabel\":null,\"woodlandOnly\":false,\"subRegionId\":null,"
                 + "\"subRegionName\":null,\"valleyFloorMetres\":null,\"valleyFloorLat\":null,"
                 + "\"valleyFloorLng\":null,\"tideLat\":null,\"tideLng\":null,\"drivePointName\":null,"
-                + "\"drivePointLat\":null,\"drivePointLon\":null}"
+                + "\"drivePointLat\":null,\"drivePointLon\":null,\"drivePointWalkMinutes\":null,"
+                + "\"parkingSpots\":[]}"
                 + "]";
 
         mockMvc.perform(get("/api/locations"))

@@ -54,18 +54,4 @@ public record ReachEntry(
     public ReachEntry(Long locationId, Integer driveMinutes, Integer distanceMiles, DriveStatus driveStatus) {
         this(locationId, driveMinutes, distanceMiles, driveStatus, null, null);
     }
-
-    /**
-     * An entry with no recorded walk: {@code walkMinutes} reads as absent.
-     *
-     * @param locationId    the location this describes
-     * @param driveMinutes  driving time from the caller's home, or null
-     * @param distanceMiles straight-line distance from the caller's home, or null
-     * @param driveStatus   whether the drive is measured, not measured yet, or confirmed to have no route
-     * @param driveTo       the drive point name, or null
-     */
-    public ReachEntry(Long locationId, Integer driveMinutes, Integer distanceMiles, DriveStatus driveStatus,
-            String driveTo) {
-        this(locationId, driveMinutes, distanceMiles, driveStatus, driveTo, null);
-    }
 }

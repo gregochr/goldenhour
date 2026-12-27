@@ -4,7 +4,6 @@ import com.gregochr.goldenhour.client.PostcodeLookupException;
 import com.gregochr.goldenhour.client.PostcodeLookupUnavailableException;
 import com.gregochr.goldenhour.exception.AreaConflictException;
 import com.gregochr.goldenhour.exception.FavouritesLimitException;
-import com.gregochr.goldenhour.exception.InvalidParkingSpotException;
 import com.gregochr.goldenhour.exception.JobDisabledByConfigException;
 import com.gregochr.goldenhour.exception.NameClashException;
 import com.gregochr.goldenhour.exception.NoRoadRouteException;
@@ -219,26 +218,11 @@ public class GlobalExceptionHandler {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("error", ex.getMessage());
         body.put("code", NoRoadRouteException.CODE);
-        body.put("field", spot == null ? NoRoadRouteException.FIELD : InvalidParkingSpotException.FIELD);
+        body.put("field", ex.field());
         if (spot != null) {
             body.put("spotIndex", spot);
         }
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(body);
-    }
-
-    /**
-     * Maps {@link InvalidParkingSpotException} to HTTP 400 {@code {error, field: parkingSpot, spotIndex}}, so the
-     * form can put the sentence on the spot's row.
-     *
-     * @param ex the exception, whose message names the spot
-     * @return the 400 response
-     */
-    @ExceptionHandler(InvalidParkingSpotException.class)
-    public ResponseEntity<Map<String, Object>> handleInvalidParkingSpot(InvalidParkingSpotException ex) {
-        return ResponseEntity.badRequest().body(Map.of(
-                "error", ex.getMessage(),
-                "field", InvalidParkingSpotException.FIELD,
-                "spotIndex", ex.spotIndex()));
     }
 
     /**
