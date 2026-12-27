@@ -360,7 +360,10 @@ whose id is not in the **polled** `GET /api/warnings` list (2-minute poll), or w
 surviving entry's title, chip and level from the **polled** warning, never the feed copy; and `useComingUpFeed(enabled, todayStr,
 warningsKey)` refetches the almanac **silently** (no loading state, a failure keeps the feed and is retried every 30 s, `SILENT_RETRY_MS`, until it succeeds, because the key will not change again; before any success one failure is tolerated, the second shows the error) whenever the polled set's
 `id@version@level@raised` key changes (the raise flag is in the key because the server floats a raised warning first and the 24 h flag lapsing changes the order), so a new or raised warning reaches the feed after the next poll. The served counts lose one per
-dropped entry. With the feature off, before the first poll answers or after a refusal, every warning entry is dropped and nothing
+dropped entry. The first request of a session waits for the first warnings read to answer or fail (at most 3 s,
+`useSettledWithin` in `useFurtherAheadFeed`; the pane reads "Looking ahead…" meanwhile), so a live warning is not
+fetched for twice at load; the wait is latched, and every later key change still refetches. With the feature off,
+before the first poll answers or after a refusal, every warning entry is dropped and nothing
 is printed (not even the attribution).
 
 **Rendering.** Open or closed, every warning card draws the shared `WarningChip` (official colours, the level word always printed,

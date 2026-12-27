@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Run after `npm run build`. Reads dist/index.html and dist/sw.js and fails if the first-load closure
 // (the entry script, its modulepreloads and its stylesheets) pulls in Leaflet, its CSS, or the
-// lazy-only chart/geo/heat-field chunks or the map view's sheet, if that sheet was not built or precached, or if any closure file (or AuthPages) is missing from the
-// service worker's precache list. Prints each closure file with raw and gzip sizes.
+// lazy-only chart/geo/heat-field chunks or the map view's sheet, if that sheet was not built or precached, if any
+// closure file (or AuthPages) is missing from the service worker's precache list, or if the gzip total of the files
+// index.html references passes its ceiling (entryBudget.mjs). Prints each closure file with raw and gzip sizes.
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { ENTRY_CEILINGS, overCeiling, totalsByKind } from './entryBudget.mjs';
 import { AUTH_PAGES_RE, MAP_SHEET_RE, requiredPrecache } from './precacheClosure.mjs';
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -36,6 +38,7 @@ const forbidden = [
 ];
 let rawTotal = 0;
 let gzTotal = 0;
+const sized = [];
 const violations = [];
 for (const [href, kind] of refs) {
   const file = join(dist, href.replace(/^\//, ''));
@@ -43,6 +46,7 @@ for (const [href, kind] of refs) {
   const gz = gzipSync(buf).length;
   rawTotal += buf.length;
   gzTotal += gz;
+  sized.push({ name: href, gzip: gz });
   console.log(
     `${kind.padEnd(12)} ${href}  ${(buf.length / 1024).toFixed(2)} KB raw  ${(gz / 1024).toFixed(2)} KB gzip`,
   );
@@ -84,8 +88,20 @@ for (const url of required) {
 }
 console.log(`precache entries: ${precached.size}`);
 
+const kb = (bytes) => `${(bytes / 1024).toFixed(2)} KB (${bytes} B)`;
+for (const { kind, size, ceiling, over, largest } of overCeiling(sized, ENTRY_CEILINGS)) {
+  violations.push(
+    `entry ${kind.toUpperCase()} is ${kb(size)} gzip, ${kb(over)} over its ceiling of ${kb(ceiling)}. `
+      + `Largest: ${largest.map((f) => `${f.name} ${kb(f.gzip)}`).join(', ')}. `
+      + 'Make it lazy or smaller, or raise the number in scripts/entryBudget.mjs deliberately in this PR with a reason.',
+  );
+}
+
 if (violations.length) {
   console.error(`Entry closure check failed:\n  ${violations.join('\n  ')}`);
   process.exit(1);
+}
+for (const [kind, size] of Object.entries(totalsByKind(sized))) {
+  console.log(`entry ${kind.toUpperCase()}: ${kb(size)} gzip, ${kb(ENTRY_CEILINGS[kind] - size)} under its ceiling`);
 }
 console.log('entry closure OK');

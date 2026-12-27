@@ -8,6 +8,7 @@ import { formatEventTimeUk } from './conversions.js';
 import { nightLabel } from './mapEvents.js';
 import { isNightType, NIGHT_TYPE, nightRowFor } from './askNights.js';
 import { windowKey } from './windowKeys.js';
+import { formatDate } from './intlFormat.js';
 
 /**
  * Ask PhotoCast's client model — pure, no React, no clock.
@@ -113,7 +114,7 @@ export function shortWindow(pick) {
 function longDow(dateStr) {
   // Never "Today"/"Tomorrow": the label must not turn into either at midnight. Ask keeps the long weekday
   // (out of the F5a day-names scope), the same noon-UTC read as `shortDow`.
-  return new Date(`${dateStr}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+  return formatDate(new Date(`${dateStr}T12:00:00Z`), 'en-GB', { weekday: 'long', timeZone: 'UTC' });
 }
 
 /** A rating on Claude's 1–5 scale, or null — the bound {@code buildScoreIndex} applies. */

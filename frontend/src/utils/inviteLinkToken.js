@@ -1,6 +1,7 @@
 /**
  * Reads the waitlist-invitation token of an emailed link (`<app>/register#invite=<token>`) from the page's
- * URL and removes it from the address bar, once per page load.
+ * URL and removes it from the address bar: once when the page loads, and again for a link opened in a tab already on
+ * its page.
  *
  * <p>Modelled on `oneTimeLinkToken.js`: the token is a credential, so it is lifted into memory before React
  * renders and the address is rewritten without it. It is its own reader, not a mode of `takeLinkToken`,
@@ -9,7 +10,9 @@
  * removed, as text, so a neighbouring `#manage/<tab>` route is never mangled.
  */
 
-/** The result of the first call, kept for the life of the page; `undefined` until first read. */
+import splitLinkPair from './linkPair.js';
+
+/** The newest token read, kept for the life of the page; `undefined` until first read. */
 let memo;
 
 const PAIR = 'invite=';
@@ -20,27 +23,34 @@ const PAIR = 'invite=';
  * @returns {string|null} the token, or null when the URL carried none
  */
 export function takeInviteToken() {
-  if (memo !== undefined) {
-    return memo;
+  if (memo === undefined) {
+    memo = liftToken();
   }
-  const { pathname, search, hash } = window.location;
-  const parts = hash.slice(1).split('&');
-  const index = parts.findIndex((p) => p.startsWith(PAIR));
-  if (index === -1) {
-    memo = null;
-    return memo;
-  }
-  let value = parts[index].slice(PAIR.length);
-  try {
-    value = decodeURIComponent(value);
-  } catch {
-    // A malformed escape: keep the raw text rather than lose the token.
-  }
-  memo = value || null;
-
-  const rest = parts.filter((p) => !p.startsWith(PAIR)).join('&');
-  window.history.replaceState(window.history.state, '', `${pathname}${search}${rest ? `#${rest}` : ''}`);
   return memo;
+}
+
+/**
+ * Reads and strips an invitation that arrived after the page loaded (opened in a tab already on its path, so only the
+ * fragment changed). A URL with no token leaves the remembered one alone.
+ *
+ * @returns {string|null} the new token, or null when the URL carried none
+ */
+export function takeNewInviteToken() {
+  const token = liftToken();
+  if (token) {
+    memo = token;
+  }
+  return token;
+}
+
+/** The invitation in the address, which is rewritten without it. */
+function liftToken() {
+  const { pathname, search, hash } = window.location;
+  const { found, value, rest } = splitLinkPair(hash.slice(1), PAIR);
+  if (found) {
+    window.history.replaceState(window.history.state, '', `${pathname}${search}${rest ? `#${rest}` : ''}`);
+  }
+  return value;
 }
 
 /** Test-only: forgets the memo so the next {@link takeInviteToken} reads the URL again. */

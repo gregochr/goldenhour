@@ -2,11 +2,29 @@ import PropTypes from 'prop-types';
 import AppearanceSetting from '../AppearanceSetting.jsx';
 import SubRegionSettingsSection from '../subregions/SubRegionSettingsSection.jsx';
 import DangerZoneSection from './DangerZoneSection.jsx';
+import DirectionsSection from './DirectionsSection.jsx';
 import DriveTimesSection from './DriveTimesSection.jsx';
 import EmailsSection from './EmailsSection.jsx';
 import HomeLocationSection from './HomeLocationSection.jsx';
 import LocalRadiusControl from './LocalRadiusControl.jsx';
 import ProfileSection from './ProfileSection.jsx';
+
+/**
+ * What stands where the sections go while there are none to draw. Directions is the device's own choice, so it is
+ * offered here too; with sections it sits between Drive times and Emails, as the guide lists it.
+ */
+function Unread({ loading }) {
+  return (
+    <>
+      {loading
+        ? <p className="text-sm text-ink-3 py-4">Loading…</p>
+        : <p className="text-sm text-danger py-4">Failed to load settings.</p>}
+      <DirectionsSection />
+    </>
+  );
+}
+
+Unread.propTypes = { loading: PropTypes.bool.isRequired };
 
 /**
  * The Settings view's body: Appearance, then what the read on opening brought — loading, the
@@ -28,17 +46,13 @@ export default function SettingsBody({
 
   const hasHome = settings?.homePostcode != null;
   const isPro = settings?.role === 'ADMIN' || settings?.role === 'PRO_USER';
-  // What stands where the sections go while there are none to draw.
-  const status = loading
-    ? <p className="text-sm text-ink-3 py-4">Loading…</p>
-    : <p className="text-sm text-danger py-4">Failed to load settings.</p>;
 
   return (
     <>
       {/* Appearance is the device's own choice: no request, so it sits OUTSIDE the settings fetch's loading and
           failed branches and works when the fetch fails (Fell F4b). */}
       <AppearanceSetting />
-      {loading || !settings ? status : (
+      {loading || !settings ? <Unread loading={loading} /> : (
         <div className="flex flex-col gap-5">
           {/* Profile */}
           <ProfileSection settings={settings} />
@@ -86,6 +100,9 @@ export default function SettingsBody({
             calculatedAt={settings.driveTimesCalculatedAt}
             now={now}
           />
+
+          {/* Directions — every role. */}
+          <DirectionsSection />
 
           {/* Emails — every role. */}
           <EmailsSection

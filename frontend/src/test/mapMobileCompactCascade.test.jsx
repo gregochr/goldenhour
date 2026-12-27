@@ -88,9 +88,14 @@ describe('the masthead line (README §1)', () => {
   });
 
   it('draws the light popover under the row, non-modal, above a transparent catcher', () => {
-    const css = rules(['.wf-today-pop', '.wf-today-catcher'], 'phone');
+    const css = rules(['.wf-today-pop', '.wf-today-catcher', '.wf-today-wrap'], 'phone');
     expect(css).toMatch(/\.wf-today-catcher \{[^}]*position: fixed[^}]*inset: 0/);
-    expect(css).toMatch(/\.wf-today-pop \{[^}]*position: absolute[^}]*top: calc\(100% \+ 6px\)[^}]*width: 250px/);
+    // Bleeds above and below the screen, for a browser that confines a fixed box to the size container around it.
+    expect(css).toMatch(/\.wf-today-catcher::before \{[^}]*position: absolute; inset: -100vh 0/);
+    // Placed against the row (the wrap is not positioned): 2.5px under the 51px row, and never past the screen's edge.
+    expect(css).toMatch(/\.wf-today-wrap \{[^}]*position: static/);
+    expect(css).toMatch(/\.wf-today-pop \{[^}]*position: absolute[^}]*top: calc\(100% \+ 2\.5px\)[^}]*width: 250px/);
+    expect(css).toMatch(/\.wf-today-pop \{[^}]*left: min\(95\.6px, calc\(100% \+ 16px - 250px\)\);[^}]*max-width: 100%/);
   });
 
   it('hides the lens past This week with visibility, at EVERY width, keeping its sticky slot (no display, no spacer)', () => {

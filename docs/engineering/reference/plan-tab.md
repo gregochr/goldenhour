@@ -156,19 +156,43 @@ bundle and the codebase were made to disagree on purpose.
 
 **The rendered horizon is whole days (`docs/engineering/whole-day-horizon-plan.md`, P1, 2026-11-10).** The window-first cards render every non-past solar event dated today to T+3, in payload order (`PlanRenderLimits.withinHorizon`, owned by `PlanHorizon`): eight events before today's sunrise (four full columns), seven once it has gone (one worded hole, "this morning has gone"), six after today's sunset (three columns). The lower bound is part of the rule, since an aged briefing's first day is yesterday and an untimed event counts as current. `today` is the UK civil date from one clock read in `ServedBriefingAssembler`. The matrix keeps its "past the end of the forecast" copy only for an old six-event payload (a stale SWR entry or an old backend mid-deploy).
 
-### This week's first drawing (`hooks/useFirstDrawHold.js`, 2026-12-26)
+### This week's first drawing (`hooks/useFirstDrawHold.js`, 2026-12-26; layout shift, 2026-12-27)
 
-The briefing, the warnings, the reader's settings and their favourites are all requested at boot. The last three each add
-height (a warning lane, the Your places line or hint), so cards drawn before them jumped down. The first drawing of the
-cards waits for all three to answer or fail, at most 400ms after the briefing is ready, keeping the pane's "Loading the
-forecast…" line; past the cap the cards draw and accept the shift. Released once: a poll, a retry, or a return from the
-map or Operations never brings the loading line back. Pending means `useWarnings().pending`, the favourites status
-`'loading'`, and `useReaderSettings().settingsPending`. A returning reader's briefing is ready from the local cache at
-once, so the 400ms then counts from boot.
+The briefing, the warnings, the reader's settings, favourites and trip plans are all requested at boot. All but the
+briefing add height above or among the cards, so cards drawn before them jumped down. The first
+drawing of the cards waits for them to answer or fail, at most 400ms after the briefing is ready, keeping the pane's
+"Loading the forecast…" line; past the cap the cards draw and accept the shift (deliberate: cached cards are never made
+to wait longer). Released once: a poll, a retry, or a return from the map or Operations never brings the loading line
+back. Pending means `useWarnings().pending`, the favourites status `'loading'`, `useReaderSettings().settingsPending`
+and the trip plans' status `'loading'`. The aurora status is deliberately not waited for: its banner is rare, and the
+cards are not held for it. A returning reader's briefing is ready from the local
+cache at once, so the 400ms then counts from boot.
 
-Further ahead is mounted but `hidden` while holding (only then: not while a first visit's briefing is still loading), so
-it cannot be pressed under the loading line, its heading cannot count as seen, and it reappears in the cards' own render.
-The "Further ahead ↓" jump pressed during the hold is answered then. The hold is run by `useShellFurtherAhead`.
+**Holding the screen below (`hooks/useThisWeekDrawn.js`).** Until the heat strip has COMMITTED (`StripDrawn`, a layout
+effect inside the strip's `Suspense`) or never can (briefing settled with no cards, forecasts settled with no places,
+`placesPending`, or the strip's chunk failed to load), Further ahead is mounted but `hidden`, a `.wf-draw-reserve` block (one viewport, `aria-hidden`) holds
+the footer below the fold, and the pane keeps its loading line. Strip in, reserve out and Further ahead shown happen in
+one pre-paint commit. It latches: nothing later hides the screen again. After `usePendingSlow`'s 10s the phase is
+`'slow'`: Further ahead shows again under the reserve, so nothing is hidden for good (a failed strip chunk is caught by
+its own boundary, whose `onFailed` counts as drawn). While hidden, the heading cannot count as seen. The reserve's height is
+never on `.wf-this-week`.
+
+**An early "Further ahead ↓" press (`hooks/useEarlyFurtherAhead.js`)** ends the hiding itself: the section shows under
+the reserve and the jump is answered at once. When the cards then land above, the reader is scrolled back to it, unless
+they have scrolled, pressed or typed since, or focus has left its heading (a dialog, the map, Operations). Focus is
+never moved a second time.
+
+**Your places (`hooks/useYourPlacesReserve.js`).** It often answers after the cap on a warm load, so it is drawn in
+one element, `.wf-yp-slot`, whose `min-height` is the height it last drew (two layout numbers, window width and height,
+under `photocast_swr:`, swept at sign-out). Held until This week is drawn and the settings and favourites have answered,
+plus, for a reader with bookmarks, their places and area names; and for at most 2 s past the drawing, so a hung request
+leaves no gap. A `ResizeObserver` saves the height once settled, never while the Lite hint's upsell is open. A first
+visit, or a different width, holds nothing.
+
+Measured (seeded E2E stack, CLS; phone 390 with 4x CPU and fast 4G): warm 0.91 to 0.097 (phone), 0.62 to 0.02 (desktop
+1440); cold 0.17-0.85 to 0.007 (phone), 0.49-0.67 to 0.04-0.17 (desktop). Left: a warm phone load still moves the cards
+when a warning lane arrives after the cap, and a first desktop load can move the This week heading by the places hint's
+height. `e2e/smoke/layout-shift.spec.js` holds the bounds.
 
 ## Back (back-closes-dialogs-plan.md, PR 2a, 2b and 3)
 
@@ -177,7 +201,8 @@ The browser or phone Back button closes the top dialog, where Escape closes it t
 `useBackLayer` for raw markup. The URL and hash are never touched. PR 2a wires:
 
 - **close:** Settings (ONE registration in `UserSettingsModal`, so Back closes Settings from the body and from the
-  "drive times updated" view), `SettingsFallback` and the `ChunkErrorBoundary` overlay (with a Close control), the sub-region
+  "drive times updated" view), `SettingsFallback` and the `ChunkErrorBoundary` overlay (with a Close control; Find's and the area sheet's register
+  none, `backLayer={false}`, because the shell already holds their layer), the sub-region
   sheet and its "Save and lock" confirm (on a phone the confirmation replaces the sheet's content and takes a
   layer of its own, so Back steps to the picker and leaves the sheet's entry; opened from the map view that is a fourth
   layer, which the engine handles and only warns about in development; while a save is out neither confirmation has a
@@ -240,6 +265,31 @@ passive cleanup, only when focus is nowhere and no modal dialog has taken its pl
 sheet must not settle for the stand-in, which has Ask's role and name (`findAskSheet`). Pinned by
 `shared/DialogFallback.test.jsx`, `backDialogsPlanCold.test.jsx`, `LazyEntryAsk.test.jsx`,
 `SettingsDialogHostPending.test.jsx`, `smoke/find.spec.js` and `smoke/back.spec.js`.
+
+**A lazy chunk that fails to load takes down only the surface that wanted it** (a stale tab after a deploy, poor
+signal). `shared/ChunkErrorBoundary` sits OUTSIDE each `Suspense` and shows "Couldn't load <label>. Check your
+connection, then reload." with **Reload** (there is no in-place retry: `lazy()` caches its rejection) and, where the
+surface can be dismissed, the shared ✕ named "Close <label>" (screen-spec §3 Controls, C1: no text "Close"). The message
+is a `role="alert"` (`shared/ChunkFailurePanel`). Every lazy loader is wrapped in `utils/chunkLoad.js`, which marks a
+failed load; anything unmarked that reaches a boundary is a bug, and reads "Something went wrong with <label>. Reload to
+try again."
+
+| Surface | Variant | Way out |
+|---|---|---|
+| auth pages (`App`) | `page` | Reload |
+| Settings, Find, the area sheet, Ask's sheet | `overlay`: a modal dialog with focus on Reload | ✕, Escape, Back; focus returns to the opener, or to the surface's `restoreFocus` when nothing held it (the inert app blurs Ask's trigger) |
+| Ask's dock | `inline` | ✕ |
+| the map view (`ShellMapView`), Operations (`OperationsScreen`) | `block` | Reload, or the view's own ✕ / "‹ PhotoCast" |
+| This week's heat strip | `block`, inside the section | Reload |
+| the map's heat and label layers (`MapCanvasLayers`) | `silent`: each reports its name, and `MapView` draws **one** `MapLayerNote` naming them all, in the bottom-left chrome column (above the legend and the phone's peek sheet) | Reload, or the ✕ ("Dismiss map loading message"), which hides it until the next page load and moves focus to the map pane; the map stays usable |
+| the aurora banner's thumbnail | none: its own `FieldBoundary` shows the pending slot | |
+
+The boundaries for Find, the area sheet, the views, the strip and the map layers take `onlyChunkErrors`: anything not
+marked by `chunkLoad.js` is rethrown, so a render bug still reaches `PlanErrorBoundary`, which can clear the cached data
+(a reload alone cannot). Settings, Ask and the auth pages keep it where it is (rethrowing would take down more). A
+failed Find or area-sheet overlay under the guide's stacked dialog (`stacked`) is not modal and leaves Escape and focus
+to the guide. A new lazy surface needs a boundary and a wrapped `import()`. Tests: `lazyFailure*.test.jsx`,
+`ChunkErrorBoundary.test.jsx`, `smoke/lazy-chunk.spec.js`.
 
 Tests: `backDialogsPlan.test.jsx` (the shell, over the fake history) and `smoke/back.spec.js` (the Plan surfaces). See "Back
 (dialog history)" in `dev-and-testing.md`.
