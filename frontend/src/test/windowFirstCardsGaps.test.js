@@ -24,3 +24,14 @@ describe('the sky a stood-down card names', () => {
     expect(card.blankedSky).toBe('RAIN');
   });
 });
+
+describe('a window with no served summary, under the reader\'s sub-region picks', () => {
+  it('says their picks are empty for it', () => {
+    const [card] = buildWindowCards(
+      [{ date: TODAY, targetType: 'SUNSET' }], [], TODAY, '2026-08-05', new Set(), undefined,
+      { allowedIds: new Set([1]) },
+    );
+
+    expect(card.emptyPicksRow).toBe(true);
+  });
+});

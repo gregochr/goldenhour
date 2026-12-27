@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { takeLinkToken, resetLinkTokenForTests } from '../utils/oneTimeLinkToken.js';
+import { takeLinkToken, takeNewLinkToken, resetLinkTokenForTests } from '../utils/oneTimeLinkToken.js';
 
 /** Puts the browser on `url` without a navigation; the spy is installed after, so seeding is not counted. */
 function openAt(url) {
@@ -77,5 +77,25 @@ describe('takeLinkToken', () => {
     openAt(url);
     expect(takeLinkToken()).toBe(token);
     expect(address()).toBe(left);
+  });
+});
+
+describe('takeNewLinkToken', () => {
+  beforeEach(() => {
+    resetLinkTokenForTests();
+  });
+
+  afterEach(() => {
+    resetLinkTokenForTests();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('leaves the remembered token alone when the address now carries none', () => {
+    window.history.replaceState({}, '', '/reset?token=first');
+    expect(takeLinkToken()).toBe('first');
+    window.history.replaceState({}, '', '/reset#manage/metrics');
+
+    expect(takeNewLinkToken()).toBeNull();
+    expect(takeLinkToken()).toBe('first');
   });
 });
