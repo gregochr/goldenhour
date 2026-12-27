@@ -6,6 +6,8 @@ import { FavouritesContext } from '../context/FavouritesContext.jsx';
 import { favouritesValue } from './favouritesKit.jsx';
 
 const warnings = vi.hoisted(() => ({ pending: false }));
+const pending = vi.hoisted(() => ({ trips: 'off' }));
+vi.mock('../context/TripPlanContext.jsx', () => ({ useTripPlans: () => ({ status: pending.trips }) }));
 vi.mock('../context/WarningsContext.jsx', () => ({ useWarnings: () => ({ pending: warnings.pending }) }));
 
 let favouritesStatus;
@@ -21,6 +23,7 @@ const hold = (ready = true, settingsPending = false) => renderHook(
 beforeEach(() => {
   vi.useFakeTimers();
   warnings.pending = false;
+  pending.trips = 'off';
   favouritesStatus = 'ready';
 });
 
@@ -75,6 +78,19 @@ describe('useFirstDrawHold', () => {
     warnings.pending = true;
     favouritesStatus = 'loading';
     rerender({ ready: true, settingsPending: true });
+
+    expect(result.current).toBe(false);
+  });
+});
+
+describe('useFirstDrawHold, for the trip plans', () => {
+  it('holds until they answer or fail', () => {
+    pending.trips = 'loading';
+    const { result, rerender } = hold();
+    expect(result.current).toBe(true);
+
+    pending.trips = 'error';
+    rerender({ ready: true, settingsPending: false });
 
     expect(result.current).toBe(false);
   });

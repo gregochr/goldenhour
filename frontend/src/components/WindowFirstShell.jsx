@@ -13,7 +13,6 @@ import ShellLensBar from './shell/ShellLensBar.jsx';
 import { SHELL_DEFAULTS, NO_FORECAST_DATES, NO_MAP_DOOR } from '../utils/shellTables.js';
 import withDefaults from '../utils/withDefaults.js';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
-import usePendingSlow from '../hooks/usePendingSlow.js';
 import useLocationSheetIndexes from '../hooks/useLocationSheetIndexes.js';
 import useLiftToApp from '../hooks/useLiftToApp.js';
 import useMapDoors from '../hooks/useMapDoors.js';
@@ -198,7 +197,7 @@ export default function WindowFirstShell(props) {
     mapHandoff, onOpenMapTab, settingsOpen,
     forecastDates, registerCloseDialogs, onFindOnMap, onFindOpenChange,
     registerOpenMap, loadMapRoute, onLoadMapRouteHandled,
-    placesHintDue, onDismissPlacesHint, onSettlePlacesHint, settingsPending,
+    placesHintDue, onDismissPlacesHint, onSettlePlacesHint, settingsPending, placesPending,
   } = withDefaults(props, SHELL_DEFAULTS);
   const {
     heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
@@ -206,15 +205,13 @@ export default function WindowFirstShell(props) {
     windowCards, paneItems, loading, briefing, evaluationScores, awayLight,
     scoreRows, todayStr, reachLens, ratingLens, homePlace,
     origin, setOrigin, regions, effectiveReachById, reachMeasured,
-    comingUpLastSeenDate, setComingUpLastSeenAt, picksLocked,
-    allowedLocationIds,
+    comingUpLastSeenDate, setComingUpLastSeenAt, picksLocked, allowedLocationIds,
   } = useWindowFirstBriefing();
   const {
     picksFacts, outlierKeys, planScopeNames, planWindowKeys, safety,
   } = useShellDerivations({
     allowedLocationIds, heatSpots, briefing, reachById, origin, windowCards,
   });
-  const pendingSlow = usePendingSlow(loading);
   // The state of every layer this shell closes, and `closeShellLayers`, its one list of what a dialog is
   // (`useShellLayerState`, shell-app-split-plan.md F3). Above `useAreaFind`, the first reader, and so above the settings
   // and Operations edges that call the closer during render.
@@ -242,8 +239,10 @@ export default function WindowFirstShell(props) {
   const {
     favouritesState, comingUp, comingUpEntryIds, comingUpBadge, watchingCount, furtherAheadJumpLabel, graduatedIds,
     setGraduatedIds, markSeen, handleFurtherAheadSeen, comingUpFocus, handleComingUpFocusHandled, openQuietDays,
-    toggleQuietDay, goToPlan, openFurtherAhead, holding,
-  } = useShellFurtherAhead({ todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, closeShellLayers, paneItems, settingsPending });
+    toggleQuietDay, goToPlan, openFurtherAhead, holding, phase, onStripDrawn, furtherAheadHidden,
+  } = useShellFurtherAhead({
+    todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, closeShellLayers, paneItems, settingsPending, loading,
+    heatStripCards, heatSpots, placesPending });
   const {
     lensSentinelRef, lensStuck, weekNode, setWeekNode, shellRef,
   } = useShellLens();
@@ -515,7 +514,7 @@ export default function WindowFirstShell(props) {
           spots={heatSpots} windows={heatStripCards} scoreIndex={detailScoreIndex} reachById={effectiveReachById}
           allowedLocationIds={allowedLocationIds} hasMapDoor={Boolean(onOpenMapTab && mapPane != null)}
           openYourPlace={openYourPlace} openPlaceOnMap={openPlaceOnMap} areaOpenerRef={areaOpenerRef}
-          setAreaSheet={setAreaSheet}
+          setAreaSheet={setAreaSheet} phase={phase} settingsPending={settingsPending}
         />
       {/* THIS WEEK (one-screen-plan.md O2): the forecast, under a sticky heading that carries the "Further ahead ↓" jump
           and its NEW badge. Its own `<section>` so the heading sticks for exactly as long as the section is on screen and
@@ -533,7 +532,7 @@ export default function WindowFirstShell(props) {
         toggleQuietDay={toggleQuietDay} openWindowOnMap={openWindowOnMap} openYourPlace={openYourPlace}
         askHighlight={askHighlight} todayStr={todayStr} light={light} origin={origin} homeCoords={homeCoords}
         picksLocked={picksLocked} searchHeld={stackedOverLayer || guideModal} setSearchSeed={setSearchSeed}
-        loading={loading} empty={paneItems.length === 0} pendingSlow={pendingSlow} holding={holding}
+        loading={loading} empty={paneItems.length === 0} holding={holding} phase={phase} onStripDrawn={onStripDrawn}
       />
 
       {/* FURTHER AHEAD (D5): Coming up's almanac, as the bottom section of the screen. It lists what This week does not
@@ -550,7 +549,7 @@ export default function WindowFirstShell(props) {
         onRetry={comingUp.retry}
         onGoToPlan={goToPlan}
         onShowOnMap={showOnMap ?? NO_MAP_DOOR}
-        focusRequest={comingUpFocus} hidden={holding}
+        focusRequest={comingUpFocus} hidden={furtherAheadHidden}
         onFocusHandled={handleComingUpFocusHandled}
         comingUpLastSeenDate={comingUpLastSeenDate}
         forecastDates={showOnMap ? forecastDates : NO_FORECAST_DATES}

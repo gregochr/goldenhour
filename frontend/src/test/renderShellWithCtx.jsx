@@ -12,10 +12,18 @@ import { lensShellCtx } from './shellLensHarness.jsx';
  *
  * @param {object} over fields to lay over the briefing context
  * @param {object} props props for the shell
+ * @returns {Promise<{rerender: function}>} {@code rerender(over, props)} lays both over the same mounted shell
  */
 export async function renderShellWithCtx(over, props = {}) {
-  vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue({ ...lensShellCtx(), ...over });
-  await act(async () => {
-    render(<WindowFirstShell onOpenSettings={vi.fn()} onSignOut={vi.fn()} locations={[]} {...props} />);
-  });
+  const context = vi.spyOn(briefingContext, 'useWindowFirstBriefing');
+  const handlers = { onOpenSettings: vi.fn(), onSignOut: vi.fn(), locations: [] };
+  const shell = (fields, shellProps) => {
+    context.mockReturnValue({ ...lensShellCtx(), ...fields });
+    return <WindowFirstShell {...handlers} {...shellProps} />;
+  };
+  let view;
+  await act(async () => { view = render(shell(over, props)); });
+  return {
+    rerender: (fields, shellProps) => act(async () => { view.rerender(shell(fields, shellProps)); }),
+  };
 }
