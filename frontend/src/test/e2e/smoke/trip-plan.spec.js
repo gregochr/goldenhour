@@ -107,7 +107,7 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
       expect(await labelCut(page, 'map-callout-go')).toBe(false);
       await add.click();
       await expect(add).toHaveAccessibleName(new RegExp(`^Planned: ${PLACE} for `));
-      expect(served.calls.some((c) => c.startsWith('PUT '))).toBe(true);
+      await expect.poll(() => served.calls.some((c) => c.startsWith('PUT '))).toBe(true);
 
       await expect(page.getByTestId('map-trip-plan-strip')).toContainText('plan · 1 place');
       await page.getByTestId('map-screen-close').click();
