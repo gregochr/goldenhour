@@ -226,6 +226,23 @@ describe('useForecasts', () => {
     expect(bamburgh.regionName).toBeNull();
   });
 
+  it('carries the walk and the other parking spots the edit form reads, empty when the API sends none', async () => {
+    const spot = { name: 'Example Bay', lat: 55.6, lon: -1.7, whenToUse: null, walkMinutes: 4 };
+    fetchForecasts.mockResolvedValue([]);
+    fetchLocations.mockResolvedValue([
+      { ...LANDSCAPE_LOCATION, drivePointWalkMinutes: 0, parkingSpots: [spot] },
+      AURORA_LOCATION,
+    ]);
+
+    const { result } = renderHook(() => useForecasts());
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const byName = (name) => result.current.locations.find((l) => l.name === name);
+    expect(byName('Bamburgh Castle')).toMatchObject({ drivePointWalkMinutes: 0, parkingSpots: [spot] });
+    expect(byName('Kielder')).toMatchObject({ drivePointWalkMinutes: null, parkingSpots: [] });
+  });
+
   it('writes the cache without an outcomes key', async () => {
     fetchForecasts.mockResolvedValue([BAMBURGH_FORECAST]);
     fetchLocations.mockResolvedValue([LANDSCAPE_LOCATION]);

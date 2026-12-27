@@ -4,8 +4,10 @@ import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.AddLocationRequest;
+import com.gregochr.goldenhour.model.ParkingSpot;
 import com.gregochr.goldenhour.model.UpdateLocationRequest;
 
+import java.util.List;
 import java.util.Set;
 
 /** Builders for the location requests, so that a test names only what it sets. */
@@ -109,6 +111,9 @@ final class LocationRequests {
         private Double driveLat;
         private Double driveLon;
         private Boolean clearDrive;
+        private Integer walk;
+        private Boolean clearWalk;
+        private List<ParkingSpot> spots;
 
         private Update() {
         }
@@ -198,10 +203,25 @@ final class LocationRequests {
             return this;
         }
 
+        Update walk(Integer value) {
+            walk = value;
+            return this;
+        }
+
+        Update clearWalk(Boolean value) {
+            clearWalk = value;
+            return this;
+        }
+
+        Update spots(List<ParkingSpot> value) {
+            spots = value;
+            return this;
+        }
+
         UpdateLocationRequest build() {
             return new UpdateLocationRequest(name, lat, lon, solar, types, tides, regionId, mistProne, subRegionId,
                     elevation, floorMetres, floorLat, floorLng, clearFloor, tideLat, tideLng, clearTide, driveName,
-                    driveLat, driveLon, clearDrive);
+                    driveLat, driveLon, clearDrive, walk, clearWalk, spots);
         }
     }
 }
