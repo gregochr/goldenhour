@@ -221,7 +221,7 @@ export default function TripPlanPage({
           <Directions places={places} answer={answer} bestId={bestId} />
           {onShowOnMap && (
             <button type="button" className="wf-btn wf-btn--quiet wf-plan-map" onClick={onShowOnMap} data-testid="trip-plan-map">
-              See them on the map
+              See on the map
             </button>
           )}
         </div>

@@ -3,7 +3,8 @@
  * nothing here re-derives one. ⚠️ "No change" and "overnight" are said only with the facts behind them: a place is
  * {@code fresh} (a forecast newer than a baseline that has passed) and has a {@code before} to compare with.
  */
-import { eventName } from './dayNames.js';
+import { dayName, eventName } from './dayNames.js';
+import { ukDateStr } from './mapDates.js';
 import { stampWords } from './movedWords.js';
 import { formatInstantUk } from './conversions.js';
 
@@ -11,11 +12,23 @@ const NUMBER_WORDS = ['none', 'one', 'two', 'three', 'four'];
 /** A place under this many stars is not offered as a good one. */
 export const GOOD_STARS = 3;
 
-/** "Tomorrow sunrise" */
+/** "Tomorrow sunrise": the page's heading and the switch between two plans. */
 export const planEventName = (plan, today = null) => eventName(plan.date, plan.type, today);
 
-/** "Tomorrow sunrise plan" */
-export const planTitle = (plan, today) => `${planEventName(plan, today)} plan`;
+/** "today's sunrise", "tomorrow's sunset", or for a later day "Tue 29 sunrise": only those two take the possessive. */
+export function planWhen(plan, today = null) {
+  const word = plan.type === 'SUNRISE' ? 'sunrise' : 'sunset';
+  const anchor = today ?? ukDateStr();
+  const day = dayName(plan.date, anchor);
+  return day.word === 'Today' || day.word === 'Tomorrow'
+    ? `${day.word.toLowerCase()}'s ${word}` : `${day.date} ${word}`;
+}
+
+/** "Tomorrow's sunrise plan" */
+export function planTitle(plan, today = null) {
+  const when = planWhen(plan, today);
+  return `${when.charAt(0).toUpperCase()}${when.slice(1)} plan`;
+}
 
 /** "1 place", "3 places" */
 export const placesWords = (n) => `${n} ${n === 1 ? 'place' : 'places'}`;
@@ -34,8 +47,8 @@ const nameOf = (place) => place.name ?? 'A place';
 
 /** The toast after a press on the card. */
 export function addedWords(on, date, type, today = null) {
-  const what = `${planEventName({ date, type }, today)} plan`;
-  return on ? `Added to your ${what}.` : `Removed from your ${what}.`;
+  const when = planWhen({ date, type }, today);
+  return on ? `Added to your plan for ${when}.` : `Removed from your plan for ${when}.`;
 }
 
 /** The card button's visible word and its accessible name, which starts with that word (label in name). */
@@ -51,25 +64,30 @@ function changed(place) {
   return place.before != null && (place.before.state !== place.state || place.before.stars !== place.stars);
 }
 
-/** A reason as the end of a sentence: ": more low cloud expected on the horizon." */
-function because(reason) {
-  return reason ? `: ${reason.replace(/\.$/, '')}.` : '.';
+/** The served reason as its own sentence, or nothing. */
+function reasonSentence(reason) {
+  if (!reason) return '';
+  return ` ${reason.charAt(0).toUpperCase()}${reason.slice(1).replace(/\.$/, '')}.`;
 }
 
-/** The sentence for a fresh place that changed. */
+/** How a place stands now: "4★", "stood down" or "not rated". */
+function standing(place) {
+  if (place.state === 'RATED') return `${place.stars}★`;
+  return place.state === 'STOOD_DOWN' ? 'stood down' : 'not rated';
+}
+
+/** The sentence for a fresh place that changed: its name, how it stands now, then what it was. */
 function changedLine(place) {
-  const name = nameOf(place);
+  const head = `${nameOf(place)}: ${standing(place)}`;
   const before = place.before.stars;
   const previously = before == null ? '' : ` Previously ${before}★.`;
-  if (place.state === 'STOOD_DOWN') return `${name} was stood down: the weather looked poor.${previously}`;
+  if (place.state === 'STOOD_DOWN') return `${head}. The weather looked poor.${previously}`;
   if (place.state === 'NOT_RATED') {
-    return place.tooChangeable
-      ? `${name} wasn't rated: the weather was too changeable.`
-      : `${name} wasn't rated.${previously}`;
+    return place.tooChangeable ? `${head}. The weather was too changeable.` : `${head}.${previously}`;
   }
-  if (before == null) return `${name} is now rated ${place.stars}★.`;
-  const way = place.stars > before ? 'up to' : 'down to';
-  return `${name} is ${way} ${place.stars}★, previously ${before}★${because(place.reason)}`;
+  if (before == null) return `${nameOf(place)}: now rated ${place.stars}★.`;
+  const was = before === place.stars ? '.' : `, previously ${before}★.`;
+  return `${head}${was}${reasonSentence(place.reason)}`;
 }
 
 /** One place's line, or null where there is nothing true to say about it. */
@@ -77,10 +95,14 @@ function placeLine(place, { anyFresh, now }) {
   if (place.state === 'UNAVAILABLE') return { id: place.locationId, changed: true, text: `${nameOf(place)} is no longer available.` };
   if (!place.fresh) {
     if (!anyFresh || !place.latestAt) return null;
-    return { id: place.locationId, changed: false, text: `${nameOf(place)}: no new forecast since ${stampWords(place.latestAt, now)}.` };
+    const since = stampWords(place.latestAt, now);
+    return { id: place.locationId, changed: false, text: `${nameOf(place)}: ${standing(place)}. No new forecast since ${since}.` };
   }
   if (!place.before) return null;
-  if (!changed(place)) return { id: place.locationId, changed: false, text: `${nameOf(place)}: no change.` };
+  if (!changed(place)) {
+    const still = place.state === 'RATED' ? `still ${place.stars}★` : `still ${standing(place)}`;
+    return { id: place.locationId, changed: false, text: `${nameOf(place)}: ${still}.` };
+  }
   return { id: place.locationId, changed: true, text: changedLine(place) };
 }
 
@@ -99,20 +121,20 @@ export function changeLines(update, now) {
   return [...lines.filter((l) => l.changed), ...lines.filter((l) => !l.changed)];
 }
 
-/** "Example Castle: 4★, no change overnight." and its kin, for a plan of one place. */
+/** "Example Castle: still 4★. No change in rating overnight." and its kin, for a plan of one place. */
 function onePlace(place, { sunset, since }) {
   const name = nameOf(place);
   if (place.state === 'UNAVAILABLE') return `${name} is no longer available.`;
   if (place.state !== 'RATED') {
-    return place.fresh && place.before && changed(place) ? changedLine(place) : `${name} could not be rated.`;
+    return place.fresh && place.before && changed(place) ? changedLine(place) : `${name}: ${standing(place)}.`;
   }
   const head = `${name}: ${place.stars}★`;
   if (since) return `${head}. No new forecast since ${since}.`;
   const before = place.before;
   if (before?.stars == null || !place.fresh) return `${head}.`;
-  if (before.stars !== place.stars) return `${head}, ${place.stars > before.stars ? 'up' : 'down'} from ${before.stars}★.`;
+  if (before.stars !== place.stars) return `${head}, previously ${before.stars}★.`;
   if (before.state !== place.state) return `${head}.`;
-  return sunset ? `${head}, no change since this morning.` : `${head}, no change overnight.`;
+  return `${name}: still ${place.stars}★. No change in rating ${sunset ? 'since this morning' : 'overnight'}.`;
 }
 
 /** Whether every place has a forecast newer than the baseline and reads the same as then. */
@@ -131,7 +153,7 @@ function bestHeadline(update, best, { opened, sunset, since }) {
   const open = update.places.filter((p) => p.state !== 'UNAVAILABLE');
   if (still && nothingChanged(open)) {
     return {
-      headline: sunset ? 'No change since this morning.' : 'No change overnight.',
+      headline: `No change in ratings ${sunset ? 'since this morning' : 'overnight'}.`,
       sub: `${name} still looks best, ${stars}.`,
     };
   }
@@ -168,20 +190,24 @@ export function headlineFor({ update, opened, now }) {
       bestId: place.state === 'RATED' && place.stars >= GOOD_STARS ? place.locationId : null,
     };
   }
+  const pair = update.places.length === 2;
   const count = NUMBER_WORDS[update.places.length] ?? update.places.length;
   const best = rated.filter((p) => update.best.includes(p.locationId));
-  if (best.length === 0) return { ...none, headline: `None of your ${count} could be rated.` };
+  if (best.length === 0) {
+    return { ...none, headline: pair ? 'Neither place has a rating.' : `None of your ${count} has a rating.` };
+  }
   const top = best[0].stars;
   if (top < GOOD_STARS) {
     return {
       ...none,
-      headline: `None of your ${count} looks good.`,
-      sub: `The best is ${andList(best.map(nameOf))}, at ${top}★.`,
+      headline: pair ? 'Neither place looks promising.' : `None of your ${count} looks promising.`,
+      sub: `${andList(best.map(nameOf))} ${best.length > 1 ? 'are' : 'is'} highest rated, at ${top}★.`,
     };
   }
   if (best.length > 1) {
-    const all = best.length === 2 ? 'both' : 'all';
-    return { ...none, headline: `A tie: ${andList(best.map(nameOf))}, ${all} ${top}★.` };
+    if (best.length === 2) return { ...none, headline: `${andList(best.map(nameOf))} both look best, at ${top}★.` };
+    const many = NUMBER_WORDS[best.length] ?? String(best.length);
+    return { ...none, headline: `${many.charAt(0).toUpperCase()}${many.slice(1)} places look best, at ${top}★.` };
   }
   return { ...bestHeadline(update, best[0], { opened, sunset, since }), bestId: best[0].locationId };
 }
@@ -204,7 +230,7 @@ export function stripLines({
   plan, next, today, opened, headline, openFrom, latest,
 }) {
   const after = opened && headline;
-  const also = next ? ` · and ${planEventName(next, today)}` : '';
+  const also = next ? ` · and ${planWhen(next, today)}` : '';
   if (after) {
     const forecast = latest ? ` · latest forecast ${latest}` : '';
     return { line1: headline, line2: `${planTitle(plan, today)}${next ? also : forecast}` };

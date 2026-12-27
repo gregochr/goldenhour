@@ -132,11 +132,6 @@ export const test = base.extend({
         route.fulfill({ status: 200, contentType: 'application/javascript', body: TURNSTILE_STUB }),
       );
 
-      // The plan server (plan-a-shoot-plan.md P1) is built beside the app's own half: until it is on main a signed-in
-      // Pro or Admin reader's plan list would 404 here. An empty list draws nothing. A spec's own route wins over this.
-      // Delete this stub once the server is merged.
-      await page.route('**/api/user/plans', (route) => route.fulfill({ json: { plans: [] } }));
-
       page.on('console', (msg) => {
         if (msg.type() === 'error') {
           findings.push({ kind: 'console', text: `${msg.text()} @ ${msg.location().url}` });

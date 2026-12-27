@@ -112,16 +112,16 @@ describe('the strip', () => {
   it('names the plan and when the update is from before it opens, reading no update', async () => {
     mount();
     const button = await screen.findByTestId('trip-plan-strip');
-    expect(button).toHaveTextContent('Tomorrow sunrise plan · 2 places');
+    expect(button).toHaveTextContent("Tomorrow's sunrise plan · 2 places");
     expect(button).toHaveTextContent(/Update from about \d\d:\d\d/);
-    expect(screen.getByTestId('map-trip-plan-strip')).toHaveTextContent('Tomorrow sunrise plan');
+    expect(screen.getByTestId('map-trip-plan-strip')).toHaveTextContent("Tomorrow's sunrise plan");
     expect(fetchTripPlanUpdate).not.toHaveBeenCalled();
   });
 
   it('leads with the headline once the opening time has passed', async () => {
     vi.setSystemTime(new Date('2026-05-10T03:00:00Z'));
     mount();
-    expect(await screen.findAllByText('No change overnight.')).toHaveLength(2);
+    expect(await screen.findAllByText('No change in ratings overnight.')).toHaveLength(2);
   });
 
   it('goes once the event has passed', async () => {
@@ -160,7 +160,7 @@ describe('the page', () => {
     await act(async () => { fireEvent.click(within(page).getByRole('button', { name: 'Close the plan' })); });
     expect(screen.queryByTestId('trip-plan-page')).not.toBeInTheDocument();
     page = await openPage();
-    fireEvent.click(within(page).getByRole('button', { name: 'See them on the map' }));
+    fireEvent.click(within(page).getByRole('button', { name: 'See on the map' }));
     expect(openMap).toHaveBeenCalledWith({ window: { date: '2026-05-10', eventType: 'SUNRISE' }, from: expect.any(Function) });
     expect(openMap.mock.calls[0][0].from()).toBe(screen.getByTestId('map-trip-plan-strip'));
   });
@@ -168,7 +168,7 @@ describe('the page', () => {
   it('offers no map with none', async () => {
     mount({ map: false });
     const page = await openPage();
-    expect(within(page).queryByRole('button', { name: 'See them on the map' })).not.toBeInTheDocument();
+    expect(within(page).queryByRole('button', { name: 'See on the map' })).not.toBeInTheDocument();
   });
 
   it('removes a place, and closes when the last one goes', async () => {
@@ -286,7 +286,7 @@ describe('the page', () => {
       plans: [planOf('2026-05-10', 'SUNRISE', 1, 2), planOf('2026-05-09', 'SUNSET', 1)],
     });
     mount();
-    expect(await screen.findByTestId('trip-plan-strip')).toHaveTextContent('· and Tomorrow sunrise');
+    expect(await screen.findByTestId('trip-plan-strip')).toHaveTextContent("· and tomorrow's sunrise");
     const page = await openPage();
     const which = within(page).getByRole('group', { name: 'Which plan' });
     expect(within(which).getByRole('button', { name: 'Today sunset' })).toHaveAttribute('aria-pressed', 'true');

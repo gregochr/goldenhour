@@ -77,7 +77,7 @@ describe('TripPlanProvider', () => {
     await act(async () => { await spy.current.setPlanned(DATE, 'SUNRISE', 2, true); });
     expect(ids()).toHaveTextContent('1,2');
     expect(spy.current.isPlanned(DATE, 'SUNRISE', 2)).toBe(true);
-    expect(screen.getByText(/^Added to your .* sunrise plan\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Added to your plan for .*sunrise\.$/)).toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Undo' })); });
     expect(await screen.findByText('Undone.')).toBeInTheDocument();
     expect(setTripPlanPlace).toHaveBeenLastCalledWith(DATE, 'SUNRISE', 2, false);
