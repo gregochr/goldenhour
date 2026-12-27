@@ -241,7 +241,8 @@ export function stripLines({
     const forecast = latest ? ` · latest forecast ${latest}` : '';
     return { line1: headline, line2: `${planTitle(plan, today)}${forecast}${also}` };
   }
-  const from = openFrom != null ? `Opens by itself ${aboutWords(openFrom, plan.date)}` : 'See how your places compare';
+  const look = plan.locationIds.length === 1 ? 'See the latest forecast' : 'See how your places compare';
+  const from = openFrom != null ? `Opens by itself ${aboutWords(openFrom, plan.date)}` : look;
   return {
     line1: `${planTitle(plan, today)} · ${placesWords(plan.locationIds.length)}`,
     line2: `${from}${also}`,

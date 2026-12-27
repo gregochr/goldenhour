@@ -7,7 +7,7 @@ import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
-  act, fireEvent, render, screen, within,
+  act, fireEvent, render, renderHook, screen, within,
 } from '@testing-library/react';
 
 vi.mock('../api/tripPlanApi.js', () => ({
@@ -34,6 +34,7 @@ import {
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { LIST_RETRY_MS, TripPlanProvider, useTripPlans } from '../context/TripPlanContext.jsx';
 import useShellTripPlan from '../hooks/useShellTripPlan.jsx';
+import { usePostcodePrompt } from '../hooks/usePostcodePrompt.js';
 
 const LOCATIONS = [
   { id: 1, name: 'Sample Tor', lat: 1, lon: 2, locationType: ['LANDSCAPE'], enabled: true },
@@ -157,6 +158,18 @@ describe('opening by itself', () => {
     await comeBack();
     expect(page()).not.toBeInTheDocument();
     expect(postTripPlanOpened).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the postcode prompt waiting while it is up, so the two never stack', async () => {
+    await mount();
+    expect(page()).toBeInTheDocument();
+    const prompt = renderHook(() => usePostcodePrompt({
+      postcodePromptDue: true, postcodePromptSuppressed: false,
+    }));
+    expect(prompt.result.current.showPostcodePrompt).toBe(false);
+    await closePage();
+    await flush();
+    expect(prompt.result.current.showPostcodePrompt).toBe(true);
   });
 
   it('waits for the reader to come back once the time has passed', async () => {

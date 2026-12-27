@@ -233,6 +233,8 @@ describe('stripLines', () => {
       line1: "Tomorrow's sunrise plan · 3 places", line2: 'Opens by itself from about 05:10',
     });
     expect(stripLines({ ...base, openFrom: null }).line2).toBe('See how your places compare');
+    const one = { ...base.plan, locationIds: [1] };
+    expect(stripLines({ ...base, plan: one, openFrom: null }).line2).toBe('See the latest forecast');
     expect(stripLines({ ...base, next }).line2).toBe("Opens by itself from about 05:10 · and today's sunset");
   });
 
