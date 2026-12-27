@@ -321,6 +321,24 @@ The admin form's lookup is `GET /api/admin/drive-times/places?q=&lat=&lon=` (pos
 cut at 25 km; a postcode goes through the postcode lookup). The admin location page shows `Drive to: Glenridding` with
 an Edit control, and the form's Drive point field becomes required after a 422.
 
+**Walk from the drive point, and other places to park (`parking-spots-plan.md` S1).** `locations.drive_point_walk_minutes`
+(V247, 0–180, nullable, `updatable = false`; written with the three drive point columns in one `updateDrivePoint`) is the
+minutes on foot from the car at the drive point. It needs a drive point; clearing the point or moving its coordinates
+clears it unless the same save gives one, and a rename keeps it. Writes: `drivePointWalkMinutes` absent leaves it,
+`clearDrivePointWalk` removes it, both (or a walk with no resulting drive point) is 400. A walk-only change invalidates no
+drive times. `location_parking_spot` (V247: name, lat/lon within 25 km of the pin, `when_to_use` 80, walk, position 0–3
+unique, `ON DELETE CASCADE`; at most four; no collection on `LocationEntity`) holds the other places to park.
+`ParkingSpotService.replace` is a bulk delete and insert, and an unchanged list writes nothing. In a request
+`parkingSpots` absent leaves them and `[]` removes them. Names must differ from each other and from the drive point's
+(ignoring case), no spot may sit on the drive point's exact coordinates, and every rule is checked against the location as
+the request leaves it (a pin move that strands a spot is refused naming it). Refusals carry `field: "parkingSpot"` and
+`spotIndex`. The road check covers only spot coordinates not already held, one probe for all of them, and fails open like
+the drive point's. The reach entry carries `walkMinutes` only when its drive minutes were measured to the drive point.
+In the form (`components/locations/ParkingSpotsField.jsx`, logic in `utils/parkingSpots.js`) the walk and rows sit under
+the drive point; *Make this the main spot* swaps a row with the drive point (the old main joins the list with no "when to
+use") in one save; any point can also be given as pasted coordinates. Nothing reader-visible uses the spots or the walk yet
+(S2). The admin view panel does not show them.
+
 **Admin view of unroutable places (reach-scoped-card-plan R1b).** `GET /api/admin/drive-times/unroutable` (ADMIN, read-only,
 no-store; `UnroutableLocationService`) counts, per enabled location, how many measured Pro/Admin homes and region bases
 read it `UNROUTABLE`, out of how many could judge it (a `PENDING` pair, an origin not yet late enough to judge, is in

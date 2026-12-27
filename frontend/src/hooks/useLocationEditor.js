@@ -7,6 +7,60 @@ import { trackPlaceSave } from '../utils/placeWrites.js';
 import {
   applyEditChange, buildEditValues, planEditSave,
 } from '../utils/locationEdit.js';
+import { isParkingError, makeMainSpot, walkAfterDrivePoint } from '../utils/parkingSpots.js';
+
+/**
+ * The draft's parking changes: the drive point, the walk from it, the other spots and the swap with the main one.
+ * A message on a parking field is spent by the change that answers it, so it can never sit on the wrong row.
+ *
+ * @param {object} options
+ * @param {Function} options.setValues sets the draft's values
+ * @param {?string} options.errorField the field the current message belongs to
+ * @param {Function} options.setError sets the message
+ * @param {Function} options.setErrorField sets its field
+ */
+function useParkingDraft({ setValues, errorField, setError, setErrorField }) {
+  const spend = useCallback(() => {
+    setError('');
+    setErrorField(null);
+  }, [setError, setErrorField]);
+  const clearParkingError = useCallback(() => {
+    if (isParkingError(errorField)) spend();
+  }, [errorField, spend]);
+
+  /** Picks (or, with null, clears) the drive point; the lookup itself lives in the field. */
+  const setDrivePoint = useCallback((point) => {
+    // Picking one ends "required": the refusal it answered is spent, and so is its message.
+    setValues((prev) => (prev ? {
+      ...prev,
+      drivePoint: point,
+      drivePointWalk: walkAfterDrivePoint(prev, point),
+      drivePointRequired: point ? false : prev.drivePointRequired,
+    } : prev));
+    if (point && errorField === 'drivePoint') spend();
+    clearParkingError();
+  }, [setValues, errorField, spend, clearParkingError]);
+
+  /** Types the walk from the drive point. */
+  const setWalk = useCallback((drivePointWalk) => {
+    setValues((prev) => (prev ? { ...prev, drivePointWalk } : prev));
+    clearParkingError();
+  }, [setValues, clearParkingError]);
+
+  /** Sets the rows of the other parking spots. */
+  const setSpots = useCallback((parkingSpots) => {
+    setValues((prev) => (prev ? { ...prev, parkingSpots } : prev));
+    clearParkingError();
+  }, [setValues, clearParkingError]);
+
+  /** Swaps a row with the main spot. */
+  const makeMain = useCallback((index) => {
+    setValues((prev) => (prev ? makeMainSpot(prev, index) : prev));
+    spend();
+  }, [setValues, spend]);
+
+  return { setDrivePoint, setWalk, setSpots, makeMain };
+}
 
 /**
  * The draft of the one location being edited: its values, message and saving flag, the late fill, opening and closing,
@@ -82,17 +136,9 @@ function useEditDraft({ areas, subRegions, aliasesByLocation }) {
     setValues((prev) => ({ ...prev, ...fields }));
   }, []);
 
-  /** Picks (or, with null, clears) the drive point; the lookup itself lives in the field. */
-  const setDrivePoint = useCallback((point) => {
-    // Picking one ends "required": the refusal it answered is spent, and so is its message.
-    setValues((prev) => (prev ? {
-      ...prev, drivePoint: point, drivePointRequired: point ? false : prev.drivePointRequired,
-    } : prev));
-    if (point && errorField === 'drivePoint') {
-      setError('');
-      setErrorField(null);
-    }
-  }, [errorField]);
+  const { setDrivePoint, setWalk, setSpots, makeMain } = useParkingDraft({
+    setValues, errorField, setError, setErrorField,
+  });
 
   function clearTidePoint() {
     setValues((prev) => ({ ...prev, tideLat: '', tideLng: '' }));
@@ -101,6 +147,7 @@ function useEditDraft({ areas, subRegions, aliasesByLocation }) {
   return {
     editingId, values, setValues, error, setError, errorField, setErrorField, saving, setSaving, aliasDetail,
     setAliasDetail, floorTokenRef, saveTokenRef, start, cancel, discard, change, patch, setDrivePoint, clearTidePoint,
+    setWalk, setSpots, makeMain,
   };
 }
 
@@ -223,6 +270,7 @@ export default function useLocationEditor({
   const {
     editingId, values, setValues, error, setError, errorField, setErrorField, saving, setSaving, aliasDetail,
     setAliasDetail, floorTokenRef, saveTokenRef, start, cancel, discard, change, patch, setDrivePoint, clearTidePoint,
+    setWalk, setSpots, makeMain,
   } = useEditDraft({ areas, subRegions, aliasesByLocation });
   const { suggestFloor, pickFloor, changeFloorHeight, clearFloor } = useValleyFloor({ values, setValues, floorTokenRef });
 
@@ -265,7 +313,8 @@ export default function useLocationEditor({
   }
 
   const actions = useHeldActions(isHeld, {
-    change, patch, suggestFloor, pickFloor, changeFloorHeight, clearFloor, clearTidePoint, setDrivePoint,
+    change, patch, suggestFloor, pickFloor, changeFloorHeight, clearFloor, clearTidePoint, setDrivePoint, setWalk,
+    setSpots, makeMain,
   });
 
   return { editingId, values, error, errorField, aliasDetail, saving, start: openDraft, cancel, discard, save, ...actions };

@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
 import { addLocation, geocodePlace, enrichLocation } from '../api/forecastApi.js';
 import {
-  ALL_TIDE_TYPES, EMPTY_ENRICHMENT, emptyAddForm, locationSaveFailure, planAdd,
+  ALL_TIDE_TYPES, EMPTY_ENRICHMENT, emptyAddForm, locationSaveFailure, planAdd, saveErrorField,
 } from '../utils/locationEdit.js';
+import { isParkingError, makeMainSpot, walkAfterDrivePoint } from '../utils/parkingSpots.js';
 import useHeldActions from './useHeldActions.js';
 import { noAnswer } from '../utils/noAnswer.js';
 import {
@@ -20,7 +21,7 @@ export const ADD_TIMED_OUT_MESSAGE = 'Saving took too long, so this location may
 const isTimeout = (err) => err?.code === 'ECONNABORTED';
 
 /** The fields a drive point belongs to: it was picked for one pin, so a different pin drops it. */
-const NO_DRIVE_POINT = { drivePoint: null, drivePointRequired: false };
+const NO_DRIVE_POINT = { drivePoint: null, drivePointWalk: '', drivePointRequired: false };
 
 /**
  * Sends the add, marked as out ({@code utils/addInFlight}) until the server has answered it. The list reads that
@@ -60,10 +61,41 @@ function useAddFormState() {
     if (movesPin) clearDrivePointError();
   }
 
+  /** Drops a parking message with the change that answers it, so it can never sit on the wrong row. */
+  function clearParkingError() {
+    if (isParkingError(errorField)) {
+      setError('');
+      setErrorField(null);
+    }
+  }
+
   /** Picks (or, with null, clears) the drive point. Picking one ends "required": the refusal it answered is spent. */
   function setDrivePoint(point) {
-    setForm((prev) => ({ ...prev, drivePoint: point, drivePointRequired: point ? false : prev.drivePointRequired }));
+    setForm((prev) => ({
+      ...prev,
+      drivePoint: point,
+      drivePointWalk: walkAfterDrivePoint(prev, point),
+      drivePointRequired: point ? false : prev.drivePointRequired,
+    }));
     if (point) clearDrivePointError();
+    clearParkingError();
+  }
+
+  function setWalk(drivePointWalk) {
+    setForm((prev) => ({ ...prev, drivePointWalk }));
+    clearParkingError();
+  }
+
+  function setSpots(parkingSpots) {
+    setForm((prev) => ({ ...prev, parkingSpots }));
+    clearParkingError();
+  }
+
+  /** Swaps a row with the main spot. */
+  function makeMain(index) {
+    setForm((prev) => makeMainSpot(prev, index));
+    setError('');
+    setErrorField(null);
   }
 
   /** Empties the form and its message. */
@@ -106,7 +138,7 @@ function useAddFormState() {
 
   return {
     form, setForm, error, setError, errorField, setErrorField, clearDrivePointError, set, setDrivePoint, resetForm,
-    changeTypes, changeRegion, enterManually, backToLookup,
+    changeTypes, changeRegion, enterManually, backToLookup, setWalk, setSpots, makeMain,
   };
 }
 
@@ -194,7 +226,7 @@ function usePlaceLookup({ placeName, setForm, set, clearDrivePointError }) {
 export default function useLocationAdd({ refreshLocations, refreshAreas, isShown = () => true }) {
   const {
     form, setForm, error, setError, errorField, setErrorField, clearDrivePointError, set, setDrivePoint, resetForm,
-    changeTypes, changeRegion, enterManually, backToLookup,
+    changeTypes, changeRegion, enterManually, backToLookup, setWalk, setSpots, makeMain,
   } = useAddFormState();
   const { geocoding, enriching, geocode, cancelLookup } = usePlaceLookup({
     placeName: form.placeName, setForm, set, clearDrivePointError,
@@ -257,10 +289,11 @@ export default function useLocationAdd({ refreshLocations, refreshAreas, isShown
       return created ?? {};
     } catch (err) {
       if (noAnswer(err)) return await recoverUnanswered(err, noticeKey, name, report);
-      const { message, noRoute } = locationSaveFailure(err);
+      const refused = locationSaveFailure(err);
+      const { message, noRoute } = refused;
       if (!isShown()) report(noticeKey, name, refusedAdd(name, message));
       setError(message);
-      setErrorField(noRoute ? 'drivePoint' : null);
+      setErrorField(saveErrorField(refused));
       if (noRoute) set('drivePointRequired', true);
       return null;
     } finally {
@@ -270,7 +303,7 @@ export default function useLocationAdd({ refreshLocations, refreshAreas, isShown
   }
 
   const actions = useHeldActions(isHeld, {
-    set, setDrivePoint, changeTypes, changeRegion, geocode, enterManually, backToLookup,
+    set, setDrivePoint, changeTypes, changeRegion, geocode, enterManually, backToLookup, setWalk, setSpots, makeMain,
   });
 
   return { form, reset, geocoding, enriching, saving, pending, error, errorField, setError, canSubmit, submit, ...actions };
