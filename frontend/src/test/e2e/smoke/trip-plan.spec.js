@@ -172,7 +172,7 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
       // Every place is on the map: no card left over them.
       await expect(page.getByTestId('map-callout')).toHaveCount(0);
       await expect(page.getByTestId('map-trip-plan-strip')).toBeVisible();
-      await expect(page.getByTestId('planned-mark').first()).toBeVisible();
+      await expect(page.getByTestId('planned-mark').filter({ visible: true }).first()).toBeVisible();
 
       // And the same from the map view's own strip, with a card open again.
       await findPlace(page, SECOND);

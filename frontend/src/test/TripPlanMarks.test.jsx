@@ -2,6 +2,7 @@
 import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, renderHook, screen } from '@testing-library/react';
+import TripPlanStrip from '../components/plan/TripPlanStrip.jsx';
 import PlaceWindowRow from '../components/map/place/PlaceWindowRow.jsx';
 import { LocationChip } from '../components/map/MapLabelChips.jsx';
 import { StoodLabel } from '../components/map/MapLabelItems.jsx';
@@ -26,6 +27,17 @@ const plans = {
   isPlanned: (date, type, id) => date === '2026-05-10' && type === 'SUNRISE' && id === 1,
 };
 const Planned = ({ children }) => <TripPlanContext.Provider value={plans}>{children}</TripPlanContext.Provider>;
+
+describe('the strip that asks how it was', () => {
+  it.each([
+    ['trip-plan-strip', 'trip-plan-not-now'],
+    ['map-trip-plan-strip', 'map-trip-plan-not-now'],
+  ])('%s carries its own "Not now"', (testId, notNow) => {
+    render(<TripPlanStrip line1="Question" line2="Hint" onOpen={() => {}} onNotNow={() => {}} testId={testId} />);
+    expect(screen.getByTestId(testId)).toHaveTextContent('Question');
+    expect(screen.getByTestId(notNow)).toHaveAccessibleName('Not now');
+  });
+});
 
 describe('the card window row', () => {
   it('marks the planned window only, and says so', () => {

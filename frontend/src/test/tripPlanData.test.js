@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../api/axiosClient.js', () => ({ default: { get: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
+vi.mock('../api/axiosClient.js', () => ({ default: { get: vi.fn(), put: vi.fn(), delete: vi.fn(), post: vi.fn() } }));
 
 import apiClient from '../api/axiosClient.js';
-import { fetchTripPlans, fetchTripPlanUpdate, setTripPlanPlace } from '../api/tripPlanApi.js';
+import {
+  fetchTripPlans, fetchTripPlanUpdate, postTripPlanOpened, postTripPlanOutcomeDone, setTripPlanPlace,
+} from '../api/tripPlanApi.js';
 import { applyPlanPlace, planFor, plansOf } from '../utils/tripPlanList.js';
 import { planPlaces } from '../utils/tripPlanPlaces.js';
 import { buildScoreIndex, buildSlotIndex } from '../utils/locationSheet.js';
@@ -23,6 +25,14 @@ describe('tripPlanApi', () => {
     expect(apiClient.put).toHaveBeenCalledWith('/api/user/plans/2026-05-10/SUNRISE/places/7');
     expect(apiClient.delete).toHaveBeenCalledWith('/api/user/plans/2026-05-10/SUNRISE/places/7');
   });
+  it('says a page opened, and that "How was it?" is done with', async () => {
+    await postTripPlanOpened('2026-05-10', 'SUNRISE');
+    await postTripPlanOutcomeDone('2026-05-10', 'SUNSET');
+    expect(apiClient.post.mock.calls).toStrictEqual([
+      ['/api/user/plans/2026-05-10/SUNRISE/opened'], ['/api/user/plans/2026-05-10/SUNSET/outcome-done'],
+    ]);
+  });
+
 });
 
 describe('the plan list', () => {
