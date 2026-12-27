@@ -129,6 +129,12 @@ public class WorldTidesIngestionService {
     /** What became of one backfill chunk. */
     private enum ChunkOutcome { STORED, SKIPPED, FAILED, PLACE_REFUSED, ACCOUNT_REFUSED }
 
+    /** A chunk's outcome, with the status of an account refusal. */
+    private record Chunk(ChunkOutcome outcome, Integer refusal) {
+        private static final Chunk STORED = new Chunk(ChunkOutcome.STORED, null);
+        private static final Chunk SKIPPED = new Chunk(ChunkOutcome.SKIPPED, null);
+    }
+
     /** A shorter move is the same stretch of sea, so its stored tides still serve when a fetch fails. */
     private static final double SAME_WATER_KM = 2.0;
 
@@ -471,7 +477,7 @@ public class WorldTidesIngestionService {
     /** The result of a fetch that stored nothing, telling an account refusal from any other failure. */
     private static TideFetchResult failedResult(Integer status) {
         return WorldTidesRefusals.refusesAccount(status)
-                ? TideFetchResult.accountRefused() : TideFetchResult.failed();
+                ? TideFetchResult.accountRefused(status) : TideFetchResult.failed();
     }
 
     /**
@@ -719,7 +725,8 @@ public class WorldTidesIngestionService {
 
         for (LocalDate chunkStart = startDate; chunkStart.isBefore(today);
                 chunkStart = chunkStart.plusDays(BACKFILL_CHUNK_DAYS)) {
-            ChunkOutcome outcome = backfillChunk(location, point, chunkStart, apiKey, jobRun);
+            Chunk chunk = backfillChunk(location, point, chunkStart, apiKey, jobRun);
+            ChunkOutcome outcome = chunk.outcome();
             if (outcome == ChunkOutcome.STORED) {
                 chunksFetched++;
                 failuresInARow = 0;
@@ -731,7 +738,7 @@ public class WorldTidesIngestionService {
                 LOG.warn("Backfill stopped for {} at {} — {}, {} failure(s) in a row; the next backfill "
                         + "asks for the rest", location.getName(), chunkStart, outcome, failuresInARow);
                 result = outcome == ChunkOutcome.ACCOUNT_REFUSED
-                        ? TideFetchResult.accountRefused() : TideFetchResult.failed();
+                        ? TideFetchResult.accountRefused(chunk.refusal()) : TideFetchResult.failed();
                 break;
             }
         }
@@ -764,7 +771,7 @@ public class WorldTidesIngestionService {
      * deleted and no integrity check runs. A chunk counts as stored once its rows are saved, even if
      * recording or logging it then throws.
      */
-    private ChunkOutcome backfillChunk(LocationEntity location, LocationEntity.TidePoint point,
+    private Chunk backfillChunk(LocationEntity location, LocationEntity.TidePoint point,
             LocalDate chunkStart, String apiKey, JobRunEntity jobRun) {
         LocalDateTime windowFrom = chunkStart.atStartOfDay();
         LocalDateTime windowTo = chunkStart.plusDays(BACKFILL_CHUNK_DAYS).atStartOfDay();
@@ -776,7 +783,7 @@ public class WorldTidesIngestionService {
         if (TideCoverage.covers(held.stream().map(TideExtremeEntity::getEventTime).toList(), windowFrom,
                 windowTo.isBefore(today) ? windowTo : today)) {
             LOG.debug("Backfill skip {} {} — data exists", location.getName(), chunkStart);
-            return ChunkOutcome.SKIPPED;
+            return Chunk.SKIPPED;
         }
 
         FetchWindow window = new FetchWindow(windowFrom, windowTo, TideFetchEntity.BACKFILL, "backfill");
@@ -810,13 +817,13 @@ public class WorldTidesIngestionService {
 
             LOG.info("Backfill {} {} — {} extremes stored",
                     location.getName(), chunkStart, entities.size());
-            return ChunkOutcome.STORED;
+            return Chunk.STORED;
 
         } catch (Exception e) {
             if (stored) {
                 // The tides are saved: nothing was lost, so this is not a failed request.
                 LOG.warn("Backfill {} {} stored, but what followed failed", location.getName(), chunkStart, e);
-                return ChunkOutcome.STORED;
+                return Chunk.STORED;
             }
             long durationMs = System.currentTimeMillis() - callStartMs;
             backfillFailed(location, window, point, jobRun, tideUrl, durationMs, e);
@@ -832,11 +839,12 @@ public class WorldTidesIngestionService {
     }
 
     /** What a chunk that stored nothing amounts to, by the status WorldTides gave, if any. */
-    private static ChunkOutcome failedChunk(Integer status) {
+    private static Chunk failedChunk(Integer status) {
         if (WorldTidesRefusals.refusesAccount(status)) {
-            return ChunkOutcome.ACCOUNT_REFUSED;
+            return new Chunk(ChunkOutcome.ACCOUNT_REFUSED, status);
         }
-        return WorldTidesRefusals.refusesPlace(status) ? ChunkOutcome.PLACE_REFUSED : ChunkOutcome.FAILED;
+        return new Chunk(WorldTidesRefusals.refusesPlace(status)
+                ? ChunkOutcome.PLACE_REFUSED : ChunkOutcome.FAILED, null);
     }
 
     /** The backfill request URL as logged to {@code job_run} metrics, with the API key masked. */

@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -15,26 +16,38 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Pins the insert-only nature of {@code weather_warning_version}: the repository can read and insert and nothing
- * else, and no entity column is updatable.
+ * Pins the insert-only nature of {@code weather_warning_version}: the repository can read, insert and delete
+ * simulated rows and nothing else, and no entity column is updatable.
  */
 class WeatherWarningVersionRepositoryTest {
 
     private static final List<String> ALLOWED_PREFIXES = List.of("find", "exists", "count", "save");
 
     @Test
-    @DisplayName("the repository declares only save and read methods: no delete, no update, no bulk write")
+    @DisplayName("the repository declares only save, read and the simulated-only delete: no other delete or update")
     void declaresNoDeleteOrUpdate() {
         List<String> names = Arrays.stream(WeatherWarningVersionRepository.class.getMethods())
                 .filter(m -> m.getDeclaringClass() == WeatherWarningVersionRepository.class)
                 .map(Method::getName)
                 .toList();
 
+        assertThat(names).contains("deleteSimulated");
+        names = names.stream().filter(n -> !"deleteSimulated".equals(n)).toList();
         assertThat(names).isNotEmpty();
         assertThat(names).allSatisfy(name ->
                 assertThat(ALLOWED_PREFIXES.stream().anyMatch(name::startsWith)).as(name).isTrue());
         assertThat(names).noneMatch(n -> n.toLowerCase().contains("delete") || n.toLowerCase().contains("update")
                 || n.toLowerCase().contains("remove"));
+    }
+
+    @Test
+    @DisplayName("the one delete names simulated = true in its own query and takes no argument")
+    void theOneDeleteIsSimulatedOnly() throws NoSuchMethodException {
+        Method method = WeatherWarningVersionRepository.class.getMethod("deleteSimulated");
+
+        assertThat(method.getAnnotation(Query.class).value())
+                .isEqualTo("delete from WeatherWarningVersionEntity w where w.simulated = true");
+        assertThat(method.getParameterCount()).isZero();
     }
 
     @Test

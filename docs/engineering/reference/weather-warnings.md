@@ -22,9 +22,9 @@ the switch off. Every user-visible read goes through `isActive()` (`WarningServi
 | Piece | Role |
 |---|---|
 | `V225__weather_warning_real_feed_shape.sql` | W1c: `warning_version` becomes `NUMERIC(10,2)` (the unique key and the `(warning_id, warning_version DESC)` index follow), `likelihood` and `impact` become `INTEGER`, adds `update_description` and `what_should_i_do`, drops `source_url`. `status` stays `ACTIVE` or `CANCELLED` (see "Status mapping"). |
-| `V224__weather_warning_version.sql` | Insert-only table `weather_warning_version`, unique `(warning_id, warning_version)`, plus the `weather_warning_poll` scheduler row (seeded `DISABLED_BY_CONFIG`, FIXED_DELAY 300000 ms, `Europe/London`). |
+| `V224__weather_warning_version.sql` | Table `weather_warning_version` (real rows insert-only), unique `(warning_id, warning_version)`, plus the `weather_warning_poll` scheduler row (seeded `DISABLED_BY_CONFIG`, FIXED_DELAY 300000 ms, `Europe/London`). |
 | `entity/WeatherWarningVersionEntity` | Every column `updatable = false`. No `@Enumerated` column, so no `LocalH2EnumWidener` line. |
-| `repository/WeatherWarningVersionRepository` | Extends the bare `Repository` (not `JpaRepository`): `save`, `existsBy...`, a read query, `count`. A test pins that nothing else (no delete, update, saveAll) is declared. |
+| `repository/WeatherWarningVersionRepository` | Extends the bare `Repository` (not `JpaRepository`): `save`, `existsBy...`, a read query, `count`, and `deleteSimulated()`, whose own query says `simulated = true`. A test pins that nothing else (no other delete, update, saveAll) is declared. |
 | `config/WarningsProperties` | `photocast.warnings.*`. `toString()` omits the key. |
 | `client/MetOfficeWarningClient` | `@HttpExchange`: `getFeed()` (`/objects/feed/`), `getUpdated(uuid)` (`/objects/updated/{uuid}/`), `getIssued(uuid)` (`/objects/issued/{uuid}/`); every path ends in a slash. Bean in `AppConfig` built from `restClientBuilder()` (shared 10 s / 30 s timeouts) with `photocast.warnings.base-url` as the base and the key header (`photocast.warnings.api-key-header`, default `apikey`) sent only when a key is set. No Resilience4j retry: the next poll is the retry. |
 | `WarningFeedParser` | **The only class that reads the feed or document wire format** (see "The feed shape"). |
@@ -32,7 +32,7 @@ the switch off. Every user-visible read goes through `isActive()` (`WarningServi
 | `WarningPollStatus` | In-memory record of the last attempt, last success, counts, failure reason, unknown-type tallies. Resets on restart. |
 | `WarningTimeline` | Pure, `Clock`-injected active-at-T rule and the upgrade flag. |
 | `WarningCoverage` / `WarningGeometry` | Pure ray-cast point-in-MultiPolygon (holes handled, malformed geometry tolerated; no JTS on the classpath) and deterministic vertex thinning. |
-| `WarningService` | Assembles the shared and admin views; inserts simulated warnings. |
+| `WarningService` | Assembles the shared and admin views; inserts and clears simulated warnings. |
 | `controller/WarningsController`, `controller/WarningsAdminController` | Thin; no business logic. |
 | `WarningOverlay` (W1b) | The serve-time overlay: `overlay(DailyBriefingResponse)` for briefing windows and `snapshot()` for location rows. See "The serve-time overlay". |
 
@@ -132,6 +132,11 @@ Simulation (`POST /api/admin/warnings/simulate`) inserts a clearly simulated row
 `source_status = SIMULATED`, a square of 0.5 degrees around the given point) and bumps the epoch. It is visible only
 through `GET /api/admin/warnings/status`.
 
+`DELETE /api/admin/warnings/simulated` removes every simulated row, in force or expired, and bumps the epoch like the
+insert does. It cannot touch a real warning: the condition is in the query (`deleteSimulated()`, no arguments), and
+`WeatherWarningSimulatedDeleteTest` runs it beside real rows. No shared payload or memo ever held a simulated row, and
+the admin status is `no-store`.
+
 ## The serve-time overlay (W1b)
 
 Follows the `bigSeas` precedent: attached **last** in `ServedBriefingAssembler.assembleForPlan` (after
@@ -177,10 +182,16 @@ Operations, Testing, **Warnings** (`#manage/warnings`, `components/WarningsAdmin
 detail), last success, fresh or stale, the failure reason in words, the last poll's entry, stored, already-held,
 gone and malformed counts, stored and simulated version counts, unknown weather types with counts, and every warning in
 force with its simulated and upgraded flags and how many enabled places it covers) and a **Simulate a warning** form
-posting to `POST /api/admin/warnings/simulate`. Not a dialog; Tailwind only; reads the real clock only to format
-instants. The endpoint 403s a non-admin, and the tab sits in the admin-only Operations area.
-A failed reload moves focus to Retry (and a successful Retry to Refresh) when it was in the panel, a button or a box, at the moment the answer arrives; the Simulate button
-is `aria-disabled` while it sends, and one press at a time is sent.
+posting to `POST /api/admin/warnings/simulate`, with a **Clear simulated warnings** button beside it, drawn only while
+`simulatedVersions` is above zero (`hooks/useSimulatedWarningActions`; `components/warnings/ClearSimulated`). Not a
+dialog; Tailwind only; reads the real clock only to format instants. The endpoint 403s a non-admin, and the tab sits in
+the admin-only Operations area.
+When clearing removes the button, focus goes to the "Simulate a warning" heading (`tabIndex -1`) if nothing else took
+it. Not to Simulate: it is a submit button, so a second Enter or a held key would create warnings again. Simulate and
+Clear share one sending guard (both `aria-disabled` while either is out), and `hooks/useWarningsStatus` ignores every
+status answer but the newest. A failed clear reads the status again, since a lost answer may have worked.
+A failed reload moves focus to Retry (and a successful Retry to Refresh) when it was in the panel, a button or a box, at
+the moment the answer arrives.
 
 ## The feed shape (recorded from the real v1.1 feed, plan section 11)
 

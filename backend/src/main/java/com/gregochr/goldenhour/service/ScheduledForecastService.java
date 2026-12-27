@@ -50,6 +50,7 @@ public class ScheduledForecastService {
     private final DynamicSchedulerService dynamicSchedulerService;
     private final AdminAlertService adminAlertService;
     private final TideGaugeCheckService tideGaugeCheckService;
+    private final WorldTidesRefusalAlert refusalAlert;
 
     /**
      * True from the moment a tide refresh is accepted until it finishes, whichever route started
@@ -79,17 +80,19 @@ public class ScheduledForecastService {
      * @param dynamicSchedulerService  the dynamic scheduler for job registration
      * @param adminAlertService        sends the one tide source-change alert a refresh may raise
      * @param tideGaugeCheckService    the weekly gauge check run at the end of each tide refresh
+     * @param refusalAlert             told when a tide run stops on a refused account
      */
     public ScheduledForecastService(TideService tideService, LocationService locationService,
             JobRunService jobRunService,
             DynamicSchedulerService dynamicSchedulerService, AdminAlertService adminAlertService,
-            TideGaugeCheckService tideGaugeCheckService) {
+            TideGaugeCheckService tideGaugeCheckService, WorldTidesRefusalAlert refusalAlert) {
         this.tideService = tideService;
         this.locationService = locationService;
         this.jobRunService = jobRunService;
         this.dynamicSchedulerService = dynamicSchedulerService;
         this.adminAlertService = adminAlertService;
         this.tideGaugeCheckService = tideGaugeCheckService;
+        this.refusalAlert = refusalAlert;
     }
 
     /**
@@ -185,7 +188,7 @@ public class ScheduledForecastService {
                 if (result.change() != null) {
                     changes.add(result.change());
                 }
-                tally.add(result.status());
+                tally.add(result);
             } catch (Exception e) {
                 LOG.error("Tide refresh failed for {}: {}", location.getName(), e.getMessage(), e);
                 tally.addThrown();
@@ -195,6 +198,7 @@ public class ScheduledForecastService {
                 break;
             }
         }
+        refusalAlert.refreshRefused(tally.alertStatus());
         tally.finish();
 
         if (tally.notFetched > 0) {
@@ -221,8 +225,13 @@ public class ScheduledForecastService {
         private int failed;
         private int notFetched;
         private int refusedInARow;
+        private Integer keyOrCreditsStatus;
 
-        private void add(TideFetchResult.Status status) {
+        private void add(TideFetchResult result) {
+            TideFetchResult.Status status = result.status();
+            if (keyOrCreditsStatus == null && WorldTidesRefusals.needsAnAdmin(result.refusal())) {
+                keyOrCreditsStatus = result.refusal();
+            }
             switch (status) {
                 case STORED -> refreshed++;
                 case UNCHANGED -> unchanged++;
@@ -242,6 +251,15 @@ public class ScheduledForecastService {
             countRefusalsAsFailures();
         }
 
+        /**
+         * The refusal to tell an admin about, if the refresh stopped on the account or every place asked was
+         * refused; otherwise {@code null}. To be read before {@link #finish}.
+         */
+        private Integer alertStatus() {
+            boolean nothingElseAnswered = refreshed + notConfigured + failed == 0;
+            return notFetched > 0 || nothingElseAnswered ? keyOrCreditsStatus : null;
+        }
+
         private void stop(int neverAsked) {
             notFetched = refusedInARow + neverAsked;
             refusedInARow = 0;
@@ -252,6 +270,7 @@ public class ScheduledForecastService {
         }
 
         private void countRefusalsAsFailures() {
+            keyOrCreditsStatus = null;
             failed += refusedInARow;
             refusedInARow = 0;
         }
@@ -359,12 +378,17 @@ public class ScheduledForecastService {
         int failed = 0;
 
         int notFetched = 0;
+        Integer refusal = null;
 
         for (int i = 0; i < seascapeCoastal.size(); i++) {
             LocationEntity location = seascapeCoastal.get(i);
             try {
-                switch (tideService.backfillTideExtremesWithOutcome(location, jobRun).status()) {
-                    case ACCOUNT_REFUSED -> notFetched = seascapeCoastal.size() - i;
+                TideFetchResult result = tideService.backfillTideExtremesWithOutcome(location, jobRun);
+                switch (result.status()) {
+                    case ACCOUNT_REFUSED -> {
+                        notFetched = seascapeCoastal.size() - i;
+                        refusal = result.refusal();
+                    }
                     case FAILED -> failed++;
                     default -> succeeded++;
                 }
@@ -383,6 +407,7 @@ public class ScheduledForecastService {
                     + "{} of {} location(s) not finished; the next backfill asks for what is missing",
                     notFetched, seascapeCoastal.size());
         }
+        refusalAlert.backfillRefused(refusal);
         jobRunService.completeRun(jobRun, succeeded, failed + notFetched);
         LOG.info("Tide backfill complete — {} succeeded, {} failed", succeeded, failed + notFetched);
     }

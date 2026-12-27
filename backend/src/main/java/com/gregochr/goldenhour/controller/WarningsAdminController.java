@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.model.WarningsAdminStatus;
 import com.gregochr.goldenhour.service.warnings.WarningService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -14,8 +15,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Admin-only view of the warnings ingest (Operations) and the simulation insert. Served {@code no-store}: it is under
- * {@code /api/admin}, which {@code HttpCachingConfig} never revalidates.
+ * Admin-only view of the warnings ingest (Operations) and the simulation insert and clear. Served {@code no-store}: it
+ * is under {@code /api/admin}, which {@code HttpCachingConfig} never revalidates.
  */
 @RestController
 @RequestMapping("/api/admin/warnings")
@@ -27,7 +28,7 @@ public class WarningsAdminController {
     /**
      * Creates the controller.
      *
-     * @param warningService assembles the status and inserts simulations
+     * @param warningService assembles the status, and inserts and clears simulations
      */
     public WarningsAdminController(WarningService warningService) {
         this.warningService = warningService;
@@ -53,5 +54,14 @@ public class WarningsAdminController {
     @ResponseStatus(HttpStatus.CREATED)
     public WarningDto simulate(@RequestBody SimulateWarningRequest request) {
         return warningService.simulate(request);
+    }
+
+    /**
+     * Removes every simulated warning. Real Met Office warnings are never touched.
+     */
+    @DeleteMapping("/simulated")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void clearSimulated() {
+        warningService.clearSimulated();
     }
 }

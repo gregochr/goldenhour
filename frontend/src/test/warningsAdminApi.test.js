@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../api/axiosClient.js', () => ({
-  default: { get: vi.fn(), post: vi.fn() },
+  default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
 
 import apiClient from '../api/axiosClient.js';
-import { getWarningsStatus, simulateWarning } from '../api/warningsAdminApi.js';
+import { clearSimulatedWarnings, getWarningsStatus, simulateWarning } from '../api/warningsAdminApi.js';
 
 describe('warningsAdminApi', () => {
   beforeEach(() => {
@@ -23,5 +23,11 @@ describe('warningsAdminApi', () => {
     const request = { level: 'Red', weatherTypes: ['SNOW'], durationHours: 6, latitude: 54.5, longitude: -2.2 };
     expect(await simulateWarning(request)).toBe('stored');
     expect(apiClient.post).toHaveBeenCalledWith('/api/admin/warnings/simulate', request);
+  });
+
+  it('clearSimulatedWarnings deletes only the simulated collection', async () => {
+    apiClient.delete.mockResolvedValue({ data: '' });
+    await clearSimulatedWarnings();
+    expect(apiClient.delete).toHaveBeenCalledWith('/api/admin/warnings/simulated');
   });
 });
