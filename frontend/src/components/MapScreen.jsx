@@ -288,12 +288,13 @@ MapScreenControls.propTypes = {
  * @param {?number} [props.askOvertaken] the newest Ask choice nonce a later press overtook (`useAskChoiceSuperseded`)
  * @param {?number} [props.askOvertakenAnswer] the newest Ask answer id a later press overtook
  * @param {function(): void} [props.overtakeAsk] a window the reader picked on the map
+ * @param {React.ReactNode} [props.strip] the plan strip, under the header
  * @param {React.ReactNode} props.children the pane
  */
 export default function MapScreen({
   open, onClose, onScrimPress, onRoute, titleRef, right = 0, note = null, onDismissNote,
   find = null, origin = null, originFact = null, phone = false, ask = null, askOvertaken = null, askOvertakenAnswer = null,
-  overtakeAsk, children,
+  overtakeAsk, strip = null, children,
 }) {
   const titleId = useId();
   // Whether the press now on its way up began on the scrim.
@@ -366,6 +367,7 @@ export default function MapScreen({
               setWindowSlot={setWindowSlot}
             />
           </div>
+          {strip}
           {note && <ScreenNote text={note} onDismiss={() => { focusTitle(); onDismissNote?.(); }} />}
           <div className="wf-map-screen-body">{children}</div>
         </div>
@@ -391,5 +393,6 @@ MapScreen.propTypes = {
   askOvertaken: PropTypes.number,
   askOvertakenAnswer: PropTypes.number,
   overtakeAsk: PropTypes.func,
+  strip: PropTypes.node,
   children: PropTypes.node,
 };

@@ -26,6 +26,7 @@ import AppScreen from './components/app/AppScreen.jsx';
 import AppOverlays from './components/app/AppOverlays.jsx';
 import { GuideProvider } from './context/GuideContext.jsx';
 import { FavouritesProvider } from './context/FavouritesContext.jsx';
+import { TripPlanProvider } from './context/TripPlanContext.jsx';
 import ChunkErrorBoundary from './components/shared/ChunkErrorBoundary.jsx';
 import { bootDialogHistory } from './utils/dialogHistory.js';
 import { takeMapRoute } from './utils/mapRoute.js';
@@ -266,6 +267,8 @@ function AppInner() {
     // while the map is showing.
     // Your places: a boolean, never the role, so a Lite reader's provider never calls the endpoint.
     <FavouritesProvider pro={role === 'PRO_USER' || role === 'ADMIN'}>
+    {/* The plans write to the bookmarks' toast, so they sit inside its provider. No request under a Rewind. */}
+    <TripPlanProvider on={(role === 'PRO_USER' || role === 'ADMIN') && !rewind}>
     <GuideProvider closeShellDialogs={closeAllShellDialogs} activeScreen={activeScreen}>
     <div className="app-safe min-h-screen bg-bg">
       {/* The boundary and the briefing provider wrap BOTH the banner block and <main>, in that order
@@ -314,6 +317,7 @@ function AppInner() {
 
     </div>
     </GuideProvider>
+    </TripPlanProvider>
     </FavouritesProvider>
   );
 }

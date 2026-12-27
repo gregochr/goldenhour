@@ -654,3 +654,11 @@ Desktop and tablet only (the call sites gate on `useIsMobile`; the phone's Layer
 ## The place Ask may name (ask-question-buttons-plan.md B4, 2026-12-26)
 
 The Map publishes, with its Ask context, the **last place opened in this map visit** (`useNamedPlace` in `hooks/useMapAsk.js`), not the one open now: opening Ask on a phone clears the open place, and in the dock an open place covers Ask. It is kept when the selection is cleared by any route (✕, Escape, Back to Ask, a chosen pick, a peek button), replaced when another place opens, and dropped when the map view closes. It is resolved against the locations list on every publish, so a disabled or unresolved place is none. It travels as `place: {name, inWindow, inAny}` (`utils/askMapContext.js`), `inWindow` and `inAny` saying whether the briefing serves that place a slot in the pill's window and in any window; with neither it is left out. `useAskRequestContext` turns it into `placeName`: the name only while it has a slot in the window the next question carries (a window the reader removed is no window, so any slot), and null off the map view. It is never a field of the request body. A travel day's window is published as `windowAway` (never sent in a request), which hides the question buttons, and its slots count for neither `inWindow` nor `inAny`.
+
+## "＋ Plan" on the place card (`plan-a-shoot-plan.md`, P2)
+
+`PlanButton` wraps the card's directions button (`MapPlaceActions`, both the callout and the phone sheet). It draws only
+for a Pro or Admin reader whose plans have been read, outside a Rewind, on a live sunrise or sunset at home (not past,
+night, High water, day mode or a travel day) at an enabled sky place (not wildlife-only, woodland or bluebell); otherwise
+the directions button is exactly as it was. Pressing is optimistic, serialised and toasted with Undo through the
+bookmark's toast (`useFavourites().notify`); the fifth place and an ineligible add show the server's sentence.

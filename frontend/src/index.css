@@ -15286,3 +15286,139 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   transform: rotate(180deg);
 }
 
+
+/* ── A plan (docs/engineering/plan-a-shoot-plan.md §4) ──────────────────────────────────────────────────────────────────
+   The card's "＋ Plan" button sits beside the directions button and as tall as it: 64px, growing to the full row only when
+   it has to drop under the directions button (320px, or 200% text), so that button's words are never cut. */
+.wf-place-go-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; flex: 1 1 100%; }
+.wf-place-go-row .wf-btn.wf-place-go { flex: 999 1 min(100%, 13em); }
+.wf-place-go-row .wf-btn.wf-plan-btn,
+.wf-callout-actions .wf-place-go-row .wf-btn.wf-plan-btn,
+.wf-place-actions .wf-place-go-row .wf-btn.wf-plan-btn {
+  flex: 1 0 64px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 64px;
+  min-height: 60px;
+  padding: 6px;
+  border-radius: var(--r-ctl);
+}
+/* Beside the Plan button the directions button is narrower: its sub-line takes the lines it needs, never a clamp. */
+.wf-place-go-row .wf-place-go-sub { display: block; overflow: visible; }
+.wf-plan-mark { font-size: var(--fs-title); font-weight: 800; line-height: 1; }
+
+/* The strip: one button, two lines and "›", never amber. */
+.wf-plan-strip {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--r-ctl);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wf-plan-strip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.wf-plan-strip-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.wf-plan-strip-1 { font-size: var(--fs-ctl); font-weight: 700; line-height: 1.3; }
+.wf-plan-strip-2 { font-size: var(--fs-meta); color: var(--color-ink-2); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.wf-plan-strip-go { flex: none; font-size: var(--fs-title); color: var(--color-ink-2); }
+.wf-map-screen-box > .wf-plan-strip { flex: none; width: auto; margin: 6px 12px; }
+.wf-body > .wf-plan-strip { flex: none; }
+
+/* The page: full screen on a phone, a 560px column on wider screens. */
+.wf-trip-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100dvh - 32px - var(--safe-v));
+  overflow: hidden;
+  background: var(--color-bg);
+  border: 1px solid var(--color-card-line);
+  border-radius: var(--r-panel);
+  color: var(--color-ink);
+}
+@media (max-width: 639px) {
+  .app-safe-modal:has(> .wf-trip-page) { padding: 0; }
+  .wf-trip-page {
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  }
+}
+.wf-plan-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 12px 10px 16px;
+  border-bottom: 1px solid var(--color-line);
+}
+.wf-plan-titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wf-plan-title { margin: 0; font-size: var(--fs-title); font-weight: 700; line-height: 1.25; }
+.wf-plan-latest { margin: 0; font-size: var(--fs-meta); color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
+.wf-plan-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 20px;
+}
+.wf-plan-body > * { flex: none; }
+.wf-plan-switch { flex-wrap: wrap; }
+.wf-plan-switch .wf-seg-btn { flex: 1 0 auto; border-bottom: 1px solid var(--color-edge); margin-bottom: -1px; }
+.wf-plan-answer { display: flex; flex-direction: column; gap: 6px; }
+.wf-plan-answer p,
+.wf-plan-headline,
+.wf-plan-loading,
+.wf-plan-failed p,
+.wf-plan-warnings p { margin: 0; }
+.wf-plan-headline { font-size: 18px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.wf-plan-sub { font-size: var(--fs-read); color: var(--color-ink-2); }
+.wf-plan-line { font-size: var(--fs-read); line-height: 1.45; overflow-wrap: anywhere; }
+.wf-plan-loading { font-size: var(--fs-ctl); color: var(--color-ink-2); }
+.wf-plan-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wf-plan-warnings { display: flex; flex-direction: column; gap: 4px; }
+.wf-plan-warnings-at { font-size: var(--fs-meta); color: var(--color-ink-2); }
+.wf-plan-cards { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wf-plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-card);
+  background: var(--color-surface);
+}
+.wf-plan-card[data-best="true"] { border-color: var(--color-ink); }
+.wf-plan-card-head,
+.wf-plan-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.wf-plan-card-name { font-size: var(--fs-ctl); font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.wf-plan-card-state,
+.wf-plan-card-at { font-size: var(--fs-row); color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
+.wf-plan-go { display: flex; flex-direction: column; gap: 8px; }
+.wf-btn.wf-plan-directions {
+  padding: 8px 14px;
+  justify-content: space-between;
+  gap: 12px;
+  white-space: normal;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.wf-plan-map { align-self: center; }

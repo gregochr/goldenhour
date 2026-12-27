@@ -460,3 +460,15 @@ inline SVG per use (no shared `<symbol>` ids); every use has a word beside it or
   This week's cards only. `buildSlotIndex` still carries the slot's `sky` with its weather figures.
 
 **Fell F5i, 2026-12-17 (edge states, `fell-restyle-plan.md` "F5i").** *Hint:* `YourPlacesRow`'s one-time hint now reads "**Your places** appear here. Bookmark one from the map." on a filled panel (`.wf-yp-hint`, at least 44 px), for Pro and for Lite (with the Pro pill). *Masthead, 640-1023 px:* the Ask wrapper is 92 px, which folds the field to a button showing the word "Ask" (`.wf-askf-short`, `aria-hidden`; the clipped prompt is still the name), and Find takes the rest of the row; the no-postcode nudge in a wide row under 760 px of room drops "to see sunrise and sunset" (`.wf-today-nudge-more`; the button's name stays the full sentence, which starts with the visible words). *Lite aurora strip (phone):* the strip wraps, so its door sits on a row of its own under the alert's words (a one-row strip squeezed "Moderate Aurora tonight" to nothing at 320).
+
+## The plan page and strip (`plan-a-shoot-plan.md`, P2)
+
+`useShellTripPlan` draws three things from one state: This week's strip (above Your places), the map view's strip (the
+`strip` prop of `MapScreen`, under its header) and `TripPlanPage`, rendered outside the screen column (which is `inert`
+while the map is open). The page's open key is `planPage` in `useShellLayerState`, so `closeShellLayers` takes it down on
+every route off the screen, and `shellLayersUp` counts it as a sheet layer (Find, Ask and the map's List stand down). It
+is a `Modal back="close"`: Back and Escape close it, and focus returns to the strip. The page closes when the plan it
+shows is gone (its last place removed, or its event past). Every pill, headline, best and change line comes from the one
+`GET …/update` answer; an answer about a different set of places than the plan holds now is read as still loading.
+The words are all in `utils/tripPlanWords.js`, which never says "no change" or "overnight" without the `fresh` and
+`before` facts. P3 adds opening by itself, the ✓ marks and "How was it?"; P2 has none of them.
