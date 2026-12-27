@@ -43,8 +43,8 @@ export const AreaSheet = lazy(() => asChunkLoad(import('../AreaSheet.jsx')));
  * so those two constants do not drag the components in. {@code AskContext}, the entry fields, the bar
  * and the upsell popover stay eager: they are the way in, and small.
  */
-const loadAskDock = () => import('../ask/AskDock.jsx');
-const loadAskSheet = () => import('../ask/AskSheet.jsx');
+const loadAskDock = () => asChunkLoad(import('../ask/AskDock.jsx'));
+const loadAskSheet = () => asChunkLoad(import('../ask/AskSheet.jsx'));
 export const AskDock = lazy(loadAskDock);
 export const AskSheet = lazy(loadAskSheet);
 /** Prefetch on the field's pointer-enter and focus; a failure is swallowed, `lazy` retries when it renders. */

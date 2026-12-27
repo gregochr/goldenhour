@@ -1,7 +1,6 @@
-/** The map's heat and label chunks fail to load: the map stays, with a note over it naming what is missing. */
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { CHUNK_GONE, failureFor } from './lazyFailureKit.js';
 
 const { renderMap } = installGlanceHooks();
@@ -13,16 +12,28 @@ beforeEach(() => {
   vi.doMock('../components/map/MapLabels.jsx', () => { throw new Error(CHUNK_GONE); });
 });
 
-describe('a map layer chunk that fails to load', () => {
-  it('keeps the map and says which part is missing, over it and outside Leaflet', async () => {
+const BOTH = failureFor('the forecast colours and the place labels');
+const note = () => screen.queryByTestId('map-layer-note');
+
+describe('both map layer chunks failing to load', () => {
+  // One test: a dismissal lasts until the page is loaded again, which in a test file is until the file ends.
+  it('says so once, over the map, and stays dismissed when the map is opened again', async () => {
     await renderMap();
 
-    const notes = screen.getByTestId('map-layer-notes');
-    await waitFor(() => expect(within(notes).getAllByRole('alert')).toHaveLength(2));
-    expect(within(notes).getByText(failureFor('the forecast colours'))).toBeInTheDocument();
-    expect(within(notes).getByText(failureFor('the place labels'))).toBeInTheDocument();
-    expect(within(notes).getAllByRole('button', { name: 'Reload' })).toHaveLength(2);
-    expect(screen.getByTestId('map-container')).toContainElement(notes);
+    await waitFor(() => expect(within(note()).getByRole('alert')).toHaveTextContent(BOTH));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Reload' })).toHaveLength(1);
+    expect(screen.getByTestId('wf-map-chrome-bl')).toContainElement(note());
     expect(screen.queryByTestId('plan-error')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss map loading message' }));
+
+    expect(note()).toBeNull();
+    expect(screen.getByTestId('wf-map-pane')).toHaveFocus();
+
+    cleanup();
+    await renderMap();
+    expect(screen.getByTestId('wf-map-pane')).toBeInTheDocument();
+    expect(note()).toBeNull();
   });
 });

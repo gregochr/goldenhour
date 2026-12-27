@@ -25,6 +25,7 @@ export default function ShellAreaSheet({
       onClose={() => setAreaSheet(null)}
       restoreFocus={areaSheetFallback}
       backLayer={false}
+      stacked={guideModal}
       onlyChunkErrors
     >
       <Suspense

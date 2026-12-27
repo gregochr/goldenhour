@@ -112,7 +112,7 @@ export const OPERATIONS_PANE = <div data-testid="operations-pane-stub">operation
  * @returns the RTL render result plus {@code viewport} (to resize) and {@code rerenderShell} (new props)
  */
 export function renderAskShell({
-  width = 390, ctx = {}, props = {}, askSettings = settings(),
+  width = 390, ctx = {}, props = {}, askSettings = settings(), wrapper,
 } = {}) {
   const viewport = installViewport(width);
   vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(shellCtx(ctx));
@@ -130,7 +130,7 @@ export function renderAskShell({
       <WindowFirstShell {...baseProps} {...next} />
     </AskProvider>
   );
-  const view = render(ui());
+  const view = render(ui(), { wrapper });
   return {
     ...view,
     viewport,

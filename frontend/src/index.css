@@ -15438,19 +15438,3 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   overflow-wrap: anywhere;
 }
 .wf-plan-map { align-self: center; }
-
-/* A map layer whose chunk failed to load says so here (`MapCanvasLayers`): over the middle of the map, under the
-   drilldown (1150) and the callout (1350). The box itself takes no presses, so the map stays draggable around it. */
-.wf-map-layer-notes {
-  position: absolute;
-  inset: 0;
-  z-index: 1080;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-.wf-map-layer-notes > * {
-  pointer-events: auto;
-}

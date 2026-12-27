@@ -21,7 +21,7 @@ import { useMapWarnings } from './map/MapWarningChips.jsx';
 import {
   regionWarningLines,
 } from '../utils/warningLens.js';
-import { MapNoteHostContext } from '../context/MapNoteHostContext.jsx';
+import { MapLayerFailureContext } from '../context/MapLayerFailureContext.jsx';
 import MapCanvasLayers from './map/MapCanvasLayers.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
 import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
@@ -39,6 +39,8 @@ import MapLensLine from './map/MapLensLine.jsx';
 import MapLegendCounts from './map/MapLegendCounts.jsx';
 import MapScoredToast from './map/MapScoredToast.jsx';
 import MapBottomLeftChrome from './map/MapBottomLeftChrome.jsx';
+import MapLayerNote from './map/MapLayerNote.jsx';
+import { useLayerFailures } from '../hooks/useLayerFailures.js';
 import MapToolbar from './map/MapToolbar.jsx';
 import MapTopicChips from './map/MapTopicChips.jsx';
 import MapEmptyPills from './map/MapEmptyPills.jsx';
@@ -248,9 +250,9 @@ function MapView(props) {
   } = camera;
   /** The door already waiting when this map first mounted: its fit jumps (see `FitBoundsController`'s `instant`). */
   const [mountDoorNonce] = useState(() => planHandoff?.nonce ?? null);
+  /** Which of the map's layers failed to load, for the one note that says so. */
+  const layerFailures = useLayerFailures();
   /** Moves with each place the reader taps: the area fit counts the view as theirs. */
-  /** The box over the map where a layer that failed to load says so. */
-  const [layerNoteHost, setLayerNoteHost] = useState(null);
   const [tappedMark, setTappedMark] = useState(0);
   /**
    * This pane's own root. The Escape rules read it (`utils/mapEscapeLadder.js`); see `handleMapPaneKeyDown`'s ⚠️
@@ -1156,14 +1158,11 @@ function MapView(props) {
              `undefined`, which would shadow the prototype's default of `1` as falsy. */
           zoomSnap={0}
         >
-          <MapNoteHostContext.Provider value={layerNoteHost}>
+          <MapLayerFailureContext.Provider value={layerFailures.report}>
             <MapCanvasLayers {...canvasProps} />
-          </MapNoteHostContext.Provider>
+          </MapLayerFailureContext.Provider>
         </MapContainer>
         </MapSurfaceThemeContext.Provider>
-
-        {/* Where a map layer whose chunk failed to load says so (`MapCanvasLayers`). */}
-        <div ref={setLayerNoteHost} className="wf-map-layer-notes" data-testid="map-layer-notes" />
 
         {/* The status region and the Ask doors: `components/map/MapStatusAndDoors.jsx`. */}
         <MapStatusAndDoors
@@ -1260,7 +1259,14 @@ function MapView(props) {
 
         {/* Bottom-left chrome: `components/map/MapBottomLeftChrome.jsx`. Mounted unconditionally: it owns the
             tide strip's and the topic strip's session state and decides itself whether the corner is occupied. */}
-        <MapBottomLeftChrome {...bottomLeftProps} />
+        <MapBottomLeftChrome
+          {...bottomLeftProps}
+          {...(layerFailures.labels.length > 0 && {
+            layerNote: (
+              <MapLayerNote labels={layerFailures.labels} onDismiss={layerFailures.dismiss} mapPaneRef={mapPaneRef} />
+            ),
+          })}
+        />
 
         {/* The scored-locations toast and its phone fade: `components/map/MapScoredToast.jsx`. */}
         <MapScoredToast

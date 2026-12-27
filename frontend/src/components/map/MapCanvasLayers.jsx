@@ -10,7 +10,7 @@ import { sunLinePoints } from './camera/cameraGeometry.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../../utils/auroraRamp.js';
 import { MAP_SUNRISE_LINE, MAP_SUNSET_LINE } from '../../utils/palette.js';
 import { rampFor } from '../../utils/scoreRamp.js';
-import { MapNoteHostContext } from '../../context/MapNoteHostContext.jsx';
+import { MapLayerFailureContext } from '../../context/MapLayerFailureContext.jsx';
 import { useMapSurfaceTheme } from '../../hooks/useMapSurfaceTheme.js';
 import { confidenceScalar } from '../../utils/confidenceUtils.js';
 import { isTravelDate } from '../../utils/conversions.js';
@@ -73,14 +73,13 @@ function heatConfidence({
 }
 
 /**
- * A layer whose chunk did not arrive: the map stays as it is (tiles, lens, drilldown, list), and a small note over it
- * says which part is missing and offers the reload. The note goes in {@code MapView}'s own box over the map
- * ({@code MapNoteHostContext}), outside Leaflet's container, so a press on it is not a press on the map.
+ * A layer whose chunk did not arrive: the map stays as it is (tiles, lens, drilldown, list) and the layer reports its
+ * name, so {@code MapView} can say which parts are missing in one note ({@code MapLayerFailureContext}).
  */
 function LayerBoundary({ label, children }) {
-  const noteHost = useContext(MapNoteHostContext);
+  const report = useContext(MapLayerFailureContext);
   return (
-    <ChunkErrorBoundary variant="block" label={label} portalTo={noteHost} onlyChunkErrors>
+    <ChunkErrorBoundary variant="silent" label={label} onFailed={report} onlyChunkErrors>
       {children}
     </ChunkErrorBoundary>
   );

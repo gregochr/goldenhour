@@ -3,8 +3,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ChunkErrorBoundary from '../components/shared/ChunkErrorBoundary.jsx';
 import asChunkLoad from '../utils/chunkLoad.js';
 
+/** A lazy chunk that did not arrive, as `asChunkLoad` marks it. */
 function Boom() {
-  throw new Error('chunk gone');
+  throw Object.assign(new Error('chunk gone'), { isChunkLoadError: true });
+}
+
+/** A bug in code that did arrive. */
+function Bug() {
+  throw new Error('render bug');
 }
 
 function setup(props = {}, child = <Boom />) {
@@ -73,6 +79,32 @@ describe('ChunkErrorBoundary', () => {
     expect(screen.getByTestId('chunk-error-close')).toBeInTheDocument();
   });
 
+  it('does not send a reader to check the connection for a bug in code that arrived', () => {
+    setup({ label: 'Settings' }, <Bug />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong with Settings. Reload to try again.');
+    expect(screen.getByTestId('chunk-error-reload')).toBeInTheDocument();
+  });
+
+  it('tells its owner what failed to load, and only for a failed load', () => {
+    const onFailed = vi.fn();
+    const { unmount } = setup({ variant: 'silent', label: 'the forecast colours', onFailed });
+    expect(onFailed).toHaveBeenCalledWith('the forecast colours');
+    expect(screen.queryByTestId('chunk-error')).toBeNull();
+    unmount();
+    onFailed.mockClear();
+    setup({ variant: 'silent', label: 'x', onFailed }, <Bug />);
+    expect(onFailed).not.toHaveBeenCalled();
+  });
+
+  it('under another layer is not modal, takes no focus and leaves Escape to that layer', () => {
+    const onClose = vi.fn();
+    setup({ variant: 'overlay', label: 'Search', onClose, stacked: true });
+    expect(screen.getByRole('dialog', { name: 'Search' })).not.toHaveAttribute('aria-modal');
+    expect(screen.getByTestId('chunk-error-reload')).not.toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('ends the error state with the shared close control, named for what it closes', () => {
     setup({ onClose: vi.fn(), label: 'Ask PhotoCast' });
     const button = screen.getByRole('button', { name: 'Close Ask PhotoCast' });
@@ -98,13 +130,19 @@ describe('ChunkErrorBoundary', () => {
       opener.focus();
       const focusSpy = vi.spyOn(opener, 'focus');
       const onClose = vi.fn();
-      setup({ onClose, variant: 'overlay' });
+      setup({ onClose, variant: 'inline' });
 
       fireEvent.click(screen.getByTestId('chunk-error-close'));
       expect(onClose).toHaveBeenCalledTimes(1);
       act(() => rafCallbacks.forEach((cb) => cb()));
       expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
       opener.remove();
+    });
+
+    it('leaves the overlay to hand focus back once, with no second move a frame later', () => {
+      setup({ onClose: vi.fn(), variant: 'overlay' });
+      fireEvent.click(screen.getByTestId('chunk-error-close'));
+      expect(rafCallbacks).toHaveLength(0);
     });
 
     it('does not move focus when the opener has left the page by the next frame', () => {
@@ -148,11 +186,11 @@ describe('ChunkErrorBoundary onlyChunkErrors', () => {
     render(
       <ChunkErrorBoundary variant="page" label="outer">
         <ChunkErrorBoundary label="inner" onlyChunkErrors>
-          <Boom />
+          <Bug />
         </ChunkErrorBoundary>
       </ChunkErrorBoundary>,
     );
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load outer.");
+    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong with outer.');
   });
 
   it('turns a non-Error rejection into an Error that still carries the mark', async () => {

@@ -21,6 +21,7 @@ export default function ShellFind({
       label="Search"
       onClose={() => setSearchSeed(null)}
       backLayer={false}
+      stacked={guideModal}
       onlyChunkErrors
     >
       <Suspense

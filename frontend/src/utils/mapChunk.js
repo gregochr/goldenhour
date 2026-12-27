@@ -18,7 +18,7 @@ export const PRELOAD_FALLBACK_MS = 1500;
 /**
  * Starts fetching the map chunk once the browser is idle, for a reader who has something to map. Fire-and-forget and
  * silent on failure: when the view first opens, `lazy()` rethrows the
- * failure to the `ChunkErrorBoundary` in `appPanes.jsx`, which offers a reload.
+ * failure to the `ChunkErrorBoundary` in `ShellMapView.jsx`, which offers a reload.
  *
  * @param {Window} [win] the window to schedule on (a parameter so a test need not touch the global)
  * @returns {function(): void} cancels a preload that has not started

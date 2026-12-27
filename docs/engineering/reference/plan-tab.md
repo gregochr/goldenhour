@@ -246,23 +246,26 @@ sheet must not settle for the stand-in, which has Ask's role and name (`findAskS
 signal). `shared/ChunkErrorBoundary` sits OUTSIDE each `Suspense` and shows "Couldn't load <label>. Check your
 connection, then reload." with **Reload** (there is no in-place retry: `lazy()` caches its rejection) and, where the
 surface can be dismissed, the shared ✕ named "Close <label>" (screen-spec §3 Controls, C1: no text "Close"). The message
-is a `role="alert"`.
+is a `role="alert"` (`shared/ChunkFailurePanel`). Every lazy loader is wrapped in `utils/chunkLoad.js`, which marks a
+failed load; anything unmarked that reaches a boundary is a bug, and reads "Something went wrong with <label>. Reload to
+try again."
 
 | Surface | Variant | Way out |
 |---|---|---|
 | auth pages (`App`) | `page` | Reload |
-| Settings, Find, the area sheet, Ask's sheet | `overlay`: a modal dialog with focus on Reload | ✕, Escape, Back; focus returns to the opener |
+| Settings, Find, the area sheet, Ask's sheet | `overlay`: a modal dialog with focus on Reload | ✕, Escape, Back; focus returns to the opener, or to the surface's `restoreFocus` when nothing held it (the inert app blurs Ask's trigger) |
 | Ask's dock | `inline` | ✕ |
 | the map view (`ShellMapView`), Operations (`OperationsScreen`) | `block` | Reload, or the view's own ✕ / "‹ PhotoCast" |
 | This week's heat strip | `block`, inside the section | Reload |
-| the map's heat and label layers (`MapCanvasLayers`) | `block`, portalled into `.wf-map-layer-notes` over the map | Reload; the map stays usable |
+| the map's heat and label layers (`MapCanvasLayers`) | `silent`: each reports its name, and `MapView` draws **one** `MapLayerNote` naming them all, in the bottom-left chrome column (above the legend and the phone's peek sheet) | Reload, or the ✕ ("Dismiss map loading message"), which hides it until the next page load and moves focus to the map pane; the map stays usable |
 | the aurora banner's thumbnail | none: its own `FieldBoundary` shows the pending slot | |
 
-The boundaries added for Find, the area sheet, the views, the strip and the map layers take `onlyChunkErrors`: the
-loader is wrapped in `utils/chunkLoad.js`, and anything not marked by it is rethrown, so a render bug still reaches
-`PlanErrorBoundary`, which can clear the cached data (a reload alone cannot). A new lazy surface needs a boundary, and
-its `import()` wrapped if it uses that prop. Tests: `lazyFailure*.test.jsx`, `ChunkErrorBoundary.test.jsx`,
-`smoke/lazy-chunk.spec.js`.
+The boundaries for Find, the area sheet, the views, the strip and the map layers take `onlyChunkErrors`: anything not
+marked by `chunkLoad.js` is rethrown, so a render bug still reaches `PlanErrorBoundary`, which can clear the cached data
+(a reload alone cannot). Settings, Ask and the auth pages keep it where it is (rethrowing would take down more). A
+failed Find or area-sheet overlay under the guide's stacked dialog (`stacked`) is not modal and leaves Escape and focus
+to the guide. A new lazy surface needs a boundary and a wrapped `import()`. Tests: `lazyFailure*.test.jsx`,
+`ChunkErrorBoundary.test.jsx`, `smoke/lazy-chunk.spec.js`.
 
 Tests: `backDialogsPlan.test.jsx` (the shell, over the fake history) and `smoke/back.spec.js` (the Plan surfaces). See "Back
 (dialog history)" in `dev-and-testing.md`.
