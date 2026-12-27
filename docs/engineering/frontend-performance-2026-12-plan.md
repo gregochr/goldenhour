@@ -16,8 +16,10 @@ throttle, headless Chromium with **no GPU** (canvas milliseconds are inflated; p
 | 6 | nginx skips compression when a proxy sends `Via` (`gzip_proxied` defaults to off), and Tomcat never compresses a strong-ETag reply | briefing 1.55 MB against 81 KB | P3a |
 | 7 | The almanac is fetched twice at load while a warning is live | 1 extra request | P3a |
 | 8 | Briefing + forecasts (~6.7 MB as UTF-16) cannot both fit iOS's ~5 MB `localStorage` | `swrCache.js` documents it | P3b |
+| 9 | The first-load closure grew from ~219 KB gzip (October) to 324 KB with no check noticing | `check:entry` prints the total, never fails on it | P4a |
+| 10 | One render-blocking stylesheet, 60 KB gzip, about 16 KB of it for the map view alone | rule sizes by class prefix | P4b |
 
-Not in this series (not asked for): an entry-size ceiling in `check-entry-closure.mjs` and per-view CSS.
+P4 was added at the owner's request on 2026-12-27.
 
 ## P1a — map painting (reviewed 2026-12-27)
 
@@ -56,6 +58,23 @@ The case rests on an iOS quota nobody has measured, and an async hydrate makes w
 already fit. First check a real iPhone for the existing `[swrCache] dropped "…"` warning; if neither key is dropped, do
 not build it. If it is built: a synchronous localStorage marker must gate the IndexedDB record (so a logout holds across a
 reload), reads are capped, and a late hydrate never overwrites a network answer.
+
+## P4a — entry size limit (lands after P1b)
+
+`check-entry-closure.mjs` fails when the entry closure's gzip total, JS and CSS each against its own ceiling, passes the
+number committed beside it. The ceilings are the measured size after P1b plus about 3 KB; raising one is a deliberate edit
+in the PR that needs it, and the failure message says so and names the largest files. A cleanup lowers it.
+
+## P4b — map-only CSS leaves the entry (lands last)
+
+Rules whose every class is used only by modules behind the map view's `lazy()` boundary move from `src/index.css` to a
+stylesheet the map chunk imports. Vite's preload awaits a lazy chunk's CSS, so the map never paints unstyled.
+- A rule moves only if it is proven map-only. Shared rules, tokens, `@theme`, `@layer base` and reduced-motion or theme
+  blocks covering both stay.
+- The moved sheet loads after the entry's, so equal-specificity ties flip. Proof is a computed-style comparison of every
+  element on This week and the map view, 390 / 768 / 1440 px, both themes, before and after.
+- About 30 tests read `index.css` as text and `controlsStandard` scans it: they must see both files.
+- The P4a CSS ceiling comes down with it.
 
 ## Phase log
 
