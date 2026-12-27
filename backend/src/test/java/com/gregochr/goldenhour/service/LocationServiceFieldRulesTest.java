@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
+import com.gregochr.goldenhour.exception.DrivePointTooFarException;
 import com.gregochr.goldenhour.exception.RegionStateConflictException;
 import com.gregochr.goldenhour.model.AddLocationRequest;
 import com.gregochr.goldenhour.model.UpdateLocationRequest;
@@ -381,10 +382,13 @@ class LocationServiceFieldRulesTest {
     @MethodSource("refusedUpdates")
     @DisplayName("update() refuses with the exact type and message, and saves, bumps and writes nothing")
     void updateRefusals(UpdateLocationRequest request, String message) {
+        // A far drive point is its own class, so the answer can name the field; every other refusal is the plain one.
+        Class<?> type = message.startsWith("The drive point must be within")
+                ? DrivePointTooFarException.class : IllegalArgumentException.class;
         LocationEntity location = existing();
 
         assertThatThrownBy(() -> service.update(1L, request))
-                .isExactlyInstanceOf(IllegalArgumentException.class).hasMessage(message);
+                .isExactlyInstanceOf(type).hasMessage(message);
 
         verify(locationRepository).findById(1L);
         verifyNoMoreInteractions(locationRepository);
@@ -764,7 +768,7 @@ class LocationServiceFieldRulesTest {
         UpdateLocationRequest request = update().lat(PIN_LAT + 1).build();
 
         assertThatThrownBy(() -> service.update(1L, request))
-                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .isExactlyInstanceOf(DrivePointTooFarException.class)
                 .hasMessage("The drive point must be within 25 km of the location");
 
         verify(locationRepository, never()).save(location);

@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.controller;
 
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.model.AddLocationRequest;
-import com.gregochr.goldenhour.model.DrivePoint;
 import com.gregochr.goldenhour.model.LocationDto;
 import com.gregochr.goldenhour.model.LocationDtoMapper;
 import com.gregochr.goldenhour.model.LocationEnrichmentResult;
@@ -104,12 +103,8 @@ public class LocationController {
     @PreAuthorize("hasRole('ADMIN')")
     public LocationEntity addLocation(@RequestBody AddLocationRequest request) {
         // The ORS check waits on a permit and a round trip, so it runs before the service's transaction opens.
-        try {
-            routabilityGuard.requireRoutableOnAdd(request);
-            return locationService.add(request);
-        } catch (IllegalArgumentException e) {
-            throw DrivePoint.atItsField(e);
-        }
+        routabilityGuard.requireRoutableOnAdd(request);
+        return locationService.add(request);
     }
 
     /**
@@ -127,12 +122,8 @@ public class LocationController {
     @PreAuthorize("hasRole('ADMIN')")
     public LocationEntity updateLocation(@PathVariable Long id,
             @RequestBody UpdateLocationRequest request) {
-        try {
-            routabilityGuard.requireRoutableOnUpdate(id, request);
-            return locationService.update(id, request);
-        } catch (IllegalArgumentException e) {
-            throw DrivePoint.atItsField(e);
-        }
+        routabilityGuard.requireRoutableOnUpdate(id, request);
+        return locationService.update(id, request);
     }
 
     /**

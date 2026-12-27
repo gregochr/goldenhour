@@ -807,7 +807,8 @@ class LocationControllerTest extends AbstractControllerTest {
     @DisplayName("The service's own refusals: a far drive point names its field, on POST too; any other does not")
     void addLocation_serviceRefusals_onlyTheFarDrivePointNamesAField() throws Exception {
         when(locationService.add(argThat((AddLocationRequest r) -> r != null && "Far".equals(r.name()))))
-                .thenThrow(new IllegalArgumentException("The drive point must be within 25 km of the location"));
+                .thenThrow(new com.gregochr.goldenhour.exception.DrivePointTooFarException(
+                        "The drive point must be within 25 km of the location"));
         when(locationService.add(argThat((AddLocationRequest r) -> r != null && "Taken".equals(r.name()))))
                 .thenThrow(new IllegalArgumentException("Taken already."));
         when(locationService.update(eq(4L), argThat((UpdateLocationRequest r) -> r != null)))
