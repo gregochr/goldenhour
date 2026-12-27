@@ -8,6 +8,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -102,6 +105,60 @@ class ModelSelectionServiceTest {
         ModelSelectionEntity saved = captor.getValue();
         assertThat(saved.getActiveModel()).isEqualTo(EvaluationModel.OPUS);
         assertThat(saved.getRunType()).isEqualTo(RunType.BLUEBELL_GLOSS);
+    }
+
+    @ParameterizedTest(name = "active {0}, previous {1}, set {2} records previous {3}")
+    @CsvSource(nullValues = "null", value = {
+        // a switch records the model it replaced
+        "SONNET_55,  null,      HAIKU_55_T, SONNET_55",
+        // saving the same model again leaves the record alone
+        "HAIKU_55_T, SONNET_55, HAIKU_55_T, SONNET_55",
+        "HAIKU,      null,      HAIKU,      null",
+        // A to B to C gives B
+        "SONNET,     HAIKU,     OPUS,       SONNET",
+    })
+    @DisplayName("setActiveModel records the replaced model only when the model changes")
+    void setActiveModel_recordsReplacedModel(EvaluationModel active, EvaluationModel previous,
+            EvaluationModel chosen, EvaluationModel expected) {
+        ModelSelectionEntity existing = ModelSelectionEntity.builder()
+                .runType(RunType.BATCH_NEAR_TERM).activeModel(active).previousModel(previous).build();
+        when(modelSelectionRepository.findByRunType(RunType.BATCH_NEAR_TERM)).thenReturn(Optional.of(existing));
+
+        modelSelectionService.setActiveModel(RunType.BATCH_NEAR_TERM, chosen);
+
+        ArgumentCaptor<ModelSelectionEntity> captor = ArgumentCaptor.forClass(ModelSelectionEntity.class);
+        verify(modelSelectionRepository).save(captor.capture());
+        assertThat(captor.getValue().getActiveModel()).isEqualTo(chosen);
+        assertThat(captor.getValue().getPreviousModel()).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("a new row has no previous model")
+    void setActiveModel_newRow_hasNoPreviousModel() {
+        when(modelSelectionRepository.findByRunType(RunType.ASK)).thenReturn(Optional.empty());
+
+        modelSelectionService.setActiveModel(RunType.ASK, EvaluationModel.SONNET);
+
+        ArgumentCaptor<ModelSelectionEntity> captor = ArgumentCaptor.forClass(ModelSelectionEntity.class);
+        verify(modelSelectionRepository).save(captor.capture());
+        assertThat(captor.getValue().getPreviousModel()).isNull();
+    }
+
+    @Test
+    @DisplayName("getPreviousModel is the recorded model, and empty with none recorded or no row")
+    void getPreviousModel_presentOrEmpty() {
+        when(modelSelectionRepository.findByRunType(RunType.BATCH_NEAR_TERM))
+                .thenReturn(Optional.of(ModelSelectionEntity.builder().runType(RunType.BATCH_NEAR_TERM)
+                        .activeModel(EvaluationModel.HAIKU_55_T).previousModel(EvaluationModel.SONNET_55).build()));
+        when(modelSelectionRepository.findByRunType(RunType.BATCH_FAR_TERM))
+                .thenReturn(Optional.of(ModelSelectionEntity.builder().runType(RunType.BATCH_FAR_TERM)
+                        .activeModel(EvaluationModel.HAIKU).build()));
+        when(modelSelectionRepository.findByRunType(RunType.ASK)).thenReturn(Optional.empty());
+
+        assertThat(modelSelectionService.getPreviousModel(RunType.BATCH_NEAR_TERM))
+                .contains(EvaluationModel.SONNET_55);
+        assertThat(modelSelectionService.getPreviousModel(RunType.BATCH_FAR_TERM)).isEmpty();
+        assertThat(modelSelectionService.getPreviousModel(RunType.ASK)).isEmpty();
     }
 
     @Test
@@ -339,21 +396,22 @@ class ModelSelectionServiceTest {
         assertThat(modelSelectionService.getAllConfigs()).containsKeys(RunType.ASK, RunType.ASK_READY);
     }
 
-    @Test
-    @DisplayName("Ask accepts exactly Haiku 4.5, Haiku 5.5 and Sonnet 4.6; every other run type keeps all "
-            + "selectable models but the eval-only one")
-    void allowedModelsPerRunType() {
-        assertThat(ModelSelectionService.allowedModels(RunType.ASK))
-                .containsExactly(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.SONNET);
-        assertThat(ModelSelectionService.allowedModels(RunType.ASK_READY))
-                .isEqualTo(ModelSelectionService.allowedModels(RunType.ASK));
-        List<EvaluationModel> production = List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55,
-                EvaluationModel.SONNET, EvaluationModel.SONNET_55, EvaluationModel.SONNET_56, EvaluationModel.OPUS);
-        assertThat(ModelSelectionService.allowedModels(RunType.BATCH_NEAR_TERM)).isEqualTo(production);
-        assertThat(ModelSelectionService.allowedModels(RunType.BRIEFING_BEST_BET)).isEqualTo(production);
-        for (RunType runType : RunType.values()) {
-            assertThat(ModelSelectionService.allowedModels(runType))
-                    .as(runType.name()).doesNotContain(EvaluationModel.HAIKU_55_T);
-        }
+    @ParameterizedTest
+    @EnumSource(RunType.class)
+    @DisplayName("every run type's allowed models: Ask's set, everything selectable for briefing gloss "
+            + "and the two batch types, and everything but Haiku 5.5 (thinking) elsewhere")
+    void allowedModelsPerRunType(RunType runType) {
+        List<EvaluationModel> expected = switch (runType) {
+            case ASK, ASK_READY -> List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55,
+                    EvaluationModel.SONNET);
+            case BRIEFING_GLOSS, BATCH_NEAR_TERM, BATCH_FAR_TERM -> List.of(EvaluationModel.HAIKU,
+                    EvaluationModel.HAIKU_55,
+                    EvaluationModel.HAIKU_55_T, EvaluationModel.SONNET, EvaluationModel.SONNET_55,
+                    EvaluationModel.SONNET_56, EvaluationModel.OPUS);
+            default -> List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.SONNET,
+                    EvaluationModel.SONNET_55, EvaluationModel.SONNET_56, EvaluationModel.OPUS);
+        };
+
+        assertThat(ModelSelectionService.allowedModels(runType)).containsExactlyElementsOf(expected);
     }
 }

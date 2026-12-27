@@ -81,7 +81,7 @@ export function footerModel({
   if (matched.length > 0) {
     return {
       countText: `${matched.length} of ${namedCoastal.length}`,
-      restText: ' coastal spots have the water they want',
+      restText: ' coastal spots have good water',
     };
   }
   // Neither a tier nor a curve: nothing was served to judge by (the per-spot match and the curve
@@ -97,8 +97,7 @@ export function footerModel({
  * The footer's right-aligned jump — the next window that gives the dominant want, or the honest
  * denial when none is in the served horizon (§4 #7, §7 check 6). {@code null} when there is nothing
  * dimmed to jump away from. A third, plain-text kind ({@code 'noStrip'}) names a fitting window the
- * strip itself cannot show (it has no tide there), so the footer never denies a window the callout
- * and the four-day sheet would name.
+ * strip itself cannot show (it has no tide there), so the footer never denies a window the card would name.
  *
  * @param {object} model `stripModel`'s result
  * @param {?{eventType: string}} activeRow the window on screen — its OWN kind decides the "beyond"
@@ -164,7 +163,7 @@ export function headerMeta(tide) {
 export function resolveStripProps(props) {
   const defaults = {
     model: null, tide: null, activeRow: null, sunriseTime: null, sunsetTime: null,
-    onToggleCollapse: undefined, onSelectEv: undefined, mapPaneRef: null, onHeightChange: undefined,
+    onToggleCollapse: undefined, onSelectEv: undefined,
   };
   const resolved = {};
   Object.keys(defaults).forEach((key) => {

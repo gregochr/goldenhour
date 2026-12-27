@@ -1,8 +1,8 @@
 personal=false
 uncacheable=false
-charsUsed=682
+charsUsed=727
 hasWarningFacts=false
-trace=[ToolCall[tool=rank_spots, error=false, chars=682]]
+trace=[ToolCall[tool=rank_spots, error=false, chars=727]]
 pairs=[Pair[locationId=1, windowId=2026-10-05_sunset], Pair[locationId=2, windowId=2026-10-05_sunset], Pair[locationId=3, windowId=2026-10-05_sunset]]
 events=[]
 listedWindows=[]

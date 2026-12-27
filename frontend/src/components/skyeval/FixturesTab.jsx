@@ -115,6 +115,52 @@ function Legend() {
   );
 }
 
+/** One fixture's row: its name and band, a cell per run, the last-four share and, when open, its history. */
+function FixtureRow({ fixture, pct, open, onToggle, columns, model, versions }) {
+  const coral = pct != null && pct < LAST4_CORAL_PCT;
+  return (
+    <div data-testid={`sky-eval-fixture-row-${fixture.name}`}>
+      <div className="flex items-center py-[2px]">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={onToggle}
+          className={`${HEADER_CLASS} sticky left-0 z-10 flex min-w-0 cursor-pointer items-center gap-2 py-1 pr-2 text-left hover:bg-chip focus-visible:outline-2 focus-visible:outline-focus max-[639px]:flex-col max-[639px]:items-start max-[639px]:gap-0 ${
+            open ? 'bg-chip' : 'bg-surface'
+          }`}
+          data-testid={`sky-eval-fixture-toggle-${fixture.name}`}
+        >
+          <span className="min-w-0 flex-1 truncate tabular-nums text-row max-[639px]:w-full max-[639px]:flex-none" title={fixture.name}>{fixture.name}</span>
+          <span className="flex-none tabular-nums text-meta text-ink-3">band {fixture.bandLo}{'–'}{fixture.bandHi}</span>
+        </button>
+        {columns.map((c) => <Cell key={c.runId} fixture={fixture} column={c} />)}
+        <span
+          className={`w-[64px] flex-none pl-2.5 text-right tabular-nums text-row ${coral ? 'text-danger' : 'text-ink-2'}`}
+          data-testid={`sky-eval-fixture-last4-${fixture.name}`}
+          data-tone={coral ? 'danger' : 'plain'}
+        >
+          {formatPct(pct)}
+        </span>
+      </div>
+      {open && <FixtureHistory fixture={fixture} model={model} columns={columns} versions={versions} />}
+    </div>
+  );
+}
+
+FixtureRow.propTypes = {
+  fixture: PropTypes.shape({
+    name: PropTypes.string.isRequired,
+    bandLo: PropTypes.number.isRequired,
+    bandHi: PropTypes.number.isRequired,
+  }).isRequired,
+  pct: PropTypes.number,
+  open: PropTypes.bool.isRequired,
+  onToggle: PropTypes.func.isRequired,
+  columns: PropTypes.array.isRequired,
+  model: PropTypes.string.isRequired,
+  versions: PropTypes.array.isRequired,
+};
+
 /**
  * The Fixtures tab: for one model, every fixture against its newest 13 completed runs. Rows are sorted by misses
  * in the last four runs, worst first; clicking a row opens that fixture's rating history under it. Only the grid
@@ -186,33 +232,16 @@ export default function FixturesTab({ overview, preselected }) {
           {rows.map(({ fixture, pct }) => {
             const open = openFixture === fixture.name;
             return (
-              <div key={fixture.name} data-testid={`sky-eval-fixture-row-${fixture.name}`}>
-                <div className="flex items-center py-[2px]">
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    onClick={() => setOpenFixture(open ? null : fixture.name)}
-                    className={`${HEADER_CLASS} sticky left-0 z-10 flex min-w-0 cursor-pointer items-center gap-2 py-1 pr-2 text-left hover:bg-chip focus-visible:outline-2 focus-visible:outline-focus max-[639px]:flex-col max-[639px]:items-start max-[639px]:gap-0 ${
-                      open ? 'bg-chip' : 'bg-surface'
-                    }`}
-                    data-testid={`sky-eval-fixture-toggle-${fixture.name}`}
-                  >
-                    <span className="min-w-0 flex-1 truncate tabular-nums text-row max-[639px]:w-full max-[639px]:flex-none" title={fixture.name}>{fixture.name}</span>
-                    <span className="flex-none tabular-nums text-meta text-ink-3">band {fixture.bandLo}{'–'}{fixture.bandHi}</span>
-                  </button>
-                  {columns.map((c) => <Cell key={c.runId} fixture={fixture} column={c} />)}
-                  <span
-                    className={`w-[64px] flex-none pl-2.5 text-right tabular-nums text-row ${
-                      pct != null && pct < LAST4_CORAL_PCT ? 'text-danger' : 'text-ink-2'
-                    }`}
-                    data-testid={`sky-eval-fixture-last4-${fixture.name}`}
-                    data-tone={pct != null && pct < LAST4_CORAL_PCT ? 'danger' : 'plain'}
-                  >
-                    {formatPct(pct)}
-                  </span>
-                </div>
-                {open && <FixtureHistory fixture={fixture} model={model} columns={columns} versions={versions} />}
-              </div>
+              <FixtureRow
+                key={fixture.name}
+                fixture={fixture}
+                pct={pct}
+                open={open}
+                onToggle={() => setOpenFixture(open ? null : fixture.name)}
+                columns={columns}
+                model={model}
+                versions={versions}
+              />
             );
           })}
         </div>

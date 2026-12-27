@@ -43,9 +43,9 @@ function makePane(width = 800) {
 }
 
 describe('useMapMeasurements', () => {
-  it('starts with no strip heights, a zero pane width and the rings on', () => {
+  it('starts with no sheet height, a zero pane width and the rings on', () => {
     const { result } = renderHook(() => useMapMeasurements({ mapPaneRef: { current: null }, hasPane: false }));
-    expect(result.current.tideStripHeight).toBeNull();
+    expect(result.current.placeSheetHeight).toBe(0);
     expect(result.current.paneWidth).toBe(0);
     expect(result.current.ringsEnabled).toBe(true);
   });
@@ -98,11 +98,11 @@ describe('useMapMeasurements', () => {
     expect(result.current.ringsEnabled).toBe(true);
   });
 
-  it('sets the tide strip height through its setter', () => {
+  it('sets the place sheet height through its setter', () => {
     const { result } = renderHook(() => useMapMeasurements({ mapPaneRef: { current: null }, hasPane: false }));
     act(() => {
-      result.current.setTideStripHeight(120);
+      result.current.setPlaceSheetHeight(120);
     });
-    expect(result.current.tideStripHeight).toBe(120);
+    expect(result.current.placeSheetHeight).toBe(120);
   });
 });

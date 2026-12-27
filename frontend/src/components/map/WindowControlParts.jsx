@@ -7,6 +7,7 @@ import { verdictScopeShort, verdictScopeSpoken, verdictScopeText } from '../../u
 import TopicIcon from './TopicIcon.jsx';
 import VerdictWord from '../shared/VerdictWord.jsx';
 import { drawsBigSeas, kindClass, kindText, rowTopicIcons, scoreCellKind } from './windowControlModel.js';
+import RowClock from './RowClock.jsx';
 import {
   MedallionPropTypes, VerdictLinePropTypes, VerdictScopedSubPropTypes, VerdictCellPropTypes,
   StepTickPropTypes, KindChipPropTypes, WindowRowMainPropTypes, WindowRowScorePropTypes, RatedCellPropTypes,
@@ -128,7 +129,7 @@ VerdictLine.propTypes = VerdictLinePropTypes;
 function VerdictScopedSub({ verdict, region, scopeText }) {
   return (
     // The second line of a reach-scoped verdict. On desktop and tablet the region and the drive-tier scope share it;
-    // at ≤639px the stylesheet hides the region (and the rated count) and the scope words take that slot
+    // at ≤639px the stylesheet hides the region and the scope words take that slot, with any rated count beside them
     // (reach-scoped-card-plan R3, step 4). Printed short, spoken long, as the Plan card's scope line is (R2): the
     // visible form is aria-hidden and the long form rides sr-only, so the name reads "Worth it, Northumberland +2,
     // within 45 min". An unscoped verdict renders exactly the region span in `VerdictCell`, unchanged.
@@ -209,7 +210,7 @@ function WindowRowMain({ row }) {
       <b>{row.dayLabel ?? row.label}</b>
       {' '}
       <span className="wf-win-row-sub">
-        {row.time && <span className="wf-win-row-time">{row.time}</span>}
+        <RowClock time={row.time} pending={row.timePending} className="wf-win-row-time" />
         {' '}
         {/* Inside the label cell rather than as a fifth grid child: the row's
             `grid-template-columns` is a fixed four, and a conditional fifth child would leave the
@@ -286,8 +287,9 @@ export function WindowRow({
       <WindowRowMain row={row} />
       <WindowRowScore row={row} shaped={shaped} verdict={verdict} />
       <span className="wf-win-row-topics" aria-hidden="true">
-        {drawsBigSeas(row) && <span className="wf-win-row-bigseas" data-testid="wf-win-row-bigseas"><TopicIcon type="BIG_SEAS" className="wf-topic-ico-inline" /></span>}
-        {icons.join('')}
+        {drawsBigSeas(row) && <span className="wf-win-topic wf-win-row-bigseas" data-testid="wf-win-row-bigseas"><TopicIcon type="BIG_SEAS" className="wf-topic-ico-inline" /></span>}
+        {/* One box per icon, so no glyph can print over its neighbour whatever a platform's emoji font measures. */}
+        {icons.map((icon) => <span key={icon} className="wf-win-topic">{icon}</span>)}
       </span>
     </button>
   );
@@ -337,7 +339,7 @@ function PastWindowRow({
       <span className="wf-win-row-main">
         <b className="wf-win-row-pasttime">
           <span className="sr-only">{`${row.dayLabel ?? row.label} `}</span>
-          {row.time}
+          <RowClock time={row.time} pending={row.timePending} />
         </b>
       </span>
       <span className="wf-win-row-score">

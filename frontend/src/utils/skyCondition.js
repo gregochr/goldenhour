@@ -54,6 +54,16 @@ export const WET_SKIES = ['DRIZZLE', 'SHOWERS', 'RAIN', 'SLEET', 'SNOW', 'THUNDE
 /** From this many places with a sky the share reads in tenths ("9 in 10 places"); below it, "2 of 3 places". */
 const MIN_PLACES_FOR_TENTHS = 10;
 
+/** The sky with the highest count, a tie going to the earliest in {@link SKY_ORDER}. */
+function mostCommon(counts) {
+  let best = null;
+  for (const sky of SKY_ORDER) {
+    const count = counts.get(sky) ?? 0;
+    if (count > 0 && (best === null || count > best.count)) best = { sky, count };
+  }
+  return best;
+}
+
 /**
  * The most common sky across a card's pool and its share.
  *
@@ -76,11 +86,7 @@ export function commonSky(pool) {
     total += 1;
   }
   if (total === 0) return null;
-  let best = null;
-  for (const sky of SKY_ORDER) {
-    const count = counts.get(sky) ?? 0;
-    if (count > 0 && (best === null || count > best.count)) best = { sky, count };
-  }
+  const best = mostCommon(counts);
   // "10 in 10" is a claim of every place, so a single odd one out (19 clear and 1 rain) caps at 9.
   const tenths = best.count === total ? 10 : Math.min(9, Math.round((best.count / total) * 10));
   const short = total >= MIN_PLACES_FOR_TENTHS ? `${tenths} in 10` : `${best.count} of ${total}`;

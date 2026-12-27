@@ -62,7 +62,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install frontend dependencies
-        run: cd frontend && npm ci
+        run: cd frontend && npm ci --ignore-scripts
 
       # The seeder's unit tests and checkstyle run in the smoke job (ci.yml), not here.
       - name: Build the backend jar (local-dev profile)
@@ -88,10 +88,10 @@ jobs:
 
       - name: Install Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: cd frontend && npx playwright install chromium
+        run: cd frontend && ./node_modules/.bin/playwright install chromium
 
       - name: Install Chromium system dependencies
-        run: cd frontend && npx playwright install-deps chromium
+        uses: ./.github/actions/chromium-deps
 
       - name: Pull the nginx image
         run: docker pull nginx:alpine

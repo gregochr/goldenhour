@@ -113,6 +113,19 @@ class LitePickShaperTest {
         return new BriefingWindow(AT, DisplayVerdict.WORTH_IT, 5, Confidence.HIGH, null, List.of(), null, null);
     }
 
+    @Test
+    @DisplayName("shaping keeps the window's early promise, beside a region that lost its mean")
+    void windowEarlyPromise_survivesShaping() {
+        BriefingWindow early = new BriefingWindow(AT, DisplayVerdict.WORTH_IT, 5, Confidence.HIGH, null, List.of(),
+                null, null, null, null, null, null, null, null, Boolean.TRUE);
+
+        BriefingWindow shaped = eventOf(shaper.shapeBriefing(
+                briefing(List.of(), List.of(), early, List.of()), scopeOfPicked())).window();
+
+        assertThat(shaped.earlyPromise()).isTrue();
+        assertThat(shaped.bestRating()).isNull();
+    }
+
     private static HotTopic bluebellTopic() {
         ExpandedHotTopicDetail detail = new ExpandedHotTopicDetail(List.of(
                 new RegionGroup("North East", null, null, null, List.of(
@@ -848,7 +861,7 @@ class LitePickShaperTest {
         assertThat(names(BriefingWindow.class)).containsExactlyInAnyOrderElementsOf(
                 union(Set.of("bestRating"), Set.of("eventTime", "verdict", "confidence", "pick", "badges",
                         "tide", "tideFacts", "warningIds", "warningPlaceCounts", "coverageReason", "fog", "sky",
-                        "changeable")));
+                        "changeable", "earlyPromise")));
         for (RecordComponent c : BriefingWindow.class.getRecordComponents()) {
             if (c.getName().equals("bestRating")) {
                 assertThat(get(c, window)).isNotNull();

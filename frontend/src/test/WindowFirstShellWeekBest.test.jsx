@@ -206,6 +206,26 @@ describe('This week\'s bar: the week\'s best (screen-spec.md D3)', () => {
     await renderShell([BEST], { onOpenMapTab: undefined });
     expect(screen.queryByTestId('this-week-best')).toBeNull();
   });
+
+  describe('focus back to the best button', () => {
+    it('returns focus to the button when the map view it opened is closed, though the press never focused it', async () => {
+      await renderShell([stripCard(), BEST], { mapPane: <div /> });
+      const best = screen.getByTestId('this-week-best');
+      await act(async () => { fireEvent.click(best); });
+
+      await act(async () => { fireEvent.click(screen.getByTestId('map-screen-close')); });
+
+      await vi.waitFor(() => expect(best).toHaveFocus());
+    });
+  });
+
+  describe('the best named from the screen’s today', () => {
+    it('calls a best that falls today by that word, from the screen\u2019s own today', async () => {
+      await renderShell([{ ...BEST, key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET' }]);
+
+      expect(screen.getByTestId('this-week-best')).toHaveTextContent('Today sunset, Crimdon Beach');
+    });
+  });
 });
 
 describe('quiet days: the open set lives in the shell', () => {

@@ -15,12 +15,12 @@ LOG_DIR="${E2E_LOG_DIR:-$HERE/../test-results/e2e-logs}"
 API_PORT="${E2E_API_PORT:-8083}"
 WEB_PORT="${E2E_WEB_PORT:-4173}"
 # A browser omits the default port from `Origin`, so the nginx mode's port 80 arrives as http://127.0.0.1.
-if [ "$WEB_PORT" = "80" ]; then WEB_ORIGIN="http://127.0.0.1"; else WEB_ORIGIN="http://127.0.0.1:$WEB_PORT"; fi
+if [[ "$WEB_PORT" = "80" ]]; then WEB_ORIGIN="http://127.0.0.1"; else WEB_ORIGIN="http://127.0.0.1:$WEB_PORT"; fi
 
 # shellcheck disable=SC2206  # the glob is meant to expand
 JARS=($JAR_GLOB)
 JAR="${JARS[0]}"
-if [ ! -f "$JAR" ]; then
+if [[ ! -f "$JAR" ]]; then
   echo "No backend jar at $JAR_GLOB. Build it: cd backend && ./mvnw -Plocal-dev -Dmaven.test.skip=true package" >&2
   exit 1
 fi
@@ -63,7 +63,7 @@ unset MAIL_PASSWORD WORLDTIDES_API_KEY TURNSTILE_SECRET_KEY || true
 # The pinned clock (src/test/e2e/smoke/pinned-clock.js): the config hands both values over, so the backend's clock
 # and the browsers' start from one midday instant. Absent (a script run by hand), the backend keeps the system clock.
 PIN_ARGS=()
-if [ -n "${E2E_FIXED_INSTANT:-}" ] && [ -n "${E2E_PIN_REAL_START_MS:-}" ]; then
+if [[ -n "${E2E_FIXED_INSTANT:-}" ]] && [[ -n "${E2E_PIN_REAL_START_MS:-}" ]]; then
   PIN_ARGS=(--photocast.e2e.pinned-clock.fixed-instant="$E2E_FIXED_INSTANT"
             --photocast.e2e.pinned-clock.real-start-epoch-ms="$E2E_PIN_REAL_START_MS")
 fi

@@ -4,7 +4,7 @@
 // guide's screenshots"):
 //   bash scripts/e2e-smoke-backend.sh &                                  # seeded backend on :8083, fake key, no network
 //   VITE_API_TARGET=http://127.0.0.1:8083 npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
-//   node scripts/guide-shots/capture.mjs [shot-name ...]                 # no names = every shot
+//   node scripts/guide-shots/capture.mjs [shot-name ...]                 # no names = every shot but the production ones
 // Needs `cwebp` (libwebp), found by absolute path: $CWEBP (absolute) or /opt/homebrew/bin, /usr/local/bin, /usr/bin. Writes the webp files in place (same names, so the pages are untouched) and PNG copies
 // to $GUIDE_SHOTS_TMP (default: a private mkdtemp directory, removed at the end of the run). Never touches landing/field-*.webp (genuine photographs).
 //
@@ -53,6 +53,8 @@ function resolveCwebp() {
 const CWEBP_PATH = resolveCwebp();
 
 const wanted = process.argv.slice(2);
+// These three files are now production captures, so a run with no names must not overwrite them with local ones.
+const PRODUCTION_CAPTURES = new Set(['this-week-phone', 'shot-ahead', 'map-place-panel']);
 const browser = await launch();
 const ctx = { browser, openSession, M, LANDING, TMP, save };
 
@@ -94,7 +96,7 @@ async function padPng(png, dpr, { top = 0, right = 0, bottom = 0, left = 0 }) {
 
 try {
   for (const [name, fn] of Object.entries(SHOTS)) {
-    if (wanted.length && !wanted.includes(name)) continue;
+    if (wanted.length ? !wanted.includes(name) : PRODUCTION_CAPTURES.has(name)) continue;
     try {
       await fn(ctx);
     } catch (e) {

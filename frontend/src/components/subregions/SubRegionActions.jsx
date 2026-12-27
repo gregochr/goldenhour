@@ -25,25 +25,21 @@ SubRegionStatusLine.propTypes = {
 
 /**
  * The S4 button for the reader's status: Choose, Change or Add, or nothing at all while locked at the limit (the
- * line says when). It opens Settings on the picker, through {@code onOpen} or, absent that, the one the app gave
- * the status provider. With no way to open Settings it draws nothing: a dead control is worse than none.
+ * line says when). It opens Settings on the picker through the opener the app gave the status
+ * provider. With no way to open Settings it draws nothing: a dead control is worse than none.
  *
  * @param {object} props
  * @param {string} [props.className]
  * @param {string} [props.testId]
- * @param {?Function} [props.onOpen] overrides the provider's opener (the location sheet closes itself first)
  */
 export function SubRegionActionButton({
-  className = 'wf-btn wf-btn--secondary', testId = 'wf-subregion-action', onOpen = null, noFallback = false,
+  className = 'wf-btn wf-btn--secondary', testId = 'wf-subregion-action',
 }) {
   const { state, openSubRegions } = useSubRegionStatus();
   const action = subRegionAction(state);
-  // `noFallback`: a surface that must close itself first (the deleted popup) never falls back to the provider's opener,
-  // which would stack Settings over it.
-  const open = noFallback ? onOpen : (onOpen ?? openSubRegions);
-  if (!action?.label || typeof open !== 'function') return null;
+  if (!action?.label || typeof openSubRegions !== 'function') return null;
   return (
-    <button type="button" className={className} data-testid={testId} onClick={() => open()}>
+    <button type="button" className={className} data-testid={testId} onClick={() => openSubRegions()}>
       {action.label}
     </button>
   );
@@ -52,6 +48,4 @@ export function SubRegionActionButton({
 SubRegionActionButton.propTypes = {
   className: PropTypes.string,
   testId: PropTypes.string,
-  onOpen: PropTypes.func,
-  noFallback: PropTypes.bool,
 };

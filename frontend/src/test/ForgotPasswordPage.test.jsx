@@ -75,7 +75,7 @@ describe('ForgotPasswordPage', () => {
     expect(screen.queryByTestId('forgot-form')).not.toBeInTheDocument();
     expect(screen.queryByText('whatever the server says')).not.toBeInTheDocument();
     // The pressed button is gone; focus goes to the sentence so it is read out, not to <body>.
-    expect(screen.getByTestId('forgot-done-message')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('forgot-done-message')).toHaveFocus());
   });
 
   it('the done state offers Back to sign in, which calls onBackToLogin', async () => {

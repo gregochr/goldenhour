@@ -10,135 +10,38 @@
  * (map-tab-v2-plan.md §3 P7), with the real `BottomSheet` component (not mocked) doing the portalling
  * so a genuine double-mount would actually show up as two `bottom-sheet` nodes.
  */
-import React from 'react';
+import './mapViewQuietMocks.jsx';
+import {
+  fakeMap, heatProp, renderSpotMap, spotState,
+} from './mapViewSpotMocks.jsx';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { act, render, screen, fireEvent } from '@testing-library/react';
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div>{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500, offsetWidth: 800, parentElement: document.body }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    panInside: () => {},
-    getSize: () => ({ x: 800, y: 500 }),
-    latLngToContainerPoint: () => ({ x: 400, y: 250 }),
-  }),
-}));
-
+import { screen, fireEvent } from '@testing-library/react';
 
 // The heavier canvas/label/callout layers are irrelevant to this file's own claims (the chrome
 // re-arrangement and the sheet exclusivity) — stubbed to inert probes, `MapViewSelectionOrdering.
 // test.jsx`'s own pattern.
-vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => null }));
 vi.mock('../components/map/MapCallout.jsx', () => ({ default: () => null }));
 // MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
 vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 
 // Deliberately NOT mocking `BottomSheet` — this file's whole point is proving what the REAL
 // component does when `openMapMenu` swaps between menus, so the portal has to be real too.
 
-// Mutable per-test — the phone describe blocks flip this; everything else runs at the
-// desktop/tablet default, matching how every pre-P12 `MapView*.test.jsx` file mocks this hook.
-let mockIsMobile = false;
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-
 import MapView from '../components/MapView.jsx';
 
-const TODAY = '2026-01-15';
-
-const SPOT = {
-  id: 1, name: 'Bamburgh-0', lat: 55.61, lng: -1.71, rid: 'North East', bortleClass: 4,
-};
-
-function heatProp(overrides = {}) {
-  return {
-    enabled: true,
-    hasHome: false,
-    spots: [SPOT],
-    areaSpots: [SPOT],
-    pointsByKey: new Map([[`${TODAY}:SUNSET`, [{
-      id: SPOT.id, name: SPOT.name, lat: SPOT.lat, lng: SPOT.lng, rid: SPOT.rid, r: [5],
-    }]]]),
-    windows: [{
-      key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET', label: 'Tonight sunset', time: '16:12', bestRating: 5, conf: 1,
-    }],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [55.7, -1.3]],
-    ...overrides,
-  };
-}
-
-function makeLocation() {
-  return {
-    id: SPOT.id,
-    name: SPOT.name,
-    lat: SPOT.lat,
-    lon: SPOT.lng,
-    regionName: SPOT.rid,
-    bortleClass: SPOT.bortleClass,
-    locationType: ['LANDSCAPE'],
-    forecastsByDate: new Map([[TODAY, {
-      sunset: { rating: 5, solarEventTime: `${TODAY}T16:12:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-    }]]),
-  };
-}
-
-async function renderMap(props = {}) {
-  let result;
-  await act(async () => {
-    result = render(
-      <MapView
-        locations={[makeLocation()]}
-        date={TODAY}
-        autoEventType={null}
-        heat={heatProp()}
-        {...props}
-      />,
-    );
-  });
-  return result;
-}
+const renderMap = (props) => renderSpotMap(MapView, props);
 
 beforeEach(() => {
-  mockIsMobile = false;
+  fakeMap.extras = {
+    getContainer: () => ({ clientHeight: 500, offsetWidth: 800, parentElement: document.body }),
+    panInside: () => {},
+    getSize: () => ({ x: 800, y: 500 }),
+    latLngToContainerPoint: () => ({ x: 400, y: 250 }),
+  };
+  spotState.isMobile = false;
   localStorage.clear();
 });
 afterEach(() => {
@@ -151,7 +54,7 @@ describe('MapView (tab) — the `.wf-map-tab` scoping class (map-tab-v2-plan.md 
     const { container: desktopContainer } = await renderMap();
     expect(desktopContainer.querySelector('.wf-map-tab')).not.toBeNull();
 
-    mockIsMobile = true;
+    spotState.isMobile = true;
     const { container: phoneContainer } = await renderMap();
     expect(phoneContainer.querySelector('.wf-map-tab')).not.toBeNull();
   });
@@ -164,7 +67,7 @@ describe('MapView (tab) — Legend hidden entirely on the phone (README "Respons
   });
 
   it('mounts NO legend chip, panel, or root at all on the phone', async () => {
-    mockIsMobile = true;
+    spotState.isMobile = true;
     await renderMap();
     expect(screen.queryByTestId('wf-legend-chip')).not.toBeInTheDocument();
     expect(screen.queryByTestId('wf-legend')).not.toBeInTheDocument();
@@ -185,7 +88,7 @@ describe('MapView (tab) — the counts footer\'s second line carries a CSS hook 
 });
 
 describe('MapView (tab) — phone sheet exclusivity: swap, not stack (map-tab-v2-plan.md §3 P7/P12)', () => {
-  beforeEach(() => { mockIsMobile = true; });
+  beforeEach(() => { spotState.isMobile = true; });
 
   // ⚠️ M2 (map-mobile-sheet-plan.md §3 M2 task 6): the standalone `wf-jump-chip`/`wf-filters-chip`
   // triggers are WITHHELD on the phone now (`chipHidden`) — `RegionsJump`/`FiltersPopover` stay

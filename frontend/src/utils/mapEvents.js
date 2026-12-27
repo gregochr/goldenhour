@@ -1,7 +1,7 @@
 import { eventWord } from './windowFirstCards.js';
 import { dayName, eventName } from './dayNames.js';
 import { resolveConfidence, daysOut } from './confidenceUtils.js';
-import { isNightOver, ukDateStr } from './mapDates.js';
+import { isNightOver, nextUkMidnightMs } from './mapDates.js';
 import { windowKey } from './windowKeys.js';
 import { appNow } from './rewind.js';
 import { bigSeasWindowAhead } from './bigSeasWindow.js';
@@ -11,6 +11,7 @@ import {
   indexServedSolar, makeLendFor, pastDayEntries, pastWindowFlipInstants, pastWindowKeys,
   servedSolarKeys, sortPastWindows, tideFlipInstants,
 } from './mapEventSteps.js';
+import { compareText } from './compareText.js';
 
 /**
  * The Map tab's single chronological event list ("EV") — map-tab-v2-plan.md §3 P6.
@@ -69,7 +70,10 @@ import {
  * {@code App}. The
  * row outlasts that only for a night kept local because {@code App} would refuse it: one beyond the
  * forecast's own dates, or an ended night picked again from this list. That stays until the reader
- * leaves it or {@code App}'s date next moves. It can be stepped away from, never back to.
+ * leaves it or something chooses another date for {@code App} (a door or Ask). The
+ * clock moving {@code App}'s date is not a choice: a kept night that is not over stays on screen
+ * through midnight and dawn, and one that has ended goes with the move. An ended row can be stepped
+ * away from, never back to.
  *
  * <h2>Past windows — the outcome-rating series (docs/engineering/outcome-rating-plan.md §2 #2)</h2>
  *
@@ -241,7 +245,7 @@ function beyondBriefingLabel(date, targetType, todayStr) {
  * @returns {string}
  */
 function dayOnly(label) {
-  const stripped = String(label).replace(/\s*\b(sunrise|sunset)\b\s*$/i, '').trim();
+  const stripped = String(label).replace(/\b(sunrise|sunset)\b\s*$/i, '').trim();
   return stripped || label;
 }
 
@@ -574,7 +578,7 @@ export function solarHorizonDates({ solarWindows = [], forecastDates = [], today
   for (const d of forecastDates) {
     if (d >= todayStr) set.add(d);
   }
-  return Array.from(set).sort();
+  return Array.from(set).sort(compareText);
 }
 
 /**
@@ -753,7 +757,7 @@ export function solarRowPredicate({
  * non-{@code past} window's date), asked through the same {@link solarRowPredicate} rule. A past
  * window only ever makes a row on a date already in {@code forecastDates}, so it adds no date.
  *
- * <p>It exists so {@code MapView}'s {@code visibleLocations}, which runs before {@code mapEvents}
+ * <p>It exists so {@code useMapPlacePools}' {@code visibleLocations}, which runs before {@code mapEvents}
  * is built (above the early return), can tell "this window has no row" (the pill reads "No
  * forecast" while solar rows exist elsewhere) from "no solar forecast exists at all" (the
  * hides-only state, where wildlife hides must stay drawn).
@@ -1154,18 +1158,6 @@ export function isForwardableRow(row, { todayStr, currentNightDate = null }) {
  */
 export function findEvIndex(events, eventType, date) {
   return events.findIndex((e) => e.eventType === eventType && e.date === date);
-}
-
-/** The first instant after {@code nowMs} whose UK civil date differs (bisection; the date is monotonic). */
-function nextUkMidnightMs(nowMs) {
-  const today = ukDateStr(new Date(nowMs));
-  let lo = nowMs;
-  let hi = nowMs + 26 * 60 * 60 * 1000;
-  while (hi - lo > 1) {
-    const mid = Math.floor((lo + hi) / 2);
-    if (ukDateStr(new Date(mid)) === today) lo = mid; else hi = mid;
-  }
-  return hi;
 }
 
 /**

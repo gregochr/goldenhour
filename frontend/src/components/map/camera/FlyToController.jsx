@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMap } from 'react-leaflet';
-import { containerIsUnsized, holdUntilResize, panelPx } from './cameraGeometry.js';
+import { containerIsUnsized, holdUntilResize, panelPx, VIEW_FRAMED_EVENT } from './cameraGeometry.js';
 
 /**
  * Programmatically flies the map to a target lat/lon when `target` changes.
@@ -40,6 +40,7 @@ export default function FlyToController({
       else onFlightChange(false);
     }
     map.flyTo(destination, zoom);
+    map.fire?.(VIEW_FRAMED_EVENT);
     return undefined;
     // `onProgrammaticMove` is a fresh closure each render; the applied ref is the once-only guard.
     // eslint-disable-next-line react-hooks/exhaustive-deps

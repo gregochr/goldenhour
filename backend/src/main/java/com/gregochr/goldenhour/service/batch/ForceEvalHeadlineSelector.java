@@ -48,7 +48,7 @@ import java.util.Set;
  * <p>⚠️ <b>The marker travels with the TASK, not with a disposition timestamp — a second Codex
  * review of #943 found the timestamp comparison this paragraph used to describe provably wrong.</b>
  * This selector's own cap writes its {@code FORCE_EVALUATED} disposition at SUBMISSION time, before
- * Claude's answer lands, AND {@code ScheduledBatchEvaluationService.persistCycleDispositions}
+ * Claude's answer lands, AND {@code SubmissionDispositions.persistCycleDispositions}
  * anchors every disposition in a cycle to the cycle's FIRST submitted bucket's job run — not the
  * specific far-term bucket that actually carries this selector's own force-evaluated candidates.
  * The first fix (comparing the disposition's {@code created_at} against the winning result's own
@@ -142,33 +142,51 @@ public final class ForceEvalHeadlineSelector {
             }
             for (BriefingEventSummary es : day.eventSummaries()) {
                 for (BriefingRegion region : es.regions()) {
-                    if (region.slots() == null) {
-                        continue;
-                    }
-                    List<String> goNames = new ArrayList<>();
-                    long tideAligned = 0;
-                    for (BriefingSlot slot : region.slots()) {
-                        if (slot.verdict() == Verdict.GO) {
-                            goNames.add(slot.locationName());
-                            if (slot.tide() != null && Boolean.TRUE.equals(slot.tide().tideAligned())) {
-                                tideAligned++;
-                            }
-                        }
-                    }
-                    if (!goNames.isEmpty()) {
-                        cells.add(new ForceEvalCell(day.date(), es.targetType(),
-                                goNames.size(), tideAligned, daysAhead, goNames));
+                    ForceEvalCell cell = cellOf(day.date(), es.targetType(), region, daysAhead);
+                    if (cell != null) {
+                        cells.add(cell);
                     }
                 }
             }
         }
         cells.sort(Comparator
                 .comparingInt(ForceEvalCell::goCount).reversed()
-                .thenComparing(Comparator.comparingLong(ForceEvalCell::tideAligned).reversed())
+                .thenComparing(Comparator.comparingLong(ForceEvalCell::tideGood).reversed())
                 .thenComparingInt(ForceEvalCell::daysAhead)
                 .thenComparing(ForceEvalCell::date));
+        return cappedKeys(cells);
+    }
+
+    /**
+     * Builds one region's cell for one event, or {@code null} when it has no slots or no GO slot.
+     */
+    private static ForceEvalCell cellOf(LocalDate date, TargetType targetType,
+            BriefingRegion region, int daysAhead) {
+        if (region.slots() == null) {
+            return null;
+        }
+        List<String> goNames = new ArrayList<>();
+        long tideGood = 0;
+        for (BriefingSlot slot : region.slots()) {
+            if (slot.verdict() == Verdict.GO) {
+                goNames.add(slot.locationName());
+                if (slot.tide() != null && Boolean.TRUE.equals(slot.tide().goodOrAligned())) {
+                    tideGood++;
+                }
+            }
+        }
+        if (goNames.isEmpty()) {
+            return null;
+        }
+        return new ForceEvalCell(date, targetType, goNames.size(), tideGood, daysAhead, goNames);
+    }
+
+    /**
+     * Takes keys from the ranked cells, in order, until {@link #forceEvalCap} are gathered.
+     */
+    private Set<String> cappedKeys(List<ForceEvalCell> rankedCells) {
         Set<String> keys = new LinkedHashSet<>();
-        for (ForceEvalCell cell : cells) {
+        for (ForceEvalCell cell : rankedCells) {
             for (String name : cell.goLocationNames()) {
                 if (keys.size() >= forceEvalCap) {
                     return keys;
@@ -198,11 +216,11 @@ public final class ForceEvalHeadlineSelector {
      * @param date            the event date
      * @param targetType      SUNRISE or SUNSET
      * @param goCount         number of evaluation-eligible GO slots
-     * @param tideAligned     number of tide-aligned slots (headline differentiator)
+     * @param tideGood        number of good-tide slots (headline differentiator)
      * @param daysAhead       forecast horizon
      * @param goLocationNames eligible GO slot location names, in briefing order
      */
     private record ForceEvalCell(LocalDate date, TargetType targetType, int goCount,
-            long tideAligned, int daysAhead, List<String> goLocationNames) {
+            long tideGood, int daysAhead, List<String> goLocationNames) {
     }
 }

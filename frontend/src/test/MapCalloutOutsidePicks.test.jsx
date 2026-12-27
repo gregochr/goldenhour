@@ -7,6 +7,9 @@ vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import { openFullView } from './sheetKit.js';
+import { makeStillMap } from './calloutMapKit.js';
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 
 /**
  * The callout's verdict slot for a place outside a Lite reader's sub-regions (sub-regions-plan §11 S5a-3,
@@ -25,34 +28,14 @@ const SOLAR = {
   id: `solar:${TODAY}:SUNSET`, kind: 'solar', eventType: 'SUNSET', date: TODAY, label: 'Tonight sunset', time: '21:10', badges: [],
 };
 
-let originalW;
-let originalH;
+let restoreLayout;
 beforeEach(() => {
-  originalW = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  originalH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 286 });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 260 });
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  currentMap = {
-    getZoom: () => 9,
-    getSize: () => ({ x: 800, y: 500 }),
-    getContainer: () => container,
-    latLngToContainerPoint: () => ({ x: 300, y: 200 }),
-    panInside() {},
-    flyTo() {},
-    on() {},
-    off() {},
-  };
+  restoreLayout = withMeasuredLayout(286, 260);
+  currentMap = makeStillMap();
 });
 
 afterEach(() => {
-  if (originalW) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalW);
-  else delete HTMLElement.prototype.offsetWidth;
-  if (originalH) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originalH);
-  else delete HTMLElement.prototype.offsetHeight;
+  restoreLayout();
   currentMap = null;
   document.body.innerHTML = '';
 });
@@ -70,6 +53,7 @@ async function mount(props = {}) {
       />,
     );
   });
+  openFullView();
 }
 
 describe('MapCallout: a place outside the reader\'s sub-regions', () => {
@@ -96,20 +80,18 @@ describe('MapCallout: a place outside the reader\'s sub-regions', () => {
     expect(screen.getByTestId('map-callout-score').textContent).not.toMatch(/not rated|not scored|poor/i);
   });
 
-  it('keeps the route into the four-day sheet when there is no prose, and presses through', async () => {
-    const onOpenSheet = vi.fn();
-    await mount({ outsidePicks: true, onOpenSheet });
+  it('says why in the body, with the note that stands where the written reason would be', async () => {
+    await mount({ outsidePicks: true });
 
-    const route = screen.getByTestId('map-callout-four-days');
-    expect(route).toHaveTextContent('Four days here');
-    route.click();
-    expect(onOpenSheet).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('map-callout-outside-text')).toHaveTextContent(LOCATION.name);
+    expect(screen.queryByTestId('map-callout-reason')).toBeNull();
+    expect(screen.queryByTestId('map-callout-scores-door')).toBeNull();
   });
 
-  it('draws no such extra route for anyone else', async () => {
+  it('draws none of it for anyone else', async () => {
     await mount({ outsidePicks: false });
 
-    expect(screen.queryByTestId('map-callout-four-days')).toBeNull();
+    expect(screen.queryByTestId('map-callout-outside')).toBeNull();
   });
 
   it('is unchanged for everyone else: an unrated place keeps its served word', async () => {

@@ -92,13 +92,6 @@ describe('the side-column scale (K6, defined in P1)', () => {
     expect(declared('.wf-place-title b', 'font-size')).toBe('var(--side-title)');
     expect(declared('.wf-place-title b', 'font-weight')).toBe('700');
   });
-
-  it('the labels are sans 10px / 600, untracked, and the values sans 11px', () => {
-    expect(declared('.wf-place-panel .wf-callout-facts i', 'font-size')).toBe('var(--side-k)');
-    expect(declared('.wf-place-panel .wf-callout-facts i', 'font-weight')).toBe('600');
-    expect(declared('.wf-place-panel .wf-callout-facts i', 'letter-spacing')).toBeNull();
-    expect(declared('.wf-place-panel .wf-callout-facts', 'font-size')).toBe('var(--side-val)');
-  });
 });
 
 describe('the write-up (K2)', () => {
@@ -106,7 +99,7 @@ describe('the write-up (K2)', () => {
     expect(declared('.wf-place-panel .wf-callout-reason', 'font-family')).toBe('var(--font-sans)');
     expect(declared('.wf-place-panel .wf-callout-reason', 'font-style')).toBeNull();
     expect(declared('.wf-place-panel .wf-callout-reason', 'font-size')).toBe('var(--side-prose)');
-    expect(declared('.wf-place-panel .wf-callout-reason', 'line-height')).toBe('1.5');
+    expect(declared('.wf-callout-reason', 'line-height')).toBe('1.5');
   });
 
   it('puts the hide-comfort copy and the notes on the same prose rule', () => {
@@ -123,10 +116,10 @@ describe('the write-up (K2)', () => {
     expect(declared('.wf-callout-reason', 'font-size')).toBe('var(--fs-row)');
   });
 
-  it('sets the topics as a line of tabular text, with no pill fill', () => {
-    expect(declared('.wf-callout-topics-line', 'font-variant-numeric')).toBe('tabular-nums');
-    expect(declared('.wf-callout-topics-line', 'background')).toBeNull();
-    expect(declared('.wf-callout-topics-line', 'border-radius')).toBeNull();
+  it('sets the topics as a wrapping row of meta text, with no pill fill', () => {
+    expect(declared('.wf-place-topline', 'font-size')).toBe('var(--fs-meta)');
+    expect(declared('.wf-place-topline', 'background')).toBeNull();
+    expect(declared('.wf-place-topline', 'border-radius')).toBeNull();
   });
 });
 

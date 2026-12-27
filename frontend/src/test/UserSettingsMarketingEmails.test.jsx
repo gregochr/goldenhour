@@ -5,6 +5,7 @@ import {
   act, render, screen, waitFor, within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import UserSettingsModal from '../components/UserSettingsModal.jsx';
 import { OPEN } from './subRegionFixtures.js';
 
@@ -229,5 +230,56 @@ describe('Settings: marketing email toggle', () => {
       expect(box).toBeEnabled();
       expect(close).toHaveFocus();
     });
+  });
+});
+
+describe('Settings: marketing email, one save at a time and a late read', () => {
+  it('sends one request even if a second press reaches the handler during a save', async () => {
+    const save = deferred();
+    updateMarketingEmailOptIn.mockReturnValue(save.promise);
+    const box = await openWith({ ...BASE, marketingEmailOptIn: false });
+    await userEvent.click(box);
+    expect(box).toBeDisabled();
+
+    // The disabled attribute already stops a real press; this takes it off the DOM node so that the
+    // handler's own guard is what answers.
+    act(() => { box.disabled = false; box.click(); });
+
+    expect(updateMarketingEmailOptIn).toHaveBeenCalledTimes(1);
+    await act(async () => { save.resolve({ marketingEmailOptIn: true }); });
+    expect(box).toBeChecked();
+  });
+
+  it('does not let a read that lands during a save overwrite the value being saved', async () => {
+    // StrictMode reads twice, which is the one way a read is still out once the box is drawn.
+    const first = deferred();
+    const second = deferred();
+    getSettings.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const save = deferred();
+    updateMarketingEmailOptIn.mockReturnValue(save.promise);
+    render(<StrictMode><UserSettingsModal onClose={vi.fn()} /></StrictMode>);
+    await act(async () => { first.resolve({ ...BASE, marketingEmailOptIn: false }); });
+    const box = screen.getByTestId('settings-marketing-checkbox');
+    await userEvent.click(box);
+    expect(getSettings).toHaveBeenCalledTimes(2);
+    expect(box).toBeChecked();
+
+    await act(async () => { second.resolve({ ...BASE, marketingEmailOptIn: false }); });
+
+    expect(box).toBeChecked();
+    await act(async () => { save.resolve({ marketingEmailOptIn: true }); });
+    expect(box).toBeChecked();
+  });
+
+  it('takes a read that lands when no save is out', async () => {
+    const first = deferred();
+    const second = deferred();
+    getSettings.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    render(<StrictMode><UserSettingsModal onClose={vi.fn()} /></StrictMode>);
+    await act(async () => { first.resolve({ ...BASE, marketingEmailOptIn: false }); });
+
+    await act(async () => { second.resolve({ ...BASE, marketingEmailOptIn: true }); });
+
+    expect(screen.getByTestId('settings-marketing-checkbox')).toBeChecked();
   });
 });

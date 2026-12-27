@@ -86,7 +86,8 @@ const PEEK_PILL_CLEARANCE = 64;
  *   `MapView.handleSelectAskPick`, docs/engineering/phone-pick-callout-plan.md; this layer only reports
  *   the press.) A spot is a pick by carrying {@code askPick}; without this prop a pick chip falls back
  *   to {@code onSelect}
- * @param {string}   [props.eventLabel] the active EV row's label+time, for the hover tooltip's
+ * @param {string|function} [props.eventLabel] the active EV row's label+time (or a function of the hovered spot
+ *   giving it, while a place is selected), for the hover tooltip's
  *   "event" line (e.g. "Sunset · Tonight 19:58")
  * @param {number}   [props.bottomInset] the height in px of a surface standing over the frame's bottom
  *   edge that is NOT in the DOM list above — the phone's peek sheet, while an answer's picks are on the
@@ -258,7 +259,7 @@ MapLabels.propTypes = {
     })).isRequired,
   })),
   /**
-   * The places this window stood down for the weather (`MapView`'s `stoodPlaces`): each named by a muted
+   * The places this window stood down for the weather (`useMapRatings`'s `stoodPlaces`): each named by a muted
    * "stood down · cause" label from zoom 11.2, never scored, placed last. Pre-sorted by drive time then
    * name. Default none.
    */
@@ -295,7 +296,7 @@ MapLabels.propTypes = {
     bortleClass: PropTypes.number,
     driveMinutes: PropTypes.number,
     /** Bundle rev 2's tide-chip tweak — true when THIS window's water lands on the light here.
-     * Carried on every spot (`MapView.jsx#spotOf`) but no longer read by THIS component — the
+     * Carried on every spot (`useMapSpots`' {@code spotOf}) but no longer read by THIS component — the
      * chip's glyph/ring/tiebreak/tooltip all moved onto `tideTier` below (tide-window-plan.md §3
      * T4 item 2, §5 #3); the fact survives only inside the served `tideFitPhrase`'s offset clause. */
     onTheLight: PropTypes.bool,
@@ -312,6 +313,8 @@ MapLabels.propTypes = {
     /** The served state at the light this window (tide-window-plan.md §4 #21) — read only
      * alongside `tideTier: 'match'`, to letter the glyph with the water it matched. */
     tideState: PropTypes.oneOf(['HIGH', 'MID', 'LOW']),
+    /** Whether that water is timed to the light; false draws no letter and claims no landing. */
+    tideTimed: PropTypes.bool,
     /** The formatted fit phrase for EITHER tier — the tooltip's third line reads this alongside
      * `tideTier`, never `nearestSolarOffsetPhrase`. */
     tideFitPhrase: PropTypes.string,
@@ -353,7 +356,7 @@ MapLabels.propTypes = {
   selectedName: PropTypes.string,
   onSelect: PropTypes.func,
   onSelectAskPick: PropTypes.func,
-  eventLabel: PropTypes.string,
+  eventLabel: PropTypes.oneOfType([PropTypes.string, PropTypes.func]),
   bottomInset: PropTypes.number,
   chromeKey: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
 };

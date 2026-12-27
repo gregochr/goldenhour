@@ -101,6 +101,8 @@ public final class AskToolSchemas {
                         + "regions ruled out by the weather (stoodDown) or not scored) "
                         + "and its own BEST BET / ALSO GOOD pick for each, then the night windows "
                         + "(tonight's and tomorrow night's astro, and aurora where the reader may see it). "
+                        + "A sunrise or sunset window's time is the earliest across all places, not any one "
+                        + "place's. "
                         + "Call this first for any question about when to go.";
         return tool(LIST_WINDOWS, withUser ? base + LATER_WINDOWS_SENTENCE : base, m(), List.of());
     }

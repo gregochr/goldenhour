@@ -45,7 +45,9 @@ import java.util.stream.IntStream;
  * <p><b>Which rows.</b> Summits are fetched first (so a run cut short loses places, not backdrops), then the
  * enabled places. For each point, the UK civil dates today to today+{@value #DAYS_AHEAD}, SUNRISE and SUNSET, the
  * slot being the UTC hour containing the event ({@code floor}, as the wildlife comfort job does). Each slot
- * stores {@link PointSnowpack}'s water equivalent and 24 h snowfall, and the low cloud at that hour.
+ * stores {@link PointSnowpack}'s water equivalent and 24 h snowfall, and the low cloud at that hour. Each row of a
+ * point also carries the pack at the last whole hour at or before the run (the snow on the ground now), which the
+ * writer keeps only for events still ahead.
  *
  * <p><b>Every place at its own height, never the grid cell's.</b> A place's recorded {@code elevation_m} always
  * wins. One with none is run at its looked-up DEM height ({@link LocationEnrichmentService#lookupSurfaceHeights},
@@ -183,8 +185,7 @@ public class SnowStateRefreshJob {
                     HttpExchange.get("snow-state-batch(" + points.size() + ")",
                             System.currentTimeMillis() - startMs, null),
                     CallOutcome.failed(e.getMessage()));
-            jobRunService.completeRun(jobRun, 0, total, dates);
-            SchedulerFireOutcome.report(SchedulerFireStatus.FAILED, "Open-Meteo fetch failed: " + e.getMessage());
+            failRun(jobRun, total, dates, "Open-Meteo fetch failed: " + e.getMessage());
             return;
         }
 
@@ -194,21 +195,15 @@ public class SnowStateRefreshJob {
                         System.currentTimeMillis() - startMs, fetched > 0 ? 200 : null),
                 CallOutcome.of(fetched > 0, fetched > 0 ? null : "no point fetched (cool-off, refusal or failure)"));
 
-        List<SnowStateWriter.Slot> slots = new ArrayList<>();
-        for (int i = 0; i < points.size(); i++) {
-            OpenMeteoForecastResponse response = i < responses.size() ? responses.get(i) : null;
-            if (response != null) {
-                slots.addAll(slotsFor(points.get(i), response, dates));
-            }
-        }
+        LocalDateTime runAt = LocalDateTime.now(clock.withZone(ZoneOffset.UTC));
+        List<SnowStateWriter.Slot> slots = slotsForAll(points, responses, dates, runAt);
 
         int written;
         try {
-            written = writer.write(slots, today, LocalDateTime.now(clock.withZone(ZoneOffset.UTC)));
+            written = writer.write(slots, today, runAt);
         } catch (Exception e) {
             LOG.warn("Snow state refresh: write failed — previous rows kept: {}", e.getMessage());
-            jobRunService.completeRun(jobRun, 0, total, dates);
-            SchedulerFireOutcome.report(SchedulerFireStatus.FAILED, "Writing snow state failed: " + e.getMessage());
+            failRun(jobRun, total, dates, "Writing snow state failed: " + e.getMessage());
             return;
         }
         if (written > 0) {
@@ -223,6 +218,25 @@ public class SnowStateRefreshJob {
         SchedulerFireOutcome.report(SchedulerFireOutcome.statusFor(failed, total),
                 fetched + " of " + SchedulerFireOutcome.count(total, "point", "points") + " fetched · "
                         + SchedulerFireOutcome.count(written, "row", "rows") + " written");
+    }
+
+    /** Closes a run that stored nothing: every point counts as failed, and the scheduler hears why. */
+    private void failRun(JobRunEntity jobRun, int total, List<LocalDate> dates, String summary) {
+        jobRunService.completeRun(jobRun, 0, total, dates);
+        SchedulerFireOutcome.report(SchedulerFireStatus.FAILED, summary);
+    }
+
+    /** The slots of every point the fetch answered; a null or missing response adds nothing. */
+    private List<SnowStateWriter.Slot> slotsForAll(List<Point> points, List<OpenMeteoForecastResponse> responses,
+            List<LocalDate> dates, LocalDateTime runAt) {
+        List<SnowStateWriter.Slot> slots = new ArrayList<>();
+        for (int i = 0; i < points.size(); i++) {
+            OpenMeteoForecastResponse response = i < responses.size() ? responses.get(i) : null;
+            if (response != null) {
+                slots.addAll(slotsFor(points.get(i), response, dates, runAt));
+            }
+        }
+        return slots;
     }
 
     /**
@@ -303,7 +317,7 @@ public class SnowStateRefreshJob {
 
     /** The point's slots for the dates; never throws, so one malformed response loses only its own point. */
     private List<SnowStateWriter.Slot> slotsFor(Point point, OpenMeteoForecastResponse response,
-            List<LocalDate> dates) {
+            List<LocalDate> dates, LocalDateTime runAt) {
         List<SnowStateWriter.Slot> slots = new ArrayList<>();
         try {
             OpenMeteoForecastResponse.Hourly hourly = response.getHourly();
@@ -318,18 +332,21 @@ public class SnowStateRefreshJob {
                         at(hourly.getTemperature2m(), i), toDouble(at(hourly.getRelativeHumidity2m(), i)),
                         at(hourly.getWindSpeed10m(), i), at(hourly.getShortwaveRadiation(), i)));
             }
+            Double waterNow = packAt(times, series, runAt.truncatedTo(ChronoUnit.HOURS))
+                    .map(PointSnowpack.Result::snowWaterMm)
+                    .orElse(null);
             for (LocalDate date : dates) {
                 for (TargetType event : EVENTS) {
-                    LocalDateTime slotHour = (event == TargetType.SUNRISE
+                    LocalDateTime eventTime = event == TargetType.SUNRISE
                             ? solarService.sunriseUtc(point.lat(), point.lon(), date)
-                            : solarService.sunsetUtc(point.lat(), point.lon(), date))
-                            .truncatedTo(ChronoUnit.HOURS);
-                    int index = times.indexOf(slotHour.format(HOUR_FORMAT));
-                    Optional<PointSnowpack.Result> pack = index < 0 ? Optional.empty()
-                            : PointSnowpack.compute(series, index);
+                            : solarService.sunsetUtc(point.lat(), point.lon(), date);
+                    LocalDateTime slotHour = eventTime.truncatedTo(ChronoUnit.HOURS);
+                    Optional<PointSnowpack.Result> pack = packAt(times, series, slotHour);
                     if (pack.isPresent()) {
                         slots.add(new SnowStateWriter.Slot(point.key(), date, event, pack.get().snowWaterMm(),
-                                pack.get().snowfall24hCm(), at(hourly.getCloudCoverLow(), index)));
+                                pack.get().snowfall24hCm(),
+                                at(hourly.getCloudCoverLow(), times.indexOf(slotHour.format(HOUR_FORMAT))),
+                                waterNow, runAt.isBefore(eventTime)));
                     }
                 }
             }
@@ -339,6 +356,13 @@ public class SnowStateRefreshJob {
             return new ArrayList<>();
         }
         return slots;
+    }
+
+    /** The pack at the given UTC hour, or empty when the series lacks the hour or cannot cover its lookback. */
+    private static Optional<PointSnowpack.Result> packAt(List<String> times, List<PointSnowpack.Hour> series,
+            LocalDateTime hour) {
+        int index = times.indexOf(hour.format(HOUR_FORMAT));
+        return index < 0 ? Optional.empty() : PointSnowpack.compute(series, index);
     }
 
     /** True when the times are consecutive whole hours, which the lookback arithmetic assumes. */

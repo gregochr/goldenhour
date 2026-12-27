@@ -61,13 +61,16 @@ final class ReviewedTypes {
                 "windSpeedMs",
                 // Horizon cloud percentages: plain weather figures, no rating or prose to strip.
                 "sunSideLowCloudPercent", "sunSideMidCloudPercent", "sunSideHighCloudPercent",
-                "antiSunSideMidCloudPercent", "antiSunSideHighCloudPercent")),
+                "antiSunSideMidCloudPercent", "antiSunSideHighCloudPercent",
+                "windDirectionDegrees", "precipitationProbabilityPercent")),
         entry("BriefingSlot$TideInfo", Set.of(
                 "heightAboveP95", "heightAboveSpringThreshold", "lunarPhase", "lunarTideType", "moonAtPerigee",
                 "nearestExtremeKind", "nearestHighTideHeight", "nearestHighTideTime",
                 "nearestSolarOffsetMinutes", "nearestSolarOffsetPhrase", "tideAligned", "tideAlignmentQuality",
                 "tideDirection", "tideFitPhrase", "tideHeight", "tideLevel", "tideOnTheLight", "tideShortfall",
-                "tideState")),
+                // tideMatch (one-place-card): a Pro timing figure, no rating or prose; BriefingRoleShaper nulls
+                // it before LitePickShaper runs.
+                "tideState", "tideMatch", "tideGood")),
         entry("BriefingSlot$EclipseSight", Set.of(
                 "maximum", "moonAltAtMax", "moonAzAtMax", "moonAzCardinal", "moonrise", "moonset", "race",
                 "risesInShadow", "setsInShadow", "stops", "type", "umbraEnd", "umbraStart")),
@@ -81,7 +84,9 @@ final class ReviewedTypes {
                 "verdict", "warningIds", "warningPlaceCounts",
                 // coverageReason and fog (unscored-reason-card C1): why a blanked window has no forecast; a fact
                 // about the pipeline's record, not a rating or prose, the same for every role.
-                "coverageReason", "fog", "sky", "changeable")),
+                "coverageReason", "fog", "sky", "changeable",
+                // earlyPromise: the free verdict's own qualifier, no rating and no prose, the same for every role.
+                "earlyPromise")),
         entry("BriefingWindow$WarningPlaceCount", Set.of(
                 "covered", "regionName", "total", "warningId")),
         entry("BriefingWindow$Pick", Set.of(
@@ -105,7 +110,7 @@ final class ReviewedTypes {
         entry("LocationTideFact", Set.of(
                 "locationId", "locationName", "nearestSolarOffsetPhrase", "tideAligned",
                 "tideAlignmentQuality", "tideDirection", "tideFitPhrase", "tideHeight", "tideLevel",
-                "tideOnTheLight", "tideShortfall", "tideState")),
+                "tideOnTheLight", "tideShortfall", "tideState", "tideMatch", "tideGood")),
         entry("BriefingDayPeak", Set.of(
                 "events", "regions", "verdict")),
         entry("BriefingDayPeak$PeakRegion", Set.of(

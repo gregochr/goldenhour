@@ -71,6 +71,19 @@ class WindowTideFactsCacheJsonTest {
     }
 
     @Test
+    @DisplayName("cached briefing JSON written before tideMatch existed reads back with a null match")
+    void legacyCacheJsonReadsNullTideMatch() throws Exception {
+        String json = mapper.writeValueAsString(cacheShape());
+        assertThat(json).doesNotContain("tideMatch");
+
+        BriefingSlot slot = mapper.readValue(json, DailyBriefingResponse.class).days().get(0)
+                .eventSummaries().get(0).regions().get(0).slots().get(0);
+
+        assertThat(slot.tide().tideState()).isEqualTo("HIGH");
+        assertThat(slot.tide().tideMatch()).isNull();
+    }
+
+    @Test
     @DisplayName("tideFacts round-trip when present")
     void tideFactsRoundTrip() throws Exception {
         LocationTideFact fact = LocationTideFact.from(coastalSlot());

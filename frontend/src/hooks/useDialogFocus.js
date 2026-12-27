@@ -141,7 +141,7 @@ export default function useDialogFocus(active = true, { restoreFallback = null }
       // containment app-wide, so Tabbing out is a supported thing to do; a restore that fires
       // regardless is that refusal taking away with one hand what it grants with the other.
       //
-      // <p>The route that made it visible: with the four-day sheet open over the map, Tab out onto
+      // <p>The route that made it visible: with the sheet open over the map, Tab out onto
       // the pane, open the drilldown, press Escape. Since #794 the panel correctly stands down and
       // only the sheet closes — and this cleanup then moved focus OUT of the still-open panel onto
       // the callout button beneath it. New as of that fix, because the panel used to close on the
@@ -194,7 +194,7 @@ export default function useDialogFocus(active = true, { restoreFallback = null }
       //
       // <p>Arm C is unaffected, and that is why the narrowing is safe rather than a revert: the map
       // drilldown's two panels are `role="dialog"` WITHOUT `aria-modal` deliberately, so when the
-      // four-day sheet closes over them nothing claims modality, `stranded` is false, and focus
+      // sheet closes over them nothing claims modality, `stranded` is false, and focus
       // stays where the reader put it.
       const modals = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]'));
       if (!nowhere) {

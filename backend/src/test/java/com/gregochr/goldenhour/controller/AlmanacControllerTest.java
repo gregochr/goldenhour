@@ -68,7 +68,7 @@ class AlmanacControllerTest extends AbstractControllerTest {
     }
 
     private static ComingUpResponse response(ComingUpEntry... entries) {
-        return new ComingUpResponse(BUILT_FOR, null, null, List.of(entries));
+        return new ComingUpResponse(BUILT_FOR, null, null, List.of(entries), false);
     }
 
     @Test

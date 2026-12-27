@@ -191,27 +191,34 @@ final class ImoCalendarParser {
             if (day == null || Math.abs(ChronoUnit.DAYS.between(imoDate, day)) > 1) {
                 continue;
             }
-            Integer hourBoxed = parseIntOrNull(m.group(3));
-            Integer minuteBoxed = m.group(4) == null ? Integer.valueOf(0) : parseIntOrNull(m.group(4));
-            if (hourBoxed == null || minuteBoxed == null || hourBoxed > MAX_HOUR || minuteBoxed > MAX_MINUTE) {
-                continue;
+            Integer minutes = minutesOfDay(m);
+            if (minutes != null) {
+                return day.atStartOfDay(ZoneOffset.UTC).plusMinutes(minutes).toInstant();
             }
-            int start = hourBoxed * MINUTES_PER_HOUR + minuteBoxed;
-            int minutes = start;
-            if (m.group(5) != null) {
-                Integer endHour = parseIntOrNull(m.group(5));
-                if (endHour == null || endHour > MAX_HOUR) {
-                    continue;
-                }
-                int end = endHour * MINUTES_PER_HOUR;
-                if (end < start) {
-                    end += MINUTES_PER_DAY;
-                }
-                minutes = (start + end) / 2;
-            }
-            return day.atStartOfDay(ZoneOffset.UTC).plusMinutes(minutes).toInstant();
         }
         return null;
+    }
+
+    /** The match's minutes after 00:00 UT, a range giving its midpoint; null when it is not a real clock time. */
+    private static Integer minutesOfDay(Matcher m) {
+        Integer hourBoxed = parseIntOrNull(m.group(3));
+        Integer minuteBoxed = m.group(4) == null ? Integer.valueOf(0) : parseIntOrNull(m.group(4));
+        if (hourBoxed == null || minuteBoxed == null || hourBoxed > MAX_HOUR || minuteBoxed > MAX_MINUTE) {
+            return null;
+        }
+        int start = hourBoxed * MINUTES_PER_HOUR + minuteBoxed;
+        if (m.group(5) == null) {
+            return start;
+        }
+        Integer endHour = parseIntOrNull(m.group(5));
+        if (endHour == null || endHour > MAX_HOUR) {
+            return null;
+        }
+        int end = endHour * MINUTES_PER_HOUR;
+        if (end < start) {
+            end += MINUTES_PER_DAY;
+        }
+        return (start + end) / 2;
     }
 
     /** The one place digits from the untrusted PDF become an int: null when it does not fit. */

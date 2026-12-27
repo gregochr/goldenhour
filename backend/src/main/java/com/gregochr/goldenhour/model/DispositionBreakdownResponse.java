@@ -52,7 +52,7 @@ public record DispositionBreakdownResponse(
      *                        candidate (OPEN_FELL sky+bluebell) whose OTHER bucket failed to
      *                        submit gets a partial-loss note APPENDED to whatever detail was
      *                        already there — the category is unchanged (see {@code
-     *                        ScheduledBatchEvaluationService#applySubmissionFailures})
+     *                        SubmissionDispositions#applySubmissionFailures})
      */
     public record DispositionEntry(
             Long locationId,

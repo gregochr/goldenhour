@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Manages the active evaluation model for each forecast run type.
@@ -61,9 +62,11 @@ public class ModelSelectionService {
     }
 
     /**
-     * The models an admin may choose for a run type: the engine's own set for Ask, every
-     * {@link EvaluationModel#selectable() selectable} model for the others, in both cases without
-     * the {@link EvaluationModel#isEvalOnly() eval-only} ones.
+     * The models an admin may choose for a run type: the engine's own set for Ask; every
+     * {@link EvaluationModel#selectable() selectable} model for {@code BRIEFING_GLOSS},
+     * {@code BATCH_NEAR_TERM} and {@code BATCH_FAR_TERM}; the same without
+     * {@link EvaluationModel#HAIKU_55_T} for every other run type
+     * ({@code far-term-haiku-55-thinking-plan.md}, {@code claude-cost-ledger.md}).
      *
      * @param runType the run type
      * @return the allowed models in declaration order; never null
@@ -72,7 +75,13 @@ public class ModelSelectionService {
         if (runType == RunType.ASK || runType == RunType.ASK_READY) {
             return ASK_MODELS;
         }
-        return EvaluationModel.selectable().stream().filter(m -> !m.isEvalOnly()).toList();
+        if (runType == RunType.BRIEFING_GLOSS
+                || runType == RunType.BATCH_NEAR_TERM || runType == RunType.BATCH_FAR_TERM) {
+            return EvaluationModel.selectable();
+        }
+        return EvaluationModel.selectable().stream()
+                .filter(m -> m != EvaluationModel.HAIKU_55_T)
+                .toList();
     }
 
     /**
@@ -91,7 +100,21 @@ public class ModelSelectionService {
     }
 
     /**
-     * Set the active model for a specific run type.
+     * The model a run type was set to before its latest change.
+     *
+     * @param runType which run type to look up
+     * @return the replaced model, or empty when not known
+     */
+    @Transactional(readOnly = true)
+    public Optional<EvaluationModel> getPreviousModel(RunType runType) {
+        return modelSelectionRepository
+                .findByRunType(runType)
+                .map(ModelSelectionEntity::getPreviousModel);
+    }
+
+    /**
+     * Set the active model for a specific run type. A change on an existing row records the replaced model;
+     * saving the same model again leaves that record alone.
      *
      * @param runType which run type to update
      * @param model   the evaluation model to activate
@@ -103,6 +126,10 @@ public class ModelSelectionService {
                 .findByRunType(runType)
                 .orElse(ModelSelectionEntity.builder().runType(runType).build());
 
+        EvaluationModel replaced = selection.getActiveModel();
+        if (replaced != null && replaced != model) {
+            selection.setPreviousModel(replaced);
+        }
         selection.setActiveModel(model);
         selection.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
         modelSelectionRepository.save(selection);

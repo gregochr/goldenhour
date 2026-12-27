@@ -461,9 +461,9 @@ public class AskReadyPrecompute {
     private void writeAnswer(Task task, AskAnswer answer, AskSnapshot snapshot, Long pipelineRunId,
             EvaluationModel model, String label, Counts counts) {
         try {
-            store.upsert(task.scope().key(), task.question(), task.offer(), answer,
+            store.upsert(new AskReadyStore.Write(task.scope().key(), task.question(), task.offer(), answer,
                     snapshot.generatedAt(), pipelineRunId,
-                    task.question().nightVersion(snapshot, task.offer()).orElse(null), model);
+                    task.question().nightVersion(snapshot, task.offer()).orElse(null), model));
             counts.written++;
         } catch (RuntimeException e) {
             LOG.warn("[ASK] Ready {} could not be stored: {}", label, e.toString());

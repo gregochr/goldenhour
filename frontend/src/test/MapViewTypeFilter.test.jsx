@@ -11,32 +11,11 @@
  * Leaflet is stubbed exactly as in MapViewStarFilter.test.jsx; the counts footer's N counts the
  * visible locations.
  */
+import './mapViewLeafletMocks.jsx';
+import { rosterHeat } from './rosterHeat.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-
-// ── Leaflet / react-leaflet stubs ────────────────────────────────────────────
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  return { default: { icon, divIcon, point: (x, y) => ({ x, y }) }, icon, divIcon };
-});
-
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-  }),
-}));
-
 
 // ── App dependencies ─────────────────────────────────────────────────────────
 
@@ -87,21 +66,6 @@ const LOCATIONS = [
   { name: 'Wooded Clifftop', lat: 55.2, lon: -1.7, forecastsByDate: forecasts(4), locationType: ['SEASCAPE', 'WOODLAND'] },
 ];
 
-/** A roster join over the rendered locations, so the heat field is offered and the counts footer mounts. */
-function heatFor(locations) {
-  const spots = locations.map((l) => ({ id: l.id, name: l.name, lat: l.lat, lng: l.lon, rid: l.regionName ?? 'North East' }));
-  return {
-    enabled: true,
-    hasHome: false,
-    spots,
-    areaSpots: spots,
-    pointsByKey: new Map(),
-    windows: [],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [56.4, -1.3]],
-  };
-}
-
 /**
  * How many locations the map draws: the N of the counts footer's "N of M shown" (the filtered set).
  */
@@ -110,7 +74,7 @@ function visibleCount() {
   return match ? Number(match[1]) : NaN;
 }
 
-const HEAT = heatFor(LOCATIONS);
+const HEAT = rosterHeat(LOCATIONS);
 
 function renderMap() {
   return render(<MapView locations={LOCATIONS} date={TODAY} forecastDates={[TODAY]} autoEventType={null} heat={HEAT} />);

@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Assembles what the warnings endpoints serve and inserts admin-simulated warnings.
+ * Assembles what the warnings endpoints serve, and inserts and clears admin-simulated warnings.
  *
  * <p>The shared view ({@link #served()}) never contains a simulated row, for anyone, and only warnings that cover at
  * least one enabled location (Q3 scope: the rest are stored but not surfaced). The admin view
@@ -69,7 +69,7 @@ public class WarningService {
      * @param locations  the location store
      * @param status     the in-memory poll record
      * @param properties warnings configuration
-     * @param epoch      the serve epoch, bumped by a simulation insert
+     * @param epoch      the serve epoch, bumped by a simulation insert or clear
      * @param clock      the injected clock (rewound for a rewound admin GET)
      */
     public WarningService(WeatherWarningVersionRepository repository, WarningTimeline timeline,
@@ -136,9 +136,7 @@ public class WarningService {
      */
     public WarningDto simulate(SimulateWarningRequest request) {
         String level = normaliseLevel(request.level());
-        if (Math.abs(request.latitude()) > MAX_LATITUDE || Math.abs(request.longitude()) > MAX_LONGITUDE) {
-            throw new IllegalArgumentException("latitude or longitude out of range");
-        }
+        requireOnTheGlobe(request.latitude(), request.longitude());
         int hours = request.durationHours() == null ? DEFAULT_SIMULATED_HOURS : request.durationHours();
         if (hours < 1 || hours > MAX_SIMULATED_HOURS) {
             throw new IllegalArgumentException("durationHours must be between 1 and " + MAX_SIMULATED_HOURS);
@@ -170,6 +168,23 @@ public class WarningService {
         List<LocationEntity> enabled = enabledLocations();
         return toDto(new WarningTimeline.ActiveWarning(saved, null, null),
                 coverage.locationsByWarning(List.of(saved), enabled).get(saved.getWarningId()), byId(enabled));
+    }
+
+    /**
+     * Removes every simulated warning, in force or expired. Real Met Office warnings cannot be touched
+     * ({@link WeatherWarningVersionRepository#deleteSimulated()}). Invalidates what {@link #simulate} invalidates.
+     */
+    public void clearSimulated() {
+        repository.deleteSimulated();
+        epoch.bump();
+    }
+
+    private static void requireOnTheGlobe(double lat, double lon) {
+        // NaN is asked for by name: it is not greater than any limit.
+        if (Double.isNaN(lat) || Double.isNaN(lon)
+                || Math.abs(lat) > MAX_LATITUDE || Math.abs(lon) > MAX_LONGITUDE) {
+            throw new IllegalArgumentException("latitude or longitude out of range");
+        }
     }
 
     private List<WarningDto> activeDtos(boolean includeSimulated) {

@@ -18,8 +18,8 @@ import { ASK_DOCK_ID } from '../components/ask/askIds.js';
  * focus return, the `askSheetLoaded` latch (closing keeps the instance, losing the entry resets it),
  * and the dock's stand-in carrying the id `aria-controls` names.
  *
- * The chunk is loaded once per file, so the order of the tests is the order of the gates: sheet
- * first, dock second.
+ * A chunk is loaded once per file, so the test that sees it pending runs first: the sheet's describe
+ * is not shuffled. Its later tests open the gate themselves; the dock has its own gate.
  */
 const g = vi.hoisted(() => {
   const gate = () => {
@@ -36,7 +36,8 @@ vi.mock('../components/ask/AskSheet.jsx', async () => {
   const Actual = actual.default;
   /** Counts mounts and unmounts of the real sheet. */
   function Counted(props) {
-    React.useEffect(() => {
+    // A layout effect: it runs in the commit itself, so once the sheet is in the DOM it has been counted.
+    React.useLayoutEffect(() => {
       g.mounts += 1;
       return () => { g.unmounts += 1; };
     }, []);
@@ -61,6 +62,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
   getAskSettings: vi.fn(),
 }));
 import { getAskSettings, getReady } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 const appContainer = () => screen.getByTestId('window-first-shell').closest('body > *');
 
@@ -78,20 +80,21 @@ afterEach(() => {
   resetViewport();
 });
 
-describe('the sheet (phone)', () => {
+describe('the sheet (phone)', { shuffle: false }, () => {
   it('makes the page inert on the press, before its chunk arrives, and hands focus back on close', async () => {
     renderAskShell({ width: 390, props: { mapPane: MAP_PANE } });
     const bar = await screen.findByTestId('ask-bar');
     act(() => { bar.focus(); });
     fireEvent.click(bar);
 
-    // The chunk is held: no sheet yet, but the shell has already taken the page out of play.
-    expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull();
+    // The chunk is held: no sheet yet, only its stand-in, but the shell has already taken the page out of play.
+    expect(screen.getByTestId('ask-sheet-fallback')).toBeInTheDocument();
+    expect(screen.queryByTestId('bottom-sheet')).toBeNull();
     expect(appContainer().hasAttribute('inert')).toBe(true);
     expect(g.mounts).toBe(0);
 
     await act(async () => { g.sheet.resolve(); });
-    const sheet = await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    const sheet = await findAskSheet();
     expect(g.mounts).toBe(1);
 
     fireEvent.click(within(sheet).getByRole('button', { name: /close/i }));
@@ -101,10 +104,11 @@ describe('the sheet (phone)', () => {
   });
 
   it('keeps the sheet instance mounted across a close and a reopen (the latch)', async () => {
+    g.sheet.resolve();
     renderAskShell({ width: 390, props: { mapPane: MAP_PANE } });
     const bar = await screen.findByTestId('ask-bar');
     fireEvent.click(bar);
-    const sheet = await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    const sheet = await findAskSheet();
     const mountsAfterFirstOpen = g.mounts;
     const unmountsBefore = g.unmounts;
 
@@ -114,15 +118,16 @@ describe('the sheet (phone)', () => {
     expect(g.unmounts).toBe(unmountsBefore);
 
     fireEvent.click(screen.getByTestId('ask-bar'));
-    expect(await screen.findByRole('dialog', { name: 'Ask PhotoCast' })).toBeInTheDocument();
+    expect(await findAskSheet()).toBeInTheDocument();
     expect(g.mounts).toBe(mountsAfterFirstOpen);
   });
 
   it('lets the sheet go, and the latch with it, when the entry goes (the Map has no phone bar)', async () => {
+    g.sheet.resolve();
     renderAskShell({ width: 390, props: { mapPane: MAP_PANE } });
     const bar = await screen.findByTestId('ask-bar');
     fireEvent.click(bar);
-    const sheet = await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    const sheet = await findAskSheet();
     fireEvent.click(within(sheet).getByRole('button', { name: /close/i }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull());
     const unmountsBefore = g.unmounts;
@@ -153,5 +158,6 @@ describe('the dock (desktop)', () => {
     await act(async () => { g.dock.resolve(); });
     expect(await screen.findByTestId('ask-dock')).toHaveAttribute('id', ASK_DOCK_ID);
     expect(screen.queryByTestId('ask-dock-fallback')).toBeNull();
+    expect(screen.getByTestId('ask-dock')).toHaveAttribute('data-held');
   });
 });

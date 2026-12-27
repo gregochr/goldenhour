@@ -146,6 +146,13 @@ describe('MastheadToday — the phone', () => {
     expect(screen.getByTestId('masthead-light-button')).toHaveAttribute('aria-expanded', 'true');
   });
 
+  it('leaves out the blue-hour rows of a kept answer that has no civil times', () => {
+    render(<Host phone light={{ ...HOME, civilDawn: null, civilDusk: null }} initialOpen />);
+    const pop = screen.getByTestId('masthead-light-popover');
+    expect(pop).toHaveTextContent('08:22');
+    expect(pop).not.toHaveTextContent('Blue hour');
+  });
+
   it('Escape closes it and returns focus to the button', () => {
     render(<Host phone light={HOME} initialOpen />);
     const button = screen.getByTestId('masthead-light-button');

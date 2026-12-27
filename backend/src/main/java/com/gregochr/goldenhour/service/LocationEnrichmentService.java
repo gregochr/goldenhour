@@ -133,8 +133,10 @@ public class LocationEnrichmentService {
      * @param latitude  latitude in decimal degrees
      * @param longitude longitude in decimal degrees
      * @return enrichment result with nullable fields for each data source
+     * @throws IllegalArgumentException if the coordinates are not finite numbers inside the ranges
      */
     public LocationEnrichmentResult enrich(double latitude, double longitude) {
+        requireCoordinates(latitude, longitude);
         CompletableFuture<LightPollutionClient.SkyBrightnessResult> bortleFuture =
                 CompletableFuture.supplyAsync(() -> fetchBortle(latitude, longitude), forecastExecutor);
 

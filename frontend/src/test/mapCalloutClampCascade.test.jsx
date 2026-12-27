@@ -1,23 +1,13 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { SHEET_FIRST_VIEW_MIN, SHEET_FIRST_VIEW_SHARE } from '../utils/placeSheet.js';
 
 /**
- * The callout's three-line clamp and its ceiling, asserted against the REAL `index.css` — increment
- * §1 (`docs/design/map-tab-v2/INCREMENT_sheet_and_tide.md`).
+ * The place card's written why and the phone sheet's two views, asserted against the REAL `index.css`.
  *
- * <h2>Why a source-level test and not a rendered one</h2>
- *
- * <p>jsdom implements neither `-webkit-line-clamp` nor layout, so `MapCallout.test.jsx` can only
- * assert the DOM nesting (the caption is a sibling of the clamped box, not a descendant). A review
- * lens pointed out that leaves the increment's two load-bearing CSS rules unpinned: moving the clamp
- * onto the button, or adding a `display: block` to the clamped span, are the exact failures the
- * increment records ("which is how the clamp died once already") and neither would fail a test.
- *
- * <p>So this file uses the slicer technique the repo already has (`mapPanelInkCascade`,
- * `mapFullFrameCascade`) and pins the declarations themselves. It proves the rules are WRITTEN as
- * intended, not that Chrome honours them — the browser half is verified by measurement and recorded
- * in the commit (clamp held at 56px client / 150px scroll on a 396-character narrative).
+ * <p>jsdom implements no layout, so nothing else resolves what a class paints: this pins the declarations. It proves
+ * the rules are WRITTEN as intended, not that Chrome honours them (the browser half is a measurement, on the PR).
  */
 
 const CSS_PATH = resolve(process.cwd(), 'src/index.css');
@@ -53,66 +43,56 @@ function declared(selector, prop) {
   return value;
 }
 
-describe('the PHONE card clamp — increment §1 (the docked panel has none: see mapPlacePanelCascade.test.jsx)', () => {
-  it('clamps the INNER span, and gives it the box the clamp requires', () => {
-    // `-webkit-line-clamp` is inert outside `display: -webkit-box` with a vertical box-orient, and
-    // needs `overflow: hidden` to actually hide the overflow. All four must be on one element.
-    expect(declared('.wf-callout-reason-text', '-webkit-line-clamp')).toBe('3');
-    expect(declared('.wf-callout-reason-text', 'display')).toBe('-webkit-box');
-    expect(declared('.wf-callout-reason-text', '-webkit-box-orient')).toBe('vertical');
-    expect(declared('.wf-callout-reason-text', 'overflow')).toBe('hidden');
-  });
-
-  it('does NOT clamp the button — that would take the caption with it', () => {
-    // The increment's own note: putting the clamp on the button clamps `Four days here ›` away
-    // along with the prose, and dies to any later `display: block` in the same stylesheet.
+describe('the written why is never clamped (one-place-card-plan.md section 5)', () => {
+  it('prints the whole paragraph on the phone and the panel alike: no clamp rule anywhere', () => {
+    expect(css()).not.toContain('wf-callout-reason-text');
     expect(declared('.wf-callout-reason', '-webkit-line-clamp')).toBeNull();
-    expect(declared('.wf-callout-reason', 'display')).toBe('block');
-  });
-
-  it('keeps the prose selectable — a button is user-select:none in Firefox', () => {
-    expect(declared('.wf-callout-reason-text', 'user-select')).toBe('text');
-  });
-
-  it('keeps the card itself unclipped, so the squeeze stays on the body', () => {
-    // `visible` is what leaves `.wf-callout-body` as the one scroller under the inline
-    // `max-height`: `auto`/`scroll` here would wrap it in a second one, `hidden` would clip the
-    // overflow away with no way to reach it. It ALSO used to be what kept `.wf-callout-tail` (an
-    // absolutely positioned child at top/bottom -6px) from being clipped off the card — that
-    // pointer was removed on 2026-09-05 (map-tab-v2-plan.md §4.30), so the rule below pins that it
-    // is gone from the stylesheet rather than merely unrendered.
-    expect(declared('.wf-callout', 'overflow')).toBe('visible');
-    // `css()` strips comments, so the removal note left at the `overflow` declaration cannot
-    // satisfy this — only a real rule coming back would.
-    expect(bodies('.wf-callout-tail')).toHaveLength(0);
-    expect(css()).not.toContain('wf-callout-tail');
-  });
-
-  it('puts the ceiling’s squeeze on the ALWAYS-rendered body, never a conditional child', () => {
-    // ⚠️ The regression three review lenses caught. The scroll briefly lived on
-    // `.wf-callout-strip`, which is only in the DOM while the strip is open — so a collapsed card
-    // at its ceiling had nothing able to shrink, painted past its own plate, and reported the
-    // clamped height to the placer. `.wf-callout-body` is unconditional.
-    expect(declared('.wf-callout-body', 'overflow-y')).toBe('auto');
-    expect(declared('.wf-callout-body', 'flex')).toBe('1 1 auto');
-    expect(declared('.wf-callout-body', 'min-height')).toBe('0');
-    // Every other direct child is rigid, so the squeeze lands on the body alone.
-    expect(declared('.wf-callout > *', 'flex')).toBe('none');
-    // And the strip does NOT claim the squeeze — that is what made it conditional-dependent.
-    expect(declared('.wf-callout-strip', 'flex')).toBeNull();
+    expect(declared('.wf-callout-reason', 'overflow')).toBeNull();
+    expect(declared('.wf-place-panel .wf-callout-reason', '-webkit-line-clamp')).toBeNull();
   });
 });
 
-describe('the docked place panel never clamps the write-up (map-place-panel-plan.md K2)', () => {
-  it('clears the card\'s clamp on the panel, so the whole prose shows', () => {
-    // The base rule still clamps the phone card; the panel's own, more specific, rule undoes all of it.
-    expect(declared('.wf-place-panel .wf-callout-reason-text', 'display')).toBe('block');
-    expect(declared('.wf-place-panel .wf-callout-reason-text', '-webkit-line-clamp')).toBe('unset');
-    expect(declared('.wf-place-panel .wf-callout-reason-text', 'overflow')).toBe('visible');
+describe('the phone place sheet\'s two views (one-place-card-plan.md section 4)', () => {
+  it('caps the first view at the share utils/placeSheet.js states, and the full view under the window control', () => {
+    expect(declared('.wf-psheet', 'max-height')).toBe(`max(${Math.round(SHEET_FIRST_VIEW_SHARE * 100)}%, ${SHEET_FIRST_VIEW_MIN}px)`);
+    expect(declared('.wf-psheet[data-view=\'full\']', 'max-height'))
+      .toBe(`max(calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px), ${Math.round(SHEET_FIRST_VIEW_SHARE * 100)}%, ${
+        SHEET_FIRST_VIEW_MIN}px)`);
+    expect(declared('.wf-psheet', 'bottom')).toBe('var(--psh, 74px)');
   });
 
-  it('keeps the button a plain block, and the prose selectable', () => {
-    expect(declared('.wf-callout-reason', 'display')).toBe('block');
-    expect(declared('.wf-place-panel .wf-callout-reason', '-webkit-line-clamp')).toBeNull();
+  it('puts the squeeze on the body alone, which is always rendered', () => {
+    expect(declared('.wf-psheet > :not(.wf-callout-body)', 'flex')).toBe('none');
+    expect(declared('.wf-callout-body', 'overflow-y')).toBe('auto');
+    expect(declared('.wf-callout-body', 'min-height')).toBe('0');
+    // The first view scrolls its middle, so the pinned action stays on screen. The body itself stays a scroller
+    // (getting-there-placement-plan.md §3: nothing may clip out of reach at 200% text).
+    expect(declared('.wf-psheet[data-view=\'first\'] .wf-psheet-first', 'overflow-y')).toBe('auto');
+  });
+
+  it('is one tree in both views: no box round the blocks in the first, their scroller in the full one', () => {
+    expect(declared('.wf-psheet-scroll', 'display')).toBe('contents');
+    expect(declared('.wf-psheet[data-view=\'full\'] .wf-psheet-scroll', 'flex')).toBe('1 1 auto');
+    expect(declared('.wf-psheet[data-view=\'full\'] .wf-psheet-scroll', 'overflow-y')).toBe('auto');
+    expect(declared('.wf-psheet[data-view=\'full\'] .wf-psheet-scroll', 'min-height')).toBe('88px');
+    // A live window's foot, the toggle row alone, keeps its whole height at any text size.
+    expect(declared('.wf-psheet[data-view=\'first\'] .wf-psheet-foot:has(> .wf-psheet-morerow:only-child)', 'flex-shrink'))
+      .toBe('0');
+    // The rating and toggle block never shrinks below the toggle's 44px.
+    expect(declared('.wf-psheet[data-view=\'first\'] .wf-psheet-foot', 'min-height')).toBe('44px');
+  });
+
+  it('passes a swipe on from the inner scrollers to the body, which alone contains it for the map', () => {
+    expect(declared('.wf-callout-body', 'overscroll-behavior')).toBe('contain');
+    ['full\'] .wf-psheet-scroll', 'first\'] .wf-psheet-first', 'first\'] .wf-psheet-foot'].forEach((tail) => {
+      expect(declared(`.wf-psheet[data-view='${tail}`, 'overscroll-behavior')).toBeNull();
+    });
+  });
+
+  it('fights no scroll or pan: only the grabber and head claim the touch', () => {
+    expect(declared('.wf-psheet-grab', 'touch-action')).toBe('none');
+    expect(declared('.wf-psheet-head', 'touch-action')).toBe('none');
+    expect(declared('.wf-psheet', 'touch-action')).toBeNull();
+    expect(declared('.wf-callout-body', 'touch-action')).toBeNull();
   });
 });

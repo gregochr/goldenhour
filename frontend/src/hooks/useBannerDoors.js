@@ -15,13 +15,14 @@ import { whenSettled } from '../utils/dialogHistory.js';
  * @param {boolean} options.mapViewOpen whether the map view is open
  * @param {{current: ?function}} options.closeShellDialogs the shell's registered dialog closer
  * @param {{current: ?{open: function, close: function}}} options.mapViewDoors the shell's registered map-view openers
- * @param {?string} options.auroraNightStr the night the aurora banner names
+ * @param {?string} options.auroraNightStr the night the aurora banner names, as last rendered
+ * @param {function} [options.auroraNightNow] the same night read at the press, which wins
  * @param {function} options.openMapTabFromPlan the Map handoffs' door handler
  * @returns {{operations: {isOpen: boolean, open: function, close: function}, handleAuroraViewOnMap: function,
  *   openOperations: function}} Operations' route, the banner's Map door and the banner's Operations door
  */
 export function useBannerDoors({
-  isAdmin, mapViewOpen, closeShellDialogs, mapViewDoors, auroraNightStr, openMapTabFromPlan,
+  isAdmin, mapViewOpen, closeShellDialogs, mapViewDoors, auroraNightStr, auroraNightNow, openMapTabFromPlan,
 }) {
   /**
    * Operations, the admin's full-screen view (one-screen-plan.md D9): open exactly while the page's address says
@@ -67,7 +68,7 @@ export function useBannerDoors({
    * `inPlace` takes {@link openMapTabFromPlan}'s `source: 'map'` branch (no lens, floor, reach or scope write), which
    * carries the night so `MapView` selects the aurora row and leaves any standing door lens alone. (A map-sourced door
    * that names a place also selects it and flies to it; an aurora door names none.) The shell's own dialogs (a
-   * Map-hosted four-day sheet) are closed first, through the closer the shell registered. Pressed with the view closed
+   * Map-hosted sheet) are closed first, through the closer the shell registered. Pressed with the view closed
    * it hands the map its handoff and asks the shell to show the view (`registerOpenMap`; one-screen-plan.md D2). Only
    * offered when the map is.
    *
@@ -75,7 +76,7 @@ export function useBannerDoors({
    */
   const handleAuroraViewOnMap = ({ minRating = null, limitMinutes = null } = {}) => {
     const trigger = {
-      ...normalizeMapTrigger({ kind: 'aurora', date: auroraNightStr }),
+      ...normalizeMapTrigger({ kind: 'aurora', date: auroraNightNow?.() ?? auroraNightStr }),
       minRating,
       limitMinutes,
     };

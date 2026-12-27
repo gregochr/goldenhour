@@ -15,6 +15,7 @@ import {
   act, fireEvent, render, screen, within,
 } from '@testing-library/react';
 import { AskPlaceSlotContext, createCoverStore } from '../context/AskPlaceSlotContext.jsx';
+import { escapeAnswered } from '../utils/mapEscape.js';
 import {
   LOCATION, OTHER, SUNSET_EVENT, makeMap,
 } from './placePanelKit.jsx';
@@ -354,6 +355,19 @@ describe('the pan with Ask\'s column shared', () => {
     expect(currentMap.panByCalls).toEqual([]);
   });
 
+  it('pans once when a panel that opened at the edge was stacked over Ask and comes back', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    currentMap.point = { x: 300, y: 300 };
+    const { rerender } = await mount({});
+    await act(async () => { rerender(panel({ stackNode: stageParts.slot })); });
+    currentMap.point = { x: 700, y: 300 };
+
+    await act(async () => { rerender(panel({})); });
+    await act(async () => { vi.advanceTimersByTime(320); });
+
+    expect(currentMap.panByCalls).toHaveLength(1);
+  });
+
   it('stacked to the map\'s edge pans once, after the dock\'s resize has settled', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const { rerender } = await mount({ stackNode: stageParts.slot });
@@ -375,3 +389,437 @@ describe('the pan with Ask\'s column shared', () => {
     expect(currentMap.panByCalls).toHaveLength(1);
   });
 });
+
+/** Behaviour the split moves that no suite above watched. */
+describe('the pan\'s obstacles, read from the map\'s chrome', () => {
+  const rectOf = (left, top, width, height) => ({
+    left, top, width, height, right: left + width, bottom: top + height,
+  });
+  /** A control in the chrome root (or Leaflet's corner, in the container) with a live box. */
+  function addControl(attrs, rect, parent = currentMap.container.parentElement) {
+    const node = document.createElement('div');
+    Object.entries(attrs).forEach(([name, value]) => node.setAttribute(name, value));
+    parent.appendChild(node);
+    node.getBoundingClientRect = () => rect;
+    return node;
+  }
+  /** The map's own box away from the page's corner, so container-relative offsets show. */
+  const shiftMap = () => {
+    currentMap.container.getBoundingClientRect = () => rectOf(100, 50, 1000, 600);
+  };
+  const inside = (node, testid) => {
+    const child = document.createElement('div');
+    child.setAttribute('data-testid', testid);
+    node.appendChild(child);
+    return child;
+  };
+
+  it.each([
+    ['what hangs in the top-left chrome', (rect) => {
+      const holder = addControl({ 'data-testid': 'wf-map-chrome-tl' }, rectOf(0, 0, 0, 0));
+      inside(holder, 'x').getBoundingClientRect = () => rect;
+    }],
+    ['the window control', (rect) => addControl({ 'data-testid': 'wf-win-control' }, rect)],
+    ['what hangs in the bottom-left chrome', (rect) => {
+      const holder = addControl({ 'data-testid': 'wf-map-chrome-bl' }, rectOf(0, 0, 0, 0));
+      inside(holder, 'x').getBoundingClientRect = () => rect;
+    }],
+  ])('pans a place out from under %s', async (_name, add) => {
+    shiftMap();
+    currentMap.point = { x: 300, y: 300 };
+    add(rectOf(380, 340, 40, 40));
+
+    await mount({});
+
+    expect(currentMap.panByCalls).toHaveLength(1);
+  });
+
+  it.each([
+    ['a left control', { 'data-testid': 'wf-win-control' }],
+    ['a right control', { 'data-testid': 'photocast-scored-legend' }],
+  ])('ignores %s that takes no room', async (_name, attrs) => {
+    currentMap.point = { x: 300, y: 300 };
+    addControl(attrs, rectOf(300, 300, 0, 0));
+    currentMap.point = attrs['data-testid'] === 'wf-win-control' ? { x: 300, y: 300 } : { x: 550, y: 300 };
+
+    await mount({});
+
+    expect(currentMap.panByCalls).toEqual([]);
+  });
+
+  it.each([
+    ['the scored toast', { 'data-testid': 'photocast-scored-legend' }, 54],
+    ['Leaflet\'s corner', { class: 'leaflet-bottom leaflet-right' }, 0],
+  ])('takes %s at its own resting offset and height', async (_name, attrs, base) => {
+    shiftMap();
+    const parent = base ? currentMap.container.parentElement : currentMap.container;
+    addControl(attrs, rectOf(700, 340, 200, 40), parent);
+    // Resting: it ends `base` left of the panel (1000 - 384 - base), at y 290..330 in the map.
+    currentMap.point = { x: 1000 - 384 - base - 100, y: 310 };
+
+    await mount({});
+
+    expect(currentMap.panByCalls).toHaveLength(1);
+  });
+});
+
+describe('the host and what survives its moves', () => {
+  it('is one classed element, gone with the panel', async () => {
+    const { unmount } = await mount({ stackNode: stageParts.slot });
+    expect(screen.getByTestId('map-callout').parentElement).toHaveClass('wf-place-host');
+
+    unmount();
+
+    expect(stageParts.slot.querySelector('.wf-place-host')).toBeNull();
+  });
+
+  it('puts the scroll back where a browser drops it on a move', async () => {
+    const { rerender } = await mount({});
+    const scroller = screen.getByTestId('map-callout-scroll');
+    scroller.scrollTop = 120;
+    const append = stageParts.slot.appendChild.bind(stageParts.slot);
+    vi.spyOn(stageParts.slot, 'appendChild').mockImplementation((node) => {
+      const added = append(node);
+      scroller.scrollTop = 0;
+      return added;
+    });
+
+    await act(async () => { rerender(panel({ stackNode: stageParts.slot })); });
+
+    expect(scroller.scrollTop).toBe(120);
+  });
+
+  it.each([
+    ['at the map\'s edge the close button', false, 'map-callout-close'],
+    ['over Ask the Back button', true, 'map-place-back'],
+  ])('a window cell that leaves the row hands focus to %s', async (_name, over, survivor) => {
+    const later = { ...SUNSET_EVENT, id: 'solar:later', date: '2026-06-16' };
+    const at = over ? { stackNode: stageParts.slot } : {};
+    const { rerender } = await mount({ ...at, evRows: [SUNSET_EVENT, later] });
+    const cell = document.querySelector('[data-ev-id="solar:later"]');
+    (cell.matches('button') ? cell : cell.querySelector('button')).focus();
+
+    await act(async () => { rerender(panel({ ...at, evRows: [SUNSET_EVENT] })); });
+
+    expect(screen.getByTestId(survivor)).toHaveFocus();
+  });
+});
+
+describe('leaving the slot', () => {
+  it('drops the delayed pan if the panel goes before the dock has settled', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    currentMap.point = { x: 700, y: 300 };
+    const { rerender, unmount } = await mount({ stackNode: stageParts.slot });
+    await act(async () => { rerender(panel({})); });
+
+    unmount();
+    await act(async () => { vi.advanceTimersByTime(400); });
+
+    expect(currentMap.panByCalls).toEqual([]);
+  });
+
+  it('does not pan to the place Ask\'s camera took the view for', async () => {
+    currentMap.point = { x: 800, y: 300 };
+
+    await mount({ viewTakenRef: { current: LOCATION.name } });
+
+    expect(currentMap.panByCalls).toEqual([]);
+  });
+});
+
+describe('the Escape it answers', () => {
+  it('is not taken while a composition is under way', async () => {
+    const onBackToAsk = vi.fn();
+    await mount({ stackNode: stageParts.slot, onBackToAsk });
+
+    fireEvent.keyDown(screen.getByTestId('map-place-back'), { key: 'Escape', isComposing: true });
+
+    expect(onBackToAsk).not.toHaveBeenCalled();
+  });
+
+  it('is marked answered, for the listeners that cannot be stopped', async () => {
+    await mount({ stackNode: stageParts.slot });
+    const back = screen.getByTestId('map-place-back');
+    let press;
+    back.addEventListener('keydown', (event) => { press = event; });
+
+    fireEvent.keyDown(back, { key: 'Escape' });
+
+    expect(escapeAnswered(press)).toBe(true);
+  });
+});
+
+describe('what the panel hands its head and actions', () => {
+  it('leaves the drive out of a past window\'s name line', async () => {
+    const past = { ...SUNSET_EVENT, past: true };
+    await mount({ event: past, driveMinutes: 95 });
+
+    expect(screen.getByTestId('map-callout-head')).not.toHaveTextContent('1h 35');
+  });
+
+  it('measures the go link to the drive point the minutes were measured to', async () => {
+    await mount({
+      location: {
+        ...LOCATION, drivePointName: 'Car park', drivePointLat: 55.7, drivePointLon: -1.8,
+      },
+      driveMinutes: 40,
+      driveTo: 'Car park',
+    });
+
+    expect(screen.getByTestId('map-callout-go').getAttribute('href')).toContain('55.7');
+  });
+
+  it('draws the Lite viewline offer with the actions', async () => {
+    await mount({ viewlineUpsell: { show: true, onDismiss: vi.fn(), mapPaneRef: { current: null } } });
+
+    expect(within(screen.getByTestId('map-callout-actions')).getByTestId('viewline-upsell-chip')).toBeInTheDocument();
+  });
+});
+
+describe('a place with no window', () => {
+  const HIDE = { ...LOCATION, locationType: ['WILDLIFE'], forecastsByDate: new Map() };
+
+  it('is drawn for a hide only when the map is in day mode', async () => {
+    await mount({ location: HIDE, event: null });
+
+    expect(screen.queryByTestId('map-callout')).toBeNull();
+  });
+
+  it('is not drawn for a place that is no hide, even in day mode', async () => {
+    await mount({ event: null, dayMode: true });
+
+    expect(screen.queryByTestId('map-callout')).toBeNull();
+  });
+
+  it('is not the day card for a hide that does have a window', async () => {
+    await mount({ location: HIDE, dayMode: true });
+
+    expect(screen.getByTestId('map-callout-verdict')).toBeInTheDocument();
+  });
+});
+
+describe('Zoom to it on the docked panel', () => {
+  it('floors a map that cannot say its zoom', async () => {
+    currentMap = { ...makeMap(), getZoom: undefined, flyTo: vi.fn() };
+    await mount({ event: { ...SUNSET_EVENT, past: true } });
+
+    fireEvent.click(screen.getByTestId('map-callout-zoom'));
+
+    expect(currentMap.flyTo).toHaveBeenCalledWith([LOCATION.lat, LOCATION.lon], 12.6);
+  });
+});
+
+describe('what Ask closing under the panel must not lose', () => {
+  /** A scroller as a browser has it: one that is out of the document, or has no box, reads 0. */
+  function likeABrowser(scroller) {
+    let top = 0;
+    Object.defineProperty(scroller, 'scrollTop', {
+      configurable: true,
+      get: () => (scroller.isConnected ? top : 0),
+      set: (next) => { top = next; },
+    });
+    return scroller;
+  }
+  const scrolledStacked = async () => {
+    const view = await mount({ stackNode: stageParts.slot });
+    const scroller = likeABrowser(screen.getByTestId('map-callout-scroll'));
+    scroller.scrollTop = 120;
+    fireEvent.scroll(scroller);
+    return { ...view, scroller };
+  };
+  /** Ask closes: the dock, its slot and the panel's host in it have left the document before the panel hears. */
+  const closeAsk = async (rerender, props = {}) => {
+    stageParts.stage.remove();
+    await act(async () => { rerender(panel(props)); });
+  };
+
+  it('keeps the write-up where it was when the slot leaves the document before the host moves', async () => {
+    const { rerender, scroller } = await scrolledStacked();
+
+    await closeAsk(rerender);
+
+    expect(scroller.scrollTop).toBe(120);
+  });
+
+  it('is not told where the write-up is by another scroller in the panel', async () => {
+    const { rerender, scroller } = await scrolledStacked();
+    fireEvent.scroll(screen.getByTestId('map-callout-window-row'));
+
+    await closeAsk(rerender);
+
+    expect(scroller.scrollTop).toBe(120);
+  });
+
+  it('still starts another place at its top, after a move too', async () => {
+    const { rerender, scroller } = await scrolledStacked();
+
+    await act(async () => { rerender(panel({ stackNode: stageParts.slot, location: OTHER })); });
+    expect(scroller.scrollTop).toBe(0);
+    await closeAsk(rerender, { location: OTHER });
+
+    expect(scroller.scrollTop).toBe(0);
+  });
+});
+
+describe('focus inside the panel when the control holding it goes', () => {
+  const stackUnder = async (rerender, props = {}) => {
+    await act(async () => { rerender(panel({ stackNode: stageParts.slot, ...props })); });
+  };
+
+  it('goes from the close button to "Back to Ask" when the panel stacks', async () => {
+    const { rerender } = await mount({});
+    screen.getByTestId('map-callout-close').focus();
+
+    await stackUnder(rerender);
+
+    expect(screen.getByTestId('map-place-back')).toHaveFocus();
+  });
+
+  it('goes from "Back to Ask" to the close button when the panel returns to the edge', async () => {
+    const { rerender } = await mount({ stackNode: stageParts.slot });
+    screen.getByTestId('map-place-back').focus();
+
+    stageParts.stage.remove();
+    await act(async () => { rerender(panel({})); });
+
+    expect(screen.getByTestId('map-callout-close')).toHaveFocus();
+  });
+
+  const ratings = {
+    loaded: true, covers: () => true, canRate: true, mine: new Map(), saving: new Set(), saveError: new Set(),
+    tagSaving: new Set(), tagSaveError: new Set(), rate: vi.fn(), rateTag: vi.fn(), clearSaveError: vi.fn(),
+  };
+  const PAST = { ...SUNSET_EVENT, past: true };
+  const rated = (place) => ({
+    ...place,
+    forecastsByDate: new Map([[PAST.date, { sunset: { solarEventTime: '2020-01-01T20:10:00' } }]]),
+  });
+  const starred = { event: PAST, userRole: 'PRO_USER', ratings };
+  const focusFirstStar = () => screen.getAllByTestId('outcome-rating-star')[0].focus();
+
+  it('goes to the close button when the next place has no such control', async () => {
+    const { rerender } = await mount({ ...starred, location: rated(LOCATION) });
+    focusFirstStar();
+
+    await act(async () => { rerender(panel({ ...starred, location: OTHER })); });
+
+    expect(screen.queryAllByTestId('outcome-rating-star')).toEqual([]);
+    expect(screen.getByTestId('map-callout-close')).toHaveFocus();
+  });
+
+  it('goes to the close button, not to another star, from the fourth star when the place changes', async () => {
+    const { rerender } = await mount({ ...starred, location: rated(LOCATION) });
+    screen.getAllByTestId('outcome-rating-star')[3].focus();
+
+    await act(async () => { rerender(panel({ ...starred, location: rated(OTHER) })); });
+
+    expect(screen.getByTestId('map-callout-close')).toHaveFocus();
+  });
+
+  it('stays on the very control among several of a kind when the slot leaves the document', async () => {
+    const { rerender } = await mount({ ...starred, location: rated(LOCATION), stackNode: stageParts.slot });
+    const second = screen.getAllByTestId('outcome-rating-star')[1];
+    second.focus();
+
+    stageParts.stage.remove();
+    await act(async () => { rerender(panel({ ...starred, location: rated(LOCATION) })); });
+
+    expect(second).toHaveFocus();
+  });
+
+  it('is not fetched back after focus left the panel and was then dropped', async () => {
+    const { rerender } = await mount({});
+    screen.getByTestId('map-callout-close').focus();
+    const chip = document.body.appendChild(document.createElement('button'));
+    chip.focus();
+    chip.blur();
+
+    await stackUnder(rerender);
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('is left alone when something else dropped it and the panel then changes', async () => {
+    const { rerender } = await mount({});
+    const close = screen.getByTestId('map-callout-close');
+    close.focus();
+    close.blur();
+
+    await act(async () => { rerender(panel({ driveMinutes: 30 })); });
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('is not moved while the window itself has no focus', async () => {
+    const { rerender } = await mount({});
+    screen.getByTestId('map-callout-close').focus();
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+    await stackUnder(rerender);
+
+    expect(document.body).toHaveFocus();
+    hasFocus.mockRestore();
+  });
+
+  it('is still kept after a second press on the control that already had it', async () => {
+    const { rerender } = await mount({});
+    const close = screen.getByTestId('map-callout-close');
+    close.focus();
+    // No new focus event follows a press on the focused control.
+    fireEvent.pointerDown(close.querySelector('svg'));
+
+    await stackUnder(rerender);
+
+    expect(screen.getByTestId('map-place-back')).toHaveFocus();
+  });
+
+  it('is left alone after a press on something in the panel that takes no focus', async () => {
+    const { rerender } = await mount({});
+    const close = screen.getByTestId('map-callout-close');
+    close.focus();
+    fireEvent.pointerDown(screen.getByTestId('map-callout-head'));
+    close.blur();
+
+    await stackUnder(rerender);
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('goes on to the close button when the same control can no longer take it', async () => {
+    const { rerender } = await mount({ ...starred, location: rated(LOCATION), stackNode: stageParts.slot });
+    const second = screen.getAllByTestId('outcome-rating-star')[1];
+    second.focus();
+    // A browser drops focus from a control as it is disabled.
+    second.blur();
+    second.disabled = true;
+
+    stageParts.stage.remove();
+    await act(async () => { rerender(panel({ ...starred, location: rated(LOCATION) })); });
+
+    expect(screen.getByTestId('map-callout-close')).toHaveFocus();
+  });
+
+  it('is never taken from outside the panel', async () => {
+    const { rerender } = await mount({});
+    screen.getByTestId('map-callout-close').focus();
+    // A control of the map's own, not in Ask's body (which the panel does take focus from, being about to cover it).
+    const chip = document.body.appendChild(document.createElement('button'));
+    chip.focus();
+
+    await stackUnder(rerender);
+
+    expect(chip).toHaveFocus();
+  });
+
+  it('is left alone once the reader has pressed somewhere else', async () => {
+    const { rerender } = await mount({});
+    screen.getByTestId('map-callout-close').focus();
+    fireEvent.pointerDown(document.body);
+    screen.getByTestId('map-callout-close').blur();
+
+    await stackUnder(rerender);
+
+    expect(document.body).toHaveFocus();
+  });
+});
+

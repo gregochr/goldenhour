@@ -1,3 +1,4 @@
+import { seen } from './appWiringMocks.jsx';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -11,8 +12,6 @@ import { resetInviteTokenForTests } from '../utils/inviteLinkToken.js';
  * The shell, the briefing provider and the dialog itself are stand-ins that record what `App` hands them;
  * `requestIdleCallback` is held so the warm-up can be seen not to run before first paint.
  */
-
-const seen = vi.hoisted(() => ({ modal: null, provider: null, closeFocus: null }));
 
 vi.mock('../utils/settingsModalChunk.js', () => ({
   loadSettingsModal: vi.fn(() => Promise.resolve({
@@ -41,37 +40,6 @@ vi.mock('../components/WindowFirstShell.jsx', () => ({
     </div>
   ),
 }));
-vi.mock('../context/WindowFirstBriefingContext.jsx', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    WindowFirstBriefingProvider: ({ children, ...props }) => {
-      seen.provider = props;
-      return <div>{children}</div>;
-    },
-  };
-});
-vi.mock('../hooks/useHealthStatus.js', () => ({
-  useHealthStatus: () => ({ status: 'UP', degraded: false, services: [], checkedAt: null }),
-}));
-vi.mock('../api/forecastApi.js', () => ({
-  fetchForecasts: vi.fn(() => Promise.resolve([])),
-  fetchLocations: vi.fn(() => Promise.resolve([])),
-  clearForecastDetailCache: vi.fn(),
-}));
-vi.mock('../api/settingsApi.js', () => ({
-  getSettings: vi.fn(() => Promise.resolve({ role: 'PRO_USER' })),
-  getReach: vi.fn(() => Promise.resolve({})),
-}));
-vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn(() => Promise.resolve(null)) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn(() => Promise.resolve({ nights: [], currentNightEndsAt: null })),
-  getAuroraStatus: vi.fn(() => Promise.resolve(null)),
-  getAuroraAlert: vi.fn(() => Promise.resolve(null)),
-}));
-vi.mock('../api/nlcApi.js', () => ({ getNlcSighting: vi.fn(() => Promise.resolve(null)) }));
-vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn(() => Promise.resolve(null)) }));
-vi.mock('../api/authApi.js', () => ({ logout: vi.fn(), refreshAccessToken: vi.fn() }));
 
 import { warmSettingsModal } from '../utils/settingsModalChunk.js';
 import { fetchForecasts } from '../api/forecastApi.js';

@@ -215,6 +215,57 @@ function rowTopics(row, topicIndex, hotTopics) {
   return topicIndex?.get?.(windowKey(row.date, row.eventType)) ?? [];
 }
 
+/** The Big seas chip, first on the row. */
+function bigSeasChip(bigSeasDay, locationsById, palette) {
+  const places = bigSeasPlaces(bigSeasDay, locationsById);
+  const word = places.length === 1 ? 'structure' : 'structures';
+  const where = places.length > 0 ? `${places.length} ${word}` : null;
+  // On a daylight High-water day the chip carries the time ("Big seas · HW 12:40", plan §1.14).
+  const hwTime = bigSeasDay.daylightHighWater === true ? formatEventTimeUk(bigSeasDay.hwTime) : null;
+  const seasStyle = bigSeasStyle(palette);
+  const name = hwTime ? `${seasStyle.name} · HW ${hwTime}` : seasStyle.name;
+  return {
+    type: BIG_SEAS_TYPE,
+    ...seasStyle,
+    name,
+    where,
+    label: where ? `${name}, ${where}` : name,
+    wholeSky: false,
+    bigSeas: true,
+    topics: [],
+    places,
+  };
+}
+
+/** One hot-topic type's chip over its served topics. */
+function topicChip(type, topics, {
+  row, roster, scopeNames, palette, tideLight,
+}) {
+  const style = topicStyle(type, topics[0].label, palette);
+  const places = placesFor(type, topics, roster, scopeNames);
+  const wholeSky = places === null;
+  const count = places?.length ?? 0;
+  const where = wholeSky ? SKY_WIDE : whereText(count, style.placeNoun);
+  const detail = wholeSky ? SKY_WIDE : whereLabel(count, style.placeNoun);
+  const light = tideLight && row?.kind === 'solar' && TIDE_LIGHT_TYPES.has(type)
+    ? chipLight(row.tide) : null;
+  const baseLabel = detail ? `${style.name}, ${detail}` : style.name;
+  const detailTail = detail ? `, ${detail}` : '';
+  return {
+    type,
+    name: style.name,
+    colour: style.colour,
+    where,
+    // The visible words lead the name (WCAG 2.5.3: the name contains the label).
+    label: light ? `${style.name}, ${light.text}${detailTail}` : baseLabel,
+    light,
+    wholeSky,
+    bigSeas: false,
+    topics,
+    places,
+  };
+}
+
 /**
  * The chips for the window on screen.
  *
@@ -244,25 +295,7 @@ export function topicsOnRow({
   tideLight = false,
 }) {
   const chips = [];
-  if (bigSeasDay && row) {
-    const places = bigSeasPlaces(bigSeasDay, locationsById);
-    const where = places.length > 0 ? `${places.length} ${places.length === 1 ? 'structure' : 'structures'}` : null;
-    // On a daylight High-water day the chip carries the time ("Big seas · HW 12:40", plan §1.14).
-    const hwTime = bigSeasDay.daylightHighWater === true ? formatEventTimeUk(bigSeasDay.hwTime) : null;
-    const seasStyle = bigSeasStyle(palette);
-    const name = hwTime ? `${seasStyle.name} · HW ${hwTime}` : seasStyle.name;
-    chips.push({
-      type: BIG_SEAS_TYPE,
-      ...seasStyle,
-      name,
-      where,
-      label: where ? `${name}, ${where}` : name,
-      wholeSky: false,
-      bigSeas: true,
-      topics: [],
-      places,
-    });
-  }
+  if (bigSeasDay && row) chips.push(bigSeasChip(bigSeasDay, locationsById, palette));
   const byType = new Map();
   for (const topic of rowTopics(row, topicIndex, hotTopics)) {
     if (!topic || !topicInScope(topic, scopeNames)) continue;
@@ -272,28 +305,9 @@ export function topicsOnRow({
     else byType.set(type, [topic]);
   }
   for (const [type, topics] of byType) {
-    const style = topicStyle(type, topics[0].label, palette);
-    const places = placesFor(type, topics, roster, scopeNames);
-    const wholeSky = places === null;
-    const count = places?.length ?? 0;
-    const where = wholeSky ? SKY_WIDE : whereText(count, style.placeNoun);
-    const detail = wholeSky ? SKY_WIDE : whereLabel(count, style.placeNoun);
-    const light = tideLight && row?.kind === 'solar' && TIDE_LIGHT_TYPES.has(type)
-      ? chipLight(row.tide) : null;
-    const baseLabel = detail ? `${style.name}, ${detail}` : style.name;
-    chips.push({
-      type,
-      name: style.name,
-      colour: style.colour,
-      where,
-      // The visible words lead the name (WCAG 2.5.3: the name contains the label).
-      label: light ? `${style.name}, ${light.text}${detail ? `, ${detail}` : ''}` : baseLabel,
-      light,
-      wholeSky,
-      bigSeas: false,
-      topics,
-      places,
-    });
+    chips.push(topicChip(type, topics, {
+      row, roster, scopeNames, palette, tideLight,
+    }));
   }
   return chips;
 }
@@ -458,6 +472,52 @@ function runsOf(on) {
   return runs;
 }
 
+/** The first solar EV row in each of the strip's columns, or null. */
+function solarRowsByColumn(events, dates) {
+  const rowByColumn = new Array(GRID_COLUMNS).fill(null);
+  for (const ev of Array.isArray(events) ? events : []) {
+    if (ev?.kind !== 'solar') continue;
+    const c = solarColumn(dates, ev.date, ev.eventType);
+    if (c >= 0 && !rowByColumn[c]) rowByColumn[c] = ev;
+  }
+  return rowByColumn;
+}
+
+/**
+ * The span the "you are here" shade covers: one column for a window, and the whole day (both of its
+ * columns) for the daylight High-water row, which sits between the lights and belongs to neither.
+ */
+function currentSpanOf(currentColumn, activeRow, dates) {
+  if (activeRow?.kind === 'hw') {
+    const d = dates.indexOf(activeRow.date);
+    if (d >= 0) return { start: d * 2, end: d * 2 + 1 };
+  }
+  return currentColumn >= 0 ? { start: currentColumn, end: currentColumn } : null;
+}
+
+/** Served order: the first appearance in {@code hotTopics} of each type that is on the strip. */
+function servedTypeOrder(hotTopics, byType) {
+  const order = [];
+  for (const topic of Array.isArray(hotTopics) ? hotTopics : []) {
+    const type = String(topic?.type || '').toUpperCase();
+    if (byType.has(type) && !order.includes(type)) order.push(type);
+  }
+  return order;
+}
+
+/** The columns Big seas is on: both of each served day whose window is still ahead. */
+function seasColumns(bigSeas, dates, now) {
+  const seasOn = new Array(GRID_COLUMNS).fill(false);
+  for (const day of Array.isArray(bigSeas) ? bigSeas : []) {
+    const d = dates.indexOf(day?.date);
+    if (d >= 0 && bigSeasWindowAhead(day, now)) {
+      seasOn[d * 2] = true;
+      seasOn[d * 2 + 1] = true;
+    }
+  }
+  return seasOn;
+}
+
 /**
  * The model of the four-day strip: eight columns (today to +3, each a sunrise and a sunset, BY DATE),
  * and one row per hot topic type that is on any of them.
@@ -505,20 +565,9 @@ export function fourDayGrid({
   const days = dates.map((date, i) => ({
     date, dow: weekdayOf(date), dayNum: date.slice(8).replace(/^0/, ''), today: i === 0,
   }));
-  const rowByColumn = new Array(GRID_COLUMNS).fill(null);
-  for (const ev of Array.isArray(events) ? events : []) {
-    if (ev?.kind !== 'solar') continue;
-    const c = solarColumn(dates, ev.date, ev.eventType);
-    if (c >= 0 && !rowByColumn[c]) rowByColumn[c] = ev;
-  }
+  const rowByColumn = solarRowsByColumn(events, dates);
   const currentColumn = currentColumnOf(activeRow, dates, todayStr, nightDate);
-  // The span the "you are here" shade covers: one column for a window, and the whole day (both of its
-  // columns) for the daylight High-water row, which sits between the lights and belongs to neither.
-  let currentSpan = currentColumn >= 0 ? { start: currentColumn, end: currentColumn } : null;
-  if (activeRow?.kind === 'hw') {
-    const d = dates.indexOf(activeRow.date);
-    if (d >= 0) currentSpan = { start: d * 2, end: d * 2 + 1 };
-  }
+  const currentSpan = currentSpanOf(currentColumn, activeRow, dates);
   const columns = rowByColumn.map((row, index) => ({
     index,
     date: dates[Math.floor(index / 2)],
@@ -544,21 +593,9 @@ export function fourDayGrid({
       if (!entry.topics.includes(topic)) entry.topics.push(topic);
     }
   });
-  // Served order: the first appearance of each type in `hotTopics`.
-  const order = [];
-  for (const topic of Array.isArray(hotTopics) ? hotTopics : []) {
-    const type = String(topic?.type || '').toUpperCase();
-    if (byType.has(type) && !order.includes(type)) order.push(type);
-  }
+  const order = servedTypeOrder(hotTopics, byType);
   const rows = [];
-  const seasOn = new Array(GRID_COLUMNS).fill(false);
-  for (const day of Array.isArray(bigSeas) ? bigSeas : []) {
-    const d = dates.indexOf(day?.date);
-    if (d >= 0 && bigSeasWindowAhead(day, now)) {
-      seasOn[d * 2] = true;
-      seasOn[d * 2 + 1] = true;
-    }
-  }
+  const seasOn = seasColumns(bigSeas, dates, now);
   if (seasOn.some(Boolean)) {
     rows.push({
       type: BIG_SEAS_TYPE, ...bigSeasStyle(palette), bigSeas: true, on: seasOn, bars: runsOf(seasOn),

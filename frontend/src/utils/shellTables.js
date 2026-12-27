@@ -60,3 +60,41 @@ export function loadRouteFocus(win, place) {
   if (win?.eventType === 'ASTRO') return { kind: 'astro' };
   return place ? { kind: 'location', id: place.id, name: place.name } : null;
 }
+
+/** The value each optional `WindowFirstShell` prop takes when it is `undefined`, applied by `withDefaults`. */
+export const SHELL_DEFAULTS = Object.freeze({
+  operationsOpen: false,
+  onOpenOperations: null,
+  onCloseOperations: null,
+  healthDot: null,
+  healthStatusLine: null,
+  homeCoords: null,
+  onScreenChange: null,
+  mapHandoff: null,
+  onOpenMapTab: null,
+  settingsOpen: false,
+  forecastDates: null,
+  registerCloseDialogs: null,
+  onFindOnMap: null,
+  onFindOpenChange: null,
+  registerOpenMap: null,
+  loadMapRoute: null,
+  onLoadMapRouteHandled: null,
+  placesHintDue: false,
+  onDismissPlacesHint: null,
+  onSettlePlacesHint: null,
+  placesPending: false,
+});
+
+/** The camera a window door asks of the map: frame the reader's home and the window's best place together. */
+export const HOME_AND_PLACE = 'home-and-place';
+
+/**
+ * The Coming up pane's `onShowOnMap` when the shell was handed no Map door (no forecast to map). The
+ * pane REQUIRES a function, so this fills the prop; it is never called, because the shell then hands
+ * the pane `forecastDates={[]}` ("known empty"), which withholds every map door the pane would draw
+ * (a card becomes a plain card, a chip is dimmed) - a control that opens nothing is banned.
+ */
+export const NO_MAP_DOOR = () => {};
+/** "Known empty": the Coming up pane's way of withholding every map door. */
+export const NO_FORECAST_DATES = Object.freeze([]);

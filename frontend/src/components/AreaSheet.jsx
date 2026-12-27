@@ -11,10 +11,10 @@ import Facts from './shared/Facts.jsx';
  * One area's spots (find-and-favourites-plan.md F2): what a reader reaches from an Areas row in Find on Plan and
  * Coming up.
  *
- * <p>A dialog like the place sheet, and the same shell shape ({@code wf-sheet-card}). It names the area, what kind
+ * <p>A dialog, with the shared sheet shape ({@code wf-sheet-card}). It names the area, what kind
  * it is, how many spots it holds and the drive range, then lists the spots with each one's OWN best window, best
- * first and nearer first. Each row opens that place's next-days sheet, which stacks over this one (two deep, Find
- * having closed on the pick). The foot hands the area to the Map.
+ * first and nearer first. A row opens the map view on that place (this dialog closes); the foot hands the whole area
+ * to the Map.
  *
  * <p><b>Never a verdict.</b> An area has no rating of its own; every figure here is a place's, with its window, and
  * the line under the title says so. A place outside a Lite reader's picks reads as outside them, never as unrated.
@@ -26,10 +26,10 @@ import Facts from './shared/Facts.jsx';
  * @param {?object}  [props.scoreIndex] from {@code buildScoreIndex}
  * @param {?Map}     [props.reachById] the reach map the page plans from
  * @param {*}        [props.allowedLocationIds] the briefing's served allowed list, on a shaped body only
- * @param {boolean}  [props.stacked]  a place sheet is over this one: inert, no {@code aria-modal}, Escape withheld
+ * @param {boolean}  [props.stacked]  the guide is over this one: inert, no {@code aria-modal}, Escape withheld
  * @param {?Function} [props.restoreFocusFallback] where focus goes on close when its opener cannot take it
  * @param {Function} props.onClose    dismisses the sheet
- * @param {Function} props.onOpenSpot opens a place's next-days sheet, given the heat spot
+ * @param {?Function} [props.onOpenSpot] opens the map on a place, given the heat spot; absent when there is no map
  * @param {?Function} [props.onShowOnMap] hands the area to the Map; absent when there is no map door
  */
 export default function AreaSheet({
@@ -76,35 +76,7 @@ export default function AreaSheet({
           ) : (
             <ul className="m-0 list-none p-0">
               {sheet.rows.map((row) => (
-                <li key={row.spot.id ?? row.spot.name}>
-                  <button
-                    type="button"
-                    data-testid="area-sheet-spot"
-                    data-gated={row.gated ? 'true' : undefined}
-                    className="flex w-full items-center justify-between gap-3 border-0 bg-transparent px-3 py-2 text-left hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-                    onClick={() => onOpenSpot(row.spot)}
-                  >
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-sm font-semibold text-ink">{row.spot.name}</span>
-                      <span className="block min-w-0 text-xs text-ink-3">
-                        {/* The region gives way with an ellipsis; the drive time never does (`.wf-fact-row-trunc`). */}
-                        <Facts
-                          className="wf-fact-row-trunc"
-                          items={[
-                            row.spot.regionName ? <span className="block truncate">{row.spot.regionName}</span> : null,
-                            row.drive == null ? null : <span className="whitespace-nowrap">{formatDriveDuration(row.drive)}</span>,
-                          ]}
-                        />
-                      </span>
-                    </span>
-                    <span data-testid="area-sheet-spot-figure" className="shrink-0 text-right tabular-nums text-xs text-ink">
-                      {/* The words a row reads as: its own best window, or the honest reason there is none. */}
-                      {row.gated && 'Outside your picks'}
-                      {!row.gated && row.top && `${row.top.rating}★ ${row.top.label}`}
-                      {!row.gated && !row.top && <span className="text-ink-3">Not rated</span>}
-                    </span>
-                  </button>
-                </li>
+                <AreaSpotRow key={row.spot.id ?? row.spot.name} row={row} onOpenSpot={onOpenSpot} />
               ))}
             </ul>
           )}
@@ -125,6 +97,56 @@ export default function AreaSheet({
   );
 }
 
+/** One spot of the area: a button onto the map, or plain text when there is no map to open it on. */
+function AreaSpotRow({ row, onOpenSpot = null }) {
+  // With no map to open a place on, a row is text, never a control that does nothing.
+  const Row = onOpenSpot ? 'button' : 'div';
+  return (
+    <li>
+      <Row
+        {...(onOpenSpot ? { type: 'button', onClick: () => onOpenSpot(row.spot) } : {})}
+        data-testid="area-sheet-spot"
+        data-gated={row.gated ? 'true' : undefined}
+        className={`flex w-full items-center justify-between gap-3 border-0 bg-transparent px-3 py-2 text-left${onOpenSpot ? ' hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus' : ''}`}
+      >
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-sm font-semibold text-ink">{row.spot.name}</span>
+          <span className="block min-w-0 text-xs text-ink-3">
+            {/* The region gives way with an ellipsis; the drive time never does (`.wf-fact-row-trunc`). */}
+            <Facts
+              className="wf-fact-row-trunc"
+              items={[
+                row.spot.regionName ? <span className="block truncate">{row.spot.regionName}</span> : null,
+                row.drive == null ? null : <span className="whitespace-nowrap">{formatDriveDuration(row.drive)}</span>,
+              ]}
+            />
+          </span>
+        </span>
+        <span data-testid="area-sheet-spot-figure" className="shrink-0 text-right tabular-nums text-xs text-ink">
+          {/* The words a row reads as: its own best window, or the honest reason there is none. */}
+          {row.gated && 'Outside your picks'}
+          {!row.gated && row.top && `${row.top.rating}★ ${row.top.label}`}
+          {!row.gated && !row.top && <span className="text-ink-3">Not rated</span>}
+        </span>
+      </Row>
+    </li>
+  );
+}
+
+AreaSpotRow.propTypes = {
+  row: PropTypes.shape({
+    spot: PropTypes.shape({
+      id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+      name: PropTypes.string.isRequired,
+      regionName: PropTypes.string,
+    }).isRequired,
+    gated: PropTypes.bool,
+    top: PropTypes.shape({ rating: PropTypes.number, label: PropTypes.string }),
+    drive: PropTypes.number,
+  }).isRequired,
+  onOpenSpot: PropTypes.func,
+};
+
 AreaSheet.propTypes = {
   area: PropTypes.shape({
     id: PropTypes.number,
@@ -141,6 +163,6 @@ AreaSheet.propTypes = {
   stacked: PropTypes.bool,
   restoreFocusFallback: PropTypes.func,
   onClose: PropTypes.func.isRequired,
-  onOpenSpot: PropTypes.func.isRequired,
+  onOpenSpot: PropTypes.func,
   onShowOnMap: PropTypes.func,
 };

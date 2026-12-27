@@ -4,10 +4,10 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { pressMenuRow } from './shellMapDoor.js';
+import { BAMBURGH_HEAT_SPOT, shellContext, stripDescriptor } from './shellContextFixtures.js';
 
 /**
- * The shell's own dialog wiring around a four-day location sheet: the routes into settings, search, and the closer
- * `App` is handed. (The window popup and the drill-down opened from it went in G2b, glance-to-map-plan.md; the Map's
+ * The shell's own dialog wiring: the routes into settings, search, and the closer `App` is handed. (The window popup and the drill-down opened from it went in G2b, glance-to-map-plan.md; the Map's
  * own spot list is covered by `WindowFirstShellMapList.test.jsx`.)
  */
 const seen = vi.hoisted(() => ({ strip: null }));
@@ -68,74 +68,15 @@ const LOCATIONS = [
 
 const ctx = (overrides = {}) => {
   const cards = overrides.windowCards ?? [card()];
-  return {
-    briefing: { generatedAt: `${TODAY}T12:00:00`, hotTopics: [] },
-    loading: false,
-    // ⚠️ The matrix needs a descriptor and a catalogue since M2, because the drill-down's trigger
-    // lives inside the popup a matrix cell opens — an empty catalogue withdraws the matrix and with
-    // it every route this file tests. One card and one spot: enough to open, nothing that paints
-    // (jsdom has no canvas), so the file stays about the shell's wiring.
-    heatStripCards: cards.map((c) => ({
-      key: c.key,
-      date: c.date,
-      targetType: c.targetType,
-      dow: 'Sat',
-      sunrise: false,
-      label: 'Tonight Sunset',
-      time: c.time,
-      verdict: c.verdict,
-      verdictLabel: c.verdictLabel,
-      pickKind: c.pick?.kind ?? null,
-      away: false,
-      confidence: c.confidence,
-      pool: c.spots,
-      badges: [],
-    })),
-    heatSpots: [{
-      id: 1,
-      name: 'Bamburgh Beach',
-      lat: 55.61,
-      lng: -1.71,
-      regionName: 'Northumberland & Tyneside',
-      rid: 'Northumberland & Tyneside',
-      skySubject: true,
-      bortleClass: 3,
-      scores: [4],
-    }],
-    heatPointSets: new Map(),
-    windowCards: cards,
-    paneItems: cards.map((c) => ({ kind: 'card', key: c.key, card: c })),
-    upcomingEvents: [],
-    travelDayDates: new Set(),
-    evaluationScores: new Map(),
-    scoreIndex: new Map(),
-    reachById: new Map(),
-    todayStr: TODAY,
-    tomorrowStr: '2026-08-09',
-    homePlace: 'Newcastle',
-    isPro: true,
-    isLiteUser: false,
-    reachLens: {
-      tier: { id: '45', label: '45 min', limitMinutes: 45 },
-      tierId: '45',
-      defaultTier: { id: '45', label: '45 min', limitMinutes: 45 },
-      defaultTierId: '45',
-      weekend: false,
-      overridden: false,
-      locked: false,
-      selectTier: vi.fn(),
-      resetToDefault: vi.fn(),
-    },
-    // The second axis, as the provider hands it over. Frozen rather than the live hook, for the
-    // same reason the reach lens is: these files are about the shell's wiring.
-    ratingLens: {
-      floor: { id: 'any', min: null, label: 'Any rating' },
-      floorId: 'any',
-      minRating: null,
-      selectFloor: vi.fn(),
-    },
+  // ⚠️ The matrix needs a descriptor and a catalogue since M2, because the drill-down's trigger
+  // lives inside the popup a matrix cell opens — an empty catalogue withdraws the matrix and with
+  // it every route this file tests. One card and one spot: enough to open, nothing that paints
+  // (jsdom has no canvas), so the file stays about the shell's wiring.
+  return shellContext({
+    heatStripCards: cards.map((c) => stripDescriptor(c, { pickKind: c.pick?.kind ?? null, pool: c.spots })),
+    heatSpots: [BAMBURGH_HEAT_SPOT],
     ...overrides,
-  };
+  }, { today: TODAY, cards });
 };
 
 const renderShell = (overrides = {}, extraProps = {}) => {
@@ -151,12 +92,10 @@ const renderShell = (overrides = {}, extraProps = {}) => {
   return { ...props, ...view, props };
 };
 
-/** Opens a place's four-day sheet by the Map callout's handoff, which is what puts a layer up on Plan. */
-const openSheet = async (view) => {
-  view.rerender(<WindowFirstShell {...view.props} locationSheetHandoff={{
-    id: 1, name: 'Bamburgh Beach', regionName: 'Northumberland & Tyneside', nonce: 1,
-  }} />);
-  return screen.findByTestId('location-sheet');
+/** Opens search, which is a layer the shell owns. */
+const openSearch = async () => {
+  await act(async () => { fireEvent.click(screen.getByTestId('window-first-search')); });
+  return screen.findByTestId('plan-search');
 };
 
 beforeEach(() => {
@@ -175,7 +114,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe('WindowFirstShell — the dialogs around the four-day sheet', () => {
+describe('WindowFirstShell — the shell\'s own dialogs', () => {
   describe('the reach field wiring', () => {
     const HOME_MAP = new Map([[1, { driveMinutes: 20 }]]);
     const EFFECTIVE_MAP = new Map([[1, { driveMinutes: 200 }]]);
@@ -197,7 +136,7 @@ describe('WindowFirstShell — the dialogs around the four-day sheet', () => {
     // `stackedOverLayer`, and taking no `stacked` opt-in. So it cannot be ordered: it can only be arrived at with
     // nothing else open.
     const view = renderShell();
-    await openSheet(view);
+    await openSearch();
 
     pressMenuRow('window-first-settings');
     await act(async () => {});
@@ -206,7 +145,7 @@ describe('WindowFirstShell — the dialogs around the four-day sheet', () => {
   });
 
   /**
-   * ⚠️ Every route into `App`'s settings dialog takes the shell's dialogs down first: a sheet and search.
+   * ⚠️ Every route into `App`'s settings dialog takes the shell's dialogs down first.
    *
    * <p>`UserSettingsModal` is a sibling of this shell in `App`, so it cannot be ordered against a shell dialog. It can
    * only open with none of them up; otherwise two `aria-modal="true"` elements stand, and the lower one's Escape
@@ -218,20 +157,6 @@ describe('WindowFirstShell — the dialogs around the four-day sheet', () => {
     const noHome = { homePlace: null };
 
     describe('the postcode nudge', () => {
-      it('closes a sheet standing over the page first, though it cannot be tabbed to there', async () => {
-        // A belt, stated for the reason `onGoHome` states its own: the invariant is written once per route, not once
-        // per reachable route.
-        const onSetPostcode = vi.fn();
-        const view = renderShell(noHome, { onSetPostcode });
-        await openSheet(view);
-
-        const nudge = screen.getByRole('button', { name: NUDGE });
-        expect(nudge).toHaveAttribute('tabindex', '-1');
-        await act(async () => { fireEvent.click(nudge); });
-        expect(onSetPostcode).toHaveBeenCalledTimes(1);
-        expect(screen.queryAllByRole('dialog')).toHaveLength(0);
-      });
-
       it('closes search, which is a shell dialog like the rest', async () => {
         const onSetPostcode = vi.fn();
         renderShell(noHome, { onSetPostcode });
@@ -247,7 +172,7 @@ describe('WindowFirstShell — the dialogs around the four-day sheet', () => {
         // `onSetPostcode ?? onOpenSettings` — the nudge can never be a dead end, and it must not be the one route out
         // of the plan that skips the close either.
         const view = renderShell(noHome);
-        await openSheet(view);
+        await openSearch();
 
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: NUDGE })); });
         expect(view.props.onOpenSettings).toHaveBeenCalledTimes(1);
@@ -300,22 +225,13 @@ describe('WindowFirstShell — the dialogs around the four-day sheet', () => {
         expect(screen.queryAllByRole('dialog')).toHaveLength(0);
       });
 
-      it('takes a four-day sheet down too', async () => {
-        const view = renderShell();
-        await openSheet(view);
-        expect(screen.getAllByRole('dialog')).toHaveLength(1);
-
-        view.rerender(<WindowFirstShell {...view.props} settingsOpen />);
-        expect(screen.queryAllByRole('dialog')).toHaveLength(0);
-      });
-
       it('closes again on the next opening, because the edge re-arms when settings closes', async () => {
         // The edge's second job. An edge that latched on the first opening and never reset passed every other test
         // here: each of them opens settings once.
         const view = renderShell();
         view.rerender(<WindowFirstShell {...view.props} settingsOpen />);
         view.rerender(<WindowFirstShell {...view.props} settingsOpen={false} />);
-        await openSheet(view);
+        await openSearch();
         expect(screen.getAllByRole('dialog')).toHaveLength(1);
 
         view.rerender(<WindowFirstShell {...view.props} settingsOpen />);
@@ -327,13 +243,13 @@ describe('WindowFirstShell — the dialogs around the four-day sheet', () => {
   it('registers a closer with App that takes every dialog the shell owns down, and unregisters on unmount', async () => {
     const registerCloseDialogs = vi.fn();
     const view = renderShell({}, { registerCloseDialogs });
-    await openSheet(view);
+    await openSearch();
     const closer = registerCloseDialogs.mock.calls.at(-1)[0];
     expect(typeof closer).toBe('function');
 
     act(() => { closer(); });
 
-    expect(screen.queryByTestId('location-sheet')).toBeNull();
+    expect(screen.queryByTestId('plan-search')).toBeNull();
 
     view.unmount();
     expect(registerCloseDialogs).toHaveBeenLastCalledWith(null);

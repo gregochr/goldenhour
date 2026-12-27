@@ -16,7 +16,7 @@ import { useEffect, useRef } from 'react';
  * @param {Array<object>} options.items the filtered set (before paging)
  * @param {(item: object) => (string|number)} options.getId an item's id
  * @param {string} options.filterKey a string that changes exactly when a filter input does
- * @param {() => void} options.onClose closes the panel
+ * @param {(how: {yielding: boolean}) => void} options.onClose closes the panel
  */
 export default function useCloseWhenFilteredOut({ selectedId, items, getId, filterKey, onClose }) {
   const seenKey = useRef(filterKey);
@@ -24,6 +24,7 @@ export default function useCloseWhenFilteredOut({ selectedId, items, getId, filt
     if (seenKey.current === filterKey) return;
     seenKey.current = filterKey;
     if (selectedId == null) return;
-    if (!items.some((item) => getId(item) === selectedId)) onClose();
+    // Not a press: it gives way to one that is waiting for the history.
+    if (!items.some((item) => getId(item) === selectedId)) onClose({ yielding: true });
   }, [selectedId, items, getId, filterKey, onClose]);
 }

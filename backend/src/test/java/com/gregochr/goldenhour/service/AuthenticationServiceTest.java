@@ -18,6 +18,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -35,6 +37,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -80,6 +83,8 @@ class AuthenticationServiceTest {
     @Mock
     private CredentialChangeWriter credentialChangeWriter;
 
+    private final SignInFailureCounter signInFailures = spy(new SignInFailureCounter());
+
     private AuthenticationService service;
 
     private AppUserEntity user;
@@ -87,7 +92,7 @@ class AuthenticationServiceTest {
     @BeforeEach
     void setUp() {
         service = new AuthenticationService(userRepository, refreshTokenRepository,
-                jwtService, passwordEncoder, attemptLimiter, tokenIssuer, familyRevoker,
+                jwtService, passwordEncoder, attemptLimiter, signInFailures, tokenIssuer, familyRevoker,
                 credentialChangeWriter);
         user = AppUserEntity.builder()
                 .id(1L)
@@ -106,6 +111,18 @@ class AuthenticationServiceTest {
                 RAW_REFRESH, Instant.parse("2026-07-16T10:00:00Z"), Instant.parse("2026-08-16T10:00:00Z"),
                 who.getUsername(), who.getRole().name(), who.isPasswordChangeRequired(),
                 who.isMarketingEmailOptIn(), who.getTermsVersion()));
+    }
+
+    /** Fails ten sign-ins for an account, which is the limit. */
+    private void lock(long id) {
+        for (int i = 0; i < 10; i++) {
+            signInFailures.takeForAccount(id, 10).orElseThrow().settle(true);
+        }
+    }
+
+    /** How many places an account still has: ten less its counted failures and attempts in progress. */
+    private int placesLeft(long id) {
+        return SignInPlaces.left(() -> signInFailures.takeForAccount(id, 10));
     }
 
     @Nested
@@ -236,17 +253,16 @@ class AuthenticationServiceTest {
             service.login("admin", "golden2026");
             service.login("admin", "golden2026", false);
 
-            verify(attemptLimiter, times(2)).isSpent("login:failures:user:1", 10,
-                    AuthAttemptLimiter.Window.QUARTER_HOUR);
-            verifyNoMoreInteractions(attemptLimiter);
+            verify(signInFailures, times(2)).takeForAccount(1L, 10);
+            assertThat(placesLeft(1L)).isEqualTo(10);
+            verifyNoInteractions(attemptLimiter);
         }
 
         @Test
         @DisplayName("a verified login is refused when the account has ten failures, before any password check")
         void verifiedLogin_failureLimitSpent_throwsBeforeThePasswordCheck() {
             when(userRepository.findByUsername("admin")).thenReturn(Optional.of(user));
-            when(attemptLimiter.isSpent("login:failures:user:1", 10, AuthAttemptLimiter.Window.QUARTER_HOUR))
-                    .thenReturn(true);
+            lock(1L);
 
             assertThatThrownBy(() -> service.login("admin", "golden2026", false))
                     .isInstanceOf(TooManyAttemptsException.class);
@@ -254,8 +270,6 @@ class AuthenticationServiceTest {
             verifyNoInteractions(passwordEncoder);
             verifyNoInteractions(refreshTokenRepository);
             verifyNoInteractions(tokenIssuer);
-            verify(attemptLimiter, never()).recordFailure("login:failures:user:1",
-                    AuthAttemptLimiter.Window.QUARTER_HOUR);
         }
 
         @Test
@@ -267,8 +281,7 @@ class AuthenticationServiceTest {
             assertThatThrownBy(() -> service.login("admin", "wrong"))
                     .isInstanceOf(InvalidCredentialsException.class);
 
-            verify(attemptLimiter, times(1)).recordFailure("login:failures:user:1",
-                    AuthAttemptLimiter.Window.QUARTER_HOUR);
+            assertThat(placesLeft(1L)).isEqualTo(9);
         }
 
         @Test
@@ -280,8 +293,7 @@ class AuthenticationServiceTest {
 
             service.login("admin", "golden2026");
 
-            verify(attemptLimiter, never()).recordFailure("login:failures:user:1",
-                    AuthAttemptLimiter.Window.QUARTER_HOUR);
+            assertThat(placesLeft(1L)).isEqualTo(10);
         }
 
         @Test
@@ -295,18 +307,18 @@ class AuthenticationServiceTest {
                     .isInstanceOf(InvalidCredentialsException.class)
                     .hasMessage("Account is disabled");
 
-            verify(attemptLimiter, never()).recordFailure("login:failures:user:1",
-                    AuthAttemptLimiter.Window.QUARTER_HOUR);
+            assertThat(placesLeft(1L)).isEqualTo(10);
         }
 
         @Test
-        @DisplayName("an unknown identifier records no failure")
-        void unknownIdentifier_recordsNothing() {
+        @DisplayName("an unknown identifier is counted under its name")
+        void unknownIdentifier_countsTheName() {
             when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.login("ghost", "anything"))
                     .isInstanceOf(InvalidCredentialsException.class);
 
+            verify(signInFailures).takeForName(SignInFailureCounter.nameKey("ghost"), 10);
             verifyNoInteractions(attemptLimiter);
         }
 
@@ -321,9 +333,8 @@ class AuthenticationServiceTest {
 
             service.login("admin", "golden2026", true);
 
-            InOrder order = inOrder(attemptLimiter, passwordEncoder);
-            order.verify(attemptLimiter).isSpent("login:failures:user:1", 10,
-                    AuthAttemptLimiter.Window.QUARTER_HOUR);
+            InOrder order = inOrder(signInFailures, attemptLimiter, passwordEncoder);
+            order.verify(signInFailures).takeForAccount(1L, 10);
             order.verify(attemptLimiter).tryAcquire("fallback:login:user:1", 5,
                     AuthAttemptLimiter.Window.QUARTER_HOUR);
             order.verify(passwordEncoder).matches("golden2026", "hashed-password");
@@ -363,15 +374,18 @@ class AuthenticationServiceTest {
         }
 
         @Test
-        @DisplayName("the fallback with no resolving user takes no budget and fails like any bad login")
-        void fallback_unknownUser_takesNoBudget() {
+        @DisplayName("the fallback with no resolving user takes the name's budget and fails like any bad login")
+        void fallback_unknownUser_takesTheNameBudget() {
             when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
+
+            String key = "fallback:login:name:" + SignInFailureCounter.nameKey("ghost");
+            when(attemptLimiter.tryAcquire(key, 5, AuthAttemptLimiter.Window.QUARTER_HOUR)).thenReturn(true);
 
             assertThatThrownBy(() -> service.login("ghost", "anything", true))
                     .isInstanceOf(InvalidCredentialsException.class)
                     .hasMessage("Invalid username or password");
 
-            verifyNoInteractions(attemptLimiter);
+            verify(attemptLimiter).tryAcquire(key, 5, AuthAttemptLimiter.Window.QUARTER_HOUR);
         }
     }
 
@@ -542,18 +556,15 @@ class AuthenticationServiceTest {
 
             service.login(ADDRESS, "reader-pw");
 
-            verify(attemptLimiter, never()).recordFailure("login:failures:user:3",
-                    AuthAttemptLimiter.Window.QUARTER_HOUR);
-            verify(attemptLimiter, never()).recordFailure("login:failures:user:7",
-                    AuthAttemptLimiter.Window.QUARTER_HOUR);
+            assertThat(placesLeft(3L)).isEqualTo(10);
+            assertThat(placesLeft(7L)).isEqualTo(10);
         }
 
         @Test
         @DisplayName("one candidate spent, the other not: the spent one is never compared and the other signs in")
         void oneSpent_otherSignsIn() {
             namedLikeAnAddress();
-            when(attemptLimiter.isSpent("login:failures:user:3", 10, AuthAttemptLimiter.Window.QUARTER_HOUR))
-                    .thenReturn(true);
+            lock(3L);
             when(passwordEncoder.matches("reader-pw", "reader-hash")).thenReturn(true);
             issuing(reader);
 
@@ -561,20 +572,16 @@ class AuthenticationServiceTest {
 
             assertThat(tokens.username()).isEqualTo("reader");
             verify(passwordEncoder, never()).matches("reader-pw", "named-hash");
-            verify(attemptLimiter, never()).recordFailure("login:failures:user:3",
-                    AuthAttemptLimiter.Window.QUARTER_HOUR);
-            verify(attemptLimiter, never()).recordFailure("login:failures:user:7",
-                    AuthAttemptLimiter.Window.QUARTER_HOUR);
+            assertThat(placesLeft(3L)).isZero();
+            assertThat(placesLeft(7L)).isEqualTo(10);
         }
 
         @Test
         @DisplayName("both candidates spent: 429 and the encoder is never touched")
         void bothSpent_throwsWithoutTouchingTheEncoder() {
             namedLikeAnAddress();
-            when(attemptLimiter.isSpent("login:failures:user:3", 10, AuthAttemptLimiter.Window.QUARTER_HOUR))
-                    .thenReturn(true);
-            when(attemptLimiter.isSpent("login:failures:user:7", 10, AuthAttemptLimiter.Window.QUARTER_HOUR))
-                    .thenReturn(true);
+            lock(3L);
+            lock(7L);
 
             assertThatThrownBy(() -> service.login(ADDRESS, "reader-pw"))
                     .isInstanceOf(TooManyAttemptsException.class);
@@ -593,8 +600,8 @@ class AuthenticationServiceTest {
                     .isInstanceOf(InvalidCredentialsException.class)
                     .hasMessage("Invalid username or password");
 
-            verify(attemptLimiter).recordFailure("login:failures:user:3", AuthAttemptLimiter.Window.QUARTER_HOUR);
-            verify(attemptLimiter).recordFailure("login:failures:user:7", AuthAttemptLimiter.Window.QUARTER_HOUR);
+            assertThat(placesLeft(3L)).isEqualTo(9);
+            assertThat(placesLeft(7L)).isEqualTo(9);
         }
 
         @Test
@@ -602,17 +609,15 @@ class AuthenticationServiceTest {
                 + "unlocked one only")
         void oneSpent_wrongPassword_genericFailureRecordsUnlockedOnly() {
             namedLikeAnAddress();
-            when(attemptLimiter.isSpent("login:failures:user:3", 10, AuthAttemptLimiter.Window.QUARTER_HOUR))
-                    .thenReturn(true);
+            lock(3L);
             when(passwordEncoder.matches("wrong", "reader-hash")).thenReturn(false);
 
             assertThatThrownBy(() -> service.login(ADDRESS, "wrong"))
                     .isInstanceOf(InvalidCredentialsException.class)
                     .hasMessage("Invalid username or password");
 
-            verify(attemptLimiter).recordFailure("login:failures:user:7", AuthAttemptLimiter.Window.QUARTER_HOUR);
-            verify(attemptLimiter, never()).recordFailure("login:failures:user:3",
-                    AuthAttemptLimiter.Window.QUARTER_HOUR);
+            assertThat(placesLeft(7L)).isEqualTo(9);
+            assertThat(placesLeft(3L)).isZero();
         }
 
         @Test
@@ -745,13 +750,12 @@ class AuthenticationServiceTest {
             verifyNoInteractions(familyRevoker);
         }
 
-        @Test
-        @DisplayName("a token revoked BY A CREDENTIAL CHANGE is refused but is not theft: the family is NOT "
-                + "revoked, so the device that changed the password keeps the fresh tokens it was handed")
-        void tokenRevokedByACredentialChange_isRefusedWithoutRevokingTheFamily() {
+        @ParameterizedTest(name = "{0} is refused without ending the other sessions")
+        @EnumSource(value = TokenIssuer.RotationStatus.class,
+                names = {"REVOKED_BY_CREDENTIAL_CHANGE", "REVOKED_BY_LOGOUT"})
+        void anEndedTokenIsRefusedWithoutRevokingTheFamily(TokenIssuer.RotationStatus status) {
             when(jwtService.hashToken("old-raw")).thenReturn("old-hash");
-            when(tokenIssuer.rotate("old-hash")).thenReturn(new TokenIssuer.Rotation(
-                    TokenIssuer.RotationStatus.REVOKED_BY_CREDENTIAL_CHANGE, 1L, null));
+            when(tokenIssuer.rotate("old-hash")).thenReturn(new TokenIssuer.Rotation(status, 1L, null));
 
             assertThatThrownBy(() -> service.refresh("old-raw"))
                     .isInstanceOf(InvalidCredentialsException.class)
@@ -1042,7 +1046,7 @@ class AuthenticationServiceTest {
 
             InOrder order = inOrder(userRepository, refreshTokenRepository);
             order.verify(userRepository).lockAccount(1L);
-            order.verify(refreshTokenRepository).revokeIfActive("hash");
+            order.verify(refreshTokenRepository).revokeIfActive("hash", "LOGGED_OUT");
             order.verify(userRepository).bumpCredentialsVersion(1L);
             // Nothing else was touched: no save, no family revoke, no credential-change update.
             verify(refreshTokenRepository).findByTokenHash("hash");
@@ -1059,7 +1063,7 @@ class AuthenticationServiceTest {
 
             verify(userRepository, never()).lockAccount(1L);
             verify(userRepository, never()).bumpCredentialsVersion(1L);
-            verify(refreshTokenRepository, never()).revokeIfActive("hash");
+            verify(refreshTokenRepository, never()).revokeIfActive("hash", "LOGGED_OUT");
         }
 
         @Test
@@ -1072,7 +1076,7 @@ class AuthenticationServiceTest {
 
             verify(userRepository, never()).lockAccount(1L);
             verify(userRepository, never()).bumpCredentialsVersion(1L);
-            verify(refreshTokenRepository, never()).revokeIfActive("hash");
+            verify(refreshTokenRepository, never()).revokeIfActive("hash", "LOGGED_OUT");
         }
 
         @Test
@@ -1105,7 +1109,7 @@ class AuthenticationServiceTest {
 
             service.logout("raw", "admin");
 
-            verify(refreshTokenRepository).revokeIfActive("hash");
+            verify(refreshTokenRepository).revokeIfActive("hash", "LOGGED_OUT");
             verify(userRepository).bumpCredentialsVersion(1L);
         }
 
@@ -1119,7 +1123,7 @@ class AuthenticationServiceTest {
             service.logout(null, "admin");
 
             verify(userRepository).bumpCredentialsVersion(1L);
-            verify(refreshTokenRepository, never()).revokeIfActive("hash");
+            verify(refreshTokenRepository, never()).revokeIfActive("hash", "LOGGED_OUT");
         }
 
         @Test
@@ -1131,7 +1135,59 @@ class AuthenticationServiceTest {
             service.logout("raw", null);
 
             verify(userRepository, never()).bumpCredentialsVersion(1L);
-            verify(refreshTokenRepository, never()).revokeIfActive("hash");
+            verify(refreshTokenRepository, never()).revokeIfActive("hash", "LOGGED_OUT");
+        }
+
+        @Test
+        @DisplayName("a live token's own sign-out also ends what a renewal could still renew")
+        void liveToken_endsAnyRenewal() {
+            presenting(stored(false, LocalDateTime.now().plusDays(10)));
+            when(userRepository.lockAccount(1L)).thenReturn(Optional.of(new AppUserRepository.LockedAccount(
+                    true, "hashed-password", "a@b.c", "admin", UserRole.ADMIN, 0L, null, false, true, null)));
+
+            service.logout("raw", null);
+
+            verify(tokenIssuer).endRenewal("hash", 1L);
+        }
+
+        @Test
+        @DisplayName("a used token with no principal and nothing to renew changes nothing on the account")
+        void usedTokenWithoutPrincipal_endsItsRenewalOnly() {
+            presenting(stored(true, LocalDateTime.now().plusDays(10)));
+
+            service.logout("raw", null);
+
+            verify(tokenIssuer).endRenewal("hash", 1L);
+            verifyNoInteractions(userRepository);
+            verify(refreshTokenRepository).findByTokenHash("hash");
+            org.mockito.Mockito.verifyNoMoreInteractions(refreshTokenRepository);
+        }
+
+        @Test
+        @DisplayName("a used token with no principal whose replacement was revoked raises the version once")
+        void usedTokenWithoutPrincipal_raisesTheVersionWhenItEndedAReplacement() {
+            presenting(stored(true, LocalDateTime.now().plusDays(10)));
+            when(tokenIssuer.endRenewal("hash", 1L)).thenReturn(true);
+
+            service.logout("raw", null);
+
+            verify(userRepository).bumpCredentialsVersion(1L);
+            verifyNoMoreInteractions(userRepository);
+        }
+
+        @Test
+        @DisplayName("another account's used token is not touched by a signed-in caller's sign-out")
+        void anotherAccountsToken_isLeftAlone() {
+            RefreshTokenEntity theirs = RefreshTokenEntity.builder().id(10L).tokenHash("hash").userId(99L)
+                    .expiresAt(LocalDateTime.now().plusDays(10)).revoked(true).build();
+            presenting(theirs);
+            when(userRepository.findByUsername("admin")).thenReturn(Optional.of(user));
+            when(userRepository.lockAccount(1L)).thenReturn(Optional.of(new AppUserRepository.LockedAccount(
+                    true, "hashed-password", "a@b.c", "admin", UserRole.ADMIN, 0L, null, false, true, null)));
+
+            service.logout("raw", "admin");
+
+            verifyNoInteractions(tokenIssuer);
         }
     }
 

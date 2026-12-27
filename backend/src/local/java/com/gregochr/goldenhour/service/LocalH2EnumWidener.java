@@ -86,6 +86,7 @@ public class LocalH2EnumWidener implements SmartInitializingSingleton {
             new Target("pipeline_run", "cycle_type", CycleType.class),
             new Target("sky_rating_eval_run", "model", EvaluationModel.class),
             new Target("model_selection", "active_model", EvaluationModel.class),
+            new Target("model_selection", "previous_model", EvaluationModel.class),
             new Target("api_call_log", "evaluation_model", EvaluationModel.class),
             new Target("job_run", "evaluation_model", EvaluationModel.class),
             new Target("forecast_evaluation", "evaluation_model", EvaluationModel.class),

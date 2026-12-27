@@ -8,6 +8,7 @@ import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.exception.NoRoadRouteException;
 import com.gregochr.goldenhour.model.AddLocationRequest;
 import com.gregochr.goldenhour.model.DrivePoint;
+import com.gregochr.goldenhour.model.ParkingSpot;
 import com.gregochr.goldenhour.model.UpdateLocationRequest;
 import com.gregochr.goldenhour.repository.RegionRepository;
 import com.gregochr.goldenhour.util.GeoUtils;
@@ -17,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -27,7 +29,8 @@ import java.util.Optional;
  *
  * <h2>When it refuses</h2>
  *
- * <p>With a 422 ({@link NoRoadRouteException}) on exactly three triggers, and never otherwise:
+ * <p>With a 422 ({@link NoRoadRouteException}) on exactly these triggers (the three below, and a new parking
+ * spot, further down), and never otherwise:
  * <ul>
  *   <li><b>create</b>: the new place's routing point (its drive point, else its pin) has no route;</li>
  *   <li><b>a coordinate move</b> on a place with no drive point: the new pin has no route;</li>
@@ -36,6 +39,10 @@ import java.util.Optional;
  * Setting or changing a drive point also checks that point itself, because a drive point that cannot be routed is
  * worse than none. Every other edit (sky, mist, tide, names, region) is never refused, and neither is a place that
  * already exists and is unroutable: that is only flagged (R1b).
+ *
+ * <p>Other parking spots (parking-spots-plan) are checked too, but only those whose coordinates are new to the
+ * location (not a stored spot's, nor the stored drive point's), all in one probe; the refusal names the spot and says
+ * which row it is.
  *
  * <h2>Why it fails open</h2>
  *
@@ -72,6 +79,9 @@ public class DriveRoutabilityGuard {
      */
     static final double[] CONTROL_DESTINATION = {52.4776, -1.8932};
 
+    private static final double MAX_ABS_LAT = 90.0;
+    private static final double MAX_ABS_LON = 180.0;
+
     /** The index of the target in the request's {@code locations} array: source 0, control 1, target 2. */
     private static final int TARGET_COORDINATE_INDEX = 2;
 
@@ -96,16 +106,19 @@ public class DriveRoutabilityGuard {
     private final OpenRouteServiceClient orsClient;
     private final RegionRepository regionRepository;
     private final LocationService locationService;
+    private final ParkingSpotService parkingSpotService;
 
     /**
      * Constructs the guard.
      *
      * @param orsClient        the ORS client, whose probe gives up rather than waits
      * @param regionRepository supplies the region bases routed from
-     * @param locationService  supplies the stored location an update is compared with
+     * @param locationService    supplies the stored location an update is compared with
+     * @param parkingSpotService supplies the stored parking spots, so only new coordinates are checked
      */
     public DriveRoutabilityGuard(OpenRouteServiceClient orsClient, RegionRepository regionRepository,
-            LocationService locationService) {
+            LocationService locationService, ParkingSpotService parkingSpotService) {
+        this.parkingSpotService = parkingSpotService;
         this.orsClient = orsClient;
         this.regionRepository = regionRepository;
         this.locationService = locationService;
@@ -121,17 +134,20 @@ public class DriveRoutabilityGuard {
     public void requireRoutableOnAdd(AddLocationRequest request) {
         DrivePoint drivePoint = DrivePoint.parse(
                 request.drivePointName(), request.drivePointLat(), request.drivePointLon());
+        List<ParkingSpot> spots = request.parkingSpots() == null
+                ? List.of() : ParkingSpot.parseList(request.parkingSpots());
         if (drivePoint != null) {
             drivePoint.requireWithinRangeOf(request.lat(), request.lon());
             require(drivePoint.lat(), drivePoint.lon(), request.regionId(), DRIVE_POINT_MESSAGE);
         } else {
             require(request.lat(), request.lon(), request.regionId(), PIN_MESSAGE);
         }
+        requireRoutableSpots(spots, List.of(), request.lat(), request.lon(), request.regionId());
     }
 
     /**
-     * Checks an update request against the stored location, before it is saved. Only the three triggers refuse;
-     * every other edit returns without calling ORS.
+     * Checks an update request against the stored location, before it is saved. Only the three triggers, and a new
+     * parking spot, refuse; every other edit returns without calling ORS.
      *
      * @param id      the location being updated
      * @param request the update
@@ -144,7 +160,10 @@ public class DriveRoutabilityGuard {
                 request.drivePointName(), request.drivePointLat(), request.drivePointLon());
         boolean clear = Boolean.TRUE.equals(request.clearDrivePoint());
         rejectSetAndClear(requested, clear);
-        if (!touchesRoutingPoint(requested, clear, request)) {
+        List<ParkingSpot> spots = request.parkingSpots() == null
+                ? List.of() : ParkingSpot.parseList(request.parkingSpots());
+        boolean routingPointTouched = touchesRoutingPoint(requested, clear, request);
+        if (!routingPointTouched && spots.isEmpty()) {
             return;
         }
         LocationEntity stored = locationService.findById(id);
@@ -153,9 +172,82 @@ public class DriveRoutabilityGuard {
 
         if (requested != null) {
             requireRoutableDrivePoint(requested, request, stored, regionId);
+        } else if (routingPointTouched) {
+            requireRoutablePin(clear, request, stored, regionId);
+        }
+        if (!spots.isEmpty()) {
+            requireRoutableSpots(spots, knownPoints(id, stored), pinLatOf(request, stored),
+                    pinLonOf(request, stored), regionId);
+        }
+    }
+
+    /** The coordinates this location already has a car park at: its stored spots and drive point. */
+    private List<double[]> knownPoints(Long id, LocationEntity stored) {
+        List<double[]> known = new ArrayList<>();
+        parkingSpotService.forLocation(id).forEach(s -> known.add(new double[] {s.lat(), s.lon()}));
+        if (stored.hasDrivePoint()) {
+            known.add(new double[] {stored.getDrivePointLat(), stored.getDrivePointLon()});
+        }
+        return known;
+    }
+
+    /**
+     * Probes, in one call, every spot whose coordinates are new to the location, and refuses the first that no road
+     * reaches. Fails open exactly as the single-point check does.
+     */
+    private void requireRoutableSpots(List<ParkingSpot> spots, List<double[]> known, double pinLat, double pinLon,
+            Long regionId) {
+        List<Integer> fresh = new ArrayList<>();
+        for (int i = 0; i < spots.size(); i++) {
+            ParkingSpot spot = spots.get(i);
+            if (known.stream().noneMatch(p -> spot.isAt(p[0], p[1]))) {
+                fresh.add(i);
+            }
+        }
+        if (fresh.isEmpty()) {
             return;
         }
-        requireRoutablePin(clear, request, stored, regionId);
+        Optional<RegionEntity> source = sourceFor(pinLat, pinLon, regionId);
+        if (source.isEmpty()) {
+            return;
+        }
+        List<double[]> destinations = new ArrayList<>();
+        destinations.add(CONTROL_DESTINATION);
+        fresh.forEach(i -> destinations.add(new double[] {spots.get(i).lat(), spots.get(i).lon()}));
+        Optional<RouteProbe> probe;
+        try {
+            probe = orsClient.probe(source.get().getBaseLat(), source.get().getBaseLon(), destinations,
+                    PERMIT_TIMEOUT);
+        } catch (OrsUnroutablePointException e) {
+            // 6010 names the coordinate: source 0, control 1, then the spots in order.
+            int freshIndex = e.getCoordinateIndex() - TARGET_COORDINATE_INDEX;
+            if (freshIndex >= 0 && freshIndex < fresh.size()) {
+                throw spotRefusal(spots, fresh.get(freshIndex));
+            }
+            return;
+        } catch (RuntimeException e) {
+            LOG.warn("Routability check could not reach ORS: {}", LogSanitizer.sanitize(e.getMessage()));
+            return;
+        }
+        requireEverySpotSnapped(probe, destinations.size(), spots, fresh);
+    }
+
+    /** Refuses the first spot ORS could not place on a road, unless the answer says nothing about the targets. */
+    private static void requireEverySpotSnapped(Optional<RouteProbe> probe, int destinationCount,
+            List<ParkingSpot> spots, List<Integer> fresh) {
+        if (probe.isEmpty() || probe.get().durations().size() < destinationCount || !controlRouted(probe.get())) {
+            return;
+        }
+        for (int i = 0; i < fresh.size(); i++) {
+            if (!probe.get().snapped().get(i + 1)) {
+                throw spotRefusal(spots, fresh.get(i));
+            }
+        }
+    }
+
+    private static NoRoadRouteException spotRefusal(List<ParkingSpot> spots, int index) {
+        return new NoRoadRouteException("No road route reaches the parking spot '" + spots.get(index).name()
+                + "'. Choose a point on a road, e.g. a car park or lay-by.", index);
     }
 
     private static void rejectSetAndClear(DrivePoint requested, boolean clear) {
@@ -223,6 +315,10 @@ public class DriveRoutabilityGuard {
      * @return the answer; {@link Routability#UNAVAILABLE} for anything short of a clear one
      */
     Routability check(double lat, double lon, Long regionId) {
+        if (!(Math.abs(lat) <= MAX_ABS_LAT && Math.abs(lon) <= MAX_ABS_LON)) {
+            // Not a place (NaN fails the test too): don't ask ORS, and let the service refuse it in its own words.
+            return Routability.UNAVAILABLE;
+        }
         Optional<RegionEntity> source = sourceFor(lat, lon, regionId);
         if (source.isEmpty()) {
             return Routability.UNAVAILABLE;

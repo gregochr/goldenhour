@@ -247,4 +247,68 @@ class GridCellBackfillJobTest {
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.FAILED);
         assertThat(report.summary()).isEqualTo("Gave up after 5 lookup failures in a row · 0 filled");
     }
+
+    @Test
+    @DisplayName("a capped run says how many are left and reports the batch it considered")
+    void runScheduled_capped_reportsTheRemainder() {
+        List<LocationEntity> pending = new ArrayList<>();
+        IntStream.range(0, GridCellBackfillJob.MAX_PER_RUN + 25)
+                .forEach(i -> pending.add(entity("Loc " + i, 54.0, -1.0)));
+        when(locationRepository.findByGridLatIsNullOrGridLngIsNullOrderByNameAsc()).thenReturn(pending);
+        when(locationEnrichmentService.fetchGridCell(54.0, -1.0)).thenReturn(new double[]{54.1, -1.1});
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(job::runScheduled);
+
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.SUCCEEDED);
+        assertThat(report.summary()).isEqualTo("200 of 200 locations filled · 25 left");
+        verify(epoch, times(200)).bump();
+    }
+
+    @Test
+    @DisplayName("every lookup failing, short of the limit, reports FAILED with the failed count")
+    void runScheduled_allFailShortOfTheLimit_reportsFailed() {
+        LocationEntity only = entity("Bad Coordinates", 1.0, 1.0);
+        when(locationRepository.findByGridLatIsNullOrGridLngIsNullOrderByNameAsc()).thenReturn(List.of(only));
+        when(locationEnrichmentService.fetchGridCell(1.0, 1.0)).thenReturn(null);
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(job::runScheduled);
+
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.FAILED);
+        assertThat(report.summary()).isEqualTo("0 of 1 location filled · 1 failed");
+    }
+
+    @Test
+    @DisplayName("five thrown lookups in a row count towards the limit like five empty ones")
+    void runScheduled_fiveThrownLookups_giveUp() {
+        List<LocationEntity> pending = new ArrayList<>();
+        IntStream.range(0, 7).forEach(i -> pending.add(entity("Down " + i, 55.0, -2.0)));
+        when(locationRepository.findByGridLatIsNullOrGridLngIsNullOrderByNameAsc()).thenReturn(pending);
+        when(locationEnrichmentService.fetchGridCell(55.0, -2.0)).thenThrow(new RuntimeException("reset"));
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(job::runScheduled);
+
+        assertThat(report.summary()).isEqualTo("Gave up after 5 lookup failures in a row · 0 filled");
+        verify(locationEnrichmentService, times(5)).fetchGridCell(55.0, -2.0);
+    }
+
+    @Test
+    @DisplayName("a write that throws ends the run at once: no bump, no later lookup and no report")
+    void runScheduled_writeThrows_propagates() {
+        LocationEntity first = entity("First", 54.0, -1.0);
+        LocationEntity second = entity("Second", 55.0, -2.0);
+        when(locationRepository.findByGridLatIsNullOrGridLngIsNullOrderByNameAsc())
+                .thenReturn(List.of(first, second));
+        when(locationEnrichmentService.fetchGridCell(54.0, -1.0)).thenReturn(new double[]{54.1, -1.1});
+        org.mockito.Mockito.doThrow(new IllegalStateException("db down"))
+                .when(locationRepository).updateGridCell(first.getId(), 54.1, -1.1);
+        SchedulerFireOutcome.Report[] report = new SchedulerFireOutcome.Report[1];
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> report[0] = SchedulerFireOutcome.capture(job::runScheduled))
+                .isInstanceOf(IllegalStateException.class).hasMessage("db down");
+
+        assertThat(report[0]).isNull();
+        verifyNoInteractions(epoch);
+        verify(locationEnrichmentService, never()).fetchGridCell(55.0, -2.0);
+    }
 }

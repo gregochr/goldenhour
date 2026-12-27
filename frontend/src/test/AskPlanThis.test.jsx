@@ -8,14 +8,12 @@
  * reach maps it means, and rebuild the briefing under a conversation that is open. Every focus claim is
  * asserted on {@code document.activeElement}, never on a key fired at a node.
  */
-import React, { useEffect } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
   act, cleanup, fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
-import { AskProvider, useAsk } from '../context/AskContext.jsx';
 import AskConversation from '../components/ask/AskConversation.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { AskApiError } from '../api/askApi.js';
@@ -64,15 +62,10 @@ const baseCtx = () => ({
   isPro: true,
 });
 
-/** The conversation's latest value. */
-let conv;
-function Capture() {
-  const value = useAsk();
-  useEffect(() => { conv = value; });
-  return null;
-}
+import { AskProvider } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk as conv } from './askProbe.jsx';
 
-const planActions = () => ({ openInPlan: vi.fn(), setPostcode: vi.fn() });
+const planActions = () => ({ showOnMap: vi.fn(), canShow: () => true, setPostcode: vi.fn() });
 
 const tree = (props = {}) => (
   <AskProvider>
@@ -101,7 +94,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
   ctx = baseCtx();
-  conv = undefined;
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
 });
@@ -523,7 +515,7 @@ describe('the four figures and the note, as the view prints them', () => {
 
     it('is not drawn when the surface gave no door to settings', async () => {
       ctx = { ...baseCtx(), reachById: home([]), homePlace: null };
-      await renderAnswer({ planActions: { openInPlan: vi.fn() } });
+      await renderAnswer({ planActions: { showOnMap: vi.fn(), canShow: () => true } });
       await planThis(2);
 
       expect(screen.queryByTestId('ask-plan-postcode')).toBeNull();
@@ -551,24 +543,32 @@ describe('the four figures and the note, as the view prints them', () => {
 });
 
 describe('the one action', () => {
-  it('"Show in This week ›" hands the surface the pick’s card, and is the ONLY action', async () => {
+  it('withholds "Show on map" for a place the map cannot show, rather than drawing a dead button', async () => {
+    await renderAnswer({ planActions: { ...planActions(), canShow: () => false } });
+    await planThis(2);
+
+    expect(screen.getByTestId('ask-plan')).toBeInTheDocument();
+    expect(screen.queryByTestId('ask-plan-open')).toBeNull();
+  });
+
+  it('"Show on map ›" hands the surface the pick’s card, and is the ONLY action', async () => {
     const actions = planActions();
     await renderAnswer({ planActions: actions });
     await planThis(2);
 
     const open = screen.getByTestId('ask-plan-open');
-    expect(open).toHaveAccessibleName('Show in This week — Whitby');
+    expect(open).toHaveAccessibleName('Show on map — Whitby');
     expect(open).not.toHaveAttribute('aria-label');
-    expect(open).toHaveTextContent('Show in This week — Whitby ›');
+    expect(open).toHaveTextContent('Show on map — Whitby ›');
     expect(within(screen.getByTestId('ask-plan')).getAllByRole('button').map((b) => b.dataset.testid))
       .toEqual(['ask-plan-back', 'ask-plan-open']);
     expect(screen.queryByText(/add to coming up/i)).toBeNull();
 
     fireEvent.click(open);
 
-    expect(actions.openInPlan).toHaveBeenCalledTimes(1);
+    expect(actions.showOnMap).toHaveBeenCalledTimes(1);
     // The card, and the control that was pressed (so the shell can return focus to it).
-    expect(actions.openInPlan).toHaveBeenCalledWith(expect.objectContaining({
+    expect(actions.showOnMap).toHaveBeenCalledWith(expect.objectContaining({
       rank: 2, locationId: WHITBY, name: 'Whitby', date: '2026-10-05', targetType: 'SUNSET',
     }), open);
   });

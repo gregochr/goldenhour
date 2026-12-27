@@ -23,22 +23,25 @@ const BAND_OPACITY = 0.9;
 /** A watchdog window's band and deadline half-height, px. */
 const WATCHDOG_HALF_HEIGHT = 9;
 
+/** A mark's fill and outline: a paused job's marks, and a fire that never ran, are outlines, never reading as a run. */
+function markStyle(row, fire, future) {
+  const kind = kindStyle(row.scheduleType);
+  const hollow = row.paused || fire.status === 'MISSED';
+  return {
+    className: hollow ? `fill-none ${kind.stroke}` : `${kind.fill} ${kind.stroke}`,
+    fillOpacity: future && !hollow ? FUTURE_FILL_OPACITY : undefined,
+    strokeDasharray: hollow ? HOLLOW_DASH : undefined,
+  };
+}
+
 /**
  * One fire's mark: bar, diamond or tick; a status dot kept inside the plot; and the time beside it when there is room
  * (flipped to the left of the mark when the right would run off the plot). Decorative; hovering it shows its tooltip.
  */
 export function FireMark({ row, fire, index, x, cy, widthPx, shape, gapPrevPx, gapNextPx, plotWidth, onSelect, tip = undefined }) {
-  const kind = kindStyle(row.scheduleType);
   const status = fireStatusStyle(fire.status);
   const future = isFuture(fire);
-  // A paused job's marks, and a fire that never ran, are outlines: they must not read as a run.
-  const hollow = row.paused || fire.status === 'MISSED';
-  const common = {
-    className: hollow ? `fill-none ${kind.stroke}` : `${kind.fill} ${kind.stroke}`,
-    fillOpacity: future && !hollow ? FUTURE_FILL_OPACITY : undefined,
-    strokeDasharray: hollow ? HOLLOW_DASH : undefined,
-    'data-testid': `scheduler-mark-${row.jobKey}-${index}`,
-  };
+  const common = { ...markStyle(row, fire, future), 'data-testid': `scheduler-mark-${row.jobKey}-${index}` };
   let mark;
   let right;
   let left;
@@ -164,6 +167,39 @@ WouldBeMark.propTypes = {
 };
 
 
+/** A repeating row's problems, ticked over its marks: coral for a failure, amber for a partial one. */
+function ProblemTicks({ jobKey, problems, xOf, width, cy, tips }) {
+  return problems.map((problem, i) => {
+    const x = xOf(problem.atMs);
+    if (x < 0 || x > width) return null;
+    const partial = problem.status === 'PARTIAL';
+    const style = fireStatusStyle(problem.status);
+    return (
+      <rect
+        key={`${problem.at}-${i}`}
+        x={x - 1.5}
+        y={cy - 9}
+        width="3"
+        height="18"
+        className={partial ? 'fill-caution' : 'fill-danger'}
+        data-testid={`scheduler-problem-${jobKey}-${i}`}
+        data-status={problem.status}
+        data-tone={style.tone}
+        {...tips[i]}
+      />
+    );
+  });
+}
+
+ProblemTicks.propTypes = {
+  jobKey: PropTypes.string.isRequired,
+  problems: PropTypes.arrayOf(PropTypes.shape({ at: PropTypes.string, atMs: PropTypes.number, status: PropTypes.string })).isRequired,
+  xOf: PropTypes.func.isRequired,
+  width: PropTypes.number.isRequired,
+  cy: PropTypes.number.isRequired,
+  tips: PropTypes.arrayOf(PropTypes.object).isRequired,
+};
+
 /**
  * A repeating row's marks. Ticks (2px by 12px, the repeating ink, full strength once past and faint while still to
  * come) when the server listed the slots and they are at least 3px apart; otherwise one band across the axis with its
@@ -233,26 +269,7 @@ export function RepeatingMarks({ row, layout, xOf, width, cy, nowMs, onSelect, p
     >
       <rect x={0} y={cy - 12} width={width} height="24" className="fill-transparent" />
       {drawn}
-      {row.problems.map((problem, i) => {
-        const x = xOf(problem.atMs);
-        if (x < 0 || x > width) return null;
-        const partial = problem.status === 'PARTIAL';
-        const style = fireStatusStyle(problem.status);
-        return (
-          <rect
-            key={`${problem.at}-${i}`}
-            x={x - 1.5}
-            y={cy - 9}
-            width="3"
-            height="18"
-            className={partial ? 'fill-caution' : 'fill-danger'}
-            data-testid={`scheduler-problem-${row.jobKey}-${i}`}
-            data-status={problem.status}
-            data-tone={style.tone}
-            {...problemTips[i]}
-          />
-        );
-      })}
+      <ProblemTicks jobKey={row.jobKey} problems={row.problems} xOf={xOf} width={width} cy={cy} tips={problemTips} />
     </g>
   );
 }

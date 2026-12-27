@@ -2,20 +2,18 @@ import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import {
-  act, fireEvent, render,
-} from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const DomUtil = { setPosition: vi.fn() };
-  return { default: { DomUtil }, DomUtil };
-});
+vi.mock('leaflet', async () => (await import('./mapLabelsKit.js')).leafletMock(vi.fn()));
 
 let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import L from 'leaflet';
 import MapLabels from './mapLabelsHost.jsx';
+import {
+  chips, makeStubMap, renderLabels, setupFrameHarness, spot,
+} from './mapLabelsKit.js';
 
 /**
  * The label layer's lifecycle edges (code-quality-plan.md §4.1): what its hooks do on a map that cannot report a
@@ -23,57 +21,17 @@ import MapLabels from './mapLabelsHost.jsx';
  * pointer. The ordinary paths are pinned by the other `MapLabels*` suites.
  */
 
-function withMeasuredLabels(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
+const h = setupFrameHarness();
+beforeEach(() => h.measure(60, 14));
+afterEach(() => { currentMap = null; });
 
 /** A stub map; each `without` entry removes that method, and `over` replaces members. */
-function makeMap({ size = { x: 800, y: 500 }, without = [], over = {} } = {}) {
-  const handlers = new Map();
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  Object.defineProperty(container, 'offsetWidth', { value: size.x, configurable: true });
-  const panes = {};
-  const map = {
-    getZoom: () => 9,
-    getSize: () => size,
-    getContainer: () => container,
-    getCenter: () => ({ lat: 55, lng: -2 }),
-    getBounds: () => ({ contains: () => true }),
-    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 100, y: (56 - lat) * 100 }),
-    containerPointToLayerPoint: (p) => ({ x: p[0], y: p[1] }),
-    getPane: (name) => panes[name] || null,
-    createPane: (name) => {
-      const el = document.createElement('div');
-      panes[name] = el;
-      container.appendChild(el);
-      return el;
-    },
-    on(events, fn) { for (const e of events.split(' ')) handlers.set(e, [...(handlers.get(e) || []), fn]); },
-    off(events, fn) {
-      for (const e of events.split(' ')) handlers.set(e, (handlers.get(e) || []).filter((x) => x !== fn));
-    },
-    fire(event, arg) { for (const fn of handlers.get(event) || []) fn(arg); },
-    ...over,
-  };
+function makeMap({ size, without = [], over = {} } = {}) {
+  const map = { ...makeStubMap({ size }), ...over };
   for (const key of without) delete map[key];
   return map;
 }
 
-const spot = (name, lat, lng, over = {}) => ({
-  name, lat, lng, rid: 'North East', rating: 3, bortleClass: null, driveMinutes: null, ...over,
-});
 const WHITBY = spot('Whitby', 54.5, -0.6, { rating: 2 });
 const SEAS = {
   key: 'bs:9',
@@ -92,45 +50,10 @@ const SEAS = {
   driveMinutes: null,
 };
 
-let frames = [];
-let restoreMeasure;
-let originalRaf;
-let originalCancel;
-let cancelled;
+const runFrames = () => h.frames.run();
 
-beforeEach(() => {
-  frames = [];
-  cancelled = [];
-  originalRaf = global.requestAnimationFrame;
-  originalCancel = global.cancelAnimationFrame;
-  global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
-  global.cancelAnimationFrame = (id) => { cancelled.push(id); frames[id - 1] = null; };
-  restoreMeasure = withMeasuredLabels(60, 14);
-});
-
-afterEach(() => {
-  global.requestAnimationFrame = originalRaf;
-  global.cancelAnimationFrame = originalCancel;
-  currentMap = null;
-  restoreMeasure();
-  document.body.innerHTML = '';
-  vi.clearAllMocks();
-});
-
-const runFrames = async () => {
-  const due = frames;
-  frames = [];
-  await act(async () => { for (const cb of due) if (cb) cb(); });
-};
-
-async function mount(props = {}) {
-  let result;
-  await act(async () => { result = render(<MapLabels spots={[WHITBY]} {...props} />); });
-  await runFrames();
-  return result;
-}
+const mount = (props = {}) => renderLabels(h, <MapLabels spots={[WHITBY]} {...props} />);
 const layer = () => document.querySelector('[data-testid="map-labels"]');
-const chips = () => [...document.querySelectorAll('[data-testid="map-label-chip"]')];
 
 describe('a map that cannot host or size the layer', () => {
   it('draws nothing when the map cannot create a pane', async () => {
@@ -217,38 +140,38 @@ describe('the repaint cadence', () => {
   it('queues one frame for a zoom before the first paint, and only one for a second event', async () => {
     currentMap = makeMap({ size: { x: 10, y: 10 } });
     await mount();
-    expect(frames).toHaveLength(0);
+    expect(h.frames.queued()).toHaveLength(0);
     await act(async () => { currentMap.fire('zoom', {}); });
     await act(async () => { currentMap.fire('move', {}); });
     await act(async () => { currentMap.fire('resize'); });
-    expect(frames.filter(Boolean)).toHaveLength(1);
+    expect(h.frames.pending()).toHaveLength(1);
   });
 
   it('cancels the frame it owes when a settle paints at once', async () => {
     currentMap = makeMap({ size: { x: 10, y: 10 } });
     await mount();
     await act(async () => { currentMap.fire('zoom', {}); });
-    expect(frames.filter(Boolean)).toHaveLength(1);
+    expect(h.frames.pending()).toHaveLength(1);
     await act(async () => { currentMap.fire('moveend'); });
-    expect(cancelled).toEqual([1]);
-    expect(frames.filter(Boolean)).toHaveLength(0);
+    expect(h.frames.cancelled).toEqual([1]);
+    expect(h.frames.pending()).toHaveLength(0);
   });
 
   it('cancels a frame it still owes when the layer unmounts', async () => {
     currentMap = makeMap({ size: { x: 10, y: 10 } });
     const view = await mount();
     await act(async () => { currentMap.fire('zoom', {}); });
-    cancelled.length = 0;
+    h.frames.cancelled.length = 0;
     view.unmount();
-    expect(cancelled).toEqual([1]);
+    expect(h.frames.cancelled).toEqual([1]);
   });
 
   it('cancels nothing on unmount when no frame is owed', async () => {
     currentMap = makeMap();
     const view = await mount();
-    cancelled.length = 0;
+    h.frames.cancelled.length = 0;
     view.unmount();
-    expect(cancelled).toEqual([]);
+    expect(h.frames.cancelled).toEqual([]);
   });
 
   it('repaints on a zoom to a new level after the first paint, and not on a pan', async () => {
@@ -256,19 +179,19 @@ describe('the repaint cadence', () => {
     currentMap = makeMap({ over: { getZoom: () => zoom } });
     await mount();
     await act(async () => { currentMap.fire('move', {}); });
-    expect(frames.filter(Boolean)).toHaveLength(0);
+    expect(h.frames.pending()).toHaveLength(0);
     await act(async () => { currentMap.fire('zoom', {}); });
-    expect(frames.filter(Boolean)).toHaveLength(0);
+    expect(h.frames.pending()).toHaveLength(0);
     zoom = 10;
     await act(async () => { currentMap.fire('zoom', {}); });
-    expect(frames.filter(Boolean)).toHaveLength(1);
+    expect(h.frames.pending()).toHaveLength(1);
   });
 
   it('repaints on a fly frame, a pinch hides the pane, and the settle shows it again', async () => {
     currentMap = makeMap();
     await mount();
     await act(async () => { currentMap.fire('move', { flyTo: true }); });
-    expect(frames.filter(Boolean)).toHaveLength(1);
+    expect(h.frames.pending()).toHaveLength(1);
     await runFrames();
     const pane = layer().parentElement;
     await act(async () => { currentMap.fire('zoom', { pinch: true }); });

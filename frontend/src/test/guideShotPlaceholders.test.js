@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /**
- * Pins the weather warnings screenshot placeholders (docs/engineering/weather-warnings-screenshots.md).
+ * Pins the guide's screenshot placeholders and captured figures, starting with the weather warnings ones (docs/engineering/weather-warnings-screenshots.md).
  * A placeholder is a `<figure class="shot" id="shot-...">` holding a `.ph` block; when the real capture
  * lands the block becomes an `<img>`, so the figure id must survive (the overview page links to it).
  */
@@ -18,9 +18,12 @@ const PLACEHOLDERS = {
 };
 /** Placeholders replaced by a real capture: the figure id stays, the `.ph` block becomes a WebP the page can load. */
 const REAL_IMAGES = {
-  map: { 'shot-warn-map-chips': 'warn-map-chips.webp', 'shot-warn-map-open': 'warn-map-open.webp', 'shot-warn-callout': 'warn-callout.webp', 'shot-warn-places': 'warn-places.webp', 'shot-warn-region-label': 'warn-region-label.webp' },
+  map: { 'shot-warn-map-chips': 'warn-map-chips.webp', 'shot-warn-map-open': 'warn-map-open.webp', 'shot-warn-callout': 'warn-callout.webp', 'shot-warn-places': 'warn-places.webp', 'shot-warn-region-label': 'warn-region-label.webp', 'shot-map-place-panel': 'map-place-panel.webp', 'shot-tide-match': 'tide-match.webp' },
   'weather-warnings': { 'shot-warn-where': 'warn-where.webp' },
   'this-week': { 'shot-open': 'open-map.webp', 'shot-warn-lanes': 'this-week-warning.webp' },
+  'finding-places': { 'shot-find-open': 'find-open.webp' },
+  'your-places': { 'shot-star-toggle': 'bookmark-undo.webp' },
+  'night-sky': { 'shot-banner': 'aurora-banner.webp' },
 };
 const REAL_CASES = Object.entries(REAL_IMAGES).flatMap(([page, m]) => Object.entries(m).map(([id, file]) => [page, id, file]));
 const CASES = Object.entries(PLACEHOLDERS).flatMap(([page, ids]) => ids.map((id) => [page, id]));

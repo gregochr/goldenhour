@@ -105,3 +105,60 @@ describe('FitBoundsController', () => {
     expect(fakeMap.fitBounds).not.toHaveBeenCalled();
   });
 });
+
+// The losing order: the door's fit runs while the panel it is about to open is not up yet.
+describe('a door about to open the place panel', () => {
+  const options = (map) => map.fitBounds.mock.calls[0][1];
+  const run = (opensPlace, panelWouldDock) => mount({
+    target: { ...TARGET, opensPlace }, placePanelOpen: false, panelWouldDock,
+  });
+
+  it('leaves the panel room though the panel is closed', () => {
+    run(true, true);
+
+    expect(options(fakeMap).paddingBottomRight[0]).toBeGreaterThan(options(fakeMap).paddingTopLeft[0]);
+  });
+
+  it('pads evenly when the door opens no place', () => {
+    run(false, true);
+
+    expect(options(fakeMap).padding).toEqual([60, 60]);
+  });
+
+  // On a reopen the target arrives while the pane is hidden, where the panel reads as docking.
+  it('reads whether the panel would dock when the fit runs, not when the target arrives', () => {
+    const target = { ...TARGET, opensPlace: true };
+    const { update } = mount({ target, active: false, panelWouldDock: true });
+
+    update({ target, active: true, panelWouldDock: false });
+
+    expect(options(fakeMap).padding).toEqual([60, 60]);
+  });
+
+  it('pads evenly when the panel would stack over Ask', () => {
+    run(true, false);
+
+    expect(options(fakeMap).padding).toEqual([60, 60]);
+  });
+});
+
+// A door's own frame: data landing later must not reframe over it.
+describe('saying the view is framed', () => {
+  const framed = () => fakeMap.fire.mock.calls.filter(([name]) => name === 'wf:viewframed').length;
+
+  it('says so once it has fitted, and not while the fit is held', () => {
+    fakeMap.fire = vi.fn();
+    const { update } = mount({ target: TARGET, active: false });
+    expect(framed()).toBe(0);
+
+    update({ target: TARGET, active: true });
+
+    expect(framed()).toBe(1);
+  });
+
+  it('says so for the reader\'s own fit too', () => {
+    fakeMap.fire = vi.fn();
+    mount({ target: { ...TARGET, readerPick: true }, onTakeView: vi.fn() });
+    expect(framed()).toBe(1);
+  });
+});

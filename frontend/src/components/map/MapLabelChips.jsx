@@ -5,6 +5,7 @@ import { pickChipModel, placeChipModel } from '../../utils/mapLabelLayout.js';
 import { TopicBadges } from './MapTopicSymbols.jsx';
 import RatedBadge from './RatedBadge.jsx';
 import TideWave from './TideWave.jsx';
+import { matchState } from '../../utils/mapTideFit.js';
 import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
 
 /**
@@ -192,7 +193,7 @@ function placeButton({
           className="wf-maplab-chip-tw"
           testId="map-label-chip-tide"
           shortfall={tideTier === 'miss' ? spot.tideShortfall : null}
-          state={tideTier === 'match' ? spot.tideState : null}
+          state={matchState(tideTier, spot.tideState, spot.tideTimed)}
         />
       )}
       {model.hasRating && <em className="wf-maplab-chip-r">{spot.rating}★</em>}

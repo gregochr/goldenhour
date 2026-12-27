@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service.aurora;
 
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
+import com.gregochr.goldenhour.exception.RunInProgressException;
 import com.gregochr.goldenhour.entity.AlertLevel;
 import com.gregochr.goldenhour.entity.AuroraForecastResultEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
@@ -30,6 +31,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -56,6 +58,9 @@ import java.util.stream.Collectors;
 public class AuroraForecastRunService {
 
     private static final Logger LOG = LoggerFactory.getLogger(AuroraForecastRunService.class);
+
+    /** True while a manual run is going; see {@link #runForecast}. */
+    private final AtomicBoolean running = new AtomicBoolean();
 
     /** Durham, UK — representative UK reference latitude for twilight calculations. */
     static final double DURHAM_LAT = 54.776;
@@ -303,14 +308,36 @@ public class AuroraForecastRunService {
      * database connection is held across them — and a failure on a later night leaves earlier
      * nights' committed results intact.
      *
+     * <p>One run at a time: every run is paid for, so a second request while one is going is refused before
+     * anything is fetched or scored. The guard is this instance's own flag (the app runs as one instance), and the
+     * scheduled aurora polling never takes or waits on it.
+     *
      * @param request the nights to forecast
      * @return per-night outcomes and cost summary
+     * @throws RunInProgressException if a run is already going (mapped to 409)
      */
     public AuroraForecastRunResponse runForecast(AuroraForecastRunRequest request) {
         List<LocalDate> nights = request.nights();
         if (nights == null || nights.isEmpty()) {
             return new AuroraForecastRunResponse(List.of(), 0, "~$0.00");
         }
+        if (!running.compareAndSet(false, true)) {
+            throw new RunInProgressException("An aurora forecast run is already in progress. Wait for it to finish.");
+        }
+        try {
+            return runNights(nights);
+        } finally {
+            running.set(false);
+        }
+    }
+
+    /**
+     * The run itself, with the guard held.
+     *
+     * @param nights the requested nights, at least one
+     * @return per-night outcomes and cost summary
+     */
+    private AuroraForecastRunResponse runNights(List<LocalDate> nights) {
 
         // One read of getSimulatedData(), not isSimulated() followed by a second, separate read of
         // getSimulatedData(): between the two, an admin's CLEAR/reset can null the data out from

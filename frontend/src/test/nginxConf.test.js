@@ -58,6 +58,24 @@ const SECURITY_HEADERS = [
   'add_header Cross-Origin-Resource-Policy "same-origin" always;',
 ];
 
+describe('nginx.conf compression', () => {
+  const lines = directives(code);
+
+  it('compresses for a request that came through a proxy, which nginx by default does not', () => {
+    expect(lines.filter((l) => l.startsWith('gzip_proxied'))).toEqual(['gzip_proxied any;']);
+    expect(lines).toContain('gzip on;');
+    expect(lines).toContain('gzip_vary on;');
+  });
+
+  it('compresses API JSON and never the SSE streams, which compression would buffer', () => {
+    const types = lines.filter((l) => l.startsWith('gzip_types'));
+    expect(types).toHaveLength(1);
+    expect(types[0]).toContain('application/json');
+    expect(types[0]).not.toContain('text/event-stream');
+    expect(types[0]).not.toContain('*');
+  });
+});
+
 describe('nginx.conf permissions policy', () => {
   it('allows geolocation for the page itself, in every Permissions-Policy line', () => {
     const lines = directives(code).filter((l) => l.startsWith('add_header Permissions-Policy'));

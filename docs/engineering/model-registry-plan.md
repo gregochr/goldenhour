@@ -40,8 +40,9 @@ extra output tokens a rating, unmeasured).
 3. The two constants share an id, so anything that resolves a model from a response (`resolveEvaluationModel`,
    `fromModelId`) returns `HAIKU_55`. The Sky Eval takes the model from its run row, so the test is sound; check that when
    building. **Production use would log these calls as `HAIKU_55`, so that must be solved before it is ever selected.** Until
-   then it is **eval-only**: `ModelSelectionService.allowedModels` leaves it out for every run type, so Run Config does not
-   offer it and the API refuses it.
+   then it was **eval-only**: `ModelSelectionService.allowedModels` left it out for every run type. Since
+   `far-term-haiku-55-thinking-plan.md`, Phase 1, a forecast batch records the models it asked for, so these calls are
+   logged as `HAIKU_55_T`, and the two batch run types (only) offer it (since 2026-12-23 `BRIEFING_GLOSS` does too; see `claude-cost-ledger.md`).
 4. The owner runs 8 per fixture beside Sonnet 5.5. It passes only if Steel Rigg returns to the owner's 4, the in-range
    percentage is no lower than Sonnet 5.5's in the same check, and repeat agreement is no lower than Sonnet 5.5's.
 5. A pass does not switch Near-Term. The next step would be a comparison with Sonnet on real forecasts for one to two
@@ -123,14 +124,16 @@ one check. Haiku 4.5 is there because Far-Term runs on it: without it there is n
 
 ## Phase 5: drop the `headline` output field from sky ratings (owner 2026-12-21; detail 2026-12-22)
 
-Expected saving about 6% of the Sonnet sky-rating cost (ledger, "Prompt trims"), roughly $5 a month. Its own PR after Phase 4, so
-that the new cost columns can measure it. It changes the prompt and the output schema, so **it is not merged until the owner's
-Haiku 4.5 Sky-Rating Eval (8 runs)**.
+The saving was expected to be about 6% of the Sonnet 5.5 sky-rating cost (ledger, "Prompt trims"), roughly $5 a month. Both
+batches moved to Haiku 5.5 (thinking) on 2026-12-23, so that figure no longer applies and **the saving on this model is not
+measured**. Its own PR after Phase 4, so that the new cost columns can measure it. It changes the prompt and the output
+schema, so **it is not merged until the owner's Haiku 5.5 (thinking) Sky-Rating Eval (8 runs)**.
 
 **Who reads the sky headline today** (traced on `main` after Phase 3): it is stored in `forecast_evaluation.headline` and the cached
 evaluation, carried through `BriefingEvaluationResult`, the roll-up and `BriefingSlot.claudeHeadline`, and served on
 `/api/briefing` and the forecast DTO. No screen shows it: the client only strips it for Lite. **Ask is the one real reader**
-(`AskToolContext.spotInfo` and `LookUpPlaceTool.placeInfo`).
+(`AskToolContext.spotInfo` and `LookUpPlaceTool.placeInfo`). Traced again on 2026-12-27, after merging `main`: nothing added
+since 2026-12-22 (forecast history, trip plans, Ask Ready counts) reads a sky headline.
 
 1. **Prompt and schema.** Remove the HEADLINE FIELD block and the `headline` property from `PromptBuilder` (the coastal prompt
    builds on it). Property order of the rest is unchanged, so rating still comes first. Bluebell and woodland keep theirs.
@@ -142,8 +145,8 @@ evaluation, carried through `BriefingEvaluationResult`, the roll-up and `Briefin
    refused. Its cap is 160, and where a result carrying summaries would not fit what is left of the 9,000-character
    conversation limit it is rebuilt with 80, then with no summary headline (`AskToolContext.finishFitting`; served
    headlines are never shortened; a result too big even then is refused as before). The largest case (a busy-day
-   `list_windows` plus eight marked, tidal spots with lead and companion) fits at 160 over six windows and needs 80
-   over eight. Budget tests pin both and every step of the ladder.
+   `list_windows` plus eight marked, tidal spots with lead and companion) fits at 160 over six windows; over eight it
+   fits at 80 with short names and with none with long names. Budget tests pin these and every step of the ladder.
 4. **`look_up_place` rows** that carry `detail.summary` do not repeat it. Rows with no `detail` because of several partial matches
    or a later page get the same fallback; unrated and neighbour-outlier rows never do.
 5. **One Ask prompt line, in the shared rules** so that Ready answers get it too: "A spot's headline describes its light: use its

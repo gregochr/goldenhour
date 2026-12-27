@@ -25,7 +25,7 @@ vi.mock('../components/map/MapRegionPanel.jsx', () => ({
       <button type="button" data-testid="stub-region-back" onClick={p.onBack} />
       <button type="button" data-testid="stub-region-close" onClick={p.onClose} />
       <button type="button" data-testid="stub-region-zoom" onClick={() => p.onZoomToRegion('Zoomed')} />
-      <button type="button" data-testid="stub-region-sheet" onClick={() => p.onOpenLocationSheet({ id: 7 })} />
+      <button type="button" data-testid="stub-region-sheet" onClick={() => p.onSelectLocation({ id: 7 })} />
     </div>
   ),
 }));
@@ -83,7 +83,7 @@ function build(overrides = {}) {
       onSetReturnTo: vi.fn((v) => calls.push(`returnTo:${v}`)),
       onClose: vi.fn(),
       onJumpToRegion: vi.fn((v) => calls.push(`jump:${v}`)),
-      onOpenLocationSheet: vi.fn(),
+      onSelectLocation: vi.fn(),
     },
     window: {
       rows: [],
@@ -256,11 +256,11 @@ describe('MapDrilldown region level', () => {
     expect(calls).toEqual(['jump:Zoomed']);
   });
 
-  it('opens the sheet out of the plan with the region added to the spot', () => {
+  it('hands a pressed row to the map as it stands: selecting it is MapView\'s', () => {
     const { props } = regionProps();
     render(<MapDrilldown {...props} />);
     fireEvent.click(screen.getByTestId('stub-region-sheet'));
-    expect(props.region.onOpenLocationSheet).toHaveBeenCalledWith(false, { id: 7, regionName: 'Northumberland' });
+    expect(props.region.onSelectLocation).toHaveBeenCalledWith({ id: 7 });
   });
 });
 

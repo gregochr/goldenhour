@@ -13,12 +13,10 @@ import { LIGHT_RGB, setFakeTheme } from './themeFakes.js';
 import MapRegionPanel from '../components/map/MapRegionPanel.jsx';
 import MapWindowPanel from '../components/map/MapWindowPanel.jsx';
 import RegionsJump from '../components/map/RegionsJump.jsx';
-import LocationSheetRow from '../components/LocationSheetRow.jsx';
 import WindowSpotSheet from '../components/WindowSpotSheet.jsx';
 import { PeekLaterCell } from '../components/map/MapPeekSheetParts.jsx';
 import WindowControl from '../components/map/WindowControl.jsx';
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
-import { scanRowsOf } from '../components/locationFourDaySheetModel.js';
 import {
   LOCATION, SUNSET_EVENT, makeMap,
 } from './placePanelKit.jsx';
@@ -64,7 +62,7 @@ describe('the ramp-coloured sites repaint when the theme changes', () => {
         onBack={vi.fn()}
         onClose={vi.fn()}
         onZoomToRegion={vi.fn()}
-        onOpenLocationSheet={vi.fn()}
+        onSelectLocation={vi.fn()}
       />,
     );
   });
@@ -89,32 +87,6 @@ describe('the ramp-coloured sites repaint when the theme changes', () => {
         onOpenChange={vi.fn()}
         rows={[{ name: 'North East', driveMinutes: 35, beyondArea: false, bestRating: 5 }]}
         onSelectRegion={vi.fn()}
-      />,
-    );
-  });
-
-  it('LocationSheetRow badges its rating from the theme ramp', () => {
-    const row = {
-      key: '2026-08-14:SUNSET', date: '2026-08-14', targetType: 'SUNSET', dow: 'Fri', dayNum: '14', eventWord: 'Sunset',
-      time: '20:37', away: false, rating: 4, scoresKnown: true, unratedWord: 'Not rated', stateLabel: 'Not forecast',
-      sky: null, confidence: null, leave: null, light: null, fierySky: null, goldenHour: null, summary: null,
-      summaryRegion: null,
-    };
-    followsTheme(
-      <LocationSheetRow
-        row={row}
-        rowIndex={0}
-        expanded={false}
-        bestKey={null}
-        place={{ spot: { id: 7, name: 'Bamburgh' }, location: null }}
-        tide={{ index: null, scanRows: scanRowsOf([row]), want: null, horizonWord: '1 day' }}
-        eclipseIndex={null}
-        reader={{ scoresLocked: false, outsidePicks: false, isPro: false }}
-        drive={null}
-        warnings={[]}
-        warningsHref="https://example.test/warnings"
-        onToggle={vi.fn()}
-        onFocusRow={vi.fn()}
       />,
     );
   });

@@ -41,6 +41,7 @@ class E2eLocalFixtureSeederGuardTest {
                 .withBean(RegionRepository.class, () -> mock(RegionRepository.class))
                 .withBean(LocationRepository.class, () -> mock(LocationRepository.class))
                 .withBean(TideExtremeRepository.class, () -> mock(TideExtremeRepository.class))
+                .withBean(TideService.class, () -> mock(TideService.class))
                 .withBean(ForecastEvaluationRepository.class, () -> mock(ForecastEvaluationRepository.class))
                 .withBean(DailyBriefingCacheRepository.class, () -> mock(DailyBriefingCacheRepository.class))
                 .withBean(BriefingEvaluationService.class, () -> mock(BriefingEvaluationService.class))

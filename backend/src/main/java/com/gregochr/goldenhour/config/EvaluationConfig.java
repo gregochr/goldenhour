@@ -22,8 +22,7 @@ import java.util.Map;
  * <p>Each {@link EvaluationModel} maps to an {@link EvaluationStrategy}: the three Claude
  * models use {@link ClaudeEvaluationStrategy} with different model identifiers, and WILDLIFE
  * uses {@link NoOpEvaluationStrategy}. {@link com.gregochr.goldenhour.service.EvaluationService}
- * looks up the correct strategy by model at call time, optionally wrapping it with a
- * {@link com.gregochr.goldenhour.service.evaluation.MetricsLoggingDecorator}.
+ * looks up the correct strategy by model at call time.
  */
 @Configuration
 public class EvaluationConfig {

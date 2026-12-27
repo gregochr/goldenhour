@@ -644,13 +644,18 @@ def md_table(header, rows):
     return out
 
 
-ARM_RE = re.compile(r"^(?P<run>.*)/(?P<model>[A-Z0-9_]+) \[(?P<sp>.*)\]$")
+MODEL_RE = re.compile(r"[A-Z0-9_]+ \[")
 
 
 def parse_arm(arm):
     """'<run label>/<model> [<system prompt>]' -> (run label, model, system prompt)."""
-    m = ARM_RE.match(arm)
-    return (m.group("run"), m.group("model"), m.group("sp")) if m else (arm, "", "")
+    slash = arm.rfind("/") if arm.endswith("]") else -1
+    while slash >= 0:  # the rightmost "/" that starts "<model> [" wins
+        m = MODEL_RE.match(arm, slash + 1)
+        if m:
+            return arm[:slash], m.group()[:-2], arm[m.end():-1]
+        slash = arm.rfind("/", 0, slash)
+    return arm, "", ""
 
 
 def is_stored_arm(arm):

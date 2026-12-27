@@ -1,15 +1,18 @@
 import { lazy } from 'react';
+import asChunkLoad from '../../utils/chunkLoad.js';
 
 /**
- * `WindowFirstShell`'s lazy chunks and the warmers that prefetch them. Imported by the shell only, never by a lazy
- * chunk such as `WindowFirstMapPane` (the entry chunk must not gain, or lose, a static edge by this file). Each
- * `lazy()` is declared once, here, at module scope; the shell owns every `Suspense` boundary and mount condition.
+ * The shell's lazy chunks and the warmers that prefetch them. Imported by `shell/` children and by
+ * `hooks/useMapDoors.js`, never by `WindowFirstShell` itself or by a lazy chunk such as `WindowFirstMapPane` (the entry
+ * chunk must not gain, or lose, a static edge by this file). Each `lazy()` is declared once, here, at module scope. The
+ * `Suspense` boundaries are the children's: `ShellThisWeek` (the heat strip), `ShellFind`, `ShellAreaSheet`,
+ * `ShellAskDocks` and `ShellAskSheet`.
  */
 
 /**
  * The heat strip, behind a lazy boundary for chunk hygiene.
  *
- * <p>{@code App} imports this shell STATICALLY (unlike `MapView`, `WindowFirstMapPane`,
+ * <p>{@code AppMain} imports this shell STATICALLY (unlike `MapView`, `WindowFirstMapPane`,
  * and `ManageView`, which are all `lazy()`), so a static import here would put the
  * strip — and through it `heatField.js`'s `d3-geo` and `topojson-client` — in the entry chunk for
  * every reader. Measured: a 24.14 KB / 9.19 KB-gzip `geo` chunk, fetched render-blocking on first
@@ -19,28 +22,19 @@ import { lazy } from 'react';
  * asynchronously anyway (they wait on the vendored topology), so a placeholder would be a second
  * loading state for the same wait. The window rows below are unaffected either way.
  */
-export const WindowFirstHeatStrip = lazy(() => import('../WindowFirstHeatStrip.jsx'));
+export const WindowFirstHeatStrip = lazy(() => asChunkLoad(import('../WindowFirstHeatStrip.jsx')));
 
 /**
  * Search, lazily — it is a dialog, so it is not on any first-paint path, and it drags in nothing
  * the shell already has (the matching lives in {@code planSearch.js}).
  */
-export const PlanSearch = lazy(() => import('../PlanSearch.jsx'));
+export const PlanSearch = lazy(() => asChunkLoad(import('../PlanSearch.jsx')));
 
 /**
  * An area's spots (find-and-favourites-plan.md F2): a dialog reached only from an Areas row in Find, so it is lazy
  * for the same reason search is.
  */
-export const AreaSheet = lazy(() => import('../AreaSheet.jsx'));
-
-/**
- * The four-day location sheet, on the same terms — a dialog, mounted only while open (P8).
- *
- * <p>Lazy for the reason search is, and for one more: it pulls in {@code locationSheet.js} and the
- * slot-time index, neither of which any other surface reads. A reader who never searches for a
- * place never downloads them.
- */
-export const LocationFourDaySheet = lazy(() => import('../LocationFourDaySheet.jsx'));
+export const AreaSheet = lazy(() => asChunkLoad(import('../AreaSheet.jsx')));
 
 /**
  * Ask PhotoCast's dock and sheet, lazily (performance plan P2d). Both draw only once a reader opens
@@ -49,8 +43,8 @@ export const LocationFourDaySheet = lazy(() => import('../LocationFourDaySheet.j
  * so those two constants do not drag the components in. {@code AskContext}, the entry fields, the bar
  * and the upsell popover stay eager: they are the way in, and small.
  */
-const loadAskDock = () => import('../ask/AskDock.jsx');
-const loadAskSheet = () => import('../ask/AskSheet.jsx');
+const loadAskDock = () => asChunkLoad(import('../ask/AskDock.jsx'));
+const loadAskSheet = () => asChunkLoad(import('../ask/AskSheet.jsx'));
 export const AskDock = lazy(loadAskDock);
 export const AskSheet = lazy(loadAskSheet);
 /** Prefetch on the field's pointer-enter and focus; a failure is swallowed, `lazy` retries when it renders. */
@@ -63,31 +57,20 @@ export const warmAskSheet = () => { loadAskSheet().catch(() => {}); };
  * <h2>⚠️ This is a correctness mitigation, not a speed one</h2>
  *
  * <p>Since M5 a covered layer is {@code inert} — and {@code stacked} is derived from the shell's
- * intent, which is synchronous, while the layer doing the covering arrives when its chunk does.
- * Measured in a browser with the sheet's chunk throttled to 2.5 s: for the whole fetch the page held
- * <b>one dialog and zero live layers</b> — the lower layer inert (every control, the backdrop and its
- * Escape all dead) and the sheet not yet mounted, with {@code fallback={null}} rendering nothing in
- * between. Before M5 the lower layer merely declined Escape and stayed clickable, so this is a regression
- * the {@code inert} work introduced rather than an inherited gap.
+ * intent, which is synchronous, while the layer doing the covering arrives when its chunk does. With
+ * {@code fallback={null}} that left one dialog and zero live layers for the whole fetch (measured with the sheet's
+ * chunk throttled to 2.5 s). Each of these dialogs now has a stand-in ({@code DialogFallback}), which is the live
+ * layer during the load: it is the modal and answers Escape. It is a bare scrim, so warming still matters, to keep
+ * that wait usually too short to see.
  *
- * <p><b>Why warming rather than a loading dialog or a mount signal.</b> A {@code Modal} fallback
- * would flash a second loading state on every cold open for a wait that is usually zero; deferring
- * {@code stacked} until the arriving layer reports its mount means a new prop on three components
- * and an extra commit on the hottest interaction on the page, at the settling commit. Warming
- * removes the window on every route that exists: a spot row on the area sheet, a map callout's
- * {@code Four days here ›} and the masthead's ⌕ are each reachable only after the reader has already read the layer
- * they come from, so the fetch has that reading time to finish. It is idempotent (the module registry dedupes), it is fire-and-forget, and a failure is
- * the same failure the real import would have had.
- *
- * <p><b>Residual, stated rather than defended against:</b> a reader who opens a sheet and clicks a
- * row inside the same few hundred milliseconds on a cold, slow connection can still reach the gap.
- * §11 records it, and the real fix — gate {@code stacked} on the covering layer having mounted — is
- * named there rather than smuggled in here.
+ * <p>Warming narrows the window on the routes that stack one layer over another: the masthead's ⌕ is reachable only
+ * after the reader has already read the layer they come from, so a warm started earlier has that reading time to
+ * finish. Opening Find does not itself call this (opening the map view and a Your places area chip do). It is idempotent (the module
+ * registry dedupes), it is fire-and-forget, and a failure is the same failure the real import would have had.
  */
 export function warmStackedChunks() {
   // Only the lazy ones. `WindowSpotSheet` is a static import and is already in the entry graph, which is why it
   // never shows the gap.
-  import('../LocationFourDaySheet.jsx').catch(() => {});
   import('../PlanSearch.jsx').catch(() => {});
   import('../AreaSheet.jsx').catch(() => {});
 }

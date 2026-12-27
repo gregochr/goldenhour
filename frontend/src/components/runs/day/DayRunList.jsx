@@ -70,14 +70,98 @@ function detailTarget(row) {
   return null;
 }
 
+/** The Run cell: the type's swatch and name, then the subline, the note and the narrow-column duration and cost. */
+function RowName({ row, duration, cost }) {
+  const scheduled = row.status === 'SCHEDULED';
+  const dim = scheduled ? 'text-ink-2' : 'text-ink';
+  return (
+    <span className="min-w-0">
+      <span className="flex min-w-0 items-center gap-2 max-[639px]:flex-wrap">
+        <span className={`size-2 shrink-0 rounded-[2px] ${typeStyle(row.type).swatch}`} aria-hidden="true" />
+        {isCycleType(row.type) && (
+          <span
+            className="shrink-0 rounded-sm border border-edge px-1.5 py-px tabular-nums text-kicker text-ink-2"
+            data-testid={`runs-day-cycle-tag-${row.id}`}
+          >
+            Cycle
+          </span>
+        )}
+        <span
+          className={`truncate max-[639px]:min-w-0 max-[639px]:max-w-full ${scheduled ? 'font-normal' : 'font-medium'} ${dim}`}
+          title={row.name}
+          data-testid={`runs-day-name-${row.id}`}
+        >
+          {row.name}
+        </span>
+      </span>
+      {row.subline && (
+        <span className="block truncate text-xs text-ink-2" data-testid={`runs-day-subline-${row.id}`}>
+          {row.subline}
+        </span>
+      )}
+      {row.note && (
+        <span
+          className={`block min-w-0 line-clamp-2 break-words [overflow-wrap:anywhere] text-xs ${noteToneClass(row.noteTone)}`}
+          title={row.note}
+          data-testid={`runs-day-note-${row.id}`}
+        >
+          {row.note}
+        </span>
+      )}
+      <span className="mt-0.5 block tabular-nums text-meta text-ink-2 @min-[600px]:hidden" data-testid={`runs-day-compact-${row.id}`}>
+        {[duration, cost].filter((part) => part !== '—').join(' · ')}
+      </span>
+    </span>
+  );
+}
+
+RowName.propTypes = {
+  row: PropTypes.object.isRequired,
+  duration: PropTypes.string.isRequired,
+  cost: PropTypes.string.isRequired,
+};
+
+/** The open row's facts, its link to the run's panel and its external calls (fetched when this mounts). */
+function RowDetail({ row, onOpenDetail }) {
+  const scheduled = row.status === 'SCHEDULED';
+  const target = detailTarget(row);
+  return (
+    <div
+      id={`runs-day-detail-${row.id}`}
+      role="region"
+      aria-labelledby={`runs-day-row-btn-${row.id}`}
+      className="flex flex-col gap-2 px-3 pb-3 pl-[76px] max-[639px]:pl-3 @max-[480px]:pl-3"
+      data-testid={`runs-day-detail-${row.id}`}
+    >
+      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+        <RowFacts row={row} />
+        {target && (
+          <a
+            href={target.href}
+            className="ml-auto text-row text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:flex max-[639px]:min-h-11 max-[639px]:items-center"
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.button > 0) return;
+              event.preventDefault();
+              onOpenDetail(row);
+            }}
+            data-testid={`runs-row-${row.id}`}
+          >
+            Open run detail {'›'}
+          </a>
+        )}
+      </div>
+      {!scheduled && <ExternalCallsTable runId={row.id} logged={row.kind !== 'SKY_EVAL'} />}
+    </div>
+  );
+}
+
+RowDetail.propTypes = { row: PropTypes.object.isRequired, onOpenDetail: PropTypes.func.isRequired };
+
 /** One row: the toggle button, and under it, when open, the facts, the detail link and the external calls. */
 function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
   const status = runStatusView(row.status);
-  const scheduled = row.status === 'SCHEDULED';
-  const target = detailTarget(row);
   const duration = rowDurationText(row);
   const cost = rowCostText(row);
-  const dim = scheduled ? 'text-ink-2' : 'text-ink';
   return (
     <li
       className={`border-l-2 border-t border-t-line first:border-t-0 ${open ? 'border-l-on bg-chip' : 'border-l-transparent'}`}
@@ -98,43 +182,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
         <span className="pt-0.5 tabular-nums text-row text-ink-2" data-testid={`runs-day-start-${row.id}`}>
           {rowStartText(row)}
         </span>
-        <span className="min-w-0">
-          <span className="flex min-w-0 items-center gap-2 max-[639px]:flex-wrap">
-            <span className={`size-2 shrink-0 rounded-[2px] ${typeStyle(row.type).swatch}`} aria-hidden="true" />
-            {isCycleType(row.type) && (
-              <span
-                className="shrink-0 rounded-sm border border-edge px-1.5 py-px tabular-nums text-kicker text-ink-2"
-                data-testid={`runs-day-cycle-tag-${row.id}`}
-              >
-                Cycle
-              </span>
-            )}
-            <span
-              className={`truncate max-[639px]:min-w-0 max-[639px]:max-w-full ${scheduled ? 'font-normal' : 'font-medium'} ${dim}`}
-              title={row.name}
-              data-testid={`runs-day-name-${row.id}`}
-            >
-              {row.name}
-            </span>
-          </span>
-          {row.subline && (
-            <span className="block truncate text-xs text-ink-2" data-testid={`runs-day-subline-${row.id}`}>
-              {row.subline}
-            </span>
-          )}
-          {row.note && (
-            <span
-              className={`block min-w-0 line-clamp-2 break-words [overflow-wrap:anywhere] text-xs ${noteToneClass(row.noteTone)}`}
-              title={row.note}
-              data-testid={`runs-day-note-${row.id}`}
-            >
-              {row.note}
-            </span>
-          )}
-          <span className="mt-0.5 block tabular-nums text-meta text-ink-2 @min-[600px]:hidden" data-testid={`runs-day-compact-${row.id}`}>
-            {[duration, cost].filter((part) => part !== '—').join(' · ')}
-          </span>
-        </span>
+        <RowName row={row} duration={duration} cost={cost} />
         <span className="hidden text-right @min-[600px]:block" data-testid={`runs-day-duration-${row.id}`}>
           <span className="tabular-nums text-row text-ink-2">{duration}</span>
           {row.slow && (
@@ -153,34 +201,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
           </StatusDot>
         </span>
       </button>
-      {open && (
-        <div
-          id={`runs-day-detail-${row.id}`}
-          role="region"
-          aria-labelledby={`runs-day-row-btn-${row.id}`}
-          className="flex flex-col gap-2 px-3 pb-3 pl-[76px] max-[639px]:pl-3 @max-[480px]:pl-3"
-          data-testid={`runs-day-detail-${row.id}`}
-        >
-          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-          <RowFacts row={row} />
-          {target && (
-            <a
-              href={target.href}
-              className="ml-auto text-row text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:flex max-[639px]:min-h-11 max-[639px]:items-center"
-              onClick={(event) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.button > 0) return;
-                event.preventDefault();
-                onOpenDetail(row);
-              }}
-              data-testid={`runs-row-${row.id}`}
-            >
-              Open run detail {'›'}
-            </a>
-          )}
-          </div>
-          {!scheduled && <ExternalCallsTable runId={row.id} logged={row.kind !== 'SKY_EVAL'} />}
-        </div>
-      )}
+      {open && <RowDetail row={row} onOpenDetail={onOpenDetail} />}
     </li>
   );
 }
@@ -216,6 +237,58 @@ RowGroup.propTypes = {
   rows: PropTypes.arrayOf(PropTypes.object).isRequired,
   renderRow: PropTypes.func.isRequired,
 };
+
+/** The type chips and the Need attention chip, with the day's served counts. */
+function DayFilterChips({ counts, filter, onFilterChange }) {
+  return (
+    <ChipRow testId="runs-chips">
+      <ChipGroup label="Type">
+        {FILTER_CHIPS.map((chip) => (
+          <Chip
+            key={chip.key}
+            label={chip.label}
+            count={counts[chip.countKey]}
+            on={filter === chip.key}
+            onClick={() => onFilterChange(chip.key)}
+            testId={`runs-chip-${chip.key}`}
+          />
+        ))}
+      </ChipGroup>
+      <ChipDivider />
+      <ChipGroup label="Status">
+        <Chip
+          label="Need attention"
+          count={counts.ATTENTION}
+          on={filter === 'attention'}
+          onClick={() => onFilterChange(filter === 'attention' ? 'all' : 'attention')}
+          testId="runs-chip-attention"
+        />
+      </ChipGroup>
+    </ChipRow>
+  );
+}
+
+DayFilterChips.propTypes = {
+  counts: PropTypes.object.isRequired,
+  filter: PropTypes.string.isRequired,
+  onFilterChange: PropTypes.func.isRequired,
+};
+
+/** The column names over the rows; the rows themselves name what they hold. */
+function ColumnHeader() {
+  return (
+    <div
+      className={`${ROW_GRID} mt-3 border-b border-line px-3 pb-1.5 text-kicker text-ink-3 font-semibold`}
+      aria-hidden="true"
+    >
+      <span>Start</span>
+      <span>Run</span>
+      <span className="hidden text-right @min-[600px]:block">Duration</span>
+      <span className="hidden text-right @min-[900px]:block">Cost</span>
+      <span>Status</span>
+    </div>
+  );
+}
 
 /**
  * The Day view's run card (the handoff's "Run list card"): the filter chips with the day's served counts, the column
@@ -302,40 +375,8 @@ export default function DayRunList({ day, filter, onFilterChange, openId, onTogg
 
   return (
     <section className="@container rounded-xl border border-line bg-surface p-4 max-[639px]:px-3" data-testid="runs-day-list">
-      <ChipRow testId="runs-chips">
-        <ChipGroup label="Type">
-          {FILTER_CHIPS.map((chip) => (
-            <Chip
-              key={chip.key}
-              label={chip.label}
-              count={counts[chip.countKey]}
-              on={filter === chip.key}
-              onClick={() => onFilterChange(chip.key)}
-              testId={`runs-chip-${chip.key}`}
-            />
-          ))}
-        </ChipGroup>
-        <ChipDivider />
-        <ChipGroup label="Status">
-          <Chip
-            label="Need attention"
-            count={counts.ATTENTION}
-            on={filter === 'attention'}
-            onClick={() => onFilterChange(filter === 'attention' ? 'all' : 'attention')}
-            testId="runs-chip-attention"
-          />
-        </ChipGroup>
-      </ChipRow>
-      <div
-        className={`${ROW_GRID} mt-3 border-b border-line px-3 pb-1.5 text-kicker text-ink-3 font-semibold`}
-        aria-hidden="true"
-      >
-        <span>Start</span>
-        <span>Run</span>
-        <span className="hidden text-right @min-[600px]:block">Duration</span>
-        <span className="hidden text-right @min-[900px]:block">Cost</span>
-        <span>Status</span>
-      </div>
+      <DayFilterChips counts={counts} filter={filter} onFilterChange={onFilterChange} />
+      <ColumnHeader />
       {body}
     </section>
   );

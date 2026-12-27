@@ -10,7 +10,7 @@ import { DARK_SKY_THRESHOLD } from './darkSky.js';
  * <p>Everything here is DOM-free: the maths take already-measured pixel rects, exactly the split
  * {@code utils/mapLabels.js} draws for the same reason — a caller ({@code components/map/MapPlacePanel.jsx}, or
  * {@code MapCallout.jsx} for the phone card) does the Leaflet projection and the DOM measurement, and hands this
- * module the numbers. The PHONE card's own placement maths (band and anchor) live in `mapCalloutPhone.js`.
+ * module the numbers. The phone's place sheet has its own, in `placeSheet.js`.
  */
 
 /** The docked place panel's widest width, px (K1 of `docs/engineering/map-place-panel-plan.md`). */
@@ -146,8 +146,8 @@ export const NIGHT_RETRY_LINE = 'Couldn’t load — trying again';
 /**
  * The leave-by fact, with the midnight-crossing guard §3 P9 requires — "a leave-by that crosses
  * midnight is either marked or suppressed" (the prototype's {@code m2hm} silently wraps and is NOT
- * ported, plan §4.12). This MARKS rather than suppresses, the same choice {@code LocationFourDaySheet}
- * already made for the identical rule (plan-matrix superset P2) — a departure the reader is meant to
+ * ported, plan §4.12). This MARKS rather than suppresses, the choice the since-deleted four-day sheet
+ * made for the identical rule (plan-matrix superset P2) — a departure the reader is meant to
  * act on should not vanish just because it lands the evening before.
  *
  * @param {?string} eventTimeIso  the window's event instant, UTC as served
@@ -171,6 +171,33 @@ export function calloutLeaveBy(eventTimeIso, driveMinutes) {
 const EVENT_WORDS = { SUNRISE: 'sunrise', SUNSET: 'sunset' };
 
 /**
+ * The Drive fact's words. With a drive point, "1h 20min to Glenridding": the minutes are to the drive point, not the
+ * pin, so say where, and drop the miles, which are measured to the pin (a summit) and would sit beside minutes to a
+ * village (reach-scoped-card-plan R1c).
+ */
+function driveText(driveMinutes, distanceMiles, driveTo) {
+  if (driveTo) return `${formatDriveDuration(driveMinutes)} to ${driveTo}`;
+  if (Number.isFinite(distanceMiles)) return `${formatDriveDuration(driveMinutes)} · ${distanceMiles} mi`;
+  return formatDriveDuration(driveMinutes);
+}
+
+/** The Leave by fact, with its arrival's parts when the event has a word; null when it cannot be timed. */
+function leaveFact(eventTimeIso, driveMinutes, eventType) {
+  const leave = calloutLeaveBy(eventTimeIso, driveMinutes);
+  if (!leave) return null;
+  const eventWord = EVENT_WORDS[eventType];
+  const fact = {
+    key: 'leave',
+    label: 'Leave by',
+    value: leave.dayWord ? `${leave.time} (${leave.dayWord})` : leave.time,
+  };
+  if (eventWord && leave.arrive) {
+    Object.assign(fact, { arrive: leave.arrive, setupMinutes: SETUP_MINUTES, eventWord });
+  }
+  return fact;
+}
+
+/**
  * The facts row — Drive, Leave by, Dark sky — each one honouring the {@code reachMeasured}
  * discipline (plan §1.12/§5.2): a fact derived from an unmeasured drive is OMITTED, never rendered
  * as "unknown" or a dash. Miles are the caller's to gate (home-origin only — see the module's own
@@ -189,9 +216,9 @@ const EVENT_WORDS = { SUNRISE: 'sunrise', SUNSET: 'sunset' };
  *        and Leave by are about a trip still to make, so a past window hides both (the design: "Past
  *        windows hide Drive / Leave by"); Dark sky is a fact of the place and stays
  * @param {?string} [args.eventType] {@code 'SUNRISE'} or {@code 'SUNSET'} for a solar window; names the
- *        event in the leave-by fact's arrival detail (anything else yields no detail)
- * @returns {Array<{key: string, label: string, value: string, detail: ?string}>} the facts to render, in
- *          order; the leave fact alone may carry {@code detail} ("arrive 15:42, 20 min before sunset")
+ *        event in the leave-by fact's arrival (anything else yields none)
+ * @returns {Array<{key: string, label: string, value: string}>} the facts to render, in
+ *          order; the leave fact alone may carry {@code arrive}, {@code setupMinutes} and {@code eventWord}
  */
 export function calloutFacts({
   driveMinutes, distanceMiles = null, driveTo = null, eventTimeIso = null, bortleClass = null, past = false,
@@ -199,32 +226,9 @@ export function calloutFacts({
 }) {
   const facts = [];
   if (!past && Number.isFinite(driveMinutes)) {
-    let driveValue;
-    if (driveTo) {
-      // "1h 20min to Glenridding": the minutes are to the drive point, not the pin, so say where. Miles are
-      // dropped here because they are measured to the pin (a summit), which would sit beside minutes to a village
-      // (reach-scoped-card-plan R1c).
-      driveValue = `${formatDriveDuration(driveMinutes)} to ${driveTo}`;
-    } else if (Number.isFinite(distanceMiles)) {
-      driveValue = `${formatDriveDuration(driveMinutes)} · ${distanceMiles} mi`;
-    } else {
-      driveValue = formatDriveDuration(driveMinutes);
-    }
-    facts.push({ key: 'drive', label: 'Drive', value: driveValue });
-    const leave = calloutLeaveBy(eventTimeIso, driveMinutes);
-    if (leave) {
-      const eventWord = EVENT_WORDS[eventType];
-      const fact = {
-        key: 'leave',
-        label: 'Leave by',
-        value: leave.dayWord ? `${leave.time} (${leave.dayWord})` : leave.time,
-      };
-      if (eventWord && leave.arrive) {
-        const full = `arrive ${leave.arrive}, ${SETUP_MINUTES} min before ${eventWord}`;
-        fact.detail = full;
-      }
-      facts.push(fact);
-    }
+    facts.push({ key: 'drive', label: 'Drive', value: driveText(driveMinutes, distanceMiles, driveTo) });
+    const leave = leaveFact(eventTimeIso, driveMinutes, eventType);
+    if (leave) facts.push(leave);
   }
   if (bortleClass != null) {
     facts.push({
@@ -251,22 +255,17 @@ export function isCoastalTidalLocation(location) {
 /**
  * Topic tags filtered to the location.
  *
- * <p>⚠️ <b>Moved, not copied.</b> The location sheet's meta row needs the identical rule (increment
- * §2), and `locationSheet.js` importing THIS module would close a cycle — `mapCallout` already
- * imports `shortDow` from it. The implementation moved to `windowFirstTopics.js`, beside the
- * {@code DAY_SCOPED_TOPIC_TYPES} set it has always read, which is where it belonged anyway. This
- * re-export keeps the callout arm's own vocabulary and its existing importers intact.
+ * <p>⚠️ <b>Moved, not copied.</b> The implementation lives in `windowFirstTopics.js`, beside the
+ * {@code DAY_SCOPED_TOPIC_TYPES} set it reads. This module imports `shortDow` from `locationSheet.js`, so the latter
+ * could not import it back from here. The re-export keeps the callout's own name for it and its importers intact.
  */
 export { filterCalloutTopics } from './windowFirstTopics.js';
 
 /**
  * The briefing's per-window region glosses.
  *
- * <p>⚠️ <b>Moved, not copied</b> — the third such move in this file, and for the third time the same
- * reason: the location sheet needs this index too (it is the callout's prose FALLBACK, and without
- * it the sheet can show less prose than the callout that routes into it), and `locationSheet.js`
- * importing THIS module would close a cycle. The implementation lives in `utils/regionGloss.js`;
- * these re-exports keep the callout arm's own vocabulary and its existing importers intact.
+ * <p>⚠️ <b>Moved, not copied.</b> The implementation lives in `utils/regionGloss.js`, below both this module and
+ * `locationSheet.js` (which must not import from here). The re-exports keep the callout's importers intact.
  */
 // ⚠️ `regionGlossEntry` is deliberately NOT re-exported here, and L6 added it before L7's sweep took
 // it out. This line's own doc says the re-exports exist to keep "existing importers" intact —

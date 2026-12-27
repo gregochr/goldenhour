@@ -26,6 +26,8 @@ FAKE
 cat > "$WORK/fake-sleep" <<'FAKE'
 #!/bin/bash
 echo "$1" >> "$WORK/sleeps"
+# A cap, so a script that retries past every limit fails its case instead of hanging the job.
+[[ "$(wc -l < "$WORK/sleeps")" -lt 20 ]] || kill "$PPID"
 FAKE
 chmod +x "$WORK/fake-mvn" "$WORK/fake-sleep"
 
@@ -145,6 +147,51 @@ reset_case
 printf '%s\n%s\n' "[ERROR] You have 10 Checkstyle violations." "$TRANSFER_429" > "$WORK/out.last"
 run_case 1
 assert_eq "ten checkstyle violations beside a 429: not retried" "1" "$RUNS"
+
+# The two settings are checked before anything runs. Every run of the command below fails on a 429.
+# run_setting VAR VALUE: sets OUT, RC, RUNS, SLEEPS.
+run_setting() {
+    reset_case
+    echo "$TRANSFER_429" > "$WORK/out.last"
+    echo 1 > "$WORK/rc"
+    OUT="$(env MVN_RETRY_SLEEP="$WORK/fake-sleep" "$1=$2" bash "$SCRIPTS/mvn-retry.sh" "$WORK/fake-mvn" 2>&1)"
+    RC=$?
+    RUNS="$(cat "$WORK/count" 2>/dev/null || echo 0)"
+    SLEEPS="$(tr '\n' ' ' < "$WORK/sleeps")"
+}
+
+# assert_refused VAR VALUE: exit 2, a message naming the setting and the value, and the command never run.
+assert_refused() {
+    run_setting "$1" "$2"
+    assert_eq "$1='$2': exits 2" "2" "$RC"
+    assert_eq "$1='$2': the command never runs" "0" "$RUNS"
+    assert_contains "$1='$2': says why" "$OUT" "$1 must be"
+    assert_contains "$1='$2': shows the value" "$OUT" "got '$2'"
+}
+
+assert_refused MVN_RETRY_ATTEMPTS abc
+assert_refused MVN_RETRY_ATTEMPTS 0
+assert_refused MVN_RETRY_ATTEMPTS 00
+assert_refused MVN_RETRY_ATTEMPTS -1
+assert_refused MVN_RETRY_DELAY abc
+assert_refused MVN_RETRY_DELAY -1
+
+run_setting MVN_RETRY_ATTEMPTS ""
+assert_eq "empty attempts: the default three" "3" "$RUNS"
+assert_eq "empty attempts: default delay" "60 120 " "$SLEEPS"
+
+run_setting MVN_RETRY_ATTEMPTS 08
+assert_eq "attempts 08 is eight, not octal" "8" "$RUNS"
+
+run_setting MVN_RETRY_DELAY ""
+assert_eq "empty delay: the default sixty" "60 120 " "$SLEEPS"
+
+run_setting MVN_RETRY_DELAY 0
+assert_eq "delay 0 is allowed" "0 0 " "$SLEEPS"
+assert_eq "delay 0: still three attempts" "3" "$RUNS"
+
+run_setting MVN_RETRY_DELAY 08
+assert_eq "delay 08 is eight, not octal" "8 16 " "$SLEEPS"
 
 bash "$SCRIPTS/mvn-retry.sh" > /dev/null 2>&1
 assert_eq "no command: usage error 2" "2" "$?"

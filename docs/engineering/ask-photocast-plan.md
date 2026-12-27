@@ -1349,8 +1349,8 @@ when the provider's origin is away; the live region is empty while hidden; nothi
   hands out a list fetched for the key it is asked about, so a scope change, a rebuilt briefing or a surface shown again
   after being hidden shows an empty list rather than the old one while the new one loads. State is per mount, so a
   surface that unmounts when closed (`BottomSheet` returns `null`) refetches each time it opens, which the browser's
-  ETag revalidation makes cheap. The "READY FROM THE HH:MM RUN · FREE" line names the **newest** run among the questions
-  offered on that tab (each question carries its own `runLabel`); the suggestions are every served question whose `tabs`
+  ETag revalidation makes cheap. The list is headed "Ready questions · free" with no time, because the questions listed can
+  come from different runs (each carries its own `runLabel`); the suggestions are every served question whose `tabs`
   names the view, in served order, not the design's three. A `cant` reply's `try` suggestions are resolved against the
   list the reader already holds, and one that does not resolve is left out.
 - **A pick whose slot is in the client's briefing but has no usable rating keeps its card** (verdict word "Not scored",
@@ -1779,7 +1779,8 @@ equal to its card's.
   back to a window the reader had left); it **waits for `paneVisible`** (a card chosen in the dock on Plan must not move
   the app's date behind the reader, and one chosen in the tablet's sheet applies when the sheet closes, with the camera);
   and a choice made while the pane was never mounted applies at its first mount, which is what "Show on map ›" from Plan
-  needs.
+  needs. Since 2026-12-22 a door pressed
+  after the choice beats it, on every one of these routes (`useAskChoiceSuperseded`).
 - **The context channel.** The pane publishes `{regionIds, regionNames, windowId, windowLabel, viewLabel}` into
   `AskContext.mapContext` (`registerMapContext`, de-duplicated by value, `null` on unmount). `MapView` computes the facts
   (`jumpFitOverride?.regionName` = the focused region; `heat.hasHome && heatArea` = "My area"; the scope pool's region names;
@@ -1846,7 +1847,8 @@ equal to its card's.
   (which moves the window to a solar one); the camera still fits. (2) **A typed question in flight empties the conversation**,
   so the numbering, the dim and the fade go for the duration and return with a refused question's restored answer. (3) **A
   stale selection applies at the pane's first mount** and, being later in effect order than the Plan door's handoff, would
-  win over it for a reader who chose a pick and then opened the Map for the first time through a door. (4) **A pick appended
+  win over it for a reader who chose a pick and then opened the Map for the first time through a door.
+  *(Fixed 2026-12-22: whichever the reader pressed later wins, `useAskChoiceSuperseded`.)* (4) **A pick appended
   past the reader's filters joins `labelSpots`, which also feeds the tide strip's in-view coastal counts** — the
   selected-location append already did. (5) **On a phone** the picks are numbered and fitted too (F1b's "Show on map ›"
   reaches the Map), with only the base 60px bottom padding against the 74px peek sheet; the sheet and its inset are F4's.

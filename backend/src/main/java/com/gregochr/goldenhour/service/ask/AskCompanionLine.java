@@ -46,8 +46,7 @@ final class AskCompanionLine {
      * @return the summary to serve
      */
     static String apply(String summary, List<AskPick> picks, CompanionPairing pairing) {
-        if (summary == null || pairing == null || pairing.lead() == null || pairing.companion() == null
-                || pairing.companionKind() == null || picks == null || picks.isEmpty()) {
+        if (!isUsable(summary, picks, pairing)) {
             return summary;
         }
         SpotInfo lead = pairing.lead();
@@ -61,11 +60,22 @@ final class AskCompanionLine {
         String sentence = sentence(pairing);
         String base = summary.strip();
         String joined = endsSentence(base) ? base + " " + sentence : base + ". " + sentence;
-        if (wordCount(joined) > AskAnswerValidator.SUMMARY_WORDS
-                || joined.codePointCount(0, joined.length()) > AskAnswerValidator.THREAD_SUMMARY_MAX_CODE_POINTS) {
+        if (tooLong(joined)) {
             return summary;
         }
         return joined;
+    }
+
+    /** Whether there is a summary, a complete pairing and at least one pick to work from. */
+    private static boolean isUsable(String summary, List<AskPick> picks, CompanionPairing pairing) {
+        return summary != null && pairing != null && pairing.lead() != null && pairing.companion() != null
+                && pairing.companionKind() != null && picks != null && !picks.isEmpty();
+    }
+
+    /** Whether the summary is past the word cap or the code-point cap. */
+    private static boolean tooLong(String joined) {
+        return wordCount(joined) > AskAnswerValidator.SUMMARY_WORDS
+                || joined.codePointCount(0, joined.length()) > AskAnswerValidator.THREAD_SUMMARY_MAX_CODE_POINTS;
     }
 
     /**

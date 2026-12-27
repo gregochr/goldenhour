@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.controller;
 
 import com.gregochr.goldenhour.entity.EvaluationModel;
+import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.SkyRatingEvalRunEntity;
 import com.gregochr.goldenhour.entity.SkyRatingEvalStatus;
 import com.gregochr.goldenhour.entity.SkyRatingEvalTrigger;
@@ -8,6 +9,7 @@ import com.gregochr.goldenhour.model.ScheduledModelView;
 import com.gregochr.goldenhour.model.SkyRatingEvalTrendPoint;
 import com.gregochr.goldenhour.model.skyeval.SkyEvalOverview;
 import com.gregochr.goldenhour.service.SkyRatingEvalService;
+import com.gregochr.goldenhour.exception.RunInProgressException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,9 +20,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -51,7 +53,7 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
                 .triggerSource(SkyRatingEvalTrigger.MANUAL)
                 .status(SkyRatingEvalStatus.RUNNING)
                 .build();
-        when(skyRatingEvalService.startRun(EvaluationModel.SONNET, SkyRatingEvalTrigger.MANUAL, 8))
+        when(skyRatingEvalService.startManualRun(EvaluationModel.SONNET, 8))
                 .thenReturn(run);
 
         mockMvc.perform(post("/api/admin/sky-rating-eval/run"))
@@ -60,7 +62,7 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.status").value("RUNNING"))
                 .andExpect(jsonPath("$.model").value("SONNET"));
 
-        verify(skyRatingEvalService).startRun(EvaluationModel.SONNET, SkyRatingEvalTrigger.MANUAL, 8);
+        verify(skyRatingEvalService).startManualRun(EvaluationModel.SONNET, 8);
         // /run and /check call executeRun on a background thread; wait for it so the call cannot leak
         // onto the shared mock during a later test's verification.
         verify(skyRatingEvalService, timeout(2000)).executeRun(7L);
@@ -75,13 +77,13 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
                 .model(EvaluationModel.HAIKU).runsPerFixture(4)
                 .triggerSource(SkyRatingEvalTrigger.MANUAL).status(SkyRatingEvalStatus.RUNNING)
                 .build();
-        when(skyRatingEvalService.startRun(EvaluationModel.HAIKU, SkyRatingEvalTrigger.MANUAL, 4))
+        when(skyRatingEvalService.startManualRun(EvaluationModel.HAIKU, 4))
                 .thenReturn(run);
 
         mockMvc.perform(post("/api/admin/sky-rating-eval/run?model=HAIKU&runsPerFixture=4"))
                 .andExpect(status().isAccepted());
 
-        verify(skyRatingEvalService).startRun(EvaluationModel.HAIKU, SkyRatingEvalTrigger.MANUAL, 4);
+        verify(skyRatingEvalService).startManualRun(EvaluationModel.HAIKU, 4);
         verify(skyRatingEvalService, timeout(2000)).executeRun(8L);
     }
 
@@ -94,7 +96,7 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
                 .model(EvaluationModel.HAIKU_55).runsPerFixture(8)
                 .triggerSource(SkyRatingEvalTrigger.MANUAL).status(SkyRatingEvalStatus.RUNNING)
                 .build();
-        when(skyRatingEvalService.startRun(EvaluationModel.HAIKU_55, SkyRatingEvalTrigger.MANUAL, 8))
+        when(skyRatingEvalService.startManualRun(EvaluationModel.HAIKU_55, 8))
                 .thenReturn(run);
 
         mockMvc.perform(post("/api/admin/sky-rating-eval/run?model=HAIKU_55"))
@@ -111,8 +113,8 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
                 EvaluationModel.WILDLIFE, EvaluationModel.SONNET_ET, EvaluationModel.OPUS_ET)) {
             mockMvc.perform(post("/api/admin/sky-rating-eval/run?model=" + model.name()))
                     .andExpect(status().isBadRequest());
-            verify(skyRatingEvalService, org.mockito.Mockito.never()).startRun(
-                    model, SkyRatingEvalTrigger.MANUAL, SkyRatingEvalService.DEFAULT_RUNS_PER_FIXTURE);
+            verify(skyRatingEvalService, org.mockito.Mockito.never()).startManualRun(
+                    model, SkyRatingEvalService.DEFAULT_RUNS_PER_FIXTURE);
         }
         org.mockito.Mockito.verifyNoMoreInteractions(skyRatingEvalService);
     }
@@ -242,8 +244,7 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
         mockMvc.perform(post("/api/admin/sky-rating-eval/run"))
                 .andExpect(status().isForbidden());
 
-        verify(skyRatingEvalService, org.mockito.Mockito.never())
-                .startRun(eq(EvaluationModel.SONNET), eq(SkyRatingEvalTrigger.MANUAL), org.mockito.Mockito.anyInt());
+        verifyNoInteractions(skyRatingEvalService);
     }
 
     @Test
@@ -335,7 +336,10 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
         SkyEvalOverview.Version head = new SkyEvalOverview.Version("a91b0e2c", "a91b0e2", "Stricter cirrus", null);
         SkyEvalOverview overview = new SkyEvalOverview(head,
                 new SkyEvalOverview.Schedule("weekly, Mon 04:00", null, List.of(EvaluationModel.HAIKU)),
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(new SkyEvalOverview.Lane(RunType.BATCH_NEAR_TERM, "T and T+1 forecasts",
+                        "Prioritise rating quality", EvaluationModel.HAIKU_55_T, EvaluationModel.SONNET_55,
+                        List.of())),
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                 new SkyEvalOverview.Verdict(SkyEvalOverview.VerdictKind.UNCHECKED,
                         "a91b0e2 hasn't been checked on Haiku 4.5 yet.", EvaluationModel.HAIKU, List.of(), false),
                 List.of(), new SkyEvalOverview.CheckDefaults(List.of(EvaluationModel.HAIKU), 3, List.of()),
@@ -345,6 +349,8 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
         mockMvc.perform(get("/api/admin/sky-rating-eval/overview"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.head.shortSha").value("a91b0e2"))
+                .andExpect(jsonPath("$.lanes[0].model").value("HAIKU_55_T"))
+                .andExpect(jsonPath("$.lanes[0].previousModel").value("SONNET_55"))
                 .andExpect(jsonPath("$.schedule.label").value("weekly, Mon 04:00"))
                 .andExpect(jsonPath("$.verdict.kind").value("UNCHECKED"))
                 .andExpect(jsonPath("$.checkDefaults.runsPerFixture").value(3))
@@ -356,5 +362,23 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
                 .id(id).runTimestamp(LocalDateTime.of(2031, 11, 2, 9, 0)).startedAt(LocalDateTime.of(2031, 11, 2, 9, 0))
                 .model(model).runsPerFixture(3).triggerSource(SkyRatingEvalTrigger.MANUAL)
                 .status(SkyRatingEvalStatus.RUNNING).build();
+    }
+
+    @Test
+    @DisplayName("POST /check and POST /run answer 409 with the service's sentence while the same one is running")
+    @WithMockUser(roles = "ADMIN")
+    void identicalRunIsAConflict() throws Exception {
+        RunInProgressException busy = new RunInProgressException("A check of SONNET is already running.");
+        when(skyRatingEvalService.startChecks(List.of(EvaluationModel.SONNET), 3, null)).thenThrow(busy);
+        when(skyRatingEvalService.startManualRun(EvaluationModel.SONNET, 8)).thenThrow(busy);
+
+        mockMvc.perform(post("/api/admin/sky-rating-eval/check")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"models\":[\"SONNET\"],\"runsPerFixture\":3}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("A check of SONNET is already running."));
+        mockMvc.perform(post("/api/admin/sky-rating-eval/run"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("A check of SONNET is already running."));
     }
 }

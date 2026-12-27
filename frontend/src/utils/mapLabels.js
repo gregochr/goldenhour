@@ -275,7 +275,7 @@ export function ringLabelItems({
  * is also the one that keeps its label when space runs out (bundle rev 2's tide-chip tweak,
  * mirroring {@code map-tab-v2.js}'s own {@code tideFit(b,e)?1:0)-(tideFit(a,e)?1:0)} rule) — moved
  * from the on-the-light axis onto the served PREFERENCE axis by the tide-window increment (T4,
- * tide-window-plan.md §3): {@code tideTier === 'match'}, not {@code onTheLight}, is the fact worth
+ * tide-window-plan.md §3): {@code tideTier === 'match'} (good water, timed or not), not {@code onTheLight}, is the fact worth
  * a label now (§1 #6/§5 #3 — the two axes disagree exactly where this tiebreak matters). ⚠️ A
  * {@code 'miss'} does NOT sort below a spot with no tide fact at all — this key only ever PROMOTES
  * a match; a miss falls through to the drive-time tiebreak like every other tier, never demoted
@@ -346,18 +346,27 @@ export function chipCandidates({
   for (const spot of inView) if (spot.warnIn) addUnique(spot);
   for (const spot of inView.filter((s) => !s.topicMarks && !s.warnIn).slice(0, budget)) addUnique(spot);
 
-  if (selectedName != null) {
-    const idx = shown.findIndex((s) => s.name === selectedName);
-    if (idx >= 0) shown.splice(idx, 1);
-    const selectedSpot = sorted.find((s) => s.name === selectedName);
-    if (selectedSpot) shown.unshift(selectedSpot);
-  }
+  if (selectedName != null) moveSelectedFirst(shown, sorted, selectedName);
+  return withPicksFirst(sorted, shown);
+}
 
-  // ⚠️ Ask PhotoCast's picks (F3, plan §2.7) go FIRST — ahead of the selected location too, which is
-  // the one thing this function otherwise promises about order — and are all offered, in view or not
-  // and whatever the budget says: the answer named them, and the greedy pass that follows gives an
-  // earlier item its space regardless of what a later one would have preferred. The chosen pick leads
-  // the others, then rank order. A spot is a pick by carrying `askPick`; identity is still the name.
+/** Puts the selected spot at the front of {@code shown}, in place, whether or not it was offered. */
+function moveSelectedFirst(shown, sorted, selectedName) {
+  const idx = shown.findIndex((s) => s.name === selectedName);
+  if (idx >= 0) shown.splice(idx, 1);
+  const selectedSpot = sorted.find((s) => s.name === selectedName);
+  if (selectedSpot) shown.unshift(selectedSpot);
+}
+
+/**
+ * ⚠️ Ask PhotoCast's picks (F3, plan §2.7) go FIRST — ahead of the selected location too, which is
+ * the one thing {@link chipCandidates} otherwise promises about order — and are all offered, in view or not
+ * and whatever the budget says: the answer named them, and the greedy pass that follows gives an
+ * earlier item its space regardless of what a later one would have preferred. The chosen pick leads
+ * the others, then rank order. A spot is a pick by carrying `askPick`; identity is still the name.
+ * With no pick, {@code shown} itself comes back.
+ */
+function withPicksFirst(sorted, shown) {
   const picks = sorted.filter((s) => s.askPick);
   if (picks.length === 0) return shown;
   picks.sort((a, b) => (Number(b.askPick.selected === true) - Number(a.askPick.selected === true))

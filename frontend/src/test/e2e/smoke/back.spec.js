@@ -2,6 +2,7 @@ import {
   test, expect, loginAndWaitForForecast, openOperations, tokenOf, stubGuideFrame, openMapView, visibleChips, CHIP_NAME,
   installDialogDepthObserver, dialogDepth,
 } from './fixture.js';
+import { openPlaceFromFind, pickPlaceFromRegionPanel } from './sheet-helpers.js';
 
 /**
  * The browser Back button closes the top dialog (docs/engineering/back-closes-dialogs-plan.md, PR 2a: Settings,
@@ -233,7 +234,8 @@ test.describe('Back closes the top dialog: the guide', () => {
 test.describe('Back closes the top dialog: phone sheets', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  const askSheet = (page) => page.getByRole('dialog', { name: 'Ask PhotoCast' });
+  // The real sheet: the stand-in shown while its chunk loads has the same role and name.
+  const askSheet = (page) => page.getByRole('dialog', { name: 'Ask PhotoCast' }).and(page.getByTestId('bottom-sheet'));
   const guideSheet = (page) => page.getByRole('dialog', { name: 'PhotoCast guide' });
 
   test('goBack closes the Ask sheet, and the guide sheet over it first', async ({ page, hygiene }) => {
@@ -332,12 +334,9 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
     await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
   }
 
-  /** Opens a place's four-day sheet through Find, so one layer stands. */
-  async function openLocationSheet(page, name) {
-    await page.getByTestId('window-first-search').click();
-    await page.getByTestId('plan-search-input').fill(name);
-    await page.getByTestId('plan-search-row').filter({ hasText: name }).first().click();
-    await expect(page.getByTestId('location-sheet')).toBeVisible();
+  /** Picks a place in Find: the map view on it, the one layer standing. */
+  async function openPlace(page, name) {
+    await openPlaceFromFind(page, name);
     await settled(page, 1);
   }
 
@@ -385,9 +384,10 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
     await expectBaseline(page, base);
   });
 
-  // Glance-to-map review H1: the Map's phone sheets portal to <body>, so hiding the pane on Back must close them.
-  // The seeded fixture's warnings sit on single windows (T+1 and T+2 sunset) the card arrival does not choose, so the Regions sheet
-  // stands in for the warning sheet (same mount, same `modal={false}`, no Back layer of its own).
+  // The Map's phone sheets portal to <body>, so none may stay over This week once the view has gone (glance-to-map
+  // review H1). Back takes the Regions sheet down first, then the view. (The seeded fixture's warnings sit on windows
+  // the card arrival does not choose, so the Regions sheet stands in for a warning sheet: same mount, same
+  // `modal={false}`.)
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
@@ -403,34 +403,41 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
       await page.getByTestId('wf-map-peek-lay-regions').click();
       await expect(page.getByTestId('wf-jump-menu')).toBeVisible();
       await expect(page.getByTestId('bottom-sheet-root')).toHaveCount(1);
+      await settled(page, 2);
 
       await page.goBack();
 
-      await expect(page.getByTestId('map-screen')).toBeHidden();
-      await expect(page.getByTestId('this-week-heading')).toBeVisible();
       await expect(page.getByTestId('bottom-sheet-root')).toHaveCount(0);
+      await expect(page.getByTestId('map-screen')).toBeVisible();
+      await settled(page, 1);
+
+      await page.goBack();
+
+      await expect(page.getByTestId('this-week-heading')).toBeVisible();
       await expect(page.getByTestId('wf-jump-menu')).toHaveCount(0);
+      await expect(page.getByTestId('bottom-sheet-root')).toHaveCount(0);
+      await expect(page.getByTestId('map-screen')).toBeHidden();
       await expectBaseline(page, base);
     });
   });
 
-  test('a place from Find, its location sheet: goBack closes it and focus returns to Find', async ({ page }) => {
+  test('a place from Find: the search entry is taken over by the map view; goBack closes it and focus returns to Find', async ({ page }) => {
     test.setTimeout(60_000);
     await installDialogDepthObserver(page);
     await loginAndWaitForForecast(page);
     await openPlan(page);
     const base = await entryIndex(page);
-    const url = page.url();
-    await openLocationSheet(page, 'Bamburgh Beach');
+    await openPlace(page, 'Bamburgh Beach');
+    // One entry: the search dialog's was taken over by the view in one commit, with no second push.
     expect(await entryIndex(page)).toBe(base + 1);
     expect((await marker(page))?.depth).toBe(1);
+    expect(page.url()).toMatch(/#map\//);
 
     await page.goBack();
 
-    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
+    await expect(page.getByTestId('map-screen')).toBeHidden();
     await expect(page.getByTestId('window-first-search')).toBeFocused();
     await expectBaseline(page, base);
-    expect(page.url(), 'the URL never changes').toBe(url);
     await expect(page.getByTestId('this-week-heading')).toBeVisible();
 
     const depth = await dialogDepth(page);
@@ -438,74 +445,30 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
     expect(depth.nowDialogs).toBe(0);
   });
 
-  test('Escape closes the sheet and takes its entry with it: no dead press', async ({ page }) => {
-    test.setTimeout(60_000);
-    await loginAndWaitForForecast(page);
-    await openPlan(page);
-    const base = await entryIndex(page);
-    await openLocationSheet(page, 'Bamburgh Beach');
-
-    await page.keyboard.press('Escape');
-
-    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
-    await expectBaseline(page, base);
-  });
-
-  test('the sheet, then the map view: the sheet\'s entry is taken over by the view (one entry), and Back closes the view', async ({ page }) => {
-    test.setTimeout(60_000);
-    await loginAndWaitForForecast(page);
-    await openPlan(page);
-    const base = await entryIndex(page);
-    await openLocationSheet(page, 'Bamburgh Beach');
-
-    // The masthead sits under the modal scrim, so the real route is the sheet's own "show on map" door, which closes the
-    // sheet and opens the view in one commit: the engine's same-depth swap, no `go(0)` and no second push.
-    await page.getByTestId('location-sheet-map').click();
-    await expect(page.getByTestId('map-screen')).toBeVisible();
-
-    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
-    await settled(page, 1);
-    expect(await entryIndex(page), 'one entry, taken over').toBe(base + 1);
-    expect(page.url()).toMatch(/#map\//);
-
-    await page.goBack();
-
-    await expect(page.getByTestId('map-screen')).toBeHidden();
-    await expectBaseline(page, base);
-  });
-
-  test('over the Map: callout, "Four days here", the sheet; goBack closes the sheet and keeps the callout', async ({ page }) => {
+  test('over the Map: a region panel row makes no entry, and one goBack leaves the map', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page);
     await openMapView(page);
-    // The view is the base layer: one entry, and everything below stacks over it.
+    // The view is the base layer: one entry, and nothing below stacks over it.
     await settled(page, 1);
     const base = await entryIndex(page);
     const chip = visibleChips(page).first();
     const [, name] = CHIP_NAME.exec(await chip.getAttribute('aria-label'));
     await chip.click();
     const callout = page.getByTestId('map-callout');
-    await expect(callout).toBeVisible();
     await expect(callout).toContainText(name);
-    // The callout is not a layer: opening it makes no entry.
+    // The card is not a layer: opening it makes no entry.
     await settled(page, 1);
     expect(await entryIndex(page)).toBe(base);
 
-    const reason = page.getByTestId('map-callout-reason');
-    await reason.click();
-    const sheet = page.getByTestId('location-sheet');
-    await expect(sheet).toBeVisible();
-    await settled(page, 2);
+    const picked = await pickPlaceFromRegionPanel(page);
+    await expect(callout).toContainText(picked);
+    await settled(page, 1);
+    expect(await entryIndex(page)).toBe(base);
 
     await page.goBack();
 
-    await expect(sheet).toHaveCount(0);
-    await expect(callout).toBeVisible();
-    await expect(callout).toContainText(name);
-    await expect(reason).toBeFocused();
-    // The sheet's entry went; the view's stays.
-    await settled(page, 1);
-    expect(await entryIndex(page)).toBe(base);
+    await expect(page.getByTestId('map-screen')).toBeHidden();
   });
 
   test('Plan search: goBack closes it', async ({ page }) => {
@@ -554,6 +517,92 @@ async function raisePostcodePrompt(page) {
     json: { ...body, postcodePromptDue: false },
   }));
 }
+
+/** Waits for focus to land on the test id (and, for a map chip, on the named one). */
+const focusedId = (page, testId) => expect(page.getByTestId(testId)).toBeFocused();
+
+/**
+ * The one path that reaches four layers, on a phone: the map view, Settings (opened from a place outside the reader's
+ * sub-regions), the picker sheet and its confirmation. Nothing is saved: the confirmation is only ever dismissed.
+ * The press list names each close in order, 'back' or 'escape'; the place card is no layer, so only Escape has a
+ * press of its own for it, and a Back from Settings' closing goes straight past the card with the view.
+ */
+const FOUR_DEEP = [
+  { by: 'Back', presses: ['back', 'back', 'back', 'back'] },
+  { by: 'Escape', presses: ['escape', 'escape', 'escape', 'escape', 'escape'] },
+  { by: 'a mix', presses: ['escape', 'back', 'escape', 'escape', 'back'] },
+];
+
+test.describe('Back closes the top dialog: four deep on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const { by, presses } of FOUR_DEEP) {
+    test(`map view, Settings, sub-regions sheet and confirmation close one at a time by ${by}`, async ({ page }) => {
+      const writes = [];
+      page.on('request', (request) => {
+        if (request.method() === 'PUT' && request.url().includes('/sub-regions')) writes.push(request.url());
+      });
+      await loginAndWaitForForecast(page, 'lite');
+      const base = await entryIndex(page);
+      const startUrl = page.url();
+      await openPlaceFromFind(page, 'Malham Cove');
+      await settled(page, 1);
+      const cardUrl = page.url();
+      expect(cardUrl).toContain('#map/');
+
+      await page.getByTestId('map-callout-subregion-action').click();
+      await expect(page.getByTestId('sub-regions-save')).toBeVisible();
+      await settled(page, 3);
+      const sheet = page.getByRole('dialog', { name: 'Your sub-regions' });
+      await sheet.locator('label').filter({ has: page.locator('input:checked') }).first().click();
+      await page.getByTestId('sub-regions-save').click();
+      const confirm = page.getByTestId('sub-region-confirm');
+      await expect(confirm).toBeVisible();
+      await settled(page, 4);
+      await focusedId(page, 'sub-region-confirm-title');
+
+      const press = async (how) => (how === 'back' ? page.goBack() : page.keyboard.press('Escape'));
+      const queue = [...presses];
+
+      await press(queue.shift());
+      await expect(confirm).toHaveCount(0);
+      await expect(sheet).toBeVisible();
+      await settled(page, 3);
+      await focusedId(page, 'sub-regions-save');
+      expect(page.url()).toBe(cardUrl);
+
+      await press(queue.shift());
+      await expect(sheet).toHaveCount(0);
+      await expect(settingsDialog(page)).toBeVisible();
+      await settled(page, 2);
+      await focusedId(page, 'sub-regions-open');
+      expect(page.url()).toBe(cardUrl);
+
+      await press(queue.shift());
+      await expect(settingsDialog(page)).toHaveCount(0);
+      await expect(page.getByTestId('map-screen')).toBeVisible();
+      await settled(page, 1);
+      await focusedId(page, 'map-callout-subregion-action');
+      expect(page.url()).toBe(cardUrl);
+
+      if (queue.length > 1) {
+        await press(queue.shift());
+        await expect(page.getByTestId('map-callout')).toHaveCount(0);
+        await expect(page.getByTestId('map-screen')).toBeVisible();
+        await settled(page, 1);
+        await expect(page.getByRole('button', { name: 'Malham Cove, outside your sub-regions' })).toBeFocused();
+        expect(page.url()).toContain('#map/');
+      }
+
+      await press(queue.shift());
+      await expect(page.getByTestId('map-screen')).toBeHidden();
+      await expectBaseline(page, base);
+      expect(page.url()).toBe(startUrl);
+      await focusedId(page, 'window-first-search');
+      expect(writes, 'nothing is saved').toEqual([]);
+    });
+  }
+});
 
 /**
  * The sub-region sign-in prompt for a Lite reader: the real state with `status: 'FIRST_CHOICE'`, no picks and the

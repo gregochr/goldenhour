@@ -2,7 +2,7 @@
  * One relative-age formatter, shared by every "how old is this?" stamp.
  *
  * <p>There were two of these, and both stopped at an unbounded hours tier — one for the briefing's
- * age and {@code formatCalcTime} in {@code UserSettingsModal.jsx} for the drive-time stamp. That
+ * age and {@code formatCalcTime} in {@code DriveTimesSection.jsx} for the drive-time stamp. That
  * was survivable for the briefing, which regenerates every 8–10 hours, and not for the drive-time
  * stamp, which only moved when a user pressed a button: left alone for a month it read
  * <em>"744h ago"</em>, a number nobody can convert at a glance.

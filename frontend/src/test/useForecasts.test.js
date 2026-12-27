@@ -226,6 +226,23 @@ describe('useForecasts', () => {
     expect(bamburgh.regionName).toBeNull();
   });
 
+  it('carries the walk and the other parking spots the edit form reads, empty when the API sends none', async () => {
+    const spot = { name: 'Example Bay', lat: 55.6, lon: -1.7, whenToUse: null, walkMinutes: 4 };
+    fetchForecasts.mockResolvedValue([]);
+    fetchLocations.mockResolvedValue([
+      { ...LANDSCAPE_LOCATION, drivePointWalkMinutes: 0, parkingSpots: [spot] },
+      AURORA_LOCATION,
+    ]);
+
+    const { result } = renderHook(() => useForecasts());
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const byName = (name) => result.current.locations.find((l) => l.name === name);
+    expect(byName('Bamburgh Castle')).toMatchObject({ drivePointWalkMinutes: 0, parkingSpots: [spot] });
+    expect(byName('Kielder')).toMatchObject({ drivePointWalkMinutes: null, parkingSpots: [] });
+  });
+
   it('writes the cache without an outcomes key', async () => {
     fetchForecasts.mockResolvedValue([BAMBURGH_FORECAST]);
     fetchLocations.mockResolvedValue([LANDSCAPE_LOCATION]);
@@ -530,6 +547,43 @@ describe('useForecasts — older days', () => {
 
     expect(result.current.loadedPastDays).toEqual([]);
     expect(result.current.emptyPastDays).toEqual([]);
+  });
+
+  describe('the failed day', () => {
+    const fail = async (result, error = new Error('boom')) => {
+      fetchForecastsForDate.mockRejectedValueOnce(error);
+      await act(async () => { await result.current.loadOlderDay(OLDER); });
+    };
+
+    it.each([
+      ['a refused request', { response: { status: 500 } }],
+      ['a network failure', new Error('Network Error')],
+    ])('is recorded after %s, leaving the error as it was', async (_why, error) => {
+      const { result } = await loaded();
+      await fail(result, error);
+      expect(result.current.olderDayFailure).toBe(OLDER);
+      expect(result.current.error).toBeTruthy();
+    });
+
+    it('is not recorded for a day that loads empty', async () => {
+      const { result } = await loaded();
+      fetchForecastsForDate.mockResolvedValue([]);
+      await act(async () => { await result.current.loadOlderDay(OLDER); });
+      expect(result.current.olderDayFailure).toBeNull();
+    });
+
+    it('is dropped as a retry starts, and on request', async () => {
+      const { result } = await loaded();
+      await fail(result);
+      fetchForecastsForDate.mockReturnValue(new Promise(() => {}));
+      act(() => { result.current.loadOlderDay(OLDER); });
+      expect(result.current.olderDayFailure).toBeNull();
+
+      const second = await loaded();
+      await fail(second.result);
+      act(() => { second.result.current.clearOlderDayFailure(); });
+      expect(second.result.current.olderDayFailure).toBeNull();
+    });
   });
 
   it('never replaces a (date, type) entry the list payload already carries; it fills the missing type', async () => {

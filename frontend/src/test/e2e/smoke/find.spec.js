@@ -5,7 +5,7 @@ import {
 /**
  * Find on the screen and the map view (find-and-favourites-plan.md F1), on the seeded fixture: the masthead button and
  * ⌘K / Ctrl K, and what a pick does on each. A place picked on the Map flies the map to it and opens its callout without
- * moving the reader's window; picked with Further ahead on screen it opens its sheet there, as on the rest of the screen;
+ * moving the reader's window; picked with Further ahead on screen it opens the map view on it, as on the rest of the screen;
  * one Escape closes only Find over a selected callout; a second ⌘K closes it.
  *
  * <p>The place is read from the page (a visible chip), never assumed, so the spec does not mirror the fixture's
@@ -21,6 +21,24 @@ const press = (page) => page.keyboard.press('ControlOrMeta+K');
 async function aChipName(page) {
   const [, name] = CHIP_NAME.exec(await visibleChips(page).first().getAttribute('aria-label'));
   return name;
+}
+
+/**
+ * Holds the built chunk matching {@code chunk} until the returned function is called, which resolves once the whole
+ * response has arrived. Route it before anything can warm the chunk, so the warm request is held too.
+ */
+async function holdChunk(page, chunk) {
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route(chunk, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return async () => {
+    const arrived = page.waitForResponse(chunk);
+    release();
+    await (await arrived).finished();
+  };
 }
 
 test.describe('Find everywhere', () => {
@@ -86,7 +104,7 @@ test.describe('Find everywhere', () => {
     await expect(callout).toHaveCount(0);
   });
 
-  test('⚠️ with Further ahead on screen a place opens its sheet there, on the same screen', async ({ page }) => {
+  test('⚠️ with Further ahead on screen a place opens the map view on it, and Back returns to the screen', async ({ page }) => {
     await openMapView(page);
     const name = await aChipName(page);
     await closeMapView(page);
@@ -99,10 +117,11 @@ test.describe('Find everywhere', () => {
     await expect(page.getByTestId('plan-search-panel')).toBeInViewport();
     await page.getByRole('option', { name: new RegExp(name) }).first().click();
 
+    await expect(page.getByTestId('map-screen')).toBeVisible();
+    await expect(page.getByTestId('map-callout')).toContainText(name);
+    await page.goBack();
     await expect(page.getByTestId('map-screen')).toBeHidden();
-    await expect(page.getByTestId('location-sheet')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
+    await expect(page.getByTestId('window-first-search')).toBeFocused();
   });
 
   test('Back closes Find on the Map', async ({ page }) => {
@@ -113,5 +132,55 @@ test.describe('Find everywhere', () => {
     await page.goBack();
 
     await expect(FIND(page)).toHaveCount(0);
+  });
+
+  test('⚠️ Escape while Find is still loading over the Map cancels Find and keeps the Map', async ({ page }) => {
+    // Hold Find's chunk. Opening the map warms it.
+    const release = await holdChunk(page, /\/assets\/PlanSearch-[^/]*\.js/);
+    await openMapView(page);
+    const findButton = page.getByTestId('map-screen-find');
+    const fallback = page.getByTestId('plan-search-fallback');
+
+    await findButton.click();
+    await expect(fallback).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expect(fallback).toHaveCount(0);
+    await expect(page.getByTestId('map-screen')).toBeVisible();
+
+    await release();
+    await expect(FIND(page)).toHaveCount(0);
+    // The chunk arrives now, and only the reader's new press opens Find.
+    await findButton.click();
+    await expect(FIND(page)).toBeVisible();
+  });
+});
+
+test.describe('Ask over the map, on a tablet', () => {
+  test.use({ viewport: { width: 800, height: 900 } });
+
+  test.beforeEach(async ({ page }) => {
+    await loginAndWaitForForecast(page);
+  });
+
+  test('⚠️ Escape while Ask is still loading over the Map cancels Ask and keeps the Map', async ({ page }) => {
+    const release = await holdChunk(page, /\/assets\/AskSheet-[^/]*\.js/);
+    await openMapView(page);
+    const askField = page.getByTestId('map-screen').getByTestId('ask-field');
+    const fallback = page.getByTestId('ask-sheet-fallback');
+
+    await askField.click();
+    await expect(fallback).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expect(fallback).toHaveCount(0);
+    await expect(page.getByTestId('map-screen')).toBeVisible();
+    await expect(askField).toBeFocused();
+
+    await release();
+    await expect(page.getByTestId('bottom-sheet')).toHaveCount(0);
+    // The chunk has arrived, and only the reader's new press opens Ask.
+    await askField.click();
+    await expect(page.getByTestId('bottom-sheet')).toBeVisible();
   });
 });

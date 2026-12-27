@@ -4,6 +4,7 @@
  * frames the camera. Each returns a plain value; MapView applies the writes (state setters, refs, the camera) in the
  * same order the effects always did, so nothing here sets state or touches a ref.
  */
+import { clampPadding } from './askCamera.js';
 import { isDarkSkyLocation } from './locationPredicates.js';
 import { EMPTY_POINTS } from './mapViewModel.js';
 import { windowKey } from './windowKeys.js';
@@ -22,6 +23,16 @@ import { windowKey } from './windowKeys.js';
  * @returns {{types: Set<string>, dark: boolean, applied: object}} the filter values to write and the record
  */
 export function doorLensPlan(door, base) {
+  // Every named place must be seen: no subject chip and no dark-sky filter, both put back when the lens is cleared.
+  if (door.showAll) {
+    return {
+      types: new Set(),
+      dark: false,
+      applied: {
+        active: true, before: base, doorTypes: new Set(), doorDark: base.dark === true,
+      },
+    };
+  }
   const nextDark = door.darkSky === true;
   const nextAction = door.filterAction ?? null;
   return {
@@ -44,6 +55,18 @@ export function doorLensPlan(door, base) {
  */
 export function doorFocusNames(door) {
   return door.focusNames?.length ? new Set(door.focusNames) : null;
+}
+
+/**
+ * Whether the named-spot lens on screen is still that of a door whose places must all be seen.
+ *
+ * @param {?object} door the plan handoff
+ * @param {?Set<string>} lensNames the lens in force
+ * @returns {boolean} true while it is, so the reader's drive tier stands aside
+ */
+export function showsAllNamed(door, lensNames) {
+  if (!door?.showAll || !lensNames) return false;
+  return lensNames.size === door.focusNames.length && door.focusNames.every((name) => lensNames.has(name));
 }
 
 /**
@@ -121,17 +144,41 @@ function doorWindowLanded(activeMapEvent, door) {
 export function bestBetArrival({
   door, selectedName, activeMapEvent, windowCardsByKey, locations, wasLanded = false,
 }) {
-  if (doorNamesSubject(door) || selectedName != null) return { wait: false, name: null, landed: wasLanded };
+  if (arrivalBarred(door, selectedName)) return { wait: false, name: null, landed: wasLanded };
   if (!doorWindowLanded(activeMapEvent, door)) {
     // The window landed once and has since moved on: the chance is gone, so a return minutes later never pops it open.
     return { wait: !wasLanded, name: null, landed: wasLanded };
   }
   const card = windowCardsByKey?.get(windowKey(door.date, door.eventType));
   if (!card) return { wait: true, name: null, landed: true };
-  const pick = card.pick ?? null;
-  const placed = pick && locations.find((l) => l.enabled !== false
-    && (pick.locationId != null ? l.id === pick.locationId : pick.locationName != null && l.name === pick.locationName));
+  const placed = placedPick(card, locations);
   return { wait: false, name: placed ? placed.name : null, landed: true };
+}
+
+/** The enabled place a window card's served pick names (id first), or nothing. */
+function placedPick(card, locations) {
+  const pick = card?.pick ?? null;
+  return pick && locations.find((l) => l.enabled !== false
+    && (pick.locationId != null ? l.id === pick.locationId : pick.locationName != null && l.name === pick.locationName));
+}
+
+/** A door with a subject of its own, or a map that already has a selection, gets no best bet. */
+function arrivalBarred(door, selectedName) {
+  return doorNamesSubject(door) || selectedName != null;
+}
+
+/**
+ * Whether a door's arrival will open the best bet, asked as the door applies: the camera fit reads this rather than the
+ * open panel, because the selection can open the panel after the fit has run. A door naming its own place is not asked:
+ * it selects in the same batch as its fit.
+ *
+ * @param {object} door the plan handoff
+ * @param {object} ctx {@code windowCardsByKey}, {@code locations} and {@code selectedName} (selected as the door applies)
+ * @returns {boolean} true when a place will be selected after the fit
+ */
+export function doorOpensPlace(door, { windowCardsByKey, locations, selectedName = null }) {
+  if (arrivalBarred(door, selectedName)) return false;
+  return Boolean(placedPick(windowCardsByKey?.get(windowKey(door.date, door.eventType)), locations));
 }
 
 // ── A plan door's place ───────────────────────────────────────────────────────────────────────────────────────
@@ -158,6 +205,23 @@ export function doorPlaceFraming(door, { heat, origin, homeCoords }) {
     && home?.lat != null && home?.lon != null;
   if (frameHome) return 'fit';
   return regionFramed ? 'none' : 'fly';
+}
+
+/**
+ * A plan door with its place's region added when that place lies outside the reader's area, so the map's scope widens
+ * to it as Find over the map does, instead of resetting to My area and leaving the place out of scope
+ * (one-place-card-plan.md §6). A door that already names a region, names no place, or is a window door (its own
+ * {@code frame} camera) comes back as it was. A {@code source: 'map'} handoff never moves the scope.
+ *
+ * @param {object} door the plan handoff
+ * @param {Array<object>} locations the roster
+ * @param {?object} heat the heat roster
+ * @returns {object} the door, or a copy carrying {@code region}
+ */
+export function withOutsideRegion(door, locations, heat) {
+  if (door.source !== 'plan' || door.region || door.frame || !door.locationName) return door;
+  const loc = locations.find((l) => l.name === door.locationName && l.enabled !== false);
+  return loc && outsideAreaOf(loc, true, heat) ? { ...door, region: loc.regionName } : door;
 }
 
 // ── A Find pick ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -200,7 +264,7 @@ function driveFilterHides(loc, tier, driveMinutesFor) {
  * @param {?object} heat the heat roster
  * @returns {boolean} true when outside
  */
-function outsideAreaOf(loc, heatArea, heat) {
+export function outsideAreaOf(loc, heatArea, heat) {
   return Boolean(heatArea && heat?.enabled && Boolean(loc.regionName)
     && !(heat.areaSpots || EMPTY_POINTS).some((s) => s?.regionName === loc.regionName)
     && (heat.spots || EMPTY_POINTS).some((s) => s?.regionName === loc.regionName));
@@ -342,4 +406,23 @@ export function warnFitFrame(pool, isMobile, chromeHeight, peekHeight, maxZoom) 
     paddingTopLeft: [side, (chromeHeight ?? 40) + 16],
     paddingBottomRight: [side, isMobile ? Math.max(peekHeight ?? 0, 74) + 16 : 60],
   };
+}
+
+/**
+ * A fit's padding kept within its frame: with the phone's place sheet up the top and bottom insets can together exceed
+ * the map, and Leaflet then fits the whole world (or jumps to maximum zoom). Scaled as Ask's fit is, so room is always
+ * left for the places. A frame already within the cap, or with no size, is returned unchanged.
+ *
+ * @param {object} fit {@link warnFitFrame}'s result
+ * @param {?{x: number, y: number}} size the map's size in px
+ * @returns {object} the fit, its padding clamped
+ */
+export function fitWithinFrame(fit, size) {
+  if (!(size?.x > 0) || !(size?.y > 0)) return fit;
+  const [left, top] = fit.paddingTopLeft;
+  const [right, bottom] = fit.paddingBottomRight;
+  const pad = clampPadding(size, {
+    top, right, bottom, left,
+  });
+  return { ...fit, paddingTopLeft: [pad.left, pad.top], paddingBottomRight: [pad.right, pad.bottom] };
 }

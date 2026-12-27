@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import createEventSourceUntracked from '../utils/createEventSource.js';
+import {
+  closeConnections, createEventSource, encoder, openStream, settle, stubScriptedFetch,
+} from './eventSourceKit.js';
 
 /**
  * Edge behaviour of the fetch-based event-stream reader: the line parser's corners (a lone CR at the
@@ -9,67 +11,17 @@ import createEventSourceUntracked from '../utils/createEventSource.js';
  * and the exact listeners cleanup removes. Companion to createEventSource.test.js.
  */
 
-const encoder = new TextEncoder();
-
-// A scripted body the test pushes chunks into, so it controls where chunk boundaries fall.
-function openStream() {
-  let controller;
-  const body = new ReadableStream({
-    start(c) {
-      controller = c;
-    },
-  });
-  const response = new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
-  return {
-    response,
-    attach: (signal) => {
-      signal.addEventListener('abort', () => {
-        try {
-          controller.error(new DOMException('aborted', 'AbortError'));
-        } catch {
-          // already closed
-        }
-      });
-    },
-    push: (chunk) => controller.enqueue(encoder.encode(chunk)),
-  };
-}
-
-async function settle() {
-  await vi.advanceTimersByTimeAsync(0);
-}
-
-const openConnections = [];
-
-function createEventSource(...args) {
-  const close = createEventSourceUntracked(...args);
-  openConnections.push(close);
-  return close;
-}
-
 describe('createEventSource edges', () => {
   let fetchMock;
   let scripted;
 
   beforeEach(() => {
     vi.useFakeTimers();
-    scripted = [];
-    fetchMock = vi.fn((requestUrl, requestInit) => {
-      const next = scripted.shift();
-      if (next) {
-        next.attach?.(requestInit.signal);
-        return Promise.resolve(next.response);
-      }
-      return new Promise((resolve, reject) => {
-        requestInit.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
-      });
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    vi.stubGlobal('localStorage', { getItem: vi.fn(() => 'test-token') });
+    ({ fetchMock, scripted } = stubScriptedFetch());
   });
 
   afterEach(() => {
-    for (const close of openConnections.splice(0)) close();
+    closeConnections();
     delete document.visibilityState;
     vi.useRealTimers();
     vi.unstubAllGlobals();

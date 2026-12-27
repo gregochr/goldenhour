@@ -43,6 +43,7 @@ const LITE_MAP = {
 const PRO_MAP = {
   'Full regional coverage': ['Star ratings (Lite', 'Best-bet recommendations'],
   'Red Sky and Golden Hour': ['Red Sky and Golden Hour'],
+  'See how a forecast has changed': ['How a forecast has changed'],
   'Preferred tides matched': ['Tide at the light'],
   'Favourite places, watched dates and departure planning': ['Your places:', 'Personalised drive times'],
   'Ask PhotoCast': ['Ask PhotoCast'],

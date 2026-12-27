@@ -53,7 +53,7 @@ class AskSnapshotBuilderWarningsTest {
                         AskFixtures.slot(1L, "Whitby", 4)))), List.of()));
         when(freshness.now()).thenReturn(NOW);
         when(almanacService.getFeed(AlmanacService.DEFAULT_DAYS))
-                .thenReturn(new ComingUpResponse(TODAY, null, null, new ArrayList<>()));
+                .thenReturn(new ComingUpResponse(TODAY, null, null, new ArrayList<>(), false));
         builder = new AskSnapshotBuilder(briefingService, travelDays, almanacService, freshness, clockAt(NOW),
                 mock(AstroConditionsRepository.class), mock(AuroraForecastResultRepository.class),
                 mock(AstroConditionsService.class), mock(AuroraForecastRunService.class), new AuroraStateCache(),

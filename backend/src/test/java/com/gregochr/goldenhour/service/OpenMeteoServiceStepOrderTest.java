@@ -598,8 +598,9 @@ class OpenMeteoServiceStepOrderTest {
         expectedCoords.add(upwind);
         when(client.fetchCloudOnlyBatch(argThat(sameCoords(expectedCoords)))).thenReturn(responses);
 
-        CloudApproachData result = service.fetchCloudApproachData(55.0, -1.5, 270, EVENT, now,
-                TargetType.SUNSET, 225, 5.0, jobRun);
+        CloudApproachData result = service.fetchCloudApproachData(
+                new DirectionalCloudFetcher.ApproachQuery(55.0, -1.5, 270, EVENT, now, TargetType.SUNSET, 225,
+                5.0), jobRun);
 
         assertThat(result).isNotNull();
         assertThat(result.upwindSample()).isNotNull();
@@ -626,8 +627,8 @@ class OpenMeteoServiceStepOrderTest {
         when(client.fetchCloudOnlyBatch(argThat(sameCoords(coneOnly))))
                 .thenThrow(new RestClientResponseException("approach down", 504, "Timeout", null, null, null));
 
-        assertThat(service.fetchCloudApproachData(55.0, -1.5, 270, EVENT, EVENT, TargetType.SUNSET, 225, 5.0,
-                jobRun)).isNull();
+        assertThat(service.fetchCloudApproachData(new DirectionalCloudFetcher.ApproachQuery(55.0, -1.5, 270,
+                EVENT, EVENT, TargetType.SUNSET, 225, 5.0), jobRun)).isNull();
 
         InOrder order = inOrder(client, jobRunService);
         order.verify(client).fetchCloudOnlyBatch(argThat(sameCoords(coneOnly)));

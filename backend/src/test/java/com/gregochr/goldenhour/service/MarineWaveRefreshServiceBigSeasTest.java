@@ -495,6 +495,28 @@ class MarineWaveRefreshServiceBigSeasTest {
         verifyNoInteractions(highWaterWriter, tideExtremeRepository);
     }
 
+    @Test
+    @DisplayName("spring clock change: 23:30Z on 28 Mar is the 28th, 23:30Z on 29 Mar is the 30th and is ignored; "
+            + "the range ends at 23:00Z")
+    void springChange_civilDateOfAHighWater() {
+        LocalDate saturday = LocalDate.of(2026, 3, 28);
+        LocalDate sunday = LocalDate.of(2026, 3, 29);
+        LocalDateTime from = LocalDateTime.of(2026, 3, 28, 0, 0);
+        LocalDateTime to = LocalDateTime.of(2026, 3, 29, 23, 0);
+        LocationEntity roker = structure(STRUCTURE_ID, "Roker");
+        when(marineClient.fetchMarineBatch(List.of(POINT))).thenReturn(List.of(response));
+        stubDaylight(saturday, LocalDateTime.of(2026, 3, 28, 5, 0), LocalDateTime.of(2026, 3, 28, 19, 30));
+        when(tideExtremeRepository.findHighWatersInWindow(List.of(STRUCTURE_ID), from, to))
+                .thenReturn(List.of(hw(STRUCTURE_ID, LocalDateTime.of(2026, 3, 28, 23, 30)),
+                        hw(STRUCTURE_ID, LocalDateTime.of(2026, 3, 29, 23, 30))));
+
+        service.refresh(List.of(roker), List.of(saturday, sunday), JOB_RUN_ID);
+
+        assertThat(writtenRows(STRUCTURE_ID, from, to)).isEmpty();
+        verify(solarService).civilDawnUtc(LAT, LON, saturday);
+        verify(solarService, never()).civilDawnUtc(LAT, LON, sunday);
+    }
+
     /** Matches a body-less {@code GET} exchange for the given URL and status, whatever its duration. */
     private static HttpExchange anyGet(String url, Integer status) {
         return argThat(e -> e != null && "GET".equals(e.requestMethod()) && url.equals(e.requestUrl())

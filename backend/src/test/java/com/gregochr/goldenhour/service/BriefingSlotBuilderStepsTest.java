@@ -136,9 +136,11 @@ class BriefingSlotBuilderStepsTest {
             h.setApparentTemperature(doubles(0.0, 0.0, -1.5));
             h.setWeatherCode(ints(0, 1, 61));
             h.setWindSpeed10m(doubles(0.0, 0.0, 3.456));
+            h.setWindDirection10m(ints(10, 20, 250));
+            h.setPrecipitationProbability(ints(5, 15, 65));
 
             assertThat(HourSample.at(h, 2)).isEqualTo(new HourSample(13, 23, 33,
-                    new BigDecimal("0.13"), 12345, 71, 3.5, -1.5, 61, new BigDecimal("3.46")));
+                    new BigDecimal("0.13"), 12345, 71, 3.5, -1.5, 61, new BigDecimal("3.46"), 250, 65));
         }
 
         @Test
@@ -149,7 +151,7 @@ class BriefingSlotBuilderStepsTest {
             h.setCloudCoverHigh(null);
 
             assertThat(HourSample.at(h, 5)).isEqualTo(new HourSample(20, 0, 0,
-                    new BigDecimal("0.00"), 15000, 70, null, null, null, new BigDecimal("5.00")));
+                    new BigDecimal("0.00"), 15000, 70, null, null, null, new BigDecimal("5.00"), null, null));
         }
 
         @Test
@@ -163,7 +165,7 @@ class BriefingSlotBuilderStepsTest {
             h.setWeatherCode(ints(3));
 
             assertThat(HourSample.at(h, 1)).isEqualTo(new HourSample(20, 0, 0,
-                    new BigDecimal("0.00"), 15000, 70, null, null, null, new BigDecimal("5.00")));
+                    new BigDecimal("0.00"), 15000, 70, null, null, null, new BigDecimal("5.00"), null, null));
         }
 
         @Test
@@ -177,7 +179,51 @@ class BriefingSlotBuilderStepsTest {
             h.setWeatherCode(ints(1, 95));
 
             assertThat(HourSample.at(h, 1)).isEqualTo(new HourSample(20, 55, 66,
-                    new BigDecimal("0.00"), 15000, 70, 7.25, 6.5, 95, new BigDecimal("5.00")));
+                    new BigDecimal("0.00"), 15000, 70, 7.25, 6.5, 95, new BigDecimal("5.00"), null, null));
+        }
+    }
+
+    @Nested
+    @DisplayName("HourSample.at wind direction and rain chance")
+    class HourSampleWindAndRainTests {
+
+        @Test
+        @DisplayName("a null element reads as null, never 0")
+        void nullElements() {
+            OpenMeteoForecastResponse.Hourly h = dayOfHours();
+            h.setWindDirection10m(new ArrayList<>(java.util.Arrays.asList(90, null)));
+            h.setPrecipitationProbability(new ArrayList<>(java.util.Arrays.asList(40, null)));
+
+            HourSample sample = HourSample.at(h, 1);
+
+            assertThat(sample.windDirection()).isNull();
+            assertThat(sample.precipProbability()).isNull();
+        }
+
+        @Test
+        @DisplayName("a list shorter than the index reads as null")
+        void shortLists() {
+            OpenMeteoForecastResponse.Hourly h = dayOfHours();
+            h.setWindDirection10m(ints(90));
+            h.setPrecipitationProbability(ints(40));
+
+            HourSample sample = HourSample.at(h, 1);
+
+            assertThat(sample.windDirection()).isNull();
+            assertThat(sample.precipProbability()).isNull();
+        }
+
+        @Test
+        @DisplayName("zero is a reading, not absence")
+        void zeroIsKept() {
+            OpenMeteoForecastResponse.Hourly h = dayOfHours();
+            h.setWindDirection10m(ints(0, 0));
+            h.setPrecipitationProbability(ints(0, 0));
+
+            HourSample sample = HourSample.at(h, 1);
+
+            assertThat(sample.windDirection()).isZero();
+            assertThat(sample.precipProbability()).isZero();
         }
     }
 
@@ -331,6 +377,42 @@ class BriefingSlotBuilderStepsTest {
 
             assertThat(slot.verdict()).isEqualTo(Verdict.GO);
             assertThat(slot.flags()).doesNotContain("Tide not aligned");
+        }
+
+        private TideDerivation derived(boolean aligned, boolean widened, boolean good) {
+            return new TideDerivation(TideState.MID, null, null, null, null, aligned, widened, null, null,
+                    LunarTideType.REGULAR_TIDE, "NEW_MOON", null, false, false, null, null, null, null,
+                    good, good ? 10.0 : 60.0);
+        }
+
+        @Test
+        @DisplayName("GO weather with the tide good by level only stays GO, unflagged, and serves tideGood")
+        void goodByLevelStaysGo() {
+            BriefingSlot slot = build(Optional.of(derived(false, false, true)), dayOfHours());
+
+            assertThat(slot.verdict()).isEqualTo(Verdict.GO);
+            assertThat(slot.flags()).doesNotContain("Tide not aligned", "Tide aligned");
+            assertThat(slot.tide().tideGood()).isTrue();
+            assertThat(slot.tide().tideAligned()).isFalse();
+        }
+
+        @Test
+        @DisplayName("a near miss that is not good still stands down")
+        void nearMissStandsDown() {
+            BriefingSlot slot = build(Optional.of(derived(false, true, false)), dayOfHours());
+
+            assertThat(slot.verdict()).isEqualTo(Verdict.STANDDOWN);
+            assertThat(slot.flags()).contains("Tide not aligned");
+            assertThat(slot.tide().tideGood()).isFalse();
+        }
+
+        @Test
+        @DisplayName("a poor tide stands down")
+        void poorStandsDown() {
+            BriefingSlot slot = build(Optional.of(derived(false, false, false)), dayOfHours());
+
+            assertThat(slot.verdict()).isEqualTo(Verdict.STANDDOWN);
+            assertThat(slot.flags()).contains("Tide not aligned");
         }
 
         @Test

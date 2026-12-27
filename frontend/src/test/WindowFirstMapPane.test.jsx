@@ -790,3 +790,16 @@ describe('WindowFirstMapPane', () => {
     });
   });
 });
+
+describe('WindowFirstMapPane — the base light (ux-findings-plan.md F1)', () => {
+  it('hands the map the provider\'s base light, the one the cards were built with', () => {
+    const baseLight = { light: undefined, pending: true };
+    vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue({
+      heatSpots: [], heatPointSets: new Map(), heatStripCards: [], reachById: new Map(),
+      homePlace: null, todayStr: DATES[0], origin: null, setOrigin: vi.fn(),
+      effectiveReachById: new Map(), scoreRows: [], scoresLoaded: true, briefing: null, baseLight,
+    });
+    renderPane();
+    expect(MapStub.lastProps.baseLight).toBe(baseLight);
+  });
+});

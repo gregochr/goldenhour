@@ -66,7 +66,7 @@ export default function useAskNights(answer, canSeeAurora, runKey) {
     let cancelled = false;
     const astroDates = astroKey === '' ? [] : astroKey.split(',');
     const auroraDates = auroraKey === '' ? [] : auroraKey.split(',');
-    Promise.all([
+    void Promise.all([
       settle(astroDates, getAstroConditions),
       settle(auroraDates, getAuroraForecastResults),
     ]).then(([astro, aurora]) => {

@@ -71,7 +71,7 @@ describe('SolarEditForm save', () => {
     typeCron('0 0 7 * * *');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await act(async () => {});
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
     expect(cronBox()).toBeDisabled();
     expect(updateJobSchedule).toHaveBeenCalledTimes(1);
   });

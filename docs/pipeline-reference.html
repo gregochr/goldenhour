@@ -106,6 +106,7 @@
   }
 
   .section-header {
+    position: relative;
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
@@ -143,6 +144,8 @@
     transition: transform 0.25s ease;
     flex-shrink: 0;
     padding-top: 0.35rem;
+    /* Rotated, the chevron paints above the heading button's ::after; let the click through to it. */
+    pointer-events: none;
   }
   .section.open .chevron { transform: rotate(90deg); }
 
@@ -167,6 +170,7 @@
     overflow: hidden;
   }
   .subsection-header {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.6rem;
@@ -190,6 +194,23 @@
     padding: 0 0.9rem 0.9rem;
     border-top: 1px solid var(--border);
   }
+
+  /* The heading's button: looks like the heading text, and its ::after makes the whole header the click target. */
+  .toggle-btn {
+    display: block;
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .toggle-btn::after { content: ''; position: absolute; inset: 0; }
+  .toggle-btn:focus-visible { outline: none; }
+  .toggle-btn:focus-visible::after { outline: 2px solid var(--gold); outline-offset: -2px; border-radius: var(--radius); }
 
   /* ── Tables ───────────────────────────────────────── */
   table {
@@ -276,10 +297,10 @@
 <!-- 1. OVERVIEW                                         -->
 <!-- ════════════════════════════════════════════════════ -->
 <div class="section open" data-key="s1">
-  <div class="section-header" onclick="toggle(this)">
+  <div class="section-header">
     <span class="section-num">1</span>
     <div class="section-title-block">
-      <h2>Overview</h2>
+      <h2><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Overview</button></h2>
       <p class="section-summary">End-to-end pipeline: Open-Meteo weather + aerosol data &rarr; weather triage (zero-cost pre-flight) &rarr; Claude evaluation (colour scoring per location) &rarr; H2/PostgreSQL persistence &rarr; role-gated API. Parallel aurora pipeline polls NOAA SWPC every 5 min, triages by cloud, and scores viable dark-sky locations via a single Claude call. Eight scheduled jobs orchestrated by a DB-backed dynamic scheduler.</p>
     </div>
     <span class="chevron">&#9654;</span>
@@ -303,10 +324,10 @@
 <!-- 2. WEATHER TRIAGE                                   -->
 <!-- ════════════════════════════════════════════════════ -->
 <div class="section" data-key="s2">
-  <div class="section-header" onclick="toggle(this)">
+  <div class="section-header">
     <span class="section-num">2</span>
     <div class="section-title-block">
-      <h2>Weather Triage</h2>
+      <h2><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Weather Triage</button></h2>
       <p class="section-summary">Two independent triage systems: <code>BriefingVerdictEvaluator</code> for the daily briefing (granular multi-metric checks) and <code>WeatherTriageEvaluator</code> for forecast runs (fast 3-check gate before Claude). Both produce verdicts that can skip expensive Claude calls. Cost: zero (Open-Meteo only).</p>
     </div>
     <span class="chevron">&#9654;</span>
@@ -316,8 +337,8 @@
 
       <!-- 2a: Briefing Triage -->
       <div class="subsection" data-key="s2a">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>2a. Briefing Verdict Evaluator</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">2a. Briefing Verdict Evaluator</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -396,8 +417,8 @@ precipitation_probability, dew_point_2m, pressure_msl, wind_gusts_10m</code></pr
 
       <!-- 2b: Forecast Run Triage -->
       <div class="subsection" data-key="s2b">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>2b. Forecast Run Weather Triage</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">2b. Forecast Run Weather Triage</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -416,8 +437,8 @@ precipitation_probability, dew_point_2m, pressure_msl, wind_gusts_10m</code></pr
 
       <!-- 2c: Aurora Triage -->
       <div class="subsection" data-key="s2c">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>2c. Aurora Weather Triage</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">2c. Aurora Weather Triage</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -444,10 +465,10 @@ precipitation_probability, dew_point_2m, pressure_msl, wind_gusts_10m</code></pr
 <!-- 3. CLAUDE CALLS                                     -->
 <!-- ════════════════════════════════════════════════════ -->
 <div class="section" data-key="s3">
-  <div class="section-header" onclick="toggle(this)">
+  <div class="section-header">
     <span class="section-num">3</span>
     <div class="section-title-block">
-      <h2>Claude Calls</h2>
+      <h2><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Claude Calls</button></h2>
       <p class="section-summary">5 distinct Claude call types in the system. All route through <code>AnthropicApiClient</code> with Resilience4j <code>@Retry</code> (529/content-filter) + <code>@CircuitBreaker</code>. Models configurable per RunType via Admin UI. System prompt caching via <code>CacheControlEphemeral</code> on forecast evaluations.</p>
     </div>
     <span class="chevron">&#9654;</span>
@@ -464,8 +485,8 @@ precipitation_probability, dew_point_2m, pressure_msl, wind_gusts_10m</code></pr
 
       <!-- 3.1 Briefing Best Bet (retired) -->
       <div class="subsection" data-key="s3-1">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>3.1 Briefing Best-Bet Advisor (retired 2026-11-21)</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">3.1 Briefing Best-Bet Advisor (retired 2026-11-21)</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -477,8 +498,8 @@ precipitation_probability, dew_point_2m, pressure_msl, wind_gusts_10m</code></pr
 
       <!-- 3.2 Briefing Gloss -->
       <div class="subsection" data-key="s3-2">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>3.2 Briefing Region Gloss</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">3.2 Briefing Region Gloss</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -557,8 +578,8 @@ Examples: "High cirrus canvas — good colour potential",
 
       <!-- 3.3 Forecast Colour Evaluation -->
       <div class="subsection" data-key="s3-3">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>3.3 Per-Location Forecast Colour Evaluation</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">3.3 Per-Location Forecast Colour Evaluation</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -657,8 +678,8 @@ Examples: "High cirrus canvas — good colour potential",
 
       <!-- 3.4 Aurora Evaluation -->
       <div class="subsection" data-key="s3-4">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>3.4 Aurora Photography Evaluation</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">3.4 Aurora Photography Evaluation</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -726,10 +747,10 @@ Examples: "High cirrus canvas — good colour potential",
 <!-- 4. FORECAST EVALUATION PIPELINE                     -->
 <!-- ════════════════════════════════════════════════════ -->
 <div class="section" data-key="s4">
-  <div class="section-header" onclick="toggle(this)">
+  <div class="section-header">
     <span class="section-num">4</span>
     <div class="section-title-block">
-      <h2>Forecast Evaluation Pipeline</h2>
+      <h2><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Forecast Evaluation Pipeline</button></h2>
       <p class="section-summary">Command pattern: <code>ForecastCommand</code> &rarr; <code>ForecastCommandFactory</code> &rarr; <code>ForecastCommandExecutor</code>. Three-phase pipeline: batch pre-fetch (2 API calls instead of 2N) &rarr; triage (parallel, filters ~80% of unsuitable conditions) &rarr; sentinel sampling &rarr; stability filter &rarr; full Claude evaluation (parallel, bulkhead=8).</p>
     </div>
     <span class="chevron">&#9654;</span>
@@ -739,8 +760,8 @@ Examples: "High cirrus canvas — good colour potential",
 
       <!-- Data Assembly -->
       <div class="subsection" data-key="s4a">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>Data Assembly Chain</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Data Assembly Chain</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -788,8 +809,8 @@ Examples: "High cirrus canvas — good colour potential",
 
       <!-- Three-Phase Pipeline -->
       <div class="subsection" data-key="s4b">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>Three-Phase Execution Pipeline</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Three-Phase Execution Pipeline</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -830,8 +851,8 @@ Examples: "High cirrus canvas — good colour potential",
 
       <!-- Optimisation Strategies -->
       <div class="subsection" data-key="s4c">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>Optimisation Strategies</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Optimisation Strategies</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -849,8 +870,8 @@ Examples: "High cirrus canvas — good colour potential",
 
       <!-- Inversion & Surge -->
       <div class="subsection" data-key="s4d">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>Inversion Scoring &amp; Storm Surge</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Inversion Scoring &amp; Storm Surge</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -885,10 +906,10 @@ Examples: "High cirrus canvas — good colour potential",
 <!-- 5. AURORA PIPELINE                                  -->
 <!-- ════════════════════════════════════════════════════ -->
 <div class="section" data-key="s5">
-  <div class="section-header" onclick="toggle(this)">
+  <div class="section-header">
     <span class="section-num">5</span>
     <div class="section-title-block">
-      <h2>Aurora Pipeline</h2>
+      <h2><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Aurora Pipeline</button></h2>
       <p class="section-summary">NOAA SWPC polling every 5 min + Met Office scraping hourly. At most one evaluation per poll: the forecast for tonight by day; after dark, the higher of the forecast for the rest of tonight and the conditions now. State machine (IDLE&harr;ACTIVE) with escalation. Single Claude Haiku call for all viable locations. Conservative: lenient cloud triage; the forecast viewline is a camera-visibility rule. After dark Kp and OVATION are both read every poll and either raises an alert on its own; a daylight poll reads only the Kp forecast.</p>
     </div>
     <span class="chevron">&#9654;</span>
@@ -898,8 +919,8 @@ Examples: "High cirrus canvas — good colour potential",
 
       <!-- Data Sources -->
       <div class="subsection" data-key="s5a">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>NOAA SWPC Data Sources</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">NOAA SWPC Data Sources</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -920,8 +941,8 @@ Examples: "High cirrus canvas — good colour potential",
 
       <!-- State Machine -->
       <div class="subsection" data-key="s5b">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>AuroraStateCache FSM</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">AuroraStateCache FSM</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -953,8 +974,8 @@ Examples: "High cirrus canvas — good colour potential",
 
       <!-- Alert Derivation -->
       <div class="subsection" data-key="s5c">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>Alert Level Derivation</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Alert Level Derivation</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -977,8 +998,8 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
 
       <!-- Conservative Approach -->
       <div class="subsection" data-key="s5d">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>Conservative Approach &mdash; All Safeguards</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Conservative Approach &mdash; All Safeguards</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -1015,8 +1036,8 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
 
       <!-- Dual Polling Paths -->
       <div class="subsection" data-key="s5e">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>Polls: Daylight and Night</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Polls: Daylight and Night</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -1033,8 +1054,8 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
 
       <!-- Banner & UI -->
       <div class="subsection" data-key="s5f">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>Frontend: Banner, Bz Display, Viewline</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Frontend: Banner, Bz Display, Viewline</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -1054,10 +1075,10 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
 <!-- 6. SCHEDULED JOBS                                   -->
 <!-- ════════════════════════════════════════════════════ -->
 <div class="section" data-key="s6">
-  <div class="section-header" onclick="toggle(this)">
+  <div class="section-header">
     <span class="section-num">6</span>
     <div class="section-title-block">
-      <h2>Scheduled Jobs</h2>
+      <h2><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Scheduled Jobs</button></h2>
       <p class="section-summary">8 jobs managed by <code>DynamicSchedulerService</code> (DB-backed, replaces all <code>@Scheduled</code>). 5 always-active + 2 batch opt-in + 1 batch poller. Only 3 jobs trigger Claude calls. Admin UI at Manage &rarr; Operations &rarr; Scheduler.</p>
     </div>
     <span class="chevron">&#9654;</span>
@@ -1134,8 +1155,8 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
       </table>
 
       <div class="subsection" data-key="s6a">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>DynamicSchedulerService Architecture</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">DynamicSchedulerService Architecture</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -1180,10 +1201,10 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
 <!-- 7. CACHING                                          -->
 <!-- ════════════════════════════════════════════════════ -->
 <div class="section" data-key="s7">
-  <div class="section-header" onclick="toggle(this)">
+  <div class="section-header">
     <span class="section-num">7</span>
     <div class="section-title-block">
-      <h2>Caching</h2>
+      <h2><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Caching</button></h2>
       <p class="section-summary">All caching is manual &mdash; no Spring <code>@Cacheable</code>. 17 caches across 10 classes: <code>AtomicReference</code> for singleton snapshots, <code>ConcurrentHashMap</code> for keyed lookups, <code>volatile CachedResult&lt;T&gt;</code> for TTL-gated NOAA data. Fail-open pattern throughout: retain previous value on fetch failure.</p>
     </div>
     <span class="chevron">&#9654;</span>
@@ -1216,8 +1237,8 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
 
       <!-- BriefingService -->
       <div class="subsection" data-key="s7a">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>BriefingService &mdash; Daily Briefing Cache</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">BriefingService &mdash; Daily Briefing Cache</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -1246,8 +1267,8 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
 
       <!-- BriefingEvaluationService -->
       <div class="subsection" data-key="s7b">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>BriefingEvaluationService &mdash; Regional Evaluation Cache</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">BriefingEvaluationService &mdash; Regional Evaluation Cache</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -1268,8 +1289,8 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
 
       <!-- NoaaSwpcClient -->
       <div class="subsection" data-key="s7c">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>NoaaSwpcClient &mdash; Per-Endpoint NOAA Caches</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">NoaaSwpcClient &mdash; Per-Endpoint NOAA Caches</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -1290,8 +1311,8 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
 
       <!-- AuroraStateCache -->
       <div class="subsection" data-key="s7d">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>AuroraStateCache &mdash; FSM Volatile State</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">AuroraStateCache &mdash; FSM Volatile State</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -1316,8 +1337,8 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
 
       <!-- MetOffice + Aurora Weather -->
       <div class="subsection" data-key="s7e">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>Other Volatile Caches</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Other Volatile Caches</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -1348,8 +1369,8 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
 
       <!-- CloudPointCache + others -->
       <div class="subsection" data-key="s7f">
-        <div class="subsection-header" onclick="toggle(this)">
-          <h3>Structural Caches (Non-TTL)</h3>
+        <div class="subsection-header">
+          <h3><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Structural Caches (Non-TTL)</button></h3>
           <span class="chevron">&#9654;</span>
         </div>
         <div class="subsection-body">
@@ -1404,10 +1425,10 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
 <!-- 8. DATA SOURCES                                     -->
 <!-- ════════════════════════════════════════════════════ -->
 <div class="section" data-key="s8ds">
-  <div class="section-header" onclick="toggle(this)">
+  <div class="section-header">
     <span class="section-num">8</span>
     <div class="section-title-block">
-      <h2>Data Sources</h2>
+      <h2><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Data Sources</button></h2>
       <p class="section-summary">7 external data sources. Open-Meteo and NOAA SWPC are free. WorldTides, Anthropic, and lightpollutionmap.info are paid.</p>
     </div>
     <span class="chevron">&#9654;</span>
@@ -1440,10 +1461,10 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
 <!-- 9. ACCESS CONTROL SUMMARY                           -->
 <!-- ════════════════════════════════════════════════════ -->
 <div class="section" data-key="s9">
-  <div class="section-header" onclick="toggle(this)">
+  <div class="section-header">
     <span class="section-num">9</span>
     <div class="section-title-block">
-      <h2>Access Control Summary</h2>
+      <h2><button type="button" class="toggle-btn" aria-expanded="false" onclick="toggle(this)">Access Control Summary</button></h2>
       <p class="section-summary">Three roles: ADMIN (full access), PRO_USER (forecasts + outcomes + re-runs), LITE_USER (read-only forecasts with basic scores). Backend 403 is the real enforcement; frontend greying is the UX layer.</p>
     </div>
     <span class="chevron">&#9654;</span>
@@ -1489,13 +1510,14 @@ fromKp: >= 7.0 -> STRONG, >= kp-threshold (5.0) -> MODERATE, >= 4.0 -> MINOR, el
   document.querySelectorAll('[data-key]').forEach(el => {
     const key = el.dataset.key;
     if (state[key]) el.classList.add('open');
+    el.querySelector('.toggle-btn').setAttribute('aria-expanded', String(el.classList.contains('open')));
   });
 
   // Toggle handler
-  window.toggle = function(header) {
-    const section = header.closest('[data-key]');
+  window.toggle = function(button) {
+    const section = button.closest('[data-key]');
     if (!section) return;
-    section.classList.toggle('open');
+    button.setAttribute('aria-expanded', String(section.classList.toggle('open')));
     const s = loadState();
     s[section.dataset.key] = section.classList.contains('open');
     saveState(s);

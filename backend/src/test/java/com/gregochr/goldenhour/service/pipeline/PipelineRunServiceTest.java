@@ -324,4 +324,23 @@ class PipelineRunServiceTest {
 
         assertThat(result).isEmpty();
     }
+
+    @Test
+    @DisplayName("a fire that will not run is saved once, already FAILED, so no failed write leaves it RUNNING")
+    void recordFailedRun_isOneSaveAlreadyFailed() {
+        List<PipelineRunStatus> saved = new java.util.ArrayList<>();
+        when(runRepository.save(any(PipelineRunEntity.class))).thenAnswer(call -> {
+            PipelineRunEntity run = call.getArgument(0);
+            saved.add(run.getStatus());
+            return run;
+        });
+
+        PipelineRunEntity run = service.recordFailedRun(CycleType.NIGHTLY, "dropped");
+
+        assertThat(saved).containsExactly(PipelineRunStatus.FAILED);
+        assertThat(run.getFailureReason()).isEqualTo("dropped");
+        assertThat(run.getCompletedAt()).isEqualTo(T0);
+        assertThat(run.getTriggerTime()).isEqualTo(T0);
+        assertThat(run.getCurrentPhase()).isNull();
+    }
 }

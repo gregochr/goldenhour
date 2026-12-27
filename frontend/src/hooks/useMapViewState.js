@@ -69,10 +69,20 @@ export default function useMapViewState({ hasMapPane, operationsShown }) {
       const mode = mapFocusReturnRef.current;
       mapFocusReturnRef.current = 'restore';
       if (mode !== 'skip') {
-        const from = mapFromRef.current;
+        // A door whose control is re-rendered while the view is open hands a lookup instead of an element.
+        const from = typeof mapFromRef.current === 'function' ? mapFromRef.current() : mapFromRef.current;
         const usable = from?.isConnected && !from.closest('[inert]') && !from.closest('[hidden]');
         // This week's heading, never the view's own (now hidden) title: this runs in the commit that hides it.
         (usable ? from : screenHeadingNode())?.focus({ preventScroll: true });
+        // Ask's dock stays under the place panel's cover for this commit, so its pressed control is inert here and not
+        // for long: give focus back a frame later, unless the reader has moved it on from the heading.
+        if (!usable && from?.isConnected && !from.closest('[hidden]')) {
+          requestAnimationFrame(() => {
+            if (document.activeElement === screenHeadingNode() && from.isConnected && !from.closest('[inert]')) {
+              from.focus({ preventScroll: true });
+            }
+          });
+        }
       }
       mapFromRef.current = null;
     }

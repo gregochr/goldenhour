@@ -24,7 +24,7 @@ public final class SnowSummits {
      * One summit.
      *
      * @param key     stable lower-case identifier, used in {@code snow_state.point_key} as {@code summit:<key>}
-     * @param name    the name shown in facts ("Helvellyn white")
+     * @param name    the name shown in facts ("Helvellyn")
      * @param lat     latitude, WGS84 degrees
      * @param lon     longitude, WGS84 degrees
      * @param heightM OS summit height, metres

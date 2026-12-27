@@ -1,23 +1,18 @@
 import { openMapView, pressMenuRow, registerMapDoor } from './shellMapDoor.js';
 import React, { useCallback, useRef, useState } from 'react';
-import {
-  describe, it, expect, vi, beforeEach, afterEach,
-} from 'vitest';
-import {
-  act, cleanup, fireEvent, render, screen, waitFor,
-} from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import { AskProvider } from '../context/AskContext.jsx';
 import { GuideProvider } from '../context/GuideContext.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { GUIDE_ORIGIN } from '../utils/guide.js';
-import { installViewport, resetViewport } from './askViewport.js';
+import { installViewport } from './askViewport.js';
+import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
 import {
-  MAP_PANE, OPERATIONS_PANE, matrixCtx, shellCtx,
+  MAP_PANE, OPERATIONS_PANE, matrixCtx, shellCtx, registerAskShellLifecycle,
 } from './askShellHarness.jsx';
-import {
-  NOW, readyResponse, settings,
-} from './askFixtures.js';
+import { settings } from './askFixtures.js';
 
 /**
  * The guide as the Plan shell wires it (docs/engineering/user-guide-plan.md, G2): the masthead `?` on
@@ -28,19 +23,12 @@ import {
  * <p>jsdom has no layout and no {@code inert}; what is asserted is the structure the shell builds and
  * the behaviour it has. The z-index, the docked layout and the frame itself are a browser check.
  */
-vi.mock('../api/almanacApi.js', () => ({
-  getAlmanac: vi.fn(() => Promise.resolve({
-    builtFor: '2026-10-05', bands: null, counts: null, conditions: [], entries: [],
-  })),
-  ALMANAC_DAYS: 90,
-}));
-vi.mock('../api/askApi.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getReady: vi.fn(),
-  ask: vi.fn(),
-  getAskSettings: vi.fn(),
-}));
-import { getAskSettings, getReady } from '../api/askApi.js';
+vi.mock('../api/almanacApi.js', async () => (await import('./askShellApiMocks.js')).almanacApiMock());
+vi.mock('../api/askApi.js', async (importOriginal) => (
+  (await import('./askShellApiMocks.js')).askApiMock(importOriginal)
+));
+import { getAskSettings } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 // The first test to open a lazy chunk pays for fetching it.
 vi.setConfig({ testTimeout: 30000 });
@@ -97,21 +85,7 @@ async function openAskDock() {
   return screen.findByTestId('ask-dock', {}, SLOW);
 }
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
-  localStorage.clear();
-  vi.resetAllMocks();
-  getReady.mockResolvedValue(readyResponse());
-  getAskSettings.mockResolvedValue(settings());
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  resetViewport();
-});
+registerAskShellLifecycle();
 
 describe('the guide\'s door on desktop and tablet is the ☰ menu\'s Guide row', () => {
   it('on This week it opens that screen\'s page in the docked column', async () => {
@@ -342,40 +316,6 @@ describe('the docked guide and the Ask dock share one slot', () => {
 });
 
 describe('stacked over the shell\'s own dialogs', () => {
-  /** Mounts the shell and opens a place's four-day sheet by the Map callout's handoff. */
-  const mountWithSheet = async () => {
-    const { rerenderShell } = mount({ ctx: matrixCtx() });
-    rerenderShell({
-      locationSheetHandoff: {
-        id: 123, name: 'Whitby', regionName: 'North York Moors & Coast', nonce: 1,
-      },
-    });
-    return screen.findByTestId('location-sheet', {}, SLOW);
-  };
-
-  it('over the four-day location sheet it is a dialog, and the sheet is told it is stacked: inert, no aria-modal', async () => {
-    const sheet = await mountWithSheet();
-    expect(sheet).toHaveAttribute('aria-modal', 'true');
-    openGuide();
-    expect(screen.getByTestId('guide-dialog')).toHaveAttribute('aria-modal', 'true');
-    expect(sheet).not.toHaveAttribute('aria-modal');
-    expect(sheet).toHaveAttribute('inert');
-    expect(modalCount()).toBe(1);
-    expect(guideDock()).toBeNull();
-  });
-
-  it('Escape closes only the guide; the sheet answers the next one', async () => {
-    await mountWithSheet();
-    openGuide();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByTestId('guide-dialog')).toBeNull();
-    expect(screen.getByTestId('location-sheet')).toBeInTheDocument();
-    expect(screen.getByTestId('location-sheet')).toHaveAttribute('aria-modal', 'true');
-    expect(screen.getByTestId('location-sheet')).not.toHaveAttribute('inert');
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId('location-sheet')).toBeNull());
-  });
-
   it('over search it is a dialog, and search is stacked and withholds its Escape', async () => {
     mount({ ctx: matrixCtx() });
     await screen.findByTestId('wf-heat-strip');
@@ -388,6 +328,11 @@ describe('stacked over the shell\'s own dialogs', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByTestId('guide-dialog')).toBeNull();
     expect(screen.getByTestId('plan-search')).toBeInTheDocument();
+    // Search is the modal again, and answers the next Escape.
+    expect(search).toHaveAttribute('aria-modal', 'true');
+    expect(search).not.toHaveAttribute('inert');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('plan-search')).toBeNull());
   });
 
 });
@@ -406,7 +351,7 @@ describe('the Ask surfaces\' own `?`', () => {
   it('the tablet\'s Ask sheet carries one, which opens the guide as a second sheet; Escape closes only the guide', async () => {
     mount({ width: 800 });
     fireEvent.click(await screen.findByTestId('ask-field'));
-    const askSheet = await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    const askSheet = await findAskSheet();
     fireEvent.click(screen.getByTestId('ask-sheet-guide'));
     expect(screen.getByRole('dialog', { name: 'PhotoCast guide' })).toBeInTheDocument();
     expect(frameSrc()).toBe(page('ask-photocast'));
@@ -419,7 +364,46 @@ describe('the Ask surfaces\' own `?`', () => {
   it('is on the phone sheet too', async () => {
     mount({ width: 390 });
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     expect(screen.getByTestId('ask-sheet-guide')).toHaveAccessibleName('Guide for Ask PhotoCast');
+  });
+});
+
+/** Stands where the Map stands: shows what the dock offers it through the shell's context. */
+function SlotProbe() {
+  const slot = useAskPlaceSlot();
+  return <div data-testid="slot-probe">{`${slot?.dockShown ? 'shown' : 'hidden'}:${slot?.band}`}</div>;
+}
+
+describe('what the dock offers the map while the guide holds, or does not hold, its column', () => {
+  const probe = () => screen.getByTestId('slot-probe').textContent;
+
+  it.each([
+    [1280, 'wide'],
+    [1100, 'desktop'],
+  ])('at %ipx offers a dock that is on screen, in the %s band, and withdraws it under the docked guide', async (width, band) => {
+    mount({ width, props: { mapPane: <SlotProbe /> } });
+    await screen.findByTestId('ask-field');
+    openMapView();
+    expect(probe()).toBe(`hidden:${band}`);
+    await openAskDock();
+    expect(probe()).toBe(`shown:${band}`);
+
+    openGuide();
+    expect(guideDock()).not.toBeNull();
+    expect(probe()).toBe(`hidden:${band}`);
+  });
+
+  it('keeps the dock in its column when the guide opens as a dialog over search', async () => {
+    mount({ ctx: matrixCtx() });
+    await screen.findByTestId('wf-heat-strip');
+    await openAskDock();
+    fireEvent.click(screen.getByTestId('window-first-search'));
+    await screen.findByTestId('plan-search', {}, SLOW);
+
+    openGuide();
+
+    expect(screen.getByTestId('guide-dialog')).toBeInTheDocument();
+    expect(askDock()).not.toBeNull();
   });
 });

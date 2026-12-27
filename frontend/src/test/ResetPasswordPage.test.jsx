@@ -144,7 +144,7 @@ describe('ResetPasswordPage', () => {
     expect(alert).toHaveAttribute('role', 'alert');
     expect(screen.getByTestId('reset-new-link')).toHaveTextContent('Request a new link');
     // The submit button that held focus is gone; the one next step takes it.
-    expect(screen.getByTestId('reset-new-link')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('reset-new-link')).toHaveFocus());
     // A dead link cannot succeed, so the form goes with it.
     expect(screen.queryByTestId('reset-new-password')).not.toBeInTheDocument();
     expect(screen.queryByTestId('reset-submit')).not.toBeInTheDocument();

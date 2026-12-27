@@ -167,7 +167,8 @@ final class ReachWindowBody {
                 printableMean(region, card.verdict()), region == null ? null : region.meanRating(),
                 region == null ? null : region.confidence(), region == null ? null : region.regionName(),
                 standDownWithNoPlaces(card.verdict(), region),
-                pick, pick == null ? null : pick.regionName(), reason, fog, sky, changeable, card.regions());
+                pick, pick == null ? null : pick.regionName(), reason, fog, sky, changeable, card.regions(),
+                region == null ? null : region.earlyPromise());
     }
 
     static ReachVerdictResponse.RegionVerdict regionVerdict(BriefingRegion region) {

@@ -16,16 +16,17 @@ function barFill(pct) {
   return 'fill-danger';
 }
 
-/** One model's row: a button that toggles the model in the accuracy chart's selection. */
-function ModelRow({ m, pressed, laneLabel, onToggle, now }) {
+/** One model's row: a button that shows or hides the model in the accuracy chart; disabled with nothing to show. */
+function ModelRow({ m, rated, pressed, laneLabel, onToggle, now }) {
   return (
     <button
       type="button"
       aria-pressed={pressed}
+      disabled={!rated}
       onClick={() => onToggle(m.model)}
-      className={`${ROW_GRID} w-full cursor-pointer border-t border-line px-1 py-[9px] text-left text-ctl hover:bg-[color-mix(in_srgb,var(--color-ink)_3%,transparent)] focus-visible:outline-2 focus-visible:outline-focus ${
+      className={`${ROW_GRID} w-full cursor-pointer border-t disabled:cursor-default border-line px-1 py-[9px] text-left text-ctl enabled:hover:bg-[color-mix(in_srgb,var(--color-ink)_3%,transparent)] focus-visible:outline-2 focus-visible:outline-focus ${
         pressed ? 'bg-[color-mix(in_srgb,var(--color-ink)_5%,transparent)]' : ''
-      } ${m.fresh ? '' : 'text-ink-3 opacity-70'}`}
+      } ${m.fresh || !rated ? '' : 'text-ink-3 opacity-70'}`}
       data-testid={`sky-eval-model-row-${m.model}`}
       data-fresh={m.fresh}
     >
@@ -75,6 +76,7 @@ function ModelRow({ m, pressed, laneLabel, onToggle, now }) {
 
 ModelRow.propTypes = {
   m: PropTypes.object.isRequired,
+  rated: PropTypes.bool.isRequired,
   pressed: PropTypes.bool.isRequired,
   laneLabel: PropTypes.func.isRequired,
   onToggle: PropTypes.func.isRequired,
@@ -83,24 +85,25 @@ ModelRow.propTypes = {
 
 /**
  * All models: fresh models first then by accuracy (the served order), stale rows dimmed. A row is a button that
- * toggles the model in the accuracy chart's multi-select.
+ * shows or hides the model in the accuracy chart.
  *
  * @param {object} props
  * @param {Array<object>} props.models the served model rows, in served order
  * @param {Array<object>} props.lanes the served lanes, to name each production model's lane
  * @param {object|null} props.head the running build
- * @param {string[]} props.highlighted the models chosen for comparison in the chart
- * @param {(model: string) => void} props.onToggle adds the model to the selection, or removes it
+ * @param {string[]} props.available the models with ratings (the others cannot be shown)
+ * @param {string[]} props.shown the models drawn in the chart
+ * @param {(model: string) => void} props.onToggle shows or hides a model
  * @param {string[]} props.monthlyNotes the served reasons for missing monthly figures
  * @param {Date} props.now the moment ages are measured to
  */
-export default function AllModelsTable({ models, lanes, head, highlighted, onToggle, monthlyNotes = [], now }) {
+export default function AllModelsTable({ models, lanes, head, available, shown, onToggle, monthlyNotes = [], now }) {
   const laneLabel = (runType) => laneShortLabel(lanes.find((l) => l.runType === runType)?.label ?? runType);
   return (
     <section className={CARD_CLASS} data-testid="sky-eval-all-models">
       <div className="flex flex-wrap items-baseline gap-2.5">
         <h3 className="text-sm font-semibold">All models</h3>
-        <span className="tabular-nums text-meta text-ink-3">click models to compare them in the chart</span>
+        <span className="tabular-nums text-meta text-ink-3">click a model to show or hide it in the chart</span>
       </div>
       <div className="overflow-x-auto">
         <div className="flex min-w-[760px] flex-col max-[899px]:min-w-[520px] max-[639px]:min-w-0">
@@ -120,7 +123,8 @@ export default function AllModelsTable({ models, lanes, head, highlighted, onTog
             <ModelRow
               key={m.model}
               m={m}
-              pressed={highlighted.includes(m.model)}
+              rated={available.includes(m.model)}
+              pressed={available.includes(m.model) && shown.includes(m.model)}
               laneLabel={laneLabel}
               onToggle={onToggle}
               now={now}
@@ -143,7 +147,8 @@ AllModelsTable.propTypes = {
   models: PropTypes.array.isRequired,
   lanes: PropTypes.array.isRequired,
   head: PropTypes.object,
-  highlighted: PropTypes.arrayOf(PropTypes.string).isRequired,
+  available: PropTypes.arrayOf(PropTypes.string).isRequired,
+  shown: PropTypes.arrayOf(PropTypes.string).isRequired,
   onToggle: PropTypes.func.isRequired,
   monthlyNotes: PropTypes.arrayOf(PropTypes.string),
   now: PropTypes.instanceOf(Date).isRequired,

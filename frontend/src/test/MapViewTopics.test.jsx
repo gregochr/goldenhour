@@ -9,6 +9,8 @@
  *
  * <p>Thursday 22 Oct 2026. Fixed dates, the wall clock frozen.
  */
+import './mapViewQuietMocks.jsx';
+import { fakeMap } from './mapViewLeafletMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -17,34 +19,9 @@ import {
   act, fireEvent, render, screen, within,
 } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  const svg = (options) => ({ options });
-  return { default: { icon, divIcon, point, svg }, icon, divIcon, point, svg };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
 const VIEWPORT = { pad: () => ({ contains: () => true }) };
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="mock-leaflet">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    getBounds: () => VIEWPORT,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    removeLayer: () => {},
-  }),
-}));
+fakeMap.containerTestId = 'mock-leaflet';
+fakeMap.extras = { getContainer: () => ({ clientHeight: 500 }), getBounds: () => VIEWPORT, removeLayer: () => {} };
 
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 
@@ -61,7 +38,11 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
   },
 }));
 vi.mock('../components/map/MapCallout.jsx', () => ({
-  default: () => <div data-testid="probe-callout" />,
+  default: (props) => (
+    <div data-testid="probe-callout" data-index-windows={[...(props.topicIndex?.keys() ?? [])].join(' ')}>
+      {(props.topicMarks ?? []).map((m) => m.type).join(' ')}
+    </div>
+  ),
 }));
 // MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
 vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
@@ -69,23 +50,7 @@ vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/M
 let mockIsMobile = false;
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 import { openPulldown } from './mapPulldownHelpers.js';
 import MapView from '../components/MapView.jsx';
@@ -161,7 +126,7 @@ const HOT_TOPICS = [
  * and back and to hide and show the pane.
  */
 function Pane({
-  hotTopics, bigSeas, origin = null, spots = [SPOT], extraLocations = [], planHandoff = null,
+  hotTopics, bigSeas, origin = null, spots = [SPOT], extraLocations = [], planHandoff = null, heatEnabled = true,
 }) {
   const [date, setDate] = React.useState(TODAY);
   const [paneVisible, setPaneVisible] = React.useState(true);
@@ -176,7 +141,7 @@ function Pane({
         date={date}
         forecastDates={[TODAY, SAT]}
         autoEventType="SUNSET"
-        heat={{ ...heatProp(), spots, areaSpots: spots }}
+        heat={{ ...heatProp(), enabled: heatEnabled, spots, areaSpots: spots }}
         origin={origin}
         paneVisible={paneVisible}
         bigSeas={bigSeas}
@@ -295,7 +260,6 @@ describe('MapView: the chrome height on a day WITHOUT big seas', () => {
   });
 });
 
-
 /** One Big seas day on today's date with one structure that IS in this one-spot roster (locationId 1). */
 const SEAS_TODAY = {
   ...SATURDAY,
@@ -381,6 +345,40 @@ describe('MapView: the selection', () => {
     expect(chip('DUST')).toHaveAttribute('aria-pressed', 'true');
     expect(chip('KING_TIDE')).toHaveAttribute('aria-pressed', 'false');
     expect(status()).toContain('Dust on.');
+  });
+
+  const dustDoor = {
+    source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, nonce: 9, topicType: 'DUST',
+  };
+
+  it('a door that finds no chip is spent: a later poll that adds the chip selects nothing', async () => {
+    const without = HOT_TOPICS.filter((t) => t.type !== 'DUST');
+    const result = await renderMap({ hotTopics: without });
+    result.rerender(ui({ hotTopics: without, planHandoff: dustDoor }));
+    await act(async () => {});
+    result.rerender(ui({ planHandoff: dustDoor }));
+    await act(async () => {});
+    expect(chip('DUST')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a door waits for topics not yet served, then picks its chip', async () => {
+    const result = await renderMap({ hotTopics: undefined });
+    result.rerender(ui({ hotTopics: undefined, planHandoff: dustDoor }));
+    await act(async () => {});
+    result.rerender(ui({ planHandoff: dustDoor }));
+    await act(async () => {});
+    expect(chip('DUST')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('a poll with no topic list does not drop the selection', async () => {
+    const result = await renderMap();
+    await press('KING_TIDE');
+    result.rerender(ui({ hotTopics: undefined }));
+    await act(async () => {});
+    expect(status()).not.toContain('not on this window');
+    result.rerender(ui());
+    await act(async () => {});
+    expect(chip('KING_TIDE')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('does not touch the star floor, stand-down or any persisted filter', async () => {
@@ -509,6 +507,20 @@ describe('MapView: the announcement', () => {
   });
 });
 
+describe('MapView: a second sentence', () => {
+  it('has its own full time on screen: the first sentence\'s timer does not cut it short', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date(`${TODAY}T09:40:00Z`));
+    await renderMap();
+    await press('KING_TIDE');
+    await act(async () => { vi.advanceTimersByTime(4000); });
+    await press('DUST');
+    await act(async () => { vi.advanceTimersByTime(3000); });
+    expect(status()).toContain('Dust on.');
+  });
+});
+
 describe('MapView: the symbols', () => {
   it('marks each place of a located topic, in Heat', async () => {
     await renderMap();
@@ -529,6 +541,32 @@ describe('MapView: the symbols', () => {
     expect(chip('BIG_SEAS')).toHaveAttribute('aria-label', 'Big seas, 1 structure');
     await press('BIG_SEAS');
     expect(markedNow()).toHaveLength(1);
+  });
+});
+
+describe('MapView: a map with no heat', () => {
+  it('keeps the chip pressed but draws no symbol and marks no spot', async () => {
+    await renderMap({ heatEnabled: false });
+    await press('KING_TIDE');
+    expect(chip('KING_TIDE')).toHaveAttribute('aria-pressed', 'true');
+    expect(pane()).not.toHaveAttribute('data-topic-selected');
+    expect(labelProps.labels.flatMap((l) => l.spots).some((sp) => sp.topicMarks)).toBe(false);
+  });
+});
+
+describe('MapView: the selected place\'s topics', () => {
+  it('hands the card the topics that mark the place it is open on', async () => {
+    await renderMap();
+    await press('KING_TIDE');
+    await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
+    expect(screen.getByTestId('probe-callout')).toHaveTextContent('KING_TIDE');
+  });
+
+  it('hands the card the served topics by window, which decide what it lists at the place', async () => {
+    await renderMap();
+    await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
+    expect(screen.getByTestId('probe-callout').getAttribute('data-index-windows'))
+      .toContain(windowKey(TODAY, 'SUNSET'));
   });
 });
 
@@ -682,6 +720,32 @@ describe('MapView: the scope is the Plan tab\'s own list', () => {
   it('at home the North East topics show', async () => {
     await renderMap();
     expect(screen.getByTestId('wf-topic-chip-DUST')).toBeInTheDocument();
+  });
+});
+
+describe('MapView: the scope at home follows the reader’s drive times', () => {
+  const CUMBRIA_SPOT = {
+    id: 2, name: 'Buttermere-0', lat: 54.54, lng: -3.28, rid: 'Cumbria', regionName: 'Cumbria', bortleClass: 3,
+  };
+
+  it('leaves out the topics of a region measured to be beyond the planning area', async () => {
+    const spots = [SPOT, CUMBRIA_SPOT];
+    await act(async () => {
+      render(
+        <MapView
+          locations={[makeLocation()]}
+          date={TODAY}
+          forecastDates={[TODAY, SAT]}
+          autoEventType="SUNSET"
+          heat={{ ...heatProp(), spots, areaSpots: spots }}
+          hotTopics={HOT_TOPICS}
+          reachById={new Map([[SPOT.id, { driveMinutes: 500 }], [CUMBRIA_SPOT.id, { driveMinutes: 20 }]])}
+        />,
+      );
+    });
+
+    expect(screen.queryByTestId('wf-topic-chip-DUST')).toBeNull();
+    expect(screen.getByTestId('wf-topic-chip-AURORA')).toBeInTheDocument();
   });
 });
 

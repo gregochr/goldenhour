@@ -25,4 +25,15 @@ describe('AuthHeading', () => {
     const { container } = render(<AuthHeading>Sign in</AuthHeading>);
     expect(container.querySelector('h2')).not.toHaveAttribute('data-testid');
   });
+
+  it('is a focus target only when it is given a ref, and then draws no outline', () => {
+    const ref = { current: null };
+    const { rerender } = render(<AuthHeading testId="h">Sign in</AuthHeading>);
+    expect(screen.getByTestId('h')).not.toHaveAttribute('tabindex');
+
+    rerender(<AuthHeading testId="h" ref={ref}>Sign in</AuthHeading>);
+
+    expect(screen.getByTestId('h')).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByTestId('h')).toHaveClass('focus:outline-hidden');
+  });
 });

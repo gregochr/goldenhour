@@ -10,6 +10,7 @@ import com.gregochr.goldenhour.service.RegistrationService;
 import com.gregochr.goldenhour.service.RegistrationService.Activation;
 import com.gregochr.goldenhour.service.AuthAttemptLimiter.Window;
 import com.gregochr.goldenhour.service.JwtService;
+import com.gregochr.goldenhour.service.SignInFailureCounter;
 import com.gregochr.goldenhour.service.TurnstileGate.Endpoint;
 import com.gregochr.goldenhour.service.TurnstileGate.Outcome;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,6 +30,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -61,10 +63,14 @@ class AuthControllerTest extends AbstractControllerTest {
     @Autowired
     private JwtService jwtService;
 
+    @Autowired
+    private SignInFailureCounter signInFailures;
+
     private AppUserEntity adminUser;
 
     @BeforeEach
     void setUp() {
+        signInFailures.clear();
         adminUser = AppUserEntity.builder()
                 .id(1L)
                 .username("admin")
@@ -118,6 +124,12 @@ class AuthControllerTest extends AbstractControllerTest {
         return new LockedAccount(user.isEnabled(), user.getPassword(), user.getEmail(), user.getUsername(),
                 user.getRole(), user.getCredentialsVersion(), user.getCredentialsChangedAt(),
                 user.isPasswordChangeRequired(), user.isMarketingEmailOptIn(), user.getTermsVersion());
+    }
+
+    /** An instant taken from the clock moments ago. */
+    private static java.time.Instant justNow() {
+        java.time.Instant before = java.time.Instant.now().minusSeconds(5);
+        return argThat(at -> at != null && at.isAfter(before) && at.isBefore(before.plusSeconds(60)));
     }
 
     @Test
@@ -192,7 +204,7 @@ class AuthControllerTest extends AbstractControllerTest {
                 .revoked(false)
                 .build();
         when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.of(stored));
-        when(refreshTokenRepository.revokeIfActive(hash)).thenReturn(1);
+        when(refreshTokenRepository.markRotated(eq(hash), justNow())).thenReturn(1);
 
         mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -216,14 +228,14 @@ class AuthControllerTest extends AbstractControllerTest {
                 .revoked(false)
                 .build();
         when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.of(stored));
-        when(refreshTokenRepository.revokeIfActive(hash)).thenReturn(1);
+        when(refreshTokenRepository.markRotated(eq(hash), justNow())).thenReturn(1);
 
         mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"" + rawRefresh + "\"}"))
                 .andExpect(status().isOk());
 
-        org.mockito.Mockito.verify(refreshTokenRepository).revokeIfActive(hash);
+        org.mockito.Mockito.verify(refreshTokenRepository).markRotated(eq(hash), justNow());
     }
 
     @Test
@@ -239,7 +251,7 @@ class AuthControllerTest extends AbstractControllerTest {
                 .revoked(false)
                 .build();
         when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.of(stored));
-        when(refreshTokenRepository.revokeIfActive(hash)).thenReturn(0);
+        when(refreshTokenRepository.markRotated(eq(hash), justNow())).thenReturn(0);
 
         mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -247,7 +259,7 @@ class AuthControllerTest extends AbstractControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Refresh token is invalid or expired"));
 
-        org.mockito.Mockito.verify(refreshTokenRepository).revokeAllActiveByUserId(1L);
+        org.mockito.Mockito.verify(refreshTokenRepository).revokeAllActiveByUserId(1L, "REUSE");
     }
 
     @Test
@@ -301,7 +313,7 @@ class AuthControllerTest extends AbstractControllerTest {
                         .content("{\"refreshToken\":\"" + rawRefresh + "\"}"))
                 .andExpect(status().isUnauthorized());
 
-        org.mockito.Mockito.verify(refreshTokenRepository).revokeAllActiveByUserId(1L);
+        org.mockito.Mockito.verify(refreshTokenRepository).revokeAllActiveByUserId(1L, "REUSE");
     }
 
     @Test
@@ -728,7 +740,7 @@ class AuthControllerTest extends AbstractControllerTest {
     @DisplayName("POST /api/auth/verify-email returns 200 with userId for valid token")
     void verifyEmail_valid_returns200() throws Exception {
         when(registrationService.verifyEmail("valid-token")).thenReturn(
-                new RegistrationService.VerifiedEmail(42L, "setup-raw"));
+                new RegistrationService.VerifiedEmail(42L, "setup-raw", "newuser"));
 
         mockMvc.perform(post("/api/auth/verify-email")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -736,7 +748,22 @@ class AuthControllerTest extends AbstractControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(42))
                 .andExpect(jsonPath("$.verified").value(true))
-                .andExpect(jsonPath("$.setupToken").value("setup-raw"));
+                .andExpect(jsonPath("$.setupToken").value("setup-raw"))
+                .andExpect(jsonPath("$.username").value("newuser"));
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/verify-email leaves username out when the account row is gone")
+    void verifyEmail_noAccountRow_omitsUsername() throws Exception {
+        when(registrationService.verifyEmail("orphan-token")).thenReturn(
+                new RegistrationService.VerifiedEmail(42L, "setup-raw", null));
+
+        mockMvc.perform(post("/api/auth/verify-email")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"orphan-token\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.setupToken").value("setup-raw"))
+                .andExpect(jsonPath("$.username").doesNotExist());
     }
 
     @Test
@@ -749,7 +776,8 @@ class AuthControllerTest extends AbstractControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"token\":\"bad-token\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("This link has already been used"));
+                .andExpect(jsonPath("$.error").value("This link has already been used"))
+                .andExpect(jsonPath("$.username").doesNotExist());
     }
 
     @Test
@@ -998,7 +1026,9 @@ class AuthControllerTest extends AbstractControllerTest {
     @DisplayName("POST /api/auth/login returns 429 for a verified token when the account has ten failed "
             + "sign-ins, without comparing the password")
     void login_accountFailureLimitSpent_returns429() throws Exception {
-        when(attemptLimiter.isSpent("login:failures:user:1", 10, Window.QUARTER_HOUR)).thenReturn(true);
+        for (int i = 0; i < 10; i++) {
+            signInFailures.takeForAccount(1L, 10).orElseThrow().settle(true);
+        }
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1007,7 +1037,6 @@ class AuthControllerTest extends AbstractControllerTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error").exists());
 
-        verify(attemptLimiter, never()).recordFailure("login:failures:user:1", Window.QUARTER_HOUR);
         verifyNoInteractions(refreshTokenRepository);
     }
 
@@ -1067,8 +1096,8 @@ class AuthControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    @DisplayName("POST /api/auth/login on the fallback takes no account budget when no user resolves")
-    void login_fallback_unknownUser_takesNoAccountBudget() throws Exception {
+    @DisplayName("POST /api/auth/login on the fallback takes the name's budget when no user resolves")
+    void login_fallback_unknownUser_takesTheNameBudget() throws Exception {
         when(turnstileGate.admit(any(), any(), any(), any())).thenReturn(Outcome.OK_FALLBACK);
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
@@ -1077,7 +1106,8 @@ class AuthControllerTest extends AbstractControllerTest {
                         .content("{\"username\":\"ghost\",\"password\":\"whatever\"}"))
                 .andExpect(status().isUnauthorized());
 
-        verify(attemptLimiter, never()).tryAcquire(anyString(), anyInt(), any());
+        verify(attemptLimiter).tryAcquire("fallback:login:name:" + SignInFailureCounter.nameKey("ghost"), 5,
+                Window.QUARTER_HOUR);
     }
 
     @Test
@@ -1355,7 +1385,7 @@ class AuthControllerTest extends AbstractControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Logged out"));
 
-        verify(refreshTokenRepository).revokeIfActive(hash);
+        verify(refreshTokenRepository).revokeIfActive(hash, "LOGGED_OUT");
         verify(userRepository).bumpCredentialsVersion(1L);
     }
 

@@ -57,8 +57,7 @@ class WindowTideFactsPayloadTest {
                     sunrise ? "sunrise" : "sunset");
             String height = TideWording.metres(2.0 + (id % 30) / 10.0);
             String fit = TideWording.tideFitPhrase(aligned, Set.of(TideType.HIGH, TideType.MID),
-                    state, direction, offset, LocalDateTime.of(2026, 10, 8, 6, 30), height,
-                    TideWording.metres(5.1));
+                    state, direction, offset, LocalDateTime.of(2026, 10, 8, 6, 30));
             tide = new BriefingSlot.TideInfo(state, aligned,
                     LocalDateTime.of(2026, 10, 8 + day, 5, 40), new BigDecimal("4.9"), false,
                     false, null, "Waxing gibbous", false, 25, "HW", aligned, offset,

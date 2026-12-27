@@ -31,10 +31,13 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
 
 /**
  * Reads and classifies tide extremes for coastal locations from the {@code tide_extreme} table.
@@ -208,7 +211,8 @@ public class TideService {
      * preserving historical data.
      *
      * <p>If the WorldTides API key is not configured, or if the API call fails or returns
-     * a non-200 status, no rows are deleted or written — the existing data is preserved.
+     * a non-200 status, no rows are deleted or written — the existing data is preserved, except after
+     * a tide point move of more than 2 km, when the tides stored for the old point are deleted.
      *
      * <p>Delegates to {@link WorldTidesIngestionService#fetchAndStoreTideExtremes(LocationEntity)}.
      *
@@ -241,7 +245,8 @@ public class TideService {
      * preserving historical data. Optionally tracks the API call in a job run.
      *
      * <p>If the WorldTides API key is not configured, or if the API call fails or returns
-     * a non-200 status, no rows are deleted or written — the existing data is preserved.
+     * a non-200 status, no rows are deleted or written — the existing data is preserved, except after
+     * a tide point move of more than 2 km, when the tides stored for the old point are deleted.
      *
      * <p>Delegates to
      * {@link WorldTidesIngestionService#fetchAndStoreTideExtremes(LocationEntity, JobRunEntity)}.
@@ -337,6 +342,29 @@ public class TideService {
     }
 
     /**
+     * As {@link #backfillTideExtremes}, but says how the backfill ended.
+     * Delegates to {@link WorldTidesIngestionService#backfillTideExtremesWithOutcome}.
+     *
+     * @param location the coastal location to backfill
+     * @param jobRun   the parent job run for metrics tracking, or {@code null}
+     * @return how the backfill ended
+     */
+    public TideFetchResult backfillTideExtremesWithOutcome(LocationEntity location, JobRunEntity jobRun) {
+        return ingestionService.backfillTideExtremesWithOutcome(location, jobRun);
+    }
+
+    /**
+     * How far each location's stored tides reach: the time of its latest stored extreme.
+     *
+     * @param locationIds the locations asked about
+     * @return the latest time by location id; a location with no stored tide is absent
+     */
+    public Map<Long, LocalDateTime> storedTideReach(List<Long> locationIds) {
+        return tideExtremeRepository.findLatestEventTimes(locationIds).stream()
+                .collect(Collectors.toMap(row -> (Long) row[0], row -> (LocalDateTime) row[1]));
+    }
+
+    /**
      * Returns {@code true} if any tide extremes are stored for the given location.
      *
      * <p>Called at startup to decide whether a tide fetch is needed — avoids redundant
@@ -405,8 +433,35 @@ public class TideService {
      *
      * @param tight   tide data classified at the tight alignment window
      * @param widened tide data classified at the widened alignment window
+     * @param midpointOffsetMinutes signed minutes from the event to the nearest bracketing
+     *                              midpoint of the same fetched extremes, or {@code null} when fewer
+     *                              than two extremes were read
+     * @param levelMetres water height at the event from the same fetched extremes, or {@code null}
+     *                    when they give none
      */
-    public record DualWindowTideData(TideData tight, TideData widened) {
+    public record DualWindowTideData(TideData tight, TideData widened, Long midpointOffsetMinutes,
+            Double levelMetres) {
+
+        /**
+         * The two classifications and the midpoint offset, with no water level.
+         *
+         * @param tight                 tide data classified at the tight alignment window
+         * @param widened               tide data classified at the widened alignment window
+         * @param midpointOffsetMinutes signed minutes to the nearest bracketing midpoint, or null
+         */
+        public DualWindowTideData(TideData tight, TideData widened, Long midpointOffsetMinutes) {
+            this(tight, widened, midpointOffsetMinutes, null);
+        }
+
+        /**
+         * The two classifications with no midpoint offset.
+         *
+         * @param tight   tide data classified at the tight alignment window
+         * @param widened tide data classified at the widened alignment window
+         */
+        public DualWindowTideData(TideData tight, TideData widened) {
+            this(tight, widened, null);
+        }
     }
 
     /**
@@ -455,9 +510,12 @@ public class TideService {
             LOG.warn("No tide extremes in DB for locationId={} around {}", locationId, eventTime);
             return Optional.empty();
         }
+        OptionalDouble level = TideWaterLevel.heightAt(extremes, eventTime);
         return Optional.of(new DualWindowTideData(
                 buildTideData(extremes, eventTime, tightWindowMinutes),
-                buildTideData(extremes, eventTime, widenedWindowMinutes)));
+                buildTideData(extremes, eventTime, widenedWindowMinutes),
+                TideClassifier.computeMidpointOffsetMinutes(extremes, eventTime),
+                level.isPresent() ? level.getAsDouble() : null));
     }
 
     /**

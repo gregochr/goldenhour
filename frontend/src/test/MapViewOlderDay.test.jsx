@@ -11,7 +11,9 @@
  * while it was out. The harness re-renders the same mount with new props the way `useForecasts` does:
  * the rows and the end of the loading state in ONE render.
  */
+import './mapViewQuietMocks.jsx';
 import React from 'react';
+import { fakeMap } from './mapViewLeafletMocks.jsx';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -19,54 +21,19 @@ import {
   act, cleanup, fireEvent, render, screen,
 } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
 
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => ({ getZoom: () => 9, getBounds: () => ({ pad: () => ({ contains: () => false }) }) }),
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500, clientWidth: 800, offsetWidth: 800, parentElement: document.body }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    panInside: () => {},
-    getSize: () => ({ x: 390, y: 844 }),
-    latLngToContainerPoint: () => ({ x: 195, y: 400 }),
-  }),
-}));
+fakeMap.events = () => ({ getZoom: () => 9, getBounds: () => ({ pad: () => ({ contains: () => false }) }) });
+fakeMap.extras = {
+  getContainer: () => ({ clientHeight: 500, clientWidth: 800, offsetWidth: 800, parentElement: document.body }),
+  panInside: () => {},
+  getSize: () => ({ x: 390, y: 844 }),
+  latLngToContainerPoint: () => ({ x: 195, y: 400 }),
+};
 
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'ADMIN' }) }));
 let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: () => null }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 vi.mock('../components/map/MapCallout.jsx', () => ({ default: () => null }));
 // MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
 vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
@@ -74,6 +41,9 @@ vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
+import AskOrderHost from './askOrderHost.jsx';
+import { getAstroAvailableDates } from '../api/astroApi.js';
+import { deferred } from './askFixtures.js';
 import { buildPastSolarWindows } from '../utils/mapEvents.js';
 
 const T4 = '2026-01-11';
@@ -138,7 +108,9 @@ afterEach(() => {
  * the loading date and the rows, and `ctl.finish(days)` lands a day — rows and end of loading in one
  * render. `onLoad` records what the pane was asked to fetch.
  */
-function Harness({ register, onLoad, onSelect, startDate = T2, baseDays = BASE_DAYS }) {
+function Harness({
+  register, onLoad, onSelect, startDate = T2, baseDays = BASE_DAYS, registerAsk = null,
+}) {
   const [date, setDate] = React.useState(startDate);
   const [loading, setLoading] = React.useState(null);
   const [extra, setExtra] = React.useState({});
@@ -164,8 +136,12 @@ function Harness({ register, onLoad, onSelect, startDate = T2, baseDays = BASE_D
       setLoading(null);
     });
   }, [register]);
-  return (
+  // A chosen Ask pick's window, and the latest choice nonce, handed in through `registerAsk`.
+  const [askWindow, setAskWindow] = React.useState(null);
+  React.useEffect(() => { registerAsk?.(setAskWindow); }, [registerAsk]);
+  const map = (
     <MapView
+      askWindow={askWindow}
       locations={locations}
       pastSolarWindows={buildPastSolarWindows(locations, TODAY)}
       forecastDates={dates}
@@ -180,6 +156,9 @@ function Harness({ register, onLoad, onSelect, startDate = T2, baseDays = BASE_D
       onLoadOlderDay={(d) => { setLoading(d); onLoad(d); }}
     />
   );
+  return registerAsk
+    ? <AskOrderHost planHandoff={null} latest={askWindow?.nonce ?? 0}>{map}</AskOrderHost>
+    : map;
 }
 
 async function mount(props = {}) {
@@ -272,6 +251,18 @@ describe('when the day lands', () => {
     expect(onSelect).toHaveBeenLastCalledWith(T3, { isNight: false, isPast: true });
     expect(pill()).toHaveTextContent('Sunrise');
     expect(pill()).toHaveTextContent('Mon 12');
+  });
+
+  it('clears the reader\'s star floor when the landing changes the light, as a step does', async () => {
+    const { ctl } = await mount();
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    fireEvent.click(screen.getByTestId('star-filter-1'));
+    fireEvent.click(screen.getByTestId('wf-win-prev'));
+
+    await finish(ctl, T3, { sunrise: sunrise(T3) });
+
+    // Still open: `‹` starts the load and closes nothing (the phone sheet's Load row is the one that closes).
+    expect(screen.getByTestId('star-filter-1')).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('lands on the sunset from ArrowLeft and from the Load row alike', async () => {
@@ -446,6 +437,53 @@ describe('the phone sheet\'s Load row', () => {
 
     await finish(ctl, T3, { sunrise: sunrise(T3), sunset: sunset(T3) });
     expect(onSelect).toHaveBeenLastCalledWith(T3, { isNight: false, isPast: true });
+    expect(pill()).toHaveTextContent('Mon 12');
+  });
+});
+
+describe('the ‹ load and an Ask night choice still waiting for its row', () => {
+  const NIGHT = { date: TODAY, eventType: 'ASTRO', nonce: 1 };
+
+  afterEach(() => {
+    getAstroAvailableDates.mockReset();
+    getAstroAvailableDates.mockResolvedValue([]);
+  });
+
+  /** Mounts with the astro list held back; `choose()` makes the choice, `land()` delivers the night's row. */
+  async function mountWithAsk() {
+    const gate = deferred();
+    getAstroAvailableDates.mockReturnValue(gate.promise);
+    let setAskWindow;
+    const mounted = await mount({ registerAsk: (set) => { setAskWindow = set; } });
+    return {
+      ...mounted,
+      choose: () => act(async () => { setAskWindow(NIGHT); }),
+      land: () => act(async () => { gate.resolve([TODAY]); await gate.promise; }),
+    };
+  }
+
+  it('a choice made after the ‹ press survives the day’s landing, and wins', async () => {
+    const { ctl, choose, land } = await mountWithAsk();
+    fireEvent.click(screen.getByTestId('wf-win-prev'));
+    await choose();
+
+    await finish(ctl, T3, { sunset: sunset(T3) });
+    // The premise: the landing did happen, with the choice still waiting.
+    expect(pill()).toHaveTextContent('Mon 12');
+    await land();
+
+    expect(pill()).toHaveTextContent(/astro/i);
+  });
+
+  it('the ‹ press overtakes a choice made before it', async () => {
+    const { ctl, choose, land } = await mountWithAsk();
+    await choose();
+    fireEvent.click(screen.getByTestId('wf-win-prev'));
+
+    await land();
+    await finish(ctl, T3, { sunset: sunset(T3) });
+
+    expect(pill()).not.toHaveTextContent(/astro/i);
     expect(pill()).toHaveTextContent('Mon 12');
   });
 });

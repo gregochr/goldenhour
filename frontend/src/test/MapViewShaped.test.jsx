@@ -9,79 +9,15 @@
  */
 import React from 'react';
 import {
+  shaped, mapEventHandlers, heatLayerProps, labelProps,
+} from './mapViewShapedMocks.jsx';
+import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
   act, render, screen, fireEvent, within,
 } from '@testing-library/react';
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-let mapEventHandlers = [];
-const mockMapInstance = { getZoom: () => 9 };
-vi.mock('react-leaflet', () => ({
-  MapContainer: (props) => <div data-testid="map-container">{props.children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: (handlers) => {
-    mapEventHandlers.push(handlers);
-    return mockMapInstance;
-  },
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    fitBounds: () => {},
-    getZoom: () => 9,
-    flyTo: () => {},
-    panInside: () => {},
-  }),
-}));
-
-const heatLayerProps = { last: null };
-vi.mock('../components/MapHeatLayer.jsx', () => ({
-  default: (props) => {
-    heatLayerProps.last = props;
-    return <div data-testid="map-heat-layer" />;
-  },
-}));
-const labelProps = { last: null };
-vi.mock('../components/map/MapLabels.jsx', () => ({
-  default: (props) => {
-    labelProps.last = props;
-    return <div data-testid="map-labels-stub" />;
-  },
-}));
-
-let mockRole = 'LITE_USER';
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
-let mockIsMobile = false;
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-let auroraStatus = null;
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: auroraStatus }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null, source: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
-
+import { getAstroConditions } from '../api/astroApi.js';
 
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex, buildShapedLeadIndex } from '../utils/mapVerdict.js';
@@ -227,10 +163,10 @@ beforeEach(() => {
   localStorage.clear();
   heatLayerProps.last = null;
   labelProps.last = null;
-  mapEventHandlers = [];
-  mockIsMobile = false;
-  mockRole = 'LITE_USER';
-  auroraStatus = null;
+  mapEventHandlers.length = 0;
+  shaped.isMobile = false;
+  shaped.role = 'LITE_USER';
+  shaped.auroraStatus = null;
   nonce += 1;
 });
 afterEach(() => {
@@ -258,7 +194,7 @@ describe('MapView, shaped — what the field is handed', () => {
   });
 
   it('passes nothing for a body that is not shaped, however the role reads', async () => {
-    mockRole = 'LITE_USER';
+    shaped.role = 'LITE_USER';
     await renderMap({ heat: unshapedHeat(), locations: makeLocations({ gated: [] }) });
     await screen.findByTestId('map-heat-layer');
 
@@ -268,7 +204,7 @@ describe('MapView, shaped — what the field is handed', () => {
 
   it('is the same for Pro and Admin: the marker decides, not the role', async () => {
     for (const role of ['PRO_USER', 'ADMIN', undefined]) {
-      mockRole = role;
+      shaped.role = role;
       heatLayerProps.last = null;
       const view = await renderMap({ heat: unshapedHeat(), locations: makeLocations({ gated: [] }) });
       await screen.findByTestId('map-heat-layer');
@@ -296,6 +232,61 @@ describe('MapView, shaped — what the field is handed', () => {
     await screen.findByTestId('map-heat-layer');
 
     expect(heatLayerProps.last.outside).toBeNull();
+  });
+});
+
+describe('MapView, shaped — an astro night', () => {
+  afterEach(() => { getAstroConditions.mockResolvedValue([]); });
+
+  /** The night's rows as the shaper leaves them: a place outside the picks is marked, and carries no star. */
+  async function renderAstroNight() {
+    getAstroConditions.mockResolvedValue(SPOTS.filter((spot) => spot.id !== 2).map((spot) => (
+      GATED_IDS.includes(spot.id) ? { locationName: spot.name, gated: true } : { locationName: spot.name, stars: 4 }
+    )));
+    await renderMap({ heat: shapedHeat(), autoEventType: 'ASTRO' });
+    await screen.findByTestId('map-heat-layer');
+  }
+
+  it('hands the layer the places the night marked outside the picks', async () => {
+    await renderAstroNight();
+    expect(heatLayerProps.last.outside.map((p) => p.id).sort()).toEqual(GATED_IDS);
+  });
+
+  it('makes no claim about a place the night has no row for', async () => {
+    await renderAstroNight();
+    expect(heatLayerProps.last.allowed.map((p) => p.id)).toEqual([1]);
+    expect(heatLayerProps.last.outside.map((p) => p.id)).not.toContain(2);
+  });
+});
+
+describe('MapView, shaped — the veil is narrowed as the colour is', () => {
+  const ids = (places) => places.map((p) => p.id).sort();
+  const plainNames = () => makeLocations().map((l) => ({ ...l, name: l.name.replace(/-\d+$/, '') }));
+
+  async function renderDarkSky() {
+    await renderMap({ heat: shapedHeat() });
+    await screen.findByTestId('map-heat-layer');
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-filters-chip')); });
+    await act(async () => { fireEvent.click(screen.getByTestId('dark-sky-filter-toggle')); });
+  }
+
+  it('veils only the dark-sky places outside the picks under that filter', async () => {
+    await renderDarkSky();
+    expect([ids(heatLayerProps.last.outside), ids(heatLayerProps.last.allowed)]).toEqual([[3], [1]]);
+  });
+
+  it('veils only the place a door named', async () => {
+    await renderMap({
+      heat: shapedHeat(),
+      locations: plainNames(),
+      planHandoff: {
+        source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', region: null, minRating: null, limitMinutes: null,
+        locationName: null, focusNames: ['Wastwater'],
+      },
+    });
+    await screen.findByTestId('map-heat-layer');
+
+    expect([ids(heatLayerProps.last.outside), ids(heatLayerProps.last.allowed)]).toEqual([[3], []]);
   });
 });
 

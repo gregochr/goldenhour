@@ -32,7 +32,7 @@ export default function HeatBestRow({
         className={`wf-hc-best${best.muted ? ' none' : ''}${best.beyond ? ' beyond' : ''}`}
         title={best.title ?? undefined}
       >
-        {best.tideAligned && (
+        {best.tideGood && (
           <TideWave
             className="wf-hc-best-tw"
             testId="wf-heat-best-tide"
@@ -57,7 +57,7 @@ HeatBestRow.propTypes = {
     muted: PropTypes.bool,
     beyond: PropTypes.bool,
     title: PropTypes.string,
-    tideAligned: PropTypes.bool,
+    tideGood: PropTypes.bool,
     tideState: PropTypes.string,
     sky: PropTypes.string,
     value: PropTypes.node,

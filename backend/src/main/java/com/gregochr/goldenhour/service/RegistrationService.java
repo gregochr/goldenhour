@@ -90,8 +90,15 @@ public class RegistrationService {
      *
      * @param userId     the verified account's primary key
      * @param setupToken the raw rotated token that {@code set-password} accepts (never mailed)
+     * @param username   the account's username, for the password step to offer a password manager; null if the
+     *                   account row is gone
      */
-    public record VerifiedEmail(Long userId, String setupToken) {
+    public record VerifiedEmail(Long userId, String setupToken, String username) {
+        /** Keeps the raw setup token out of a log line or an assertion failure message. */
+        @Override
+        public String toString() {
+            return "VerifiedEmail[userId=" + userId + ", username=" + username + ", setupToken=<redacted>]";
+        }
     }
 
     /**
@@ -201,7 +208,7 @@ public class RegistrationService {
      * {@code set-password} accepts only the rotated value.
      *
      * @param rawToken the raw token string from the verification link
-     * @return the user ID and the setup token that authorises the password step
+     * @return the user ID, the setup token that authorises the password step, and the username
      * @throws IllegalArgumentException if the token is unknown, expired or already used
      */
     @Transactional
@@ -227,7 +234,10 @@ public class RegistrationService {
         }
 
         LOG.info("Email verified: userId={}", token.getUserId());
-        return new VerifiedEmail(token.getUserId(), setupToken);
+        // Read only after this call has won the single-use rotation, so the name goes to no one but the holder
+        // of the mailed link, once. Same transaction: if this read throws, the rotation rolls back and the link works.
+        String username = userRepository.findById(token.getUserId()).map(AppUserEntity::getUsername).orElse(null);
+        return new VerifiedEmail(token.getUserId(), setupToken, username);
     }
 
     /**

@@ -6,101 +6,33 @@
  * The harness is `MapViewPlanHandoff.test.jsx`'s own: a minimal Leaflet, with the field, labels, callout and filter
  * popover mocked to probes.
  */
+import './mapViewQuietMocks.jsx';
+import { mountCorner, removeCorner } from './mapViewCornerMocks.js';
+import { camera } from './mapViewCameraMocks.jsx';
+import {
+  heatLayerCalls, mapLabelsCalls, NEAR, spotOf, TODAY,
+} from './mapViewDoorProbes.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, cleanup, render, screen, fireEvent } from '@testing-library/react';
 
-let cornerEl;
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-
-  class Control {
-    constructor(options = {}) { this.options = options; }
-
-    addTo(map) {
-      this._container = this.onAdd(map);
-      this._container.classList.add('leaflet-control');
-      map._corner.appendChild(this._container);
-      return this;
-    }
-
-    remove() {
-      this._container?.remove();
-      return this;
-    }
-  }
-
-  const DomEvent = {
-    disableClickPropagation: () => {},
-    disableScrollPropagation: () => {},
-  };
-  // `latLngBounds` for `FitBoundsController` (the `focusPoints` door fits through it).
-  const latLngBounds = (points) => ({ points });
-  const L = { icon, divIcon, point, Control, DomEvent, latLngBounds };
-  return { default: L, ...L };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: (...args) => { flyToCalls.push(args); },
-    // A flat projection (100 px per degree at every zoom), enough to read where a fly is aimed.
-    project: ([lat, lon]) => ({ x: lon * 100, y: lat * 100 }),
-    unproject: ([x, y]) => ({ lat: y / 100, lng: x / 100 }),
-    fitBounds: (bounds, options) => { fitBoundsCalls.push(bounds); fitBoundsOptions.push(options); },
-    getSize: () => ({ x: 1000, y: 600 }),
-    addControl: () => {},
-    _corner: cornerEl,
-  }),
-}));
+// A flat projection (100 px per degree at every zoom), enough to read where a fly is aimed.
+camera.extras = {
+  project: ([lat, lon]) => ({ x: lon * 100, y: lat * 100 }),
+  unproject: ([x, y]) => ({ lat: y / 100, lng: x / 100 }),
+  getSize: () => ({ x: 1000, y: 600 }),
+};
 
 /** Every `map.flyTo` call - the camera a LOCATION door flies, read off the map. */
-const flyToCalls = [];
+const flyToCalls = camera.flyTo;
 
 /** Every `map.fitBounds` call - what the `focusPoints` door's camera does, read off the map. */
-const fitBoundsCalls = [];
+const fitBoundsCalls = camera.fitBounds;
 
 /** The options each `fitBounds` call carried (padding), parallel to `fitBoundsCalls`. */
-const fitBoundsOptions = [];
-
-/** The field, recording the points it is handed - the lens is asserted on what the kernel gets. */
-const heatLayerCalls = [];
-vi.mock('../components/MapHeatLayer.jsx', () => ({
-  default: (props) => { heatLayerCalls.push(props); return <div data-testid="map-heat-layer" />; },
-}));
-
-/** Captures every props object handed to `MapLabels` — the filtered/visible pool, for the region
- *  scope-flip assertion (`heatArea`/`areaSpots` vs `spots`). */
-const mapLabelsCalls = [];
-vi.mock('../components/map/MapLabels.jsx', () => ({
-  default: (props) => { mapLabelsCalls.push(props); return null; },
-}));
-
-/** The selection callout, mocked to a probe — proves a location the carried floor filters OUT of
- *  the visible pool still gets its callout, because the effect is a direct state write. */
-vi.mock('../components/map/MapCallout.jsx', () => ({
-  default: (props) => (
-    <div data-testid="probe-callout">
-      <span data-testid="probe-callout-name">{props.location?.name ?? ''}</span>
-    </div>
-  ),
-}));
-// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
-vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
+const fitBoundsOptions = camera.fitOptions;
 
 /** Every filter/scope figure the effect writes, read straight off what `MapView` hands the REAL
  *  filter popover — never re-derived, so this file cannot disagree with the production wiring
@@ -120,26 +52,6 @@ vi.mock('../components/map/FiltersPopover.jsx', () => ({
   DRIVE_TIME_TIERS: [[0, 'Any'], [45, '45 min'], [90, '1h 30'], [150, '2h 30']],
 }));
 
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
-
 import MapView from '../components/MapView.jsx';
 import MapScreen from '../components/MapScreen.jsx';
 import { MapScreenContext } from '../context/MapScreenContext.jsx';
@@ -147,28 +59,12 @@ import { escapeAnswered } from '../utils/mapEscape.js';
 import { buildScoreIndex, lightWindows, lookupForWindow } from '../utils/locationSheet.js';
 import { setRewind } from '../utils/rewind.js';
 
-const TODAY = '2026-01-15';
-
-const NEAR = {
-  id: 1, name: 'Near', lat: 55.61, lon: -1.71, regionName: 'North East', locationType: ['LANDSCAPE'],
-  forecastsByDate: new Map([[TODAY, {
-    sunset: { rating: 5, solarEventTime: `${TODAY}T16:12:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-    sunrise: { rating: 5, solarEventTime: `${TODAY}T08:12:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-  }]]),
-};
 const OTHER = {
   id: 2, name: 'Other', lat: 55.62, lon: -1.72, regionName: 'North East', locationType: ['LANDSCAPE'],
   forecastsByDate: new Map([[TODAY, {
     sunset: { rating: 4, solarEventTime: `${TODAY}T16:12:00`, fierySkyPotential: 50, goldenHourPotential: 50 },
   }]]),
 };
-
-function spotOf(loc, rating = 5) {
-  return {
-    id: loc.id, name: loc.name, lat: loc.lat, lng: loc.lon, regionName: loc.regionName,
-    rid: loc.regionName, bortleClass: 4, r: [rating],
-  };
-}
 
 const HEAT = {
   enabled: true,
@@ -243,14 +139,12 @@ beforeEach(() => {
   escapeRegistered.mockClear();
   stepRegistered.mockClear();
   focusTitle.mockClear();
-  cornerEl = document.createElement('div');
-  cornerEl.className = 'leaflet-bottom leaflet-right';
-  document.body.appendChild(cornerEl);
+  mountCorner();
 });
 
 afterEach(() => {
   localStorage.clear();
-  cornerEl.remove();
+  removeCorner();
   vi.clearAllMocks();
 });
 
@@ -323,18 +217,27 @@ describe('MapView inside the map view: what it publishes', () => {
       expect(light.place).toBe('At Near');
     });
 
-    it('is the header card\'s best reachable place when none is selected, and names no place', async () => {
+    it('is the header card\'s best reachable place when none is selected, and names it (F1: the time is the base\'s)', async () => {
       await renderTab({ scoreIndex, windowCardsByKey: withBestReach({ locationId: 2, locationName: 'Other' }) });
       const light = readLight();
       expect(light.lines).toEqual(expectedLines(2, 'Other'));
-      expect(light.place).toBeNull();
+      expect(light.place).toBe('At Other');
     });
 
     it('finds the best reachable place by name when its id is missing', async () => {
       await renderTab({ scoreIndex, windowCardsByKey: withBestReach({ locationName: 'Other' }) });
       const light = readLight();
       expect(light.lines).toEqual(expectedLines(2, 'Other'));
-      expect(light.place).toBeNull();
+      expect(light.place).toBe('At Other');
+    });
+
+    it('leaves the place unnamed when the selected place is the card\'s best', async () => {
+      await renderTab({
+        scoreIndex,
+        windowCardsByKey: withBestReach({ locationId: 1, locationName: 'Near' }),
+        planHandoff: door({ locationName: 'Near' }),
+      });
+      expect(readLight().place).toBeNull();
     });
 
     it('is omitted when neither a selected place nor a best reachable place exists', async () => {
@@ -669,10 +572,10 @@ describe('MapView and the docked place panel (map-place-panel-plan.md K1, sectio
   it('re-keys the label layer when the panel opens', async () => {
     await renderTab({ planHandoff: door({ locationName: 'Near' }) });
     const keyOf = () => mapLabelsCalls.at(-1).chromeKey;
-    expect(keyOf()).toMatch(/\.p0$/);
+    expect(keyOf()).toMatch(/\.p$/);
     // (The top-right cluster whose `right` slide re-keyed the layer is gone, Fell F5f: nothing there slides.)
     await act(async () => { escapeRegistered.mock.calls.at(-1)[0](); });
-    expect(keyOf()).toMatch(/\.n0$/);
+    expect(keyOf()).toMatch(/\.n$/);
   });
 
   it('re-keys the label layer when a map menu opens and again when it closes (a menu is a label obstacle)', async () => {

@@ -14,7 +14,7 @@ import javax.sql.DataSource;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Proves V237 against a real Postgres: the eval-only "Haiku 5.5 (thinking)" model is opted out of the
+ * Proves V237 against a real Postgres: the "Haiku 5.5 (thinking)" model is opted out of the
  * weekly Sky-Rating Eval, ticking it (deleting the row) schedules it, and re-running the script over an
  * existing row changes nothing.
  *

@@ -12,15 +12,15 @@
 # A real failure is never re-run: a build that shows a compilation error or a test failure, or
 # fails with no transfer error, exits at once with Maven's own code and output.
 #
-# Environment:
-#   MVN_RETRY_ATTEMPTS  maximum runs, default 3
-#   MVN_RETRY_DELAY     seconds of backoff per attempt (attempt N waits N x this), default 60
+# Environment (a value that is not whole digits is refused with exit 2, and the command is not run):
+#   MVN_RETRY_ATTEMPTS  maximum runs, at least 1, default 3
+#   MVN_RETRY_DELAY     seconds of backoff per attempt (attempt N waits N x this), 0 allowed, default 60
 #   MVN_RETRY_SLEEP     the sleep command, default "sleep" (the tests stub it)
 # ============================================================================
 
 set -uo pipefail
 
-if [ "$#" -eq 0 ]; then
+if [[ "$#" -eq 0 ]]; then
     echo "usage: mvn-retry.sh COMMAND [ARGS...]" >&2
     exit 2
 fi
@@ -28,6 +28,19 @@ fi
 ATTEMPTS="${MVN_RETRY_ATTEMPTS:-3}"
 DELAY="${MVN_RETRY_DELAY:-60}"
 SLEEPER="${MVN_RETRY_SLEEP:-sleep}"
+
+# Checked before anything runs: a test against a value that is not a number counts as false, so a bad attempts
+# limit would never be reached. 10# reads a leading zero as decimal, not octal.
+if [[ ! "$ATTEMPTS" =~ ^[0-9]+$ ]] || [[ $((10#$ATTEMPTS)) -lt 1 ]]; then
+    echo "mvn-retry.sh: MVN_RETRY_ATTEMPTS must be a whole number of at least 1, got '${ATTEMPTS}'" >&2
+    exit 2
+fi
+if [[ ! "$DELAY" =~ ^[0-9]+$ ]]; then
+    echo "mvn-retry.sh: MVN_RETRY_DELAY must be a whole number of seconds, 0 or more, got '${DELAY}'" >&2
+    exit 2
+fi
+ATTEMPTS=$((10#$ATTEMPTS))
+DELAY=$((10#$DELAY))
 
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
@@ -55,11 +68,11 @@ while true; do
     : > "$LOG"
     "$@" 2>&1 | tee "$LOG"
     rc="${PIPESTATUS[0]}"
-    if [ "$rc" -eq 0 ]; then
+    if [[ "$rc" -eq 0 ]]; then
         exit 0
     fi
-    if [ "$attempt" -ge "$ATTEMPTS" ] || ! is_transient; then
-        if [ "$attempt" -gt 1 ]; then
+    if [[ "$attempt" -ge "$ATTEMPTS" ]] || ! is_transient; then
+        if [[ "$attempt" -gt 1 ]]; then
             echo "::error::Maven failed (exit ${rc}) after ${attempt} attempts; not retrying further."
         fi
         exit "$rc"

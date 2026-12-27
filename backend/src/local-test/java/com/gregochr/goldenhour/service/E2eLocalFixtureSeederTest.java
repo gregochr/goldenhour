@@ -132,6 +132,7 @@ class E2eLocalFixtureSeederTest {
     private BriefingHeadlineGenerator headlineGenerator;
     private EvaluationViewService viewService;
     private AlmanacService almanac;
+    private TideService tideService;
     private SolarEventFreshness freshness;
     private TideExtremeSnapshot snapshot;
     private E2eFixtureHealthIndicator health;
@@ -163,6 +164,7 @@ class E2eLocalFixtureSeederTest {
         headlineGenerator = mock(BriefingHeadlineGenerator.class);
         viewService = mock(EvaluationViewService.class);
         almanac = mock(AlmanacService.class);
+        tideService = mock(TideService.class);
         freshness = mock(SolarEventFreshness.class);
         snapshot = mock(TideExtremeSnapshot.class);
         health = new E2eFixtureHealthIndicator();
@@ -315,9 +317,9 @@ class E2eLocalFixtureSeederTest {
     private E2eLocalFixtureSeeder seeder(DataSource ds, String... profiles) {
         StandardEnvironment env = new StandardEnvironment();
         env.setActiveProfiles(profiles);
-        return new E2eLocalFixtureSeeder(regionRepository, locationRepository, tideRepository, forecastRepository,
-                cacheRepository, evaluationService, briefingService, slotBuilder, hierarchyBuilder, rollup,
-                headlineGenerator, viewService, almanac, freshness, ds, env, CLOCK, MAPPER, health, roleUsers,
+        return new E2eLocalFixtureSeeder(regionRepository, locationRepository, tideRepository, tideService,
+                forecastRepository, cacheRepository, evaluationService, briefingService, slotBuilder, hierarchyBuilder,
+                rollup, headlineGenerator, viewService, almanac, freshness, ds, env, CLOCK, MAPPER, health, roleUsers,
                 warningFixture);
     }
 
@@ -700,6 +702,19 @@ class E2eLocalFixtureSeederTest {
         }
         assertThat(seriesIds).isEqualTo(savedLocations.stream().filter(p -> !p.getTideType().isEmpty())
                 .map(LocationEntity::getId).toList());
+    }
+
+    @Test
+    @DisplayName("each coastal place's tide statistics are dropped once its tides are saved")
+    void tideStatisticsEvicted() throws SQLException {
+        seedOk();
+
+        InOrder order = inOrder(tideRepository, tideService);
+        for (LocationEntity place : savedLocations.stream().filter(p -> !p.getTideType().isEmpty()).toList()) {
+            order.verify(tideRepository).saveAll(argThat((Collection<TideExtremeEntity> rows) ->
+                    rows.iterator().next().getLocationId().equals(place.getId())));
+            order.verify(tideService).evictTideStats(place.getId());
+        }
     }
 
     @Test

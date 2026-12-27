@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import useTodaysLight from '../hooks/useTodaysLight.js';
+import useTodaysLight, { useTodaysLightState } from '../hooks/useTodaysLight.js';
 
 vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
 import { getTodaysLight } from '../api/lightApi.js';
@@ -237,5 +237,123 @@ describe('useTodaysLight', () => {
 
       expect(state()).toBe('unresolved');
     });
+  });
+});
+
+describe('useTodaysLightState — loading told apart from failed (ux-findings-plan.md F1)', () => {
+  function State({ origin = null, enabled = true }) {
+    const { light, pending } = useTodaysLightState(0, origin, { enabled });
+    return <span data-testid="state">{`${pending} ${light === undefined ? 'none' : (light?.label ?? 'null')}`}</span>;
+  }
+
+  it('is pending until the answer lands', async () => {
+    getTodaysLight.mockResolvedValue(LIGHT);
+    render(<State />);
+    expect(state()).toBe('true none');
+    await waitFor(() => expect(state()).toBe('false Home · NE66 1NG'));
+  });
+
+  it('stops being pending when the request fails', async () => {
+    getTodaysLight.mockRejectedValue(new Error('network'));
+    render(<State />);
+    expect(state()).toBe('true none');
+    await waitFor(() => expect(state()).toBe('false none'));
+  });
+
+  it('is pending again, with no light, for a new origin, and never for a disabled hook', async () => {
+    getTodaysLight.mockResolvedValueOnce(LIGHT).mockReturnValue(new Promise(() => {}));
+    const { rerender } = render(<State />);
+    await waitFor(() => expect(state()).toBe('false Home · NE66 1NG'));
+    rerender(<State origin={3} />);
+    expect(state()).toBe('true none');
+    rerender(<State origin={3} enabled={false} />);
+    expect(state()).toBe('false none');
+  });
+});
+
+describe('useTodaysLightState — a timeout, a failed refetch and a changed home (ux-findings-plan.md F1)', () => {
+  const TODAY = '2026-08-19';
+  const TOMORROW = '2026-08-20';
+  const DAYS = [
+    { date: TODAY, sunrise: '05:40', sunset: '20:30' },
+    { date: TOMORROW, sunrise: '05:42', sunset: '20:28' },
+  ];
+  const ANSWER = {
+    label: 'Home', civilDawn: '05:00', sunrise: '05:40', sunset: '20:30', civilDusk: '21:10', days: DAYS,
+  };
+  const drawn = vi.fn();
+  function Watch({ version = 0 }) {
+    drawn(useTodaysLightState(version));
+    return null;
+  }
+  const seen = () => drawn.mock.lastCall[0];
+  const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+  const comeBack = async () => {
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+    });
+    await settle();
+  };
+  const offline = () => Object.assign(new Error('timeout of 10000ms exceeded'), { code: 'ECONNABORTED' });
+
+  beforeEach(() => {
+    getTodaysLight.mockReset();
+    ukDateStr.mockReturnValue(TODAY);
+  });
+
+  it('retries a failed first load when the tab returns, once for the pair of events', async () => {
+    getTodaysLight.mockRejectedValueOnce(offline()).mockResolvedValue(ANSWER);
+    render(<Watch />);
+    await settle();
+    expect(seen()).toEqual({ light: undefined, pending: false });
+
+    await comeBack();
+
+    expect(getTodaysLight).toHaveBeenCalledTimes(2);
+    expect(seen()).toEqual({ light: ANSWER, pending: false });
+  });
+
+  it('keeps the days when a refetch on a later day fails, shows that day\'s pair and retries', async () => {
+    getTodaysLight.mockResolvedValueOnce(ANSWER).mockRejectedValueOnce(offline()).mockResolvedValue(ANSWER);
+    render(<Watch />);
+    await settle();
+    ukDateStr.mockReturnValue(TOMORROW);
+    await comeBack();
+
+    expect(seen().pending).toBe(false);
+    expect(seen().light.days).toBe(DAYS);
+    expect(seen().light.sunrise).toBe('05:42');
+    expect(seen().light.sunset).toBe('20:28');
+    expect(seen().light.civilDawn).toBeNull();
+    expect(seen().light.civilDusk).toBeNull();
+
+    await comeBack();
+    expect(getTodaysLight).toHaveBeenCalledTimes(3);
+    expect(seen().light).toBe(ANSWER);
+  });
+
+  it('shows nothing when a failed refetch holds no pair for today', async () => {
+    getTodaysLight.mockResolvedValueOnce(ANSWER).mockRejectedValue(offline());
+    render(<Watch />);
+    await settle();
+    ukDateStr.mockReturnValue('2026-09-01');
+    await comeBack();
+
+    expect(seen()).toEqual({ light: undefined, pending: false });
+  });
+
+  it('reads as pending after the home changes, and drops the old home\'s answer on a failure', async () => {
+    let fail;
+    getTodaysLight.mockResolvedValueOnce(ANSWER)
+      .mockImplementation(() => new Promise((_resolve, reject) => { fail = reject; }));
+    const { rerender } = render(<Watch />);
+    await settle();
+
+    rerender(<Watch version={1} />);
+    expect(seen()).toEqual({ light: undefined, pending: true });
+
+    await act(async () => { fail(offline()); });
+    expect(seen()).toEqual({ light: undefined, pending: false });
   });
 });

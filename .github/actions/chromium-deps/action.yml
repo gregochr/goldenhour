@@ -1,0 +1,36 @@
+name: Install Chromium system dependencies
+description: >-
+  Installs the apt packages Playwright's Chromium needs from a cache of .deb files, downloading them
+  only on a miss, with a time limit per mirror (scripts/ci-chromium-deps.sh). Run after the frontend's
+  `npm ci`.
+
+runs:
+  using: composite
+  steps:
+    # A new runner image (ImageVersion) or Playwright version can change what is missing, so both key the cache.
+    - name: Name the package cache
+      id: key
+      shell: bash
+      run: |
+        version="$(node -p "require('./frontend/node_modules/playwright-core/package.json').version")"
+        echo "key=chromium-debs-${ImageOS}-${ImageVersion}-${version}-${{ hashFiles('scripts/ci-chromium-deps.sh') }}" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the package cache
+      id: restore
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.cache/chromium-debs
+        key: ${{ steps.key.outputs.key }}
+
+    - name: Install the packages
+      shell: bash
+      working-directory: frontend
+      run: ../scripts/ci-chromium-deps.sh "$HOME/.cache/chromium-debs"
+
+    # Saved here, not at the end of the job, so a later test failure does not lose the download.
+    - name: Save the package cache
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.cache/chromium-debs
+        key: ${{ steps.key.outputs.key }}

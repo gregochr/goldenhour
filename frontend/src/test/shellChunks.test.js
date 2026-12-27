@@ -12,7 +12,7 @@ import { cleanup, render, screen } from '@testing-library/react';
  */
 const { calls, target } = vi.hoisted(() => {
   const state = {
-    heat: 0, search: 0, area: 0, fourDay: 0, dock: 0, sheet: 0, failing: false,
+    heat: 0, search: 0, area: 0, dock: 0, sheet: 0, failing: false,
   };
   const factory = (key, testId) => async () => {
     state[key] += 1;
@@ -27,19 +27,17 @@ const MOCKS = [
   ['../components/WindowFirstHeatStrip.jsx', 'heat', 'chunk-heat'],
   ['../components/PlanSearch.jsx', 'search', 'chunk-search'],
   ['../components/AreaSheet.jsx', 'area', 'chunk-area'],
-  ['../components/LocationFourDaySheet.jsx', 'fourDay', 'chunk-four-day'],
   ['../components/ask/AskDock.jsx', 'dock', 'chunk-dock'],
   ['../components/ask/AskSheet.jsx', 'sheet', 'chunk-sheet'],
 ];
 
 const ZERO = {
-  heat: 0, search: 0, area: 0, fourDay: 0, dock: 0, sheet: 0,
+  heat: 0, search: 0, area: 0, dock: 0, sheet: 0,
 };
 const counts = () => ({
   heat: calls.heat,
   search: calls.search,
   area: calls.area,
-  fourDay: calls.fourDay,
   dock: calls.dock,
   sheet: calls.sheet,
 });
@@ -74,16 +72,16 @@ describe('importing the chunk module', () => {
 });
 
 describe('warmStackedChunks', () => {
-  it('imports the three stackable dialogs and nothing else', async () => {
+  it('imports the two stackable dialogs and nothing else', async () => {
     chunks.warmStackedChunks();
     await settle();
-    expect(counts()).toEqual({ ...ZERO, fourDay: 1, search: 1, area: 1 });
+    expect(counts()).toEqual({ ...ZERO, search: 1, area: 1 });
   });
 
   it('swallows a failed fetch', async () => {
     calls.failing = true;
     expect(await unhandledAfter(() => chunks.warmStackedChunks())).toEqual([]);
-    expect(counts()).toEqual({ ...ZERO, fourDay: 1, search: 1, area: 1 });
+    expect(counts()).toEqual({ ...ZERO, search: 1, area: 1 });
   });
 });
 
@@ -120,7 +118,6 @@ describe('the lazy components', () => {
     ['WindowFirstHeatStrip', 'heat', 'chunk-heat'],
     ['PlanSearch', 'search', 'chunk-search'],
     ['AreaSheet', 'area', 'chunk-area'],
-    ['LocationFourDaySheet', 'fourDay', 'chunk-four-day'],
     ['AskDock', 'dock', 'chunk-dock'],
     ['AskSheet', 'sheet', 'chunk-sheet'],
   ];

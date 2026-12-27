@@ -5,6 +5,11 @@
  */
 import { LOCATION_TYPE_META, DISPLAY_TYPES } from './locationTypes.js';
 import { formatAliases } from './aliasText.js';
+import { noAnswer } from './noAnswer.js';
+import { UNANSWERED_SAVE } from './placeSentences.js';
+import {
+  NO_PASTE, parkingPayload, parseWalk, PASTE_PENDING_ERROR, pastePending, spotRowsError, spotsFromRows, storedParkingFields, WALK_ERROR,
+} from './parkingSpots.js';
 
 /** Assignable types, derived so a new backend constant needs no edit here. */
 export const LOCATION_TYPES = DISPLAY_TYPES.map((value) => ({ value, ...LOCATION_TYPE_META[value] }));
@@ -46,7 +51,7 @@ export function typesOrDefault(types) {
 export function parseMetres(value) {
   if (value === '' || value == null) return null;
   const n = Number(value);
-  return Number.isFinite(n) ? Math.round(n) : NaN;
+  return Number.isFinite(n) ? Math.round(n) : Number.NaN;
 }
 
 /** The tide point a form holds as the new server baseline after a save, or null when it holds none. */
@@ -90,9 +95,9 @@ export function drivePointPayload(values) {
 
 /** True when the edited lat/lon text is a valid coordinate pair. */
 export function coordsValid(lat, lon) {
-  const a = parseFloat(lat);
-  const b = parseFloat(lon);
-  return !isNaN(a) && a >= -90 && a <= 90 && !isNaN(b) && b >= -180 && b <= 180;
+  const a = Number.parseFloat(lat);
+  const b = Number.parseFloat(lon);
+  return !Number.isNaN(a) && a >= -90 && a <= 90 && !Number.isNaN(b) && b >= -180 && b <= 180;
 }
 
 /** True when an elevation edit moves an overlooks-water site across the 200 m inversion threshold. */
@@ -106,9 +111,9 @@ export function crossesInversionThreshold(values) {
 
 /** True when the edited lat/lon differ from the stored coordinates. */
 export function coordinatesChanged(values) {
-  const lat = parseFloat(values.lat);
-  const lon = parseFloat(values.lon);
-  if (isNaN(lat) || isNaN(lon)) return false;
+  const lat = Number.parseFloat(values.lat);
+  const lon = Number.parseFloat(values.lon);
+  if (Number.isNaN(lat) || Number.isNaN(lon)) return false;
   return lat !== values.latBaseline || lon !== values.lonBaseline;
 }
 
@@ -221,6 +226,8 @@ export function buildEditValues(loc, { subRegions, areasLoaded, aliasesByLocatio
     drivePoint,
     drivePointBaseline: drivePoint ? { ...drivePoint } : null,
     drivePointRequired: false,
+    paste: NO_PASTE,
+    ...storedParkingFields(loc),
     floorCandidates: null,
     floorCell: null,
     floorStatus: '',
@@ -356,10 +363,12 @@ export function elevationPart(values) {
       ? { error: "Elevation can't be cleared; enter a value", field: 'elevation' }
       : { fields: {} };
   }
+  // A stored value that is restated is not re-checked (the server does the same), or it would block every edit.
+  if (elevation === values.elevationBaseline) return { fields: {} };
   if (heightOutOfRange(elevation)) {
     return { error: 'Elevation must be a whole number between -50 and 1,500 m.', field: 'elevation' };
   }
-  return { fields: elevation !== values.elevationBaseline ? { elevationMetres: elevation } : {} };
+  return { fields: { elevationMetres: elevation } };
 }
 
 /**
@@ -420,8 +429,13 @@ export function planEditSave(values) {
   if (heights.error) return { error: heights.error, field: heights.field };
   const tidePoint = tidePointPayload(values);
   if (tidePoint.error) return { error: tidePoint.error, field: 'tidePoint' };
+  if (pastePending(values.paste)) return { error: PASTE_PENDING_ERROR, field: 'paste' };
   const drivePoint = drivePointPayload(values);
-  return { payload: editPayload(values, coastal, [heights.fields, tidePoint.fields, drivePoint.fields]) };
+  const parking = parkingPayload(values);
+  if (parking.error) return parking;
+  return {
+    payload: editPayload(values, coastal, [heights.fields, tidePoint.fields, drivePoint.fields, parking.fields]),
+  };
 }
 
 /**
@@ -430,10 +444,10 @@ export function planEditSave(values) {
  * @internal Exported for tests; callers use planEditSave / planAdd.
  */
 export function coordinateError(latText, lonText) {
-  const lat = parseFloat(latText);
-  const lon = parseFloat(lonText);
-  if (isNaN(lat) || lat < -90 || lat > 90) return { error: EDIT_ERROR_FIELDS.lat, field: 'lat' };
-  if (isNaN(lon) || lon < -180 || lon > 180) return { error: EDIT_ERROR_FIELDS.lon, field: 'lon' };
+  const lat = Number.parseFloat(latText);
+  const lon = Number.parseFloat(lonText);
+  if (Number.isNaN(lat) || lat < -90 || lat > 90) return { error: EDIT_ERROR_FIELDS.lat, field: 'lat' };
+  if (Number.isNaN(lon) || lon < -180 || lon > 180) return { error: EDIT_ERROR_FIELDS.lon, field: 'lon' };
   return null;
 }
 
@@ -462,16 +476,16 @@ export function subRegionChange(values) {
  *
  * @param {object} values the form values
  * @param {boolean} coastal whether the location is a seascape
- * @param {Array<object>} changedFields the height, tide-point and drive-point fields, in that order
+ * @param {Array<object>} changedFields the height, tide-point, drive-point and parking fields, in that order
  * @returns {object} the body
  *
  * @internal Exported for tests; callers use planEditSave.
  */
-export function editPayload(values, coastal, [heightFields, tideFields, driveFields]) {
+export function editPayload(values, coastal, [heightFields, tideFields, driveFields, parkingFields = {}]) {
   return {
     name: values.name.trim(),
-    lat: parseFloat(values.lat),
-    lon: parseFloat(values.lon),
+    lat: Number.parseFloat(values.lat),
+    lon: Number.parseFloat(values.lon),
     solarEventTypes: values.solarEventTypes,
     locationTypes: values.locationTypes,
     tideTypes: coastal ? values.tideTypes : [],
@@ -481,34 +495,88 @@ export function editPayload(values, coastal, [heightFields, tideFields, driveFie
     ...heightFields,
     ...tideFields,
     ...driveFields,
+    ...parkingFields,
   };
 }
 
 /**
- * The form after a save whose other-names write failed: the location itself is saved, so what the form holds for
+ * The form after a save whose other-names write failed: the location itself is saved, so what that save SENT for
  * region, sub-region, heights, tide point and coordinates is now the stored truth (a second save must resend none
- * of it).
+ * of it). The baselines come from the values as sent, never from the form of the moment.
  *
- * @param {object} prev the form values
- * @returns {object} the form values with every baseline moved to what they hold
+ * @param {object} prev the form values now
+ * @param {object} [sent] the values the save sent; the same as {@code prev} when the form has not moved
+ * @returns {object} {@code prev} with every baseline moved to what was sent
  */
-export function withSavedBaselines(prev) {
-  const floorSet = !prev.floorCleared && prev.floorLat !== null && prev.floorLng !== null;
+export function withSavedBaselines(prev, sent = prev) {
+  const floorSet = !sent.floorCleared && sent.floorLat !== null && sent.floorLng !== null;
   return {
     ...prev,
-    regionBaseline: prev.regionId,
-    subRegionBaseline: prev.subRegionId,
-    elevationBaseline: parseMetres(prev.elevation),
+    regionBaseline: sent.regionId,
+    // A sub-region that had not loaded was not part of the save: what has landed since is its own baseline.
+    subRegionBaseline: sent.subRegionsLoaded === false ? prev.subRegionBaseline : sent.subRegionId,
+    elevationBaseline: parseMetres(sent.elevation),
     floorBaseline: floorSet
-      ? { metres: parseMetres(prev.floorMetres), lat: prev.floorLat, lng: prev.floorLng }
+      ? { metres: parseMetres(sent.floorMetres), lat: sent.floorLat, lng: sent.floorLng }
       : null,
     floorCleared: false,
-    tideBaseline: tidePointBaseline(prev),
-    drivePointBaseline: prev.drivePoint ? { ...prev.drivePoint } : null,
+    tideBaseline: tidePointBaseline(sent),
+    drivePointBaseline: sent.drivePoint ? { ...sent.drivePoint } : null,
     drivePointRequired: false,
-    latBaseline: parseFloat(prev.lat),
-    lonBaseline: parseFloat(prev.lon),
+    drivePointWalkBaseline: sent.drivePoint ? parseWalk(sent.drivePointWalk) : null,
+    parkingSpotsBaseline: spotsFromRows(sent.parkingSpots ?? []),
+    latBaseline: Number.parseFloat(sent.lat),
+    lonBaseline: Number.parseFloat(sent.lon),
   };
+}
+
+/** Shown when an edit save timed out: no answer is not a refusal, and the server may still save it. */
+export const EDIT_TIMED_OUT_MESSAGE = 'Saving took too long, so your changes may have been saved. '
+  + 'Reload the page, then check the location before saving again.';
+
+/**
+ * The sentence and the kind of a refused add or edit save. A 422 {@code NO_ROAD_ROUTE} means no road reaches the
+ * place (a new one, a moved pin, a cleared drive point, or the drive point itself), so the sentence belongs to the
+ * drive-point field, which becomes required (reach-scoped-card-plan R1c). A timed-out save ({@code ECONNABORTED}) is
+ * not said to have failed; the add has its own sentence and never reaches here with one.
+ *
+ * @param {object} err what the save threw
+ * @returns {{message: string, noRoute: boolean, spotIndex: (number|undefined), atDrivePoint: (boolean|undefined)}}
+ *   {@code spotIndex} when the refusal belongs to one other parking spot, in the order they were sent;
+ *   {@code atDrivePoint} when a 400 is about the drive point, which does not make it required
+ */
+export function locationSaveFailure(err) {
+  if (err?.code === 'ECONNABORTED') return { message: EDIT_TIMED_OUT_MESSAGE, noRoute: false };
+  if (noAnswer(err)) return { message: UNANSWERED_SAVE, noRoute: false };
+  const data = err?.response?.data;
+  const spotIndex = spotIndexOf(data);
+  return {
+    message: data?.error ?? err.message ?? 'Failed to save location.',
+    noRoute: isNoRoute(err?.response?.status, data, spotIndex),
+    ...fieldMarkers(err?.response?.status, data, spotIndex),
+  };
+}
+
+/** True for a 422 saying no road reaches the drive point or pin (not one about a spot). */
+function isNoRoute(status, data, spotIndex) {
+  return spotIndex === undefined && status === 422 && data?.code === 'NO_ROAD_ROUTE';
+}
+
+/** Which field a refusal is marked as belonging to: a spot's row, or (on a 400) the drive point. */
+function fieldMarkers(status, data, spotIndex) {
+  if (spotIndex !== undefined) return { spotIndex };
+  return status === 400 && data?.field === 'drivePoint' ? { atDrivePoint: true } : {};
+}
+
+/** The row of the parking spot a refusal is about, or undefined when it is about something else. */
+function spotIndexOf(data) {
+  return data?.field === 'parkingSpot' && Number.isInteger(data.spotIndex) ? data.spotIndex : undefined;
+}
+
+/** The form field a refused save belongs to: a parking spot's row, the drive point, or none. */
+export function saveErrorField({ noRoute, spotIndex, atDrivePoint }) {
+  if (spotIndex !== undefined) return `spot:${spotIndex}`;
+  return noRoute || atDrivePoint ? 'drivePoint' : null;
 }
 
 /** The shape of the add form's starting state. */
@@ -533,6 +601,10 @@ export function emptyAddForm() {
     // The optional drive point, and whether a refused create has made it required (reach-scoped-card-plan R1c).
     drivePoint: null,
     drivePointRequired: false,
+    paste: NO_PASTE,
+    // The walk from the drive point and the other places to park (parking-spots-plan).
+    drivePointWalk: '',
+    parkingSpots: [],
   };
 }
 
@@ -555,6 +627,11 @@ export const EMPTY_ENRICHMENT = {
 export function planAdd(form) {
   const coastal = form.locationTypes.includes('SEASCAPE');
   if (coastal && noTideTypes(form.tideTypes)) return { error: EDIT_ERROR_FIELDS.tides, field: 'tides' };
+  const rows = form.parkingSpots ?? [];
+  if (pastePending(form.paste)) return { error: PASTE_PENDING_ERROR, field: 'paste' };
+  if (form.drivePoint && Number.isNaN(parseWalk(form.drivePointWalk))) return { error: WALK_ERROR, field: 'walk' };
+  const rowError = spotRowsError(rows);
+  if (rowError) return rowError;
   const common = addCommonFields(form, coastal);
   if (form.manualEntry) return planManualAdd(form, common);
   if (!form.geocodeResult) return { pending: true };
@@ -585,6 +662,17 @@ export function addCommonFields(form, coastal) {
     mistProne: form.mistProne === true,
     ...(form.subRegionId ? { subRegionId: Number(form.subRegionId) } : {}),
     ...drivePointFields(form.drivePoint),
+    ...addParkingFields(form),
+  };
+}
+
+/** The walk (only beside a drive point) and the other spots of an add body, each left out when there is none. */
+function addParkingFields(form) {
+  const walk = form.drivePoint ? parseWalk(form.drivePointWalk) : null;
+  const spots = spotsFromRows(form.parkingSpots ?? []);
+  return {
+    ...(walk == null ? {} : { drivePointWalkMinutes: walk }),
+    ...(spots.length > 0 ? { parkingSpots: spots } : {}),
   };
 }
 
@@ -616,8 +704,8 @@ export function planManualAdd(form, common) {
   return {
     payload: {
       name,
-      lat: parseFloat(form.manualLat),
-      lon: parseFloat(form.manualLon),
+      lat: Number.parseFloat(form.manualLat),
+      lon: Number.parseFloat(form.manualLon),
       ...common,
       ...EMPTY_ENRICHMENT,
     },

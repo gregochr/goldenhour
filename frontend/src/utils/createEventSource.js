@@ -187,7 +187,7 @@ export default function createEventSource(path, params = {}, eventHandlers = {},
     const url = `${BASE_URL}${path}${query ? `?${query}` : ''}`;
     const headers = { Accept: EVENT_STREAM };
     if (token) headers.Authorization = `Bearer ${token}`;
-    run(generation, controller, url, headers);
+    void run(generation, controller, url, headers);
   }
 
   // When the tab wakes from being backgrounded, its throttled retry timer may not

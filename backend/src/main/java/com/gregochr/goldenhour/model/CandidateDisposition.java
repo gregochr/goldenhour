@@ -32,7 +32,7 @@ import java.time.LocalDate;
  *                        (OPEN_FELL sky+bluebell) whose OTHER bucket failed to submit while this
  *                        one succeeded gets a partial-loss note APPENDED to whatever detail was
  *                        already there — never replacing a forced candidate's own reason (see
- *                        {@code ScheduledBatchEvaluationService#applySubmissionFailures})
+ *                        {@code SubmissionDispositions#applySubmissionFailures})
  * @param solarLowCloud   low cloud (percent) at the solar-horizon point (113 km) triage read for this
  *                        candidate, or {@code null} when triage did not run or the place had no
  *                        directional-cloud sample

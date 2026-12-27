@@ -7,6 +7,7 @@ import MapPeekTideSection from './MapPeekTideSection.jsx';
 import MapPeekAsk, { MapPeekAskButton } from './MapPeekAsk.jsx';
 import MapPhonePeekLayers from './MapPhonePeekLayers.jsx';
 import TideWave from './TideWave.jsx';
+import { useSheetFocusAcrossWidening } from '../../hooks/useSheetFocusAcrossWidening.js';
 import { tideSummary } from '../../utils/mapPeek.js';
 import { landingHeader } from '../../utils/mapLanding.js';
 import { foreignModalOver } from '../../utils/mapForeignModal.js';
@@ -58,19 +59,11 @@ function askSectionHandlers({ openMapMenu, setOpenMapMenu, mapPaneRef, setSelect
   return { open, toggle };
 }
 
-/** The Ask answer's two plan-side doors: open a card's place in Plan, and set the postcode in Settings. */
-function buildAskPlanActions({ onOpenLocationSheet, onOpenSettings }) {
+/** The Ask answer's two doors out: show a card's place on the map, and set the postcode in Settings. */
+function buildAskPlanActions({ onShowPick, canShowPick, onOpenSettings }) {
   return {
-    openInPlan: onOpenLocationSheet
-      ? (card) => onOpenLocationSheet({
-        id: card.locationId ?? null,
-        name: card.name,
-        regionName: card.regionName ?? null,
-        inPlan: true,
-        date: card.date,
-        targetType: card.targetType,
-      })
-      : undefined,
+    showOnMap: onShowPick,
+    canShow: canShowPick,
     setPostcode: onOpenSettings ? () => onOpenSettings() : undefined,
   };
 }
@@ -238,7 +231,7 @@ PeekWindowsBody.propTypes = {
  * @param {Function} props.onPeekPress `handlePeekPress` — takes `'win' | 'lay' | 'tide'`
  * @param {?object} props.activeEvent the active window row
  * @param {object} props.ask the Ask row: `rowOn`, `seenError`, `onSeenError`, `planActions` inputs
- *   (`onOpenLocationSheet`, `onOpenSettings`), `setSelectedLocationName`
+ *   (`onShowPick`, `canShowPick`, `onOpenSettings`), `setSelectedLocationName`
  * @param {object} props.tide the Tide section: `shown`, `pulse`, `onPulseEnd`, the button's focus handlers, the strip
  *   `model` and its sunrise/sunset times, `locked`, `onSelectEv`, and the saved `mode` with its `onModePress`
  * @param {object} props.windows the Windows section's inputs, with `otherRow`/`otherVerdict` for its button
@@ -251,6 +244,7 @@ export default function MapPhonePeek({
   const {
     layersPeekBtnRef, askDoorRef, askButtonRef, windowsPeekBtnRef, tidePeekBtnRef, mapPaneRef,
   } = refs;
+  useSheetFocusAcrossWidening(section, mapPaneRef);
   const askSection = askSectionHandlers({
     openMapMenu, setOpenMapMenu, mapPaneRef, setSelectedLocationName: ask.setSelectedLocationName,
   });
@@ -341,7 +335,8 @@ MapPhonePeek.propTypes = {
     rowOn: PropTypes.bool.isRequired,
     seenError: PropTypes.string,
     onSeenError: PropTypes.func.isRequired,
-    onOpenLocationSheet: PropTypes.func,
+    onShowPick: PropTypes.func,
+    canShowPick: PropTypes.func,
     onOpenSettings: PropTypes.func,
     setSelectedLocationName: PropTypes.func.isRequired,
   }).isRequired,

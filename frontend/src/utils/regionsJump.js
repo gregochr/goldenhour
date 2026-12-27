@@ -1,6 +1,7 @@
 import { GLANCE_MINUTES, regionDriveMinutes } from './planningArea.js';
 import { bestOfNight } from './mapEvents.js';
 import { byMeanThenName } from './windowFirstRegions.js';
+import { windowsOf } from './windowKeys.js';
 
 /**
  * The Regions jump list — pure logic only (map-tab-v2-plan.md §3 P11,
@@ -15,7 +16,7 @@ import { byMeanThenName } from './windowFirstRegions.js';
  * <p>{@link buildJumpRows}'s {@code driveMap} is a single map, on purpose — the caller picks EITHER
  * the per-user home reach ({@code GET /api/user/settings/reach}) OR the shared region-base matrix
  * (`utils/planOrigin.js`'s {@code originReachMap}, over {@code GET /api/regions/drive-times}), never
- * both, mirroring {@code MapView.jsx}'s own {@code driveMinutesFor}: an away origin's map OVERWRITES
+ * both, mirroring {@code useMapReach}'s {@code driveMinutesFor}: an away origin's map OVERWRITES
  * the home figure rather than falling back to it, because a location absent from the away map has an
  * unmeasured drive from THAT origin, not a stale one from home. Both maps carry the identical
  * {@code {driveMinutes, distanceMiles}} shape, so {@link regionDriveMinutes} (which reads only
@@ -61,17 +62,13 @@ import { byMeanThenName } from './windowFirstRegions.js';
  */
 export function buildRegionBestIndex(days) {
   const index = new Map();
-  for (const day of Array.isArray(days) ? days : []) {
-    if (!day?.date) continue;
-    for (const summary of day.eventSummaries ?? []) {
-      if (!summary?.targetType) continue;
-      for (const region of summary.regions ?? []) {
-        if (!region?.regionName) continue;
-        const rating = region.bestRating;
-        if (typeof rating !== 'number' || !Number.isFinite(rating)) continue;
-        const key = `${day.date}|${summary.targetType}|${region.regionName}`;
-        if (!index.has(key)) index.set(key, rating);
-      }
+  for (const { summary, tail } of windowsOf(days)) {
+    for (const region of summary.regions ?? []) {
+      if (!region?.regionName) continue;
+      const rating = region.bestRating;
+      if (typeof rating !== 'number' || !Number.isFinite(rating)) continue;
+      const key = `${tail}|${region.regionName}`;
+      if (!index.has(key)) index.set(key, rating);
     }
   }
   return index;
@@ -150,7 +147,7 @@ export function buildNightRegionBest(rows, spots) {
  * <p><b>The score comes from whatever {@code bestRatingFor} the caller built.</b> For a SOLAR window
  * that is the served {@code BriefingRegion.bestRating} ({@link regionBestRatingFor}); for a night
  * window it is {@link buildNightRegionBest}'s grouped {@code mapEvents.bestOfNight} — both are
- * resolved by the CALLER (`MapView.jsx`'s `jumpBestRatingFor`), which knows which kind of event is
+ * resolved by the CALLER (`utils/mapJumpRows.js`'s `jumpBestRatingFor`), which knows which kind of event is
  * active, and this function stays agnostic to that distinction. A region with nothing to show
  * (`bestRatingFor` returns null, or is omitted) renders with no swatch, exactly like an unscored
  * solar row beyond the briefing horizon does elsewhere on this tab ({@code WindowControl}'s own

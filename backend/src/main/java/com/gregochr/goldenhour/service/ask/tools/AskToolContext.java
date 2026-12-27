@@ -8,6 +8,7 @@ import com.gregochr.goldenhour.service.DriveTimeResolver;
 import com.gregochr.goldenhour.service.ask.AskEvidence;
 import com.gregochr.goldenhour.service.ask.AskLocationNames;
 import com.gregochr.goldenhour.service.ask.AskScope;
+import com.gregochr.goldenhour.service.ask.AskClock;
 import com.gregochr.goldenhour.service.ask.AskSnapshot;
 import com.gregochr.goldenhour.service.ask.AskToolResult;
 import com.gregochr.goldenhour.service.ask.AskTools.CompanionPairing;
@@ -229,11 +230,12 @@ public final class AskToolContext {
         Optional<BriefingWindow.PickKind> kind = pickKind(c);
         return new SpotInfo(s.locationId(), s.name(), c.region().name(), c.window().id(),
                 s.rating(), s.verdict() == null ? null : s.verdict().name(), s.tideState(),
-                s.coastal() ? s.tideAligned() : null, s.tideFitPhrase(),
+                s.coastal() ? s.tideGood() : null, s.tideFitPhrase(),
                 spotHeadline(s, s.neighbourOutlier() ? 0 : summaryCap), kind.map(Enum::name).orElse(null), minutes,
                 user.hasUser() ? s.fierySky() : null, user.hasUser() ? s.goldenHour() : null,
                 marks && user.isFavourite(s.locationId()) ? Boolean.TRUE : null,
-                marks ? user.favouriteAreaOf(s.locationId()) : null);
+                marks ? user.favouriteAreaOf(s.locationId()) : null,
+                AskClock.londonHHmm(s.solarEventTime()));
     }
 
     /**

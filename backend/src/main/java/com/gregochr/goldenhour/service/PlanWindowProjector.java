@@ -400,19 +400,24 @@ public final class PlanWindowProjector {
         List<BriefingWindow.Badge> badges =
                 badgesByWindow.getOrDefault(new WindowKey(date, summary.targetType()), List.of());
 
+        BriefingRegion region = top == null ? null : top.region();
+        // The blanked top region, whose reason a window wears; null when the word is a reading of a region.
+        BriefingRegion blanked = isBlanked(region) ? region : null;
+
         return new Draft(
                 new WindowKey(date, summary.targetType()),
                 earliestEventTime(summary),
                 verdict(top),
                 bestRating,
-                top == null ? null : top.region().confidence(),
+                region == null ? null : region.confidence(),
                 candidate(top, canopyCounts),
                 top == null ? 0.0 : top.stats().averageRating(),
                 badges,
-                top != null && isBlanked(top.region()) ? top.region().coverageReason() : null,
-                top != null && isBlanked(top.region()) ? top.region().fog() : null,
-                top != null && isBlanked(top.region()) ? top.region().sky() : null,
-                top != null && isBlanked(top.region()) ? top.region().changeable() : null);
+                blanked == null ? null : blanked.coverageReason(),
+                blanked == null ? null : blanked.fog(),
+                blanked == null ? null : blanked.sky(),
+                blanked == null ? null : blanked.changeable(),
+                region == null ? null : region.earlyPromise());
     }
 
     /**
@@ -920,12 +925,14 @@ public final class PlanWindowProjector {
             CoverageReason coverageReason,
             Boolean fog,
             SkyCondition sky,
-            Boolean changeable) {
+            Boolean changeable,
+            Boolean earlyPromise) {
 
         BriefingWindow toWindow(BriefingWindow.Pick awarded, BriefingWindowTide tide,
                 List<LocationTideFact> tideFacts) {
             return new BriefingWindow(eventTime, verdict, bestRating, confidence,
-                    awarded, badges, tide, tideFacts, null, null, coverageReason, fog, sky, changeable);
+                    awarded, badges, tide, tideFacts, null, null, coverageReason, fog, sky, changeable,
+                    earlyPromise);
         }
     }
 

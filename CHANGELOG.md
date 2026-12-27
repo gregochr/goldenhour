@@ -5,6 +5,2265 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.15] - 2026-12-26
+
+### Changed — the admin Users reader panel is split into smaller pieces
+
+The reader panel on Operations → People → Users is now a short shell over its view, its sections and two hooks (the
+sub-region read and the account actions, with their dialog words in a table). Nothing changes on screen, in what is
+sent or in what order.
+
+### Internal — the Travel days view in smaller pieces
+
+Operations → Travel days behaves as before. Reading the list back, following the shown month and returning focus to a
+calendar day are now their own hooks (`useTravelReadBack`, `useShownMonth`, `useReturnToDay`), and the panel's
+names and notices are pure functions. The view's complexity suppression is gone; its length and statement ones stay
+(`docs/engineering/frontend-debt-plan.md`, D9).
+
+### Fixed — a press on Travel days made just after a dialog closes takes effect whole
+
+On Operations → Travel days, a press made in the moment after a dialog closed could change the panel or the month before
+the address, or be lost. It now waits that moment and then does everything at once.
+
+### Fixed — sign-in messages and ended sessions
+
+- When PhotoCast cannot be reached, or the server fails, sign-in now says "We couldn't reach PhotoCast.
+  Please try again." instead of "Invalid username or password." A refusal's own message is still shown.
+- A sign-in or password change that gets back an empty or unexpected page now says the same, and
+  stores nothing.
+- After a failed sign-in the username stays in its box and the cursor goes to the password.
+- When a session ends in one tab, other open tabs return to sign-in too, instead of showing errors.
+- Signing in as someone else now signs out other tabs still showing the previous account.
+- The line on the sign-in page now reads "You have been signed out. Please sign in again."
+- The "session expires in N days" warning follows a renewal made in another tab.
+- A browser that reports it is offline is no longer signed out because it cannot renew its session.
+- An expired session no longer leaves your username or preferences behind in the browser.
+
+### Changed — sign-in limits
+
+- Sign-in counts failed attempts the same way for every name, whether or not it has an account.
+- Each attempt takes its place in the count before its password is checked.
+- A sign-in with no password, or only spaces, is answered "Password is required".
+- A sign-in name that has no account is no longer written to the server log as typed.
+
+### Fixed — a sign-in focus test that could fail now and then
+
+A test-only fix: the sign-in, reset and forgot-password tests now wait for focus to move. No page behaves differently.
+
+### Fixed — Settings keeps your place when a home lookup answers
+
+When you were on the line naming your saved home and a postcode lookup or "Use my location" answered, the line was
+replaced and keyboard and screen reader users were dropped back to the top of the page. Focus now moves to the new
+Save button. If you have moved anywhere else in the meantime, it stays where you put it.
+
+### Changed — the Scheduler view's data, filters, tab, toast and heading are their own pieces
+
+Inside Operations → Scheduler only, with no change in what is drawn or done. `SchedulerView` hands what it reads from
+the server to `useSchedulerData`, the All jobs search and chips to `useSchedulerFilters`, the tab and the Day label in
+the address to `useSchedulerTab`, its toast line to `useSchedulerToast` and its title to `SchedulerHeading`.
+`useSchedulerDay` names its two freshness rules. Three size and complexity suppressions go.
+
+### Fixed — a paused scheduled job could keep running
+
+Pause cancelled a job's schedule and then saved a row it had read earlier. If another change to the same job overlapped
+(resume, a schedule or zone edit, a type switch, start-up), the row could read PAUSED while the job kept firing, or
+ACTIVE with nothing scheduled, or one change could undo another. Changes to one job now happen one at a time, a failed
+change puts the row back (unless that fails too, which is logged), and a fire that has not started when Pause returns,
+apart from one already passing its last check, is skipped and logged "Paused after it was queued"; it still stamps the
+last fire and completion times. A queued retry is dropped even if the job is resumed, so press Run now if one was
+pending. A running fire still finishes, and Run now still runs a paused job. A pause or edit can no longer put back an
+older last fire or completion time.
+
+### Fixed — a sign-in renewal sent twice no longer signs you out everywhere
+
+If a browser sends a sign-in renewal again because the answer was lost on a dropped connection, the server now
+accepts it once more for 60 seconds, provided the new refresh token it issued has not been used. The sign-in
+tokens issued before then stop, so your other devices renew once by themselves. After signing out, or
+changing or resetting a password, an old sign-in token is simply refused without ending your other devices'
+sessions.
+
+### Removed — the unused metrics decorator
+
+`MetricsLoggingDecorator` was only built when the old evaluation service was handed a job run, and its one
+caller passed none, so it never ran. It is gone, with the job run parameter, the service's `JobRunService`
+dependency and the cache-diagnostics field of `EvaluationDetail` that only the decorator read. No behaviour
+change: the live Sky Eval path makes the same call, and the `api_call_log` writes of the batch, Ask,
+briefing and aurora paths are untouched.
+
+### Refactor — the rating block and the place-body state are under the size limits
+
+`OutcomeRatingBlock.jsx` and `usePlaceBodyState.js` are split into named pieces (a focus-and-press hook, the two
+layouts' parts, pure functions for the hook) with no change in what they draw, focus or ask for. Their five lint
+exemptions are gone.
+
+### Fixed — a rating sent twice at once now keeps your stars, and the answer matches what was saved
+
+If two first ratings of the same sunrise or sunset arrived together (two tabs, or a double send), the
+later one could save only its "what did you see" tag, drop its stars, and still reply as though the stars
+had been saved. Both are now saved, and the reply is read back from what is stored.
+
+### Fixed — a press straight after closing a dialog in Operations is no longer lost
+
+- In Operations, pressing another tab, another row or the panel's Close in the instant after pressing Confirm in a
+  dialog could send the page back to where it had just been, with the old panel showing again. The press now waits
+  those few milliseconds and then happens. The same goes for links between tabs, the Runs, Scheduler and Model Config
+  tabs and filters, and opening or closing Operations.
+- An answer from the server arriving in those milliseconds (a new or deleted account, a new region or location, a run
+  that has started) no longer overrides what was pressed, and if the Start a run panel is still on screen once its run
+  has started, it says so and keeps Start off until another run is chosen, so a second press there does not
+  send it again.
+
+### Fixed — a forecast cycle survives a database hiccup, and waits its turn instead of being dropped
+
+If the database fails for a moment while a cycle is waiting for its batches, the cycle now tries again instead of
+failing and leaving paid results unused. It still gives up at the same time limit as before.
+
+If a timetabled cycle comes round while another submission is still running, it now tries again every minute for
+up to ten minutes, unless the same cycle is already doing that work. If it still cannot start, it is skipped and the admins get an email. If what was in the way was one of the batch buttons, the cycle runs after it, so places the button has just sent can be paid for again; skipping the whole night's cycle would be worse. "Run now" behaves as before.
+
+If "Run now" is cut off by the weather service and you then use a batch button, the planned second try is now
+skipped, so the same forecasts are not paid for twice.
+
+### Changed — the phone's peek Ask box and the map view are split into smaller pieces
+
+`MapPeekAsk` now has a focus hook and two section components; `MapScreen` has a bridge hook, a title block and a
+controls component. Their three size-limit exemptions are gone. Nothing behaves or looks different.
+
+### Fixed — a paid run can no longer be started twice by hand
+
+Pressing Run now on a forecast cycle or the aurora batch, or either batch button, is now refused while a paid run of the
+same kind is unfinished, with a sentence saying what is running and since when. Scheduled runs are never refused, and a
+stored run stuck for more than 24 hours no longer blocks. An aurora batch no longer blocks the two forecast
+batch buttons.
+
+### Fixed — small faults on Operations: Cost trends, Model Config, run progress, simulations
+
+Changing the Cost trends period keeps the period buttons in place with focus, date labels no longer overlap or run off
+the chart on a phone, the period buttons fit their card, and a Retry that works leaves focus on the period button.
+A model switch still being saved when you come back to Model Config holds that run type as "Switching..." until it
+answers, and says so if it failed; a busy switch keeps focus. The live run progress keeps its stream and rows when the
+window crosses 1000px or a job is opened, and Dismiss below 1000px no longer drops focus to the page.
+
+In the simulation tools, spaces in a warning's latitude or longitude are no longer read as 0 and a double press sends
+one warning. After a topic switch that fails, or two answered out of order, the server is asked what it holds, and a
+failed topic switch is said beside its own row. Focus stays put after a failed warnings reload or Retry pressed from a
+button, and the topic list is out of the tab order while simulation is off.
+
+A model switch is waited for 90 seconds, then said to have possibly been made; one refused while you were away is said
+when you return, and sign-out forgets both. A failed simulation switch that got no answer says so, and whether the
+state shown may be out of date; pressing its message no longer sends it again, and a panel reopened before a switch
+lands reads the state again. Weather warnings moves focus only if you are still in the panel when the answer arrives.
+
+### Changed — the Operations shell is split into smaller pieces
+
+`ManageView` now only picks the layout. The three navigations (phone menu, sidebar, tab bars), their shared count
+badge and the tab's content slot live in `components/manage/`, and the tab-and-hash and navigation-count logic in
+`hooks/useManageTab.js` and `hooks/useManageCounts.js`. Nothing a reader sees or does changes.
+
+### Fixed — the aurora readings leave a broken NOAA feed alone
+
+- A feed that is down or empty is no longer asked again by every page read. Readers leave it alone for a
+  minute, doubling to 15 minutes, until one good answer (`aurora.noaa.back-off-initial` and `back-off-max`).
+  The poller that decides alerts is not held back.
+- A reader's page no longer waits for NOAA: it shows the kept figure, or none, while a refresh runs behind it.
+- A kept figure's age now counts from NOAA's own time, or from when that reply was first seen, so a feed that
+  keeps repeating an old map runs out like a dead one.
+- No request to NOAA is waited for longer than 45 seconds, and a reader's failed or hung request no longer
+  stands in for the alert poller's own. The oval and the viewline are now one request and one kept value.
+
+### Internal — the last step of tidying the map view
+
+The starting values for the map view's settings now sit in one short, grouped list beside it, and the file reads as an
+outline of what the screen does. This ends the series that broke the biggest file in the app into small, named parts.
+Nothing on screen behaves differently.
+
+### Internal — the map view's layout now reads as a short outline
+
+The settings each part of the map screen receives are now put together in small, named files beside it,
+instead of being written out in the middle of the map view. Nothing on screen behaves differently.
+
+### Internal — the map's close actions and Escape rules have their own files
+
+The code that closes the warning, Best bet and drilldown layers, and the order in which Escape closes them, moved out
+of `MapView.jsx` into two small files. Nothing a reader sees or does has changed.
+
+### Refactor — the map's menus, focus rescues and sheet releases have their own hooks
+
+`hooks/useMapDialogs.js` now holds which map menu or panel is open, what puts focus right after a close nobody pressed,
+and what the phone sheets let go of. No behaviour change; the menus, Escape and releases are pinned by new tests.
+
+### Fixed — Small faults on the map
+
+- If your drive times have not been measured, the drive filter no longer shows one of its times as chosen.
+- A help bubble (the small "i") now stays on the screen, on phones too.
+- A place you pick again while the map is still finding its best bet is kept.
+- A best bet that arrives late no longer opens over something you have opened or started to use, or over a box you
+  are typing in.
+- After choosing a place in Find, Escape closes that place first, not the whole map.
+- On a phone, Back closes the Regions or Filters sheet instead of leaving the map.
+- When an aurora alert ends and the map moves to another time, screen readers are told.
+
+### Refactor — map region and window panels split into pieces
+
+`MapRegionPanel` and `MapWindowPanel` are cut into smaller components, with the pick medallion
+shared between them, which clears their four size and complexity suppressions. Nothing a reader sees or hears changes.
+
+### Changed — the Map pane is in smaller pieces
+
+The component that gathers the served forecasts for the map now reads them through five hooks (on screen or not, Ask,
+the briefing's lookups, the past windows and ratings, and the heat field) and builds the heat field in a pure file,
+`utils/paneHeat.js`. Nothing on screen changes: the map is handed the same values, with the same identities. A new
+test pins every one of them. When the parent gives no
+evaluation scores or seasonal features, the pane now passes neither and `MapView`'s own steady empty defaults apply, in
+place of a new empty one on every render.
+
+### Changed — the map's legend, Regions list, topic chips and tide wave are split into smaller pieces
+
+The legend popover, the Regions jump list, the hot-topic chips and the tide wave are now built from smaller named
+parts. Nothing changes on screen.
+
+### Fixed — keyboard focus no longer drops to the page on the map
+
+A keyboard or screen-reader user keeps their place when the thing holding focus goes away:
+
+- the Regions list reopened with the Lite "Your places" note still open, then a region pressed: focus returns to **Regions**;
+- Escape inside the map's legend: focus returns to the legend bar;
+- Ask switched off, or the reader's role changing, while the phone's Ask box holds focus: focus moves to a button beside it;
+- clearing Find's area row: focus moves to **Find**;
+- a focused place label or topic badge hidden for lack of room: focus moves to another label of that place, or to the map;
+- the window narrowing past 1024px with focus on the Ask field: the field keeps it;
+- the window widening past a phone (turning it sideways, say) with focus in the bottom sheet: focus moves to the matching
+  control, **Tide**, the window button, **Filters** or the Ask field.
+
+The map itself now has a name ("Map") and shows a focus ring inside its edge when you reach it with the keyboard.
+
+### Internal — the map's Filters panel split into its pieces
+
+`FiltersPopover` keeps the chip and panel plumbing; the rows are in `FiltersRows`, the chip in `FiltersChip`, the two
+"Clear" focus hand-offs in `useClearFocus`, and the drive-time tiers in `utils/driveTimeTiers`. Nothing a reader sees
+or hears changes.
+
+### Fixed — Locations and Regions forms: messages, focus and saves
+
+On a phone, a refused save's message is no longer hidden behind the Cancel and Save buttons. Keyboard focus stays put
+or moves to the next field when a button is replaced. If you leave a form while it is saving and the save fails, a
+message at the top of the page says which place or region it was; it stays in sight as you scroll, without covering
+what you are working on, and has a close button. A save that got no answer now says it may have been made. A place or region can't be saved or added twice at
+once, a form no longer stays on "Saving…" when the list is slow to come back, a slow refresh no longer puts old values
+back, and you are told if a saved change couldn't be shown. A region save that lands late no longer moves you or closes
+another form.
+
+### Changed — location and region forms split into smaller pieces
+
+The Add and Edit location forms, the location panel, the region panel and the region forms are cut into smaller
+pieces, with a shared form footer (`PanelFormFooter`), a shared Type / Light / Tides block
+(`LocationShootingFields`) and a `useRegionForm` hook. No change to what an admin sees or does. Eight ESLint
+suppression rows are gone.
+
+### Internal — the dialog-layer limit is four
+
+`MAX_LAYER_DEPTH` in `utils/dialogHistory.js` goes from 3 to 4 (the map view plus three). One path on a phone needs it:
+map view, Settings, the sub-regions picker sheet, its confirmation. It only drives the development warning, so nothing
+a reader sees changes, and every refusal (Find, the map list, the guide) is as before. New screens should still aim for
+two dialogs. A smoke test now walks that path closed by Back, by Escape and by a mix.
+
+### Fixed — the nightly backup cannot keep a half-finished file
+
+The backup now refuses a dump that did not reach its end, and leaves the last-success time and the older backups
+alone when it does. A dump already on disk is only kept if it is complete. A weekly copy that fails part way is
+removed and the run is reported as failed, but the off-box copy and the tidying of old backups still happen; a
+missing weekly is made later in the same week from Sunday's dump. Only one backup runs at a time, half-written
+files from a stopped run are cleared away, and today's backup is never tidied away. Old backups are only deleted
+if the script's own naming put a date on them. The health check no
+longer reports a broken release because its timeout setting is written like `08`.
+
+The server scripts are also written in the safer style SonarCloud asks for, and the one-off script that moved the
+database folder is deleted.
+
+**A deploy does not update the backup script on the server.** It has to be copied there by hand: compare first, copy,
+run it once, and look for today's file and the success time. The steps are in `README.md`.
+
+### Changed — the map's heat layer and heat canvas hook are split into smaller pieces
+
+No behaviour change. `MapHeatLayer`'s painting helpers are now in `utils/heatLayerPaint.js`, its map-event rules in
+`hooks/useHeatGesture.js` and its land-geometry fetch in `hooks/useLandUpgrade.js`; `useHeatCanvas` is split into
+private hooks in its own file. New tests pin the exact options given to the field painter, the number of repaints per
+event and the order of the canvas calls.
+
+### Fixed — The week's cards no longer grow while the maps load
+
+On a slow connection, each card under This week started with a picture half its real height and grew when the map
+arrived, pushing everything below it down the page. The picture now takes its full height from the start.
+
+### Fixed — day names follow the date past midnight
+
+A page left open over midnight now renames "Tomorrow" to "Today" on This week and the map at once, without waiting for the next update to arrive. A phone or laptop waking the next morning does the same as soon as it is looked at.
+
+### Docs — storm surge and big seas in the coastal star: measured, not built
+
+`docs/engineering/coastal-scorer-plan.md`: a dry run on 4,711 scored slots. Big seas would have moved no star and storm surge 11,
+seven of them down. Both stay as facts beside the star.
+
+### Fixed — one bad CI usage file no longer stops the test-spend figures
+
+If GitHub no longer had one run's usage file, or a file held only the word `null`, the hourly check stopped there,
+so later runs were not read and the testing spend shown was too low. That run is now set aside and the rest are
+read. A run whose file cannot be read is listed with an unknown cost instead of being left out.
+
+### Docs — the backend debt plan's log is up to date
+
+`docs/engineering/backend-debt-plan.md` section 11 gains the rows for A10, A11, A12, A14, B2, B3, B5, B6 and B7, with the
+code-metrics sum before and after each merge taken from git history (40 to 9).
+
+### Changed — the forecast cycle's orchestrator is split into four named parts
+
+No behaviour change. `PipelineOrchestrator` keeps the order of a run. The wait for batches is now
+`CycleBatchWaiter`; deciding whether an aborted or failed cycle is tried again, with the RETRY_FAILED phase, is
+`CycleRetry`; recording a finished run, alerting and handing on the after-run work is `CycleFinisher`. New tests
+pin these paths by a journal of collaborator calls and log lines (the wait's tests record clock reads too).
+
+### Changed — `BriefingService` split into smaller classes
+
+The served briefing's memo and shared build (`ServedBriefingFlight`), the simulated eclipse laid over a
+response (`SimulatedEclipseOverlay`) and a build's bulk score and triage resolvers
+(`BriefingBulkResolvers`) moved out of `BriefingService` into package-private classes. No behaviour
+changed.
+
+### Changed — signing in is written as the list of steps it takes (backend debt C4)
+
+No behaviour change. `AuthenticationService.login` now reads as its steps: resolve the accounts, drop the locked
+ones, take the fallback budget, compare the password, then refuse or sign in. The steps are private methods of the
+same class, in the same order and making the same calls.
+
+### Changed — scheduled batch submission: disposition recording and buckets split out (C3, part 1)
+
+No change in behaviour. Two package-private classes leave `ScheduledBatchEvaluationService`:
+`SubmissionDispositions` (what happened to each place considered, and the weather pre-fetch calls)
+and `ScheduledBuckets` (which buckets a cycle submits, their outcomes and their log lines). The
+service keeps the running guards and every submission to Anthropic. New tests pin what is stored,
+submitted and logged for every mix of failing buckets and every orphan position.
+
+### Changed — the job scheduler is split into smaller parts
+
+`DynamicSchedulerService` hands the fire log to `JobFireRecorder`, the jobs that configuration switches on and off to
+`ConfigGatedJobs`, and the checking of a requested schedule to `ScheduleChanges`. Scheduling, locking, running a job
+and every save of a job's settings stay where they were. Nothing behaves differently.
+
+### Changed — split the location checks out of LocationService
+
+`LocationService` was over the 500-line file limit. Its field checks and rules (new-location checks and entity
+building, coordinates, types, heights, tide point and drive point) now live in a package-private `LocationFields`.
+Every repository call, transaction, epoch bump and follow-up job stays in the service, and behaviour is unchanged.
+New tests pin the column-scoped writes against H2 and the order of the checks. The code-metrics budget falls
+from 9 to 8.
+
+### Changed — the Sky Eval overview is built by four smaller classes (backend debt B7)
+
+No behaviour change. `SkyRatingEvalOverviewService` keeps its name, constructor and `GET /overview` payload; what
+it reads for a request moved to `SkyEvalHistory`, the per-model figures to `SkyEvalStats`, and the sessions and
+per-fixture views to `SkyEvalRuns`, all package-private. Golden outcomes (the JSON, every collaborator call in
+order and every log line), recorded on the old class, pass unchanged on the new one.
+
+### Changed — the CI spend poller is split in three
+
+`CiSpendPollService` keeps the schedule, the gating, the order of a poll and its counters. `CiRunReader` now does the
+GitHub reads and the call budget, and `CiSpendStore` the database writes and the pricing. Both are package-private and
+built inside the service's constructor. No behaviour change (backend debt plan, batch B6).
+
+### Changed — Sky Eval runs: three methods brought under their limits (A14)
+
+The batch reconciler's orphan pass and closing report are their own methods, a scored reply is passed to the
+stored-result writer as one `SkyEvalReply` record, and the metrics decorator passes one record to its logging
+method. Behaviour is unchanged. New tests pin a reconciler tick over every mix of pending runs, the stored
+result columns and the logged API call. The code-metrics budget loses four findings.
+
+### Changed — smaller methods in eight clients and calculations (no change in behaviour)
+
+The routing probe, the archive client, the comfort-hour reader, the drive-point check, the eclipse
+and snowpack calculations, the CI usage reader and the scheduler's job reply are split into named
+private methods. Golden figures (compared within 0.000001) and golden JSON were written against the
+old code first. Eleven code-metrics findings are gone.
+
+### Changed — smaller methods in the slot atmosphere write and the slot builder (no change in behaviour)
+
+The slot atmosphere write now has one private method for each group of columns, and the build-wide
+tide snapshot is loaded by the class that already reads the tides for a slot. Tests for what a second
+write keeps and clears, and for every field of a built slot, were written against the old code first.
+Three code-metrics findings are gone.
+
+### Fixed — adding a place checks its height and trims its name
+
+Adding a place now refuses a height outside -50 to 1,500 metres, as editing one already did. The name is trimmed
+before it is checked and stored, so " A " clashes with "A". An edit that leaves a stored height alone is no longer
+refused when that height is outside the range. An unreliable test of the gloss executor was also fixed.
+
+### Fixed — a bad answer from WorldTides can no longer wipe or waste your tides
+
+- **An empty answer no longer deletes a place's tides.** If WorldTides replied "success" with no high
+  or low water, the app removed the coming weeks of tides and stored nothing. It now keeps what it
+  has, records the fetch as failed and tries again next time.
+- **A refusal stops the run.** A bad key, used-up credits or "too many requests" now stops the
+  12-month backfill at once, and the weekly refresh after two refusals in a row, instead of going on
+  to ask for every remaining week and place. The job run and the scheduler screen say how many places were not fetched.
+- **A stopped run no longer leaves the same places behind every week.** The weekly refresh now asks first for the places whose
+  stored tides end soonest, and a place whose fetch failed is counted as failed on the job run.
+- **One bad place does not hold up the others.** If WorldTides rejects one place's request, its
+  backfill stops and the rest carry on. Three failed requests in a row also stop that place.
+- **A backfill that stopped is finished properly next time**, with no days missed between the two runs.
+- **A problem saving the call's cost record no longer throws away tides you have already paid for.**
+
+### Changed — the warnings, topic simulation and Rewind panels are cut into smaller pieces
+
+Frontend debt batch D11. The warnings panel's ingest list, warnings in force and simulate form, the
+topic simulation's state, and the Rewind view's event row and custom-moment block are their own
+files. Nothing on screen or on the wire changes; four size suppressions are gone.
+
+### Fixed — a double click on the Waitlist tab no longer deletes someone
+
+- A double click, a double tap or a held Enter on **Remove** used to delete the person straight away, because
+  **Remove for good** appeared in the same place and took the second press. **Keep** is now in that place, with
+  **Remove for good** further along, so a double click opens the question and closes it again.
+- Closing a person's panel (or leaving the tab) while an invitation or a removal is still being sent, then
+  opening it again, no longer lets you send it a second time, as long as you have not reloaded the page. A
+  second invitation used to stop the link in the first email from working. If you come back to the tab before
+  the answer arrives, the list is read again once it does.
+- If the list cannot be read again within ten seconds of an invitation, the screen says so and gives the
+  buttons back.
+- A removal that finishes after you have opened someone else no longer closes their panel.
+- If an invitation or a removal is refused after you have moved to someone else on the Waitlist tab, a message
+  at the edge of the screen now says who it was for and why.
+- The Lite limit box no longer says it couldn't check the number of readers beside "Saved".
+
+### Changed — Waitlist tab and Lite limit card cut into smaller pieces
+
+No behaviour change. The Waitlist panel's two requests moved into a hook and its confirm step into a component; the
+list side (header, search, queue grid) and the list's reads became `WaitlistListPane` and `useWaitlistEntries`. The
+Lite limit card's state and requests became `useSubRegionPolicy` and its messages `LimitMessages`. New tests pin one
+press sending one invitation, late answers, node identity across the confirm step and what the limit card saves.
+
+### Fixed — Operations › Users no longer lets a slow answer move you off what you are doing
+
+- **Pressing twice.** While an add, a delete or a password reset is waiting for the server, pressing it again
+  sends nothing new, even if you have left the panel or the tab and come back.
+- **Moving on while something is still saving.** The panel you are on stays as it is. The list still updates.
+  Anything the server refuses is then said in a short message naming the person.
+- **Reopened forms.** Edit and Change picks show what is now saved, so an old email address or a removed pick
+  cannot be saved back by accident.
+- **Temporary passwords.** If two resets answer, you see one password, then the other.
+- **Delete.** The button shows "Deleting…" until the server answers, and the panel closes once the list has
+  been read again.
+- **Keyboard.** Closing the temporary password window puts you back on the reader's name, and deleting an
+  account puts you on the search box, instead of losing your place.
+
+### Changed — Travel days calendar, list and range panel split into smaller pieces
+
+A refactor with no change in behaviour. The calendar's header, grid and draft bar are components of their own, its
+cursor and its drag-and-tap picking are hooks, and the range panel's Remove is a hook and a row. Six size and
+complexity suppressions are gone, and new tests pin the drag, keyboard, focus and remove behaviour first.
+
+### Fixed — Travel days no longer acts up when an answer arrives late
+
+On Operations → Travel days:
+
+- Adding or removing a range and then moving to another tab no longer pulls you back, or changes the page address, when
+  the answer arrives.
+- If you come back to the tab before the answer, the list is read again as each one lands. Until then that add, save or
+  removal waits, so you do not do the same thing twice; anything else works as usual. Reloading the page clears a wait
+  that never ends.
+- You can remove one range and open another while the first is still going. Close and Escape work straight away, and the
+  first range shows "Removing…" if you go back to it.
+- A save that lands after you have moved on no longer closes an editor you have opened since, on that range or another.
+  An editor opened while a save was still out takes the saved values in the boxes you have not typed in, and any message
+  under the form stays.
+- A refused add, save or removal is reported, even after you have moved on: in the open panel or under the calendar's
+  draft bar if you are still there, otherwise in a message naming the days, above the calendar (above the open panel on
+  a narrow screen). The message goes when you try again, and signing out or reloading the page forgets it. The dates
+  you dragged are kept while you stay on the tab.
+- When an older copy of the list arrives late, a removed range does not come back and a range you have just added does
+  not vanish. A newer copy that failed no longer throws away a good one.
+- The Remove button no longer jumps as it changes to "Removing…", and keyboard focus is no longer lost while a draft is
+  being added or after a range is removed.
+- Straight after a save, Save waits until the list has been read again, so a second save cannot put the old values back.
+  Adding from the calendar's draft bar no longer closes a range you are editing. A range deleted in another tab can still
+  show until the next read.
+
+### Docs — a plan to rate the water at the light
+
+`docs/engineering/tide-water-level-plan.md`: rate a coastal slot on how much water there is at sunrise or
+sunset, ranked against the past year, instead of on how close high water falls. A read-only dry run on
+production tides comes first; no rating changes.
+
+### Changed — Big water now counts as a good tide
+
+A tide no longer has to be timed to the sunrise or sunset to count. If the water at the event is in the top
+quarter of the past year's sunrises and sunsets at that place (or the bottom quarter, for a place that wants
+low water), it now scores as a good tide and no longer stands the place down. Nothing scores lower than before.
+The tide match figure follows the water level for those places, and Ask and the served `tideGood` fact agree.
+Stored ratings move when a slot is next evaluated.
+
+### Added — the water level at sunrise and sunset is now ranked
+
+The tide facts now work out how high the water is at the light itself and rank it against that place's past
+year of sunrises and sunsets. Nothing visible changes yet: no star, verdict or wording reads the rank until a
+later release step (`docs/engineering/tide-water-level-plan.md`, phase P1).
+
+### Changed — the tide marks and words now follow the water level
+
+A tide that suits a place because there is plenty of water at the light (or little, for a low-water place) is now shown
+as a match on the map, the place card, the This week cards and Ask, matching its stars. Where the tide is good but not
+timed to the light, the wording says "good water" rather than "on the light".
+
+### Changed — sub-region settings screen split into parts
+
+Second of two parts splitting the Settings "Your sub-regions" section: the Pro line, header, picks, inline picker,
+buttons, phone sheet and confirmation dialog are now their own components in `components/subregions/`, and the two
+dialog effects are `useSettingsStacked` and `useReturnFocusToOpener`. No change to what the screen does.
+
+### Fixed — choosing sub-regions: keyboard focus, saving, and the date on "Save and lock"
+
+In Settings, under "Your sub-regions":
+
+- The keyboard no longer loses its place when the picker opens, when the phone asks you to confirm, after
+  a first choice, or after "Save and lock" on a computer.
+- On a phone, Escape or Back on the confirmation goes back to your choices instead of throwing them away.
+- While a save is on its way, "Keep editing" and "Cancel" wait, so a late answer can't overwrite a newer
+  edit. You can still close the window. Opened again, it waits a few seconds for the save; if there is
+  still no answer it shows what is saved so far, and updates when the answer arrives.
+- If the answer to a save is lost, the app checks what was saved before saying anything. If nothing has
+  changed yet it says so and lets you try again, which does no harm if the first save lands after all.
+- A confirmation left open past midnight now shows the new lock date.
+
+### Changed — Sky Eval's "In use" also shows the models production replaced
+
+When production switches model for a run type, the model it replaced is now recorded
+(`model_selection.previous_model`, V241, with the 2026-12-23 switch backfilled) and served per lane as
+`previousModel`. The Sky Eval chart's "In use" choice shows the models production runs now plus those they
+replaced; thicker lines still mean what production runs now.
+
+### Fixed — the home postcode box in Settings no longer gets ahead of you
+
+In Settings, typing, looking up a postcode or saving now stops an earlier "Use my location" request, so it can no
+longer overwrite what you typed, leave "Locating…" on screen or send your location after you've moved on. If you edit
+the postcode while a lookup is running, the answer about the old text is ignored, and you can look up the corrected
+postcode straight away.
+
+### Fixed — editing a job's schedule in Operations
+
+- Saving one job's schedule no longer closes another job's editor if you opened it while the save was on its way.
+  Nor does it close the same job's editor if you closed the panel and opened it again. If a save fails after you
+  have moved on, the failure is shown on that job when you return to it, and also in a pop-up naming the job when
+  no panel is open. The "Saved" pop-up now names its job too.
+- While a save is on its way it says "Saving…", Cancel and the fields wait for the answer, and the keyboard stays on
+  Save, so a failed save no longer drops you back to the top of the page. Escape closes the panel, as tapping outside
+  it or Back already did.
+- The plain cron field no longer lets you save an empty value (it says why) or the value the job already has.
+- A delay the server refuses now shows the server's reason.
+- A job kept on UTC is now described with the right time and BST or GMT around the clock changes: both are read from
+  its next run, not from the moment you look.
+
+### Changed — smaller pieces behind the scheduler's day picture
+
+The picture of the day's jobs is cut into its label column, its plot and the rows in it, with the layout and tooltips
+worked out before anything is drawn, so it is back inside the size and complexity limits. Nothing drawn or done
+differently.
+
+### Refactor — the scheduler's schedule editors are cut into smaller pieces
+
+The cron times editor and the job panel's Schedule section are split into named hooks and small components (O7 of
+`docs/engineering/frontend-debt-plan.md`). Nothing changes on screen or in what a save sends.
+
+### Internal — The Runs view split into hooks and pure helpers
+
+`RunsView.jsx` is now wiring and one shell. The address, the served views, focus and the start outcome are hooks; what a
+selection shows is a pure function (`utils/runsSelection.js`). No behaviour change. Its complexity and statement
+suppressions are gone.
+
+### Fixed — `NaN` is no longer accepted as a coordinate
+
+A comparison such as `lat < -90 || lat > 90` is false for `NaN`, so an admin's hand-made request with
+`"baseLat":"NaN"` saved `NaN` as a region's base. The same gap let `NaN` through a new location's
+pin, grid cell and sky brightness, a moved location's pin, a simulated weather warning and an aurora
+simulation; the location enrichment lookup and the drive-point search accepted non-finite
+coordinates too. Each now answers 400. The enrichment lookup and the drive-point search also refuse
+finite coordinates off the globe, as the valley-floor lookups already did. The app's own forms could
+not send any of these.
+
+A new location's grid cell must now be on the globe, and a pin that is not is no longer sent to the
+road-routing service before being refused. Changing a job's schedule now answers 400, instead of
+failing or silently storing something else, when the delay is not a whole number of milliseconds or
+is over 7 days, or the cron expression is not text. A longer delay that is already stored still runs.
+
+### Changed — saving a sunrise or sunset rating is split into smaller methods
+
+No behaviour change. `OutcomeRatingService.rate` checks the request, the date and builds its reply in named
+private methods, and `OutcomeRatingStore` has one `upsert` that takes a `RatingWrite` record instead of three
+overloads, clearing five code-metrics findings (budget sum 45 to 40). New tests pin every write mode, the
+statement arguments, the order of the refusals and the log lines.
+
+### Tests — Probe values are copied in layout effects
+
+Several test probes copied a context value in a passive effect, so a test waiting for the DOM could read the previous value on a loaded machine.
+The shared Ask harness and the other probes of that shape now copy it in a layout effect, which runs in the same commit as the DOM.
+
+The smoke check of the phone Map list now waits for the sheet's slide to finish before it measures the cards.
+
+### Changed — the Operations list panes are split into parts
+
+Locations, Regions, Users and Tides draw their grid and pagination through one shared `PagedDataGrid`, and the three
+with filters share the no-match state (`NoMatch`). The tools rows are their own components, the Tides list has its own
+pane and filter hook, and the tide panel's two long sections are components. Nothing looks or behaves differently.
+
+### Fixed — having PhotoCast open in two tabs no longer signs you out everywhere
+
+After a day away, two open tabs could both try to renew your sign-in at the same moment. The server
+took the second attempt for a stolen pass and signed you out on every device. The tabs now take
+turns, and the second one uses what the first was given. Closing or reloading a page in the middle
+of a renewal now asks you to sign in again on that browser.
+
+A page that was still waiting on an answer when someone else signed in on the same browser can no
+longer repeat that request under the new name, and one person's slow sign-in renewal is no longer
+reused for another. If a renewal gets no answer at all for 40 seconds, you are asked to sign in
+again on that browser.
+
+Pressing "Refresh session" while the server cannot be reached now leaves you signed in, to try again.
+The warning about your session expiring also goes away once the sign-in has renewed by itself.
+
+This is not a complete cure. If your connection drops at just the moment the server has renewed your
+sign-in and before the answer reaches you, your browser can send the old pass again by itself, and
+that still signs you out on every device. Only a later change on the server can stop that.
+
+### Changed — reading NOAA's space weather replies has its own class
+
+`NoaaSwpcClient` fetches and caches; the new `NoaaSwpcParser` reads the replies, and the aurora
+viewline is built in named steps. No behaviour change: the same values, ages and log lines.
+
+### Fixed — fewer ways to start a paid run twice
+
+- The server now runs one aurora forecast at a time and refuses (409) a Sky Eval check identical to one still running.
+- In Operations, the aurora forecast and simulation dialogs no longer close on a press outside them while working, and
+  the aurora run and Sky Eval check stay shown as running after you leave the screen and come back.
+- A refused Sky Eval check says which model is busy.
+- A double press or a held Enter sends one request. After a failed aurora run the night list stays on screen beside the error.
+- Scheduler: Run now stays held after you leave the screen and come back, and the server refuses (409) a second run of
+  the weekly Sky Eval job while it is running.
+- While a JFDI or scheduled batch request is being built and sent, a second request for either is refused (409).
+- Not yet refused: a Sky Eval batch, a forecast cycle or an aurora batch that has been sent and is still being worked on
+  at Anthropic can be run again.
+
+### Refactor — the plan door's filter lens has its own hook
+
+`MapView`'s record of what a door switched on, its appliers and clears, its lifetime effect and the words of the
+Filters popover's door row moved to `hooks/useDoorLens.js` (`docs/engineering/mapview-split-plan.md`, M21 part 2).
+No change to what a reader sees or does.
+
+### Fixed — Clear on the map now takes a door's words away for good
+
+When you open the map from a card or a topic, a line says what it is showing, such as "Dark-sky
+spots", "Coastal spots" or "Carrying 3★+". Pressing Clear did not always remove it: the 3★ line never
+went, the dark-sky and coastal lines stayed if you had switched that filter off and on again, and
+switching it on after Clear brought the words back. Clear and "Clear all" now remove the line
+completely. A filter you switched on yourself stays on, the map stays on the same day and place, and
+the next card you open shows its own words as before.
+
+### Fixed — the location form holds still while it is saving
+
+- Adding or editing a location (Operations → Places → Locations): while the save is out the form can no longer be
+  changed. Before, text typed during a save was lost when the form closed, or was taken as saved and never sent if
+  only the other names failed.
+- Save changes and Add location keep keyboard focus after a refusal.
+- Leaving the tab while an add is out and coming back can no longer send the same place twice; the earlier add's
+  answer no longer closes the new form or pulls you back from another tab, and the list picks the place up.
+- A save of edits now gives up after 90 seconds and says the changes may have been saved. Cancel looks unusable
+  while it is.
+
+### Fixed — an empty reply from NOAA no longer ends an aurora alert
+
+NOAA's space weather service can answer with a well-formed reply that holds nothing: an empty
+list, a header row alone, or one with its columns renamed. The app took that as "all quiet": a
+standing aurora alert was cleared, then announced and paid for again when the next good reply
+arrived. Such a reply to the Kp readings, the Kp forecast or the aurora oval (OVATION) is now
+treated like a failed one: the last good value stays and a warning is logged. So is a forecast
+with nothing still to come, and an oval with no point for northern England's latitude.
+
+Old values also run out now, which they never did before, in an outage either: the oval and the
+southern viewline after 1 hour, the Kp readings after 6 hours, the Kp forecast after 24. An alert
+that only an old oval was holding up then ends. A reply that really shows a quiet sky still ends
+an alert at once, and an empty list of NOAA alerts is still normal.
+If a feed has been dead past its limit and comes back with the storm still on, the alert is raised
+and scored (and paid for) once more.
+
+### Changed — smaller pieces behind the Data tabs' grid, split layout and tide bar
+
+The Data tabs' list, its list-and-panel shell and the tide range bar are cut into smaller parts so they are
+back inside the size and complexity limits. Nothing drawn or done differently.
+
+### Changed — the cloud approach reads take one query record
+
+Backend refactor with no change in behaviour (backend debt plan, batch A12). Both
+`OpenMeteoService.fetchCloudApproachData` methods now take the `ApproachQuery` record instead of eight
+separate arguments, and `CloudPointCacheReader` reads the solar cone, the far point and the upwind sample
+in named private methods.
+
+### Changed — the briefing provider's scores and heat join have their own hooks (no behaviour change)
+
+`WindowFirstBriefingProvider` now only joins hooks and builds the context value. The served rating rows and the
+name-keyed score map moved to `useServedScores`, the heat field's spots and point sets to `useHeatJoin`, the
+role's locks to `useReaderAccess` and the base's light to `useBaseLight`. Last part of batch R14 of the frontend
+debt plan; the file's two lint suppressions are gone.
+
+### Changed — the briefing provider's served briefing, event list and window cards are their own hooks
+
+`WindowFirstBriefingProvider` now takes the briefing a reader is served from `useServedBriefing`, the
+events rendered and travel dates from `useUpcomingEvents`, and the window cards, heat strip and pane items
+from `useWindowCards`. The strips that keep Pro fields off a Lite reader's page are in
+`utils/liteBriefing.js`. No behaviour change (frontend debt plan R14, part 2 of 3).
+
+### Fixed — two small gaps in the briefing provider
+
+A briefing body that reached a Lite reader unstripped kept each window's best bet in the page's context, though
+nothing drew it and the server removes it. The client strip now drops it too. Today and tomorrow are now read from
+one clock read, so a render that straddles midnight can no longer put tomorrow two days ahead.
+
+### Changed — the WorldTides ingestion service is split in three
+
+`WorldTidesIngestionService` was 513 lines of code. The choice of which span to fetch now lives in `TideFetchWindows`,
+and the comparison of a fetch with the previous one in `TideSourceComparison`, both package-private helpers built inside
+the service's constructor. Neither calls WorldTides or writes a row, and nothing about the requests, the stored rows or
+the log lines changes: new tests of the calls in order, written on the old code, pass unchanged.
+
+### Changed — Coming up: the code that builds a sky event's entry has its own class
+
+No behaviour change. The sky half of `ComingUpAssembler` (meteor showers, supermoons, equinoxes and
+solstices, noctilucent clouds, solar and lunar eclipses, and the unrecognised-type fallback) moved
+into `SkyEntryEnricher`. Last of three splits of that class, which is now a short list of steps. New
+tests pin every sky type's figures, rows, stripped meta keys and score notes.
+
+### Changed — the king and spring tide topics share one support class
+
+The code the two tide hot topics both use (finding a day's tidal slot, the events still ahead, the run rows, the
+alignment sentence and the expanded card) is now in `TideTopicSupport`, and the spring strategy builds one day's card
+in one method. Two private methods that nothing called are gone (their reasoning is now class documentation), and
+with them the lowered coverage floor the spring strategy had. No behaviour change.
+
+### Changed — the Ask provider is split into named hooks
+
+Refactor only (frontend debt plan, R11): `context/AskContext.jsx` keeps the value every surface reads, and
+takes its parts from `useAskSend` (send, a Ready tap and clear), `useAskRequests` (typed questions, retry, the
+window chip), `useAskPicks` (the picks' cards and choosing them) and `utils/askAvailability.js`. No behaviour
+change. New tests pin one request per question and what a late reply may still do.
+
+### Changed — the admin Users screen is in smaller pieces
+
+The list, the open panel and Edit account's save now live in `useUsersList`, `useUserPanel` and `useAccountEdit`; the
+temporary-password window and the phone's Edit button are their own components; Add user and Edit account share one
+email check. No change in what the screen shows or sends. New tests pin each write, its order, and what becomes of a
+password.
+
+## [v2.45.14] - 2026-12-25
+
+### Refactor — weather words and Operations helpers split into smaller functions
+
+The forecast badges and footer, the comfort sentences, the warning order and guards, the job panel's rows, the Runs
+address reader and the scheduler tooltips are now built from small named functions. Nothing reads differently.
+
+### Changed — the tide almanac, tide facts and storm surge code is split into smaller methods
+
+No behaviour change. `TideAlmanacSource`, `TideFactDeriver`, `StormSurgeFactsBuilder` and `SurgeCurveService`
+now do their work in named private methods, clearing their seven code-metrics findings (budget sum 112 to 105).
+New tests pin the almanac event's JSON, the tide height tests, the surge fact line and which coastal sites are
+reported as missing surge parameters.
+
+### Changed — sub-region settings logic moved into hooks
+
+First of two parts splitting the Settings "Your sub-regions" section: the read, draft and picker state is now
+`useSubRegionState`, saving is `useSubRegionSave`, and what the section shows is worked out by the pure
+`utils/subRegionFacts.js`. No change to what the screen does.
+
+### Fixed — the weekly frontend mutation run can start again
+
+Every first letter of a `src/utils` file name now has a shard, so a new file (the first was
+`withDefaults.js`) no longer stops the run, and a test runs the workflow's shard check on every pull
+request. Stryker no longer rewrites `index.html` during a run, which had failed the first test pass of
+three shards on the boot script's security hash.
+New tests pin module tables and behaviour the run found unguarded in shards 2, 6, 8 and 9, and two
+guards in `warnings.js` that could never fire are gone. All four shards are expected back over their floors.
+
+### Changed — Start a run and its aurora dialogs are split into smaller parts
+
+`StartRunPanel` keeps the chosen option and the two dialogs. Its locations and regions, the sending of each run, the
+options, the simulation row, the status line and the footer are now their own hooks and components, and the two aurora
+dialogs are cut into smaller parts. Nothing you see or send has changed.
+
+### Changed — the sign-in provider is split into named hooks
+
+`AuthContext.jsx` now holds its state, its actions and its window listeners in three hooks. No behaviour change.
+
+### Changed — reader screens, hooks and helpers: 51 SonarCloud findings
+
+Batches F2 and F3 of the SonarCloud backlog plan. Promises that are meant to run alone now say so with
+`void`; the sorts name their order with a shared `compareText` (the same order as before, not a locale
+sort); `parseFloat`, `parseInt`, `isNaN` and `NaN` are read off `Number`; and two slow text patterns
+(region names, the map's day labels) were rewritten to run in linear time, pinned by lists of what they
+do and do not accept. No behaviour changes.
+
+### Changed — Operations screens cleared of SonarCloud findings
+
+No behaviour changes. Promises that are meant to run alone now say so with `void`, the global number functions are
+written as `Number.*`, and the two user panels share one email pattern that accepts exactly what the old one did
+without its slow backtracking (`utils/emailPattern.js`).
+
+### Changed — SonarCloud housekeeping: mock-ups, the pipeline page, an unused Dockerfile, research scripts
+
+SonarCloud no longer analyses the design mock-ups under `docs/design/` and `docs/engineering/design/`. That hides
+every finding in them, and anything put there later.
+
+The headings in `docs/pipeline-reference.html` are now buttons, so its sections open from the keyboard. It looks
+the same.
+
+The root `Dockerfile` is deleted: nothing built or ran it (the release builds `backend/Dockerfile` and
+`frontend/Dockerfile`). The landing image now fingerprints its assets with SHA-256, so every asset URL changes
+once at the next landing release. A CSS declaration that had no effect is gone from the home page.
+
+Small fixes in the research scripts, with the same results from the same inputs. The map-frame measurement
+(`scripts/measurements/p4a-map-frames/measure.mjs`) now needs `ADMIN_PASSWORD` set.
+
+### Changed — test-only clean-up of SonarCloud findings
+
+A test assertion that checked nothing now states what is true, two tests with no assertion have one,
+the test scanners' slow patterns are rewritten to find the same things, and the Ask test harness no
+longer exports a mutable variable. No product code changed.
+
+### Changed — CI and research scripts use `[[`, and a bad Maven retry setting is refused
+
+SonarCloud's `[` findings are cleared in the CI, smoke-test and far-cloud research scripts. The one count read back
+from a log (`run_option_a.sh`) is read as decimal, so a leading zero cannot turn it into octal.
+
+One behaviour change, in `mvn-retry.sh`: `MVN_RETRY_ATTEMPTS` must now be digits and at least 1, and
+`MVN_RETRY_DELAY` digits (0 allowed). Anything else is refused with exit 2 before the command runs. Before, a
+non-numeric attempts limit was never reached, so a transient failure was retried for ever. A value with a space or a
+`+` sign, which was accepted before, is now refused too. Unset or empty still means 3 and 60.
+
+### Changed — eight small components brought under the complexity limit
+
+Batch N1 of the frontend debt plan. `WindowComingUpWarning`, `WindowWarningsBody`, `PasswordInput` and `CloseButton`
+lose no-op `= undefined` defaults; `AskField`, `ScoreBar`, `NlcSightingBanner` and `ComingUpOutsideDoor` each move a
+few choices into a small helper or a constant word set. Nothing is drawn, announced or behaves differently, and new
+tests pin the choices that moved. Eight lint suppression rows are gone.
+
+### Changed — the Sky Eval view is split into smaller parts
+
+The overview load and poll, and the Run a check submit, are now their own hooks, and the header, sub-line and tab bar
+their own components. No change to what the page does. Two entries leave the ESLint suppressions baseline.
+
+### Changed — Sky Eval's tables and run panel split into smaller parts
+
+The fixtures grid, the lane cards, the Run a check panel and the version comparison (Operations, Sky Eval;
+admins only) are now built from smaller pieces. Nothing looks or behaves differently, and a check is
+started with the same request as before. Five old size-limit exceptions are gone.
+
+### Fixed — A late password change or session refresh no longer signs you back in
+
+If you pressed "Sign out" while a password change, or the "Refresh session" button, was still waiting for the
+server, the late answer signed you back in. That answer is now ignored, and the session it carried is cancelled.
+This does not yet cover the automatic refresh that runs in the background.
+
+### Changed — The Scheduler's lists, marks and job panel are split into smaller parts
+
+A refactor with no change to what is shown or how it behaves (`docs/engineering/frontend-debt-plan.md`, batch O6).
+The search and chips of All jobs, the Day tab's controls, its row model and its focus return, the picture's arrows,
+mark styles and problem ticks, and the job panel's plain-English blocks and Claude cost figure each have their own
+function or hook. Nine size and complexity suppressions are gone.
+
+### Changed — the Runs timing view's code is split into smaller parts
+
+No behaviour change. In Operations → Runs → Timing, the duration histogram, the "is it getting slower?" scatter, the
+sunset planner, the ready-by card and the view around them are now built from smaller pieces, clearing their six
+code-size findings. New tests pin the empty, one-run and no-suggestion states, and the order the charts are drawn in.
+
+### Changed — the Runs cycle, job-run and progress panels are in smaller pieces
+
+Batch O4 of `docs/engineering/frontend-debt-plan.md`, with no behaviour change. `RunProgressPanel` follows its
+stream through `useRunProgress` and takes its figures from `utils/runProgressFigures.js`; `subscribeToRunProgress`
+now takes the run id and one object of handlers; `CyclePanel` and `JobRunPanel` share the loading and error line
+(`PanelStateText`). Eight entries leave `eslint-suppressions.json`.
+
+### Refactor — the Runs day view's code is in smaller parts
+
+The calendar, run list, 24-hour strip, summary, external-calls table and day view under Operations, Runs are split
+into smaller components and helpers. Nothing you see or press changes. Tests for the calendar and strip keys were
+added first.
+
+### Changed — the Runs cost chart and table are split into smaller pieces
+
+No behaviour change. `DailySpendChart` is now a header, a legend and a drawing made of named parts (grid, stacked
+bars, day targets, tooltip), and the cost table's testing suite row is its own component.
+
+### Fixed — undoing a rollback no longer destroys data without asking
+
+The undo now runs the same code as the rollback: it says what will be lost, needs the version typed, checks its
+dump first, takes a fresh safety dump and restores in one transaction, putting back any image pin that was there
+before. It is refused once production is no longer pinned by that rollback, and a record of an unfinished run is ignored once the
+application has been started since. The application is now stopped before
+the safety dump, so nothing written is left out of it, and is started again if a run ends before the restore. A
+dump without pg_dump's completion line is refused by the rollback, the undo and the pre-release backup, even
+inside a valid gzip. A dump or restore gives up after 60 s on a held lock, two runs cannot overlap, and a dropped
+SSH session no longer stops a run half way. A release that deployed successfully and was then rolled back by hand
+takes a fresh backup when it is deployed again.
+
+### Fixed — the manual rollback and the image ledger no longer fail silently
+
+`rollback.sh` now pins the previous images as soon as the database is restored, and starts them only if the
+restored schema version can be read and matches the manifest. Once the application containers are stopped, any
+early exit says what state the database and the site are in and what to run next. Listing the rollback points
+no longer stops at a manifest with a missing field. `record-deployed-images.sh` now records one container when
+the other cannot be read, keeping the other's earlier entry, and shows its warnings.
+
+### Fixed — the manual rollback puts the previous configuration back, and the server's copy of it stays current
+
+`rollback.sh` now restores the outgoing `nginx.conf` and `docker-compose.yml` saved before the release, and its undo
+restores the pair that was there before the rollback. A saved compose file that does not name the data directory the
+database is running on is never restored. The deploy installs each release's `rollback.sh` in `~/goldenhour/scripts`.
+An undo is refused while another version's rollback is unfinished; an undo whose start half failed now prints the
+`up` command; printed commands carry non-default settings; and a deleted saved pin or an empty pin file is explained.
+
+### Fixed — the manual rollback can undo any release, and a cut restore changes nothing
+
+`rollback.sh` now replaces the whole `public` schema and commits only if the whole dump was read, so a release
+that added tables with foreign keys can be rolled back, its tables do not survive, and a killed or disconnected
+restore leaves the database as it was. It writes its reports beside the dumps, generates an undo script, never
+advises `docker compose start` once a run has reached the restore, and accepts a wrong manifest schema only with
+`ACCEPT_SCHEMA`. A re-run of a successfully deployed release now keeps that release's rollback point, and a
+corrupt dump is raised as a warning on the deploy run.
+
+### Fixed — a corrupt pre-release dump no longer counts as a rollback point
+
+Retention counted a point as usable if its dump existed, so a corrupt dump took one of the kept places and pushed
+a good one out. Each older dump is now tested with `gzip -t`. One that fails is warned about and is neither
+counted nor deleted.
+
+### Changed — the shared sheet, tooltip and Pro door are smaller
+
+`BottomSheet`, `InfoTip` and the Pro upsell door (`ProUpsellDoor`) were cut into smaller functions in the
+same files: the sheet's Escape, sizing and scroller; the tooltip's open state and position; the door's two
+effects, its unmount hand-off and its popover. Nothing is drawn, announced or behaves differently. New tests
+pin what the cuts could have lost (the sheet stays one node, the listeners come off again, focus on unmount).
+
+### Changed — the home postcode form is now in smaller pieces
+
+The form that asks for your home postcode, at sign-up and on first sign-in, has been split into smaller parts so
+that it is easier to change. It looks and behaves as it did.
+
+### Fixed — the home postcode box no longer gets ahead of you
+
+On the sign-up and sign-in postcode screens: "Change" now waits while your postcode is being saved. Typing, or
+looking up a postcode, stops an earlier "Use my location" request, so it can no longer overwrite what you typed,
+leave "Locating…" on screen or replace a newer message with an old one. And if you edit the postcode while a lookup
+is running, the answer about the old text is ignored.
+Skipping or leaving the screen also stops that request, so your location isn't sent after you've gone. You can look
+up a corrected postcode straight away, without waiting for the first answer, and a lookup that gets no answer now
+gives up after 45 seconds. If a search fails after you have moved on to something else, it no longer
+pulls you back to the box.
+
+### Changed — Your places, the spot list and a warning's regions are split into smaller parts
+
+A tidy-up with nothing to see: the Your places line, the drill-down's spot list and its cards, and a
+warning's "Where, in PhotoCast" section are each built from smaller pieces, and the one-time hint and
+the row ordering live in their own files. The lint exceptions for those four files are gone.
+
+### Fixed — the place card keeps its place and its focus
+
+The docked panel no longer jumps back to the top of its write-up when Ask (or the guide) closes under it. On both place
+cards, keyboard focus no longer drops to the page when the control holding it goes, for example after moving to another
+place.
+
+### Changed — the release workflow runs only pinned third-party code
+
+The Docker and SSH actions in the release workflow, and the metadata action in the Dependabot workflow, are now
+named by full commit SHA (the same commits the last release ran), and the program the SSH action downloads at run
+time is pinned to the version it was already fetching. Dependabot now proposes action updates, and none of them
+merges by itself: auto-merge is limited to PRs that change only the Maven and npm manifests. CI also installs Chromium with
+the locked Playwright, installs `diff-cover` from wheels only, and ShellChecks the remaining script folders.
+
+### Refactor — the sign-in and password pages share their parts
+
+The sign-in, forced password change, forgot-password and reset pages are each split into a hook and a short
+view. The human check, the labelled password field and the password rules are now written once and used by
+registration and the waitlist too. Nothing on screen or on the wire changes; four size-limit suppressions go.
+
+### Changed — the Model Config screen is split into smaller pieces
+
+No change to what the screen shows or saves. The tabs, cards, notes and cost table are now components in
+`components/modelSelection/`, the copy and money formatting are in `modelConfig.js` there, and loading and saving are in
+`hooks/useModelConfig.js`.
+
+### Changed — two code-metrics limits are loosened, and what is already over a limit can only grow a little
+
+Two backend limits counted things nobody can remove, so they are looser now. File length counts code lines only, not
+comments or blank lines (the hard Checkstyle gate makes Javadoc compulsory, and the old rule then counted it): the
+limit stays 500. Fan-out no longer counts annotations or `java.*` types (a few nested JDK names still count): the limit
+stays 25. A third change is in the same direction: a `switch` counts as one decision, so a switch used as a table no
+longer breaks the branch limit of 12. The findings fall from 208 to 146 with no source change.
+
+34 of the 146 are kept for good in `backend/checkstyle-metrics-exemptions.json`, each with a reason and a ceiling; the
+budget holds the other 112. New: `checkstyle-metrics-sizes.json` records how big each of those is. A file or method
+length or fan-out may reach 10% above its record; path count, branch count and parameters may not grow. CI warns when
+a pull request adds an exemption or raises a ceiling or a record.
+
+### Refactor — MapView split, step M22
+
+The map's side of Find (picks, the area lens and the note) now lives in its own hook. No change in behaviour.
+
+### Refactor — the plan door's landing and night follow live in their own hooks
+
+`usePlanDoor` and `useNightDoor` hold what a door does when it lands on the map. No behaviour change.
+
+### Internal — MapView split M20b: the map's selection
+
+The map's selected place moved out of `MapView.jsx` into `hooks/useMapSelection.js`: its state and what remembers
+how it was chosen, and what selects, closes, steps back to Ask and returns focus. No behaviour change.
+
+### Internal — MapView split M20a: Ask on the map
+
+Ask PhotoCast's part of `MapView.jsx` moved into `hooks/useMapAsk.js` (the newest choice, the published context,
+following a chosen pick, the pick's press) and `utils/mapAsk.js` (place name, camera choice and covers, "Pick n of
+N"). No behaviour change.
+
+### Tests — the map's plan door is pinned before it moves
+
+What lifting a door's lens keeps of the reader's own filters, what its note goes on saying, the window a place door with
+none of its own leaves the map on, and a door arriving on top of other things. No source change.
+
+### Changed — the map's window helpers walk the briefing once
+
+`windowsOf` now lives in `utils/windowKeys.js` (still exported from `locationSheet.js`) and serves the region gloss,
+region best-rating and tide-window indexes, which each had their own copy of the walk. A few long conditions in the
+stand-down, thin-sample, map-address and tide-fit helpers have names now. Clears eight old lint rows. No behaviour
+change.
+
+### Fixed — the map's window arrows keep working from the keyboard
+
+Stepping onto the last window (or the oldest), or choosing or dismissing a window from the menu, could drop focus off
+the page, where the arrow keys did nothing. Focus now goes to the window pill, on the phone too, and a held Enter
+does not go on to press the pill.
+Also two code-quality tidies in the same file, with no change in behaviour.
+
+### Changed — the map's row, label and panel helpers are split into smaller functions
+
+Seven pure helpers (`mapTopics`, `mapDrilldown`, `mapLabels`, `mapVerdict`, `mapMotion`, `mapCallout`,
+`skyCondition`) no longer exceed the size and complexity limits, so eleven suppressions are gone (debt plan batch
+N3). Nothing is drawn differently and every export keeps its name and shape.
+
+### Fixed — the map says when an older day fails to load
+
+Pressing ‹ or "Load" for an earlier day and getting no answer showed nothing. The map now says "Couldn't load Tue 22.
+Try again." to a screen reader, beside the window pill (desktop and tablet) or on the map under the other lines (phone),
+and in the window menu or the phone's sheet. It goes on a retry, another window, or closing the map.
+
+### Fixed — a night door no longer shows a passed window or "No forecast" while its night loads
+
+The aurora banner and a night's own address moved the map's date before that night's row had arrived. The
+map now stays on the window it has until the row is there, then moves to the night. If no row ever comes, it stays put.
+
+- The aurora banner names the night current when it is pressed, not the one current when the page last drew (a phone or
+  laptop just woken).
+- A map of wildlife hides only, leaving aurora mode, goes to the date's astro night where one is stored, not to an empty
+  sunset.
+- Keyboard focus no longer drops off the window arrows when the map leaves aurora mode.
+
+### Changed — the admin Locations add, edit and lookup hooks are split into smaller parts
+
+No change in behaviour. `useLocationAdd`, `useLocationEditor` and `DrivePointField` are now made of named hooks
+(the add form, the place lookup, the edit draft, the valley floor, the drive-point lookup) and one results list, and
+the add and edit saves read a refusal through one shared `locationSaveFailure`. New tests pin the race guards first.
+
+### Refactor — the lens bar is split into its parts
+
+`WindowFirstLensBar` now draws the override marks, the drive control, the rating floor and the verdict readout from four
+small components in the same file, and clears its two size and complexity suppressions. Nothing drawn, announced or
+pressable changes.
+
+### Fixed — a slow sign-in renewal could undo a sign-out or disturb the next reader
+
+If you signed out while the app was quietly renewing your sign-in, the late answer could sign you
+back in. If somebody else had signed in on the same browser by then, the app could send their
+requests as you, or sign them out. A late answer is now ignored, and any sign-in it brought is
+cancelled on the server.
+
+### Changed — the reader settings and slot ratings hooks are smaller
+
+Batch R8 of the frontend debt plan. The map's tide mode moved into its own hook inside
+`useReaderSettings.js`, the reducer's recalculation branch and the ratings' row mapping into
+module functions. No behaviour change. Three rows left `eslint-suppressions.json`.
+
+### Changed — favourites and guide providers split into smaller pieces
+
+Frontend debt plan, batch R12. `FavouritesProvider` now composes a session hook, a list hook and a writes hook,
+`GuideProvider` a doors hook and a follow hook, and `FavouriteToggle` takes its words and its pressed state from
+module helpers. `setStar` takes `{ undo, group, focusBack }` as one object. No behaviour change; five lint
+suppressions are gone.
+
+### Changed — the controls scanner and two Ask test files are smaller
+
+Test code only. The controls guard's scanner now reads each kind of syntax node in its own named function, and the
+places, cards and briefing context that `AskMapLinkage` and `AskPeekChain` each carried live once in
+`askMapFixtures.js`. Five findings leave the ESLint suppressions list.
+
+### Refactor — origin, reach and conflict helpers split (frontend debt N6)
+
+`planConflicts`, `planOrigin`, `pickGeography` and `heatSpots` are cut into smaller functions, which clears five
+size and complexity suppressions. No behaviour changes: every export keeps its name and shape, and new tests pin
+the guard order, result shapes and identity.
+
+### Internal — big-seas, day-tile and Coming up helpers cut into named steps
+
+Debt batch N4 (`docs/engineering/frontend-debt-plan.md`). `bigSeas`, `bigSeasChips`, `fourDayTiles` and
+`comingUpFeed` are split into smaller functions. Nothing a reader sees changes; eight lint suppressions are gone.
+
+### Changed — the API client and the sign-up call are smaller
+
+No behaviour change. `axiosClient`'s 401 handling now has the single-flight refresh, the text error body parsing and the
+password-change check as named functions, and `authApi.register` takes one object instead of six arguments. Two rows
+leave the ESLint suppressions list.
+
+### Changed — the masthead menu, health indicator and Find split into smaller pieces
+
+No visible change. `HealthIndicator`, `MastheadMenu` and `PlanSearch` now come under the size and complexity
+limits, which clears six lint suppression rows (batch R2 of the frontend debt plan).
+
+### Changed — heat strip and spot-list builders split into smaller functions
+
+Batch N5 of the frontend debt plan. The fold that builds each This week card and the builder behind every
+place list are now named groups, with no change to what they return: the same keys in the same order, the
+same absent keys and the same values. New tests pin the whole shape of a card and of a spot, and both files
+leave the size and complexity baseline. Nothing is drawn differently.
+
+### Fixed — a favourites test that could fail on a slow CI runner
+
+The test probes for the favourites context copied its value in a passive effect, so a test waiting for the DOM to
+say "ready" could read the copy before it was updated. They now copy in a layout effect. Test code only.
+
+### Fixed — account emails state their language
+
+The nine email templates now say `lang="en-GB"`, so a screen reader set to another language reads them
+as English. No wording changed.
+
+### Fixed — a badly written smoke or rollback deadline, or an unreadable clock, can no longer pass or roll back a release
+
+Writing a seconds setting with a leading zero used to break the deploy scripts. With `SMOKE_RETRY_SECONDS=08`
+the post-deploy smoke check sent nothing and reported success. With `SMOKE_DEADLINE_SECONDS=09` it reported the
+release as broken, which can roll a good release back. With `ROLLBACK_DEADLINE_SECONDS=08` the automatic rollback
+put back the old `nginx.conf` and `docker-compose.yml` and wrote the image pin, then stopped before
+`docker compose up` and asked for manual action. `08` now means 8. A value with too many digits to hold is
+refused. The rollback refuses a deadline it cannot use with its usual banner and error annotation.
+
+If `date +%s` does not answer with a number, the smoke check now ends as inconclusive (unless it has already reported
+the release broken) and the rollback refuses to start. A rollback already under way is finished, timed by the
+shell's own count, but it cannot be verified without a clock, so it ends asking for manual action. The smoke check also no longer passes when a probe started but never reported, or when no
+request was sent.
+
+`scripts/prod-health.sh` had the same fault: a clock it could not read made it report the release as broken, or
+poll for ever. It now ends at once as inconclusive, and its polling stops even if the clock stands still.
+Its own `HEALTH_TIMEOUT` is still not checked: a value such as `08` ends it as broken. The deploy does not pass one.
+
+`post-deploy-smoke.sh`, `auto-rollback.sh`, `test/auto-rollback.test.sh`, `test/deploy-yml.test.sh`,
+`test/extract-deploy-script.sh` and `test/post-deploy-smoke.test.sh` (all under `scripts/`) now test with `[[` where
+they used `[`. Other scripts and the deploy job itself still use `[`.
+
+### Docs — plans for clearing the technical debt
+
+Three plans, each with a verdict for every file or finding and the batches in order: SonarCloud
+(`docs/engineering/sonar-backlog-plan.md`), the backend's size limits (`backend-debt-plan.md`) and the
+frontend's (`frontend-debt-plan.md`). No code changes.
+
+### Fixed — Coming up stays on the page when a tide lookup fails
+
+If the database could not answer one of the tide questions, the whole Coming up list could go missing,
+meteor showers and eclipses included. Now only the tide card shows less, and if a full list is already
+up for the day it stays until the lookup works again or until midnight. A shortened list is tried again
+after five minutes.
+
+### Changed — the briefing provider's fetching and reach side are hooks of their own
+
+`WindowFirstBriefingProvider` now takes its briefing, ratings and travel days from `useBriefingFeeds`, its drive times
+from `useHomeReach` and its regions and origin from `useRegionOrigin`. The requests, their order and everything the
+context serves are unchanged; new tests pin the request order.
+
+### Changed — the release backup and rollback scripts use `[[`
+
+`pre-release-backup.sh`, `rollback.sh` and `record-deployed-images.sh` now test with `[[` rather than `[`.
+`PRE_RELEASE_KEEP` is now read explicitly as a decimal number, because inside `[[` a leading zero would mean
+octal and a plain conversion would have deleted every older rollback point for `08`. New shell tests pin the
+retention count, `record-deployed-images.sh` and a whole manual rollback against a stub Docker.
+
+### Changed — the Ask snapshot builder is split in three
+
+`AskSnapshotBuilder` was 503 lines of code. The night forecasts now live in `AskNightsBuilder` and the later (tide-only)
+windows in `LaterWindows`, both package-private helpers built inside the builder's constructor. Nothing about the
+snapshot changes: new golden JSON tests, written on the old code, pass unchanged. The size budget falls from 112 to 111.
+
+### Changed — Ask PhotoCast's Claude engine is split into smaller pieces
+
+`ClaudeAskEngine` keeps the conversation loop and its cost guards. The facts it states about a
+question's windows moved to `QuestionWindows`, and answering one tool call moved to `AskToolCalls`.
+Nothing behaves differently: the requests sent to Claude are the same, byte for byte.
+
+### Changed — Coming up: the code that builds a tide run's entry has its own class
+
+No behaviour change. The tide half of `ComingUpAssembler` (a spring or king run's score, figures, day
+ranges, fact rows, "biggest until" and threshold lines) moved into `TideEntryEnricher`, and what the
+assembler, the merger and the tide code all read from an event moved into `EventFacts`. Second of
+three splits of that class. New tests pin the warning lines and the edges of the tide wording.
+
+### Changed — Coming up: the code that joins a tide run and a supermoon has its own class
+
+No behaviour change. The part of the Coming up feed that merges a tide run and a supermoon into one
+card moved out of `ComingUpAssembler` into `CoincidenceMerger`, with the working entry (`StagedEntry`)
+beside it. First of three splits of that class. A new test records the whole feed as JSON, so the
+later two splits have something to be checked against.
+
+### Changed — the batch result processor is split into three classes
+
+`BatchResultProcessor` was one long file. The forecast batch loop is now `ForecastBatchPass`, and
+reading a result's id, choosing its lane and finding its location is now `BatchResultRouter`. The
+code was moved, not changed: the same results are written, the same failures are recorded and the
+log lines come from the same logger. A new test pins that two bluebell results for one region are
+both kept.
+
+### Internal — the batch-building methods are shorter (backend debt A9)
+
+`BatchSubmissionService`, `ForceEvalHeadlineSelector`, `ForceSubmitBatchService`,
+`SupersedingDispositionService` and `AuroraResultHandler` moved steps into named private methods.
+No behaviour change; eight code-metrics findings cleared (112 to 104).
+
+### Changed — the region and rule methods are smaller
+
+Batch A8 of the backend clean-up: seven long methods in `RegionService`, `NameNamespaceGuard`, `CoverageReasons`,
+`AsOfEventResolver`, `CycleLocationOutcomeResolver`, `BluebellConditionService` and `BriefingEvaluationService` are
+split into named private methods and small records. Nothing they do changes; tests were added first, on the old
+code. The size budget falls from 55 to 45.
+
+### Internal — the refresh jobs are split into smaller methods
+
+The snow state, wildlife comfort and grid cell jobs, the solar-time trigger, the meteor calendar reader and the
+region drive time service now do their work in shorter methods. Nothing they do has changed. New tests cover a
+failed fetch, a failed write and a short reply.
+
+### Refactored — big seas and marine refresh split into smaller methods (backend debt A6)
+
+`BigSeasBuilder`, `MarineClient` and `MarineWaveRefreshService` are split into named private methods, with one
+private record for one pass over the sunrise and sunset rows. Behaviour is unchanged; new characterisation
+tests pin it. The code-metrics budget falls from 60 to 55.
+
+### Changed — tidier saving of Ready answers
+
+The code that saves a Ready answer now takes one named record instead of a list of eight values, so two of them
+cannot easily be mixed up. What is saved is the same.
+
+### Refactored — Ask rules split into named steps
+
+Six Ask classes (`AskCompanionLine`, `AskReadyFreshness`, `CaffeineAskAnswerCache`, `KeywordAskIntentMatcher`,
+`ReadyIntentRules`, `PlaceMatching`) had long methods moved into named private methods, with no behaviour change.
+New tests pin the order of the stale reasons, that a personal answer is only ever kept under its asker's key,
+and place matching. The code-metrics budget falls from 112 findings to 102.
+
+### Changed — the Runs screen's backend code is split into smaller methods
+
+Five classes behind Operations → Runs and Run Config now do their work in smaller named steps: building the Runs
+list, loading each cycle's runs, the sky eval rows, the fires still to run today, and sorting logged Claude calls
+into Run Config tabs. Nothing you see changes. New tests cover the sky eval rows and the order of the Runs list's
+database queries.
+
+### Changed — the weather warning code is split into smaller methods
+
+Five weather warning classes (reading the Met Office feed, polling it, showing warnings on places and regions, and
+adding them to Coming up) now do each step in its own method. Nothing changes for anyone using the app. New tests
+were written against the old code first, including the case where the full list of warnings fails to load and a
+later update succeeds.
+
+### Refactored — Ask PhotoCast's box, conversation, dock and plan view split into smaller parts
+
+Four of the Ask screens' largest pieces (the question box, the conversation, the docked column and the
+"Plan this" view) are now made of smaller named parts. Nothing you see or do changes. New tests pin what
+the question box keeps: the letters you type while it is opening, your half-typed question, and focus
+when you remove a suggestion chip.
+
+### Refactor — Ask model and conversation reducer split into smaller functions
+
+The Ask reducer's longer cases and the pick-card builders are now small named functions. Nothing is drawn or
+answered differently, and an action that changes nothing still returns the same conversation.
+
+## [v2.45.13] - 2026-12-25
+
+### Docs — Upwind-alone ceiling measured after the Copt Hill Christmas sunrise: no change
+
+`cloud-approach-veto-fix.md` §11: limiting the ceiling by wind direction is rejected, and the banded test is mixed (a good
+sky is 9.5 points less likely under the ceiling). The signal tracks low cloud overhead, not at the sun's horizon.
+`far-cloud-p1-plan.md` §22 adds the 25 Dec sunrise. No prompt or code change.
+
+### Refactor — the docked place panel is split into its parts
+
+Its bar, its content, its pan and its host have files of their own, and it no longer needs a size or complexity
+suppression. No change in behaviour.
+
+### Refactor — the phone place card is split into its parts
+
+Its grabber and body have files of their own, and it shares the ring and the action facts with the docked panel.
+Neither card needs a size or complexity suppression. No change in behaviour.
+
+### Internal — MapView split M19: the warning lens
+
+The Met Office warning lens's state, facts, lifetime, entry, camera fit and actions moved from `MapView.jsx` into
+`hooks/useWarningLens.js`. No behaviour change.
+
+### Refactor — MapView split, step M18
+
+The map's status sentence, hot-topic selection and marks, and High-water expiry now live in their own hooks. No change in behaviour.
+
+### Refactor — MapView split, step M17
+
+The older-day fetch's start and the landing when the day arrives moved into `hooks/useOlderDayLanding.js`. Nothing a
+reader can see or do changes.
+
+### Refactor — MapView split, step M16
+
+Opening the window's best place on arrival moved into `hooks/useBestBetArrival.js`. Nothing a reader can see or do
+changes.
+
+### Refactor — MapView split, step M15
+
+The Map's window state, the resets no reader asks for, the aurora auto-jump, the live-only night and the ways a row
+becomes the window moved into `hooks/useMapWindow.js`. Nothing a reader can see or do changes.
+
+### Fixed — a night picked days ahead no longer changes to tonight's at dawn
+
+With the map left open, a night picked beyond the forecast's own dates was replaced by tonight's when the date rolled
+over at midnight or dawn. It now stays on screen until you choose something else or the night itself has ended. A tab
+where nothing was picked still follows the clock.
+
+### Fixed — Map: framing and the region reset row
+
+- The first window opened after loading the page now frames the region it names, rather than your own area.
+- After jumping to a distant region, opening another window puts your area back, so "Back to My area" stays true.
+- With "Your sub-regions" chosen, the reset after a jump is now labelled with that name.
+- Opening a window or warning after a region jump no longer flashes your area first, or loses the warning's places.
+- Choosing "Your sub-regions" after a jump no longer leaves the row beside it on "Everywhere".
+
+### Fixed — the map no longer slides away, or refits, after a door has framed it
+
+Opening a card just after jumping to a region could, now and then, slide the map far off the country for a moment: the
+place panel's pan is now held until the camera has finished its own move. And a weather warning's "places on the map"
+door keeps the camera where it put it when drive times arrive a moment later.
+
+### Fixed — the map after an aurora alert ends
+
+- The map no longer says "No forecast" when an alert ends while it is in aurora mode and some older night has a stored result.
+- When the map leaves aurora mode by itself, it now moves to the next sunrise or sunset it would open on, not to one that has passed.
+
+### Changed — Sky Eval's ratings chart has a period control, show and hide chips and a fitted scale
+
+- "Ratings within expected ranges" (Operations → Sky Eval) has a period control like Cost trends', with 30, 60, 90 days
+  or All time, opening on 60. It used to show a fixed 125 days, so anything older was hidden.
+- The model chips now show and hide models, with "In use" and "All" quick choices. Clear is gone. The All models rows
+  do the same. Every model is drawn in its own colour; the models production runs are thicker.
+- The vertical scale is fitted to what is shown, and a sentence says it does not start at 0%.
+- A line that began before the period enters from the left edge.
+- Version labels no longer overlap: where one does not fit, the dashed line stays without it. Point at, tap or arrow to a
+  line to read its commit, message and date under the chart.
+
+### Refactor — MapView split, step M14
+
+The Map's scope (planning area or Everywhere, the sub-region frame, a region jump) and its frame bounds moved out of
+`MapView` into `hooks/useMapScope.js` and `utils/mapFrame.js`. No change to what a reader sees or does.
+
+### Refactor — MapView split, step M13
+
+The Map's drive and reach accessors moved into `useMapReach`, the facts about home and the reach map into a helper, and
+the Filters count with "Clear all" into another. Three filter toggles that only passed a call on are gone. Nothing a
+reader can see or do changes.
+
+### Fixed — the map's Filters panel keeps keyboard focus
+
+"Clear all" dropped keyboard focus to the page at every width, and on desktop and tablet so did pressing Escape after
+using a filter. Focus now stays in the panel after Clear all, and returns to the Filters button after Escape.
+
+### Fixed — region text now describes the verdict shown beside it
+
+The briefing's region headline and detail were written from the weather screen's verdict, while the card shows the
+verdict the ratings set. A region rated "worth it" could carry a text saying conditions were poor. The text is now
+written from the shown verdict, is not told the screen's GO and MARGINAL counts when the ratings set the verdict, is
+not told the ratings when they did not, and avoids "tonight", "today" and "tomorrow". The first build after release
+rewrites every region text once.
+
+## [v2.45.12] - 2026-12-24
+
+### Fixed — Ask: the docked column no longer opens twice
+
+The first time Ask opened as a docked column, the page beside it could jump back to full width and narrow again. The
+column now opens once.
+
+### Fixed — Map: pressing inside the tide upsell no longer closes it
+
+On the map, a press on the locked Tide popover's own words, picture or padding closed it, so a reader could not click
+or select its text. It now stays open; Escape, "Not now" and a press outside close it as before.
+
+### Refactor — This week and Your places are parts of their own
+
+`ShellThisWeek` and `ShellYourPlaces`. No change in behaviour.
+
+### Refactor — the shell's masthead and map view are parts of their own
+
+`ShellMastheadBand` and `ShellMapView`. No change in behaviour.
+
+### Refactor — the shell's map actions and small hooks have their own modules
+
+`useShellFindDoors`, `useShellWeekDoors`, `useShellFurtherAhead`, `useShellAskHost`, `useShellScreenState`,
+`buildShellAskDoor`, `useShellPopoverReleases` and `shellSheetCard`. No change in behaviour.
+
+### Refactor — the shell has its final shape, and a test holds its size
+
+`WindowFirstShell` is under the statement limit; its derived values live beside what they come from. No change in
+behaviour.
+
+### Docs — the shell split's floor, measured (F5a)
+
+`shell-app-split-plan.md` §3.3 records how small `WindowFirstShell` gets with rule 15 kept: 115 to 162 lines against a
+limit of 80. The owner chose the layout in named parts, with two named exceptions (length and complexity).
+
+### Changed — the map place card no longer names the cloud overhead, and its tide line has no height
+
+The conditions box no longer heads itself with the cloud ("Overcast overhead" under a 4★ read as a contradiction):
+rain, showers, drizzle, sleet, snow, thunder, fog and mist are still named with their symbol, and the temperature,
+wind and rain line and the badges are unchanged. The tide line drops its height (`wants low water · mid tide, rising at
+05:42`), which was measured from mean sea level and so often negative; Ask PhotoCast's one sentence explaining the old
+"x m of y m" form is gone with it. `GET /api/briefing` no longer sends the slot's cloud, visibility, humidity and
+weather-code figures or `tideHeight`; the stored briefing is unchanged. Briefings stored before this keep the old tide
+sentence until the next build.
+
+### Fixed — the masthead no longer overlaps itself on a tablet or a narrow window
+
+Between 640px and 1023px wide the health pill, Find and Ask could spill left over today's sunrise and sunset. An admin saw
+it near 640px and again from about 836px, and over a wider range with a long away place name; every other reader saw it
+with a long away place name, near 640px and from about 836px to 946px. The admin health pill now shrinks to its coloured
+dot, the space around Ask narrows, and a long away place name is shortened. Where the row is 760px to 919px wide, any away
+place drops the drawn words Sunrise and Sunset and caps its name at 160px, even if it would have fitted, as on a desktop.
+
+### Refactor — MapView split, step M6
+
+The Map's dates and pastness, its rating accessors and its place pools (typed, drawn, inside the scope, and the
+figures counted off them) moved into three hooks. Nothing a reader can see or do changes.
+
+### Refactor — MapView split, step M12
+
+The Map's tide gate, its viewport hand-off and the Tide button's pulse moved into `useMapTide`, the labelled spots and
+big-seas chips into `useMapSpots`, and the Tide strip's model into a helper. Nothing a reader can see or do changes.
+
+### Refactor — MapView split, step M11
+
+The Map's tide upsell (what opens it, what closes it and where focus goes) and the Tide strip's toggle moved into
+`useTideUpsell`. Nothing a reader can see or do changes.
+
+### Docs — the map view's final shape is decided
+
+The owner chose shape A for `MapView.jsx`: each job in its own named file, and `MapView` left as the list that calls them.
+It keeps its size exemptions. `mapview-shape-decision.md`, `mapview-split-plan.md` §1 and `code-quality-plan.md` §6 say so.
+
+### Fixed — Find gives focus back after a list's window has left the forecast
+
+With the map's list open on a window that then dropped out of the forecast, closing Find left keyboard focus on the
+page instead of the Find button.
+
+### Fixed — the drive point on the place card, away from home and in "Directions"
+
+A place whose drive is measured to a nearby point (a village below a summit) now says so while planning from somewhere
+else ("55 min drive to Mardale Head"), and "Directions" goes to that point, at home as well. Away, a place with no road
+route is no longer treated as one still being measured, so a drive-time limit leaves it out of the Plan's counts.
+
+The app's location list was dropping the drive-point fields the server already sends.
+
+### Fixed — the masthead no longer overlaps itself beside a docked panel
+
+With Ask or the guide docked on a desktop window, the health pill, Find and Ask could spill left over today's sunrise and
+sunset and the wordmark. The row now gives way by the room it really has: the admin health pill shrinks to its coloured
+dot (the version is now always in its panel), Ask folds to its "Ask" button, and a long away place name is shortened.
+
+## [v2.45.11] - 2026-12-24
+
+### Refactor — the shell applies its prop defaults from one table
+
+No change in behaviour.
+
+### Refactor — the shell's layer state lives in one hook
+
+`useShellLayerState` holds the state of the layers the shell closes, and `closeShellLayers`. No change in behaviour.
+
+### Refactor — the shell's close edges and Back layers live in hooks
+
+`useShellCloseEdges`, `useShellCloseRegistration` and `useShellBackLayers`. No change in behaviour.
+
+### Refactor — the shell's Ask wiring, List door and area-sheet focus live in hooks
+
+`useShellMapList`, `useShellAskRestore`, `useShellAreaSheetReturn`, `useShellAskActions` and `useShellAskDockControls`.
+No change in behaviour.
+
+### Fixed — Settings tests no longer fail on some shuffled orders
+
+The "last calculated" test faked `setTimeout`, which jsdom uses to drive animation frames; a frame asked for under
+the fake was discarded, and every later test in the file that waited for a dialog to take focus then failed. It now
+fakes only the clock and the interval. Test-only.
+
+### Fixed — Settings: saving a home no longer discards a newer postcode lookup
+
+If you looked up a second postcode while the first was still saving, the save finishing removed the new result and
+its Save button. Only the result that was saved is cleared now.
+
+### Chore — lint rejects browser globals that read like local names
+
+`no-restricted-globals` now fails on a bare `origin`, `name`, `status`, `event` and the like, so a binding dropped from a destructure cannot silently resolve to a `window` property.
+
+### Fixed — a new verification link pasted into the same tab now works
+
+Pasting a second link over a failed one did nothing and left its token in the address bar. It is now verified and the address is cleared, and after a failure the heading takes focus, so a screen reader can read it. A link pasted again after a dead one shows its password step again instead of waiting for ever.
+
+### Refactor — MapView split, step M9
+
+The map view's two clock timers and the render keys they bump moved into `useMapClockTicks`. Nothing a reader can see or
+do changes.
+
+Tests added in review pin what each timer leaves behind, the deadline timer's slices, the 50 ms wait past a boundary
+and re-arming on a new Big seas list.
+
+### Changed — Map: the aurora and night answers are their own hooks
+
+Step M8 of the MapView split (`docs/engineering/mapview-split-plan.md`), with no change to what a reader sees. The
+alert state, the viewline, the night answers, the preview nights and the live night's row are in
+`hooks/useMapNight.js`.
+
+### Changed — Map: the hot-topic data and the older-day names are their own modules
+
+Step M7 of the MapView split (`docs/engineering/mapview-split-plan.md`), with no change to what a reader sees. The
+chips' and four-day grid's data is `hooks/useMapTopicData.js`; the older stored day's names are
+`utils/mapOlderDayLabels.js`.
+
+### Refactor — MapView split, step M5
+
+The heat field's model (which window it paints, which places it counts and whether anything there is rated) moved into
+a hook and a pure module, with unit tests. Nothing a reader can see or do changes.
+
+### Refactor — MapView split, step M4
+
+The map view's header facts, route publishing and the two header doors (Escape and the arrow-key stepper) moved into
+two hooks and a pure builder, with unit tests. Nothing a reader can see or do changes.
+
+### Refactor — MapView split, step M10
+
+The map view's window list (the places in scope, the sunrise, sunset and night rows, and the verdicts read off them)
+moved into `useMapWindowEvents` and `mapWindowRows`. Nothing a reader can see or do changes.
+
+### Chore — the map split's two possible final shapes, measured
+
+`docs/engineering/mapview-shape-decision.md` compares them on a throwaway prototype and recommends keeping the plan as
+written. The plan also records that `MapPlaceBody.jsx` no longer needs a split.
+
+### Fixed — the map header keeps one height as you step through windows
+
+Stepping through sunrises and sunsets no longer makes the map header grow and shrink. The line under the title is always
+one line, shown even when a window has nothing to put in it: when it is short of room, "within …" drops first and then the
+place name is shortened with an ellipsis. The verdict and the confidence are never cut, and a screen reader still hears
+the full wording.
+
+On tablets and computers the title now keeps enough room that the confidence, the date and the best place are no longer
+squeezed out, for instance at 200% zoom or with the Ask panel open. At some widths the search and Ask controls move to a
+row of their own, so the header there is a row taller.
+
+### Fixed — the Tide button and strip after a scope change or region jump
+
+After switching between My area and Everywhere, or jumping to a region, the map kept the previous view's answer to
+"is any coast on screen": the Tide button (and the phone's tide row) could be missing with the coast in view, or stay
+with none, until the map was panned. The map's zoom level was missed the same way.
+
+### Changed — Settings: the read, the home record and the body are their own modules
+
+Step S8, the last of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a
+reader sees. The read on opening is `hooks/useSettingsRead.js`; `hooks/useHomeRecord.js` holds everything that reads
+or writes the home record; `components/settings/SettingsBody.jsx` draws the body. The dialog's complexity lint
+suppression is pruned, with one left over from a deleted test; its function-length suppression stays.
+
+### Changed — Settings: the local radius is its own hook and control
+
+Step S5 of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a reader
+sees. The slider's value and its save are `hooks/useLocalRadius.js`; the control is
+`components/settings/LocalRadiusControl.jsx`. The source scans read the new hook too, and the dialog's file-length
+lint suppression is pruned.
+
+### Changed — Settings: the home location is its own hook and section
+
+Step S7 of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a reader
+sees. The postcode's lookup, "Use my location" and save are `hooks/useHomeLocation.js`; the section is
+`components/settings/HomeLocationSection.jsx` with `PostcodeField.jsx` and `HomeLookupResult.jsx`. The source scans
+read the new hook, and the dialog's statement-count lint suppression is pruned.
+
+### Changed — Settings: drive times are their own hook and section
+
+Step S6 of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a reader
+sees. The recalculation and its state are `hooks/useDriveTimeRefresh.js`, the relative-time clock is
+`hooks/useMinuteClock.js`, and the section is `components/settings/DriveTimesSection.jsx`. The source scans read the
+new hooks too.
+
+### Changed — Settings: the danger zone is its own hook and components
+
+Step S4 of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a reader
+sees. Account deletion's state and requests are `hooks/useAccountDeletion.js`; its section and confirmation region are
+`components/settings/DangerZoneSection.jsx` and `DeleteAccountRegion.jsx`. The source scans read the new hook too.
+
+### Changed — the registration page's waitlist step has its own files
+
+First registration step of the settings and registration split. The waitlist, the Turnstile state and the step names moved out of `RegisterPage.jsx`, with no change in behaviour.
+
+### Changed — the emailed-link and password steps have their own files
+
+Third registration step of the settings and registration split. Verifying the link and setting the password moved out of `RegisterPage.jsx`, with no change in behaviour.
+
+### Fixed — a failed verification link can now send a new one
+
+The button "Request a new verification email" only opened the sign-in page. The screen now asks for your email address and sends the link again, and says the same thing whatever the address.
+
+If sending the email fails, both resend screens now say "We couldn't send the email. Please try again."
+
+### Changed — the rest of the registration page's steps have their own files
+
+Last registration step of the settings and registration split. Check-email and Resend, the postcode and sub-region steps and the Welcome moved out of `RegisterPage.jsx`, with no change in behaviour. The page no longer needs any lint suppression.
+
+### Changed — the registration form has its own files
+
+Second registration step of the settings and registration split. The create-account form and its state moved out of `RegisterPage.jsx`, with no change in behaviour.
+
+### Refactor — MapView split, step M3
+
+The map view's List, window-panel, count and toolbar-prop code moved into pure builders with unit tests. Nothing a
+reader can see or do changes.
+
+### Refactor — MapView split, step M2
+
+The map view's empty-state flags, place-panel placement and Regions menu rows moved into pure builders with unit tests.
+Nothing a reader can see or do changes.
+
+### Refactor — MapView split, step M1
+
+`MapView`'s propTypes, its four module helpers and its constants moved out of the component file, with unit tests for the
+helpers. Nothing a reader can see or do changes.
+
+### Changed — tests that pin the map view's ordering before it is split
+
+New frontend tests only (step M0 of the MapView split): two effect orders, a door reading the current render, the
+places handed to the List, the clock timers and the High-water hand-off. No source changes.
+
+### Changed — real screenshots on the website and in the guide
+
+Eight captures taken from production on 23 December replace the made-up and local ones: the home page's two phones and
+Further ahead picture, and the guide's place panel. Four guide pictures that were hidden until a real capture existed
+(Find, the bookmark message, the tide panel and the aurora banner) now show. The guide-shot script no longer overwrites
+the production captures unless one is named.
+
+### Fixed — the home page kept showing an old phone screenshot
+
+The website's image build gave no content fingerprint to a guide screenshot shown on a root page, so the home
+page's This week phone stayed cached for 30 days at its old address. Guide screenshots are now fingerprinted
+for root pages too.
+
+### Test — encrypted tokens are refused before they are unpacked
+
+Tests pin that a compressed encrypted token, even under the app's own secret, is refused for want of a decryption key. The app was not exposed to the jjwt advisory (Dependabot alert 52), because it sets no decryption key.
+
+### Fixed — the browser test fixture's tide footnote no longer comes and goes
+
+The fixture seeder now drops each place's cached tide statistics after saving its tides, so the start-up almanac
+warm-up cannot leave "no statistics" in place for the day. Test fixture only.
+
+### Chore — no dependency install scripts in the other workflows or the frontend image
+
+The accessibility and mutation-testing workflows and the frontend Dockerfile install with `npm ci --ignore-scripts`.
+
+### Chore — CI runs the frontend tests in two shards
+
+The Vitest suite now runs as two parallel shards, with lint, audit and build beside them. The required check
+"Frontend — Lint, Test & Build" merges the two reports and applies the same coverage floors to the whole suite.
+
+### Added — Haiku 5.5 (thinking) for the briefing text
+
+Run Config has a new "Briefing text" tab for the model that writes each region's headline and detail,
+and "Haiku 5.5 (thinking)" can be chosen there. The default is unchanged. Switching between Haiku 5.5
+and Haiku 5.5 (thinking) now rewrites the texts instead of reusing the other setting's.
+
+### Fixed — banners line up with the page when a side panel is open
+
+With Ask or the guide docked beside the page, the page column moved over but the banners above it stayed centred on the
+window. They now keep to the column.
+
+### Fixed — a guard against the map failing when it has no places to show
+
+The map no longer errors if it opens on a chosen Ask pick before any places have loaded. We found no way to reach this in normal use.
+
+## [v2.45.10] - 2026-12-23
+
+### Docs — the last cut of `WindowFirstShell.jsx`, measured
+
+`docs/engineering/shell-app-split-plan.md` §3.3 replaces the W-final forecast with a measured prototype: the file can clear
+its 500-line limit, no route to an 80-line function was found, and the steps wait for the place card series' phase 4, when
+the function's floor is measured again. It also corrects W13's log entry: the file was 835 counted lines after it, not 806. No code change.
+
+### Changed — Settings: the profile, header and refresh views are their own files
+
+Step S1 of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a reader
+sees. The Profile section, the heading row and the contents of the drive-time spinner and result views are in
+`components/settings/`; focus landing is `hooks/useFocusLanding.js` with its two helpers in
+`utils/settingsLanding.js`. The source scans that read the dialog's text now also read everything under
+`components/settings/`, `hooks/useFocusLanding.js` and `utils/settingsLanding.js`, so a raw colour or a stray
+outline utility in any of them fails.
+
+### Docs — a plan for splitting the settings window and the registration page
+
+`docs/engineering/settings-register-split-plan.md` sets out seven steps for `UserSettingsModal.jsx` and four for
+`RegisterPage.jsx`. A linted prototype of each cleared every size limit. It also lists eight bugs to fix separately.
+
+### Fixed — Refresh drive times stayed greyed out after moving home back
+
+If you saved a different home and then your first one again without closing Settings, your drive times had been
+cleared but Refresh drive times could not be pressed. It can now.
+
+### Fixed — tabbing past the radius slider no longer saves a radius
+
+In Settings, pressing Tab to reach the Local radius slider saved the value it happened to show, as though you had
+chosen it. A radius is now saved only when you change it, including one you move with a held arrow key and leave with
+Tab before letting go.
+
+### Fixed — Settings now says when saving your home fails
+
+A home postcode that failed to save gave no message. It now says "Couldn't save. Try again.", and Save is still
+there to press.
+
+### Fixed — changing the radius while a new home was saving could bring back the old home
+
+If you changed the Local radius while a new home postcode was still being saved, the radius could be sent with your
+old postcode and arrive last, restoring the old home and clearing your drive times. While Settings stays open the two
+are now saved one after the other. Closing and reopening Settings while a save is still going can still do it.
+
+### Changed — Settings: the email consent is its own hook and section
+
+Step S3 of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a reader
+sees. The marketing-email checkbox's state and save are `hooks/useMarketingConsent.js`, and its section is
+`components/settings/EmailsSection.jsx`. It is still seeded only from the settings read. The source scans read the new hook too.
+
+### Fixed — the drive-times help link is back under Drive times
+
+For free accounts, the "What does this do?" link about drive times appeared under Emails. It is now in the Drive
+times section.
+
+### Fixed — the waiting-list email box now has a label
+
+The email box on the "Early access is full" screen had no label of its own, so a screen reader could not reliably
+say what it was for. It is now labelled Email, and your browser can fill it in.
+
+### Fixed — a double press on Resend now sends one request
+
+A double press on "Resend verification email" sent two requests. It now sends one, and the button keeps keyboard
+focus while it works and while it counts down, without announcing every second to a screen reader.
+
+### Added — your password manager can save your new password with your username
+
+When you set your password after confirming your email, the page now tells your password manager which username the
+password belongs to.
+
+### Fixed — pressing Enter in a sign-up field dropped keyboard focus
+
+Sending a sign-up form with Enter jumped keyboard focus to the top of the page. It now stays in the field you were in.
+
+### Fixed — keyboard users lost their place when a sign-up button was working
+
+Pressing Create account, Notify me or Complete registration from the keyboard dropped focus to the top of the page
+while the request was sent. The button now keeps focus, including when the request is refused.
+
+### Docs — a plan for splitting `MapView.jsx`
+
+`docs/engineering/mapview-split-plan.md`: about 32 small PRs that take the map view's file from 3,113 counted
+lines to about 300, the order hazards and tests that come first, and where the series can stop. No code change.
+
+### Changed — the four-day sheet is gone; every door opens the place on the map
+
+Phase 4 of `docs/engineering/one-place-card-plan.md`. A place now has one view: the card on the map.
+
+- Your places, Find, an area sheet's rows, the region panel's rows and Ask PhotoCast's "Show on map" (was "Show in
+  This week") open the map on that place's card, at its best rated sunrise or sunset, or, when it has
+  none, at the next sunrise or sunset (an upcoming one already on the map is kept). A saved star rating filter is left
+  alone, and a forecast card no longer leaves the last place's card open. A place outside My area widens the map to its region, and one Back returns to
+  This week. A place the map cannot show has no control.
+- The "Four days at …" button in the region panel is removed, and the four-day sheet with its tide block, hand-off
+  and styles is deleted.
+- The user guide no longer mentions the sheet.
+
+### Fixed — a slow Ubuntu mirror can no longer use up the browser tests' time in CI
+
+Chromium's system packages are now cached between runs. When they have to be downloaded, each mirror gets a time limit
+and another one is tried after it.
+
+### Fixed — an Ask smoke test that chose a map chip while the camera was still moving
+
+"A place tapped while a night pick waits" read the first chip during the flight to the pick, when chips are still
+leaving the frame, so it could tap a different place from the one it named. It now chooses once no chip is moving.
+
+## [v2.45.9] - 2026-12-23
+
+### Fixed — screen readers hear a warning's places when the map changes window
+
+Opening a warning's places now reads the count aloud even when the map first has to move to a window the warning covers.
+
+### Added — a 0 to 100 tide match on each coastal window
+
+Coastal places now carry `tideMatch`: how close the sunrise or sunset is to the water the place wants,
+100 on the tide and 0 from 186 minutes away (timing only; a place that wants every tide scores 100).
+It is shown to Pro and Admin accounts only.
+
+Lite accounts also stop receiving the sky component of a place's star rating, which beside the combined
+star is the Pro star breakdown. Nothing Lite readers see on screen changes.
+
+### Refactor — the shell's masthead moves into its own components (W13)
+
+The masthead band, the ☰ menu and today's light row are now rendered by `ShellMasthead`, `ShellMastMenu` and
+`ShellMastLight` in `components/shell/`. No behaviour change.
+
+### Changed — On a phone, a place opens as a sheet across the bottom of the map
+
+The small card that floated beside a marker is now a full-width sheet above the bottom bar. It opens on the essentials
+(the verdict, any weather warnings, topics and the button to go there) and "More about this place", the grabber or a drag
+opens the rest. The map moves so the chosen marker stays visible above it. Desktop and tablet are unchanged.
+
+### Fixed — outage notice as a red banner, and banners match the page width
+
+The "service unavailable" notice now looks like the aurora strip, in red, and sits above the aurora banner. The
+banners are also as wide as the page below them (they stopped at 864px against a 1080px page).
+
+### Changed — One place card on the map
+
+The map's place card now has a row of the place's sunrises and sunsets to step through, says how its stars were made (a
+4★ sky plus a tide on the light, say), shows this window's hot topics with icons, and for Pro adds Red Sky, Golden Hour
+and a new Tide match score for coastal places. It also gathers the golden and blue hour, the sky overhead and the
+weather into one place, on the desktop panel and on the phone alike. The every-event strip, the cloud bars and the
+"Show in This week" button are gone from the card.
+
+### Fixed — a map left open overnight shades the night's forecast correctly
+
+The astro and aurora colour on the map now updates its certainty after midnight, without needing a reload.
+
+### Fixed — the map no longer jumps off a card's places when drive times arrive
+
+A card's frame, a place found in search and a tapped pin now stay put when drive times arrive after them.
+
+### Fixed — closing a place no longer loses your keyboard place on the map
+
+Closing a place whose label then disappears now leaves focus on the map, so Escape and the keyboard keep working.
+
+### Fixed — Ask's picks stay on the map
+
+Drive times arriving after an answer could reframe the map and take both picks off screen, and a pick could land under
+the place panel. The map now holds the answer's frame, and leaves the panel's room when it makes it.
+
+## [v2.45.8] - 2026-12-23
+
+### Fixed — the four-day sheet takes its weather from the same figures as the map panel
+
+For one place and one sunset the map panel could say 13°C and 18.3 mph while the four-day sheet said 7°C and 9.2 mph. The sheet now takes its temperature and wind from the same briefing figures as the panel, and its wind direction and rain chance come from that same set.
+
+The sheet no longer invents figures: no "feels like" or rain chance is shown when there isn't one. With the briefing's figures on show it no longer prints a "Forecast generated" time, which would have dated something else. A stand-down now says which forecast run it came from: "Not evaluated by Claude in the … forecast run, due to …".
+
+### Refactor — the sheet layers and the sheet handoff leave the shell (W11b)
+
+`WindowFirstShell`'s sheet state and `openSheetLayer` are now `useSheetLayers`, and the Map callout's handoff into the
+four-day sheet is `useLocationSheetHandoff`. No behaviour change.
+
+### Fixed — the Map's List, "Why it's the best bet" and the window menu
+
+On the Map's List, "Open on map" printed over the next card's name. Each card is now as tall as what it says.
+
+"Why it's the best bet" now gives one reason: the place's own write-up, or the region's when the place has none. Before, a region's wary words could sit above the place's own promising ones.
+
+In the list of sunrises and sunsets, the little weather and tide icons no longer crowd each other, and the star ratings line up down the list.
+
+### Fixed — focus returns to "Four days here" after its sheet closes
+
+With the place panel over Ask, closing the four-day sheet left keyboard focus on the map's title instead of the control
+that opened it.
+
+### Fixed — a card's map no longer leaves places under the place panel
+
+Opening the map from a card could frame its places before the panel for the best place had opened, so some sat
+underneath it. The frame now leaves the panel's room whichever comes first.
+
+### Refactor — the shell's four dialogs move into their own components (W12)
+
+The spot list, Find, the area sheet and the four-day location sheet are now rendered by `ShellSpotList`, `ShellFind`,
+`ShellAreaSheet` and `ShellLocationSheet` in `components/shell/`. No behaviour change.
+
+### Fixed — an answer that arrived while the map was loading could be scrolled off the screen
+
+On a slower computer or tablet, pressing a card to open the map while Ask was still answering could end on the wrong part
+of the map: the side panel moved it back to the card's place, or the card's own zoom finished late and undid the answer's
+framing. The map now stays on the answer's picks. The first view of the map after it loads is no longer animated when a
+card opened it.
+
+The same pull-back happened without Ask: with a place open, picking a region or area from Find or the Regions menu zoomed
+in but stayed centred on the old place; so could "My area" when the open place lay outside it. The map now stays where
+the press put it, including when you pick out a warning's places. Because the map stays put, the panel for the best
+place can open while that place is outside the view.
+
+### Fixed — clearer cloud wording, a centred help link and a Lite card that says why it is empty
+
+- The map's Low, Mid and High cloud bars are now captioned `Cloud overhead`, and borrowed regional prose reads
+  `<region> overall` instead of `<region> sky`, so the two no longer look like one contradictory figure.
+- A Lite reader with sub-regions whose places are all missing from a This week card now sees `stood down by the weather`,
+  `some places stood down` or `Nothing rated in your sub-regions` in its Best row, instead of no row at all.
+- "What does this do?" now sits level with the rest of the Drive row and the other centred rows.
+
+### Fixed — the Undo message on a phone is no longer squeezed into half the screen
+
+- On a phone the toast after a bookmark is now as wide as its sentence (at most the screen less 2rem), so a short
+  one stays on one line instead of wrapping to three or four. Desktop and tablet are unchanged.
+- On a phone it also sits higher, just above the Ask bar, so it no longer covers the bar. This should also help
+  with Safari's bottom toolbar hiding its last line, though that has not yet been confirmed on a phone.
+
+### Fixed — a place you tap stays open while Ask's night pick loads
+
+If a night pick was still loading and you tapped a place on the map, the place closed when the night arrived.
+The map now moves to the night and leaves your place open.
+
+### Fixed — the sunrise and sunset line stopped part way across the map
+
+The dashed line drawn from a selected place towards the sunrise or sunset took its length from the
+zoom level, so it ended in the middle of the map. It now runs off the edge at every zoom, and stays
+there when you pan along it. It follows the great circle, so it still leaves the place on the right
+bearing, and it no longer shows a clickable cursor.
+
+### Changed — the "Snow on the tops" pill names just the summit
+
+The pill's fact read "Helvellyn white". The topic only fires for white summits, so the word said
+nothing new; it now reads "Helvellyn".
+
+### Added — the skipped-slot drift measurement script
+
+A read-only export of the disposition table (`export_dispositions.sql`) and an offline script (`drift.py`) that
+measure, from the owner's own exports, how often a rating left alone by a skip sits beside a fresh cone that has
+risen 20 points or more, and whether the next run then downgrades it. The rules, gates and verdict order are the
+pre-registered ones in `docs/engineering/skipped-slot-drift-plan.md`; it refuses to give a verdict before the tenth
+day of captured data. Nothing in the app changes.
+
+### Tests — the settings return-focus test can now fail
+
+The App test for forgetting the masthead nudge's return address opened the second dialog from the ☰ menu, which
+never consults that address. It now opens it from the Map's ⌂ with focus nowhere.
+
+### Docs — Same-day downgrade study result: no late-rise flaw
+
+`same-day-downgrade-plan.md` §10 records the run: ERA5 DISAGREES BOTH WAYS (row 7). In D, a = 75.9%; S = −3.6
+points, B [−10.1, +4.3]. S_O is not positive, and every sensitivity reads row 7. `far-cloud-p1-plan.md` §22 adds
+16 Dec's ERA5 reading (cone 43, far 7) and the observed sunsets of 18, 21 and 22 Dec. Nothing changes.
+
+### Fixed — production did not report which commit it was running
+
+`/actuator/info` had no `git.commit`, and the status panel showed no commit or build date. The production image is
+built without `.git`, where the git-commit-id plugin still writes a `git.properties` holding only its comment line,
+so Spring made an empty `GitProperties` bean that both readers trusted. Both now ask whether that bean names a commit
+and otherwise use the `GIT_COMMIT_*` values the deploy bakes into the image. The status panel no longer says
+"on unknown" when there is no branch.
+
+### Fixed — the phone's health panel shows the running version
+
+On a phone the admin's health indicator is a dot with no words, and the panel it opens did not give the version. It now shows it above the backend start time. Desktop and tablet are unchanged.
+
+### Fixed — a release no longer fails on one throttled Maven download
+
+The backend image is built from an empty Maven cache, and a 429 from Maven Central for a single POM
+failed the v2.45.7 build: Maven's default retries give up after 30 seconds. Both Maven commands in the
+image build now retry for about six minutes per file (or as long as the server's `Retry-After` asks, up
+to ten minutes), and the image build job is capped at 45 minutes.
+
+### Fixed — the map's rated count no longer paints over the pill's caret on a phone
+
+On a phone, a thin-sample window printed `Worth it · 72 rated` on one line. The line was wider than its cell, so
+the count was painted over the window control's caret and the day label was crushed. The count now sits on the
+cell's free second line: under the word, or beside the drive scope (`≤45m · 72 rated`) when the verdict is scoped.
+Every phone pill with a verdict, counted or not, now has tighter spacing and no divider before the verdict. The pick
+medallion stays beside an unscoped count at 390px and up, and is hidden (screen readers still hear it) beside a
+scoped one. The day label can still ellipsise on narrow phones, and at 320px a scoped pill with a count shows no
+day label. Desktop and tablet are unchanged.
+
+### Fixed — the map opens on the window you pressed
+
+- After choosing an Ask PhotoCast pick ("Plan this", or a pick still loading on the map), pressing another window's
+  card could open the map on the pick's window instead. Whatever you pressed last now wins. "Show on map" still opens
+  on the pick.
+
+### Fix — a map label keeps keyboard focus when its callout closes
+
+Open a place from its label on the map, a stood-down label included, and close it with Escape: keyboard focus was
+dropped from the label, so a keyboard reader lost their place. It now stays on the label.
+
+### Added — sunrise and sunset for the forecast days at your base
+
+`GET /api/user/settings/light` now also returns `days`: the sunrise and sunset, in UK time, for each
+date the map can show, at your home or at the away base. Nothing on screen reads it yet.
+
+### Refactor — Find's hooks leave the shell (W11a)
+
+`WindowFirstShell`'s Find state, keys and picks are now `useFindState`, `useFindKeys` and `useFindPicks`. No
+behaviour change.
+
+### Fixed — order-dependent unit tests
+
+Test-only; no app behaviour changes.
+
+- Unit tests that failed under `--sequence.shuffle` no longer depend on an earlier or later test: lazy chunks and
+  module latches (Ask sheet, settings dialog, Find, aurora thumbnail, location sheet, land geometry), a mock return
+  value and a `hidden` attribute that outlived their tests, a calendar assertion that did not wait for its data, and
+  a jsdom animation frame counted as a screen timer.
+
+### Fixed — a place picked in Find stays on the map
+
+- With an Ask PhotoCast night pick still loading on the map, choosing a place, region or area in Find could be undone a
+  moment later, the map jumping to the pick's night. What you chose last now stays.
+
+### Fixed — a Find test that failed in some shuffled orders
+
+The "Plan from" test ended before the focus move it causes, which happens one animation frame later. Run just before
+"a pick opens the area sheet", that frame moved the next test's focus to a heat card, so Escape returned it there
+instead of to the Find button. The test now waits for the move. Tests only; no app change.
+
+### Added — instruments to judge the Haiku 5.5 model replays
+
+`scripts/measurements/far-term-replay/` holds a read-only export of stored Haiku T+2/T+3 sky prompts and
+a script that judges a replay of them on Haiku 5.5, Haiku 4.5 and Sonnet 5.5 against six pass bars
+fixed in advance. A second script judges the Near-Term replay (Haiku 5.5 twice against a fresh Sonnet 5.5)
+against that stage's bars. Neither changes anything the app does.
+
+### Added — Haiku 5.5 (thinking) can be chosen for the near-term and far-term batches
+
+Haiku 5.5 with and without thinking share one API model id, so a batch result alone cannot say which was asked for.
+Each forecast batch now records the models it requested (`forecast_batch.request_models`, migration V240), and its
+results, failures and cost are filed under the one actually used. With that in place Run Config offers Haiku 5.5
+(thinking) for Batch Near-Term and Batch Far-Term, and for no other run type. Nothing changes until it is selected.
+
+### Fixed — Escape works while Ask, an area or a place is still loading
+
+Pressing Escape just after opening Ask PhotoCast, an area or a place, before it had finished loading, did nothing and it
+opened anyway. Over the map, the same press could also close the map or the details you had open on it. Escape now
+cancels what is loading and leaves what was underneath as it was.
+
+### Fixed — Escape works while Find or Settings is still loading
+
+Pressing Escape just after opening Find over the map, before Find had finished loading, closed the map and then opened
+Find over This week. It now cancels Find and leaves the map where it was. Settings ignored Escape while it was loading
+and then opened anyway; Escape now cancels it.
+
+### Fixed — Escape could be ignored in the instant a dialog appeared
+
+Pressing Escape just as a dialog such as Find or the Ask sheet appeared could do nothing and leave it
+open. Escape now works as soon as the dialog is drawn.
+
+### Added — an "Early promise" label on a promising card with few ratings
+
+A sunrise or sunset could read "Worth it" from just a handful of rated places, with nothing on the card to
+say how thin that was. Such a card now says **Early promise** along its top edge, while there are still places
+to rate and the sample is not yet large enough. A place the weather has ruled out is not waiting to be rated.
+It is not a Best bet and changes no verdict, rating or order.
+
+### Fixed — the drift script reads only from the folder it runs in
+
+`drift.py` now confines its export paths the way it already confined `--out`: a `--forecasts` or `--dispositions`
+file that resolves outside the working directory is refused before anything is opened. Nothing in the app changes.
+
+### Added — only one heavy build runs at a time on a machine
+
+`scripts/with-build-lock.py` runs a command while holding a per-user lock, so parallel sessions and worktrees
+queue for `clean verify`, the frontend coverage run, the E2E smoke and the local-dev package instead of running
+them all at once. A build that cannot get the lock in time exits 75: not run, retry, neither a pass nor a fail.
+CI and `release.sh` are unchanged.
+
+### Fixed — a window prints one time: yours, or the base you are planning from
+
+A card printed the earliest sunrise of any place in the window while a place on the map printed its own, so one window
+showed two minutes with no explanation (card 08:18, a Northumberland wood 08:33). The card, everything that repeats it
+(watched lanes, Find, the plan-conflict line) and the map's header, menu, tide labels and peek sheet now print the
+sunrise or sunset at your postcode, or at the away base while planning from elsewhere. Selecting a place on the map shows
+that place's own time. With no postcode, or if the times cannot be read, the card falls back to its best place's own
+time. The time is blank while it loads, and the map's blue and golden hour always name their place when no place is
+selected.
+
+### Refactor — Ask's entry derivations and upsell behaviour move out of the shell
+
+The rules for which Ask entry is drawn moved to `utils/askEntry.js`, and the upsell's closing listeners and focus
+repair moved to `hooks/useAskUpsell.js`. Nothing looks or behaves differently. The shell is 28 counted lines shorter.
+
+### Fixed — focus is kept when a resize takes the Ask upsell from phone to desktop
+
+Resizing from below 640px to 1024px or wider with the Ask upsell open left keyboard focus on the page body. The
+width band behind Ask PhotoCast (`useAskSurface`) now reads its media queries together, so it no longer passes
+through a tablet band on the way, and focus lands on the new Ask field.
+
+### Refactor — the Ask sheet's behaviour moves out of the shell
+
+Opening, closing and releasing Ask's sheet moved to `hooks/useAskSheet.js`, and the effect that makes the page behind it
+inert moved to `hooks/useAppInertWhile.js`. Nothing looks or behaves differently. The shell is 17 counted lines shorter.
+
+### Refactor — Ask's JSX moves out of the shell
+
+The fields, the docked column, the phone bar and the sheet are now `shell/ShellAskFields`, `ShellAskDocks`,
+`ShellAskBar` and `ShellAskSheet`, mounted where their blocks were. Nothing looks or behaves differently.
+
+### Refactor — the Ask dock's state and the / key move out of the shell
+
+The dock's state moved to `hooks/useAskDock.js` and the `/` listener to `hooks/useAskSlashKey.js`. Nothing looks or
+behaves differently.
+
+### Fixed — Ask PhotoCast no longer zooms the map away from what you pressed
+
+If an Ask PhotoCast answer arrived while the map was closed and you then opened the map from something else (a card,
+a place's map button, a window in Find), the map could zoom to the answer's picks instead of the place or region you
+asked for. It now stays where you sent it, however long the map takes to load. Answers that arrive after your press,
+and "Show on map", move the map as before.
+
+### Fix — “Show in This week” no longer breaks the screen from the map
+
+On a tablet or a narrow window (640 to 1023 pixels wide), asking a question over the map, pressing “Plan this” and then
+“Show in This week” replaced the whole screen with “This week stopped working”. The place now opens as it should, and the
+next place or window you open decides what the map shows.
+
+### Refactor — `AppInner` under every size limit: `AppScreen`, `AppMain`, `AppOverlays`
+
+Step A10 of the shell and App split. What stands under the Plan's error boundary moved to
+`components/app/AppScreen.jsx` and `AppMain.jsx`, and the settings dialog and two sign-in prompts to
+`AppOverlays.jsx`. `AppInner` keeps every hook, in the same order, and `App.jsx` has no suppression rows left.
+One behaviour differs: the shell's prop expressions and the two pane builders are now evaluated below the
+boundary, so a throw in one shows its fallback where it blanked the page before.
+
+### Fixed — intermittent failures in the focus tests, and one test that could not fail
+
+All of these were faults in the tests, not the app.
+
+Two tests for the settings dialog's focus sometimes failed in CI. An earlier block in the same file faked
+`setTimeout`, and jsdom could lose the timer that runs animation frames when the real timers came back, so no later
+dialog in that file took focus. The block now fakes only `Date`.
+
+Two map view tests sometimes failed. One pressed Back before the location sheet had taken focus, and the frame it left
+pending then fired inside the next test. It now waits for the sheet to hold focus.
+
+The test that Ask stays shut over a dialog the Plan screen does not own passed even with that refusal deleted, because
+the lazy sheet could never have appeared by the time it looked. It and its neighbours now load the sheet first.
+
+The heat canvas tests had the same latent fault as the settings dialog's: a block that fakes `setTimeout` could leave
+`requestAnimationFrame` dead for the tests after it. It now runs any pending frame before restoring the real timers.
+
+### Docs — the last cut for App.jsx is measured and chosen
+
+The split plan's A10 row now names the cut, from a prototype of each candidate: three stateless children
+(`AppScreen`, `AppMain`, `AppOverlays`) that take `AppInner` from 157 counted lines to 73 and clear both of
+`App.jsx`'s remaining suppression rows. No code changes.
+
+## [v2.45.7] - 2026-12-22
+
+### Fixed — watching a tide that falls with a supermoon now marks it
+
+Watching a spring or king tide that falls with a supermoon saved the date but did not mark it: the row
+still read "Watch this date". This happened for dates further ahead than the tide figures reach. The row
+is now marked, and can be un-watched.
+
+### Added — Sonnet 5.6 can be selected, and is selected for nothing
+
+Sonnet 5.6 (`claude-sonnet-5-6`) is now offered in Run Config and the Sky Eval. No run type uses it and no
+default changes; the weekly eval starts with it unticked (V238). It is priced like Sonnet 5.5 and called the
+same way (effort low, adaptive thinking). Ask does not offer it. The Anthropic Java SDK moves to 3.26.0.
+
+### Fixed — a reply that misses the output schema is now a failed reply
+
+A Claude reply with `stop_reason: schema_enforcement_failed` is recorded as `reply_unreadable` and never
+parsed, on the sky, aurora and Sky Eval paths.
+
+### Added — the Sky Eval shows what each model would cost a month
+
+Each model in the Sky Eval now has an estimate of what it would cost a month on the near-term and on the
+far-term lane, in the All models table, on the lane cards and in "Compared with". The estimate takes the lane's
+own logged sky-rating calls, scales their tokens by how much the model used on the same eval runs, and prices
+them at today's batch rates, so a manual run's higher price or an old stored cost never distorts it. A missing
+figure shows a dash, with the reason and the model to run beside the lane's model. The cost multiple is gone.
+
+A refused, truncated or unreadable reply no longer fails a whole manual eval run: it counts as a non-pass, at
+its real tokens, as it already did on the weekly batch run.
+
+### Refactor — the map list door and the load-time map route move out of the shell
+
+The map list door's ref refresh (`useMapListDoorRef`) and the load-time `#map` route (`useMapLoadRoute`) now live in two small hooks, each called at the slot of the code it took, with no visible change. `WindowFirstShell.jsx` sheds 14 counted lines (1,249 to 1,235); the suppression sum is unchanged (324 to 324 on main as of this change).
+
+### Refactor — the map view header's Find and origin controls move out of the shell
+
+The map view's Find button, origin chip, away-from-home button and the phone's origin button now live in three small components under `components/shell/` (`MapScreenFind`, `MapScreenOrigin`, `MapScreenOriginFact`), and `WindowFirstShell` renders them where the markup was; nothing on screen changes. The shell sheds 47 counted lines (1,235 to 1,188), and its suppression row stays at four rules (324 on main as of this change, before and after).
+
+### Refactor — the map view's doors move out of the shell into useMapDoors
+
+The map view's doors (`openMap` and its body, `closeMap`, the animated close, the doors ref, `showOnMap` and the registration with `App`) now live in `useMapDoors`, with no visible change. `WindowFirstShell.jsx` sheds 74 counted lines (1,323 to 1,249); the suppression sum is unchanged (324 to 324 on main as of this change).
+
+### Added — test Haiku 5.5 with thinking in the Sky Eval
+
+A new model, "Haiku 5.5 (thinking)", can be run from Operations → Sky Eval: Haiku 5.5 at medium effort
+with its adaptive thinking left on. It is for the eval only. No run type offers or accepts it, nothing
+selects it by default, and the weekly eval starts with it unticked (V237). Haiku 5.5 itself still runs
+with thinking off.
+
+### Fixed — the Sonnet 5.5 cache-read price was double
+
+Cache reads on Sonnet 5.5 are now priced at $0.10 per million tokens, not $0.20. Costs already recorded
+are not rewritten, so earlier Sonnet 5.5 figures overstate the cache-read share by 2x. An
+`application.yml` that sets `cost.sonnet55-cache-read-usd-per-mtok` overrides the new default and needs
+the same change.
+
+### Refactor — App's banner block and pane elements move out of App.jsx
+
+The banner block (the rewind pill, the aurora banner and the sighting slot, the backend-down notice) now lives in `components/app/AppBannerBlock.jsx`, and the map and Operations pane elements are built by `buildMapPane` and `buildOperationsPane` in `components/app/appPanes.jsx`, with no visible change. `App.jsx` sheds 49 counted lines (375 to 326); the suppression sum is unchanged (324 before and after on main as of this change).
+
+### Refactor — the lens moves out of the shell into hooks and a ShellLensBar component
+
+The lens bar, its sticky sentinel, the plan-conflict verdict and its action, the past-week state and the reserve now live in `useShellLens`, `useShellLensPlan` and `components/shell/ShellLensBar.jsx`, with no visible change. The shell file sheds 42 counted lines (1,392 to 1,350); the suppression sum is unchanged (324 on main as of this change).
+
+### Docs — Plan: one enum line adds a model
+
+- `docs/engineering/model-registry-plan.md`: the evaluation model enum carries its label, price tier and request style, then Haiku 5.5 with thinking is tested, Sonnet 5.6 is added, the Sky Eval shows cost, and the unused headline field goes.
+
+### Changed — the evaluation model enum carries its label, price tier and request style
+
+Every `EvaluationModel` constant now has to state its display label, price tier and request style,
+so a new model cannot be added without them (a missed request rule or token ceiling was silent).
+The strategy map is built from `selectable()`, and local H2 files widen every model column. A new
+frontend test reads the enum and fails, naming the constant, when a label, colour or Models-screen
+description is missing. No request sent for an existing model has changed.
+
+### Refactor — the map view's state moves out of the shell into useMapViewState
+
+The map view's state (open or closed, the pane latch, the route and note), the render-phase release of a view whose pane is withdrawn, the open ref, the two map focus layout effects and the screen's two focus targets now live in `useMapViewState`, with no visible change. `WindowFirstShell.jsx` sheds 27 counted lines (1,350 to 1,323); the suppression sum is unchanged (324 to 324 on main as of this change).
+
+### Refactor — App's map handoffs and banner doors move into hooks
+
+The Map handoffs (the shared nonce, the map, sheet and Find channels with the rewind seed, and the three door handlers) now live in `useMapHandoffs`, and the aurora banner's two doors with the Operations route live in `useBannerDoors`, with no visible change. `App.jsx` sheds 51 counted lines (426 to 375); the suppression sum is unchanged (324 to 324 on main as of this change).
+
+### Refactor — App's map date domain moves into its own hook
+
+The Map's date domain (the selection and its two flags, the visible locations, the dates a window can be drawn for, the automatic pick, today and tomorrow, the aurora offer, the map chunk's preload and the date the pane is handed) moved out of `App.jsx` into `hooks/useMapDateDomain.js`, with no visible change; `App.jsx` falls from 473 to 426 counted lines and `AppInner` loses its `max-statements` suppression row (frontend sum 325 to 324 on main as of this change).
+
+### Refactor — the location sheet's indexes move out of the shell into one hook
+
+The eight memos behind the location sheet (the type map, gloss, roster record, slot, tide, eclipse and score indexes, and the "plan from here" offer) now live in `useLocationSheetIndexes`, with no visible change. The shell file sheds 25 counted lines (1,417 to 1,392); the suppression sum is unchanged (325 on main as of this change).
+
+### Changed — the Best bet needs a regional average of at least 3.0
+
+A sunrise or sunset whose best region averaged 2.1 could be named the week's Best bet, because every
+better window was not eligible for a pick. The Best bet now has to clear the same 3.0 average as
+"Also good". When nothing clears it there is no pick: This week stands on its own, and Ask's
+stay-home answers no longer point at a forecast pick that does not exist.
+
 ## [v2.45.6] - 2026-12-21
 
 ### Refactor — three parts of This week become their own components

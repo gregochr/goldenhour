@@ -61,6 +61,20 @@ function StatStrip({ timing }) {
 
 StatStrip.propTypes = { timing: PropTypes.object.isRequired };
 
+/** On the "until answers ready" measure only: how many cycles are left out for want of a linked answers run. */
+function UnlinkedNote({ measure, count = 0 }) {
+  if (measure === 'ready' && count > 0) {
+    return (
+      <p className="tabular-nums text-meta text-ink-2" data-testid="runs-timing-unlinked">
+        {count} {count === 1 ? 'cycle has' : 'cycles have'} no linked answers run and {count === 1 ? 'is' : 'are'} left out of this measure.
+      </p>
+    );
+  }
+  return null;
+}
+
+UnlinkedNote.propTypes = { measure: PropTypes.string.isRequired, count: PropTypes.number };
+
 /**
  * Operations → Runs → Timing (runs-deep-dive-plan.md §4 D4): how long one run type takes. Type chips (each with its
  * median over the range), the range (30, 60 or 120 days) and, for the three cycles only, the measure (the cycle on its
@@ -127,11 +141,7 @@ export default function RunsTimingView({
       <>
         {timing.error && <ViewStaleNote message={timing.error} onRetry={timing.refresh} testId="runs-timing-stale" />}
         <StatStrip timing={data} />
-        {measure === 'ready' && data.withoutAnswersLink > 0 && (
-          <p className="tabular-nums text-meta text-ink-2" data-testid="runs-timing-unlinked">
-            {data.withoutAnswersLink} {data.withoutAnswersLink === 1 ? 'cycle has' : 'cycles have'} no linked answers run and {data.withoutAnswersLink === 1 ? 'is' : 'are'} left out of this measure.
-          </p>
-        )}
+        <UnlinkedNote measure={measure} count={data.withoutAnswersLink} />
         <DurationHistogram timing={data} />
         <div className="grid grid-cols-2 gap-4 @max-[1000px]:grid-cols-1" data-testid="runs-timing-lower">
           {planner ? <SunsetPlanner key={`${data.trigger.offsetMinutes}`} timing={data} /> : <ReadyByCard timing={data} />}

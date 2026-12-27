@@ -327,6 +327,11 @@ final class ReadyIntentRules {
         }
         List<String> when = new ArrayList<>(text.subList(2, text.size()));
         when.remove("on");
+        return subjectsFor(when);
+    }
+
+    /** The phrases for the words a Ready text names its window by, "on" already removed. */
+    private static List<List<String>> subjectsFor(List<String> when) {
         if (when.equals(List.of("this", "evening"))) {
             // The text's own phrase first (ReadyTextContractTest), then the older "tonight".
             return List.of(List.of("this", "evening"), List.of("tonight"));

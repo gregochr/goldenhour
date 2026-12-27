@@ -139,6 +139,9 @@ public interface PipelineRunRepository extends JpaRepository<PipelineRunEntity, 
      * shape every failed batch submission produces, has no {@code forecast_batch} row to join
      * through, so the round-13 join could not see it).
      *
+     * <p>A {@code FAILED} run that never began a phase is left out: it records a fire that was dropped, so
+     * it is not a later cycle, neither here nor to the cool-off retry.
+     *
      * <p>This table alone answers "is there a later cycle at all, and when did it start" — it never
      * depends on whether that cycle ever produced a batch, a result, or anything else. The common
      * case — no cycle has started after the given instant, because the incoming result is not
@@ -151,6 +154,8 @@ public interface PipelineRunRepository extends JpaRepository<PipelineRunEntity, 
      * @return every later trigger time, oldest first; empty when none
      */
     @Query("SELECT p.triggerTime FROM PipelineRunEntity p WHERE p.triggerTime > :threshold "
+            + "AND NOT (p.status = com.gregochr.goldenhour.entity.PipelineRunStatus.FAILED "
+            + "AND NOT EXISTS (SELECT ph.id FROM PipelineRunPhaseEntity ph WHERE ph.pipelineRunId = p.id)) "
             + "ORDER BY p.triggerTime ASC")
     List<Instant> findTriggerTimesAfter(@Param("threshold") Instant threshold);
 

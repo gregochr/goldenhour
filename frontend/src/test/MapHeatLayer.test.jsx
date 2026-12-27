@@ -1,4 +1,5 @@
 import React from 'react';
+import { makeMap } from './heatLayerHarness.js';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -79,73 +80,6 @@ const POINTS = [
   { lat: 54.5, lng: -3.1, rid: 'The Lakes', r: [2] },
 ];
 
-/**
- * A Leaflet map stubbed down to what this layer touches, with a settable zoom.
- *
- * <p>⚠️ `offsetWidth` is defined explicitly because jsdom answers 0 for every element, and the
- * layer reads it to tell "the shell has hidden my panel" from "the map is small" — Leaflet's own
- * `getSize()` cannot, since it returns a cached box. Without the stub nothing here would ever paint.
- */
-function makeMap({ zoom = 9, size = { x: 800, y: 500 }, panes = null, onScreen = true } = {}) {
-  const built = panes || {};
-  const handlers = new Map();
-  const container = document.createElement('div');
-  Object.defineProperty(container, 'offsetWidth', { value: onScreen ? size.x : 0, configurable: true });
-  document.body.appendChild(container);
-  return {
-    zoom,
-    handlers,
-    getZoom() { return this.zoom; },
-    // The settle dedupes on the VIEW, so a map that cannot answer where it is settles once and then
-    // never again — which is what these tests would otherwise be asserting.
-    centre: { lat: 55, lng: -2 },
-    getCenter() { return this.centre; },
-    getSize: () => size,
-    getContainer: () => container,
-    // P4's land clip reads this for `clipDx`/`clipDy`. A fixed origin is a safe default for every
-    // test that does not care about it; the land-clip describe block below overrides it per test
-    // to assert the translation is actually threaded through.
-    getPixelBounds: () => ({ min: { x: 0, y: 0 } }),
-    // P8's reach rings read this for the home marker's screen position. Deterministic and
-    // distinguishable from a raw lat/lng pair (unlike an identity stub), so a test can assert
-    // exactly which point the rings were centred on.
-    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 10, y: (56 - lat) * 10 }),
-    getPane: (name) => built[name] || null,
-    createPane: (name) => {
-      const el = document.createElement('div');
-      built[name] = el;
-      return el;
-    },
-    // Echoes its argument, so an assertion on the result can actually SEE which container point was
-    // asked for. A stub returning a constant passes for `([0, 0])`, `([50, 50])` and `()` alike —
-    // and the container ORIGIN is the entire rule under test.
-    containerPointToLayerPoint(p) { return { x: p[0] - this.panePos.x, y: p[1] - this.panePos.y }; },
-    // P4b: a SELF-CONSISTENT projection, so the gesture rule's round trip is real:
-    //   layer = project(latlng) - origin;  container = layer + panePos.
-    // A drag moves `panePos` (the corner's layer point is unchanged); a pinch or fly frame moves
-    // `origin` (it is not). `project` scales with 2^(zoom - 9).
-    panePos: { x: 40, y: 25 },
-    origin: { x: 0, y: 0 },
-    containerPointToLatLng(p) {
-      const k = 10 * 2 ** (this.zoom - 9);
-      const px = { x: p[0] - this.panePos.x + this.origin.x, y: p[1] - this.panePos.y + this.origin.y };
-      return { lat: 56 - px.y / k, lng: px.x / k - 3 };
-    },
-    latLngToLayerPoint(ll) {
-      const k = 10 * 2 ** (this.zoom - 9);
-      return { x: (ll.lng + 3) * k - this.origin.x, y: (56 - ll.lat) * k - this.origin.y };
-    },
-    on(events, fn) { for (const e of events.split(' ')) handlers.set(e, [...(handlers.get(e) || []), fn]); },
-    off(events, fn) {
-      for (const e of events.split(' ')) {
-        handlers.set(e, (handlers.get(e) || []).filter((h) => h !== fn));
-      }
-    },
-    fire(event) { for (const fn of handlers.get(event) || []) fn(); },
-    panes: built,
-  };
-}
-
 /** No extra panes: the host only needs its own pane, which `makeMap` creates on demand. */
 function markerPanes() {
   return {};
@@ -172,6 +106,7 @@ beforeEach(() => {
   // Re-asserted here, not left to `vi.clearAllMocks()`: that clears CALLS, not implementations, so
   // one test's `mockReturnValue` would otherwise be in force for every test after it.
   radiusFor.mockReturnValue(120);
+  landMaskGet.mockReset().mockReturnValue(null);
   // P4 RE-PIN: one test's resolved `load()` must not leave `land()` answering non-null for the
   // next test's "topology not here yet" fixture.
   mockLandLoaded = false;
@@ -197,6 +132,22 @@ async function mount(props = {}) {
     result = render(<MapHeatLayer points={POINTS} conf={1} {...props} />);
   });
   return result;
+}
+
+/** In one tick: fires `event` (which books a frame), moves the centre, then fires the settling `moveend`. */
+async function moveThenSettle(event) {
+  await act(async () => {
+    currentMap.fire(event);
+    currentMap.centre = { lat: 56, lng: -2 };
+    currentMap.fire('moveend');
+  });
+}
+
+/** Mounts over a map with marker panes and forgets the mount's own paint. */
+async function mountSettled() {
+  currentMap = makeMap({ panes: markerPanes() });
+  await mount();
+  drawTiles.mockClear();
 }
 
 describe('MapHeatLayer — the pane', () => {
@@ -479,9 +430,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
   // is pinned on the events that still use it: `viewreset` and `resize`, and `move` before a first
   // paint exists.
   it('coalesces a burst of viewreset and resize events into ONE paint, on the next frame', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
 
     await act(async () => {
       currentMap.fire('viewreset');
@@ -503,9 +452,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
     //
     // It matters because a debounce pushes the frame back on every event of a drag, and a drag that
     // never stops then paints nothing at all — the stale-overlay bug `map-tab.js:96-100` records.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     frames = [];
 
     await act(async () => {
@@ -525,15 +472,9 @@ describe('MapHeatLayer — throttle, never debounce', () => {
     // The settle has to be un-throttled or the field lags a frame behind the tiles at the exact
     // moment the reader stops to look. Cancelling the owed frame is what stops the same picture
     // being painted twice at the end of every gesture.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
 
-    await act(async () => {
-      currentMap.fire('viewreset');
-      currentMap.centre = { lat: 56, lng: -2 };
-      currentMap.fire('moveend');
-    });
+    await moveThenSettle('viewreset');
     expect(drawTiles).toHaveBeenCalledTimes(1);
     await act(async () => { runFrames(); });
     expect(drawTiles).toHaveBeenCalledTimes(1);
@@ -565,9 +506,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
     // both — so without the same-tick latch the end of every zoom gesture paints the same picture
     // twice, which is exactly what the cancelled frame inside `repaintNow` exists to prevent one
     // frame later.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     currentMap.zoom = 10;
     await act(async () => {
       currentMap.fire('zoomend');
@@ -580,9 +519,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
     // ⚠️ The other half, and the reason the dedupe keys on the view rather than on the tick. A
     // same-tick latch was tried and measured in a browser: a map driven through several zooms
     // inside one task kept the marker fade it computed for the first of them.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     await act(async () => {
       currentMap.zoom = 11;
       currentMap.fire('zoomend');
@@ -623,9 +560,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
 
 describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decision D7)', () => {
   it('does not paint or book a frame on a move at the zoom already drawn', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     frames = [];
 
     await act(async () => {
@@ -638,24 +573,16 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   });
 
   it('paints once on moveend after a pan', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
 
-    await act(async () => {
-      currentMap.fire('move');
-      currentMap.centre = { lat: 56, lng: -2 };
-      currentMap.fire('moveend');
-    });
+    await moveThenSettle('move');
     expect(drawTiles).toHaveBeenCalledTimes(1);
     await act(async () => { runFrames(); });
     expect(drawTiles).toHaveBeenCalledTimes(1);
   });
 
   it('transforms the drawn bitmap, and does not draw, on a zoom at another zoom', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     frames = [];
 
     currentMap.zoom = 10;
@@ -703,9 +630,7 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   });
 
   it('does nothing at scale 1 with an unmoved origin, whatever the event', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     await act(async () => {
       currentMap.panePos = { x: 90, y: 60 }; // a drag moves the pane, not the corner's layer point
       currentMap.fire('move');
@@ -718,9 +643,7 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   it('re-registers the bitmap on a pinch frame at exactly the drawn zoom (the origin moved)', async () => {
     // M1: a pinch frame moves Leaflet's pixel origin, not the pane, and can land on the drawn zoom
     // with scale 1 — a zoom-only guard would leave the bitmap where the previous frame put it.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     const canvas = currentMap.panes['wf-heat'].querySelector('canvas');
     await act(async () => {
       currentMap.origin = { x: 30, y: 10 };
@@ -755,9 +678,7 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   });
 
   it('settles at the drawn view when a gesture transform is outstanding', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     await act(async () => {
       currentMap.origin = { x: 30, y: 10 };
       currentMap.fire('zoom');

@@ -58,6 +58,7 @@ export const TOPIC_SWATCH = {
   SNOW_FRESH: '#e0f2fe',
   SNOW_MIST: '#cbd5e1',
   SNOW_TOPS: '#bfdbfe',
+  SNOW_POSSIBLE: '#8890C0',
 };
 
 /** The Big seas chip: `--color-tide-light` (`#92D6EC`), the lighter member of the tide family (see {@link TOPIC_SWATCH}). */
@@ -320,6 +321,7 @@ const LIGHT = deepFreeze({
     SNOW_FRESH: '#74858F',
     SNOW_MIST: '#7A838E',
     SNOW_TOPS: '#6B84A4',
+    SNOW_POSSIBLE: '#6878C0',
   },
   topicBigSeas: '#0A6584',
   topicFallback: '#6B7788',

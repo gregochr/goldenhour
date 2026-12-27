@@ -79,7 +79,7 @@ AllDoor.propTypes = {
 };
 
 /**
- * The "Ratings at {place}" door, in the location sheet of a place outside the picks.
+ * The "Ratings at {place}" door, on the card of a place outside the picks.
  *
  * @param {object} props
  * @param {string} props.place

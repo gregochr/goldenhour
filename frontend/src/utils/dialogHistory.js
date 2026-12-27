@@ -50,8 +50,12 @@ export const SETTLED_ATTRIBUTE = 'data-back-depth';
 /** The value of {@link SETTLED_ATTRIBUTE} while a traversal or reconcile is outstanding. */
 export const BUSY_VALUE = 'busy';
 
-/** More stacked layers than this is a bug in the caller: the map view plus two (a sheet or Find, and one over it). */
-export const MAX_LAYER_DEPTH = 3;
+/**
+ * More stacked layers than this is a bug in the caller: the map view plus three. Only the phone's sub-regions path over
+ * the map view needs the third (Settings, the picker sheet, its confirmation's own layer); new screens should still aim
+ * for two dialogs. It drives the development warning only: no refusal reads it.
+ */
+export const MAX_LAYER_DEPTH = 4;
 
 /** How long an issued `go` may stay unanswered before the store re-reads the history. */
 export const TRAVERSAL_TIMEOUT_MS = 1000;
@@ -534,6 +538,16 @@ function clearOwnAddress(layer) {
 }
 
 /**
+ * Whether nothing is outstanding now: no traversal, deferred shrink or reconcile (always true with the engine off).
+ * The synchronous form of {@link whenSettled}, for a caller that must act in the same task when it can.
+ *
+ * @returns {boolean}
+ */
+export function isSettled() {
+  return !(enabled && (reconcileScheduled || inFlight || shrinkTimer));
+}
+
+/**
  * Resolves once no traversal, deferred shrink or reconcile is outstanding, i.e. the history has caught up with
  * every layer that closed. A caller about to write a hash of its own (Operations' `#manage`, plan D4/D9) awaits
  * this so its entry is never taken for the engine's. Resolves immediately when the engine is off or idle.
@@ -542,8 +556,7 @@ function clearOwnAddress(layer) {
  */
 export function whenSettled() {
   return new Promise((resolve) => {
-    const busy = enabled && (reconcileScheduled || inFlight || shrinkTimer);
-    if (!busy) {
+    if (isSettled()) {
       resolve();
       return;
     }

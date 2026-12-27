@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -77,7 +78,7 @@ class BriefingSlotBuilderTest {
     @BeforeEach
     void setUp() {
         slotBuilder = new BriefingSlotBuilder(solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService),
+                new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class)),
                 new BriefingVerdictEvaluator(),
                 new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
     }
@@ -1879,13 +1880,13 @@ class BriefingSlotBuilderTest {
                     .as("aligned: no shortfall to report").isNull();
             assertThat(slot.tide().tideFitPhrase())
                     .as("the match form: state+direction, the nearest-extreme phrase (LW exactly "
-                            + "on the light — the offset rounds to \"at sunset\"), then the height")
-                    .isEqualTo("low water, rising · LW 09:00 · at sunset · 1.0 m");
+                            + "on the light — the offset rounds to \"at sunset\")")
+                    .isEqualTo("low water, rising · LW 09:00 · at sunset");
         }
 
         @Test
         @DisplayName("a miss below every wanted band: shortfall HIGHER, and the fit phrase "
-                + "names the wanted water, the light's own clock, and the day's high")
+                + "names the wanted water and the light's own clock")
         void missBelowEveryWantedBand_shortfallHigherAndPhrase() {
             // Wants HIGH; the light lands on a LOW. Every wanted state (just HIGH) outranks the
             // served state, so the location wants MORE water than it is getting.
@@ -1895,7 +1896,7 @@ class BriefingSlotBuilderTest {
             assertThat(slot.tide().tideLevel()).isEqualTo(0.0);
             assertThat(slot.tide().tideHeight()).isEqualTo("1.0 m");
             assertThat(slot.tide().tideFitPhrase())
-                    .isEqualTo("wants high water · low water, rising at 09:00 · 1.0 m of 4.0 m");
+                    .isEqualTo("wants high water · low water, rising at 09:00");
         }
 
         @Test
@@ -1955,8 +1956,7 @@ class BriefingSlotBuilderTest {
             assertThat(slot.tide().tideFitPhrase())
                     .as("the phrase still names both wanted states, in gate-phrase order, even "
                             + "with no single arrow to draw")
-                    .isEqualTo("wants high water or low water · mid tide, rising at 09:00 "
-                            + "· 1.0 m of 4.0 m");
+                    .isEqualTo("wants high water or low water · mid tide, rising at 09:00");
         }
 
         @Test

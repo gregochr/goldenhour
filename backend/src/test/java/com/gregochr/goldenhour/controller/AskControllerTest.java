@@ -5,9 +5,11 @@ import com.gregochr.goldenhour.service.ask.AskWindowKind;
 import com.gregochr.goldenhour.repository.RegionRepository;
 import com.gregochr.goldenhour.service.ask.AskEvent;
 import com.gregochr.goldenhour.service.ask.AskProperties;
+import com.gregochr.goldenhour.service.ask.AskReadyOpenStore;
 import com.gregochr.goldenhour.service.ask.AskReadyResponse;
 import com.gregochr.goldenhour.service.ask.AskReadyServing;
 import com.gregochr.goldenhour.service.ask.AskScope;
+import com.gregochr.goldenhour.service.ask.ReadyQuestion;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -16,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -31,11 +34,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -58,6 +64,8 @@ class AskControllerTest extends AbstractControllerTest {
     private AskReadyServing readyServing;
     @MockitoBean
     private RegionRepository regionRepository;
+    @MockitoBean
+    private AskReadyOpenStore readyOpenStore;
 
     @BeforeEach
     void setUp() {
@@ -282,5 +290,56 @@ class AskControllerTest extends AbstractControllerTest {
         mockMvc.perform(get(URL).with(user("lite").roles("LITE_USER")).header("If-None-Match", etag))
                 .andExpect(status().isForbidden())
                 .andExpect(header().doesNotExist("ETag"));
+    }
+
+    // -- the press counter ------------------------------------------------------------------
+
+    private static final String OPENED = "/api/ask/ready/{id}/opened";
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PRO_USER", "ADMIN"})
+    @DisplayName("PRO and ADMIN count an open: 204 with no body and no ETag, and nothing else is touched")
+    void openedIsCounted(String role) throws Exception {
+        mockMvc.perform(post(OPENED, "BEST_NEXT").with(user("someone").roles(role)))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""))
+                .andExpect(header().doesNotExist("ETag"));
+
+        ArgumentCaptor<Authentication> caller = ArgumentCaptor.forClass(Authentication.class);
+        verify(readyOpenStore).record(eq(ReadyQuestion.BEST_NEXT), caller.capture());
+        assertThat(caller.getValue().getAuthorities()).extracting(Object::toString).containsExactly("ROLE_" + role);
+        verifyNoInteractions(askService, readyServing);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"NOPE", "best_next", "BEST_NEXT ", "4"})
+    @WithMockUser(roles = {"PRO_USER"})
+    @DisplayName("a name that is not a ready question is 400 INVALID and nothing is counted")
+    void openedUnknownQuestion(String id) throws Exception {
+        mockMvc.perform(post(OPENED, id))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID"))
+                .andExpect(jsonPath("$.error").value("That is not a ready question."));
+        verifyNoInteractions(readyOpenStore);
+    }
+
+    @Test
+    @DisplayName("counting an open: anonymous is 401, LITE is 403 NOT_ENTITLED, and nothing is counted")
+    void openedIsGated() throws Exception {
+        mockMvc.perform(post(OPENED, "BEST_NEXT")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post(OPENED, "BEST_NEXT").with(user("someone").roles("LITE_USER")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("NOT_ENTITLED"));
+        verifyNoInteractions(readyOpenStore);
+    }
+
+    @Test
+    @WithMockUser(roles = {"PRO_USER"})
+    @DisplayName("with Ask off counting an open is 404 and nothing is counted")
+    void openedFlagOffIs404() throws Exception {
+        properties.setEnabled(false);
+
+        mockMvc.perform(post(OPENED, "BEST_NEXT")).andExpect(status().isNotFound());
+        verifyNoInteractions(readyOpenStore);
     }
 }

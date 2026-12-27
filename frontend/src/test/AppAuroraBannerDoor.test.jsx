@@ -14,6 +14,7 @@
  *   <li>a real alert with nothing to map (no forecast, a stale night): the banner has no door.</li>
  * </ul>
  */
+import './appApiMocks.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -21,44 +22,6 @@ import App from '../App.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { registerBackLayer, __resetForTests as resetDialogHistory } from '../utils/dialogHistory.js';
 
-vi.mock('../api/forecastApi.js', () => ({
-  fetchForecasts: vi.fn(),
-  fetchLocations: vi.fn(),
-  clearForecastDetailCache: vi.fn(),
-}));
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({
-  getSettings: vi.fn(),
-  getReach: vi.fn(),
-  lookupPostcode: vi.fn(),
-  saveHome: vi.fn(),
-  refreshDriveTimes: vi.fn(),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraStatus: vi.fn(),
-  getAuroraAlert: vi.fn().mockResolvedValue(null),
-  getAuroraLocations: vi.fn(() => Promise.resolve([])),
-  getAuroraForecastResults: vi.fn(() => Promise.resolve([])),
-}));
-vi.mock('../api/nlcApi.js', () => ({ getNlcSighting: vi.fn() }));
-vi.mock('../api/astroApi.js', () => ({ getAstroConditions: vi.fn() }));
-vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(), ALMANAC_DAYS: 90 }));
-vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
-vi.mock('../api/authApi.js', () => ({
-  login: vi.fn(),
-  logout: vi.fn(),
-  changePassword: vi.fn(),
-  refreshAccessToken: vi.fn(),
-  register: vi.fn(),
-  resendVerification: vi.fn(),
-  verifyEmail: vi.fn(),
-  setPasswordForNewUser: vi.fn(),
-  submitWaitlist: vi.fn(),
-}));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 vi.mock('../components/AuroraFieldThumb.jsx', () => ({
   default: () => <div data-testid="aurora-field-stub" />,
 }));
@@ -72,7 +35,8 @@ vi.mock('../components/WindowFirstShell.jsx', () => ({
     const { registerOpenMap } = props;
     const [boom, setBoom] = React.useState(false);
     if (boom) throw new Error('shell crashed with the map view open');
-    React.useEffect(() => {
+    // A layout effect: it runs in the commit itself, so once the DOM shows the shell its doors are held.
+    React.useLayoutEffect(() => {
       ShellStub.doors = { open: vi.fn(), close: vi.fn() };
       registerOpenMap?.(ShellStub.doors);
       return () => registerOpenMap?.(null);
@@ -94,15 +58,11 @@ vi.mock('../components/WindowFirstMapPane.jsx', () => ({
 }));
 
 import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getSettings, getReach } from '../api/settingsApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { getAuroraAlert, getAuroraStatus } from '../api/auroraApi.js';
 import { getNlcSighting } from '../api/nlcApi.js';
-import { getAstroConditions } from '../api/astroApi.js';
-import { getAlmanac } from '../api/almanacApi.js';
-import { getTodaysLight } from '../api/lightApi.js';
+import {
+  BAMBURGH, holdIdle, releaseIdle, seedAuth, solarRows, stubAppData,
+} from './appFixtures.js';
 
 // Pinned: the dates below are fixed strings and the clock is held on them (`beforeEach`), so nothing
 // here depends on the wall clock the suite happens to run on (the fixtures used to read it at module
@@ -111,18 +71,6 @@ const NOW = '2026-01-15T12:00:00Z';
 const TODAY = '2026-01-15';
 const YESTERDAY = '2026-01-14';
 const TOMORROW = '2026-01-16';
-
-const LOCATION_META = [
-  {
-    id: 7, name: 'Bamburgh', lat: 55.608, lon: -1.719, enabled: true,
-    locationType: ['SEASCAPE'], tideType: ['HIGH'], solarEventType: ['SUNRISE', 'SUNSET'],
-    bortleClass: 4, region: { name: 'Northumberland' },
-  },
-];
-const forecastRow = (targetType) => ({
-  locationName: 'Bamburgh', locationLat: '55.608', locationLon: '-1.719', targetDate: TOMORROW,
-  targetType, forecastRunAt: '2026-01-01T06:00:00', rating: 3,
-});
 
 /** A live MODERATE alert whose night is `night`. */
 const alert = (extra = {}) => ({
@@ -141,8 +89,7 @@ const LENS_CONTEXT = {
 };
 
 const renderApp = (role = 'PRO_USER') => {
-  localStorage.setItem('goldenhour_token', 'test-token');
-  localStorage.setItem('goldenhour_role', role);
+  seedAuth(role);
   render(<App />);
 };
 
@@ -161,21 +108,11 @@ beforeEach(() => {
   window.location.hash = '';
   ShellStub.lastProps = null;
   MapPaneStub.lastProps = null;
-  fetchForecasts.mockReset().mockResolvedValue([forecastRow('SUNRISE'), forecastRow('SUNSET')]);
-  fetchLocations.mockReset().mockResolvedValue(LOCATION_META);
-  getDailyBriefing.mockReset().mockResolvedValue(null);
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  getSettings.mockReset().mockResolvedValue({});
-  getReach.mockReset().mockResolvedValue([]);
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
-  getAuroraStatus.mockReset().mockResolvedValue(alert());
+  stubAppData({
+    forecasts: solarRows([BAMBURGH], [TOMORROW]), locations: [BAMBURGH], auroraStatus: alert(),
+  });
   getAuroraAlert.mockReset().mockResolvedValue(null);
-  getNlcSighting.mockReset().mockResolvedValue(null);
-  getAstroConditions.mockReset().mockResolvedValue(null);
-  getAlmanac.mockReset().mockResolvedValue({ entries: [] });
-  getTodaysLight.mockReset().mockResolvedValue(null);
-  window.requestIdleCallback = () => 1;
-  window.cancelIdleCallback = () => {};
+  holdIdle();
   const real = briefingContext.useWindowFirstBriefing;
   vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockImplementation(() => ({
     ...real(), ...LENS_CONTEXT,
@@ -185,8 +122,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-  delete window.requestIdleCallback;
-  delete window.cancelIdleCallback;
+  releaseIdle();
 });
 
 describe('App — the aurora banner takes the structured Map door (overlay convergence C4)', () => {
@@ -396,7 +332,6 @@ describe('App — a simulated alert\'s banner opens Operations (C4, S3)', () => 
     expect(ShellStub.lastProps.operationsOpen ?? false).toBe(false);
   });
 
-
   it('with the map view open it closes the view first and sets the hash only once the history has settled (D4, D9)', async () => {
     getAuroraStatus.mockResolvedValue(alert({ simulated: true }));
     renderApp('ADMIN');
@@ -425,7 +360,6 @@ describe('App — the NLC sighting request follows the backend role gate (P2f)',
     await waitFor(() => expect(getNlcSighting).toHaveBeenCalled());
   });
 });
-
 
 describe('App — the REAL dialog-history engine under Operations\' door (D4, D9, review round 1)', () => {
   const settleReal = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 60); }); });
@@ -558,5 +492,105 @@ describe('App — the session-banner offset without a ResizeObserver (plan A4 ch
       vi.unstubAllGlobals();
       height.mockRestore();
     }
+  });
+});
+
+describe('App — the banner block and the pane elements it hands the shell (shell-app-split-plan.md A9 characterisation)', () => {
+  const FALLBACK_HTML = '<div class="flex justify-center py-16"><p class="text-ink-2 animate-pulse">Loading…</p></div>';
+
+  /** Mounts the app and waits for the first shell render that carries the pane under test. */
+  const mounted = async (role) => {
+    renderApp(role);
+    await screen.findByTestId('aurora-banner');
+    await act(async () => { await Promise.resolve(); });
+  };
+
+  it('hands the shell the map pane as one Suspense whose fallback is the "Loading…" box', async () => {
+    await mounted();
+
+    const { mapPane } = ShellStub.lastProps;
+
+    expect(mapPane.type).toBe(React.Suspense);
+    const { container } = render(mapPane.props.fallback);
+    expect(container.innerHTML).toBe(FALLBACK_HTML);
+  });
+
+  it('gives the map pane exactly these nineteen props, no more and no fewer', async () => {
+    await mounted();
+
+    const paneProps = ShellStub.lastProps.mapPane.props.children.props;
+
+    expect(Object.keys(paneProps).sort()).toEqual([
+      'autoEventType', 'briefingScores', 'dateChoice', 'dates', 'emptyPastDays', 'findOpen', 'findPick', 'handoff', 'homeCoords',
+      'loadedPastDays', 'locations', 'mapTideMode', 'olderDayLoading', 'onLoadOlderDay',
+      'onOpenSettings', 'onSelectDate', 'saveTideMode', 'seasonalFeatures', 'selectedDate',
+    ]);
+  });
+
+  it('hands an admin the Operations pane as one Suspense with the same fallback, over one lazy view taking onComplete', async () => {
+    await mounted('ADMIN');
+
+    const { operationsPane } = ShellStub.lastProps;
+
+    expect(operationsPane.type).toBe(React.Suspense);
+    expect(render(operationsPane.props.fallback).container.innerHTML).toBe(FALLBACK_HTML);
+    expect(operationsPane.props.children.type.$$typeof).toBe(Symbol.for('react.lazy'));
+    expect(Object.keys(operationsPane.props.children.props)).toEqual(['onComplete']);
+  });
+
+  it('wires the Operations pane\'s onComplete to the forecast refresh, which fetches the forecast again', async () => {
+    await mounted('ADMIN');
+    const fetchesBefore = fetchForecasts.mock.calls.length;
+
+    await act(async () => { ShellStub.lastProps.operationsPane.props.children.props.onComplete(); });
+
+    expect(fetchForecasts).toHaveBeenCalledTimes(fetchesBefore + 1);
+  });
+
+  it('hands a Pro reader exactly null for the Operations pane, not undefined', async () => {
+    await mounted('PRO_USER');
+
+    expect(ShellStub.lastProps.operationsPane).toBeNull();
+  });
+
+  it('hands the shell exactly null for the map pane while there is nothing to map', async () => {
+    fetchForecasts.mockResolvedValue([]);
+    getAuroraStatus.mockResolvedValue(null);
+    renderApp();
+    await screen.findByTestId('stub-shell');
+    await act(async () => { await Promise.resolve(); });
+
+    expect(ShellStub.lastProps.mapPane).toBeNull();
+  });
+
+  it('withholds the map door from a stale night even while stored aurora scores exist, when there is no forecast', async () => {
+    const { getAuroraLocations } = await import('../api/auroraApi.js');
+    getAuroraLocations.mockImplementation(() => Promise.resolve([
+      { location: { id: 7, name: 'Bamburgh', lat: 55.608, lon: -1.719 }, stars: 4 },
+    ]));
+    try {
+      fetchForecasts.mockResolvedValue([]);
+      getAuroraStatus.mockResolvedValue(alert({ currentNightEndsAt: '2020-01-01T05:00:00Z' }));
+      renderApp();
+      const banner = await screen.findByTestId('aurora-banner');
+      await act(async () => { await Promise.resolve(); });
+
+      expect(banner).toHaveAttribute('data-actionable', 'false');
+      expect(screen.queryByTestId('aurora-banner-cta')).toBeNull();
+    } finally {
+      getAuroraLocations.mockImplementation(() => Promise.resolve([]));
+    }
+  });
+
+  it('keeps the banner block to one banners box holding the aurora banner then the sighting slot, for a Pro reader live', async () => {
+    await mounted();
+
+    const [banners, ...rest] = screen.getByTestId('app-banner-block').children;
+
+    expect(rest).toEqual([]);
+    expect(banners.className).toBe('wf-banners max-w-[calc(1080px+2rem)] mx-auto px-4 mt-4');
+    expect(banners.children[0]).toBe(screen.getByTestId('aurora-banner'));
+    expect(banners.children[1].className).toBe('mt-2');
+    expect(banners.children).toHaveLength(2);
   });
 });

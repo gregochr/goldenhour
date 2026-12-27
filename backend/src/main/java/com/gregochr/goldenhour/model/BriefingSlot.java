@@ -52,7 +52,8 @@ import java.util.List;
  *                            "coastal, agreeing" — a distinction no surface needs, since the two
  *                            render identically. Never present without {@link #claudeRating}: the
  *                            sky component cannot score without the sky evaluation the combined
- *                            rating is itself built from
+ *                            rating is itself built from. <b>Pro on the wire:</b> {@link #forLite()}
+ *                            nulls it, since beside the combined star it is the star breakdown
  * @param fierySkyPotential   cached Claude red sky score 0-100, or null
  * @param goldenHourPotential cached Claude golden hour score 0-100, or null
  * @param claudeSummary       cached Claude prose summary, or null
@@ -389,24 +390,27 @@ public record BriefingSlot(
 
     /**
      * Returns a copy of this slot as a LITE reader may see it: the Red Sky and Golden Hour
-     * potentials and the per-location written why ({@link #claudeSummary} and
-     * {@link #claudeHeadline}) are null, every other component unchanged.
+     * potentials, the sky component ({@link #skyRating}) and the per-location written why
+     * ({@link #claudeSummary} and {@link #claudeHeadline}) are null, every other component
+     * unchanged apart from the tide block below.
      *
      * <p>Built on the canonical constructor on purpose, <b>not</b> on {@link #withClaudeScores},
      * which recomputes {@link #displayVerdict} from the rating and would overwrite a triage,
-     * neighbour-guard or sample-gate verdict. The star rating, the sky component and the verdict
-     * are free for every role.
+     * neighbour-guard or sample-gate verdict. The star rating and the verdict are free for every
+     * role. The sky component ({@link #skyRating}) is Pro: beside the combined
+     * {@link #claudeRating} it is the star breakdown.
      *
      * <p>The slot's {@link TideInfo} is also narrowed to {@link TideInfo#forLite()}: the
      * per-location tide match, the heights and the tide against the light are Pro, as they are on the
      * window's per-location facts.
      *
-     * @return a new slot with the potentials, the written why and the Pro tide fields removed
+     * @return a new slot with the potentials, the sky component, the written why and the Pro tide
+     *         fields removed
      */
     public BriefingSlot forLite() {
         TideInfo liteTide = tide == null ? null : tide.forLite();
         return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, liteTide,
-                flags, claudeRating, skyRating, null, null, null,
+                flags, claudeRating, null, null, null, null,
                 displayVerdict, null, canopy, eclipse, neighbourOutlier, gated, forced, triaged, disposition);
     }
 
@@ -653,6 +657,9 @@ public record BriefingSlot(
      * built with horizon data, the cloud layers about 110 km out on the sun side and the opposite
      * side (the briefing's horizon points).
      *
+     * <p>Stored in full; the HTTP response drops the figures only the server reads
+     * ({@code ServedBriefingJsonConfig}).
+     *
      * @param lowCloudPercent             low cloud cover (%)
      * @param precipitationMm             precipitation in mm
      * @param visibilityMetres            visibility in metres
@@ -668,6 +675,9 @@ public record BriefingSlot(
      * @param sunSideHighCloudPercent     high cloud on the event's own horizon point, or null
      * @param antiSunSideMidCloudPercent  mid cloud on the opposite horizon point, or null
      * @param antiSunSideHighCloudPercent high cloud on the opposite horizon point, or null
+     * @param windDirectionDegrees        direction the wind blows from, in degrees, or null when the forecast
+     *                                    had none (or the cached slot predates the field)
+     * @param precipitationProbabilityPercent chance of precipitation (%), or null on the same terms
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record WeatherConditions(
@@ -685,7 +695,39 @@ public record BriefingSlot(
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer sunSideMidCloudPercent,
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer sunSideHighCloudPercent,
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer antiSunSideMidCloudPercent,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Integer antiSunSideHighCloudPercent) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer antiSunSideHighCloudPercent,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer windDirectionDegrees,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer precipitationProbabilityPercent) {
+
+        /**
+         * Form without wind direction or rain chance: both are null.
+         *
+         * @param lowCloudPercent             low cloud cover (%)
+         * @param precipitationMm             precipitation in mm
+         * @param visibilityMetres            visibility in metres
+         * @param humidityPercent             relative humidity (%)
+         * @param temperatureCelsius          temperature in degrees Celsius
+         * @param apparentTemperatureCelsius  feels-like temperature in degrees Celsius
+         * @param weatherCode                 WMO weather code, or null
+         * @param windSpeedMs                 wind speed in m/s
+         * @param midCloudPercent             mid-level cloud cover (%)
+         * @param highCloudPercent            high-level cloud cover (%)
+         * @param sunSideLowCloudPercent      low cloud on the event's own horizon point, or null
+         * @param sunSideMidCloudPercent      mid cloud on the event's own horizon point, or null
+         * @param sunSideHighCloudPercent     high cloud on the event's own horizon point, or null
+         * @param antiSunSideMidCloudPercent  mid cloud on the opposite horizon point, or null
+         * @param antiSunSideHighCloudPercent high cloud on the opposite horizon point, or null
+         */
+        public WeatherConditions(int lowCloudPercent, BigDecimal precipitationMm, int visibilityMetres,
+                int humidityPercent, Double temperatureCelsius, Double apparentTemperatureCelsius,
+                Integer weatherCode, BigDecimal windSpeedMs, int midCloudPercent, int highCloudPercent,
+                Integer sunSideLowCloudPercent, Integer sunSideMidCloudPercent, Integer sunSideHighCloudPercent,
+                Integer antiSunSideMidCloudPercent, Integer antiSunSideHighCloudPercent) {
+            this(lowCloudPercent, precipitationMm, visibilityMetres, humidityPercent, temperatureCelsius,
+                    apparentTemperatureCelsius, weatherCode, windSpeedMs, midCloudPercent, highCloudPercent,
+                    sunSideLowCloudPercent, sunSideMidCloudPercent, sunSideHighCloudPercent,
+                    antiSunSideMidCloudPercent, antiSunSideHighCloudPercent, null, null);
+        }
 
         /**
          * Observer-point-only form: the five horizon layers are all null.
@@ -763,7 +805,7 @@ public record BriefingSlot(
      *                                  stored
      * @param tideDirection             {@code "RISING"} or {@code "FALLING"} at the light, null
      *                                  alongside {@link #tideLevel}
-     * @param tideHeight                the interpolated height at the light, already formatted,
+     * @param tideHeight                (stored, not served) the interpolated height at the light, already formatted,
      *                                  e.g. {@code "2.6 m"}; null alongside {@link #tideLevel}
      * @param tideShortfall             {@code "HIGHER"} when the state sits below every water the
      *                                  location wants, {@code "LOWER"} when it sits above every
@@ -782,6 +824,16 @@ public record BriefingSlot(
      *                                  1.0 dead centre. {@code null} unless {@link #tideAligned}.
      *                                  Never level- or height-derived (CLAUDE.md's two-tide-axes
      *                                  rule); the run ranking's own tiebreak, not shown on the card
+     * @param tideMatch                 how close the light is to the water the location wants, 0 to
+     *                                  100, on a cosine over minutes (timing only, never height,
+     *                                  level, size or lunar); present whether or not {@link
+     *                                  #tideAligned}; with a water-level rank it follows the level
+     *                                  (75 or more means good water); null when unknown, inland or for
+     *                                  a LITE reader
+     * @param tideGood                  true when the water is good for this location: {@link
+     *                                  #tideAligned}, or a level at the light in the top quarter of the
+     *                                  past year's. Null when unknown (a briefing cached before the field),
+     *                                  inland or for a LITE reader; readers then use {@link #tideAligned}
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TideInfo(
@@ -803,11 +855,102 @@ public record BriefingSlot(
             @JsonInclude(JsonInclude.Include.NON_NULL) String tideHeight,
             @JsonInclude(JsonInclude.Include.NON_NULL) String tideShortfall,
             @JsonInclude(JsonInclude.Include.NON_NULL) String tideFitPhrase,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Double tideAlignmentQuality) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Double tideAlignmentQuality,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer tideMatch,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean tideGood) {
+
+        /**
+         * Whether the water is good here, falling back to {@link #tideAligned} on a block with no
+         * {@link #tideGood}.
+         *
+         * @return the answer, or null when neither is known
+         */
+        public Boolean goodOrAligned() {
+            return tideGood != null ? tideGood : tideAligned;
+        }
+
+        /**
+         * Legacy 20-field constructor, retained so the call sites that predate {@code tideGood} keep
+         * compiling unchanged. Defaults it to null, "unknown".
+         *
+         * @param tideState                 HIGH, MID, LOW, or null for inland
+         * @param tideAligned               true if tide matches location preference, or null
+         * @param nearestHighTideTime       UTC time of nearest high tide, or null
+         * @param nearestHighTideHeight     height of nearest high tide in metres, or null
+         * @param heightAboveP95            true if the nearest high tide exceeds P95
+         * @param heightAboveSpringThreshold true if the nearest high tide exceeds 125% avg
+         * @param lunarTideType             astronomical tide classification, or null
+         * @param lunarPhase                human-readable moon phase name, or null
+         * @param moonAtPerigee             true if the moon is near perigee, or null
+         * @param nearestSolarOffsetMinutes signed minutes from the light to the nearest extreme
+         * @param nearestExtremeKind        {@code "HW"} or {@code "LW"}, or null
+         * @param tideOnTheLight            true when that extreme lands inside the tight window
+         * @param nearestSolarOffsetPhrase  the same fact already formatted, or null
+         * @param tideLevel                 the water level at the light, or null
+         * @param tideDirection             {@code "RISING"} or {@code "FALLING"}, or null
+         * @param tideHeight                the formatted height at the light, or null
+         * @param tideShortfall             the shortfall direction, or null
+         * @param tideFitPhrase             the fit sentence, or null
+         * @param tideAlignmentQuality      the alignment quality, or null
+         * @param tideMatch                 the tide match, or null
+         */
+        public TideInfo(String tideState, Boolean tideAligned, LocalDateTime nearestHighTideTime,
+                BigDecimal nearestHighTideHeight, boolean heightAboveP95,
+                boolean heightAboveSpringThreshold, LunarTideType lunarTideType,
+                String lunarPhase, Boolean moonAtPerigee, Integer nearestSolarOffsetMinutes,
+                String nearestExtremeKind, Boolean tideOnTheLight,
+                String nearestSolarOffsetPhrase, Double tideLevel, String tideDirection,
+                String tideHeight, String tideShortfall, String tideFitPhrase,
+                Double tideAlignmentQuality, Integer tideMatch) {
+            this(tideState, tideAligned, nearestHighTideTime, nearestHighTideHeight,
+                    heightAboveP95, heightAboveSpringThreshold, lunarTideType, lunarPhase,
+                    moonAtPerigee, nearestSolarOffsetMinutes, nearestExtremeKind, tideOnTheLight,
+                    nearestSolarOffsetPhrase, tideLevel, tideDirection, tideHeight, tideShortfall,
+                    tideFitPhrase, tideAlignmentQuality, tideMatch, null);
+        }
 
         /** Tide info for inland locations with no tide data. */
         public static final TideInfo NONE =
                 new TideInfo(null, false, null, null, false, false, null, null, null);
+
+        /**
+         * Legacy 19-field constructor, retained so the call sites that predate {@code tideMatch}
+         * keep compiling unchanged. Defaults it to null, "unknown".
+         *
+         * @param tideState                 HIGH, MID, LOW, or null for inland
+         * @param tideAligned               true if tide matches location preference, or null
+         * @param nearestHighTideTime       UTC time of nearest high tide, or null
+         * @param nearestHighTideHeight     height of nearest high tide in metres, or null
+         * @param heightAboveP95            true if the nearest high tide exceeds P95
+         * @param heightAboveSpringThreshold true if the nearest high tide exceeds 125% avg
+         * @param lunarTideType             astronomical tide classification, or null
+         * @param lunarPhase                human-readable moon phase name, or null
+         * @param moonAtPerigee             true if the moon is near perigee, or null
+         * @param nearestSolarOffsetMinutes signed minutes from the light to the nearest extreme
+         * @param nearestExtremeKind        {@code "HW"} or {@code "LW"}, or null
+         * @param tideOnTheLight            true when that extreme lands inside the tight window
+         * @param nearestSolarOffsetPhrase  the same fact already formatted, or null
+         * @param tideLevel                 the water level at the light, or null
+         * @param tideDirection             {@code "RISING"} or {@code "FALLING"}, or null
+         * @param tideHeight                the formatted height at the light, or null
+         * @param tideShortfall             the shortfall direction, or null
+         * @param tideFitPhrase             the fit sentence, or null
+         * @param tideAlignmentQuality      the alignment quality, or null
+         */
+        public TideInfo(String tideState, Boolean tideAligned, LocalDateTime nearestHighTideTime,
+                BigDecimal nearestHighTideHeight, boolean heightAboveP95,
+                boolean heightAboveSpringThreshold, LunarTideType lunarTideType,
+                String lunarPhase, Boolean moonAtPerigee, Integer nearestSolarOffsetMinutes,
+                String nearestExtremeKind, Boolean tideOnTheLight,
+                String nearestSolarOffsetPhrase, Double tideLevel, String tideDirection,
+                String tideHeight, String tideShortfall, String tideFitPhrase,
+                Double tideAlignmentQuality) {
+            this(tideState, tideAligned, nearestHighTideTime, nearestHighTideHeight,
+                    heightAboveP95, heightAboveSpringThreshold, lunarTideType, lunarPhase,
+                    moonAtPerigee, nearestSolarOffsetMinutes, nearestExtremeKind, tideOnTheLight,
+                    nearestSolarOffsetPhrase, tideLevel, tideDirection, tideHeight, tideShortfall,
+                    tideFitPhrase, tideAlignmentQuality, null);
+        }
 
         /**
          * Legacy 9-field constructor, retained so the many existing call sites (mostly tests)
@@ -869,7 +1012,8 @@ public record BriefingSlot(
         /**
          * Returns a copy of this tide block as a LITE reader may see it, mirroring
          * {@link LocationTideFact#forLite()}: the per-location match ({@code tideAligned},
-         * {@code tideAlignmentQuality}, {@code tideShortfall}, {@code tideFitPhrase}) and every
+         * {@code tideAlignmentQuality}, {@code tideShortfall}, {@code tideFitPhrase},
+         * {@code tideMatch}, {@code tideGood}) and every
          * height ({@code tideHeight}, {@code tideLevel}, {@code nearestHighTideHeight}) are null.
          * The tide against the light is Pro too (tide-light-pro-plan.md): {@code
          * nearestSolarOffsetMinutes}, {@code nearestExtremeKind}, {@code tideOnTheLight} and {@code
@@ -882,7 +1026,7 @@ public record BriefingSlot(
         public TideInfo forLite() {
             return new TideInfo(tideState, null, nearestHighTideTime, null, heightAboveP95,
                     heightAboveSpringThreshold, lunarTideType, lunarPhase, moonAtPerigee,
-                    null, null, null, null, null, tideDirection, null, null, null, null);
+                    null, null, null, null, null, tideDirection, null, null, null, null, null, null);
         }
 
         /**

@@ -3,25 +3,10 @@ import { render, screen, fireEvent, waitFor, act, cleanup, within } from '@testi
 import SchedulerView from '../components/SchedulerView.jsx';
 import { setRewind } from '../utils/rewind.js';
 import { EVENING, INTRADAY, NIGHTLY, catalogue, jobDetail, solarIntradayJob, solarJob, summaryFor, tideJob, pollingJob } from './schedulerFixtures.js';
-import { dayData, dayFire, dayJob, dayRepeatingJob } from './schedulerDayFixtures.js';
+import { briefFire as fire, dayData, dayFire, dayJob, dayRepeatingJob } from './schedulerDayFixtures.js';
 
-vi.mock('../api/schedulerApi', () => ({
-  fetchSchedulerDay: vi.fn(),
-  fetchSchedulerJobs: vi.fn(),
-  fetchSchedulerSummary: vi.fn(),
-  fetchJobDetail: vi.fn(),
-  updateJobSchedule: vi.fn(),
-  pauseJob: vi.fn(),
-  resumeJob: vi.fn(),
-  triggerJob: vi.fn(),
-  fetchSolarPreview: vi.fn(),
-  switchScheduleType: vi.fn(),
-  previewSchedule: vi.fn(),
-}));
-vi.mock('../api/skyRatingEvalApi', () => ({
-  getSkyRatingEvalSchedule: vi.fn(),
-  setSkyRatingEvalScheduled: vi.fn(),
-}));
+vi.mock('../api/schedulerApi', async () => (await import('./schedulerApiMocks.js')).schedulerApiMock());
+vi.mock('../api/skyRatingEvalApi', async () => (await import('./schedulerApiMocks.js')).skyEvalScheduleMock());
 vi.mock('../api/modelsApi', () => ({ getAvailableModels: vi.fn() }));
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
@@ -47,10 +32,6 @@ const TIDE = tideJob({ catalogue: catalogue({ alias: 'The tide fetcher', stagger
 const INTRADAY_JOB = solarIntradayJob({ catalogue: catalogue({ alias: 'The afternoon refresh', staggeredAfter: ['tide_refresh'] }) });
 const POLLING = pollingJob({ catalogue: catalogue({ alias: 'The weather watcher', collectsResultsFrom: [NIGHTLY] }) });
 const JOBS = [SOLAR, TIDE, INTRADAY_JOB, POLLING];
-
-const fire = (at, overrides = {}) => dayFire({
-  at, startedAt: at, completedAt: new Date(Date.parse(at) + 55_000).toISOString().replace('.000Z', 'Z'), ...overrides,
-});
 
 const POLL_ENTRY = dayRepeatingJob({
   ticks: null,
@@ -769,7 +750,7 @@ describe('tooltips: their life', () => {
     const tip = await screen.findByRole('tooltip');
     // 120 scrolled, 8 in, 12 beside the anchor.
     expect(tip.style.getPropertyValue('--tip-x')).toBe('140px');
-    expect(tip.className).toContain('max-[639px]:max-w-[200px]');
+    expect(tip.className).toContain('max-[639px]:max-w-(--tip-w)');
   });
 
   it('anchors it at the plot\'s left edge when nothing is scrolled', async () => {
@@ -903,28 +884,45 @@ describe('the close-up', () => {
     }
   });
 
-  it('is 02:00 to 05:00 BST on the spring clock-change day (01:00Z to 04:00Z)', async () => {
-    window.location.hash = '#manage/scheduler?view=day&date=2026-03-29';
+  it.each([
+    {
+      zones: 'BST on the spring',
+      span: '01:00Z to 04:00Z',
+      date: '2026-03-29',
+      clockNow: '2026-03-31T12:00:00Z',
+      dayStart: '2026-03-29T00:00:00Z',
+      dayEnd: '2026-03-29T23:00:00Z',
+      zoneLabelAtStart: 'GMT',
+      zoneLabelAtEnd: 'BST',
+      sunrise: '2026-03-29T05:30:00Z',
+      sunset: '2026-03-29T18:00:00Z',
+      // 00:30 GMT (before the window), 02:30 BST (inside, a sixth of the way along), 05:30 BST (after it).
+      fireAt: ['2026-03-29T00:30:00Z', '2026-03-29T01:30:00Z', '2026-03-29T04:30:00Z'],
+    },
+    {
+      zones: 'GMT on the autumn',
+      span: '02:00Z to 05:00Z',
+      date: '2026-10-25',
+      clockNow: '2026-10-27T12:00:00Z',
+      dayStart: '2026-10-24T23:00:00Z',
+      dayEnd: '2026-10-26T00:00:00Z',
+      zoneLabelAtStart: 'BST',
+      zoneLabelAtEnd: 'GMT',
+      sunrise: '2026-10-25T06:30:00Z',
+      sunset: '2026-10-25T16:00:00Z',
+      // The second 01:30 (GMT, before the window), 02:30 GMT (inside), and one after it.
+      fireAt: ['2026-10-25T01:30:00Z', '2026-10-25T02:30:00Z', '2026-10-25T05:30:00Z'],
+    },
+  ])('is 02:00 to 05:00 $zones clock-change day ($span)', async ({
+    date, clockNow, dayStart, dayEnd, zoneLabelAtStart, zoneLabelAtEnd, sunrise, sunset, fireAt,
+  }) => {
+    window.location.hash = `#manage/scheduler?view=day&date=${date}`;
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-03-31T12:00:00Z'));
+    vi.setSystemTime(new Date(clockNow));
     mount({
       day: dayData({
-        date: '2026-03-29',
-        isToday: false,
-        now: '2026-03-31T12:00:00Z',
-        dayStart: '2026-03-29T00:00:00Z',
-        dayEnd: '2026-03-29T23:00:00Z',
-        zoneLabelAtStart: 'GMT',
-        zoneLabelAtEnd: 'BST',
-        sunrise: '2026-03-29T05:30:00Z',
-        sunset: '2026-03-29T18:00:00Z',
-        jobs: [dayJob({
-          fires: [
-            fire('2026-03-29T00:30:00Z'), // 00:30 GMT: before the window
-            fire('2026-03-29T01:30:00Z'), // 02:30 BST: inside, a sixth of the way along
-            fire('2026-03-29T04:30:00Z'), // 05:30 BST: after the window
-          ],
-        })],
+        date, isToday: false, now: clockNow, dayStart, dayEnd, zoneLabelAtStart, zoneLabelAtEnd, sunrise, sunset,
+        jobs: [dayJob({ fires: fireAt.map((at) => fire(at)) })],
       }),
     });
     await screen.findByTestId(`scheduler-fire-${NIGHTLY}-0`);
@@ -932,40 +930,8 @@ describe('the close-up', () => {
     expect(screen.getByTestId('scheduler-day-grid-02:00')).toBeInTheDocument();
     expect(screen.queryByTestId(`scheduler-fire-${NIGHTLY}-0`)).not.toBeInTheDocument();
     expect(screen.queryByTestId(`scheduler-fire-${NIGHTLY}-2`)).not.toBeInTheDocument();
-    const inside = screen.getByTestId(`scheduler-mark-${NIGHTLY}-1`);
-    expect(inside.getAttribute('d')).toMatch(new RegExp(`^M${W / 6} `));
-    expect(screen.getByTestId(`scheduler-time-${NIGHTLY}-1`)).toHaveTextContent('02:30');
-  });
-
-  it('is 02:00 to 05:00 GMT on the autumn clock-change day (02:00Z to 05:00Z)', async () => {
-    window.location.hash = '#manage/scheduler?view=day&date=2026-10-25';
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-10-27T12:00:00Z'));
-    mount({
-      day: dayData({
-        date: '2026-10-25',
-        isToday: false,
-        now: '2026-10-27T12:00:00Z',
-        dayStart: '2026-10-24T23:00:00Z',
-        dayEnd: '2026-10-26T00:00:00Z',
-        zoneLabelAtStart: 'BST',
-        zoneLabelAtEnd: 'GMT',
-        sunrise: '2026-10-25T06:30:00Z',
-        sunset: '2026-10-25T16:00:00Z',
-        jobs: [dayJob({
-          fires: [
-            fire('2026-10-25T01:30:00Z'), // 01:30 GMT (the second one): before the window
-            fire('2026-10-25T02:30:00Z'), // 02:30 GMT: inside
-            fire('2026-10-25T05:30:00Z'), // after
-          ],
-        })],
-      }),
-    });
-    await screen.findByTestId(`scheduler-fire-${NIGHTLY}-0`);
-    closeUp();
-    expect(screen.queryByTestId(`scheduler-fire-${NIGHTLY}-0`)).not.toBeInTheDocument();
-    expect(screen.queryByTestId(`scheduler-fire-${NIGHTLY}-2`)).not.toBeInTheDocument();
     expect(screen.getByTestId(`scheduler-mark-${NIGHTLY}-1`).getAttribute('d')).toMatch(new RegExp(`^M${W / 6} `));
+    expect(screen.getByTestId(`scheduler-time-${NIGHTLY}-1`)).toHaveTextContent('02:30');
   });
 });
 

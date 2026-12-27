@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.exception.NoRoadRouteException;
 import com.gregochr.goldenhour.model.AddLocationRequest;
+import com.gregochr.goldenhour.model.ParkingSpot;
 import com.gregochr.goldenhour.model.UpdateLocationRequest;
 import com.gregochr.goldenhour.repository.RegionRepository;
 import com.gregochr.goldenhour.service.DriveRoutabilityGuard.Routability;
@@ -62,11 +63,14 @@ class DriveRoutabilityGuardTest {
     @Mock
     private LocationService locationService;
 
+    @Mock
+    private ParkingSpotService parkingSpotService;
+
     private DriveRoutabilityGuard guard;
 
     @BeforeEach
     void setUp() {
-        guard = new DriveRoutabilityGuard(orsClient, regionRepository, locationService);
+        guard = new DriveRoutabilityGuard(orsClient, regionRepository, locationService, parkingSpotService);
     }
 
     private static RegionEntity region(long id, String name, Double baseLat, Double baseLon) {
@@ -508,6 +512,135 @@ class DriveRoutabilityGuardTest {
 
             assertThatCode(() -> guard.requireRoutableOnUpdate(LOCATION_ID,
                     update(null, null, null, null, null, null, true))).doesNotThrowAnyException();
+        }
+    }
+
+    @Nested
+    @DisplayName("other parking spots (parking-spots-plan)")
+    class Spots {
+
+        private final ParkingSpot shore = new ParkingSpot("Example Farm shore", 54.53, -3.02, null, null);
+        private final ParkingSpot bay = new ParkingSpot("Example Bay", 54.54, -3.01, null, null);
+
+        private UpdateLocationRequest spots(ParkingSpot... list) {
+            return LocationRequests.update().spots(List.of(list)).build();
+        }
+
+        private void probeSpots(Optional<RouteProbe> answer, ParkingSpot... checked) {
+            when(orsClient.probe(eq(KESWICK_LAT), eq(KESWICK_LON), argThat(d -> {
+                if (d == null || d.size() != checked.length + 1
+                        || !Arrays.equals(d.get(0), DriveRoutabilityGuard.CONTROL_DESTINATION)) {
+                    return false;
+                }
+                for (int i = 0; i < checked.length; i++) {
+                    if (d.get(i + 1)[0] != checked[i].lat() || d.get(i + 1)[1] != checked[i].lon()) {
+                        return false;
+                    }
+                }
+                return true;
+            }), eq(DriveRoutabilityGuard.PERMIT_TIMEOUT))).thenReturn(answer);
+        }
+
+        private Optional<RouteProbe> answer(Boolean... spotsSnapped) {
+            List<Double> durations = new java.util.ArrayList<>(List.of(5400.0));
+            List<Boolean> snapped = new java.util.ArrayList<>(List.of(true));
+            for (Boolean ok : spotsSnapped) {
+                durations.add(ok ? 900.0 : null);
+                snapped.add(ok);
+            }
+            return Optional.of(new RouteProbe(durations, snapped));
+        }
+
+        private void storedHelvellyn() {
+            stored(true, KESWICK_REGION_ID);
+            keswickRegion();
+        }
+
+        @Test
+        @DisplayName("all new spots are probed in one call, and the second unroutable one is named with its row")
+        void refusesTheUnroutableSpot() {
+            storedHelvellyn();
+            when(parkingSpotService.forLocation(LOCATION_ID)).thenReturn(List.of());
+            probeSpots(answer(true, false), shore, bay);
+
+            assertThatThrownBy(() -> guard.requireRoutableOnUpdate(LOCATION_ID, spots(shore, bay)))
+                    .isInstanceOfSatisfying(NoRoadRouteException.class, e -> {
+                        assertThat(e.spotIndex()).isEqualTo(1);
+                        assertThat(e.getMessage()).contains("Example Bay");
+                    });
+        }
+
+        @Test
+        @DisplayName("a stored spot and the stored drive point's coordinates are not probed again")
+        void skipsKnownCoordinates() {
+            storedHelvellyn();
+            when(parkingSpotService.forLocation(LOCATION_ID)).thenReturn(List.of(shore));
+            ParkingSpot oldMain = new ParkingSpot("Glenridding", DP_LAT, DP_LON, null, null);
+            probeSpots(answer(false), bay);
+
+            assertThatThrownBy(() -> guard.requireRoutableOnUpdate(LOCATION_ID, spots(shore, oldMain, bay)))
+                    .isInstanceOfSatisfying(NoRoadRouteException.class,
+                            e -> assertThat(e.spotIndex()).isEqualTo(2));
+        }
+
+        @Test
+        @DisplayName("nothing new means no ORS call at all")
+        void nothingNewNeverCallsOrs() {
+            stored(true, KESWICK_REGION_ID);
+            when(parkingSpotService.forLocation(LOCATION_ID)).thenReturn(List.of(shore));
+
+            guard.requireRoutableOnUpdate(LOCATION_ID, spots(shore));
+
+            verifyNoInteractions(orsClient);
+        }
+
+        @Test
+        @DisplayName("ORS naming a spot's coordinate refuses that spot; naming the control saves")
+        void errorIndexPicksTheSpot() {
+            storedHelvellyn();
+            when(parkingSpotService.forLocation(LOCATION_ID)).thenReturn(List.of());
+            when(orsClient.probe(eq(KESWICK_LAT), eq(KESWICK_LON), argThat(d -> d != null && d.size() == 3),
+                    eq(DriveRoutabilityGuard.PERMIT_TIMEOUT)))
+                    .thenThrow(new OpenRouteServiceClient.OrsUnroutablePointException(3))
+                    .thenThrow(new OpenRouteServiceClient.OrsUnroutablePointException(1));
+
+            assertThatThrownBy(() -> guard.requireRoutableOnUpdate(LOCATION_ID, spots(shore, bay)))
+                    .isInstanceOfSatisfying(NoRoadRouteException.class,
+                            e -> assertThat(e.spotIndex()).isEqualTo(1));
+            assertThatCode(() -> guard.requireRoutableOnUpdate(LOCATION_ID, spots(shore, bay)))
+                    .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("an ORS outage, an empty answer or a dead source lets the save through")
+        void failsOpen() {
+            storedHelvellyn();
+            when(parkingSpotService.forLocation(LOCATION_ID)).thenReturn(List.of());
+            when(orsClient.probe(eq(KESWICK_LAT), eq(KESWICK_LON), argThat(d -> d != null && d.size() == 2),
+                    eq(DriveRoutabilityGuard.PERMIT_TIMEOUT)))
+                    .thenThrow(new IllegalStateException("down"))
+                    .thenReturn(Optional.empty())
+                    .thenReturn(Optional.of(new RouteProbe(Arrays.asList(null, null), List.of(true, false))));
+
+            for (int i = 0; i < 3; i++) {
+                assertThatCode(() -> guard.requireRoutableOnUpdate(LOCATION_ID, spots(shore)))
+                        .doesNotThrowAnyException();
+            }
+        }
+
+        @Test
+        @DisplayName("a new place's spots are checked after its own routing point")
+        void addChecksSpots() {
+            keswickRegion();
+            probeReturns(PIN_LAT, PIN_LON, routed());
+            probeSpots(answer(false), shore);
+            AddLocationRequest request = new AddLocationRequest("Helvellyn", PIN_LAT, PIN_LON, null, null, null,
+                    KESWICK_REGION_ID, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                    List.of(shore));
+
+            assertThatThrownBy(() -> guard.requireRoutableOnAdd(request))
+                    .isInstanceOfSatisfying(NoRoadRouteException.class,
+                            e -> assertThat(e.spotIndex()).isZero());
         }
     }
 }

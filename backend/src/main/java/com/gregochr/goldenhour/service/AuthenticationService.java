@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.AppUserEntity;
+import com.gregochr.goldenhour.entity.RefreshRevocationReason;
 import com.gregochr.goldenhour.entity.RefreshTokenEntity;
 import com.gregochr.goldenhour.exception.CurrentPasswordMismatchException;
 import com.gregochr.goldenhour.exception.InvalidCredentialsException;
@@ -16,6 +17,7 @@ import com.gregochr.goldenhour.service.TokenIssuer.Rotation;
 import com.gregochr.goldenhour.util.EmailIdentifier;
 import com.gregochr.goldenhour.util.EmailIdentifier.Kind;
 import com.gregochr.goldenhour.util.LogSanitizer;
+import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,6 +28,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Owns the authentication flows: credential verification, refresh-token rotation, token
@@ -40,10 +43,11 @@ import java.util.regex.Pattern;
  * with no transaction at all.
  *
  * <p>{@link #refresh(String)} is race-safe: the old token is consumed with a database-level
- * compare-and-set inside {@link TokenIssuer#rotate}, so of two concurrent refresh calls presenting the
- * same token exactly one is issued new tokens. Any refresh attempt with an already-consumed token is
- * treated as evidence of token theft and revokes every active token for that user (family revocation) —
- * in a transaction of its own that COMMITS before the refusal is thrown.
+ * compare-and-set inside {@link TokenIssuer#rotate}, under the account's row lock. A used token is
+ * renewed once more only within {@link RenewalAllowance}; otherwise presenting one is treated as
+ * evidence of token theft and revokes every active token for that user (family revocation) — in a
+ * transaction of its own that COMMITS before the refusal is thrown. A token ended by a sign-out or a
+ * credential change is simply refused.
  */
 @Service
 public class AuthenticationService {
@@ -56,10 +60,10 @@ public class AuthenticationService {
     /** Fallback sign-in attempts admitted per account in a quarter hour. */
     static final int FALLBACK_USER_LIMIT = 5;
 
-    /** Limiter key prefix for the per-account failed-sign-in count, on every login path. */
-    static final String LOGIN_FAILURE_KEY_PREFIX = "login:failures:user:";
+    /** Limiter key prefix for the fallback sign-in budget of a name that resolves to no account. */
+    static final String FALLBACK_NAME_KEY_PREFIX = "fallback:login:name:";
 
-    /** Failed sign-ins after which an account refuses further attempts for the rest of the window. */
+    /** Failed sign-ins after which an account, or a name, refuses further attempts for the rest of the window. */
     static final int LOGIN_FAILURE_LIMIT = 10;
 
     /** Limiter key prefix for the per-account change-password budget. */
@@ -73,6 +77,9 @@ public class AuthenticationService {
 
     /** The sentence for a current password that does not match. */
     public static final String CURRENT_PASSWORD_INCORRECT = "Current password is incorrect";
+
+    /** How much of a name's key a log line carries. */
+    private static final int LOGGED_KEY_LENGTH = 8;
 
     /** What a neutralised credential's stored value starts with; no BCrypt hash does. */
     private static final String DISABLED_HASH_PREFIX = "!";
@@ -94,11 +101,12 @@ public class AuthenticationService {
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
     private final AuthAttemptLimiter attemptLimiter;
+    private final SignInFailureCounter signInFailures;
     private final TokenIssuer tokenIssuer;
     private final RefreshFamilyRevoker familyRevoker;
     private final CredentialChangeWriter credentialChangeWriter;
 
-    /** Lazily encoded by {@link #dummyHash()}; a benign race at worst encodes it twice. */
+    /** Encoded at start-up by {@link #prepareDummyHash()}, else on first use by {@link #dummyHash()}. */
     private volatile String dummyHash;
 
     /**
@@ -108,7 +116,8 @@ public class AuthenticationService {
      * @param refreshTokenRepository refresh token persistence
      * @param jwtService             refresh-token hashing
      * @param passwordEncoder        password hashing
-     * @param attemptLimiter         the per-account budget for fallback sign-ins
+     * @param attemptLimiter         the budget for fallback sign-ins
+     * @param signInFailures         the failed sign-in counts
      * @param tokenIssuer            issues token pairs and rotates refresh tokens, under the row lock
      * @param familyRevoker          revokes a whole refresh family in its own committed transaction
      * @param credentialChangeWriter changes credentials atomically
@@ -118,6 +127,7 @@ public class AuthenticationService {
             JwtService jwtService,
             PasswordEncoder passwordEncoder,
             AuthAttemptLimiter attemptLimiter,
+            SignInFailureCounter signInFailures,
             TokenIssuer tokenIssuer,
             RefreshFamilyRevoker familyRevoker,
             CredentialChangeWriter credentialChangeWriter) {
@@ -126,6 +136,7 @@ public class AuthenticationService {
         this.jwtService = jwtService;
         this.passwordEncoder = passwordEncoder;
         this.attemptLimiter = attemptLimiter;
+        this.signInFailures = signInFailures;
         this.tokenIssuer = tokenIssuer;
         this.familyRevoker = familyRevoker;
         this.credentialChangeWriter = credentialChangeWriter;
@@ -166,94 +177,55 @@ public class AuthenticationService {
      * row lock and refuses if it moved.
      *
      * <p>When {@code fallback} is true the request carried no Turnstile token (the script could not
-     * load) and {@link TurnstileGate} admitted it on its bounds; the per-ACCOUNT budget is then taken
-     * here, once the identifier has resolved to its account(s) and before any password is checked, so
-     * every name that reaches one account shares a single five-attempt budget per quarter hour. When no
-     * account resolves, the gate's identifier bucket has already counted the attempt and nothing more is
-     * taken.
+     * load) and {@link TurnstileGate} admitted it on its bounds; the five-attempt budget is then taken
+     * here, per resolved ACCOUNT (so every name that reaches one account shares it) or, when no account
+     * resolves, per name, before any password is checked.
      *
-     * <p>On EVERY path, verified or fallback, an account that has had {@value #LOGIN_FAILURE_LIMIT}
-     * failed sign-ins in the quarter hour is skipped before any password is compared: the other candidate
-     * of a two-candidate identifier is still tried, and the request is refused with 429 only when EVERY
-     * resolved candidate is locked. If the unlocked candidate then fails, the answer is the generic 401,
-     * which does not reveal the locked one. Failures are recorded only when the whole sign-in fails
-     * (including the verified-but-disabled case): one per candidate that was compared and did not match.
-     * A successful sign-in through any candidate records nothing, and an identifier that resolves to no
-     * account records nothing. The counter is in memory, so a restart clears a lockout.
+     * <p>On EVERY path, verified or fallback, each attempt takes its place in the failed-sign-in count
+     * ({@link SignInFailureCounter}) before any password is compared: per account, or per name when no
+     * account resolves, so the two are answered alike. At {@value #LOGIN_FAILURE_LIMIT} failures and
+     * attempts in progress in the quarter hour, an account is skipped: the other candidate of a
+     * two-candidate identifier is still tried, and the request is refused with 429 only when EVERY one
+     * is skipped. If the other candidate then fails, the answer is the generic 401. A place becomes a
+     * failure only when the whole sign-in fails (including the verified-but-disabled case) and that
+     * candidate did not match; every other place is given back. The counts are in memory, so a restart
+     * clears a lockout.
      *
      * @param identifier the login username, or the account's email address
      * @param password   the plain-text password
      * @param fallback  true when the request is on the Turnstile fallback path
      * @return the issued tokens and user fields
      * @throws InvalidCredentialsException if the credentials are wrong or the account is disabled
-     * @throws TooManyAttemptsException    if every resolved account has had ten failed sign-ins in the window, or the
-     *                                     fallback's per-account budget is spent
+     * @throws TooManyAttemptsException    if every resolved account (or the unresolved name) has had ten failed
+     *                                     sign-ins in the window, or the fallback budget is spent
      */
     public AuthTokens login(String identifier, String password, boolean fallback) {
         List<AppUserEntity> candidates = loginCandidates(identifier);
-
-        List<AppUserEntity> unlocked = new ArrayList<>();
-        for (AppUserEntity candidate : candidates) {
-            if (attemptLimiter.isSpent(LOGIN_FAILURE_KEY_PREFIX + candidate.getId(),
-                    LOGIN_FAILURE_LIMIT, AuthAttemptLimiter.Window.QUARTER_HOUR)) {
-                LOG.info("Login: skipping user id {}: failed-sign-in limit reached", candidate.getId());
+        List<Reserved> reserved = new ArrayList<>(2);
+        List<Reserved> wrong = new ArrayList<>(2);
+        PasswordCheck check = new PasswordCheck(null, false);
+        try {
+            reservePlaces(identifier, candidates, reserved);
+            if (fallback) {
+                takeFallbackBudgets(identifier, candidates);
+            }
+            if (candidates.isEmpty()) {
+                // Same BCrypt cost as a real comparison, so both take the same time. The result is
+                // irrelevant: there is no account to sign in.
+                spendDummyComparison(password);
+                wrong.addAll(reserved);
             } else {
-                unlocked.add(candidate);
+                check = checkPassword(password, reserved, wrong);
             }
-        }
-        if (!candidates.isEmpty() && unlocked.isEmpty()) {
-            throw new TooManyAttemptsException("Too many failed sign-ins for the account");
-        }
-
-        if (fallback) {
-            for (AppUserEntity candidate : candidates) {
-                if (!attemptLimiter.tryAcquire(FALLBACK_USER_KEY_PREFIX + candidate.getId(),
-                        FALLBACK_USER_LIMIT, AuthAttemptLimiter.Window.QUARTER_HOUR)) {
-                    LOG.info("Login refused: fallback attempt budget spent for user id {}", candidate.getId());
-                    throw new TooManyAttemptsException("Fallback sign-in budget spent for the account");
-                }
-            }
+        } finally {
+            // A success counts nothing, not even the candidate that did not match.
+            settle(reserved, check.user() == null ? wrong : List.of());
         }
 
-        if (candidates.isEmpty()) {
-            // Same BCrypt cost as a real comparison, so the response time does not reveal that the
-            // identifier matched nothing. The result is irrelevant: there is no account to sign in.
-            passwordEncoder.matches(password, dummyHash());
-        }
-
-        AppUserEntity user = null;
-        boolean verifiedButDisabled = false;
-        List<AppUserEntity> failed = new ArrayList<>();
-        for (AppUserEntity candidate : unlocked) {
-            if (passwordEncoder.matches(password, candidate.getPassword())) {
-                if (candidate.isEnabled()) {
-                    user = candidate;
-                    break;
-                }
-                verifiedButDisabled = true;
-            } else {
-                failed.add(candidate);
-                if (isNeverValidHash(candidate.getPassword())) {
-                    // A stored value no password can match (a neutralised default credential,
-                    // "!"-prefixed, or the empty marker of a pending registration) is refused without
-                    // BCrypt's cost. Spend that cost here so this row's response time matches every
-                    // other row's. A null (impossible in the NOT NULL column) is left alone.
-                    passwordEncoder.matches(password, dummyHash());
-                }
-            }
-        }
-
+        AppUserEntity user = check.user();
         if (user == null) {
-            for (AppUserEntity candidate : failed) {
-                attemptLimiter.recordFailure(LOGIN_FAILURE_KEY_PREFIX + candidate.getId(),
-                        AuthAttemptLimiter.Window.QUARTER_HOUR);
-            }
-            if (verifiedButDisabled) {
-                LOG.warn("Login failed: identifier='{}' — account disabled", LogSanitizer.sanitize(identifier));
-                throw new InvalidCredentialsException("Account is disabled");
-            }
-            LOG.warn("Login failed: identifier='{}' — bad credentials", LogSanitizer.sanitize(identifier));
-            throw new InvalidCredentialsException("Invalid username or password");
+            throw refusedSignIn(identifier, candidates,
+                    check.verifiedButDisabled());
         }
 
         userRepository.touchLastActiveAt(user.getId(), LocalDateTime.now());
@@ -262,6 +234,157 @@ public class AuthenticationService {
         // username's shape, so a stored name can still carry CRLF from the original request.
         LOG.info("Login: user='{}' role={}", LogSanitizer.sanitize(user.getUsername()), user.getRole());
         return tokenIssuer.issue(user.getId(), user.getPassword());
+    }
+
+    /**
+     * The outcome of comparing a password against the accounts.
+     *
+     * @param user                the account that signed in, or null if none did
+     * @param verifiedButDisabled whether a password matched a disabled account
+     */
+    private record PasswordCheck(AppUserEntity user, boolean verifiedButDisabled) {
+    }
+
+    /**
+     * An attempt's place in the failed-sign-in count.
+     *
+     * @param account the account it is counted against, or null for a name that resolves to none
+     * @param place   the place to settle
+     */
+    private record Reserved(AppUserEntity account, SignInFailureCounter.Place place) {
+    }
+
+    /**
+     * Takes a place for this attempt in each count it falls under, before any password is compared.
+     *
+     * @param identifier the identifier as typed
+     * @param candidates the accounts the identifier resolved to
+     * @param reserved   receives the places taken, in candidate order; accounts at the limit have none. The
+     *                   caller settles them even if this method throws
+     * @throws TooManyAttemptsException if no place could be taken
+     */
+    private void reservePlaces(String identifier, List<AppUserEntity> candidates, List<Reserved> reserved) {
+        if (candidates.isEmpty()) {
+            signInFailures.takeForName(SignInFailureCounter.nameKey(identifier), LOGIN_FAILURE_LIMIT)
+                    .ifPresentOrElse(place -> reserved.add(new Reserved(null, place)),
+                            () -> LOG.info("Login: skipping {}: failed-sign-in limit reached",
+                                    logName(identifier)));
+        }
+        for (AppUserEntity candidate : candidates) {
+            signInFailures.takeForAccount(candidate.getId(), LOGIN_FAILURE_LIMIT)
+                    .ifPresentOrElse(place -> reserved.add(new Reserved(candidate, place)),
+                            () -> LOG.info("Login: skipping user id {}: failed-sign-in limit reached",
+                                    candidate.getId()));
+        }
+        if (reserved.isEmpty()) {
+            throw new TooManyAttemptsException("Too many failed sign-ins");
+        }
+    }
+
+    /**
+     * Counts the places whose password did not match and gives back the rest.
+     *
+     * @param reserved every place taken
+     * @param failed   those to count as failures
+     */
+    private static void settle(List<Reserved> reserved, List<Reserved> failed) {
+        for (Reserved attempt : reserved) {
+            attempt.place().settle(failed.contains(attempt));
+        }
+    }
+
+    /**
+     * Takes one of the fallback sign-in budget of each account, or of the name when there is none.
+     *
+     * @param identifier the identifier as typed
+     * @param candidates every account the identifier resolved to, locked ones included
+     * @throws TooManyAttemptsException at the first budget that is spent
+     */
+    private void takeFallbackBudgets(String identifier, List<AppUserEntity> candidates) {
+        if (candidates.isEmpty() && !attemptLimiter.tryAcquire(
+                FALLBACK_NAME_KEY_PREFIX + SignInFailureCounter.nameKey(identifier),
+                FALLBACK_USER_LIMIT, AuthAttemptLimiter.Window.QUARTER_HOUR)) {
+            LOG.info("Login refused: fallback attempt budget spent for {}", logName(identifier));
+            throw new TooManyAttemptsException("Fallback sign-in budget spent");
+        }
+        for (AppUserEntity candidate : candidates) {
+            if (!attemptLimiter.tryAcquire(FALLBACK_USER_KEY_PREFIX + candidate.getId(),
+                    FALLBACK_USER_LIMIT, AuthAttemptLimiter.Window.QUARTER_HOUR)) {
+                LOG.info("Login refused: fallback attempt budget spent for user id {}", candidate.getId());
+                throw new TooManyAttemptsException("Fallback sign-in budget spent");
+            }
+        }
+    }
+
+    /**
+     * Compares the password with each account that has a place, stopping at the first enabled match.
+     *
+     * @param password the plain-text password
+     * @param reserved the accounts to compare against, with their places
+     * @param wrong    receives each place whose password did not match
+     * @return who signed in, if anyone, and whether a disabled account matched
+     */
+    private PasswordCheck checkPassword(String password, List<Reserved> reserved, List<Reserved> wrong) {
+        boolean verifiedButDisabled = false;
+        for (Reserved attempt : reserved) {
+            AppUserEntity candidate = attempt.account();
+            if (passwordEncoder.matches(password, candidate.getPassword())) {
+                if (candidate.isEnabled()) {
+                    return new PasswordCheck(candidate, verifiedButDisabled);
+                }
+                verifiedButDisabled = true;
+            } else {
+                wrong.add(attempt);
+                if (isNeverValidHash(candidate.getPassword())) {
+                    // A stored value no password can match (a neutralised default credential,
+                    // "!"-prefixed, or the empty marker of a pending registration) is refused without
+                    // BCrypt's cost. Spend that cost here so this row's response time matches every
+                    // other row's. A null (impossible in the NOT NULL column) is left alone.
+                    spendDummyComparison(password);
+                }
+            }
+        }
+        return new PasswordCheck(null, verifiedButDisabled);
+    }
+
+    /**
+     * Compares the password with the dummy hash and discards the answer, for its cost alone.
+     *
+     * @param password the plain-text password
+     */
+    private void spendDummyComparison(String password) {
+        passwordEncoder.matches(password, dummyHash());
+    }
+
+    /**
+     * Logs a sign-in that did not succeed and builds the refusal.
+     *
+     * @param identifier          the identifier as typed
+     * @param candidates          the accounts it resolved to
+     * @param verifiedButDisabled whether a password matched a disabled account
+     * @return the exception for the caller to throw
+     */
+    private static InvalidCredentialsException refusedSignIn(String identifier, List<AppUserEntity> candidates,
+            boolean verifiedButDisabled) {
+        String who = candidates.isEmpty()
+                ? logName(identifier)
+                : candidates.stream().map(c -> "user id " + c.getId()).collect(Collectors.joining(", "));
+        if (verifiedButDisabled) {
+            LOG.warn("Login failed: {} — account disabled", who);
+            return new InvalidCredentialsException("Account is disabled");
+        }
+        LOG.warn("Login failed: {} — bad credentials", who);
+        return new InvalidCredentialsException("Invalid username or password");
+    }
+
+    /**
+     * Names, for a log line, a sign-in that resolved to no account, without writing what was typed.
+     *
+     * @param identifier the identifier as typed
+     * @return {@code name } and the first eight characters of its key
+     */
+    private static String logName(String identifier) {
+        return "name " + SignInFailureCounter.nameKey(identifier).substring(0, LOGGED_KEY_LENGTH);
     }
 
     /**
@@ -278,13 +401,21 @@ public class AuthenticationService {
                 if (candidates.isEmpty()) {
                     candidates.add(byEmail);
                 } else if (!candidates.get(0).getId().equals(byEmail.getId())) {
-                    LOG.warn("Login identifier '{}' is one account's username and another account's email",
-                            LogSanitizer.sanitize(identifier));
+                    LOG.warn("Login identifier is user id {}'s username and user id {}'s email",
+                            candidates.get(0).getId(), byEmail.getId());
                     candidates.add(byEmail);
                 }
             });
         }
         return candidates;
+    }
+
+    /**
+     * Encodes the stand-in hash at start-up, so the first sign-in that needs it costs what later ones do.
+     */
+    @PostConstruct
+    void prepareDummyHash() {
+        dummyHash();
     }
 
     /**
@@ -312,12 +443,11 @@ public class AuthenticationService {
      *
      * <p>A non-transactional orchestrator over {@link TokenIssuer#rotate}: the rotation (the account
      * lock, the compare-and-set that consumes the token, the issue) is one transaction that returns an
-     * outcome instead of throwing. Presenting an already-revoked token, or losing the compare-and-set to
-     * a concurrent refresh, indicates the token was stolen (the legitimate rotation already consumed
-     * it), so {@link RefreshFamilyRevoker#revokeAll} then revokes every active token for the user in a
-     * transaction of its own, AFTER the rotation's has ended — and only then is the refusal thrown, so
-     * the revocation commits instead of being rolled back with the exception (login-registration plan
-     * §2 #13, §2 #14 rule 7).
+     * outcome instead of throwing. Presenting an already-used token, outside the renewal allowance,
+     * indicates the token was stolen, so {@link RefreshFamilyRevoker#revokeAll} then revokes every
+     * active token for the user in a transaction of its own, AFTER the rotation's has ended — and only
+     * then is the refusal thrown, so the revocation commits instead of being rolled back with the
+     * exception (login-registration plan §2 #13, §2 #14 rule 7).
      *
      * @param rawRefreshToken the raw refresh token supplied by the client
      * @return the newly issued tokens and user fields
@@ -331,9 +461,10 @@ public class AuthenticationService {
         if (rotation.status() == TokenIssuer.RotationStatus.ROTATED) {
             return rotation.tokens();
         }
-        if (rotation.status() == TokenIssuer.RotationStatus.REVOKED_BY_CREDENTIAL_CHANGE) {
-            // Not theft: the credential change revoked it. The device that made the change keeps its
-            // fresh tokens; this one is simply refused and signs in again.
+        if (rotation.status() == TokenIssuer.RotationStatus.REVOKED_BY_CREDENTIAL_CHANGE
+                || rotation.status() == TokenIssuer.RotationStatus.REVOKED_BY_LOGOUT) {
+            // Not theft: a credential change or a sign-out ended it. Other devices keep their tokens;
+            // this one is simply refused and signs in again.
             throw new InvalidCredentialsException(TokenIssuer.INVALID_TOKEN_MESSAGE);
         }
         familyRevoker.revokeAll(rotation.userId(),
@@ -428,41 +559,73 @@ public class AuthenticationService {
      *
      * <p>The account is identified only from an UNREVOKED, UNEXPIRED refresh token or, failing that, an
      * authenticated non-anonymous principal; an unknown, revoked or expired token with no principal
-     * does nothing. In one transaction: the account row is locked first (parent before children, as
+     * bumps no version. A token that a renewal swapped and could still renew ({@link RenewalAllowance})
+     * also has its unused replacement ended, so a sign-out leaves nothing renewable behind. In one
+     * transaction: the account row is locked first (parent before children, as
      * {@link TokenIssuer#rotate} does), the presented token revoked with the conditional
      * {@code revokeIfActive}, then the version bumped by the column-scoped
      * {@code bumpCredentialsVersion} — deliberately not the credential-change update, so
-     * {@code credentials_changed_at} is not stamped and a replay of the revoked token still reads as
-     * {@code REVOKED_SEEN}. Called through the Spring proxy by the controller.
+     * {@code credentials_changed_at} is not stamped. A later replay of the revoked token reads as
+     * {@code REVOKED_BY_LOGOUT} and is simply refused. Called through the Spring proxy by the controller.
      *
      * @param rawRefreshToken the raw refresh token the client presented, or null
      * @param principalName   the authenticated, non-anonymous username, or null
      */
     @Transactional
     public void logout(String rawRefreshToken, String principalName) {
-        String hash = null;
-        Long userId = null;
-        if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
-            hash = jwtService.hashToken(rawRefreshToken);
-            RefreshTokenEntity stored = refreshTokenRepository.findByTokenHash(hash).orElse(null);
-            if (stored != null && !stored.isRevoked() && !stored.getExpiresAt().isBefore(LocalDateTime.now())) {
-                userId = stored.getUserId();
-            }
-        }
-        if (userId == null && principalName != null) {
-            userId = userRepository.findByUsername(principalName).map(AppUserEntity::getId).orElse(null);
-        }
+        String hash = rawRefreshToken == null || rawRefreshToken.isBlank() ? null
+                : jwtService.hashToken(rawRefreshToken);
+        RefreshTokenEntity stored = hash == null ? null
+                : refreshTokenRepository.findByTokenHash(hash).orElse(null);
+        Long userId = signingOutAccount(stored, principalName);
         if (userId == null) {
+            // An ended replacement's access token stops too, as after any sign-out.
+            if (stored != null && stored.isRevoked() && tokenIssuer.endRenewal(hash, stored.getUserId())) {
+                userRepository.bumpCredentialsVersion(stored.getUserId());
+            }
             return;
         }
         if (userRepository.lockAccount(userId).isEmpty()) {
             return;
         }
-        if (hash != null) {
-            refreshTokenRepository.revokeIfActive(hash);
-        }
+        endPresentedToken(hash, stored, userId);
         userRepository.bumpCredentialsVersion(userId);
         LOG.info("Logout: user id {}", userId);
+    }
+
+    /**
+     * Revokes the token a sign-out presented, and ends any renewal it could still be granted. The caller
+     * holds the account's row lock.
+     *
+     * @param hash   the presented token's hash, or null if none was presented
+     * @param stored the presented token's row as first read, or null
+     * @param userId the account signing out
+     */
+    private void endPresentedToken(String hash, RefreshTokenEntity stored, Long userId) {
+        if (hash != null) {
+            refreshTokenRepository.revokeIfActive(hash, RefreshRevocationReason.LOGGED_OUT.name());
+        }
+        if (stored != null && stored.getUserId().equals(userId)) {
+            // A renewal may have swapped the token since it was read: end what it could still renew.
+            tokenIssuer.endRenewal(hash, userId);
+        }
+    }
+
+    /**
+     * The account a sign-out is for: a live refresh token's, else the signed-in principal's.
+     *
+     * @param stored        the presented token's row, or null
+     * @param principalName the authenticated username, or null
+     * @return the account's id, or null if neither identifies one
+     */
+    private Long signingOutAccount(RefreshTokenEntity stored, String principalName) {
+        if (stored != null && !stored.isRevoked() && !stored.getExpiresAt().isBefore(LocalDateTime.now())) {
+            return stored.getUserId();
+        }
+        if (principalName == null) {
+            return null;
+        }
+        return userRepository.findByUsername(principalName).map(AppUserEntity::getId).orElse(null);
     }
 
     /**

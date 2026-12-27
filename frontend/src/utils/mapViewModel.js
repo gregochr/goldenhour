@@ -140,7 +140,7 @@ export function standGroundFor(args) {
 function gatedTideFields(tide, tideCuesOn) {
   return {
     // Tide-window increment (T3): this WINDOW's served preference-axis tier - never derived here
-    // (`mapTideFit.tierOf`, the `tideAligned` axis).
+    // (`mapTideFit.tierOf`, the good-water fact).
     tideTier: tideCuesOn ? tierOf(tide) : null,
     tideShortfall: tideCuesOn ? (tide?.shortfall ?? null) : null,
     // The block body T4's tooltip reads for BOTH tiers (tide-window-plan.md §3 T4 item 4).
@@ -171,6 +171,8 @@ function spotTideFields(loc, tide, rating, tideCuesOn) {
     tideShortfall: gated.tideShortfall,
     // The served state at the light this window (tide-window-plan.md §4 #21): the match glyph's own letter.
     tideState: tide?.state ?? null,
+    // Whether that water is timed to the light; a good match that is not draws no state and says no landing.
+    tideTimed: tide?.aligned === true,
     // Whether the light was ASSESSED for this location in this window (window-tide-facts-plan §4.2): a sky rating
     // or a combined rating exists. Only then may a tide miss be headed "wrong water, not wrong light".
     tideAssessed: tide?.skyRating != null || rating != null,

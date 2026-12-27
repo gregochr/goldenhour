@@ -150,6 +150,18 @@ class ForceEvalHeadlineSelectorTest {
     }
 
     @Test
+    @DisplayName("good-by-level slots count towards the tide tiebreak")
+    void goodByLevelCountsInTheTiebreak() {
+        BriefingSlot.TideInfo byLevel = new BriefingSlot.TideInfo("MID", false, null, null, false, false,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, 80, true);
+
+        assertThat(new ForceEvalHeadlineSelector(1, CLOCK).selectForceEvalKeys(briefing(
+                day(2, TargetType.SUNSET, region(go("Plain"))),
+                day(3, TargetType.SUNSET, region(slot("Level", Verdict.GO, byLevel))))))
+                .containsExactly(key("Level", 3, TargetType.SUNSET));
+    }
+
+    @Test
     @DisplayName("a GO slot with no tide info is counted with zero tide alignment")
     void nullTide_countsAsNotAligned() {
         ForceEvalHeadlineSelector sel = new ForceEvalHeadlineSelector(10, CLOCK);
@@ -191,5 +203,56 @@ class ForceEvalHeadlineSelectorTest {
         DailyBriefingResponse b = briefing(day(2, TargetType.SUNSET, region(go("A"), go("B"))));
 
         assertThat(sel.selectForceEvalKeys(b)).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("the cap falls inside the second cell: the first is whole, the second is cut")
+    void capFallsInsideTheSecondCell() {
+        ForceEvalHeadlineSelector sel = new ForceEvalHeadlineSelector(4, CLOCK);
+        DailyBriefingResponse b = briefing(
+                day(2, TargetType.SUNSET, region(go("A"), go("B"), go("C"))),
+                day(3, TargetType.SUNSET, region(go("D"), go("E"))),
+                day(3, TargetType.SUNRISE, region(go("F"))));
+
+        assertThat(sel.selectForceEvalKeys(b)).containsExactly(
+                key("A", 2, TargetType.SUNSET), key("B", 2, TargetType.SUNSET),
+                key("C", 2, TargetType.SUNSET), key("D", 3, TargetType.SUNSET));
+    }
+
+    @Test
+    @DisplayName("a key listed twice takes one place under the cap")
+    void repeatedKeyCountsOnce() {
+        ForceEvalHeadlineSelector sel = new ForceEvalHeadlineSelector(3, CLOCK);
+        DailyBriefingResponse b = briefing(day(2, TargetType.SUNSET,
+                region(go("A"), go("B")), region(go("A"), go("C"))));
+
+        assertThat(sel.selectForceEvalKeys(b)).containsExactly(
+                key("A", 2, TargetType.SUNSET), key("B", 2, TargetType.SUNSET),
+                key("C", 2, TargetType.SUNSET));
+    }
+
+    @Test
+    @DisplayName("cells that tie on every rank keep their briefing order")
+    void fullTieKeepsBriefingOrder() {
+        ForceEvalHeadlineSelector sel = new ForceEvalHeadlineSelector(10, CLOCK);
+        DailyBriefingResponse b = briefing(day(2, TargetType.SUNSET,
+                region(go("Zed")), region(go("Ann"))));
+
+        assertThat(sel.selectForceEvalKeys(b)).containsExactly(
+                key("Zed", 2, TargetType.SUNSET), key("Ann", 2, TargetType.SUNSET));
+    }
+
+    @Test
+    @DisplayName("GO count outranks tide alignment: three plain GO places beat two tide-aligned ones")
+    void goCountOutranksTideAlignment() {
+        ForceEvalHeadlineSelector sel = new ForceEvalHeadlineSelector(10, CLOCK);
+        DailyBriefingResponse b = briefing(day(2, TargetType.SUNSET,
+                region(goTide("T1", true), goTide("T2", true)),
+                region(go("A"), go("B"), go("C"))));
+
+        assertThat(sel.selectForceEvalKeys(b)).containsExactly(
+                key("A", 2, TargetType.SUNSET), key("B", 2, TargetType.SUNSET),
+                key("C", 2, TargetType.SUNSET), key("T1", 2, TargetType.SUNSET),
+                key("T2", 2, TargetType.SUNSET));
     }
 }

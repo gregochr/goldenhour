@@ -167,7 +167,7 @@ describe('Find, resting', () => {
   const SPOTS = [{ id: 1, name: 'Bamburgh', regionName: 'North' }, { id: 2, name: 'Craster', regionName: 'North' }];
   const AREAS = [{ id: 9, name: "Hadrian's Wall", kind: 'NAMED', aliases: [], locationIds: [1] }];
   const find = (options) => withFavourites(
-    <PlanSearch windows={[]} locations={SPOTS} areas={AREAS} onClose={vi.fn()} />,
+    <PlanSearch windows={[]} locations={SPOTS} areas={AREAS} onClose={vi.fn()} onPickLocation={vi.fn()} />,
     options,
   );
 
@@ -451,7 +451,7 @@ describe('Your places, the line above This week', () => {
     expect(onOpenWindow.mock.calls[0][0].window).toEqual({ date: foot.date, eventType: foot.targetType });
   });
 
-  it('a chip with no window worth a trip opens the place\'s or area\'s own sheet instead, never nothing', async () => {
+  it('a chip with no window worth a trip opens the place\'s card or the area\'s sheet instead, never nothing', async () => {
     const onOpenWindow = vi.fn();
     const onOpenPlace = vi.fn();
     const onOpenArea = vi.fn();
@@ -462,18 +462,19 @@ describe('Your places, the line above This week', () => {
     fireEvent.click(chips[0]);
     fireEvent.click(chips[1]);
     fireEvent.click(chips[2]);
-    expect(onOpenArea).toHaveBeenCalledWith(AREA);
-    expect(onOpenPlace).toHaveBeenNthCalledWith(1, SPOTS[1]);
-    expect(onOpenPlace).toHaveBeenNthCalledWith(2, SPOTS[3]);
+    expect(onOpenArea).toHaveBeenCalledWith(AREA, chips[0]);
+    expect(onOpenPlace).toHaveBeenNthCalledWith(1, SPOTS[1], chips[1]);
+    expect(onOpenPlace).toHaveBeenNthCalledWith(2, SPOTS[3], chips[2]);
     expect(onOpenWindow).not.toHaveBeenCalled();
   });
 
-  it('a place outside the reader\'s picks opens its sheet and carries no window', async () => {
+  it('a place outside the reader\'s picks opens its card and carries no window', async () => {
     const onOpenWindow = vi.fn();
     const onOpenPlace = vi.fn();
     render(list({ places: [1] }, { allowedLocationIds: [2], onOpenWindow, onOpenPlace }));
-    fireEvent.click(await screen.findByTestId('your-places-chip'));
-    expect(onOpenPlace).toHaveBeenCalledWith(SPOTS[0]);
+    const chip = await screen.findByTestId('your-places-chip');
+    fireEvent.click(chip);
+    expect(onOpenPlace).toHaveBeenCalledWith(SPOTS[0], chip);
     expect(onOpenWindow).not.toHaveBeenCalled();
   });
 

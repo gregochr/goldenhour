@@ -134,12 +134,7 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
 
         AlertLevel level = parsedAlertLevel != null ? parsedAlertLevel : AlertLevel.QUIET;
 
-        int threshold = (level == AlertLevel.STRONG)
-                ? auroraProperties.getBortleThreshold().getStrong()
-                : auroraProperties.getBortleThreshold().getModerate();
-
-        List<LocationEntity> candidates = locationRepository
-                .findByBortleClassLessThanEqualAndEnabledTrue(threshold);
+        List<LocationEntity> candidates = candidatesFor(level);
         if (candidates.isEmpty()) {
             LOG.info("Aurora batch result: no Bortle-eligible locations for re-triage");
             return AuroraBatchOutcome.failure("No Bortle-eligible locations at result processing time");
@@ -158,9 +153,27 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
             return AuroraBatchOutcome.failure("No viable locations after re-triage");
         }
 
+        return scoreAndCache(outcome.rawText(), level, triage);
+    }
+
+    /** The enabled locations dark enough (by Bortle class) for this alert level. */
+    private List<LocationEntity> candidatesFor(AlertLevel level) {
+        int threshold = (level == AlertLevel.STRONG)
+                ? auroraProperties.getBortleThreshold().getStrong()
+                : auroraProperties.getBortleThreshold().getModerate();
+
+        return locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(threshold);
+    }
+
+    /**
+     * Scores the viable places from Claude's response, adds the 1★ fallback for the rejected ones
+     * and writes both to {@link AuroraStateCache}.
+     */
+    private AuroraBatchOutcome scoreAndCache(String rawText, AlertLevel level,
+            WeatherTriageService.TriageResult triage) {
         try {
             List<AuroraForecastScore> scores = claudeAuroraInterpreter.parseBatchResponse(
-                    outcome.rawText(), level, triage.viable(), triage.cloudByLocation());
+                    rawText, level, triage.viable(), triage.cloudByLocation());
 
             List<AuroraForecastScore> allScores = new ArrayList<>(scores);
             for (LocationEntity rejected : triage.rejected()) {

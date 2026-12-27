@@ -60,7 +60,7 @@ describe('the availability table: role x what the server said', () => {
     await renderAsk();
     await act(async () => {});
 
-    expect(ctx.availability).toBe(expected);
+    expect(ctx.current.availability).toBe(expected);
   });
 
   it('a locked reader has typed questions off', async () => {
@@ -70,8 +70,8 @@ describe('the availability table: role x what the server said', () => {
     await renderAsk();
     await act(async () => {});
 
-    expect(ctx.availability).toBe('locked');
-    expect(ctx.typedDisabled).toBe(true);
+    expect(ctx.current.availability).toBe('locked');
+    expect(ctx.current.typedDisabled).toBe(true);
   });
 });
 
@@ -83,11 +83,11 @@ describe('a locked reader asks nothing', () => {
     await act(async () => {});
 
     let outcome;
-    await act(async () => { outcome = await ctx.askTyped('Where is good?', { view: 'plan' }); });
+    await act(async () => { outcome = await ctx.current.askTyped('Where is good?', { view: 'plan' }); });
 
     expect(outcome).toBe('ignored');
     expect(ask).not.toHaveBeenCalled();
-    expect(ctx.phase).toBe('empty');
+    expect(ctx.current.phase).toBe('empty');
   });
 });
 
@@ -119,7 +119,7 @@ describe('a demoted session: the server refuses with NOT_ENTITLED', () => {
     await askTyped('Where is good?', { view: 'plan' });
 
     expect(screen.getByTestId('ask-input-error')).toHaveTextContent('Ask PhotoCast is part of Pro.');
-    expect(ctx.phase).toBe('empty');
+    expect(ctx.current.phase).toBe('empty');
     expect(screen.queryByTestId('ask-error')).toBeNull();
     expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
   });
@@ -132,14 +132,14 @@ describe('a reader who stops being PRO mid-session (the upsell plan, §3.3)', ()
     ask.mockResolvedValue(ownResponse());
     const view = await renderAsk();
     await askTyped('Where is good?', { view: 'plan' });
-    expect(ctx.phase).toBe('answer');
+    expect(ctx.current.phase).toBe('answer');
 
     auth.role = 'LITE_USER';
     await act(async () => { view.rerender(tree()); });
 
-    expect(ctx.availability).toBe('locked');
-    expect(ctx.phase).toBe('empty');
-    expect(ctx.answer).toBeNull();
+    expect(ctx.current.availability).toBe('locked');
+    expect(ctx.current.phase).toBe('empty');
+    expect(ctx.current.answer).toBeNull();
   });
 
   it('control: a reader who stays PRO keeps the answer across a re-render', async () => {
@@ -151,6 +151,6 @@ describe('a reader who stops being PRO mid-session (the upsell plan, §3.3)', ()
 
     await act(async () => { view.rerender(tree()); });
 
-    expect(ctx.phase).toBe('answer');
+    expect(ctx.current.phase).toBe('answer');
   });
 });

@@ -3,6 +3,27 @@ import { refShape } from './askShapes.js';
 import { ASK_PROMPT } from '../../utils/askModel.js';
 
 /**
+ * What the field claims about the surface it opens: the popup, the id it controls, whether that is open and the
+ * {@code /} key. A locked field speaks only for its upsell. A null {@code controls} still counts as given.
+ */
+function askFieldClaims({
+  locked, expanded, controls, upsellOpen, upsellId, showKeyHint, keyShortcut,
+}) {
+  if (locked) {
+    return {
+      popup: 'dialog', controlsId: upsellOpen ? upsellId : undefined, expanded: upsellOpen, keys: undefined,
+    };
+  }
+  const given = controls !== undefined;
+  return {
+    popup: given ? undefined : 'dialog',
+    controlsId: given && expanded ? controls : undefined,
+    expanded,
+    keys: showKeyHint || keyShortcut ? '/' : undefined,
+  };
+}
+
+/**
  * The Ask field in the masthead's right-hand cluster, beside the ☰ menu (one-screen-plan.md D14; design README,
  * "Where Ask lives": the 340 × 34 px field with a `/` hint on desktop, 260px from 640px to 1179px). Below 1024px it
  * opens the sheet; from 1024px it opens the dock.
@@ -12,9 +33,12 @@ import { ASK_PROMPT } from '../../utils/askModel.js';
  *
  * <p><b>Collapsing.</b> The room is a CONTAINER (`.wf-mast-askwrap`, the share of the masthead the brand, the health pill and
  * the menu leave), not the window: the dock narrows the masthead and not the viewport. The stylesheet steps the 340px
- * form down to 260 under 340px of room and takes the field to a 34px "Ask" button under 260px. It is CSS-only and keeps
- * the prompt in the accessible name: the label is clipped, never {@code display: none}. Whether it fits is a browser
- * check, not a jsdom test (`smoke/screen.spec.js` measures it at four widths).
+ * form down to 260 under 340px of room and draws the folded "Ask" button under 260px. From 1024px the wrapper is also
+ * folded by the whole tools cluster's room ({@code wf-masttools}: at 396px and under, or 437px beside the admin's health pill),
+ * which a docked column takes. Below 1024px it is always folded, in a 92px wrapper that narrows to 48px at 237px of tools
+ * room beside the admin's pill. It is CSS-only and keeps the prompt in the accessible name: the label is clipped, never
+ * {@code display: none}. Whether it fits is a browser check, not a jsdom test
+ * (`smoke/masthead-docked.spec.js` measures the rows).
  *
  * <p>{@code showKeyHint} draws the "/" key cap (aria-hidden) — only where there is room for it, from
  * 1180px. {@code keyShortcut} says the key works, to assistive technology, through
@@ -54,18 +78,11 @@ import { ASK_PROMPT } from '../../utils/askModel.js';
  */
 export default function AskField({
   onOpen, width = 260, showKeyHint = false, keyShortcut = false, disabled = false, locked = false, expanded = false,
-  prompt = ASK_PROMPT, buttonRef = undefined, controls = undefined,
-  upsellOpen = false, upsellId = undefined, onKeyDown = undefined, onWarm = undefined,
+  prompt = ASK_PROMPT, buttonRef, controls, upsellOpen = false, upsellId, onKeyDown, onWarm,
 }) {
-  let popup;
-  let controlsId;
-  if (locked) {
-    popup = 'dialog';
-    controlsId = upsellOpen ? upsellId : undefined;
-  } else {
-    popup = controls === undefined ? 'dialog' : undefined;
-    controlsId = controls !== undefined && expanded ? controls : undefined;
-  }
+  const claims = askFieldClaims({
+    locked, expanded, controls, upsellOpen, upsellId, showKeyHint, keyShortcut,
+  });
   return (
     <button
       ref={buttonRef}
@@ -74,10 +91,10 @@ export default function AskField({
       data-testid="ask-field"
       data-width={width}
       data-locked={locked ? 'true' : undefined}
-      aria-haspopup={popup}
-      aria-controls={controlsId}
-      aria-expanded={locked ? upsellOpen : expanded}
-      aria-keyshortcuts={(showKeyHint || keyShortcut) && !locked ? '/' : undefined}
+      aria-haspopup={claims.popup}
+      aria-controls={claims.controlsId}
+      aria-expanded={claims.expanded}
+      aria-keyshortcuts={claims.keys}
       disabled={disabled}
       onClick={onOpen}
       onPointerEnter={onWarm}

@@ -76,7 +76,7 @@ describe('AskConversation — Not in the forecast', () => {
 
     expect(kind).toBe('cant');
     expect(screen.getByTestId('ask-cant')).toBeInTheDocument();
-    expect(ctx.phase).toBe('cant');
+    expect(ctx.current.phase).toBe('cant');
     expect(screen.getByTestId('ask-footer')).toHaveTextContent(/^No question used$/);
   });
 

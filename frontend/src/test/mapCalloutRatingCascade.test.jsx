@@ -53,6 +53,16 @@ function declared(selector, prop, source = css()) {
   return value;
 }
 
+/** Every selector has a rule, and none of its bodies carries a raw hex or rgba literal. */
+function expectNoRawColour(selectors) {
+  for (const selector of selectors) {
+    expect(bodies(selector).length, `no rule for ${selector}`).toBeGreaterThan(0);
+    for (const body of bodies(selector)) {
+      expect(body, `${selector} carries a raw colour`).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+    }
+  }
+}
+
 /** The CSS inside `@media (max-width: 639px) { … }` blocks, concatenated. */
 function phoneMedia() {
   const source = css();
@@ -98,12 +108,7 @@ describe('the rating block — tokens', () => {
       '.wf-rate-on', '.wf-rate-off', '.wf-rate-numeral', '.wf-rate-change', '.wf-rate-change:hover',
       '.wf-rate-status', '.wf-rate-note', '.wf-rate-status i',
     ];
-    for (const selector of selectors) {
-      expect(bodies(selector).length, `no rule for ${selector}`).toBeGreaterThan(0);
-      for (const body of bodies(selector)) {
-        expect(body, `${selector} carries a raw colour`).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
-      }
-    }
+    expectNoRawColour(selectors);
   });
 
   it('uses the spec\'s ink, border and surface tokens', () => {
@@ -168,7 +173,7 @@ describe('the rating block — sizes (spec §3)', () => {
     expect(warmUses).toHaveLength(0);
   });
 
-  it('closes the grid\'s gap to 4px on the phone, so a 266px card\'s cell reaches 44px (plan §7)', () => {
+  it('closes the grid\'s gap to 4px on the phone, so a narrow card\'s cell reaches 44px (plan §7)', () => {
     const phone = phoneMedia();
     expect(declared('.wf-rate-grid', 'gap', phone)).toBe('4px');
   });
@@ -279,12 +284,7 @@ describe('the Admin list (outcome-rating-plan.md §2 #7; the prototype\'s .adm) 
       '.wf-adm', '.wf-adm-h', '.wf-adm-caret', '.wf-adm-r', '.wf-adm-t', '.wf-adm-nsv',
       '.wf-adm-run', '.wf-adm-state', '.wf-adm-state:not(:empty)',
     ];
-    for (const selector of selectors) {
-      expect(bodies(selector).length, `no rule for ${selector}`).toBeGreaterThan(0);
-      for (const body of bodies(selector)) {
-        expect(body, `${selector} carries a raw colour`).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
-      }
-    }
+    expectNoRawColour(selectors);
   });
 
   it('never hides the panel by CSS: the `hidden` attribute does it, so aria-controls always names a live element', () => {

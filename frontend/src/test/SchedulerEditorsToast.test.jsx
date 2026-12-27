@@ -3,19 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import SchedulerView from '../components/SchedulerView.jsx';
 import { jobDetail, pollingJob, schedulePreview, solarJob, tideJob } from './schedulerFixtures.js';
 
-vi.mock('../api/schedulerApi', () => ({
-  fetchSchedulerDay: vi.fn(),
-  fetchSchedulerJobs: vi.fn(),
-  updateJobSchedule: vi.fn(),
-  pauseJob: vi.fn(),
-  resumeJob: vi.fn(),
-  triggerJob: vi.fn(),
-  fetchSolarPreview: vi.fn(),
-  switchScheduleType: vi.fn(),
-  fetchSchedulerSummary: vi.fn(),
-  fetchJobDetail: vi.fn(),
-  previewSchedule: vi.fn(),
-}));
+vi.mock('../api/schedulerApi', async () => (await import('./schedulerApiMocks.js')).schedulerApiMock());
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 
 import {
@@ -81,7 +69,7 @@ describe('the save toast', () => {
     await saveDelay({ ...ACTIVE_POLLING, nextFires: [], nextFireTime: '' });
 
     const toast = await screen.findByTestId('sub-region-toast');
-    expect(toast.textContent).toBe('Saved.');
+    expect(toast.textContent).toBe('Aurora Polling: Saved.');
   });
 
   it('shows no toast when the save fails', async () => {

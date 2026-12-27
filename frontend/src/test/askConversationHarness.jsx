@@ -5,6 +5,7 @@ import {
 } from '@testing-library/react';
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { AskProvider, READY_OPEN_MS, useAsk } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk, resetLatestAsk } from './askProbe.jsx';
 import AskConversation from '../components/ask/AskConversation.jsx';
 import { AskApiError, getAskSettings, getReady } from '../api/askApi.js';
 import { getDailyBriefing } from '../api/briefingApi.js';
@@ -38,20 +39,13 @@ export const LAKES = {
 export const HOME_REACH = [{ locationId: WHITBY, driveMinutes: 95, distanceMiles: 60 }];
 
 /**
- * The context's latest value, as a live binding (importers read the current one). Ask has no control
- * for every action, so a test drives them through this capture — a hook with no single natural
+ * The context's latest value, held on {@code ctx.current} (importers read the current one). Ask has no control
+ * for every action, so a test drives them through {@link Capture} — a hook with no single natural
  * consumer, which the test standards allow a small harness for.
  */
-export let ctx;
+export const ctx = { get current() { return Object.keys(latestAsk).length > 0 ? latestAsk : undefined; } };
 
-/** Renders nothing; keeps {@link ctx} current. */
-export function Capture() {
-  const value = useAsk();
-  // In an effect, not the render: a render must not write a variable outside the component. Every
-  // read of `ctx` follows an awaited `act`, which has flushed it.
-  useEffect(() => { ctx = value; });
-  return null;
-}
+export { Capture };
 
 /** The briefing provider's own view, so a test can see that the home map is home. */
 export function Probe() {
@@ -115,9 +109,9 @@ export async function renderAsk(props = {}) {
 /** A refusal as the API module throws it. */
 export const refusal = (status, code, error) => new AskApiError({ status, code, error: error ?? null });
 
-export const askTyped = (...args) => act(async () => { await ctx.askTyped(...args); });
+export const askTyped = (...args) => act(async () => { await ctx.current.askTyped(...args); });
 /** Opens a Ready question straight from the list, for a state whose suggestions are not on screen. */
-export const openReadyById = (id) => act(() => ctx.openReady(readyResponse().questions.find((q) => q.id === id)));
+export const openReadyById = (id) => act(() => ctx.current.openReady(readyResponse().questions.find((q) => q.id === id)));
 export const tapReady = async (id) => {
   fireEvent.click(await screen.findByTestId(`ask-ready-${id}`));
 };
@@ -140,7 +134,7 @@ export function installAskConversationMocks() {
   fetchRegionDriveTimes.mockResolvedValue({ 3: { [WHITBY]: 30 } });
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
-  ctx = undefined;
+  resetLatestAsk();
 }
 
 /** The `afterEach` of every file that uses this harness. */

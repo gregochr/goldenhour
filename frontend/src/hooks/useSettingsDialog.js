@@ -81,13 +81,13 @@ export function useSettingsDialog({ streamsReady, refresh }) {
   // The Map's ⌂ in its no-postcode state: the same field, with no successor to find.
   const openHomeSettings = () => setSettingsFocus('postcode');
   // The Map's "Choose / Change / Add" sub-region buttons: Settings, scrolled to the picker and with it open.
-  // `returnFocus` (optional) finds where focus goes on close when the opener has been taken down (the location sheet).
+  // `returnFocus` (optional) finds where focus goes on close when the opener has been taken down.
   const openSubRegionsSettings = useCallback((returnFocus) => {
     setSettingsReturnFocus(() => (typeof returnFocus === 'function' ? returnFocus : null));
     setSettingsFocus('subRegions');
   }, []);
   /**
-   * Whether the settings dialog is open — the one condition `App` mounts it on, and what the Plan
+   * Whether the settings dialog is open — the one condition `AppOverlays` mounts it on, and what the Plan
    * shell is told. The dialog is a sibling of the shell, so the shell cannot see it arrive;
    * six routes open it (the ☰ Settings and "Change postcode" rows, the masthead nudge, Ask's postcode
    * nudge, the Map's sub-region buttons, and the Map tab's ⌂ through the map pane),

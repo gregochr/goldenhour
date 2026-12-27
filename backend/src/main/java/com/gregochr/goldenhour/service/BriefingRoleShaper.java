@@ -21,10 +21,11 @@ import java.util.Set;
  *
  * <p>The tide curve and the per-location tide match are Pro features
  * (docs/engineering/tide-pro-gate-plan.md §7), as are the Red Sky and Golden Hour scores and the
- * per-location written why (docs/engineering/pro-features-gate-plan.md §6). {@link #forLite}
+ * per-location written why (docs/engineering/pro-features-gate-plan.md §6), and the sky component
+ * behind the star breakdown (docs/engineering/one-place-card-plan.md §3). {@link #forLite}
  * removes the tide data from the window tide block, the window's tide facts and the slot flags, and
- * the scores and the written why from every slot; every free fact stays (the star, the verdict, the
- * region prose). The tide at the light is Pro as well (docs/engineering/tide-light-pro-plan.md):
+ * the scores, the sky component and the written why from every slot; every free fact stays (the
+ * star, the verdict, the region prose). The tide at the light is Pro as well (docs/engineering/tide-light-pro-plan.md):
  * {@link #forLite} also removes how far the nearest extreme sits from the light, the slot's and the
  * per-location "tide on the light" facts and the tide-mismatch stand-down reason, the spring and
  * king window badges' light-bearing detail and clock, and (via {@link HotTopic#forLite()}) the
@@ -86,7 +87,7 @@ public class BriefingRoleShaper {
     }
 
     private static BriefingSlot liteSlot(BriefingSlot slot) {
-        // The scores and the written why go from EVERY slot, whether or not it carries a tide flag.
+        // The scores, the sky component and the written why go from EVERY slot, whether or not it carries a tide flag.
         BriefingSlot stripped = slot.forLite();
         if (stripped.flags().stream().noneMatch(MATCH_FLAGS::contains)) {
             return stripped;

@@ -8,7 +8,7 @@
  * forms (the verdict line, the compact leave-by, the topics line, the icon bookmark). The stylesheet is asserted by
  * `mapPlacePanelCascade.test.jsx`.
  */
-import { CAMERA_FIT_EVENT } from '../components/map/camera/cameraGeometry.js';
+import { CAMERA_FIT_EVENT, fitAndAnnounce } from '../components/map/camera/cameraGeometry.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -23,6 +23,8 @@ import {
 import { withFavourites } from './favouritesKit.jsx';
 
 let currentMap = null;
+import { CHEVIOT, LOW_HAUXLEY, SNOW_EVENT, SNOW_INDEX } from './placeTopicsByPlaceKit.js';
+
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 let mockIsMobile = false;
@@ -126,7 +128,6 @@ describe('MapPlacePanel, the docked root', () => {
     const actions = screen.getByTestId('map-callout-actions');
     expect(within(actions).getByTestId('map-callout-go')).toHaveTextContent('Directions');
     expect(within(actions).queryByTestId('map-callout-zoom')).toBeNull();
-    expect(within(actions).getByTestId('map-callout-open-in-plan')).toHaveTextContent('Show in This week');
   });
 
   it('renders nothing without a place, or without a window to speak for', async () => {
@@ -158,9 +159,9 @@ describe('MapPlacePanel, a press inside it is not a press on the map (section 2.
     const root = screen.getByTestId('map-callout');
     expect(currentMap.container.contains(root)).toBe(false);
     fireEvent.click(root);
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
+    fireEvent.click(screen.getByTestId('map-callout-window'));
     fireEvent.click(screen.getByTestId('map-callout-head'));
-    fireEvent.click(screen.getByTestId('map-callout-open-in-plan'));
+    fireEvent.click(screen.getByTestId('map-callout-window-next'));
     expect(background).not.toHaveBeenCalled();
     // And the same listener does hear a press on the map itself: the probe is live.
     fireEvent.click(currentMap.container);
@@ -183,16 +184,6 @@ describe('MapPlacePanel, the head and its actions', () => {
     currentMap.zoom = 14;
     fireEvent.click(screen.getByTestId('map-callout-zoom'));
     expect(currentMap.flyToCalls[1]).toEqual([[55.6, -1.7], 14]);
-  });
-
-  it('Show in This week opens the place in the plan, and a PAST window has no such button', async () => {
-    const onOpenInPlan = vi.fn();
-    const { rerender } = await mount({ onOpenInPlan });
-    fireEvent.click(screen.getByTestId('map-callout-open-in-plan'));
-    expect(onOpenInPlan).toHaveBeenCalledTimes(1);
-    await act(async () => { rerender(panel({ onOpenInPlan, event: { ...SUNSET_EVENT, past: true } })); });
-    expect(screen.queryByTestId('map-callout-open-in-plan')).toBeNull();
-    expect(screen.getByTestId('map-callout-zoom')).toBeInTheDocument();
   });
 
   it('prints the region and the subject words under the name', async () => {
@@ -243,40 +234,32 @@ describe('MapPlacePanel, the bookmark icon (K3, section 6 #4)', () => {
 });
 
 describe('MapPlacePanel, the verdict line (K3, section 6 #5)', () => {
-  it('is the rating badge then a quiet "sunset tonight", with no ramp box and no event time', async () => {
+  it('is the rating badge then a quiet "sunset Mon 21:10", with no ramp box', async () => {
     await mount();
     const verdict = screen.getByTestId('map-callout-verdict');
     expect(verdict).toHaveClass('wf-place-verdict');
-    expect(verdict).not.toHaveClass('wf-callout-verdict');
     expect(verdict.style.background).toBe('');
     expect(screen.getByTestId('map-callout-score')).toHaveTextContent('4★ Worth it');
-    expect(screen.getByTestId('map-callout-when')).toHaveTextContent('sunset tonight');
-    expect(verdict).not.toHaveTextContent('21:10');
-    expect(verdict.querySelector('.wf-hc-sun')).toBeNull();
+    expect(screen.getByTestId('map-callout-when')).toHaveTextContent(/^sunset Mon 21:10$/);
     // The badge comes first, the context word after it.
     expect(verdict.firstElementChild).toBe(screen.getByTestId('map-callout-score'));
   });
 
-  it('lower-cases the one-word days and leaves a dated label as written', async () => {
-    const { rerender } = await mount({ event: { ...SUNSET_EVENT, dayLabel: 'Tomorrow' } });
-    expect(screen.getByTestId('map-callout-when')).toHaveTextContent('sunset tomorrow');
-    await act(async () => { rerender(panel({ event: { ...SUNSET_EVENT, dayLabel: 'Sat 3 Oct' } })); });
-    expect(screen.getByTestId('map-callout-when')).toHaveTextContent('sunset Sat 3 Oct');
-  });
-
   it('names a sunrise, an astro night and an aurora night by their own kind word', async () => {
-    const { rerender } = await mount({ event: { ...SUNSET_EVENT, eventType: 'SUNRISE', dayLabel: 'Tomorrow' } });
-    expect(screen.getByTestId('map-callout-when')).toHaveTextContent('sunrise tomorrow');
+    const { rerender } = await mount({ event: { ...SUNSET_EVENT, eventType: 'SUNRISE', time: '04:12' } });
+    expect(screen.getByTestId('map-callout-when')).toHaveTextContent('sunrise Mon 04:12');
     const night = {
-      id: `astro:${TODAY}:ASTRO`, kind: 'astro', eventType: 'ASTRO', date: TODAY, label: 'Tonight', dayLabel: 'Tonight', badges: [],
+      id: `astro:${TODAY}:ASTRO`, kind: 'astro', eventType: 'ASTRO', date: TODAY, label: 'Tonight', badges: [],
     };
     await act(async () => { rerender(panel({ event: night })); });
-    expect(screen.getByTestId('map-callout-when')).toHaveTextContent('astro tonight');
+    expect(screen.getByTestId('map-callout-when')).toHaveTextContent(/^astro Mon$/);
   });
 
   it('names the hot topics marking the place, one line each, and prints none for an unmarked place', async () => {
     await mount({ topicMarks: [{ type: 'KING_TIDE', name: 'King tide', detail: 'HW 15:42 · 4.4 m' }] });
-    expect(screen.getByTestId('map-place-marks')).toHaveTextContent('King tide · HW 15:42 · 4.4 m');
+    // The window carries a King tide badge too, so the mark adds its detail to that one line rather than repeating it.
+    expect(screen.getByTestId('map-callout-topics')).toHaveTextContent('King tide · HW 15:42 · 4.4 m');
+    expect(screen.queryByTestId('map-place-marks')).toBeNull();
   });
 
   it('prints no topic line when no selected topic marks the place', async () => {
@@ -298,7 +281,7 @@ describe('MapPlacePanel, the verdict line (K3, section 6 #5)', () => {
   it('keeps the states that replace the badge: Loading, the night retry line, outside sub-regions', async () => {
     const { rerender } = await mount({ rating: null, ratingKnown: false });
     expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Loading…');
-    expect(screen.getByTestId('map-callout-when')).toHaveTextContent('sunset tonight');
+    expect(screen.getByTestId('map-callout-when')).toHaveTextContent('sunset Mon');
     await act(async () => { rerender(panel({ rating: null, ratingKnown: false, ratingRetrying: true })); });
     expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Couldn’t load — trying again');
     await act(async () => { rerender(panel({ rating: null, ratingKnown: true, outsidePicks: true })); });
@@ -311,7 +294,7 @@ describe('MapPlacePanel, the verdict line (K3, section 6 #5)', () => {
     };
     await mount({ event: hw, rating: null, highWaterLead: 'Big seas at the pier.' });
     expect(screen.getByTestId('map-callout-hw-word')).toHaveTextContent('Big seas');
-    expect(screen.getByTestId('map-callout-when')).toHaveTextContent('high water tomorrow');
+    expect(screen.getByTestId('map-callout-when')).toHaveTextContent(/^high water Mon$/);
     expect(screen.getByTestId('map-callout-hw-lead')).toHaveTextContent('Big seas at the pier.');
   });
 });
@@ -319,61 +302,44 @@ describe('MapPlacePanel, the verdict line (K3, section 6 #5)', () => {
 describe('MapPlacePanel, the write-up and the facts', () => {
   const scoreIndex = buildScoreIndex([scoreRow()]);
 
-  it('shows the whole write-up and routes "Four days here" to the four-day sheet', async () => {
-    const onOpenSheet = vi.fn();
+  it('shows the whole write-up as words, not a button', async () => {
     const long = `${'A long and detailed read of the light, the cloud and the sea. '.repeat(12)}Best for the pier.`;
-    await mount({ scoreIndex: buildScoreIndex([scoreRow({ summary: long })]), onOpenSheet });
+    await mount({ scoreIndex: buildScoreIndex([scoreRow({ summary: long })]) });
     const reason = screen.getByTestId('map-callout-reason');
     expect(reason).toHaveTextContent('Best for the pier.');
-    expect(reason).toHaveTextContent('Four days here');
-    fireEvent.click(reason);
-    expect(onOpenSheet).toHaveBeenCalledTimes(1);
+    expect(reason.tagName).toBe('P');
   });
 
-  it('moves Drive and Leave by out of the facts row: the go link carries them', async () => {
+  it('puts Drive and Leave by in the go link, with the drive time under the name', async () => {
     await mount({ driveMinutes: 47, distanceMiles: 25, scoreIndex });
-    expect(screen.getByTestId('map-callout-facts').textContent).not.toMatch(/Drive|Leave by/);
+    expect(screen.getByTestId('map-callout-head')).toHaveTextContent('47 min');
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent(/^Leave by \d{2}:\d{2}/);
     expect(screen.getByTestId('map-callout-go-sub'))
-      .toHaveTextContent(/^47 min drive · 25 mi, arrive \d{2}:\d{2}, 20 min before sunset$/);
+      .toHaveTextContent(/^Arrive \d{2}:\d{2}, 47 min drive to Bamburgh$/);
   });
 
-  it('prints the topics as one line of text, not pills', async () => {
+  it('prints one line per topic, each with its own words', async () => {
     await mount();
-    const topics = screen.getByTestId('map-callout-topics');
-    expect(topics.tagName).toBe('P');
-    expect(topics).toHaveClass('wf-callout-topics-line');
-    expect(topics).toHaveTextContent('Topics here: King tide · Saharan dust');
-    expect(topics.querySelector('span')).toBeNull();
+    const items = within(screen.getByTestId('map-callout-topics')).getAllByRole('listitem');
+    expect(items.map((li) => li.textContent)).toEqual([expect.stringContaining('King tide'), expect.stringContaining('Saharan dust')]);
   });
 
   it('prints no topics line when the window has none', async () => {
     await mount({ event: { ...SUNSET_EVENT, badges: [] } });
     expect(screen.queryByTestId('map-callout-topics')).toBeNull();
   });
-
-  it('opens the every-event strip from the toggle, and its state survives a window change on the same place', async () => {
-    const { rerender } = await mount({ evRows: [SUNSET_EVENT] });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    expect(screen.getByTestId('map-callout-strip')).toBeInTheDocument();
-    await act(async () => { rerender(panel({ evRows: [SUNSET_EVENT], rating: 3 })); });
-    expect(screen.getByTestId('map-callout-strip')).toBeInTheDocument();
-  });
 });
 
 describe('MapPlacePanel, one panel for every place (section 2.2)', () => {
-  it('swaps its content on a new place without remounting the panel, and the strip closes', async () => {
+  it('swaps its content on a new place without remounting the panel', async () => {
     const { rerender } = await mount({ evRows: [SUNSET_EVENT] });
     const root = screen.getByTestId('map-callout');
     const scroll = screen.getByTestId('map-callout-scroll');
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    expect(screen.getByTestId('map-callout-strip')).toBeInTheDocument();
     await act(async () => { rerender(panel({ location: OTHER, evRows: [SUNSET_EVENT] })); });
     expect(screen.getByTestId('map-callout')).toBe(root);
     expect(screen.getByTestId('map-callout-scroll')).toBe(scroll);
     expect(screen.getByTestId('map-callout-head')).toHaveTextContent('Saltburn-by-the-Sea');
     expect(screen.getByRole('group', { name: 'Saltburn-by-the-Sea, selected' })).toBe(root);
-    expect(screen.queryByTestId('map-callout-strip')).toBeNull();
   });
 
   it('scrolls the body back to the top for the new place', async () => {
@@ -572,6 +538,42 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
     expect(currentMap.panByCalls).toHaveLength(1);
   });
 
+  it('waits for a fit that began first, a tap on another place included, and pans once it is announced', async () => {
+    vi.useFakeTimers();
+    try {
+      currentMap.point = { x: 800, y: 300 };
+      // The fit is on its way: the place still has its pixel on the view being left.
+      fitAndAnnounce(currentMap, () => {});
+      const { rerender } = await mount();
+      await act(async () => { rerender(panel({ location: OTHER })); });
+      expect(currentMap.panByCalls).toEqual([]);
+
+      await act(async () => { currentMap.fire('moveend'); });
+      await settle();
+      expect(currentMap.panByCalls).toEqual([]);
+      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+      expect(currentMap.panByCalls).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not count a place as panned while it waits: a fit that moved nothing leaves the pan still to make', async () => {
+    vi.useFakeTimers();
+    try {
+      currentMap.point = { x: 800, y: 300 };
+      fitAndAnnounce(currentMap, () => {});
+      await mount();
+      // Given up on, never announced: nothing clears what was marked, so the next move must still find it unmade.
+      await act(async () => { await vi.advanceTimersByTimeAsync(3500); });
+      await act(async () => { currentMap.fire('moveend'); });
+      await settle();
+      expect(currentMap.panByCalls).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe('the right-hand controls, taken at their RESTING place (resting right offset plus the panel)', () => {
     // The right-hand control rests 54px from the map's right edge, plus the 384px panel: x 350..562 for a 212px box.
     const LIVE_CLOSED = {
@@ -702,5 +704,17 @@ describe('MapPlacePanel, the ring clears a stale pixel (review G)', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('MapPlacePanel — topics by place', () => {
+  it.each([
+    [CHEVIOT, true],
+    [LOW_HAUXLEY, false],
+  ])('lists fresh snow only at a place the topic names ($name)', async (location, hasSnow) => {
+    await mount({ location, event: SNOW_EVENT, topicIndex: SNOW_INDEX });
+    const topics = screen.getByTestId('map-callout-topics');
+    expect(topics).toHaveTextContent('Meteor peak');
+    expect(within(topics).queryByText(/Fresh snow/) != null).toBe(hasSnow);
   });
 });

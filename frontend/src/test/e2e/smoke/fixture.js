@@ -241,6 +241,19 @@ export async function fetchForecast(page, date) {
 }
 
 /**
+ * The briefing as this session is served it (the weather oracle for the place card's weather).
+ *
+ * @param {import('@playwright/test').Page} page a signed-in page
+ * @returns {Promise<object>}
+ */
+export async function fetchBriefing(page) {
+  const token = await tokenOf(page);
+  const response = await page.request.get('/api/briefing', { headers: { Authorization: `Bearer ${token}` } });
+  expect(response.status(), 'GET /api/briefing').toBe(200);
+  return response.json();
+}
+
+/**
  * The served rows of one window, from a forecast read.
  *
  * @param {Array<object>} rows `fetchForecast`'s rows
@@ -436,17 +449,35 @@ export async function chipStars(page) {
  * @returns {Promise<Array<{name: string, star: number}>>}
  */
 export async function settledChipStars(page) {
+  await unchangedOverThreeFrames(page, () => chipStars(page), 'the Map labels to settle after the last change');
+  return chipStars(page);
+}
+
+/** Polls until {@code read} returns the same thing on both sides of three animation frames. */
+async function unchangedOverThreeFrames(page, read, message) {
   let previous = null;
   await expect.poll(async () => {
     await page.evaluate(() => new Promise((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     }));
-    const current = JSON.stringify(await chipStars(page));
+    const current = JSON.stringify(await read());
     const unchanged = current === previous;
     previous = current;
     return unchanged;
-  }, { message: 'the Map labels to settle after the last change' }).toBe(true);
-  return chipStars(page);
+  }, { message }).toBe(true);
+}
+
+/**
+ * Resolves once no visible chip has moved for three animation frames: the camera has come to rest. A flight can
+ * leave the chip LIST alone for longer than that while every chip is still travelling, so this compares positions.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+export async function chipsAtRest(page) {
+  await unchangedOverThreeFrames(page, () => visibleChips(page).evaluateAll((els) => els.map((el) => {
+    const box = el.getBoundingClientRect();
+    return [el.getAttribute('aria-label'), Math.round(box.left), Math.round(box.top)];
+  })), 'the Map labels to come to rest');
 }
 
 /**
@@ -565,3 +596,37 @@ export async function apiGet(page, path) {
 }
 
 export { expect };
+
+/**
+ * Waits for the home page to stop changing height, so a later probe compares like with like. Call it BEFORE signing in (it
+ * has to see the answers go by). `answered()` resolves once the answers that move the height (warnings, settings,
+ * favourites) are in; `settled()` also waits for every thumbnail on show to be painted and for two reads of the height a
+ * poll apart to agree. No fixed sleep, and not `networkidle`, which this page never reaches.
+ *
+ * Pro or Admin only: a Lite page never asks for the favourites, so these waits would time out there.
+ *
+ * @param {import('@playwright/test').Page} page the page, not yet signed in
+ * @returns {{answered: function(): Promise<*>, settled: function(): Promise<void>}} the two waits
+ */
+export function watchPageSettling(page) {
+  const answers = ['/api/warnings', '/api/user/settings', '/api/user/settings/favourites'].map((path) => page.waitForResponse(
+    (response) => new URL(response.url()).pathname === path));
+  // Joined and marked handled at once: a test that skips or ends without awaiting would otherwise turn red on the
+  // unhandled "Test ended" rejections. Awaiting `answered()` still rejects.
+  const all = Promise.all(answers);
+  all.catch(() => {});
+  const answered = () => all;
+  const settled = async () => {
+    await answered();
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="wf-heat-canvas"]')]
+      .every((canvas) => canvas.offsetParent === null || canvas.style.height !== ''));
+    let last = null;
+    await expect.poll(async () => {
+      const height = await page.evaluate(() => document.scrollingElement.scrollHeight);
+      const same = height === last;
+      last = height;
+      return same;
+    }, { message: 'the page height holds steady', intervals: [250] }).toBe(true);
+  };
+  return { answered, settled };
+}

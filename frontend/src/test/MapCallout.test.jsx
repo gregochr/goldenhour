@@ -20,6 +20,8 @@ import { buildRegionGlossIndex } from '../utils/mapCallout.js';
 import { withFavourites } from './favouritesKit.jsx';
 
 let currentMap = null;
+import { CHEVIOT, LOW_HAUXLEY, SNOW_EVENT, SNOW_INDEX } from './placeTopicsByPlaceKit.js';
+
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 // Mutable per-test, `FiltersPopover.test.jsx`'s own pattern — defaults to desktop/tablet (286px),
@@ -29,21 +31,8 @@ let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
-
-/** Measures every element the same fixed size — the component's own two-pass measure-then-place
- * needs a real `offsetWidth`/`offsetHeight` to place anything at all (jsdom lays nothing out). */
-function withMeasuredCard(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
+import { openFullView } from './sheetKit.js';
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 
 /** A Leaflet map stubbed to what this component touches — mirrors `MapLabels.test.jsx`'s own
  * `makeMap`, plus `panInside`/`flyTo`/`getZoom`, which that layer never calls. */
@@ -165,12 +154,13 @@ async function mount(props = {}, wrap = (node) => node) {
       />),
     );
   });
+  openFullView();
   return result;
 }
 
 describe('MapCallout — header and verdict', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   it('renders the location name, region and a real accessible name', async () => {
@@ -395,36 +385,21 @@ describe('MapCallout — header and verdict', () => {
   });
 
   it('gives the verdict badge readable ink at BOTH ends of the ramp, never a fixed dark ink', async () => {
-    // The temperature ramp's hot (5★) end is nearly as dark as its cold (1★/2★) end is light — a
-    // hardcoded `#0F172A` passed contrast at the gold middle and failed AA at the dark-red "Poor"
-    // end (map-tab-v2-plan.md §3 P9 review). `readableInkOn` is the same ink pair
-    // `windowFirstSpots.spotBadgeStyle` already measures against.
+    // The temperature ramp's hot (5★) end is nearly as dark as its cold (1★/2★) end is light, so the ink follows the
+    // fill (`readableInkOn`, the pair `windowFirstSpots.spotBadgeStyle` measures against).
+    const ink = () => screen.getByTestId('map-callout-score').querySelector('.wf-callout-verdict-score').style.color;
     const { unmount } = await mount({ rating: 2 });
-    const poorInk = screen.getByTestId('map-callout-score').style.color;
+    const poorInk = ink();
     unmount();
     await mount({ rating: 4 });
-    const worthItInk = screen.getByTestId('map-callout-score').style.color;
-    // Both ends must be one of the two real ink colours, and — the whole point — they must not
-    // collapse to the SAME fixed value regardless of fill.
-    expect([poorInk, worthItInk]).not.toEqual([worthItInk, worthItInk]);
     expect(poorInk).not.toBe('');
-    expect(worthItInk).not.toBe('');
+    expect(ink()).not.toBe('');
+    expect(ink()).not.toBe(poorInk);
   });
 
-  it('the verdict line reads the day-only dayLabel, not the raw label the kind chip would repeat', async () => {
+  it('names the window as its kind, weekday and time, whatever label the row carries', async () => {
     await mount({ event: { ...SUNSET_EVENT, label: 'Tonight sunset', dayLabel: 'Tonight' } });
-    const verdict = screen.getByTestId('map-callout-verdict');
-    expect(verdict).toHaveTextContent('Tonight · 21:10');
-    // The kind chip's own "Sunset" word is a SEPARATE element (`.wf-hc-sun`), so this asserts on
-    // the label span specifically rather than the whole row's flattened text.
-    expect(verdict.querySelector('.wf-callout-verdict-label')).toHaveTextContent('Tonight · 21:10');
-  });
-
-  it('falls back to label when an event predates dayLabel', async () => {
-    // eslint-disable-next-line no-unused-vars -- destructured only to omit it from `noDayLabel`
-    const { dayLabel, ...noDayLabel } = SUNSET_EVENT;
-    await mount({ event: noDayLabel });
-    expect(screen.getByTestId('map-callout-verdict')).toHaveTextContent('Tonight sunset · 21:10');
+    expect(screen.getByTestId('map-callout-when')).toHaveTextContent(/^sunset Mon 21:10$/);
   });
 
   it('renders subject tags as WORDS in the header subtitle, never the compact-row icon glyphs', async () => {
@@ -462,7 +437,7 @@ describe('MapCallout — header and verdict', () => {
 
 describe('MapCallout — reason prose', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   it('shows the location\'s own served summary when the window is scored', async () => {
@@ -507,24 +482,27 @@ describe('MapCallout — reason prose', () => {
 
 describe('MapCallout — facts row (reachMeasured discipline)', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   it('omits Drive and Leave-by entirely when the drive is unmeasured: the go link reads Directions', async () => {
     await mount({ driveMinutes: null, distanceMiles: null });
     expect(screen.queryByTestId('map-callout-facts')?.textContent ?? '').not.toMatch(/Drive|Leave by/);
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent('Directions');
-    expect(screen.queryByTestId('map-callout-go-sub')).toBeNull();
+    expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent(/^To /);
   });
 
-  it('puts the drive in the go link\'s sub-line, not the facts row (the miles go with it)', async () => {
+  it('puts the drive in the go link\'s sub-line, not the facts row', async () => {
     await mount({ driveMinutes: 65, distanceMiles: 12 });
     expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 5min drive');
     expect(screen.queryByTestId('map-callout-facts')?.textContent ?? '').not.toMatch(/Drive|mi\b/);
   });
 
   it('names the drive point in the sub-line (reach-scoped-card-plan R1c)', async () => {
-    await mount({ driveMinutes: 80, distanceMiles: 20, driveTo: 'Glenridding' });
+    await mount({
+      driveMinutes: 80, distanceMiles: 20, driveTo: 'Glenridding',
+      location: { ...LOCATION, drivePointName: 'Glenridding', drivePointLat: 54.5, drivePointLon: -2.9 },
+    });
     expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 20min drive to Glenridding');
   });
 
@@ -532,161 +510,36 @@ describe('MapCallout — facts row (reachMeasured discipline)', () => {
     const scoreIndex = buildScoreIndex([scoreRow()]);
     await mount({ driveMinutes: 30, scoreIndex });
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent(/^Leave by \d{2}:\d{2}/);
-    expect(screen.getByTestId('map-callout-facts')).not.toHaveTextContent('Leave by');
   });
 
   it('says when you arrive in the sub-line, for a scored solar window with a drive', async () => {
     const scoreIndex = buildScoreIndex([scoreRow()]);
     await mount({ driveMinutes: 30, scoreIndex });
     expect(screen.getByTestId('map-callout-go-sub'))
-      .toHaveTextContent(/^30 min drive, arrive \d{2}:\d{2}, 20 min before sunset$/);
+      .toHaveTextContent(/^Arrive \d{2}:\d{2}, 30 min drive to /);
   });
 
   it('shows no arrival detail without a drive', async () => {
     const scoreIndex = buildScoreIndex([scoreRow()]);
     await mount({ driveMinutes: null, scoreIndex });
-    expect(screen.queryByTestId('map-callout-go-sub')).not.toBeInTheDocument();
+    expect(screen.getByTestId('map-callout-go-sub')).not.toHaveTextContent(/arrive|drive/i);
   });
 
   it('omits Leave-by for a night row, which carries no recoverable event instant', async () => {
     await mount({ event: ASTRO_EVENT, driveMinutes: 30 });
-    expect(screen.queryByTestId('map-callout-facts')?.textContent ?? '').not.toMatch(/Leave by/);
+    expect(screen.getByTestId('map-callout').textContent).not.toMatch(/Leave by/);
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent('Directions');
   });
 
-  it('shows dark-sky with the "· dark" suffix at or below the threshold', async () => {
-    await mount({ driveMinutes: null });
-    expect(screen.getByTestId('map-callout-facts')).toHaveTextContent('3 · dark');
-  });
-});
-
-/**
- * The tide-fit block (T5, `docs/engineering/tide-window-plan.md`) — keyed on a served tide FACT
- * existing at all (`tideOnLight != null` with a `fitPhrase`), never on `onTheLight` (bundle rev
- * 2's different, on-the-light question). `TideFitBlock.test.jsx` covers the block's own rendering
- * exhaustively; this file proves the HOST wires it correctly — the right fact, the right `want`,
- * the resolved jump target, and the interaction with the evaluation gate row beside it.
- */
-describe('MapCallout — the tide-fit block (T5)', () => {
-  let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
-  afterEach(() => restore());
-
-  const MATCH = {
-    aligned: true, state: 'HIGH', onTheLight: true, phrase: 'HW 19:52 · 36m before sunset',
-    fitPhrase: 'high water, falling · HW 19:52 · 36m before sunset · 3.9 m',
-  };
-  const MISS = {
-    aligned: false, state: 'LOW', onTheLight: false, phrase: null, shortfall: 'HIGHER',
-    fitPhrase: 'wants high water · low tide, rising at 05:42 · 1.2 m of 4.3 m',
-  };
-
-  it('renders the match tier — glyph, the match heading, and the fit phrase', async () => {
-    await mount({ tideOnLight: MATCH });
-    const block = screen.getByTestId('tide-fit-block');
-    expect(block).toHaveAttribute('data-tier', 'match');
-    expect(block).toHaveTextContent('Tide lands on the light');
-    expect(block).toHaveTextContent('high water, falling · HW 19:52 · 36m before sunset · 3.9 m');
-    expect(block.querySelector('svg')).toBeInTheDocument();
-  });
-
-  it('renders the miss tier — the miss heading and the fit phrase, no jump with no index supplied', async () => {
-    await mount({ tideOnLight: MISS });
-    const block = screen.getByTestId('tide-fit-block');
-    expect(block).toHaveAttribute('data-tier', 'miss');
-    expect(block).toHaveTextContent('Wrong water, not wrong light');
-    expect(block).toHaveTextContent('wants high water · low tide, rising at 05:42 · 1.2 m of 4.3 m');
-    // `location.tideType` is `['HIGH']` — the wanted set — so the denial names it even with no
-    // `tideAlignmentIndex` at all (the scan finds nothing to jump to, which reads as a denial).
-    expect(screen.getByTestId('tide-fit-denial'))
-      .toHaveTextContent('Nothing in these four days puts high water on the light here.');
-  });
-
-  it('a fact with a state but no served match (aligned null) renders no block, no jump, no denial (F0)', async () => {
-    const tideAlignmentIndex = {
-      byId: new Map([[`${LOCATION.id}|2026-06-17|SUNSET`, { aligned: true, state: 'HIGH' }]]),
-      byName: new Map(),
-    };
-    const LATER_EVENT = {
-      ...SUNSET_EVENT, id: 'solar:2026-06-17:SUNSET', date: '2026-06-17', dayLabel: 'Tomorrow', time: '20:25',
-    };
-    await mount({
-      tideOnLight: {
-        aligned: null, state: 'LOW', onTheLight: null, phrase: null, fitPhrase: 'low tide, rising at 05:42',
-      },
-      tideAlignmentIndex,
-      evRows: [SUNSET_EVENT, LATER_EVENT],
-    });
-    expect(screen.queryByTestId('tide-fit-block')).toBeNull();
-    expect(screen.queryByTestId('tide-fit-denial')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Next/ })).toBeNull();
-    expect(document.body).not.toHaveTextContent('Wrong water');
-  });
-
-  it('omits the block entirely when no tideOnLight fact is supplied at all (an inland location)', async () => {
-    await mount({ tideOnLight: null });
-    expect(screen.queryByTestId('tide-fit-block')).toBeNull();
-  });
-
-  // The sky component (tide gate lift, 2026-09-18, docs/engineering/tide-window-plan.md §6 Q1):
-  // TideFitBlock.test.jsx covers the rendering rule exhaustively; this proves the HOST wires the
-  // right combined figure — MapCallout's own `ratingRounded` (from the `rating` prop) — through as
-  // `combinedRating`, not a re-derivation of its own.
-  it('a miss states the served skyRating beside the header\'s own combined star', async () => {
-    await mount({ tideOnLight: { ...MISS, skyRating: 4 }, rating: 3 });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('3★');
-    expect(screen.getByTestId('tide-fit-sky')).toHaveTextContent('sky 4★');
-  });
-
-  it('a match whose sky score agrees with the header\'s combined star states nothing new', async () => {
-    await mount({ tideOnLight: { ...MATCH, skyRating: 4 }, rating: 4 });
-    expect(screen.queryByTestId('tide-fit-sky')).toBeNull();
-  });
-
-  it('a match whose sky score differs from the header\'s combined star states it', async () => {
-    await mount({ tideOnLight: { ...MATCH, skyRating: 4 }, rating: 5 });
-    expect(screen.getByTestId('tide-fit-sky')).toHaveTextContent('sky 4★');
-  });
-
-  it('omits the block when a fact exists but carries no fitPhrase — never a heading with nothing under it', async () => {
-    await mount({ tideOnLight: { aligned: true, onTheLight: true, phrase: 'x', fitPhrase: null } });
-    expect(screen.queryByTestId('tide-fit-block')).toBeNull();
-  });
-
-  it('the jump calls onSelectEv with the resolved ROW OBJECT, found by scanning the served evRows', async () => {
-    const onSelectEv = vi.fn();
-    const LATER_EVENT = {
-      ...SUNSET_EVENT, id: 'solar:2026-06-17:SUNSET', date: '2026-06-17', dayLabel: 'Tomorrow', time: '20:25',
-    };
-    const tideAlignmentIndex = {
-      byId: new Map([[`${LOCATION.id}|2026-06-17|SUNSET`, { aligned: true, state: 'HIGH' }]]),
-      byName: new Map(),
-    };
-    await mount({
-      tideOnLight: MISS,
-      tideAlignmentIndex,
-      evRows: [SUNSET_EVENT, LATER_EVENT],
-      onSelectEv,
-    });
-    const jump = screen.getByRole('button', { name: /Next high water on the light · Tomorrow sunset 20:25/ });
-    fireEvent.click(jump);
-    expect(onSelectEv).toHaveBeenCalledTimes(1);
-    expect(onSelectEv).toHaveBeenCalledWith(LATER_EVENT);
-  });
-
-  it('says "beyond" (the denial) when the index carries no later fit for this location', async () => {
-    const tideAlignmentIndex = { byId: new Map(), byName: new Map() };
-    await mount({
-      tideOnLight: MISS, tideAlignmentIndex, evRows: [SUNSET_EVENT],
-    });
-    expect(screen.getByTestId('tide-fit-denial')).toHaveTextContent('Nothing in these four days');
-    expect(screen.queryByRole('button', { name: /Next/ })).toBeNull();
+  it('puts the dark-sky class and the drive in the head, under the name', async () => {
+    await mount({ driveMinutes: 30 });
+    expect(screen.getByTestId('map-callout-head')).toHaveTextContent('North East · Seascape · Dark sky 3 · 30 min');
   });
 });
 
 describe('MapCallout — whose prose the reason is', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   const regionGlossIndex = buildRegionGlossIndex([{
@@ -705,15 +558,12 @@ describe('MapCallout — whose prose the reason is', () => {
     await mount({ rating: null, scoreIndex: null, regionGlossIndex });
     expect(screen.getByTestId('map-callout-reason'))
       .toHaveTextContent('A settled coastal evening across the region.');
-    expect(screen.getByTestId('map-callout-reason-region')).toHaveTextContent('North East sky');
+    expect(screen.getByTestId('map-callout-reason-region')).toHaveTextContent('North East overall');
   });
 
-  it('announces the prose\'s owner first — the reason button\'s name opens with the region kicker', async () => {
+  it('names the prose\'s owner first: the region kicker opens the paragraph', async () => {
     await mount({ rating: null, scoreIndex: null, regionGlossIndex });
-    // `\s*` because the jsdom name polyfill trims each element's text at the span boundary — in a
-    // browser the space survives. The claim is the ORDER: owner, then prose, then the place.
-    expect(screen.getByRole('button', { name: /^North East sky ·\s*A settled coastal evening/ }))
-      .toBe(screen.getByTestId('map-callout-reason'));
+    expect(screen.getByTestId('map-callout-reason').textContent).toMatch(/^North East overall · A settled coastal evening/);
   });
 
   it('a rated window shows its own prose and no region label', async () => {
@@ -731,7 +581,7 @@ describe('MapCallout — whose prose the reason is', () => {
  */
 describe('MapCallout — the eclipse spot line (L7)', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   const SIGHT = {
@@ -753,7 +603,7 @@ describe('MapCallout — the eclipse spot line (L7)', () => {
 
 describe('MapCallout — topics filtered to the location', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   it('shows a tide topic on a coastal-tidal location', async () => {
@@ -769,354 +619,9 @@ describe('MapCallout — topics filtered to the location', () => {
   });
 });
 
-describe('MapCallout — the every-window strip', () => {
-  let restore;
-  const evRows = [
-    { ...SUNSET_EVENT },
-    { ...ASTRO_EVENT },
-    {
-      id: 'solar:2026-06-16:SUNRISE',
-      kind: 'solar',
-      eventType: 'SUNRISE',
-      date: '2026-06-16',
-      label: 'Tomorrow sunrise',
-      time: '04:40',
-      badges: [],
-    },
-  ];
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
-  afterEach(() => restore());
-
-  it('is collapsed by default', async () => {
-    await mount({ evRows });
-    expect(screen.queryByTestId('map-callout-strip')).toBeNull();
-    expect(screen.getByTestId('map-callout-strip-toggle')).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('expands to show one cell per EV row', async () => {
-    await mount({ evRows });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    expect(screen.getAllByTestId('map-callout-strip-cell')).toHaveLength(3);
-    expect(screen.getByTestId('map-callout-strip-toggle')).toHaveAttribute('aria-expanded', 'true');
-  });
-
-  it('shows a real rating for a scored SOLAR row', async () => {
-    const scoreRows = [
-      scoreRow(),
-      scoreRow({ date: '2026-06-16', targetType: 'SUNRISE', rating: 5, summary: 'Clear dawn.' }),
-    ];
-    const scoreIndex = buildScoreIndex(scoreRows);
-    await mount({ evRows, scoreIndex });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    expect(cells[0]).toHaveTextContent('4★');
-    expect(cells[2]).toHaveTextContent('5★');
-  });
-
-  // ⚠️ From here to the on-screen block, every cell under test is one that is NOT the window on
-  // screen — the default mount's SUNSET_EVENT is `cells[0]`, so `cells[1]` (astro) and `cells[2]`
-  // (sunrise) read their own sources. The on-screen cell restates the headline instead, and has its
-  // own block below; asserting the source rules on it would test the wrong rule.
-
-  it('reads a night row\'s SERVED star off astroConditionsByDate — never claims "unscored" for a figure already in memory', async () => {
-    // `scoreIndex` never covers night rows (it is built from solar `LocationEvaluationView` rows
-    // only), but the served figure is sitting in `astroConditionsByDate` one level up — the strip
-    // must read it from there rather than falling back to a blanket "unscored" (a confirmed defect
-    // in the P9 phase's first cut, not a design choice).
-    const astroConditionsByDate = new Map([
-      [TODAY, [{ locationName: LOCATION.name, stars: 3 }, { locationName: 'Someone Else', stars: 5 }]],
-    ]);
-    await mount({ evRows, astroConditionsByDate, scoresKnown: true });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    expect(cells[1]).toHaveTextContent('3★');
-  });
-
-  it('reads a night row\'s SERVED star off auroraResultsByDate the same way', async () => {
-    const aurRow = { ...ASTRO_EVENT, id: 'aur:2026-06-15:AURORA', kind: 'aur', eventType: 'AURORA' };
-    const auroraResultsByDate = new Map([
-      [TODAY, [{ locationName: LOCATION.name, stars: 4 }]],
-    ]);
-    await mount({ evRows: [SUNSET_EVENT, aurRow], auroraResultsByDate, scoresKnown: true });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    expect(screen.getAllByTestId('map-callout-strip-cell')[1]).toHaveTextContent('4★');
-  });
-
-  it('draws the verdict chip of the alert night\'s aurora event strong, and another night\'s moderate', async () => {
-    const aur = { ...ASTRO_EVENT, id: `aurora:${TODAY}:AURORA`, kind: 'aurora', eventType: 'AURORA' };
-    await mount({ event: aur, evRows: [aur], chipAlertNight: TODAY, chipAlertLevel: 'STRONG' });
-    expect(screen.getByTestId('map-callout-verdict').querySelector('.wf-hc-sun'))
-      .toHaveAttribute('data-aurora-level', 'strong');
-  });
-
-  it('names the hot topics marking the place on a line under the verdict', async () => {
-    await mount({
-      topicMarks: [
-        { type: 'SNOW_FRESH', name: 'Fresh snow', detail: 'HW 15:42 · 4.4 m' },
-        { type: 'MIST', name: 'Mist', detail: null },
-      ],
-    });
-    expect(screen.getByTestId('map-place-marks')).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Fresh snow · HW 15:42 · 4.4 m', 'Mist']);
-  });
-
-  it('prints no topic line when no selected topic marks the place', async () => {
-    await mount({});
-    expect(screen.queryByTestId('map-place-marks')).toBeNull();
-  });
-
-  it('keeps the chip moderate when the strong alert describes a different night', async () => {
-    const aur = { ...ASTRO_EVENT, id: `aurora:${TODAY}:AURORA`, kind: 'aurora', eventType: 'AURORA' };
-    await mount({ event: aur, evRows: [aur], chipAlertNight: '2020-01-01', chipAlertLevel: 'STRONG' });
-    expect(screen.getByTestId('map-callout-verdict').querySelector('.wf-hc-sun'))
-      .toHaveAttribute('data-aurora-level', 'moderate');
-  });
-
-  it('shows an honestly unscored cell for a night row this location genuinely has no served row for', async () => {
-    const astroConditionsByDate = new Map([[TODAY, [{ locationName: 'Someone Else', stars: 5 }]]]);
-    await mount({ evRows, astroConditionsByDate, scoresKnown: true });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    expect(cells[1]).toHaveTextContent('—');
-    expect(cells[1]).not.toHaveTextContent('★');
-  });
-
-  it('reads "…" rather than "—" for a null SOLAR cell while the solar scores have not landed', async () => {
-    await mount({ evRows, scoresKnown: false });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    // cells[2] is the SUNRISE row, which no scoreIndex rates here.
-    expect(cells[2]).toHaveTextContent('…');
-    expect(cells[2]).not.toHaveTextContent('—');
-  });
-
-  it('reads "—" for a null SOLAR cell once the solar scores have landed', async () => {
-    await mount({ evRows, scoresKnown: true });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    expect(cells[2]).toHaveTextContent('—');
-    expect(cells[2]).not.toHaveTextContent('…');
-  });
-
-  it('reads "…" for a night cell whose own night is still pending — even with the solar scores landed', async () => {
-    // ⚠️ The case the strip's old note swore could not happen: "never … claiming 'unscored' while
-    // a fetch is still in flight". A night cell read `scoresKnown` — the SOLAR fetch's flag — so
-    // with the solar scores in and the night's preview still loading, it printed "—".
-    await mount({ evRows, scoresKnown: true, pendingNightRowIds: new Set([ASTRO_EVENT.id]) });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    expect(cells[1]).toHaveTextContent('…');
-    expect(cells[1]).not.toHaveTextContent('—');
-  });
-
-  it('reads "—" for a night cell once its own night has answered — whatever the solar scores are doing', async () => {
-    // The other half of that decoupling: an unanswered SOLAR fetch no longer holds a night cell at
-    // "…" once the night's own list has answered without this location.
-    const astroConditionsByDate = new Map([[TODAY, [{ locationName: 'Someone Else', stars: 5 }]]]);
-    await mount({ evRows, astroConditionsByDate, scoresKnown: false });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    expect(cells[1]).toHaveTextContent('—');
-    expect(cells[1]).not.toHaveTextContent('…');
-  });
-
-  it('names its toggle and its cells as buttons, and the toggle\'s state follows the strip', async () => {
-    // The role contract, asserted through roles where the card IS placed — the integration file
-    // queries these by test id because its harness leaves the card unplaced and `visibility:
-    // hidden`, and it points here for this.
-    await mount({ evRows });
-    const toggle = screen.getByRole('button', { name: 'Every event here' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(within(screen.getByTestId('map-callout-strip')).getAllByRole('button')).toHaveLength(3);
-  });
-
-  it('gives Sunrise and Sunset non-colliding 3/4-letter kind badges — never both "SUN"', async () => {
-    await mount({ evRows });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    // cells[0] is the SUNSET_EVENT row, cells[2] is the SUNRISE row built above.
-    expect(cells[0]).toHaveTextContent('SET');
-    expect(cells[2]).toHaveTextContent('RISE');
-  });
-
-  it('a strip cell\'s visible text is dayLabel, but its title keeps the FULL label (no kind chip on the title)', async () => {
-    const rowsWithDayLabel = [
-      { ...SUNSET_EVENT, dayLabel: 'Tonight' },
-      { ...ASTRO_EVENT },
-      {
-        id: 'solar:2026-06-16:SUNRISE',
-        kind: 'solar',
-        eventType: 'SUNRISE',
-        date: '2026-06-16',
-        label: 'Tomorrow sunrise',
-        dayLabel: 'Tomorrow',
-        time: '04:40',
-        badges: [],
-      },
-    ];
-    await mount({ evRows: rowsWithDayLabel });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    expect(cells[0].querySelector('.wf-callout-strip-date')).toHaveTextContent('Tonight');
-    expect(cells[0]).not.toHaveTextContent('Tonight sunset');
-    expect(cells[0]).toHaveAttribute('title', 'Tonight sunset · 21:10');
-    expect(cells[2].querySelector('.wf-callout-strip-date')).toHaveTextContent('Tomorrow');
-    expect(cells[2]).toHaveAttribute('title', 'Tomorrow sunrise · 04:40');
-  });
-
-  it('a strip cell falls back to label when its row predates dayLabel', async () => {
-    await mount({ evRows });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    expect(cells[0].querySelector('.wf-callout-strip-date')).toHaveTextContent('Tonight sunset');
-  });
-
-  it('selecting a cell calls onSelectEv with that row, switching the window', async () => {
-    const onSelectEv = vi.fn();
-    await mount({ evRows, onSelectEv });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    fireEvent.click(cells[2]);
-    expect(onSelectEv).toHaveBeenCalledTimes(1);
-    expect(onSelectEv).toHaveBeenCalledWith(evRows[2]);
-  });
-
-  /**
-   * The window menu's rescue (`hooks/useRowFocusRescue.js`), on the strip: a cell can leave the OPEN
-   * strip with nobody pressing anything — the EV list is rebuilt against the clock, so last night's
-   * cells go at dawn (D-14) — and the toggle, mounted for as long as the strip is open, takes the
-   * focus the cell leaves behind rather than letting it fall to `<body>`.
-   */
-  it('hands focus to the toggle when the focused cell leaves the open strip', async () => {
-    const { rerender } = await mount({ evRows });
-    fireEvent.click(screen.getByRole('button', { name: /Every event here/ }));
-    act(() => { screen.getAllByTestId('map-callout-strip-cell')[1].focus(); });
-
-    await act(async () => {
-      rerender(
-        <MapCallout location={LOCATION} event={SUNSET_EVENT} rating={4} evRows={[evRows[0], evRows[2]]} />,
-      );
-    });
-
-    const toggle = screen.getByRole('button', { name: /Every event here/ });
-    expect(document.activeElement).toBe(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  });
-
-  it('never takes focus from a cell that still has it', async () => {
-    const { rerender } = await mount({ evRows });
-    fireEvent.click(screen.getByRole('button', { name: /Every event here/ }));
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    act(() => { cells[1].focus(); });
-    act(() => { cells[2].focus(); });
-
-    await act(async () => {
-      rerender(
-        <MapCallout location={LOCATION} event={SUNSET_EVENT} rating={4} evRows={[evRows[0], evRows[2]]} />,
-      );
-    });
-
-    expect(document.activeElement).toHaveAttribute('data-ev-id', evRows[2].id);
-  });
-
-  it('collapses back to default the moment the selection changes to a different location', async () => {
-    const { rerender } = await mount({ evRows });
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    expect(screen.getByTestId('map-callout-strip')).toBeInTheDocument();
-    await act(async () => {
-      rerender(
-        <MapCallout
-          location={{ ...LOCATION, id: 99, name: 'Whitby' }}
-          event={SUNSET_EVENT}
-          rating={3}
-          evRows={evRows}
-        />,
-      );
-    });
-    expect(screen.queryByTestId('map-callout-strip')).toBeNull();
-  });
-});
-
-describe('MapCallout — the strip\'s cell for the window on screen restates the headline', () => {
-  // ⚠️ One card must not print two answers for one place and one window. The headline reads the
-  // window's own request (`rating`/`ratingKnown`); every other cell reads the preview — so reading
-  // the preview for THIS cell too put "Loading…" above "—", or a star above "—", or "Not scored
-  // yet" above a stale star. Three review lenses found it independently.
-  let restore;
-  const evRows = [{ ...SUNSET_EVENT }, { ...ASTRO_EVENT }];
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
-  afterEach(() => restore());
-
-  const openStrip = () => {
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    return screen.getAllByTestId('map-callout-strip-cell');
-  };
-
-  it('reads "…" beside the headline\'s "Loading…" — never "—", though the preview has answered without this place', async () => {
-    const astroConditionsByDate = new Map([[TODAY, [{ locationName: 'Someone Else', stars: 5 }]]]);
-    await mount({
-      event: ASTRO_EVENT, rating: null, ratingKnown: false, evRows, astroConditionsByDate, scoresKnown: true,
-    });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Loading…');
-    const cells = openStrip();
-    expect(cells[1]).toHaveTextContent('…');
-    expect(cells[1]).not.toHaveTextContent('—');
-  });
-
-  it('reads "…" beside "Couldn’t load — trying again" too — no answer yet, and one still being asked for', async () => {
-    // A cell has room for a mark, not the words. "—" would say this place is not rated that night,
-    // which a failed request is no evidence for.
-    const astroConditionsByDate = new Map([[TODAY, [{ locationName: 'Someone Else', stars: 5 }]]]);
-    await mount({
-      event: ASTRO_EVENT,
-      rating: null,
-      ratingKnown: false,
-      ratingRetrying: true,
-      evRows,
-      astroConditionsByDate,
-      scoresKnown: true,
-    });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Couldn’t load — trying again');
-    const cells = openStrip();
-    expect(cells[1]).toHaveTextContent('…');
-    expect(cells[1]).not.toHaveTextContent('—');
-  });
-
-  it('shows the headline\'s own star — never the preview\'s different one', async () => {
-    const astroConditionsByDate = new Map([[TODAY, [{ locationName: LOCATION.name, stars: 3 }]]]);
-    await mount({ event: ASTRO_EVENT, rating: 5, evRows, astroConditionsByDate });
-    const cells = openStrip();
-    expect(cells[1]).toHaveTextContent('5★');
-    expect(cells[1]).not.toHaveTextContent('3★');
-  });
-
-  it('reads "—" beside "Not scored yet" — even while the preview for that night is still pending', async () => {
-    await mount({
-      event: ASTRO_EVENT,
-      rating: null,
-      ratingKnown: true,
-      evRows,
-      pendingNightRowIds: new Set([ASTRO_EVENT.id]),
-    });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Not scored yet');
-    const cells = openStrip();
-    expect(cells[1]).toHaveTextContent('—');
-    expect(cells[1]).not.toHaveTextContent('…');
-  });
-
-  it('restates a solar headline too — its star, where the score index has none for that window', async () => {
-    // No `scoreIndex`: the solar source rule alone would print "—" or "…" here, beside "4★ Worth it".
-    await mount({ evRows, rating: 4, scoresKnown: true });
-    const cells = openStrip();
-    expect(cells[0]).toHaveTextContent('4★');
-  });
-});
-
 describe('MapCallout — actions', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   it('"Zoom to it" flies to the location, flooring the zoom at 12.6', async () => {
@@ -1133,367 +638,6 @@ describe('MapCallout — actions', () => {
     fireEvent.click(screen.getByTestId('map-callout-zoom'));
     expect(currentMap.flyToCalls[0][1]).toBe(14);
   });
-
-  it('"Open in Plan" calls the tab-moving handoff exactly once, never the peek', async () => {
-    const onOpenInPlan = vi.fn();
-    const onOpenSheet = vi.fn();
-    await mount({ onOpenInPlan, onOpenSheet });
-    fireEvent.click(screen.getByTestId('map-callout-open-in-plan'));
-    expect(onOpenInPlan).toHaveBeenCalledTimes(1);
-    expect(onOpenSheet).not.toHaveBeenCalled();
-  });
-});
-
-describe('MapCallout — anchoring lifecycle', () => {
-  let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
-  afterEach(() => restore());
-
-  it('pans the point into view exactly ONCE per new selection, not on every re-render', async () => {
-    const { rerender } = await mount();
-    expect(currentMap.panInsideCalls).toHaveLength(1);
-    expect(currentMap.panInsideCalls[0][0]).toEqual([LOCATION.lat, LOCATION.lon]);
-    expect(currentMap.panInsideCalls[0][1]).toEqual({ padding: [70, 150] });
-    // A re-render with a DIFFERENT prop (rating) but the SAME location must not re-pan.
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={SUNSET_EVENT} rating={5} />);
-    });
-    expect(currentMap.panInsideCalls).toHaveLength(1);
-  });
-
-  it('pans again when the selection moves to a DIFFERENT location', async () => {
-    const { rerender } = await mount();
-    expect(currentMap.panInsideCalls).toHaveLength(1);
-    await act(async () => {
-      rerender(
-        <MapCallout location={{ ...LOCATION, id: 99, name: 'Whitby' }} event={SUNSET_EVENT} rating={3} />,
-      );
-    });
-    expect(currentMap.panInsideCalls).toHaveLength(2);
-  });
-
-  it('renders nothing with no location selected', async () => {
-    const { container } = await mount({ location: null });
-    expect(container.textContent).toBe('');
-  });
-
-  it('draws NO pointer at its point — the card is a plain plate now', async () => {
-    // The 11px rotated-square tail was removed on 2026-09-05 at the owner's request
-    // (map-tab-v2-plan.md §4.30). Pinned HERE as well as in `mapCallout.test.js` (no `tailLeft`)
-    // and `mapCalloutClampCascade` (no stylesheet rule) because this is the only one of the three
-    // that sees the RENDERED card: a pointer re-added under any other class, or with inline styles
-    // and no class at all, would pass both of the others. The card is placed (`box` is non-null,
-    // via `withMeasuredCard`), which is the state the tail used to render in.
-    await mount();
-    const card = screen.getByTestId('map-callout');
-    expect(card.querySelector('[class*="tail"]')).toBeNull();
-    // The card's own children are its content — no decorative element ahead of the body.
-    expect(card.firstElementChild).toHaveClass('wf-callout-body');
-    // Nothing absolutely positioned outside the plate: the tail's whole mechanism was a child
-    // pulled to a negative offset, so no child may carry one.
-    for (const child of card.children) {
-      expect(child.style.top.startsWith('-')).toBe(false);
-      expect(child.style.bottom.startsWith('-')).toBe(false);
-    }
-  });
-
-  it('re-measures the anchor when the ACTIVE EVENT changes, even though location/map do not (regression: adversarial review on the tide-chip PR)', async () => {
-    // The bug this pins: switching between a window with no tide fact and one with a served fact
-    // toggles the tide-fit block's presence, changing the card's own rendered height — but
-    // `location` and `map` are unchanged, so neither `paint`'s identity nor `stripOpen` moved, and
-    // the anchor box stayed sized for the PREVIOUS window until an unrelated pan/zoom forced a
-    // re-measure. The fix keys the repaint effect on `event?.id` too, the same way it already keys
-    // on `stripOpen` — proven here by counting calls to the one `map.*` read `paint()` always
-    // makes, `latLngToContainerPoint`, since jsdom's faked `offsetHeight` (from
-    // `withMeasuredCard`) is a constant and cannot itself show the resulting box move.
-    const OTHER_EVENT = { ...SUNSET_EVENT, id: 'solar:2026-06-16:SUNSET', date: '2026-06-16' };
-    const { rerender } = await mount({ event: SUNSET_EVENT, tideOnLight: null });
-    const paintSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const callsBeforeSwitch = paintSpy.mock.calls.length;
-
-    await act(async () => {
-      rerender(
-        <MapCallout
-          location={LOCATION}
-          event={OTHER_EVENT}
-          rating={4}
-          tideOnLight={{
-            aligned: true, onTheLight: true, phrase: 'HW 19:52 · 36m before sunset',
-            fitPhrase: 'high water, falling · HW 19:52 · 36m before sunset · 3.9 m',
-          }}
-        />,
-      );
-    });
-
-    expect(paintSpy.mock.calls.length).toBeGreaterThan(callsBeforeSwitch);
-  });
-
-  it.each([
-    ['a failure', { ratingRetrying: true }],
-    ['the night\'s answer, without this place', { ratingKnown: true }],
-    ['a preview\'s star arriving', { rating: 4 }],
-  ])('re-measures the anchor when the headline changes in place — %s (review B1/C5)', async (_, next) => {
-    // The same bug one level down: no new window, no new selection, but the verdict row rewritten,
-    // and the row wraps — "Couldn’t load — trying again" (≈207px) always adds a line to it. Each
-    // case moves exactly one of the three inputs, so each one's dependency is pinned on its own.
-    // Counted the same way as the test above: jsdom's faked height cannot show the box move.
-    const base = {
-      location: LOCATION, event: ASTRO_EVENT, rating: null, ratingKnown: false, ratingRetrying: false,
-    };
-    const { rerender } = await mount(base);
-    const paintSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const callsBeforeChange = paintSpy.mock.calls.length;
-
-    await act(async () => { rerender(<MapCallout {...base} {...next} />); });
-
-    expect(paintSpy.mock.calls.length).toBeGreaterThan(callsBeforeChange);
-  });
-
-  it('re-measures the anchor when tideStripHeight changes — the strip toggling open/collapsed underneath the card (T7 follow-up, Codex P1)', async () => {
-    // The bug this pins: `MapCallout`'s own placement band treats the tide strip as one of its
-    // floor/ceiling bars (`BAND_BAR_SELECTOR`, T7), but nothing in this component's own repaint
-    // triggers ever fired when the STRIP's own rect changed — a reader who selected a location
-    // while the strip was collapsed, then opened it, kept the collapsed band boundary while the
-    // strip's real rect grew underneath the card, until an unrelated pan/zoom forced a re-measure.
-    // Counted the same way as the two tests above: jsdom's faked height cannot show the box move,
-    // but `paint()` always reads `latLngToContainerPoint` once per run, so a rising call count is
-    // proof the repaint fired.
-    const { rerender } = await mount({ tideStripHeight: 34 });
-    const paintSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const callsBeforeResize = paintSpy.mock.calls.length;
-
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={SUNSET_EVENT} rating={4} tideStripHeight={166} />);
-    });
-
-    expect(paintSpy.mock.calls.length).toBeGreaterThan(callsBeforeResize);
-  });
-
-  it('re-measures the anchor when the strip appears/disappears underneath the card, not only when it resizes', async () => {
-    // The `null` half of the same contract — `MapTideStrip` reports `null` on unmount (the strip
-    // going from visible to invisible, or vice versa), which must retrigger a repaint exactly like
-    // a real resize does, since the strip stops or starts being one of `paint()`'s bars either way.
-    const { rerender } = await mount({ tideStripHeight: null });
-    const paintSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const callsBeforeAppear = paintSpy.mock.calls.length;
-
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={SUNSET_EVENT} rating={4} tideStripHeight={166} />);
-    });
-
-    expect(paintSpy.mock.calls.length).toBeGreaterThan(callsBeforeAppear);
-  });
-});
-
-describe('MapCallout — the tide strip is a band floor too (tide-window-plan.md T7)', () => {
-  beforeEach(() => { currentMap = makeMap(); });
-
-  // The strip is no longer covered transitively via `.wf-map-chrome-bl` once it moves to its own
-  // phone-only mount (T7) — `BAND_BAR_SELECTOR` in `MapCallout.jsx` carries its own
-  // `[data-testid="wf-tide-strip"]` entry for exactly that reason. `card.style.maxHeight` is the
-  // one rendered value that exposes `frame.band` (`{band.bot - band.top}px`, set unconditionally
-  // from `frame`, never from the measured `box`/`placement` — see the component's own comment on
-  // that style), so a real chrome sibling with that testid moving the band is observable without
-  // needing `withMeasuredCard` at all.
-  it('clamps the placement band above a real strip element, not merely above the counts footer', async () => {
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
-    const strip = document.createElement('div');
-    strip.setAttribute('data-testid', 'wf-tide-strip');
-    currentMap.container.parentElement.appendChild(strip);
-    // Lower half of the 500px-tall frame, comfortably over `calloutBand`'s own ≥50%-frame-width
-    // floor/ceiling test (780/800 ≈ 97.5%) — the phone strip's real `left:8px; right:8px` shape.
-    vi.spyOn(strip, 'getBoundingClientRect').mockReturnValue({
-      left: 10, right: 790, top: 400, bottom: 450, width: 780, height: 50,
-    });
-
-    await mount();
-
-    // No other chrome bar is present, so `band.top` stays the default 8px floor; `band.bot` is
-    // `min(frameHeight - 8, strip.top - 8)` = `min(492, 392)` = 392 → maxHeight 384px. Without the
-    // strip counted at all it would be `492 - 8` = 484px (the sibling "no strip" test below).
-    const card = screen.getByTestId('map-callout');
-    expect(card.style.maxHeight).toBe('384px');
-  });
-
-  it('is a no-op with no strip in the DOM — the band falls back to the frame\'s own floor', async () => {
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
-    await mount();
-    const card = screen.getByTestId('map-callout');
-    // 500 - 8 (the frame's own margin) - the phone peek sheet's 74px resting height (`--psh`'s fallback) - 8.
-    expect(card.style.maxHeight).toBe('410px');
-  });
-});
-
-describe('MapCallout — phone width (map-tab-v2-plan.md §3 P12, README §7: "286px (266px mobile)")', () => {
-  let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
-  afterEach(() => restore());
-
-  it('is the phone card at every width: the docked panel (MapPlacePanel) owns the laptop, so there is no 286px form', async () => {
-    mockIsMobile = false;
-    await mount();
-    expect(screen.getByTestId('map-callout').style.width).toBe('266px');
-    expect(screen.getByTestId('map-callout').getAttribute('data-variant')).toBe('card');
-  });
-
-  it('renders at 266px on the phone — the same card, narrower, not a second component', async () => {
-    mockIsMobile = true;
-    await mount();
-    expect(screen.getByTestId('map-callout').style.width).toBe('266px');
-  });
-
-  it('the every-window strip still defaults collapsed on the phone, exactly as it does everywhere else', async () => {
-    // README §7: collapsed by default because the expanded strip's ~427px height is why it
-    // collapses on a phone at all — but the default itself is universal (`stripOpen`'s own
-    // `useState(false)`), not a phone-specific gate this component adds.
-    mockIsMobile = true;
-    await mount();
-    expect(screen.queryByTestId('map-callout-strip')).not.toBeInTheDocument();
-    expect(screen.getByTestId('map-callout-strip-toggle')).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('the strip still expands on tap on the phone — collapsed by default, not fixed shut', async () => {
-    mockIsMobile = true;
-    await mount();
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    expect(screen.getByTestId('map-callout-strip')).toBeInTheDocument();
-  });
-});
-
-/**
- * The peek sheet's RESTING height is state-driven since Ask (F4): `MapView` writes `--psh` inline on the
- * pane — 74 (no Ask row), 126 (the Ask row), 112 (an answer minimised to its line) — and the callout's
- * band reads it when it paints. A callout may now stand over the 112px line, so the height under a card
- * that is already placed really changes, and `bandKey` is what repaints it. `card.style.maxHeight` is the
- * one rendered value that exposes the band (`bot - top`), so it is what is read. The frame is 500px tall:
- * `bot = 500 - psh - 8`, `top = 8`.
- */
-describe('MapCallout — the phone band follows the sheet\'s resting height (Ask, F4)', () => {
-  let restore;
-  beforeEach(() => {
-    mockIsMobile = true;
-    currentMap = makeMap();
-    restore = withMeasuredCard(266, 200);
-    currentMap.container.parentElement.className = 'wf-map-tab';
-  });
-  afterEach(() => restore());
-
-  const setPsh = (px) => currentMap.container.parentElement.style.setProperty('--psh', px === null ? '' : `${px}px`);
-
-  it.each([[74, '410px'], [126, '358px'], [112, '372px']])(
-    'reads --psh %ipx off the pane: the band is %s tall',
-    async (psh, maxHeight) => {
-      setPsh(psh);
-      await mount();
-      expect(screen.getByTestId('map-callout').style.maxHeight).toBe(maxHeight);
-    },
-  );
-
-  it('falls back to the no-Ask 74px when the property cannot be read (a stylesheet-less harness)', async () => {
-    setPsh(null);
-    await mount();
-    expect(screen.getByTestId('map-callout').style.maxHeight).toBe('410px');
-  });
-
-  it('repaints its band when `bandKey` changes under a card that is already placed — and not otherwise', async () => {
-    setPsh(126);
-    const { rerender } = await mount({ bandKey: 126 });
-    expect(screen.getByTestId('map-callout').style.maxHeight).toBe('358px');
-
-    // The sheet comes down to the minimised line: only `--psh` and `bandKey` move.
-    setPsh(112);
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={SUNSET_EVENT} rating={4} bandKey={112} />);
-    });
-    expect(screen.getByTestId('map-callout').style.maxHeight).toBe('372px');
-  });
-
-  it('is stale WITHOUT the key — a changed `--psh` alone repaints nothing (the defect `bandKey` exists for)', async () => {
-    setPsh(126);
-    const { rerender } = await mount({ bandKey: 126 });
-
-    setPsh(112);
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={SUNSET_EVENT} rating={4} bandKey={126} />);
-    });
-
-    expect(screen.getByTestId('map-callout').style.maxHeight).toBe('358px');
-  });
-});
-
-/**
- * Increment §1 — the clamped prose is the ROUTE, not a dead end.
- *
- * <p><b>What breaks if these fail:</b> a real ~90-word Claude narrative clamps to three lines and
- * ends in three dots with nothing to click. The clamp itself is right (the card must not cover the
- * ground it is describing); clamping into nothing is not.
- */
-describe('MapCallout — the reason routes into the location sheet (increment §1)', () => {
-  let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
-  afterEach(() => restore());
-
-  const LONG = 'A deep bank of altocumulus is drifting east off the Cheviots through the '
-    + 'afternoon, thinning as it goes, and the tail of it should be sitting right over the '
-    + 'western horizon as the sun drops. The sea horizon itself is clean, which is the half that '
-    + 'matters most here, and there is enough mid-level canvas overhead to take colour once the '
-    + 'light starts coming in underneath it.';
-
-  it('is a BUTTON, and opens the sheet OVER the map — never the tab-moving route', async () => {
-    // ⚠️ The two routes into one sheet are deliberately different props. The prose is a peek: the
-    // map stays behind it, so the reader can back out to the selection they pressed it from.
-    // `onOpenInPlan` (the actions row's button, which names the Plan tab) must not fire from here.
-    const onOpenSheet = vi.fn();
-    const onOpenInPlan = vi.fn();
-    const scoreIndex = buildScoreIndex([scoreRow({ summary: LONG })]);
-    await mount({ scoreIndex, onOpenSheet, onOpenInPlan });
-    const reason = screen.getByTestId('map-callout-reason');
-    expect(reason.tagName).toBe('BUTTON');
-    fireEvent.click(reason);
-    expect(onOpenSheet).toHaveBeenCalledTimes(1);
-    expect(onOpenInPlan).not.toHaveBeenCalled();
-  });
-
-  it('takes focus on the press, so the sheet has a return address to restore to', async () => {
-    // ⚠️ macOS/iOS Safari do not focus a `<button>` on click. `useDialogFocus` captures
-    // `document.activeElement` when the sheet mounts and restores it on close, so without the
-    // explicit focus the peek's whole point — backing out to where you were — degrades to <body>.
-    const scoreIndex = buildScoreIndex([scoreRow({ summary: LONG })]);
-    await mount({ scoreIndex, onOpenSheet: vi.fn() });
-    const reason = screen.getByTestId('map-callout-reason');
-    fireEvent.click(reason);
-    expect(document.activeElement).toBe(reason);
-  });
-
-  it('captions the route, and the caption is NOT inside the clamped box', async () => {
-    // ⚠️ The increment's load-bearing implementation note. `-webkit-line-clamp` needs
-    // `display: -webkit-box`; putting it on the BUTTON would clamp the caption away with the prose
-    // (and be silently killed by any later `display: block` rule). The structural assertion is what
-    // survives a stylesheet edit — jsdom does not implement `-webkit-line-clamp` at all.
-    const scoreIndex = buildScoreIndex([scoreRow({ summary: LONG })]);
-    await mount({ scoreIndex });
-    const reason = screen.getByTestId('map-callout-reason');
-    const clamped = reason.querySelector('.wf-callout-reason-text');
-    expect(clamped).not.toBeNull();
-    expect(clamped.textContent).toBe(LONG);
-    // The caption is a SIBLING of the clamped box, never a descendant of it.
-    const caption = reason.querySelector('.wf-callout-reason-more');
-    expect(caption.textContent).toContain('Four days here');
-    expect(clamped.contains(caption)).toBe(false);
-  });
-
-  it('names its destination accessibly — the caption alone names nothing', async () => {
-    const scoreIndex = buildScoreIndex([scoreRow({ summary: LONG })]);
-    await mount({ scoreIndex });
-    // The visible caption is `aria-hidden`; the accessible name opens with the place, which is what
-    // a speech-input user says (2.5.3).
-    expect(screen.getByRole('button', { name: /Bamburgh — four days here/ }))
-      .toBe(screen.getByTestId('map-callout-reason'));
-  });
 });
 
 /**
@@ -1507,7 +651,7 @@ describe('MapCallout — the reason routes into the location sheet (increment §
  */
 describe('MapCallout — a wildlife hide shows its comfort forecast, not "Not scored yet"', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   // The callout's clock, injected. The window under test is 2026-06-15, so this makes it TOMORROW and
@@ -1585,36 +729,11 @@ describe('MapCallout — a wildlife hide shows its comfort forecast, not "Not sc
     expect(screen.getByTestId('map-callout-comfort-none')).toBeInTheDocument();
   });
 
-  it('is a button into the four-day sheet, named for its destination, and takes focus on the press', async () => {
-    // The peek route, exactly as the reason prose has it: sheet OVER the map, tab unmoved, and the
-    // button focuses itself first so the sheet has somewhere to return focus to.
-    const onOpenSheet = vi.fn();
-    const onOpenInPlan = vi.fn();
-    await mount({
-      now: DAY_BEFORE, location: HIDE, rating: null, ratingKnown: true, hourlyRows: HOURS, onOpenSheet, onOpenInPlan,
-    });
-    const button = screen.getByTestId('map-callout-comfort');
-    expect(button.tagName).toBe('BUTTON');
-    expect(button).toHaveAttribute('aria-haspopup', 'dialog');
-    // The FULL accessible name: the caption naming the day, the figures, then the destination — and
-    // NOT the aria-hidden "Hour by hour ›" caption, and not the sky locations' "four days".
-    expect(button).toHaveAccessibleName(
-      /^Comfort forecast · Mon 15 Jun 2 to 7°C, feels like -1 to 5°C\. Wind up to 13\.4 mph W at 09:00\. Rain chance up to 40% at 10:00\. Daylight hours 08:00 to 11:00\. Gosforth Nature Reserve — hourly comfort forecast$/,
-    );
-    expect(screen.getByRole('button', { name: /Gosforth Nature Reserve — hourly comfort forecast/ })).toBe(button);
-    expect(screen.queryByRole('button', { name: /four days here/ })).toBeNull();
-    expect(screen.getByText('Hour by hour ›')).toBeInTheDocument();
-    fireEvent.click(button);
-    expect(document.activeElement).toBe(button);
-    expect(onOpenSheet).toHaveBeenCalledTimes(1);
-    expect(onOpenInPlan).not.toHaveBeenCalled();
-  });
-
-  it('keeps that route when the day holds no rows — the other days may', async () => {
-    const onOpenSheet = vi.fn();
-    await mount({ now: DAY_BEFORE, location: HIDE, rating: null, ratingKnown: true, hourlyRows: null, onOpenSheet });
-    fireEvent.click(screen.getByTestId('map-callout-comfort'));
-    expect(onOpenSheet).toHaveBeenCalledTimes(1);
+  it('is words on the card, not a button, and offers no route out to an hourly sheet', async () => {
+    await mount({ now: DAY_BEFORE, location: HIDE, rating: null, ratingKnown: true, hourlyRows: HOURS });
+    expect(screen.getByTestId('map-callout-comfort').tagName).toBe('DIV');
+    expect(screen.queryByText('Hour by hour ›')).toBeNull();
+    expect(screen.queryByRole('button', { name: /hourly comfort forecast/ })).toBeNull();
   });
 
   it('does not borrow the region\'s SKY gloss — a read of colour a hide was never given', async () => {
@@ -1627,12 +746,21 @@ describe('MapCallout — a wildlife hide shows its comfort forecast, not "Not sc
     expect(screen.queryByText(/layered sky/)).toBeNull();
   });
 
+  it('has the hide note and comfort summary in the FIRST view of a solar window, the rest staying collapsed', async () => {
+    await mount({ now: DAY_BEFORE, location: HIDE, rating: null, ratingKnown: true, hourlyRows: HOURS });
+    fireEvent.click(screen.getByTestId('map-sheet-more'));
+    const first = document.querySelector('.wf-psheet-first');
+    expect(first).toContainElement(screen.getByTestId('map-callout-hide-note'));
+    expect(first).toContainElement(screen.getByTestId('map-callout-comfort'));
+    expect(screen.queryByTestId('map-sheet-rest')).toBeNull();
+  });
+
   it('renders the same card on the phone — the callout IS the phone\'s selection surface', async () => {
     // The peek sheet holds no selected-place facts (its three sections are windows, tide and
-    // layers), so the comfort summary has to live on the 266px card and nowhere else.
+    // layers), so the comfort summary has to live on the place sheet and nowhere else.
     mockIsMobile = true;
     await mount({ now: DAY_BEFORE, location: HIDE, rating: null, ratingKnown: true, hourlyRows: HOURS });
-    expect(screen.getByTestId('map-callout').style.width).toBe('266px');
+    expect(screen.getByTestId('map-callout')).toHaveAttribute('data-variant', 'card');
     expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Comfort only');
     expect(lines()[1]).toBe('Wind up to 13.4 mph W at 09:00.');
   });
@@ -1671,7 +799,7 @@ describe('MapCallout — a wildlife hide shows its comfort forecast, not "Not sc
  */
 describe('MapCallout — a wildlife hide: night windows, the rest of today, the named day', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   const HIDE = {
@@ -1712,19 +840,13 @@ describe('MapCallout — a wildlife hide: night windows, the rest of today, the 
       expect(screen.queryByTestId('map-callout-comfort-line')).toBeNull();
     });
 
-    it('points at the daylight forecast through the sheet route, with one plain line', async () => {
-      const onOpenSheet = vi.fn();
+    it('says the daylight forecast covers daylight hours, with one plain line', async () => {
       await mount({
-        location: HIDE, event: ASTRO_EVENT, rating: null, ratingKnown: true, hourlyRows: DAY_ROWS, onOpenSheet,
+        location: HIDE, event: ASTRO_EVENT, rating: null, ratingKnown: true, hourlyRows: DAY_ROWS,
       });
       const pointer = screen.getByTestId('map-callout-comfort-night');
       expect(pointer).toHaveTextContent('Comfort forecast covers daylight hours.');
-      expect(pointer).toHaveAttribute('aria-haspopup', 'dialog');
-      expect(pointer).toHaveAccessibleName(
-        /^Comfort forecast covers daylight hours\. Gosforth Nature Reserve — hourly comfort forecast$/,
-      );
-      fireEvent.click(pointer);
-      expect(onOpenSheet).toHaveBeenCalledTimes(1);
+      expect(pointer.tagName).toBe('P');
     });
 
     it('does not read the rows at all: an aurora night dated yesterday never summarises a finished day', async () => {
@@ -1765,16 +887,12 @@ describe('MapCallout — a wildlife hide: night windows, the rest of today, the 
       expect(lines().at(-1)).toBe('Only the 17:00 hour is left.');
     });
 
-    it('says so, and keeps the route, once every daylight hour has passed', async () => {
-      const onOpenSheet = vi.fn();
+    it('says so once every daylight hour has passed', async () => {
       await mount({
-        now: new Date(`${TODAY}T18:00:00Z`), location: HIDE, rating: null, ratingKnown: true,
-        hourlyRows: DAY_ROWS, onOpenSheet,
+        now: new Date(`${TODAY}T18:00:00Z`), location: HIDE, rating: null, ratingKnown: true, hourlyRows: DAY_ROWS,
       });
       expect(screen.getByTestId('map-callout-comfort-none')).toHaveTextContent('Today’s daylight hours have passed.');
       expect(screen.queryByTestId('map-callout-comfort-line')).toBeNull();
-      fireEvent.click(screen.getByTestId('map-callout-comfort'));
-      expect(onOpenSheet).toHaveBeenCalledTimes(1);
     });
 
     it('does not claim hours "have passed" when there were never any rows today', async () => {
@@ -1827,7 +945,7 @@ describe('MapCallout — a wildlife hide: night windows, the rest of today, the 
  */
 describe('MapCallout — day mode: a wildlife hide with no map event at all', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   // UTC hours on BST dates (08:00..17:00 UK is 07:00..16:00 UTC).
@@ -1891,18 +1009,6 @@ describe('MapCallout — day mode: a wildlife hide with no map event at all', ()
     expect(screen.getByTestId('map-callout-comfort-none')).toHaveTextContent('No hourly forecast yet.');
   });
 
-  it('keeps the route into the sheet, named for its destination, and takes focus on the press', async () => {
-    const onOpenSheet = vi.fn();
-    await mountDay(hide([[TODAY, entry(dayOf(TODAY))]]), { onOpenSheet });
-    const button = screen.getByTestId('map-callout-comfort');
-    expect(button).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(button).toHaveAccessibleName(/Gosforth Nature Reserve — hourly comfort forecast$/);
-    fireEvent.click(button);
-    // The sheet's `useDialogFocus` restores focus to whatever held it when it opened: the button.
-    expect(document.activeElement).toBe(button);
-    expect(onOpenSheet).toHaveBeenCalledTimes(1);
-  });
-
   it('keeps the card\'s close button and actions, so the selection can be dismissed and the place zoomed to', async () => {
     const onClose = vi.fn();
     await mountDay(hide([[TODAY, entry(dayOf(TODAY))]]), { onClose });
@@ -1924,20 +1030,30 @@ describe('MapCallout — day mode: a wildlife hide with no map event at all', ()
     });
     expect(screen.getByTestId('map-callout-verdict')).toBeInTheDocument();
     expect(screen.getByTestId('map-callout-comfort-caption')).toHaveTextContent('Comfort forecast · Mon 15 Jun');
-    expect(screen.getByTestId('map-callout-strip-toggle')).toBeInTheDocument();
+    expect(screen.getByTestId('map-callout-window-row')).toBeInTheDocument();
   });
 
-  it('renders the same day card on the phone, at 266px', async () => {
+  it('has the comfort summary in the sheet\'s FIRST view, which would otherwise be a blank strip', async () => {
+    await mountDay(hide([[TODAY, entry(dayOf(TODAY))]]));
+    fireEvent.click(screen.getByTestId('map-sheet-more'));
+    expect(screen.getByTestId('map-callout')).toHaveAttribute('data-view', 'first');
+    const first = document.querySelector('.wf-psheet-first');
+    expect(first).toContainElement(screen.getByTestId('map-callout-comfort'));
+    expect(first).toContainElement(screen.getByTestId('map-callout-hide-note'));
+    expect(screen.queryByTestId('map-callout-strip-toggle')).toBeNull();
+  });
+
+  it('renders the same day card on the phone', async () => {
     mockIsMobile = true;
     await mountDay(hide([[TODAY, entry(dayOf(TODAY))]]));
-    expect(screen.getByTestId('map-callout').style.width).toBe('266px');
+    expect(screen.getByTestId('map-callout')).toHaveAttribute('data-variant', 'card');
     expect(screen.getByTestId('map-callout-comfort-caption')).toHaveTextContent('Comfort for the rest of today');
   });
 });
 
 describe('MapCallout — Your places (find-and-favourites-plan.md F4)', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   it('puts the toggle in the header beside Close, pressed for a bookmarked place', async () => {
@@ -1962,38 +1078,20 @@ describe('MapCallout — Your places (find-and-favourites-plan.md F4)', () => {
 
 describe('MapCallout, the phone card keeps its own layout state (map-place-panel-plan.md section 6 #2)', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(266, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(266, 260); });
   afterEach(() => restore());
 
-  it('re-anchors when the every-event strip opens, through the state it shares with the docked panel', async () => {
+  it('keeps the card form: a labelled bookmark space, the verdict line and one line per topic', async () => {
     await mount({ evRows: [SUNSET_EVENT] });
-    const paintSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const callsBefore = paintSpy.mock.calls.length;
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    });
-    expect(screen.getByTestId('map-callout-strip')).toBeInTheDocument();
-    expect(paintSpy.mock.calls.length).toBeGreaterThan(callsBefore);
-  });
-
-  it('keeps the card form: a labelled bookmark space, the verdict row with its kind chip and time, a pill topic row', async () => {
-    await mount({ evRows: [SUNSET_EVENT] });
-    const card = screen.getByTestId('map-callout');
-    expect(card.getAttribute('data-variant')).toBe('card');
-    const verdict = screen.getByTestId('map-callout-verdict');
-    expect(verdict).toHaveClass('wf-callout-verdict');
-    expect(verdict).toHaveTextContent('Sunset');
-    expect(verdict).toHaveTextContent('21:10');
-    // Topics stay pills on the card (the panel's one-line form is its own).
-    const topics = screen.getByTestId('map-callout-topics');
-    expect(topics.querySelectorAll('span')).toHaveLength(2);
-    expect(topics).not.toHaveTextContent('Topics here');
+    expect(screen.getByTestId('map-callout')).toHaveAttribute('data-variant', 'card');
+    expect(screen.getByTestId('map-callout-when')).toHaveTextContent('sunset Mon 21:10');
+    expect(screen.getByTestId('map-callout-topics').querySelectorAll('li')).toHaveLength(2);
   });
 });
 
 describe('MapCallout, the phone card follows the map and survives a bare one', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(266, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(266, 260); });
   afterEach(() => restore());
 
   /** Runs the queued animation frames. */
@@ -2023,7 +1121,8 @@ describe('MapCallout, the phone card follows the map and survives a bare one', (
     await act(async () => { currentMap.fire('move'); });
     expect(frames.filter(Boolean)).toHaveLength(1);
     await act(async () => { currentMap.fire('moveend'); });
-    expect(project).toHaveBeenCalledTimes(1);
+    // Two projections: the card's one repaint, and the sheet noting where the reader left the place.
+    expect(project).toHaveBeenCalledTimes(2);
     expect(frames.filter(Boolean)).toHaveLength(0);
   });
 
@@ -2034,17 +1133,6 @@ describe('MapCallout, the phone card follows the map and survives a bare one', (
     expect(frames.filter(Boolean)).toHaveLength(1);
     view.unmount();
     expect(frames.filter(Boolean)).toHaveLength(0);
-  });
-
-  it('draws nothing placed on a map too small to hold it, and nothing on a hidden pane', async () => {
-    currentMap = makeMap({ size: { x: 10, y: 10 } });
-    await mount();
-    expect(screen.getByTestId('map-callout').style.visibility).toBe('hidden');
-    document.body.innerHTML = '';
-    currentMap = makeMap();
-    Object.defineProperty(currentMap.container, 'offsetWidth', { value: 0, configurable: true });
-    await mount();
-    expect(screen.getByTestId('map-callout').style.visibility).toBe('hidden');
   });
 
   it('survives a map with no event API, and Zoom to it with no flyTo or zoom reader', async () => {
@@ -2061,5 +1149,100 @@ describe('MapCallout, the phone card follows the map and survives a bare one', (
     await mount({ event: PAST_SUNSET_EVENT });
     fireEvent.click(screen.getByTestId('map-callout-zoom'));
     expect(currentMap.flyTo).toHaveBeenCalledWith([55.6, -1.7], 12.6);
+  });
+});
+
+describe('MapCallout, the ring, the drive, the go row and when there is no card', () => {
+  let restore;
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(266, 260); });
+  afterEach(() => restore());
+
+  const HIDE = { ...LOCATION, locationType: ['WILDLIFE'] };
+
+  it('draws one decorative ring at the place, on the map and not in the sheet', async () => {
+    await mount();
+    const ring = screen.getByTestId('map-selection-ring');
+
+    expect(ring).toHaveClass('wf-selmk', { exact: true });
+    expect(ring).toHaveAttribute('aria-hidden', 'true');
+    const point = currentMap.latLngToContainerPoint([LOCATION.lat, LOCATION.lon]);
+    expect(ring).toHaveStyle({ left: `${point.x}px`, top: `${point.y}px` });
+    expect(ring.parentElement).toBe(currentMap.getContainer().parentElement);
+  });
+
+  it('hides the ring on a map that cannot say where the place is', async () => {
+    currentMap = { ...makeMap(), latLngToContainerPoint: undefined };
+    await mount();
+
+    expect(screen.getByTestId('map-selection-ring')).toHaveStyle({ display: 'none' });
+  });
+
+  it('says the served miles in the go button\'s name, not on its visible line', async () => {
+    await mount({ driveMinutes: 108, distanceMiles: 62 });
+
+    expect(screen.getByTestId('map-callout-go')).toHaveAccessibleName(/, 62 mi/);
+    expect(screen.getByTestId('map-callout-go-sub')).not.toHaveTextContent('62 mi');
+  });
+
+  it('drops the drive from the head of a past window', async () => {
+    await mount({ driveMinutes: 108, event: PAST_SUNSET_EVENT });
+
+    expect(screen.getByTestId('map-callout')).not.toHaveTextContent('1h 48min');
+  });
+
+  it('keeps the drive in the head of a window still to come', async () => {
+    await mount({ driveMinutes: 108 });
+
+    expect(screen.getByTestId('map-callout-close').closest('.wf-psheet')).toHaveTextContent('1h 48min');
+  });
+
+  it('draws no card for a hide with no window outside day mode', async () => {
+    await mount({ location: HIDE, event: null, rating: null });
+
+    expect(screen.queryByTestId('map-callout')).toBeNull();
+  });
+
+  it('draws nothing with no place selected', async () => {
+    await mount({ location: null });
+
+    expect(screen.queryByTestId('map-callout')).toBeNull();
+    expect(screen.queryByTestId('map-selection-ring')).toBeNull();
+  });
+
+  it('lays the go button out as the card\'s action row', async () => {
+    await mount();
+
+    expect(screen.getByTestId('map-callout-go').parentElement).toHaveClass('wf-callout-actions', { exact: true });
+  });
+});
+
+describe('MapCallout, what "More about this place" says it controls', () => {
+  beforeEach(() => { currentMap = makeMap(); });
+
+  it('names nothing while collapsed, and an element that exists once expanded', async () => {
+    await act(async () => { render(<MapCallout location={LOCATION} event={SUNSET_EVENT} rating={4} />); });
+    const more = screen.getByTestId('map-sheet-more');
+    expect(more).not.toHaveAttribute('aria-controls');
+
+    act(() => { fireEvent.click(more); });
+
+    expect(document.getElementById(more.getAttribute('aria-controls'))).toBe(screen.getByTestId('map-sheet-rest'));
+  });
+});
+
+
+describe('MapCallout — topics by place', () => {
+  let restore;
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); mockIsMobile = true; });
+  afterEach(() => restore());
+
+  it.each([
+    [CHEVIOT, true],
+    [LOW_HAUXLEY, false],
+  ])('lists fresh snow on the phone sheet only at a place the topic names ($name)', async (location, hasSnow) => {
+    await mount({ location, event: SNOW_EVENT, topicIndex: SNOW_INDEX });
+    const topics = screen.getByTestId('map-callout-topics');
+    expect(topics).toHaveTextContent('Meteor peak');
+    expect(within(topics).queryByText(/Fresh snow/) != null).toBe(hasSnow);
   });
 });

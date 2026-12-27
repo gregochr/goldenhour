@@ -82,20 +82,9 @@ final class AskReadyFreshness {
         if (offer.isEmpty()) {
             return Verdict.stale("the question is no longer offered");
         }
-        if (!offer.get().text().equals(stored.questionText())) {
-            return Verdict.stale("the question is now asked differently: " + offer.get().text());
-        }
-        if (question.nightBound()) {
-            Optional<String> moved = nightMoved(stored, offer.get(), live);
-            if (moved.isPresent()) {
-                return Verdict.stale(moved.get());
-            }
-        }
-        // A row with no covered set (written before it existed, or a question with no solar windows) is
-        // unknown, not stale; one with a set must still describe the same windows.
-        if (stored.coveredWindowIds() != null
-                && !Set.copyOf(stored.coveredWindowIds()).equals(Set.copyOf(offer.get().coveredWindowIds()))) {
-            return Verdict.stale("the windows the question covers have changed");
+        Optional<String> changed = questionChanged(question, stored, offer.get(), live);
+        if (changed.isPresent()) {
+            return Verdict.stale(changed.get());
         }
         // A Ready answer is shared by every reader, so it is re-checked as one who may not see aurora.
         Verdict rechecked = recheck(stored.answer(), live, scope, false);
@@ -103,24 +92,60 @@ final class AskReadyFreshness {
             return rechecked;
         }
         AskAnswer decorated = rechecked.answer();
-        List<AskPick> picks = decorated.picks();
-        if (question.anchored()) {
-            Optional<AskSnapshot.Window> lead = AskAnswerValidator.anchoredWindow(live,
-                    question.anchor(offer.get()), scope);
-            // A stored no-pick answer stands only while the covered windows still hold no game-on place:
-            // the very predicate it was admitted under (ReadyRelevance.mayHaveNoPick).
-            boolean noPickStands = picks.isEmpty()
-                    && ReadyRelevance.mayHaveNoPick(question, offer.get(), live, scope);
-            if (lead.isPresent() && !noPickStands
-                    && (picks.isEmpty() || !picks.getFirst().windowId().equals(lead.get().id()))) {
-                return Verdict.stale("the BEST BET is now on " + lead.get().id());
-            }
+        Optional<String> moved = bestBetMoved(question, offer.get(), decorated, live, scope);
+        if (moved.isPresent()) {
+            return Verdict.stale(moved.get());
         }
         Optional<String> violation = ReadyRelevance.violation(question, decorated, offer.get(), live, scope);
         if (violation.isPresent()) {
             return Verdict.stale(violation.get());
         }
         return new Verdict(decorated, null);
+    }
+
+    /**
+     * Why the question the answer was written for is no longer the one being asked, tested in this order:
+     * its text, then (a night-bound question) its night, then the windows it covers.
+     */
+    private static Optional<String> questionChanged(ReadyQuestion question, AskReadyStore.Stored stored,
+            ReadyQuestion.Offer offer, AskSnapshot live) {
+        if (!offer.text().equals(stored.questionText())) {
+            return Optional.of("the question is now asked differently: " + offer.text());
+        }
+        if (question.nightBound()) {
+            Optional<String> moved = nightMoved(stored, offer, live);
+            if (moved.isPresent()) {
+                return moved;
+            }
+        }
+        // A row with no covered set (written before it existed, or a question with no solar windows) is
+        // unknown, not stale; one with a set must still describe the same windows.
+        if (stored.coveredWindowIds() != null
+                && !Set.copyOf(stored.coveredWindowIds()).equals(Set.copyOf(offer.coveredWindowIds()))) {
+            return Optional.of("the windows the question covers have changed");
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * For a question anchored to the BEST BET, why the answer no longer leads with the live one, or empty
+     * when it does or the question is not anchored.
+     */
+    private static Optional<String> bestBetMoved(ReadyQuestion question, ReadyQuestion.Offer offer,
+            AskAnswer decorated, AskSnapshot live, AskScope scope) {
+        if (!question.anchored()) {
+            return Optional.empty();
+        }
+        List<AskPick> picks = decorated.picks();
+        Optional<AskSnapshot.Window> lead = AskAnswerValidator.anchoredWindow(live, question.anchor(offer), scope);
+        // A stored no-pick answer stands only while the covered windows still hold no game-on place:
+        // the very predicate it was admitted under (ReadyRelevance.mayHaveNoPick).
+        boolean noPickStands = picks.isEmpty() && ReadyRelevance.mayHaveNoPick(question, offer, live, scope);
+        if (lead.isPresent() && !noPickStands
+                && (picks.isEmpty() || !picks.getFirst().windowId().equals(lead.get().id()))) {
+            return Optional.of("the BEST BET is now on " + lead.get().id());
+        }
+        return Optional.empty();
     }
 
     /**

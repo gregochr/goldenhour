@@ -1,3 +1,4 @@
+import { replaceAddress } from './addressWrite.js';
 import { ukDateStr } from './mapDates.js';
 
 /**
@@ -40,7 +41,7 @@ function splitHash() {
 function replaceHash(path, query) {
   // The type list's commas are written literally (URLSearchParams would write %2C); reading takes either form.
   const text = query.toString().replace(/(^|&)(type=[^&]*)/, (m, lead, pair) => lead + pair.replace(/%2C/gi, ','));
-  window.history.replaceState(window.history.state, '', `#${path}${text === '' ? '' : `?${text}`}`);
+  replaceAddress(`#${path}${text === '' ? '' : `?${text}`}`);
 }
 
 /** The remembered view, or null (storage unavailable or empty). */
@@ -65,6 +66,12 @@ function rememberView(view) {
 /** A hash date that is an ISO date, else null. */
 function validDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && !Number.isNaN(Date.parse(`${value}T12:00:00Z`)) ? value : null;
+}
+
+/** The {@code range} key: a number of days, the word {@code all}, else null. */
+function parseRange(raw) {
+  if (/^\d+$/.test(raw)) return Number(raw);
+  return raw.toLowerCase() === 'all' ? 'all' : null;
 }
 
 /**
@@ -143,10 +150,7 @@ export function readRunsQuery(now = new Date()) {
   const view = query.get('view');
   const date = validDate(query.get('date'));
   const filter = (query.get('filter') ?? '').toLowerCase();
-  const rawRange = query.get('range') ?? '';
-  let range = null;
-  if (/^\d+$/.test(rawRange)) range = Number(rawRange);
-  else if (rawRange.toLowerCase() === 'all') range = 'all';
+  const range = parseRange(query.get('range') ?? '');
   const type = query.get('type') ?? '';
   const measure = (query.get('measure') ?? '').toLowerCase();
   // A date that is today or later means "today": it is not written, so it is rewritten out of the address.

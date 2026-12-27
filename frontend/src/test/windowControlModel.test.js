@@ -7,7 +7,7 @@ import {
   dayHeadingClass, drawsBigSeas, fitKeyOf, fitSignature, flashPhaseOf, groupByDate, isInsideOwnKeys,
   keyAction, kindClass, kindText, menuFitMode, menuScrollTarget, nightPillName, noStoredLineOf, overflows, pillPopupProps,
   prevDescribedBy, prevLabel, rowAt, rowTopicIcons, scoreCellKind, showEarlierGroup, splitDayGroups, statusText,
-  stepLabel, stepName, stepTarget, verdictAt, verdictOfRow, windowPosition, withPropDefaults,
+  stepLabel, stepName, stepTarget, topicSlotCount, verdictAt, verdictOfRow, windowPosition, withPropDefaults,
 } from '../components/map/windowControlModel.js';
 
 const SUNRISE = { id: 'a', kind: 'solar', eventType: 'SUNRISE', date: '2026-09-02', label: 'Today SUNRISE' };
@@ -645,6 +645,34 @@ describe('rowTopicIcons', () => {
     expect(rowTopicIcons(undefined)).toEqual([]);
     expect(rowTopicIcons(null)).toEqual([]);
     expect(rowTopicIcons([])).toEqual([]);
+  });
+});
+
+describe('topicSlotCount', () => {
+  const group = (...rows) => ({ date: '2026-09-02', rows });
+  const TIDE_SNOW = [{ type: 'SPRING_TIDE' }, { type: 'SNOW' }];
+
+  it('counts the widest row, with the big-seas wave as one icon', () => {
+    expect(topicSlotCount([
+      group({ badges: [{ type: 'SNOW' }] }, { badges: TIDE_SNOW, bigSeasAligned: true }),
+      group({ badges: TIDE_SNOW }),
+    ])).toBe(3);
+  });
+
+  it('counts a channel once, however many badges share it', () => {
+    expect(topicSlotCount([group({ badges: [{ type: 'KING_TIDE' }, { type: 'SPRING_TIDE' }] })])).toBe(1);
+  });
+
+  it('counts the High-water row\'s own wave', () => {
+    expect(topicSlotCount([group({ kind: 'hw', badges: [] })])).toBe(1);
+  });
+
+  it('ignores a past row, which draws no icons', () => {
+    expect(topicSlotCount([group({ past: true, badges: TIDE_SNOW, bigSeasAligned: true })])).toBe(0);
+  });
+
+  it('is zero for no rows', () => {
+    expect(topicSlotCount([])).toBe(0);
   });
 });
 

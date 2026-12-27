@@ -1,4 +1,5 @@
 // P4a measurement. Run from frontend/: node ../scripts/measurements/p4a-map-frames/measure.mjs
+// ADMIN_PASSWORD is the local admin's password; it has no default here.
 // Needs temporary p4a:* performance marks in MapHeatLayer/MapLabels (see instrumentation.diff).
 import { chromium } from '../../../frontend/node_modules/playwright/index.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -8,12 +9,14 @@ const API = process.env.API || 'http://localhost:8083';
 const OUT = process.env.OUT || new URL('.', import.meta.url).pathname;
 const RUNS = Number(process.env.RUNS || 2);
 const GESTURE_MS = Number(process.env.GESTURE_MS || 10000);
+const adminPassword = process.env.ADMIN_PASSWORD;
+if (!adminPassword) throw new Error('Set ADMIN_PASSWORD to the local admin password');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(OUT, { recursive: true });
 
 const login = await (await fetch(`${API}/api/auth/login`, {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ username: 'admin', password: 'golden2026' }),
+  body: JSON.stringify({ username: 'admin', password: adminPassword }),
 })).json();
 
 const stats = (a) => {

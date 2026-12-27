@@ -275,7 +275,8 @@ class HotTopicGlanceDecoratorTest {
     @Test
     @DisplayName("weather types with no strategy glance print the first served fact value")
     void weatherTypes_firstFact() {
-        for (String type : List.of("CLEARANCE", "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "AURORA", "NLC")) {
+        for (String type : List.of("CLEARANCE", "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "SNOW_POSSIBLE",
+                "AURORA", "NLC")) {
             HotTopic t = topic(type, D1).withScience(List.of(HotTopicFact.metric("k", "first"),
                     HotTopicFact.metric("k2", "second")), null);
 
@@ -351,10 +352,10 @@ class HotTopicGlanceDecoratorTest {
     }
 
     @Test
-    @DisplayName("the weather set is exactly the twelve plan types")
+    @DisplayName("the weather set is exactly the thirteen plan types")
     void weatherSet_isThePlanSet() {
         assertThat(HotTopicGlanceDecorator.WEATHER_TYPES).containsExactlyInAnyOrder(
                 "STORM_SURGE", "MIST", "SEA_MIST", "FROST_MIST", "INVERSION", "DUST", "CLEARANCE",
-                "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "AURORA", "NLC");
+                "SNOW_TOPS", "SNOW_MIST", "SNOW_FRESH", "SNOW_POSSIBLE", "AURORA", "NLC");
     }
 }

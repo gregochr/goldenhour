@@ -18,7 +18,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Builds individual briefing slots by combining weather data, solar event times,
@@ -36,7 +35,6 @@ public class BriefingSlotBuilder {
     private final LocationService locationService;
     private final BriefingVerdictEvaluator verdictEvaluator;
     private final WoodlandVerdictEvaluator woodlandVerdictEvaluator;
-    private final TideExtremeRepository tideExtremeRepository;
     private final BriefingSlotTideFacts tideFacts;
     private final EclipseSightAssembler eclipseSightAssembler;
 
@@ -69,7 +67,6 @@ public class BriefingSlotBuilder {
         this.locationService = locationService;
         this.verdictEvaluator = verdictEvaluator;
         this.woodlandVerdictEvaluator = woodlandVerdictEvaluator;
-        this.tideExtremeRepository = tideExtremeRepository;
         this.tideFacts = new BriefingSlotTideFacts(locationService, tideFactDeriver, tideExtremeRepository);
         this.eclipseSightAssembler = eclipseSightAssembler;
     }
@@ -111,15 +108,7 @@ public class BriefingSlotBuilder {
      */
     public TideExtremeSnapshot snapshotFor(Collection<LocationEntity> locations,
             List<LocalDate> dates) {
-        List<Long> ids = dates.isEmpty() ? List.of() : locations.stream()
-                .filter(locationService::isCoastal)
-                .map(LocationEntity::getId)
-                .filter(Objects::nonNull)
-                .toList();
-        TideExtremeSnapshot.Window window = dates.isEmpty()
-                ? new TideExtremeSnapshot.Window(LocalDateTime.MIN, LocalDateTime.MIN)
-                : TideExtremeSnapshot.windowFor(dates);
-        return TideExtremeSnapshot.load(tideExtremeRepository, ids, window);
+        return tideFacts.snapshotFor(locations, dates);
     }
 
     /**
@@ -243,7 +232,8 @@ public class BriefingSlotBuilder {
 
         verdict = applyHorizonDemotions(verdict, s, horizon);
 
-        // Coastal tide demotion: if coastal, tide data is present, but tide is not aligned
+        // Coastal tide demotion: if coastal, tide data is present, but the water is not good
+        // (not aligned, and not a top-quarter level at the light)
         // → override to STANDDOWN regardless of weather. If tide data is absent (tideState == null),
         // leave the weather-only verdict intact so missing data does not penalise the location.
         //
@@ -256,7 +246,7 @@ public class BriefingSlotBuilder {
         // .rollUpVerdict) still counts it as non-viable, which is honest: a 3★ combined rating on
         // a wrong-water beach should not carry a region to GO the way a 4★ sky-only slot would.
         boolean tidesNotAligned = locationService.isCoastal(loc) && tideResult.tideState() != null
-                && !tideResult.tideAligned() && verdict != Verdict.STANDDOWN;
+                && !tideResult.tideGood() && verdict != Verdict.STANDDOWN;
         return new SkyJudgement(tidesNotAligned ? Verdict.STANDDOWN : verdict,
                 buildingDetected, tidesNotAligned);
     }
@@ -309,7 +299,8 @@ public class BriefingSlotBuilder {
         BriefingSlot.WeatherConditions weather = new BriefingSlot.WeatherConditions(
                 s.lowCloud(), s.precip(), s.visibility(), s.humidity(), s.temp(), s.apparentTemp(),
                 s.weatherCode(), s.windSpeed(), s.midCloud(), s.highCloud(), horizon.sunLow(),
-                horizon.sunMid(), horizon.sunHigh(), horizon.antiSunMid(), horizon.antiSunHigh());
+                horizon.sunMid(), horizon.sunHigh(), horizon.antiSunMid(), horizon.antiSunHigh(),
+                s.windDirection(), s.precipProbability());
 
         return new BriefingSlot(loc.getId(), loc.getName(), solarTime, judgement.verdict(),
                 weather, tideResult.toTideInfo(), flags);
@@ -334,7 +325,8 @@ public class BriefingSlotBuilder {
 
         BriefingSlot.WeatherConditions weather = new BriefingSlot.WeatherConditions(
                 s.lowCloud(), s.precip(), s.visibility(), s.humidity(), s.temp(), s.apparentTemp(),
-                s.weatherCode(), s.windSpeed(), s.midCloud(), s.highCloud());
+                s.weatherCode(), s.windSpeed(), s.midCloud(), s.highCloud(), null, null, null, null, null,
+                s.windDirection(), s.precipProbability());
 
         return BriefingSlot.canopySlot(loc.getId(), loc.getName(), solarTime, verdict, weather,
                 flags);
@@ -353,10 +345,12 @@ public class BriefingSlotBuilder {
      * @param apparentTemp apparent temperature, or null when missing
      * @param weatherCode  WMO weather code, or null when missing
      * @param windSpeed    wind speed, scaled to two places
+     * @param windDirection wind direction in degrees, or null when missing
+     * @param precipProbability chance of precipitation (%), or null when missing
      */
     record HourSample(int lowCloud, int midCloud, int highCloud, BigDecimal precip,
             int visibility, int humidity, Double temp, Double apparentTemp, Integer weatherCode,
-            BigDecimal windSpeed) {
+            BigDecimal windSpeed, Integer windDirection, Integer precipProbability) {
 
         /**
          * Reads the sample at an hourly index; the optional layers fall back as documented on the
@@ -379,8 +373,10 @@ public class BriefingSlotBuilder {
             Integer weatherCode = valueAt(h.getWeatherCode(), idx, null);
             BigDecimal windSpeed = BigDecimal.valueOf(h.getWindSpeed10m().get(idx))
                     .setScale(DECIMAL_SCALE, RoundingMode.HALF_UP);
+            Integer windDirection = valueAt(h.getWindDirection10m(), idx, null);
+            Integer precipProbability = valueAt(h.getPrecipitationProbability(), idx, null);
             return new HourSample(lowCloud, midCloud, highCloud, precip, visibility, humidity,
-                    temp, apparentTemp, weatherCode, windSpeed);
+                    temp, apparentTemp, weatherCode, windSpeed, windDirection, precipProbability);
         }
 
         private static <T> T valueAt(List<T> values, int idx, T fallback) {

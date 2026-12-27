@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  registerBackLayer, bootDialogHistory, disposeDialogHistory, __resetForTests, __inspectForTests,
+  registerBackLayer, bootDialogHistory, disposeDialogHistory, isSettled, __resetForTests, __inspectForTests,
   SETTLED_ATTRIBUTE, BUSY_VALUE, TRAVERSAL_TIMEOUT_MS, MAX_LAYER_DEPTH,
 } from '../utils/dialogHistory.js';
 import { createFakeBrowser, tick } from './fakeBrowserHistory.js';
@@ -815,10 +815,10 @@ describe('the off switch', () => {
 });
 
 describe('the development warning', () => {
-  it('warns past the two-dialog invariant in development', async () => {
+  it('stays quiet at four layers (the map view plus three) and warns at the fifth, in development', async () => {
     vi.stubEnv('DEV', true);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    for (let i = 0; i < MAX_LAYER_DEPTH; i += 1) registerBackLayer({ onBack: vi.fn() });
+    for (let i = 0; i < 4; i += 1) registerBackLayer({ onBack: vi.fn() });
     expect(warn).not.toHaveBeenCalled();
     registerBackLayer({ onBack: vi.fn() });
     expect(warn).toHaveBeenCalledTimes(1);
@@ -879,5 +879,27 @@ describe('the test seam', () => {
   it('falls back to the real window and history when nothing is injected', async () => {
     __resetForTests();
     expect(() => registerBackLayer({ onBack: vi.fn() }).release()).not.toThrow();
+  });
+});
+
+describe('isSettled', () => {
+  it('is true when idle, false while a closed layer is still being taken off, true again once it lands', async () => {
+    const { layer } = await open();
+    expect(isSettled()).toBe(true);
+
+    layer.release();
+    expect(isSettled()).toBe(false); // reconcile waiting
+    await tick();
+    expect(isSettled()).toBe(false); // go in flight
+    b.flush();
+
+    expect(isSettled()).toBe(true);
+  });
+
+  it('is true with the engine off', () => {
+    __resetForTests({ history: b.history, win: b.win, enabled: false });
+    registerBackLayer({ onBack: vi.fn() }).release();
+
+    expect(isSettled()).toBe(true);
   });
 });

@@ -4,6 +4,19 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import globals from 'globals';
 
+// Browser globals that read like local names. A binding dropped from a destructure or an import (`origin`, `name`,
+// `status`) then resolves to the `window` property and passes lint and the build. Write `window.x` where the global is
+// meant. `isNaN` and `isFinite` are left out on purpose: the code calls them as functions.
+const BROWSER_GLOBALS = [
+  'addEventListener', 'blur', 'close', 'closed', 'confirm', 'defaultStatus', 'defaultstatus', 'event',
+  'external', 'find', 'focus', 'frameElement', 'frames', 'history', 'innerHeight', 'innerWidth', 'location',
+  'locationbar', 'menubar', 'moveBy', 'moveTo', 'name', 'onblur', 'onerror', 'onfocus', 'onload', 'onresize',
+  'onunload', 'open', 'opener', 'opera', 'origin', 'outerHeight', 'outerWidth', 'pageXOffset', 'pageYOffset',
+  'parent', 'print', 'removeEventListener', 'resizeBy', 'resizeTo', 'screen', 'screenLeft', 'screenTop',
+  'screenX', 'screenY', 'scroll', 'scrollbars', 'scrollBy', 'scrollTo', 'scrollX', 'scrollY', 'self',
+  'status', 'statusbar', 'stop', 'toolbar', 'top',
+];
+
 export default [
   js.configs.recommended,
   {
@@ -34,6 +47,7 @@ export default [
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'warn',
       'no-unused-vars': 'warn',
+      'no-restricted-globals': ['error', ...BROWSER_GLOBALS],
       // Size and complexity. These are `error`, not `warn`, because ESLint's bulk suppressions only count
       // severity-2 messages: at `warn` every entry in eslint-suppressions.json would read as unused and fail lint.
       // The existing debt is the baseline in eslint-suppressions.json (see eslint-suppressions.README.md): a new

@@ -38,8 +38,8 @@ import { NIGHT_RETRY_LINE } from '../../utils/mapCallout.js';
  * not read out on that tab. {@code paneVisible} is the pane's answer, and it covers more than the
  * panel: the document's visibility (a background browser tab — Codex's post-merge review of #848),
  * the window's focus (another app in front, since through both the panel keeps its box and the
- * screen reader is presenting something else), and a foreign dialog over the pane (the four-day
- * sheet opened as a peek, or settings — neither leaves this tab or is `inert` behind, O-20).
+ * screen reader is presenting something else), and a foreign dialog over the pane (a sheet of the
+ * shell's, or settings — neither leaves this tab or is `inert` behind, O-20).
  * `WindowFirstMapPane.jsx`'s own doc on `paneVisible` has the detail; this file only consumes the
  * one boolean. ⚠️ Not this file's {@code paneIsOffScreen}, which asks only whether the pane's
  * panel is laid out, for focus and Escape handling.

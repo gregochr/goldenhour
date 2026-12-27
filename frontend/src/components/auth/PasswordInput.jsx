@@ -25,16 +25,17 @@ import PropTypes from 'prop-types';
  */
 export default function PasswordInput({
   id,
-  name = undefined,
-  value = undefined,
-  onChange = undefined,
+  name,
+  value,
+  onChange,
   autoComplete,
   disabled = false,
+  readOnly = false,
   required = true,
-  testId = undefined,
+  testId,
   eyeLabel = 'password',
-  inputRef = undefined,
-  describedBy = undefined,
+  inputRef,
+  describedBy,
   invalid = false,
 }) {
   const [show, setShow] = useState(false);
@@ -53,6 +54,7 @@ export default function PasswordInput({
         className="field pr-10"
         {...(controlled ? { value, onChange } : {})}
         disabled={disabled}
+        readOnly={readOnly}
         required={required}
       />
       <button
@@ -84,6 +86,8 @@ PasswordInput.propTypes = {
   onChange: PropTypes.func,
   autoComplete: PropTypes.string.isRequired,
   disabled: PropTypes.bool,
+  /** Holds the value still while a request is out, without dropping focus as `disabled` would. */
+  readOnly: PropTypes.bool,
   required: PropTypes.bool,
   testId: PropTypes.string,
   eyeLabel: PropTypes.string,

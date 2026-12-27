@@ -1,22 +1,36 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import PropTypes from 'prop-types';
-import { useAuth } from '../../context/AuthContext.jsx';
-import { resetPassword } from '../../api/authApi.js';
+import useResetPassword from '../../hooks/useResetPassword.js';
 import AuthShell from './AuthShell.jsx';
 import AuthHeading from './AuthHeading.jsx';
-import PasswordInput from './PasswordInput.jsx';
+import PasswordField from './PasswordField.jsx';
 import PasswordChecklist from './PasswordChecklist.jsx';
 
-/**
- * The three sentences the server answers a dead reset link with (plan §2 #12). Only these offer
- * "Request a new link": any other 400 (a complexity failure) is the password's fault, not the
- * link's, and a new link would not help.
- */
-const LINK_ERRORS = [
-  'This reset link is invalid',
-  'This reset link has already been used',
-  'This reset link has expired',
-];
+/** A dead link's sentence and the one thing left to do. */
+function DeadLink({ error, newLinkRef, onRequestNewLink }) {
+  return (
+    <>
+      <p className="text-xs text-danger" role="alert" data-testid="reset-error">
+        {error}
+      </p>
+      <button
+        ref={newLinkRef}
+        type="button"
+        className="btn-primary"
+        onClick={onRequestNewLink}
+        data-testid="reset-new-link"
+      >
+        Request a new link
+      </button>
+    </>
+  );
+}
+
+DeadLink.propTypes = {
+  error: PropTypes.string.isRequired,
+  newLinkRef: PropTypes.shape({ current: PropTypes.instanceOf(Element) }).isRequired,
+  onRequestNewLink: PropTypes.func.isRequired,
+};
 
 /**
  * The redeeming half of the password reset, mounted by {@code AuthGate} for {@code /reset#token=}
@@ -29,54 +43,14 @@ const LINK_ERRORS = [
  * the gate's effect belongs to the verification token alone (plan §2 #1).
  */
 export default function ResetPasswordPage({ token, onDone, onRequestNewLink }) {
-  const { signInWithTokens } = useAuth();
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [error, setError] = useState('');
-  const [pending, setPending] = useState(false);
-
-  const checks = [
-    { label: 'At least 8 characters', ok: password.length >= 8 },
-    { label: 'One uppercase letter', ok: /[A-Z]/.test(password) },
-    { label: 'One lowercase letter', ok: /[a-z]/.test(password) },
-    { label: 'One number', ok: /[0-9]/.test(password) },
-    { label: 'One special character', ok: /[^A-Za-z0-9]/.test(password) },
-    { label: 'Passwords match', ok: confirmPassword.length > 0 && password === confirmPassword },
-  ];
-  const allPassed = checks.every((c) => c.ok);
-  const linkDead = LINK_ERRORS.includes(error);
-  const newLinkRef = useRef(null);
-
-  // A dead link replaces the form, unmounting the submit button that held focus; hand it to the
-  // one thing the reader can do next.
-  useEffect(() => {
-    if (linkDead) newLinkRef.current?.focus();
-  }, [linkDead]);
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (!allPassed || pending) return;
-    setError('');
-    setPending(true);
-    try {
-      const data = await resetPassword(token, password);
-      signInWithTokens(data);
-      window.history.replaceState({}, '', '/');
-      onDone();
-    } catch (err) {
-      setError(err?.response?.data?.error ?? 'Failed to set password. Please try again.');
-      setPending(false);
-    }
-  }
-
-  function handleRequestNewLink() {
-    window.history.replaceState({}, '', '/');
-    onRequestNewLink();
-  }
+  const {
+    password, setPassword, confirmPassword, setConfirmPassword, checks, allPassed, error, pending, linkDead,
+    newLinkRef, submit, requestNewLink,
+  } = useResetPassword(token, onDone, onRequestNewLink);
 
   return (
     <AuthShell>
-      <form onSubmit={handleSubmit} className="card flex flex-col gap-4" data-testid="reset-form">
+      <form onSubmit={submit} className="card flex flex-col gap-4" data-testid="reset-form">
         <div>
           <AuthHeading>Set a new password</AuthHeading>
           <p className="text-xs text-ink-2 mt-1">
@@ -85,51 +59,30 @@ export default function ResetPasswordPage({ token, onDone, onRequestNewLink }) {
         </div>
 
         {linkDead ? (
-          <>
-            <p className="text-xs text-danger" role="alert" data-testid="reset-error">
-              {error}
-            </p>
-            <button
-              ref={newLinkRef}
-              type="button"
-              className="btn-primary"
-              onClick={handleRequestNewLink}
-              data-testid="reset-new-link"
-            >
-              Request a new link
-            </button>
-          </>
+          <DeadLink error={error} newLinkRef={newLinkRef} onRequestNewLink={requestNewLink} />
         ) : (
           <>
-            <div>
-              <label className="block text-xs text-ink-2 mb-1" htmlFor="reset-new">
-                New password
-              </label>
-              <PasswordInput
-                id="reset-new"
-                testId="reset-new-password"
-                autoComplete="new-password"
-                eyeLabel="new password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={pending}
-              />
-            </div>
+            <PasswordField
+              id="reset-new"
+              label="New password"
+              testId="reset-new-password"
+              autoComplete="new-password"
+              eyeLabel="new password"
+              value={password}
+              onChange={(ev) => setPassword(ev.target.value)}
+              disabled={pending}
+            />
 
-            <div>
-              <label className="block text-xs text-ink-2 mb-1" htmlFor="reset-confirm">
-                Confirm new password
-              </label>
-              <PasswordInput
-                id="reset-confirm"
-                testId="reset-confirm-password"
-                autoComplete="new-password"
-                eyeLabel="password confirmation"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                disabled={pending}
-              />
-            </div>
+            <PasswordField
+              id="reset-confirm"
+              label="Confirm new password"
+              testId="reset-confirm-password"
+              autoComplete="new-password"
+              eyeLabel="password confirmation"
+              value={confirmPassword}
+              onChange={(ev) => setConfirmPassword(ev.target.value)}
+              disabled={pending}
+            />
 
             <PasswordChecklist checks={checks} testId="reset-checklist" />
 

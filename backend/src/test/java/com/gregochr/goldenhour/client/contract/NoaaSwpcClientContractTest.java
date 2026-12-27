@@ -5,6 +5,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
+import com.gregochr.goldenhour.client.NoaaSwpcTestClients;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.model.KpForecast;
 import com.gregochr.goldenhour.model.KpReading;
@@ -163,7 +164,7 @@ class NoaaSwpcClientContractTest {
     }
 
     @Test
-    @DisplayName("fetchViewline GETs the OVATION grid — the viewline is derived, not a separate feed")
+    @DisplayName("the viewline GETs the OVATION grid — the viewline is derived, not a separate feed")
     void fetchViewlineUsesTheOvationEndpoint() {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         NoaaSwpcClient client = client();
@@ -172,7 +173,7 @@ class NoaaSwpcClientContractTest {
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(fixture("ovation.json"), MediaType.APPLICATION_JSON));
 
-        assertThat(client.fetchViewline()).isNotNull();
+        assertThat(NoaaSwpcTestClients.viewline(client)).isNotNull();
         server.verify();
     }
 

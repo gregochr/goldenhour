@@ -13,6 +13,8 @@ import UserSettingsModal from '../components/UserSettingsModal.jsx';
 import { AuthProvider } from '../context/AuthContext.jsx';
 import * as AuthApi from '../api/authApi.js';
 import { getSettings } from '../api/settingsApi.js';
+import { SETTINGS_FOLDER, SETTINGS_SOURCES } from './settingsSources.js';
+import { REGISTER_FOLDER, REGISTER_SOURCES } from './registerSources.js';
 
 vi.mock('../api/authApi.js');
 // Only the Settings test below reads the API; PostcodeCapture and the auth pages never call it here.
@@ -229,10 +231,14 @@ describe('the auth screens use status tokens, not raw colours', () => {
   const dir = here('../components/auth');
   const sources = [
     '../components/LoginPage.jsx',
-    '../components/RegisterPage.jsx',
+    ...REGISTER_SOURCES,
     '../components/ChangePasswordPage.jsx',
     ...readdirSync(dir).filter((f) => f.endsWith('.jsx')).map((f) => `../components/auth/${f}`),
   ];
+
+  it('reads the registration folder', () => {
+    expect(REGISTER_FOLDER.length).toBeGreaterThan(0);
+  });
 
   it.each(sources)('%s names no raw red, green or amber utility and no muted hint ink', (file) => {
     const text = read(file);
@@ -256,20 +262,33 @@ describe('the auth screens use status tokens, not raw colours', () => {
       '../components/auth/AuthShell.jsx',
       '../components/auth/ForgotPasswordPage.jsx',
       '../components/auth/PasswordChecklist.jsx',
+      '../components/auth/PasswordField.jsx',
       '../components/auth/PasswordInput.jsx',
       '../components/auth/PostcodeCapture.jsx',
       '../components/auth/PostcodePromptOverlay.jsx',
       '../components/auth/ProTag.jsx',
       '../components/auth/ResetPasswordPage.jsx',
+      '../components/auth/TurnstileCheck.jsx',
     ]);
   });
 });
 
 describe('the Settings dialog uses status tokens, not raw colours', () => {
-  const text = read('../components/UserSettingsModal.jsx');
+  const text = SETTINGS_SOURCES.map(read).join('\n');
   // The role badges keep their own palette on purpose (README task 13: "leave the role badges"),
   // so the one const that holds them is cut out before the scan rather than the scan loosened.
-  const withoutBadges = text.replace(/const ROLE_LABELS = \{[\s\S]*?\n\};/, '');
+  const stripBadges = (source) => source.replace(/const ROLE_LABELS = \{[\s\S]*?\n\};/, '');
+  const withoutBadges = stripBadges(text);
+
+  it('has a settings folder to scan', () => {
+    expect(SETTINGS_FOLDER.length).toBeGreaterThan(0);
+  });
+
+  it.each(SETTINGS_SOURCES)('%s names no raw colour and no per-file outline utility', (file) => {
+    const source = stripBadges(read(file));
+    expect(source).not.toMatch(/\b(?:text|border|bg)-(?:red|green|amber|sky|emerald)-\d{2,3}\b/);
+    expect(source).not.toMatch(/outline-(none|hidden)/);
+  });
 
   it('the badge const wears role tokens, and no raw red, green, amber or sky utility appears anywhere', () => {
     expect(text).toMatch(/ROLE_LABELS = \{[\s\S]*bg-danger\/15[\s\S]*bg-caution\/15[\s\S]*bg-tide\/15/);

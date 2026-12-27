@@ -466,12 +466,17 @@ public class HotTopicSimulationService {
                     3, null,
                     List.of("Northumberland", "The North Yorkshire Coast"), 0, null),
             new SimulationTemplate(
-                    "SNOW_FRESH", "Fresh snow",
-                    "Snow overnight — sunrise on white landscapes",
-                    "Overnight snowfall transforms familiar landscapes. Low morning temperatures"
-                            + " mean the snow holds — sunrise on fresh white ground is a"
+                    "SNOW_FRESH", "Snow lying",
+                    "Snow on the ground, with fresh snow on top",
+                    "Snow transforms familiar landscapes. Cold air means it holds — white ground is a"
                             + " rare opportunity.",
                     1, null,
+                    List.of("The Lake District", "The North York Moors"), 1, null),
+            new SimulationTemplate(
+                    "SNOW_POSSIBLE", "Snow possible",
+                    "Snow in the forecast, which may still change",
+                    "Snow still to fall often changes in the forecast, so check again nearer the time.",
+                    2, null,
                     List.of("The Lake District", "The North York Moors"), 1, null),
             new SimulationTemplate(
                     "SNOW_MIST", "Fresh snow with mist",

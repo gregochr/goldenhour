@@ -18,7 +18,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -30,19 +32,19 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.doAnswer;
 
 /**
- * The status endpoint's cache-first NOAA reads on {@link NoaaSwpcClient}: single-flight
- * background refresh, cold-cache wait, fail-open retry, and the synchronous fetches left alone.
+ * A reader's NOAA reads on {@link NoaaSwpcClient} never wait, and all callers of a feed share one
+ * request; the poller's synchronous fetches still answer with what NOAA said.
  */
 @ExtendWith(MockitoExtension.class)
 class NoaaSwpcClientAsyncRefreshTest {
 
     private static final String KP_JSON_A = """
             [["time_tag","Kp","Kp_fraction","Kp_int"],
-             ["2025-08-01 00:00:00","3.33","3.333","3"]]
+             ["2026-07-17 06:00:00","3.33","3.333","3"]]
             """;
     private static final String KP_JSON_B = """
             [["time_tag","Kp","Kp_fraction","Kp_int"],
-             ["2025-08-01 03:00:00","5.67","5.667","6"]]
+             ["2026-07-17 09:00:00","5.67","5.667","6"]]
             """;
 
     @Mock
@@ -51,6 +53,7 @@ class NoaaSwpcClientAsyncRefreshTest {
     private MutableClock clock;
     private NoaaSwpcClient client;
     private RestClient.ResponseSpec responseSpec;
+    private final CountDownLatch entered = new CountDownLatch(1);
     private final AtomicInteger httpCalls = new AtomicInteger();
     private final AtomicReference<Supplier<String>> behaviour = new AtomicReference<>(() -> KP_JSON_A);
 
@@ -76,117 +79,96 @@ class NoaaSwpcClientAsyncRefreshTest {
     }
 
     @Test
-    @DisplayName("a cold cache waits for the one in-flight fetch and returns the fresh value")
-    void coldCacheWaitsAndReturnsFresh() {
-        answerWith(() -> KP_JSON_A);
-
-        List<KpReading> readings = client.getOrRefreshAsyncKp();
-
-        assertThat(readings).hasSize(1);
-        assertThat(readings.get(0).kp()).isEqualTo(3.33);
-        assertThat(httpCalls).hasValue(1);
-    }
-
-    @Test
-    @DisplayName("a cold cache whose fetch fails returns empty, not an exception")
-    void coldCacheFailureReturnsEmpty() {
-        answerWith(() -> {
-            throw new RestClientException("NOAA down");
-        });
+    @DisplayName("a cold read answers none while its request is still out, and serves the value once it lands")
+    void coldReadDoesNotWait() throws Exception {
+        CountDownLatch release = holdThenAnswer(KP_JSON_A);
 
         assertThat(client.getOrRefreshAsyncKp()).isEmpty();
+
+        release.countDown();
+        assertThat(client.fetchKp()).extracting(KpReading::kp).containsExactly(3.33);
+        assertThat(client.getOrRefreshAsyncKp()).extracting(KpReading::kp).containsExactly(3.33);
+        assertThat(httpCalls).hasValue(1);
     }
 
     @Test
-    @DisplayName("concurrent stale callers start exactly one fetch and are served the stale value")
-    void concurrentStaleCallersStartOneFetch() throws Exception {
-        answerWith(() -> KP_JSON_A);
-        List<KpReading> stale = client.getOrRefreshAsyncKp();
-        assertThat(httpCalls).hasValue(1);
-        clock.advanceMinutes(16);
-
-        CountDownLatch entered = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        answerWith(() -> {
-            entered.countDown();
-            await().atMost(5, TimeUnit.SECONDS).until(() -> release.getCount() == 0);
-            return KP_JSON_B;
-        });
-
-        List<List<KpReading>> served = new java.util.concurrent.CopyOnWriteArrayList<>();
-        served.add(client.getOrRefreshAsyncKp());
+    @DisplayName("readers and the poller arriving while a request is out all share it")
+    void manyCallersShareOneRequest() throws Exception {
+        CountDownLatch release = holdThenAnswer(KP_JSON_A);
+        client.getOrRefreshAsyncKp();
         assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
-        for (int i = 0; i < 20; i++) {
-            Thread.startVirtualThread(() -> served.add(client.getOrRefreshAsyncKp()));
-        }
-        await().atMost(5, TimeUnit.SECONDS).until(() -> served.size() == 21);
 
-        // 20 callers arrived while the refresh was in flight: none started another fetch, and none
-        // waited for it (the cache was not empty).
-        assertThat(httpCalls).as("1 priming call + exactly 1 refresh").hasValue(2);
-        assertThat(served).allSatisfy(s -> assertThat(s).isSameAs(stale));
+        List<Thread> pollers = new ArrayList<>();
+        List<List<KpReading>> polled = new CopyOnWriteArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            assertThat(client.getOrRefreshAsyncKp()).isEmpty();
+            pollers.add(Thread.startVirtualThread(() -> polled.add(client.fetchKp())));
+        }
+        // Every poller is parked on the request that is out before it is allowed to answer.
+        await().atMost(5, TimeUnit.SECONDS).until(() -> pollers.stream()
+                .allMatch(poller -> poller.getState() == Thread.State.WAITING));
+        release.countDown();
+        for (Thread poller : pollers) {
+            assertThat(poller.join(Duration.ofSeconds(5))).isTrue();
+        }
+
+        assertThat(httpCalls).hasValue(1);
+        assertThat(polled).hasSize(10).allSatisfy(
+                readings -> assertThat(readings).extracting(KpReading::kp).containsExactly(3.33));
+    }
+
+    @Test
+    @DisplayName("a stale read is served the kept value at once while one refresh is out")
+    void staleReadServesTheKeptValue() throws Exception {
+        List<KpReading> kept = client.fetchKp();
+        clock.advanceMinutes(16);
+        CountDownLatch release = holdThenAnswer(KP_JSON_B);
+
+        assertThat(client.getOrRefreshAsyncKp()).isSameAs(kept);
+        assertThat(client.getOrRefreshAsyncKp()).isSameAs(kept);
 
         release.countDown();
-        await().atMost(5, TimeUnit.SECONDS)
-                .untilAsserted(() -> assertThat(client.getOrRefreshAsyncKp().get(0).kp())
-                        .isEqualTo(5.67));
+        assertThat(client.fetchKp()).extracting(KpReading::kp).containsExactly(5.67);
         assertThat(httpCalls).hasValue(2);
     }
 
     @Test
-    @DisplayName("a failed refresh keeps the stale value and the next call retries")
-    void failedRefreshKeepsStaleAndRetries() {
-        answerWith(() -> KP_JSON_A);
-        List<KpReading> stale = client.getOrRefreshAsyncKp();
-        clock.advanceMinutes(16);
-        answerWith(() -> {
-            throw new RestClientException("NOAA down");
-        });
-
-        assertThat(client.getOrRefreshAsyncKp()).isSameAs(stale);
-        // Wait for the failed flight to finish (its slot is freed), then expect a fresh attempt.
-        int before = httpCalls.get();
-        await().atMost(5, TimeUnit.SECONDS).untilAsserted(() -> {
-            assertThat(client.getOrRefreshAsyncKp()).isSameAs(stale);
-            assertThat(httpCalls.get()).isGreaterThan(before);
-        });
-
-        // Recovery: the same retry path installs the fresh value.
-        answerWith(() -> KP_JSON_B);
-        await().atMost(5, TimeUnit.SECONDS).untilAsserted(
-                () -> assertThat(client.getOrRefreshAsyncKp().get(0).kp()).isEqualTo(5.67));
-    }
-
-    @Test
-    @DisplayName("fetchKp stays synchronous: a stale cache is refreshed on the calling thread")
-    void fetchKpStillSynchronous() {
-        answerWith(() -> KP_JSON_A);
+    @DisplayName("fetchKp and fetchAll wait for NOAA's answer")
+    void fetchStillWaitsForTheAnswer() {
         client.fetchKp();
         clock.advanceMinutes(16);
-        AtomicReference<Thread> fetchedOn = new AtomicReference<>();
-        answerWith(() -> {
-            fetchedOn.set(Thread.currentThread());
-            return KP_JSON_B;
-        });
+        answerWith(() -> KP_JSON_B);
 
-        List<KpReading> fresh = client.fetchKp();
-
-        assertThat(fetchedOn.get()).isSameAs(Thread.currentThread());
-        assertThat(fresh.get(0).kp()).isEqualTo(5.67);
+        assertThat(client.fetchKp()).extracting(KpReading::kp).containsExactly(5.67);
+        assertThat(client.fetchAll().recentKp()).extracting(KpReading::kp).containsExactly(5.67);
     }
 
-    @Test
-    @DisplayName("fetchAll still fetches on the calling thread")
-    void fetchAllStillSynchronous() {
-        AtomicReference<Thread> fetchedOn = new AtomicReference<>();
+    /** Makes every request signal {@link #entered} and then wait for the returned latch. */
+    private CountDownLatch holdThenAnswer(String body) {
+        CountDownLatch release = new CountDownLatch(1);
         answerWith(() -> {
-            fetchedOn.compareAndSet(null, Thread.currentThread());
-            return KP_JSON_A;
+            hold(release);
+            return body;
         });
+        return release;
+    }
 
-        client.fetchAll();
+    private CountDownLatch holdThenFail() {
+        CountDownLatch release = new CountDownLatch(1);
+        answerWith(() -> {
+            hold(release);
+            throw new RestClientException("NOAA down");
+        });
+        return release;
+    }
 
-        assertThat(fetchedOn.get()).isSameAs(Thread.currentThread());
+    private void hold(CountDownLatch release) {
+        entered.countDown();
+        try {
+            assertThat(release.await(5, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** A Clock whose instant the test advances by hand. */

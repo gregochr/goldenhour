@@ -102,30 +102,7 @@ public class SurgeCurveService {
         List<String> unparameterised = new ArrayList<>();
 
         for (BriefingSlotBuilder.LocationWeather pairing : locationWeathers) {
-            LocationEntity location = pairing.location();
-            if (location == null || location.getId() == null || !location.isCoastalTidal()) {
-                continue;
-            }
-            if (isUnparameterised(location)) {
-                unparameterised.add(location.getName());
-                continue;
-            }
-            OpenMeteoForecastResponse.Hourly hourly = hourlyOf(pairing.forecast());
-            if (hourly == null) {
-                continue;
-            }
-            CoastalParameters params = location.toCoastalParameters();
-
-            Map<LocalDate, List<Double>> byDate = new LinkedHashMap<>();
-            for (LocalDate date : dates) {
-                List<Double> series = seriesFor(hourly, date, params);
-                if (series != null) {
-                    byDate.put(date, series);
-                }
-            }
-            if (!byDate.isEmpty()) {
-                byLocation.put(location.getId(), byDate);
-            }
+            addLocation(pairing, dates, byLocation, unparameterised);
         }
 
         cache.set(new SurgeCurve(byLocation));
@@ -137,6 +114,38 @@ public class SurgeCurveService {
         }
         LOG.debug("Surge curve refreshed: {} location(s) over {} date(s)",
                 byLocation.size(), dates.size());
+    }
+
+    /**
+     * Builds one location's days into {@code byLocation}, or names it in {@code unparameterised} when it is
+     * coastal but cannot carry a curve. Anything else unusable adds nothing.
+     */
+    private void addLocation(BriefingSlotBuilder.LocationWeather pairing, List<LocalDate> dates,
+            Map<Long, Map<LocalDate, List<Double>>> byLocation, List<String> unparameterised) {
+        LocationEntity location = pairing.location();
+        if (location == null || location.getId() == null || !location.isCoastalTidal()) {
+            return;
+        }
+        if (isUnparameterised(location)) {
+            unparameterised.add(location.getName());
+            return;
+        }
+        OpenMeteoForecastResponse.Hourly hourly = hourlyOf(pairing.forecast());
+        if (hourly == null) {
+            return;
+        }
+        CoastalParameters params = location.toCoastalParameters();
+
+        Map<LocalDate, List<Double>> byDate = new LinkedHashMap<>();
+        for (LocalDate date : dates) {
+            List<Double> series = seriesFor(hourly, date, params);
+            if (series != null) {
+                byDate.put(date, series);
+            }
+        }
+        if (!byDate.isEmpty()) {
+            byLocation.put(location.getId(), byDate);
+        }
     }
 
     /**

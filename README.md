@@ -121,18 +121,22 @@ curl -X POST http://localhost:8082/api/forecast/run \
 
 ## Running with Docker (production)
 
-The production stack runs both services as Docker containers on a **Linux host**, backed by PostgreSQL 17 bind-mounted at `/home/gregochr/goldenhour-data/postgres`, and exposed publicly via Cloudflare Tunnel. (It ran H2 on a Mac until the Postgres migration; nothing in production has used H2 since.)
+The production stack runs as three Docker containers on a **Linux host** (`goldenhour-frontend` on port 80, `goldenhour-backend` on port 8082 and `goldenhour-db`, PostgreSQL 17, on the host's loopback only), with the database bind-mounted at `/home/gregochr/goldenhour-data/postgres`, and exposed publicly via Cloudflare Tunnel. (It ran H2 on a Mac until the Postgres migration; nothing in production has used H2 since.)
+
+`docker-compose.yml` builds nothing: it runs the images that `.github/workflows/deploy.yml` builds for a release tag and pushes to `ghcr.io`, and that same workflow deploys them. To start the stack by hand on the host:
 
 ```bash
-# Build and start
-docker compose build --no-cache
+# Fetch the images and start
+docker compose pull
 docker compose up -d
 
 # Check health
 curl http://localhost:8082/actuator/health
 ```
 
-Secrets are passed as environment variables — see `docker-compose.yml` for the full list (`ANTHROPIC_API_KEY`, `JWT_SECRET`, `WORLDTIDES_API_KEY`, etc.).
+A hand-run `docker compose pull` takes `:latest` and skips the database backup the deploy makes first.
+
+The backend reads its secrets (`ANTHROPIC_API_KEY`, `JWT_SECRET`, `WORLDTIDES_API_KEY`, etc.) from `backend/.env`. `POSTGRES_PASSWORD` is substituted into `docker-compose.yml` itself, so it must be in the shell or in a `.env` file beside it. Neither file is in git.
 
 Production runs **PostgreSQL** (`goldenhour-db`) on the Docker host, on a **bind mount** at `/home/gregochr/goldenhour-data/postgres` — not a named volume, and `docker-compose.yml` declares no top-level `volumes:` block at all. The distinction matters for backups: the data is a directory on the host you can read directly, so `docker volume ls` will not show it. (This paragraph previously described an H2 file covered by Time Machine — that has not been the production database since the Postgres migration, and relying on it as a backup story is what allowed the gap below to go unnoticed.)
 
@@ -141,6 +145,50 @@ Backups are taken by `scripts/backup-postgres.sh`, scheduled by `goldenhour-back
 Set `OFFBOX_DEST` in the service unit to keep a second copy on separate hardware; without it, the backups sit on the same disk as the database they protect.
 
 `.github/workflows/backup-verify.yml` checks every morning that a recent backup exists **and restores** — it loads the newest dump into a scratch Postgres container and counts rows, then opens a GitHub issue if either check fails. This is deliberately independent of the backup job: from 2026-03-16 to 2026-07-26 the backup ran nightly on the wrong host, exited 1 into a log nobody read, and went unnoticed for 132 days. A component's own exit status is not a monitoring strategy.
+
+**A deploy does not update the backup script on the host.** The service runs `/home/gregochr/goldenhour/scripts/backup-postgres.sh`; a deploy installs only `rollback.sh` there, and the host's checkout is old, with a copy of this script that had been edited by hand (seen 2026-09-05). To update it, after the change is on `main` (and not around 02:00, when it runs), paste **one block at a time** and read what it says before the next.
+
+**Never run the backup script with `sudo`.** It would leave a root-owned `.lock` in the backup folder, every later night would then fail, and the reason would show only in the systemd journal (`journalctl -u goldenhour-backup`). (`sudo systemctl start` below is fine: the service runs the script as `gregochr`.)
+
+```bash
+ssh gregochr@100.76.73.16
+```
+
+```bash
+cd ~/goldenhour && systemctl cat goldenhour-backup.service     # note ExecStart and any Environment= lines
+```
+
+Fetch the new script beside the old one (no `git pull`: it changes files this host must keep):
+
+```bash
+cd ~/goldenhour && git fetch origin && git show origin/main:scripts/backup-postgres.sh > ~/backup-postgres.new && test -s ~/backup-postgres.new && grep -q '^dump_complete()' ~/backup-postgres.new && bash -n ~/backup-postgres.new && echo "new script ready" || { rm -f ~/backup-postgres.new; echo "NOT READY"; }
+```
+
+**Stop here unless it said `new script ready`.** Then compare:
+
+```bash
+cd ~/goldenhour && diff scripts/backup-postgres.sh ~/backup-postgres.new
+```
+
+**Stop here if the host copy does something the new one does not** (other folders, names, container, off-box copy). Then try the new script, before installing it, into a throwaway folder:
+
+```bash
+test -s ~/backup-postgres.new && BACKUP_DIR=~/backup-trial bash ~/backup-postgres.new; ls -l ~/backup-trial/daily/; cat ~/backup-trial/last-success; rm -rf ~/backup-trial
+```
+
+The trial does not use the service's `Environment=` lines, so it does not test the off-box copy or a changed container name. **Stop here unless it ended `Backup job complete`, listed a file dated today and printed today's time.** Then install, keeping the old copy:
+
+```bash
+cd ~/goldenhour && test -s ~/backup-postgres.new && cp -np scripts/backup-postgres.sh scripts/backup-postgres.sh.before-$(date +%Y%m%d) && chmod 755 ~/backup-postgres.new && mv ~/backup-postgres.new scripts/backup-postgres.sh && echo installed
+```
+
+**Stop here unless it said `installed`** (a warning from `cp` about `-n` is harmless). Then run it the way the timer does:
+
+```bash
+sudo systemctl start goldenhour-backup.service; ls -l ~/goldenhour-backups/daily/; cat ~/goldenhour-backups/last-success
+```
+
+If today's dump already existed, this run keeps it and takes none. So look again the next morning: a new dated file and that day's time.
 
 ---
 

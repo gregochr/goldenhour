@@ -84,6 +84,25 @@ export function keepLocalWrites(fresh, touchedAt, latestWrite, startedAt, local)
   return fresh;
 }
 
+/** Whether two records say the same thing. */
+function sameEntry(a, b) {
+  return a?.rating === b?.rating && a?.updatedAt === b?.updatedAt && a?.seen === b?.seen;
+}
+
+/**
+ * The failed keys a landed read leaves standing: one whose record it changed did save after all (the write landed and
+ * its answer was lost). The SAME set comes back when nothing is dropped.
+ *
+ * @param {Set<string>} failed
+ * @param {Map} before `mine` as it stood
+ * @param {Map} after `mine` as the read leaves it
+ * @returns {Set<string>}
+ */
+export function stillFailed(failed, before, after) {
+  const kept = [...failed].filter((key) => sameEntry(before.get(key), after.get(key)));
+  return kept.length === failed.size ? failed : new Set(kept);
+}
+
 /**
  * A copy of {@code mine} with one key set.
  *

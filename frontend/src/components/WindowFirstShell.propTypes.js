@@ -19,7 +19,7 @@ export const shellPropTypes = {
   /**
    * Whether `App`'s settings dialog is open. The shell does not render that dialog, so this is the
    * only way it can hear one has opened by a route that bypasses its own controls — the Map tab's
-   * ⌂ — and take its own dialogs down in the same commit. See the `settingsWasOpen` edge.
+   * ⌂ — and take its own dialogs down in the same commit. See `useShellCloseEdges`.
    */
   settingsOpen: PropTypes.bool,
   onSignOut: PropTypes.func.isRequired,
@@ -33,8 +33,8 @@ export const shellPropTypes = {
   mapPane: PropTypes.node,
   /**
    * Registers a "close my dialogs" callback with `App` (called with the closer, and with null on
-   * unmount) - the aurora banner sits outside the shell and must be able to take a Map-hosted
-   * four-day sheet down before it changes the window under it.
+   * unmount) - the aurora banner sits outside the shell and must be able to take the shell's dialogs
+   * down before it changes the window under them.
    */
   registerCloseDialogs: PropTypes.func,
   /**
@@ -44,25 +44,13 @@ export const shellPropTypes = {
   onFindOnMap: PropTypes.func,
   /** Told whether Find is open, so the Map pane can close its menus while it is. */
   onFindOpenChange: PropTypes.func,
-  /** The Map tab callout's four-day-sheet handoff (map-tab-v2-plan.md §3 P9) — `App.jsx`'s
-   * `openLocationSheet`, `openFullMapTab`'s shape in reverse. `inPlan` is the destination: true
-   * moves to the Plan tab (the callout's `Open in Plan` button), false/absent leaves the reader on
-   * whichever tab asked, with the sheet over it (the prose's `Four days here ›`). `date`/
-   * `targetType` seed the sheet's open window — see the handoff effect's own note. */
-  locationSheetHandoff: PropTypes.shape({
-    id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
-    name: PropTypes.string,
-    regionName: PropTypes.string,
-    inPlan: PropTypes.bool,
-    date: PropTypes.string,
-    targetType: PropTypes.string,
-    nonce: PropTypes.number,
-  }),
+  /** `App`'s map handoff (`mapTabHandoff`); the shell reads only its `nonce`, to order it against Ask's picks. */
+  mapHandoff: PropTypes.shape({ nonce: PropTypes.number }),
   /**
-   * The map doors' shared entry (doors D2, `plan-to-map-doors-plan.md` §3) — `App.jsx`'s
+   * The map doors' shared entry (doors D2, `plan-to-map-doors-plan.md` §3) — `useMapHandoffs`'
    * `openMapTabFromPlan`, called by the shell's own `openMap` (which closes the layers first and merges in the live
    * lens values). Absent whenever there is nothing
-   * to map (`App`'s own `hasForecastData` gate) — no door renders without it: a control that opens
+   * to map (`AppMain`'s own `hasForecastData` gate) — no door renders without it: a control that opens
    * nothing is banned, so every producer's control is withheld with it.
    */
   onOpenMapTab: PropTypes.func,
@@ -120,6 +108,10 @@ export const shellPropTypes = {
    * {@code placesHintDue}, read with the reader's settings. False while unknown. Handed to Your places.
    */
   placesHintDue: PropTypes.bool,
+  /** Whether the reader's settings have neither answered nor failed; This week's first drawing waits for them. */
+  settingsPending: PropTypes.bool,
+  /** Whether the places (the forecasts fetch) are still on their way (`useThisWeekDrawn`). */
+  placesPending: PropTypes.bool,
   /** Records the hint's dismissal (hides it at once and writes the flag). Absent in tests that do not render the hint. */
   onDismissPlacesHint: PropTypes.func,
   /** Told once the reader has saved a favourite while the hint was due, so the page's own flag drops with no write. */

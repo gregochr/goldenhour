@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { buildWindowCards } from '../utils/windowFirstCards.js';
-import { buildLocationSheet, buildSlotIndex } from '../utils/locationSheet.js';
 import { calloutFacts } from '../utils/mapCallout.js';
 
 /**
@@ -53,20 +52,6 @@ describe('an empty reach map draws no drive or leave line', () => {
     expect(locked.spots).toHaveLength(2);
     expect(locked.spots.every((s) => s.driveMinutes == null)).toBe(true);
     expect(locked.spots.every((s) => s.distanceMiles == null)).toBe(true);
-  });
-
-  it('the location sheet: no page drive time (the meta line) and no row leave-by', () => {
-    const [card] = cardsFor(EMPTY);
-    const spot = { id: 1, name: 'Simonside', regionName: 'Northumberland & Tyneside' };
-    const slotIndex = buildSlotIndex(DAYS);
-
-    const measured = buildLocationSheet(spot, [card], { slotIndex, reachById: MEASURED, todayStr: TODAY });
-    expect(measured.driveMinutes).toBe(19);
-    expect(measured.rows[0].leave).not.toBeNull();
-
-    const sheet = buildLocationSheet(spot, [card], { slotIndex, reachById: EMPTY, todayStr: TODAY });
-    expect(sheet.driveMinutes).toBeNull();
-    expect(sheet.rows.every((row) => row.leave == null)).toBe(true);
   });
 
   it('the Map callout facts: no Drive and no Leave by', () => {

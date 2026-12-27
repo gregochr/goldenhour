@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import PropTypes from 'prop-types';
 import Caret from './shared/Caret.jsx';
 import { GuideWhy } from './guide/GuideLink.jsx';
+import useDisclosureDismiss from '../hooks/useDisclosureDismiss.js';
 
 /** What a Lite reader is told in the Drive popover: the Pro door's words (no link, no "upgrade"). */
 export const DRIVE_UPSELL_BODY = 'Pro filters every window by how long you would drive from home.';
@@ -107,25 +108,11 @@ export default function LensDisclosure({
   id, groupTestId, caption = null, prefix = null, name, valueLabel, options, value, onSelect, open, onOpenChange,
   segClassName = '', locked = false, after = null,
 }) {
-  const wrapRef = useRef(null);
   const buttonRef = useRef(null);
   const popId = `${id}-pop`;
   const captionId = `${id}-label`;
   const valueId = `${id}-value`;
-  const close = () => {
-    buttonRef.current?.focus({ preventScroll: true });
-    onOpenChange(false);
-  };
-  const onKeyDown = (e) => {
-    if (e.key !== 'Escape' || !open) return;
-    e.preventDefault();
-    e.stopPropagation();
-    close();
-  };
-  const onBlur = (e) => {
-    const next = e.relatedTarget;
-    if (open && next && !wrapRef.current?.contains(next)) onOpenChange(false);
-  };
+  const { wrapRef, close, onKeyDown, onBlur } = useDisclosureDismiss(buttonRef, open, onOpenChange);
   return (
     <div className="wf-lens-group wf-lens-disc-group" data-testid={groupTestId}>
       {caption && <span className="wf-lens-k" id={captionId}>{caption}</span>}

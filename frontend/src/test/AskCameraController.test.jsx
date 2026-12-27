@@ -1,14 +1,21 @@
-import React from 'react';
+import React, { StrictMode } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { render, act } from '@testing-library/react';
+import { render, renderHook, act } from '@testing-library/react';
 import L from 'leaflet';
 
 let testMap;
 vi.mock('react-leaflet', () => ({ useMap: () => testMap }));
 
 import AskCameraController, { SETTLE_REFIT_MS } from '../components/map/AskCameraController.jsx';
+import FitBoundsController from '../components/map/camera/FitBoundsController.jsx';
+import HeatBoundsController from '../components/map/camera/HeatBoundsController.jsx';
+import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
+import { VIEW_TAKEN_EVENT } from '../components/map/camera/cameraGeometry.js';
+import { useMapCamera } from '../hooks/useMapCamera.js';
+import { placePanelWidth } from '../utils/mapCallout.js';
+import { LOCATION, SUNSET_EVENT } from './placePanelKit.jsx';
 
 /**
  * Ask's camera on a REAL Leaflet map — jsdom has no layout, so the frame's size is stated through
@@ -18,6 +25,8 @@ import AskCameraController, { SETTLE_REFIT_MS } from '../components/map/AskCamer
  */
 
 const LEAFLET_FRAME = { width: 800, height: 400 };
+/** A zoom near the door's own box, so its animated fit is within Leaflet's animation threshold. */
+const DOOR_ZOOM_FROM = 10;
 const TWO_PICKS = [{ lat: 54.49, lng: -0.61 }, { lat: 55.0, lng: -1.4 }];
 
 /** A real map in a frame of the given size, with the viewport somewhere over the north of England. */
@@ -592,6 +601,80 @@ describe('the inset changes under an answer (F4\'s peek sheet grows and shrinks,
   });
 });
 
+describe('the phone\'s place sheet as a second covering surface (one-place-card-plan.md section 4)', () => {
+  const PEEK = {
+    top: 0, right: 0, bottom: 74, left: 0,
+  };
+  const chosen = { lat: 54.49, lng: -0.61, nonce: 1 };
+
+  it('never re-applies or moves the camera for the sheet opening', () => {
+    const fitBounds = vi.spyOn(testMap, 'fitBounds');
+    const setView = vi.spyOn(testMap, 'setView');
+    const view = render(controller({ inset: PEEK }));
+    view.rerender(controller({ inset: PEEK, selection: chosen }));
+    fitBounds.mockClear();
+    setView.mockClear();
+
+    view.rerender(controller({ inset: PEEK, selection: chosen, placeCover: 300 }));
+
+    expect(fitBounds).not.toHaveBeenCalled();
+    expect(setView).not.toHaveBeenCalled();
+  });
+
+  it('puts a pick chosen with the sheet up higher in the frame than one chosen without it', () => {
+    mockReducedMotion(true);
+    const bare = render(controller({ inset: PEEK }));
+    bare.rerender(controller({ inset: PEEK, selection: chosen }));
+    const without = testMap.latLngToContainerPoint([chosen.lat, chosen.lng]).y;
+    bare.unmount();
+
+    const up = render(controller({ inset: PEEK, placeCover: 250 }));
+    up.rerender(controller({ inset: PEEK, placeCover: 250, selection: chosen }));
+    expect(testMap.latLngToContainerPoint([chosen.lat, chosen.lng]).y).toBeLessThan(without);
+  });
+});
+
+describe('the place sheet\'s cover and the docked panel\'s room together', () => {
+  const PEEK = {
+    top: 0, right: 0, bottom: 74, left: 0,
+  };
+  const panel = () => true;
+  const fitPad = (props) => {
+    const fly = vi.spyOn(testMap, 'flyToBounds');
+    const view = render(controller({ inset: PEEK, ...props }));
+    const options = fly.mock.calls[0][1];
+    view.unmount();
+    fly.mockRestore();
+    return { right: options.paddingBottomRight[0], bottom: options.paddingBottomRight[1] };
+  };
+
+  it('pads each edge for its own surface, alone and together', () => {
+    const bare = fitPad({});
+    const sheet = fitPad({ placeCover: 250 });
+    const docked = fitPad({ panelRoom: panel });
+    const both = fitPad({ placeCover: 250, panelRoom: panel });
+
+    expect(sheet.bottom).toBeGreaterThan(bare.bottom);
+    expect(sheet.right).toBe(bare.right);
+    expect(docked.right).toBeGreaterThan(bare.right);
+    expect(docked.bottom).toBe(bare.bottom);
+    expect(both).toEqual({ right: docked.right, bottom: sheet.bottom });
+  });
+
+  it('does not re-apply when both appear after the move', () => {
+    const view = render(controller({ inset: PEEK }));
+    const fitBounds = vi.spyOn(testMap, 'fitBounds');
+    const setView = vi.spyOn(testMap, 'setView');
+    fitBounds.mockClear();
+    setView.mockClear();
+
+    view.rerender(controller({ inset: PEEK, placeCover: 300, panelRoom: panel }));
+
+    expect(fitBounds).not.toHaveBeenCalled();
+    expect(setView).not.toHaveBeenCalled();
+  });
+});
+
 // ── F4: the phone's peek sheet is the caller of both seams ─────────────────────────────────────────
 describe('the peek sheet\'s figures on a 667px-tall phone frame (F4)', () => {
   const PHONE = { width: 375, height: 667 };
@@ -804,5 +887,402 @@ describe('the camera announces its own moves (F4: the peek sheet must tell them 
     render(controller());
 
     expect(flyToBounds).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** A frame with no box, as a browser reports a hidden view: every measure zero. */
+function setBox(width, height) {
+  const el = testMap.getContainer();
+  Object.defineProperty(el, 'clientWidth', { value: width, configurable: true });
+  Object.defineProperty(el, 'clientHeight', { value: height, configurable: true });
+  Object.defineProperty(el, 'offsetWidth', { value: width, configurable: true });
+  Object.defineProperty(el, 'offsetHeight', { value: height, configurable: true });
+}
+
+const PICK = {
+  lat: 55.0, lng: -1.4, nonce: 2,
+};
+
+const BOXED = [LEAFLET_FRAME.width, LEAFLET_FRAME.height];
+
+describe('a frame with no box', () => {
+  const spies = () => ({
+    fly: vi.spyOn(testMap, 'flyToBounds'),
+    choose: vi.spyOn(testMap, 'flyTo'),
+    fit: vi.spyOn(testMap, 'fitBounds'),
+    invalidate: vi.spyOn(testMap, 'invalidateSize'),
+  });
+
+  /** An answer whose fit was refused, the map since given its box back. */
+  const refused = () => {
+    const spied = spies();
+    const onOwnMove = vi.fn();
+    setBox(0, 0);
+    const { rerender } = render(controller({ onOwnMove }));
+    setBox(...BOXED);
+    return { ...spied, onOwnMove, rerender };
+  };
+
+  /** Held by `active`, then shown again. */
+  const holdAndShow = (rerender, props = {}) => {
+    rerender(controller({ ...props, active: false }));
+    rerender(controller(props));
+  };
+
+  it('is not flown, however active the controller is told it is', () => {
+    const { fly, invalidate, onOwnMove } = refused();
+
+    expect(fly).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(onOwnMove).not.toHaveBeenCalled();
+  });
+
+  it('spends the fit it refused, so the next showing keeps its own view', () => {
+    const { fly, rerender } = refused();
+
+    holdAndShow(rerender);
+
+    expect(fly).not.toHaveBeenCalled();
+  });
+
+  it('spends the choice it refused with the fit', () => {
+    const { choose } = spies();
+    setBox(0, 0);
+    const { rerender } = render(controller({ selection: PICK }));
+    setBox(...BOXED);
+
+    holdAndShow(rerender, { selection: PICK });
+
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it('still flies to a later choice from the refused answer', () => {
+    const { choose, rerender } = refused();
+
+    rerender(controller({ selection: PICK }));
+
+    expect(choose).toHaveBeenCalledTimes(1);
+  });
+
+  it('still fits a later answer', () => {
+    const { fly, rerender } = refused();
+
+    rerender(controller({ answerId: 2 }));
+
+    expect(fly).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves nothing from an earlier move to re-apply once a later answer is refused', () => {
+    vi.useFakeTimers();
+    const { fit } = spies();
+    const { rerender } = render(controller());
+    setBox(0, 0);
+    rerender(controller({ answerId: 2 }));
+    setBox(...BOXED);
+
+    act(() => { testMap.fire('resize'); });
+    act(() => { vi.advanceTimersByTime(SETTLE_REFIT_MS); });
+
+    expect(fit).not.toHaveBeenCalled();
+  });
+
+  it('skips a re-apply whose settle timer runs out on it', () => {
+    vi.useFakeTimers();
+    const { fit, invalidate } = spies();
+    render(controller());
+    invalidate.mockClear();
+    act(() => { testMap.fire('resize'); });
+    setBox(0, 0);
+
+    act(() => { vi.advanceTimersByTime(SETTLE_REFIT_MS); });
+
+    expect(fit).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+});
+
+// A night pick joins no card until the night is fetched, so its answer can reach the camera after a later door.
+describe('an answer whose picks arrive after a later door', () => {
+  it.each([
+    ['had landed when the door was pressed, and is not fitted', 5, 0],
+    ['landed after the door, and is fitted', 12, 1],
+  ])('%s', (_label, answerId, fits) => {
+    const flyToBounds = vi.spyOn(testMap, 'flyToBounds');
+    const { rerender } = render(controller({ answerId, points: [], overtakenAnswerId: 9 }));
+
+    rerender(controller({ answerId, overtakenAnswerId: 9 }));
+
+    expect(flyToBounds).toHaveBeenCalledTimes(fits);
+  });
+});
+
+describe('under StrictMode, which runs the mount effects twice', () => {
+  it('keeps the fit made at mount, so a change of inset still applies it again', () => {
+    const { rerender } = render(<StrictMode>{controller({ inset: { right: 0 } })}</StrictMode>);
+    const fitBounds = vi.spyOn(testMap, 'fitBounds');
+
+    rerender(<StrictMode>{controller({ inset: { right: 200 } })}</StrictMode>);
+
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The loading-map case: a card door's fit and the fit on the answer it was asked under, in one commit, over the docked
+// panel holding the door's place. Real Leaflet and the real three components; only the frame's size is stated.
+describe('a map door and the answer waiting for it, both on the first frame', () => {
+  const FRAME = { width: 1000, height: 600 };
+  /** Far south-west of the picks, so a pan back to it takes both of them off the map. */
+  const PLACE = { ...LOCATION, id: 90, name: 'Door place', lat: 53.6, lon: -2.9 };
+  const DOOR = {
+    key: 'door:1', points: [[53.5, -3.0], [53.7, -2.8]], instant: true,
+  };
+
+  function Stage({
+    door = null, answerId = null, place = null, frame = null, flyInFlightRef = undefined,
+  }) {
+    const camera = useMapCamera(place?.name ?? null);
+    return (
+      <>
+        <FitBoundsController target={door} placePanelOpen={place != null} />
+        {frame && (
+          <HeatBoundsController
+            bounds={frame.bounds}
+            nonce={frame.nonce}
+            placePanelOpen={place != null}
+            onTakeView={frame.readerPick ? camera.stampViewTaken : null}
+          />
+        )}
+        <AskCameraController
+          active
+          answerId={answerId}
+          points={TWO_PICKS}
+          selection={null}
+          onTakeView={camera.stampViewTaken}
+        />
+        {place && (
+          <MapPlacePanel
+            location={place}
+            event={SUNSET_EVENT}
+            rating={4}
+            ratingKnown
+            viewTakenRef={camera.viewTakenRef}
+            flyInFlightRef={flyInFlightRef}
+          />
+        )}
+      </>
+    );
+  }
+
+  const picksInView = () => TWO_PICKS.every((p) => testMap.getBounds().contains([p.lat, p.lng]));
+  const later = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  beforeEach(() => {
+    testMap.remove();
+    testMap = makeMap(FRAME);
+    const el = testMap.getContainer();
+    Object.defineProperty(el, 'offsetWidth', { value: FRAME.width, configurable: true });
+    Object.defineProperty(el, 'offsetHeight', { value: FRAME.height, configurable: true });
+    mockReducedMotion(true);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  });
+
+  it('leaves the picks framed: the door\'s announcement does not pan back to the door\'s place', async () => {
+    render(<Stage door={DOOR} answerId={1} place={PLACE} />);
+    const panBy = vi.spyOn(testMap, 'panBy');
+
+    await later(1000);
+
+    expect(panBy).not.toHaveBeenCalled();
+    expect(picksInView()).toBe(true);
+  });
+
+  it('leaves no door zoom to finish after the answer\'s fit and write the door\'s view back', async () => {
+    // jsdom has no CSS transitions, so Leaflet's animated zoom is switched on by hand: its end handler then runs on
+    // the same 250ms timer as in a browser.
+    testMap._zoomAnimated = true;
+    testMap._createAnimProxy();
+    testMap.setView([53.6, -2.9], DOOR_ZOOM_FROM, { animate: false });
+    render(<Stage door={DOOR} answerId={1} />);
+
+    await later(1000);
+
+    expect(picksInView()).toBe(true);
+  });
+
+  it('still pans a door\'s place clear after its fit, when there is no answer', async () => {
+    testMap.setView([53.6, -2.9], 9, { animate: false });
+    const { rerender } = render(<Stage place={PLACE} />);
+    const panBy = vi.spyOn(testMap, 'panBy');
+
+    // The door's fit lands west of the place, leaving it out of the clear area.
+    rerender(<Stage place={PLACE} door={{ key: 'door:2', points: [[53.55, -3.9], [53.65, -3.6]] }} />);
+    await later(1000);
+
+    expect(panBy).toHaveBeenCalled();
+  });
+
+  /** A region's box well south of the place, and the one the map already shows. */
+  const AREA = { bounds: [[53.5, -3.0], [53.7, -2.8]], nonce: 0 };
+  const REGION = [[51.0, -1.5], [51.4, -1.0]];
+
+  it.each([
+    ['the reader\'s own region pick leaves the map on the region', true, 0],
+    ['a door\'s jump still pans its place back into view', false, 1],
+  ])('%s', async (_label, readerPick, pans) => {
+    const { rerender } = render(<Stage place={PLACE} frame={AREA} />);
+    await later(1000);
+    const panBy = vi.spyOn(testMap, 'panBy');
+
+    rerender(<Stage place={PLACE} frame={{ bounds: REGION, nonce: 1, readerPick }} />);
+    await later(1000);
+
+    expect(panBy).toHaveBeenCalledTimes(pans);
+  });
+
+  it('does not pan a place whose pan a door\'s flight was still holding when the reader picked a region', async () => {
+    const flight = { current: true };
+    testMap.setView([53.6, -2.9], 9, { animate: false });
+    const { rerender } = render(<Stage place={PLACE} frame={AREA} flyInFlightRef={flight} />);
+    const panBy = vi.spyOn(testMap, 'panBy');
+
+    flight.current = false;
+    rerender(<Stage place={PLACE} frame={{ bounds: REGION, nonce: 1, readerPick: true }} flyInFlightRef={flight} />);
+    await later(1000);
+
+    expect(panBy).not.toHaveBeenCalled();
+  });
+
+  it('pans for a place selected after the answer took the view', async () => {
+    const { rerender } = render(<Stage door={DOOR} answerId={1} place={PLACE} />);
+    await later(1000);
+    const panBy = vi.spyOn(testMap, 'panBy');
+
+    rerender(<Stage door={DOOR} answerId={1} place={{ ...PLACE, id: 91, name: 'Next place', lat: 52.5 }} />);
+    await later(1000);
+
+    expect(panBy).toHaveBeenCalled();
+  });
+
+  it('pans again for the same place when a later door fits, the answer\'s hold having been used up', async () => {
+    const { rerender } = render(<Stage door={DOOR} answerId={1} place={PLACE} />);
+    await later(1000);
+    const panBy = vi.spyOn(testMap, 'panBy');
+
+    // A later door that lands west of the place, on a map already open.
+    rerender(<Stage door={{ key: 'door:3', points: [[53.55, -3.9], [53.65, -3.6]] }} answerId={1} place={PLACE} />);
+    await later(1000);
+
+    expect(panBy).toHaveBeenCalled();
+  });
+
+  it('pans for the same place closed and opened again, when no panel counted the first opening', async () => {
+    const { result, rerender } = renderHook(({ name }) => useMapCamera(name), { initialProps: { name: PLACE.name } });
+    act(() => result.current.stampViewTaken());
+    expect(result.current.viewTakenRef.current).toBe(PLACE.name);
+
+    rerender({ name: null });
+    rerender({ name: PLACE.name });
+
+    expect(result.current.viewTakenRef.current).toBeNull();
+  });
+});
+
+describe('telling the map the answer has taken the view', () => {
+  const pick = {
+    lat: 55.0, lng: -1.4, nonce: 1,
+  };
+  const count = (spy) => spy.mock.calls.length;
+
+  it('says so for a fit and for a flown pick', () => {
+    const onTakeView = vi.fn();
+    const heard = vi.fn();
+    testMap.on(VIEW_TAKEN_EVENT, heard);
+    const { rerender } = render(controller({ onTakeView }));
+    expect([count(onTakeView), count(heard)]).toEqual([1, 1]);
+
+    rerender(controller({ onTakeView, selection: pick }));
+
+    expect([count(onTakeView), count(heard)]).toEqual([2, 2]);
+  });
+
+  it('says nothing for a still choice, a passed-over answer, a frame with no box or a re-apply', () => {
+    const onTakeView = vi.fn();
+    const { rerender } = render(controller({ onTakeView, overtakenAnswerId: 1 }));
+    rerender(controller({ onTakeView, overtakenAnswerId: 1, selection: { ...pick, still: true } }));
+    expect(count(onTakeView)).toBe(0);
+
+    testMap.remove();
+    testMap = makeMap({ width: 0, height: 0 });
+    render(controller({ onTakeView, answerId: 2 }));
+    expect(count(onTakeView)).toBe(0);
+
+    testMap.remove();
+    testMap = makeMap();
+    const fitted = render(controller({ onTakeView, answerId: 3, inset: { right: 0 } }));
+    onTakeView.mockClear();
+    fitted.rerender(controller({ onTakeView, answerId: 3, inset: { right: 200 } }));
+    expect(count(onTakeView)).toBe(0);
+  });
+});
+
+// The docked place panel covers the map's right edge: a fit that does not leave its width puts picks under it.
+describe('the docked place panel', () => {
+  const EAST_WEST = [{ lat: 54.6, lng: -3.0 }, { lat: 54.6, lng: -0.6 }];
+  const xs = () => EAST_WEST.map((p) => testMap.latLngToContainerPoint([p.lat, p.lng]).x);
+  const covered = () => LEAFLET_FRAME.width - placePanelWidth(LEAFLET_FRAME.width);
+  const up = () => true;
+  const down = () => false;
+
+  beforeEach(() => { mockReducedMotion(true); });
+
+  it('is left clear by the fit when it is up', () => {
+    render(controller({ points: EAST_WEST, panelRoom: up }));
+    expect(Math.max(...xs())).toBeLessThanOrEqual(covered());
+  });
+
+  it('costs nothing when it is not', () => {
+    render(controller({ points: EAST_WEST, panelRoom: down }));
+    expect(Math.max(...xs())).toBeGreaterThan(covered());
+  });
+
+  // A pin tap opens the panel: a re-apply there would take the map from the pin back to the picks.
+  it('does not move the map by opening after the fit', () => {
+    const view = render(controller({ points: EAST_WEST, panelRoom: down }));
+    const before = testMap.getCenter();
+    view.rerender(controller({ points: EAST_WEST, panelRoom: up }));
+    expect(testMap.getCenter()).toEqual(before);
+  });
+
+  it('is read again when a settled resize re-applies the fit', () => {
+    vi.useFakeTimers();
+    let room = false;
+    render(controller({ points: EAST_WEST, panelRoom: () => room }));
+    room = true;
+    act(() => {
+      testMap.fire('resize');
+      vi.advanceTimersByTime(SETTLE_REFIT_MS);
+    });
+    expect(Math.max(...xs())).toBeLessThanOrEqual(covered());
+  });
+
+  it('is left clear when a settled resize re-applies a flight to one pick', () => {
+    vi.useFakeTimers();
+    let room = false;
+    const panelRoom = () => room;
+    const pick = { ...EAST_WEST[0], nonce: 1 };
+    const view = render(controller({ points: EAST_WEST, panelRoom }));
+    view.rerender(controller({ points: EAST_WEST, panelRoom, selection: pick }));
+    room = true;
+    act(() => {
+      testMap.fire('resize');
+      vi.advanceTimersByTime(SETTLE_REFIT_MS);
+    });
+    expect(testMap.latLngToContainerPoint([pick.lat, pick.lng]).x).toBeCloseTo(covered() / 2, -1);
+  });
+
+  it('is left clear by a flight to one pick', () => {
+    const pick = { ...EAST_WEST[0], nonce: 1 };
+    const view = render(controller({ points: EAST_WEST, panelRoom: up }));
+    view.rerender(controller({ points: EAST_WEST, panelRoom: up, selection: pick }));
+    expect(testMap.latLngToContainerPoint([pick.lat, pick.lng]).x).toBeCloseTo(covered() / 2, -1);
   });
 });

@@ -3,6 +3,7 @@ import { verdictScopeSpoken } from '../../utils/reachLens.js';
 import GuideLink from '../guide/GuideLink.jsx';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
 import { WindowRow } from './WindowControlParts.jsx';
+import { topicSlotCount } from './windowControlModel.js';
 import { dayHeadingClass, dayHeadingName } from './windowControlModel.js';
 import DayName from '../shared/DayName.jsx';
 import { dayName } from '../../utils/dayNames.js';
@@ -19,7 +20,7 @@ import {
  * as one list: header, Load row, past days, future days.
  */
 export function EarlierHead({
-  showEarlier, noStoredLine, loadable, loading, olderDayLabel, onLoadOlder,
+  showEarlier, noStoredLine, failedLine, loadable, loading, olderDayLabel, onLoadOlder,
 }) {
   return (
     <>
@@ -31,6 +32,9 @@ export function EarlierHead({
       )}
       {noStoredLine && (
         <div data-testid="wf-win-none" className="wf-win-none">{noStoredLine}</div>
+      )}
+      {failedLine && (
+        <div data-testid="wf-win-failed-row" className="wf-win-none">{failedLine}</div>
       )}
       {showEarlier && loadable && (
         <button
@@ -251,6 +255,7 @@ export default function WindowMenu({
           id="wf-win-listbox"
           data-testid="wf-win-listbox"
           aria-label="Choose an event"
+          data-topic-slots={topicSlotCount([...earlierGroups, ...laterGroups])}
           aria-describedby={listScopeText ? 'wf-win-scope-note' : undefined}
           onFocus={rowFocus.onFocus}
           onBlur={rowFocus.onBlur}

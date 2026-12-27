@@ -30,9 +30,9 @@ import java.util.TreeMap;
  * km great-circle, <em>and</em> the place's own sunrise low cloud is at most {@value #LOW_CLOUD_MAX_PCT} per cent
  * (tops in cloud cannot be seen; a missing value means the gate is not met). It fires whatever the place's own
  * ground, so it is independent of SNOW_FRESH/SNOW_MIST: an all-white place carries both. The place's own row
- * picks a variant (green below, white throughout, or unknown below when its snow water is null), and a day's one
- * topic takes the variant most of its ringed places hold. Makes no external API calls and no longer reads a
- * location's elevation or a freezing level.
+ * picks a variant (green below, white throughout, or unknown below when its snow water is null, or when snow is
+ * forecast to lie there but the place has none now), and a day's one topic takes the variant most of its ringed
+ * places hold. Makes no external API calls and no longer reads a location's elevation or a freezing level.
  */
 @Component
 public class SnowTopsHotTopicStrategy implements HotTopicStrategy {
@@ -67,8 +67,8 @@ public class SnowTopsHotTopicStrategy implements HotTopicStrategy {
     /** What the ground under a ringed place looks like, from the place's own row. */
     private enum Variant { GREEN_BELOW, WHITE_THROUGHOUT, UNKNOWN_BELOW }
 
-    /** A place ringed on a day, with its nearest white summit and its variant. */
-    private record Ringed(LocationEntity place, Summit summit, Variant variant) {
+    /** A place ringed on a day, with its nearest white summit, its variant and whether its snow is still to fall. */
+    private record Ringed(LocationEntity place, Summit summit, Variant variant, boolean notYetDown) {
     }
 
     private final LocationRepository locationRepository;
@@ -117,7 +117,8 @@ public class SnowTopsHotTopicStrategy implements HotTopicStrategy {
                 SnowStateEntity own = rows.get(new PointDay(key, day.getKey()));
                 if (nearest != null && ownSkyIsClear(own)) {
                     ringedByDate.computeIfAbsent(day.getKey(), d -> new ArrayList<>())
-                            .add(new Ringed(place, nearest, variantOf(own)));
+                            .add(new Ringed(place, nearest, variantOf(own),
+                                    SnowRows.isLying(own) && !SnowRows.hasSnowNow(own)));
                 }
             }
         }
@@ -167,12 +168,19 @@ public class SnowTopsHotTopicStrategy implements HotTopicStrategy {
         if (own.getSnowWaterMm() == null) {
             return Variant.UNKNOWN_BELOW;
         }
-        return SnowRows.isLying(own) ? Variant.WHITE_THROUGHOUT : Variant.GREEN_BELOW;
+        if (!SnowRows.isLying(own)) {
+            return Variant.GREEN_BELOW;
+        }
+        // Snow still to fall is not promised: without snow there now, claim nothing about the valley.
+        return SnowRows.hasSnowNow(own) ? Variant.WHITE_THROUGHOUT : Variant.UNKNOWN_BELOW;
     }
 
-    /** A day's one topic: the majority variant (a tie goes green below, then white throughout). */
+    /**
+     * A day's one topic: the majority variant (a tie goes green below, then white throughout). The topic lists every
+     * ringed place, so "white throughout" gives way to the neutral variant when any of them is still awaiting snow.
+     */
     private HotTopic buildTopic(LocalDate date, List<Ringed> ringed) {
-        Variant variant = majorityVariant(ringed);
+        Variant variant = servedVariant(ringed);
         String detail = switch (variant) {
             case GREEN_BELOW -> GREEN_DETAIL;
             case WHITE_THROUGHOUT -> WHITE_DETAIL;
@@ -198,8 +206,16 @@ public class SnowTopsHotTopicStrategy implements HotTopicStrategy {
         return new HotTopic("SNOW_TOPS", LABEL, detail, date, PRIORITY, null,
                 new ArrayList<>(regions), description, null)
                 .withLocations(new ArrayList<>(names))
-                .withScience(List.of(HotTopicFact.metric(null, commonestSummit(ringed).name() + " white")),
+                .withScience(List.of(HotTopicFact.metric(null, commonestSummit(ringed).name())),
                         TOPS_NOTE);
+    }
+
+    private static Variant servedVariant(List<Ringed> ringed) {
+        Variant majority = majorityVariant(ringed);
+        if (majority == Variant.WHITE_THROUGHOUT && ringed.stream().anyMatch(Ringed::notYetDown)) {
+            return Variant.UNKNOWN_BELOW;
+        }
+        return majority;
     }
 
     private static Variant majorityVariant(List<Ringed> ringed) {

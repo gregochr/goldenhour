@@ -24,7 +24,7 @@ run_paths() {
     local files="$1" pom="${2-__none__}" out
     # shellcheck disable=SC2086 # word splitting of the path list is the point
     printf '%s\n' $files > "$WORK/changed.txt"
-    if [ "$pom" = "__none__" ]; then
+    if [[ "$pom" = "__none__" ]]; then
         out="$(bash "$SCRIPTS/prompt-regression-paths.sh" "$WORK/changed.txt" 2>&1)"
     else
         printf '%s\n' "$pom" > "$WORK/pom.diff"

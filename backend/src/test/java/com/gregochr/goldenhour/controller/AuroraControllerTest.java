@@ -50,7 +50,7 @@ class AuroraControllerTest extends AbstractControllerTest {
         when(stateCache.getCachedScores()).thenReturn(List.of());
         // Avoid HTTP calls in tests
         when(noaaClient.getOrRefreshAsyncKp()).thenReturn(List.of());
-        when(noaaClient.fetchKpForecast()).thenReturn(List.of());
+        when(noaaClient.getOrRefreshAsyncKpForecast()).thenReturn(List.of());
         when(noaaClient.getOrRefreshAsyncOvation()).thenReturn(null);
         when(noaaClient.getOrRefreshAsyncSolarWind()).thenReturn(List.of());
     }
@@ -288,7 +288,7 @@ class AuroraControllerTest extends AbstractControllerTest {
         AuroraViewlineResponse viewline = new AuroraViewlineResponse(
                 List.of(new AuroraViewlineResponse.ViewlinePoint(0.0, 49.0)),
                 "Visible as far south as the whole UK", 49.0, now, true, false, null, now);
-        when(noaaClient.fetchViewline()).thenReturn(viewline);
+        when(noaaClient.getOrRefreshAsyncViewline()).thenReturn(viewline);
 
         mockMvc.perform(get("/api/aurora/viewline"))
                 .andExpect(status().isOk())
@@ -320,7 +320,7 @@ class AuroraControllerTest extends AbstractControllerTest {
         // A higher block that has already ended is in the product too: the Kp drawn is the service's
         // rest-of-tonight figure, never the raw maximum of the list.
         List<KpForecast> forecast = List.of(kpBlock(9.0), kpBlock(6.67));
-        when(noaaClient.fetchKpForecast()).thenReturn(forecast);
+        when(noaaClient.getOrRefreshAsyncKpForecast()).thenReturn(forecast);
         when(forecastRunService.maxKpRestOfCurrentNight(forecast)).thenReturn(6.67);
         when(stateCache.getLastTriggerKp()).thenReturn(5.0);
         stubForecastViewlineFromTheRule();
@@ -348,9 +348,9 @@ class AuroraControllerTest extends AbstractControllerTest {
         when(forecastRunService.maxKpRestOfCurrentNight(after)).thenReturn(7.0);
         stubForecastViewlineFromTheRule();
 
-        when(noaaClient.fetchKpForecast()).thenReturn(before);
+        when(noaaClient.getOrRefreshAsyncKpForecast()).thenReturn(before);
         double first = southernmostOf(mockMvc.perform(get("/api/aurora/viewline/forecast")).andReturn());
-        when(noaaClient.fetchKpForecast()).thenReturn(after);
+        when(noaaClient.getOrRefreshAsyncKpForecast()).thenReturn(after);
         double second = southernmostOf(mockMvc.perform(get("/api/aurora/viewline/forecast")).andReturn());
 
         assertThat(second).isLessThan(first);
@@ -369,20 +369,20 @@ class AuroraControllerTest extends AbstractControllerTest {
         when(stateCache.getSimulatedData())
                 .thenReturn(new AuroraStateCache.SimulatedNoaaData(8.0, 45.0, -12.0, "G4"));
         when(stateCache.getLastTriggerKp()).thenReturn(8.0);
-        when(noaaClient.fetchKpForecast()).thenReturn(List.of(kpBlock(2.0)));
+        when(noaaClient.getOrRefreshAsyncKpForecast()).thenReturn(List.of(kpBlock(2.0)));
         stubForecastViewlineFromTheRule();
 
         mockMvc.perform(get("/api/aurora/viewline/forecast"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.kp").value(8.0));
-        verify(noaaClient, never()).fetchKpForecast();
+        verify(noaaClient, never()).getOrRefreshAsyncKpForecast();
     }
 
     @Test
     @DisplayName("forecast viewline falls back to the alert's trigger Kp when NOAA's forecast is empty")
     @WithMockUser(roles = {"ADMIN"})
     void getForecastViewline_emptyForecast_fallsBackToTriggerKp() throws Exception {
-        when(noaaClient.fetchKpForecast()).thenReturn(List.of());
+        when(noaaClient.getOrRefreshAsyncKpForecast()).thenReturn(List.of());
         when(stateCache.getLastTriggerKp()).thenReturn(6.0);
         stubForecastViewlineFromTheRule();
 
@@ -395,7 +395,7 @@ class AuroraControllerTest extends AbstractControllerTest {
     @DisplayName("forecast viewline falls back to the trigger Kp when the forecast read throws")
     @WithMockUser(roles = {"ADMIN"})
     void getForecastViewline_forecastThrows_fallsBackToTriggerKp() throws Exception {
-        when(noaaClient.fetchKpForecast()).thenThrow(new IllegalStateException("NOAA down"));
+        when(noaaClient.getOrRefreshAsyncKpForecast()).thenThrow(new IllegalStateException("NOAA down"));
         when(stateCache.getLastTriggerKp()).thenReturn(6.0);
         stubForecastViewlineFromTheRule();
 
@@ -409,7 +409,7 @@ class AuroraControllerTest extends AbstractControllerTest {
     @WithMockUser(roles = {"ADMIN"})
     void getForecastViewline_nothingTonight_fallsBackToTriggerKp() throws Exception {
         List<KpForecast> forecast = List.of(kpBlock(3.0));
-        when(noaaClient.fetchKpForecast()).thenReturn(forecast);
+        when(noaaClient.getOrRefreshAsyncKpForecast()).thenReturn(forecast);
         when(forecastRunService.maxKpRestOfCurrentNight(forecast)).thenReturn(0.0);
         when(stateCache.getLastTriggerKp()).thenReturn(6.0);
         stubForecastViewlineFromTheRule();
@@ -423,7 +423,7 @@ class AuroraControllerTest extends AbstractControllerTest {
     @DisplayName("GET /api/aurora/viewline/forecast returns inactive when there is neither a forecast nor a trigger Kp")
     @WithMockUser(roles = {"ADMIN"})
     void getForecastViewline_noKpAnywhere_returnsInactive() throws Exception {
-        when(noaaClient.fetchKpForecast()).thenReturn(List.of());
+        when(noaaClient.getOrRefreshAsyncKpForecast()).thenReturn(List.of());
         when(stateCache.getLastTriggerKp()).thenReturn(null);
 
         mockMvc.perform(get("/api/aurora/viewline/forecast"))

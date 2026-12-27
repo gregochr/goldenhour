@@ -135,6 +135,12 @@ class SnowStateRefreshJobTest {
 
     /** A full fourteen-day response: cold, dry, still, with 10 mm of snow at each listed hour (UTC). */
     private static OpenMeteoForecastResponse response(Integer cloud, LocalDateTime... snowHours) {
+        return responseFrom(SERIES_START, cloud, snowHours);
+    }
+
+    /** As {@link #response}, with the series starting at {@code seriesStart} (UTC). */
+    private static OpenMeteoForecastResponse responseFrom(LocalDateTime seriesStart, Integer cloud,
+            LocalDateTime... snowHours) {
         List<String> times = new ArrayList<>();
         List<Double> precipitation = new ArrayList<>();
         List<Double> temperature = new ArrayList<>();
@@ -144,7 +150,7 @@ class SnowStateRefreshJobTest {
         List<Integer> lowCloud = new ArrayList<>();
         List<LocalDateTime> snowing = List.of(snowHours);
         for (int i = 0; i < SERIES_HOURS; i++) {
-            LocalDateTime time = SERIES_START.plusHours(i);
+            LocalDateTime time = seriesStart.plusHours(i);
             times.add(time.format(HOUR));
             precipitation.add(snowing.contains(time) ? 10.0 : 0.0);
             temperature.add(-5.0);
@@ -417,6 +423,104 @@ class SnowStateRefreshJobTest {
     }
 
     @Test
+    @DisplayName("every row of a run carries the pack at the last whole UTC hour, and whether its event is ahead")
+    void snowNowIsTheLastWholeHour() {
+        Clock later = Clock.fixed(Instant.parse("2024-01-15T10:40:00Z"), ZoneOffset.UTC);
+        job = new SnowStateRefreshJob(locationService, openMeteoClient, solarService, writer, jobRunService,
+                dynamicSchedulerService, servedEpoch, enrichmentService, later);
+        stubRun();
+        stubPlaces(place(5L, 59));
+        List<OpenMeteoForecastResponse> responses = nulls(SUMMITS + 1);
+        // 10 mm in the 10:00 hour counts; 10 mm in the 11:00 hour is after the run.
+        responses.set(SUMMITS, response(35, TODAY.atTime(10, 0), TODAY.atTime(11, 0)));
+        stubFetch(responses, SUMMITS + 1);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        ArgumentCaptor<List<Slot>> captor = ArgumentCaptor.captor();
+        verify(writer).write(captor.capture(), eq(TODAY), eq(TODAY.atTime(10, 40)));
+        assertThat(captor.getValue()).hasSize(10).allSatisfy(s -> assertThat(s.snowWaterNowMm())
+                .isCloseTo(10.0, org.assertj.core.api.Assertions.within(1e-9)));
+        assertThat(captor.getValue()).filteredOn(s -> !s.eventAhead())
+                .extracting(Slot::date, Slot::eventType)
+                .containsExactly(org.assertj.core.api.Assertions.tuple(TODAY, TargetType.SUNRISE));
+    }
+
+    @Test
+    @DisplayName("in BST the hour now is still the UTC hour, not the UK wall-clock one")
+    void snowNowIsUtcInSummerTime() {
+        LocalDate day = LocalDate.of(2024, 4, 15);
+        LocalDateTime runAt = day.atTime(10, 40);
+        job = jobAt(runAt);
+        stubRun();
+        stubPlaces(place(5L, 59));
+        List<OpenMeteoForecastResponse> responses = nulls(SUMMITS + 1);
+        // 11:00 UTC is the UK wall-clock hour at this run; only the 10:00 UTC fall has happened.
+        responses.set(SUMMITS, responseFrom(day.minusDays(7).atStartOfDay(), 35, day.atTime(10, 0),
+                day.atTime(11, 0)));
+        stubFetch(responses, SUMMITS + 1);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        ArgumentCaptor<List<Slot>> captor = ArgumentCaptor.captor();
+        verify(writer).write(captor.capture(), eq(day), eq(runAt));
+        assertThat(captor.getValue()).hasSize(10).allSatisfy(s -> assertThat(s.snowWaterNowMm())
+                .isCloseTo(10.0, org.assertj.core.api.Assertions.within(1e-9)));
+    }
+
+    @Test
+    @DisplayName("a run at exactly the event instant finds that event no longer ahead")
+    void eventAtTheRunInstantIsNotAhead() {
+        LocalDateTime sunset = solarService.sunsetUtc(PLACE_LAT, PLACE_LON, TODAY);
+        job = jobAt(sunset);
+        stubRun();
+        stubPlaces(place(5L, 59));
+        List<OpenMeteoForecastResponse> responses = nulls(SUMMITS + 1);
+        responses.set(SUMMITS, response(35));
+        stubFetch(responses, SUMMITS + 1);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        ArgumentCaptor<List<Slot>> captor = ArgumentCaptor.captor();
+        verify(writer).write(captor.capture(), eq(TODAY), eq(sunset));
+        assertThat(captor.getValue()).filteredOn(s -> s.date().equals(TODAY))
+                .extracting(Slot::eventType, Slot::eventAhead)
+                .containsExactly(org.assertj.core.api.Assertions.tuple(TargetType.SUNRISE, false),
+                        org.assertj.core.api.Assertions.tuple(TargetType.SUNSET, false));
+    }
+
+    private SnowStateRefreshJob jobAt(LocalDateTime utc) {
+        return new SnowStateRefreshJob(locationService, openMeteoClient, solarService, writer, jobRunService,
+                dynamicSchedulerService, servedEpoch, enrichmentService,
+                Clock.fixed(utc.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+    }
+
+    @Test
+    @DisplayName("an hour now that cannot be computed is null, while later slots still carry their own pack")
+    void snowNowUnknownWhenItsLookbackIsNotCovered() {
+        stubRun();
+        stubPlaces(place(5L, 59));
+        OpenMeteoForecastResponse gappy = response(35);
+        // The window ending at 10:00 today starts 11 h into the series and sunset's starts 17 h in: 17 missing
+        // hours from the 12th are one too many for the first and leave the second with 11.
+        for (int i = 11; i < 28; i++) {
+            gappy.getHourly().getPrecipitation().set(i, null);
+        }
+        List<OpenMeteoForecastResponse> responses = nulls(SUMMITS + 1);
+        responses.set(SUMMITS, gappy);
+        stubFetch(responses, SUMMITS + 1);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        Slot sunset = writtenSlots().stream()
+                .filter(s -> s.date().equals(TODAY) && s.eventType() == TargetType.SUNSET)
+                .findFirst().orElseThrow();
+        assertThat(sunset.snowWaterMm()).isZero();
+        assertThat(sunset.snowWaterNowMm()).isNull();
+        assertThat(sunset.eventAhead()).isTrue();
+    }
+
+    @Test
     @DisplayName("the low cloud at the slot hour rides along; a response without it stores null for it")
     void lowCloudRidesAlongAndMayBeMissing() {
         stubRun();
@@ -607,6 +711,27 @@ class SnowStateRefreshJobTest {
         assertThat(inner[0].status()).isEqualTo(SchedulerFireStatus.SKIPPED);
         assertThat(inner[0].summary()).isEqualTo("Already running — skipped");
         verify(jobRunService, org.mockito.Mockito.times(1)).startRun(RunType.SNOW_STATE, false, null);
+    }
+
+    @Test
+    @DisplayName("today's usage is logged once after a written run, and not when the fetch or the write failed")
+    void usageIsLoggedOnlyAfterAWrite() {
+        when(jobRunService.startRun(RunType.SNOW_STATE, false, null)).thenReturn(jobRun);
+        stubPlaces(place(5L, 59));
+        when(openMeteoClient.fetchSnowStateBatch(argThat(
+                points -> points != null && points.size() == SUMMITS + 1)))
+                .thenThrow(new IllegalStateException("limiter"))
+                .thenReturn(nulls(SUMMITS + 1));
+        when(writer.write(List.of(), TODAY, NOW_UTC))
+                .thenThrow(new IllegalStateException("db down"))
+                .thenReturn(0);
+
+        SchedulerFireOutcome.capture(() -> job.run(false));
+        SchedulerFireOutcome.capture(() -> job.run(false));
+        verify(openMeteoClient, never()).logUsageToday();
+        SchedulerFireOutcome.capture(() -> job.run(false));
+
+        verify(openMeteoClient, times(1)).logUsageToday();
     }
 
     /** Matches a body-less {@code GET} exchange for the URL and status with a non-negative duration. */

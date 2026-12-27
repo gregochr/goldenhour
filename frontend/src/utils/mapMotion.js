@@ -191,6 +191,18 @@ export function canMorphClose({ source, frame }) {
 }
 
 /**
+ * A close pressed while a morph is already running. A close pressed while the OPEN morph is still running (a quick
+ * reader, a held key) must close, not be swallowed: end the morph where it is and close plainly. A second press on a
+ * running close morph is the duplicate.
+ */
+function closeWhileBusy(update) {
+  if (activeKind !== 'open') return true;
+  activeTransition?.skipTransition?.();
+  update();
+  return false;
+}
+
+/**
  * Runs {@code update} (the close) as a morph back into the card the view was opened from, or plainly.
  *
  * <p>Only the close button and Escape call this; Back, the scrim and every other close stay instant. The pane is
@@ -204,16 +216,7 @@ export function canMorphClose({ source, frame }) {
  * @returns {boolean} whether a morph was started
  */
 export function closeWithMotion({ source, frame, update }) {
-  if (busy) {
-    // A close pressed while the OPEN morph is still running (a quick reader, a held key) must close, not be swallowed:
-    // end the morph where it is and close plainly. A second press on a running close morph is the duplicate.
-    if (activeKind === 'open') {
-      activeTransition?.skipTransition?.();
-      update();
-      return false;
-    }
-    return true;
-  }
+  if (busy) return closeWhileBusy(update);
   if (!canMorphClose({ source, frame })) {
     update();
     return false;

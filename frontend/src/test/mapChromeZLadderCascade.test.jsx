@@ -1,8 +1,9 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll,
 } from 'vitest';
+import { sliceRules } from './cssTestKit.js';
 
 /**
  * The Map tab's full-frame chrome z-ladder (map-tab-v2-plan.md §3 P7), asserted against the REAL
@@ -16,7 +17,7 @@ import {
  * <p>The design bundle's full ladder is heat 410 / selection ring 415 / labels 420 / chrome 1100 /
  * callout 1350 / tooltip 1400 / menus 1500. Four tiers are built as of P12 — CHROME (the window
  * control's `.wf-map-chrome-tl`, (the toolbar rides inside it since Fell F5f), and P10's own Legend chip wrapper `.wf-map-chrome-bl`), CALLOUT
- * (`.wf-selmk`/`.wf-callout`, map-tab-v2-plan.md §3 P9), TOOLTIP (`.wf-maplab-tip`, P8's desktop
+ * (`.wf-selmk`/`.wf-psheet`, map-tab-v2-plan.md §3 P9), TOOLTIP (`.wf-maplab-tip`, P8's desktop
  * hover card, joined at P12) and MENUS (`.wf-win-menu`, `.wf-filters-panel`, and P10's
  * `.wf-legend-panel`) — so this file asserts every relation the plan states in one sentence: "menus
  * must beat the callout" and "menus > tooltip > callout > chrome" (P12's own restatement), the
@@ -51,37 +52,6 @@ import {
 
 const CSS_PATH = resolve(process.cwd(), 'src/index.css');
 
-/**
- * Every rule in `index.css` whose selector contains {@code needle}, in source order — the same
- * brace-depth-aware slicer as the sibling cascade files, so a rule inside an `@media` block cannot
- * be silently re-associated with the wrong selector.
- *
- * @param {string} needle substring the selector must contain
- * @returns {string} the concatenated rules, ready to inject
- */
-function sliceRules(needle) {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
-  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (selector.includes(needle)) rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules.join('\n');
-}
-
 // `wf-map-tide-strip` joined at T6 (tide-window-plan.md T6 #8) — the tide strip is a plain flex
 // child of `.wf-map-chrome-bl`, never separately `position: absolute` in the real DOM (it inherits
 // the wrapper's stacking context by flex order alone, §4 #6), but it declares the SAME chrome-tier
@@ -90,7 +60,7 @@ const CHROME_CLASSES = [
   'wf-map-chrome-tl', 'wf-map-chrome-bl', 'wf-map-tide-strip',
 ];
 // `wf-place-panel` joined with the docked place panel (map-place-panel-plan.md K1): the same 1350 rung as the card.
-const CALLOUT_CLASSES = ['wf-selmk', 'wf-callout', 'wf-place-panel'];
+const CALLOUT_CLASSES = ['wf-selmk', 'wf-psheet', 'wf-place-panel'];
 // `wf-legend-panel` joined at P10 (map-tab-v2-plan.md §3 P10) — the Legend popover must beat chrome
 // and the callout exactly like the window/filters menus do; it is the same popover-exclusivity
 // group (`openMapMenu`), just opening from the bottom-left chip rather than the top row.
@@ -187,11 +157,11 @@ describe('the Map tab\'s full-frame chrome z-ladder (map-tab-v2-plan.md §3 P7)'
   });
 
   it('the callout card sits above its own selection ring', () => {
-    expect(zIndexOf('wf-callout')).toBeGreaterThan(zIndexOf('wf-selmk'));
+    expect(zIndexOf('wf-psheet')).toBeGreaterThan(zIndexOf('wf-selmk'));
   });
 
   it('the docked place panel sits on the card\'s own rung, above its ring and the drilldown panels', () => {
-    expect(zIndexOf('wf-place-panel')).toBe(zIndexOf('wf-callout'));
+    expect(zIndexOf('wf-place-panel')).toBe(zIndexOf('wf-psheet'));
     expect(zIndexOf('wf-place-panel')).toBeGreaterThan(zIndexOf('wf-selmk'));
   });
 

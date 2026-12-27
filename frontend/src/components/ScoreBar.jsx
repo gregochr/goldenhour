@@ -3,6 +3,19 @@ import PropTypes from 'prop-types';
 import { rampFor, starFromScore } from '../utils/scoreRamp.js';
 import { useTheme } from '../hooks/useTheme.js';
 
+/**
+ * The track's fill: the ramp's colour for the score, the tide token on the tide bar, or null while unscored.
+ *
+ * <p>The tide match is the one bar off the ramp (one-place-card-plan.md §5): it is not a sky score, so it takes the
+ * tide token whatever its value. For every other metric {@code starFromScore} is called even for a null score: it
+ * throws on an unrecognised metric (5a's own guard), so a typo'd one fails at the call site that introduced it rather
+ * than staying silent until that slot happens to receive a score.
+ */
+function barFill(pct, metric, ramp) {
+  if (metric === 'tide') return pct == null ? null : 'var(--color-tide)';
+  const star = starFromScore(pct ?? 0, metric);
+  return pct == null ? null : ramp.hex(star);
+}
 
 /**
  * The Red Sky / Golden Hour score bar — a label, a number, and a filled track — used on both the
@@ -58,12 +71,7 @@ export default function ScoreBar({
 }) {
   const ramp = rampFor(useTheme());
   const pct = score != null ? Math.min(100, Math.max(0, score)) : null;
-  // starFromScore validates `metric` by throwing on an unrecognised one (5a's own guard) — called
-  // unconditionally, even for a null score, so a typo'd metric fails immediately at the call site
-  // that introduced it rather than staying silent until that same slot happens to receive a score.
-  const rawStar = starFromScore(pct ?? 0, metric);
-  const rampScore = pct != null ? rawStar : null;
-  const fill = rampScore != null ? ramp.hex(rampScore) : null;
+  const fill = barFill(pct, metric, ramp);
 
   if (dense) {
     return (
@@ -107,7 +115,7 @@ ScoreBar.propTypes = {
   // unscored slot) and PropTypes' `.isRequired` has no clean way to say "present but nullable" — it
   // would warn on every legitimate null.
   score: PropTypes.number,
-  metric: PropTypes.oneOf(['fiery', 'golden']).isRequired,
+  metric: PropTypes.oneOf(['fiery', 'golden', 'tide']).isRequired,
   testId: PropTypes.string.isRequired,
   tooltip: PropTypes.node,
   dense: PropTypes.bool,

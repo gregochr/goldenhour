@@ -587,3 +587,27 @@ describe('MapLegendPanel — the legend bar and its one popover (Fell F5f)', () 
     expect(screen.getByTestId('wf-legend-chip')).toHaveTextContent('Legend');
   });
 });
+
+describe('MapLegendPanel — Escape from inside the popover', () => {
+  it('returns focus to the chip that opened it', () => {
+    const onOpenChange = vi.fn();
+    render(<MapLegendPanel {...baseProps({ open: true, onOpenChange })} />);
+    const toggle = screen.getByTestId('wf-legend-panel').querySelector('button, a, input');
+    toggle.focus();
+
+    fireEvent.keyDown(toggle, { key: 'Escape' });
+
+    expect(document.activeElement).toBe(screen.getByTestId('wf-legend-chip'));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('leaves focus alone when it was not inside the popover', () => {
+    render(<MapLegendPanel {...baseProps({ open: true })} />);
+    const chip = screen.getByTestId('wf-legend-chip');
+    chip.blur();
+
+    fireEvent.keyDown(chip, { key: 'Escape' });
+
+    expect(document.activeElement).toBe(document.body);
+  });
+});

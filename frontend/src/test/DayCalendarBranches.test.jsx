@@ -49,8 +49,9 @@ describe('DayCalendar cells', () => {
   it('words a cell with a singular run, so-far spend and the attention count', async () => {
     setup();
     const cell = await screen.findByTestId('runs-cal-cell-2026-11-01');
-    expect(cell.getAttribute('aria-label')).toMatch(/1 run · £2\.\d+ so far · 2 need attention$/);
+    // The cells draw before the month's data does; the dot is what says it has arrived.
     expect(await screen.findByTestId('runs-cal-dot-2026-11-01')).toBeInTheDocument();
+    expect(cell.getAttribute('aria-label')).toMatch(/1 run · £2\.\d+ so far · 2 need attention$/);
     const other = screen.getByTestId('runs-cal-cell-2026-11-02');
     expect(other.getAttribute('aria-label')).toMatch(/14 runs/);
     expect(other.getAttribute('aria-label')).not.toMatch(/so far|need attention/);
@@ -195,6 +196,7 @@ describe('DayCalendar closing', () => {
     onClose.mockClear();
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalledWith(true);
+    host.removeAttribute('hidden');
   });
 
   it('an outside press closes it without restoring focus; a press inside or on the anchor does not', () => {
@@ -214,6 +216,7 @@ describe('DayCalendar closing', () => {
       await Promise.resolve();
     });
     expect(onClose).toHaveBeenCalledWith(false);
+    host.removeAttribute('hidden');
   });
 });
 

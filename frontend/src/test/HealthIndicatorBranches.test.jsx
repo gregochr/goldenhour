@@ -47,7 +47,7 @@ describe('HealthIndicator login duration wording', () => {
 });
 
 describe('HealthIndicator panel content', () => {
-  it('marks a dirty build, and falls back to unknown branch', () => {
+  it('marks a dirty build, and names no branch when there is none', () => {
     render(
       <HealthIndicator
         status="UP" checkedAt={CHECKED}
@@ -55,7 +55,29 @@ describe('HealthIndicator panel content', () => {
       />,
     );
     fireEvent.click(screen.getByTestId('health-indicator'));
-    expect(screen.getByTestId('health-build')).toHaveTextContent('abc123 (dirty) on unknown');
+    expect(screen.getByTestId('health-build').textContent).toBe('abc123 (dirty)');
+  });
+
+  it('shows the commit alone, with its build date, when a clean build has no branch', () => {
+    render(
+      <HealthIndicator
+        status="UP" checkedAt={CHECKED}
+        build={{ commitId: 'abc123', branch: null, commitTime: '2026-11-08T09:30:15Z', dirty: false }}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('health-indicator'));
+    expect(screen.getByTestId('health-build').textContent).toBe('abc123Built 8 Nov 2026');
+  });
+
+  it('names the branch after the commit when there is one', () => {
+    render(
+      <HealthIndicator
+        status="UP" checkedAt={CHECKED}
+        build={{ commitId: 'abc123', branch: 'main', dirty: false }}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('health-indicator'));
+    expect(screen.getByTestId('health-build').textContent).toBe('abc123 on main');
   });
 
   it('shows an unrecognised service key as is, without latency when none was measured', () => {

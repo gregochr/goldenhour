@@ -1,0 +1,10 @@
+{
+  "com/gregochr/goldenhour/service/EvaluationViewService.java": {
+    "ClassFanOutComplexity": [
+      26
+    ],
+    "FileLength": [
+      787
+    ]
+  }
+}

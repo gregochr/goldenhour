@@ -5,6 +5,9 @@ import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { buildPaneItems } from '../utils/windowFirstAway.js';
 import { pressMenuRow } from './shellMapDoor.js';
+import {
+  BAMBURGH_HEAT_SPOT, duskCard, ratingLensFixture, reachLensFixture, stripDescriptor,
+} from './shellContextFixtures.js';
 
 describe('WindowFirstShell', () => {
   const renderShell = (props = {}) => {
@@ -140,42 +143,12 @@ function dimmedAncestorOf(el) {
   return null;
 }
 
-/** The reach lens exactly as `useReachLens` shapes it, sitting on a weekday default. */
-const LENS = {
-  tier: { id: '45', limitMinutes: 45, label: '45 min' },
-  tierId: '45',
-  defaultTier: { id: '45', limitMinutes: 45, label: '45 min' },
-  defaultTierId: '45',
-  weekend: false,
-  overridden: false,
-  locked: false,
-  selectTier: () => {},
-  resetToDefault: () => {},
-};
-
-/** The bar's second axis, on the same terms — frozen where the hook's own file exercises it. */
-const RATING_LENS = {
-  floor: { id: 'any', min: null, label: 'Any rating' },
-  floorId: 'any',
-  minRating: null,
-  selectFloor: () => {},
-};
+/** The frozen lenses (the hooks' own files exercise them). */
+const LENS = reachLensFixture();
+const RATING_LENS = ratingLensFixture();
 
 describe('WindowFirstShell — the strip it hosts', () => {
-  const CARD = {
-    key: '2026-08-04:SUNSET',
-    date: '2026-08-04',
-    targetType: 'SUNSET',
-    lead: true,
-    kicker: 'Tonight',
-    when: 'Sunset',
-    time: '21:11',
-    verdict: 'WORTH_IT',
-    verdictLabel: 'Worth it',
-    bestRating: 4,
-    confidence: 'high',
-    badges: [],
-    rows: [],
+  const CARD = duskCard({
     pick: {
       kind: 'best',
       regionName: 'Northumberland & Tyneside',
@@ -184,16 +157,7 @@ describe('WindowFirstShell — the strip it hosts', () => {
       locationName: 'Bamburgh Beach',
       locationId: 1,
     },
-    spots: [{
-      key: '1',
-      locationId: 1,
-      locationName: 'Bamburgh Beach',
-      regionName: 'Northumberland & Tyneside',
-      rating: 4,
-      driveMinutes: 66,
-      distanceMiles: 47,
-    }],
-  };
+  });
 
   const briefingWith = (generatedAt, evaluationScores = new Map(), windowCards = [CARD],
     paneItems = null) => ({
@@ -214,30 +178,12 @@ describe('WindowFirstShell — the strip it hosts', () => {
     // The heat strip's thumbnails, as the provider hands them over. They replaced the day rail's
     // tiles at P2 (plan D1) — see `WindowFirstHeatStrip.test.jsx` for the strip's own behaviour;
     // these files are about the shell's wiring.
-    heatStripCards: [{
-      key: '2026-08-04:SUNSET',
-      date: '2026-08-04',
-      targetType: 'SUNSET',
-      dow: 'Tue',
-      sunrise: false,
-      label: 'Tonight Sunset',
-      time: '21:11',
-      verdict: 'WORTH_IT',
-      verdictLabel: 'Worth it',
-      pickKind: null,
-      away: false,
-      confidence: 'high',
-      pool: [],
-      bestReach: null,
-      badges: [],
-    }],
+    heatStripCards: [stripDescriptor(CARD, { dow: 'Tue', bestReach: null })],
     // ⚠️ The matrix needs a catalogue to draw and withdraws entirely without one — and since M2 the
     // matrix IS the plan, so a fixture without it renders a pane with no windows in it at all. One
     // spot and one point set: enough for every cell and every popup below, and not enough to make
     // these tests about a canvas (jsdom paints none).
-    heatSpots: [
-      { id: 1, name: 'Bamburgh Beach', lat: 55.61, lng: -1.71, regionName: 'Northumberland & Tyneside', rid: 'Northumberland & Tyneside', skySubject: true, bortleClass: 3, scores: [4] },
-    ],
+    heatSpots: [BAMBURGH_HEAT_SPOT],
     heatPointSets: new Map([
       ['2026-08-04:SUNSET', [{ id: 1, name: 'Bamburgh Beach', lat: 55.61, lng: -1.71, rid: 'Northumberland & Tyneside', r: [4] }]],
     ]),
@@ -733,28 +679,27 @@ describe('WindowFirstShell — the strip it hosts', () => {
       expect(selectTier).toHaveBeenCalledWith('90');
     });
 
-    it('moves the RATING floor when that is the axis the message named', async () => {
-      // The other arm of the same handler, and it needs its own test: with the `kind === 'rating'`
-      // branch deleted, "Drop to 3★+" renders, takes focus, and does nothing when
-      // pressed — the inert control §6 bans. The reach test above cannot see it.
-      const selectFloor = vi.fn();
+    /** Draws a 4★+ floor over one card whose only place rates 3★, so the lens verdict offers to loosen it. */
+    async function renderBelowTheFloor(selectFloor) {
+      const wastwater = {
+        key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
+      };
       const gated = {
-        ...CARD,
-        spots: [],
-        pool: [{
-          key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
-        }],
-        allSpots: [{
-          key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
-        }],
-        reachTotal: 1,
-        reachedTotal: 1,
+        ...CARD, spots: [], pool: [wastwater], allSpots: [wastwater], reachTotal: 1, reachedTotal: 1,
       };
       renderWithBriefing({
         ...briefingWith('2026-08-04T12:00:00', new Map(), [gated]),
         ratingLens: { ...RATING_LENS, floorId: '4', minRating: 4, floor: { id: '4', min: 4, label: '4★+' }, selectFloor },
       });
       await screen.findByTestId('wf-heat-strip');
+    }
+
+    it('moves the RATING floor when that is the axis the message named', async () => {
+      // The other arm of the same handler, and it needs its own test: with the `kind === 'rating'`
+      // branch deleted, "Drop to 3★+" renders, takes focus, and does nothing when
+      // pressed — the inert control §6 bans. The reach test above cannot see it.
+      const selectFloor = vi.fn();
+      await renderBelowTheFloor(selectFloor);
       expect(screen.getByTestId('window-first-lens-verdict-act')).toHaveTextContent('Drop to 3');
       fireEvent.click(screen.getByTestId('window-first-lens-verdict-act'));
 
@@ -766,23 +711,7 @@ describe('WindowFirstShell — the strip it hosts', () => {
       // focus `document.activeElement` becomes `<body>` — the reader asked to be shown something
       // and was dropped at the document root. Focus goes to the matrix's first card, which is what
       // they have just been shown.
-      const gated = {
-        ...CARD,
-        spots: [],
-        pool: [{
-          key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
-        }],
-        allSpots: [{
-          key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
-        }],
-        reachTotal: 1,
-        reachedTotal: 1,
-      };
-      renderWithBriefing({
-        ...briefingWith('2026-08-04T12:00:00', new Map(), [gated]),
-        ratingLens: { ...RATING_LENS, floorId: '4', minRating: 4, floor: { id: '4', min: 4, label: '4★+' }, selectFloor: vi.fn() },
-      });
-      await screen.findByTestId('wf-heat-strip');
+      await renderBelowTheFloor(vi.fn());
 
       const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(); return 0; });
       try {

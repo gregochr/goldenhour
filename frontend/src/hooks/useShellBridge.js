@@ -36,7 +36,7 @@ export function useShellBridge() {
   /**
    * The dialogs the Plan shell owns, closed on request. The shell registers its closer here
    * (`registerCloseDialogs`) because the aurora banner sits OUTSIDE the shell and a press on the Map
-   * tab never changes tab, so nothing else would take a Map-hosted four-day sheet down before the
+   * tab never changes tab, so nothing else would take a Map-hosted sheet down before the
    * window changes under it.
    */
   const closeShellDialogs = useRef(null);

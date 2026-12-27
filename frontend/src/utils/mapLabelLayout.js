@@ -415,6 +415,23 @@ export function labelBoxStyle(box, isMeasured) {
 }
 
 /**
+ * {@link labelBoxStyle} for a label that is a button, so can hold focus while it is moved in the DOM. A place chip,
+ * big-seas chip or stood-down label goes first while selected, so closing its callout moves the one that has focus;
+ * badges alone follow the pool's order, which the caller can change. It parks off-screen without
+ * {@code visibility: hidden}: React puts focus back on a moved element in the same commit, before the measuring
+ * pass, and a browser refuses focus on a hidden one, so focus fell to {@code <body>}. The pass is a layout effect,
+ * so the parked state is never painted.
+ *
+ * @param {?{x: number, y: number}} box the placed box, or a falsy value
+ * @param {boolean} isMeasured whether the pass has run for this frame
+ * @returns {object} the style
+ */
+export function buttonBoxStyle(box, isMeasured) {
+  if (!box && !isMeasured) return { left: '-9999px', top: '0px' };
+  return labelBoxStyle(box, isMeasured);
+}
+
+/**
  * Inside or outside the picked-out warning (the warning lens): {@code 'in'}, {@code 'out'}, or undefined
  * while no lens is on.
  *
@@ -461,7 +478,7 @@ export function placeChipModel(args) {
     ? `${spot.name}, ${OUTSIDE_PICKS_WORDS}`
     : [
       hasRating ? `${spot.name}, ${spot.rating} star` : spot.name,
-      tideAccessibleClause(tideTier, spot.tideShortfall, spot.tideState),
+      tideAccessibleClause(tideTier, spot.tideShortfall, spot.tideState, spot.tideTimed),
       bookmarked ? 'bookmarked' : null,
     ].filter(Boolean).join(', ') + (hasRatedBadge(spot) ? badgeAccessibleClause(spot.myRating) : '');
   return {
@@ -599,7 +616,7 @@ export function tipPlaceLine(hover) {
  * @returns {string} the line
  */
 export function tipTideLine(hover) {
-  return `${tideTierHeading(hover.tideTier, hover.tideAssessed)} — ${hover.tideFitPhrase}`;
+  return `${tideTierHeading(hover.tideTier, hover.tideAssessed, hover.tideTimed)} — ${hover.tideFitPhrase}`;
 }
 
 /**

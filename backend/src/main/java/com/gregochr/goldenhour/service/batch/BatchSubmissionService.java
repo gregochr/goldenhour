@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service.batch;
 
 import com.anthropic.models.messages.batches.BatchCreateParams;
 import com.anthropic.models.messages.batches.MessageBatch;
+import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
 import com.gregochr.goldenhour.entity.JobRunEntity;
@@ -12,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -121,6 +123,28 @@ public class BatchSubmissionService {
     public BatchSubmitResult submit(List<BatchCreateParams.Request> requests,
             BatchType batchType, BatchTriggerSource triggerSource, String logPrefix,
             Long pipelineRunId, boolean isRetry) {
+        return submit(requests, batchType, triggerSource, logPrefix, pipelineRunId, isRetry, List.of());
+    }
+
+    /**
+     * As the retry-aware variant, additionally stamping {@code forecast_batch.request_models} with the
+     * models the requests ask for, at row creation so the value is there the instant the batch is
+     * pollable.
+     *
+     * @param requests      the requests to submit; empty list is handled gracefully
+     * @param batchType     FORECAST or AURORA
+     * @param triggerSource what triggered this submission
+     * @param logPrefix     human-readable label used in log lines
+     * @param pipelineRunId orchestrated cycle id, or {@code null} for ad-hoc submissions
+     * @param isRetry       {@code true} to mark the persisted batch as a retry
+     * @param requestModels the models the requests ask for; duplicates are ignored, empty leaves the
+     *                      column null
+     * @return a result describing the submitted batch, or {@code null} if the batch was
+     *         empty or the API call failed
+     */
+    public BatchSubmitResult submit(List<BatchCreateParams.Request> requests,
+            BatchType batchType, BatchTriggerSource triggerSource, String logPrefix,
+            Long pipelineRunId, boolean isRetry, Collection<EvaluationModel> requestModels) {
         if (requests.isEmpty()) {
             LOG.info("{} skipped: no requests (trigger={})", logPrefix, triggerSource);
             return null;
@@ -154,50 +178,10 @@ public class BatchSubmissionService {
                 entity.setPipelineRunId(pipelineRunId);
             }
             entity.setRetry(isRetry);
-            try {
-                entity = batchRepository.save(entity);
-            } catch (Exception persistFailure) {
-                // ⚠️ Do NOT fall through to the null return. `null` means "nothing was submitted",
-                // and every caller reads it that way — EvaluationServiceImpl maps it to
-                // EvaluationHandle.empty(), from which the orchestrator concludes it has a
-                // zero-batch cycle, treats that as terminal, and briefs from stale cache while
-                // paid work is still running. An ambiguous "the remote call may have succeeded and
-                // we lost the record" must never be reported as an ordinary empty submission.
-                LOG.error("ORPHANED BATCH {}: submitted to Anthropic but the tracking row could "
-                                + "not be persisted, so polling will never discover it. "
-                                + "{} request(s), trigger={}, expires={}. Recover by inserting a "
-                                + "forecast_batch row for this id.",
-                        batch.id(), requests.size(), triggerSource, expiresAt, persistFailure);
-                throw new OrphanedBatchException(batch.id(), persistFailure);
-            }
+            entity.setRequestModels(requestModels);
+            entity = saveTrackingRow(batch, entity, requests.size(), triggerSource, expiresAt);
 
-            // Job-run bookkeeping is deliberately best-effort and AFTER the row above: it feeds
-            // metrics, not result processing, so losing it costs a dashboard line rather than a
-            // batch. ⚠️ It has its OWN try/catch, separate from the outer one below, because the
-            // outer catch-all returns null — "nothing was submitted" — and by this point a batch
-            // genuinely WAS submitted and its forecast_batch row genuinely WAS persisted (it is
-            // already pollable). A transient job_run insert failure here must cost only this
-            // dashboard line, never make a real submission read as SUBMISSION_FAILED, a false
-            // DEGRADED run, and a false admin alert.
-            //
-            // ⚠️ Linked by targeted UPDATE, never by re-saving `entity`. The row is already
-            // pollable by this point — that is the whole reason it was written first — so merging
-            // the in-memory instance back would overwrite every column with its construction-time
-            // state, reverting a batch the poller had just COMPLETED to SUBMITTED and putting its
-            // processed results back in the polling set. See ForecastBatchRepository.linkJobRun.
-            Long jobRunId = null;
-            try {
-                JobRunEntity jobRun = jobRunService.startBatchRun(requests.size(), batch.id());
-                if (jobRun != null) {
-                    entity.setJobRunId(jobRun.getId());
-                    batchRepository.linkJobRun(entity.getId(), jobRun.getId());
-                    jobRunId = jobRun.getId();
-                }
-            } catch (Exception jobRunFailure) {
-                LOG.warn("{} batchId={}: job-run bookkeeping failed (best-effort, batch is still "
-                                + "submitted and pollable) — {}",
-                        logPrefix, batch.id(), jobRunFailure.getMessage(), jobRunFailure);
-            }
+            Long jobRunId = linkJobRun(batch, entity, requests.size(), logPrefix);
             LOG.info("{} submitted: batchId={}, {} request(s), expires={}, jobRunId={}, "
                             + "pipelineRunId={}, trigger={}",
                     logPrefix, batch.id(), requests.size(), expiresAt,
@@ -218,5 +202,72 @@ public class BatchSubmissionService {
                     logPrefix, triggerSource, e.getMessage(), e);
             return null;
         }
+    }
+
+    /**
+     * Persists the tracking row for a batch Anthropic has already accepted.
+     *
+     * @return the saved row
+     * @throws OrphanedBatchException if the row cannot be saved, so the paid batch is never reported
+     *                                as "nothing submitted"
+     */
+    private ForecastBatchEntity saveTrackingRow(MessageBatch batch, ForecastBatchEntity entity,
+            int requestCount, BatchTriggerSource triggerSource, Instant expiresAt) {
+        // Read before the save, so the recovery line below can name the models if it fails.
+        String recordedModels = entity.getRequestModels();
+        try {
+            return batchRepository.save(entity);
+        } catch (Exception persistFailure) {
+            // ⚠️ Do NOT fall through to the null return. `null` means "nothing was submitted",
+            // and every caller reads it that way — EvaluationServiceImpl maps it to
+            // EvaluationHandle.empty(), from which the orchestrator concludes it has a
+            // zero-batch cycle, treats that as terminal, and briefs from stale cache while
+            // paid work is still running. An ambiguous "the remote call may have succeeded and
+            // we lost the record" must never be reported as an ordinary empty submission.
+            LOG.error("ORPHANED BATCH {}: submitted to Anthropic but the tracking row could "
+                            + "not be persisted, so polling will never discover it. "
+                            + "{} request(s), trigger={}, expires={}, request_models={}. Recover by "
+                            + "inserting a forecast_batch row for this id.",
+                    batch.id(), requestCount, triggerSource, expiresAt, recordedModels,
+                    persistFailure);
+            throw new OrphanedBatchException(batch.id(), persistFailure);
+        }
+    }
+
+    /**
+     * Starts the batch's job run and links it to the saved row, best-effort.
+     *
+     * @return the linked job run id, or {@code null} if none was created or the bookkeeping failed
+     */
+    private Long linkJobRun(MessageBatch batch, ForecastBatchEntity entity, int requestCount,
+            String logPrefix) {
+        // Job-run bookkeeping is deliberately best-effort and AFTER the tracking row: it feeds
+        // metrics, not result processing, so losing it costs a dashboard line rather than a
+        // batch. ⚠️ It has its OWN try/catch, separate from submit's, because that
+        // catch-all returns null — "nothing was submitted" — and by this point a batch
+        // genuinely WAS submitted and its forecast_batch row genuinely WAS persisted (it is
+        // already pollable). A transient job_run insert failure here must cost only this
+        // dashboard line, never make a real submission read as SUBMISSION_FAILED, a false
+        // DEGRADED run, and a false admin alert.
+        //
+        // ⚠️ Linked by targeted UPDATE, never by re-saving `entity`. The row is already
+        // pollable by this point — that is the whole reason it was written first — so merging
+        // the in-memory instance back would overwrite every column with its construction-time
+        // state, reverting a batch the poller had just COMPLETED to SUBMITTED and putting its
+        // processed results back in the polling set. See ForecastBatchRepository.linkJobRun.
+        Long jobRunId = null;
+        try {
+            JobRunEntity jobRun = jobRunService.startBatchRun(requestCount, batch.id());
+            if (jobRun != null) {
+                entity.setJobRunId(jobRun.getId());
+                batchRepository.linkJobRun(entity.getId(), jobRun.getId());
+                jobRunId = jobRun.getId();
+            }
+        } catch (Exception jobRunFailure) {
+            LOG.warn("{} batchId={}: job-run bookkeeping failed (best-effort, batch is still "
+                            + "submitted and pollable) — {}",
+                    logPrefix, batch.id(), jobRunFailure.getMessage(), jobRunFailure);
+        }
+        return jobRunId;
     }
 }

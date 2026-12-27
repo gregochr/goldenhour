@@ -149,7 +149,7 @@ class ModelRecordNormalisationTest {
     @Test
     @DisplayName("ComingUpResponse turns null entries into an empty list and withEntries swaps them")
     void comingUpResponse_nullEntries_becomeEmpty() {
-        ComingUpResponse response = new ComingUpResponse(DAY, null, null, null);
+        ComingUpResponse response = new ComingUpResponse(DAY, null, null, null, false);
         assertThat(response.entries()).isEmpty();
 
         ComingUpEntry e = entry(null, null, null, null, null, null);

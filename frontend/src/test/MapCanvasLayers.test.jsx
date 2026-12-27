@@ -9,20 +9,14 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { MapContainer } from 'react-leaflet';
+import { seen, stub } from './mapCanvasMocks.jsx';
 
 // Fell F4a: a two-theme world (themeFakes.js), dark unless a test flips it, so the dark expectations below are unchanged.
 vi.mock('../hooks/useTheme.js', async () => (await import('./themeFakes.js')).fakeUseThemeModule());
 vi.mock('../utils/scoreRamp.js', async (importOriginal) => (await import('./themeFakes.js')).fakeRampModule(await importOriginal()));
 
-const seen = {};
 /** How many times each mocked tile layer has mounted: a keyed URL change must remount, an unchanged theme must not. */
 const tileMounts = { 'tile-base': 0, 'tile-ref': 0 };
-function stub(name) {
-  return function Stub(props) {
-    seen[name] = props;
-    return <div data-testid={name} />;
-  };
-}
 
 vi.mock('react-leaflet', async () => {
   const actual = await vi.importActual('react-leaflet');
@@ -47,31 +41,10 @@ vi.mock('../components/map/MapLabels.jsx', () => ({ default: (p) => stub('map-la
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: (p) => stub('viewline')(p) }));
 vi.mock('../components/map/MapCallout.jsx', () => ({ default: (p) => stub('callout')(p) }));
 vi.mock('../components/map/MapPlacePanel.jsx', () => ({ default: (p) => stub('place-panel')(p) }));
-vi.mock('../components/map/AskCameraController.jsx', () => ({ default: (p) => stub('ask-camera')(p) }));
-vi.mock('../components/map/AttributionToggle.jsx', () => ({ default: (p) => stub('attribution')(p) }));
-vi.mock('../components/map/controllers/ZoomTracker.jsx', () => ({ default: (p) => stub('zoom-tracker')(p) }));
-vi.mock('../components/map/controllers/ZoomControlPositioner.jsx', () => ({
-  default: (p) => stub('zoom-positioner')(p),
-}));
-vi.mock('../components/map/controllers/BoundsTracker.jsx', () => ({ default: (p) => stub('bounds-tracker')(p) }));
 vi.mock('../components/map/camera/HeatBoundsController.jsx', () => ({ default: (p) => stub('heat-bounds')(p) }));
-vi.mock('../components/map/camera/FlyToController.jsx', () => ({ default: (p) => stub('fly-to')(p) }));
-vi.mock('../components/map/camera/FitBoundsController.jsx', () => ({ default: (p) => stub('fit-bounds')(p) }));
-vi.mock('../components/map/controllers/SheetDismissOnMapTouch.jsx', () => ({
-  default: (p) => stub('sheet-dismiss')(p),
-}));
-vi.mock('../components/map/controllers/TideUpsellDismissOnMapMove.jsx', () => ({
-  default: (p) => stub('tide-dismiss')(p),
-}));
-vi.mock('../components/map/controllers/MapBackgroundClickController.jsx', () => ({
-  default: (p) => stub('background-click')(p),
-}));
-vi.mock('../components/map/controllers/MapSizeSync.jsx', () => ({ default: (p) => stub('size-sync')(p) }));
-vi.mock('../components/map/controllers/CentreOnHomeControl.jsx', () => ({
-  default: (p) => stub('centre-home')(p),
-}));
 
 import MapCanvasLayers from '../components/map/MapCanvasLayers.jsx';
+import { sunLinePoints } from '../components/map/camera/cameraGeometry.js';
 import { MapSurfaceThemeContext } from '../hooks/useMapSurfaceTheme.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../utils/auroraRamp.js';
 import { rampFor } from '../utils/scoreRamp.js';
@@ -101,7 +74,9 @@ function props(over = {}) {
     homeGeo: { lat: 54.5, lon: -3.1 },
     ringsEnabled: true,
     zoom: 9,
-    heatBounds: { bounds: [[1, 2], [3, 4]], nonce: 4, padding: [28, 28], fallbackBounds: [[5, 6], [7, 8]] },
+    heatBounds: {
+      bounds: [[1, 2], [3, 4]], nonce: 4, padding: [28, 28], jumpStanding: true, keepViewMark: 3, fallbackBounds: [[5, 6], [7, 8]],
+    },
     heatLayer: {
       points: [{ id: 1 }],
       unrated: [{ id: 2 }],
@@ -126,7 +101,6 @@ function props(over = {}) {
       chromeTlNonce: 1,
       chromeBlNonce: 2,
       topicChipsKey: 4,
-      placeShiftNonce: 3,
       regionPicks: { north: 2 },
       warnCovered: null,
       warnRegions: null,
@@ -140,7 +114,7 @@ function props(over = {}) {
       askPickSpots: [{ name: 'p' }],
       askSelection: { name: 'p' },
       askInset: { bottom: 40 },
-      ...fns('stampOwnCameraMove', 'setFlyInFlight', 'stampAskMove'),
+      ...fns('stampOwnCameraMove', 'setFlyInFlight', 'stampAskMove', 'stampViewTaken'),
     },
     chrome: {
       homeCoords: { lat: 54.5, lon: -3.1 },
@@ -160,7 +134,7 @@ function props(over = {}) {
     viewline: { eligible: false, viewline: { path: [] } },
     selection: {
       loc: null, activeMapEvent: null, hideDayCard: false,
-      sunriseAzimuth: null, sunsetAzimuth: null, eventType: 'SUNSET', lineKm: 12,
+      sunriseAzimuth: null, sunsetAzimuth: null, eventType: 'SUNSET',
     },
     card: {
       auroraAlertNight: 'night',
@@ -171,7 +145,6 @@ function props(over = {}) {
       driveToFor: vi.fn(() => 'drive'),
       getTideOnLightForLocation: vi.fn(() => 'tide'),
       getEclipseForLocation: vi.fn(() => 'eclipse'),
-      mapTideIndex: { i: 1 },
       scoreIndex: { s: 1 },
       slotIndex: { l: 1 },
       scoresKnown: true,
@@ -184,7 +157,7 @@ function props(over = {}) {
       astroConditionsByDate: { a: 1 },
       auroraNightRows: { n: 1 },
       pendingNightRowIds: ['p'],
-      tideStripHeight: 30,
+      onSheetHeight: vi.fn(),
       peekResting: 74,
       chromeTlNonce: 1,
       role: 'PRO_USER',
@@ -197,13 +170,13 @@ function props(over = {}) {
       date: '2026-12-05',
       bigSeasSelection: null,
       selectEvRow: vi.fn(),
-      handleOpenLocationSheet: vi.fn(),
       stackNode: null,
       panelPickNav: { n: 1 },
       backToAsk: vi.fn(),
       closeCallout: vi.fn(),
       stampOwnCameraMove: vi.fn(),
       flyInFlightRef: { current: false },
+      viewTakenRef: { current: null },
     },
   };
   const out = { ...base, ...over };
@@ -214,13 +187,17 @@ function props(over = {}) {
   return out;
 }
 
-function mount(over) {
-  const p = props(over);
-  const view = render(
+function inMap(p) {
+  return (
     <MapContainer center={[54.5, -3.1]} zoom={9}>
       <MapCanvasLayers {...p} />
-    </MapContainer>,
+    </MapContainer>
   );
+}
+
+function mount(over) {
+  const p = props(over);
+  const view = render(inMap(p));
   return { p, view };
 }
 
@@ -312,14 +289,14 @@ describe('MapCanvasLayers azimuth lines', () => {
     selection: { loc: LOC, activeMapEvent: SOLAR, sunriseAzimuth: 80, sunsetAzimuth: 260, ...over },
   });
 
-  it('draws the sunrise ray for a sunrise event, from the place out lineKm', () => {
+  it('draws the sunrise ray for a sunrise event, from the place out off the map', () => {
     mount(sel({ eventType: 'SUNRISE' }));
 
     expect(screen.getByTestId('azimuth-sunrise')).toBeInTheDocument();
     ABSENT('azimuth-sunset');
     const { positions, color, weight, opacity, dashArray } = seen['azimuth-sunrise'];
-    expect(positions[0]).toEqual([54.9, -1.35]);
-    expect(positions[1]).toHaveLength(2);
+    expect(positions).toEqual(sunLinePoints(54.9, -1.35, 80));
+    expect(positions).toHaveLength(101);
     expect([color, weight, opacity, dashArray]).toEqual(['#f97316', 3, 1, '10 6']);
   });
 
@@ -329,6 +306,26 @@ describe('MapCanvasLayers azimuth lines', () => {
     expect(screen.getByTestId('azimuth-sunset')).toBeInTheDocument();
     ABSENT('azimuth-sunrise');
     expect(seen['azimuth-sunset'].color).toBe('#a855f7');
+    expect(seen['azimuth-sunset'].positions).toEqual(sunLinePoints(54.9, -1.35, 260));
+    expect(seen['azimuth-sunset'].positions).toHaveLength(101);
+  });
+
+  it.each(['SUNRISE', 'SUNSET'])('draws the %s ray non-interactive, so it takes no pointer events', (eventType) => {
+    mount(sel({ eventType }));
+
+    expect(seen[`azimuth-${eventType.toLowerCase()}`].interactive).toBe(false);
+  });
+
+  it('hands Leaflet the same positions on a re-render, and new ones when the azimuth changes', () => {
+    const { view, p } = mount(sel({ eventType: 'SUNSET' }));
+    const first = seen['azimuth-sunset'].positions;
+
+    view.rerender(inMap({ ...p, zoom: 12 }));
+    expect(seen['azimuth-sunset'].positions).toBe(first);
+
+    view.rerender(inMap({ ...p, selection: { ...p.selection, sunsetAzimuth: 250 } }));
+    expect(seen['azimuth-sunset'].positions).not.toBe(first);
+    expect(seen['azimuth-sunset'].positions).toEqual(sunLinePoints(54.9, -1.35, 250));
   });
 
   it('draws no ray for another event type', () => {
@@ -412,14 +409,13 @@ describe('MapCanvasLayers selection card', () => {
     expect(card.evRows).toBe(p.card.mapEvents);
     expect(card.scoreIndex).toBe(p.card.scoreIndex);
     expect(card.slotIndex).toBe(p.card.slotIndex);
-    expect(card.tideAlignmentIndex).toBe(p.card.mapTideIndex);
     expect(card.regionGlossIndex).toBe(p.card.regionGlossIndex);
     expect(card.astroConditionsByDate).toBe(p.card.astroConditionsByDate);
     expect(card.auroraResultsByDate).toBe(p.card.auroraNightRows);
     expect(card.pendingNightRowIds).toBe(p.card.pendingNightRowIds);
     expect(card.ratings).toBe(p.card.outcomeRatings);
-    expect([card.userRole, card.bandKey, card.chromeKey]).toEqual(['PRO_USER', 74, 1]);
-    expect(card.tideStripHeight).toBe(30);
+    expect(card.userRole).toBe('PRO_USER');
+    expect(card.onSheetHeight).toBe(p.card.onSheetHeight);
     expect([card.scoresKnown, card.ratingKnown, card.ratingRetrying]).toEqual([true, true, false]);
     expect([card.chipAlertNight, card.chipAlertLevel]).toEqual(['night', 'amber']);
   });
@@ -432,6 +428,7 @@ describe('MapCanvasLayers selection card', () => {
     expect(card.onClose).toBe(p.card.closeCallout);
     expect(card.onProgrammaticMove).toBe(p.card.stampOwnCameraMove);
     expect(card.flyInFlightRef).toBe(p.card.flyInFlightRef);
+    expect(card.viewTakenRef).toBe(p.card.viewTakenRef);
   });
 
   it('hands the selected place\'s topic marks to the card and to the panel, for the topic line', () => {
@@ -441,6 +438,15 @@ describe('MapCanvasLayers selection card', () => {
     view.unmount();
     mount({ selection: { loc: LOC, activeMapEvent: SOLAR }, card: { topicMarks } });
     expect(seen['place-panel'].topicMarks).toBe(topicMarks);
+  });
+
+  it('hands the window\'s served topics to the card and to the panel, for the place filter', () => {
+    const topicIndex = new Map();
+    const { view } = mount({ isMobile: true, selection: { loc: LOC, activeMapEvent: SOLAR }, card: { topicIndex } });
+    expect(seen.callout.topicIndex).toBe(topicIndex);
+    view.unmount();
+    mount({ selection: { loc: LOC, activeMapEvent: SOLAR }, card: { topicIndex } });
+    expect(seen['place-panel'].topicIndex).toBe(topicIndex);
   });
 
   it('gives the laptop panel the Ask stack props, and the phone card none', () => {
@@ -460,19 +466,12 @@ describe('MapCanvasLayers selection card', () => {
     expect(seen.callout).not.toHaveProperty('onBackToAsk');
   });
 
-  it('opens the location sheet with the opener only while stacked over Ask', () => {
-    const stackNode = document.createElement('div');
-    const { p, view } = mount({ selection: { loc: LOC, activeMapEvent: SOLAR }, card: { stackNode } });
-    const opener = document.createElement('button');
-    seen['place-panel'].onOpenSheet(opener);
-    seen['place-panel'].onOpenInPlan(opener);
-    expect(p.card.handleOpenLocationSheet.mock.calls).toEqual([[false, null, opener], [true, null, opener]]);
-    view.unmount();
-
-    const second = mount({ selection: { loc: LOC, activeMapEvent: SOLAR } });
-    seen['place-panel'].onOpenSheet(opener);
-    seen['place-panel'].onOpenInPlan(opener);
-    expect(second.p.card.handleOpenLocationSheet.mock.calls).toEqual([[false, null, null], [true, null, null]]);
+  it('hands the card the travel ranges and the map\'s own rating accessor, for its window row', () => {
+    const ratingFor = vi.fn();
+    const travelRanges = [{ startDate: '2026-06-16', endDate: '2026-06-16' }];
+    mount({ selection: { loc: LOC, activeMapEvent: SOLAR }, card: { ratingFor, travelRanges } });
+    expect(seen['place-panel'].ratingFor).toBe(ratingFor);
+    expect(seen['place-panel'].travelRanges).toBe(travelRanges);
   });
 
   it('marks a place outside a shaped reader\'s sub-regions, and only when shaped', () => {
@@ -682,7 +681,7 @@ describe('MapCanvasLayers labels', () => {
     await act(async () => { setFakeTheme('dark'); });
     expect(labels.omitUnrated).toBe(false);
     expect(labels.bigSeasChips).toBe(p.labels.bigSeasChips);
-    expect(labels.chromeKey).toBe('1.2.4.p3');
+    expect(labels.chromeKey).toBe('1.2.4.p');
     expect(labels.regionPicks).toBe(p.labels.regionPicks);
     expect(labels.warnCovered).toBeNull();
     expect(labels.warnRegions).toBeNull();
@@ -693,13 +692,13 @@ describe('MapCanvasLayers labels', () => {
     mount({ placePanelOpen: false });
     await screen.findByTestId('map-labels');
 
-    expect(seen['map-labels'].chromeKey).toBe('1.2.4.n3');
+    expect(seen['map-labels'].chromeKey).toBe('1.2.4.n');
   });
 
   it('puts the open map menu in the chrome key, and drops it when the menu closes', async () => {
     const { p } = mount({ placePanelOpen: false, labels: { openMapMenu: 'filters' } });
     await screen.findByTestId('map-labels');
-    expect(seen['map-labels'].chromeKey).toBe('filters|1.2.4.n3');
+    expect(seen['map-labels'].chromeKey).toBe('filters|1.2.4.n');
     expect(p.labels.openMapMenu).toBe('filters');
   });
 
@@ -746,6 +745,8 @@ describe('MapCanvasLayers controllers', () => {
     expect(c.bounds).toBe(p.heatBounds.bounds);
     expect(c.nonce).toBe(4);
     expect(c.padding).toBe(p.heatBounds.padding);
+    expect(c.jumpStanding).toBe(true);
+    expect(c.keepViewMark).toBe(3);
     expect(c.fallbackBounds).toBe(p.heatBounds.fallbackBounds);
     expect(c.onProgrammaticMove).toBe(p.camera.stampOwnCameraMove);
     expect(c.active).toBe(false);
@@ -788,6 +789,7 @@ describe('MapCanvasLayers controllers', () => {
     expect(c.selection).toBe(p.camera.askSelection);
     expect(c.inset).toBe(p.camera.askInset);
     expect(c.onOwnMove).toBe(p.camera.stampAskMove);
+    expect(c.onTakeView).toBe(p.camera.stampViewTaken);
   });
 
   it('hands the trackers and the home control their callbacks by identity', () => {
@@ -928,5 +930,17 @@ describe('MapCanvasLayers: the basemap follows the theme, and the night island o
     expect(urls().base).toContain('World_Light_Gray_Base');
     expect(seen['map-labels'].rampHex(3)).toBe(LIGHT_SWATCH);
     await act(async () => { setFakeTheme('dark'); });
+  });
+});
+
+describe('MapCanvasLayers, which framing takes the view from the selected place', () => {
+  const frame = { bounds: [[54, -2], [55, -1]], nonce: 1, padding: [40, 40] };
+
+  it('hands the heat camera the marker for the reader\'s own pick, and nothing otherwise', () => {
+    const { p } = mount({ heatBounds: { ...frame, readerPick: true } });
+    expect(seen['heat-bounds'].onTakeView).toBe(p.camera.stampViewTaken);
+
+    mount({ heatBounds: { ...frame, readerPick: false } });
+    expect(seen['heat-bounds'].onTakeView).toBeNull();
   });
 });

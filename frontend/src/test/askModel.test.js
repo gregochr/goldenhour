@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildPickCards, eventKicker, meridiemOf, newestRunLabel, questionsForView, readyBusyLine,
+  buildPickCards, eventKicker, meridiemOf, questionsForView, readyBusyLine,
   resolveSuggestions, shortWindow,
 } from '../utils/askModel.js';
 import { windowKey } from '../utils/windowKeys.js';
@@ -79,7 +79,7 @@ describe('buildPickCards — a served pick joined to the briefing', () => {
     const [card] = buildPickCards([pick()], briefing().days, null);
 
     expect(card.tide).toEqual({
-      tier: 'match', state: 'HIGH', shortfall: null, clause: 'high water, right here',
+      tier: 'match', state: 'HIGH', timed: true, shortfall: null, clause: 'high water, right here',
     });
   });
 
@@ -310,18 +310,6 @@ describe('the Ready list', () => {
   it('offers nothing from a malformed list', () => {
     expect(questionsForView(null, 'plan')).toEqual([]);
     expect(questionsForView([null, { id: 'X' }, { id: 'Y', tabs: 'plan' }], 'plan')).toEqual([]);
-  });
-
-  it('names the NEWEST run among the questions offered, read off the payload', () => {
-    expect(newestRunLabel(questions)).toBe('18:03');
-    expect(newestRunLabel(questions.slice(0, 2))).toBe('06:02');
-  });
-
-  it('names no run when none is served', () => {
-    expect(newestRunLabel([])).toBeNull();
-    expect(newestRunLabel(null)).toBeNull();
-    expect(newestRunLabel([{ generatedAt: '2026-10-05T05:02:11', runLabel: '' }, { runLabel: null }]))
-      .toBeNull();
   });
 
   it('resolves a cant reply’s suggestions to the questions already in hand, in suggestion order', () => {

@@ -1,19 +1,13 @@
 import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import SessionExpiryBanner from './components/SessionExpiryBanner.jsx';
-import AuroraBannerRoot from './components/AuroraBannerRoot.jsx';
-import NlcSightingBanner from './components/NlcSightingBanner.jsx';
-import PostcodePromptOverlay from './components/auth/PostcodePromptOverlay.jsx';
-import SubRegionSignInPrompt from './components/subregions/SubRegionSignInPrompt.jsx';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { AuroraStatusProvider } from './context/AuroraStatusContext.jsx';
 import { WarningsProvider } from './context/WarningsContext.jsx';
 import { AuroraViewlineProvider } from './context/AuroraViewlineContext.jsx';
 import { useForecasts } from './hooks/useForecasts.js';
 import { HealthStatusProvider, useHealthIsDown } from './context/HealthStatusContext.jsx';
-import HealthStatusPill, { HealthStatusDot, HealthStatusMenuLine } from './components/HealthStatusPill.jsx';
 import useAfterFirstPaint from './hooks/useAfterFirstPaint.js';
-import useTodaysLight from './hooks/useTodaysLight.js';
+import { useTodaysLightState } from './hooks/useTodaysLight.js';
 import useReaderSettings from './hooks/useReaderSettings.js';
 import { usePostcodePrompt } from './hooks/usePostcodePrompt.js';
 import { useSettingsDialog } from './hooks/useSettingsDialog.js';
@@ -26,34 +20,23 @@ import { useShellBridge } from './hooks/useShellBridge.js';
 import { useSessionBannerOffset } from './hooks/useSessionBannerOffset.js';
 import { setRewind } from './utils/rewind.js';
 import { clearForecastDetailCache } from './api/forecastApi.js';
-import RewindPill from './components/RewindPill.jsx';
 import AppFooter from './components/app/AppFooter.jsx';
-import BackendDownBanner from './components/app/BackendDownBanner.jsx';
-import WindowFirstShell from './components/WindowFirstShell.jsx';
 import PlanErrorBoundary from './components/PlanErrorBoundary.jsx';
-import { WindowFirstBriefingProvider, useWindowFirstBriefing } from './context/WindowFirstBriefingContext.jsx';
-import { AskProvider } from './context/AskContext.jsx';
+import AppScreen from './components/app/AppScreen.jsx';
+import AppOverlays from './components/app/AppOverlays.jsx';
 import { GuideProvider } from './context/GuideContext.jsx';
 import { FavouritesProvider } from './context/FavouritesContext.jsx';
+import { TripPlanProvider } from './context/TripPlanContext.jsx';
 import ChunkErrorBoundary from './components/shared/ChunkErrorBoundary.jsx';
-import SettingsDialogHost from './components/app/SettingsDialogHost.jsx';
 import { bootDialogHistory } from './utils/dialogHistory.js';
-import { takeMapRoute, consumeMapRoute } from './utils/mapRoute.js';
-import { loadMapChunk } from './utils/mapChunk.js';
-
-// Code-split the heavy subtrees so they stay out of the initial bundle: the Leaflet map stack and
-// the admin-only Manage view. They load on demand behind the Suspense boundaries. The map chunk is
-// PRELOADED on idle after first paint (`preloadMapChunk` in `useMapDateDomain`) for a reader with forecast data, so the
-// first open of the map view is instant; the pane itself mounts on that first open
-// (`docs/engineering/one-screen-plan.md` D10).
-const WindowFirstMapPane = lazy(loadMapChunk);
-const ManageView = lazy(() => import('./components/ManageView.jsx'));
+import { takeMapRoute } from './utils/mapRoute.js';
+import asChunkLoad from './utils/chunkLoad.js';
 
 // Sign-in and the other auth pages, as ONE route chunk (`components/auth/AuthPages.jsx` re-exports all
 // five; five `lazy()` calls on one module fetch it once). A signed-in reader never loads it, except
 // the forced password change. `PostcodeCapture` is NOT among them: `PostcodePromptOverlay` imports it
 // statically for every signed-in reader.
-const authPages = () => import('./components/auth/AuthPages.jsx');
+const authPages = () => asChunkLoad(import('./components/auth/AuthPages.jsx'));
 const LoginPage = lazy(() => authPages().then((m) => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => authPages().then((m) => ({ default: m.RegisterPage })));
 const ChangePasswordPage = lazy(() => authPages().then((m) => ({ default: m.ChangePasswordPage })));
@@ -73,22 +56,13 @@ function AuthFallback() {
  */
 function AuthSuspense({ children }) {
   return (
-    <ChunkErrorBoundary variant="page" label="The sign-in page">
+    <ChunkErrorBoundary variant="page" label="the sign-in page">
       <Suspense fallback={<AuthFallback />}>{children}</Suspense>
     </ChunkErrorBoundary>
   );
 }
 
 AuthSuspense.propTypes = { children: PropTypes.node.isRequired };
-
-/** Lightweight fallback shown while a lazily-loaded view chunk is fetched. */
-function ViewFallback() {
-  return (
-    <div className="flex justify-center py-16">
-      <p className="text-ink-2 animate-pulse">Loading…</p>
-    </div>
-  );
-}
 
 /**
  * Auth gate — renders {@link LoginPage} when no token is present,
@@ -101,16 +75,24 @@ function AuthGate() {
   const { token, mustChangePassword, registrationPending } = useAuth();
   const [showRegister, setShowRegister] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
+  // A reset or invitation link opened in this tab goes to its own page, not the one the reader had chosen.
+  const leaveChosenPage = useCallback(() => {
+    setShowForgot(false);
+    setShowRegister(false);
+  }, []);
   const {
     resetToken, setResetToken, verifyToken, setVerifyToken, inviteToken, setInviteToken,
-  } = useAuthLinkTokens(token);
+  } = useAuthLinkTokens(token, leaveChosenPage);
 
   if (resetToken) {
     return (
       <AuthSuspense>
+        {/* Keyed by the token, so that a new link starts a clean form. */}
         <ResetPasswordPage
+          key={resetToken}
           token={resetToken}
-          onDone={() => setResetToken(null)}
+          // A submit still out for an earlier link must not clear the newer one.
+          onDone={() => setResetToken((current) => (current === resetToken ? null : current))}
           onRequestNewLink={() => {
             setResetToken(null);
             setShowForgot(true);
@@ -151,7 +133,9 @@ function AuthGate() {
     if (showRegister || inviteToken) {
       return (
         <AuthSuspense>
+          {/* Keyed by the invitation, so that a new one starts from the first step. */}
           <RegisterPage
+            key={inviteToken ?? 'register'}
             inviteToken={inviteToken}
             onBackToLogin={() => {
               setInviteToken(null);
@@ -209,53 +193,6 @@ function RewindGate() {
 }
 
 /**
- * Ask PhotoCast's provider, except while an admin's rewind is active.
- *
- * <p>No provider means {@code useAsk()} answers its default — Ask is off — so no entry, sheet or
- * request exists for the whole rewound page; see the call site for why that is the rule.
- *
- * @param {object} props
- * @param {boolean} props.rewound whether a rewind is active
- * @param {React.ReactNode} props.children
- */
-function AskWhenLive({ rewound, children }) {
-  return rewound ? children : <AskProvider>{children}</AskProvider>;
-}
-
-AskWhenLive.propTypes = {
-  rewound: PropTypes.bool.isRequired,
-  children: PropTypes.node,
-};
-
-/**
- * Lifts the dates the briefing SERVES a window for out of the provider, to `AppInner`'s Map date
- * domain. Renders nothing. The server's rendered set is the authority; the client's T+3 cut exists
- * only to drop unserved filler days, so a date the briefing serves is never cut — which matters when
- * the device's UK date is behind the server's and the server's T+3 is the client's T+4. The key is the
- * sorted, comma-joined date list, so a poll that changes nothing does not re-render the app.
- *
- * @param {object} props
- * @param {(dates: string[]) => void} props.onChange receives the served dates, ascending
- */
-function ServedDatesReporter({ onChange }) {
-  const { upcomingEvents } = useWindowFirstBriefing();
-  const key = [...new Set((upcomingEvents ?? []).map((e) => e.date))]
-    .sort((a, b) => {
-      if (a < b) return -1;
-      return a > b ? 1 : 0;
-    })
-    .join(',');
-  useEffect(() => {
-    onChange(key ? key.split(',') : []);
-  }, [key, onChange]);
-  return null;
-}
-
-ServedDatesReporter.propTypes = {
-  onChange: PropTypes.func.isRequired,
-};
-
-/**
  * Inner app component — only rendered when the user is authenticated.
  */
 function AppInner() {
@@ -272,22 +209,17 @@ function AppInner() {
    * sees the same answer.
    */
   const [loadMapRoute] = useState(() => takeMapRoute());
+  const bridge = useShellBridge();
   const {
-    activeScreen, setActiveScreen, mapViewOpen, closeShellDialogs, registerCloseDialogs, closeAllShellDialogs,
-    mapViewDoors, registerOpenMap,
-  } = useShellBridge();
+    activeScreen, setActiveScreen, mapViewOpen, closeShellDialogs, closeAllShellDialogs, mapViewDoors,
+  } = bridge;
   const sessionSlotRef = useSessionBannerOffset(mapViewOpen);
-  const {
-    locations, loading: forecastsLoading, error: forecastsError, refresh,
-    loadOlderDay, olderDayLoading, loadedPastDays, emptyPastDays,
-  } = useForecasts();
+  const forecasts = useForecasts();
+  const { locations, refresh } = forecasts;
   // Defer the long-lived health-status SSE stream until after first paint so it doesn't compete with
   // the critical forecast/briefing fetches during boot.
   const streamsReady = useAfterFirstPaint();
-  const {
-    settingsOpen, settingsFocus, settingsReturnFocus, subRegionsVersion, openSettings, openPostcodeSettings,
-    openHomeSettings, openSubRegionsSettings, closeSettings, handleSubRegionsSaved,
-  } = useSettingsDialog({ streamsReady, refresh });
+  const settings = useSettingsDialog({ streamsReady, refresh });
   // Only the boolean: the health value itself (with its per-tick `checkedAt`) lives in the provider
   // and the pill, so a health tick does not re-render this component.
   const isDown = useHealthIsDown();
@@ -310,16 +242,9 @@ function AppInner() {
    * them can drop a request a newer move supersedes. A counter rather than the values themselves:
    * its readers depend on server-side state this component never sees. See the hook.
    */
-  const {
-    homePlace, homeCoords, comingUpLastSeenDate, setComingUpLastSeenDate, postcodePromptDue,
-    placesHintDue, dismissPlacesHint, settlePlacesHint,
-    homeSettingsVersion, driveTimesVersion,
-    startSettingsRead, homeSaved, driveTimesRecalculated,
-    // Threaded to the Map pane (map-mobile-sheet-plan.md M4) — unread by any UI until M5, which is
-    // why nothing here calls `saveTideMode` yet.
-    mapTideMode, saveTideMode,
-  } = useReaderSettings();
-  const { showPostcodePrompt, handlePromptSaved, handlePromptNotNow } = usePostcodePrompt({
+  const reader = useReaderSettings();
+  const { postcodePromptDue, homeSettingsVersion, startSettingsRead, homeSaved } = reader;
+  const prompt = usePostcodePrompt({
     postcodePromptDue, postcodePromptSuppressed, suppressPostcodePrompt, rewind, homeSaved, startSettingsRead,
   });
   /**
@@ -329,20 +254,21 @@ function AppInner() {
    * home counter alone — a drive-time recalculation cannot change the light — so saving a postcode
    * lights the rule without a reload.
    */
-  const todaysLight = useTodaysLight(homeSettingsVersion);
+  const { light: todaysLight, pending: todaysLightPending } = useTodaysLightState(homeSettingsVersion);
 
+  const dateDomain = useMapDateDomain({ locations, rewind, role, streamsReady });
   const {
-    selectDate, setServedDates, visibleLocations, allDates, hasForecastData, autoSelection, todayStr, tomorrowStr,
-    auroraNightStr, auroraTabOn, effectiveDate,
-  } = useMapDateDomain({ locations, rewind, role, streamsReady });
+    selectDate, visibleLocations, todayStr, tomorrowStr, auroraNightStr,
+    auroraNightNow,
+  } = dateDomain;
 
-  const {
-    mapTabHandoff, locationSheetHandoff, mapFindPick, mapFindOpen, setMapFindOpen, openMapTabFromPlan,
-    openLocationSheet, openFindOnMap,
-  } = useMapHandoffs({ rewind, selectDate, visibleLocations, briefingScores, todayStr, tomorrowStr });
-  const { operations, handleAuroraViewOnMap, openOperations } = useBannerDoors({
-    isAdmin, mapViewOpen, closeShellDialogs, mapViewDoors, auroraNightStr, openMapTabFromPlan,
+  const handoffs = useMapHandoffs({ rewind, selectDate, visibleLocations, briefingScores, todayStr, tomorrowStr });
+  const { openMapTabFromPlan } = handoffs;
+  const bannerDoors = useBannerDoors({
+    isAdmin, mapViewOpen, closeShellDialogs, mapViewDoors, auroraNightStr, auroraNightNow,
+    openMapTabFromPlan,
   });
+  const { operations } = bannerDoors;
 
   return (
     // `app-safe` carries the viewport's safe-area insets as padding, so everything in normal flow below is inset
@@ -352,216 +278,57 @@ function AppInner() {
     // while the map is showing.
     // Your places: a boolean, never the role, so a Lite reader's provider never calls the endpoint.
     <FavouritesProvider pro={role === 'PRO_USER' || role === 'ADMIN'}>
+    {/* The plans write to the bookmarks' toast, so they sit inside its provider. No request under a Rewind. */}
+    <TripPlanProvider on={(role === 'PRO_USER' || role === 'ADMIN') && !rewind}>
     <GuideProvider closeShellDialogs={closeAllShellDialogs} activeScreen={activeScreen}>
     <div className="app-safe min-h-screen bg-bg">
-      {/* The boundary and the provider wrap BOTH the banner block and <main>, in that order
-          (aurora-banner-plan.md §4 D1). The aurora banner frames its field to the reader's
-          planning area and breaks a tie by the HOME drive, and both live only in the briefing
-          provider. Neither wrapper renders a DOM node (`PlanErrorBoundary` returns `children` when
-          healthy, the provider is a bare context provider), so the banner block and <main> stay
-          DIRECT children of the root flex column — `App.test.jsx` pins it. The provider is
-          mounted INSIDE the boundary, not beside it, so a provider crash is caught the same way a
-          shell crash is (§4.1) — the reader always lands on the same fallback rather than a blank
-          page. The one behaviour change, stated: a crash now also removes the banner block
-          (session expiry, the rewind pill, the run-complete and backend-down notices) behind the
-          fallback, which carries its own Sign out and its own <main> (the boundary now sits outside
-          this file's <main>, so the fallback supplies the landmark and the inset itself). */}
+      {/* The boundary and the briefing provider wrap BOTH the banner block and <main>, in that order
+          (aurora-banner-plan.md §4 D1); `AppScreen` holds all of it. The aurora banner frames its field
+          to the reader's planning area and breaks a tie by the HOME drive, and both live only in the
+          briefing provider. Neither wrapper renders a DOM node (`PlanErrorBoundary` returns `children`
+          when healthy, the provider is a bare context provider), so the banner block and <main> stay
+          DIRECT children of the root flex column — `App.test.jsx` pins it. The provider is mounted
+          INSIDE the boundary, not beside it, so a provider crash is caught the same way a shell crash is
+          (§4.1) — the reader always lands on the same fallback rather than a blank page. The one
+          behaviour change, stated: a crash now also removes the banner block (session expiry, the rewind
+          pill, the run-complete and backend-down notices) behind the fallback, which carries its own Sign
+          out and its own <main> (the boundary sits outside `AppMain`'s <main>, so the fallback supplies
+          the landmark and the inset itself). */}
       <PlanErrorBoundary onSignOut={logout} onCrash={() => setActiveScreen('plan')}>
-        {/* `locations` joins `homeSettingsVersion` here because the heat field's catalogue is
-            a join across two contracts and only ONE of them carries geography: the briefing
-            and scores payloads have no lat/lng and are not to be given any (plan §3). The
-            shell already received the same memoised array; the provider needs it to build the
-            join once for the strip, the row maps and the Map tab rather than three times. */}
-        <WindowFirstBriefingProvider
-          homeSettingsVersion={homeSettingsVersion}
-          driveTimesVersion={driveTimesVersion}
-          subRegionsVersion={subRegionsVersion}
-          onOpenSubRegions={openSubRegionsSettings}
-          homePlace={homePlace}
-          comingUpLastSeenDate={comingUpLastSeenDate}
-          setComingUpLastSeenAt={setComingUpLastSeenDate}
-          locations={visibleLocations}
-        >
-          <ServedDatesReporter onChange={setServedDates} />
-      <div>
-        {/* With the map view open the session notice stays reachable: fixed over the view (z 49, between the view's 48
-            and `Modal`'s 50), because a reader about to be signed out must be able to refresh the session. */}
-        <div
-          ref={sessionSlotRef}
-          className={mapViewOpen ? 'fixed top-0 inset-x-0 z-[49]' : undefined}
-          data-testid="session-banner-slot"
-        >
-          <SessionExpiryBanner />
-        </div>
-        {/* Everything else up here is covered by the view, so it is inert while the view stands (the screen column is
-            made inert by the shell; this block and the footer sit outside it). */}
-        <div inert={mapViewOpen} data-testid="app-banner-block">
-        {isAdmin && rewind && <RewindPill rewind={rewind} />}
-        <div className="wf-banners max-w-4xl mx-auto px-4 mt-4">
-          {/* The banner's two doors, each WITHHELD when it would lead nowhere (the dead-control ban): the
-              Map tab when it is offered at all (a forecast, or a real alert - `auroraTabOn`), and
-              Operations for a SIMULATED alert, which has no map (`utils/auroraTab.js`), for an admin. */}
-          <AuroraBannerRoot
-            onViewOnMap={hasForecastData || auroraTabOn ? handleAuroraViewOnMap : undefined}
-            onOpenSimulated={isAdmin ? openOperations : undefined}
-          />
-          <div className="mt-2">
-            {/* Inert: the window-first Plan has no Map tab to switch to and no route to give it. */}
-            <NlcSightingBanner eligible={role === 'PRO_USER' || role === 'ADMIN'} />
-          </div>
-        </div>
-
-        {isDown && <BackendDownBanner />}
-        </div>
-      </div>
-
-      <main className="px-4 pt-0 pb-6 sm:pt-6">
-        {/* isDown is passed DOWN rather than applied here: the shell's masthead carries the cog
-            and Sign out, and greying the whole subtree would strand a user with no route out of a
-            broken app. */}
-            {/* Ask PhotoCast's conversation (plan §2.6). Inside the briefing provider (it reads the
-                briefing and the HOME reach map from it) and around the shell, so every Ask surface
-                the shell draws — and, from F3, the map pane it hands over — sees one conversation.
-                ⚠️ NOT MOUNTED UNDER A REWIND: the provider's first act is `GET /api/user/settings/ask`,
-                and the axios interceptor stamps the rewound clock on every GET outside `/api/admin/`,
-                while a POST sees the real clock (plan §1 #21). Without a provider `useAsk()` is Ask
-                "off" and no Ask surface exists. `RewindGate` remounts this whole tree on every change,
-                so the choice never has to flip in place. (The shell below is deliberately NOT
-                re-indented one level, for the reason the tab row's wrapper in the shell gives.) */}
-            <AskWhenLive rewound={Boolean(rewind)}>
-            <WindowFirstShell
-              placesHintDue={placesHintDue}
-              onDismissPlacesHint={dismissPlacesHint}
-              onSettlePlacesHint={settlePlacesHint}
-              onScreenChange={setActiveScreen}
-              registerOpenMap={registerOpenMap}
-              loadMapRoute={loadMapRoute}
-              onLoadMapRouteHandled={consumeMapRoute}
-              onOpenSettings={openSettings}
-              settingsOpen={settingsOpen}
-              onSignOut={logout}
-              // The dates the reader holds a colour forecast for — the Coming up tab withholds a
-              // map door whose date is not among them (a 90-day feed, a few forecast days).
-              // ⚠️ Three-valued: `null` means "not known yet" and leaves the doors as they were —
-              // while the first fetch is outstanding, or when it failed with nothing on screen (a
-              // failed request is not knowledge of an absence); only a settled list can withhold
-              // one, and locations left by a cache hydrate or an earlier fetch keep theirs real.
-              forecastDates={
-                forecastsLoading || (forecastsError && visibleLocations.length === 0) ? null : allDates
-              }
-              light={todaysLight}
-              // The Map pane's own home marker source, reused so the Plan surfaces' home marker and
-              // reach rings can never name a different point (field-geography plan §2.1).
-              homeCoords={homeCoords}
-              // The band's nudge lands on the postcode field and hands over a way to find its own
-              // successor for the dialog's close (see `useSettingsDialog`).
-              onSetPostcode={openPostcodeSettings}
-              contentDisabled={isDown}
-              // The map doors (D2) — withheld under the identical rule that withholds `mapPane`
-              // and `onOpenFullMap` below: a door onto no map is what §6 of the matrix plan bans.
-              // No door UI ships in this phase (D3/D4 add the buttons), but the shell's own
-              // `openMapTab` reads this prop already, so the wiring is live from here on.
-              onOpenMapTab={hasForecastData ? openMapTabFromPlan : undefined}
-              registerCloseDialogs={registerCloseDialogs}
-              // The same admin gate the Operations pane uses, and for the same reason: the role
-              // stays here, and the shell renders whatever node it is handed. Withheld for a
-              // pilot user, who has no use for a build id or a WorldTides latency. The pill is
-              // fed by `HealthStatusProvider`.
-              healthPill={isAdmin ? (
-                <HealthStatusPill />
-              ) : null}
-              // The phone masthead's two admin-only readings of the same health data (compact-chrome
-              // plan R1): the 8px dot beside ⋯, and the ⋯ menu's status line that opens the panel the
-              // dot owns. Same gate, same reason — nothing role-shaped crosses into the shell.
-              healthDot={isAdmin ? <HealthStatusDot /> : null}
-              healthStatusLine={isAdmin ? <HealthStatusMenuLine /> : null}
-              onEvaluationScoresChange={handleEvaluationScoresChange}
-              onSeasonalFeaturesChange={handleSeasonalFeaturesChange}
-              locations={visibleLocations}
-              locationSheetHandoff={locationSheetHandoff}
-              // Find's Map picks (a place or a region), and Find's open state for the Map's menus. Withheld
-              // with the Map door, under the same rule: a pick onto no map is a control that does nothing.
-              onFindOnMap={hasForecastData || auroraTabOn ? openFindOnMap : undefined}
-              onFindOpenChange={setMapFindOpen}
-              // Withheld when there is nothing to map, which is the same rule the Operations tab
-              // follows and §6's ban on controls that open nothing. `hasForecastData` is false
-              // whenever `GET /api/forecast` returned no rows for a visible location, and a Map tab
-              // onto no data would be a tab onto a blank. (`allDates` can be empty while this is
-              // true — a hides-only forecast — and then the pane draws chips and no window.)
-              mapPane={hasForecastData || auroraTabOn ? (
-                <Suspense fallback={<ViewFallback />}>
-                  <WindowFirstMapPane
-                    locations={visibleLocations}
-                    dates={allDates}
-                    selectedDate={effectiveDate}
-                    onSelectDate={selectDate}
-                    // Without this the pane's event type is whatever it derived at mount — and
-                    // because this pane is never unmounted, opening the map at dawn and returning
-                    // after sunset would still show the morning's event.
-                    autoEventType={autoSelection?.eventType ?? null}
-                    handoff={mapTabHandoff}
-                    findPick={mapFindPick}
-                    findOpen={mapFindOpen}
-                    briefingScores={briefingScores}
-                    // The Map tab's older-day fetch (outcome-rating-plan.md §2 #2): `useForecasts` owns
-                    // the fetch and merges the day into `locations`, so `allDates` above widens by itself.
-                    onLoadOlderDay={loadOlderDay}
-                    olderDayLoading={olderDayLoading}
-                    loadedPastDays={loadedPastDays}
-                    emptyPastDays={emptyPastDays}
-                    seasonalFeatures={seasonalFeatures}
-                    homeCoords={homeCoords}
-                    mapTideMode={mapTideMode}
-                    saveTideMode={saveTideMode}
-                    onOpenSettings={openHomeSettings}
-                    onOpenLocationSheet={openLocationSheet}
-                  />
-                </Suspense>
-              ) : null}
-              // The admin gate, in full. The shell takes no role, no `isAdmin` boolean and no prop shaped like one: it
-              // draws the ☰ menu's Operations row and the view only for a pane it was handed, so withholding the pane
-              // (and the opener) withholds both. The role stays here, where it already lives, and nothing role-derived
-              // crosses this boundary (plan §5c).
-              operationsPane={isAdmin ? (
-                <Suspense fallback={<ViewFallback />}>
-                  <ManageView onComplete={refresh} />
-                </Suspense>
-              ) : null}
-              operationsOpen={operations.isOpen}
-              onOpenOperations={isAdmin ? () => operations.open() : undefined}
-              onCloseOperations={operations.close}
-            />
-            </AskWhenLive>
-      </main>
-        </WindowFirstBriefingProvider>
+        <AppScreen
+          bridge={bridge}
+          settings={settings}
+          reader={reader}
+          forecasts={forecasts}
+          dateDomain={dateDomain}
+          handoffs={handoffs}
+          bannerDoors={bannerDoors}
+          lifted={{
+            briefingScores, seasonalFeatures, handleEvaluationScoresChange, handleSeasonalFeaturesChange,
+          }}
+          session={{ isAdmin, role, isDown, logout, rewind }}
+          sessionSlotRef={sessionSlotRef}
+          todaysLight={todaysLight}
+          todaysLightPending={todaysLightPending}
+          loadMapRoute={loadMapRoute}
+        />
       </PlanErrorBoundary>
 
       <AppFooter inert={mapViewOpen} hidden={operations.isOpen} />
 
-      {settingsOpen && (
-        <SettingsDialogHost
-          focusField={settingsFocus}
-          restoreFocusFallback={settingsReturnFocus}
-          onClose={closeSettings}
-          startSettingsRead={startSettingsRead}
-          onHomeSaved={homeSaved}
-          onDriveTimesRecalculated={driveTimesRecalculated}
-          onDriveTimesRefreshed={refresh}
-          onSignOut={logout}
-          onSubRegionsSaved={handleSubRegionsSaved}
-        />
-      )}
-
-      {/* The zero-picks prompt (sub-regions-plan §4.1): a Lite reader with enforcement on and no picks.
-          Renders nothing, and asks nothing for Pro and Admin, while the flag is off. */}
-      <SubRegionSignInPrompt userRole={role} suppressed={!!rewind} onSaved={handleSubRegionsSaved} />
-
-      {showPostcodePrompt && (
-        <PostcodePromptOverlay onSaved={handlePromptSaved} onNotNow={handlePromptNotNow} />
-      )}
+      <AppOverlays
+        settings={settings}
+        reader={reader}
+        prompt={prompt}
+        role={role}
+        rewind={rewind}
+        onSignOut={logout}
+        onDriveTimesRefreshed={refresh}
+      />
 
     </div>
     </GuideProvider>
+    </TripPlanProvider>
     </FavouritesProvider>
   );
 }

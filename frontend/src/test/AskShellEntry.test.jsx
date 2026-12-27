@@ -1,23 +1,18 @@
 import { openMapView, registerMapDoor } from './shellMapDoor.js';
 import React from 'react';
-import {
-  describe, it, expect, vi, beforeEach, afterEach,
-} from 'vitest';
-import {
-  act, cleanup, fireEvent, render, screen, waitFor, within,
-} from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AskApiError } from '../api/askApi.js';
 import { READY_ONLY_PLACEHOLDER } from '../utils/askModel.js';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
-import { installViewport, resetViewport } from './askViewport.js';
+import * as shellChunks from '../components/shell/shellChunks.js';
+import { installViewport } from './askViewport.js';
 import {
-  MAP_PANE, OPERATIONS_PANE, renderAskShell, shellCtx,
+  MAP_PANE, OPERATIONS_PANE, renderAskShell, shellCtx, registerAskShellLifecycle,
 } from './askShellHarness.jsx';
-import {
-  cantResponse, deferred, NOW, ownResponse, readyResponse, settings,
-} from './askFixtures.js';
+import { cantResponse, deferred, ownResponse, settings } from './askFixtures.js';
 
 /**
  * Ask's entry and sheet as the shell wires them (F1b): the phone's bar, the tablet's field, the
@@ -31,19 +26,12 @@ import {
  * <p>jsdom has no layout and no {@code inert}: what is asserted is the attribute the component sets
  * and the behaviour it has, never a pixel or a browser's refusal to focus an inert node.
  */
-vi.mock('../api/almanacApi.js', () => ({
-  getAlmanac: vi.fn(() => Promise.resolve({
-    builtFor: '2026-10-05', bands: null, counts: null, conditions: [], entries: [],
-  })),
-  ALMANAC_DAYS: 90,
-}));
-vi.mock('../api/askApi.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getReady: vi.fn(),
-  ask: vi.fn(),
-  getAskSettings: vi.fn(),
-}));
-import { ask, getAskSettings, getReady } from '../api/askApi.js';
+vi.mock('../api/almanacApi.js', async () => (await import('./askShellApiMocks.js')).almanacApiMock());
+vi.mock('../api/askApi.js', async (importOriginal) => (
+  (await import('./askShellApiMocks.js')).askApiMock(importOriginal)
+));
+import { ask, getAskSettings } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 const bar = () => screen.getByTestId('ask-bar');
 const field = () => screen.getByTestId('ask-field');
@@ -63,24 +51,10 @@ const fieldReady = () => screen.findByTestId('ask-field');
 /** Presses the bar and returns the open sheet. */
 async function openSheet() {
   fireEvent.click(await barReady());
-  return screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+  return findAskSheet();
 }
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
-  localStorage.clear();
-  vi.resetAllMocks();
-  getReady.mockResolvedValue(readyResponse());
-  getAskSettings.mockResolvedValue(settings());
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  resetViewport();
-});
+registerAskShellLifecycle();
 
 describe('the phone bar (below 640px)', () => {
   it('is drawn on Plan, reading the one Ask prompt', async () => {
@@ -223,7 +197,7 @@ describe('the tablet field (640 to 1023px)', () => {
     await fieldReady();
     openMapView();
     fireEvent.click(field());
-    expect(await screen.findByRole('dialog', { name: 'Ask PhotoCast' })).toBeInTheDocument();
+    expect(await findAskSheet()).toBeInTheDocument();
     expect(screen.getByTestId('ask-context')).toHaveTextContent('Map · all regions');
   });
 });
@@ -451,7 +425,7 @@ describe('the sheet', () => {
       await barReady();
       bar().focus();
       fireEvent.click(bar());
-      await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+      await findAskSheet();
       fireEvent.keyDown(document, { key: 'Escape' });
       await waitFor(() => expect(bar()).toHaveFocus());
     });
@@ -459,7 +433,7 @@ describe('the sheet', () => {
     it('returns focus to the tablet field, which is the opener there', async () => {
       renderAskShell({ width: 800 });
       fireEvent.click(await fieldReady());
-      await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+      await findAskSheet();
       fireEvent.keyDown(document, { key: 'Escape' });
       await waitFor(() => expect(field()).toHaveFocus());
     });
@@ -558,7 +532,7 @@ describe('the sheet', () => {
     it('does not reopen when the window is widened past 1023px and narrowed again', async () => {
       const { viewport } = renderAskShell({ width: 800 });
       fireEvent.click(await fieldReady());
-      await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+      await findAskSheet();
 
       act(() => viewport.resize(1024));
       expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull();
@@ -574,7 +548,7 @@ describe('the sheet', () => {
       await fieldReady();
       openMapView();
       fireEvent.click(field());
-      await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+      await findAskSheet();
 
       act(() => viewport.resize(390));
       expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull();
@@ -720,7 +694,7 @@ describe('"Show on map ›"', () => {
     // A press focuses a button in the browsers this matters in; `fireEvent` does not, so the opener is named.
     field().focus();
     fireEvent.click(field());
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     fireEvent.click(await screen.findByTestId('ask-ready-COASTAL_HIGH'));
     await screen.findByTestId('ask-picks');
 
@@ -732,21 +706,21 @@ describe('"Show on map ›"', () => {
     expect(document.activeElement).toBe(field());
     // The chosen pick is still chosen when the sheet is reopened.
     fireEvent.click(field());
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     expect(screen.getByTestId('ask-pick-select-1')).toHaveAttribute('aria-current', 'true');
   });
 
   it('on the tablet\'s Map the field reopens the sheet with the answer retained', async () => {
     renderAskShell({ width: 800, props: { mapPane: MAP_PANE } });
     fireEvent.click(await fieldReady());
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     fireEvent.click(await screen.findByTestId('ask-ready-BEST_NEXT'));
     await screen.findByTestId('ask-picks');
     fireEvent.click(screen.getByTestId('ask-show-on-map-1'));
     expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
 
     fireEvent.click(field());
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     expect(screen.getByTestId('ask-picks')).toBeInTheDocument();
   });
 });
@@ -910,5 +884,116 @@ describe('the question field', () => {
       expect(input).not.toBeDisabled();
       expect(input).toHaveFocus();
     });
+  });
+});
+
+describe('the sheet: the press-time refusal and the inert it sets', () => {
+  afterEach(() => {
+    document.querySelectorAll('[data-foreign-dialog]').forEach((node) => node.remove());
+  });
+
+  it('a dialog this shell does not own refuses the press even with the sheet already loaded', async () => {
+    renderAskShell({ width: 390 });
+    // Open and close once: the lazy sheet has arrived and stays mounted, so a press that is let through
+    // draws it in the same commit, and a refusal cannot be mistaken for a chunk still on its way.
+    await openSheet();
+    fireEvent.click(screen.getByTestId('bottom-sheet-close'));
+    const foreign = document.createElement('div');
+    foreign.setAttribute('role', 'dialog');
+    foreign.setAttribute('data-foreign-dialog', '');
+    document.body.appendChild(foreign);
+
+    fireEvent.click(bar());
+
+    expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull();
+    expect(bar()).toHaveAttribute('aria-expanded', 'false');
+    // The positive control: the same press opens it once the other dialog has gone.
+    foreign.remove();
+    fireEvent.click(bar());
+    expect(screen.getByRole('dialog', { name: 'Ask PhotoCast' })).toBeInTheDocument();
+  });
+
+  it('a panel of the shell\'s own (a map popover) does not refuse the press', async () => {
+    const pane = <div role="dialog" aria-label="Map legend">{MAP_PANE}</div>;
+    renderAskShell({ width: 800, props: { mapPane: pane } });
+    await fieldReady();
+    openMapView();
+    expect(screen.getByRole('dialog', { name: 'Map legend' })).toBeInTheDocument();
+
+    fireEvent.click(field());
+
+    expect(await findAskSheet()).toBeInTheDocument();
+  });
+
+  it('leaves an app container that was already inert exactly as it found it', async () => {
+    renderAskShell({ width: 390 });
+    await barReady();
+    const container = appContainer();
+    container.setAttribute('inert', '');
+
+    await openSheet();
+    fireEvent.click(screen.getByTestId('bottom-sheet-close'));
+
+    expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull();
+    expect(container).toHaveAttribute('inert');
+  });
+
+  it('has taken the inert off before focus is handed back to the bar (an inert node takes none)', async () => {
+    renderAskShell({ width: 390 });
+    await barReady();
+    const opener = bar();
+    const container = appContainer();
+    opener.focus();
+    fireEvent.click(opener);
+    await findAskSheet();
+    await waitFor(() => expect(screen.getByTestId('ask-input')).toHaveFocus());
+    const inertAtFocus = [];
+    const focus = opener.focus.bind(opener);
+    vi.spyOn(opener, 'focus').mockImplementation((options) => {
+      inertAtFocus.push(container.hasAttribute('inert'));
+      focus(options);
+    });
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    await waitFor(() => expect(opener).toHaveFocus());
+    expect(inertAtFocus).toEqual([false]);
+  });
+});
+
+describe('what each Ask door tells the reader and warms (before W10)', () => {
+  const LITE = { isPro: false, isLiteUser: true };
+
+  it('the tablet field says it is expanded while its sheet is open', async () => {
+    renderAskShell({ width: 800 });
+    const door = await fieldReady();
+    expect(door).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(door);
+    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    expect(field()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it.each([
+    ['tablet field', 800, 'warmAskSheet'],
+    ['dock field', 1280, 'warmAskDock'],
+  ])('the %s fetches its chunk ahead, on pointer and on focus', async (_name, width, warmer) => {
+    const warm = vi.spyOn(shellChunks, warmer).mockImplementation(() => {});
+    renderAskShell({ width });
+    const door = await fieldReady();
+    fireEvent.pointerEnter(door);
+    fireEvent.focus(door);
+    expect(warm).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [390, 'ask-bar', 'bar'],
+    [800, 'ask-field', 'field'],
+    [1280, 'ask-field', 'field'],
+  ])('at %i a locked reader gets one upsell, placed by its door', async (width, door, placement) => {
+    renderAskShell({ width, ctx: LITE });
+    fireEvent.click(await screen.findByTestId(door));
+    const popovers = await screen.findAllByTestId('wf-ask-upsell');
+    expect(popovers).toHaveLength(1);
+    expect(popovers[0]).toHaveAttribute('data-placement', placement);
   });
 });

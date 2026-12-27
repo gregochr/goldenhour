@@ -15,7 +15,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -24,9 +26,9 @@ import java.util.Set;
  * extreme of either kind against the light, and the map tab's tide-fit curve facts.
  *
  * <p>Split out of {@link BriefingSlotBuilder}, which owns the slot's weather, verdict and assembly;
- * this class owns the one question "what is the water doing at the light". It is a plain
- * collaborator the builder constructs from its own dependencies (not a bean), so the builder's
- * constructor is unchanged.
+ * this class owns the one question "what is the water doing at the light", and the build-wide
+ * snapshot of tide extremes that answers it. It is a plain collaborator the builder constructs from
+ * its own dependencies (not a bean), so the builder's constructor is unchanged.
  */
 final class BriefingSlotTideFacts {
 
@@ -95,6 +97,10 @@ final class BriefingSlotTideFacts {
      *                                  light (C0's served figure) — see {@link
      *                                  BriefingSlot.TideInfo#tideAlignmentQuality}; relayed
      *                                  unchanged from {@link com.gregochr.goldenhour.model.TideDerivation}
+     * @param tideMatch                 closeness of the event to the wanted water, 0 to 100, or
+     *                                  null; relayed unchanged from the derivation
+     * @param tideGood                  whether the water is good here (aligned, or a top-quarter level
+     *                                  at the light); null when there is no tide
      */
     record TideResult(String tideState, boolean tideAligned,
             LocalDateTime nearestHighTime, BigDecimal nearestHighHeight,
@@ -103,11 +109,11 @@ final class BriefingSlotTideFacts {
             Integer nearestSolarOffsetMinutes, String nearestExtremeKind, Boolean tideOnTheLight,
             String nearestSolarOffsetPhrase, Double tideLevel, String tideDirection,
             String tideHeight, String tideShortfall, String tideFitPhrase,
-            Double tideAlignmentQuality) {
+            Double tideAlignmentQuality, Integer tideMatch, Boolean tideGood) {
 
         static final TideResult NONE =
                 new TideResult(null, false, null, null, false, false, null, null, null,
-                        null, null, null, null, null, null, null, null, null, null);
+                        null, null, null, null, null, null, null, null, null, null, null, null);
 
         /**
          * The verdict evaluator's view of these facts, for building the slot's flags.
@@ -132,7 +138,7 @@ final class BriefingSlotTideFacts {
                     heightAboveP95, heightAboveSpringThreshold, lunarTideType, lunarPhase,
                     moonAtPerigee, nearestSolarOffsetMinutes, nearestExtremeKind, tideOnTheLight,
                     nearestSolarOffsetPhrase, tideLevel, tideDirection, tideHeight,
-                    tideShortfall, tideFitPhrase, tideAlignmentQuality);
+                    tideShortfall, tideFitPhrase, tideAlignmentQuality, tideMatch, tideGood);
         }
     }
 
@@ -142,12 +148,8 @@ final class BriefingSlotTideFacts {
      * @param level        the water level at the light, 0.0–1.0 on the sampled series' own span
      * @param direction    which way the water is moving at the light
      * @param heightMetres the interpolated height at the light, raw metres, unformatted
-     * @param dayHighMetres the day's own high water — the series max, floored at {@code
-     *                      heightMetres} so the light's own instant can never read above it (see
-     *                      {@link #curveFacts})
      */
-    record CurveFacts(double level, BriefingWindowTide.Direction direction,
-            double heightMetres, double dayHighMetres) {
+    record CurveFacts(double level, BriefingWindowTide.Direction direction, double heightMetres) {
     }
 
     /**
@@ -199,6 +201,26 @@ final class BriefingSlotTideFacts {
     }
 
     /**
+     * Loads one build's tide snapshot: one query for every coastal location over the window the
+     * dates need.
+     *
+     * @param locations the build's locations (inland ones are skipped)
+     * @param dates     the build's dates, ascending
+     * @return the snapshot, covering no locations when none is coastal or there are no dates
+     */
+    TideExtremeSnapshot snapshotFor(Collection<LocationEntity> locations, List<LocalDate> dates) {
+        List<Long> ids = dates.isEmpty() ? List.of() : locations.stream()
+                .filter(locationService::isCoastal)
+                .map(LocationEntity::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        TideExtremeSnapshot.Window window = dates.isEmpty()
+                ? new TideExtremeSnapshot.Window(LocalDateTime.MIN, LocalDateTime.MIN)
+                : TideExtremeSnapshot.windowFor(dates);
+        return TideExtremeSnapshot.load(tideExtremeRepository, ids, window);
+    }
+
+    /**
      * Calculates tide data for a location at a given solar event time.
      * Returns {@link TideResult#NONE} for inland locations or when no tide data is available.
      *
@@ -229,7 +251,7 @@ final class BriefingSlotTideFacts {
                 d.lunarTideType(), d.lunarPhase(), d.moonAtPerigee(),
                 nearest.offsetMinutes(), nearest.kind(), nearest.onTheLight(), nearest.phrase(),
                 fit.level(), fit.direction(), fit.height(), fit.shortfall(), fit.fitPhrase(),
-                d.tideAlignmentQuality());
+                d.tideAlignmentQuality(), d.tideMatch(), d.tideGood());
     }
 
     /**
@@ -283,9 +305,9 @@ final class BriefingSlotTideFacts {
     /**
      * Map tab tide-fit block: level, direction and height at the light, the shortfall arrow
      * and the formatted fit phrase — the display facts the chip, callout and sheet need.
-     * Never a second definition of "aligned": d.tideAligned() (the tight, time-proximity
-     * alignment TideFactDeriver already derived) is the one input the tier and the shortfall
-     * are built from (CLAUDE.md's two-tide-axes rule).
+     * Never a second definition of "good": d.tideGood() (aligned, or a top-quarter water level,
+     * as TideFactDeriver already derived it) is the one input the shortfall and the fit phrase
+     * are built from.
      *
      * @param loc           the location
      * @param d             the derivation
@@ -297,15 +319,15 @@ final class BriefingSlotTideFacts {
     private FitDisplay fitDisplay(LocationEntity loc, TideDerivation d, LocalDateTime solarTime,
             TideExtremeSnapshot snapshot, String nearestPhrase) {
         CurveFacts curve = curveFacts(loc.getId(), solarTime, snapshot);
-        String shortfall = tideShortfall(d.tideAligned(), d.tideState(), loc.getTideType());
+        String shortfall = tideShortfall(d.tideGood(), d.tideState(), loc.getTideType());
         if (curve == null) {
             return new FitDisplay(null, null, null, shortfall, null);
         }
         String direction = curve.direction().name();
         String height = TideWording.metres(curve.heightMetres());
         String fitPhrase = TideWording.tideFitPhrase(
-                d.tideAligned(), loc.getTideType(), d.tideState().name(), direction,
-                nearestPhrase, solarTime, height, TideWording.metres(curve.dayHighMetres()));
+                d.tideGood(), loc.getTideType(), d.tideState().name(), direction,
+                nearestPhrase, solarTime);
         return new FitDisplay(curve.level(), direction, height, shortfall, fitPhrase);
     }
 
@@ -332,12 +354,6 @@ final class BriefingSlotTideFacts {
      * would throw {@code IndexOutOfBoundsException} out of the whole briefing build rather than
      * degrade this one slot's display facts to null.
      *
-     * <p>{@code dayHighMetres} is floored at the interpolated {@code heightMetres}: the sampled
-     * shape's own max is a max over 30-minute samples, so a light landing between two samples can
-     * read a genuinely higher instantaneous height than any single sample — the same reason {@link
-     * TideCurveCalculator.Shape#levelOf} clamps. Without the floor the miss phrase could print
-     * {@code "4.3 m of 4.2 m"}, a height above the day's own stated high.
-     *
      * @param locationId the location primary key
      * @param solarTime  UTC time of the solar event
      * @param snapshot   the build's tide snapshot, or {@code null} to query
@@ -363,28 +379,27 @@ final class BriefingSlotTideFacts {
         TideCurveCalculator.Shape shape = TideCurveCalculator.shape(series);
         int eventMinutes = TideCurveCalculator.clockMinutesFrom(solarTime, localDate);
         double heightMetres = TideCurveCalculator.heightAt(series, eventMinutes);
-        double dayHighMetres = Math.max(shape.min() + shape.span(), heightMetres);
         return new CurveFacts(shape.levelOf(heightMetres),
-                TideCurveCalculator.directionAt(series, eventMinutes), heightMetres, dayHighMetres);
+                TideCurveCalculator.directionAt(series, eventMinutes), heightMetres);
     }
 
     /**
      * Whether the location wants more water than it is getting, less, or neither can be said.
      *
      * <p>{@code "HIGHER"} when every wanted state ranks above the served state (LOW &lt; MID &lt;
-     * HIGH), {@code "LOWER"} when every wanted state ranks below it, and null on an aligned slot
+     * HIGH), {@code "LOWER"} when every wanted state ranks below it, and null on a good slot
      * or when the wanted set straddles the state — a {@code {HIGH, LOW}} location reading MID
      * wants both more and less water, so no single arrow applies and the chip draws the plain
      * miss wave rather than guess (CLAUDE.md's tide-window rule: the server owns this formula,
      * never re-derived on the client from state and set).
      *
-     * @param aligned   the served tight alignment
+     * @param good      whether the water is good here
      * @param tideState the state at the event, or null for inland
      * @param wanted    the location's acceptable tide states
      * @return {@code "HIGHER"}, {@code "LOWER"}, or null
      */
-    static String tideShortfall(boolean aligned, TideState tideState, Set<TideType> wanted) {
-        if (aligned || tideState == null || wanted == null || wanted.isEmpty()) {
+    static String tideShortfall(boolean good, TideState tideState, Set<TideType> wanted) {
+        if (good || tideState == null || wanted == null || wanted.isEmpty()) {
             return null;
         }
         int stateRank = tideRank(tideState.name());

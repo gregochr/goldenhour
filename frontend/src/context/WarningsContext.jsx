@@ -34,6 +34,8 @@ export const NO_WARNINGS = Object.freeze({
   // Whether the provider has had ANY reply yet (an `enabled: false` one included). Before the first reply a list that is
   // empty is simply not here yet; after it, an empty list is the answer (weather-warnings-plan.md section 16.6, WW3).
   answered: false,
+  // Whether a provider's first request is still out: it has neither answered nor failed. Outside a provider, false.
+  pending: false,
   // Outside a provider there is nothing to refresh: null says so (true applied a reply, false a failed request).
   refresh: () => Promise.resolve(null),
 });
@@ -107,6 +109,7 @@ export function WarningsProvider({ children }) {
     if (!response || typeof response !== 'object' || response.enabled !== true) {
       return {
         ...NO_WARNINGS, lastAttemptFailed, refresh, answered: response != null,
+        pending: response == null && !lastAttemptFailed,
       };
     }
     const warnings = orderWarnings(response.warnings);

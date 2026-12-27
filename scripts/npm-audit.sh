@@ -112,7 +112,7 @@ audit_npm_version=$(npx --yes --ignore-scripts "$NPM_SPEC" --version 2>/dev/null
 echo "npm-audit: auditing with npm ${audit_npm_version} (runner default: $(npm --version 2>/dev/null || echo unknown))"
 
 attempt=1
-while [ "$attempt" -le "$MAX_ATTEMPTS" ]; do
+while [[ "$attempt" -le "$MAX_ATTEMPTS" ]]; do
     # `--yes` so a cold npx cache does not sit waiting on a prompt no one can
     # answer. stderr is folded into stdout because npm puts the interesting
     # part (the endpoint, the status code) on stderr and the finding summary on
@@ -141,7 +141,7 @@ while [ "$attempt" -le "$MAX_ATTEMPTS" ]; do
         exit 1
     fi
 
-    if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+    if [[ "$attempt" -lt "$MAX_ATTEMPTS" ]]; then
         backoff=$(( attempt * BACKOFF_UNIT ))
         echo "::warning::npm audit could not reach the registry (attempt ${attempt}/${MAX_ATTEMPTS}); retrying in ${backoff}s"
         sleep "$backoff"

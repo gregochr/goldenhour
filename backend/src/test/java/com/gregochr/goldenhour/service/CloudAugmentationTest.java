@@ -123,8 +123,8 @@ class CloudAugmentationTest {
     @Test
     @DisplayName("approach with no cache fetches live with the wind from the data's weather")
     void approachNoCacheFetchesLive() {
-        when(openMeteoService.fetchCloudApproachData(54.5, -1.5, 270, EVENT, NOW, TargetType.SUNSET, 225, 3.5,
-                jobRun)).thenReturn(approach);
+        when(openMeteoService.fetchCloudApproachData(new DirectionalCloudFetcher.ApproachQuery(54.5, -1.5, 270,
+                EVENT, NOW, TargetType.SUNSET, 225, 3.5), jobRun)).thenReturn(approach);
 
         AtmosphericData result = augmentation().withCloudApproach(base(), point(), NOW, jobRun, null);
 
@@ -134,8 +134,8 @@ class CloudAugmentationTest {
     @Test
     @DisplayName("approach with an empty cache fetches live")
     void approachEmptyCacheFetchesLive() {
-        when(openMeteoService.fetchCloudApproachData(54.5, -1.5, 270, EVENT, NOW, TargetType.SUNSET, 225, 3.5,
-                null)).thenReturn(approach);
+        when(openMeteoService.fetchCloudApproachData(new DirectionalCloudFetcher.ApproachQuery(54.5, -1.5, 270,
+                EVENT, NOW, TargetType.SUNSET, 225, 3.5), null)).thenReturn(approach);
 
         AtmosphericData result = augmentation().withCloudApproach(base(), point(), NOW, null,
                 new CloudPointCache(Map.of()));
@@ -147,8 +147,8 @@ class CloudAugmentationTest {
     @DisplayName("approach with a populated cache reads the cache and never the live fetch")
     void approachPopulatedCacheReadsTheCache() {
         CloudPointCache cache = populatedCache();
-        when(openMeteoService.fetchCloudApproachDataFromCache(54.5, -1.5, 270, EVENT, NOW, TargetType.SUNSET, 225,
-                3.5, cache)).thenReturn(approach);
+        when(openMeteoService.fetchCloudApproachDataFromCache(new DirectionalCloudFetcher.ApproachQuery(54.5,
+                -1.5, 270, EVENT, NOW, TargetType.SUNSET, 225, 3.5), cache)).thenReturn(approach);
 
         AtmosphericData result = augmentation().withCloudApproach(base(), point(), NOW, jobRun, cache);
 
@@ -160,8 +160,8 @@ class CloudAugmentationTest {
     @DisplayName("approach returns the same data when nothing came back")
     void approachNullResultReturnsBase() {
         AtmosphericData base = base();
-        when(openMeteoService.fetchCloudApproachData(54.5, -1.5, 270, EVENT, NOW, TargetType.SUNSET, 225, 3.5,
-                jobRun)).thenReturn(null);
+        when(openMeteoService.fetchCloudApproachData(new DirectionalCloudFetcher.ApproachQuery(54.5, -1.5, 270,
+                EVENT, NOW, TargetType.SUNSET, 225, 3.5), jobRun)).thenReturn(null);
 
         assertThat(augmentation().withCloudApproach(base, point(), NOW, jobRun, null)).isSameAs(base);
     }

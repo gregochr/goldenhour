@@ -3,6 +3,7 @@ import { DISPLAY_TYPES } from '../utils/locationTypes.js';
 import {
   ALL_REGIONS, STATUS_FILTERS, inScope, passesStatus, passesType, regionFromHash,
 } from '../utils/locationAdmin.js';
+import followAddress from '../utils/followAddress.js';
 
 /**
  * The Locations list's filters: the search (name or sub-region), the type chip, the status chip (needs attention or
@@ -22,6 +23,9 @@ export default function useLocationFilters(locations, regions) {
   const [status, setStatus] = useState(STATUS_FILTERS.NONE);
   const [requestedRegion, setRegion] = useState(() => regionFromHash(window.location.hash) ?? ALL_REGIONS);
 
+  // The hash as first rendered, so that a move made before the listening starts is still followed.
+  const [seenHash] = useState(() => window.location.hash);
+
   // The hash is left alone: rewriting it would break Back and Forward and drop a `/{id}`. A later selection writes
   // `#manage/locations/{id}` over it, and the filter, being state, stays.
   useEffect(() => {
@@ -29,9 +33,8 @@ export default function useLocationFilters(locations, regions) {
       const id = regionFromHash(window.location.hash);
       if (id != null) setRegion(id);
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+    return followAddress(seenHash, onHashChange);
+  }, [seenHash]);
 
   const region = requestedRegion !== ALL_REGIONS && regions.some((r) => String(r.id) === requestedRegion)
     ? requestedRegion

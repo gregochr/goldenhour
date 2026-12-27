@@ -2,12 +2,12 @@ package com.gregochr.goldenhour.controller;
 
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.SkyRatingEvalRunEntity;
-import com.gregochr.goldenhour.entity.SkyRatingEvalTrigger;
 import com.gregochr.goldenhour.model.ScheduledModelView;
 import com.gregochr.goldenhour.model.SkyRatingEvalTrendPoint;
 import com.gregochr.goldenhour.model.skyeval.SkyEvalOverview;
 import com.gregochr.goldenhour.service.SkyRatingEvalOverviewService;
 import com.gregochr.goldenhour.service.SkyRatingEvalService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -47,10 +47,23 @@ public class SkyRatingEvalController {
      * @param service         the sky-rating eval orchestration service
      * @param overviewService assembles the Sky Eval page payload
      */
+    @Autowired
     public SkyRatingEvalController(SkyRatingEvalService service, SkyRatingEvalOverviewService overviewService) {
+        this(service, overviewService, Executors.newVirtualThreadPerTaskExecutor());
+    }
+
+    /**
+     * As above, on a given executor.
+     *
+     * @param service         the sky-rating eval orchestration service
+     * @param overviewService assembles the Sky Eval page payload
+     * @param asyncExecutor   runs the scoring in the background
+     */
+    SkyRatingEvalController(SkyRatingEvalService service, SkyRatingEvalOverviewService overviewService,
+            Executor asyncExecutor) {
         this.service = service;
         this.overviewService = overviewService;
-        this.asyncExecutor = Executors.newVirtualThreadPerTaskExecutor();
+        this.asyncExecutor = asyncExecutor;
     }
 
     /**
@@ -73,8 +86,8 @@ public class SkyRatingEvalController {
                     + EvaluationModel.selectable());
         }
         int runs = runsPerFixture != null ? runsPerFixture : SkyRatingEvalService.DEFAULT_RUNS_PER_FIXTURE;
-        SkyRatingEvalRunEntity started = service.startRun(model, SkyRatingEvalTrigger.MANUAL, runs);
-        CompletableFuture.runAsync(() -> service.executeRun(started.getId()), asyncExecutor);
+        SkyRatingEvalRunEntity started = service.startManualRun(model, runs);
+        dispatch(List.of(started));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(started);
     }
 
@@ -94,9 +107,23 @@ public class SkyRatingEvalController {
         }
         List<SkyRatingEvalRunEntity> started =
                 service.startChecks(body.models(), body.runsPerFixture(), body.fixtureNames());
-        started.forEach(run -> CompletableFuture.runAsync(() -> service.executeRun(run.getId()), asyncExecutor));
+        dispatch(started);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(new CheckResponse(started.stream().map(SkyRatingEvalRunEntity::getId).toList()));
+    }
+
+    /** Hands each run to the background; a run the executor will not take gives up its claim. */
+    private void dispatch(List<SkyRatingEvalRunEntity> runs) {
+        int dispatched = 0;
+        try {
+            for (SkyRatingEvalRunEntity run : runs) {
+                CompletableFuture.runAsync(() -> service.executeRun(run.getId()), asyncExecutor);
+                dispatched++;
+            }
+        } finally {
+            runs.subList(dispatched, runs.size())
+                    .forEach(run -> service.releaseManualClaim(run.getId()));
+        }
     }
 
     /**

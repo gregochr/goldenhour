@@ -9,6 +9,7 @@ import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { useMapList } from '../context/MapListContext.jsx';
 import { foreignModalOver, MAP_PANE_SELECTOR } from '../utils/mapForeignModal.js';
+import { shellContext } from './shellContextFixtures.js';
 
 /**
  * The Map's List door, at the shell (glance-to-map-plan.md G1): the ranked spot list is the SHELL's own dialog, opened
@@ -63,42 +64,7 @@ const LOCATIONS = [
   { id: 2, name: 'Wastwater', locationType: ['LANDSCAPE'] },
 ];
 
-const ctx = () => ({
-  briefing: { generatedAt: `${TODAY}T12:00:00`, hotTopics: [] },
-  loading: false,
-  heatStripCards: [],
-  heatSpots: [],
-  heatPointSets: new Map(),
-  windowCards: [CARD],
-  paneItems: [{ kind: 'card', key: CARD.key, card: CARD }],
-  upcomingEvents: [],
-  travelDayDates: new Set(),
-  evaluationScores: new Map(),
-  scoreIndex: new Map(),
-  reachById: new Map(),
-  todayStr: TODAY,
-  tomorrowStr: '2026-08-09',
-  homePlace: 'Newcastle',
-  isPro: true,
-  isLiteUser: false,
-  reachLens: {
-    tier: { id: '45', label: '45 min', limitMinutes: 45 },
-    tierId: '45',
-    defaultTier: { id: '45', label: '45 min', limitMinutes: 45 },
-    defaultTierId: '45',
-    weekend: false,
-    overridden: false,
-    locked: false,
-    selectTier: vi.fn(),
-    resetToDefault: vi.fn(),
-  },
-  ratingLens: {
-    floor: { id: 'any', min: null, label: 'Any rating' },
-    floorId: 'any',
-    minRating: null,
-    selectFloor: vi.fn(),
-  },
-});
+const ctx = () => shellContext({}, { today: TODAY, cards: [CARD] });
 
 /** The Map pane stand-in: it holds the shell's List door and presses it with the request its test supplies. */
 function MapProbe({ request, report }) {
@@ -329,6 +295,25 @@ describe('WindowFirstShell: the Map List door after the shell re-renders (split 
     expect(screen.queryByTestId('window-spot-sheet')).toBeNull();
   });
 
+  it('gives Find’s focus back to its button when the list’s window has left the forecast', async () => {
+    const request = baseRequest();
+    const { report, rerender } = renderShell(request);
+    await press();
+    expect(screen.getByTestId('window-spot-sheet')).toBeInTheDocument();
+    // The window goes: the list with it, while the shell still holds its key.
+    vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue({ ...ctx(), windowCards: [], paneItems: [] });
+    await act(async () => { rerender(shellWith(<MapProbe request={request} report={report} />)); });
+    expect(screen.queryByTestId('window-spot-sheet')).toBeNull();
+    act(() => { document.activeElement.blur(); });
+
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true }); });
+    await screen.findByRole('dialog');
+    await act(async () => { fireEvent.keyDown(document.activeElement, { key: 'Escape' }); });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('map-screen-find'));
+  });
+
   it('keeps handing the Map the same door across a re-render', async () => {
     const seen = [];
     function DoorSpy() {
@@ -340,5 +325,24 @@ describe('WindowFirstShell: the Map List door after the shell re-renders (split 
     await act(async () => { rerender(shellWith(<DoorSpy />)); });
     expect(seen.length).toBeGreaterThan(1);
     expect(new Set(seen).size).toBe(1);
+  });
+});
+
+describe('WindowFirstShell: a press on the scrim with the list over the map (pinned before the map view moved)', () => {
+  it('leaves the map view open while the list stands, and closes it once the list has gone', async () => {
+    renderShell(baseRequest());
+    await press();
+    const scrim = screen.getByTestId('map-screen-scrim');
+    const pressScrim = () => act(async () => {
+      fireEvent.pointerDown(scrim);
+      fireEvent.click(scrim);
+    });
+
+    await pressScrim();
+    expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
+
+    fireEvent.click(screen.getByTestId('window-spot-sheet-close'));
+    await pressScrim();
+    await vi.waitFor(() => expect(screen.getByTestId('map-screen')).toHaveAttribute('hidden'));
   });
 });

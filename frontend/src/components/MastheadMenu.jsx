@@ -1,5 +1,122 @@
-import React, { useEffect, useRef } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 import PropTypes from 'prop-types';
+import useDisclosureDismiss from '../hooks/useDisclosureDismiss.js';
+
+/** The frame's way of running a row's handler: focus ☰, close, then act. */
+const MenuPress = createContext(null);
+
+/**
+ * One row of the popover.
+ *
+ * @param {object} props
+ * @param {string} props.testId the row's test id
+ * @param {Function} props.onSelect the row's handler, run once ☰ holds focus and the menu has been told to close
+ * @param {React.ReactNode} props.children the row's words
+ * @param {object} [props.rest] further button attributes, such as the guide row's `aria-expanded`
+ */
+function MenuRow({ testId, onSelect, children, ...rest }) {
+  const press = useContext(MenuPress);
+  return (
+    <button
+      type="button"
+      className="wf-mast-menu-row"
+      data-testid={testId}
+      onClick={() => press(onSelect)}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+MenuRow.propTypes = {
+  testId: PropTypes.string.isRequired,
+  onSelect: PropTypes.func.isRequired,
+  children: PropTypes.node.isRequired,
+};
+
+/**
+ * The ☰ button and the popover around the rows: its focus, its Escape, its Tab-out, the outside-press catcher and the
+ * status line's wrapper. The menu's whole contract is described on {@link MastheadMenu}.
+ *
+ * @param {object} props
+ * @param {boolean} props.open whether the popover is shown
+ * @param {Function} props.onOpenChange called with the next open state
+ * @param {{current: ?HTMLElement}} props.buttonRef the ☰ button's ref
+ * @param {React.ReactNode} props.statusLine the status line, or null
+ * @param {React.ReactNode} props.children the rows
+ */
+function MenuFrame({ open, onOpenChange, buttonRef, statusLine, children }) {
+  const { wrapRef, close, onKeyDown, onBlur } = useDisclosureDismiss(buttonRef, open, onOpenChange);
+
+  // Opening puts focus on the ⋯ button whatever the device did with the press: Safari does not focus
+  // a button on tap, and the Escape rule below needs focus inside the wrapper to hear the key.
+  useEffect(() => {
+    if (open) buttonRef.current?.focus({ preventScroll: true });
+  }, [open, buttonRef]);
+
+  const press = (handler) => {
+    buttonRef.current?.focus({ preventScroll: true });
+    onOpenChange(false);
+    handler();
+  };
+
+  return (
+    // The wrapper's handlers are the menu's whole keyboard and focus contract; it is not itself a
+    // control, so the lint rule about handlers on non-interactive elements does not apply.
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    <div ref={wrapRef} className="wf-mast-menu" onKeyDown={onKeyDown} onBlur={onBlur}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="wf-mast-menu-btn"
+        data-testid="masthead-menu-button"
+        data-open={open ? 'true' : undefined}
+        aria-label="Menu"
+        aria-expanded={open}
+        aria-controls="wf-mast-menu-pop"
+        onClick={() => onOpenChange(!open)}
+      >
+        <span aria-hidden="true">☰</span>
+      </button>
+      {open && (
+        <>
+          <div
+            className="wf-mast-menu-catcher"
+            data-testid="masthead-menu-catcher"
+            aria-hidden="true"
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); close(); }}
+          />
+          <div
+            id="wf-mast-menu-pop"
+            role="group"
+            aria-label="Menu"
+            className="wf-mast-menu-pop"
+            data-testid="masthead-menu"
+          >
+            {statusLine && (
+              // The line is the app's node; the wrapper closes the menu around it and hands focus
+              // to ⋯, as a row does, so the panel it opens never stands over a vanished control.
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+              <div className="wf-mast-menu-status-wrap" onClick={close}>
+                {statusLine}
+              </div>
+            )}
+            <MenuPress.Provider value={press}>{children}</MenuPress.Provider>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+MenuFrame.propTypes = {
+  open: PropTypes.bool.isRequired,
+  onOpenChange: PropTypes.func.isRequired,
+  buttonRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
+  statusLine: PropTypes.node,
+  children: PropTypes.node.isRequired,
+};
 
 /**
  * The masthead's ☰ menu, one mount at every width (`docs/engineering/one-screen-plan.md` D9, D14): Settings, Change
@@ -52,150 +169,53 @@ import PropTypes from 'prop-types';
  */
 export default function MastheadMenu({
   open, onOpenChange, buttonRef, statusLine = null, onSettings, onChangePostcode, onSignOut,
-  onWarmSettings, onGuide = undefined, onGoHome = undefined, awayFrom = null, onOperations = undefined, guideOpen = false, guideControls = undefined,
+  onWarmSettings, onGuide, onGoHome, awayFrom = null, onOperations, guideOpen = false, guideControls,
 }) {
-  const wrapRef = useRef(null);
-
-  // Opening puts focus on the ⋯ button whatever the device did with the press: Safari does not focus
-  // a button on tap, and the Escape rule below needs focus inside the wrapper to hear the key.
-  useEffect(() => {
-    if (open) buttonRef.current?.focus({ preventScroll: true });
-  }, [open, buttonRef]);
-
-  const close = () => {
-    buttonRef.current?.focus({ preventScroll: true });
-    onOpenChange(false);
-  };
-
-  const press = (handler) => {
-    buttonRef.current?.focus({ preventScroll: true });
-    onOpenChange(false);
-    handler();
-  };
-
-  const onKeyDown = (e) => {
-    if (e.key !== 'Escape' || !open) return;
-    e.preventDefault();
-    e.stopPropagation();
-    close();
-  };
-
-  const onBlur = (e) => {
-    const next = e.relatedTarget;
-    if (open && next && !wrapRef.current?.contains(next)) onOpenChange(false);
-  };
-
   return (
-    // The wrapper's handlers are the menu's whole keyboard and focus contract; it is not itself a
-    // control, so the lint rule about handlers on non-interactive elements does not apply.
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div ref={wrapRef} className="wf-mast-menu" onKeyDown={onKeyDown} onBlur={onBlur}>
-      <button
-        ref={buttonRef}
-        type="button"
-        className="wf-mast-menu-btn"
-        data-testid="masthead-menu-button"
-        data-open={open ? 'true' : undefined}
-        aria-label="Menu"
-        aria-expanded={open}
-        aria-controls="wf-mast-menu-pop"
-        onClick={() => onOpenChange(!open)}
+    <MenuFrame open={open} onOpenChange={onOpenChange} buttonRef={buttonRef} statusLine={statusLine}>
+      <MenuRow
+        testId="window-first-settings"
+        onSelect={onSettings}
+        onPointerEnter={onWarmSettings}
+        onFocus={onWarmSettings}
       >
-        <span aria-hidden="true">☰</span>
-      </button>
-      {open && (
-        <>
-          <div
-            className="wf-mast-menu-catcher"
-            data-testid="masthead-menu-catcher"
-            aria-hidden="true"
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); close(); }}
-          />
-          <div
-            id="wf-mast-menu-pop"
-            role="group"
-            aria-label="Menu"
-            className="wf-mast-menu-pop"
-            data-testid="masthead-menu"
-          >
-            {statusLine && (
-              // The line is the app's node; the wrapper closes the menu around it and hands focus
-              // to ⋯, as a row does, so the panel it opens never stands over a vanished control.
-              // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-              <div className="wf-mast-menu-status-wrap" onClick={close}>
-                {statusLine}
-              </div>
-            )}
-            <button
-              type="button"
-              className="wf-mast-menu-row"
-              data-testid="window-first-settings"
-              onClick={() => press(onSettings)}
-              onPointerEnter={onWarmSettings}
-              onFocus={onWarmSettings}
-            >
-              Settings
-            </button>
-            <button
-              type="button"
-              className="wf-mast-menu-row"
-              data-testid="masthead-menu-postcode"
-              onClick={() => press(onChangePostcode)}
-            >
-              Change home postcode
-            </button>
-            {onGoHome && (
-              // The phone's masthead has no origin chip (screen-spec.md P4), so an away origin is undone from here. The lens
-              // caption ("From Keswick") says where the plan is measured from. The press focuses the ☰ button first like
-              // every row, and that button outlives the origin it removes, so focus never falls to <body>.
-              <button
-                type="button"
-                className="wf-mast-menu-row"
-                data-testid="masthead-menu-home"
-                onClick={() => press(onGoHome)}
-              >
-                Plan from home again
-                {awayFrom && <span className="wf-mast-menu-sub">{` · from ${awayFrom}`}</span>}
-              </button>
-            )}
-            {onGuide && (
-              // The guide's door (G2). Absent when the shell passes none (Operations has no guide page).
-              <button
-                type="button"
-                className="wf-mast-menu-row"
-                data-testid="masthead-menu-guide"
-                // The row is a toggle, so it says which way it goes and whether the guide is up; `aria-controls` names the
-                // docked column while that is what is open (a dialog or sheet is not in this tree).
-                aria-expanded={guideOpen}
-                aria-controls={guideOpen ? guideControls : undefined}
-                onClick={() => press(onGuide)}
-              >
-                {guideOpen ? 'Close guide' : 'Guide'}
-              </button>
-            )}
-            {onOperations && (
-              // An admin's only (D9): the full-screen Operations view, opened through the `#manage` address.
-              <button
-                type="button"
-                className="wf-mast-menu-row"
-                data-testid="masthead-menu-operations"
-                onClick={() => press(onOperations)}
-              >
-                Operations
-              </button>
-            )}
-            <button
-              type="button"
-              className="wf-mast-menu-row"
-              data-testid="window-first-signout"
-              onClick={() => press(onSignOut)}
-            >
-              Sign out
-            </button>
-          </div>
-        </>
+        Settings
+      </MenuRow>
+      <MenuRow testId="masthead-menu-postcode" onSelect={onChangePostcode}>
+        Change home postcode
+      </MenuRow>
+      {onGoHome && (
+        // The phone's masthead has no origin chip (screen-spec.md P4), so an away origin is undone from here. The lens
+        // caption ("From Keswick") says where the plan is measured from. The press focuses the ☰ button first like
+        // every row, and that button outlives the origin it removes, so focus never falls to <body>.
+        <MenuRow testId="masthead-menu-home" onSelect={onGoHome}>
+          Plan from home again
+          {awayFrom && <span className="wf-mast-menu-sub">{` · from ${awayFrom}`}</span>}
+        </MenuRow>
       )}
-    </div>
+      {onGuide && (
+        // The guide's door (G2). Absent when the shell passes none (Operations has no guide page).
+        // The row is a toggle, so it says which way it goes and whether the guide is up; `aria-controls` names the
+        // docked column while that is what is open (a dialog or sheet is not in this tree).
+        <MenuRow
+          testId="masthead-menu-guide"
+          aria-expanded={guideOpen}
+          aria-controls={guideOpen ? guideControls : undefined}
+          onSelect={onGuide}
+        >
+          {guideOpen ? 'Close guide' : 'Guide'}
+        </MenuRow>
+      )}
+      {onOperations && (
+        // An admin's only (D9): the full-screen Operations view, opened through the `#manage` address.
+        <MenuRow testId="masthead-menu-operations" onSelect={onOperations}>
+          Operations
+        </MenuRow>
+      )}
+      <MenuRow testId="window-first-signout" onSelect={onSignOut}>
+        Sign out
+      </MenuRow>
+    </MenuFrame>
   );
 }
 

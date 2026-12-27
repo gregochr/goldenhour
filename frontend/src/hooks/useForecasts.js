@@ -5,9 +5,15 @@ import { cacheGeneration, readSwrCache, writeSwrCache } from '../utils/swrCache.
 import { getRewindTo } from '../utils/rewind.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiErrorMessage } from '../utils/apiError.js';
+import { compareText } from '../utils/compareText.js';
 
 /** Stale-while-revalidate window for the cached forecast payload — matches the briefing cache. */
 const FORECASTS_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+/** The walk from the drive point and the other places to park (parking-spots-plan), as the roster carries them. */
+function parkingFields(l) {
+  return { drivePointWalkMinutes: l.drivePointWalkMinutes ?? null, parkingSpots: l.parkingSpots ?? [] };
+}
 
 /**
  * Shapes the two raw API payloads into the per-location view model the map and the Plan tab's
@@ -44,6 +50,13 @@ function buildLocations(forecasts, locationMeta) {
       // The place's served sub-region (sub-regions-plan S5a): a role-free fact the Map's picks chrome counts.
       subRegionId: l.subRegionId ?? null,
       subRegionName: l.subRegionName ?? null,
+      // Where the drive is measured to when that is not the pin, and when that point last moved: the away reach map
+      // names it and tells an unroutable place from one not measured yet, and "go" navigates to it.
+      drivePointName: l.drivePointName ?? null,
+      drivePointLat: l.drivePointLat ?? null,
+      drivePointLon: l.drivePointLon ?? null,
+      ...parkingFields(l),
+      driveTargetChangedAt: l.driveTargetChangedAt ?? null,
     }));
 }
 
@@ -179,6 +192,9 @@ export function useForecasts() {
   const [olderDayLoading, setOlderDayLoading] = useState(null);
   const loadedDaysRef = useRef(new Set());
   const loadingDayRef = useRef(null);
+  // The older day whose load last failed, for the map's own line; `error` below is a different, shared thing.
+  const [olderDayFailure, setOlderDayFailure] = useState(null);
+  const clearOlderDayFailure = useCallback(() => setOlderDayFailure(null), []);
 
   // Request numbering: a response older than one already applied is dropped whole. Without it a slow
   // pre-save request landing after the post-save refresh puts back forecasts shaped by the old
@@ -239,6 +255,7 @@ export function useForecasts() {
     if (!date || getRewindTo() || loadedDaysRef.current.has(date) || loadingDayRef.current) return;
     loadingDayRef.current = date;
     setOlderDayLoading(date);
+    setOlderDayFailure(null);
     setError(null);
     try {
       const rows = await fetchForecastsForDate(date);
@@ -250,6 +267,7 @@ export function useForecasts() {
       // User-initiated, so it speaks (unlike a background revalidation) and leaves the roster
       // exactly as it was: nothing is recorded as loaded, so the same day is offered again.
       setError(apiErrorMessage(err, err?.message || 'Failed to load the earlier day. Please try again.'));
+      setOlderDayFailure(date);
     } finally {
       loadingDayRef.current = null;
       setOlderDayLoading(null);
@@ -257,7 +275,7 @@ export function useForecasts() {
   }, []);
 
   const locations = useMemo(() => mergeOlderDays(baseLocations, olderDays), [baseLocations, olderDays]);
-  const loadedPastDays = useMemo(() => [...olderDays.keys()].sort(), [olderDays]);
+  const loadedPastDays = useMemo(() => [...olderDays.keys()].sort(compareText), [olderDays]);
   // The loaded days with no sunrise or sunset row — a subset of `loadedPastDays`, read off the same state
   // rather than re-derived from `allDates` (a day with no windows never reaches that list). ⚠️ Not
   // `rows.length === 0`: the endpoint also serves a hide's HOURLY comfort rows for a past day, and a day
@@ -267,7 +285,7 @@ export function useForecasts() {
     () => [...olderDays]
       .filter(([, rows]) => !rows.some((r) => r.targetType === 'SUNRISE' || r.targetType === 'SUNSET'))
       .map(([date]) => date)
-      .sort(),
+      .sort(compareText),
     [olderDays],
   );
 
@@ -276,12 +294,13 @@ export function useForecasts() {
     // the top of `load` run inside the deferred async boundary rather than in
     // the effect body itself (react-hooks/set-state-in-effect). The mount load is a
     // background revalidation (not user-initiated), so a failure stays silent when cache-hydrated.
-    (async () => {
+    void (async () => {
       await load();
     })();
   }, [load]);
 
   return {
     locations, loading, error, refresh, loadOlderDay, olderDayLoading, loadedPastDays, emptyPastDays,
+    olderDayFailure, clearOlderDayFailure,
   };
 }

@@ -16,7 +16,7 @@
 #
 set -euo pipefail
 
-if [ $# -lt 6 ]; then
+if [[ $# -lt 6 ]]; then
     echo "Usage: $0 <lat> <lon> <date> <sunset_hour_utc> <azimuth_deg> <location_name>"
     echo "Example: $0 54.84 -1.47 2026-03-05 17 260 \"Copt Hill\""
     exit 1
@@ -38,7 +38,7 @@ d2 = date.fromisoformat('$DATE')
 print((d1 - d2).days)
 ")
 
-if [ "$DAYS_AGO" -lt 0 ]; then
+if [[ "$DAYS_AGO" -lt 0 ]]; then
     echo "Error: date $DATE is in the future"
     exit 1
 fi

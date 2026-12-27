@@ -11,6 +11,10 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Tracks an Anthropic Batch API submission for forecast or aurora evaluations.
@@ -124,6 +128,15 @@ public class ForecastBatchEntity {
      */
     @Column(name = "is_retry", nullable = false)
     private boolean retry = false;
+
+    /**
+     * The distinct {@link EvaluationModel} names this batch asked for, comma-separated (V240), so a
+     * result whose model id two constants share can be recorded under the one that was requested.
+     * Written only when the row is created. Null for batches that do not record it (aurora, and rows
+     * from before V240).
+     */
+    @Column(name = "request_models", length = 100, updatable = false)
+    private String requestModels;
 
     /** Sum of input tokens across all requests in this batch. */
     @Column(name = "total_input_tokens")
@@ -331,5 +344,45 @@ public class ForecastBatchEntity {
 
     public void setEstimatedCostUsd(BigDecimal estimatedCostUsd) {
         this.estimatedCostUsd = estimatedCostUsd;
+    }
+
+    /**
+     * Records the models this batch asks for, distinct and in declaration order. An empty collection
+     * leaves the column null. Call before the row's first save: the column is never updated.
+     *
+     * @param models the requested models
+     */
+    public void setRequestModels(Collection<EvaluationModel> models) {
+        this.requestModels = models.isEmpty() ? null : models.stream()
+                .distinct()
+                .sorted()
+                .map(Enum::name)
+                .collect(Collectors.joining(","));
+    }
+
+    /**
+     * Returns the stored comma-separated model names.
+     *
+     * @return the column value, or null
+     */
+    public String getRequestModels() {
+        return requestModels;
+    }
+
+    /**
+     * Returns the models this batch recorded asking for. Blank entries and names that are not an
+     * {@link EvaluationModel} are left out.
+     *
+     * @return the recorded models; empty when none are recorded
+     */
+    public List<EvaluationModel> requestedModels() {
+        if (requestModels == null) {
+            return List.of();
+        }
+        return Arrays.stream(requestModels.split(","))
+                .map(String::trim)
+                .flatMap(name -> Arrays.stream(EvaluationModel.values())
+                        .filter(model -> model.name().equals(name)))
+                .toList();
     }
 }

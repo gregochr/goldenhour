@@ -17,3 +17,6 @@ export const textButtonClass = 'text-sm text-ink-2 hover:text-ink rounded-sm px-
 
 /** The sentence-case label that heads a panel section. */
 export const sectionLabelClass = 'text-kicker text-ink-3 font-semibold';
+
+/** A button that stays focusable while its request is out ({@code aria-disabled}, not {@code disabled}). */
+export const busyClasses = 'aria-disabled:opacity-50 aria-disabled:cursor-default';

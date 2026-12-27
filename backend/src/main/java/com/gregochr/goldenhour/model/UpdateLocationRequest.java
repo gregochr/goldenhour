@@ -4,6 +4,9 @@ import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -50,6 +53,10 @@ import java.util.Set;
  * @param drivePointLon    longitude of the drive point (null = don't change)
  * @param clearDrivePoint  {@code true} to null all three drive-point columns (the pin is routed to again); rejected
  *                         alongside any of the three values (null or false = don't clear)
+ * @param drivePointWalkMinutes the walk from the drive point in minutes, 0 to 180; refused with no resulting drive
+ *                         point (null = don't change; a change of the drive point's coordinates clears it unless given)
+ * @param clearDrivePointWalk {@code true} to remove the walk; rejected alongside a walk value
+ * @param parkingSpots     every other parking spot, in order (null = don't change; empty = remove them all)
  */
 public record UpdateLocationRequest(
         String name,
@@ -72,8 +79,49 @@ public record UpdateLocationRequest(
         String drivePointName,
         Double drivePointLat,
         Double drivePointLon,
-        Boolean clearDrivePoint
+        Boolean clearDrivePoint,
+        Integer drivePointWalkMinutes,
+        Boolean clearDrivePointWalk,
+        List<ParkingSpot> parkingSpots
 ) {
+    /**
+     * Constructor for callers that predate the walk and the other parking spots: all three read as "don't change".
+     *
+     * @param name              optional new name
+     * @param lat               optional new latitude
+     * @param lon               optional new longitude
+     * @param solarEventTypes   which solar events to evaluate (null = don't change)
+     * @param locationTypes     photography types (null = don't change)
+     * @param tideTypes         tide preferences (null = don't change)
+     * @param regionId          optional region ID
+     * @param mistProne         whether mist forms around this location (null = don't change)
+     * @param subRegionId       the sub-region to move into (null = don't change)
+     * @param elevationMetres   viewpoint height (null = don't change)
+     * @param valleyFloorMetres valley-floor height (null = don't change)
+     * @param valleyFloorLat    valley-floor latitude (null = don't change)
+     * @param valleyFloorLng    valley-floor longitude (null = don't change)
+     * @param clearValleyFloor  true to clear the valley floor
+     * @param tideLat           tide point latitude (null = don't change)
+     * @param tideLng           tide point longitude (null = don't change)
+     * @param clearTidePoint    true to clear the tide point
+     * @param drivePointName    drive point name (null = don't change)
+     * @param drivePointLat     drive point latitude (null = don't change)
+     * @param drivePointLon     drive point longitude (null = don't change)
+     * @param clearDrivePoint   true to clear the drive point
+     */
+    public UpdateLocationRequest(String name, Double lat, Double lon,
+            Set<SolarEventType> solarEventTypes, Set<LocationType> locationTypes,
+            Set<TideType> tideTypes, Long regionId, Boolean mistProne, Long subRegionId,
+            Integer elevationMetres, Integer valleyFloorMetres, Double valleyFloorLat,
+            Double valleyFloorLng, Boolean clearValleyFloor, Double tideLat, Double tideLng,
+            Boolean clearTidePoint, String drivePointName, Double drivePointLat, Double drivePointLon,
+            Boolean clearDrivePoint) {
+        this(name, lat, lon, solarEventTypes, locationTypes, tideTypes, regionId, mistProne, subRegionId,
+                elevationMetres, valleyFloorMetres, valleyFloorLat, valleyFloorLng, clearValleyFloor,
+                tideLat, tideLng, clearTidePoint, drivePointName, drivePointLat, drivePointLon, clearDrivePoint,
+                null, null, null);
+    }
+
     /**
      * Constructor for callers that predate the drive point: all four drive-point fields read as "don't change".
      *
@@ -103,7 +151,7 @@ public record UpdateLocationRequest(
             Boolean clearTidePoint) {
         this(name, lat, lon, solarEventTypes, locationTypes, tideTypes, regionId, mistProne, subRegionId,
                 elevationMetres, valleyFloorMetres, valleyFloorLat, valleyFloorLng, clearValleyFloor,
-                tideLat, tideLng, clearTidePoint, null, null, null, null);
+                tideLat, tideLng, clearTidePoint, null, null, null, null, null, null, null);
     }
 
     /**
@@ -132,7 +180,7 @@ public record UpdateLocationRequest(
             Double valleyFloorLng, Boolean clearValleyFloor) {
         this(name, lat, lon, solarEventTypes, locationTypes, tideTypes, regionId, mistProne, subRegionId,
                 elevationMetres, valleyFloorMetres, valleyFloorLat, valleyFloorLng, clearValleyFloor,
-                null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null);
     }
 
     /**
@@ -207,5 +255,7 @@ public record UpdateLocationRequest(
         solarEventTypes = solarEventTypes == null ? null : Set.copyOf(solarEventTypes);
         locationTypes = locationTypes == null ? null : Set.copyOf(locationTypes);
         tideTypes = tideTypes == null ? null : Set.copyOf(tideTypes);
+        // Not List.copyOf: a null entry is the client's error, to be answered (400) by ParkingSpot.parseList.
+        parkingSpots = parkingSpots == null ? null : Collections.unmodifiableList(new ArrayList<>(parkingSpots));
     }
 }

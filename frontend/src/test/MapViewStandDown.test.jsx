@@ -9,77 +9,15 @@
  */
 import React from 'react';
 import {
+  shaped, mapEventHandlers, heatLayerProps, labelProps, TODAY, KEY, pointOf,
+} from './mapViewShapedMocks.jsx';
+import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
   act, render, screen, fireEvent, within,
 } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-let mapEventHandlers = [];
-const mockMapInstance = { getZoom: () => 9 };
-vi.mock('react-leaflet', () => ({
-  MapContainer: (props) => <div data-testid="map-container">{props.children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: (handlers) => {
-    mapEventHandlers.push(handlers);
-    return mockMapInstance;
-  },
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    fitBounds: () => {},
-    getZoom: () => 9,
-    flyTo: () => {},
-    panInside: () => {},
-  }),
-}));
-
-const heatLayerProps = { last: null };
-vi.mock('../components/MapHeatLayer.jsx', () => ({
-  default: (props) => {
-    heatLayerProps.last = props;
-    return <div data-testid="map-heat-layer" />;
-  },
-}));
-const labelProps = { last: null, extra: null };
-vi.mock('../components/map/MapLabels.jsx', () => ({
-  default: (props) => {
-    labelProps.last = props;
-    return <div data-testid="map-labels-stub">{labelProps.extra}</div>;
-  },
-}));
-
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-let mockIsMobile = false;
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-let auroraStatus = null;
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: auroraStatus }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null, source: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 // The callout is a probe: only its close button is read (the focus-return test below).
 vi.mock('../components/map/MapCallout.jsx', () => ({
   default: (props) => (
@@ -94,9 +32,7 @@ import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { buildPastSolarWindows } from '../utils/mapEvents.js';
 import { getAuroraLocations } from '../api/auroraApi.js';
 
-const TODAY = '2026-01-15';
 const YESTERDAY = '2026-01-14';
-const KEY = `${TODAY}:SUNSET`;
 
 /** Six spots in three regions; Kelso is outside the planning area, Coquet has no measured Bortle. */
 const SPOTS = [
@@ -108,10 +44,6 @@ const SPOTS = [
   { id: 6, name: 'Coquet', lat: 55.33, lng: -1.53, rid: 'North East', regionName: 'North East', bortleClass: null },
 ].map((s) => ({ ...s, skySubject: true }));
 const AREA_SPOTS = [SPOTS[0], SPOTS[1], SPOTS[2], SPOTS[4], SPOTS[5]];
-
-const pointOf = (spot, score) => ({
-  id: spot.id, name: spot.name, lat: spot.lat, lng: spot.lng, rid: spot.rid, r: [score],
-});
 
 /**
  * Tonight's window entry: the named ids rated (4 stars), the {id: reason} map stood down, every
@@ -202,9 +134,10 @@ beforeEach(() => {
   heatLayerProps.last = null;
   labelProps.last = null;
   labelProps.extra = null;
-  mapEventHandlers = [];
-  mockIsMobile = false;
-  auroraStatus = null;
+  mapEventHandlers.length = 0;
+  shaped.role = 'PRO_USER';
+  shaped.isMobile = false;
+  shaped.auroraStatus = null;
   nonce += 1;
 });
 afterEach(() => {
@@ -349,7 +282,7 @@ describe('MapView stand-down — the keys', () => {
   });
 
   it('the phone Ground row names the hatch, and opens on a whole-window stand-down', async () => {
-    mockIsMobile = true;
+    shaped.isMobile = true;
     await renderMap({ heat: heatFor({ stood: { 3: 'HIGH_CLOUD' } }) });
     fireEvent.click(screen.getByTestId('wf-map-peek-btn-lay'));
     const row = screen.getByTestId('wf-map-peek-ground');
@@ -358,7 +291,7 @@ describe('MapView stand-down — the keys', () => {
   });
 
   it('the phone Ground row carries both items on a rated window, and none without ground to name', async () => {
-    mockIsMobile = true;
+    shaped.isMobile = true;
     const { unmount } = await renderMap({
       heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }),
     });
@@ -575,7 +508,7 @@ describe('MapView stand-down — review corrections', () => {
     expect(within(screen.getByTestId('wf-legend-standdown')).getByText('Stood down'))
       .toHaveClass('wf-legend-ramp-label');
     unmount();
-    mockIsMobile = true;
+    shaped.isMobile = true;
     await renderMap({ heat });
     fireEvent.click(screen.getByTestId('wf-map-peek-btn-lay'));
     const item = screen.getByTestId('wf-map-peek-standdown');
@@ -613,7 +546,7 @@ describe('MapView stand-down — review corrections', () => {
   });
 
   it('an aurora night has no hatch, no labels, no key and no footer count', async () => {
-    auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
+    shaped.auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
     getAuroraLocations.mockResolvedValue([{ location: { name: SPOTS[0].name }, stars: 4 }]);
     await renderMap({
       heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }), autoEventType: 'AURORA',
@@ -689,7 +622,7 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
   });
 
   it('hands none on an aurora night', async () => {
-    auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
+    shaped.auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
     getAuroraLocations.mockResolvedValue([{ location: { name: SPOTS[0].name }, stars: 4 }]);
     await renderMap({
       heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }),
@@ -787,6 +720,116 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
     const close = await screen.findByTestId('map-callout-close');
     await act(async () => { fireEvent.click(close); });
     expect(document.activeElement).toBe(screen.getByText('stood label'));
+  });
+
+  /**
+   * Presses, and books the test's two frames in the same synchronous turn. The app books its look for a dropped chip
+   * two frames from the press, so anything done in a later turn can fall behind one or both on a busy machine.
+   */
+  const pressThenWaitTwoFrames = (press) => act(() => new Promise((done) => {
+    press();
+    requestAnimationFrame(() => requestAnimationFrame(done));
+  }));
+
+  // A chip drawn only for being selected leaves a label paint after the selection does, focus and all.
+  it.each([
+    ['✕', (close) => fireEvent.click(close)],
+    ['Escape', (close) => fireEvent.keyDown(close, { key: 'Escape' })],
+  ])('keeps focus in the pane when the focused chip is dropped after %s', async (_, press) => {
+    await renderMap({ heat: heatFor({ rated: [1], bestRating: 4 }), autoEventType: 'SUNSET' });
+    await act(async () => { labelProps.last.onSelect(`Wastwater-${nonce}`); });
+    const close = await screen.findByTestId('map-callout-close');
+    const chip = screen.getByTestId('wf-map-pane').appendChild(document.createElement('button'));
+    Object.assign(chip.dataset, { testid: 'map-label-chip', selected: 'true' });
+    close.focus();
+
+    await pressThenWaitTwoFrames(() => {
+      press(close);
+      expect(document.activeElement).toBe(chip);
+      chip.remove();
+    });
+    expect(document.activeElement).toBe(screen.getByTestId('wf-map-pane'));
+  });
+
+  // The pane takes focus back only when it fell to the body: a reader who has moved on keeps their place.
+  it('leaves focus where the reader has moved it before the dropped chip is looked for', async () => {
+    await renderMap({ heat: heatFor({ rated: [1], bestRating: 4 }), autoEventType: 'SUNSET' });
+    await act(async () => { labelProps.last.onSelect(`Wastwater-${nonce}`); });
+    const close = await screen.findByTestId('map-callout-close');
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+
+    await pressThenWaitTwoFrames(() => {
+      fireEvent.click(close);
+      elsewhere.focus();
+    });
+
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+  });
+
+  /** Draws the selected place's marker, of one kind, in the map pane. */
+  function selectedMarker(testId) {
+    const marker = screen.getByTestId('wf-map-pane').appendChild(document.createElement('button'));
+    Object.assign(marker.dataset, { testid: testId, selected: 'true' });
+    return marker;
+  }
+
+  /** Selects a place and hands back its callout's ✕. */
+  async function openCallout() {
+    await renderMap({ heat: heatFor({ rated: [1], bestRating: 4 }), autoEventType: 'SUNSET' });
+    await act(async () => { labelProps.last.onSelect(`Wastwater-${nonce}`); });
+    return screen.findByTestId('map-callout-close');
+  }
+
+  it('looks for the dropped chip a second label paint later, not only the next', async () => {
+    const close = await openCallout();
+    const chip = selectedMarker('map-label-chip');
+    // The chip leaves in the frame after the press, as the label layer's repaint drops it. That frame is booked in the
+    // press's own turn: booked any later, a busy machine can run one of the app's two frames first.
+    await act(() => new Promise((done) => {
+      fireEvent.click(close);
+      requestAnimationFrame(() => { chip.remove(); requestAnimationFrame(() => requestAnimationFrame(done)); });
+    }));
+
+    expect(document.activeElement).toBe(screen.getByTestId('wf-map-pane'));
+  });
+
+  it('returns focus to a topic-only mark, and scrolls nothing', async () => {
+    const close = await openCallout();
+    const mark = selectedMarker('map-topic-alone');
+    const focus = vi.spyOn(mark, 'focus');
+
+    await act(async () => { fireEvent.click(close); });
+
+    expect(document.activeElement).toBe(mark);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    mark.remove();
+  });
+
+  it('passes over a marker the placer holds off screen as invisible', async () => {
+    const close = await openCallout();
+    const measuring = selectedMarker('map-label-chip');
+    measuring.style.visibility = 'hidden';
+    const shown = selectedMarker('map-label-chip');
+
+    await act(async () => { fireEvent.click(close); });
+
+    expect(document.activeElement).toBe(shown);
+    measuring.remove();
+    shown.remove();
+  });
+
+  it('takes the dropped chip\'s focus back to the pane without scrolling it', async () => {
+    const close = await openCallout();
+    const chip = selectedMarker('map-label-chip');
+    let focus;
+    await pressThenWaitTwoFrames(() => {
+      fireEvent.click(close);
+      focus = vi.spyOn(screen.getByTestId('wf-map-pane'), 'focus');
+      chip.remove();
+    });
+
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
   it('a selected place that is NOT stood is still pushed as a chip, as ever', async () => {

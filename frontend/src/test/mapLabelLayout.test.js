@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   aloneBadgeModel, buildLabelFrame, chromeRootOf, favouritesStarKey, forcedBox, forcedDot, inDomOrder, inViewNameSets,
   isBookmarked, topicAloneSize, topicNamesOf, TOPIC_ALONE_NUDGES,
-  labelBoxStyle, labelProps, OUTSIDE_PICKS_WORDS, pickChipModel, placeChipModel, regionLabelModel, regionWarns,
+  buttonBoxStyle, labelBoxStyle, labelProps, OUTSIDE_PICKS_WORDS, pickChipModel, placeChipModel, regionLabelModel, regionWarns,
   ringRadii, storeRef, stoodLabelText, tipPlaceLine, tipRatingLine, tipTideLine, visibleSpots, warnName, warnOf,
 } from '../utils/mapLabelLayout.js';
 import { NO_BIG_SEAS_CHIPS } from '../utils/mapLabels.js';
@@ -905,5 +905,19 @@ describe('the hot-topic symbols (map-topics-back-plan.md T2)', () => {
     expect(frame.bigSeasItems.map((it) => [it.name, it.topicMarks])).toEqual([
       ['Pier', [SEAS, MIST]], ['Jetty', undefined],
     ]);
+  });
+});
+
+describe('the style of a label that can hold focus', () => {
+  it('parks off-screen without hiding it while it is measured', () => {
+    expect(buttonBoxStyle(undefined, false)).toEqual({ left: '-9999px', top: '0px' });
+  });
+
+  it('is dropped once measured with no box', () => {
+    expect(buttonBoxStyle(undefined, true)).toEqual({ display: 'none' });
+  });
+
+  it('sits at its box once placed', () => {
+    expect(buttonBoxStyle({ x: 12, y: 30 }, true)).toEqual({ left: '12px', top: '30px' });
   });
 });

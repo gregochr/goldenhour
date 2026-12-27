@@ -12,7 +12,7 @@ import { purgeServiceWorkerState } from '../utils/serviceWorkerReset.js';
  * <h2>Why this exists at all, and why it is not general error handling</h2>
  *
  * <p>The Plan shell hydrates persisted state on every mount — a ~1.3 MB briefing payload from
- * {@code photocast_swr:v4:} ({@code WindowFirstBriefingContext.jsx}), the forecast cache
+ * {@code photocast_swr:v4:} ({@code useBriefingFeeds.js}), the forecast cache
  * {@code useForecasts} keeps, the reach lens, the rating floor —
  * and the cog and Sign out live INSIDE the subtree this boundary guards, with no header outside it.
  * A crash reproduced from any of that survives a plain reload: blank page, reload, blank page, with
@@ -124,7 +124,7 @@ class PlanErrorBoundary extends React.Component {
     if (!error) return children;
 
     // ⚠️ The fallback carries its OWN <main>: since the aurora banner's provider lift
-    // (docs/engineering/aurora-banner-plan.md §4 D1) this boundary sits OUTSIDE App's <main>, so a
+    // (docs/engineering/aurora-banner-plan.md §4 D1) this boundary sits OUTSIDE AppMain's <main>, so a
     // crash would otherwise leave the page with no main landmark and the card flush to the viewport
     // edges. `flex-1 min-h-0 overflow-y-auto` is inert on the block-flow tabs and, on the Map tab's
     // fixed-height flex column, lets the card take the column and scroll. A healthy boundary returns

@@ -57,8 +57,8 @@ To get today's figures, run `measured-costs.sql`, or open Operations → Run Con
 | Run Config shows measured costs | Visibility | #1602 |
 | Sky Eval: choose the weekly models, filter the chart | Eval drops from ~$6.50 to ~$1/month once Opus 4.6 and Sonnet 4.6 are unticked | #1607, `sky-eval-model-controls-plan.md` |
 | Prompt regression and Sky Eval share one fixture registry | Every new regression case is evaluated weekly on every model | #1605, #1606 |
-| **Batch Far-Term → Haiku 4.5** (a `model_selection` row, set by the owner) | ~$5.50/month, against ~$16 on Sonnet 5.5. The owner "banks the $10" | #1609, `reference/pipeline.md` |
-| Near-Term stays on Sonnet 5.5 | — | see "Rejected" |
+| **Batch Far-Term → Haiku 4.5** (a `model_selection` row, set by the owner) | ~$5.50/month, against ~$16 on Sonnet 5.5. The owner "banks the $10". Replaced by Haiku 5.5 (thinking) on 2026-12-23 | #1609, `reference/pipeline.md` |
+| Near-Term stays on Sonnet 5.5 (until 2026-12-23, when it moved to Haiku 5.5 (thinking)) | — | see "Rejected" and "Remaining levers" |
 
 ## Rejected or shelved, and why
 
@@ -132,9 +132,11 @@ Read these before re-proposing any of them.
   it saves little and risks the calibration. The trend `event` slots in the user message look like
   duplicates but are not: the labels and the mist and clearing rules read them. Only three safe user-message
   trims remain, worth ~25 tokens a request or **~$1/month**. The owner chose to build them anyway
-  (`sky-user-message-trim-plan.md`). Dropping the sky `headline` output field (expected ~6% of the
-  Sonnet sky-rating cost, roughly $5 a month) is **built** (`model-registry-plan.md` Phase 5): Ask reads the
-  `summary` where there is no headline. The saving has **not been measured**; compare the per-model cost
+  (`sky-user-message-trim-plan.md`). Dropping the sky `headline` output field is **built**
+  (`model-registry-plan.md` Phase 5): Ask reads the `summary` where there is no headline. The ~6% (roughly $5 a
+  month) once expected was for Sonnet 5.5; both batches have run on Haiku 5.5 (thinking) since 2026-12-23, so it
+  no longer applies and the saving is **not measured**. Near-Term on this model is estimated at about $4.50 per
+  30 days in all ("Remaining levers"), so the saving there is a small part of that. Compare the per-model cost
   figures before and after it ships, and re-measure the answer-versus-thinking split with
   `scripts/measurements/output-token-split/`.
 - **The overnight run does far-term only: REJECTED (2026-11-04).** Measured with `short-term-looks.sql`
@@ -207,6 +209,10 @@ before. Query: `overnight-and-ask-daily.sql` (production, 40 days, UTC days).
     so the cache saves little, and cost per day hardly fell ($0.68–1.02).
   - Next: decide whether the evening needs a full Ask precompute (or only the answers about tomorrow),
     and find out why the cache prefix is written fresh on most calls. Not started.
+  - **Closed (noted 2026-12-27).** The cause was measured on 3 November (`ask-ready-cost-plan.md` §2): the shared
+    prompt was under Haiku 4.5's 4,096-token minimum, so it was never cached. Ready answers have run on Haiku 5.5
+    since December, where the comparison read almost all input from the cache and 23 answers cost $0.0109 against
+    $0.2576. Whether to keep buying them at all is `ask-follow-ups-plan.md` §4.
 
 ## Whole-day render horizon (2026-11-10, `whole-day-horizon-plan.md` P1)
 
@@ -343,8 +349,8 @@ same slot: 16,233 re-ratings, $44.36.
 ## Watch items
 
 - Re-run `measured-costs.sql` about a week after each release that touches cost.
-- Far-Term on Haiku 4.5: watch days 3–4 for rogue stars between neighbouring locations, the reason it was
-  moved off in October.
+- Far-Term on Haiku 5.5 (thinking) since 2026-12-23: watch days 3–4 for rogue stars between neighbouring locations, the
+  reason Far-Term was moved off Haiku 4.5 in October.
 - In Operations → Sky Eval → Weekly run, Opus 4.6 and Sonnet 4.6 should be unticked.
 - Optional: an index on `api_call_log.called_at` for the 30-day cost query.
 - CI prompt regression (2026-11-27): the CI key hit its spend cap after four pushes each ran both full suites (access returns
@@ -355,10 +361,22 @@ same slot: 16,233 re-ratings, $44.36.
 
 ## Remaining levers, ranked
 
-1. **The Near-Term model.** This is the only large lever, ~$53/month. **On hold by owner decision
-   (2026-11-04): it stays on Sonnet 5.5 until a Haiku model is as good as Sonnet 5.5.** "As good" means
-   matching it on the weekly Sky Eval (100%, same rating on repeats) and the prompt regression suite, with
-   no rating spread between neighbouring cells. Re-check when a new Haiku model ships.
+1. **The Near-Term model.** The only large lever. **Unlocked for Haiku 5.5 (thinking) on 2026-12-22; production
+   was switched on 2026-12-23, Far-Term with it.** Plan: `docs/engineering/far-term-haiku-55-thinking-plan.md`.
+   - **The old rule (owner, 2026-11-04), now replaced for this model:** Near-Term stays on Sonnet 5.5 until a Haiku is
+     as good as it, meaning a match on the weekly Sky Eval (100%, same rating on repeats) and the prompt regression
+     suite, with no rating spread between neighbouring cells. Haiku 5.5 (thinking) does not meet it (175/176 in band,
+     92% to 95.5% same rating on repeats). On 2026-12-22 the owner replaced it with the plan's Phase 3 bars.
+   - **Phase 3 result, 2026-12-22: passed every bar** on 2,166 real T+0/T+1 prompts. Sky Eval 175/176 (99.4%, bar 99%);
+     2+ stars from fresh Sonnet 0.46% and 0.32% over two runs (bar 1%); near-twin pairs 2+ apart 0.85% and 0.42% (bar
+     1%); mean against fresh Sonnet -0.031 and -0.012 stars (bar 0.15); no unusable reply. About 67% of ratings were
+     the same as Sonnet's, and nearly all the rest differed by one star. Coastal places were weaker (no bar was set).
+   - **Cost:** estimated about **$4.50 per 30 days** against $34.44 on Sonnet 5.5 (production, 22 Nov to 21 Dec).
+   - **Phase 0 (the Far-Term evidence) failed its regression-suite bar** on two sub-scores (not on stars); the owner
+     accepted that on 2026-12-22. Assertions unchanged.
+   - **Switching (owner decision, 2026-12-22):** Far-Term and Near-Term move together, in Run Config, as soon as the
+     release is live, with no waiting week or night. Undo is per run type: Far-Term back to Haiku 4.5, Near-Term back
+     to Sonnet 5.5. Woodland and bluebell prompts (about 11% of Near-Term calls) are untested on this model.
 2. **Cadence.** This is a freshness choice, not an engineering one. Measured on 2026-11-04
    (`short-term-looks.sql`): the overnight's looks earn their cost, so "overnight does far-term only" was
    rejected, a stability gate on its T+0 sunrise shelved, and moving tomorrow to Far-Term rejected (see
@@ -394,6 +412,34 @@ at the foot of `cost-queries/measured-costs.sql`.
 - **Not part of this saving, and unchanged: force-evaluating headline contenders.** `ForceEvalHeadlineSelector`,
   `ForecastTaskCollector` and `ScheduledBatchEvaluationService` still force-evaluate far-out cells because their
   ratings feed `PlanWindowProjector`. That spend is a separate line and stays.
+
+## Briefing text on Haiku 5.5 (2026-12-23)
+
+The region headline and detail (`BRIEFING_GLOSS`) tried on Haiku 5.5, against the Haiku 4.5 texts production had stored
+for the same inputs: 16 stored production briefings (28 November to 23 December), 640 region texts; `HAIKU_55` run twice,
+`HAIKU_55_T` once; $0.64 spent.
+
+| Measure | Haiku 4.5 | `HAIKU_55` run 1 / run 2 | `HAIKU_55_T` |
+|---|---|---|---|
+| Headline over 7 words | 4.84% | 16.72% / 17.50% | 2.50% |
+| Headline ending on a dangling word after the cut | 0.31% | 7.97% / 7.34% | 0.31% |
+| Missing or half texts | 0.31% | 0 / 0 | 0 |
+| Unsupported percentages | 0 | 0 / 0 | 0 |
+| Leaked field or engine names | 0.31% | 0 / 0 | 0 |
+| Median time | 1,724 ms | 1,434 / 1,469 ms | 3,128 ms |
+| Cost per 40 texts | $0.0699 | $0.0103 | $0.0196 |
+
+- **`HAIKU_55` rejected.** It failed the fixed headline bars (readers would see "Heavy low and high cloud blocks the"),
+  so its wording was not judged.
+- **`HAIKU_55_T`.** 160 pairs judged blind twice with the order swapped, by Claude Sonnet judges: preferred in 152 and
+  155 of 160; texts with a serious error 13 and 10, against 59 and 56 for Haiku 4.5. On the 28 regions averaging 3.5 or
+  more stars it had 6 flagged against 17 and 18; the remainder likely comes from the prompt's STANDDOWN rule.
+- **Limits:** one run; `HAIKU_55_T` was information only in the plan; the judges are Claude models.
+- **Money:** production spends about $5.75 a month on these texts (3,322 calls), so roughly $4 a month saved.
+- **Status:** production has run on `HAIKU_55_T` since 2026-12-24 (the owner's switch in Run Config).
+
+- **2026-12-24, input fix (`gloss-verdict-plan.md`):** the gloss is now told the verdict readers see, not the weather
+  screen's. Not a cost change: the first build after release rewrites every region text once, about 2 cents.
 
 ## Testing (CI tests: prompt regression and the daily smoke) (2026-11-27, `ci-spend-plan.md`)
 

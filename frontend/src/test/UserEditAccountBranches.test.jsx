@@ -16,7 +16,7 @@ function renderEdit(userOverrides = {}) {
   const handlers = {
     onClose: vi.fn(), onCancel: vi.fn(), onSaved: vi.fn(), onPartial: vi.fn().mockResolvedValue(undefined),
   };
-  render(<UserEditAccount user={makeUser(userOverrides)} pickCount={2} limit={3} {...handlers} />);
+  render(<UserEditAccount user={makeUser(userOverrides)} pickCount={2} limit={3} onToast={vi.fn()} {...handlers} />);
   return handlers;
 }
 

@@ -11,6 +11,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import MapRegionPanel from '../components/map/MapRegionPanel.jsx';
 import { rampFor } from '../utils/scoreRamp.js';
+import { plantForeignModal, removeForeignModal, pressEscape } from './panelEscape.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
 const rampHex = rampFor('dark').hex;
@@ -45,7 +46,7 @@ const LOCATIONS = [
 
 function renderPanel(props = {}) {
   const handlers = {
-    onBack: vi.fn(), onClose: vi.fn(), onZoomToRegion: vi.fn(), onOpenLocationSheet: vi.fn(),
+    onBack: vi.fn(), onClose: vi.fn(), onZoomToRegion: vi.fn(), onSelectLocation: vi.fn(),
   };
   const result = render(
     <MapRegionPanel
@@ -59,20 +60,7 @@ function renderPanel(props = {}) {
   return { ...result, ...handlers };
 }
 
-let foreignModal = null;
-afterEach(() => {
-  // Torn down here, not on the last line of a test: an assertion that threw first would leave an
-  // `[aria-modal]` in the body and stand every later Escape case in this file down silently.
-  foreignModal?.remove();
-  foreignModal = null;
-});
-
-const plantForeignModal = () => {
-  foreignModal = document.createElement('div');
-  foreignModal.setAttribute('role', 'dialog');
-  foreignModal.setAttribute('aria-modal', 'true');
-  document.body.appendChild(foreignModal);
-};
+afterEach(removeForeignModal);
 
 describe('MapRegionPanel — the header', () => {
   it('names the region, the window it is about and its pick', () => {
@@ -175,6 +163,40 @@ describe('MapRegionPanel — the location rows', () => {
     expect(row).toHaveTextContent('mid tide, right here');
   });
 
+  it('draws no letter and names no state for good water that is not timed to the light', () => {
+    renderPanel({
+      locations: [{
+        id: 6, name: 'Coniston Water', rating: 5, driveLabel: '55 min', leaveTime: '19:50',
+        leaveDayWord: null, tideTier: 'match', tideShortfall: null, tideState: 'MID', tideTimed: false,
+      }],
+    });
+
+    const row = screen.getByTestId('wf-reg-panel-row');
+    const glyph = within(row).getByTestId('wf-reg-panel-tide');
+    expect(glyph).not.toHaveAttribute('data-wide');
+    expect(row).toHaveTextContent('good water here');
+    expect(row).not.toHaveTextContent('mid tide');
+  });
+
+  it('tells an untimed match from a miss with no arrow by the glyph’s tier, which the miss is muted on', () => {
+    renderPanel({
+      locations: [
+        {
+          id: 6, name: 'Coniston Water', rating: 5, driveLabel: '55 min', leaveTime: '19:50',
+          leaveDayWord: null, tideTier: 'match', tideShortfall: null, tideState: 'MID', tideTimed: false,
+        },
+        {
+          id: 5, name: 'Grasmere', rating: 3, driveLabel: '20 min', leaveTime: '15:40',
+          leaveDayWord: null, tideTier: 'miss', tideShortfall: null, tideState: 'MID',
+        },
+      ],
+    });
+
+    const [match, miss] = screen.getAllByTestId('wf-reg-panel-tide');
+    expect(match).toHaveAttribute('data-tier', 'match');
+    expect(miss).toHaveAttribute('data-tier', 'miss');
+  });
+
   it('draws the arrow variant and the matching words for a MISS, per its served shortfall', () => {
     renderPanel({
       locations: [{
@@ -250,7 +272,7 @@ describe('MapRegionPanel — the narrative', () => {
         onBack={vi.fn()}
         onClose={vi.fn()}
         onZoomToRegion={vi.fn()}
-        onOpenLocationSheet={vi.fn()}
+        onSelectLocation={vi.fn()}
       />,
     );
     expect(screen.getByTestId('wf-reg-panel-gloss').textContent).toBe('Big sky! Low cloud 21%.');
@@ -274,7 +296,7 @@ describe('MapRegionPanel — the narrative', () => {
         onBack={vi.fn()}
         onClose={vi.fn()}
         onZoomToRegion={vi.fn()}
-        onOpenLocationSheet={vi.fn()}
+        onSelectLocation={vi.fn()}
       />,
     );
     expect(screen.queryByTestId('wf-reg-panel-gloss')).toBeNull();
@@ -290,48 +312,17 @@ describe('MapRegionPanel — the actions', () => {
     expect(onZoomToRegion).toHaveBeenCalledWith('The Lakes');
   });
 
-  /**
-   * ⚠️ The FULL name, and the design says it twice: splitting on whitespace produced "Four days at
-   * Infinity" and "Four days at Scott's", which are not places. Both shapes are pinned.
-   */
-  it.each([
-    ['Infinity Bridge', 'Four days at Infinity Bridge'],
-    ["Scott's View", "Four days at Scott's View"],
-  ])('names %s in full', (name, expected) => {
-    renderPanel({ locations: [{ ...LOCATIONS[0], name }] });
+  it('selects the location a row names, whichever row it is', () => {
+    const { onSelectLocation } = renderPanel();
 
-    const action = screen.getByTestId('wf-reg-panel-four-days');
-    expect(action).toHaveTextContent(expected);
-    // ⚠️ The whole name survives the CSS ellipsis, which truncates paint and not text — so the
-    // accessible name is complete without a `title`, which was measured to be a duplicate
-    // description on every render rather than a backstop.
-    expect(action).toHaveAccessibleName(expected);
-    expect(action).not.toHaveAttribute('title');
-  });
-
-  it('names the panel\'s own top location, which is the first row', () => {
-    renderPanel();
-
-    expect(screen.getByTestId('wf-reg-panel-four-days')).toHaveTextContent('Four days at Ashness Bridge');
-  });
-
-  it('opens the sheet for that location', () => {
-    const { onOpenLocationSheet } = renderPanel();
-
-    fireEvent.click(screen.getByTestId('wf-reg-panel-four-days'));
-
-    expect(onOpenLocationSheet).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ashness Bridge' }));
-  });
-
-  it('opens the sheet for a row that is pressed directly, not only for the top one', () => {
-    const { onOpenLocationSheet } = renderPanel();
-
+    fireEvent.click(screen.getAllByTestId('wf-reg-panel-row')[0]);
     fireEvent.click(screen.getAllByTestId('wf-reg-panel-row')[1]);
 
-    expect(onOpenLocationSheet).toHaveBeenCalledWith(expect.objectContaining({ name: 'Buttermere' }));
+    expect(onSelectLocation).toHaveBeenNthCalledWith(1, expect.objectContaining({ name: 'Ashness Bridge' }));
+    expect(onSelectLocation).toHaveBeenNthCalledWith(2, expect.objectContaining({ name: 'Buttermere' }));
   });
 
-  it('withholds the four-day action entirely when the region has no rated location to name', () => {
+  it('offers no separate "four days" action, and keeps Zoom to region with no location to list', () => {
     renderPanel({ locations: [] });
 
     expect(screen.queryByTestId('wf-reg-panel-four-days')).toBeNull();
@@ -392,8 +383,7 @@ describe('MapRegionPanel — back, close and the outside press', () => {
     // direction reads as if it pins the ordering and does not.
     renderPanel();
 
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-    screen.getByTestId('wf-reg-panel').dispatchEvent(event);
+    const event = pressEscape(screen.getByTestId('wf-reg-panel'));
 
     expect(event.defaultPrevented).toBe(true);
   });
@@ -405,8 +395,7 @@ describe('MapRegionPanel — back, close and the outside press', () => {
     renderPanel();
     plantForeignModal();
 
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-    screen.getByTestId('wf-reg-panel').dispatchEvent(event);
+    const event = pressEscape(screen.getByTestId('wf-reg-panel'));
 
     expect(event.defaultPrevented).toBe(false);
   });
@@ -498,20 +487,18 @@ describe('MapRegionPanel — what it announces', () => {
       .toHaveAccessibleName(/tide right here/);
   });
 
-  it('tells a screen reader that a location row opens something', () => {
+  it('does not tell a screen reader a row opens a dialog: a press selects the place on the map', () => {
     renderPanel();
 
     for (const row of screen.getAllByTestId('wf-reg-panel-row')) {
-      expect(row).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(row).not.toHaveAttribute('aria-haspopup');
     }
-    expect(screen.getByTestId('wf-reg-panel-four-days')).toHaveAttribute('aria-haspopup', 'dialog');
   });
 
-  it('names both actions by their words', () => {
+  it('names the action by its words', () => {
     renderPanel();
 
     expect(screen.getByRole('button', { name: 'Zoom to region' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Four days at Ashness Bridge' })).toBeInTheDocument();
   });
 
   /** ⚠️ The ✕ discards BOTH levels from here; the back arrow discards one. Saying the same thing

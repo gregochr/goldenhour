@@ -263,11 +263,13 @@ class RecordWitherPreservationTest {
         // The 8-arg form (every component but the warning overlay, W1b) keeps the pre-warnings sites compiling.
         Map<Integer, Set<String>> documentedDefaults = Map.of(
                 7, Set.of("tideFacts", "warningIds", "warningPlaceCounts", "coverageReason", "fog", "sky",
-                        "changeable"),
-                8, Set.of("warningIds", "warningPlaceCounts", "coverageReason", "fog", "sky", "changeable"),
-                10, Set.of("coverageReason", "fog", "sky", "changeable"),
-                12, Set.of("sky", "changeable"),
-                13, Set.of("changeable"));
+                        "changeable", "earlyPromise"),
+                8, Set.of("warningIds", "warningPlaceCounts", "coverageReason", "fog", "sky", "changeable",
+                        "earlyPromise"),
+                10, Set.of("coverageReason", "fog", "sky", "changeable", "earlyPromise"),
+                12, Set.of("sky", "changeable", "earlyPromise"),
+                13, Set.of("changeable", "earlyPromise"),
+                14, Set.of("earlyPromise"));
 
         RecordComponent[] components = BriefingWindow.class.getRecordComponents();
         Object full = Sentinels.record(BriefingWindow.class, 1, Map.of());

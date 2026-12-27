@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.controller;
 
+import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
@@ -42,6 +43,7 @@ import java.util.Map;
 import java.util.concurrent.Executor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.Mockito.lenient;
@@ -130,7 +132,8 @@ class AuroraSimulationLifecycleTest {
         pollingJob = new AuroraPollingJob(orchestrator, properties, solarCalculator,
                 dynamicSchedulerService, clock);
         adminController = new AuroraAdminController(enrichmentService, properties, stateCache,
-                pollingJob, jobRunService, forecastExecutor, locationRepository, snapshotStore);
+                pollingJob, jobRunService, forecastExecutor, locationRepository, snapshotStore,
+                mock(PaidWork.class));
         statusController = new AuroraController(stateCache, noaaClient, forecastRunService);
 
         // Dusk long past, dawn not yet due, at every date this class asks for: every poll here is a

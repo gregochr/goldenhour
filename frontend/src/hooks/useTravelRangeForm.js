@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { noAnswer } from '../utils/noAnswer.js';
 import { placeServerError, validateRange } from '../utils/travelDays.js';
 
 /**
@@ -15,15 +16,29 @@ import { placeServerError, validateRange } from '../utils/travelDays.js';
  * @param {string} failureText what to say when the server gave no usable sentence
  * @param {(saving: boolean) => void} [onSavingChange] told when a save starts and ends (and false if the form unmounts
  *   mid-save), so the view can refuse to close the panel on a save in flight
+ * @param {object} [refusals]
+ * @param {(message: string, sent: object, unanswered: boolean) => void} [refusals.onUnseenRefusal] told of a refusal
+ *   that answers after the form has gone, with the values that were sent
+ * @param {{text: string, read: () => void}} [refusals.lost] what to say of a save that had no answer, and how to read the list
+ *   again, since it may have been made
  * @returns {{form: object, errors: object, formError: string, saving: boolean,
- *   set: (field: string, value: string) => void, submit: () => Promise<boolean>}} the form
+ *   set: (field: string, value: string) => void, follow: (field: string, value: string) => void,
+ *   submit: () => Promise<boolean>, isShown: () => boolean, refused: ?{field: ?string}}} the form. {@code follow} takes a value the server now
+ *   holds and leaves the messages alone; {@code isShown} is false once the form has gone
  */
-export default function useTravelRangeForm(initial, save, failureText, onSavingChange = undefined) {
+export default function useTravelRangeForm(initial, save, failureText, onSavingChange = undefined, { onUnseenRefusal = undefined, lost = undefined } = {}) {
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [refused, setRefused] = useState(null);
   const inFlight = useRef(false);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     onSavingChange?.(saving);
@@ -35,6 +50,12 @@ export default function useTravelRangeForm(initial, save, failureText, onSavingC
     setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
     setFormError('');
   }, []);
+
+  const follow = useCallback((field, value) => {
+    setForm((current) => ({ ...current, [field]: value }));
+  }, []);
+
+  const isShown = useCallback(() => mounted.current, []);
 
   const submit = useCallback(async () => {
     if (inFlight.current) return false;
@@ -48,19 +69,30 @@ export default function useTravelRangeForm(initial, save, failureText, onSavingC
     setErrors({});
     setFormError('');
     setSaving(true);
+    // A press anywhere while the save is out says the reader has gone elsewhere, though focus is on the page either way.
+    let pressedElsewhere = false;
+    const notePress = () => { pressedElsewhere = true; };
+    document.addEventListener('pointerdown', notePress, true);
     try {
       await save({ startDate: form.startDate, endDate: form.endDate, note: form.note.trim() || null });
       return true;
     } catch (err) {
-      const placed = placeServerError(err, failureText);
+      const unanswered = lost !== undefined && noAnswer(err);
+      const placed = unanswered ? { field: null, message: lost.text } : placeServerError(err, failureText);
+      if (!mounted.current) onUnseenRefusal?.(placed.message, form, unanswered);
+      else if (unanswered) lost.read();
+      if (!pressedElsewhere) setRefused({ field: placed.field });
       if (placed.field) setErrors({ [placed.field]: placed.message });
       else setFormError(placed.message);
       return false;
     } finally {
+      document.removeEventListener('pointerdown', notePress, true);
       inFlight.current = false;
       setSaving(false);
     }
-  }, [form, save, failureText]);
+  }, [form, save, failureText, onUnseenRefusal, lost]);
 
-  return { form, errors, formError, saving, set, submit };
+  return {
+    form, errors, formError, saving, set, follow, submit, isShown, refused,
+  };
 }

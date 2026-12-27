@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 import useBackLayer from '../../hooks/useBackLayer.js';
@@ -171,7 +171,7 @@ export default function Modal({
    * Chromium only when the covering layer mounts a frame or more after the press, because a cover
    * that mounts in the same frame captures this root as its own return address and hands it back on
    * unmount. That delay is the normal case on first use — {@code PlanSearch},
-   * the area sheet and {@code LocationFourDaySheet} are all {@code lazy()} behind a
+   * the area sheet and {@code PlanSearch} are all {@code lazy()} behind a
    * {@code Suspense} boundary — and the rare one afterwards, when the chunk is warm.
    *
    * <p>⚠️ <b>Keyboard-only in practice, and an earlier draft of this comment claimed otherwise.</b>
@@ -256,7 +256,10 @@ export default function Modal({
     // times over twenty re-renders. `useDialogFocus` returns a `useRef`, so this holds today.
   }, [stacked, dialogRef]);
 
-  useEffect(() => {
+  // A layout effect, not a passive one: the listener must be live in the commit, before paint. A lazy
+  // dialog (committed by a Suspense retry) runs its passive effects in a later task, after the browser
+  // may have painted it, so an early Escape was lost.
+  useLayoutEffect(() => {
     if (!closeOnEscape || !onClose) return undefined;
     // Document-level: the dialog root is focusable but its descendants are where a reader actually
     // is, and keydown from a portalled child would not bubble through this subtree at all.

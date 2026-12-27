@@ -7,9 +7,11 @@ import BoundsTracker from './controllers/BoundsTracker.jsx';
 import FlyToController from './camera/FlyToController.jsx';
 import FitBoundsController from './camera/FitBoundsController.jsx';
 import SheetDismissOnMapTouch from './controllers/SheetDismissOnMapTouch.jsx';
+import MapTouchWatch from './controllers/MapTouchWatch.jsx';
 import TideUpsellDismissOnMapMove from './controllers/TideUpsellDismissOnMapMove.jsx';
 import MapBackgroundClickController from './controllers/MapBackgroundClickController.jsx';
 import MapSizeSync from './controllers/MapSizeSync.jsx';
+import MapName from './controllers/MapName.jsx';
 import CentreOnHomeControl from './controllers/CentreOnHomeControl.jsx';
 
 // The map's non-drawing children (trackers, dismissals, cameras), split out of `MapCanvasLayers.jsx`
@@ -19,6 +21,7 @@ import CentreOnHomeControl from './controllers/CentreOnHomeControl.jsx';
 export function ChromeControllers({ chrome, isMobile }) {
   return (
     <>
+      <MapName />
       <ZoomTracker onZoom={chrome.setZoom} />
       <CentreOnHomeControl
         homeCoords={chrome.homeCoords}
@@ -78,6 +81,7 @@ export function DismissControllers({ dismiss, isMobile }) {
     <>
       {/* The peek sheet's map-touch collapse (map-mobile-sheet-plan.md §3 M2 task 7) — phone
           only; the sheet itself is never mounted on desktop/tablet. */}
+      {isMobile && <MapTouchWatch />}
       {isMobile && (
         <SheetDismissOnMapTouch
           open={dismiss.sheetSection != null
@@ -144,6 +148,8 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         active={panelShown}
         onProgrammaticMove={camera.stampOwnCameraMove}
         placePanelOpen={placePanelOpen}
+        onTakeView={camera.stampViewTaken}
+        panelWouldDock={camera.panelWouldDock}
       />
       {/* Ask PhotoCast's camera (F3): fits the picks once per answer and flies to a chosen one.
           `active` is the pane's own "is this on screen with nothing modal over it"
@@ -155,7 +161,12 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         points={camera.askPickSpots}
         selection={camera.askSelection}
         inset={camera.askInset}
+        placeCover={camera.placeCover}
         onOwnMove={camera.stampAskMove}
+        onTakeView={camera.stampViewTaken}
+        doorNonce={camera.doorNonce}
+        panelRoom={camera.askPanelRoom}
+        overtakenAnswerId={camera.overtakenAnswerId}
       />
     </>
   );
@@ -166,13 +177,19 @@ CameraControllers.propTypes = {
     flyTarget: PropTypes.any,
     stampOwnCameraMove: PropTypes.func,
     setFlyInFlight: PropTypes.func,
+    stampViewTaken: PropTypes.func,
+    panelWouldDock: PropTypes.bool,
+    askPanelRoom: PropTypes.func,
     fitBoundsTarget: PropTypes.any,
     paneVisible: PropTypes.bool,
     askAnswerId: PropTypes.any,
     askPickSpots: PropTypes.any,
     askSelection: PropTypes.any,
     askInset: PropTypes.any,
+    placeCover: PropTypes.number,
     stampAskMove: PropTypes.func,
+    doorNonce: PropTypes.number,
+    overtakenAnswerId: PropTypes.number,
   }).isRequired,
   panelShown: PropTypes.bool,
   placePanelOpen: PropTypes.bool,

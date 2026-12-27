@@ -31,7 +31,6 @@ describe('withDefaults', () => {
     expect(got.focus).toBeNull();
     expect(got.loadTime).toBe(false);
     expect(withDefaults({ loadTime: null }).loadTime).toBeNull();
-    expect(withDefaults({ loadTime: 0 }).loadTime).toBe(0);
   });
 
   it('always has all seven own keys', () => {
@@ -85,6 +84,15 @@ describe('doorFromRequest', () => {
     expect(door({ win: { eventType: 'SUNSET' }, trigger })).toBe(trigger);
     expect(door({ win: { eventType: 'SUNSET' }, focus: { kind: 'aurora' } })).toBeNull();
     expect(door({})).toBeNull();
+  });
+
+  it('⚠️ a location focus with no window is a place door on the map\'s own window', () => {
+    expect(door({ focus: { kind: 'location', id: 12, name: 'Saltburn' } })).toEqual(expect.objectContaining({
+      kind: 'location', locationName: 'Saltburn', keepWindow: true, date: undefined, eventType: undefined,
+    }));
+    expect(door({ win: { eventType: 'SUNSET' }, focus: { kind: 'location', id: 12 } })).toMatchObject({
+      locationName: 'Saltburn', keepWindow: true,
+    });
   });
 
   it('a names focus is a plain door with its spots', () => {

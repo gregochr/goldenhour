@@ -403,3 +403,52 @@ describe('the test seam', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('a Back pressed while a closed layer is still waiting to be dropped', () => {
+  it('records that nothing is committed any more, as soon as the Back lands', async () => {
+    const { layer } = await open();
+    layer.release();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    b.userBack();
+    b.flush();
+
+    expect(__inspectForTests().committedDepth).toBe(0);
+  });
+});
+
+describe('the address a layer adopted from the one the page loaded on', () => {
+  it('is cleared when the layer hands over to one that has no address', async () => {
+    b.history.replaceState(null, '', SUNRISE);
+    const { layer } = await open();
+    layer.update({ url: SUNRISE });
+    await tick();
+
+    layer.release();
+    await open();
+
+    expect(b.win.location.hash).toBe('');
+  });
+});
+
+describe('an address the reader navigates to after the layers have closed', () => {
+  it('is left alone when a later layer opens and closes at once', async () => {
+    install({ activation: false });
+    const { layer: withAddress } = await open({ url: SUNRISE });
+    b.setActivation(true);
+    const { layer: plain } = await open();
+    withAddress.release();
+    await tick();
+    plain.release();
+    await tick();
+    b.flush();
+    await tick();
+    b.hashPush(SUNRISE);
+
+    registerBackLayer({ onBack: vi.fn() }).release();
+    await tick();
+
+    expect(b.win.location.hash).toBe(SUNRISE);
+  });
+});

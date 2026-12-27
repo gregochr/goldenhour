@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { blockFrom, ruleBodies } from './cssTestKit.js';
 
 /**
  * The dock's stylesheet, read as text (F2). jsdom loads no stylesheet and has no layout, so what the
@@ -12,28 +13,8 @@ const raw = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 const css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
 const shellSource = readFileSync(resolve(process.cwd(), 'src/components/WindowFirstShell.jsx'), 'utf8');
 
-/** Returns the text between the braces opened at `open` (the index of a `{`). */
-function blockFrom(text, open) {
-  let depth = 1;
-  let i = open + 1;
-  while (depth > 0 && i < text.length) {
-    if (text[i] === '{') depth += 1;
-    else if (text[i] === '}') depth -= 1;
-    i += 1;
-  }
-  return text.slice(open + 1, i - 1);
-}
-
 /** The body of the first top-level-ish rule whose selector list has `selector` as an entry. */
-function ruleBody(selector, scope = css) {
-  const rule = /([^{}]+)\{([^{}]*)\}/g;
-  let m = rule.exec(scope);
-  while (m !== null) {
-    if (m[1].split(',').some((entry) => entry.trim() === selector)) return m[2];
-    m = rule.exec(scope);
-  }
-  return null;
-}
+const ruleBody = (selector, scope = css) => ruleBodies(scope, selector)[0] ?? null;
 
 /** The inner text of every at-rule whose prelude is exactly `prelude`. */
 function atRules(prelude) {

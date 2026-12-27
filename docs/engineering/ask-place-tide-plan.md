@@ -5,6 +5,9 @@ phase (**T1**), one PR, built by a Sonnet subagent from this file. It extends `l
 (`ask-place-lookup-plan.md`, `ask-place-explain-plan.md` E1/E2). No frontend change, no migration, no new
 endpoint. **T2** (§2 T-9) is the recommended next phase.
 
+*2026-12-24 (owner):* `tideFitPhrase` no longer carries any height, so the Ask rule's sentence explaining "2.6 m of
+4.3 m" was removed from `AskPromptBuilder`. The forms and the prompt text quoted below are as built on 2026-11-01.
+
 ## §1 The question
 
 "Is the tide right at St Mary's Lighthouse?", and the same question with aligned, correct, good, or "does the

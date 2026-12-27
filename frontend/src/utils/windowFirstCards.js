@@ -1,10 +1,11 @@
-import { formatTime, getEventTime } from './briefingDisplay.js';
+import { getEventTime } from './briefingDisplay.js';
 import { gateSpotsByReach, isUnroutableDropped, reachIsMeasured } from './reachLens.js';
 import { gateSpotsByRating } from './ratingLens.js';
 import { buildWindowSpots, placesOf } from './windowFirstSpots.js';
 import { gateSpotsByOrigin } from './planOrigin.js';
 import { resolveRegionDisplay } from './tierUtils.js';
 import { eventName } from './dayNames.js';
+import { windowTime } from './baseLight.js';
 
 /**
  * The window-card descriptors — one per rendered solar window.
@@ -57,7 +58,7 @@ function eventTitle(targetType) {
  * explicit about it — "AWAITING is reachable and means the window has neither a rating nor a triage
  * signal" — and the design's badge builder knows only three states, so the fourth needs a word the
  * product already speaks. That phrase is <b>"Not scored"</b>, on the neutral badge rather than
- * the red one — the same claim the matrix footer, the location sheet, the map callout and the
+ * the red one — the same claim the matrix footer, the map callout and the
  * field map's own overlay already make ("unshaded — not scored", "Not scored yet"), where
  * "Awaiting" (this label until the copy pass) never said what was awaited. Every surface that
  * renders this enum now prints one phrase.
@@ -122,8 +123,8 @@ export function shortVerdictLabel(verdict, label) {
 /**
  * The slot-level word for a display verdict — one LOCATION's row, not a region or a window.
  *
- * <p>Read by exactly three consumers: Ask's pick card ({@code askModel.js}), the location sheet's
- * window rows and the Map callout's verdict slot — the last two through
+ * <p>Read by exactly three consumers: Ask's pick card ({@code askModel.js}) and the Map callout's
+ * verdict slot — the latter through
  * {@code locationSheet.unratedSlotWord}, which carries the three-way choice for a slot with no
  * rating ("Not rated" / "Poor" / "Not scored yet"; the Codex review of #1140 caught that this
  * comment once named them while they still hardcoded "Not scored yet"). A spot chip is
@@ -666,6 +667,9 @@ function cardPick(pick, es) {
     : null;
 }
 
+/** The lens of a caller that has none: gates nothing and marks nothing. */
+const NO_LENS = Object.freeze({ limitMinutes: null, defaultLimitMinutes: null });
+
 /**
  * Builds the window cards for the rendered event set.
  *
@@ -730,11 +734,13 @@ function cardPick(pick, es) {
  */
 export function buildWindowCards(
   upcomingEvents, briefingDays, todayStr, tomorrowStr, travelDayDates, reachById,
-  lens = { limitMinutes: null, defaultLimitMinutes: null },
+  lens = NO_LENS,
   picksLocked = false,
 ) {
   const ctx = readLensContext(lens, reachById);
-  const input = { briefingDays, todayStr, tomorrowStr, reachById, picksLocked };
+  const input = {
+    briefingDays, todayStr, tomorrowStr, reachById, picksLocked, base: lens?.base,
+  };
   const live = (upcomingEvents || []).filter((e) => !travelDayDates?.has(e.date));
   const cards = live.map((event, index) => buildWindowCard(event, index, input, ctx));
   return dropOrphanAlsos(cards);
@@ -746,7 +752,7 @@ export function buildWindowCards(
  * @param {?object} lens      the page-wide lens (see {@link buildWindowCards})
  * @param {?Map}    reachById per-user drive minutes and distance, keyed by location id
  * @returns {{limitMinutes: ?number, minRating: ?number, origin: ?object, defaultLimitMinutes: ?number,
- *            measured: boolean, scopedWindows: ?Map<string, object>, allowedIds: ?Set}}
+ *            measured: boolean, scopedWindows: ?Map<string, object>, allowedIds: ?Set, picksInScope: boolean}}
  * @internal Exported for tests; callers use buildWindowCards.
  */
 export function readLensContext(lens, reachById) {
@@ -769,7 +775,42 @@ export function readLensContext(lens, reachById) {
     // The served `allowedLocationIds` as a Set, on a body the server SHAPED by the reader's sub-region picks only
     // (S5b-1); null for every Pro, Admin and flag-off reader, which leaves every spot exactly as it was.
     allowedIds: lens?.allowedIds instanceof Set ? lens.allowedIds : null,
+    picksInScope: holdsPickInScope(lens),
   };
+}
+
+/**
+ * Whether the reader holds a place in the page's current scope: any sub-region place at home, and away one that the
+ * origin gate ({@code gateSpotsByOrigin}) would keep. Asked of the locations list, not the window's slots, because the
+ * honesty filter empties those (ux-findings-plan.md F3). Away with no list in hand it says no.
+ *
+ * @param {?object} lens the page-wide lens
+ * @returns {boolean}
+ */
+function holdsPickInScope(lens) {
+  const allowedIds = lens?.allowedIds;
+  if (!(allowedIds instanceof Set) || allowedIds.size === 0) return false;
+  if (!lens.origin) return true;
+  const own = (lens.locations ?? []).filter((location) => allowedIds.has(location.id));
+  return gateSpotsByOrigin(own, lens.origin).length > 0;
+}
+
+/**
+ * Whether a place of the reader's carries a rating on a woodland slot the sky window dropped
+ * ({@code buildWindowSpots}), so that "nothing rated in your sub-regions" would be false. Read by running the same
+ * spot builder over the woodland slots alone, where they are kept, then the same origin and picks rules.
+ *
+ * @param {?object} es  the window's served event summary
+ * @param {object}  ctx the lens context ({@link readLensContext})
+ * @returns {boolean}
+ */
+function hasRatedOwnWood(es, ctx) {
+  const woods = {
+    ...es,
+    regions: (es?.regions ?? []).map((region) => ({ ...region, slots: (region.slots ?? []).filter((s) => s.canopy) })),
+  };
+  const spots = buildWindowSpots(woods, new Map(), null, ctx.allowedIds);
+  return placesOf(gateSpotsByOrigin(spots, ctx.origin)).some((spot) => spot.rating != null);
 }
 
 /**
@@ -1024,9 +1065,12 @@ function headFields(k) {
     when: kicker
       ? eventTitle(targetType)
       : eventName(date, eventWord(targetType), k.input.todayStr),
-    // The window's own time is the projection's answer; the slot scan is the fallback for a
-    // payload cached before windows existed.
-    time: formatTime(win?.eventTime || (es ? getEventTime(es) : null)) || '',
+    // The time at the reader's base, else the named best place's own, else the served one (the projection's answer,
+    // the slot scan being the fallback for a payload cached before windows existed). Blank while the light loads.
+    time: windowTime(
+      k.input.base, date, targetType, k.reachPick.bestReach?.solarEventTime ?? null,
+      win?.eventTime || (es ? getEventTime(es) : null),
+    ),
     verdict,
     verdictLabel: VERDICT_LABEL[verdict] || VERDICT_LABEL.AWAITING,
   };
@@ -1099,9 +1143,9 @@ function populationFields(k) {
  * @returns {object}
  */
 function reachFields(k) {
-  const { ctx, pops, counts } = k;
+  const { ctx, es, pops, counts } = k;
   const outsideCount = pops.allSpots.length - pops.ownSpots.length;
-  const reachPick = bestReachOf(pops.pool);
+  const reachPick = k.reachPick;
   return {
     reachMeasured: ctx.measured,
     reachUnroutableRemoved: counts.unroutableRated,
@@ -1112,7 +1156,13 @@ function reachFields(k) {
     pool: pops.pool,
     // Present ONLY on a shaped body's card (S5b-1), so every Pro, Admin and flag-off card is the object it
     // always was.
-    ...(ctx.allowedIds ? { outsideCount, picksScoped: true } : {}),
+    ...(ctx.allowedIds ? {
+      outsideCount,
+      picksScoped: true,
+      // Whether an emptied pool may say so (ux-findings-plan.md F3): only where the reader holds a place in scope and
+      // none of their dropped woods is rated.
+      emptyPicksRow: ctx.picksInScope && !hasRatedOwnWood(es, ctx),
+    } : {}),
     bestReach: reachPick.bestReach,
     bestReachWithheld: reachPick.withheld,
     reachTotal: pops.allSpots.length - outsideCount,
@@ -1133,6 +1183,10 @@ function reachFields(k) {
 function tailFields(k) {
   const { win, es, scoped, served } = k;
   return {
+    // The served `earlyPromise` from the record the card's word comes from: the tier window while a scoped headline
+    // is worn, else the origin's region, else the served window (the server set it from the region its verdict came
+    // from). A lookup: never a region chosen here, and never re-derived from the sample flags.
+    earlyPromise: (scoped ?? k.scopedRegion ?? win)?.earlyPromise === true,
     tide: win?.tide ?? null,
     allBadges: win?.badges || [],
     pick: scoped ? (k.input.picksLocked ? null : cardPick(scoped.pick, es)) : served.pick,
@@ -1201,6 +1255,7 @@ function buildWindowCard(event, index, input, ctx) {
     servedVerdict,
     verdict: wornVerdictOf(scoped, servedVerdict),
     pops,
+    reachPick: bestReachOf(pops.pool),
     counts: removedRatedCountsOf(pops.ownSpots, pops.pool, ctx),
     served,
     input,

@@ -314,6 +314,23 @@ class ReachWindowBodyTest {
     }
 
     @Test
+    @DisplayName("the window's earlyPromise is the card region's own, and absent when the region is not early")
+    void earlyPromiseFollowsTheCardRegion() {
+        BriefingRegion early = region("Wood", DisplayVerdict.WORTH_IT, 4.7, false, true, true, null, null)
+                .withSlots(List.of(slot(), slot()));
+        BriefingRegion sure = region("Lakes", DisplayVerdict.WORTH_IT, 4.0, true, false, true, null, null);
+        ScopedWindow earlyTop = new ScopedWindow(window(DisplayVerdict.WORTH_IT, null), List.of(early, sure),
+                List.of(early, sure));
+        ScopedWindow sureTop = new ScopedWindow(window(DisplayVerdict.WORTH_IT, null), List.of(sure, early),
+                List.of(sure, early));
+
+        assertThat(ReachWindowBody.build(KEY, earlyTop, null, new Dropped()).earlyPromise()).isTrue();
+        assertThat(ReachWindowBody.build(KEY, sureTop, null, new Dropped()).earlyPromise()).isNull();
+        assertThat(ReachWindowBody.build(KEY, sureTop, "Wood", new Dropped()).earlyPromise()).isTrue();
+        assertThat(ReachWindowBody.build(KEY, sureTop, "Elsewhere", new Dropped()).earlyPromise()).isNull();
+    }
+
+    @Test
     @DisplayName("printableMean is null for a null region or a null mean")
     void printableMeanNullRegionOrMean() {
         BriefingRegion noMean = region("A", DisplayVerdict.UNRATED, null, true, null, true, null, null);

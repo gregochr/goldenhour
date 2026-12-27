@@ -85,11 +85,12 @@ const NO_GRADUATED = new Set();
  * @param {Array} [props.locations] the served enabled roster (`/api/locations`): a Lite reader on a shaped
  *                                     body gets the outside-your-sub-regions line from its coastal and
  *                                     dark-sky facts (S5b-2); unused on every other body
+ * @param {boolean} [props.hidden] kept mounted but not displayed, while This week's first drawing is held
  */
 export default function FurtherAhead({
   id, headingId, graduatedIds = NO_GRADUATED, onHeadingSeen = undefined, status, events: wireEvents, todayStr,
   onRetry, onGoToPlan, onShowOnMap, comingUpLastSeenDate, onMarkSeen, forecastDates = null, locations = undefined,
-  focusRequest = null, onFocusHandled = undefined,
+  focusRequest = null, onFocusHandled = undefined, hidden = false,
 }) {
   const favourites = useFavourites();
   const { sectionRef, storedFilter, chooseFilter } = useChipFilter();
@@ -125,12 +126,16 @@ export default function FurtherAhead({
       aria-labelledby={headingId}
       className="wf-sec wf-further-ahead"
       data-testid="further-ahead"
+      // Not drawn while This week's first drawing is held (it would sit under the loading line and then jump far down).
+      // Hidden, not unmounted: its fetch starts at boot, and a hidden heading is never "seen".
+      hidden={hidden}
     >
       <FurtherAheadBar
         headingId={headingId}
         setHeadingNode={focus.setHeadingNode}
         badge={view.badge}
         showChips={chipsShown(status, view.totalEntries)}
+        reserveChips={status !== 'ready'}
         chips={chipBarProps(view, focus, chooseFilter)}
       />
       <div className="wf-cu">
@@ -195,4 +200,5 @@ FurtherAhead.propTypes = {
     seq: PropTypes.number.isRequired,
   }),
   onFocusHandled: PropTypes.func,
+  hidden: PropTypes.bool,
 };

@@ -15,7 +15,6 @@ import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.EvaluationDetail;
 import com.gregochr.goldenhour.model.ScheduledModelView;
 import com.gregochr.goldenhour.model.SkyRatingEvalTrendPoint;
-import com.gregochr.goldenhour.model.SunsetEvaluation;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.SkyRatingEvalModelExclusionRepository;
 import com.gregochr.goldenhour.repository.SkyRatingEvalResultRepository;
@@ -93,6 +92,7 @@ public class SkyRatingEvalService {
     private final SkyRatingEvalRunRepository runRepository;
     private final SkyRatingEvalResultRepository resultRepository;
     private final SkyRatingEvalModelExclusionRepository exclusionRepository;
+    private final ManualSkyCheckClaims claims = new ManualSkyCheckClaims();
 
     /**
      * Constructs the service.
@@ -177,6 +177,8 @@ public class SkyRatingEvalService {
      * @param fixtureNames   the fixtures to score, or null for all
      * @return the started runs, in model order
      * @throws IllegalArgumentException on any invalid input (mapped to 400); nothing is started in that case
+     * @throws com.gregochr.goldenhour.exception.RunInProgressException if an identical check of any of the
+     *     models is still running (mapped to 409); nothing is started in that case
      */
     public List<SkyRatingEvalRunEntity> startChecks(List<EvaluationModel> models, Integer runsPerFixture,
             List<String> fixtureNames) {
@@ -192,12 +194,54 @@ public class SkyRatingEvalService {
         if (runsPerFixture == null || !CHECK_RUNS_OPTIONS.contains(runsPerFixture)) {
             throw new IllegalArgumentException("runsPerFixture must be one of " + CHECK_RUNS_OPTIONS);
         }
-        if (fixtureNames != null) {
-            SkyRatingEvalFixtures.select(fixtureNames);
+        return startClaimed(models, runsPerFixture, fixtureNames);
+    }
+
+    /**
+     * Starts one MANUAL run of every fixture, under the same guard as {@link #startChecks}: a run identical to one
+     * still going is refused. The caller dispatches {@link #executeRun(Long)}.
+     *
+     * @param model          the model to score with
+     * @param runsPerFixture how many times to score each fixture
+     * @return the started run
+     * @throws com.gregochr.goldenhour.exception.RunInProgressException if an identical run is still going
+     */
+    public SkyRatingEvalRunEntity startManualRun(EvaluationModel model, int runsPerFixture) {
+        return startClaimed(List.of(model), runsPerFixture, null).get(0);
+    }
+
+    /**
+     * Gives up the claim of a started run that will never be executed (its dispatch was refused), and marks it
+     * FAILED.
+     * {@link #executeRun(Long)} gives up its own.
+     *
+     * @param runId the run's id
+     */
+    public void releaseManualClaim(Long runId) {
+        claims.releaseRun(runId);
+        runRepository.findById(runId)
+                .filter(run -> run.getStatus() == SkyRatingEvalStatus.RUNNING)
+                .ifPresent(run -> abandon(run, "Never started: it could not be handed to the background"));
+    }
+
+    private List<SkyRatingEvalRunEntity> startClaimed(List<EvaluationModel> models, int runsPerFixture,
+            List<String> fixtureNames) {
+        List<SkyRatingEvalRunEntity> created = new ArrayList<>();
+        boolean allStarted = false;
+        try {
+            List<SkyRatingEvalRunEntity> runs = claims.start(models, runsPerFixture, fixtureNames, model -> {
+                SkyRatingEvalRunEntity run = startRun(model, SkyRatingEvalTrigger.MANUAL, runsPerFixture,
+                        fixtureNames);
+                created.add(run);
+                return run;
+            });
+            allStarted = true;
+            return runs;
+        } finally {
+            if (!allStarted) {
+                created.forEach(run -> abandon(run, "Never started: another run of the same check failed to start"));
+            }
         }
-        return models.stream()
-                .map(m -> startRun(m, SkyRatingEvalTrigger.MANUAL, runsPerFixture, fixtureNames))
-                .toList();
     }
 
     private static String truncate(String text, int max) {
@@ -214,15 +258,31 @@ public class SkyRatingEvalService {
     }
 
     /**
-     * Records the Anthropic batch id a run's requests were submitted under, so a restart-surviving
-     * reconciler can later match the batch's results back to this run.
+     * Records the Anthropic batch id that runs were sent under, so a restart-surviving reconciler can later match
+     * the batch's results back to them. One write for all of them: all get the id or none does.
      *
-     * @param run     the just-submitted run
+     * @param runs    the just-sent runs
      * @param batchId the Anthropic message-batch id
      */
-    public void attachBatchId(SkyRatingEvalRunEntity run, String batchId) {
-        run.setBatchId(batchId);
-        runRepository.save(run);
+    public void attachBatchId(List<SkyRatingEvalRunEntity> runs, String batchId) {
+        runRepository.attachBatchId(runs.stream().map(SkyRatingEvalRunEntity::getId).toList(), batchId);
+        runs.forEach(run -> run.setBatchId(batchId));
+    }
+
+    /**
+     * Marks a run that will not be carried out FAILED. A failure to do so is logged, never thrown, so that it
+     * cannot hide the error that is being handled.
+     *
+     * @param run    the run
+     * @param reason why it will not be carried out
+     */
+    void abandon(SkyRatingEvalRunEntity run, String reason) {
+        try {
+            finalise(run, new Aggregate(), SkyRatingEvalStatus.FAILED, reason,
+                    run.getStartedAt().toInstant(ZoneOffset.UTC).toEpochMilli());
+        } catch (RuntimeException e) {
+            LOG.error("Sky-rating eval run {} could not be marked FAILED ({})", run.getId(), reason, e);
+        }
     }
 
     /**
@@ -250,6 +310,14 @@ public class SkyRatingEvalService {
      * @return the status the run was finalised with: COMPLETED, or FAILED when every attempt failed
      */
     public SkyRatingEvalStatus executeRun(Long runId) {
+        try {
+            return scoreRun(runId);
+        } finally {
+            claims.releaseRun(runId);
+        }
+    }
+
+    private SkyRatingEvalStatus scoreRun(Long runId) {
         SkyRatingEvalRunEntity run = runRepository.findById(runId)
                 .orElseThrow(() -> new IllegalArgumentException("No sky-rating eval run: " + runId));
         long startMs = System.currentTimeMillis();
@@ -482,7 +550,7 @@ public class SkyRatingEvalService {
             AtmosphericData data, int runIndex, Aggregate agg) {
         EvaluationDetail detail;
         try {
-            detail = evaluationService.evaluateWithDetails(data, run.getModel(), null);
+            detail = evaluationService.evaluateWithDetails(data, run.getModel());
         } catch (ClaudeEvaluationFailedException e) {
             LOG.warn("Sky-rating eval run {}: fixture {} run {} failed ({}), counted as a non-pass",
                     run.getId(), fixture.name(), runIndex, e.status(), e);
@@ -492,8 +560,8 @@ public class SkyRatingEvalService {
             persistFailureRow(run, fixture, runIndex, e.status(), e.tokenUsage());
             return;
         }
-        persistResult(run, fixture, runIndex, detail.evaluation(), detail.tokenUsage(),
-                detail.durationMs(), false, agg);
+        persistResult(run, fixture, runIndex,
+                new SkyEvalReply(detail.evaluation(), detail.tokenUsage(), detail.durationMs(), false), agg);
     }
 
     /**
@@ -503,18 +571,16 @@ public class SkyRatingEvalService {
      * identically — the only difference is {@code isBatch} (which halves the cost) and the absence
      * of a per-call {@code durationMs} for batch rows.
      *
-     * @param run        the parent run
-     * @param fixture    the scored fixture (supplies the expected band)
-     * @param runIndex   1-based repeat index within the fixture
-     * @param eval       the parsed evaluation (rating may be null)
-     * @param usage      token usage for this call
-     * @param durationMs wall-clock duration for the call, or {@code null} for batch rows
-     * @param isBatch    whether this was a Batch API call (50% cost discount)
-     * @param agg        the run accumulator to fold this result into
+     * @param run      the parent run
+     * @param fixture  the scored fixture (supplies the expected band)
+     * @param runIndex 1-based repeat index within the fixture
+     * @param reply    what the call returned and how it was billed
+     * @param agg      the run accumulator to fold this result into
      */
     void persistResult(SkyRatingEvalRunEntity run, SkyRatingEvalFixture fixture, int runIndex,
-            SunsetEvaluation eval, TokenUsage usage, Long durationMs, boolean isBatch,
-            Aggregate agg) {
+            SkyEvalReply reply, Aggregate agg) {
+        var eval = reply.eval();
+        TokenUsage usage = reply.usage();
         Integer rating = eval.rating();
         MissDirection direction = null;
         if (rating == null) {
@@ -524,7 +590,7 @@ public class SkyRatingEvalService {
             direction = fixture.band().classify(rating);
         }
 
-        long cost = costCalculator.calculateCostMicroDollars(run.getModel(), usage, isBatch);
+        long cost = costCalculator.calculateCostMicroDollars(run.getModel(), usage, reply.isBatch());
         resultRepository.save(SkyRatingEvalResultEntity.builder()
                 .runId(run.getId())
                 .fixtureName(fixture.name())
@@ -538,7 +604,7 @@ public class SkyRatingEvalService {
                 .summary(eval.summary())
                 .inputTokens(usage.inputTokens())
                 .outputTokens(usage.outputTokens())
-                .durationMs(durationMs)
+                .durationMs(reply.durationMs())
                 .build());
 
         agg.record(direction, usage, cost);

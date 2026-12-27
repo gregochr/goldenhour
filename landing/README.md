@@ -13,14 +13,15 @@ pages at this directory's top level skips that job, so run them locally first.
 
 ```
 index.html              the marketing page
+field.html              "From the field": real mornings, newest first (see the editorial guide, rule 4)
 faq.html                privacy.html   terms.html   acknowledgements.html
 guide/                  the user guide: twelve pages (plus two redirect stubs), guide.css, guide.js, guide-search.js, shots/*.webp
 photocast.css           the shared skin for all five pages
-home.css                rules for index.html only (kept apart: they style bare elements like section)
-viewer.js               the screenshot viewer (index.html only; plain JS, no dependencies)
-home.js                 phone-only enhancements for index.html (plain JS, no dependencies)
+home.css                rules for index.html and field.html (kept apart: they style bare elements like section)
+viewer.js               the image viewer (any page with an a.zoom link; plain JS, no dependencies)
+home.js                 index.html: the story rotator, and phone-only enhancements (plain JS, no dependencies)
 engineering.js          marks the current section in engineering.html's contents list (plain JS, no dependencies)
-favicon.svg  favicon.png  apple-touch-icon.png   shot-*.webp  field-*.webp (the page screenshots)
+favicon.svg  favicon.png  apple-touch-icon.png   shot-*.webp  field-*.webp (the page screenshots and photographs)
 Dockerfile              docker-compose.yml   nginx.conf
 ```
 
@@ -59,7 +60,8 @@ the image, not the host's `landing/` files.
 which does.** Verified on the host 2026-09-05: `~/goldenhour` sits on `main` roughly **1,235
 commits behind** `origin/main`, and carries four *hand-edited, uncommitted* production config
 files — `docker-compose.yml`, `nginx.conf`, `backend/src/main/resources/application-prod.yml`
-and `scripts/backup-postgres.sh`. A `git pull origin main` would try to merge 1,235 commits
+and `scripts/backup-postgres.sh` (which no deploy updates: the steps are in the root `README.md`, under the backups
+paragraph). A `git pull origin main` would try to merge 1,235 commits
 across exactly those paths, and `deploy-landing.sh` runs under `set -e`, so a conflict aborts
 it part-way. Production config is the last thing that should be in a half-finished merge. This
 is the same staleness `.github/workflows/deploy.yml` works around by reading files out of the
@@ -107,7 +109,9 @@ Add the `COPY` line in the same commit as the file (not needed under `guide/`).
 
 **Asset URLs are fingerprinted at image build.** nginx and Cloudflare cache css/js/images for 30
 days under fixed URLs, so a changed file would be masked. A `RUN` step in `Dockerfile` hashes each
-`*.css *.js *.webp *.png` and rewrites its exact quoted reference in the pages to `"file?v=<hash>"`.
+`*.css *.js *.webp *.png *.svg` (and `guide/shots/*.webp`, which the home page also shows) and rewrites its
+exact quoted reference in the pages to `"file?v=<hash>"`. A root page that references an asset in any other
+subfolder needs that folder added to the loop.
 The source HTML keeps plain URLs (local previews are unchanged), and plain paths are still served.
 
 **Caching split.** HTML is served `Cache-Control: no-cache` (revalidated on every visit, a cheap 304), so a
@@ -122,6 +126,14 @@ There is deliberately no `Strict-Transport-Security`: that is a long-lived commi
 
 The live `photocast.css` still needs a one-off Cloudflare purge to clear the copy cached under the
 old plain URL. That only matters for the plain URL: once fingerprinted URLs ship, nothing requests it.
+
+## From the field
+
+`field.html` holds one `<section class="field-entry" id="...">` per morning, newest first. It loads `home.css` and
+`viewer.js` but not `home.js`, so every picture shows at every width. The Hadrian's Wall story lives there, word for
+word. The home page's `#field` section rotates one slide per story (`home.js`, styles in `home.css`): a new story is
+one more `<article class="slide">`, newest first, plus its images' `COPY` lines. The photo frame is 4:3; a portrait
+photograph may need an `object-position` class of its own (see `.pos-hauxley`). Without script the slides stack.
 
 ## Guide pages
 
@@ -154,13 +166,13 @@ holds the one map of moved ids and redirects `planning.html#<id>` (also on `hash
 string, and the two retired stubs go straight to the page that holds the id. Deploy the landing site before any
 app build that links `this-week` or `further-ahead`.
 
-**Filling a placeholder screenshot.** Placeholders (`map#shot-tide-match`, `further-ahead#shot-warn-coming-up`,
-`night-sky#shot-banner`) are `<figure id="shot-…">`
+**Filling a placeholder screenshot.** Placeholders (`further-ahead#shot-warn-coming-up`,
+`weather-warnings#shot-warn-ask`, `weather-warnings#shot-warn-stale`) are `<figure id="shot-…">`
 blocks holding a `<div class="ph">`. Add the WebP to `guide/shots/`, replace the `ph` div with an
 `<img src="shots/name.webp" width height alt>` like its neighbours, and deploy; no `COPY` line is needed.
 
-**Retaking the guide's screenshots.** `frontend/scripts/guide-shots/capture.mjs` retakes every `guide/shots/*.webp` and
-`shot-ahead.webp` (never the `field-*.webp` photographs) from a local build at 2× and writes them in place, so the
+**Retaking the guide's screenshots.** `frontend/scripts/guide-shots/capture.mjs` retakes the local-build
+`guide/shots/*.webp` (never the `field-*.webp` photographs) from a local build at 2× and writes them in place, so the
 pages and their `width`/`height` attributes stay as they are unless a shot's size changes. It signs in as the seeded
 `pro` reader on the E2E-safe stack (`bash scripts/e2e-smoke-backend.sh` on :8083 and `vite preview` on :4173; the header
 comment has the exact commands) and intercepts the API to add what the seed lacks (hot topics, a tide curve, an
@@ -172,7 +184,13 @@ whatever day it is retaken. Alt text for a retaken shot should therefore name no
 ("Today", "Tomorrow"). It needs `cwebp` (libwebp), found at `$CWEBP` (an absolute path) or `/opt/homebrew/bin`, `/usr/local/bin` or `/usr/bin`; run `node scripts/guide-shots/capture.mjs
 name` for one shot. An annotated figure (`.anno`) is cropped by the script but pinned in `guide.css`: after a retake,
 check each numbered pin still sits on the element its key names and move it by its `xy-` class. The script is not
-part of any CI job or test run. It runs full Chromium in new headless (`channel: 'chromium'`; `npx playwright install chromium`), because Playwright's default headless shell draws bright 1px lines along the basemap's tile edges. `landing/map-phone.webp` (the home page's map phone) is a production capture and the script never retakes it.
+part of any CI job or test run. It runs full Chromium in new headless (`channel: 'chromium'`; `npx playwright install chromium`), because Playwright's default headless shell draws bright 1px lines along the basemap's tile edges.
+
+**Production captures.** `landing/map-phone.webp` (the home page's map phone), `shot-ahead.webp`, and
+`guide/shots/this-week-phone.webp`, `map-place-panel.webp`, `tide-match.webp`, `find-open.webp`, `bookmark-undo.webp`
+and `aurora-banner.webp` were taken from production (2026-12-23). The script never takes `map-phone.webp`, `tide-match`,
+`find-open`, `bookmark-undo` or `aurora-banner`. It does know `this-week-phone`, `shot-ahead` and `map-place-panel`, so a
+run with no names skips those three; naming one retakes it and overwrites the production capture with a local one.
 
 ## A note on the skin
 

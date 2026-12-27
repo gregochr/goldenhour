@@ -12,8 +12,23 @@ import { resolve } from 'node:path';
  */
 const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
-/** Every flat `selector { body }` rule in the sheet, nested at-rule bodies included. */
-const RULES = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({
+/**
+ * Every flat `selector { body }` pair in `text`, nested at-rule bodies included. It walks braces and the text between
+ * them, where one regex for selector-then-brace retries from every character of a stretch that has no brace.
+ */
+function flatRules(text) {
+  const tokens = text.match(/[{}]|[^{}]+/g) ?? [];
+  const isText = (token) => token !== undefined && token !== '{' && token !== '}';
+  return tokens.flatMap((token, i) => {
+    const selector = tokens[i - 1];
+    if (token !== '{' || !isText(selector)) return [];
+    if (tokens[i + 1] === '}') return [[selector, '']];
+    return isText(tokens[i + 1]) && tokens[i + 2] === '}' ? [[selector, tokens[i + 1]]] : [];
+  });
+}
+
+/** Every flat rule in the sheet. */
+const RULES = flatRules(css).map(([selector, body]) => ({
   selectors: selector.split(',').map((entry) => entry.trim()).filter(Boolean),
   body: body.trim(),
 }));

@@ -74,7 +74,7 @@ describe('AskConversation — live regions', () => {
 
     await askTyped('and again?', { view: 'plan' });
 
-    expect(ctx.restored).toBe(true);
+    expect(ctx.current.restored).toBe(true);
     expect(screen.getByTestId('ask-live')).toBeEmptyDOMElement();
     expect(within(screen.getByTestId('ask-restored')).getByTestId('ask-summary'))
       .toHaveTextContent('Whitby is the best of tonight');
@@ -91,7 +91,7 @@ describe('AskConversation — live regions', () => {
 
     await askTyped('Where is good?', { view: 'plan' });
 
-    expect(ctx.restored).toBe(false);
+    expect(ctx.current.restored).toBe(false);
     expect(screen.queryByTestId('ask-restored')).toBeNull();
     expect(within(screen.getByTestId('ask-live')).getByTestId('ask-summary'))
       .toHaveTextContent('Saltburn is your best bet');
@@ -196,7 +196,7 @@ describe('AskConversation — storage', () => {
     // A logout unmounts the tree; the next reader's provider starts from nothing.
     view.unmount();
     await renderAsk();
-    expect(ctx).toMatchObject({ phase: 'empty', answer: null, question: '' });
+    expect(ctx.current).toMatchObject({ phase: 'empty', answer: null, question: '' });
     expect(screen.queryByTestId('ask-summary')).toBeNull();
   });
 });

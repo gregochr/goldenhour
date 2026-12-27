@@ -19,7 +19,7 @@ export default function useJobRunCalls(id, runType, reloadKey) {
   useEffect(() => {
     if (id == null) return undefined;
     let cancelled = false;
-    (async () => {
+    void (async () => {
       try {
         let batchSummary = null;
         if (isBatchRunType(runType)) {

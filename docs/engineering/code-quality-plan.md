@@ -437,7 +437,22 @@ The pressure-level, inversion and snow loops (L437–580) are deferred: they rem
   any second step: regressions caught in CI against escapes to production, how often parallel PRs conflict, and how
   long changes in the cleaned areas take to land. Past a point, smaller functions make logic harder to follow, not
   easier; a second step needs that evidence, written into this section.
+- **Three backend limits were corrected on 2026-12-25 (owner), because they counted what nobody can remove.** File
+  length counts code lines only (Javadoc is compulsory here), still 500; fan-out leaves out annotations and `java.*`
+  types (a few nested JDK names still count), still 25; a `switch` counts as one decision, still 12. Under the old rules the tree had 208 findings, under
+  these 146. The findings kept for good are in `backend/checkstyle-metrics-exemptions.json`, each with a reason and a
+  ceiling (a new one, or a higher ceiling, needs the owner). `checkstyle-metrics-sizes.json` holds every other
+  over-limit finding to its recorded size; file length, method length and fan-out may reach 10% above it, the rest
+  may not grow (`dev-and-testing.md`, "Code-metrics budget").
 - Re-run `scripts/quality/hotspots.py` at each release and append the top five to this plan's log.
+- **`MapView.jsx` keeps its four size exemptions** (function lines, statements, complexity, file length): the owner chose
+  shape A on 2026-12-24 (`mapview-shape-decision.md`), because getting it under the limits needs bundles named for *when*
+  code runs. Its numbers still only fall.
+- **`WindowFirstShell` keeps two** (function lines, complexity), by the owner's choice the same day
+  (`shell-app-split-plan.md` §3.3, F5a). Recorded at F7: 338 function lines and complexity 31, held with its 40
+  statements by `frontend/src/test/WindowFirstShellSize.test.js`. A named exception does not count against a rule
+  reaching zero, and its ceiling only goes down.
+- So "when a rule reaches zero" above means zero apart from the exemptions recorded here.
 - Programme done when: no frontend file over 1,500 physical lines, no backend class over 1,000, both mutation workflows
   green with their floors, and the top eight of §1.2 each below their own §1.3 thresholds.
 

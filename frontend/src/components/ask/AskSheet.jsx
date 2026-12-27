@@ -44,9 +44,9 @@ import { ASK_SHEET_LABEL } from './askIds.js';
  *        question is sent with
  * @param {string} props.viewLabel the view chip's text, e.g. "Plan · all regions"
  * @param {function(object): React.ReactNode} [props.pickActions] controls for each pick card's row
- * @param {{openInPlan: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
- *        the doors out of "Plan this" (F5): this sheet is modal, so the shell's {@code openInPlan} closes it
- *        before it opens the location sheet
+ * @param {{showOnMap: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
+ *        the doors out of "Plan this" (F5): this sheet is modal, so the shell's {@code showOnMap} closes it
+ *        before it opens the map
  * @param {function(): ?Element} [props.restoreFallback] where focus goes when the opener cannot take it
  */
 export default function AskSheet({

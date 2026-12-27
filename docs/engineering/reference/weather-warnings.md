@@ -4,7 +4,7 @@ Behaviour as built in phases W1a, W1b and W1c of `docs/engineering/weather-warni
 amendments remain the product and design record). W1a is **backend only**: ingest, storage, the active-at-T rule,
 location coverage and three endpoints. W1b adds the serve-time `warningIds` overlay (briefing windows and
 `/api/forecast` location rows) and the Operations panel. Nothing here touches a rating, verdict, Best pick, count,
-heat field or Claude prompt (no Claude calls at all). The first reader-facing UI is W2 (chips on the location sheet and the
+heat field or Claude prompt (no Claude calls at all). The first reader-facing UI is W2 (chips on the place card and the
 map callout, "The client, W2" below); the lanes and Coming up are later phases (the window popup was deleted in G2b).
 
 W1c (this revision) rewrote the feed handling to the **real NSWWS v1.1 shape** recorded in plan section 11 and applied
@@ -22,9 +22,9 @@ the switch off. Every user-visible read goes through `isActive()` (`WarningServi
 | Piece | Role |
 |---|---|
 | `V225__weather_warning_real_feed_shape.sql` | W1c: `warning_version` becomes `NUMERIC(10,2)` (the unique key and the `(warning_id, warning_version DESC)` index follow), `likelihood` and `impact` become `INTEGER`, adds `update_description` and `what_should_i_do`, drops `source_url`. `status` stays `ACTIVE` or `CANCELLED` (see "Status mapping"). |
-| `V224__weather_warning_version.sql` | Insert-only table `weather_warning_version`, unique `(warning_id, warning_version)`, plus the `weather_warning_poll` scheduler row (seeded `DISABLED_BY_CONFIG`, FIXED_DELAY 300000 ms, `Europe/London`). |
+| `V224__weather_warning_version.sql` | Table `weather_warning_version` (real rows insert-only), unique `(warning_id, warning_version)`, plus the `weather_warning_poll` scheduler row (seeded `DISABLED_BY_CONFIG`, FIXED_DELAY 300000 ms, `Europe/London`). |
 | `entity/WeatherWarningVersionEntity` | Every column `updatable = false`. No `@Enumerated` column, so no `LocalH2EnumWidener` line. |
-| `repository/WeatherWarningVersionRepository` | Extends the bare `Repository` (not `JpaRepository`): `save`, `existsBy...`, a read query, `count`. A test pins that nothing else (no delete, update, saveAll) is declared. |
+| `repository/WeatherWarningVersionRepository` | Extends the bare `Repository` (not `JpaRepository`): `save`, `existsBy...`, a read query, `count`, and `deleteSimulated()`, whose own query says `simulated = true`. A test pins that nothing else (no other delete, update, saveAll) is declared. |
 | `config/WarningsProperties` | `photocast.warnings.*`. `toString()` omits the key. |
 | `client/MetOfficeWarningClient` | `@HttpExchange`: `getFeed()` (`/objects/feed/`), `getUpdated(uuid)` (`/objects/updated/{uuid}/`), `getIssued(uuid)` (`/objects/issued/{uuid}/`); every path ends in a slash. Bean in `AppConfig` built from `restClientBuilder()` (shared 10 s / 30 s timeouts) with `photocast.warnings.base-url` as the base and the key header (`photocast.warnings.api-key-header`, default `apikey`) sent only when a key is set. No Resilience4j retry: the next poll is the retry. |
 | `WarningFeedParser` | **The only class that reads the feed or document wire format** (see "The feed shape"). |
@@ -32,7 +32,7 @@ the switch off. Every user-visible read goes through `isActive()` (`WarningServi
 | `WarningPollStatus` | In-memory record of the last attempt, last success, counts, failure reason, unknown-type tallies. Resets on restart. |
 | `WarningTimeline` | Pure, `Clock`-injected active-at-T rule and the upgrade flag. |
 | `WarningCoverage` / `WarningGeometry` | Pure ray-cast point-in-MultiPolygon (holes handled, malformed geometry tolerated; no JTS on the classpath) and deterministic vertex thinning. |
-| `WarningService` | Assembles the shared and admin views; inserts simulated warnings. |
+| `WarningService` | Assembles the shared and admin views; inserts and clears simulated warnings. |
 | `controller/WarningsController`, `controller/WarningsAdminController` | Thin; no business logic. |
 | `WarningOverlay` (W1b) | The serve-time overlay: `overlay(DailyBriefingResponse)` for briefing windows and `snapshot()` for location rows. See "The serve-time overlay". |
 
@@ -66,11 +66,11 @@ already stored). `received_at` is the poller's real clock.
   itself. Time-driven transitions (`valid_from` reached, `valid_to` passed) never bump; they lag by at most the 30 s
   briefing memo. (The W1b overlay is what makes the epoch matter; the Ask answer is under "The serve-time overlay".)
 - Unknown weather types are **kept** and counted in memory (`WarningPollStatus.unknownTypeCounts()`).
-- The scheduler gate: `DynamicSchedulerService.configGateFor` now also recognises `photocast.warnings.enabled`
+- The scheduler gate: `ConfigGatedJobs.configGateFor` now also recognises `photocast.warnings.enabled`
   (it was only the literal `aurora.enabled`); it now reads `isActive()`, so the V224-seeded `DISABLED_BY_CONFIG` row becomes `ACTIVE`
   at startup once a key is set and stays disabled otherwise (no migration). A flag or key change needs a restart (the status syncs at startup).
   `DynamicSchedulerService` keeps its old 7-argument constructor (warnings off) for the many tests that build it;
-  Spring uses the 8-argument `@Autowired` one.
+  Spring uses the 9-argument `@Autowired` one.
 - Catalogue entry: `Purpose.FORECAST`, service "Met Office", no Claude. Its `why` says "On a repeating interval".
 
 ## Active at T (`WarningTimeline`)
@@ -132,6 +132,11 @@ Simulation (`POST /api/admin/warnings/simulate`) inserts a clearly simulated row
 `source_status = SIMULATED`, a square of 0.5 degrees around the given point) and bumps the epoch. It is visible only
 through `GET /api/admin/warnings/status`.
 
+`DELETE /api/admin/warnings/simulated` removes every simulated row, in force or expired, and bumps the epoch like the
+insert does. It cannot touch a real warning: the condition is in the query (`deleteSimulated()`, no arguments), and
+`WeatherWarningSimulatedDeleteTest` runs it beside real rows. No shared payload or memo ever held a simulated row, and
+the admin status is `no-store`.
+
 ## The serve-time overlay (W1b)
 
 Follows the `bigSeas` precedent: attached **last** in `ServedBriefingAssembler.assembleForPlan` (after
@@ -152,7 +157,7 @@ expired warnings never appear, for any role. "Now" is the injected `Clock`, so R
   `solarEventTime`; a window with neither carries nothing. Windows with a verdict blanked by the honesty filter, stood
   down, or UNRATED still carry the id (a warning is not a rating); only `BriefingWindow.withWarnings` writes the fields
   and every `withX` copies them.
-- **Location rows.** `GET /api/forecast` (and `?date=`) rows are `ForecastListDto`, the rows `LocationFourDaySheet` and
+- **Location rows.** `GET /api/forecast` (and `?date=`) rows are `ForecastListDto`, the rows the screen and
   `MapCallout` read. `ForecastController.serveRange` attaches `warningIds` as its very last step, after role and
   sub-region shaping, matching the row's place (by name) against the snapshot at the row's own `solarEventTime` (or the
   place's `SolarEventFreshness` time when the row has none). `forGated`, `unscored` and `withRating` copy the field, so a
@@ -164,7 +169,7 @@ expired warnings never appear, for any role. "Now" is the injected `Clock`, so R
   (active, cancelled and simulated warnings) and asserts that the only difference is the warning fields: every rating,
   verdict, pick, count and the `briefingVersion` are identical.
 - **Epoch and the Ask memo.** The poller bumps `ServedBriefingEpoch` after the last insert commits and only when a
-  version was stored; `BriefingService.servedMemo` is keyed by it, so a new or cancelled warning reaches the next
+  version was stored; `BriefingService`'s served memo (`ServedBriefingFlight`) is keyed by it, so a new or cancelled warning reaches the next
   serve (time-driven transitions lag by at most the 30 s memo). `AskSnapshotBuilder`'s 30 s memo **is invalidated by the
   epoch indirectly**: it is keyed on the identity of the served briefing it was built from, and that object changes when
   the epoch moves. Ask reads ratings and picks off the windows by named accessors and never serialises a window, so
@@ -177,8 +182,16 @@ Operations, Testing, **Warnings** (`#manage/warnings`, `components/WarningsAdmin
 detail), last success, fresh or stale, the failure reason in words, the last poll's entry, stored, already-held,
 gone and malformed counts, stored and simulated version counts, unknown weather types with counts, and every warning in
 force with its simulated and upgraded flags and how many enabled places it covers) and a **Simulate a warning** form
-posting to `POST /api/admin/warnings/simulate`. Not a dialog; Tailwind only; reads the real clock only to format
-instants. The endpoint 403s a non-admin, and the tab sits in the admin-only Operations area.
+posting to `POST /api/admin/warnings/simulate`, with a **Clear simulated warnings** button beside it, drawn only while
+`simulatedVersions` is above zero (`hooks/useSimulatedWarningActions`; `components/warnings/ClearSimulated`). Not a
+dialog; Tailwind only; reads the real clock only to format instants. The endpoint 403s a non-admin, and the tab sits in
+the admin-only Operations area.
+When clearing removes the button, focus goes to the "Simulate a warning" heading (`tabIndex -1`) if nothing else took
+it. Not to Simulate: it is a submit button, so a second Enter or a held key would create warnings again. Simulate and
+Clear share one sending guard (both `aria-disabled` while either is out), and `hooks/useWarningsStatus` ignores every
+status answer but the newest. A failed clear reads the status again, since a lost answer may have worked.
+A failed reload moves focus to Retry (and a successful Retry to Refresh) when it was in the panel, a button or a box, at
+the moment the answer arrives.
 
 ## The feed shape (recorded from the real v1.1 feed, plan section 11)
 
@@ -215,7 +228,7 @@ its URL and header wiring are proven against a loopback server. The migrations a
 (`WeatherWarningVersionMigrationTest` for V224 and `WeatherWarningRealFeedShapeMigrationTest` for V225, Testcontainers;
 no Docker locally).
 
-## The client, W2 (chips on the location sheet and the map callout)
+## The client, W2 (chips on the map's place card)
 
 Phase W2 is the first reader-facing UI. It stays dark while warnings are not active (switch off, or no API key): the server then answers
 `enabled: false` with no warnings and the client prints nothing (not even the attribution).
@@ -240,9 +253,9 @@ is off it polls every 30 minutes instead of two. The stale line names the day (`
 **Rules held.** A chip is never inside a rating, a disclosure button or the star row; no marker or map geometry; the stale line replaces any
 "none" state (the surfaces never say "no warnings"); an unknown level is printed neutral with its own word; an unknown type is rendered from the
 served value. Chips open nothing of ours (no popup); the only action is the Met Office link. The two surfaces:
-`LocationFourDaySheet` (every shown row, stood-down, unscored and travel days included: one rule with the callout) and `MapCallout` (live solar windows only, travel days included; its repaint effect is keyed on the stale flag and the chip ids so the card is re-placed when a poll changes the strip).
+`MapCallout` (the location sheet that also drew them was deleted, `one-place-card-plan.md` §6) (live solar windows only, travel days included; its repaint effect is keyed on the stale flag and the chip ids so the card is re-placed when a poll changes the strip).
 Tests: `warnings.test.js`, `WarningChip.test.jsx`, `WarningsContext.test.jsx`, `warningsApi.test.js`,
-`LocationFourDaySheetWarnings.test.jsx`, `MapCalloutWarnings.test.jsx`.
+`MapCalloutWarnings.test.jsx`.
 
 ## The client, W3 (the At a Glance lane, the card marker; the window popup row was deleted in G2b/G2c)
 
@@ -347,7 +360,10 @@ whose id is not in the **polled** `GET /api/warnings` list (2-minute poll), or w
 surviving entry's title, chip and level from the **polled** warning, never the feed copy; and `useComingUpFeed(enabled, todayStr,
 warningsKey)` refetches the almanac **silently** (no loading state, a failure keeps the feed and is retried every 30 s, `SILENT_RETRY_MS`, until it succeeds, because the key will not change again; before any success one failure is tolerated, the second shows the error) whenever the polled set's
 `id@version@level@raised` key changes (the raise flag is in the key because the server floats a raised warning first and the 24 h flag lapsing changes the order), so a new or raised warning reaches the feed after the next poll. The served counts lose one per
-dropped entry. With the feature off, before the first poll answers or after a refusal, every warning entry is dropped and nothing
+dropped entry. The first request of a session waits for the first warnings read to answer or fail (at most 3 s,
+`useSettledWithin` in `useFurtherAheadFeed`; the pane reads "Looking ahead…" meanwhile), so a live warning is not
+fetched for twice at load; the wait is latched, and every later key change still refetches. With the feature off,
+before the first poll answers or after a refusal, every warning entry is dropped and nothing
 is printed (not even the attribution).
 
 **Rendering.** Open or closed, every warning card draws the shared `WarningChip` (official colours, the level word always printed,
@@ -414,7 +430,7 @@ ones inside stand out (the warning lens). The level colour stays on the text chi
 |---|---|
 | `utils/warningLens.js` | Pure helpers: `lensCoverage` (served `locationIds` joined to the roster by id and name, narrowed to a served region by its name), `lensRegion`, `entryWindow` (keep the window the warning applies to, else step to the first one it applies to, else `none`), `warningOverlapsHorizon` / `warningDoorWindow` (today to T+3, UK dates), `hiddenByFilters` and `lensStripModel` (the strip's words and the announcement). |
 | `components/map/MapWarningLens.jsx` | The strip: one `--h-row` (36 px) row after `MapWarningChips` in `.wf-map-chrome-tl`: `[chip] 23 places inside · ✕`. |
-| `MapView` `warnFilter` | The lens's own state `{warningId, regionId, pending, targetId?, doorNonce?}`; the chips' `data-warn` and the pane's `data-warn-lens` come from it. |
+| `hooks/useWarningLens.js` `warnFilter` (held by `MapView`) | The lens's own state `{warningId, regionId, pending, targetId?, doorNonce?}`; the chips' `data-warn` and the pane's `data-warn-lens` come from it. |
 | `index.css` "The warning lens" | The fade, beside the topic dim and the Ask fade. |
 
 **Doors.** On the Map's own warning row, the Where section's region rows become quiet buttons with **no mark** (they act in place) and a quiet
@@ -452,7 +468,8 @@ Pinned by `warningLensCascade.test.jsx`.
 **The strip.** `N places inside` is served; with a region ` · 14 in Northumberland & Tyneside` (served `placeCount`); ` · M hidden by your
 filters` counts only covered places the reader's own filters hide (star floor, drive, dark sky, Find area, subject chips), never a place held back
 for the role or not rated, and never calls those filters. Announced politely in the tab's one status region ("Showing 23 places inside the Yellow
-warning of rain"). When the warning rows' own box is not on screen the strip carries the attribution footer itself. Screen-spec section 4: the
+warning of rain"). An entry that had to step the window parks the sentence
+(`pendingTopicAnnounce`), so the row change's own clear cannot wipe it. When the warning rows' own box is not on screen the strip carries the attribution footer itself. Screen-spec section 4: the
 strip is one 36 px row added to the top-left chrome group (it displaces the label obstacle by that height and nothing else; the group's width bound
 is untouched because the row takes the warning rows' own width).
 
@@ -480,11 +497,11 @@ has a dark 1 px edge, and no fade (warning lens, topic dim, Ask) targets a regio
 
 **WG2, the Where row.** Under each warning's disclosure button in the Map's warning box sits a **sibling** row (`map-warning-where`): the
 first two region names plus "+N" (`regionsSummary`, wrapping, never truncated), the count "23 places" (`locationIds.length`; with the reader's
-filters hiding some, "23 places · 5 hidden", the `hiddenByFilters` number, per warning, from `MapView`'s `warnHiddenById`), and a
+filters hiding some, "23 places · 5 hidden", the `hiddenByFilters` number, per warning, from `useWarningLensFacts`' `warnHiddenById`), and a
 **`Show on map`** chip with `aria-pressed` (pressed = the lens is on for that warning, pending or region-narrowed included). The row carries the spoken
 sentence, "Yellow warning of rain covers 9 of its 31 places in The Lake District", one per covered region (sr-only; the labels stay silent). One press turns the WW3 lens on for the whole
 warning, the same press, the strip's ✕ or Back clears it (the lens is still not a Back layer), and a press on another warning's toggle replaces it. The toggle path
-(`MapView.toggleWarnLens`) neither collapses the open row nor moves focus; the older "Pick out these N places" door still does both. The row tints
+(`useWarningLens`'s `toggleWarnLens`) neither collapses the open row nor moves focus; the older "Pick out these N places" door still does both. The row tints
 neutrally when on (no level colour). It replaced WW2's collapsed meta line, so the disclosure button's name no longer carries ", covers …".
 
 **On a phone (PT1, 2026-12-01, `useIsMobile`)** the box collapses to the rows and the footer: each warning is one disclosure row of at least 44px with the short chip (`Yellow rain`, `cardMarker`'s words via `WarningChip compact`; the button's spoken name still carries "Yellow warning of rain"), the Updated tag, the compact validity and the chevron, two rows before "+N more warning(s)" (three elsewhere). The Where row is not drawn collapsed: it is the first content inside the opened `map-warning-region` (names, then `N places · M hidden` under them, **Show on map** on the right as a 34px secondary `rounded-ctl` button, still `aria-pressed`, same testids), then the full validity, the detail and the two Met Office links. The attribution footer stays under the rows, open or closed. A laptop or tablet draws the WG2 row under the disclosure button exactly as above.
@@ -499,11 +516,11 @@ Tests: `MapLabelsRegionWarnings.test.jsx`, `regionLabelWarningCss.test.jsx`, `Ma
 
 Phase W5 is documentation and help links only; no warning behaviour changed. The guide is a new static page `landing/guide/weather-warnings.html`
 (sections `what`, `levels`, `matrix`, `updated`, `where`, `ratings`, `fresh`, `act`, `credit`), a `#warnings` section on the Planning a shoot (was At a Glance and Coming up; one-screen-plan.md O4a), Map
-and Reading the forecast pages (the location sheet and callout are covered inside the Planning a shoot "Opening a sunrise or sunset" and Map "Locations and the callout"
+and Reading the forecast pages (the callout is covered inside the Planning a shoot "Opening a sunrise or sunset" and Map "Locations and the callout"
 sections), a hub card and Lite/Pro row, search registration (`guide-search.js`), and the landing index, FAQ, acknowledgements and terms. `utils/guide.js`
 gains the `weather-warnings` page and two `GUIDE_SECTIONS` (`warnings` to `#what`, `warningsFresh` to `#fresh`); `guideSections.test.js` pins the new ids, the
 exact attribution, the official colours and both Met Office links. In the app, `WarningFooter` ends with one `GuideLink` (`wf-warning-guide`), so the lane,
-location sheet, Map chip row and callout, and Coming up all get it from one place; stale, it opens `#fresh`. It opens the guide the way every
+Map chip row and callout, and Coming up all get it from one place; stale, it opens `#fresh`. It opens the guide the way every
 `GuideLink` does (two-deep rule, stacked protocol, `replaceState` for embedded navigation); nothing about dialog stacking or Back changed.
 
 The copy says only what is built: no map outlines, the matrix with no invented words, the "Raised from" line only on Coming up cards, no

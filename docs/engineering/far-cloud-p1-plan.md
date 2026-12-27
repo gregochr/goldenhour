@@ -897,3 +897,35 @@ case: a stand-down the sky bore out. The stored runs for the slot:
 **Decision.** Nothing changes. Taken with the third case, the owner has now seen one stand-down that lit (16 Dec, where the
 cone swung within the day) and one the sky bore out (17 Dec, where the cone held). Two cases are not a rate. The
 same-day study (`same-day-downgrade-plan.md`) is still the measurement, run once 16 Dec is verified in ERA5.
+
+**ERA5 and three more evenings (added 2026-12-22).**
+
+- **16 Dec (third case).** ERA5 cone **43**, far **7**. That is closer to the 05:00 run (21) than to the 13:16 run
+  (81), and under the 60% line, so ERA5's sky would not have been stood down. It is consistent with the lit canvas
+  the owner saw. The same-day study (`same-day-downgrade-plan.md` §10) puts it in D and O, and reads row 7 overall:
+  no late-rise flaw. One case is not a rate.
+- **18 Dec.** Both T+0 runs stood Copt Hill down (cone 97, then 85). The owner saw 1★ from home: a correct
+  stand-down. ERA5 is pending.
+- **21 Dec.** Both T+0 runs stood it down (cone 100, then 100). The owner saw 1★: correct. ERA5 is pending.
+- **22 Dec.** The 05:04 run stood it down (cone 65). The 13:15 run rated it **2★** (cone 45, far 38), and that was
+  the served rating. From home: a clear horizon with a pale peach band, about 2★. A correct late change, in the
+  opposite direction from 16 Dec.
+
+**Tally of what the owner saw (Copt Hill sunsets, 16–22 Dec).** Four of five served calls matched the sky
+(17, 18, 21 and 22 Dec). The miss was 16 Dec, a stand-down that lit. Nothing changes.
+
+**Copt Hill, 2026-12-25 sunrise (added 2026-12-25): underplayed.** From home, about 8 miles away, the owner photographed a
+vivid sky: orange and pink across most of the mid and high canvas. The owner judged it underplayed and rated it in
+"How was it?".
+
+| Run (UTC) | Lead | Cone low | Far low | Observer low / mid / high | Upwind now / at event | Red / Gold | Rating |
+|---|---|---|---|---|---|---|---|
+| 22 Dec 05:04 | T+3 | 68 | 100 | 5 / 0 / 11 | 77 / 75 | 15 / 25 | 2★ |
+| 24 Dec 05:05 | T+1 | 14 | 0 | 77 / 0 / 100 | 0 / 70 | 60 / 55 | **4★** |
+| 24 Dec 21:04 | T+1 | 17 | 62 | 73 / 0 / 0 | 84 / 90 | 25 / 30 | 3★ |
+| 25 Dec 05:05 (served) | T+0 | 40 | 0 | 77 / 30 / 100 | 100 / 100 | 22 / 25 | 3★ |
+
+- The served run met the upwind-alone ceiling (Red Sky ≤25, Golden Hour ≤30), and its summary blames the upwind bank.
+  The cone also rose from 14 to 40, so the ceiling may not explain the whole drop.
+- The ceiling was then measured on stored forecasts: mixed, no change (`cloud-approach-veto-fix.md` §11).
+- ERA5 is pending.

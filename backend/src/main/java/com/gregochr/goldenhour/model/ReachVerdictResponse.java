@@ -75,6 +75,8 @@ public record ReachVerdictResponse(
      *                       "undecided"; null otherwise
      * @param regions        every in-reach region of the window, best first, for surfaces that need each region's
      *                       own verdict (the Map pill, R3); away, the origin region alone
+     * @param earlyPromise   TRUE when the region whose word the window wears has an early, thin "Worth it"
+     *                       ({@link BriefingRegion#earlyPromise}); null otherwise
      */
     public record Window(
             LocalDate date,
@@ -91,13 +93,42 @@ public record ReachVerdictResponse(
             @JsonInclude(JsonInclude.Include.NON_NULL) Boolean fog,
             @JsonInclude(JsonInclude.Include.NON_NULL) SkyCondition sky,
             @JsonInclude(JsonInclude.Include.NON_NULL) Boolean changeable,
-            List<RegionVerdict> regions) {
+            List<RegionVerdict> regions,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean earlyPromise) {
 
         /**
          * Canonical constructor: takes an immutable copy of {@code regions}; null reads as empty.
          */
         public Window {
             regions = regions == null ? List.of() : List.copyOf(regions);
+        }
+
+        /**
+         * Fifteen-component form, carrying no early-promise flag: the shape every construction site had before
+         * {@code earlyPromise} existed.
+         *
+         * @param date           the window's date
+         * @param targetType     the window's event
+         * @param displayVerdict the window's word at this tier
+         * @param meanRating     the mean the card may print, or null
+         * @param topMeanRating  the top region's mean, or null
+         * @param confidence     the top region's confidence, or null
+         * @param topRegionName  the in-reach region whose word the window wears, or null
+         * @param blanked        true when the word is a STAND_DOWN over a blanked region
+         * @param pick           the pick that falls on this window, or null
+         * @param pickRegion     the picked region's name, or null
+         * @param coverageReason why the window has no rating at this tier, or null
+         * @param fog            TRUE for a visibility stand-down, or null
+         * @param sky            the common sky of a stood-down region, or null
+         * @param changeable     TRUE for a changeable not-attempted window, or null
+         * @param regions        every in-reach region of the window, best first
+         */
+        public Window(LocalDate date, TargetType targetType, DisplayVerdict displayVerdict, Double meanRating,
+                Double topMeanRating, Confidence confidence, String topRegionName, boolean blanked,
+                BriefingWindow.Pick pick, String pickRegion, CoverageReason coverageReason, Boolean fog,
+                SkyCondition sky, Boolean changeable, List<RegionVerdict> regions) {
+            this(date, targetType, displayVerdict, meanRating, topMeanRating, confidence, topRegionName, blanked,
+                    pick, pickRegion, coverageReason, fog, sky, changeable, regions, null);
         }
 
         /**

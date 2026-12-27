@@ -44,6 +44,8 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 // rejection at render, the same path the boundary under test catches).
 let mockThumbThrows = false;
 let mockThumbThrown = 0;
+// While set, the stub suspends on it: the pending state, whether or not an earlier test loaded the lazy chunk.
+let mockThumbHeld = null;
 // Every render of the stub, so a test can see whether the thumbnail was handed the SAME spots and
 // frame (the redraw keys) across a re-render that only changed the viewline.
 let mockThumbRenders = [];
@@ -57,6 +59,7 @@ vi.mock('../components/AuroraFieldThumb.jsx', () => ({
       onViewlineDrawn(mockLineDrawn && Boolean(viewline));
       return () => onViewlineDrawn(false);
     }, [onViewlineDrawn, viewline]);
+    if (mockThumbHeld) throw mockThumbHeld;
     if (mockThumbThrows) {
       mockThumbThrown += 1;
       throw new Error('chunk failed to load');
@@ -114,6 +117,28 @@ function bars() {
   const found = within(screen.getByTestId('aurora-banner-meter')).queryAllByTestId('aurora-banner-bar');
   found.forEach((bar, i) => expect(bar).toHaveAttribute('data-k', String(i)));
   return found;
+}
+
+/** A real alert offers the map door under `mapLabel`; a simulated one offers Operations, and not the map. */
+function expectMapThenOperationsDoor(mapLabel) {
+  const doors = { onViewOnMap: vi.fn(), onOpenSimulated: vi.fn() };
+  const real = renderBanner({ ...MODERATE }, doors);
+  expect(screen.getByText(mapLabel)).toBeInTheDocument();
+  real.unmount();
+  renderBanner({ ...MODERATE, simulated: true }, doors);
+  expect(screen.getByText('Operations ›')).toBeInTheDocument();
+  expect(screen.queryByText(mapLabel)).not.toBeInTheDocument();
+}
+
+/**
+ * With the door withheld a real alert offers no `mapLabel` call to action. Then leaves a simulated alert rendered,
+ * handed the map door only, for the caller to read.
+ */
+function expectNoDoorThenRenderSimulated(mapLabel) {
+  const real = renderBanner({ ...MODERATE });
+  expect(screen.queryByText(mapLabel)).not.toBeInTheDocument();
+  real.unmount();
+  renderBanner({ ...MODERATE, simulated: true }, { onViewOnMap: vi.fn() });
 }
 
 describe('AuroraBanner', () => {
@@ -435,20 +460,11 @@ describe('AuroraBanner', () => {
     });
 
     it('offers "View on map ›" for a real alert and "Operations ›" for a simulated one', () => {
-      const doors = { onViewOnMap: vi.fn(), onOpenSimulated: vi.fn() };
-      const real = renderBanner({ ...MODERATE }, doors);
-      expect(screen.getByText('View on map ›')).toBeInTheDocument();
-      real.unmount();
-      renderBanner({ ...MODERATE, simulated: true }, doors);
-      expect(screen.getByText('Operations ›')).toBeInTheDocument();
-      expect(screen.queryByText('View on map ›')).not.toBeInTheDocument();
+      expectMapThenOperationsDoor('View on map ›');
     });
 
     it('withholds the call to action when the door is withheld, and words a simulation plainly (C4)', () => {
-      const real = renderBanner({ ...MODERATE });
-      expect(screen.queryByText('View on map ›')).not.toBeInTheDocument();
-      real.unmount();
-      renderBanner({ ...MODERATE, simulated: true }, { onViewOnMap: vi.fn() });
+      expectNoDoorThenRenderSimulated('View on map ›');
       expect(screen.getByTestId('aurora-banner-cta').textContent).toBe('Test alert');
       expect(screen.queryByText('Operations ›')).not.toBeInTheDocument();
     });
@@ -626,20 +642,11 @@ describe('AuroraBanner', () => {
     });
 
     it('offers "Map ›", and "Operations ›" for a simulated alert whose door is not the map', () => {
-      const doors = { onViewOnMap: vi.fn(), onOpenSimulated: vi.fn() };
-      const real = renderBanner({ ...MODERATE }, doors);
-      expect(screen.getByText('Map ›')).toBeInTheDocument();
-      real.unmount();
-      renderBanner({ ...MODERATE, simulated: true }, doors);
-      expect(screen.getByText('Operations ›')).toBeInTheDocument();
-      expect(screen.queryByText('Map ›')).not.toBeInTheDocument();
+      expectMapThenOperationsDoor('Map ›');
     });
 
     it('withholds the call to action when the door is withheld, and words a simulation plainly (C4)', () => {
-      const real = renderBanner({ ...MODERATE });
-      expect(screen.queryByText('Map ›')).not.toBeInTheDocument();
-      real.unmount();
-      renderBanner({ ...MODERATE, simulated: true }, { onViewOnMap: vi.fn() });
+      expectNoDoorThenRenderSimulated('Map ›');
       expect(screen.getByTestId('aurora-banner-cta').textContent).toBe('Test');
     });
   });
@@ -1002,11 +1009,14 @@ describe('AuroraBanner', () => {
 
     it('draws the lazy field in the thumbnail slot, and shows the pending slot until it has loaded', async () => {
       scored(rated(1, 'Kielder', 5));
+      let release;
+      mockThumbHeld = new Promise((resolve) => { release = resolve; });
       renderBanner(FORECAST);
       // The Suspense fallback IS the pending slot — the swap is invisible in layout.
       const thumb = screen.getByTestId('aurora-banner-thumb');
       expect(within(thumb).getByTestId('aurora-banner-slot')).toBeInTheDocument();
 
+      await act(async () => { mockThumbHeld = null; release(); });
       const field = await within(thumb).findByTestId('aurora-field-stub');
       expect(field).toHaveAttribute('data-names', 'Kielder');
       expect(within(thumb).queryByTestId('aurora-banner-slot')).not.toBeInTheDocument();

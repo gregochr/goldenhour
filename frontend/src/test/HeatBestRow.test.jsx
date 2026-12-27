@@ -6,7 +6,7 @@ import HeatBestRow from '../components/heatstrip/HeatBestRow.jsx';
 afterEach(cleanup);
 
 const best = (over = {}) => ({
-  label: null, value: 'Place 1', muted: false, beyond: false, title: null, sky: null, tideAligned: false, tideState: 'HIGH', ...over,
+  label: null, value: 'Place 1', muted: false, beyond: false, title: null, sky: null, tideGood: false, tideState: 'HIGH', ...over,
 });
 
 describe('HeatBestRow', () => {
@@ -35,9 +35,9 @@ describe('HeatBestRow', () => {
   });
 
   it('draws the tide glyph only when the pick is tide-aligned', () => {
-    const { rerender } = render(<HeatBestRow best={best({ tideAligned: true, tideState: 'HIGH' })} />);
+    const { rerender } = render(<HeatBestRow best={best({ tideGood: true, tideState: 'HIGH' })} />);
     expect(screen.getByTestId('wf-heat-best-tide')).toBeInTheDocument();
-    rerender(<HeatBestRow best={best({ tideAligned: false })} />);
+    rerender(<HeatBestRow best={best({ tideGood: false })} />);
     expect(screen.queryByTestId('wf-heat-best-tide')).toBeNull();
   });
 

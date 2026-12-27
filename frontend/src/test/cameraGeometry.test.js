@@ -3,8 +3,9 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import {
-  panelPx, containerIsUnsized, lineKmForZoom, ZOOM_TO_LINE_KM, HOME_AND_PLACE_MAX_ZOOM,
+  panelPx, containerIsUnsized, sunLinePoints, HOME_AND_PLACE_MAX_ZOOM,
   homeAndPlacePadding, destinationPoint, holdUntilResize, fitAndAnnounce, CAMERA_FIT_EVENT,
+  VIEW_TAKEN_EVENT, fitUnderWay,
 } from '../components/map/camera/cameraGeometry.js';
 
 describe('panelPx', () => {
@@ -38,31 +39,23 @@ describe('containerIsUnsized', () => {
   });
 });
 
-describe('lineKmForZoom', () => {
-  it('clamps to the longest line at or below the lowest zoom', () => {
-    expect(lineKmForZoom(7)).toBe(200);
-    expect(lineKmForZoom(3)).toBe(200);
-  });
-
-  it('clamps to the shortest line at or above the highest zoom', () => {
-    expect(lineKmForZoom(14)).toBe(5);
-    expect(lineKmForZoom(18)).toBe(5);
-  });
-
-  it('is the table value on a whole zoom and interpolates between', () => {
-    expect(lineKmForZoom(10)).toBe(ZOOM_TO_LINE_KM[10]);
-    expect(lineKmForZoom(10.5)).toBe(55);
-    expect(lineKmForZoom(12.25)).toBeCloseTo(17.5);
-  });
-
-  it('falls back to 50 when a neighbouring level is missing', () => {
-    expect(lineKmForZoom(Number.NaN)).toBe(50);
-  });
-});
-
 describe('homeAndPlacePadding', () => {
   it('uses the phone insets on mobile', () => {
     expect(homeAndPlacePadding(true)).toEqual({ paddingTopLeft: [48, 90], paddingBottomRight: [48, 150] });
+  });
+
+  it('keeps the phone\'s door clear of a place sheet, with a 24px margin', () => {
+    expect(homeAndPlacePadding(true, 420, 700).paddingBottomRight).toEqual([48, 444]);
+  });
+
+  it('never asks for more than the frame can give, and never less than the bare inset', () => {
+    expect(homeAndPlacePadding(true, 600, 700).paddingBottomRight).toEqual([48, 550]);
+    expect(homeAndPlacePadding(true, 420, 200).paddingBottomRight).toEqual([48, 150]);
+    expect(homeAndPlacePadding(true, 20, 700).paddingBottomRight).toEqual([48, 150]);
+  });
+
+  it('ignores a sheet off the phone: there is none', () => {
+    expect(homeAndPlacePadding(false, 420, 700).paddingBottomRight).toEqual([80, 90]);
   });
 
   it('uses the wider insets elsewhere', () => {
@@ -152,9 +145,129 @@ describe('fitAndAnnounce', () => {
     vi.useRealTimers();
   });
 
+  it('drops the announcement once the Ask camera takes the view, and the next fit announces again', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    fitAndAnnounce(map, () => {});
+    map.fire('moveend');
+    map.fire(VIEW_TAKEN_EVENT);
+    map.fire('moveend');
+    vi.advanceTimersByTime(5000);
+    expect(map.fire).not.toHaveBeenCalledWith(CAMERA_FIT_EVENT);
+    expect([map.handlers.moveend.size, map.handlers[VIEW_TAKEN_EVENT].size]).toEqual([0, 0]);
+
+    fitAndAnnounce(map, () => {});
+    map.fire('moveend');
+    vi.advanceTimersByTime(500);
+    expect(map.fire).toHaveBeenCalledWith(CAMERA_FIT_EVENT);
+    vi.useRealTimers();
+  });
+
+  it('counts a fit as under way until it has settled, was taken over, or moved nothing', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    const seen = () => fitUnderWay(map);
+    let during;
+    expect(seen()).toBe(false);
+
+    fitAndAnnounce(map, () => { during = seen(); });
+    fitAndAnnounce(map, () => {});
+    map.fire('moveend');
+    vi.advanceTimersByTime(60);
+    expect([during, seen()]).toEqual([true, true]);
+    vi.advanceTimersByTime(500);
+    expect(seen()).toBe(false);
+
+    fitAndAnnounce(map, () => {});
+    map.fire(VIEW_TAKEN_EVENT);
+    expect(seen()).toBe(false);
+
+    fitAndAnnounce(map, () => {});
+    vi.advanceTimersByTime(5000);
+    expect(seen()).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('announces a fit whose last move ends just short of the give-up time', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    fitAndAnnounce(map, () => {});
+    vi.advanceTimersByTime(2950);
+    map.fire('moveend');
+    vi.advanceTimersByTime(500);
+    expect(map.fire).toHaveBeenCalledWith(CAMERA_FIT_EVENT);
+    vi.useRealTimers();
+  });
+
+  it('still gives up on a camera that starts moving again and never ends', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    fitAndAnnounce(map, () => {});
+    map.fire('moveend');
+    map.fire('movestart');
+    vi.advanceTimersByTime(5000);
+    expect([fitUnderWay(map), map.handlers.moveend.size]).toEqual([false, 0]);
+    vi.useRealTimers();
+  });
+
+  it('stays under way until the last of two overlapping fits is done', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    fitAndAnnounce(map, () => {});
+    vi.advanceTimersByTime(1000);
+    fitAndAnnounce(map, () => {});
+    vi.advanceTimersByTime(2500);
+    expect(fitUnderWay(map)).toBe(true);
+    vi.advanceTimersByTime(1000);
+    expect(fitUnderWay(map)).toBe(false);
+    vi.useRealTimers();
+  });
+
   it('still runs the fit on a map that cannot listen', () => {
     const fit = vi.fn();
     fitAndAnnounce({}, fit);
     expect(fit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('sunLinePoints', () => {
+  const RAD = Math.PI / 180;
+  const haversineKm = ([lat1, lon1], [lat2, lon2]) => {
+    const h = Math.sin(((lat2 - lat1) * RAD) / 2) ** 2
+      + Math.cos(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.sin(((lon2 - lon1) * RAD) / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.sqrt(h));
+  };
+  /** Web Mercator, in radians: x east, y north. */
+  const mercator = ([lat, lon]) => [lon * RAD, Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2))];
+  /** The bearing a reader sees on screen from one point to the next, degrees clockwise from up. */
+  const screenBearing = (from, to) => {
+    const [x1, y1] = mercator(from);
+    const [x2, y2] = mercator(to);
+    return (Math.atan2(x2 - x1, y2 - y1) / RAD + 360) % 360;
+  };
+
+  it('starts at the place and reaches 2500 km from it', () => {
+    const points = sunLinePoints(55, -2.3, 130);
+
+    expect(points[0]).toEqual([55, -2.3]);
+    expect(haversineKm(points[0], points[points.length - 1])).toBeCloseTo(2500, 3);
+  });
+
+  it('is sampled every 25 km', () => {
+    const points = sunLinePoints(55, -2.3, 230);
+
+    expect(points).toHaveLength(101);
+    points.slice(1).forEach((point, i) => expect(haversineKm(points[i], point)).toBeCloseTo(25, 3));
+  });
+
+  it.each([
+    ['sunrise', 130, 1],
+    ['sunset', 230, -1],
+  ])('leaves the place on screen along the %s azimuth %d', (_, azimuth, eastwards) => {
+    const points = sunLinePoints(55, -2.3, azimuth);
+
+    expect(Math.abs(screenBearing(points[0], points[1]) - azimuth)).toBeLessThan(0.2);
+    // Longitude keeps heading the same way the whole length, with no wrap.
+    points.slice(1).forEach((point, i) => expect((point[1] - points[i][1]) * eastwards).toBeGreaterThan(0));
   });
 });

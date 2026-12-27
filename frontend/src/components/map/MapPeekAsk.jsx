@@ -138,107 +138,20 @@ FocusLossGuard.propTypes = {
 };
 
 /**
- * Ask PhotoCast's part of the phone peek sheet, under the button row
- * (`docs/engineering/ask-photocast-plan.md` §2.7's phone paragraph, F4; `map-mobile-compact-plan.md` C2):
- * the Ask section's body and the one-line minimised answer. The Ask BUTTON is {@link MapPeekAskButton}.
+ * Where focus goes as the Ask section opens, closes and loses the control holding it ({@link MapPeekAsk}'s
+ * "Focus never falls to body"). The effects run in the order written: opening or closing, then a lost control, then
+ * the native Escape listener.
  *
- * <p>It is a sheet PART, not a surface of its own: {@code MapView} owns every open/closed decision
- * (the one gate, {@code openMapMenu}) and tells this component the {@code mode} the sheet is in
- * ({@code utils/askPeek.js}); this component draws that mode and reports the reader's presses.
- * <ul>
- *   <li><b>collapsed / section</b> — nothing but the status region, which stays mounted. A refusal's
- *       sentence ({@code inputError}) that arrived while the section was closed and has not been seen is said
- *       there once, and shown on the Ask button as a dot: the conversation is not mounted then
- *       ({@code AskConversation} renders the sentence itself while it is open, so the field never does).</li>
- *   <li><b>expanded</b> — under the four buttons, the field row ({@code AskInputRow}, the same piece the
- *       sheet and the dock repeat, and a ✕), then the conversation filling the body (D-5), then "New conversation"
- *       once settled.</li>
- *   <li><b>minimised</b> — the one line, in place of the four buttons (D-4).</li>
- * </ul>
- * The ✕ is {@code CloseButton} "Close Ask" in every phase and only closes the section: a settled answer is kept and
- * lands in the minimised line (as Escape and a second press of the Ask button leave it). Ending the conversation is
- * "New conversation" ({@code AskClearAnswer}, shared with the sheet and the dock), drawn at the foot of the body
- * only while something is settled, never while an answer is still being fetched (clearing then would drop a charged
- * answer); it clears, keeps the section open and moves focus to the field.
- *
- * <h2>Focus never falls to {@code <body>}</h2>
- * <p>Controls here unmount when pressed or when the section closes — the field, the ✕ and the pick cards
- * (the four buttons are already there), the minimised line and its Layers door (the field or the Layers
- * section takes their place) — and the map's Escape rule, which runs only while focus is inside the pane,
- * goes quiet once focus is on {@code <body>}: the defect the Map's panels had five times. So:
- * <ul>
- *   <li><b>Opening</b> focuses the field whatever holds focus when there is nothing to read (S3: the Ask
- *       button stays mounted and pressed, so "only when focus was lost" would never fire), and the pane's
- *       own node ({@code tabIndex -1}, a programmatic-only target) when there is something settled, only
- *       when focus has actually been lost. Locked: the upsell's heading.</li>
- *   <li><b>Closing from inside</b> (✕, Not now, Escape) first parks focus on the pane's node, and an effect
- *       hands it on by DESTINATION (S1): to the minimised line's Layers door when the answer is what remains
- *       (the Ask button is not mounted then), to the Ask button when the four buttons are. Escape parks
- *       through a native listener, which runs before the pane's own handler closes the section.</li>
- *   <li><b>Switching away</b> (a Windows, Tide or Layers press, S2) is covered by each peek button focusing
- *       itself on press; the {@code FocusLossGuard} is the net for every route that is not a press (a pick
- *       chip, a tab switch), handing focus on by the same destination.</li>
- * </ul>
- *
- * <p>The door is the one control whose focus goes ELSEWHERE: pressed, it hands focus to the Layers peek
- * button (the section's own button, mounted in the same commit — a later sibling, so its ref is not yet
- * attached when this component's LAYOUT effects run, hence a passive effect), and a door unmounted by anything
- * else while it held focus (a typed question going busy) hands it to the Ask button. Both only when focus has
- * actually been lost.
- *
- * <p>The field is mounted only while the section is open, so a typed draft does not outlive it — the
- * sheet's and the dock's rule too.
- *
- * <h2>Locked (a LITE reader): the section is the upsell</h2>
- * <p>The Ask button is live like PRO's (drawn muted, S8) and pressing it opens the same
- * section ({@code 'peek:ask'}); {@code MapPeekAsk} then draws {@code AskUpsellContent} inline, as the phone
- * Tide section does, in place of the field and the conversation (none of those mounts, so no
- * {@code /api/ask*} request can be made) and a {@code Not now} that closes it. There is no ✕ (it declines an
- * offer, it does not close a surface). Focus goes
- * to the heading on open, and every close parks it on the pane's node so it ends on the Ask button.
- * (`docs/engineering/ask-upsell-plan.md` §4.4.)
- *
- * @param {object} props
- * @param {'collapsed'|'expanded'|'minimised'|'section'} props.mode {@code askPeekMode}'s answer
- * @param {function(): void} props.onOpen opens the Ask section (the minimised line's press)
- * @param {function(): void} props.onClose closes it (the answer, if any, is kept: minimised)
- * @param {function(): void} props.onOpenLayers the minimised line's Layers door: opens the Layers section
- *        with the answer kept ({@code MapView} clears a standing callout first, as the Layers button does)
- * @param {{current: ?HTMLElement}} props.doorRef the door's node — where focus returns when Layers,
- *        Regions or Filters close back onto the minimised line
- * @param {{current: ?HTMLElement}} props.layersRef the Layers peek button's node — where focus goes when
- *        the door is pressed
- * @param {{current: ?HTMLElement}} props.buttonRef the Ask peek button's node ({@link MapPeekAskButton}) —
- *        where focus goes when the section closes onto the four buttons
- * @param {{current: ?HTMLElement}} [props.windowsRef] the Other windows button's node — the fallback when
- *        the Ask button is disabled
- * @param {?string} [props.seenError] the owner's record of the refusal last seen open, which the button reads
- * @param {function(?string): void} [props.onSeenError] writes that record
- * @param {{openInPlan: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
- *        the doors out of "Plan this" (F5): {@code MapView}'s, since the shell's own are out of the
- *        pane's reach. "Open in Plan ›" moves the tab, so the pane goes hidden and the section closes
+ * @returns {object} the part's, field's and heading's refs, {@code park()}, and the two "focus was lost" reports
  */
-export default function MapPeekAsk({
-  mode, onOpen, onClose, onOpenLayers, buttonRef, doorRef, layersRef, windowsRef = undefined,
-  seenError = null, onSeenError = undefined, planActions = undefined,
+function usePeekAskFocus({
+  mode, locked, phase, typedDisabled, buttonRef, doorRef, layersRef, windowsRef,
 }) {
-  const ask = useAsk();
   const wrapRef = useRef(null);
   const inputRef = useRef(null);
   const headingRef = useRef(null);
   const wasExpanded = useRef(false);
   const expanded = mode === 'expanded';
-  const {
-    phase, typedDisabled, availability, inputError,
-  } = ask;
-  const locked = availability === 'locked';
-  const unseenError = unseenRefusal(expanded, inputError, seenError);
-  // Record what the open conversation showed, and forget it when the sentence goes (an effect: the owner's state).
-  useEffect(() => {
-    if (!onSeenError) return;
-    if (expanded && seenError !== inputError) onSeenError(inputError);
-    else if (!inputError && seenError !== null) onSeenError(null);
-  }, [expanded, inputError, seenError, onSeenError]);
 
   /** Focus to a node that survives the control being pressed. */
   const park = useCallback(() => wrapRef.current?.focus({ preventScroll: true }), []);
@@ -316,6 +229,182 @@ export default function MapPeekAsk({
     return () => node.removeEventListener('keydown', onKeyDown);
   }, [park]);
 
+  return {
+    wrapRef, inputRef, headingRef, park, reportContentLost, reportDoorLost,
+  };
+}
+
+/** A locked reader's expanded section: the upsell and {@code Not now}. */
+function PeekAskUpsell({ headingRef, onDismiss }) {
+  return (
+    <div className="wf-map-peek-ask-body" id={PEEK_ASK_BODY_ID} data-testid="wf-map-peek-ask-body">
+      <div className="wf-ask-upsell-inline" data-testid="wf-map-peek-ask-upsell-inline">
+        <AskUpsellContent
+          headingId="wf-map-peek-ask-upsell-heading"
+          headingRef={headingRef}
+          testIdPrefix="wf-map-peek-ask-upsell"
+        />
+        <button
+          type="button"
+          className="wf-ask-upsell-dismiss"
+          data-testid="wf-map-peek-ask-upsell-dismiss"
+          onClick={onDismiss}
+        >
+          Not now
+        </button>
+      </div>
+    </div>
+  );
+}
+
+PeekAskUpsell.propTypes = {
+  headingRef: objectRefShape.isRequired,
+  onDismiss: PropTypes.func.isRequired,
+};
+
+/** The expanded section: the field row with its ✕, then the conversation and "New conversation". */
+function PeekAskOpen({ inputRef, planActions, onClose }) {
+  return (
+    <>
+      <div className="wf-map-peek-ask-row">
+        <div className="wf-map-peek-ask-field" data-testid="wf-map-peek-ask-field">
+          <AskInputRow inputRef={inputRef} view="map" viewLabel={FALLBACK_VIEW_LABEL} />
+        </div>
+        <CloseButton
+          label="Close Ask"
+          testId="wf-map-peek-ask-x"
+          className="wf-map-peek-ask-x"
+          onClick={onClose}
+        />
+      </div>
+      <div
+        className="wf-map-peek-ask-body"
+        id={PEEK_ASK_BODY_ID}
+        data-testid="wf-map-peek-ask-body"
+      >
+        <AskConversation
+          view="map"
+          viewLabel={FALLBACK_VIEW_LABEL}
+          planActions={planActions}
+        />
+        <AskClearAnswer inputRef={inputRef} />
+      </div>
+    </>
+  );
+}
+
+PeekAskOpen.propTypes = {
+  inputRef: objectRefShape.isRequired,
+  planActions: planActionsShape,
+  onClose: PropTypes.func.isRequired,
+};
+
+/**
+ * Ask PhotoCast's part of the phone peek sheet, under the button row
+ * (`docs/engineering/ask-photocast-plan.md` §2.7's phone paragraph, F4; `map-mobile-compact-plan.md` C2):
+ * the Ask section's body and the one-line minimised answer. The Ask BUTTON is {@link MapPeekAskButton}.
+ *
+ * <p>It is a sheet PART, not a surface of its own: {@code MapView} owns every open/closed decision
+ * (the one gate, {@code openMapMenu}) and tells this component the {@code mode} the sheet is in
+ * ({@code utils/askPeek.js}); this component draws that mode and reports the reader's presses.
+ * <ul>
+ *   <li><b>collapsed / section</b> — nothing but the status region, which stays mounted. A refusal's
+ *       sentence ({@code inputError}) that arrived while the section was closed and has not been seen is said
+ *       there once, and shown on the Ask button as a dot: the conversation is not mounted then
+ *       ({@code AskConversation} renders the sentence itself while it is open, so the field never does).</li>
+ *   <li><b>expanded</b> — under the four buttons, the field row ({@code AskInputRow}, the same piece the
+ *       sheet and the dock repeat, and a ✕), then the conversation filling the body (D-5), then "New conversation"
+ *       once settled.</li>
+ *   <li><b>minimised</b> — the one line, in place of the four buttons (D-4).</li>
+ * </ul>
+ * The ✕ is {@code CloseButton} "Close Ask" in every phase and only closes the section: a settled answer is kept and
+ * lands in the minimised line (as Escape and a second press of the Ask button leave it). Ending the conversation is
+ * "New conversation" ({@code AskClearAnswer}, shared with the sheet and the dock), drawn at the foot of the body
+ * only while something is settled, never while an answer is still being fetched (clearing then would drop a charged
+ * answer); it clears, keeps the section open and moves focus to the field.
+ *
+ * <h2>Focus never falls to {@code <body>}</h2>
+ * <p>Controls here unmount when pressed or when the section closes — the field, the ✕ and the pick cards
+ * (the four buttons are already there), the minimised line and its Layers door (the field or the Layers
+ * section takes their place) — and the map's Escape rule, which runs only while focus is inside the pane,
+ * goes quiet once focus is on {@code <body>}: the defect the Map's panels had five times. So:
+ * <ul>
+ *   <li><b>Opening</b> focuses the field whatever holds focus when there is nothing to read (S3: the Ask
+ *       button stays mounted and pressed, so "only when focus was lost" would never fire), and the pane's
+ *       own node ({@code tabIndex -1}, a programmatic-only target) when there is something settled, only
+ *       when focus has actually been lost. Locked: the upsell's heading.</li>
+ *   <li><b>Closing from inside</b> (✕, Not now, Escape) first parks focus on the pane's node, and an effect
+ *       hands it on by DESTINATION (S1): to the minimised line's Layers door when the answer is what remains
+ *       (the Ask button is not mounted then), to the Ask button when the four buttons are. Escape parks
+ *       through a native listener, which runs before the pane's own handler closes the section.</li>
+ *   <li><b>Switching away</b> (a Windows, Tide or Layers press, S2) is covered by each peek button focusing
+ *       itself on press; the {@code FocusLossGuard} is the net for every route that is not a press (a pick
+ *       chip, a tab switch), handing focus on by the same destination.</li>
+ * </ul>
+ *
+ * <p>The door is the one control whose focus goes ELSEWHERE: pressed, it hands focus to the Layers peek
+ * button (the section's own button, mounted in the same commit — a later sibling, so its ref is not yet
+ * attached when this component's LAYOUT effects run, hence a passive effect), and a door unmounted by anything
+ * else while it held focus (a typed question going busy) hands it to the Ask button. Both only when focus has
+ * actually been lost.
+ *
+ * <p>The field is mounted only while the section is open, so a typed draft does not outlive it — the
+ * sheet's and the dock's rule too.
+ *
+ * <h2>Locked (a LITE reader): the section is the upsell</h2>
+ * <p>The Ask button is live like PRO's (drawn muted, S8) and pressing it opens the same
+ * section ({@code 'peek:ask'}); {@code MapPeekAsk} then draws {@code AskUpsellContent} inline, as the phone
+ * Tide section does, in place of the field and the conversation (none of those mounts, so no
+ * {@code /api/ask*} request can be made) and a {@code Not now} that closes it. There is no ✕ (it declines an
+ * offer, it does not close a surface). Focus goes
+ * to the heading on open, and every close parks it on the pane's node so it ends on the Ask button.
+ * (`docs/engineering/ask-upsell-plan.md` §4.4.)
+ *
+ * @param {object} props
+ * @param {'collapsed'|'expanded'|'minimised'|'section'} props.mode {@code askPeekMode}'s answer
+ * @param {function(): void} props.onOpen opens the Ask section (the minimised line's press)
+ * @param {function(): void} props.onClose closes it (the answer, if any, is kept: minimised)
+ * @param {function(): void} props.onOpenLayers the minimised line's Layers door: opens the Layers section
+ *        with the answer kept ({@code MapView} clears a standing callout first, as the Layers button does)
+ * @param {{current: ?HTMLElement}} props.doorRef the door's node — where focus returns when Layers,
+ *        Regions or Filters close back onto the minimised line
+ * @param {{current: ?HTMLElement}} props.layersRef the Layers peek button's node — where focus goes when
+ *        the door is pressed
+ * @param {{current: ?HTMLElement}} props.buttonRef the Ask peek button's node ({@link MapPeekAskButton}) —
+ *        where focus goes when the section closes onto the four buttons
+ * @param {{current: ?HTMLElement}} [props.windowsRef] the Other windows button's node — the fallback when
+ *        the Ask button is disabled
+ * @param {?string} [props.seenError] the owner's record of the refusal last seen open, which the button reads
+ * @param {function(?string): void} [props.onSeenError] writes that record
+ * @param {{showOnMap: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
+ *        the doors out of "Plan this" (F5): {@code MapView}'s, since the shell's own are out of the
+ *        pane's reach. "Show on map" selects the pick as a marker tap does: the map
+ *        follows its window and opens its card, and the section closes
+ */
+export default function MapPeekAsk({
+  mode, onOpen, onClose, onOpenLayers, buttonRef, doorRef, layersRef, windowsRef = undefined,
+  seenError = null, onSeenError = undefined, planActions = undefined,
+}) {
+  const ask = useAsk();
+  const expanded = mode === 'expanded';
+  const {
+    phase, typedDisabled, availability, inputError,
+  } = ask;
+  const locked = availability === 'locked';
+  const unseenError = unseenRefusal(expanded, inputError, seenError);
+  // Record what the open conversation showed, and forget it when the sentence goes (an effect: the owner's state).
+  useEffect(() => {
+    if (!onSeenError) return;
+    if (expanded && seenError !== inputError) onSeenError(inputError);
+    else if (!inputError && seenError !== null) onSeenError(null);
+  }, [expanded, inputError, seenError, onSeenError]);
+  // Called after the effect above, so the refusal is recorded before focus moves.
+  const {
+    wrapRef, inputRef, headingRef, park, reportContentLost, reportDoorLost,
+  } = usePeekAskFocus({
+    mode, locked, phase, typedDisabled, buttonRef, doorRef, layersRef, windowsRef,
+  });
+
   // The ✕ only closes: a settled answer is kept and lands in the minimised line, as Escape and a second press of the
   // Ask button leave it. Ending a conversation is "New conversation", in the body below the answer.
   const closeSection = () => {
@@ -331,53 +420,14 @@ export default function MapPeekAsk({
       data-testid="wf-map-peek-ask"
       data-mode={mode}
     >
-      {expanded && <FocusLossGuard onLost={reportContentLost} />}
+      {/* Keyed by the lock: a role change swaps the field and the upsell while the section stays open. */}
+      {expanded && <FocusLossGuard key={locked ? 'locked' : 'open'} onLost={reportContentLost} />}
       {/* ⚠️ FIRST branch: a locked reader's expanded section is the upsell, never the field or the conversation. */}
       {expanded && locked && (
-        <div className="wf-map-peek-ask-body" id={PEEK_ASK_BODY_ID} data-testid="wf-map-peek-ask-body">
-          <div className="wf-ask-upsell-inline" data-testid="wf-map-peek-ask-upsell-inline">
-            <AskUpsellContent
-              headingId="wf-map-peek-ask-upsell-heading"
-              headingRef={headingRef}
-              testIdPrefix="wf-map-peek-ask-upsell"
-            />
-            <button
-              type="button"
-              className="wf-ask-upsell-dismiss"
-              data-testid="wf-map-peek-ask-upsell-dismiss"
-              onClick={() => { park(); onClose(); }}
-            >
-              Not now
-            </button>
-          </div>
-        </div>
+        <PeekAskUpsell headingRef={headingRef} onDismiss={() => { park(); onClose(); }} />
       )}
       {expanded && !locked && (
-        <>
-          <div className="wf-map-peek-ask-row">
-            <div className="wf-map-peek-ask-field" data-testid="wf-map-peek-ask-field">
-              <AskInputRow inputRef={inputRef} view="map" viewLabel={FALLBACK_VIEW_LABEL} />
-            </div>
-            <CloseButton
-              label="Close Ask"
-              testId="wf-map-peek-ask-x"
-              className="wf-map-peek-ask-x"
-              onClick={closeSection}
-            />
-          </div>
-          <div
-            className="wf-map-peek-ask-body"
-            id={PEEK_ASK_BODY_ID}
-            data-testid="wf-map-peek-ask-body"
-          >
-            <AskConversation
-              view="map"
-              viewLabel={FALLBACK_VIEW_LABEL}
-              planActions={planActions}
-            />
-            <AskClearAnswer inputRef={inputRef} />
-          </div>
-        </>
+        <PeekAskOpen inputRef={inputRef} planActions={planActions} onClose={closeSection} />
       )}
       {mode === 'minimised' && (
         <MinimisedLine
@@ -412,6 +462,14 @@ MapPeekAsk.propTypes = {
   onSeenError: PropTypes.func,
   planActions: planActionsShape,
 };
+
+/** The minimised line's words for an answer with no picks: its own summary, or what happened instead. */
+function noPickWords(phase, answer, error) {
+  if (phase === 'cant') return 'Not in the forecast';
+  if (phase === 'error') return error.message;
+  if (typeof answer?.summary === 'string' && answer.summary !== '') return answer.summary;
+  return 'Answer';
+}
 
 /**
  * The minimised state's one line (design State 6): the chosen pick's rank, spot and time and "N picks ▴"
@@ -453,13 +511,14 @@ function MinimisedLine({
     const when = [card.shortWindow, card.eventTime].filter(Boolean).join(' ');
     // In the plan view the line says what the reader was doing, not how many picks there are (F5).
     const count = phase === 'plan' ? 'Plan this' : picksWord(pickCards.length);
+    const whenSpoken = when ? `, ${when}` : '';
     line = (
       <button
         type="button"
         className="wf-map-peek-mini"
         data-testid="wf-map-peek-mini"
         aria-expanded="false"
-        aria-label={`Pick ${card.rank}, ${card.name}${when ? `, ${when}` : ''}. ${count}. Show the ${phase === 'plan' ? 'plan' : 'answer'}`}
+        aria-label={`Pick ${card.rank}, ${card.name}${whenSpoken}. ${count}. Show the ${phase === 'plan' ? 'plan' : 'answer'}`}
         onClick={onOpen}
       >
         <span className="wf-map-peek-mini-rk" aria-hidden="true">{card.rank}</span>
@@ -472,10 +531,7 @@ function MinimisedLine({
       </button>
     );
   } else {
-    let text = 'Answer';
-    if (phase === 'cant') text = 'Not in the forecast';
-    else if (phase === 'error') text = error.message;
-    else if (typeof answer?.summary === 'string' && answer.summary !== '') text = answer.summary;
+    const text = noPickWords(phase, answer, error);
     line = (
       <button
         type="button"

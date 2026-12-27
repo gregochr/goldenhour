@@ -23,7 +23,7 @@ import { openPulldown } from './mapPulldownHelpers.js';
 
 import MapView from '../components/MapView.jsx';
 import { windowKey } from '../utils/windowKeys.js';
-import { SATURDAY } from './bigSeasFixtures.js';
+import { FRIDAY_HW, SATURDAY } from './bigSeasFixtures.js';
 
 const TODAY = '2026-10-22';
 const SAT = '2026-10-24';
@@ -158,6 +158,15 @@ describe('MapView — the big-seas line', () => {
     expect(screen.getByTestId('wf-big-seas-l1').textContent)
       .toBe('15:30–18:15 · high water 16:58, 49 min before sunset');
     expect(screen.queryByTestId('wf-big-seas-go')).toBeNull();
+  });
+});
+
+describe('MapView — the line’s High water times come from the four-day grid', () => {
+  it('lists a daylight High water as a button, because the grid has a Big seas row to hang it on', async () => {
+    await renderMap({ bigSeas: [FRIDAY_HW, SATURDAY], forecastDates: [TODAY, FRIDAY_HW.date, SAT] });
+    await openPulldown();
+
+    expect(screen.getByTestId(`wf-big-seas-hw-${FRIDAY_HW.date}`)).toBeInTheDocument();
   });
 });
 

@@ -14,7 +14,7 @@ import {
   MAP_PANE, OPERATIONS_PANE, matrixCtx, renderAskShell,
 } from './askShellHarness.jsx';
 import {
-  NOW, ownResponse, readyResponse, settings, WHITBY,
+  NOW, ownResponse, readyResponse, settings,
 } from './askFixtures.js';
 
 /**
@@ -41,6 +41,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
   getAskSettings: vi.fn(),
 }));
 import { ask, getAskSettings, getReady } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 const field = () => screen.getByTestId('ask-field');
 const dock = () => screen.queryByTestId('ask-dock');
@@ -109,7 +110,7 @@ describe('the four width bands, either side of each boundary', () => {
   it('the field opens the SHEET below 1024 and the DOCK from 1024: one control, two surfaces', async () => {
     const { viewport } = renderAskShell({ width: 1023 });
     fireEvent.click(await fieldReady());
-    expect(await screen.findByRole('dialog', { name: 'Ask PhotoCast' })).toBeInTheDocument();
+    expect(await findAskSheet()).toBeInTheDocument();
     expect(dock()).toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull());
@@ -488,15 +489,11 @@ describe('under a dialog the dock is inert and the page is not', () => {
     expect(appContainer()).not.toHaveAttribute('inert');
   });
 
-  it('the four-day location sheet', async () => {
-    const { rerenderShell } = renderAskShell({ width: 1280 });
+  it('search', async () => {
+    renderAskShell({ width: 1280 });
     await openDock();
-    rerenderShell({
-      locationSheetHandoff: {
-        id: WHITBY, name: 'Whitby', regionName: 'North York Moors & Coast', nonce: 1,
-      },
-    });
-    await screen.findByTestId('location-sheet');
+    await act(async () => { fireEvent.click(screen.getByTestId('window-first-search')); });
+    await screen.findByTestId('plan-search');
     expect(inert()).toHaveAttribute('inert');
     expect(appContainer()).not.toHaveAttribute('inert');
   });
@@ -512,14 +509,10 @@ describe('under a dialog the dock is inert and the page is not', () => {
   });
 
   it('opening a dialog never closes the dock, and the dock never closes a dialog', async () => {
-    const { rerenderShell } = renderAskShell({ width: 1280 });
+    renderAskShell({ width: 1280 });
     await openDock();
-    rerenderShell({
-      locationSheetHandoff: {
-        id: WHITBY, name: 'Whitby', regionName: 'North York Moors & Coast', nonce: 1,
-      },
-    });
-    await screen.findByTestId('location-sheet');
+    await act(async () => { fireEvent.click(screen.getByTestId('window-first-search')); });
+    await screen.findByTestId('plan-search');
     expect(dock()).not.toBeNull();
     expect(modalCount()).toBe(1);
   });
@@ -539,7 +532,7 @@ describe('under a dialog the dock is inert and the page is not', () => {
 
 describe('focus is never left to fall to <body>', () => {
   it('⚠️ a dialog opened programmatically while the reader is typing in the dock hands focus to the tab in force', async () => {
-    // Settings from the map's ⌂, a four-day sheet from a map handoff: nothing the reader pressed in
+    // Settings from the map's ⌂, the Map's spot list: nothing the reader pressed in
     // the dock. `inert` would otherwise drop focus to <body> and the dock's own Escape with it.
     const { rerenderShell } = renderAskShell({ width: 1280 });
     await openDock();
@@ -702,7 +695,7 @@ describe('it cannot come back by itself, and it does not outlive what draws it',
   it('widening a tablet\'s sheet past 1024 does not leave both surfaces', async () => {
     const { viewport } = renderAskShell({ width: 800 });
     fireEvent.click(await fieldReady());
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     act(() => viewport.resize(1280));
     expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull();
     expect(dock()).toBeNull();
@@ -792,7 +785,7 @@ describe('the Map\'s scope and window reach the dock and the sheet (F3)', () => 
     openMapView();
     await waitFor(() => expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden'));
     fireEvent.click(field());
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
 
     await waitFor(() => expect(screen.getByTestId('ask-chip-view')).toHaveTextContent('Map · The Lake District'));
     ask.mockResolvedValue(ownResponse());

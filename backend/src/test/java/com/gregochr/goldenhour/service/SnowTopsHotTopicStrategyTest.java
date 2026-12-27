@@ -87,7 +87,7 @@ class SnowTopsHotTopicStrategyTest {
     private static SnowStateEntity own(LocationEntity place, LocalDate date, Double waterMm, Integer lowCloud) {
         return SnowStateEntity.builder().pointKey(SnowStateEntity.locationKey(place.getId()))
                 .evaluationDate(date).eventType(TargetType.SUNRISE).snowWaterMm(waterMm).snowfall24hCm(0.0)
-                .lowCloudPct(lowCloud).computedAt(FRESH_AT).build();
+                .snowWaterNowMm(waterMm).lowCloudPct(lowCloud).computedAt(FRESH_AT).build();
     }
 
     private static SnowStateEntity summit(String key, LocalDate date, Double waterMm) {
@@ -120,7 +120,7 @@ class SnowTopsHotTopicStrategyTest {
         assertThat(topic.date()).isEqualTo(FROM);
         assertThat(topic.regions()).containsExactly(LAKES);
         assertThat(topic.locationNames()).containsExactly("Grasmere");
-        assertThat(topic.facts()).extracting(f -> f.value()).containsExactly("Helvellyn white");
+        assertThat(topic.facts()).extracting(f -> f.value()).containsExactly("Helvellyn");
         assertThat(topic.note()).isEqualTo("shoot from low ground looking up, before cloud builds");
     }
 
@@ -133,7 +133,8 @@ class SnowTopsHotTopicStrategyTest {
 
         List<HotTopic> tops = strategy.detect(FROM, TO, inputs);
         List<HotTopic> fresh = new SnowFreshHotTopicStrategy(null, locationRepository,
-                new SnowStateReader(snowStateRepository, CLOCK)).detect(FROM, TO, inputs);
+                new SnowStateReader(snowStateRepository, CLOCK),
+                new SolarEventFreshness(new SolarService(), CLOCK), CLOCK).detect(FROM, TO, inputs);
 
         assertThat(tops).extracting(HotTopic::type, HotTopic::detail)
                 .containsExactly(tuple("SNOW_TOPS", "White from valley floor to summit"));
@@ -162,6 +163,41 @@ class SnowTopsHotTopicStrategyTest {
                 .get(0).detail()).isEqualTo("White from valley floor to summit");
         assertThat(detect(List.of(grasmere), List.of(summit("helvellyn", FROM, 40.0), own(grasmere, FROM, 2.99, 30)))
                 .get(0).detail()).isEqualTo("Tops white above green valleys");
+    }
+
+    @Test
+    @DisplayName("forecast snow at a place with none now is not 'white from valley floor': tops white only")
+    void detect_whiteThroughoutNeedsSnowNow() {
+        LocationEntity grasmere = nearHelvellyn(1, "Grasmere");
+        SnowStateEntity helvellyn = summit("helvellyn", FROM, 40.0);
+
+        for (Double now : new Double[] {2.99, 0.0, null}) {
+            SnowStateEntity forecast = own(grasmere, FROM, 8.0, 30);
+            forecast.setSnowWaterNowMm(now);
+            assertThat(detect(List.of(grasmere), List.of(helvellyn, forecast)).get(0).detail())
+                    .as("now %s", now).isEqualTo("Tops white");
+        }
+        SnowStateEntity settled = own(grasmere, FROM, 8.0, 30);
+        settled.setSnowWaterNowMm(3.0);
+        assertThat(detect(List.of(grasmere), List.of(helvellyn, settled)).get(0).detail())
+                .isEqualTo("White from valley floor to summit");
+    }
+
+    @Test
+    @DisplayName("one ringed place still awaiting its snow drops 'white from valley floor' for the whole day's topic")
+    void detect_mixedPlaces_oneAwaitingSnow_topsWhite() {
+        LocationEntity a = nearHelvellyn(1, "A");
+        LocationEntity b = nearHelvellyn(2, "B");
+        LocationEntity c = nearHelvellyn(3, "C");
+        SnowStateEntity due = own(c, FROM, 8.0, 30);
+        due.setSnowWaterNowMm(0.0);
+
+        HotTopic topic = detect(List.of(a, b, c),
+                List.of(summit("helvellyn", FROM, 40.0), own(a, FROM, 8.0, 30), own(b, FROM, 8.0, 30), due)).get(0);
+
+        assertThat(topic.locationNames()).containsExactly("A", "B", "C");
+        assertThat(topic.detail()).isEqualTo("Tops white");
+        assertThat(topic.description()).isEqualTo("Fell tops are capped with snow.");
     }
 
     @Test
@@ -250,7 +286,7 @@ class SnowTopsHotTopicStrategyTest {
                 List.of(summit("skiddaw", FROM, 1.0), summit("helvellyn", FROM, 40.0),
                         own(keswick, FROM, 0.0, 30))).get(0);
 
-        assertThat(topic.facts()).extracting(f -> f.value()).containsExactly("Helvellyn white");
+        assertThat(topic.facts()).extracting(f -> f.value()).containsExactly("Helvellyn");
     }
 
     @Test
@@ -367,19 +403,19 @@ class SnowTopsHotTopicStrategyTest {
                 own(g1, FROM, 0.0, 30), own(g2, FROM, 0.0, 30), own(k1, FROM, 0.0, 30)));
 
         assertThat(detect(List.of(g1, g2, k1), base).get(0).facts()).extracting(f -> f.value())
-                .containsExactly("Helvellyn white");
+                .containsExactly("Helvellyn");
 
         List<SnowStateEntity> tied = new ArrayList<>(List.of(
                 summit("helvellyn", FROM, 40.0), summit("skiddaw", FROM, 40.0),
                 own(g1, FROM, 0.0, 30), own(k1, FROM, 0.0, 30)));
         assertThat(detect(List.of(g1, k1), tied).get(0).facts()).extracting(f -> f.value())
-                .containsExactly("Helvellyn white");
+                .containsExactly("Helvellyn");
 
         List<SnowStateEntity> skiddawWins = new ArrayList<>(List.of(
                 summit("helvellyn", FROM, 40.0), summit("skiddaw", FROM, 40.0),
                 own(g1, FROM, 0.0, 30), own(k1, FROM, 0.0, 30), own(nearSkiddaw(4, "K2"), FROM, 0.0, 30)));
         assertThat(detect(List.of(g1, k1, nearSkiddaw(4, "K2")), skiddawWins).get(0).facts())
-                .extracting(f -> f.value()).containsExactly("Skiddaw white");
+                .extracting(f -> f.value()).containsExactly("Skiddaw");
     }
 
     @Test

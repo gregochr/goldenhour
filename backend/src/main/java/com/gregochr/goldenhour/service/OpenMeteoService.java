@@ -334,23 +334,13 @@ public class OpenMeteoService {
     /**
      * Extracts cloud approach data from a pre-fetched {@link CloudPointCache}.
      *
-     * @param lat              observer latitude
-     * @param lon              observer longitude
-     * @param solarAzimuthDeg  compass bearing of the sun
-     * @param solarEventTime   UTC time of the solar event
-     * @param currentTime      current UTC time
-     * @param targetType       SUNRISE or SUNSET
-     * @param windFromDeg      wind-from bearing
-     * @param windSpeedMs      wind speed in m/s
-     * @param cloudCache       pre-fetched cloud data cache
+     * @param query      the observer, sun and wind the approach is read against
+     * @param cloudCache pre-fetched cloud data cache
      * @return cloud approach data, or {@code null} if cache is incomplete
      */
-    public CloudApproachData fetchCloudApproachDataFromCache(double lat, double lon,
-            int solarAzimuthDeg, LocalDateTime solarEventTime, LocalDateTime currentTime,
-            TargetType targetType, int windFromDeg, double windSpeedMs,
+    public CloudApproachData fetchCloudApproachDataFromCache(DirectionalCloudFetcher.ApproachQuery query,
             CloudPointCache cloudCache) {
-        return CloudPointCacheReader.fetchCloudApproachDataFromCache(lat, lon, solarAzimuthDeg,
-                solarEventTime, currentTime, targetType, windFromDeg, windSpeedMs, cloudCache);
+        return CloudPointCacheReader.fetchCloudApproachDataFromCache(query, cloudCache);
     }
 
     /**
@@ -456,22 +446,13 @@ public class OpenMeteoService {
      *
      * <p>Makes up to 2 additional Open-Meteo calls. Returns {@code null} gracefully on failure.
      *
-     * @param lat              observer latitude
-     * @param lon              observer longitude
-     * @param solarAzimuthDeg  compass bearing of the sun
-     * @param solarEventTime   UTC time of the solar event
-     * @param currentTime      current UTC time (for upwind distance calculation)
-     * @param targetType       SUNRISE or SUNSET
-     * @param windFromDeg      wind-from bearing in degrees
-     * @param windSpeedMs      wind speed in m/s
-     * @param jobRun           the parent job run for metrics tracking, or {@code null}
+     * @param query  the observer, sun and wind the approach is read against
+     * @param jobRun the parent job run for metrics tracking, or {@code null}
      * @return cloud approach risk data, or {@code null} if the fetch fails
      */
-    public CloudApproachData fetchCloudApproachData(double lat, double lon,
-            int solarAzimuthDeg, LocalDateTime solarEventTime, LocalDateTime currentTime,
-            TargetType targetType, int windFromDeg, double windSpeedMs, JobRunEntity jobRun) {
-        return directionalCloudFetcher.fetchApproach(new DirectionalCloudFetcher.ApproachQuery(lat, lon,
-                solarAzimuthDeg, solarEventTime, currentTime, targetType, windFromDeg, windSpeedMs), jobRun);
+    public CloudApproachData fetchCloudApproachData(DirectionalCloudFetcher.ApproachQuery query,
+            JobRunEntity jobRun) {
+        return directionalCloudFetcher.fetchApproach(query, jobRun);
     }
 
 }

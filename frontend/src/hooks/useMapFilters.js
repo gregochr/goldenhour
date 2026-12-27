@@ -9,7 +9,7 @@ export const DEFAULT_MIN_STARS = 3;
 
 function readInitialMinStars() {
   const saved = readMapFilter(MIN_STARS_KEY);
-  const n = saved !== null ? parseInt(saved, 10) : NaN;
+  const n = saved !== null ? Number.parseInt(saved, 10) : Number.NaN;
   return Number.isFinite(n) && n >= 1 && n <= 5 ? n : DEFAULT_MIN_STARS;
 }
 

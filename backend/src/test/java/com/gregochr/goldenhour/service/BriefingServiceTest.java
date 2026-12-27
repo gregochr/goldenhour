@@ -187,7 +187,8 @@ class BriefingServiceTest {
         LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
         BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                 solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                        mock(TideLevelIndex.class)), verdictEvaluator,
                         new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
         briefingService = new BriefingService(
                 locationService, weatherLoader(),
@@ -618,7 +619,8 @@ class BriefingServiceTest {
             LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                    new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                            mock(TideLevelIndex.class)), verdictEvaluator,
                             new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             BriefingService freshService = new BriefingService(
                     locationService, weatherLoader(),
@@ -675,7 +677,8 @@ class BriefingServiceTest {
             BriefingVerdictEvaluator verdictEvaluator = new BriefingVerdictEvaluator();
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService),
+                    new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService,
+                            mock(TideLevelIndex.class)),
                     verdictEvaluator, new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             BriefingService restored = new BriefingService(
                     locationService, weatherLoader(), jobRunService, briefingCacheRepository, mapper,
@@ -950,7 +953,8 @@ class BriefingServiceTest {
         LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
         BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                 solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                        mock(TideLevelIndex.class)), verdictEvaluator,
                         new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
         BriefingService freshService = new BriefingService(
                 locationService, weatherLoader(),
@@ -983,7 +987,8 @@ class BriefingServiceTest {
         LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
         BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                 solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                        mock(TideLevelIndex.class)), verdictEvaluator,
                         new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
         BriefingService freshService = new BriefingService(
                 locationService, weatherLoader(),
@@ -1010,7 +1015,8 @@ class BriefingServiceTest {
         LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
         BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                 solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                        mock(TideLevelIndex.class)), verdictEvaluator,
                         new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
         BriefingService freshService = new BriefingService(
                 locationService, weatherLoader(),
@@ -1551,7 +1557,8 @@ class BriefingServiceTest {
             LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                    new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                            mock(TideLevelIndex.class)), verdictEvaluator,
                             new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             BriefingService freshService = new BriefingService(
                     locationService, weatherLoader(),
@@ -1730,7 +1737,8 @@ class BriefingServiceTest {
             LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                    new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                            mock(TideLevelIndex.class)), verdictEvaluator,
                     new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             briefingService = new BriefingService(
                     locationService, weatherLoader(),
@@ -2332,7 +2340,7 @@ class BriefingServiceTest {
         /**
          * Accumulates {@link #stubBulkScores} calls across a test into one shared answer for
          * {@code EvaluationViewService#getScoresForEnrichmentBulk} — the build path's ONE bulk
-         * load (see {@code BriefingService#bulkScoreResolver}), which replaced the old
+         * load (see {@code BriefingBulkResolvers#scores}), which replaced the old
          * per-region-per-event {@code getScoresForEnrichment} calls these tests used to stub with
          * {@code eq(regionName), any(LocalDate.class), any(TargetType.class)}. Keyed by region
          * name so two regions stubbed in the same test (bulk has no region argument to
@@ -2594,7 +2602,7 @@ class BriefingServiceTest {
             // Until a Codex review of #940 caught it, the build path called
             // getScoresForEnrichment once per region/event — this test used to prove exact
             // arguments on that per-call lookup, including that a SUNRISE-only location's build
-            // never queries SUNSET. Under the bulk load, BriefingService#bulkScoreResolver's
+            // never queries SUNSET. Under the bulk load, BriefingBulkResolvers#scores's
             // window carries the UNION of every event summary's targetType, including SUNSET
             // event summaries with no regions in them — the old per-call assertion has no
             // equivalent to make. What still matters, and what this now pins instead: exactly
@@ -3117,7 +3125,7 @@ class BriefingServiceTest {
         }
 
         /**
-         * Both the build path ({@code BriefingService#bulkScoreResolver}) and the serve path
+         * Both the build path ({@code BriefingBulkResolvers#scores}) and the serve path
          * ({@code ServedBriefingAssembler#reEnrichVerdicts}) now read the SAME
          * {@code getScoresForEnrichmentBulk} method — the build path used to read a different,
          * single-key method, so the two could be stubbed independently. They cannot any more:
@@ -3629,7 +3637,7 @@ class BriefingServiceTest {
 
         /**
          * Stubs the bulk score load with the given results for every date in the requested
-         * window. The build path ({@code BriefingService#bulkScoreResolver}) and the serve path
+         * window. The build path ({@code BriefingBulkResolvers#scores}) and the serve path
          * ({@code ServedBriefingAssembler#reEnrichVerdicts}) now read the SAME
          * {@code getScoresForEnrichmentBulk} method — this class's tests never stub the two paths
          * with DIFFERENT ratings, so one unconditional stub correctly answers whichever call
@@ -4094,7 +4102,8 @@ class BriefingServiceTest {
             BriefingVerdictEvaluator verdictEvaluator = new BriefingVerdictEvaluator();
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService),
+                    new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService,
+                            mock(TideLevelIndex.class)),
                     verdictEvaluator, new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             return new BriefingService(
                     locationService, weatherLoader(), jobRunService, briefingCacheRepository,

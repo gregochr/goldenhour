@@ -1,28 +1,14 @@
+import { pressEnter } from './heldKey.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import SchedulerView from '../components/SchedulerView.jsx';
 import { setRewind } from '../utils/rewind.js';
 import {
-  NIGHTLY, inHours, job, lastFire, pollingJob, solarJob, tideJob, jobDetail, summaryFor, schedulePreview,
+  NIGHTLY, inHours, job, lastFire, pollingJob, solarJob, tideJob, jobDetail, schedulePreview,
 } from './schedulerFixtures.js';
 
-vi.mock('../api/schedulerApi', () => ({
-  fetchSchedulerDay: vi.fn(),
-  fetchSchedulerJobs: vi.fn(),
-  updateJobSchedule: vi.fn(),
-  pauseJob: vi.fn(),
-  resumeJob: vi.fn(),
-  triggerJob: vi.fn(),
-  fetchSolarPreview: vi.fn(),
-  switchScheduleType: vi.fn(),
-  fetchSchedulerSummary: vi.fn(),
-  fetchJobDetail: vi.fn(),
-  previewSchedule: vi.fn(),
-}));
-vi.mock('../api/skyRatingEvalApi', () => ({
-  getSkyRatingEvalSchedule: vi.fn(),
-  setSkyRatingEvalScheduled: vi.fn(),
-}));
+vi.mock('../api/schedulerApi', async () => (await import('./schedulerApiMocks.js')).schedulerApiMock());
+vi.mock('../api/skyRatingEvalApi', async () => (await import('./schedulerApiMocks.js')).skyEvalScheduleMock());
 vi.mock('../api/modelsApi', () => ({ getAvailableModels: vi.fn() }));
 // jsdom has no layout: the split breakpoint (1000px) is decided here, so the list stays reachable beside the panel.
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
@@ -41,31 +27,10 @@ import {
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import { getSkyRatingEvalSchedule } from '../api/skyRatingEvalApi';
 import { SCHEDULE } from './skyEvalFixtures.js';
+import { BASE_JOBS, POLLING, TIDE, mount, openPanel, rowOrder } from './schedulerViewKit.jsx';
 
 // The Scheduler tab end to end below ManageView: the served jobs on the list-and-panel shell, the panel by hash, and
 // what moved out of the old cards (Edit, Pause, Resume, Run now) into the panel. The network is mocked at the API module.
-
-const TIDE = tideJob({
-  lastFireTime: new Date(Date.now() - 180_000).toISOString(),
-  nextFireTime: new Date(Date.now() + 86_400_000).toISOString(),
-});
-const POLLING = pollingJob({ status: 'PAUSED' });
-const BASE_JOBS = [TIDE, POLLING];
-
-function mount(jobs = BASE_JOBS, summary = undefined) {
-  fetchSchedulerJobs.mockResolvedValue(jobs);
-  fetchSchedulerSummary.mockResolvedValue(summary === undefined ? summaryFor(jobs) : summary);
-  return render(<SchedulerView />);
-}
-
-/** Opens a job's panel by pressing its row. */
-async function openPanel(jobKey) {
-  fireEvent.click(await screen.findByTestId(`scheduler-row-${jobKey}`));
-  return screen.findByTestId('scheduler-panel');
-}
-
-/** The scheduler row keys in the order they sit in the list. */
-const rowOrder = () => screen.getAllByTestId(/^scheduler-row-/).map((row) => row.dataset.testid.replace('scheduler-row-', ''));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -398,6 +363,7 @@ describe('SchedulerView: editing a raw cron schedule in the panel', () => {
     mount(RAW_CRON_JOBS);
     await openPanel('tide_refresh');
     fireEvent.click(screen.getByTestId('edit-btn-tide_refresh'));
+    fireEvent.change(screen.getByTestId('edit-input-tide_refresh'), { target: { value: '0 0 3 * * TUE' } });
     fireEvent.click(screen.getByTestId('save-btn-tide_refresh'));
 
     expect(await screen.findByTestId('inline-edit-error-tide_refresh')).toHaveTextContent(
@@ -760,6 +726,14 @@ describe('SchedulerView: the Run now confirmation', () => {
     return () => release();
   }
 
+  /**
+   * jsdom runs its own animation frame on the faked `setTimeout` (a focus fixup after a DOM change, when no real frame
+   * is already pending). Runs it, far short of the screen's own 2 s and 30 s timers.
+   */
+  function drainFrame() {
+    act(() => { vi.advanceTimersByTime(20); });
+  }
+
   /** The message every "nothing left on the clock" assertion carries. */
   const OUTLIVED = 'a timer outlived the screen (a dismiss timer, or the poll interval)';
 
@@ -846,6 +820,7 @@ describe('SchedulerView: the Run now confirmation', () => {
       unmount();
       release();
       await pump();
+      drainFrame();
 
       expect(vi.getTimerCount(), OUTLIVED).toBe(0);
     } finally {
@@ -870,6 +845,7 @@ describe('SchedulerView: the Run now confirmation', () => {
       expect(vi.getTimerCount()).toBeGreaterThan(1);
 
       unmount();
+      drainFrame();
       expect(vi.getTimerCount(), OUTLIVED).toBe(0);
     } finally {
       vi.useRealTimers();
@@ -908,6 +884,105 @@ describe('SchedulerView: the Run now confirmation', () => {
       await pump();
       expect(runNowButton('Started ✓')).toHaveAttribute('aria-disabled', 'true');
       expect(triggerJob).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends one trigger for a held Enter through a quick failure, and another for a fresh press', async () => {
+    triggerJob.mockRejectedValue(new Error('refused'));
+    render(<SchedulerView />);
+    await openPanel('tide_refresh');
+    const button = () => runNowButton('Run now');
+
+    await pressEnter(button());
+    await pressEnter(button(), { repeat: true });
+    await pressEnter(button(), { repeat: true });
+    expect(triggerJob).toHaveBeenCalledTimes(1);
+
+    await pressEnter(button());
+    expect(triggerJob).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the sentence a 409 carries', async () => {
+    triggerJob.mockRejectedValueOnce({ response: { status: 409, data: { error: 'The server says it is busy.' } } });
+    render(<SchedulerView />);
+    await openPanel('tide_refresh');
+
+    await act(async () => { fireEvent.click(runNowButton('Run now')); });
+
+    expect(screen.getByTestId('scheduler-action-error')).toHaveTextContent('The server says it is busy.');
+  });
+
+  /** Leaving the screen unmounts it; the request is still out, so a fresh mount must not send another. */
+  it('keeps Run now held when the screen is left and opened again before the call settles', async () => {
+    vi.useFakeTimers();
+    try {
+      const release = deferTrigger();
+      const first = await openTide();
+      fireEvent.click(runNowButton('Run now'));
+      first.unmount();
+
+      await openTide();
+      expect(runNowButton('Run now')).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(runNowButton('Run now'));
+      await pump();
+      expect(triggerJob).toHaveBeenCalledTimes(1);
+
+      release();
+      await pump();
+      expect(runNowButton('Run now')).not.toHaveAttribute('aria-disabled');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('frees Run now when the call settles while the screen is away', async () => {
+    vi.useFakeTimers();
+    try {
+      const release = deferTrigger();
+      const first = await openTide();
+      fireEvent.click(runNowButton('Run now'));
+      first.unmount();
+      release();
+      await pump();
+
+      await openTide();
+      fireEvent.click(runNowButton('Run now'));
+      await pump();
+      expect(triggerJob).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends one call for two presses before React has re-rendered', async () => {
+    vi.useFakeTimers();
+    try {
+      deferTrigger();
+      await openTide();
+      const button = runNowButton('Run now');
+      act(() => {
+        button.click();
+        button.click();
+      });
+      expect(triggerJob).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says the job is already running when the server refuses with 409', async () => {
+    vi.useFakeTimers();
+    try {
+      triggerJob.mockRejectedValueOnce({ response: { status: 409 } });
+      await openTide();
+      fireEvent.click(runNowButton('Run now'));
+      await pump();
+      expect(screen.getByTestId('scheduler-action-error')).toHaveTextContent(
+        /is already running\. Wait for it to finish\./,
+      );
+      expect(runNowButton('Run now')).not.toHaveAttribute('aria-disabled');
     } finally {
       vi.useRealTimers();
     }

@@ -10,7 +10,7 @@ import { useMapList } from '../context/MapListContext.jsx';
 import { resetViewport } from './askViewport.js';
 import { matrixCtx, renderAskShell, TODAY } from './askShellHarness.jsx';
 import {
-  NOW, readyResponse, settings, WHITBY,
+  NOW, readyResponse, settings,
 } from './askFixtures.js';
 
 /**
@@ -40,6 +40,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
   getAskSettings: vi.fn(),
 }));
 import { getAskSettings, getReady } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 const bar = () => screen.getByTestId('ask-bar');
 const askDialog = () => screen.queryByRole('dialog', { name: 'Ask PhotoCast' });
@@ -63,9 +64,21 @@ afterEach(() => {
 });
 
 describe('Ask over an open dialog is refused, and nothing is closed', () => {
+  /**
+   * Opens Ask and closes it, so its lazy sheet has rendered once. From then on a press that is let through draws the
+   * dialog at once, so `askDialog()` being null straight after a press means it was refused. Without this the sheet is
+   * still loading at that moment whether or not anything refused it.
+   */
+  async function openAndCloseAsk() {
+    fireEvent.click(await screen.findByTestId('ask-bar'));
+    await findAskSheet();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(askDialog()).toBeNull();
+  }
+
   it('search: the bar is disabled while search is open, and search stays', async () => {
     renderAskShell({ width: 390 });
-    await screen.findByTestId('ask-bar');
+    await openAndCloseAsk();
     fireEvent.click(screen.getByTestId('window-first-search'));
     expect(await screen.findByTestId('plan-search-panel')).toBeInTheDocument();
     expect(bar()).toBeDisabled();
@@ -74,24 +87,20 @@ describe('Ask over an open dialog is refused, and nothing is closed', () => {
     expect(screen.getByTestId('plan-search-panel')).toBeInTheDocument();
   });
 
-  it('the four-day location sheet (a handoff from the Map): disabled, and the sheet stays', async () => {
-    const { rerenderShell } = renderAskShell({ width: 390 });
-    await screen.findByTestId('ask-bar');
-    rerenderShell({
-      locationSheetHandoff: {
-        id: WHITBY, name: 'Whitby', regionName: 'North York Moors & Coast', nonce: 1,
-      },
-    });
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
+  it('search: disabled, and it stays', async () => {
+    renderAskShell({ width: 390 });
+    await openAndCloseAsk();
+    await act(async () => { fireEvent.click(screen.getByTestId('window-first-search')); });
+    expect(await screen.findByTestId('plan-search')).toBeInTheDocument();
     expect(bar()).toBeDisabled();
     fireEvent.click(bar());
     expect(askDialog()).toBeNull();
-    expect(screen.getByTestId('location-sheet')).toBeInTheDocument();
+    expect(screen.getByTestId('plan-search')).toBeInTheDocument();
   });
 
   it('settings: disabled while it is open, and re-enabled when it closes', async () => {
     const { rerenderShell } = renderAskShell({ width: 390 });
-    await screen.findByTestId('ask-bar');
+    await openAndCloseAsk();
     rerenderShell({ settingsOpen: true });
     expect(bar()).toBeDisabled();
     fireEvent.click(bar());
@@ -104,7 +113,7 @@ describe('Ask over an open dialog is refused, and nothing is closed', () => {
     // The map overlay and the settings modal are siblings of the shell, so the shell cannot see them
     // as state — it finds them the way `/` does, in the document, at press time.
     renderAskShell({ width: 390 });
-    await screen.findByTestId('ask-bar');
+    await openAndCloseAsk();
     const foreign = document.createElement('div');
     foreign.setAttribute('role', 'dialog');
     foreign.setAttribute('aria-modal', 'true');
@@ -115,6 +124,11 @@ describe('Ask over an open dialog is refused, and nothing is closed', () => {
 
     expect(askDialog()).toBeNull();
     expect(modalCount()).toBe(1);
+
+    // The control: the same press with the foreign dialog gone draws the sheet at once.
+    foreign.remove();
+    fireEvent.click(bar());
+    expect(askDialog()).not.toBeNull();
   });
 
 });
@@ -123,7 +137,7 @@ describe('with Ask\'s sheet open, nothing else can open', () => {
   it('the "/" key does nothing under the sheet: below 1024px it has no meaning at all (the dock\'s own suite holds the controls)', async () => {
     renderAskShell({ width: 390 });
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
 
     const pressed = fireEvent.keyDown(document, { key: '/' });
 
@@ -138,7 +152,7 @@ describe('with Ask\'s sheet open, nothing else can open', () => {
     renderAskShell({ width: 390, ctx: matrixCtx() });
     await screen.findByTestId('wf-heat-strip');
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     const container = screen.getByTestId('window-first-shell').closest('body > *');
     expect(container).toHaveAttribute('inert');
     expect(container).toContainElement(screen.getAllByTestId('wf-heat-card')[0]);
@@ -150,7 +164,7 @@ describe('with Ask\'s sheet open, nothing else can open', () => {
     renderAskShell({ width: 390, ctx: matrixCtx() });
     await screen.findByTestId('wf-heat-strip');
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     fireEvent.click(screen.getByTestId('further-ahead-jump'));
     expect(askDialog()).toBeNull();
     expect(modalCount()).toBe(0);
@@ -192,7 +206,7 @@ describe('the Map List and the depth cap', () => {
   it('is refused over Ask\'s sheet, which stays open', async () => {
     const report = mountOnMap();
     fireEvent.click(await screen.findByTestId('ask-field'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     await pressList();
     expect(report).toHaveBeenCalledWith(false);
     expect(screen.queryByTestId('window-spot-sheet')).toBeNull();

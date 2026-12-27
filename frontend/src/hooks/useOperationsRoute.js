@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import useSettledPress from './useSettledPress.js';
+import followAddress from '../utils/followAddress.js';
 
 /** The default address Operations opens on: the Runs landing. */
 const DEFAULT_OPERATIONS_HASH = 'manage/runs';
@@ -39,6 +41,9 @@ function barePath() {
 export default function useOperationsRoute({ allowed }) {
   const [onManageHash, setOnManageHash] = useState(() => isManageHash(window.location.hash));
   const allowedRef = useRef(allowed);
+  const press = useSettledPress();
+  // The hash as first rendered, so that a move made before the listening starts is still followed.
+  const [seenHash] = useState(() => window.location.hash);
   useEffect(() => { allowedRef.current = allowed; });
 
   useEffect(() => {
@@ -49,13 +54,8 @@ export default function useOperationsRoute({ allowed }) {
       if (manage && !allowedRef.current) window.history.replaceState(window.history.state, '', barePath());
       setOnManageHash(manage && allowedRef.current);
     };
-    window.addEventListener('hashchange', sync);
-    window.addEventListener('popstate', sync);
-    return () => {
-      window.removeEventListener('hashchange', sync);
-      window.removeEventListener('popstate', sync);
-    };
-  }, []);
+    return followAddress(seenHash, sync, ['hashchange', 'popstate']);
+  }, [seenHash]);
 
   // A non-admin's `#manage` address goes at once, wherever it came from (a pasted link, a stale bookmark). The state
   // needs no write: `isOpen` below is already false for them, and the next address change re-reads it.
@@ -67,15 +67,17 @@ export default function useOperationsRoute({ allowed }) {
   const open = useCallback((hash = DEFAULT_OPERATIONS_HASH) => {
     if (!allowed) return;
     // Setting the hash is the navigation: it adds the history entry and fires `hashchange`, which `sync` reads.
-    window.location.hash = hash;
-  }, [allowed]);
+    press(() => { window.location.hash = hash; });
+  }, [allowed, press]);
 
   const close = useCallback(() => {
     // One new entry for the bare path, so Back from the screen returns into Operations (as Back past the first
     // `#manage` entry leaves it). `null` state: the entry belongs to no dialog layer. `pushState` fires no event.
-    window.history.pushState(null, '', barePath());
-    setOnManageHash(false);
-  }, []);
+    press(() => {
+      window.history.pushState(null, '', barePath());
+      setOnManageHash(false);
+    });
+  }, [press]);
 
   return { isOpen: allowed && onManageHash, open, close };
 }

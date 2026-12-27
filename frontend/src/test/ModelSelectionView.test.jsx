@@ -58,6 +58,14 @@ const MOCK_DATA = {
 const SWITCHED = 'Aurora model switched to Sonnet 4.6';
 const SWITCHED_OPUS = 'Aurora model switched to Opus';
 
+/** Opens a run type's tab and presses one of its model switches, waiting for each to be there. */
+async function pressSwitch(runType, model) {
+  await waitFor(() => expect(screen.getByTestId(`config-tab-${runType}`)).toBeInTheDocument());
+  fireEvent.click(screen.getByTestId(`config-tab-${runType}`));
+  await waitFor(() => expect(screen.getByTestId(`switch-${runType}-${model}`)).toBeInTheDocument());
+  fireEvent.click(screen.getByTestId(`switch-${runType}-${model}`));
+}
+
 describe('ModelSelectionView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -378,17 +386,7 @@ describe('ModelSelectionView', () => {
 
     render(<ModelSelectionView />);
 
-    await waitFor(() => {
-      expect(screen.getByTestId('config-tab-AURORA_EVALUATION')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByTestId('config-tab-AURORA_EVALUATION'));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('switch-AURORA_EVALUATION-SONNET')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByTestId('switch-AURORA_EVALUATION-SONNET'));
+    await pressSwitch('AURORA_EVALUATION', 'SONNET');
 
     await waitFor(() => {
       expect(setActiveModel).toHaveBeenCalledWith('AURORA_EVALUATION', 'SONNET');
@@ -898,17 +896,7 @@ describe('ModelSelectionView', () => {
 
     render(<ModelSelectionView />);
 
-    await waitFor(() => {
-      expect(screen.getByTestId('config-tab-BATCH_NEAR_TERM')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByTestId('config-tab-BATCH_NEAR_TERM'));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('switch-BATCH_NEAR_TERM-HAIKU')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByTestId('switch-BATCH_NEAR_TERM-HAIKU'));
+    await pressSwitch('BATCH_NEAR_TERM', 'HAIKU');
 
     await waitFor(() => {
       expect(setActiveModel).toHaveBeenCalledWith('BATCH_NEAR_TERM', 'HAIKU');
@@ -942,7 +930,7 @@ describe('ModelSelectionView', () => {
       getAvailableModels.mockResolvedValue(ASK_DATA);
     });
 
-    it('shows no card for a served eval-only model on a tab whose allowed list leaves it out', async () => {
+    it('shows no card for a served model on a tab whose allowed list leaves it out', async () => {
       getAvailableModels.mockResolvedValue({
         ...MOCK_DATA,
         available: ['HAIKU', 'HAIKU_55', 'HAIKU_55_T', 'SONNET'],
@@ -954,6 +942,56 @@ describe('ModelSelectionView', () => {
       expect(screen.getByTestId('card-cost-HAIKU_55')).toBeInTheDocument();
       expect(screen.queryByTestId('switch-AURORA_EVALUATION-HAIKU_55_T')).not.toBeInTheDocument();
       expect(screen.queryByTestId('card-cost-HAIKU_55_T')).not.toBeInTheDocument();
+    });
+
+    it('offers Haiku 5.5 with thinking on both batch tabs, which the served list does not narrow', async () => {
+      getAvailableModels.mockResolvedValue({
+        ...MOCK_DATA,
+        available: ['HAIKU', 'HAIKU_55', 'HAIKU_55_T', 'SONNET'],
+        allowedByRunType: { AURORA_EVALUATION: ['HAIKU', 'HAIKU_55', 'SONNET'] },
+      });
+      render(<ModelSelectionView />);
+
+      for (const tab of ['BATCH_NEAR_TERM', 'BATCH_FAR_TERM']) {
+        fireEvent.click(await screen.findByTestId(`config-tab-${tab}`));
+        expect(await screen.findByTestId(`switch-${tab}-HAIKU_55_T`)).toBeInTheDocument();
+        expect(screen.getByText(
+          'Haiku 5.5 with thinking on, at medium effort.',
+        )).toBeInTheDocument();
+      }
+    });
+
+    it('offers Haiku 5.5 with thinking on the briefing text tab, and switches to it', async () => {
+      getAvailableModels.mockResolvedValue({
+        ...MOCK_DATA,
+        available: ['HAIKU', 'HAIKU_55', 'HAIKU_55_T', 'SONNET'],
+        configs: { ...MOCK_DATA.configs, BRIEFING_GLOSS: 'HAIKU' },
+        allowedByRunType: { AURORA_EVALUATION: ['HAIKU', 'HAIKU_55', 'SONNET'] },
+      });
+      setActiveModel.mockResolvedValue({ runType: 'BRIEFING_GLOSS', active: 'HAIKU_55_T' });
+      render(<ModelSelectionView />);
+
+      const tab = await screen.findByTestId('config-tab-BRIEFING_GLOSS');
+      expect(tab).toHaveTextContent('Briefing text');
+      expect(tab).toHaveTextContent('Haiku 4.5');
+      fireEvent.click(tab);
+      expect(screen.getAllByText(
+        'Writes a short headline and detail for each region at each briefing build',
+      )).toHaveLength(4);
+      fireEvent.click(screen.getByTestId('switch-BRIEFING_GLOSS-HAIKU_55_T'));
+
+      await waitFor(() => {
+        expect(setActiveModel).toHaveBeenCalledWith('BRIEFING_GLOSS', 'HAIKU_55_T');
+      });
+      expect(await screen.findByText('Briefing text model switched to Haiku 5.5 (thinking)')).toBeInTheDocument();
+    });
+
+    it('hides the briefing text tab from a non-admin', async () => {
+      useAuth.mockReturnValue({ isAdmin: false });
+      render(<ModelSelectionView />);
+
+      await screen.findByTestId('config-tab-AURORA_EVALUATION');
+      expect(screen.queryByTestId('config-tab-BRIEFING_GLOSS')).not.toBeInTheDocument();
     });
 
     it('shows both tabs to an admin, labelled Ask and Ask ready answers, with their active model', async () => {

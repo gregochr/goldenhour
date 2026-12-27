@@ -16,11 +16,13 @@ export const refShape = PropTypes.oneOfType([
 export const objectRefShape = PropTypes.shape({ current: PropTypes.any });
 
 /**
- * The doors out of "Plan this" (F5), which the SURFACE owns: "Open in Plan ›" and the postcode
+ * The doors out of "Plan this" (F5), which the SURFACE owns: "Show on map" and the postcode
  * nudge. A control whose door is absent is not drawn.
  */
 export const planActionsShape = PropTypes.shape({
-  openInPlan: PropTypes.func,
+  showOnMap: PropTypes.func,
+  /** Whether the map can show this card's place; absent reads as yes. */
+  canShow: PropTypes.func,
   setPostcode: PropTypes.func,
 });
 

@@ -190,6 +190,9 @@ public class MarineWaveRefreshService {
     /** Key of a {@code marine_wave} row: the table's unique constraint. */
     private record WaveKey(Long locationId, LocalDate date, TargetType event) { }
 
+    /** One refresh pass over the event grain: its time, the rows already stored and the rows to save. */
+    private record EventPass(Instant now, Map<WaveKey, MarineWaveEntity> existing, List<MarineWaveEntity> rows) { }
+
     /**
      * The sunrise/sunset {@code marine_wave} upserts for every location with a response: one read
      * of the existing rows, then one {@code saveAll}. A sampling failure for one location is logged
@@ -221,27 +224,27 @@ public class MarineWaveRefreshService {
         for (MarineWaveEntity row : marineWaveRepository.findByLocation_IdInAndEvaluationDateIn(fetchedIds, dates)) {
             existing.put(new WaveKey(row.getLocation().getId(), row.getEvaluationDate(), row.getEventType()), row);
         }
-        List<MarineWaveEntity> rows = new ArrayList<>();
+        EventPass pass = new EventPass(now, existing, new ArrayList<>());
         for (int i = 0; i < coastal.size(); i++) {
             if (responses.get(i) != null) {
-                collectEvents(coastal.get(i), responses.get(i), dates, now, existing, rows);
+                collectEvents(coastal.get(i), responses.get(i), dates, pass);
             }
         }
-        if (rows.isEmpty()) {
+        if (pass.rows().isEmpty()) {
             return 0;
         }
-        marineWaveRepository.saveAll(rows);
-        return rows.size();
+        marineWaveRepository.saveAll(pass.rows());
+        return pass.rows().size();
     }
 
     private void collectEvents(LocationEntity loc, OpenMeteoMarineResponse response, List<LocalDate> dates,
-            Instant now, Map<WaveKey, MarineWaveEntity> existing, List<MarineWaveEntity> out) {
+            EventPass pass) {
         try {
             for (LocalDate date : dates) {
                 collect(loc, date, TargetType.SUNRISE,
-                        solarService.sunriseUtc(loc.getLat(), loc.getLon(), date), response, now, existing, out);
+                        solarService.sunriseUtc(loc.getLat(), loc.getLon(), date), response, pass);
                 collect(loc, date, TargetType.SUNSET,
-                        solarService.sunsetUtc(loc.getLat(), loc.getLon(), date), response, now, existing, out);
+                        solarService.sunsetUtc(loc.getLat(), loc.getLon(), date), response, pass);
             }
         } catch (RuntimeException e) {
             LOG.warn("Marine event-grain refresh failed for {}: {}", loc.getName(), e.getMessage());
@@ -249,22 +252,22 @@ public class MarineWaveRefreshService {
     }
 
     private void collect(LocationEntity loc, LocalDate date, TargetType event, LocalDateTime eventTimeUtc,
-            OpenMeteoMarineResponse response, Instant now, Map<WaveKey, MarineWaveEntity> existing,
-            List<MarineWaveEntity> out) {
+            OpenMeteoMarineResponse response, EventPass pass) {
         Optional<MarineWaveSample> sampleMaybe = marineClient.sampleAt(response, eventTimeUtc);
         if (sampleMaybe.isEmpty()) {
             return;
         }
         MarineWaveSample sample = sampleMaybe.get();
-        MarineWaveEntity row = existing.getOrDefault(new WaveKey(loc.getId(), date, event), new MarineWaveEntity());
+        MarineWaveEntity row = pass.existing()
+                .getOrDefault(new WaveKey(loc.getId(), date, event), new MarineWaveEntity());
         row.setLocation(loc);
         row.setEvaluationDate(date);
         row.setEventType(event);
         row.setSignificantWaveHeightMetres(sample.significantWaveHeightMetres());
         row.setSwellWaveHeightMetres(sample.swellWaveHeightMetres());
         row.setWaveDirectionDegrees(sample.waveDirectionDegrees());
-        row.setEvaluatedAt(now);
-        out.add(row);
+        row.setEvaluatedAt(pass.now());
+        pass.rows().add(row);
     }
 
     /**

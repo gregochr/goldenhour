@@ -180,6 +180,28 @@ class BriefingGlossReuseTest {
     }
 
     @Test
+    @DisplayName("HAIKU_55 and HAIKU_55_T share an API model id but not a reuse key")
+    void reuseKey_separatesSettingsSharingAModelId() {
+        assertThat(EvaluationModel.HAIKU_55_T.getModelId()).isEqualTo(EvaluationModel.HAIKU_55.getModelId());
+
+        assertThat(BriefingGlossService.reuseKey("msg", EvaluationModel.HAIKU_55_T))
+                .isNotEqualTo(BriefingGlossService.reuseKey("msg", EvaluationModel.HAIKU_55));
+    }
+
+    @Test
+    @DisplayName("Switching HAIKU_55 to HAIKU_55_T asks again for unchanged input")
+    void switchingToThinking_callsAgain() {
+        when(models.getActiveModel(RunType.BRIEFING_GLOSS))
+                .thenReturn(EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T);
+        List<BriefingDay> days = days(regionWithLowCloud("North", 10));
+
+        reuseService.generateGlosses(days, 1L);
+        reuseService.generateGlosses(days, 2L);
+
+        verify(client, times(2)).createMessage(any(MessageCreateParams.class));
+    }
+
+    @Test
     @DisplayName("The reuse key covers the system prompt, the gloss version, the model and the input")
     void reuseKey_coversEveryPart() {
         String base = BriefingGlossService.reuseKey("msg", EvaluationModel.HAIKU);

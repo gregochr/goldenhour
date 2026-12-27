@@ -73,11 +73,14 @@ function makeContext() {
 }
 
 let contexts;
+/** Whether the stub contexts carry `filter`, as Chromium and Firefox do and Safari does not. */
+let filterSupported;
 let originalGetContext;
 let originalDpr;
 
 beforeEach(() => {
   contexts = new WeakMap();
+  filterSupported = true;
   originalGetContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function getContextStub() {
     if (!contexts.has(this)) {
@@ -87,6 +90,7 @@ beforeEach(() => {
       // to size its temp surface, exactly as the design bundle does — without this the stub
       // context has no `.canvas` at all and that read throws before the mask is ever built.
       ctx.canvas = this;
+      if (!filterSupported) delete ctx.filter;
       contexts.set(this, ctx);
     }
     return contexts.get(this);
@@ -793,7 +797,7 @@ describe('heatField — paint (soft mask: clipPath + clipSoft)', () => {
     expect(fillCall.filter).toBe('blur(4px)');
   });
 
-  it('sizes off the DEVICE-PIXEL backing store, not the CSS w/h — the DPR>1 case fit() produces', () => {
+  it('where ctx.filter is unsupported, sizes off the DEVICE-PIXEL backing store: nothing blurs, so nothing shrinks', () => {
     // Every other soft-mask test in this file runs at the degenerate scale sx=1 (backing store
     // === CSS size, via `targetContext`'s cv.width = w). At that scale, deleting the temp/mask
     // surfaces' device-px sizing, either setTransform(sx,...) call, the identity reset before the
@@ -805,6 +809,7 @@ describe('heatField — paint (soft mask: clipPath + clipSoft)', () => {
     cv.width = 200; // 2× the CSS width below
     cv.height = 80; // 2× the CSS height below
     const ctx = cv.getContext('2d');
+    filterSupported = false; // every context made from here on: the temp surface and its mask
     const w = 100;
     const h = 40;
     paint(ctx, w, h, [{ x: 50, y: 20, sc: 5 }], {
@@ -845,6 +850,69 @@ describe('heatField — paint (soft mask: clipPath + clipSoft)', () => {
     // back to CSS px — dropping this is invisible at sx=1 but would double the field's size on
     // any real DPR>1 display.
     expect(finalDraw.args).toEqual([tempCanvas, 0, 0, w, h]);
+  });
+
+  /** Paints the soft route on a `dpr`× backing store and hands back the pieces the blur and size tests read. */
+  function softPaint(dpr, extra = {}) {
+    const cv = document.createElement('canvas');
+    cv.width = 100 * dpr;
+    cv.height = 40 * dpr;
+    const ctx = cv.getContext('2d');
+    paint(ctx, 100, 40, [{ x: 50, y: 20, sc: 5 }], {
+      radius: 20, grid: 4, clipPath: CLIP_PATH, clipSoft: 4, ...extra,
+    });
+    const temp = ctx.calls.find((c) => c.name === 'drawImage').args[0];
+    const tc = contextOf(temp);
+    const blits = tc.calls.filter((c) => c.name === 'drawImage' && c.globalCompositeOperation !== 'destination-in');
+    const mask = tc.calls.find((c) => c.globalCompositeOperation === 'destination-in' && c.name === 'drawImage').args[0];
+    const mc = contextOf(mask);
+    return { ctx, temp, tc, blits, mask, mc };
+  }
+
+  it('on a DPR-2 target, paints at ONE px per CSS px and scales back up with smoothing on', () => {
+    const { ctx, temp, tc, mask, mc } = softPaint(2);
+    expect([temp.width, temp.height]).toEqual([100, 40]);
+    expect([mask.width, mask.height]).toEqual([100, 40]);
+    expect(tc.calls.find((c) => c.name === 'setTransform').args).toEqual([1, 0, 0, 1, 0, 0]);
+    expect(mc.calls.find((c) => c.name === 'setTransform').args).toEqual([1, 0, 0, 1, 0, 0]);
+    expect(ctx.calls.find((c) => c.name === 'drawImage').args).toEqual([temp, 0, 0, 100, 40]);
+    expect(ctx.imageSmoothingEnabled).toBe(true);
+  });
+
+  it('halves every blur length on a DPR-2 target, so each is the same size on screen: field, bloom and mask', () => {
+    const { blits, mc } = softPaint(2, { bloom: 1, conf: 0.5 });
+    // unc 0.5: field (3 + 0.5×2.6) = 4.3, bloom (3×2.4 + 0.5×3) = 8.7, mask 4, each × 0.5.
+    expect(blits.map((c) => c.filter)).toEqual(['blur(2.15px)', 'blur(4.35px)']);
+    expect(mc.calls.find((c) => c.name === 'fill').filter).toBe('blur(2px)');
+  });
+
+  it('scales each explicit bloom pass too', () => {
+    const { blits } = softPaint(2, { bloom: 1, bloomPasses: [{ blur: 10, alpha: 0.5 }, { blur: 4, alpha: 1 }] });
+    expect(blits.map((c) => c.filter)).toEqual(['blur(1.5px)', 'blur(5px)', 'blur(2px)']);
+  });
+
+  it('on a DPR-1 target, keeps the surface and every blur as they were', () => {
+    const { temp, blits, mc } = softPaint(1, { bloom: 1 });
+    expect([temp.width, temp.height]).toEqual([100, 40]);
+    expect(blits.map((c) => c.filter)).toEqual(['blur(3px)', `blur(${3 * 2.4}px)`]);
+    expect(mc.calls.find((c) => c.name === 'fill').filter).toBe('blur(4px)');
+  });
+
+  it('where ctx.filter is unsupported, keeps the full-size surface and unscaled lengths', () => {
+    filterSupported = false;
+    const { temp, blits, mc } = softPaint(2, { bloom: 1 });
+    expect([temp.width, temp.height]).toEqual([200, 80]);
+    expect(blits.map((c) => c.filter)).toEqual(['blur(3px)', `blur(${3 * 2.4}px)`]);
+    expect(mc.calls.find((c) => c.name === 'fill').filter).toBe('blur(4px)');
+  });
+
+  it('the HARD clip route on a DPR-2 target keeps its blur: only the reduced surface scales', () => {
+    const cv = document.createElement('canvas');
+    cv.width = 200;
+    cv.height = 80;
+    const ctx = cv.getContext('2d');
+    paint(ctx, 100, 40, [{ x: 50, y: 20, sc: 5 }], { radius: 20, grid: 4, clipPath: CLIP_PATH });
+    expect(ctx.calls.find((c) => c.name === 'drawImage').filter).toBe('blur(3px)');
   });
 
   it('skips the dilation stroke when clipGrow is absent — fill-only mask, still a single destination-in', () => {

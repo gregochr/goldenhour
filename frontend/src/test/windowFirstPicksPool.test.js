@@ -157,6 +157,7 @@ describe('buildWindowCards: the pool of a shaped body', () => {
     expect(card.bestReach).toBeNull();
     expect(card.reachTotal).toBe(0);
     expect(card.outsideCount).toBe(4);
+    expect(card.emptyPicksRow).toBe(false);
   });
 
   it('leaves a body that was not shaped exactly as it was', () => {
@@ -177,8 +178,9 @@ describe('buildWindowCards: the pool of a shaped body', () => {
     plain.regions[0].slots.forEach((s) => { delete s.gated; });
     const [open] = buildHeatStripCards(EVENTS, build(plain, null), new Set(), days(plain), TODAY, TOMORROW);
 
-    expect(shaped).toMatchObject({ picksScoped: true, outsideCount: 3 });
+    expect(shaped).toMatchObject({ picksScoped: true, emptyPicksRow: true, outsideCount: 3 });
     expect(open).not.toHaveProperty('picksScoped');
+    expect(open).not.toHaveProperty('emptyPicksRow');
     expect(open).not.toHaveProperty('outsideCount');
   });
 });

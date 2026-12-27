@@ -6,6 +6,7 @@ import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { openMapView, registerMapDoor } from './shellMapDoor.js';
 import { useMapScreen } from '../context/MapScreenContext.jsx';
 import { getTodaysLight } from '../api/lightApi.js';
+import { shellContext } from './shellContextFixtures.js';
 
 /**
  * The Plan's masthead, and specifically the status pill it inherited from the app header it
@@ -24,51 +25,13 @@ const TODAY = '2026-08-08';
 // did; the phone twins at the bottom flip this flag.
 let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-// The shell fetches the AWAY light itself (Fell F5c, review H1): the answer is the test's to give.
+// The AWAY light comes from the provider's context (ux-findings-plan.md F1); this spy pins that the shell asks for none.
 vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
 
 /** Stands in for the real pill — this file's subject is the slot, not what fills it. */
 const PILL = <span data-testid="health-indicator">UP</span>;
 
-const ctx = () => ({
-  briefing: { generatedAt: `${TODAY}T12:00:00`, hotTopics: [] },
-  loading: false,
-  // The heat strip's thumbnails replaced the day rail's tiles at P2 (plan D1). Empty here, with an
-  // empty catalogue beside it: the strip withdraws entirely without spots to draw, which keeps
-  // these files about the shell's wiring rather than about a canvas.
-  heatStripCards: [],
-  heatSpots: [],
-  heatPointSets: new Map(),
-  windowCards: [],
-  paneItems: [],
-  upcomingEvents: [],
-  travelDayDates: new Set(),
-  evaluationScores: new Map(),
-  scoreIndex: new Map(),
-  reachById: new Map(),
-  todayStr: TODAY,
-  tomorrowStr: '2026-08-09',
-  homePlace: 'Newcastle',
-  isPro: true,
-  isLiteUser: false,
-  reachLens: {
-    tier: { id: '45', label: '45 min', limitMinutes: 45 },
-    tierId: '45',
-    defaultTier: { id: '45', label: '45 min', limitMinutes: 45 },
-    defaultTierId: '45',
-    weekend: false,
-    overridden: false,
-    locked: false,
-    selectTier: vi.fn(),
-    resetToDefault: vi.fn(),
-  },
-  ratingLens: {
-    floor: { id: 'any', min: null, label: 'Any rating' },
-    floorId: 'any',
-    minRating: null,
-    selectFloor: vi.fn(),
-  },
-});
+const ctx = () => shellContext({}, { today: TODAY });
 
 const renderShell = (extraProps = {}, ctxOverrides = {}) => {
   vi.spyOn(briefingContext, 'useWindowFirstBriefing')
@@ -84,7 +47,6 @@ beforeEach(() => {
   localStorage.clear();
   mockIsMobile = false;
   getTodaysLight.mockReset();
-  getTodaysLight.mockRejectedValue(new Error('no away light in this test'));
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -362,18 +324,17 @@ describe('WindowFirstShell — the compact phone masthead', () => {
     });
 
     it('names an away origin in the light ("At Keswick", the away times) and never shows home\'s', async () => {
-      getTodaysLight.mockResolvedValue({ ...LIGHT, label: 'Keswick', sunrise: '06:09', sunset: '19:50' });
-      renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin: vi.fn() });
-      expect(await screen.findByTestId('masthead-today-away')).toHaveTextContent('At Keswick');
+      renderShell({ light: LIGHT }, {
+        origin: { id: 3, ...LAKES }, setOrigin: vi.fn(), awayLight: { ...LIGHT, label: 'Keswick', sunrise: '06:09', sunset: '19:50' },
+      });
+      expect(screen.getByTestId('masthead-today-away')).toHaveTextContent('At Keswick');
       expect(screen.getByTestId('masthead-light-button')).toHaveTextContent('06:09 19:50');
       expect(screen.queryByText('06:04')).toBeNull();
-      expect(getTodaysLight).toHaveBeenCalledWith(3);
     });
 
     it('away with no light for the origin (404): the label alone, never home\'s times', async () => {
-      getTodaysLight.mockRejectedValue(Object.assign(new Error('Request failed with status code 404'), { response: { status: 404 } }));
       renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin: vi.fn() });
-      expect(await screen.findByTestId('masthead-today-phone-name')).toHaveTextContent('At Keswick');
+      expect(screen.getByTestId('masthead-today-phone-name')).toHaveTextContent('At Keswick');
       expect(screen.queryByText('06:04')).toBeNull();
     });
 
@@ -429,13 +390,13 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
     });
 
-    it('"Times for another place ›" opens Find', () => {
+    it('"Times for another place ›" opens Find', async () => {
       renderShell({ light: LIGHT });
       fireEvent.click(screen.getByTestId('masthead-light-button'));
       fireEvent.click(screen.getByTestId('masthead-light-another'));
       expect(screen.queryByTestId('masthead-light-popover')).toBeNull();
       // Find really opened: its panel is up, and the masthead's own Find steps out of the tab order beneath it.
-      expect(screen.getByTestId('plan-search-panel')).toBeInTheDocument();
+      expect(await screen.findByTestId('plan-search-panel')).toBeInTheDocument();
       expect(screen.getByTestId('window-first-search')).toHaveAttribute('tabindex', '-1');
     });
 
@@ -576,6 +537,20 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       mapTab();
       expect(screen.getByTestId('masthead-set-postcode')).toHaveAttribute('data-unset', 'true');
     });
+
+    describe('the light popover at an away origin', () => {
+      it('keeps the light popover open for an origin that has a light where home has none', () => {
+        mockIsMobile = true;
+        renderShell({}, {
+          origin: { id: 3, ...LAKES }, setOrigin: vi.fn(),
+          awayLight: { ...LIGHT, label: 'Keswick', sunrise: '06:09', sunset: '19:50' },
+        });
+
+        fireEvent.click(screen.getByTestId('masthead-light-button'));
+
+        expect(screen.getByTestId('masthead-light-popover')).toBeInTheDocument();
+      });
+    });
   });
 
   describe('off the phone (desktop and tablet provably unchanged)', () => {
@@ -602,10 +577,11 @@ describe('WindowFirstShell — the compact phone masthead', () => {
     });
 
     it('away: "Today at Keswick" with the away times, undone from the ☰ menu (the same row as the phone)', async () => {
-      getTodaysLight.mockResolvedValue({ ...LIGHT, label: 'Keswick', sunrise: '06:09', sunset: '19:50' });
       const setOrigin = vi.fn();
-      renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin });
-      expect(await screen.findByText('Today at Keswick')).toBeInTheDocument();
+      renderShell({ light: LIGHT }, {
+        origin: { id: 3, ...LAKES }, setOrigin, awayLight: { ...LIGHT, label: 'Keswick', sunrise: '06:09', sunset: '19:50' },
+      });
+      expect(screen.getByText('Today at Keswick')).toBeInTheDocument();
       expect(screen.getByTestId('masthead-sunrise')).toHaveTextContent('06:09');
       expect(screen.queryByText('06:04')).toBeNull();
       openMenu();
@@ -615,7 +591,7 @@ describe('WindowFirstShell — the compact phone masthead', () => {
 
     it('away with no light for the origin (404): "Today at Keswick" alone, never home\'s times', async () => {
       renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin: vi.fn() });
-      expect(await screen.findByText('Today at Keswick')).toBeInTheDocument();
+      expect(screen.getByText('Today at Keswick')).toBeInTheDocument();
       expect(screen.queryByTestId('masthead-sunrise')).toBeNull();
       expect(screen.queryByText('06:04')).toBeNull();
     });
@@ -635,8 +611,8 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.queryByTestId('health-status-line')).toBeNull();
     });
 
-    it('asks for nothing at home: the away light is fetched only while away', () => {
-      renderShell({ light: LIGHT });
+    it('asks for no light of its own: the provider fetches the away one, once, and hands it over', () => {
+      renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin: vi.fn() });
       expect(getTodaysLight).not.toHaveBeenCalled();
     });
 

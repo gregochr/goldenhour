@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildPickCards, eventKicker, newestRunLabel, readyBusyLine, resolveSuggestions,
+  buildPickCards, eventKicker, readyBusyLine, resolveSuggestions,
 } from '../utils/askModel.js';
 import {
   astroRow, auroraRow, briefing, nightPick, pick, slot,
@@ -226,38 +226,6 @@ describe('resolveSuggestions — edges', () => {
     const resolved = resolveSuggestions([null, { id: 'A' }], [null, { id: 'A' }]);
 
     expect(resolved).toEqual([{ id: 'A' }]);
-  });
-});
-
-describe('newestRunLabel — edges', () => {
-  it('skips a question with no usable run label however new it is', () => {
-    const questions = [
-      { runLabel: null, generatedAt: '2026-10-06T05:00:00' },
-      { runLabel: '06:02', generatedAt: '2026-10-05T05:02:11' },
-    ];
-
-    expect(newestRunLabel(questions)).toBe('06:02');
-  });
-
-  it('tolerates a hole in the list', () => {
-    expect(newestRunLabel([null, { runLabel: '06:02', generatedAt: '2026-10-05T05:02:11' }])).toBe('06:02');
-  });
-
-  it('keeps the first of two runs generated at the same instant', () => {
-    const questions = [
-      { runLabel: '06:02', generatedAt: '2026-10-05T05:02:11' },
-      { runLabel: '06:03', generatedAt: '2026-10-05T05:02:11' },
-    ];
-
-    expect(newestRunLabel(questions)).toBe('06:02');
-  });
-
-  it('takes the later of two runs whichever order they are served in', () => {
-    const early = { runLabel: '06:02', generatedAt: '2026-10-05T05:02:11' };
-    const late = { runLabel: '18:03', generatedAt: '2026-10-05T17:03:40' };
-
-    expect(newestRunLabel([early, late])).toBe('18:03');
-    expect(newestRunLabel([late, early])).toBe('18:03');
   });
 });
 

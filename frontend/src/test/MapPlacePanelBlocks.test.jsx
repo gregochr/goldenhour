@@ -164,14 +164,11 @@ describe('the panel on the High-water row', () => {
       event: HW, rating: null, evRows: [LIVE, HW], highWaterLead: 'Big seas at the pier.', userRole: 'PRO_USER', ratings: ratingsFor(),
     });
     expect(screen.getByTestId('map-callout-hw-word')).toHaveTextContent('Big seas');
-    expect(screen.getByTestId('map-callout-when')).toHaveTextContent('high water tonight');
+    expect(screen.getByTestId('map-callout-when')).toHaveTextContent(/^high water \w{3}$/);
     expect(screen.getByTestId('map-callout-hw-lead')).toHaveTextContent('Big seas at the pier.');
     expect(screen.queryByTestId('map-callout-reason')).toBeNull();
     expect(screen.queryByTestId('map-callout-score')).toBeNull();
     expect(screen.queryByTestId('outcome-rating-block')).toBeNull();
-    // The strip leaves the High-water row out, as the card's does.
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    expect(screen.getAllByTestId('map-callout-strip-cell').map((c) => c.getAttribute('data-ev-id'))).toEqual([LIVE.id]);
   });
 });
 
@@ -187,8 +184,6 @@ describe('the panel\'s "How was it?" block on a past window', () => {
     expect(scroll).toContainElement(block);
     expect(within(screen.getByTestId('map-callout-actions')).queryByTestId('outcome-rating-block')).toBeNull();
     expect(block).toHaveAttribute('data-state', 'unrated');
-    // A past window hides Show in This week; Zoom to it stays.
-    expect(screen.queryByTestId('map-callout-open-in-plan')).toBeNull();
     expect(screen.getByTestId('map-callout-zoom')).toBeInTheDocument();
   });
 
@@ -204,7 +199,7 @@ describe('the panel\'s "How was it?" block on a past window', () => {
   it('shows the reader\'s own rating when one is held, and the verdict line still reads "sunset yesterday"', async () => {
     await mount(past({ ratings: ratingsFor({ mine: [[KEY, { rating: 4, updatedAt: 'x' }]] }) }));
     expect(screen.getByTestId('outcome-rating-block')).toHaveAttribute('data-state', 'rated');
-    expect(screen.getByTestId('map-callout-when')).toHaveTextContent('sunset yesterday');
+    expect(screen.getByTestId('map-callout-when')).toHaveTextContent(/^sunset \w{3}/);
   });
 
   it('a Lite reader sees it locked', async () => {

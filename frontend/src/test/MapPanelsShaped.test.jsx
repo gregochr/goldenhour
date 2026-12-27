@@ -169,7 +169,7 @@ describe('MapRegionPanel — a shaped body', () => {
 
   function renderRegion(props = {}) {
     const handlers = {
-      onBack: vi.fn(), onClose: vi.fn(), onZoomToRegion: vi.fn(), onOpenLocationSheet: vi.fn(),
+      onBack: vi.fn(), onClose: vi.fn(), onZoomToRegion: vi.fn(), onSelectLocation: vi.fn(),
     };
     const view = render(
       <MapRegionPanel
@@ -289,11 +289,11 @@ describe('MapRegionPanel — a shaped body', () => {
     expect(onBack).toHaveBeenCalled();
   });
 
-  it('opens the location sheet from an outside row with the place', () => {
-    const { onOpenLocationSheet } = renderRegion({ region: MIXED, picks: PICKED_MIXED(2) });
+  it('selects the place from an outside row', () => {
+    const { onSelectLocation } = renderRegion({ region: MIXED, picks: PICKED_MIXED(2) });
 
     fireEvent.click(screen.getAllByTestId('wf-reg-panel-outside-row')[1]);
-    expect(onOpenLocationSheet).toHaveBeenCalledWith(expect.objectContaining({ name: 'Place 01' }));
+    expect(onSelectLocation).toHaveBeenCalledWith(expect.objectContaining({ name: 'Place 01' }));
   });
 
   it('draws no outside block and no divider when none of the region lies outside the picks', () => {
@@ -313,12 +313,12 @@ describe('MapRegionPanel — a shaped body', () => {
         onBack={vi.fn()}
         onClose={vi.fn()}
         onZoomToRegion={vi.fn()}
-        onOpenLocationSheet={vi.fn()}
+        onSelectLocation={vi.fn()}
       />,
     );
 
     expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent(/2 of 10 at 4★\+.*· nearest 1h 35min · average 4\.2★/);
-    expect(screen.getByTestId('wf-reg-panel-four-days')).toBeInTheDocument();
+    expect(screen.getAllByTestId('wf-reg-panel-row')).toHaveLength(1);
     expect(container.textContent).not.toMatch(/outside|none picked|sub-region/i);
   });
 });

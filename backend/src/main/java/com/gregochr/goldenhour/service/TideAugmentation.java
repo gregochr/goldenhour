@@ -106,7 +106,7 @@ final class TideAugmentation {
     Optional<TideContext> context(Long locationId, LocalDateTime eventTime, Set<TideType> tideTypes,
             double lat, double lon, TargetType targetType) {
         return tideFactDeriver.derive(locationId, eventTime, tideTypes, lat, lon, targetType)
-                .map(d -> new TideContext(toSnapshot(d), d.widenedAligned()));
+                .map(d -> new TideContext(toSnapshot(d), d.widenedAligned(), d.tideGood()));
     }
 
     /**

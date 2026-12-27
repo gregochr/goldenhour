@@ -21,7 +21,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -50,7 +50,7 @@ class WorldTidesDiffOnWriteTest {
     private static final List<String> FORWARD_REASONS = List.of(
             TideFetchEntity.SEED, TideFetchEntity.RESEED, TideFetchEntity.TAIL, TideFetchEntity.POINT_CHANGE);
 
-    private static final LocalDateTime START_OF_DAY = LocalDate.now(ZoneOffset.UTC).atStartOfDay();
+    private static final LocalDateTime START_OF_DAY = LocalDateTime.of(2027, 3, 5, 0, 0);
     private static final LocalDateTime HORIZON = START_OF_DAY.plusDays(97);
     private static final LocalDateTime FRONTIER = START_OF_DAY.plusDays(90);
     private static final LocalDateTime TAIL_FROM = FRONTIER.minusDays(7);
@@ -81,7 +81,8 @@ class WorldTidesDiffOnWriteTest {
         server = MockRestServiceServer.bindTo(builder).build();
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
         service = new WorldTidesIngestionService(builder.build(), tideExtremeRepository, tideFetchRepository,
-                tideFetchRecorder, worldTidesProperties, jobRunService);
+                tideFetchRecorder, worldTidesProperties, jobRunService, locationId -> { },
+                Clock.fixed(START_OF_DAY.plusHours(9).toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
     }
 
     private static LocationEntity location() {
@@ -117,10 +118,17 @@ class WorldTidesDiffOnWriteTest {
                 .thenReturn(FRONTIER);
         when(tideExtremeRepository.findOldestFetchedAtFrom(eq(LOCATION_ID), eq(START_OF_DAY)))
                 .thenReturn(START_OF_DAY.minusDays(7));
+        nothingHeldInTheLastWeek();
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON)))
                 .thenReturn(List.of(stored(TideExtremeType.HIGH, HIGH_AT, "5.600"),
                         stored(TideExtremeType.LOW, LOW_AT, "1.200")));
+    }
+
+    /** The window choice asks first what is held of the week before the horizon (from 9 h earlier): nothing. */
+    private void nothingHeldInTheLastWeek() {
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                LOCATION_ID, HORIZON.minusDays(7).minusHours(9), HORIZON)).thenReturn(List.of());
     }
 
     private static TideFetchEntity previousRow(Integer pairs, Double lagMin, Double heightM, String atlas,
@@ -183,7 +191,7 @@ class WorldTidesDiffOnWriteTest {
         order.verify(tideExtremeRepository).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON));
         order.verify(tideExtremeRepository).deleteByLocationIdAndEventTimeBetween(
-                eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON));
+                eq(LOCATION_ID), eq(HIGH_AT.plusMinutes(46).minusHours(3)), eq(LOW_AT.plusHours(3)));
         ArgumentCaptor<List<TideExtremeEntity>> saved = ArgumentCaptor.forClass(List.class);
         order.verify(tideExtremeRepository).saveAll(saved.capture());
         assertThat(saved.getValue()).extracting(TideExtremeEntity::getEventTime)
@@ -242,6 +250,20 @@ class WorldTidesDiffOnWriteTest {
     }
 
     @Test
+    @DisplayName("a source change does not repeat the timing examples the previous fetch already showed")
+    void sourceChangeDoesNotRepeatReportedTimings() {
+        givenTailWithStoredWeek();
+        givenPreviousForwardRow(previousRow(2, 46.0, 0.0, "TPXO", null, 54.51));
+        respondWith(response("FES2022", null, 54.51, epoch(HIGH_AT.plusMinutes(46)), 5.6,
+                epoch(LOW_AT), 1.2));
+
+        TideSourceChange change = service.fetchAndStoreTideExtremes(location());
+
+        assertThat(change.sourceChange()).isEqualTo("atlas TPXO -> FES2022");
+        assertThat(change.timingExamples()).isEmpty();
+    }
+
+    @Test
     @DisplayName("a difference is alerted again once a fetch in between showed none")
     void differenceAlertsAgainAfterACleanFetch() {
         givenTailWithStoredWeek();
@@ -293,6 +315,7 @@ class WorldTidesDiffOnWriteTest {
                 .thenReturn(FRONTIER);
         when(tideExtremeRepository.findOldestFetchedAtFrom(eq(LOCATION_ID), eq(START_OF_DAY)))
                 .thenReturn(START_OF_DAY.minusDays(120));
+        nothingHeldInTheLastWeek();
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 eq(LOCATION_ID), eq(START_OF_DAY), eq(HORIZON)))
                 .thenReturn(List.of(stored(TideExtremeType.HIGH, HIGH_AT, "5.600")));
@@ -377,6 +400,7 @@ class WorldTidesDiffOnWriteTest {
                 .thenReturn(FRONTIER);
         when(tideExtremeRepository.findOldestFetchedAtFrom(eq(LOCATION_ID), eq(START_OF_DAY)))
                 .thenReturn(START_OF_DAY.minusDays(7));
+        nothingHeldInTheLastWeek();
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON))).thenThrow(new IllegalStateException("db"));
         respondWith(response("FES2022", null, 54.51, epoch(HIGH_AT), 5.6, epoch(LOW_AT), 1.2));
@@ -384,7 +408,7 @@ class WorldTidesDiffOnWriteTest {
         assertThat(service.fetchAndStoreTideExtremes(location())).isNull();
 
         verify(tideExtremeRepository).deleteByLocationIdAndEventTimeBetween(
-                eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON));
+                eq(LOCATION_ID), eq(HIGH_AT.minusHours(3)), eq(LOW_AT.plusHours(3)));
         TideFetchEntity row = recordedRow();
         assertThat(row.isSuccess()).isTrue();
         assertThat(row.getOverlapPairs()).isNull();

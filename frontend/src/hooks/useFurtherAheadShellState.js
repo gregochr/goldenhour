@@ -7,9 +7,9 @@ import { NO_QUIET_OPEN } from '../utils/quietDays.js';
 /**
  * The screen's own state around Further ahead (`shell-app-split-plan.md` W4a): the pending "focus the heading"
  * request, the way back to This week, and the quiet days the reader has opened. State, refs and plain handlers only,
- * with no effect and no network. The shell wraps {@code requestFurtherAheadFocus} and {@code scrollToThisWeek} in
- * {@code openFurtherAhead} and {@code goToPlan}, which call its own {@code closeShellLayers} (the one list of the
- * shell's dialogs), because this hook cannot reach it and must not.
+ * with no effect and no network. {@code useShellFurtherAhead} wraps {@code requestFurtherAheadFocus} and
+ * {@code scrollToThisWeek} in {@code openFurtherAhead} and {@code goToPlan}, which call the shell's
+ * {@code closeShellLayers} (the one list of its dialogs), because this hook cannot reach it and must not.
  *
  * <p>The handlers are re-created every render, as they were in the shell; the one {@code useCallback} keeps its
  * empty deps.

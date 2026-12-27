@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { act } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import App from '../App.jsx';
@@ -40,12 +40,12 @@ describe('App — AuthGate paths that stay in App.jsx', () => {
     localStorage.clear();
   });
 
-  it('a failed verification link: "Request a new verification email" returns to sign-in and the address to /', async () => {
+  it('a failed verification link: "Back to sign in" returns to sign-in and the address to /', async () => {
     verifyEmail.mockRejectedValue({ response: { data: { error: 'Link expired' } } });
     window.history.pushState({}, '', '/verify?token=vtok');
     render(<App />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Request a new verification email' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to sign in' }));
 
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.queryByTestId('verify-step')).not.toBeInTheDocument();
@@ -78,5 +78,22 @@ describe('App — AuthGate paths that stay in App.jsx', () => {
     expect(screen.getByRole('button', { name: 'Set new password' })).toBeInTheDocument();
     expect(screen.queryByTestId('window-first-shell')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
+  });
+
+  it('a new link pasted over a dead one is verified, and its token leaves the address', async () => {
+    verifyEmail.mockRejectedValueOnce({ response: { data: { error: 'Link expired' } } });
+    verifyEmail.mockResolvedValueOnce({ setupToken: 'setup' });
+    window.history.pushState({}, '', '/verify#token=old');
+    render(<App />);
+    await screen.findByTestId('verify-error');
+
+    act(() => {
+      window.history.pushState({}, '', '/verify#token=new');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+
+    expect(await screen.findByTestId('set-password-form')).toBeInTheDocument();
+    expect(verifyEmail).toHaveBeenLastCalledWith('new');
+    expect(window.location.hash).toBe('');
   });
 });

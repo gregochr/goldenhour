@@ -1,13 +1,10 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
 import AuthShell from './AuthShell.jsx';
 import PostcodeCapture from './PostcodeCapture.jsx';
 import useBackLayer from '../../hooks/useBackLayer.js';
-
-/** Anything a keyboard can land on, for the hand-back when the prompt closes. */
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), '
-  + 'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+import useModalPageHandover from '../../hooks/useModalPageHandover.js';
 
 /**
  * The one-time "set your home postcode" prompt (login-registration plan §2 #3, frame 4): the
@@ -27,7 +24,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
  * holds the app (never {@code <body>} or {@code <html>} themselves, and never if something else —
  * Ask's sheet — already holds {@code inert}) and sets the attribute. Started from the dialog, a
  * {@code <body>} child, the walk would end on the dialog itself. This is the shape
- * {@code WindowFirstShell} uses for the Ask sheet, and for the same reason it is a LAYOUT effect
+ * {@code hooks/useAppInertWhile.js} uses for the Ask sheet, and for the same reason it is a LAYOUT effect
  * with a hand-set attribute: the cleanup removes {@code inert} in the same commit that hands focus
  * back, and a node inside an inert subtree cannot take it. jsdom has no {@code inert}; tests assert
  * the attribute.
@@ -43,27 +40,7 @@ export default function PostcodePromptOverlay({ onSaved, onNotNow }) {
   // First-run guard: Back is absorbed once the reader has interacted (back-closes-dialogs-plan.md, PR 3).
   useBackLayer({ open: true, mode: 'block', activationGated: true, ref: dialogRef });
 
-  useLayoutEffect(() => {
-    const opener = document.activeElement;
-    let container = anchorRef.current;
-    while (container?.parentElement && container.parentElement !== document.body) {
-      container = container.parentElement;
-    }
-    // Never <body> or <html> themselves: an app mounted straight into <body> has no container below.
-    const usable = container && container !== document.body && container !== document.documentElement;
-    // Not ours to set, nor to clear, if something else already holds it.
-    const owned = Boolean(usable) && !container.hasAttribute('inert');
-    if (owned) container.setAttribute('inert', '');
-    dialogRef.current?.focus();
-    return () => {
-      if (owned) container.removeAttribute('inert');
-      if (usable && container.isConnected) {
-        const target = opener && opener !== document.body && opener.isConnected
-          && container.contains(opener) ? opener : container.querySelector(FOCUSABLE);
-        target?.focus({ preventScroll: true });
-      }
-    };
-  }, []);
+  useModalPageHandover(anchorRef, dialogRef);
 
   return (
     <>

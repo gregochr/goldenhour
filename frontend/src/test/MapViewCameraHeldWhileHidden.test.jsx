@@ -7,48 +7,15 @@
  * The harness is a trimmed copy of `MapViewPlanHandoff.test.jsx`'s: a stable recording map, so the
  * order of `invalidateSize` / `fitBounds` / `flyTo` can be asserted.
  */
-import React from 'react';
+import {
+  pane, cameraLog, fitArgs, recordingCamera, renderTab, update, fits, TODAY, FAR,
+} from './mapViewHiddenMocks.jsx';
+import { mountCorner, removeCorner } from './mapViewCornerMocks.js';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { act, render } from '@testing-library/react';
+import { act } from '@testing-library/react';
 
-let cornerEl;
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-
-  class Control {
-    constructor(options = {}) { this.options = options; }
-
-    addTo(map) {
-      this._container = this.onAdd(map);
-      this._container.classList.add('leaflet-control');
-      map._corner.appendChild(this._container);
-      return this;
-    }
-
-    remove() {
-      this._container?.remove();
-      return this;
-    }
-  }
-
-  const DomEvent = {
-    disableClickPropagation: () => {},
-    disableScrollPropagation: () => {},
-  };
-  const latLngBounds = (points) => ({ points });
-  const L = { icon, divIcon, point, Control, DomEvent, latLngBounds };
-  return { default: L, ...L };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-/** Camera calls in the order they happened: 'invalidateSize', 'fitBounds', 'flyTo'. */
-const cameraLog = [];
-/** The recorded args of each fit, aligned to the 'fitBounds' entries of `cameraLog`. */
-const fitArgs = [];
 /** The box Leaflet's container reports; `{clientWidth: 0, clientHeight: 0}` is a pane mounted behind `hidden`. */
 let containerBox = { clientHeight: 500 };
 /** The `resize` listeners the controllers registered with `map.once`, fired by `fireResize`. */
@@ -64,92 +31,10 @@ const mockMap = {
     if (event === 'resize' && at >= 0) resizeListeners.splice(at, 1);
   },
   addControl: () => {},
-  invalidateSize: () => { cameraLog.push('invalidateSize'); },
-  flyTo: () => { cameraLog.push('flyTo'); },
-  fitBounds: (bounds, options) => { cameraLog.push('fitBounds'); fitArgs.push([bounds, options]); },
+  ...recordingCamera,
 };
 
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => {
-    mockMap._corner = cornerEl;
-    return mockMap;
-  },
-}));
-
-vi.mock('../components/MapHeatLayer.jsx', () => ({
-  default: () => <div data-testid="map-heat-layer" />,
-}));
-vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => null }));
-vi.mock('../components/map/MapCallout.jsx', () => ({ default: () => null }));
-// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
-vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
-vi.mock('../components/map/FiltersPopover.jsx', () => ({
-  default: () => null,
-  DRIVE_TIME_TIERS: [[0, 'Any'], [45, '45 min'], [90, '1h 30'], [150, '2h 30']],
-}));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-/** The phone layout, switched per test. */
-let phone = false;
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => phone }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
-
-import MapView from '../components/MapView.jsx';
-
-const TODAY = '2026-01-15';
-
-const slot = (rating) => ({
-  rating, solarEventTime: `${TODAY}T16:12:00`, fierySkyPotential: 70, goldenHourPotential: 60,
-});
-const NEAR = {
-  id: 1, name: 'Near', lat: 55.61, lon: -1.71, regionName: 'North East', locationType: ['LANDSCAPE'],
-  forecastsByDate: new Map([[TODAY, { sunset: slot(5) }]]),
-};
-const FAR = {
-  id: 3, name: 'Far', lat: 54.45, lon: -3.0, regionName: 'Lake District', locationType: ['LANDSCAPE'],
-  forecastsByDate: new Map([[TODAY, { sunset: slot(5) }]]),
-};
-const LOCATIONS = [NEAR, FAR];
-
-const spotOf = (loc) => ({
-  id: loc.id, name: loc.name, lat: loc.lat, lng: loc.lon, regionName: loc.regionName,
-  rid: loc.regionName, bortleClass: 4, r: [5],
-});
-
-const HEAT = {
-  enabled: true,
-  hasHome: false,
-  spots: LOCATIONS.map(spotOf),
-  areaSpots: [spotOf(NEAR)],
-  pointsByKey: new Map([[`${TODAY}:SUNSET`, []]]),
-  windows: [
-    {
-      key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET', label: 'Tonight sunset', time: '16:12', bestRating: 5, conf: 1,
-    },
-  ],
-  areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-  catalogueBounds: [[53.9, -3.4], [55.7, -1.3]],
-};
+pane.map = mockMap;
 
 const DOOR_BASE = {
   source: 'plan', eventType: 'SUNSET', date: TODAY, region: null,
@@ -157,47 +42,21 @@ const DOOR_BASE = {
 };
 const PINS = [[55.61, -1.71], [54.45, -3.0]];
 
-function tree(props) {
-  return (
-    <MapView
-      locations={LOCATIONS}
-      date={TODAY}
-      autoEventType="SUNSET"
-      forecastDates={[TODAY]}
-      heat={HEAT}
-      {...props}
-    />
-  );
-}
-
-async function renderTab(props) {
-  let result;
-  await act(async () => { result = render(tree(props)); });
-  return result;
-}
-
-async function update(rerender, props) {
-  await act(async () => { rerender(tree(props)); });
-}
-
-const fits = () => cameraLog.filter((c) => c === 'fitBounds').length;
 const flies = () => cameraLog.filter((c) => c === 'flyTo').length;
 
 beforeEach(() => {
-  phone = false;
+  pane.phone = false;
   localStorage.clear();
   cameraLog.length = 0;
   fitArgs.length = 0;
   containerBox = { clientHeight: 500 };
   resizeListeners.length = 0;
-  cornerEl = document.createElement('div');
-  cornerEl.className = 'leaflet-bottom leaflet-right';
-  document.body.appendChild(cornerEl);
+  mountCorner();
 });
 
 afterEach(() => {
   localStorage.clear();
-  cornerEl.remove();
+  removeCorner();
   vi.clearAllMocks();
 });
 
@@ -211,7 +70,7 @@ describe('MapView door camera - held while the Map pane is hidden', () => {
     await update(rerender, { planHandoff: door, panelShown: true });
     expect(fits()).toBe(1);
     expect(fitArgs[0][0].points).toEqual(PINS);
-    expect(fitArgs[0][1]).toEqual({ padding: [60, 60], maxZoom: 12, animate: true });
+    expect(fitArgs[0][1]).toEqual({ padding: [60, 60], maxZoom: 12, animate: false });
     expect(cameraLog.indexOf('invalidateSize')).toBeGreaterThanOrEqual(0);
     expect(cameraLog.indexOf('invalidateSize')).toBeLessThan(cameraLog.indexOf('fitBounds'));
   });
@@ -288,7 +147,7 @@ describe('MapView door camera - held while the Map pane is hidden', () => {
     await act(async () => { fireResize(); });
     expect(fits()).toBe(1);
     expect(fitArgs[0][0].points).toEqual(PINS);
-    expect(fitArgs[0][1]).toEqual({ padding: [60, 60], maxZoom: 12, animate: true });
+    expect(fitArgs[0][1]).toEqual({ padding: [60, 60], maxZoom: 12, animate: false });
     expect(cameraLog.indexOf('invalidateSize')).toBeLessThan(cameraLog.indexOf('fitBounds'));
 
     await act(async () => { fireResize(); });
@@ -320,16 +179,16 @@ describe('MapView door camera - held while the Map pane is hidden', () => {
       expect(flies()).toBe(0);
       expect(doorFits()[0][0].points).toEqual([[55.0, -1.6], [FAR.lat, FAR.lon]]);
       expect(doorFits()[0][1]).toEqual({
-        paddingTopLeft: [80, 90], paddingBottomRight: [80, 90], maxZoom: 11, animate: true,
+        paddingTopLeft: [80, 90], paddingBottomRight: [80, 90], maxZoom: 11, animate: false,
       });
     });
 
     it('uses the phone insets (clear of the 74px peek sheet) on a phone', async () => {
-      phone = true;
+      pane.phone = true;
       await renderTab({ planHandoff: { ...framed, nonce: 1 }, homeCoords: HOME });
       expect(doorFits()).toHaveLength(1);
       expect(doorFits()[0][1]).toEqual({
-        paddingTopLeft: [48, 90], paddingBottomRight: [48, 150], maxZoom: 11, animate: true,
+        paddingTopLeft: [48, 90], paddingBottomRight: [48, 150], maxZoom: 11, animate: false,
       });
     });
 
@@ -360,9 +219,33 @@ describe('MapView door camera - held while the Map pane is hidden', () => {
     });
 
     it('a place door without the frame still flies, even with a home', async () => {
-      await renderTab({ planHandoff: { ...DOOR_BASE, locationName: 'Far', nonce: 1 }, homeCoords: HOME });
+      await renderTab({ planHandoff: { ...DOOR_BASE, locationName: 'Near', nonce: 1 }, homeCoords: HOME });
       expect(doorFits()).toHaveLength(0);
       expect(flies()).toBe(1);
     });
+  });
+});
+
+// The map's first frame is not animated: a CSS zoom left pending there would finish after the Ask camera's flight.
+describe('MapView — the door waiting when the map first mounted jumps, a later one animates', () => {
+  const NEXT = [[55.0, -2.0], [54.0, -2.5]];
+  const animateOf = (points) => fitArgs.find(([b]) => JSON.stringify(b.points) === JSON.stringify(points))[1].animate;
+  const door = (focusPoints, nonce) => ({ ...DOOR_BASE, focusPoints, nonce });
+
+  it('jumps for the mount door and animates the door after it', async () => {
+    const { rerender } = await renderTab({ planHandoff: door(PINS, 1) });
+    expect(animateOf(PINS)).toBe(false);
+
+    await update(rerender, { planHandoff: door(NEXT, 2) });
+
+    expect(animateOf(NEXT)).toBe(true);
+  });
+
+  it('animates the first door on a map that mounted without one', async () => {
+    const { rerender } = await renderTab({});
+
+    await update(rerender, { planHandoff: door(PINS, 1) });
+
+    expect(animateOf(PINS)).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useContext, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { TileLayer, Polyline } from 'react-leaflet';
 import AuroraViewlineOverlay from '../AuroraViewlineOverlay.jsx';
@@ -6,10 +6,11 @@ import MapCallout from './MapCallout.jsx';
 import MapPlacePanel from './MapPlacePanel.jsx';
 import HeatBoundsController from './camera/HeatBoundsController.jsx';
 import { ChromeControllers, DismissControllers, CameraControllers } from './MapCanvasControllers.jsx';
-import { destinationPoint } from './camera/cameraGeometry.js';
+import { sunLinePoints } from './camera/cameraGeometry.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../../utils/auroraRamp.js';
 import { MAP_SUNRISE_LINE, MAP_SUNSET_LINE } from '../../utils/palette.js';
 import { rampFor } from '../../utils/scoreRamp.js';
+import { MapLayerFailureContext } from '../../context/MapLayerFailureContext.jsx';
 import { useMapSurfaceTheme } from '../../hooks/useMapSurfaceTheme.js';
 import { confidenceScalar } from '../../utils/confidenceUtils.js';
 import { isTravelDate } from '../../utils/conversions.js';
@@ -17,6 +18,8 @@ import { isHighWaterRow } from '../../utils/mapEvents.js';
 import { isOutsidePicks } from '../../utils/pickScope.js';
 import { bigSeasCopy } from '../../utils/bigSeas.js';
 import { ASK_HEAT_DIM } from '../../utils/askCamera.js';
+import asChunkLoad from '../../utils/chunkLoad.js';
+import ChunkErrorBoundary from '../shared/ChunkErrorBoundary.jsx';
 
 /**
  * The heat field, behind a `lazy()` boundary — and the boundary is load-bearing, not tidiness.
@@ -26,7 +29,7 @@ import { ASK_HEAT_DIM } from '../../utils/askCamera.js';
  * for a caller that never renders the layer. Nothing is fetched until something renders the layer,
  * and only the opted-in caller can.
  */
-const MapHeatLayer = lazy(() => import('../MapHeatLayer.jsx'));
+const MapHeatLayer = lazy(() => asChunkLoad(import('../MapHeatLayer.jsx')));
 
 /**
  * The label layer (map-tab-v2-plan.md §3 P8), behind the SAME kind of `lazy()` boundary as
@@ -35,7 +38,7 @@ const MapHeatLayer = lazy(() => import('../MapHeatLayer.jsx'));
  * static import here would put that chunk on the network for a mount that never renders this layer
  * (`heat` is an opt-in prop).
  */
-const MapLabels = lazy(() => import('./MapLabels.jsx'));
+const MapLabels = lazy(() => asChunkLoad(import('./MapLabels.jsx')));
 
 const SUNRISE_LINE_COLOUR = MAP_SUNRISE_LINE;
 const SUNSET_LINE_COLOUR = MAP_SUNSET_LINE;
@@ -70,6 +73,24 @@ function heatConfidence({
 }
 
 /**
+ * A layer whose chunk did not arrive: the map stays as it is (tiles, lens, drilldown, list) and the layer reports its
+ * name, so {@code MapView} can say which parts are missing in one note ({@code MapLayerFailureContext}).
+ */
+function LayerBoundary({ label, children }) {
+  const report = useContext(MapLayerFailureContext);
+  return (
+    <ChunkErrorBoundary variant="silent" label={label} onFailed={report} onlyChunkErrors>
+      {children}
+    </ChunkErrorBoundary>
+  );
+}
+
+LayerBoundary.propTypes = {
+  label: PropTypes.string.isRequired,
+  children: PropTypes.node.isRequired,
+};
+
+/**
  * The heat field, with no fallback: the field is a picture, and a spinner where a picture is loading says
  * less than the map already does.
  *
@@ -82,29 +103,31 @@ function heatConfidence({
 function HeatFieldLayer({ heatLayer, isAuroraMode, homeGeo, ringsEnabled, askActive }) {
   const { outsideGround, activeWindowTier } = heatLayer;
   return (
-    <Suspense fallback={null}>
-      <MapHeatLayer
-        points={heatLayer.points}
-        unrated={heatLayer.unrated}
-        // The stand-down hatch (big-seas plan F3); its mask's rated places are `points` itself.
-        stood={heatLayer.stood}
-        // Outside the reader's sub-regions (S5a): the veil and the dashed outline, only for a
-        // shaped body. Null (not an empty array) for everyone else, so nothing is passed down.
-        outside={outsideGround ? outsideGround.outside : null}
-        allowed={outsideGround ? outsideGround.allowed : null}
-        conf={heatConfidence({ ...heatLayer, isAuroraMode })}
-        bloomAllowed={activeWindowTier !== 'UNRATED'}
-        // An aurora night is an event-type override of the colour preference, never a
-        // persisted mode (plan §4 #1): the ramp and bloom ride down as props.
-        ramp={isAuroraMode ? AURORA_RAMP.rgb : null}
-        bloom={isAuroraMode ? AURORA_BLOOM : null}
-        homeCoords={homeGeo}
-        rings={ringsEnabled}
-        // Ask's picks are on the map: the FILL steps back (a factor inside the draw — never
-        // a pane opacity, which would take the coastline and the reach rings with it).
-        dim={askActive ? ASK_HEAT_DIM : 1}
-      />
-    </Suspense>
+    <LayerBoundary label="the forecast colours">
+      <Suspense fallback={null}>
+        <MapHeatLayer
+          points={heatLayer.points}
+          unrated={heatLayer.unrated}
+          // The stand-down hatch (big-seas plan F3); its mask's rated places are `points` itself.
+          stood={heatLayer.stood}
+          // Outside the reader's sub-regions (S5a): the veil and the dashed outline, only for a
+          // shaped body. Null (not an empty array) for everyone else, so nothing is passed down.
+          outside={outsideGround ? outsideGround.outside : null}
+          allowed={outsideGround ? outsideGround.allowed : null}
+          conf={heatConfidence({ ...heatLayer, isAuroraMode })}
+          bloomAllowed={activeWindowTier !== 'UNRATED'}
+          // An aurora night is an event-type override of the colour preference, never a
+          // persisted mode (plan §4 #1): the ramp and bloom ride down as props.
+          ramp={isAuroraMode ? AURORA_RAMP.rgb : null}
+          bloom={isAuroraMode ? AURORA_BLOOM : null}
+          homeCoords={homeGeo}
+          rings={ringsEnabled}
+          // Ask's picks are on the map: the FILL steps back (a factor inside the draw — never
+          // a pane opacity, which would take the coastline and the reach rings with it).
+          dim={askActive ? ASK_HEAT_DIM : 1}
+        />
+      </Suspense>
+    </LayerBoundary>
   );
 }
 
@@ -138,35 +161,37 @@ function LabelsLayer({
   // The chips' colours follow the map surface's theme (F4b); `hex` has a stable identity per theme, so the labels re-memo on a change.
   const themeRamp = rampFor(useMapSurfaceTheme());
   return (
-    <Suspense fallback={null}>
-      <MapLabels
-        spots={labels.spots}
-        standRegions={labels.standRegions}
-        stoodPlaces={labels.stoodPlaces}
-        markOnlySpots={labels.markOnlySpots}
-        homeCoords={homeGeo}
-        rings={ringsEnabled}
-        reachMeasured={labels.reachMeasured}
-        selectedName={labels.selectedName}
-        onSelect={labels.onSelect}
-        onSelectAskPick={labels.onSelectAskPick}
-        eventLabel={labels.eventLabel}
-        rampHex={isAuroraMode ? AURORA_RAMP.hex : themeRamp.hex}
-        omitUnrated={isAuroraMode}
-        bigSeasChips={labels.bigSeasChips}
-        // The open map menu is a key too: a menu is a label obstacle, and nothing moves the map when it closes.
-        chromeKey={`${labels.openMapMenu ? `${labels.openMapMenu}|` : ''}${labels.chromeTlNonce}.${labels.chromeBlNonce}.${labels.topicChipsKey}.${placePanelOpen ? 'p' : 'n'}${labels.placeShiftNonce}`}
-        // A shaped body only (S5a-2): the region labels' third line, from the served picks.
-        regionPicks={labels.regionPicks}
-        // The warning lens: the names inside the picked-out warning (null when it is off).
-        warnCovered={labels.warnCovered}
-        // The warnings' region-label lines (WG1): null while no warning applies to the window.
-        warnRegions={labels.warnRegions}
-        // The phone's peek sheet is an obstacle while an answer's picks are on the map (F4),
-        // from its TARGET height; with no answer it is not one, as it never was.
-        bottomInset={isMobile && askActive ? labels.peekTarget : 0}
-      />
-    </Suspense>
+    <LayerBoundary label="the place labels">
+      <Suspense fallback={null}>
+        <MapLabels
+          spots={labels.spots}
+          standRegions={labels.standRegions}
+          stoodPlaces={labels.stoodPlaces}
+          markOnlySpots={labels.markOnlySpots}
+          homeCoords={homeGeo}
+          rings={ringsEnabled}
+          reachMeasured={labels.reachMeasured}
+          selectedName={labels.selectedName}
+          onSelect={labels.onSelect}
+          onSelectAskPick={labels.onSelectAskPick}
+          eventLabel={labels.eventLabel}
+          rampHex={isAuroraMode ? AURORA_RAMP.hex : themeRamp.hex}
+          omitUnrated={isAuroraMode}
+          bigSeasChips={labels.bigSeasChips}
+          // The open map menu is a key too: a menu is a label obstacle, and nothing moves the map when it closes.
+          chromeKey={`${labels.openMapMenu ? `${labels.openMapMenu}|` : ''}${labels.chromeTlNonce}.${labels.chromeBlNonce}.${labels.topicChipsKey}.${placePanelOpen ? 'p' : 'n'}`}
+          // A shaped body only (S5a-2): the region labels' third line, from the served picks.
+          regionPicks={labels.regionPicks}
+          // The warning lens: the names inside the picked-out warning (null when it is off).
+          warnCovered={labels.warnCovered}
+          // The warnings' region-label lines (WG1): null while no warning applies to the window.
+          warnRegions={labels.warnRegions}
+          // The phone's peek sheet is an obstacle while an answer's picks are on the map (F4),
+          // from its TARGET height; with no answer it is not one, as it never was.
+          bottomInset={isMobile && askActive ? labels.peekTarget : 0}
+        />
+      </Suspense>
+    </LayerBoundary>
   );
 }
 
@@ -185,7 +210,6 @@ LabelsLayer.propTypes = {
     chromeTlNonce: PropTypes.any,
     chromeBlNonce: PropTypes.any,
     topicChipsKey: PropTypes.any,
-    placeShiftNonce: PropTypes.any,
     openMapMenu: PropTypes.string,
     regionPicks: PropTypes.any,
     warnCovered: PropTypes.any,
@@ -279,14 +303,17 @@ BasemapLayers.propTypes = {
   zoom: PropTypes.number,
 };
 
-/** The selected location's azimuth line for the active event: a sunrise or a sunset ray, dashed. */
-function AzimuthLine({ loc, azimuth, colour, lineKm }) {
+/**
+ * The selected location's azimuth line for the active event: a sunrise or a sunset ray, dashed, running off the map.
+ * Non-interactive: nothing listens to it, so it must not take the pointer or show a clickable cursor along its length.
+ */
+function AzimuthLine({ loc, azimuth, colour }) {
+  // Memoised so a re-render hands Leaflet the same positions, not a new array to redraw.
+  const positions = useMemo(() => sunLinePoints(loc.lat, loc.lon, azimuth), [loc.lat, loc.lon, azimuth]);
   return (
     <Polyline
-      positions={[
-        [loc.lat, loc.lon],
-        destinationPoint(loc.lat, loc.lon, azimuth, lineKm),
-      ]}
+      positions={positions}
+      interactive={false}
       color={colour}
       weight={3}
       opacity={1}
@@ -299,7 +326,6 @@ AzimuthLine.propTypes = {
   loc: PropTypes.shape({ lat: PropTypes.number, lon: PropTypes.number }).isRequired,
   azimuth: PropTypes.number.isRequired,
   colour: PropTypes.string.isRequired,
-  lineKm: PropTypes.number,
 };
 
 /** The wildlife hide's hourly comfort rows for the window, SOLAR windows only; `null` otherwise. */
@@ -379,7 +405,7 @@ function stackProps(isMobile, card) {
  */
 
 /**
- * The selection callout (map-tab-v2-plan.md §3 P9, README §7) — the phone's floating card or the docked
+ * The selection callout (map-tab-v2-plan.md §3 P9, README §7) — the phone's docked sheet or the docked
  * panel on every other width. Rendered regardless of `heatOffered`: a chip click sets `selectedLocationName`
  * whether or not the heat kernel is currently painting anything, and the callout is the
  * tab's ONLY selection surface now (no Leaflet popup left to fall back to).
@@ -387,12 +413,13 @@ function stackProps(isMobile, card) {
 function SelectionCard({ selection, card, isMobile }) {
   const PlaceCard = isMobile ? MapCallout : MapPlacePanel;
   const { loc, activeMapEvent, hideDayCard } = selection;
-  const { handleOpenLocationSheet, stackNode } = card;
   return (
     <PlaceCard
       chipAlertNight={card.auroraAlertNight}
       chipAlertLevel={card.auroraAlertLevel}
       topicMarks={card.topicMarks}
+      // The window's served topics: the card lists only the badges whose topic applies at this place.
+      topicIndex={card.topicIndex}
       location={loc}
       rating={card.getRatingForLocation(loc)}
       event={activeMapEvent}
@@ -403,7 +430,6 @@ function SelectionCard({ selection, card, isMobile }) {
       // The window card's served pick: "Why it's the best bet" opens the place it names (null for a Lite reader).
       pick={card.bestPick}
       tideOnLight={card.getTideOnLightForLocation(loc)}
-      tideAlignmentIndex={card.mapTideIndex}
       eclipseSight={card.getEclipseForLocation(loc)}
       scoreIndex={card.scoreIndex}
       slotIndex={card.slotIndex}
@@ -417,12 +443,6 @@ function SelectionCard({ selection, card, isMobile }) {
       astroConditionsByDate={card.astroConditionsByDate}
       auroraResultsByDate={card.auroraNightRows}
       pendingNightRowIds={card.pendingNightRowIds}
-      tideStripHeight={card.tideStripHeight}
-      // The phone sheet's resting height (74 — `--psh`): a callout may stand over the
-      // minimised line, and a sheet that changes height under a card that is already placed
-      // must repaint its band (constant since C2, kept as the one route). Null off the phone.
-      bandKey={card.peekResting}
-      chromeKey={card.chromeTlNonce}
       // A wildlife hide's hourly comfort rows for the ACTIVE WINDOW's date — SOLAR windows
       // only: the rows are a daylight forecast, and on an astro or aurora night (whose
       // `date` can be a night kept local, or yesterday's until dawn) they would be another
@@ -443,14 +463,16 @@ function SelectionCard({ selection, card, isMobile }) {
       travelDay={isTravelDate(activeMapEvent?.date ?? card.date, card.travelRanges)}
       highWaterLead={highWaterLeadFor(activeMapEvent, card.bigSeasSelection)}
       onSelectEv={card.selectEvRow}
-      onOpenSheet={(opener) => handleOpenLocationSheet(false, null, stackNode ? opener : null)}
-      onOpenInPlan={(opener) => handleOpenLocationSheet(true, null, stackNode ? opener : null)}
+      travelRanges={card.travelRanges}
+      ratingFor={card.ratingFor}
       onClose={card.closeCallout}
       // Stacked over Ask (K5), laptop only: the slot, "Pick n of N", and the way back.
       {...stackProps(isMobile, card)}
-      // The docked panel moves the camera on open when it must; the phone card pans with `panInside`.
+      // The place surface moves the camera on open when it must; the phone sheet tells its first view's height.
+      onSheetHeight={card.onSheetHeight}
       onProgrammaticMove={card.stampOwnCameraMove}
       flyInFlightRef={card.flyInFlightRef}
+      viewTakenRef={card.viewTakenRef}
     />
   );
 }
@@ -465,6 +487,7 @@ SelectionCard.propTypes = {
     auroraAlertNight: PropTypes.any,
     auroraAlertLevel: PropTypes.any,
     topicMarks: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string.isRequired })),
+    topicIndex: PropTypes.instanceOf(Map),
     getRatingForLocation: PropTypes.func.isRequired,
     driveMinutesFor: PropTypes.func.isRequired,
     distanceMilesFor: PropTypes.func.isRequired,
@@ -472,7 +495,6 @@ SelectionCard.propTypes = {
     bestPick: PropTypes.object,
     viewlineUpsell: PropTypes.object,
     getTideOnLightForLocation: PropTypes.func.isRequired,
-    mapTideIndex: PropTypes.any,
     getEclipseForLocation: PropTypes.func.isRequired,
     scoreIndex: PropTypes.any,
     slotIndex: PropTypes.any,
@@ -486,9 +508,7 @@ SelectionCard.propTypes = {
     astroConditionsByDate: PropTypes.any,
     auroraNightRows: PropTypes.any,
     pendingNightRowIds: PropTypes.any,
-    tideStripHeight: PropTypes.any,
-    peekResting: PropTypes.any,
-    chromeTlNonce: PropTypes.any,
+    onSheetHeight: PropTypes.func,
     role: PropTypes.string,
     outcomeRatings: PropTypes.any,
     isAuroraMode: PropTypes.bool,
@@ -499,13 +519,14 @@ SelectionCard.propTypes = {
     date: PropTypes.string,
     bigSeasSelection: PropTypes.any,
     selectEvRow: PropTypes.func,
-    handleOpenLocationSheet: PropTypes.func.isRequired,
+    ratingFor: PropTypes.func,
     stackNode: PropTypes.any,
     panelPickNav: PropTypes.any,
     backToAsk: PropTypes.func,
     closeCallout: PropTypes.func,
     stampOwnCameraMove: PropTypes.func,
     flyInFlightRef: PropTypes.shape({ current: PropTypes.any }),
+    viewTakenRef: PropTypes.shape({ current: PropTypes.any }),
   }).isRequired,
   isMobile: PropTypes.bool,
 };
@@ -520,7 +541,8 @@ SelectionCard.propTypes = {
  * @param {object} props
  * @param {object} props.heatLayer the heat field's inputs (see {@code HeatFieldLayer})
  * @param {object} props.labels the label layer's inputs (see {@code LabelsLayer})
- * @param {object} props.heatBounds {@code {bounds, nonce, padding, fallbackBounds}}: the heat bounds controller
+ * @param {object} props.heatBounds {@code {bounds, nonce, padding, jumpStanding, keepViewMark, fallbackBounds}}: the heat bounds
+ *        controller
  * @param {object} props.camera the fly-to, fit and Ask camera inputs
  * @param {object} props.chrome the zoom, home, settings and tide-bounds callbacks
  * @param {object} props.dismiss the map-touch, background-click and tide-upsell dismissal inputs
@@ -533,7 +555,7 @@ export default function MapCanvasLayers({
   heatBounds, heatLayer, labels, camera, chrome, dismiss, viewline, selection, card,
 }) {
   const {
-    loc, activeMapEvent, hideDayCard, sunriseAzimuth, sunsetAzimuth, eventType, lineKm,
+    loc, activeMapEvent, hideDayCard, sunriseAzimuth, sunsetAzimuth, eventType,
   } = selection;
   return (
     <>
@@ -578,9 +600,16 @@ export default function MapCanvasLayers({
         nonce={heatBounds.nonce}
         padding={heatBounds.padding}
         onProgrammaticMove={camera.stampOwnCameraMove}
+        onTakeView={heatBounds.readerPick ? camera.stampViewTaken : null}
         active={panelShown}
         fallbackBounds={heatBounds.fallbackBounds}
         placePanelOpen={placePanelOpen}
+        ownMoveUntil={heatBounds.ownMoveUntil}
+        readerMark={heatBounds.readerMark}
+        doorNonce={heatBounds.doorNonce}
+        tappedMark={heatBounds.tappedMark}
+        jumpStanding={heatBounds.jumpStanding}
+        keepViewMark={heatBounds.keepViewMark}
       />
       <BasemapLayers zoom={zoom} />
       <ChromeControllers chrome={chrome} isMobile={isMobile} />
@@ -604,10 +633,10 @@ export default function MapCanvasLayers({
 
       {/* Azimuth lines for the selected location. */}
       {loc && sunriseAzimuth != null && eventType === 'SUNRISE' && (
-        <AzimuthLine loc={loc} azimuth={sunriseAzimuth} colour={SUNRISE_LINE_COLOUR} lineKm={lineKm} />
+        <AzimuthLine loc={loc} azimuth={sunriseAzimuth} colour={SUNRISE_LINE_COLOUR} />
       )}
       {loc && sunsetAzimuth != null && eventType === 'SUNSET' && (
-        <AzimuthLine loc={loc} azimuth={sunsetAzimuth} colour={SUNSET_LINE_COLOUR} lineKm={lineKm} />
+        <AzimuthLine loc={loc} azimuth={sunsetAzimuth} colour={SUNSET_LINE_COLOUR} />
       )}
 
       {loc && (activeMapEvent || hideDayCard) && (
@@ -631,7 +660,14 @@ MapCanvasLayers.propTypes = {
     bounds: PropTypes.any,
     nonce: PropTypes.any,
     padding: PropTypes.any,
+    jumpStanding: PropTypes.bool,
+    keepViewMark: PropTypes.number,
     fallbackBounds: PropTypes.any,
+    readerPick: PropTypes.bool,
+    ownMoveUntil: PropTypes.arrayOf(PropTypes.shape({ current: PropTypes.number })),
+    readerMark: PropTypes.string,
+    doorNonce: PropTypes.number,
+    tappedMark: PropTypes.number,
   }).isRequired,
   heatLayer: HeatFieldLayer.propTypes.heatLayer,
   labels: LabelsLayer.propTypes.labels,
@@ -646,7 +682,6 @@ MapCanvasLayers.propTypes = {
     sunriseAzimuth: PropTypes.number,
     sunsetAzimuth: PropTypes.number,
     eventType: PropTypes.string,
-    lineKm: PropTypes.number,
   }).isRequired,
   card: SelectionCard.propTypes.card,
 };

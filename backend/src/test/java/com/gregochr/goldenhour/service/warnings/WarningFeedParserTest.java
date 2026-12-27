@@ -328,4 +328,51 @@ class WarningFeedParserTest {
         assertThat(WarningFeedParser.stringList("  ")).isEmpty();
         assertThat(WarningFeedParser.stringList("[oops")).isEqualTo(List.of());
     }
+
+    @Test
+    @DisplayName("a feature with two faults is refused for the first one checked: identity, status, dates, then "
+            + "what a live warning needs")
+    void refusalOrder() {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(WarningFeedParser.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> logs =
+                new ch.qos.logback.core.read.ListAppender<>();
+        String doc = "{\"features\":["
+                + "{\"properties\":[]},"
+                + "{\"properties\":{\"warningVersion\":\"x\",\"warningStatus\":\"NOPE\"}},"
+                + "{\"properties\":{\"warningId\":\"W\",\"warningVersion\":\"x\",\"warningStatus\":\"NOPE\"}},"
+                + "{\"properties\":{\"warningId\":\"W\",\"warningVersion\":\"1.0\",\"warningStatus\":\"NOPE\","
+                + "\"validFromDate\":\"soon\"}},"
+                + "{\"properties\":{\"warningId\":\"W\",\"warningVersion\":\"1.0\",\"warningStatus\":\"ISSUED\","
+                + "\"validFromDate\":\"soon\",\"validToDate\":\"later\"}},"
+                + "{\"properties\":{\"warningId\":\"W\",\"warningVersion\":\"1.0\",\"warningStatus\":\"ISSUED\"}}]}";
+        logs.start();
+        logger.addAppender(logs);
+        try {
+            assertThat(parser.parseWarnings(doc).malformed()).isEqualTo(6);
+        } finally {
+            logger.detachAppender(logs);
+        }
+
+        assertThat(logs.list).extracting(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                .containsExactly(
+                        "Skipping malformed warning feature: Warning feature has no properties",
+                        "Skipping malformed warning feature: Warning feature has no usable warningId",
+                        "Skipping malformed warning feature: Warning feature has an unreadable warningVersion",
+                        "Skipping malformed warning feature: Warning feature has an unknown status",
+                        "Skipping malformed warning feature: Unreadable date in validFromDate",
+                        "Skipping malformed warning feature: Live warning lacks a level or an end time");
+    }
+
+    @Test
+    @DisplayName("a geometry that is not an object is left off, and the warning is kept")
+    void nonObjectGeometryIgnored() {
+        String feature = "{\"geometry\":[1,2],\"properties\":{\"warningId\":\"W1\",\"warningVersion\":\"1.0\","
+                + "\"warningStatus\":\"EXPIRED\"}}";
+
+        WeatherWarningVersionEntity row = parser.parseWarnings(feature).warnings().get(0);
+
+        assertThat(row.getGeometry()).isNull();
+        assertThat(row.getSimplifiedGeometry()).isNull();
+    }
 }

@@ -39,13 +39,9 @@ import java.util.Set;
  * for the extraction's rationale and the two wiring failure modes this class's construction is
  * shaped to avoid.
  *
- * <p><b>Not wired via a {@link BriefingScoreEnricher} bean satisfied by a
- * {@code BriefingService::enrichWithCachedScores} method reference.</b> That factory method would
- * need a fully-constructed {@code BriefingService} bean, and {@code BriefingService} needs this
- * class — a startup cycle that the ordinary local test gate does not catch, because it excludes the
- * context-booting tests. Instead, this bean is built with no reference to {@code BriefingService} at
- * all, and {@code BriefingService}'s own constructor binds the enricher afterwards via {@link
- * #bindScoreEnricher}, once both beans exist.
+ * <p>The {@link BriefingScoreEnricher} is injected through the constructor:
+ * {@link BriefingRegionEvaluationRollup} implements it and has no reference to {@link BriefingService}, so the two
+ * beans do not depend on each other.
  */
 @Service
 class ServedBriefingAssembler {

@@ -1,9 +1,10 @@
 import { parseUtcInstant } from './conversions.js';
+import { formatDate } from './intlFormat.js';
 
 /**
  * The eclipse sight's time convention and the per-location eclipse line (`docs/engineering/lunar-eclipse-plan.md`).
  * The dawn/dusk race track this file once modelled is gone; the per-location line the Map
- * callout and the four-day sheet mount (`components/map/EclipseSpotLine.jsx`) is what remains.
+ * card mounts (`components/map/EclipseSpotLine.jsx`) is what remains.
  *
  * <h2>⚠️ Times are the sight's OWN convention, and it is NOT {@code solarEventTime}'s</h2>
  *
@@ -33,7 +34,7 @@ function toMs(value) {
  */
 export function formatRaceTime(ms) {
   if (ms == null) return '';
-  return new Date(ms).toLocaleTimeString('en-GB', {
+  return formatDate(new Date(ms), 'en-GB', {
     hour: '2-digit', minute: '2-digit', timeZone: 'UTC',
   });
 }
@@ -41,7 +42,7 @@ export function formatRaceTime(ms) {
 /**
  * The per-location eclipse line (L7, `docs/engineering/lunar-eclipse-plan.md` §3 L7) — one
  * location's own moon geometry at maximum, and whether it sets or rises still in shadow. Mounted
- * as a sibling block after `TideFitBlock` in both `LocationFourDaySheet` and `MapCallout`
+ * as a sibling block after the tide row on the place card
  * (`components/map/EclipseSpotLine.jsx`), fed from the served `BriefingSlot.eclipse`.
  *
  * <p>A pure filter/map/select over served instants (CLAUDE.md's Backend-heavy bullet): every fact printed ({@code moonAltAtMax},

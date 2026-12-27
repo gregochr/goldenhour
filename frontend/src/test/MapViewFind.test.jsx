@@ -16,6 +16,7 @@ import {
 
 const h = vi.hoisted(() => ({
   flyTo: vi.fn(),
+  fire: vi.fn(),
   corner: null,
   labels: [],
   filters: [],
@@ -40,6 +41,7 @@ vi.mock('leaflet', () => {
     icon: () => ({}),
     divIcon: (options) => ({ options }),
     point: (x, y) => ({ x, y }),
+    latLngBounds: (points) => points,
     Control,
     DomEvent: { disableClickPropagation() {}, disableScrollPropagation() {} },
   };
@@ -65,6 +67,7 @@ vi.mock('react-leaflet', () => {
       getZoom: () => 9,
       getContainer: () => ({ clientHeight: 500 }),
       flyTo: h.flyTo,
+      fire: h.fire,
       _corner: h.corner,
     }),
   };
@@ -101,6 +104,7 @@ vi.mock('../api/settingsApi.js', () => ({}));
 import MapView from '../components/MapView.jsx';
 import PlanSearch from '../components/PlanSearch.jsx';
 import { reachLensStub } from './reachLensStub.js';
+import { ANY_TIER_ID } from '../utils/reachLens.js';
 import { favouritesValue } from './favouritesKit.jsx';
 import { FavouritesContext } from '../context/FavouritesContext.jsx';
 
@@ -551,6 +555,144 @@ describe('an area picked in Find (F2)', () => {
   });
 });
 
+describe('what an area lens keeps, drops and says', () => {
+  const area = (ids, nonce = 1) => ({
+    kind: 'area', id: 9, name: 'Coast', ids, nonce,
+  });
+  const chipGone = () => screen.queryByTestId('map-find-area') === null;
+  const status = () => screen.getByTestId('map-status');
+
+  it('keeps a selected place inside the set and clears one outside it', async () => {
+    await renderTab({ findPick: null });
+    await rerenderTab({ findPick: nearPick() });
+
+    await rerenderTab({ findPick: area([NEAR.id, FAR.id], 2) });
+    expect(calloutName()).toBe('Near');
+
+    await rerenderTab({ findPick: area([FAR.id], 3) });
+    expect(calloutName()).toBeNull();
+  });
+
+  it('leaves a switched-off member out, and does nothing when every member is switched off', async () => {
+    const off = [NEAR, WEAK, { ...FAR, enabled: false }];
+    await renderTab({ locations: off });
+
+    await rerenderTab({ locations: off, findPick: area([FAR.id]) });
+    expect(chipGone()).toBe(true);
+
+    await rerenderTab({ locations: off, findPick: area([NEAR.id, FAR.id], 2) });
+    expect(status()).toHaveTextContent('Showing Coast: 1 spot.');
+  });
+
+  it('counts the spots in the sentence', async () => {
+    await renderTab();
+    await rerenderTab({ findPick: area([NEAR.id, FAR.id]) });
+    expect(status()).toHaveTextContent('Showing Coast: 2 spots.');
+  });
+
+  it('takes down the note of an earlier pick, though the place stays selected', async () => {
+    localStorage.setItem('mapFilterMinStars', '3');
+    await renderTab();
+    await rerenderTab({ findPick: pickOf() });
+    expect(note()).not.toBeNull();
+
+    await rerenderTab({ findPick: area([WEAK.id], 2) });
+
+    expect(calloutName()).toBe('Weak');
+    expect(note()).toBeNull();
+  });
+
+  it('widens the scope when only some members lie outside the area in force', async () => {
+    await renderTab({ heat: HEAT_WITH_HOME });
+    await rerenderTab({ heat: HEAT_WITH_HOME, findPick: area([NEAR.id, FAR.id]) });
+    expect(h.filters.at(-1).heatArea).toBe(false);
+  });
+
+  it('gives the reader their own subjects and dark sky back when it ends a door\'s filter lens', async () => {
+    const door = {
+      source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
+      locationName: null, filterAction: 'SEASCAPE', darkSky: true, title: 'Coast door', nonce: 1,
+    };
+    await renderTab({ planHandoff: door });
+    expect([...h.filters.at(-1).activeTypeFilters]).toEqual(['SEASCAPE']);
+    expect(h.filters.at(-1).darkSkyFilter).toBe(true);
+
+    await rerenderTab({ planHandoff: door, findPick: area([NEAR.id]) });
+
+    expect([...h.filters.at(-1).activeTypeFilters]).toEqual([]);
+    expect(h.filters.at(-1).darkSkyFilter).toBe(false);
+  });
+});
+
+describe('what a pick leaves behind', () => {
+  const select = async (name) => { await act(async () => { h.labels.at(-1).onSelect(name); }); };
+
+  it('is not replayed when the pane is hidden and shown again', async () => {
+    await renderTab();
+    await rerenderTab({ findPick: { kind: 'area', id: 9, name: 'Lake District', ids: [FAR.id], nonce: 1 } });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-find-area-clear')); });
+
+    const again = { kind: 'area', id: 9, name: 'Lake District', ids: [FAR.id], nonce: 1 };
+    await rerenderTab({ findPick: again, paneVisible: false });
+    await rerenderTab({ findPick: again, paneVisible: true });
+
+    expect(screen.queryByTestId('map-find-area')).toBeNull();
+  });
+
+  it('drops an old note when a later pick of the same place relaxes nothing', async () => {
+    localStorage.setItem('mapFilterMinStars', '3');
+    await renderTab();
+    await rerenderTab({ findPick: pickOf() });
+    expect(note()).not.toBeNull();
+
+    await rerenderTab({ findPick: pickOf({ nonce: 2 }) });
+
+    expect(note()).toBeNull();
+  });
+
+  it('shows the note only while its place is the selection', async () => {
+    localStorage.setItem('mapFilterMinStars', '3');
+    await renderTab();
+    await rerenderTab({ findPick: pickOf() });
+    expect(note()).not.toBeNull();
+
+    await select('Near');
+    expect(note()).toBeNull();
+    await select('Weak');
+    expect(note()).not.toBeNull();
+  });
+
+  it('takes the area chip down when a door puts another lens on the map', async () => {
+    await renderTab();
+    const areaPick = { kind: 'area', id: 9, name: 'Lake District', ids: [FAR.id], nonce: 1 };
+    await rerenderTab({ findPick: areaPick });
+    const door = {
+      source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
+      locationName: null, focusNames: ['Near'], title: 'Coast door', nonce: 1,
+    };
+
+    await rerenderTab({ findPick: areaPick, planHandoff: door });
+
+    expect(screen.queryByTestId('map-find-area')).toBeNull();
+  });
+});
+
+describe('a pick arriving with other changes reads that moment', () => {
+  it('takes the roster, the floor and dark sky as they are in the commit the pick arrives in', async () => {
+    const extra = { ...WEAK, id: 7, name: 'Extra' };
+    await renderTab();
+
+    await act(async () => {
+      h.filters.at(-1).onSelectMinStars(4);
+      h.filters.at(-1).onToggleDarkSky();
+      await rerenderTab({ locations: [...LOCATIONS, extra], findPick: pickOf({ id: 7, name: 'Extra' }) });
+    });
+
+    expect(calloutName()).toBe('Extra');
+    expect(note()).toHaveTextContent('Showing Extra: the 4★ floor, dark sky relaxed for it.');
+  });
+});
+
 describe('Your places in the Regions list (find-and-favourites-plan.md F4)', () => {
   const openRegions = async () => { await act(async () => { fireEvent.click(screen.getByTestId('wf-jump-chip')); }); };
 
@@ -591,5 +733,208 @@ describe('Your places in the Regions list (find-and-favourites-plan.md F4)', () 
     await act(async () => { fireEvent.click(screen.getByTestId('wf-jump-favourite-locked')); });
     expect(screen.getByTestId('wf-jump-favourite-upsell-panel')).toBeInTheDocument();
     expect(screen.queryByTestId('map-find-area')).toBeNull();
+  });
+});
+
+// A region or area the reader picks takes the view from the selected place: `wf:viewtaken` is what keeps the place
+// panel from panning back to it. A door's jump, and a jump made for a newly selected place, must not say it.
+describe('which framings take the view from the selected place', () => {
+  const taken = () => h.fire.mock.calls.filter(([name]) => name === 'wf:viewtaken').length;
+  const show2 = (over = {}) => show({ heat: HEAT_WITH_HOME, ...over });
+
+  it('a region picked in Find does', async () => {
+    await show2();
+    await show2({ findPick: { kind: 'region', name: 'Lake District', nonce: 1 } });
+    expect(taken()).toBe(1);
+  });
+
+  it('an area picked in Find does', async () => {
+    await show2();
+    await show2({ findPick: { kind: 'area', id: 9, name: 'Lake District', ids: [FAR.id], nonce: 1 } });
+    expect(taken()).toBe(1);
+  });
+
+  it('a place outside My area, framed by its region, does not: it is the new selection', async () => {
+    await show2();
+    await show2({ findPick: pickOf({ id: FAR.id, name: 'Far' }) });
+    expect(calloutName()).toBe('Far');
+    expect(taken()).toBe(0);
+  });
+
+  it('a map door that names a region does not', async () => {
+    await show2();
+    await show2({ planHandoff: { source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', region: 'Lake District', locationName: 'Far' } });
+    expect(taken()).toBe(0);
+  });
+});
+
+// Every press of the reader's own on the map takes the view; a door never does.
+describe('the scope segment and the home button take the view, a plain door does not', () => {
+  const taken = () => h.fire.mock.calls.filter(([name]) => name === 'wf:viewtaken').length;
+  const press = async (fn) => { await act(async () => { fn(); }); };
+
+  it('Everywhere, then My area', async () => {
+    await show({ heat: HEAT_WITH_HOME });
+    await press(() => h.filters.at(-1).onSelectScope(false));
+    expect(taken()).toBe(1);
+    await press(() => h.filters.at(-1).onSelectScope(true));
+    expect(taken()).toBe(2);
+  });
+
+  it('a door with no region resets the scope without taking the view, even after a reader\'s press', async () => {
+    await show({ heat: HEAT_WITH_HOME });
+    await press(() => h.filters.at(-1).onSelectScope(false));
+    await show({ heat: HEAT_WITH_HOME, planHandoff: { source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET' } });
+    expect(h.filters.at(-1).heatArea).toBe(true);
+    expect(taken()).toBe(1);
+  });
+
+  it('a door that fits its own points ends the reader\'s press: a later refit of the area does not take the view', async () => {
+    await show({ heat: HEAT_WITH_HOME });
+    await press(() => h.filters.at(-1).onSelectScope(false));
+    const door = { source: 'plan', nonce: 2, date: TODAY, eventType: 'SUNSET', focusPoints: [[55.6, -1.7], [54.4, -3.0]] };
+    await show({ heat: HEAT_WITH_HOME, planHandoff: door });
+    const before = taken();
+
+    // A data refresh moves the box the map is framed on.
+    const moved = { ...HEAT_WITH_HOME, areaBounds: [[54.2, -3.4], [55.7, -1.3]], catalogueBounds: [[53.8, -3.4], [55.7, -1.3]] };
+    await show({ heat: moved, planHandoff: door });
+
+    expect(taken()).toBe(before);
+  });
+});
+
+// The reset row is the reader's own press too: without this the panel pans back to a place the reset left out of frame.
+describe('the jump\'s reset row takes the view', () => {
+  const taken = () => h.fire.mock.calls.filter(([name]) => name === 'wf:viewtaken').length;
+  const press = async (testId) => { await act(async () => { fireEvent.click(screen.getByTestId(testId)); }); };
+
+  it('once for the region pick and once for the way back', async () => {
+    await renderTab({ heat: HEAT_WITH_HOME });
+    await press('wf-jump-chip');
+    await act(async () => { fireEvent.click(screen.getAllByTestId('wf-jump-row')[0]); });
+    const afterPick = taken();
+    await press('wf-jump-chip');
+
+    await press('wf-jump-reset');
+
+    expect(taken()).toBe(afterPick + 1);
+  });
+});
+
+describe('the picks segment and the door lens\'s Clear take the view', () => {
+  const taken = () => h.fire.mock.calls.filter(([name]) => name === 'wf:viewtaken').length;
+  const press = async (fn) => { await act(async () => { fn(); }); };
+
+  it('a press on the picks segment', async () => {
+    await show({ heat: { ...HEAT_WITH_HOME, shaped: true, allowedBounds: [[54.3, -3.4], [55.0, -1.3]] } });
+    await press(() => h.filters.at(-1).picksScope.onSelect('picks'));
+    expect(taken()).toBe(1);
+  });
+
+  it('a press on the Clear of what a door narrowed', async () => {
+    await show({
+      heat: HEAT_WITH_HOME,
+      planHandoff: { source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', focusNames: ['Near'] },
+    });
+    const before = taken();
+    await press(() => h.filters.at(-1).doorLens.onClear());
+    expect(taken()).toBe(before + 1);
+  });
+});
+
+describe('the Filters count as the reach and type filters move it', () => {
+  const reachById = new Map([[NEAR.id, { driveMinutes: 20 }], [FAR.id, { driveMinutes: 200 }]]);
+  const activeCount = () => h.filters.at(-1).activeCount;
+
+  it('drops the drive filter while a place picked beyond it is selected', async () => {
+    const props = { reachLens: reachLensStub(45), reachMeasured: true, reachById };
+    await show(props);
+    expect(activeCount()).toBe(1);
+
+    await show({ ...props, findPick: pickOf({ id: FAR.id, name: 'Far' }) });
+
+    expect(activeCount()).toBe(0);
+  });
+
+  it('counts a place type the reader switched on', async () => {
+    await show();
+    expect(activeCount()).toBe(0);
+
+    await act(async () => { h.filters.at(-1).onToggleType('SEASCAPE'); });
+
+    expect(activeCount()).toBe(1);
+  });
+
+  it('counts each place type the reader switched on', async () => {
+    await show();
+    await act(async () => { h.filters.at(-1).onToggleType('SEASCAPE'); });
+
+    await act(async () => { h.filters.at(-1).onToggleType('LANDSCAPE'); });
+
+    expect(activeCount()).toBe(2);
+  });
+
+  it('puts the shared drive tier back to Any on Clear all', async () => {
+    const lens = reachLensStub(45);
+    await show({ reachLens: lens, reachMeasured: true, reachById });
+
+    await act(async () => { h.filters.at(-1).onClearAll(); });
+
+    expect(lens.selectTier).toHaveBeenCalledExactlyOnceWith(ANY_TIER_ID);
+  });
+});
+
+describe('a pick after the reader has chosen Everywhere', () => {
+  it('relaxes no scope: it flies to the place and says nothing', async () => {
+    await renderTab({ heat: HEAT_WITH_HOME });
+    await act(async () => { h.filters.at(-1).onSelectScope(false); });
+    h.flyTo.mockClear();
+
+    await rerenderTab({ heat: HEAT_WITH_HOME, findPick: pickOf({ id: FAR.id, name: 'Far' }) });
+
+    expect(note()).toBeNull();
+    expect(h.flyTo).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Find opening, within the same render', () => {
+  it('never draws an open menu under an open Find', async () => {
+    await renderTab();
+    await act(async () => { h.filters.at(-1).onOpenChange(true); });
+    const drawnBefore = h.filters.length;
+
+    await rerenderTab({ findOpen: true });
+
+    const drawn = h.filters.slice(drawnBefore).map((p) => p.open);
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn).not.toContain(true);
+  });
+});
+
+describe('Find closing', () => {
+  it('closes no menu: only opening does', async () => {
+    await renderTab({ findOpen: true });
+    await act(async () => { h.filters.at(-1).onOpenChange(true); });
+
+    await rerenderTab({ findOpen: false });
+
+    expect(h.filters.at(-1).open).toBe(true);
+  });
+});
+
+describe('an area whose name is also a region\'s', () => {
+  it('marks no region in the Regions list as the one framed', async () => {
+    await renderTab();
+    await rerenderTab({
+      findPick: {
+        kind: 'area', id: 9, name: 'Lake District', ids: [FAR.id], nonce: 1,
+      },
+    });
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-jump-chip')); });
+
+    const rows = screen.getAllByTestId('wf-jump-row');
+    expect(rows.length).toBeGreaterThan(0);
+    rows.forEach((row) => expect(row).not.toHaveAttribute('aria-current'));
   });
 });

@@ -152,6 +152,81 @@ StatusBar.propTypes = {
   onSeeFixtures: PropTypes.func.isRequired,
 };
 
+/** The lane card's four-cell stat strip. {@code stats} is undefined when the lane model has no served row. */
+function LaneStats({ stats, head, runType }) {
+  const monthly = laneMonthlyGbp(stats, runType);
+  const ranOnHead = stats?.onHeadRuns > 0 && head?.sha != null;
+  const runsWord = stats?.onHeadRuns === 1 ? 'run' : 'runs';
+  const hasRatings = stats?.last4Ratings > 0;
+  return (
+    <div className="grid grid-cols-4 gap-px overflow-hidden rounded-ctl border border-line bg-line max-[559px]:grid-cols-2" data-testid="sky-eval-lane-stats">
+      <Stat
+        label="Today's version"
+        value={formatPct(stats?.onHeadPct)}
+        sub={ranOnHead ? `${stats.onHeadRuns} ${runsWord} · ${head.shortSha}` : 'not run yet'}
+        testId="sky-eval-lane-stat-head"
+      />
+      <Stat label="Last 4 weekly" value={formatPct(stats?.last4WeeklyPct)} sub="in band" testId="sky-eval-lane-stat-weekly" />
+      <Stat
+        label="Misses, last 4"
+        value={hasRatings ? (
+          <>
+            {stats.last4Below} <small className="text-meta text-ink-3">below</small>{' '}
+            {stats.last4Above} <small className="text-meta text-ink-3">above</small>
+          </>
+        ) : '—'}
+        sub={hasRatings ? `of ${stats.last4Ratings} ratings` : 'no weekly runs yet'}
+        testId="sky-eval-lane-stat-misses"
+      />
+      <Stat label="Per month" value={formatGbp(monthly)} sub={monthly == null ? 'see All models' : 'estimate'} testId="sky-eval-lane-stat-cost" />
+    </div>
+  );
+}
+
+LaneStats.propTypes = {
+  stats: PropTypes.object,
+  head: PropTypes.object,
+  runType: PropTypes.string.isRequired,
+};
+
+/** One "Compared with" row: another model's figures against the lane model's. */
+function ComparedRow({ compared, runType, head }) {
+  return (
+    <div
+      className="grid grid-cols-[minmax(0,1fr)_64px_76px_76px] items-center gap-2.5 border-t border-line py-1.5 text-row max-[479px]:grid-cols-[minmax(0,1fr)_40px_54px_66px] max-[479px]:gap-1.5"
+      data-testid={`sky-eval-compared-${runType}-${compared.model}`}
+    >
+      <span className="flex min-w-0 flex-wrap items-center gap-[7px]">
+        <ModelName model={compared.model} />
+        {compared.lanes.length > 0 && <ProdTag />}
+      </span>
+      <span className="text-right tabular-nums text-xs">{formatPct(compared.last4WeeklyPct)}</span>
+      <span className={`text-right tabular-nums text-xs ${COMPARED_TONE_TEXT[comparedTone(compared.deltaPts)]}`} data-testid="sky-eval-compared-pts">
+        {formatPts(compared.deltaPts)}
+      </span>
+      <span className="text-right tabular-nums text-xs" data-testid="sky-eval-compared-monthly">{formatMonthlyGbp(compared.monthlyGbp)}</span>
+      {compared.fellToOnHeadPct != null && (
+        <span className="col-span-full -mt-0.5 pl-[15px] text-row text-caution" data-testid="sky-eval-compared-fell">
+          Fell to {formatPct(compared.fellToOnHeadPct)} on {head?.shortSha ?? 'this version'}
+        </span>
+      )}
+    </div>
+  );
+}
+
+ComparedRow.propTypes = {
+  compared: PropTypes.shape({
+    model: PropTypes.string.isRequired,
+    lanes: PropTypes.array.isRequired,
+    last4WeeklyPct: PropTypes.number,
+    deltaPts: PropTypes.number,
+    monthlyGbp: PropTypes.number,
+    fellToOnHeadPct: PropTypes.number,
+  }).isRequired,
+  runType: PropTypes.string.isRequired,
+  head: PropTypes.object,
+};
+
 /**
  * One production lane: label, model, purpose, the stat strip, the status bar, the "Compared with" rows and the
  * stale-models footnote. Everything shown is served; this only lays it out.
@@ -168,7 +243,6 @@ StatusBar.propTypes = {
 export function LaneCard({ lane, stats, models, head, now, onRunCheck, onSeeFixtures }) {
   const stale = models.filter((m) => !m.fresh && m.lastTestedAt != null && m.model !== lane.model);
   const hasHead = head?.sha != null;
-  const monthly = laneMonthlyGbp(stats, lane.runType);
   return (
     <section className={CARD_CLASS} data-testid={`sky-eval-lane-${lane.runType}`}>
       <div className="flex flex-col gap-0.5">
@@ -188,27 +262,7 @@ export function LaneCard({ lane, stats, models, head, now, onRunCheck, onSeeFixt
         </a>
       </div>
 
-      <div className="grid grid-cols-4 gap-px overflow-hidden rounded-ctl border border-line bg-line max-[559px]:grid-cols-2" data-testid="sky-eval-lane-stats">
-        <Stat
-          label="Today's version"
-          value={formatPct(stats?.onHeadPct)}
-          sub={stats && stats.onHeadRuns > 0 && hasHead ? `${stats.onHeadRuns} run${stats.onHeadRuns === 1 ? '' : 's'} · ${head.shortSha}` : 'not run yet'}
-          testId="sky-eval-lane-stat-head"
-        />
-        <Stat label="Last 4 weekly" value={formatPct(stats?.last4WeeklyPct)} sub="in band" testId="sky-eval-lane-stat-weekly" />
-        <Stat
-          label="Misses, last 4"
-          value={stats && stats.last4Ratings > 0 ? (
-            <>
-              {stats.last4Below} <small className="text-meta text-ink-3">below</small>{' '}
-              {stats.last4Above} <small className="text-meta text-ink-3">above</small>
-            </>
-          ) : '—'}
-          sub={stats && stats.last4Ratings > 0 ? `of ${stats.last4Ratings} ratings` : 'no weekly runs yet'}
-          testId="sky-eval-lane-stat-misses"
-        />
-        <Stat label="Per month" value={formatGbp(monthly)} sub={monthly == null ? 'see All models' : 'estimate'} testId="sky-eval-lane-stat-cost" />
-      </div>
+      <LaneStats stats={stats} head={head} runType={lane.runType} />
 
       <StatusBar stats={stats} head={head} onRunCheck={onRunCheck} onSeeFixtures={onSeeFixtures} />
 
@@ -217,26 +271,7 @@ export function LaneCard({ lane, stats, models, head, now, onRunCheck, onSeeFixt
           Compared with, last 4 weekly
         </span>
         {lane.compared.map((c) => (
-          <div
-            key={c.model}
-            className="grid grid-cols-[minmax(0,1fr)_64px_76px_76px] items-center gap-2.5 border-t border-line py-1.5 text-row max-[479px]:grid-cols-[minmax(0,1fr)_40px_54px_66px] max-[479px]:gap-1.5"
-            data-testid={`sky-eval-compared-${lane.runType}-${c.model}`}
-          >
-            <span className="flex min-w-0 flex-wrap items-center gap-[7px]">
-              <ModelName model={c.model} />
-              {c.lanes.length > 0 && <ProdTag />}
-            </span>
-            <span className="text-right tabular-nums text-xs">{formatPct(c.last4WeeklyPct)}</span>
-            <span className={`text-right tabular-nums text-xs ${COMPARED_TONE_TEXT[comparedTone(c.deltaPts)]}`} data-testid="sky-eval-compared-pts">
-              {formatPts(c.deltaPts)}
-            </span>
-            <span className="text-right tabular-nums text-xs" data-testid="sky-eval-compared-monthly">{formatMonthlyGbp(c.monthlyGbp)}</span>
-            {c.fellToOnHeadPct != null && (
-              <span className="col-span-full -mt-0.5 pl-[15px] text-row text-caution" data-testid="sky-eval-compared-fell">
-                Fell to {formatPct(c.fellToOnHeadPct)} on {head?.shortSha ?? 'this version'}
-              </span>
-            )}
-          </div>
+          <ComparedRow key={c.model} compared={c} runType={lane.runType} head={head} />
         ))}
       </div>
 

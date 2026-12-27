@@ -18,6 +18,7 @@
  * "tonight": that answer is the server's, and a civil date is the wrong one before dawn), and
  * {@link nightRowFor} looks a pick's row up in what came back.
  */
+import { compareText } from './compareText.js';
 
 /** Ask's two night window kinds, as a pick's {@code targetType} carries them. */
 export const NIGHT_TYPE = Object.freeze({ ASTRO: 'ASTRO', AURORA: 'AURORA' });
@@ -36,7 +37,7 @@ export function isNightType(targetType) {
 
 /** The dates, sorted and distinct. */
 function distinctSorted(dates) {
-  return [...new Set(dates)].sort();
+  return [...new Set(dates)].sort(compareText);
 }
 
 /**

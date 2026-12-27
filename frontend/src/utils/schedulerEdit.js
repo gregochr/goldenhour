@@ -1,5 +1,6 @@
 import { UK_ZONE } from './mapDates.js';
-import { STATUS_ACTIVE, formatClock, formatFireLabel } from './schedulerView.js';
+import { SCHEDULE_FIXED_DELAY, STATUS_ACTIVE, formatClock, formatFireLabel } from './schedulerView.js';
+import { compareText } from './compareText.js';
 
 /**
  * Pure helpers for the Scheduler's three schedule editors (scheduler-redesign-plan.md S4b): the slider's bounds, the
@@ -70,7 +71,7 @@ function parseDays(dow) {
   for (const part of dow.split(',')) {
     const upper = part.toUpperCase();
     if (DAY_CODES.includes(upper)) days.push(upper);
-    else if (/^[0-7]$/.test(part)) days.push(DAY_CODES[(parseInt(part, 10) + 6) % 7]);
+    else if (/^[0-7]$/.test(part)) days.push(DAY_CODES[(Number.parseInt(part, 10) + 6) % 7]);
     else return null;
   }
   return { days: [...new Set(days)] };
@@ -91,8 +92,8 @@ export function parseClockCron(cron) {
   const [sec, min, hour, dom, mon, dow] = parts;
   if (sec !== '0' || dom !== '*' || mon !== '*') return null;
   if (!/^\d{1,2}$/.test(min) || !/^\d{1,2}(,\d{1,2})*$/.test(hour)) return null;
-  const minute = parseInt(min, 10);
-  const hours = hour.split(',').map((h) => parseInt(h, 10));
+  const minute = Number.parseInt(min, 10);
+  const hours = hour.split(',').map((h) => Number.parseInt(h, 10));
   if (minute > 59 || hours.some((h) => h > 23)) return null;
   const parsed = parseDays(dow);
   if (parsed == null) return null;
@@ -141,7 +142,7 @@ export function cronEditorModel(job, now = new Date()) {
   const days = parsed.days == null
     ? null
     : parsed.days.map((d) => DAY_CODES[(DAY_CODES.indexOf(d) + shift + 7) % 7]);
-  const times = converted.map((c) => c.time).sort();
+  const times = converted.map((c) => c.time).sort(compareText);
   return { times, days };
 }
 
@@ -231,4 +232,17 @@ export function savedMessage(job, now = new Date()) {
   const next = job?.status === STATUS_ACTIVE ? (job.nextFires?.[0] || job.nextFireTime) : null;
   const label = next ? formatFireLabel(next, now) : '';
   return label ? `Saved. Next fire ${label}.` : 'Saved.';
+}
+
+/**
+ * What a failed schedule save says. A delay the server refuses (a 400) says why in the server's own sentence, so the
+ * limits are kept in one place; anything else is the plain failure.
+ *
+ * @param {object} job the served job
+ * @param {object} err the rejected request
+ * @returns {string} the sentence to show
+ */
+export function saveFailureText(job, err) {
+  const refused = job.scheduleType === SCHEDULE_FIXED_DELAY && err.response?.status === 400;
+  return (refused && err.response.data?.error) || `Couldn't save ${job.displayName}'s schedule.`;
 }

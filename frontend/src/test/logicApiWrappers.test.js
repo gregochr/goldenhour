@@ -139,13 +139,13 @@ describe('subRegionApi', () => {
   it("reads the reader's picks", async () => {
     apiClient.get.mockResolvedValue({ data: { areaIds: [1, 2] } });
     expect(await getSubRegions()).toEqual({ areaIds: [1, 2] });
-    expect(apiClient.get).toHaveBeenCalledWith('/api/user/settings/sub-regions');
+    expect(apiClient.get).toHaveBeenCalledWith('/api/user/settings/sub-regions', { timeout: 10000 });
   });
 
   it('saves the picks as { areaIds } with a PUT', async () => {
     apiClient.put.mockResolvedValue({ data: { areaIds: [3] } });
     expect(await saveSubRegions([3])).toEqual({ areaIds: [3] });
-    expect(apiClient.put).toHaveBeenCalledWith('/api/user/settings/sub-regions', { areaIds: [3] });
+    expect(apiClient.put).toHaveBeenCalledWith('/api/user/settings/sub-regions', { areaIds: [3] }, { timeout: 30000 });
   });
 });
 

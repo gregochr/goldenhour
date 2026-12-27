@@ -25,6 +25,34 @@ export function compareNames(a, b) {
 }
 
 /**
+ * Counts one place into its region's sub-regions, in place. A place with no sub-region name joins none.
+ *
+ * @param {Map<string, object>} bySub the region's sub-regions so far
+ * @param {{subRegionId: ?*, subRegionName: ?string}} spot the place
+ * @param {boolean} isAllowed whether the served list names it
+ */
+function tallySubRegion(bySub, spot, isAllowed) {
+  if (!spot.subRegionName) return;
+  const key = String(spot.subRegionId ?? spot.subRegionName);
+  const sub = bySub.get(key) ?? {
+    key, name: spot.subRegionName, places: 0, picked: false,
+  };
+  sub.places += 1;
+  if (isAllowed) sub.picked = true;
+  bySub.set(key, sub);
+}
+
+/** A place outside the picks, as the region panel lists it. */
+function outsidePlace(spot) {
+  return {
+    id: spot.id,
+    name: spot.name,
+    subRegionId: spot.subRegionId ?? null,
+    subRegionName: spot.subRegionName ?? null,
+  };
+}
+
+/**
  * Per-region facts about the picks, for a shaped body.
  *
  * @param {Array<{id: *, name: string, regionName: string, subRegionId: ?*, subRegionName: ?string}>} spots
@@ -57,22 +85,9 @@ export function regionPickSummaries(spots, allowedIds) {
     if (isAllowed) {
       region.allowedPlaces += 1;
     } else {
-      region.outsidePlaces.push({
-        id: spot.id,
-        name: spot.name,
-        subRegionId: spot.subRegionId ?? null,
-        subRegionName: spot.subRegionName ?? null,
-      });
+      region.outsidePlaces.push(outsidePlace(spot));
     }
-    if (spot.subRegionName) {
-      const key = String(spot.subRegionId ?? spot.subRegionName);
-      const sub = region.bySub.get(key) ?? {
-        key, name: spot.subRegionName, places: 0, picked: false,
-      };
-      sub.places += 1;
-      if (isAllowed) sub.picked = true;
-      region.bySub.set(key, sub);
-    }
+    tallySubRegion(region.bySub, spot, isAllowed);
   }
   const out = new Map();
   for (const [name, region] of regions) {

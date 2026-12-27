@@ -32,7 +32,7 @@ import { foreignModalOverPaneOf } from '../utils/mapForeignModal.js';
  * case this exists for.
  *
  * <p>Two guards, the drilldown recovery's own: never while a dialog from outside the map pane is
- * over it (taking focus out of the four-day sheet would be worse than losing it), and never for a
+ * over it (taking focus out of such a dialog would be worse than losing it), and never for a
  * fallback that is not on screen (panes mount and stay; a hidden tab must not steal focus).
  *
  * @param {object} args

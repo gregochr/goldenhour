@@ -12,6 +12,7 @@
  * the real `labelSpots`; `MapCallout` records the props `MapView` hands it (its `TideFitBlock` is
  * driven by exactly those two).
  */
+import './mapViewQuietMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -71,22 +72,6 @@ let mockRole = 'LITE_USER';
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
 let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: () => null }));
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 
@@ -330,29 +315,6 @@ describe('Map tide lock — the desktop Tide button (§5.2; Fell F5f moved the t
     expect(screen.getByTestId('wf-tide-strip')).toHaveTextContent(HEIGHT);
   });
 
-  it('the locked teaser still reports its height through onHeightChange (the callout band and footer lift follow it)', async () => {
-    const seen = [];
-    const RealRO = global.ResizeObserver;
-    global.ResizeObserver = class { observe() {} disconnect() {} };
-    try {
-      const { default: MapTideStrip } = await import('../components/map/MapTideStrip.jsx');
-      const pane = { current: document.createElement('div') };
-      render(
-        <MapTideStrip
-          locked
-          model={{ visible: true, dimmed: [], matched: [], namedCoastal: [{}] }}
-          tide={TIDE}
-          mapPaneRef={pane}
-          onHeightChange={(h) => seen.push(h)}
-        />,
-      );
-    } finally {
-      global.ResizeObserver = RealRO;
-    }
-    expect(seen.length).toBeGreaterThan(0);
-    expect(typeof seen[0]).toBe('number');
-  });
-
   it('the default is unlocked: a render that passes no tideLocked is the PRO strip', async () => {
     mockRole = 'ADMIN';
     await renderMap({ tideLocked: undefined });
@@ -405,19 +367,17 @@ describe('Map tide lock — no match cue anywhere (§5.1)', () => {
     expect(screen.getAllByTestId('wf-reg-panel-tide').length).toBeGreaterThan(0);
   });
 
-  it('LITE: the callout is handed no tide index and no tide-on-light fact (so no TideFitBlock, no next-fit jump)', async () => {
+  it('LITE: the callout is handed no tide-on-light fact (so no Tide match)', async () => {
     await renderMap();
     fireEvent.click(screen.getAllByTestId('probe-spot').find((s) => s.getAttribute('data-name') === 'Bamburgh'));
     expect(screen.getByTestId('mock-callout')).toBeInTheDocument();
-    expect(calloutProps.last.tideAlignmentIndex).toBeNull();
     expect(calloutProps.last.tideOnLight).toBeNull();
   });
 
-  it('PRO is handed the index and the fact for the same pick', async () => {
+  it('PRO is handed the fact for the same pick', async () => {
     mockRole = 'ADMIN';
     await renderMap({ tideLocked: false });
     fireEvent.click(screen.getAllByTestId('probe-spot').find((s) => s.getAttribute('data-name') === 'Bamburgh'));
-    expect(calloutProps.last.tideAlignmentIndex).not.toBeNull();
     expect(calloutProps.last.tideOnLight).not.toBeNull();
   });
 });
@@ -726,6 +686,32 @@ describe('Map tide upsell — the popover (§6.1)', () => {
     expect(document.activeElement).toBe(row());
   });
 
+  /**
+   * A mouse press as a browser does it, which jsdom does not: focus moves to the nearest focusable element at or
+   * above the node pressed (here the popover itself, or without that the Map pane, a real `tabIndex -1` stop).
+   */
+  const pressAsBrowser = (node) => act(async () => {
+    fireEvent.mouseDown(node);
+    node.closest('button, a[href], [tabindex]').focus();
+    fireEvent.mouseUp(node);
+    fireEvent.click(node);
+  });
+
+  it.each([
+    ['its body text', () => within(dialog()).getByTestId('wf-tide-upsell-body')],
+    ['its picture', () => within(dialog()).getByTestId('wf-tide-upsell-preview')],
+    ['its padding', () => dialog()],
+  ])('a press on %s leaves it open with the focus inside, and Escape still closes it from there', async (_name, part) => {
+    await renderUpsell();
+    await click(row());
+    await pressAsBrowser(part());
+    expect(dialog()).toBeInTheDocument();
+    expect(document.activeElement).toBe(dialog());
+    await act(async () => { fireEvent.keyDown(document.activeElement, { key: 'Escape' }); });
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(row());
+  });
+
   it('the pane-level Escape rung also closes it and restores focus to the opener', async () => {
     await renderUpsell();
     await click(row());
@@ -815,6 +801,26 @@ describe('Map tide upsell — the popover (§6.1)', () => {
     expect(screen.queryByTestId('wf-filters-panel')).toBeNull();
   });
 
+  it('PRO: the Tide strip closes from its own header toggle', async () => {
+    mockRole = 'ADMIN';
+    await renderUpsell({ tideLocked: false });
+    await click(row());
+    await click(screen.getByTestId('wf-tide-strip-toggle'));
+    expect(row()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('PRO: an open Tide strip does not come back after the window crossed to the phone width', async () => {
+    mockRole = 'ADMIN';
+    const full = { hotTopics: TIDE_TOPICS, forecastDates: [TODAY], tideLocked: false };
+    const view = await renderUpsell({ tideLocked: false });
+    await click(row());
+    mockIsMobile = true;
+    await rerenderMap(view, full);
+    mockIsMobile = false;
+    await rerenderMap(view, full);
+    expect(screen.queryByTestId('wf-tide-strip-toggle')).toBeNull();
+  });
+
   it('PRO\'s teaser area is unchanged: the strip, no upsell, no popover', async () => {
     mockRole = 'ADMIN';
     await renderUpsell({ tideLocked: false });
@@ -840,6 +846,13 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
     expect(document.querySelectorAll('[data-topic-type][aria-pressed="true"], .wf-tl-n[aria-pressed="true"]'))
       .toHaveLength(0);
   };
+
+  it('a locked tide chip reads as expanded and names the popover it opened', async () => {
+    await renderUpsellWithChips();
+    await click(chipOf('KING_TIDE'));
+    expect(chipOf('KING_TIDE')).toHaveAttribute('aria-expanded', 'true');
+    expect(chipOf('KING_TIDE')).toHaveAttribute('aria-controls', dialog().id);
+  });
 
   it.each(['SPRING_TIDE', 'KING_TIDE'])('LITE: the %s chip is a popover door — no aria-pressed, haspopup and expanded', async (type) => {
     await renderUpsellWithChips();
@@ -948,6 +961,14 @@ describe('Map tide upsell — the phone (§6.2, §6.3)', () => {
     vi.setSystemTime(new Date(`${TODAY}T09:40:00Z`));
   });
   afterEach(() => { vi.useRealTimers(); });
+
+  it('a locked tide chip reads as expanded once it has opened the peek Tide section', async () => {
+    await renderUpsellWithChips();
+    expect(chipOf('KING_TIDE')).toHaveAttribute('aria-expanded', 'false');
+    await click(chipOf('KING_TIDE'));
+    expect(screen.getByTestId('wf-map-peek-tide')).toBeInTheDocument();
+    expect(chipOf('KING_TIDE')).toHaveAttribute('aria-expanded', 'true');
+  });
 
   it('the peek Tide section draws the upsell content inline: pill, heading, body, preview, and no popover or "Not now"', async () => {
     await renderUpsell();
@@ -1098,6 +1119,67 @@ describe('Map tide upsell — review fixes', () => {
     expect(row()).toHaveAccessibleName(/^Tide at this light: .*falling.*\. Pro$/i);
   });
 
+  it('(9) a different door that closes the popover takes the focus', async () => {
+    await renderUpsell();
+    await click(row());
+    await click(chipOf('KING_TIDE'));
+    expect(document.activeElement).toBe(chipOf('KING_TIDE'));
+  });
+
+  it('(10) focus goes to the window pill when the chip that opened the popover is no longer served', async () => {
+    const result = await renderUpsellWithChips();
+    await click(chipOf('KING_TIDE'));
+    await rerenderMap(result, { hotTopics: TIDE_TOPICS.filter((t) => t.type !== 'KING_TIDE'), forecastDates: [TODAY] });
+    await click(screen.getByTestId('wf-tide-upsell-dismiss'));
+    expect(document.activeElement).toBe(screen.getByTestId('wf-win-pill'));
+  });
+
+  it('(11) an outside press does not pull the focus back to the opener', async () => {
+    await renderUpsell();
+    await click(row());
+    await act(async () => { fireEvent.mouseDown(document.body); });
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('(12) a chip-opened popover with no teaser does not come back after the phone width', async () => {
+    const result = await renderUpsellWithChips();
+    await reportBounds(AWAY_BOUNDS);
+    await click(chipOf('KING_TIDE'));
+    const same = { hotTopics: TIDE_TOPICS, forecastDates: [TODAY] };
+    mockIsMobile = true;
+    await rerenderMap(result, same);
+    mockIsMobile = false;
+    await rerenderMap(result, same);
+    expect(dialog()).toBeNull();
+  });
+
+  it('(13) crossing to the phone width leaves the filters menu open', async () => {
+    const result = await renderUpsell();
+    await click(screen.getByTestId('wf-filters-chip'));
+    const same = { hotTopics: TIDE_TOPICS, forecastDates: [TODAY] };
+    mockIsMobile = true;
+    await rerenderMap(result, same);
+    mockIsMobile = false;
+    await rerenderMap(result, same);
+    expect(screen.getByTestId('wf-filters-panel')).toBeInTheDocument();
+  });
+
+  it('(14) the teaser going away leaves the filters menu open', async () => {
+    const result = await renderUpsell();
+    await click(screen.getByTestId('wf-filters-chip'));
+    await reportBounds(AWAY_BOUNDS);
+    await rerenderMap(result, { hotTopics: TIDE_TOPICS, forecastDates: [TODAY] });
+    expect(screen.getByTestId('wf-filters-panel')).toBeInTheDocument();
+  });
+
+  it('(15) PRO: a second press on the Tide button closes the strip', async () => {
+    mockRole = 'ADMIN';
+    await renderUpsell({ tideLocked: false });
+    await click(row());
+    await click(row());
+    expect(screen.queryByTestId('wf-tide-strip-toggle')).toBeNull();
+  });
+
   describe('phone door semantics (7)', () => {
     beforeEach(() => { mockIsMobile = true; });
 
@@ -1118,6 +1200,28 @@ describe('Map tide upsell — review fixes', () => {
       const c = chipOf('SPRING_TIDE');
       expect(c).toHaveAttribute('aria-disabled', 'true');
       expect(c).toHaveAccessibleName(/, no coastal spot in view$/);
+    });
+
+    it('a tide chip moves the focus to the Tide button', async () => {
+      await renderUpsellWithChips();
+      await click(chipOf('KING_TIDE'));
+      expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-btn-tide'));
+    });
+
+    it('a tide chip puts the selected place away', async () => {
+      await renderUpsellWithChips();
+      await click(screen.getAllByTestId('probe-spot').find((s) => s.getAttribute('data-name') === 'Bamburgh'));
+      await click(chipOf('KING_TIDE'));
+      expect(screen.queryByTestId('mock-callout')).toBeNull();
+    });
+
+    it('with no Tide section on offer a tide chip leaves the selected place up', async () => {
+      const result = await renderUpsellWithChips();
+      await reportBounds(AWAY_BOUNDS);
+      await rerenderMap(result, { hotTopics: TIDE_TOPICS, forecastDates: [TODAY] });
+      await click(screen.getAllByTestId('probe-spot').find((s) => s.getAttribute('data-name') === 'Bamburgh'));
+      await click(chipOf('KING_TIDE'));
+      expect(screen.getByTestId('mock-callout')).toBeInTheDocument();
     });
 
   });

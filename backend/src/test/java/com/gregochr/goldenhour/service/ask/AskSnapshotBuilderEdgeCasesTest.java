@@ -92,7 +92,7 @@ class AskSnapshotBuilderEdgeCasesTest {
         when(briefingService.getCachedBriefingForApi()).thenReturn(briefing);
         when(freshness.now()).thenReturn(NOW);
         when(almanacService.getFeed(AlmanacService.DEFAULT_DAYS))
-                .thenReturn(new ComingUpResponse(TODAY, null, null, new ArrayList<>()));
+                .thenReturn(new ComingUpResponse(TODAY, null, null, new ArrayList<>(), false));
     }
 
     private AskSnapshotBuilder withRoster(LocationRepository roster) {

@@ -20,6 +20,7 @@
  * The row's own shape is `mapEventsHighWater.test.js`'s; the callout and the rating block's own refusal are
  * `MapCalloutHighWater.test.jsx`'s. Thursday 22 Oct 2026; Friday 23 Oct (BST) is the High-water day.
  */
+import './mapViewQuietMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -91,23 +92,7 @@ vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/M
 let mockRole = 'PRO_USER';
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
 import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
@@ -635,6 +620,18 @@ describe('hwEventSweep: a date that moves from OUTSIDE wins over the row', () =>
     expect(onSelectDate).not.toHaveBeenCalled();
   });
 
+  it('that fallback is the auto-selected event, whichever it is', async () => {
+    await renderMap({
+      startDate: FRI,
+      autoEventType: 'SUNRISE',
+      windows: [windowOf(TODAY, 'SUNRISE'), windowOf(TODAY, 'SUNSET'), windowOf(FRI, 'SUNRISE', { tide: TIDE })],
+    });
+    await choose(HW_ID);
+    await act(async () => { pane.current.setDate(TODAY); });
+    expect(pill()).toHaveTextContent('Sunrise');
+    expect(pill()).toHaveTextContent(TODAY);
+  });
+
   it('a clamp of the parent\'s date (no door at all) moves the pane locally and never forwards', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNSET' });
     await choose(HW_ID);
@@ -743,7 +740,38 @@ describe('hwEventSweep: expiry', () => {
     expect(pill()).not.toHaveTextContent('Astro');
   });
 
-  it('⚠️ the row expiring hands the held topic back: Fresh snow on, High water (held, Big seas auto), expiry, Fresh snow is back', async () => {
+  it('with its own date outside the forecast it lands on the next date\'s window and hands that date to the parent', async () => {
+    useTimers();
+    const SAT = '2026-10-24';
+    await renderMap({
+      startDate: FRI,
+      autoEventType: 'SUNSET',
+      forecastDates: [TODAY, SAT],
+      windows: [windowOf(TODAY, 'SUNSET'), windowOf(FRI, 'SUNRISE'), windowOf(SAT, 'SUNRISE')],
+    });
+    await choose(HW_ID);
+    onSelectDate.mockClear();
+    await advance(61 * 60 * 1000);
+    expect(onSelectDate).toHaveBeenCalledWith(SAT, { isNight: false });
+    expect(pill()).toHaveTextContent('Sunrise');
+    expect(pill()).toHaveTextContent(SAT);
+  });
+
+  it('the row dropped by a poll while the map is off screen moves, and says so, when the map returns', async () => {
+    useTimers();
+    await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
+    await choose(HW_ID);
+    await act(async () => { pane.current.setVisible(false); });
+    await act(async () => {
+      pane.current.setBigSeas([{ ...FRIDAY_HW, daylightHighWater: false, alignedEvent: 'SUNSET' }]);
+    });
+    expect(screen.getByTestId('map-status').textContent).toBe('');
+    await act(async () => { pane.current.setVisible(true); });
+    expect(pill()).toHaveTextContent('Sunset');
+    expect(screen.getByTestId('map-status').textContent).toContain('High water has passed: now Sunset');
+  });
+
+  it('⚠️ the row expiring hands the held topic back: Snow lying on, High water (held, Big seas auto), expiry, Snow lying is back', async () => {
     useTimers();
     const snow = (eventType) => ({
       type: 'SNOW_FRESH', label: 'Fresh snow', date: FRI, eventType, regions: [NE], locationNames: [SPOT.name],
@@ -756,11 +784,11 @@ describe('hwEventSweep: expiry', () => {
     expect(screen.queryByTestId('wf-topic-chip-SNOW_FRESH')).toBeNull();
     await advance(61 * 60 * 1000);
     expect(pill()).toHaveTextContent('Sunset');
-    // Big seas (auto) went with the row, never reported as "not on this window"; the held Fresh snow is back.
+    // Big seas (auto) went with the row, never reported as "not on this window"; the held Snow lying is back.
     expect(screen.getByTestId('wf-topic-chip-SNOW_FRESH')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByTestId('wf-topic-chip-BIG_SEAS')?.getAttribute('aria-pressed') ?? 'false').toBe('false');
     const said = screen.getByTestId('map-status').textContent;
-    expect(said).toBe('High water has passed: now Sunset 17:40 Fresh snow back on.');
+    expect(said).toBe('High water has passed: now Sunset 17:40 Snow lying back on.');
     expect(said).not.toContain('not on this window');
   });
 

@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.ask.tools;
 
+import com.gregochr.goldenhour.service.ask.AskClock;
 import com.gregochr.goldenhour.service.ask.AskSnapshot;
 import com.gregochr.goldenhour.service.ask.AskToolResult;
 import com.gregochr.goldenhour.service.ask.AskToolSchemas;
@@ -305,7 +306,7 @@ public final class LookUpPlaceTool {
         }
         // The nearest high or low water goes only on a tide miss of the one place the answer is about: a
         // match's fit sentence already carries it (ask-place-tide plan T-2).
-        if (aboutThisPlace && row.slot().coastal() && !row.slot().tideAligned()
+        if (aboutThisPlace && row.slot().coastal() && !row.slot().tideGood()
                 && row.slot().nearestTide() != null && !row.slot().nearestTide().isBlank()) {
             nearestTide = cap(row.slot().nearestTide(), NEAREST_TIDE_CAP);
             rows.anyDetail = true;
@@ -351,10 +352,10 @@ public final class LookUpPlaceTool {
             }
             AskSnapshot.LaterTide t = row.tide();
             AskSnapshot.LaterWindow w = row.window();
-            String nearest = t.coastal() && !t.tideAligned() && t.nearestTide() != null
+            String nearest = t.coastal() && !t.tideGood() && t.nearestTide() != null
                     && !t.nearestTide().isBlank() ? cap(t.nearestTide(), NEAREST_TIDE_CAP) : null;
             out.add(new LaterTideInfo(w.id(), ctx.dayWord(w.date()), w.targetType().name().toLowerCase(Locale.ROOT),
-                    t.tideState(), t.tideAligned(), t.tideFitPhrase(), nearest));
+                    t.tideState(), t.tideGood(), t.tideFitPhrase(), nearest));
         }
         return out;
     }
@@ -491,7 +492,7 @@ public final class LookUpPlaceTool {
                 // A row carrying detail already has the summary; an unrated or outlier row never gets it.
                 AskToolContext.spotHeadline(s, detail == null && status != PlaceStatus.UNRATED
                         && status != PlaceStatus.NEIGHBOUR_OUTLIER && !s.neighbourOutlier() ? summaryCap : 0),
-                s.tideState(), s.coastal() ? s.tideAligned() : null, s.tideFitPhrase(), status.name(),
-                matchedAlias, detail, nearestTide);
+                s.tideState(), s.coastal() ? s.tideGood() : null, s.tideFitPhrase(), status.name(),
+                matchedAlias, detail, nearestTide, AskClock.londonHHmm(s.solarEventTime()));
     }
 }

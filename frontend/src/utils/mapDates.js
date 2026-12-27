@@ -177,6 +177,24 @@ export function ukDateStrOffset(days, now = appNow()) {
 }
 
 /**
+ * The first instant after {@code nowMs} whose UK civil date differs (bisection; the date is monotonic, so it holds on
+ * the 23- and 25-hour days too).
+ *
+ * @param {number} nowMs epoch ms
+ * @returns {number} epoch ms
+ */
+export function nextUkMidnightMs(nowMs) {
+  const today = ukDateStr(new Date(nowMs));
+  let lo = nowMs;
+  let hi = nowMs + 26 * 60 * 60 * 1000;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (ukDateStr(new Date(mid)) === today) lo = mid; else hi = mid;
+  }
+  return hi;
+}
+
+/**
  * An ISO date shifted by {@code days} calendar days, as {@code YYYY-MM-DD} — pure string arithmetic
  * on the date itself (UTC noon, so no zone or DST boundary can move it), for a caller that already
  * holds the date and needs its neighbour (the Map tab's older-day fetch asks for "the day before the
@@ -343,7 +361,7 @@ export function isNightOver(date, { todayStr, nightDate = null }) {
  * YESTERDAY's date, and {@code handleAuroraViewOnMap} (`hooks/useBannerDoors.js`) sets it on purpose so the aurora viewline
  * (gated on {@code nightDate === auroraNight}) lands on the night the banner is about. That fix has
  * its own review history and its own comment in {@code App}; the clamp below undid it silently for
- * up to seven hours a night in midwinter, and {@code MapView}'s auto-jump cannot recover it (it
+ * up to seven hours a night in midwinter, and the Map's auto-jump cannot recover it (it
  * latches before forwarding, and is gated on STORED results a live alert does not imply). It is
  * scoped to {@code selectedDate}: the auto-selection is a calendar answer and has no business
  * naming a night.
@@ -357,7 +375,7 @@ export function isNightOver(date, { todayStr, nightDate = null }) {
  * dawn, and with the solar-row gate live that is a persistent "No forecast" blank rather than a
  * merely stale screen — the very failure this clamp exists to prevent, re-entered through its own
  * exemption. {@code selectedIsNight} is set true only by the routes that name a night — the aurora
- * trigger, and {@code MapView}'s night-row picks and aurora auto-jump — so a solar date can never
+ * trigger, and the Map's night-row picks and aurora auto-jump — so a solar date can never
  * borrow the licence.
  *
  * <p>⚠️ <b>A PAST SOLAR selection is the second such exemption, on the same terms</b>

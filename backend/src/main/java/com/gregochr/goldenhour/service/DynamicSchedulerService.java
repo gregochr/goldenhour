@@ -5,23 +5,17 @@ import com.gregochr.goldenhour.config.CiSpendProperties;
 import com.gregochr.goldenhour.config.WarningsProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.gregochr.goldenhour.entity.ScheduleType;
-import com.gregochr.goldenhour.entity.SchedulerFireLogEntity;
-import com.gregochr.goldenhour.entity.SchedulerFireStatus;
 import com.gregochr.goldenhour.entity.SchedulerFireTrigger;
 import com.gregochr.goldenhour.entity.SchedulerJobConfigEntity;
 import com.gregochr.goldenhour.entity.SchedulerJobStatus;
 import com.gregochr.goldenhour.entity.SolarEvent;
-import com.gregochr.goldenhour.exception.JobDisabledByConfigException;
 import com.gregochr.goldenhour.repository.SchedulerFireLogRepository;
 import com.gregochr.goldenhour.repository.SchedulerJobConfigRepository;
-import com.gregochr.goldenhour.util.ForecastHorizon;
+import com.gregochr.goldenhour.util.ActingUser;
 import com.gregochr.goldenhour.util.LogSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.TaskScheduler;
-import org.springframework.scheduling.support.CronExpression;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -32,9 +26,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BooleanSupplier;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Orchestrates dynamic scheduling of jobs based on persisted {@link SchedulerJobConfigEntity} rows.
@@ -43,20 +38,19 @@ import java.util.function.Consumer;
  * during {@code @PostConstruct}. {@link DynamicSchedulerBootstrap} (active outside the
  * {@code integration-test} profile) calls {@link #initSchedules()} on
  * {@code ApplicationReadyEvent} to load all configs from the database and schedule ACTIVE jobs.
+ *
+ * <p><b>Changes to one job happen one at a time.</b> {@link #pause}, {@link #resume}, both
+ * {@code updateSchedule} forms, {@link #switchScheduleType} and each row of {@link #initSchedules} read, check,
+ * write and arm or cancel as one unit under that job's turn ({@code JobTurns}), so whatever order they arrive in,
+ * the stored row and the live schedule agree afterwards and the later one starts from what the earlier stored.
+ * A fire takes no turn: a change never waits for a running job, and a job may change itself. A thread holds at
+ * most one job's turn, and takes {@code scheduleLock} only inside it; no database transaction is open while it
+ * waits, and nothing the task scheduler calls back on its own threads takes a turn.
  */
 @Service
 public class DynamicSchedulerService {
 
     private static final Logger LOG = LoggerFactory.getLogger(DynamicSchedulerService.class);
-
-    /** Minimum allowed fixed delay to prevent accidental tight loops. */
-    private static final long MIN_FIXED_DELAY_MS = 10_000;
-
-    /** The latest UK wall-clock time a fire counts as "later today" for {@link #firesLaterTodayUk}. */
-    private static final java.time.LocalTime LAST_RELIABLE_FIRE = java.time.LocalTime.of(23, 59);
-
-    /** The UK civil zone {@link #firesLaterTodayUk} reasons in. */
-    private static final ZoneId UK_ZONE = ZoneId.of("Europe/London");
 
     /** The most fires {@link #firesBetween} lists for one job, a bound for a cron that fires every second. */
     static final int MAX_FIRES_LISTED = 100;
@@ -73,9 +67,6 @@ public class DynamicSchedulerService {
     /** Summary stamped on a fire the previous process never finished. */
     static final String ORPHAN_SUMMARY = "Interrupted by a restart";
 
-    /** Config source value that indicates dependency on aurora.enabled. */
-    private static final String AURORA_CONFIG_SOURCE = "aurora.enabled";
-
     /** Config source value that indicates dependency on photocast.warnings.enabled. */
     static final String WARNINGS_CONFIG_SOURCE = "photocast.warnings.enabled";
 
@@ -83,11 +74,11 @@ public class DynamicSchedulerService {
     static final String CI_SPEND_CONFIG_SOURCE = "photocast.ci-spend.enabled";
 
     private final SchedulerJobConfigRepository repository;
-    private final SchedulerFireLogRepository fireLogRepository;
     private final TaskScheduler taskScheduler;
-    private final AuroraProperties auroraProperties;
-    private final WarningsProperties warningsProperties;
-    private final CiSpendProperties ciSpendProperties;
+    private final JobFireRecorder fireRecorder;
+    private final ConfigGatedJobs configGates;
+    private final ScheduleChanges changes;
+    private final CycleJobQuestions questions;
     private final ScheduleFires fires;
     private final ScheduleInstallers installers;
     private final SolarCatchUpPolicy solarCatchUp;
@@ -96,7 +87,9 @@ public class DynamicSchedulerService {
     private final ConcurrentHashMap<String, Consumer<Boolean>> jobTargets = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ScheduledFuture<?>> scheduledFutures =
             new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Supplier<Runnable>> paidClaims = new ConcurrentHashMap<>();
     private final ReentrantLock scheduleLock = new ReentrantLock();
+    private final JobTurns turns = new JobTurns();
 
     /**
      * Constructs the dynamic scheduler service.
@@ -170,13 +163,13 @@ public class DynamicSchedulerService {
             SolarCatchUpPolicy solarCatchUp,
             Clock clock) {
         this.repository = repository;
-        this.fireLogRepository = fireLogRepository;
         this.taskScheduler = taskScheduler;
-        this.auroraProperties = auroraProperties;
-        this.warningsProperties = warningsProperties;
-        this.ciSpendProperties = ciSpendProperties;
+        this.fireRecorder = new JobFireRecorder(repository, fireLogRepository, clock);
+        this.configGates = new ConfigGatedJobs(auroraProperties, warningsProperties, ciSpendProperties);
         this.fires = new ScheduleFires(solarTriggers, clock);
         this.installers = new ScheduleInstallers(taskScheduler, solarTriggers);
+        this.changes = new ScheduleChanges(installers);
+        this.questions = new CycleJobQuestions(repository, clock, this::calculateNextFireTime);
         this.solarCatchUp = solarCatchUp;
         this.clock = clock;
     }
@@ -203,6 +196,17 @@ public class DynamicSchedulerService {
     }
 
     /**
+     * Registers a job target that never runs twice at once: {@link #triggerNow} refuses a second manual run, and
+     * a timetabled fire that meets one is recorded as skipped. For a job whose second run would be billed again.
+     *
+     * @param jobKey the unique job key matching a row in scheduler_job_config
+     * @param target the runnable to invoke when the job fires
+     */
+    public void registerOneAtATimeJobTarget(String jobKey, Runnable target) {
+        putTarget(jobKey, new OneAtATimeTarget(jobKey, target));
+    }
+
+    /**
      * Registers a job target that is told whether it was fired manually.
      *
      * <p>The one hook a job needs to behave differently on the two routes without either route
@@ -216,6 +220,18 @@ public class DynamicSchedulerService {
      */
     public void registerManualAwareJobTarget(String jobKey, Consumer<Boolean> target) {
         putTarget(jobKey, target);
+    }
+
+    /**
+     * Makes {@link #triggerNow} claim a job's paid work before it queues a run. The claim is made on the caller's
+     * thread, so a refusal reaches the caller and nothing is queued; what it returns frees it, and runs when the
+     * fire ends or the run could not be queued. Timetabled, catch-up and retry fires never claim.
+     *
+     * @param jobKey the job
+     * @param claim  claims the work, or throws to refuse the press; answers what frees the claim
+     */
+    public void requirePaidClaim(String jobKey, Supplier<Runnable> claim) {
+        paidClaims.put(jobKey, claim);
     }
 
     private void putTarget(String jobKey, Consumer<Boolean> target) {
@@ -232,6 +248,8 @@ public class DynamicSchedulerService {
      * does not know, or whose scheduling throws is logged at ERROR and left unscheduled, and the
      * remaining rows are still scheduled. Nothing a single row does escapes this method.
      *
+     * <p>Each row is read again inside its job's turn, so start-up never acts on a copy an admin has changed since.
+     *
      * <p>Invoked at startup by {@link DynamicSchedulerBootstrap} (which is profile-gated
      * with {@code @Profile("!integration-test")}). Made a plain public method so that
      * unit tests can call it directly and integration tests using the
@@ -245,14 +263,7 @@ public class DynamicSchedulerService {
             // One job's bad configuration (or a failing status write) must never stop the jobs
             // after it from being scheduled: each row stands or falls alone.
             try {
-                syncConfigGatedStatus(config);
-                if (config.getStatus() == SchedulerJobStatus.ACTIVE) {
-                    scheduleJob(config);
-                    catchUpIfMissed(config);
-                } else {
-                    LOG.info("Skipping job '{}' — status: {}",
-                            LogSanitizer.sanitize(config.getJobKey()), config.getStatus());
-                }
+                turns.change(config.getJobKey(), () -> startUpInTurn(config));
             } catch (RuntimeException e) {
                 failed++;
                 LOG.error("Could not schedule job '{}' — it stays unscheduled; other jobs are "
@@ -263,21 +274,27 @@ public class DynamicSchedulerService {
                 configs.size(), failed);
     }
 
+    private Void startUpInTurn(SchedulerJobConfigEntity listed) {
+        SchedulerJobConfigEntity config = repository.findByJobKey(listed.getJobKey()).orElse(listed);
+        configGates.align(config, repository::save);
+        if (config.getStatus() == SchedulerJobStatus.ACTIVE) {
+            scheduleJob(config);
+            catchUpIfMissed(config);
+        } else {
+            stop(config.getJobKey());
+            LOG.info("Skipping job '{}' — status: {}",
+                    LogSanitizer.sanitize(config.getJobKey()), config.getStatus());
+        }
+        return null;
+    }
+
     /**
      * Marks every fire the previous process left {@code RUNNING} as {@code FAILED} ("Interrupted by a
      * restart"). Runs before anything is scheduled, so no fire of this process exists yet and the cutoff
      * "now" catches exactly the leftovers. A failure is logged and never blocks startup.
      */
     void sweepOrphanedFires() {
-        try {
-            int swept = fireLogRepository.markOrphans(clock.instant(), ORPHAN_SUMMARY);
-            if (swept > 0) {
-                LOG.info("Marked {} scheduler fire(s) left running by the previous process as FAILED", swept);
-            }
-        } catch (RuntimeException e) {
-            LOG.warn("Could not sweep orphaned scheduler fires; startup continues: {}",
-                    LogSanitizer.sanitize(e.toString()));
-        }
+        fireRecorder.sweepOrphans();
     }
 
     /**
@@ -294,7 +311,8 @@ public class DynamicSchedulerService {
      *
      * <p>The replacement schedule is built and validated <em>before</em> anything is changed, and
      * the new future is installed before the old one is cancelled, so a bad request leaves the
-     * previous schedule running exactly as it was and no failure leaves the job unscheduled.
+     * previous schedule running exactly as it was and no failure leaves the job unscheduled. A failure after the
+     * row was written puts the previous cron, delay and zone back, and the call fails.
      *
      * @param jobKey         the job key
      * @param cronExpression new cron expression (for CRON jobs), or null to keep current
@@ -344,17 +362,18 @@ public class DynamicSchedulerService {
      */
     public SchedulerJobConfigEntity updateSchedule(String jobKey, String cronExpression,
             Long fixedDelayMs, ZoneChange zoneChange) {
+        return turns.change(jobKey, () -> editInTurn(jobKey, cronExpression, fixedDelayMs, zoneChange));
+    }
+
+    private SchedulerJobConfigEntity editInTurn(String jobKey, String cronExpression, Long fixedDelayMs,
+            ZoneChange zoneChange) {
         SchedulerJobConfigEntity config = repository.findByJobKey(jobKey).orElseThrow();
         ScheduleType type = config.getScheduleType();
-        ScheduleInstallers.ScheduleSpec spec = resolveScheduleChange(config, cronExpression, fixedDelayMs, zoneChange);
+        ScheduleInstallers.ScheduleSpec spec = changes.edit(config, cronExpression, fixedDelayMs, zoneChange);
         // Build the replacement now, before touching the entity or the live schedule.
         ScheduleInstallers.Installer replacement = installers.prepare(spec);
 
-        SchedulerJobConfigEntity stored = persistScheduleChange(config, spec, zoneChange != null);
-
-        if (stored.getStatus() == SchedulerJobStatus.ACTIVE) {
-            install(stored, replacement);
-        }
+        SchedulerJobConfigEntity stored = storeAndArm(config, spec, zoneChange != null, replacement);
 
         // jobKey is an admin request path variable and the cron arrives in the request body —
         // both reach the log verbatim, so neither may carry line breaks into the audit trail.
@@ -366,66 +385,55 @@ public class DynamicSchedulerService {
     }
 
     /**
-     * Applies a requested change to the stored schedule and validates it, writing nothing.
-     *
-     * @return the schedule the job would have after the change
-     */
-    private ScheduleInstallers.ScheduleSpec resolveScheduleChange(SchedulerJobConfigEntity config,
-            String cronExpression, Long fixedDelayMs, ZoneChange zoneChange) {
-        ScheduleType type = config.getScheduleType();
-        if (type == null) {
-            throw new IllegalArgumentException("Job '" + config.getJobKey() + "' has a schedule type this "
-                    + "version does not recognise ('" + config.getScheduleTypeRaw()
-                    + "'); its schedule cannot be changed here");
-        }
-
-        String newCron = config.getCronExpression();
-        Long newDelay = config.getFixedDelayMs();
-        String newZone = config.getTimeZone();
-        if (zoneChange != null) {
-            if (type != ScheduleType.CRON) {
-                throw new IllegalArgumentException("A time zone can only be set on a CRON job");
-            }
-            newZone = normaliseScheduleZone(zoneChange.timeZone());
-        }
-        if (type == ScheduleType.CRON && cronExpression != null) {
-            validateCron(cronExpression);
-            newCron = cronExpression;
-        } else if (type == ScheduleType.SOLAR_OFFSET && cronExpression != null) {
-            // A solar job's cron is its fallback and revert target; it may be corrected here.
-            validateCron(cronExpression);
-            newCron = cronExpression;
-        } else if (type == ScheduleType.FIXED_DELAY && fixedDelayMs != null) {
-            validateFixedDelay(fixedDelayMs);
-            newDelay = fixedDelayMs;
-        }
-        return ScheduleInstallers.ScheduleSpec.of(config).withSchedule(newCron, newDelay, newZone);
-    }
-
-    /**
-     * Writes a resolved schedule (the zone by its scoped statement when it changed) and marks the schedule changed.
+     * Writes a resolved schedule (the zone by its scoped statement when it changed), marks the schedule changed and
+     * arms it for an ACTIVE job. A failure after the write puts the previous cron, delay and zone back.
      *
      * @return the stored config
      */
-    private SchedulerJobConfigEntity persistScheduleChange(SchedulerJobConfigEntity config,
-            ScheduleInstallers.ScheduleSpec spec, boolean zoneChanged) {
+    private SchedulerJobConfigEntity storeAndArm(SchedulerJobConfigEntity config,
+            ScheduleInstallers.ScheduleSpec spec, boolean zoneChanged, ScheduleInstallers.Installer replacement) {
         String jobKey = config.getJobKey();
-        SchedulerJobConfigEntity stored = config;
+        String previousCron = config.getCronExpression();
+        Long previousDelay = config.getFixedDelayMs();
+        String previousZone = config.getTimeZone();
         if (zoneChanged) {
             int updated = repository.updateScheduleAndTimeZone(config.getId(), spec.cron(), spec.delay(),
                     spec.timeZone(), Instant.now());
             if (updated != 1) {
                 throw new IllegalStateException("Job '" + jobKey + "' schedule was not updated");
             }
-            stored = repository.findByJobKey(jobKey).orElseThrow();
         } else {
             config.setCronExpression(spec.cron());
             config.setFixedDelayMs(spec.delay());
             config.setUpdatedAt(Instant.now());
             repository.save(config);
         }
-        markScheduleChanged(jobKey);
-        return stored;
+        try {
+            SchedulerJobConfigEntity stored = zoneChanged
+                    ? repository.findByJobKey(jobKey).orElseThrow() : config;
+            markScheduleChanged(jobKey);
+            if (stored.getStatus() == SchedulerJobStatus.ACTIVE) {
+                install(stored, replacement);
+            }
+            return stored;
+        } catch (RuntimeException e) {
+            LOG.error("Arming the new schedule for '{}' failed after it was stored; restoring the previous "
+                    + "schedule", LogSanitizer.sanitize(jobKey), e);
+            restore(jobKey, e, () -> repository.updateScheduleAndTimeZone(config.getId(), previousCron,
+                    previousDelay, previousZone, Instant.now()));
+            throw e;
+        }
+    }
+
+    /** Puts a row back after a change failed part way; a failure to do so is logged and kept on {@code cause}. */
+    private void restore(String jobKey, RuntimeException cause, Runnable write) {
+        try {
+            write.run();
+        } catch (RuntimeException restoreFailure) {
+            LOG.error("Restoring the stored row for '{}' ALSO failed; it may disagree with the live schedule",
+                    LogSanitizer.sanitize(jobKey), restoreFailure);
+            cause.addSuppressed(restoreFailure);
+        }
     }
 
     /**
@@ -436,14 +444,7 @@ public class DynamicSchedulerService {
      * @throws IllegalArgumentException for any other zone
      */
     public static String normaliseScheduleZone(String timeZone) {
-        if (timeZone == null || timeZone.isBlank() || "UTC".equals(timeZone.trim())) {
-            return null;
-        }
-        if (UK_ZONE_ID.equals(timeZone.trim())) {
-            return UK_ZONE_ID;
-        }
-        throw new IllegalArgumentException("timeZone must be " + UK_ZONE_ID + " or UTC, got '"
-                + LogSanitizer.sanitize(timeZone) + "'");
+        return ScheduleChanges.normaliseZone(timeZone);
     }
 
     /**
@@ -461,12 +462,7 @@ public class DynamicSchedulerService {
      */
     public void validateSchedule(String jobKey, ScheduleType type, String cron, Long delay, SolarEvent event,
             Integer offset, String timeZone) {
-        if (type == ScheduleType.CRON && cron != null) {
-            validateCron(cron);
-        } else if (type == ScheduleType.FIXED_DELAY && delay != null) {
-            validateFixedDelay(delay);
-        }
-        installers.prepare(new ScheduleInstallers.ScheduleSpec(jobKey, type, cron, delay, event, offset, timeZone));
+        changes.validate(jobKey, type, cron, delay, event, offset, timeZone);
     }
 
     /**
@@ -476,10 +472,7 @@ public class DynamicSchedulerService {
      * @throws IllegalArgumentException if the job may not be solar
      */
     public static void requireSolarAllowed(String jobKey) {
-        if (!ForecastCycleJobs.allowed(jobKey)) {
-            throw new IllegalArgumentException("Job '" + jobKey + "' may not be switched to "
-                    + "SOLAR_OFFSET; only the two forecast cycle jobs may");
-        }
+        ScheduleChanges.requireSolarAllowed(jobKey);
     }
 
     /**
@@ -511,23 +504,18 @@ public class DynamicSchedulerService {
      */
     public SchedulerJobConfigEntity switchScheduleType(String jobKey, ScheduleType newType,
             SolarEvent event, Integer offsetMinutes) {
+        return turns.change(jobKey, () -> retypeInTurn(jobKey, newType, event, offsetMinutes));
+    }
+
+    private SchedulerJobConfigEntity retypeInTurn(String jobKey, ScheduleType newType, SolarEvent event,
+            Integer offsetMinutes) {
         SchedulerJobConfigEntity config = repository.findByJobKey(jobKey).orElseThrow();
-        if (newType != ScheduleType.CRON && newType != ScheduleType.SOLAR_OFFSET) {
-            throw new IllegalArgumentException("A job can only be switched to CRON or SOLAR_OFFSET, "
-                    + "not " + newType);
-        }
-        SolarEvent newEvent = null;
-        Integer newOffset = null;
-        if (newType == ScheduleType.SOLAR_OFFSET) {
-            requireSolarAllowed(jobKey);
-            newEvent = event;
-            newOffset = offsetMinutes;
-        }
+        ScheduleInstallers.ScheduleSpec spec = changes.typeSwitch(config, jobKey, newType, event, offsetMinutes);
+        SolarEvent newEvent = spec.event();
+        Integer newOffset = spec.offset();
         // Validates everything (solar fields, the stored cron) and builds the trigger; no side
         // effect on the row or the live schedule has happened yet.
-        ScheduleInstallers.Installer replacement = installers.prepare(new ScheduleInstallers.ScheduleSpec(jobKey,
-                newType, config.getCronExpression(), config.getFixedDelayMs(), newEvent, newOffset,
-                config.getTimeZone()));
+        ScheduleInstallers.Installer replacement = installers.prepare(spec);
 
         String previousType = config.getScheduleTypeRaw();
         String previousEvent = config.getSolarEventRaw();
@@ -539,26 +527,20 @@ public class DynamicSchedulerService {
             throw new IllegalStateException("Job '" + jobKey + "' schedule type was not updated");
         }
         markScheduleChanged(jobKey);
-        SchedulerJobConfigEntity reloaded = repository.findByJobKey(jobKey).orElseThrow();
+        SchedulerJobConfigEntity reloaded;
 
-        if (reloaded.getStatus() == SchedulerJobStatus.ACTIVE) {
-            try {
+        try {
+            reloaded = repository.findByJobKey(jobKey).orElseThrow();
+            if (reloaded.getStatus() == SchedulerJobStatus.ACTIVE) {
                 install(reloaded, replacement);
-            } catch (RuntimeException e) {
-                LOG.error("Installing the new schedule for '{}' failed after the type was stored; "
-                        + "restoring the stored type so a restart agrees with the live schedule",
-                        LogSanitizer.sanitize(jobKey), e);
-                try {
-                    repository.updateScheduleType(config.getId(), previousType, previousEvent,
-                            previousOffset, Instant.now());
-                } catch (RuntimeException restoreFailure) {
-                    LOG.error("Restoring the stored schedule type for '{}' ALSO failed; the stored "
-                            + "type is now {} but the live schedule is the previous one",
-                            LogSanitizer.sanitize(jobKey), newType, restoreFailure);
-                    e.addSuppressed(restoreFailure);
-                }
-                throw e;
             }
+        } catch (RuntimeException e) {
+            LOG.error("Installing the new schedule for '{}' failed after the type was stored; "
+                    + "restoring the stored type so a restart agrees with the live schedule",
+                    LogSanitizer.sanitize(jobKey), e);
+            restore(jobKey, e, () -> repository.updateScheduleType(config.getId(), previousType, previousEvent,
+                    previousOffset, Instant.now()));
+            throw e;
         }
         LOG.info("Switched schedule type for '{}' to {} (event={}, offset={}min); cron kept as {}",
                 LogSanitizer.sanitize(jobKey), newType, newEvent, newOffset,
@@ -595,7 +577,13 @@ public class DynamicSchedulerService {
     }
 
     /**
-     * Pauses a job — cancels its scheduled future and sets status to PAUSED.
+     * Pauses a job — sets status to PAUSED and cancels its scheduled future.
+     *
+     * <p>Once this has returned, no fire armed before it starts its work: not a timetabled one already due, a
+     * catch-up or a retry, apart from one already passing its last check. Such a fire is logged as skipped, and
+     * still stamps the job's last fire and completion times. A queued retry is dropped even if the job is resumed:
+     * press "Run now" if one was pending. A fire already working finishes. "Run now" is the admin's own request and
+     * runs a paused job. A pause that fails to save throws and changes nothing.
      *
      * @param jobKey the job key
      * @return the updated config entity
@@ -603,13 +591,17 @@ public class DynamicSchedulerService {
      * @throws java.util.NoSuchElementException if the job key is not found
      */
     public SchedulerJobConfigEntity pause(String jobKey) {
-        SchedulerJobConfigEntity config = repository.findByJobKey(jobKey).orElseThrow();
-        rejectIfDisabledByConfig(config);
+        return turns.change(jobKey, () -> pauseInTurn(jobKey));
+    }
 
-        cancelJob(jobKey);
+    private SchedulerJobConfigEntity pauseInTurn(String jobKey) {
+        SchedulerJobConfigEntity config = repository.findByJobKey(jobKey).orElseThrow();
+        ConfigGatedJobs.rejectIfDisabled(config);
+
         config.setStatus(SchedulerJobStatus.PAUSED);
         config.setUpdatedAt(Instant.now());
         repository.save(config);
+        stop(jobKey);
         markScheduleChanged(jobKey);
 
         LOG.info("Paused job '{}'", LogSanitizer.sanitize(jobKey));
@@ -621,7 +613,8 @@ public class DynamicSchedulerService {
      *
      * <p>A job whose schedule cannot be built (an unrecognised stored type, or an incomplete
      * cron/delay) is not resumed: ERROR is logged, its status is left as it was, nothing is
-     * scheduled and nothing is thrown, so the call cannot crash or half-apply.
+     * scheduled and nothing is thrown, so the call cannot crash or half-apply. If arming the schedule throws
+     * after the status was saved, the previous status is put back and the call fails.
      *
      * @param jobKey the job key
      * @return the updated config entity
@@ -629,8 +622,12 @@ public class DynamicSchedulerService {
      * @throws java.util.NoSuchElementException if the job key is not found
      */
     public SchedulerJobConfigEntity resume(String jobKey) {
+        return turns.change(jobKey, () -> resumeInTurn(jobKey));
+    }
+
+    private SchedulerJobConfigEntity resumeInTurn(String jobKey) {
         SchedulerJobConfigEntity config = repository.findByJobKey(jobKey).orElseThrow();
-        rejectIfDisabledByConfig(config);
+        ConfigGatedJobs.rejectIfDisabled(config);
 
         try {
             prepare(config);
@@ -641,11 +638,20 @@ public class DynamicSchedulerService {
             return config;
         }
 
+        SchedulerJobStatus previous = config.getStatus();
         config.setStatus(SchedulerJobStatus.ACTIVE);
         config.setUpdatedAt(Instant.now());
         repository.save(config);
         markScheduleChanged(jobKey);
-        scheduleJob(config);
+        try {
+            scheduleJob(config);
+        } catch (RuntimeException e) {
+            LOG.error("Arming job '{}' failed after it was stored as ACTIVE; restoring {}",
+                    LogSanitizer.sanitize(jobKey), previous, e);
+            config.setStatus(previous);
+            restore(jobKey, e, () -> repository.save(config));
+            throw e;
+        }
 
         LOG.info("Resumed job '{}'", LogSanitizer.sanitize(jobKey));
         return config;
@@ -657,19 +663,52 @@ public class DynamicSchedulerService {
      * @param jobKey the job key
      * @throws IllegalStateException if the job is DISABLED_BY_CONFIG or has no registered target
      * @throws java.util.NoSuchElementException if the job key is not found
+     * @throws com.gregochr.goldenhour.exception.RunInProgressException if the job runs one at a time and is
+     *         running, or its paid work is unfinished (see {@link #requirePaidClaim})
      */
     public void triggerNow(String jobKey) {
         SchedulerJobConfigEntity config = repository.findByJobKey(jobKey).orElseThrow();
-        rejectIfDisabledByConfig(config);
+        ConfigGatedJobs.rejectIfDisabled(config);
 
         Consumer<Boolean> target = jobTargets.get(jobKey);
         if (target == null) {
             throw new IllegalStateException("No registered target for job: " + jobKey);
         }
 
-        taskScheduler.schedule(wrapTarget(jobKey, target, SchedulerFireTrigger.MANUAL), Instant.now());
+        Runnable fire = wrapTarget(jobKey, target, SchedulerFireTrigger.MANUAL);
+        Consumer<Runnable> queue = task -> taskScheduler.schedule(task, Instant.now());
+        Supplier<Runnable> claim = paidClaims.get(jobKey);
+        if (claim != null) {
+            Consumer<Runnable> unclaimed = queue;
+            queue = task -> queueClaimed(task, claim.get(), unclaimed);
+        }
+        // A job that is both one at a time and paid is refused by either: the job's own claim is asked first.
+        if (target instanceof OneAtATimeTarget once) {
+            once.submit(fire, queue);
+        } else {
+            queue.accept(fire);
+        }
         LOG.info("Triggered immediate run for job '{}' by {}", LogSanitizer.sanitize(jobKey),
-                LogSanitizer.sanitize(actingUsername()));
+                LogSanitizer.sanitize(ActingUser.name()));
+    }
+
+    /** Queues a claimed run, freeing the claim when the fire ends or the queue does not take it. */
+    static void queueClaimed(Runnable fire, Runnable free, Consumer<Runnable> queue) {
+        boolean queued = false;
+        try {
+            queue.accept(() -> {
+                try {
+                    fire.run();
+                } finally {
+                    free.run();
+                }
+            });
+            queued = true;
+        } finally {
+            if (!queued) {
+                free.run();
+            }
+        }
     }
 
     /**
@@ -697,15 +736,17 @@ public class DynamicSchedulerService {
      *         or a failure reading it
      */
     public boolean isJobActive(String jobKey) {
-        try {
-            return repository.findByJobKey(jobKey)
-                    .map(config -> config.getStatus() == SchedulerJobStatus.ACTIVE)
-                    .orElse(false);
-        } catch (RuntimeException e) {
-            LOG.warn("Could not read the status of job '{}': {}", LogSanitizer.sanitize(jobKey),
-                    LogSanitizer.sanitize(e.toString()));
-            return false;
-        }
+        return questions.isJobActive(jobKey);
+    }
+
+    /**
+     * As {@link #isJobActive}, but a row that cannot be read throws.
+     *
+     * @param jobKey the job key
+     * @return {@code true} when the job's row exists and is {@code ACTIVE}
+     */
+    public boolean readJobActive(String jobKey) {
+        return questions.readJobActive(jobKey);
     }
 
     /**
@@ -717,32 +758,7 @@ public class DynamicSchedulerService {
      *         paused or has no next fire never counts)
      */
     public Optional<String> otherCycleJobDueWithin(String jobKey, Duration window) {
-        Instant horizon = clock.instant().plus(window);
-        for (ForecastCycleJobs.Job job : ForecastCycleJobs.allCycleJobs()) {
-            if (job.key().equals(jobKey)) {
-                continue;
-            }
-            Optional<SchedulerJobConfigEntity> config = repository.findByJobKey(job.key());
-            if (config.isEmpty()) {
-                continue;
-            }
-            Instant next = calculateNextFireTime(config.get());
-            if (next != null && !next.isAfter(horizon)) {
-                return Optional.of(job.key());
-            }
-        }
-        return Optional.empty();
-    }
-
-    /**
-     * Names the authenticated caller on the request thread that reached {@link #triggerNow} (the admin
-     * "Run now" button), so a manual run of a job that deletes data is attributable.
-     *
-     * @return the caller's username, or {@code "unknown"} when there is no authenticated caller
-     */
-    private static String actingUsername() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return authentication != null && authentication.getName() != null ? authentication.getName() : "unknown";
+        return questions.otherCycleJobDueWithin(jobKey, window);
     }
 
     /**
@@ -770,7 +786,8 @@ public class DynamicSchedulerService {
     /**
      * Computes the next fire time for a job config.
      *
-     * <p>For CRON jobs, uses {@link CronExpression#next(java.time.temporal.Temporal)} in the job's
+     * <p>For CRON jobs, uses
+     * {@link org.springframework.scheduling.support.CronExpression#next(java.time.temporal.Temporal)} in the job's
      * own zone, read from the injected clock.
      * For FIXED_DELAY jobs, adds the delay to the last completion time.
      * Returns {@code null} if the job is paused or disabled.
@@ -882,39 +899,7 @@ public class DynamicSchedulerService {
      * @return {@code true} when the job will fire between now and 23:59 UK time today
      */
     public boolean firesLaterTodayUk(String jobKey) {
-        String safeKey = LogSanitizer.sanitize(jobKey);
-        try {
-            Optional<SchedulerJobConfigEntity> found = repository.findByJobKey(jobKey);
-            if (found.isEmpty()) {
-                LOG.info("Job '{}' has no scheduler row — not relying on it firing tonight", safeKey);
-                return false;
-            }
-            SchedulerJobConfigEntity config = found.get();
-            if (config.getStatus() != SchedulerJobStatus.ACTIVE) {
-                LOG.info("Job '{}' is {} — not relying on it firing tonight", safeKey, config.getStatus());
-                return false;
-            }
-            Instant next = calculateNextFireTime(config);
-            Instant now = clock.instant();
-            if (next == null || !next.isAfter(now)) {
-                LOG.info("Job '{}' has no future fire time ({}) — not relying on it firing tonight",
-                        safeKey, next);
-                return false;
-            }
-            Instant bedtime = ForecastHorizon.today(clock).atTime(LAST_RELIABLE_FIRE)
-                    .atZone(UK_ZONE).toInstant();
-            if (next.isAfter(bedtime)) {
-                LOG.info("Job '{}' next fires at {}, after {} UK today — not relying on it firing tonight",
-                        safeKey, next, LAST_RELIABLE_FIRE);
-                return false;
-            }
-            LOG.info("Job '{}' fires at {} — due tonight", safeKey, next);
-            return true;
-        } catch (RuntimeException e) {
-            LOG.info("Job '{}' could not be read ({}) — not relying on it firing tonight", safeKey,
-                    LogSanitizer.sanitize(String.valueOf(e.getMessage())));
-            return false;
-        }
+        return questions.firesLaterTodayUk(jobKey);
     }
 
     /**
@@ -979,7 +964,9 @@ public class DynamicSchedulerService {
         }
     }
 
-    private void cancelJob(String jobKey) {
+    /** Cancels the job's schedule and stops every fire already armed for it from starting. */
+    private void stop(String jobKey) {
+        turns.stop(jobKey);
         ScheduledFuture<?> existing = scheduledFutures.remove(jobKey);
         if (existing != null) {
             existing.cancel(false);
@@ -989,79 +976,13 @@ public class DynamicSchedulerService {
     /**
      * Wraps a job target so each fire is recorded (scheduler-redesign-plan.md D1, D2).
      *
-     * <p>Per fire: an insert into {@code scheduler_fire_log} (RUNNING), the job body run with a
-     * {@link SchedulerFireOutcome} carrier bound, and one scoped update completing the row. The job's
-     * {@code last_fire_time} and {@code last_completion_time} are scoped updates too, not a read and a
-     * whole-entity save, so a Pause or schedule edit committed while the job runs cannot be reverted by the
-     * fire's own write. Nothing the log does can stop or fail a job; a job that throws is recorded FAILED
-     * and the exception is rethrown unchanged.
+     * <p>A fire that is not a manual one is told, just before its work, whether the job has been paused or switched
+     * off since it was armed here; see {@code JobFireRecorder.recorded} for what each fire writes.
      */
     private Runnable wrapTarget(String jobKey, Consumer<Boolean> target, SchedulerFireTrigger trigger) {
         boolean manual = trigger == SchedulerFireTrigger.MANUAL;
-        return () -> {
-            Instant fireTime = clock.instant();
-            Long logId = startFireLog(jobKey, fireTime, trigger);
-            SchedulerFireOutcome.Carrier carrier = new SchedulerFireOutcome.Carrier(trigger);
-            SchedulerFireStatus status = SchedulerFireStatus.SUCCEEDED;
-            String summary = null;
-            try {
-                repository.updateLastFireTime(jobKey, fireTime);
-                SchedulerFireOutcome.runBound(carrier, () -> target.accept(manual));
-                if (carrier.status() != null) {
-                    status = carrier.status();
-                }
-                summary = carrier.summary();
-            } catch (RuntimeException | Error e) {
-                status = SchedulerFireStatus.FAILED;
-                summary = e.getClass().getSimpleName() + ": " + e.getMessage();
-                throw e;
-            } finally {
-                try {
-                    repository.updateLastCompletionTime(jobKey, clock.instant());
-                } finally {
-                    completeFireLog(jobKey, logId, status, summary, carrier.pipelineRunId());
-                }
-            }
-        };
-    }
-
-    /** Inserts the RUNNING row for a fire; a failure is logged and the fire goes ahead unlogged. */
-    private Long startFireLog(String jobKey, Instant fireTime, SchedulerFireTrigger trigger) {
-        try {
-            SchedulerFireLogEntity row = new SchedulerFireLogEntity();
-            row.setJobKey(jobKey);
-            row.setFiredAt(fireTime);
-            row.setStatus(SchedulerFireStatus.RUNNING);
-            row.setTriggerKind(trigger);
-            return fireLogRepository.save(row).getId();
-        } catch (RuntimeException e) {
-            LOG.warn("Could not record the start of a fire of job '{}'; the job runs unlogged: {}",
-                    LogSanitizer.sanitize(jobKey), LogSanitizer.sanitize(e.toString()));
-            return null;
-        }
-    }
-
-    /** Completes a fire's log row; a failure is logged and never thrown. */
-    private void completeFireLog(String jobKey, Long logId, SchedulerFireStatus status, String summary,
-            Long pipelineRunId) {
-        if (logId == null) {
-            return;
-        }
-        try {
-            fireLogRepository.complete(logId, clock.instant(), status, fireSummary(summary), pipelineRunId);
-        } catch (RuntimeException e) {
-            LOG.warn("Could not record the end of a fire of job '{}': {}", LogSanitizer.sanitize(jobKey),
-                    LogSanitizer.sanitize(e.toString()));
-        }
-    }
-
-    /** Sanitises a summary for storage and cuts it to the column's {@value #MAX_SUMMARY_LENGTH} characters. */
-    private static String fireSummary(String summary) {
-        if (summary == null || summary.isBlank()) {
-            return null;
-        }
-        String clean = LogSanitizer.sanitize(summary);
-        return clean.length() <= MAX_SUMMARY_LENGTH ? clean : clean.substring(0, MAX_SUMMARY_LENGTH);
+        BooleanSupplier notStopped = manual ? () -> true : turns.arm(jobKey);
+        return fireRecorder.recorded(jobKey, trigger, notStopped, () -> target.accept(manual));
     }
 
     /** Stamps {@code schedule_changed_at}; a failure is logged, never thrown (the change itself succeeded). */
@@ -1071,96 +992,6 @@ public class DynamicSchedulerService {
         } catch (RuntimeException e) {
             LOG.warn("Could not stamp schedule_changed_at for job '{}': {}", LogSanitizer.sanitize(jobKey),
                     LogSanitizer.sanitize(e.toString()));
-        }
-    }
-
-    /**
-     * Aligns a job's status with the feature flag named by its {@code config_source}.
-     *
-     * <p>Driven by the DB column rather than a hardcoded key set. The key set only ever listed
-     * {@code aurora_polling}, so {@code aurora_batch_evaluation} — which declares
-     * {@code aurora.enabled} in its V73 seed — was never gated: with aurora switched off, one
-     * Resume click in the Scheduler UI was all that stood between the flag and a nightly NOAA
-     * fetch plus Anthropic Batch spend. ({@code doSubmitAuroraBatch} now self-gates too; this
-     * makes the UI tell the truth.)
-     *
-     * <p>An unrecognised {@code config_source} is a no-op, not a crash — the column is free text
-     * and prod rows are hand-editable.
-     *
-     * <p>The pre-disable status is remembered so re-enabling restores it. Restoring blindly to
-     * ACTIVE would promote {@code aurora_batch_evaluation} — deliberately seeded PAUSED — into a
-     * running job on the first off/on toggle, which is the very spend this method prevents.
-     *
-     * @param config the job configuration, updated and saved in place when the flag disagrees
-     */
-    private void syncConfigGatedStatus(SchedulerJobConfigEntity config) {
-        BooleanSupplier gate = configGateFor(config.getConfigSource());
-        if (gate == null) {
-            return;
-        }
-
-        if (!gate.getAsBoolean()) {
-            if (config.getStatus() != SchedulerJobStatus.DISABLED_BY_CONFIG) {
-                config.setStatusBeforeConfigDisable(config.getStatus());
-                config.setStatus(SchedulerJobStatus.DISABLED_BY_CONFIG);
-                config.setUpdatedAt(Instant.now());
-                repository.save(config);
-                LOG.info("Disabled job '{}' — config gate {} is not satisfied (a switch is off or a required key"
-                        + " such as an API key is missing)", config.getJobKey(), config.getConfigSource());
-            }
-        } else if (config.getStatus() == SchedulerJobStatus.DISABLED_BY_CONFIG) {
-            SchedulerJobStatus restored = config.getStatusBeforeConfigDisable() != null
-                    ? config.getStatusBeforeConfigDisable()
-                    : SchedulerJobStatus.ACTIVE;
-            config.setStatus(restored);
-            config.setStatusBeforeConfigDisable(null);
-            config.setUpdatedAt(Instant.now());
-            repository.save(config);
-            LOG.info("Re-enabled job '{}' as {} — {}=true", config.getJobKey(), restored,
-                    config.getConfigSource());
-        }
-    }
-
-    /**
-     * Resolves the feature flag a {@code config_source} names.
-     *
-     * @param configSource the DB column value, possibly null or unrecognised
-     * @return the flag supplier, or {@code null} when nothing gates this job
-     */
-    private BooleanSupplier configGateFor(String configSource) {
-        if (AURORA_CONFIG_SOURCE.equals(configSource)) {
-            return auroraProperties::isEnabled;
-        }
-        if (WARNINGS_CONFIG_SOURCE.equals(configSource)) {
-            return warningsProperties::isActive;
-        }
-        if (CI_SPEND_CONFIG_SOURCE.equals(configSource)) {
-            return ciSpendProperties::isActive;
-        }
-        return null;
-    }
-
-    private void validateCron(String cronExpression) {
-        try {
-            CronExpression.parse(cronExpression);
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Invalid cron expression: " + cronExpression, e);
-        }
-    }
-
-    private void validateFixedDelay(long fixedDelayMs) {
-        if (fixedDelayMs < MIN_FIXED_DELAY_MS) {
-            throw new IllegalArgumentException(
-                    "Fixed delay must be at least " + MIN_FIXED_DELAY_MS + "ms, got: "
-                            + fixedDelayMs);
-        }
-    }
-
-    private void rejectIfDisabledByConfig(SchedulerJobConfigEntity config) {
-        if (config.getStatus() == SchedulerJobStatus.DISABLED_BY_CONFIG) {
-            throw new JobDisabledByConfigException(
-                    "Job '" + config.getJobKey() + "' is disabled by config ("
-                            + config.getConfigSource() + ")");
         }
     }
 }

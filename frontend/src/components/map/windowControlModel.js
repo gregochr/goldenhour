@@ -203,9 +203,9 @@ export function keyAction(key, target, open) {
   return key === 'Escape' && open ? 'close' : null;
 }
 
-/** The status region's text: the fetch in flight, else the empty-day line, else nothing. */
-export function statusText(loading, olderDayLoadingLabel, noStoredLine) {
-  return loading ? `Loading ${olderDayLoadingLabel}…` : (noStoredLine ?? '');
+/** The status region's text: the fetch in flight, else a failed load, else the empty-day line, else nothing. */
+export function statusText(loading, olderDayLoadingLabel, noStoredLine, failedLine = null) {
+  return loading ? `Loading ${olderDayLoadingLabel}…` : (failedLine ?? noStoredLine ?? '');
 }
 
 /** The `‹` stepper's accessible name: the fetch it will do on the oldest window, else the neighbour's. */
@@ -326,6 +326,22 @@ export function rowTopicIcons(badges) {
     out.push(CHANNEL_ICON[channel] || CHANNEL_ICON.plain);
   }
   return out;
+}
+
+/**
+ * The widest topics cell any of these rows draws, counted in icons (the big-seas wave is one). The window menu gives
+ * every row this one column width, so the score column cannot move with a row's own icon count (ux-findings F8).
+ * A past row draws none.
+ */
+export function topicSlotCount(groups) {
+  let max = 0;
+  for (const group of groups) {
+    for (const row of group.rows) {
+      if (row.past) continue;
+      max = Math.max(max, rowTopicIcons(row.badges).length + (drawsBigSeas(row) ? 1 : 0));
+    }
+  }
+  return max;
 }
 
 /** Whether the row draws the big-seas bolt: served alignment, or the High-water row itself. */

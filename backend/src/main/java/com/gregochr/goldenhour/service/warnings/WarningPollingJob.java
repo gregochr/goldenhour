@@ -185,17 +185,7 @@ public class WarningPollingJob {
         Tally tally = new Tally();
         tally.feedEntries = feed.updateIds().size() + feed.malformed();
         tally.malformed = feed.malformed();
-        String failure = null;
-        if (snapshotPending.get() || needsSnapshot(started)) {
-            snapshotPending.set(true);
-            if (feed.issuedId() != null) {
-                int documentsBefore = tally.documents;
-                failure = fetchAndIngest(() -> client.getIssued(feed.issuedId()), tally);
-                if (tally.documents > documentsBefore) {
-                    snapshotPending.set(false);
-                }
-            }
-        }
+        String failure = loadSnapshotIfWanted(feed, started, tally);
         if (failure == null || !isAccessFailure(failure)) {
             String updatesFailure = processUpdates(feed, tally);
             failure = failure == null ? updatesFailure : failure;
@@ -203,13 +193,38 @@ public class WarningPollingJob {
         if (tally.stored > 0) {
             epoch.bump();
         }
+        conclude(started, failure, tally);
+    }
+
+    /**
+     * Loads the issued snapshot when one is pending or wanted, leaving it pending unless a readable document was
+     * ingested. Returns a failure reason, or null.
+     */
+    private String loadSnapshotIfWanted(WarningFeedParser.FeedParse feed, Instant started, Tally tally) {
+        if (!snapshotPending.get() && !needsSnapshot(started)) {
+            return null;
+        }
+        snapshotPending.set(true);
+        if (feed.issuedId() == null) {
+            return null;
+        }
+        int documentsBefore = tally.documents;
+        String failure = fetchAndIngest(() -> client.getIssued(feed.issuedId()), tally);
+        if (tally.documents > documentsBefore) {
+            snapshotPending.set(false);
+        }
+        return failure;
+    }
+
+    /** Records the attempt and reports the fire: failed with its first reason, or succeeded with its counts. */
+    private void conclude(Instant started, String failure, Tally tally) {
         if (failure != null) {
             fail(started, failure, tally);
-        } else {
-            status.record(new WarningPollStatus.Attempt(started, true, null, tally.feedEntries, tally.stored,
-                    tally.alreadyStored, tally.gone, tally.malformed));
-            SchedulerFireOutcome.report(SchedulerFireStatus.SUCCEEDED, summary(tally));
+            return;
         }
+        status.record(new WarningPollStatus.Attempt(started, true, null, tally.feedEntries, tally.stored,
+                tally.alreadyStored, tally.gone, tally.malformed));
+        SchedulerFireOutcome.report(SchedulerFireStatus.SUCCEEDED, summary(tally));
     }
 
     /**

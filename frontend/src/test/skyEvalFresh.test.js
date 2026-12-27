@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 /**
- * The Sky Eval page's tables (the tab keys, the run counts, the model colours and swatches, the chart and
+ * The Sky Eval page's tables (the tab keys, the run counts, the model colours and swatches, the
  * grid geometry and ticks, the cell fills) and its time constants are built when the module loads, so the
  * module is loaded fresh for each test and the page's own helpers are read against them.
  */
@@ -49,17 +49,6 @@ describe('skyEval tables', () => {
     expect(mod.swatchClass('OTHER')).toBe('bg-model-other');
   });
 
-  it('draws the accuracy chart in a 700 by 250 box, 70 to 100 on the y axis, with a tick every ten points', () => {
-    expect(mod.CHART).toEqual({
-      width: 700, height: 250, left: 40, right: 12, top: 30, bottom: 22, yMin: 70, yMax: 100, days: 125,
-    });
-    expect(mod.Y_TICKS).toEqual([70, 80, 90, 100]);
-    expect(mod.chartX(0, 0, 10)).toBe(40);
-    expect(mod.chartX(10, 0, 10)).toBe(688);
-    expect(mod.chartY(100)).toBe(30);
-    expect(mod.chartY(70)).toBe(228);
-  });
-
   it('draws the Fixtures grid in 30 by 26 cells and fills each kind of cell in its own colour', () => {
     expect(mod.CELL).toEqual({
       width: 30, height: 26, gap: 2, radius: 4, border: 2,
@@ -89,14 +78,6 @@ describe('skyEval time arithmetic', () => {
     expect(mod.formatAgo('2026-11-10T11:10:00Z', now)).toBe('50m ago');
     expect(mod.formatAgo('2026-11-09T15:00:00Z', now)).toBe('21h ago');
     expect(mod.formatAgo('2026-11-02T12:00:00Z', now)).toBe('8d ago');
-  });
-
-  it('ends the accuracy chart\'s 125-day window at now', () => {
-    const now = new Date('2026-11-10T12:00:00Z');
-    const { startMs, endMs } = mod.chartWindow(now);
-
-    expect(endMs).toBe(now.getTime());
-    expect(endMs - startMs).toBe(125 * DAY_MS);
   });
 
   it('runs a fixture\'s history from two days before the first run to a day after the last', () => {
