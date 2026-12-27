@@ -16,6 +16,7 @@ vi.mock('../api/locationNotesApi.js', () => ({
   fetchLocationNote: vi.fn(), saveLocationNote: vi.fn(), removeLocationNote: vi.fn(),
 }));
 
+import { makeMap, stubResizeObserver } from './parkingCardKit.js';
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
 import MapCallout from '../components/map/MapCallout.jsx';
 import { fetchLocationNote } from '../api/locationNotesApi.js';
@@ -37,32 +38,10 @@ const PLACE = {
   id: 7, name: 'Example Farm shore', lat: 54.57, lon: -3.17, locationType: ['SEASCAPE'], parkingSpots: SPOTS,
 };
 
-function makeMap() {
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  Object.defineProperty(container, 'offsetWidth', { value: 1000, configurable: true });
-  return {
-    getContainer: () => container,
-    getSize: () => ({ x: 1000, y: 600 }),
-    latLngToContainerPoint: () => ({ x: 300, y: 300 }),
-    getZoom: () => 9,
-    panBy() {},
-    flyTo() {},
-    on() {},
-    off() {},
-  };
-}
-
 beforeEach(() => {
   currentMap = makeMap();
   fetchLocationNote.mockResolvedValue({ note: null });
-  vi.stubGlobal('ResizeObserver', class {
-    observe() {}
-
-    disconnect() {}
-  });
+  stubResizeObserver();
 });
 
 afterEach(() => {
