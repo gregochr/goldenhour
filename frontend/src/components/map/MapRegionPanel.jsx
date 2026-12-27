@@ -244,7 +244,7 @@ function RegionPlaceRow({ spot, ramp, onSelectLocation }) {
       {' '}
       <span className="wf-win-panel-stat" data-testid="wf-reg-panel-when">
         {/* ⚠️ Both halves are withheld together and separately, never dashed: an unmeasured
-            drive yields no leave-by either (`leaveBy` returns null the moment a term is
+            drive yields no leave-by either (`leaveByParts` returns null the moment a term is
             unknown), and CLAUDE.md's rule is that a figure with nothing behind it is omitted
             rather than rendered as "unknown". */}
         {spot.driveLabel}

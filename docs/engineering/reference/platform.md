@@ -335,6 +335,7 @@ the request leaves it (a pin move that strands a spot is refused naming it). Ref
 `spotIndex`. The road check covers only spot coordinates not already held, one probe for all of them, and fails open like
 the drive point's. The reach entry carries `walkMinutes` only when its drive minutes were measured to the drive point.
 Readers see it (S2): "Leave by" allows for the walk and the place card lists the other places (`map-tab.md`).
+A saved walk reaches the admin's own home-based times on the next load (`/reach` is not asked again after a save).
 In the form (`components/locations/ParkingSpotsField.jsx`, logic in `utils/parkingSpots.js`) the walk and rows sit under
 the drive point; *Make this the main spot* swaps a row with the drive point (the old main joins the list with no "when to
 use") in one save; any point can also be given as pasted coordinates. Coordinates typed in the *Or paste coordinates* boxes and never used

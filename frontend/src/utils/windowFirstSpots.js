@@ -296,7 +296,7 @@ export function buildWindowSpots(eventSummary, reachById, farOverMinutes = null,
         locationName: slot.locationName,
         regionName: regionName || null,
         // THIS location's own event time, not the window's. Sunrise spans tens of minutes across
-        // the roster, and `leaveBy` is advice to one person driving to one place — where the
+        // the roster, and leave-by is advice to one person driving to one place — where the
         // window header's time is the earliest across a region set, chosen for determinism. The
         // consequence is on screen and is the right trade: a card can read `21:11` in its header
         // and a leave time derived from 21:25.
@@ -306,7 +306,7 @@ export function buildWindowSpots(eventSummary, reachById, farOverMinutes = null,
         // and this join runs over the whole roster × the rendered windows on every poll and every window
         // focus — 204 × 6 = 1,224 formats to serve the handful of cards actually drawn. Both
         // consumers call one pure function on these same two fields, so they cannot disagree.
-        // Null renders no leave-by line at all; see `leaveBy` for why that is defensive rather
+        // Null renders no leave-by line at all; see `leaveByParts` for why that is defensive rather
         // than a shape the payload has ever had.
         solarEventTime: slot.solarEventTime ?? null,
         // A gated place carries no star (the server strips it; this holds the line for a place the list names out).

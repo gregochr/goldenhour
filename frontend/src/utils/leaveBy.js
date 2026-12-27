@@ -8,9 +8,8 @@ import { ukDateStr } from './mapDates.js';
  *
  * <p>Heat-field plan §4.6. The spot card already prints what the drive costs; this turns that
  * number into the one thing a reader can act on without arithmetic — the strip stops being a
- * ranking and becomes a shortlist of alarms. It is the same quantity on the card, the drill-down
- * sheet and the peek, because all three call this one function on the same two fields of the same
- * descriptor: a pure function of identical inputs cannot give two surfaces two answers.
+ * ranking and becomes a shortlist of alarms. It is the same quantity on every surface, because all of
+ * them call {@link leaveByParts}: a pure function of identical inputs cannot give two answers.
  *
  * <h2>Null is the answer whenever any term is unknown — never a guess</h2>
  *
@@ -42,7 +41,7 @@ import { ukDateStr } from './mapDates.js';
  *
  * <h2>London, and the wrap that follows from it</h2>
  *
- * <p>The result is formatted on {@code Europe/London} by {@code formatInstantUk}, which is
+ * <p>The time is formatted on {@code Europe/London} by {@code formatInstantUk}, which is
  * the calendar and clock every other time on this screen is stated in. That matters most exactly
  * where the arithmetic crosses midnight: a 04:40 BST sunrise is 03:40 UTC, and a 3h45 drive leaves
  * at 23:35 <em>UTC on the previous day</em> — which is <b>00:35</b> on the reader's clock. Doing
@@ -51,10 +50,8 @@ import { ukDateStr } from './mapDates.js';
  *
  * <h2>The day, and what a card line does not say</h2>
  *
- * <p><b>This function answers the time alone.</b> A departure can fall on the evening before the light: a long drive
- * to an early sunrise, more so with a long walk allowed for (a 04:30 sunrise, 90 minutes' driving and a 180-minute
- * walk leave at 23:50). So a surface that prints a departure reads {@link leaveByParts}, through
- * {@code departureWithDay}, and shows the day word when it differs from the event's.
+ * <p>A departure can fall on the evening before the light (a 04:30 sunrise, 90 minutes' driving and a 180-minute walk
+ * leave at 23:50), so a surface that prints one shows the day word when it differs from the event's.
  *
  * <p><b>No mention of the allowance on these lines.</b> A reader checking the arithmetic against the
  * card's own figures (event time minus drive) lands the allowance after this answer, and the card
@@ -99,39 +96,11 @@ function givenSetup(setupMinutes) {
   return SETUP_MINUTES;
 }
 
-/**
- * The time to leave for a spot, on the UK clock, or null when it cannot be known.
- *
- * @param {string|Date|null} eventTimeUtc the slot's own {@code solarEventTime} — a bare UTC
- *        instant as the backend serialises {@code LocalDateTime}, a {@code Z}-suffixed one, or a
- *        {@code Date}. Absent or unparseable yields null.
- * @param {?number} driveMinutes this user's drive time to the spot. Null, absent, non-numeric or
- *        negative yields null — an unmeasured or impossible drive is not a departure time. It comes
- *        from {@code spot.driveMinutes}, which has exactly one producer (the reach join in
- *        {@code buildWindowSpots}) and is the same field the card's reach line prints — so P7's
- *        origin move reaches this line for free <em>if</em> it overwrites that value, and silently
- *        misses it if it adds {@code localDriveMinutes} beside it. It overwrites: P7 swaps the
- *        whole reach map at the provider ({@code planOrigin.originReachMap}), so the reach line
- *        and the leave line read one journey by construction.
- * @param {number} setupMinutes minutes to allow on arrival, from {@link setupMinutesFor}
- * @returns {?string} `HH:mm` on {@code Europe/London}, or null
- */
-export function leaveBy(eventTimeUtc, driveMinutes, setupMinutes) {
-  const moment = departure(eventTimeUtc, driveMinutes, givenSetup(setupMinutes));
-  return moment ? formatInstantUk(moment.leave, HH_MM) : null;
-}
-
-/** The one field set both renderings ask `Intl` for. */
+/** The one field set every rendering asks `Intl` for. */
 const HH_MM = { hour: '2-digit', minute: '2-digit' };
 
 /**
  * The event instant and the departure instant, or null when either term is unknown.
- *
- * <p>Both exported functions read this, so the arithmetic exists once. That matters more than the
- * three lines it saves: {@link leaveBy} and {@link leaveByParts} print the same departure on two
- * surfaces of the same screen, and a second subtraction would be a second chance to answer
- * differently. {@code leaveByParts}' own test pins the two against each other across a table that
- * includes a wrap, so the sharing is proven rather than asserted.
  *
  * @param {string|Date|null} eventTimeUtc the slot's own event instant
  * @param {?number} driveMinutes          this user's drive to the spot
@@ -163,18 +132,12 @@ export function arrivalTime(eventTimeUtc, setupMinutes) {
 }
 
 /**
- * The departure, with the UK day it falls on — for the one surface that can outrun the ceiling
- * {@link leaveBy}'s bare {@code HH:mm} rests on.
+ * The time to leave for a spot, on the UK clock, with the UK day it falls on; null when it cannot be known.
  *
- * <h2>Why this exists, and the exact condition that called it into being</h2>
- *
- * <p>{@link leaveBy} answers a bare clock time, and a departure can be on another day than the light: a matrix or
- * reach drive covers the whole roster, so hours of driving (and now a long walk) before a 04:2x sunrise land on the
- * previous evening. Every surface that prints a departure therefore reads this.
- *
- * <p>So the day is <b>derived, never assumed</b>: this returns the departure's own UK date beside
- * the clock time and lets the caller compare it with the event's. Nothing is conditioned on a
- * measured ceiling, because a ceiling that has already moved twice is not a thing to condition on.
+ * <p>A departure can be on another day than the light: a matrix or reach drive covers the whole roster, so hours of
+ * driving (and a long walk) before a 04:2x sunrise land on the previous evening. So the day is <b>derived, never
+ * assumed</b>: this returns the departure's own UK date beside the clock time and lets the caller compare it with the
+ * event's.
  *
  * <h2>Two dates rather than one flag</h2>
  *
@@ -185,11 +148,12 @@ export function arrivalTime(eventTimeUtc, setupMinutes) {
  * how a card ends up naming the wrong side of midnight, which is the whole failure this prevents.
  *
  * @param {string|Date|null} eventTimeUtc the slot's own {@code solarEventTime}
- * @param {?number} driveMinutes          this user's drive to the spot; see {@link leaveBy}
+ * @param {?number} driveMinutes          this user's drive to the spot. Null, absent, non-numeric or negative yields
+ *        null: an unmeasured or impossible drive is not a departure time
  * @param {number} setupMinutes           minutes to allow on arrival, from {@link setupMinutesFor}
  * @returns {?{time: string, date: string, sameDay: boolean}} the departure's UK clock time, the UK
- *          date it falls on, and whether that is the event's own date — or null on the same terms
- *          {@link leaveBy} answers null
+ *          date it falls on, and whether that is the event's own date — or null when the drive or the event time is
+ *          unknown
  */
 export function leaveByParts(eventTimeUtc, driveMinutes, setupMinutes) {
   const moment = departure(eventTimeUtc, driveMinutes, givenSetup(setupMinutes));

@@ -513,7 +513,7 @@ function locationRow(point, rating, {
  * disagreeing with that one about which boundary is the event ({@code eventInstantOf}'s own doc
  * records why it exists at all), and the callout and this panel can both be open over one map.
  * {@code heat.windows}' {@code time} is NOT usable for it: that is the window's roster-wide header
- * clock — some other location's sunrise, minutes away — and `leaveBy`'s own doc names per-location
+ * clock — some other location's sunrise, minutes away — and `leaveBy.js`'s own doc names per-location
  * event times as the reason it takes an instant rather than a window.
  *
  * <h2>Ranking: stars, then the shorter drive, then the name</h2>
