@@ -460,3 +460,38 @@ describe('the region lines at their edges', () => {
     expect(regionWarningLines(null).size).toBe(0);
   });
 });
+
+describe('entryWindow: only an upcoming sunrise or sunset is stepped to', () => {
+  const event = (date, eventType, over = {}) => ({
+    id: `${date}-${eventType}`, kind: 'solar', past: false, date, eventType, ...over,
+  });
+  const place = {
+    id: 1,
+    forecastsByDate: new Map([[DATE, { sunset: { solarEventTime: `${DATE}T17:12:00` } }]]),
+  };
+  const inForce = () => W({ validFrom: `${DATE}T00:00:00Z`, validTo: `${DATE}T23:00:00Z` });
+  const step = (first) => {
+    const w = inForce();
+    return entryWindow({
+      served: response([w]), warningId: w.warningId, rows: [first, event(DATE, 'SUNSET')], activeIndex: -1,
+      locations: [place],
+    });
+  };
+
+  it.each([
+    ['a row that is not a sunrise or sunset', { kind: 'astro' }],
+    ['a window already past', { past: true }],
+  ])('passes over %s that the warning also covers', (_what, over) => {
+    const out = step(event(DATE, 'SUNSET', { id: 'first', ...over }));
+    expect(out.action).toBe('step');
+    expect(out.row.id).toBe(`${DATE}-SUNSET`);
+  });
+});
+
+describe('regionWarningLines: holes in the served list', () => {
+  it('passes over null warnings', () => {
+    const region = { id: 10, name: 'North East', placeCount: 2, totalPlaces: 5 };
+    const one = W({ warningId: 'a', regions: [region] });
+    expect(regionWarningLines([null, one, undefined]).get('North East').map((l) => l.warningId)).toEqual(['a']);
+  });
+});
