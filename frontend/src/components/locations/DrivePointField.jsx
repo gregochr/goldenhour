@@ -4,6 +4,7 @@ import { Field, FieldError, heldFieldClass, miniButtonClass } from './LocationFo
 import { fetchDrivePointPlaces } from '../../api/driveTimesAdminApi.js';
 import { inputClass } from '../users/userFormClasses.js';
 import { coordsValid } from '../../utils/locationEdit.js';
+import { COORDS_ERROR, MAX_SPOT_NAME, NO_PASTE, parseCoords } from '../../utils/parkingSpots.js';
 
 /** What the admin is told when a save was refused for want of a road route: the field is then required. */
 export const DRIVE_POINT_REQUIRED_HINT = 'No road route reaches this place. Choose the nearest village or car park.';
@@ -55,6 +56,11 @@ function useDrivePointLookup({ lat, lon, onChange, held }) {
     setBusy(false);
   }
 
+  /** Takes a point typed as coordinates, for a car park no village or postcode names. */
+  function paste(point) {
+    pick(point);
+  }
+
   function clear() {
     if (held) return;
     token.current += 1;
@@ -64,7 +70,7 @@ function useDrivePointLookup({ lat, lon, onChange, held }) {
     setBusy(false);
   }
 
-  return { query, setQuery: type, results, status, busy, canLookUp, lookUp, pick, clear };
+  return { query, setQuery: type, results, status, busy, canLookUp, lookUp, pick, paste, clear };
 }
 
 /**
@@ -197,6 +203,98 @@ DrivePointQuery.propTypes = {
   held: PropTypes.bool.isRequired,
 };
 
+/** A name and pasted coordinates, "55.1234, -1.5678", for an exact car park the lookup cannot find. */
+function DrivePointPaste({ value, onChange, onUse, invalid, describedBy, testIdPrefix, held }) {
+  const { name, coords } = value;
+  const [wrong, setWrong] = useState('');
+  const type = (next) => {
+    if (held) return;
+    setWrong('');
+    onChange({ name, coords, ...next });
+  };
+  const errorId = `${testIdPrefix}-paste-error-text`;
+  const nameWrong = (wrong !== '' && !name.trim()) || invalid;
+  const coordsWrong = (wrong !== '' && !parseCoords(coords)) || invalid;
+  const describes = (bad) => (bad ? [wrong ? errorId : null, invalid ? describedBy : null].filter(Boolean).join(' ') : undefined);
+
+  function submit() {
+    if (held) return;
+    const point = parseCoords(coords);
+    if (!name.trim() || !point) {
+      setWrong(!point ? COORDS_ERROR : 'Give the drive point a name.');
+      return;
+    }
+    onUse({ name: name.trim(), ...point });
+    onChange(NO_PASTE);
+    setWrong('');
+  }
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submit();
+    }
+  };
+  return (
+    <div className="mt-2">
+      <p className="mb-1 text-xs text-ink-3">Or paste coordinates</p>
+      <div className="flex gap-2 max-[639px]:flex-col">
+        <label htmlFor={`${testIdPrefix}-paste-name`} className="sr-only">Name of the pasted point</label>
+        <input
+          id={`${testIdPrefix}-paste-name`}
+          type="text"
+          autoComplete="off"
+          maxLength={MAX_SPOT_NAME}
+          className={heldFieldClass(inputClass, held)}
+          readOnly={held}
+          placeholder="Name"
+          value={name}
+          onChange={(e) => type({ name: e.target.value })}
+          aria-invalid={nameWrong || undefined}
+          aria-describedby={describes(nameWrong)}
+          onKeyDown={onKeyDown}
+          data-testid={`${testIdPrefix}-paste-name`}
+        />
+        <label htmlFor={`${testIdPrefix}-paste-coords`} className="sr-only">Coordinates</label>
+        <input
+          id={`${testIdPrefix}-paste-coords`}
+          type="text"
+          autoComplete="off"
+          className={heldFieldClass(`${inputClass} tabular-nums`, held)}
+          readOnly={held}
+          placeholder="55.1234, -1.5678"
+          value={coords}
+          onChange={(e) => type({ coords: e.target.value })}
+          aria-invalid={coordsWrong || undefined}
+          aria-describedby={describes(coordsWrong)}
+          onKeyDown={onKeyDown}
+          data-testid={`${testIdPrefix}-paste-coords`}
+        />
+        <button
+          type="button"
+          className={`${miniButtonClass} shrink-0`}
+          onClick={submit}
+          aria-disabled={held || undefined}
+          data-testid={`${testIdPrefix}-paste-use`}
+        >
+          Use
+        </button>
+      </div>
+      <FieldError message={wrong} testId={`${testIdPrefix}-paste-error`} id={errorId} />
+    </div>
+  );
+}
+
+DrivePointPaste.propTypes = {
+  value: PropTypes.shape({ name: PropTypes.string, coords: PropTypes.string }).isRequired,
+  onChange: PropTypes.func.isRequired,
+  onUse: PropTypes.func.isRequired,
+  invalid: PropTypes.bool.isRequired,
+  describedBy: PropTypes.string.isRequired,
+  testIdPrefix: PropTypes.string.isRequired,
+  held: PropTypes.bool.isRequired,
+};
+
 /**
  * The drive point of a location (reach-scoped-card-plan R1c): the named place a driver can reach, which drive times
  * are measured to instead of the pin (a summit's, say, is the village below it). Look up a village name or a postcode,
@@ -214,13 +312,17 @@ DrivePointQuery.propTypes = {
  * @param {string} [props.error] the server's sentence for a refusal that belongs to this field
  * @param {string} props.testIdPrefix each control's test id starts with this
  * @param {string} [props.errorTestId] the test id of the error line
+ * @param {{name: string, coords: string}} props.paste the "Or paste coordinates" boxes, held by the form
+ * @param {(paste: object) => void} props.onPaste types in them
+ * @param {boolean} [props.pasteInvalid] a save was stopped because they were never used
  * @param {boolean} [props.held] a save is out: the query is read-only and every button `aria-disabled` and ignored
  */
 export default function DrivePointField({
-  value, onChange, lat, lon, required = false, error = '', testIdPrefix, errorTestId = undefined, held = false,
+  value, onChange, lat, lon, paste: pasted, onPaste, pasteInvalid = false, required = false, error = '', testIdPrefix,
+  errorTestId = undefined, held = false,
 }) {
   const {
-    query, setQuery, results, status, busy, canLookUp, lookUp, pick, clear,
+    query, setQuery, results, status, busy, canLookUp, lookUp, pick, paste, clear,
   } = useDrivePointLookup({ lat, lon, onChange, held });
   const { root, choose } = useFocusAfterChoice(value, testIdPrefix);
 
@@ -246,19 +348,31 @@ export default function DrivePointField({
       {results && results.length > 0 && (
         <DrivePointResults results={results} onPick={(place) => choose(() => pick(place))} testIdPrefix={testIdPrefix} held={held} />
       )}
+      <DrivePointPaste
+        value={pasted}
+        onChange={onPaste}
+        onUse={(point) => choose(() => paste(point))}
+        invalid={pasteInvalid}
+        describedBy={`${testIdPrefix}-message`}
+        testIdPrefix={testIdPrefix}
+        held={held}
+      />
       <p
         className={`mt-1.5 text-xs ${required ? 'text-danger' : 'text-ink-3'}`}
         data-testid={`${testIdPrefix}-help`}
       >
         {required ? DRIVE_POINT_REQUIRED_HINT : OPTIONAL_HINT}
       </p>
-      <FieldError message={error} testId={errorTestId ?? `${testIdPrefix}-error`} />
+      <FieldError message={error} testId={errorTestId ?? `${testIdPrefix}-error`} id={`${testIdPrefix}-message`} />
       </div>
     </Field>
   );
 }
 
 DrivePointField.propTypes = {
+  paste: PropTypes.shape({ name: PropTypes.string, coords: PropTypes.string }).isRequired,
+  onPaste: PropTypes.func.isRequired,
+  pasteInvalid: PropTypes.bool,
   value: PropTypes.shape({ name: PropTypes.string, lat: PropTypes.number, lon: PropTypes.number }),
   onChange: PropTypes.func.isRequired,
   lat: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
