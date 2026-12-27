@@ -49,3 +49,10 @@ describe('SettingsBody', () => {
     expect(screen.getByText('Failed to load settings.')).toBeInTheDocument();
   });
 });
+
+describe('SettingsBody, Directions', () => {
+  it.each([['loading', true], ['failed', false]])('still offers the choice while %s', (_name, loading) => {
+    draw(loading);
+    expect(screen.getByRole('group', { name: 'Directions' })).toBeInTheDocument();
+  });
+});
