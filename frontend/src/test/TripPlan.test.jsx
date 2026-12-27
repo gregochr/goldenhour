@@ -148,7 +148,7 @@ describe('the strip', () => {
     mount();
     await act(async () => {});
     const strip = screen.getByTestId('trip-plan-strip');
-    expect(strip).toHaveTextContent('Your plan');
+    expect(strip).toHaveTextContent('See how your places compare');
     expect(strip).not.toHaveTextContent('from about');
   });
 
@@ -167,7 +167,7 @@ describe('the strip', () => {
   it('keeps a plan whose event time is unknown until its day is over', async () => {
     noTimes();
     mount();
-    expect(await screen.findByTestId('trip-plan-strip')).toHaveTextContent('Your plan');
+    expect(await screen.findByTestId('trip-plan-strip')).toHaveTextContent('See how your places compare');
   });
 
   it.each([

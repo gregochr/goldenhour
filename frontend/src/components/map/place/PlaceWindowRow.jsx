@@ -38,8 +38,11 @@ function Cell({ cell, planned, onPick }) {
     >
       {/* The name is the hidden words, not an `aria-label`: the marks and stars on show are not words to read out. */}
       <span className="sr-only">{name}</span>
-      <span className="wf-pw-day" aria-hidden="true">{`${shortDow(row.date) ?? ''} ${cellMark(row)}`.trim()}</span>
-      {planned && <span className="wf-plan-tick wf-pw-tick" data-testid="map-callout-planned" aria-hidden="true">✓</span>}
+      {/* The ✓ shares the day's line, so a planned cell is no taller than the others. */}
+      <span className="wf-pw-day" aria-hidden="true">
+        {`${shortDow(row.date) ?? ''} ${cellMark(row)}`.trim()}
+        {planned && <span className="wf-plan-tick wf-pw-tick" data-testid="map-callout-planned">{' ✓'}</span>}
+      </span>
       <span className={`wf-pw-value${state === 'rating' ? '' : ' quiet'}`} aria-hidden="true">{text}</span>
       {best && <i className="wf-pw-dot" data-testid="map-callout-best-dot" aria-hidden="true" />}
     </button>

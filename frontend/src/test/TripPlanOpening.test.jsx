@@ -71,12 +71,12 @@ let openMap;
 let api;
 
 /** The reader's plans as the shell draws them, plus a field to type in. */
-function Shell({ operationsShown = false, onApi }) {
+function Shell({ operationsShown = false, onApi, locations = LOCATIONS }) {
   const [planPage, setPlanPage] = useState(null);
   const trips = useTripPlans();
   onApi?.(trips);
   const plan = useShellTripPlan({
-    locations: LOCATIONS, planPage, setPlanPage, openMap, onOpenMapTab: () => {}, mapPane: <div />, operationsShown,
+    locations, planPage, setPlanPage, openMap, onOpenMapTab: () => {}, mapPane: <div />, operationsShown,
   });
   return (
     <>
@@ -295,6 +295,23 @@ describe('what the opening waits for', () => {
     expect(page()).not.toBeInTheDocument();
     briefing({ effectiveReachById: reach });
     await rerender(view);
+    expect(page()).toBeInTheDocument();
+  });
+
+  it('waits for the roster, which is an empty list until it arrives, with the scores after it', async () => {
+    vi.setSystemTime(new Date('2026-05-10T01:30:00Z'));
+    const reach = new Map([[1, { driveMinutes: 150, driveTo: null }], [2, { driveMinutes: 150, driveTo: null }]]);
+    briefing({ scoreRows: [], effectiveReachById: reach });
+    const view = await mount({ locations: [] });
+    expect(page()).not.toBeInTheDocument();
+    briefing({ scoreRows: [], scoresSettled: false, scoresLoaded: false, effectiveReachById: reach });
+    view.rerender(<TripPlanProvider on><Shell /></TripPlanProvider>);
+    await flush();
+    expect(page()).not.toBeInTheDocument();
+    briefing({ effectiveReachById: reach });
+    view.rerender(<TripPlanProvider on><Shell /></TripPlanProvider>);
+    await flush();
+    await flush();
     expect(page()).toBeInTheDocument();
   });
 

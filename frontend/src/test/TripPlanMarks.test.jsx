@@ -40,6 +40,8 @@ describe('the card window row', () => {
     const [planned, other] = screen.getAllByTestId('map-callout-window');
     expect(planned).toHaveAccessibleName(/4 stars, in your plan$/);
     expect(planned.querySelector('[data-testid="map-callout-planned"]')).toHaveTextContent('✓');
+    // On the day's own line, so the row is no taller for it (screen-spec.md).
+    expect(planned.querySelector('.wf-pw-day [data-testid="map-callout-planned"]')).not.toBeNull();
     expect(other).not.toHaveAccessibleName(/in your plan/);
     expect(screen.getAllByTestId('map-callout-planned')).toHaveLength(1);
   });

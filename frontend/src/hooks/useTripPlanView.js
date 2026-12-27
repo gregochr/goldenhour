@@ -77,7 +77,8 @@ export function useUpcomingPlans(locations) {
     ])
     .filter((ms) => ms > nowMs);
   useClockBoundary(next.length > 0 ? Math.min(...next) : null);
-  const ready = locations != null && scoresSettled !== false && reachSettled !== false;
+  // The roster is an empty list until it arrives.
+  const ready = Boolean(locations?.length) && scoresSettled !== false && reachSettled !== false;
   return { upcoming, asking, nowMs, scoreIndex, slotIndex, ready };
 }
 
