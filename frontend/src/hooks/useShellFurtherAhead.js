@@ -2,6 +2,8 @@ import { useFavourites } from '../context/FavouritesContext.jsx';
 import useFurtherAheadFeed from './useFurtherAheadFeed.js';
 import useFurtherAheadShellState from './useFurtherAheadShellState.js';
 import useFirstDrawHold from './useFirstDrawHold.js';
+import useThisWeekDrawn from './useThisWeekDrawn.js';
+import useEarlyFurtherAhead from './useEarlyFurtherAhead.js';
 
 /**
  * `WindowFirstShell`'s Further ahead: the feed, the state of the screen around it and the two jumps between the
@@ -14,14 +16,26 @@ import useFirstDrawHold from './useFirstDrawHold.js';
  * @param {function} input.closeShellLayers the shell's one list of what a dialog is
  * @param {Array} [input.paneItems] This week's items; non-empty once the briefing is ready to draw
  * @param {boolean} [input.settingsPending] whether the reader's settings have neither answered nor failed
- * @returns {object} the reader's favourites, the feed, the screen state, `goToPlan` / `openFurtherAhead`, and
- *        `holding`: whether the screen's first drawing is held back (Further ahead is then not displayed)
+ * @param {boolean} [input.loading] whether the briefing is in flight
+ * @param {Array} [input.heatStripCards] This week's cards
+ * @param {Array} [input.heatSpots] the places the heat strip draws
+ * @param {boolean} [input.placesPending] whether the places are still being fetched
+ * @returns {object} the reader's favourites, the feed, the screen state, `goToPlan` / `openFurtherAhead`,
+ *        `holding` (whether the screen's first drawing is held back), and `phase` / `onStripDrawn`
+ *        ({@code useThisWeekDrawn}), and `furtherAheadHidden`: the phase is `'waiting'` and no jump has been pressed
  */
 export default function useShellFurtherAhead({
   todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, closeShellLayers, paneItems = [], settingsPending = false,
+  loading = false, heatStripCards = [], heatSpots = [], placesPending = false,
 }) {
   // The screen's first drawing waits (briefly) for the answers that would otherwise move the cards once drawn.
   const holding = useFirstDrawHold(paneItems.length > 0, settingsPending);
+  // Until This week is drawn (or never can be), Further ahead stays out of the way, so the cards do not push it down.
+  const { phase, onStripDrawn } = useThisWeekDrawn({
+    loading, hasCards: heatStripCards.length > 0, hasSpots: heatSpots.length > 0, placesPending, holding,
+  });
+  const { asked, ask } = useEarlyFurtherAhead(phase);
+  const furtherAheadHidden = phase === 'waiting' && !asked;
   // The Further ahead feed and the screen's state around it (shell-app-split-plan.md W4a). `useFavourites` is read here and
   // returned, because the sheets read it too; the feed hook takes it for the "watching" count.
   const favouritesState = useFavourites();
@@ -46,14 +60,16 @@ export default function useShellFurtherAhead({
    * dialogs down, in that order.
    */
   const openFurtherAhead = () => {
+    ask();
     requestFurtherAheadFocus();
     closeShellLayers();
   };
   return {
     favouritesState, comingUp, comingUpEntryIds, comingUpBadge, watchingCount, furtherAheadJumpLabel, graduatedIds,
     setGraduatedIds, markSeen, handleFurtherAheadSeen, handleComingUpFocusHandled, openQuietDays,
-    toggleQuietDay, goToPlan, openFurtherAhead, holding,
-    // A jump pressed during the hold is answered when the section is drawn again.
-    comingUpFocus: holding ? null : comingUpFocus,
+    toggleQuietDay, goToPlan, openFurtherAhead, holding, phase, onStripDrawn,
+    furtherAheadHidden,
+    // A request made while the section is hidden is answered when it is shown again.
+    comingUpFocus: furtherAheadHidden ? null : comingUpFocus,
   };
 }

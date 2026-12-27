@@ -979,7 +979,10 @@ describe('Your places through the shell (find-and-favourites-plan.md F4)', () =>
     expect(screen.getByTestId('this-week')).not.toContainElement(section);
     const heading = screen.getByTestId('this-week-heading');
     expect(section.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(section.nextElementSibling).toBe(screen.getByTestId('this-week'));
+    // The section sits in the slot that holds its height while loading; the slot is This week's sibling.
+    const slot = screen.getByTestId('your-places-slot');
+    expect(section.parentElement).toBe(slot);
+    expect(slot.nextElementSibling).toBe(screen.getByTestId('this-week'));
     // Not among the almanac's entries either.
     expect(screen.getByTestId('further-ahead')).not.toContainElement(section);
     const chips = within(section).getAllByTestId('your-places-chip');

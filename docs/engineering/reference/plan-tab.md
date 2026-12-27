@@ -156,19 +156,43 @@ bundle and the codebase were made to disagree on purpose.
 
 **The rendered horizon is whole days (`docs/engineering/whole-day-horizon-plan.md`, P1, 2026-11-10).** The window-first cards render every non-past solar event dated today to T+3, in payload order (`PlanRenderLimits.withinHorizon`, owned by `PlanHorizon`): eight events before today's sunrise (four full columns), seven once it has gone (one worded hole, "this morning has gone"), six after today's sunset (three columns). The lower bound is part of the rule, since an aged briefing's first day is yesterday and an untimed event counts as current. `today` is the UK civil date from one clock read in `ServedBriefingAssembler`. The matrix keeps its "past the end of the forecast" copy only for an old six-event payload (a stale SWR entry or an old backend mid-deploy).
 
-### This week's first drawing (`hooks/useFirstDrawHold.js`, 2026-12-26)
+### This week's first drawing (`hooks/useFirstDrawHold.js`, 2026-12-26; layout shift, 2026-12-27)
 
-The briefing, the warnings, the reader's settings and their favourites are all requested at boot. The last three each add
-height (a warning lane, the Your places line or hint), so cards drawn before them jumped down. The first drawing of the
-cards waits for all three to answer or fail, at most 400ms after the briefing is ready, keeping the pane's "Loading the
-forecast…" line; past the cap the cards draw and accept the shift. Released once: a poll, a retry, or a return from the
-map or Operations never brings the loading line back. Pending means `useWarnings().pending`, the favourites status
-`'loading'`, and `useReaderSettings().settingsPending`. A returning reader's briefing is ready from the local cache at
-once, so the 400ms then counts from boot.
+The briefing, the warnings, the reader's settings, favourites and trip plans are all requested at boot. All but the
+briefing add height above or among the cards, so cards drawn before them jumped down. The first
+drawing of the cards waits for them to answer or fail, at most 400ms after the briefing is ready, keeping the pane's
+"Loading the forecast…" line; past the cap the cards draw and accept the shift (deliberate: cached cards are never made
+to wait longer). Released once: a poll, a retry, or a return from the map or Operations never brings the loading line
+back. Pending means `useWarnings().pending`, the favourites status `'loading'`, `useReaderSettings().settingsPending`
+and the trip plans' status `'loading'`. The aurora status is deliberately not waited for: its banner is rare, and the
+cards are not held for it. A returning reader's briefing is ready from the local
+cache at once, so the 400ms then counts from boot.
 
-Further ahead is mounted but `hidden` while holding (only then: not while a first visit's briefing is still loading), so
-it cannot be pressed under the loading line, its heading cannot count as seen, and it reappears in the cards' own render.
-The "Further ahead ↓" jump pressed during the hold is answered then. The hold is run by `useShellFurtherAhead`.
+**Holding the screen below (`hooks/useThisWeekDrawn.js`).** Until the heat strip has COMMITTED (`StripDrawn`, a layout
+effect inside the strip's `Suspense`) or never can (briefing settled with no cards, or forecasts settled with no places,
+`placesPending`), Further ahead is mounted but `hidden`, a `.wf-draw-reserve` block (one viewport, `aria-hidden`) holds
+the footer below the fold, and the pane keeps its loading line. Strip in, reserve out and Further ahead shown happen in
+one pre-paint commit. It latches: nothing later hides the screen again. After `usePendingSlow`'s 10s the phase is
+`'slow'`: Further ahead shows again under the reserve, so nothing is hidden for good (a failed strip chunk reaches
+`PlanErrorBoundary`, which replaces the shell). While hidden, the heading cannot count as seen. The reserve's height is
+never on `.wf-this-week`.
+
+**An early "Further ahead ↓" press (`hooks/useEarlyFurtherAhead.js`)** ends the hiding itself: the section shows under
+the reserve and the jump is answered at once. When the cards then land above, the reader is scrolled back to it, unless
+they have scrolled, pressed or typed since, or focus has left its heading (a dialog, the map, Operations). Focus is
+never moved a second time.
+
+**Your places (`hooks/useYourPlacesReserve.js`).** It often answers after the cap on a warm load, so it is drawn in
+one element, `.wf-yp-slot`, whose `min-height` is the height it last drew (two layout numbers, window width and height,
+under `photocast_swr:`, swept at sign-out). Held until This week is drawn and the settings and favourites have answered,
+plus, for a reader with bookmarks, their places and area names; and for at most 2 s past the drawing, so a hung request
+leaves no gap. A `ResizeObserver` saves the height once settled, never while the Lite hint's upsell is open. A first
+visit, or a different width, holds nothing.
+
+Measured (seeded E2E stack, CLS; phone 390 with 4x CPU and fast 4G): warm 0.91 to 0.097 (phone), 0.62 to 0.02 (desktop
+1440); cold 0.17-0.85 to 0.007 (phone), 0.49-0.67 to 0.04-0.17 (desktop). Left: a warm phone load still moves the cards
+when a warning lane arrives after the cap, and a first desktop load can move the This week heading by the places hint's
+height. `e2e/smoke/layout-shift.spec.js` holds the bounds.
 
 ## Back (back-closes-dialogs-plan.md, PR 2a, 2b and 3)
 

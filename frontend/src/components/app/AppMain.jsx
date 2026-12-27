@@ -78,6 +78,7 @@ export default function AppMain({
           <WindowFirstShell
             placesHintDue={placesHintDue}
             settingsPending={settingsPending}
+            placesPending={forecastsLoading}
             onDismissPlacesHint={dismissPlacesHint}
             onSettlePlacesHint={settlePlacesHint}
             onScreenChange={setActiveScreen}
