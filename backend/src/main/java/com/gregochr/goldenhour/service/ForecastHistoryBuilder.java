@@ -102,6 +102,26 @@ final class ForecastHistoryBuilder {
         return new ForecastHistory(entries.stream().map(Entry::point).toList(), move, reason);
     }
 
+    /**
+     * Whether the newest stability skip up to the event was for changeable weather.
+     *
+     * @param skips the slot's stability skips
+     * @param event the slot's own event instant
+     * @return false when there is no such skip
+     */
+    static boolean latestSkipTooChangeable(List<StabilitySkip> skips, Instant event) {
+        return skips.stream()
+                .filter(skip -> !skip.at().isAfter(event))
+                .max(Comparator.comparing(StabilitySkip::at))
+                .map(ForecastHistoryBuilder::tooChangeable)
+                .orElse(false);
+    }
+
+    /** A skip two or three days ahead means the weather was too changeable to rate. */
+    private static boolean tooChangeable(StabilitySkip skip) {
+        return skip.daysAhead() != null && (skip.daysAhead() == 2 || skip.daysAhead() == 3);
+    }
+
     /** The stored points inside the window, oldest first. */
     private static List<Entry> stored(List<ForecastEvaluationEntity> rows, List<StabilitySkip> skips,
             Instant event) {
@@ -113,9 +133,7 @@ final class ForecastHistoryBuilder {
             }
         }
         for (StabilitySkip skip : skips) {
-            boolean tooChangeable = skip.daysAhead() != null
-                    && (skip.daysAhead() == 2 || skip.daysAhead() == 3);
-            entries.add(new Entry(new Point(skip.at(), State.NOT_RATED, null, tooChangeable), null));
+            entries.add(new Entry(new Point(skip.at(), State.NOT_RATED, null, tooChangeable(skip)), null));
         }
         Instant start = event.minus(WINDOW);
         entries.removeIf(e -> e.point().at().isBefore(start) || e.point().at().isAfter(event));
