@@ -130,6 +130,14 @@ only in CI), frontend **8,398** Vitest tests in **331** files (`npx vitest run`)
 
 ---
 
+## The entry size limit
+
+`npm run check:entry` (CI's frontend build job) fails when the gzip total of the files `index.html` references passes
+its ceiling, JS and CSS separately; lazy chunks, AuthPages included, do not count. The numbers, with the date and the
+sizes they were measured from, are in `frontend/scripts/entryBudget.mjs`, and every run prints the headroom. If it
+fails, make the code lazy or smaller, or raise that number in the same PR and say why there. Lower it after a saving:
+build from a clean `npm ci`, run the check, and set each ceiling to the printed bytes plus 3 KB (JS) or 1 KB (CSS).
+
 ## The E2E smoke gate (Playwright, a required check)
 
 `E2E — Playwright smoke` (the `e2e` job in `.github/workflows/ci.yml`) is a **required, merge-blocking check**,

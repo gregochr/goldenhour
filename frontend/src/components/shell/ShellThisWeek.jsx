@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useLayoutEffect } from 'react';
 import PropTypes from 'prop-types';
 import ThisWeekBar from './ThisWeekBar.jsx';
 import PlanSafetyNote from './PlanSafetyNote.jsx';
@@ -7,6 +7,22 @@ import { WindowFirstHeatStrip } from './shellChunks.js';
 import { THIS_WEEK_HEADING_ID, THIS_WEEK_ID } from '../../utils/screenSections.js';
 import { NO_FORECAST_DATES, NO_MAP_DOOR } from '../../utils/shellTables.js';
 import { formatRelativeAge } from '../../utils/relativeTime.js';
+
+/**
+ * Rendered after the strip, inside its {@code Suspense}: a layout effect that runs only once the strip has committed,
+ * before the paint, so what waited for it (Further ahead, the reserve) changes in the same frame.
+ */
+function StripDrawn({ ready, onDrawn }) {
+  useLayoutEffect(() => {
+    if (ready) onDrawn();
+  }, [ready, onDrawn]);
+  return null;
+}
+
+StripDrawn.propTypes = {
+  ready: PropTypes.bool.isRequired,
+  onDrawn: PropTypes.func.isRequired,
+};
 
 /** What the strip is handed while its first drawing is held: it draws nothing, and its chunk still loads. */
 const NO_CARDS = Object.freeze([]);
@@ -20,15 +36,17 @@ export default function ShellThisWeek({
   comingUpBadge, safety, heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets, picksFacts,
   heatSpots, reachById, effectiveReachById, hotTopics, comingUpEntries, comingUpEntryIds, planWindowKeys, showOnMap,
   forecastDates, setGraduatedIds, openQuietDays, toggleQuietDay, openWindowOnMap, openYourPlace, askHighlight,
-  todayStr, light, origin, homeCoords, picksLocked, searchHeld, setSearchSeed, loading, empty, pendingSlow,
-  holding = false,
+  todayStr, light, origin, homeCoords, picksLocked, searchHeld, setSearchSeed, loading, empty,
+  holding = false, phase, onStripDrawn,
 }) {
   // The shared tiers, not a local copy: `generatedAt` is a zone-less UTC instant, and the one
   // formatter that already knows that is the one that appends the Z. Hand-rolling it here read an
   // hour young in BST — parsing bare takes the string as local, so a 34-minute-old forecast said
   // "1h ago". Caught by looking at the running app, not by a test.
   const age = formatRelativeAge(generatedAt);
+  const drawn = phase === 'drawn';
   return (
+    <>
     <section
       id={THIS_WEEK_ID}
       ref={setWeekNode}
@@ -94,12 +112,17 @@ export default function ShellThisWeek({
           picksLocked={picksLocked}
           onSearchRegion={(regionName) => { if (searchHeld) return; setSearchSeed(regionName); }}
         />
+        <StripDrawn ready={!holding && heatStripCards.length > 0 && heatSpots.length > 0} onDrawn={onStripDrawn} />
       </Suspense>
 
       {/* ⚠️ Always mounted: `PaneStatus` renders its `role="status"` wrapper from the first render (a live region that
           mounts with its text does not announce). */}
-      <PaneStatus loading={loading || holding} empty={empty || holding} pendingSlow={pendingSlow} />
+      <PaneStatus loading={loading || !drawn} empty={empty || !drawn} pendingSlow={phase === 'slow'} />
     </section>
+    {/* While This week is still to be drawn, this holds the space below it so the footer stays under the fold and
+        nothing moves when the cards arrive. It goes in the same commit as the strip appears. */}
+    {!drawn && <div className="wf-draw-reserve" aria-hidden="true" data-testid="draw-reserve" />}
+    </>
   );
 }
 
@@ -150,7 +173,9 @@ ShellThisWeek.propTypes = {
   setSearchSeed: PropTypes.func.isRequired,
   loading: PropTypes.bool,
   empty: PropTypes.bool.isRequired,
-  pendingSlow: PropTypes.bool.isRequired,
-  /** The first drawing is being held back (`useFirstDrawHold`, run for the shell by `useShellFurtherAhead`): loading line, no cards. */
+  /** The first drawing is being held back (`useFirstDrawHold`, run for the shell by `useShellFurtherAhead`): no cards. */
   holding: PropTypes.bool,
+  /** `useThisWeekDrawn`: until 'drawn' the pane says it is loading and the reserve holds the space below. */
+  phase: PropTypes.oneOf(['waiting', 'slow', 'drawn']).isRequired,
+  onStripDrawn: PropTypes.func.isRequired,
 };
