@@ -19,8 +19,8 @@ describe('sheetCover', () => {
   });
 
   it('keeps the cap\'s floor on a short frame', () => {
-    expect(SHEET_FIRST_VIEW_MIN).toBe(300);
-    expect(sheetCover(454, 74)).toBe(74 + 300);
+    expect(SHEET_FIRST_VIEW_MIN).toBe(340);
+    expect(sheetCover(454, 74)).toBe(74 + 340);
   });
 
   it('is nothing for a frame with no height', () => {

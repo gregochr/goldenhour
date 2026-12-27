@@ -143,6 +143,7 @@ function props(over = {}) {
       driveMinutesFor: vi.fn(() => 35),
       distanceMilesFor: vi.fn(() => 20),
       driveToFor: vi.fn(() => 'drive'),
+      walkMinutesFor: vi.fn(() => 45),
       getTideOnLightForLocation: vi.fn(() => 'tide'),
       getEclipseForLocation: vi.fn(() => 'eclipse'),
       scoreIndex: { s: 1 },
@@ -400,6 +401,7 @@ describe('MapCanvasLayers selection card', () => {
     expect(p.card.driveMinutesFor).toHaveBeenCalledWith(7);
     expect(p.card.distanceMilesFor).toHaveBeenCalledWith(7);
     expect(p.card.driveToFor).toHaveBeenCalledWith(7);
+    expect(p.card.walkMinutesFor).toHaveBeenCalledWith(7);
     expect(card.rating).toEqual({ stars: 4 });
     expect(card.driveMinutes).toBe(35);
     expect(card.distanceMiles).toBe(20);

@@ -27,6 +27,14 @@ export const placeCardPropTypes = {
     /** The drive point's own coordinates, when the place has one: the go button's destination under a measured drive. */
     drivePointLat: PropTypes.number,
     drivePointLon: PropTypes.number,
+    /** The other places to park (parking-spots-plan): the card's own block. */
+    parkingSpots: PropTypes.arrayOf(PropTypes.shape({
+      name: PropTypes.string.isRequired,
+      lat: PropTypes.number.isRequired,
+      lon: PropTypes.number.isRequired,
+      whenToUse: PropTypes.string,
+      walkMinutes: PropTypes.number,
+    })),
   }),
   rating: PropTypes.number,
   event: PropTypes.shape({
@@ -44,6 +52,8 @@ export const placeCardPropTypes = {
   driveMinutes: PropTypes.number,
   distanceMiles: PropTypes.number,
   driveTo: PropTypes.string,
+  /** The walk from the drive point the minutes are to: the leave-by allows for it. */
+  walkMinutes: PropTypes.number,
   /** This window's tide fact for the place; null for a Lite reader and inland. */
   tideOnLight: PropTypes.shape({
     onTheLight: PropTypes.bool,

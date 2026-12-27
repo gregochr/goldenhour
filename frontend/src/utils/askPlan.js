@@ -52,7 +52,7 @@ export function planFigures(card, scoreIndex) {
     // back from the night's START with the same drive and the same function, and the sky line is the served
     // Bortle class and moon. Nothing here is a score row's, so the solar index is not consulted.
     return {
-      leave: departureWithDay(card.eventInstant, card.driveMinutes),
+      leave: departureWithDay(card.eventInstant, card.driveMinutes, card.walkMinutes),
       drive: card.driveLabel ?? null,
       light: null,
       tide: null,
@@ -62,7 +62,7 @@ export function planFigures(card, scoreIndex) {
   }
   const score = lookupForWindow(scoreIndex, card.locationId, card.name, card.date, card.targetType);
   return {
-    leave: departureWithDay(card.eventInstant, card.driveMinutes),
+    leave: departureWithDay(card.eventInstant, card.driveMinutes, card.walkMinutes),
     drive: card.driveLabel ?? null,
     light: lightWindows(score, card.targetType),
     tide: card.tide ?? null,

@@ -4,15 +4,16 @@
  */
 import { driveFits, placeGo } from './mapPlaceGo.js';
 import { eventInstantOf, lookupForWindow } from './locationSheet.js';
-import { leaveByParts, SETUP_MINUTES } from './leaveBy.js';
+import { leaveByParts, setupMinutesFor } from './leaveBy.js';
 import { formatInstantUk, parseUtcInstant } from './conversions.js';
 
 const msOf = (instant) => parseUtcInstant(instant)?.getTime() ?? null;
 
 /** The departure as an instant, from the drive and setup the card's leave-by uses. */
-function leaveMsOf(eventIso, driveMinutes) {
-  if (!leaveByParts(eventIso, driveMinutes)) return null;
-  return msOf(eventIso) - (driveMinutes + SETUP_MINUTES) * 60000;
+function leaveMsOf(eventIso, driveMinutes, walkMinutes) {
+  const setup = setupMinutesFor(walkMinutes);
+  if (!leaveByParts(eventIso, driveMinutes, setup)) return null;
+  return msOf(eventIso) - (driveMinutes + setup) * 60000;
 }
 
 /** The card's own directions for the window, or null for a place no longer on the roster. */
@@ -24,6 +25,7 @@ function goOf({ location, plan, scoreIndex, entry, away }) {
     scoreIndex,
     driveMinutes: entry?.driveMinutes ?? null,
     driveTo: entry?.driveTo ?? null,
+    walkMinutes: entry?.walkMinutes ?? null,
     distanceMiles: away ? null : (entry?.distanceMiles ?? null),
   });
 }
@@ -31,7 +33,7 @@ function goOf({ location, plan, scoreIndex, entry, away }) {
 /** When to leave: the card's departure instant, only where the card would put the drive to this place. */
 function departureMs(location, entry, cardEventIso) {
   if (!location || !driveFits(location, entry?.driveTo ?? null)) return null;
-  return leaveMsOf(cardEventIso, entry?.driveMinutes ?? null);
+  return leaveMsOf(cardEventIso, entry?.driveMinutes ?? null, entry?.walkMinutes ?? null);
 }
 
 /** The roster's own event time for the window, which outlives the served window once the event has passed. */

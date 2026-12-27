@@ -59,10 +59,22 @@ export function driveFits(location, driveTo) {
   return (driveTo || null) === (drivePointOf(location)?.name ?? null);
 }
 
+/**
+ * "a 45 min walk", "an 11 min walk", "a 1h 15min walk": worded as the drive beside it is, and "an" before eight, eleven
+ * and eighteen (the minutes under an hour, else the hours).
+ */
+function walkWords(minutes) {
+  const spokenFirst = minutes < 60 ? minutes : Math.floor(minutes / 60);
+  const an = [8, 11, 18].includes(spokenFirst);
+  return `${an ? 'an' : 'a'} ${formatDriveDuration(minutes)} walk`;
+}
+
 /** The line under the label: the arrival first, so that a long name cannot cut it off. */
 function subLine(leave, drive, destination) {
   if (!drive) return `To ${destination}`;
-  return leave?.arrive ? `Arrive ${leave.arrive}, ${drive}` : drive;
+  if (!leave?.arrive) return drive;
+  const walk = leave.walkMinutes == null ? '' : ` for ${walkWords(leave.walkMinutes)}`;
+  return `Arrive ${leave.arrive}${walk}, ${drive}`;
 }
 
 /** How long before the event the arrival is, said only: "arriving 20 minutes before sunrise". */
@@ -79,21 +91,26 @@ function arrivalWords(leave) {
  * @param {?object} args.scoreIndex the score index the event instant is read from
  * @param {?number} args.driveMinutes the reader's measured drive (the active origin's), or null
  * @param {?string} args.driveTo the drive point's name when the minutes are measured to one
+ * @param {?number} [args.walkMinutes] the walk from the drive point the minutes are to; dropped with them when they
+ *        do not fit the destination
  * @param {?number} [args.distanceMiles] the served straight-line miles (home origin only); said in the accessible name
  *        unless the minutes are to a drive point
  * @returns {{label: string, sub: string, name: string, href: string}} the button's label ("Leave by 06:13 (Sat)" or
- *          "Directions"), its sub-line ("Arrive 08:01, 1h 10min drive to X", "1h 10min drive to X" or "To X"), its
+ *          "Directions"), its sub-line ("Arrive 08:01, 1h 10min drive to X", "Arrive 07:26 for a 45 min walk, 1h 10min
+ *          drive to X", "1h 10min drive to X" or "To X"), its
  *          accessible name and its link
  */
 export function placeGo({
-  location, event, scoreIndex, driveMinutes, driveTo, distanceMiles = null,
+  location, event, scoreIndex, driveMinutes, driveTo, walkMinutes, distanceMiles = null,
 }) {
   const solar = event?.kind === 'solar';
   const score = solar
     ? lookupForWindow(scoreIndex, location.id, location.name, event.date, event.eventType)
     : null;
+  // Minutes that were not measured to the destination are shown nowhere, and the walk goes with them.
+  const measured = driveFits(location, driveTo) ? { driveMinutes, walkMinutes } : {};
   const facts = calloutFacts({
-    driveMinutes: driveFits(location, driveTo) ? driveMinutes : null,
+    ...measured,
     distanceMiles,
     driveTo,
     eventTimeIso: eventInstantOf(score, event?.eventType),

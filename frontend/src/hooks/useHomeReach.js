@@ -106,6 +106,8 @@ export default function useHomeReach(driveLocked, homeSettingsVersion, driveTime
             // The drive point the minutes are to ("Glenridding"), when the place has one (R1c). Only when served, so
             // an ordinary place's entry is shaped exactly as it was.
             ...(entry.driveTo ? { driveTo: entry.driveTo } : {}),
+            // The walk from that point, which the leave-by allows for (parking-spots-plan). Served only beside it.
+            ...(entry.walkMinutes != null ? { walkMinutes: entry.walkMinutes } : {}),
           });
         }
         setReachById(next);

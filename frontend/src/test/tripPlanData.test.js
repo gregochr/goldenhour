@@ -89,6 +89,18 @@ describe('planPlaces', () => {
     expect(new Date(first.leaveMs).toISOString().slice(0, 10)).toBe('2026-05-09');
   });
 
+  it('gives no departure where the minutes were not measured to the drive point', () => {
+    const scored = buildScoreIndex([{
+      locationId: 2, locationName: 'Invented Pool', date: '2026-05-10', targetType: 'SUNRISE', blueHourEnd: '2026-05-10T04:00:00',
+    }]);
+    const leaveMsWith = (entry) => planPlaces({ ...plan, locationIds: [2] }, {
+      locations, scoreIndex: scored, slotIndex, reachById: new Map([[2, entry]]), away: false,
+    })[0].leaveMs;
+    // Measured to the drive point there is a departure, so the null below is the guard's doing.
+    expect(leaveMsWith({ driveMinutes: 60, driveTo: 'Car Park' })).toEqual(expect.any(Number));
+    expect(leaveMsWith({ driveMinutes: 60 })).toBeNull();
+  });
+
   it('works with no roster at all', () => {
     const [first] = planPlaces({ ...plan, type: 'SUNSET' }, { scoreIndex: null, slotIndex: null, reachById: null, away: true });
     expect(first.go).toBeNull();

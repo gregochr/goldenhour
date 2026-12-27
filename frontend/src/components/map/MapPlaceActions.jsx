@@ -141,6 +141,7 @@ ViewlineOffer.propTypes = {
  * @param {?number} props.driveMinutes the reader's measured drive, or null
  * @param {?number} [props.distanceMiles] the served miles, home origin only
  * @param {?string} props.driveTo the drive point's name when the minutes are measured to one
+ * @param {?number} [props.walkMinutes] the walk from the drive point, for the leave-by's allowance
  * @param {string} props.className the row's layout class
  * @param {?string} [props.testId] the row's test id
  * @param {function(): void} props.onZoom flies the map to the place (the past window's one action)
@@ -150,14 +151,15 @@ ViewlineOffer.propTypes = {
  * @param {boolean} [props.travelDay] the window falls on a travel day: no Plan button
  */
 export default function MapPlaceActions({
-  location, event = null, scoreIndex = null, driveMinutes = null, distanceMiles = null, driveTo = null, className,
+  location, event = null, scoreIndex = null, driveMinutes = null, distanceMiles = null, driveTo = null,
+  walkMinutes, className,
   testId = undefined, onZoom, viewlineUpsell = null,
   signpost = null, noteTitle = null, travelDay,
 }) {
   useMapsApp(); // redraws the link when the maps app changes
   const past = Boolean(event?.past);
   const go = past ? null : placeGo({
-    location, event, scoreIndex, driveMinutes, driveTo, distanceMiles,
+    location, event, scoreIndex, driveMinutes, driveTo, walkMinutes, distanceMiles,
   });
   return (
     <div className={className} data-testid={testId}>
@@ -187,6 +189,7 @@ MapPlaceActions.propTypes = {
   driveMinutes: PropTypes.number,
   distanceMiles: PropTypes.number,
   driveTo: PropTypes.string,
+  walkMinutes: PropTypes.number,
   className: PropTypes.string.isRequired,
   testId: PropTypes.string,
   onZoom: PropTypes.func.isRequired,

@@ -75,7 +75,7 @@ describe('buildWindowSpots', () => {
   });
 
   it('carries THIS location\'s own event time, never the summary\'s', () => {
-    // Not the window's time. Sunrise spans tens of minutes across the roster and `leaveBy` is
+    // Not the window's time. Sunrise spans tens of minutes across the roster and leave-by is
     // advice to one person driving to one place, so the descriptor has to hold the slot's own
     // instant rather than let the card reach for the header's. The summary fixture carries
     // 19:00 and the slot 03:40, so a fallback to `eventSummary.solarEventTime` — the exact

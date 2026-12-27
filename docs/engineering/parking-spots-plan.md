@@ -1,7 +1,7 @@
 # Parking spots: more than one place to park, and the walk from the car
 
-Status: **planned and reviewed; both parts approved by the owner 2026-12-27; starts once Plan (`plan-a-shoot-plan.md`) has merged**. Example places
-are invented.
+Status: **S1 (server, Operations form, the served fields) merged as #2733; S2 (leave by, the place card) is in this PR.**
+Both parts approved by the owner 2026-12-27, and the user guide paragraph the same day. Example places are invented.
 
 ## Why
 

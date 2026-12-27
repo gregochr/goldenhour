@@ -4,6 +4,7 @@ import { auroraChipLevel } from '../../utils/auroraChipLevel.js';
 import OutcomeRatingBlock from './OutcomeRatingBlock.jsx';
 import EclipseSpotLine from './EclipseSpotLine.jsx';
 import PlaceAccessNote from './place/PlaceAccessNote.jsx';
+import PlaceParking from './place/PlaceParking.jsx';
 import WarningStrip from '../WarningStrip.jsx';
 import PlaceWindowRow from './place/PlaceWindowRow.jsx';
 import PlaceVerdict from './place/PlaceVerdict.jsx';
@@ -229,8 +230,8 @@ MovedSection.propTypes = {
 };
 
 /**
- * The full view: the written why, how the forecast has moved, the Pro figures, the light and conditions, a hide's hourly days, and last an ADMIN's
- * access note.
+ * The full view: the written why, how the forecast has moved, the Pro figures, the light and conditions, a hide's hourly
+ * days, the other places to park, and last an ADMIN's access note.
  */
 function Rest({
   view, event, location, isDay, eclipseSight, state,
@@ -270,6 +271,8 @@ function Rest({
           now={view.now}
         />
       )}
+      {/* Above "Getting there", which stays last. */}
+      <PlaceParking spots={location.parkingSpots} event={event} />
       <AccessSection event={event} location={location} state={state} />
     </>
   );
@@ -281,7 +284,7 @@ Rest.propTypes = sectionPropTypes;
  * The place card's CONTENT, shared by the phone's `MapCallout` sheet and the docked `MapPlacePanel`
  * (docs/engineering/one-place-card-plan.md §5). Between the header and the actions: the row of windows, the verdict,
  * what must show under it, the breakdown, the topics, the rating block on a past window, then the written why, how the
- * forecast has moved, the Pro figures, the light, the conditions, a hide's hourly days and an ADMIN's access note. It positions nothing and keeps no layout state of its
+ * forecast has moved, the Pro figures, the light, the conditions, a hide's hourly days, the other places to park and an ADMIN's access note. It positions nothing and keeps no layout state of its
  * own: that lives in `usePlaceBodyState`, called by the parent and passed in as `state`.
  *
  * <p>The phone sheet (`arrange`) splits the blocks between its first view (`lead`), its foot (`rating`) and its full

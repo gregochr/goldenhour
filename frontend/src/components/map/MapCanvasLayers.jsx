@@ -429,6 +429,7 @@ function SelectionCard({ selection, card, isMobile }) {
       driveMinutes={card.driveMinutesFor(loc.id)}
       distanceMiles={card.distanceMilesFor(loc.id)}
       driveTo={card.driveToFor(loc.id)}
+      walkMinutes={card.walkMinutesFor(loc.id)}
       // The window card's served pick: "Why it's the best bet" opens the place it names (null for a Lite reader).
       pick={card.bestPick}
       tideOnLight={card.getTideOnLightForLocation(loc)}
@@ -494,6 +495,7 @@ SelectionCard.propTypes = {
     driveMinutesFor: PropTypes.func.isRequired,
     distanceMilesFor: PropTypes.func.isRequired,
     driveToFor: PropTypes.func.isRequired,
+    walkMinutesFor: PropTypes.func.isRequired,
     bestPick: PropTypes.object,
     viewlineUpsell: PropTypes.object,
     getTideOnLightForLocation: PropTypes.func.isRequired,

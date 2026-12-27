@@ -92,6 +92,16 @@ describe('MapPlaceActions, a live window', () => {
     expect(icons[0].querySelector('path').getAttribute('d')).not.toContain('12 2 4.5 21');
   });
 
+  it('gives it a third line beside the Plan button, never none, so only a very long name is cut', () => {
+    expect(declared('.wf-place-go-row .wf-place-go-sub', '-webkit-line-clamp')).toBe('3');
+    expect(declared('.wf-place-go-row .wf-place-go-sub', 'display')).toBeNull();
+    expect(declared('.wf-place-go-row .wf-place-go-sub', 'overflow')).toBeNull();
+  });
+
+  it('draws the parking links\' focus ring inside the link, where the scroller\'s edge cannot cut it', () => {
+    expect(declared('.wf-btn.wf-place-park-link:focus-visible', 'outline-offset')).toBe('-2px');
+  });
+
   it('clamps the line under the label to two lines', () => {
     expect(declared('.wf-place-go-sub', '-webkit-line-clamp')).toBe('2');
     expect(declared('.wf-place-go-sub', 'overflow-wrap')).toBe('anywhere');

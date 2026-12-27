@@ -1,7 +1,7 @@
 import { windowTail, windowsOf } from './windowKeys.js';
 import { formatDriveDuration, formatTime } from './briefingDisplay.js';
 import { GLANCE_MINUTES } from './planningArea.js';
-import { leaveByParts } from './leaveBy.js';
+import { leaveByParts, setupMinutesFor } from './leaveBy.js';
 import { SLOT_VERDICT_LABEL } from './windowFirstCards.js';
 import { formatDate } from './intlFormat.js';
 
@@ -548,11 +548,12 @@ export function shortDow(dateStr) {
  * @param {string|Date|null} eventTimeUtc the slot's own {@code solarEventTime}
  * @param {?number} driveMinutes the drive to the spot (the caller chooses whose: the map's origin,
  *        Ask's home)
+ * @param {?number} [walkMinutes] the walk from the drive point those minutes end at; null when none is recorded
  * @returns {?{time: string, date: string, sameDay: boolean, dayWord: ?string}} or null on the terms
  *          {@code leaveByParts} answers null
  */
-export function departureWithDay(eventTimeUtc, driveMinutes) {
-  const parts = leaveByParts(eventTimeUtc, driveMinutes);
+export function departureWithDay(eventTimeUtc, driveMinutes, walkMinutes = null) {
+  const parts = leaveByParts(eventTimeUtc, driveMinutes, setupMinutesFor(walkMinutes));
   return parts && { ...parts, dayWord: parts.sameDay ? null : shortDow(parts.date) };
 }
 
