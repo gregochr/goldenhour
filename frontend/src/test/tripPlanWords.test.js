@@ -229,15 +229,15 @@ describe('stripLines', () => {
 
   it('names the plan and when the update is from, until it opens', () => {
     expect(stripLines(base)).toStrictEqual({
-      line1: "Tomorrow's sunrise plan · 3 places", line2: 'Update from about 05:10',
+      line1: "Tomorrow's sunrise plan · 3 places", line2: 'Opens by itself from about 05:10',
     });
     expect(stripLines({ ...base, openFrom: null }).line2).toBe('Your plan');
-    expect(stripLines({ ...base, next }).line2).toBe("Update from about 05:10 · and today's sunset");
+    expect(stripLines({ ...base, next }).line2).toBe("Opens by itself from about 05:10 · and today's sunset");
   });
 
   it('names the day of a time that is not the event day', () => {
     expect(stripLines({ ...base, openFrom: Date.parse('2026-05-09T19:40:00Z') }).line2)
-      .toBe('Update from about 20:40 (Sat)');
+      .toBe('Opens by itself from about 20:40 (Sat)');
   });
 
   it('leads with the headline once open', () => {

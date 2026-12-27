@@ -108,10 +108,10 @@ const PEEK_PILL_CLEARANCE = 64;
 export default function MapLabels(props) {
   const {
     spots: allSpots, standRegions, homeCoords, rings, reachMeasured, selectedName, onSelect, onSelectAskPick, eventLabel,
-    bottomInset, chromeKey, rampHex, omitUnrated, bigSeasChips, regionPicks, stoodPlaces, warnCovered, warnRegions, markOnlySpots,
+    bottomInset, chromeKey, rampHex, omitUnrated, bigSeasChips, regionPicks, stoodPlaces, warnCovered, warnRegions, markOnlySpots, plannedNames,
   } = labelProps(props);
   const map = useMap();
-  const favourites = useFavourites();
+  const favourites = useFavourites(); // the ★ marks
   const spots = useMemo(() => visibleSpots(allSpots, omitUnrated), [allSpots, omitUnrated]);
   const pane = useLabelPane(map);
 
@@ -129,8 +129,8 @@ export default function MapLabels(props) {
   const [hoverName, setHoverName] = useState(null);
   /** The hovered big-seas chip's location id (its own card, same rule as {@code hoverName}). */
   const [hoverSeasId, setHoverSeasId] = useState(null);
-
   const tipPosition = useChipTipPosition(map);
+
   const { attachRoot, nodes } = useLabelEngine({
     map,
     pane,
@@ -146,7 +146,7 @@ export default function MapLabels(props) {
     selectedName,
     paintInputs: {
       spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, bigSeasChips, warnCovered, markOnlySpots,
-    },
+      plannedNames },
   });
 
   const isMeasured = placement?.frame === frame;
@@ -174,6 +174,7 @@ export default function MapLabels(props) {
         /* An answer's picks are on this map: everything that is not one steps back. */
         askActive={spots.some((spot) => spot.askPick)}
         warnCovered={warnCovered}
+        plannedNames={plannedNames}
         regionPicks={regionPicks}
         warnRegions={warnRegions}
         rampHex={rampHex}
@@ -218,6 +219,8 @@ MapLabels.propTypes = {
    * Null (every Pro, Admin and flag-off reader) draws the labels exactly as before.
    */
   regionPicks: PropTypes.instanceOf(Map),
+  /** The places planned for the window on screen (plan-a-shoot-plan.md §4): their labels carry ✓. */
+  plannedNames: PropTypes.instanceOf(Set),
   /**
    * The warnings on screen as lines per region name ({@code regionWarningLines}): each covered region's label gets a
    * line per warning, a text chip and "9 of 31 places" (weather-warnings-plan.md section 17, WG1). Null: none.

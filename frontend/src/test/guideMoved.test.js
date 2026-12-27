@@ -44,7 +44,7 @@ describe('the sections of the old planning.html', () => {
   });
 
   it('keeps the planning overview to the sections that stay, plus the new walk-through', () => {
-    expect(sectionIds('planning')).toEqual(['screen', 'how', 'top', 'lens', 'away', 'find', 'warnings', 'tips']);
+    expect(sectionIds('planning')).toEqual(['screen', 'how', 'choosing', 'top', 'lens', 'away', 'find', 'warnings', 'tips']);
   });
 
   it('sends every moved section id (and only those) through the map', () => {

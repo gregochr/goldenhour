@@ -34,6 +34,12 @@ function departureMs(location, entry, cardEventIso) {
   return leaveMsOf(cardEventIso, entry?.driveMinutes ?? null);
 }
 
+/** The roster's own event time for the window, which outlives the served window once the event has passed. */
+function rosterEventIso(location, plan) {
+  const day = location?.forecastsByDate?.get?.(plan.date);
+  return (plan.type === 'SUNRISE' ? day?.sunrise : day?.sunset)?.solarEventTime ?? null;
+}
+
 /** "Leave by 06:10" where the directions say so, else "Sunrise 08:21". */
 function atLabelOf(go, eventIso, type) {
   if (go?.label.startsWith('Leave by')) return go.label;
@@ -62,7 +68,7 @@ export function planPlace({
   const score = lookupForWindow(scoreIndex, id, location?.name, plan.date, plan.type);
   const slot = lookupForWindow(slotIndex, id, location?.name, plan.date, plan.type);
   const cardEventIso = eventInstantOf(score, plan.type);
-  const eventIso = cardEventIso ?? slot?.eventTime ?? null;
+  const eventIso = cardEventIso ?? slot?.eventTime ?? rosterEventIso(location, plan);
   const entry = reachById?.get(id) ?? null;
   const go = goOf({
     location, plan, scoreIndex, entry, away,

@@ -3,6 +3,7 @@ import { pickedLineText } from '../../utils/pickGeography.js';
 import { regionCountText } from '../../utils/warningLens.js';
 import { levelClasses } from '../../utils/warnings.js';
 import { stoodPlaceAriaLabel } from '../../utils/standDown.js';
+import { PlannedMark } from './MapLabelChips.jsx';
 import {
   regionLabelModel, stoodLabelText, warnName, warnOf,
 } from '../../utils/mapLabelLayout.js';
@@ -207,7 +208,7 @@ RegionLabel.propTypes = {
  * @returns {import('react').ReactElement} the label
  */
 export function StoodLabel({
-  place, refCallback, style, selected, tiny, askActive, warnCovered, onPress,
+  place, refCallback, style, selected, tiny, askActive, warnCovered, planned = false, onPress,
 }) {
   return (
     <button
@@ -220,10 +221,14 @@ export function StoodLabel({
       data-ask={askActive ? 'fade' : undefined}
       data-warn={warnOf(warnCovered, place.name)}
       style={style}
-      aria-label={warnName(stoodPlaceAriaLabel(place.name, place.reason), place.name, warnCovered)}
+      aria-label={warnName(
+        planned ? `${stoodPlaceAriaLabel(place.name, place.reason)}, in your plan` : stoodPlaceAriaLabel(place.name, place.reason),
+        place.name, warnCovered,
+      )}
       onClick={onPress}
     >
       <i className="wf-legend-swatch wf-legend-swatch-standdown wf-maplab-stood-sw" aria-hidden="true" />
+      {planned && <PlannedMark />}
       <b className="wf-maplab-chip-n">{place.name}</b>
       <span className="wf-maplab-stood-w" aria-hidden="true">
         {stoodLabelText(place, tiny)}
@@ -240,5 +245,6 @@ StoodLabel.propTypes = {
   tiny: PropTypes.bool,
   askActive: PropTypes.bool,
   warnCovered: PropTypes.instanceOf(Set),
+  planned: PropTypes.bool,
   onPress: PropTypes.func.isRequired,
 };

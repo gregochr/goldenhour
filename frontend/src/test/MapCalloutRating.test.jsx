@@ -43,6 +43,7 @@ vi.mock('../hooks/useSlotRatings.js', async (importActual) => {
 });
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import { OFF_TRIP_PLANS, TripPlanContext } from '../context/TripPlanContext.jsx';
 import { openFullView } from './sheetKit.js';
 import { setUpCallout } from './calloutMapKit.js';
 import { useSlotRatings } from '../hooks/useSlotRatings.js';
@@ -698,5 +699,28 @@ describe('MapCallout — focus when the control holding it goes', () => {
     await swapFromFirstStar({ ...LOCATION, id: 8, name: 'Saltburn' });
 
     expect(screen.getByTestId('map-callout-close')).toHaveFocus();
+  });
+});
+
+describe('MapCallout — a rating answers the plan\'s "How was it?"', () => {
+  const rateFirstStar = async (ratings) => {
+    const noteRated = vi.fn();
+    await act(async () => {
+      render(<TripPlanContext.Provider value={{ ...OFF_TRIP_PLANS, noteRated }}>{element({ ratings })}</TripPlanContext.Provider>);
+    });
+    openFullView();
+    await act(async () => { fireEvent.click(within(block()).getAllByTestId('outcome-rating-star')[0]); });
+    return noteRated;
+  };
+
+  it('tells the plan which place, day and event was rated', async () => {
+    const noteRated = await rateFirstStar(ratingsFor());
+    expect(noteRated).toHaveBeenCalledWith(7, YESTERDAY, 'SUNSET');
+  });
+
+  it('says nothing when the save fails', async () => {
+    const ratings = ratingsFor();
+    ratings.rate.mockResolvedValue(false);
+    expect(await rateFirstStar(ratings)).not.toHaveBeenCalled();
   });
 });

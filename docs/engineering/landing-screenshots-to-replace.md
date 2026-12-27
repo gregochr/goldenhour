@@ -180,3 +180,12 @@ and the destination. Retake from production, keeping the file name and figure id
 - [ ] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`)
 - [ ] `field-decide.webp` (home page): a genuine historical capture, so per the rule above never replace it; listed only
   so it is known
+
+## Planning between a few places (`plan-a-shoot-plan.md`, P3)
+
+The new guide section has no picture yet. After the release, capture from production, with invented or cleared places:
+
+- [ ] the plan page after its opening time, for `guide/planning.html#choosing`
+- [ ] the strip on This week, for the same section
+- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): retake so it shows the ＋ Plan button beside the
+  directions button, and rewrite the alt text to match

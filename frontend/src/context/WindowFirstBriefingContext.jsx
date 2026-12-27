@@ -37,6 +37,7 @@ const WindowFirstBriefingContext = createContext({
   heatStoodSets: EMPTY_POINT_SETS,
   heatGroundSets: EMPTY_GROUND_SETS,
   reachById: EMPTY_REACH,
+  reachSettled: false,
   effectiveReachById: EMPTY_REACH,
   // Whether any drive is measured for the active origin (reach-scoped-card-plan D2). False without a provider.
   reachMeasured: false,
@@ -144,7 +145,7 @@ export function WindowFirstBriefingProvider({
   const {
     rawBriefing, loading, travelRanges, rawScoreRows, scoresLoaded,
   } = useBriefingFeeds(briefingCacheKey, subRegionsVersion);
-  const reachById = useHomeReach(driveLocked, homeSettingsVersion, driveTimesVersion);
+  const [reachById, reachSettled] = useHomeReach(driveLocked, homeSettingsVersion, driveTimesVersion);
   const {
     regions, origin, setOrigin, effectiveReachById, reachMeasured,
   } = useRegionOrigin(reachById, locations);
@@ -227,7 +228,7 @@ export function WindowFirstBriefingProvider({
       briefing, loading, heatStripCards, windowCards, paneItems, upcomingEvents,
       travelDayDates, evaluationScores, scoresLoaded, scoreRows,
       heatSpots, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
-      reachById, todayStr, tomorrowStr, reachLens, reachVerdicts,
+      reachById, reachSettled, todayStr, tomorrowStr, reachLens, reachVerdicts,
       ratingLens, homePlace, isPro, tideLocked, scoresLocked, picksLocked, driveLocked,
       // The origin and its two inputs. `effectiveReachById` is published beside `reachById` rather
       // than in place of it, because the two answer different questions and one consumer still
@@ -239,7 +240,7 @@ export function WindowFirstBriefingProvider({
     [briefing, loading, heatStripCards, windowCards, paneItems, upcomingEvents,
       travelDayDates, evaluationScores, scoresLoaded, scoreRows,
       heatSpots, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
-      reachById, todayStr, tomorrowStr, reachLens, reachVerdicts,
+      reachById, reachSettled, todayStr, tomorrowStr, reachLens, reachVerdicts,
       ratingLens, homePlace, isPro, tideLocked, scoresLocked, picksLocked, driveLocked,
       origin, setOrigin, regions, effectiveReachById, reachMeasured,
       comingUpLastSeenDate, setComingUpLastSeenAt, allowedLocationIds, baseLight, awayLight],

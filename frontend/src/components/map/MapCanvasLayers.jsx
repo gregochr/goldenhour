@@ -160,6 +160,7 @@ function LabelsLayer({
         regionPicks={labels.regionPicks}
         // The warning lens: the names inside the picked-out warning (null when it is off).
         warnCovered={labels.warnCovered}
+        plannedNames={labels.plannedNames}
         // The warnings' region-label lines (WG1): null while no warning applies to the window.
         warnRegions={labels.warnRegions}
         // The phone's peek sheet is an obstacle while an answer's picks are on the map (F4),
@@ -188,6 +189,7 @@ LabelsLayer.propTypes = {
     openMapMenu: PropTypes.string,
     regionPicks: PropTypes.any,
     warnCovered: PropTypes.any,
+    plannedNames: PropTypes.instanceOf(Set),
     warnRegions: PropTypes.any,
     peekTarget: PropTypes.number,
   }).isRequired,

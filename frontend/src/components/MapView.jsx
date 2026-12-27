@@ -89,6 +89,7 @@ import { buildMarkerGeometry, buildScopeCounts, buildLegendCountsProps } from '.
 import { buildSelectedWindow, buildWindowRows } from '../utils/mapWindowPanel.js';
 import { buildMapList } from '../utils/mapList.js';
 import { useBigSeasChips, useMapSpots } from '../hooks/useMapSpots.js';
+import usePlannedNames from '../hooks/usePlannedNames.js';
 import {
   useMapTideBounds, useMapTideCues, useTideHandOff, useTidePulse,
 } from '../hooks/useMapTide.js';
@@ -658,6 +659,7 @@ function MapView(props) {
     outcomeRatings, date, eventType, scopedVisibleLocations, selectedLoc, locations, askPicks, askSelectedRank,
     stoodPlaces,
   });
+  const plannedNames = usePlannedNames(locations, activeMapEvent);
   // The pools on screen, handed to the bounds handler in a layout effect (`hooks/useMapTide.js`).
   useTideHandOff({
     tideGatePool, labelSpots, tideBoundsVersion, tideBoundsRef, tideRenderedSigRef, tidePoolsRef,
@@ -1010,7 +1012,7 @@ function MapView(props) {
     askActive, panelShown, placePanelOpen, homeGeo, ringsEnabled, zoom, jumpFitOverride, keepViewMark,
     tideUpsellMoveClocks, heat, planHandoff, tappedMark, bounds, activeWindowTier, mapReachMeasured,
     selectedLocationName, onSelectAskPick, handleSelectAskPick, mapEventLabel, bigSeasChips, chromeTlNonce,
-    chromeBlNonce, openMapMenu, regionPickCounts, warnCovered, warnRegionLines, peekTarget,
+    chromeBlNonce, openMapMenu, regionPickCounts, warnCovered, warnRegionLines, peekTarget, plannedNames,
     paneVisible, askAnswerId, askPickSpots, askSelection, askInset, askPlaceCover, stampAskMove, panelWouldDock,
     askPanelRoom, mapScreen, setZoom, homeCoords, origin, resetToMyArea, onOpenSettings, handleTideBounds,
     sheetSection, askMode, askPhase, setOpenMapMenu, askMoveClockRef, setSelectedLocationName, resizeNonce,

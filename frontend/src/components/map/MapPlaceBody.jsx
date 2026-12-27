@@ -1,4 +1,5 @@
 import PropTypes from 'prop-types';
+import { useTripPlans } from '../../context/TripPlanContext.jsx';
 import { auroraChipLevel } from '../../utils/auroraChipLevel.js';
 import OutcomeRatingBlock from './OutcomeRatingBlock.jsx';
 import EclipseSpotLine from './EclipseSpotLine.jsx';
@@ -68,6 +69,7 @@ function Lead({
       {!isDay && (
         <PlaceWindowRow
           cells={view.cells}
+          locationId={location.id}
           fallbackRef={closeRef}
           onPick={(row) => onSelectEv?.(row, { keepFilters: true })}
         />
@@ -126,6 +128,7 @@ Lead.propTypes = sectionPropTypes;
 function RatingSection({
   event, location, userRole, ratings, state,
 }) {
+  const { noteRated } = useTripPlans();
   const {
     showRating, blockKey, myRating, ratingSaving, ratingFailed, tagSaving, tagFailed, changing, setChanging,
     adminOpen, setAdminOpen, isAdmin, slotRatings, ratingKey,
@@ -134,6 +137,8 @@ function RatingSection({
   // The admin's own save landed: the list they may have open (or opened before) is stale.
   const refresh = (ok) => {
     if (ok && isAdmin) slotRatings.refetch(ratingKey);
+    // A rating at a planned place answers the plan's "How was it?".
+    if (ok) noteRated(location.id, event.date, event.eventType);
     return ok;
   };
   return (
