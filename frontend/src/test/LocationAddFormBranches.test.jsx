@@ -23,6 +23,7 @@ const makeAdd = (formOverrides = {}) => ({
     subRegionId: '',
     drivePoint: null,
     drivePointWalk: '',
+    paste: { name: '', coords: '' },
     parkingSpots: [],
     ...formOverrides,
   },

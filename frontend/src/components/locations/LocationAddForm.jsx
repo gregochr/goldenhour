@@ -12,6 +12,7 @@ import ParkingSpotsField from './ParkingSpotsField.jsx';
 import PanelFormFooter from '../data/PanelFormFooter.jsx';
 import { inputClass, textButtonClass } from '../users/userFormClasses.js';
 import { bortleBlurb } from '../../utils/locationAdmin.js';
+import { pastePending } from '../../utils/parkingSpots.js';
 import useShownError from '../../hooks/useShownError.js';
 
 const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
@@ -240,7 +241,8 @@ AddToggles.propTypes = { add: PropTypes.object.isRequired, held: PropTypes.bool.
  */
 function AddParking({ add, pin, held }) {
   const { form } = add;
-  if (!pin && !form.drivePointRequired && form.parkingSpots.length === 0) return null;
+  const typed = form.parkingSpots.length > 0 || pastePending(form.paste);
+  if (!pin && !form.drivePointRequired && !typed) return null;
   return (
     <div className={BLOCK}>
       <DrivePointField
@@ -249,7 +251,10 @@ function AddParking({ add, pin, held }) {
         lat={pin?.lat ?? ''}
         lon={pin?.lon ?? ''}
         required={form.drivePointRequired}
-        error={add.errorField === 'drivePoint' ? add.error : ''}
+        error={add.errorField === 'drivePoint' || add.errorField === 'paste' ? add.error : ''}
+        paste={form.paste}
+        onPaste={add.setPaste}
+        pasteInvalid={add.errorField === 'paste'}
         testIdPrefix="location-add-drive-point"
         errorTestId="location-add-error"
         held={held}

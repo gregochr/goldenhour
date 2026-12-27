@@ -4,7 +4,7 @@ import { Field, FieldError, heldFieldClass, miniButtonClass } from './LocationFo
 import { fetchDrivePointPlaces } from '../../api/driveTimesAdminApi.js';
 import { inputClass } from '../users/userFormClasses.js';
 import { coordsValid } from '../../utils/locationEdit.js';
-import { COORDS_ERROR, MAX_SPOT_NAME, parseCoords } from '../../utils/parkingSpots.js';
+import { COORDS_ERROR, MAX_SPOT_NAME, NO_PASTE, parseCoords } from '../../utils/parkingSpots.js';
 
 /** What the admin is told when a save was refused for want of a road route: the field is then required. */
 export const DRIVE_POINT_REQUIRED_HINT = 'No road route reaches this place. Choose the nearest village or car park.';
@@ -204,10 +204,18 @@ DrivePointQuery.propTypes = {
 };
 
 /** A name and pasted coordinates, "55.1234, -1.5678", for an exact car park the lookup cannot find. */
-function DrivePointPaste({ onUse, testIdPrefix, held }) {
-  const [name, setName] = useState('');
-  const [coords, setCoords] = useState('');
+function DrivePointPaste({ value, onChange, onUse, invalid, describedBy, testIdPrefix, held }) {
+  const { name, coords } = value;
   const [wrong, setWrong] = useState('');
+  const type = (next) => {
+    if (held) return;
+    setWrong('');
+    onChange({ name, coords, ...next });
+  };
+  const errorId = `${testIdPrefix}-paste-error-text`;
+  const nameWrong = (wrong !== '' && !name.trim()) || invalid;
+  const coordsWrong = (wrong !== '' && !parseCoords(coords)) || invalid;
+  const describes = (bad) => (bad ? [wrong ? errorId : null, invalid ? describedBy : null].filter(Boolean).join(' ') : undefined);
 
   function submit() {
     if (held) return;
@@ -217,8 +225,7 @@ function DrivePointPaste({ onUse, testIdPrefix, held }) {
       return;
     }
     onUse({ name: name.trim(), ...point });
-    setName('');
-    setCoords('');
+    onChange(NO_PASTE);
     setWrong('');
   }
 
@@ -242,7 +249,9 @@ function DrivePointPaste({ onUse, testIdPrefix, held }) {
           readOnly={held}
           placeholder="Name"
           value={name}
-          onChange={(e) => { if (!held) setName(e.target.value); }}
+          onChange={(e) => type({ name: e.target.value })}
+          aria-invalid={nameWrong || undefined}
+          aria-describedby={describes(nameWrong)}
           onKeyDown={onKeyDown}
           data-testid={`${testIdPrefix}-paste-name`}
         />
@@ -255,7 +264,9 @@ function DrivePointPaste({ onUse, testIdPrefix, held }) {
           readOnly={held}
           placeholder="55.1234, -1.5678"
           value={coords}
-          onChange={(e) => { if (!held) setCoords(e.target.value); }}
+          onChange={(e) => type({ coords: e.target.value })}
+          aria-invalid={coordsWrong || undefined}
+          aria-describedby={describes(coordsWrong)}
           onKeyDown={onKeyDown}
           data-testid={`${testIdPrefix}-paste-coords`}
         />
@@ -269,13 +280,17 @@ function DrivePointPaste({ onUse, testIdPrefix, held }) {
           Use
         </button>
       </div>
-      <FieldError message={wrong} testId={`${testIdPrefix}-paste-error`} />
+      <FieldError message={wrong} testId={`${testIdPrefix}-paste-error`} id={errorId} />
     </div>
   );
 }
 
 DrivePointPaste.propTypes = {
+  value: PropTypes.shape({ name: PropTypes.string, coords: PropTypes.string }).isRequired,
+  onChange: PropTypes.func.isRequired,
   onUse: PropTypes.func.isRequired,
+  invalid: PropTypes.bool.isRequired,
+  describedBy: PropTypes.string.isRequired,
   testIdPrefix: PropTypes.string.isRequired,
   held: PropTypes.bool.isRequired,
 };
@@ -297,10 +312,14 @@ DrivePointPaste.propTypes = {
  * @param {string} [props.error] the server's sentence for a refusal that belongs to this field
  * @param {string} props.testIdPrefix each control's test id starts with this
  * @param {string} [props.errorTestId] the test id of the error line
+ * @param {{name: string, coords: string}} props.paste the "Or paste coordinates" boxes, held by the form
+ * @param {(paste: object) => void} props.onPaste types in them
+ * @param {boolean} [props.pasteInvalid] a save was stopped because they were never used
  * @param {boolean} [props.held] a save is out: the query is read-only and every button `aria-disabled` and ignored
  */
 export default function DrivePointField({
-  value, onChange, lat, lon, required = false, error = '', testIdPrefix, errorTestId = undefined, held = false,
+  value, onChange, lat, lon, paste: pasted, onPaste, pasteInvalid = false, required = false, error = '', testIdPrefix,
+  errorTestId = undefined, held = false,
 }) {
   const {
     query, setQuery, results, status, busy, canLookUp, lookUp, pick, paste, clear,
@@ -329,20 +348,31 @@ export default function DrivePointField({
       {results && results.length > 0 && (
         <DrivePointResults results={results} onPick={(place) => choose(() => pick(place))} testIdPrefix={testIdPrefix} held={held} />
       )}
-      <DrivePointPaste onUse={(point) => choose(() => paste(point))} testIdPrefix={testIdPrefix} held={held} />
+      <DrivePointPaste
+        value={pasted}
+        onChange={onPaste}
+        onUse={(point) => choose(() => paste(point))}
+        invalid={pasteInvalid}
+        describedBy={`${testIdPrefix}-message`}
+        testIdPrefix={testIdPrefix}
+        held={held}
+      />
       <p
         className={`mt-1.5 text-xs ${required ? 'text-danger' : 'text-ink-3'}`}
         data-testid={`${testIdPrefix}-help`}
       >
         {required ? DRIVE_POINT_REQUIRED_HINT : OPTIONAL_HINT}
       </p>
-      <FieldError message={error} testId={errorTestId ?? `${testIdPrefix}-error`} />
+      <FieldError message={error} testId={errorTestId ?? `${testIdPrefix}-error`} id={`${testIdPrefix}-message`} />
       </div>
     </Field>
   );
 }
 
 DrivePointField.propTypes = {
+  paste: PropTypes.shape({ name: PropTypes.string, coords: PropTypes.string }).isRequired,
+  onPaste: PropTypes.func.isRequired,
+  pasteInvalid: PropTypes.bool,
   value: PropTypes.shape({ name: PropTypes.string, lat: PropTypes.number, lon: PropTypes.number }),
   onChange: PropTypes.func.isRequired,
   lat: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),

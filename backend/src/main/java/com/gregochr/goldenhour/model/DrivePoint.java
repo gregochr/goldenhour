@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.model;
 
+import com.gregochr.goldenhour.exception.DrivePointTooFarException;
+
 /**
  * A location's drive point (reach-scoped-card-plan R1c): a place a driver can reach, with a name a reader
  * recognises, that drive times are routed to instead of the location's own pin.
@@ -23,6 +25,9 @@ public record DrivePoint(String name, double lat, double lon) {
      * The admin lookup filters at the same figure, and the server enforces it too (the client's filter is not a check).
      */
     public static final double MAX_DISTANCE_KM = 25.0;
+
+    /** What a drive point further than {@link #MAX_DISTANCE_KM} from the pin is refused with. */
+    public static final String TOO_FAR_MESSAGE = "The drive point must be within 25 km of the location";
 
     private static final double MIN_LAT = -90.0;
     private static final double MAX_LAT = 90.0;
@@ -58,6 +63,18 @@ public record DrivePoint(String name, double lat, double lon) {
         return new DrivePoint(trimmed, lat, lon);
     }
 
+    /**
+     * Marks a refusal of a location request as the drive point's when it is the distance one, so the answer can say
+     * which field it belongs to. Any other refusal is returned as it is.
+     *
+     * @param refusal what the request was refused with
+     * @return the refusal to answer with
+     */
+    public static IllegalArgumentException atItsField(IllegalArgumentException refusal) {
+        return TOO_FAR_MESSAGE.equals(refusal.getMessage())
+                ? new DrivePointTooFarException(TOO_FAR_MESSAGE) : refusal;
+    }
+
     /** Whether both coordinates are finite numbers inside their ranges. */
     private static boolean inRange(double lat, double lon) {
         return Double.isFinite(lat) && Double.isFinite(lon)
@@ -73,7 +90,7 @@ public record DrivePoint(String name, double lat, double lon) {
      */
     public void requireWithinRangeOf(double pinLat, double pinLon) {
         if (com.gregochr.goldenhour.util.GeoUtils.distanceKm(pinLat, pinLon, lat, lon) > MAX_DISTANCE_KM) {
-            throw new IllegalArgumentException("The drive point must be within 25 km of the location");
+            throw new IllegalArgumentException(TOO_FAR_MESSAGE);
         }
     }
 }

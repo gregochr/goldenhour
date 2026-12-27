@@ -8,7 +8,7 @@ import { formatAliases } from './aliasText.js';
 import { noAnswer } from './noAnswer.js';
 import { UNANSWERED_SAVE } from './placeSentences.js';
 import {
-  parkingPayload, parseWalk, spotRowsError, spotsFromRows, storedParkingFields, WALK_ERROR,
+  NO_PASTE, parkingPayload, parseWalk, PASTE_PENDING_ERROR, pastePending, spotRowsError, spotsFromRows, storedParkingFields, WALK_ERROR,
 } from './parkingSpots.js';
 
 /** Assignable types, derived so a new backend constant needs no edit here. */
@@ -226,6 +226,7 @@ export function buildEditValues(loc, { subRegions, areasLoaded, aliasesByLocatio
     drivePoint,
     drivePointBaseline: drivePoint ? { ...drivePoint } : null,
     drivePointRequired: false,
+    paste: NO_PASTE,
     ...storedParkingFields(loc),
     floorCandidates: null,
     floorCell: null,
@@ -428,6 +429,7 @@ export function planEditSave(values) {
   if (heights.error) return { error: heights.error, field: heights.field };
   const tidePoint = tidePointPayload(values);
   if (tidePoint.error) return { error: tidePoint.error, field: 'tidePoint' };
+  if (pastePending(values.paste)) return { error: PASTE_PENDING_ERROR, field: 'paste' };
   const drivePoint = drivePointPayload(values);
   const parking = parkingPayload(values);
   if (parking.error) return parking;
@@ -539,8 +541,9 @@ export const EDIT_TIMED_OUT_MESSAGE = 'Saving took too long, so your changes may
  * not said to have failed; the add has its own sentence and never reaches here with one.
  *
  * @param {object} err what the save threw
- * @returns {{message: string, noRoute: boolean, spotIndex: (number|undefined)}} {@code spotIndex} when the refusal
- *   belongs to one other parking spot, in the order they were sent
+ * @returns {{message: string, noRoute: boolean, spotIndex: (number|undefined), atDrivePoint: (boolean|undefined)}}
+ *   {@code spotIndex} when the refusal belongs to one other parking spot, in the order they were sent;
+ *   {@code atDrivePoint} when a 400 is about the drive point, which does not make it required
  */
 export function locationSaveFailure(err) {
   if (err?.code === 'ECONNABORTED') return { message: EDIT_TIMED_OUT_MESSAGE, noRoute: false };
@@ -549,9 +552,20 @@ export function locationSaveFailure(err) {
   const spotIndex = spotIndexOf(data);
   return {
     message: data?.error ?? err.message ?? 'Failed to save location.',
-    noRoute: spotIndex === undefined && err?.response?.status === 422 && data?.code === 'NO_ROAD_ROUTE',
-    ...(spotIndex === undefined ? {} : { spotIndex }),
+    noRoute: isNoRoute(err?.response?.status, data, spotIndex),
+    ...fieldMarkers(err?.response?.status, data, spotIndex),
   };
+}
+
+/** True for a 422 saying no road reaches the drive point or pin (not one about a spot). */
+function isNoRoute(status, data, spotIndex) {
+  return spotIndex === undefined && status === 422 && data?.code === 'NO_ROAD_ROUTE';
+}
+
+/** Which field a refusal is marked as belonging to: a spot's row, or (on a 400) the drive point. */
+function fieldMarkers(status, data, spotIndex) {
+  if (spotIndex !== undefined) return { spotIndex };
+  return status === 400 && data?.field === 'drivePoint' ? { atDrivePoint: true } : {};
 }
 
 /** The row of the parking spot a refusal is about, or undefined when it is about something else. */
@@ -560,9 +574,9 @@ function spotIndexOf(data) {
 }
 
 /** The form field a refused save belongs to: a parking spot's row, the drive point, or none. */
-export function saveErrorField({ noRoute, spotIndex }) {
+export function saveErrorField({ noRoute, spotIndex, atDrivePoint }) {
   if (spotIndex !== undefined) return `spot:${spotIndex}`;
-  return noRoute ? 'drivePoint' : null;
+  return noRoute || atDrivePoint ? 'drivePoint' : null;
 }
 
 /** The shape of the add form's starting state. */
@@ -587,6 +601,7 @@ export function emptyAddForm() {
     // The optional drive point, and whether a refused create has made it required (reach-scoped-card-plan R1c).
     drivePoint: null,
     drivePointRequired: false,
+    paste: NO_PASTE,
     // The walk from the drive point and the other places to park (parking-spots-plan).
     drivePointWalk: '',
     parkingSpots: [],
@@ -613,6 +628,7 @@ export function planAdd(form) {
   const coastal = form.locationTypes.includes('SEASCAPE');
   if (coastal && noTideTypes(form.tideTypes)) return { error: EDIT_ERROR_FIELDS.tides, field: 'tides' };
   const rows = form.parkingSpots ?? [];
+  if (pastePending(form.paste)) return { error: PASTE_PENDING_ERROR, field: 'paste' };
   if (form.drivePoint && Number.isNaN(parseWalk(form.drivePointWalk))) return { error: WALK_ERROR, field: 'walk' };
   const rowError = spotRowsError(rows);
   if (rowError) return rowError;

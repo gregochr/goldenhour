@@ -291,3 +291,194 @@ describe('the Add form parking fields', () => {
     expect(fetchLocations).toHaveBeenCalled();
   });
 });
+
+describe('typed but never used coordinates', () => {
+  const PENDING = 'Press Use to set this drive point, or clear these boxes.';
+
+  it.each(['name', 'coords'])('stop an edit save at the drive point when only the %s box is filled', async (box) => {
+    await edit();
+    type(`location-edit-drive-point-paste-${box}`, '54.7, -3.2');
+    press('location-edit-save');
+
+    expect(byId('location-edit-error')).toHaveTextContent(PENDING);
+    expect(byId('location-edit-drive-point-paste-name')).toHaveAttribute('aria-invalid', 'true');
+    expect(updateLocation).not.toHaveBeenCalled();
+
+    type(`location-edit-drive-point-paste-${box}`, '');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await save();
+  });
+
+  it('stop an add, and once used the add goes', async () => {
+    await addManual();
+    type('location-add-drive-point-paste-name', 'Example village');
+    type('location-add-drive-point-paste-coords', '54.6, -3.13');
+    press('location-add-submit');
+
+    expect(byId('location-add-error')).toHaveTextContent(PENDING);
+    expect(addLocation).not.toHaveBeenCalled();
+    press('location-add-drive-point-paste-use');
+    expect(byId('location-add-drive-point-paste-name')).toHaveValue('');
+    press('location-add-submit');
+    await waitFor(() => expect(addLocation).toHaveBeenCalledTimes(1));
+  });
+
+  it('keep the boxes in view when the pin is emptied', async () => {
+    await addManual();
+    type('location-add-drive-point-paste-name', 'Example village');
+    type('manual-lat-input', '');
+
+    expect(byId('location-add-drive-point-paste-name')).toHaveValue('Example village');
+  });
+
+  it('clear their own refusal as the boxes are typed in', async () => {
+    await edit();
+    press('location-edit-drive-point-paste-use');
+    expect(byId('location-edit-drive-point-paste-error')).toBeInTheDocument();
+    expect(byId('location-edit-drive-point-paste-coords')).toHaveAttribute('aria-invalid', 'true');
+
+    type('location-edit-drive-point-paste-coords', '54');
+
+    expect(screen.queryByTestId('location-edit-drive-point-paste-error')).toBeNull();
+    expect(byId('location-edit-drive-point-paste-coords')).not.toHaveAttribute('aria-invalid');
+  });
+});
+
+describe('a hand edit of the pin in Add', () => {
+  it.each([['manual-lat-input', '54.61'], ['manual-lon-input', '-3.11']])(
+    'keeps the drive point and its walk (%s)', async (input, value) => {
+      await addManual();
+      type('location-add-drive-point-paste-name', 'Example village');
+      type('location-add-drive-point-paste-coords', '54.6, -3.13');
+      press('location-add-drive-point-paste-use');
+      type('location-add-parking-walk', '7');
+
+      type(input, value);
+
+      expect(byId('location-add-drive-point-name')).toHaveTextContent('Example village');
+      expect(byId('location-add-parking-walk')).toHaveValue('7');
+    },
+  );
+});
+
+describe('a drive point too far from the pin', () => {
+  const FAR = 'The drive point must be within 25 km of the location';
+
+  it.each(['location-edit-lat', 'location-edit-lon'])(
+    'is said at the drive point, not required, and goes when %s changes', async (pin) => {
+      updateLocation.mockRejectedValue(refusal(400, { error: FAR, field: 'drivePoint' }));
+      await edit();
+      type('location-edit-parking-walk', '15');
+      press('location-edit-save');
+
+      await waitFor(() => expect(byId('location-edit-error')).toHaveTextContent(FAR));
+      expect(byId('location-edit-drive-point').closest('div').parentElement).toHaveTextContent(FAR);
+      expect(byId('location-edit-drive-point')).not.toHaveAttribute('data-required');
+      type(pin, '54.5');
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
+
+  it('goes when the drive point is cleared', async () => {
+    updateLocation.mockRejectedValue(refusal(400, { error: FAR, field: 'drivePoint' }));
+    await edit();
+    type('location-edit-parking-walk', '15');
+    press('location-edit-save');
+    await waitFor(() => expect(byId('location-edit-error')).toHaveTextContent(FAR));
+
+    press('location-edit-drive-point-clear');
+
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('is said at the drive point in Add, and goes when the pin is typed', async () => {
+    addLocation.mockRejectedValue(refusal(400, { error: FAR, field: 'drivePoint' }));
+    await addManual();
+    press('location-add-submit');
+    await waitFor(() => expect(byId('location-add-error')).toHaveTextContent(FAR));
+    expect(byId('location-add-drive-point')).not.toHaveAttribute('data-required');
+
+    type('manual-lat-input', '54.7');
+
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('a spot refusal and the pin', () => {
+  const FAR = "Parking spot 'Example Bay' must be within 25 km of the location";
+  const answer = refusal(400, { error: FAR, field: 'parkingSpot', spotIndex: 1 });
+
+  it('goes when the pin is corrected in Edit', async () => {
+    updateLocation.mockRejectedValue(answer);
+    await edit();
+    type('location-edit-parking-walk', '15');
+    press('location-edit-save');
+    await waitFor(() => expect(byId('location-edit-parking-spot-1')).toHaveTextContent(FAR));
+
+    type('location-edit-lat', '54.5');
+
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('goes when the pin is corrected in Add', async () => {
+    addLocation.mockRejectedValue(refusal(400, { error: FAR, field: 'parkingSpot', spotIndex: 0 }));
+    await addManual();
+    press('location-add-parking-spot-add');
+    type('location-add-parking-spot-0-name', 'Example Bay');
+    type('location-add-parking-spot-0-coords', '54.62, -3.15');
+    press('location-add-submit');
+    await waitFor(() => expect(byId('location-add-parking-spot-0')).toHaveTextContent(FAR));
+
+    type('manual-lon-input', '-3.14');
+
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('spot rows for keyboard and screen reader users', () => {
+  it('put focus on the new row Name, in both forms', async () => {
+    await edit();
+    press('location-edit-parking-spot-add');
+
+    expect(byId('location-edit-parking-spot-2-name')).toHaveFocus();
+  });
+
+  it('name each row as a group', async () => {
+    await edit();
+
+    expect(screen.getByRole('group', { name: 'Parking spot 1' })).toContainElement(byId('location-edit-parking-spot-0-name'));
+    expect(screen.getByRole('group', { name: 'Parking spot 2' })).toContainElement(byId('location-edit-parking-spot-1-name'));
+  });
+
+  it.each([
+    ['name', ' ', 'Give this parking spot a name.'],
+    ['coords', 'nowhere', 'Paste coordinates such as 55.1234, -1.5678.'],
+    ['walk', '999', 'The walk must be a whole number of minutes from 0 to 180.'],
+  ])('mark the %s field in error and describe it with the message', async (field, value, message) => {
+    await edit();
+    type(`location-edit-parking-spot-1-${field}`, value);
+    press('location-edit-save');
+
+    const input = byId(`location-edit-parking-spot-1-${field}`);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription(message);
+    expect(byId('location-edit-parking-spot-0-name')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('mark the walk from the drive point too', async () => {
+    await edit();
+    type('location-edit-parking-walk', '999');
+    press('location-edit-save');
+
+    expect(byId('location-edit-parking-walk')).toHaveAttribute('aria-invalid', 'true');
+    expect(byId('location-edit-parking-walk')).toHaveAccessibleDescription(
+      'The walk must be a whole number of minutes from 0 to 180.',
+    );
+  });
+
+  it('give the row buttons a 44px minimum width on a phone', async () => {
+    await edit();
+
+    expect(byId('location-edit-parking-spot-0-up').className).toContain('max-[639px]:min-w-11');
+  });
+});

@@ -785,4 +785,45 @@ class LocationControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.field").value("parkingSpot"))
                 .andExpect(jsonPath("$.spotIndex").value(0));
     }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("PUT /api/locations/{id} says a drive point too far from the pin belongs to the drive point (400)")
+    void updateLocation_farDrivePoint_namesTheDrivePoint() throws Exception {
+        org.mockito.Mockito.doAnswer(call -> {
+            new com.gregochr.goldenhour.model.DrivePoint("Example village", 57.0, -1.5)
+                    .requireWithinRangeOf(55.0, -1.5);
+            return null;
+        }).when(routabilityGuard).requireRoutableOnUpdate(eq(3L), argThat((UpdateLocationRequest r) -> r != null));
+
+        mockMvc.perform(put("/api/locations/3").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("The drive point must be within 25 km of the location"))
+                .andExpect(jsonPath("$.field").value("drivePoint"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("The service's own refusals: a far drive point names its field, on POST too; any other does not")
+    void addLocation_serviceRefusals_onlyTheFarDrivePointNamesAField() throws Exception {
+        when(locationService.add(argThat((AddLocationRequest r) -> r != null && "Far".equals(r.name()))))
+                .thenThrow(new IllegalArgumentException("The drive point must be within 25 km of the location"));
+        when(locationService.add(argThat((AddLocationRequest r) -> r != null && "Taken".equals(r.name()))))
+                .thenThrow(new IllegalArgumentException("Taken already."));
+        when(locationService.update(eq(4L), argThat((UpdateLocationRequest r) -> r != null)))
+                .thenThrow(new IllegalArgumentException("Taken already."));
+
+        mockMvc.perform(post("/api/locations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Far\",\"lat\":55.0,\"lon\":-1.5}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("drivePoint"));
+        mockMvc.perform(post("/api/locations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Taken\",\"lat\":55.0,\"lon\":-1.5}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Taken already."))
+                .andExpect(jsonPath("$.field").doesNotExist());
+        mockMvc.perform(put("/api/locations/4").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").doesNotExist());
+    }
 }

@@ -3,7 +3,9 @@ import { addLocation, geocodePlace, enrichLocation } from '../api/forecastApi.js
 import {
   ALL_TIDE_TYPES, EMPTY_ENRICHMENT, emptyAddForm, locationSaveFailure, planAdd, saveErrorField,
 } from '../utils/locationEdit.js';
-import { isParkingError, makeMainSpot, walkAfterDrivePoint } from '../utils/parkingSpots.js';
+import {
+  isParkingError, makeMainSpot, NO_PASTE, walkAfterDrivePoint,
+} from '../utils/parkingSpots.js';
 import useHeldActions from './useHeldActions.js';
 import { noAnswer } from '../utils/noAnswer.js';
 import {
@@ -20,8 +22,11 @@ export const ADD_TIMED_OUT_MESSAGE = 'Saving took too long, so this location may
 /** True for an axios request that hit its timeout (no answer, which is not a refusal). */
 const isTimeout = (err) => err?.code === 'ECONNABORTED';
 
-/** The fields a drive point belongs to: it was picked for one pin, so a different pin drops it. */
-const NO_DRIVE_POINT = { drivePoint: null, drivePointWalk: '', drivePointRequired: false };
+/**
+ * The fields a drive point belongs to: it was picked for one place, so another lookup, or a switch between the lookup and
+ * manual coordinates, drops it. A hand edit of the pin keeps it (the server checks the 25 km).
+ */
+const NO_DRIVE_POINT = { drivePoint: null, drivePointWalk: '', drivePointRequired: false, paste: NO_PASTE };
 
 /**
  * Sends the add, marked as out ({@code utils/addInFlight}) until the server has answered it. The list reads that
@@ -34,6 +39,41 @@ async function sendAdd(payload) {
   } finally {
     setAddOut(false);
   }
+}
+
+/** The add form's drive point, the walk from it, the other spots and the swap with the main one. */
+function useAddParking({ form, setForm, clearDrivePointError, clearParkingError, setError, setErrorField }) {
+  /** Picks (or, with null, clears) the drive point. Picking one ends "required": the refusal it answered is spent. */
+  function setDrivePoint(point) {
+    setForm((prev) => ({
+      ...prev,
+      drivePoint: point,
+      drivePointWalk: walkAfterDrivePoint(prev, point),
+      drivePointRequired: point ? false : prev.drivePointRequired,
+    }));
+    // Clearing the point a road-route refusal asked for does not answer it; anything else about it is answered.
+    if (point || !form.drivePointRequired) clearDrivePointError();
+    clearParkingError();
+  }
+
+  function setWalk(drivePointWalk) {
+    setForm((prev) => ({ ...prev, drivePointWalk }));
+    clearParkingError();
+  }
+
+  function setSpots(parkingSpots) {
+    setForm((prev) => ({ ...prev, parkingSpots }));
+    clearParkingError();
+  }
+
+  /** Swaps a row with the main spot. */
+  function makeMain(index) {
+    setForm((prev) => makeMainSpot(prev, index));
+    setError('');
+    setErrorField(null);
+  }
+
+  return { setDrivePoint, setWalk, setSpots, makeMain };
 }
 
 /**
@@ -54,13 +94,6 @@ function useAddFormState() {
     }
   }
 
-  /** Sets one form field. Typing a manual coordinate moves the pin, which drops the drive point picked for the old one. */
-  function set(field, value) {
-    const movesPin = field === 'manualLat' || field === 'manualLon';
-    setForm((prev) => ({ ...prev, [field]: value, ...(movesPin ? NO_DRIVE_POINT : {}) }));
-    if (movesPin) clearDrivePointError();
-  }
-
   /** Drops a parking message with the change that answers it, so it can never sit on the wrong row. */
   function clearParkingError() {
     if (isParkingError(errorField)) {
@@ -69,34 +102,31 @@ function useAddFormState() {
     }
   }
 
-  /** Picks (or, with null, clears) the drive point. Picking one ends "required": the refusal it answered is spent. */
-  function setDrivePoint(point) {
-    setForm((prev) => ({
-      ...prev,
-      drivePoint: point,
-      drivePointWalk: walkAfterDrivePoint(prev, point),
-      drivePointRequired: point ? false : prev.drivePointRequired,
-    }));
-    if (point) clearDrivePointError();
-    clearParkingError();
+  /**
+   * Sets one form field. Typing a manual coordinate moves the pin: the drive point, its walk and the spots stay, and a
+   * message about where they are, or that the old pin had no road route, is spent.
+   */
+  function set(field, value) {
+    const movesPin = field === 'manualLat' || field === 'manualLon';
+    setForm((prev) => ({ ...prev, [field]: value, ...(movesPin ? { drivePointRequired: false } : {}) }));
+    if (movesPin) {
+      clearDrivePointError();
+      clearParkingError();
+    }
   }
 
-  function setWalk(drivePointWalk) {
-    setForm((prev) => ({ ...prev, drivePointWalk }));
-    clearParkingError();
+  /** Types in the paste boxes, or empties them once "Use" has taken them. */
+  function setPaste(paste) {
+    setForm((prev) => ({ ...prev, paste }));
+    if (errorField === 'paste') {
+      setError('');
+      setErrorField(null);
+    }
   }
 
-  function setSpots(parkingSpots) {
-    setForm((prev) => ({ ...prev, parkingSpots }));
-    clearParkingError();
-  }
-
-  /** Swaps a row with the main spot. */
-  function makeMain(index) {
-    setForm((prev) => makeMainSpot(prev, index));
-    setError('');
-    setErrorField(null);
-  }
+  const { setDrivePoint, setWalk, setSpots, makeMain } = useAddParking({
+    form, setForm, clearDrivePointError, clearParkingError, setError, setErrorField,
+  });
 
   /** Empties the form and its message. */
   function resetForm() {
@@ -138,7 +168,7 @@ function useAddFormState() {
 
   return {
     form, setForm, error, setError, errorField, setErrorField, clearDrivePointError, set, setDrivePoint, resetForm,
-    changeTypes, changeRegion, enterManually, backToLookup, setWalk, setSpots, makeMain,
+    changeTypes, changeRegion, enterManually, backToLookup, setWalk, setSpots, makeMain, setPaste,
   };
 }
 
@@ -226,7 +256,7 @@ function usePlaceLookup({ placeName, setForm, set, clearDrivePointError }) {
 export default function useLocationAdd({ refreshLocations, refreshAreas, isShown = () => true }) {
   const {
     form, setForm, error, setError, errorField, setErrorField, clearDrivePointError, set, setDrivePoint, resetForm,
-    changeTypes, changeRegion, enterManually, backToLookup, setWalk, setSpots, makeMain,
+    changeTypes, changeRegion, enterManually, backToLookup, setWalk, setSpots, makeMain, setPaste,
   } = useAddFormState();
   const { geocoding, enriching, geocode, cancelLookup } = usePlaceLookup({
     placeName: form.placeName, setForm, set, clearDrivePointError,
@@ -304,6 +334,7 @@ export default function useLocationAdd({ refreshLocations, refreshAreas, isShown
 
   const actions = useHeldActions(isHeld, {
     set, setDrivePoint, changeTypes, changeRegion, geocode, enterManually, backToLookup, setWalk, setSpots, makeMain,
+    setPaste,
   });
 
   return { form, reset, geocoding, enriching, saving, pending, error, errorField, setError, canSubmit, submit, ...actions };

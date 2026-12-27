@@ -88,7 +88,10 @@ function EditPlaceFields({ editor, held }) {
         lat={v.lat}
         lon={v.lon}
         required={v.drivePointRequired}
-        error={errorFor(editor, 'drivePoint')}
+        error={errorFor(editor, 'drivePoint') || errorFor(editor, 'paste')}
+        paste={v.paste}
+        onPaste={editor.setPaste}
+        pasteInvalid={editor.errorField === 'paste'}
         testIdPrefix="location-edit-drive-point"
         errorTestId="location-edit-error"
         held={held}

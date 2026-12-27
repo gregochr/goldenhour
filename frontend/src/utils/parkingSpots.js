@@ -13,6 +13,15 @@ export const MAX_WHEN_TO_USE = 80;
 export const WALK_ERROR = `The walk must be a whole number of minutes from 0 to ${MAX_WALK_MINUTES}.`;
 export const COORDS_ERROR = 'Paste coordinates such as 55.1234, -1.5678.';
 export const SPOT_NAME_ERROR = 'Give this parking spot a name.';
+export const PASTE_PENDING_ERROR = 'Press Use to set this drive point, or clear these boxes.';
+
+/** The "Or paste coordinates" boxes, empty. They live in the form so that a save can see what was never used. */
+export const NO_PASTE = Object.freeze({ name: '', coords: '' });
+
+/** True when something is typed in the paste boxes and "Use" has not taken it. */
+export function pastePending(paste) {
+  return Boolean(paste?.name.trim() || paste?.coords.trim());
+}
 
 const COORDS = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
 
@@ -99,6 +108,19 @@ export function spotRowsError(rows) {
     if (error) return { error, field: `spot:${i}` };
   }
   return null;
+}
+
+/**
+ * Which field of a row an error message is about, the client's own or the server's: {@code name}, {@code coords},
+ * {@code when} or {@code walk}. Null without a message. The server names the spot, so its name is left out first.
+ */
+export function spotErrorField(row, message) {
+  if (!message) return null;
+  const name = row.name.trim();
+  const said = name ? message.split(`'${name}'`).join('') : message;
+  if (said.includes("'when to use'")) return 'when';
+  if (/\bname\b/.test(said)) return 'name';
+  return /\bwalk\b/.test(said) ? 'walk' : 'coords';
 }
 
 /** The request entry of a valid row. */

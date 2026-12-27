@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   COORDS_ERROR, SPOT_NAME_ERROR, WALK_ERROR, emptySpotRow, isParkingError, makeMainSpot, moveRow, parkingPayload,
-  parseCoords, parseWalk, spotRowsError, storedParkingFields, walkAfterDrivePoint,
+  parseCoords, parseWalk, pastePending, spotErrorField, spotRowsError, storedParkingFields, walkAfterDrivePoint,
 } from '../utils/parkingSpots.js';
 
 const SHORE = { name: 'Example Farm shore', lat: 55.1, lon: -1.5, whenToUse: 'At low water', walkMinutes: 5 };
@@ -129,3 +129,33 @@ describe('isParkingError', () => {
     expect(isParkingError(null)).toBe(false);
   });
 });
+
+describe('pastePending', () => {
+  it('is true while either box holds text', () => {
+    expect(pastePending({ name: 'Example', coords: '' })).toBe(true);
+    expect(pastePending({ name: '', coords: '55, -1' })).toBe(true);
+    expect(pastePending({ name: ' ', coords: '' })).toBe(false);
+    expect(pastePending(undefined)).toBe(false);
+  });
+});
+
+describe('spotErrorField', () => {
+  const row = { name: 'Walk name' };
+
+  it.each([
+    ["Parking spot 'Walk name' needs a name", 'name'],
+    ["Parking spot 'Walk name': each parking spot needs a different name, and not the main spot's", 'name'],
+    ["Parking spot 'Walk name': 'when to use' must be at most 80 characters", 'when'],
+    ["Parking spot 'Walk name': the walk must be between 0 and 180 minutes", 'walk'],
+    ["Parking spot 'Walk name' must be within 25 km of the location", 'coords'],
+    ["No road route reaches the parking spot 'Walk name'. Choose a point on a road.", 'coords'],
+  ])('reads %s', (message, field) => {
+    expect(spotErrorField(row, message)).toBe(field);
+  });
+
+  it('has none without a message, and reads a nameless row', () => {
+    expect(spotErrorField(row, '')).toBeNull();
+    expect(spotErrorField({ name: ' ' }, 'Give this parking spot a name.')).toBe('name');
+  });
+});
+

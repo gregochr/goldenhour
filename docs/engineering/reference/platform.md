@@ -336,7 +336,9 @@ the request leaves it (a pin move that strands a spot is refused naming it). Ref
 the drive point's. The reach entry carries `walkMinutes` only when its drive minutes were measured to the drive point.
 In the form (`components/locations/ParkingSpotsField.jsx`, logic in `utils/parkingSpots.js`) the walk and rows sit under
 the drive point; *Make this the main spot* swaps a row with the drive point (the old main joins the list with no "when to
-use") in one save; any point can also be given as pasted coordinates. Nothing reader-visible uses the spots or the walk yet
+use") in one save; any point can also be given as pasted coordinates. Coordinates typed in the *Or paste coordinates* boxes and never used
+stop the save. In Add, a hand edit of the pin keeps the drive point and its walk; a new lookup or a change of coordinate
+source drops them. Nothing reader-visible uses the spots or the walk yet
 (S2). The admin view panel does not show them.
 
 **Admin view of unroutable places (reach-scoped-card-plan R1b).** `GET /api/admin/drive-times/unroutable` (ADMIN, read-only,
