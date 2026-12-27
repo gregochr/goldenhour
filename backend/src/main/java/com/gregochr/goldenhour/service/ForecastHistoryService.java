@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.ForecastHistory;
 import com.gregochr.goldenhour.model.ForecastHistory.State;
 import com.gregochr.goldenhour.model.LocationEvaluationView;
+import com.gregochr.goldenhour.model.StabilitySkip;
 import com.gregochr.goldenhour.model.TriageReason;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.repository.ForecastRunDispositionRepository;
@@ -80,12 +81,41 @@ public class ForecastHistoryService {
                 .filter(l -> l.getId() == locationId)
                 .findFirst()
                 .orElseThrow(() -> new NoSuchElementException("Location not found"));
+        return read(location, date, type).history();
+    }
+
+    /**
+     * What the card shows for a slot, and how it moved. The state and stars are the ones the history's
+     * last point is made to agree with, so they stand even where there is no honest history to give.
+     *
+     * @param state         what kind of answer the card shows
+     * @param stars         the star, null unless rated
+     * @param history       how it moved, empty where there is nothing honest to show
+     * @param tooChangeable true when it is not rated and the latest skip was for changeable weather; carried
+     *                      here because the history drops the skips of a slot that was only ever skipped
+     */
+    public record Reading(State state, Integer stars, ForecastHistory history, boolean tooChangeable) {
+
+        /** Nothing is shown and nothing has moved. */
+        static final Reading NOTHING = new Reading(State.NOT_RATED, null, ForecastHistory.EMPTY,
+                false);
+    }
+
+    /**
+     * One slot's current state together with its history.
+     *
+     * @param location an enabled place, already loaded
+     * @param date     the event date
+     * @param type     SUNRISE or SUNSET
+     * @return the reading
+     */
+    public Reading read(LocationEntity location, LocalDate date, TargetType type) {
         if (AsOfEventResolver.isCanopyBearing(location) || location.isWildlifeOnly()) {
-            return ForecastHistory.EMPTY;
+            return Reading.NOTHING;
         }
         LocalDateTime eventTime = solarEventFreshness.eventTime(location, date, type);
         if (eventTime == null) {
-            return ForecastHistory.EMPTY;
+            return Reading.NOTHING;
         }
         Instant event = eventTime.toInstant(ZoneOffset.UTC);
         List<ForecastEvaluationEntity> rows = forecastEvaluationRepository
@@ -94,9 +124,11 @@ public class ForecastHistoryService {
         Served served = PlanWindowProjector.hasPassed(eventTime, now)
                 ? servedAtEvent(asOfEventResolver.resolve(location, date, type, event))
                 : servedNow(evaluationViewService.forLocation(location.getId(), date, type), rows);
-        return ForecastHistoryBuilder.build(rows,
-                dispositionRepository.findStabilitySkipsOfSlot(location.getName(), date, type.name(), event),
-                event, served);
+        List<StabilitySkip> skips = dispositionRepository
+                .findStabilitySkipsOfSlot(location.getName(), date, type.name(), event);
+        return new Reading(served.state(), served.stars(),
+                ForecastHistoryBuilder.build(rows, skips, event, served),
+                served.state() == State.NOT_RATED && ForecastHistoryBuilder.latestSkipTooChangeable(skips, event));
     }
 
     /** A passed slot: the served result, else the as-of-event row. */

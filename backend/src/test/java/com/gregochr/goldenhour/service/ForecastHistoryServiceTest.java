@@ -21,6 +21,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -36,6 +37,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -76,7 +78,7 @@ class ForecastHistoryServiceTest {
     }
 
     private void given(List<ForecastEvaluationEntity> rows, List<StabilitySkip> skips) {
-        when(locationService.findAllEnabled()).thenReturn(List.of(FARM));
+        lenient().when(locationService.findAllEnabled()).thenReturn(List.of(FARM));
         when(solarEventFreshness.eventTime(FARM, DATE, TargetType.SUNRISE)).thenReturn(EVENT);
         when(forecastEvaluationRepository.findScoredByEventInstant(List.of(7L), DATE, TargetType.SUNRISE,
                 EVENT_INSTANT)).thenReturn(rows);
@@ -242,4 +244,62 @@ class ForecastHistoryServiceTest {
 
         assertThat(past()).isEqualTo(ForecastHistory.EMPTY);
     }
+
+    @Test
+    @DisplayName("read gives the served state and star with the history, whose last point they match")
+    void readGivesTheCardsStar() {
+        given(List.of(row(4, null)), List.of());
+        serves(view(Source.CACHED_EVALUATION, 3, null, CACHED));
+
+        ForecastHistoryService.Reading reading = service(BEFORE).read(FARM, DATE, TargetType.SUNRISE);
+
+        assertThat(reading.state()).isEqualTo(State.RATED);
+        assertThat(reading.stars()).isEqualTo(3);
+        assertThat(reading.history().points().getLast().stars()).isEqualTo(reading.stars());
+    }
+
+    @Test
+    @DisplayName("read keeps the state where there is no honest history to give")
+    void readKeepsStateWithAnEmptyHistory() {
+        given(List.of(), List.of());
+        serves(view(Source.CACHED_EVALUATION, 4, null, null));
+
+        ForecastHistoryService.Reading reading = service(BEFORE).read(FARM, DATE, TargetType.SUNRISE);
+
+        assertThat(reading.history()).isEqualTo(ForecastHistory.EMPTY);
+        assertThat(reading.state()).isEqualTo(State.RATED);
+        assertThat(reading.stars()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("read of a slot with no history is not rated, and looks up no place")
+    void readWithNothingToShow() {
+        assertThat(service(BEFORE).read(FARM, DATE, TargetType.SUNRISE)).isEqualTo(
+                new ForecastHistoryService.Reading(State.NOT_RATED, null, ForecastHistory.EMPTY, false));
+        verifyNoInteractions(locationService);
+    }
+
+    @ParameterizedTest(name = "latest skip {0} days ahead -> {1}")
+    @CsvSource({"3,true", "2,true", "1,false", "4,false"})
+    @DisplayName("a slot only ever skipped has no history but keeps the latest skip's flag")
+    void onlySkippedKeepsTooChangeable(int daysAhead, boolean expected) {
+        given(List.of(), List.of(new StabilitySkip(SCORED.minusSeconds(3600), 3),
+                new StabilitySkip(SCORED, daysAhead), new StabilitySkip(AFTER, 3 - (expected ? 0 : 1))));
+        serves(view(Source.NONE, null, null, null));
+
+        ForecastHistoryService.Reading reading = service(BEFORE).read(FARM, DATE, TargetType.SUNRISE);
+
+        assertThat(reading.history()).isEqualTo(ForecastHistory.EMPTY);
+        assertThat(reading.tooChangeable()).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("a rated slot is never too changeable, whatever was skipped before")
+    void ratedIsNeverTooChangeable() {
+        given(List.of(), List.of(new StabilitySkip(SCORED, 3)));
+        serves(view(Source.CACHED_EVALUATION, 4, null, CACHED));
+
+        assertThat(service(BEFORE).read(FARM, DATE, TargetType.SUNRISE).tooChangeable()).isFalse();
+    }
+
 }

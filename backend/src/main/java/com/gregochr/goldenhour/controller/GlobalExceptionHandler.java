@@ -14,6 +14,7 @@ import com.gregochr.goldenhour.exception.RunInProgressException;
 import com.gregochr.goldenhour.exception.StaleCredentialsException;
 import com.gregochr.goldenhour.exception.UpstreamLookupException;
 import com.gregochr.goldenhour.exception.SubRegionsLockedException;
+import com.gregochr.goldenhour.exception.TripPlanLimitException;
 import com.gregochr.goldenhour.service.ask.AskRefusal;
 import com.gregochr.goldenhour.service.batch.OrphanedBatchException;
 import org.apache.tomcat.util.http.InvalidParameterException;
@@ -160,6 +161,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(FavouritesLimitException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleFavouritesLimit(FavouritesLimitException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
+    /**
+     * Maps {@link TripPlanLimitException} to HTTP 409: the plan already holds the most places allowed.
+     *
+     * @param ex the exception, whose message is shown to the reader
+     * @return an error response body
+     */
+    @ExceptionHandler(TripPlanLimitException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleTripPlanLimit(TripPlanLimitException ex) {
         return new ErrorResponse(ex.getMessage());
     }
 

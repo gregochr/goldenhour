@@ -357,6 +357,14 @@ abstract class AbstractControllerTest {
     @MockitoBean
     protected com.gregochr.goldenhour.service.OutcomeRatingService outcomeRatingService;
 
+    /** The caller's plans for {@code TripPlanController}. */
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.TripPlanService tripPlanService;
+
+    /** A plan's update for {@code TripPlanController}. */
+    @MockitoBean
+    protected com.gregochr.goldenhour.service.TripPlanUpdateService tripPlanUpdateService;
+
     /** Reads a slot's history for {@code ForecastHistoryController}. */
     @MockitoBean
     protected com.gregochr.goldenhour.service.ForecastHistoryService forecastHistoryService;
