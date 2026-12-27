@@ -419,6 +419,15 @@ several jobs at once; on PR #2059 Maven Central answered HTTP 429 through every 
 `security-scan` still uses setup-java's own `cache: maven` on `main` (its cache input is tied to the NVD handling) and is
 the one remaining saver of a non-Backend cache.
 
+**The OWASP scan's NVD database** (`security-scan.yml`) is built from NVD's public data feeds (`-DnvdDatafeedUrl`, no API
+key) and cached under `nvd-feeds-db-*`. Only `main` saves and prunes, and only when the download step (`update-only`)
+succeeded, so everything under that prefix came from a completed download; a failed download leaves the last good copy.
+The old `owasp-db-*` entries are never restored (one held a part-finished database that passed the size test) and are
+pruned after the first new save. The 50 MB floor (`NVD_DB_MIN_BYTES`) only catches an empty copy, not a partial one.
+A PR scans the cached copy without updating it, and downloads the feeds itself when there is none.
+A local `./mvnw dependency-check:check` still uses the NVD API
+(with `NVD_API_KEY` if set); pass the workflow's `-DnvdDatafeedUrl` to use the feeds.
+
 The Backend job also warms the `local-dev` profile (`dependency:go-offline -Plocal-dev`, right after `clean verify`), because
 the restore-only jobs build with `-Plocal-dev` and its `build-helper-maven-plugin` is not part of the plain verify build. The
 2026-12-04 E2E failure proved it: the cache restored (a hit), then `build-helper-maven-plugin-3.8.0.pom` returned HTTP 429

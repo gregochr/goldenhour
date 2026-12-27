@@ -72,6 +72,13 @@
         -->
         <jackson-2-bom.version>2.21.5</jackson-2-bom.version>
         <log4j2.version>2.25.5</log4j2.version>
+
+        <!--
+            Hours before dependency-check asks NVD for changes again. A property rather than
+            plugin configuration so that -DnvdValidForHours on the command line overrides it
+            (a literal in <configuration> wins over -D). security-scan.yml passes 0.
+        -->
+        <nvdValidForHours>24</nvdValidForHours>
     </properties>
 
     <profiles>
@@ -823,9 +830,11 @@
                         <format>HTML</format>
                         <format>JSON</format>
                     </formats>
-                    <!-- NVD API key speeds up database updates from ~30min to ~30sec -->
+                    <!--
+                        For local runs: without a key the NVD API is heavily rate limited.
+                        CI sets no key; it passes -DnvdDatafeedUrl, which bypasses the API.
+                    -->
                     <nvdApiKey>${env.NVD_API_KEY}</nvdApiKey>
-                    <nvdValidForHours>24</nvdValidForHours>
                 </configuration>
             </plugin>
 
