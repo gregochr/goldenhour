@@ -59,3 +59,20 @@ describe('placesRows order', () => {
     expect(windowOfRow(rows[0], WINDOWS, null)).toBeNull();
   });
 });
+
+describe('placesRows with only areas bookmarked', () => {
+  it('sorts them once the outlook is in, though no place score has been asked for', () => {
+    const other = { id: 8, name: 'Alnmouth', kind: 'NAMED', locationIds: [2] };
+    const outlook = new Map([
+      [8, [{ date: '2026-10-05', targetType: 'SUNSET', topRating: 2 }]],
+      [9, [{ date: '2026-10-05', targetType: 'SUNSET', topRating: 4 }]],
+    ]);
+
+    const rows = placesRows({
+      bookmarkedAreas: [other, AREA], placeIds: new Set(), spots: [], windows: WINDOWS, scoreIndex: null,
+      reachById: null, allowedLocationIds: null, outlook,
+    });
+
+    expect(rows.map((row) => row.name)).toStrictEqual(['Wall', 'Alnmouth']);
+  });
+});

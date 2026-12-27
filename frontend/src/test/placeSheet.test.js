@@ -63,6 +63,41 @@ describe('placeSheetPan', () => {
   });
 });
 
+describe('placeSheetPan at the edges of the clear area', () => {
+  const size = { x: 390, y: 700 };
+  const pan = (point) => placeSheetPan({
+    point, size, cover: 400, top: 60,
+  });
+
+  it.each([
+    ['off the left', { x: 10, y: 180 }, [10 - 195, 0]],
+    ['just off the right', { x: 380, y: 180 }, [380 - 195, 0]],
+    ['under the sheet on the left edge', { x: 26, y: 600 }, [0, 420]],
+    ['under the sheet on the right edge', { x: 364, y: 600 }, [0, 420]],
+    ['under the sheet and off the left', { x: 10, y: 600 }, [10 - 195, 420]],
+  ])('pans a place %s', (_name, point, offset) => {
+    expect(pan(point)).toEqual(offset);
+  });
+});
+
+describe('newlyCovered at the edges of the frame', () => {
+  const at = (x, y, cover) => ({
+    x, y, width: 390, height: 700, cover,
+  });
+
+  it.each([
+    ['was off the left before', at(-1, 300, 300), at(100, 300, 450), false],
+    ['was off the right before', at(391, 300, 300), at(100, 300, 450), false],
+    ['was on the right edge', at(390, 300, 300), at(100, 300, 450), true],
+    ['was just clear of the old sheet', at(100, 374, 300), at(100, 374, 450), true],
+    ['was already just under the old sheet', at(100, 400, 300), at(100, 400, 450), false],
+    ['is now on the right edge', at(100, 300, 300), at(390, 300, 450), true],
+    ['is exactly on the new clear line', at(100, 224, 300), at(100, 224, 450), false],
+  ])('judges a place that %s', (_name, was, now, expected) => {
+    expect(newlyCovered(was, now)).toBe(expected);
+  });
+});
+
 describe('newlyCovered', () => {
   // A 700px frame under a 300px cover: a place is clear down to y = 374.
   const was = (y, extra = {}) => ({
