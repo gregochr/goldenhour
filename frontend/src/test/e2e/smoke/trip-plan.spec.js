@@ -169,8 +169,19 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
       await strip.click();
       await dialog.getByRole('button', { name: 'See on the map' }).click();
       await expect(dialog).toHaveCount(0);
+      // Every place is on the map: no card left over them.
+      await expect(page.getByTestId('map-callout')).toHaveCount(0);
       await expect(page.getByTestId('map-trip-plan-strip')).toBeVisible();
       await expect(page.getByTestId('planned-mark').first()).toBeVisible();
+
+      // And the same from the map view's own strip, with a card open again.
+      await findPlace(page, SECOND);
+      await page.getByTestId('map-screen-find').focus();
+      if (H > 600) {
+        await page.getByTestId('map-trip-plan-strip').click();
+        await dialog.getByRole('button', { name: 'See on the map' }).click();
+        await expect(page.getByTestId('map-callout')).toHaveCount(0);
+      }
       await page.getByTestId('map-screen-close').click();
 
       await strip.click();

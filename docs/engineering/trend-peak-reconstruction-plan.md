@@ -1,6 +1,21 @@
 # Handover: reconstruct the trend peak from the Open-Meteo forecast archive
 
-**Status: UNEXECUTED, re-verified 2026-09-08** — nothing on main implements it (no
+**Status: WITHDRAWN 2026-12-27, not to be built.** Three reasons:
+
+- **It cannot do what it set out to.** It was to return both Copt Hill washouts (11 and 15 March) to 1–2★ by capping when
+  the trend peaked high. The 11 March fixture's trend peaks at 35, far below the lowest band called high here (80), so at
+  most 15 March could benefit.
+- **The data is now stored.** Since V164, `forecast_evaluation_prompt.user_message` keeps each batch sky prompt for 30
+  days, with every trend slot in it (`PromptBuilder.appendSolarTrend`). "Batch prompts are not stored", below, is no longer
+  true, and recent peaks need no archive client, table or endpoint.
+- **Its population is out of date.** Applying every triage rule left 223 of 573 cases, not about 545
+  (`cloud-approach-veto-fix.md`).
+
+If the question matters again, answer it with one read-only query: the peak from the stored prompts, joined to
+`cloud_verification`, with the pass mark and minimum sample fixed first. A rule that came out of it would change the sky
+prompt, so it would need the owner's Sky Eval.
+
+*Earlier status:* **UNEXECUTED, re-verified 2026-09-08** — nothing on main implements it (no
 `trend_peak_recon` table, no reconstruction endpoints; the `OpenMeteoArchiveClient` that
 does exist serves cloud verification, not this). Its precondition is met: the prompt-change
 session committed 2026-08-18 (v2.18.11). F6 in `cloud-approach-veto-fix.md` §4 is the

@@ -1,6 +1,8 @@
 import {
   describe, it, expect, vi,
 } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { useMapHandoffs } from '../hooks/useMapHandoffs.js';
 import { planMapHandoff } from '../utils/mapHandoff.js';
 import { openMapDoor } from '../utils/mapDoors.js';
 import { doorFromRequest } from '../utils/mapOpenRequest.js';
@@ -56,5 +58,17 @@ describe('a show-all door', () => {
     expect(showAllFrame(true, 330)).toMatchObject({ paddingTopLeft: [56, 66], paddingBottomRight: [56, 99] });
     expect(showAllFrame(true, 0)).toMatchObject({ paddingTopLeft: [56, 70], paddingBottomRight: [56, 110] });
     expect(showAllFrame(false, 700)).toMatchObject({ paddingTopLeft: [80, 70], paddingBottomRight: [80, 60] });
+  });
+
+  it('is taken whole over the open map, where another door only moves the window', () => {
+    const { result } = renderHook(() => useMapHandoffs({
+      rewind: null, selectDate: () => {}, visibleLocations: [], briefingScores: new Map(),
+      todayStr: '2026-05-09', tomorrowStr: '2026-05-10',
+    }));
+    act(() => result.current.openMapTabFromPlan({ ...door, inPlace: true }));
+    expect(result.current.mapTabHandoff).toMatchObject({ source: 'plan', showAll: true });
+    act(() => result.current.openMapTabFromPlan({ ...door, showAll: undefined, inPlace: true }));
+    expect(result.current.mapTabHandoff).toMatchObject({ source: 'map' });
+    expect(result.current.mapTabHandoff).not.toHaveProperty('focusNames');
   });
 });
