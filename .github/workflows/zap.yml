@@ -25,7 +25,7 @@ jobs:
       ZAP_PSCAN_BETA_URL: https://github.com/zaproxy/zap-extensions/releases/download/pscanrulesBeta-v50/pscanrulesBeta-beta-50.zap
       ZAP_PSCAN_BETA_SHA256: a979f7cd5d8be10e0338b417e006ec1e2f6ec79101010d570ddb5199892e921b
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # First step on purpose: a failed download or checksum stops the job before
       # any database snapshot or container exists.
@@ -315,7 +315,7 @@ jobs:
 
       - name: Upload ZAP reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zap-reports-${{ github.run_number }}
           path: zap-reports/
