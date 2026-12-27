@@ -131,8 +131,12 @@ describe('WarningsAdminPanel clearing simulated warnings', () => {
 
     clearSimulatedWarnings.mockResolvedValue();
     getWarningsStatus.mockResolvedValueOnce(status(0));
+    // The region a screen reader is already watching is the one that is filled.
+    const region = done();
+    expect(region).toHaveAttribute('role', 'status');
+    expect(region).toBeEmptyDOMElement();
     fireEvent.click(await screen.findByTestId('warnings-simulate-clear'));
-    await waitFor(() => expect(done()).toHaveTextContent('cleared'));
+    await waitFor(() => expect(region).toHaveTextContent('Simulated warnings cleared'));
     expect(screen.queryByTestId('warnings-simulate-done')).not.toBeInTheDocument();
 
     getWarningsStatus.mockResolvedValueOnce(status(1));
