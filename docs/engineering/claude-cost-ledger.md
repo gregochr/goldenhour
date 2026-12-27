@@ -132,8 +132,9 @@ Read these before re-proposing any of them.
   it saves little and risks the calibration. The trend `event` slots in the user message look like
   duplicates but are not: the labels and the mist and clearing rules read them. Only three safe user-message
   trims remain, worth ~25 tokens a request or **~$1/month**. The owner chose to build them anyway
-  (`sky-user-message-trim-plan.md`). Dropping the `headline` output field would save ~6% more, but Ask
-  would have to switch to reading `summary`. Not done. Re-measure the answer-versus-thinking split with
+  (`sky-user-message-trim-plan.md`). Dropping the `headline` output field was built
+  (PR #2355) and **dropped by the owner on 2026-12-27**: the ~6% (~$5 a month) was a Sonnet 5.5 figure, worth roughly
+  30p a month on Haiku 5.5 (thinking) (`model-registry-plan.md` Phase 5). Re-measure the answer-versus-thinking split with
   `scripts/measurements/output-token-split/` before revisiting.
 - **The overnight run does far-term only: REJECTED (2026-11-04).** Measured with `short-term-looks.sql`
   (production, 45 days). The overnight's T+1 look replaces the far-term rating, and it moves it a lot:

@@ -122,13 +122,13 @@ one in production.**
 **The owner's check, once this is deployed:** Sonnet 5.5, Haiku 4.5, Haiku 5.5 (thinking) and Sonnet 5.6, 8 runs, all fixtures, in
 one check. Haiku 4.5 is there because Far-Term runs on it: without it there is no Far-Term figure.
 
-## Phase 5: drop the `headline` output field from sky ratings (queued, owner 2026-12-21)
+## Phase 5: drop the `headline` output field from sky ratings (DROPPED, owner 2026-12-27)
 
-Expected saving about 6% of the Sonnet sky-rating cost (ledger, "Prompt trims"), roughly $5 a month. Its own PR after Phase 4, so
-that it does not blur the Sonnet 5.6 comparison and the new cost columns can measure the saving. Ask must read the served `summary` in its place; every other reader of
-`claudeHeadline` and the stored column is to be listed and checked before the build, and stored headlines stay readable.
-It changes the prompt and the output schema, so it waits for the owner's Haiku 4.5 Sky-Rating Eval (8 runs) before merge.
-The ratings of the bluebell and woodland lanes are the same question on their own prompts and are decided in that plan.
+Built in PR #2355 and closed without merging. The saving was estimated at about 6% of the Sonnet 5.5 sky-rating cost, roughly
+$5 a month. Both batches moved to Haiku 5.5 (thinking) on 2026-12-23, and Near-Term there is estimated at about $4.50 per 30
+days in all, so the same share would be roughly 30p a month (not measured). That does not justify changing the prompt and the
+output schema again, a paid Sky Eval (8 runs), and moving Ask, the one reader of the headline, onto shortened summaries never
+tried on a real answer. The branch `claude/awesome-bell-hatiqf` keeps the work. Reopen only if sky-rating output cost grows a lot.
 
 ## Model retirement (checked on Anthropic's deprecations page, 2026-12-21)
 

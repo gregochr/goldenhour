@@ -7,11 +7,10 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import RegionsJump from '../components/map/RegionsJump.jsx';
 import MapLegendPanel from '../components/map/MapLegendPanel.jsx';
 import WindowControl from '../components/map/WindowControl.jsx';
+import { readAppCss } from './appCss.js';
 
 let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
@@ -171,7 +170,7 @@ describe('Legend panel — opens UP, fitted to the frame top', () => {
 });
 
 describe('stylesheet', () => {
-  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
   const blockOf = (cls) => {
     const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .filter(([, sel, body]) => body.includes('max-height')

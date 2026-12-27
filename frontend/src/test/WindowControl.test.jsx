@@ -13,8 +13,7 @@ import {
 import WindowControl from '../components/map/WindowControl.jsx';
 import { rampFor } from '../utils/scoreRamp.js';
 import { unratedRulesFor, setsVerdictHue } from './unratedStylesheet.js';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readAppCss } from './appCss.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
 const rampHex = rampFor('dark').hex;
@@ -659,13 +658,16 @@ describe('WindowControl — the verdict cell, medallion and ticks (map-landing-p
 
     it('swaps the pair on max-width: 811px in the stylesheet, hides the full word visually only, and gives the pill no hue (F3, F7)', () => {
       // jsdom applies no stylesheet; these are the rules the swap rests on, read as text.
-      const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
       expect(css).toMatch(/\n\.wf-vw-short \{ display: none; \}/);
       const at = css.indexOf('@media (max-width: 811px)');
       expect(at).toBeGreaterThan(-1);
       const block = css.slice(at, css.indexOf('\n}\n', at));
       // Not hidden behind the 389px block any more: the first cut swapped there and left 390 clipping.
-      expect(css.slice(css.indexOf('@media (max-width: 389px)'))).not.toMatch(/wf-vw-/);
+      // Asked of each sheet on its own: in the joined text every `map.css` rule follows `index.css`'s blocks.
+      const phoneBlocks = css.split(/(?=@media \(max-width: 389px\))/);
+      expect(phoneBlocks.length).toBeGreaterThan(1);
+      phoneBlocks.slice(1).forEach((tail) => expect(tail.slice(0, tail.indexOf('\n}\n'))).not.toMatch(/wf-vw-/));
       expect(block).toMatch(/\.wf-vw-short \{ display: inline; \}/);
       const hidden = block.slice(block.indexOf('.wf-win-verdict-word .wf-vw-full'));
       // Visually hidden, NOT display:none — display:none would drop the spoken full word.

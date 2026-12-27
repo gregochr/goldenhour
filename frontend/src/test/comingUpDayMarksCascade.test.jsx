@@ -1,12 +1,11 @@
 import React from 'react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll, afterEach,
 } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import WindowComingUpEntry from '../components/WindowComingUpEntry.jsx';
 import { injectRealTokens, sliceRules, themeTokens, tokenColor } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * What the Coming up day-chip rules resolve to, asserted against the real `index.css`
@@ -20,7 +19,6 @@ import { injectRealTokens, sliceRules, themeTokens, tokenColor } from './cssTest
  * so each assertion names the token the winning rule uses. Shorthands carrying a `var()` are
  * dropped by cssstyle, so the asserted properties are longhands.
  */
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
 
 /** Every rule whose selector mentions the day chip. */
 const extractDayRules = () => sliceRules((selector) => /\.wf-cu-day|\.wf-cu-coin-name/.test(selector));
@@ -34,7 +32,7 @@ beforeAll(() => {
   tokenEl = injectRealTokens();
   const slice = extractDayRules();
   sliceText = slice;
-  rawCss = readFileSync(CSS_PATH, 'utf8');
+  rawCss = readAppCss();
   expect(slice).toContain('.wf-cu-day-mark[data-family="coastal"]');
   expect(slice).toContain('.wf-cu-days[data-marked="true"] .wf-cu-day[data-peak="true"]');
   expect(slice).toContain('.wf-cu-day[data-peak="true"] .wf-cu-day-dn');

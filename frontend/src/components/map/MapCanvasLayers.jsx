@@ -263,7 +263,7 @@ const REFERENCE_Z = 2;
  * to trade against the blur an upscaled zoom 17-19 would otherwise show (map-tab-v2-plan.md §4.4, decision D-6 — the
  * bundle's maxNativeZoom:16/maxZoom:19 upscale is declined for now).
  *
- * <p>`.wf-basemap-warm`/`.wf-basemap-ref` (index.css) are the two CSS filters from
+ * <p>`.wf-basemap-warm`/`.wf-basemap-ref` (map.css) are the two CSS filters from
  * docs/design/map-tab-v2/README.md's "The basemap" section, verbatim in dark — Leaflet's
  * GridLayer adds `options.className` straight onto each tile <img>, so these are per-
  * tile filters, not app theme tokens (map-tab-v2-plan.md §3 P3).

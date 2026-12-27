@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll,
 } from 'vitest';
 import { sliceRules } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The Map tab's full-frame chrome z-ladder (map-tab-v2-plan.md §3 P7), asserted against the REAL
@@ -50,7 +49,6 @@ import { sliceRules } from './cssTestKit.js';
  * directly against the rendered pane element instead.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
 
 // `wf-map-tide-strip` joined at T6 (tide-window-plan.md T6 #8) — the tide strip is a plain flex
 // child of `.wf-map-chrome-bl`, never separately `position: absolute` in the real DOM (it inherits
@@ -201,7 +199,7 @@ describe('the Map tab\'s full-frame chrome z-ladder (map-tab-v2-plan.md §3 P7)'
  * jsdom has no `var()` support, so this asserts the RAW rule text.
  */
 describe('the counts footer is part of the legend popover and carries no chrome rung of its own (Fell F5f)', () => {
-  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 
   it('no rule lifts or positions the old footer', () => {
     expect(css).not.toMatch(/\.wf-map-counts-footer\s*\{/);

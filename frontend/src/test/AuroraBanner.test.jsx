@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, within } from '@testing-library/react';
@@ -81,6 +79,7 @@ import { useAuroraScores } from '../hooks/useAuroraScores.js';
 import { useAuroraStatus } from '../hooks/useAuroraStatus.js';
 import { useAuroraViewline } from '../hooks/useAuroraViewline.js';
 import { bbox } from '../utils/heatGeometry.js';
+import { readAppCss } from './appCss.js';
 
 // ── Fixtures ────────────────────────────────────────────────────────────────────────────────────
 // Every fixture's `hexColour` CONTRADICTS its level (the API's old amber/red, or worse): severity is
@@ -876,7 +875,7 @@ describe('AuroraBanner', () => {
   });
 
   describe('a banner with no door looks like a statement (C4 CSS)', () => {
-    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
+    const css = readAppCss();
     const rule = (selectorStart) => {
       const at = css.indexOf(selectorStart);
       expect(at, `${selectorStart} rule`).toBeGreaterThan(-1);

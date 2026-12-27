@@ -409,6 +409,11 @@ of `maven-wrapper.properties`) and warms the distribution with `./mvnw -v`, up t
 then fails with a clear `::error::`. A new workflow job that calls `./mvnw` must add the same step. `backend/Dockerfile`
 uses Alpine's `apk` Maven, not the wrapper, so it is unaffected.
 
+**No wrapper jar.** `only-script` needs none, and `mvnw` 3.4.0 runs `.mvn/wrapper/maven-wrapper.jar` as its installer if the
+file exists, so a leftover older jar breaks `./mvnw` wherever Maven is not yet cached (CI's cache hides it). The jar is
+git-ignored, and `scripts/test/maven-wrapper.test.sh` fails if one is tracked. An old checkout with an untracked copy
+should delete it.
+
 The dependency cache (`~/.m2/repository`) has one saver: `ci.yml`'s Backend job, which runs `actions/cache@v4` under
 setup-java's own key shape (`setup-java-<OS>-<arch>-maven-<pom hash>`) with a prefix `restore-keys`, and saves only when
 the job succeeded. E2E, a11y, codeql, pitest and real-api-smoke are restore-only (`actions/cache/restore@v4`, prefix-matching
@@ -418,6 +423,15 @@ changed `backend/pom.xml` (every Dependabot bump) logged `maven cache is not fou
 several jobs at once; on PR #2059 Maven Central answered HTTP 429 through every retry and the E2E job died before any test.
 `security-scan` still uses setup-java's own `cache: maven` on `main` (its cache input is tied to the NVD handling) and is
 the one remaining saver of a non-Backend cache.
+
+**The OWASP scan's NVD database** (`security-scan.yml`) is built from NVD's public data feeds (`-DnvdDatafeedUrl`, no API
+key) and cached under `nvd-feeds-db-*`. Only `main` saves and prunes, and only when the download step (`update-only`)
+succeeded, so everything under that prefix came from a completed download; a failed download leaves the last good copy.
+The old `owasp-db-*` entries are never restored (one held a part-finished database that passed the size test) and are
+pruned after the first new save. The 50 MB floor (`NVD_DB_MIN_BYTES`) only catches an empty copy, not a partial one.
+A PR scans the cached copy without updating it, and downloads the feeds itself when there is none.
+A local `./mvnw dependency-check:check` still uses the NVD API
+(with `NVD_API_KEY` if set); pass the workflow's `-DnvdDatafeedUrl` to use the feeds.
 
 The Backend job also warms the `local-dev` profile (`dependency:go-offline -Plocal-dev`, right after `clean verify`), because
 the restore-only jobs build with `-Plocal-dev` and its `build-helper-maven-plugin` is not part of the plain verify build. The

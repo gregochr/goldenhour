@@ -56,7 +56,7 @@ function barFill(pct, metric, ramp) {
  *
  * <p>The BAR's fill is of course still the ramp's — it is a plate, not text, and carries no contrast
  * requirement of its own (the same reasoning that excludes `.wf-peek-bar` from the row-dim selector
- * list in `index.css`). SC 1.4.1 is satisfied throughout because the numeral states the value in
+ * list in `map.css`). SC 1.4.1 is satisfied throughout because the numeral states the value in
  * text; nothing here is encoded by colour alone.
  *
  * <p>The two surfaces' markup stays genuinely different rather than being forced into one shape:

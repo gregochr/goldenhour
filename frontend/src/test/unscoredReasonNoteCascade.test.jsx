@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { readAppCss } from './appCss.js';
 
 /**
  * The reason note replaces the "Not scored" word (unscored-reason-card-plan.md C2). jsdom evaluates no layout, so this
@@ -8,7 +7,7 @@ import { describe, it, expect } from 'vitest';
  * beside it. Losing either half would hide "Poor" or "Worth it" over a reason note, or leave "Not scored" crushing the
  * note to nothing at every phone width (measured: 136px wanted, 70 to 175px available).
  */
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const css = readAppCss();
 
 function ruleFor(selectorFragment) {
   const at = css.indexOf(selectorFragment);

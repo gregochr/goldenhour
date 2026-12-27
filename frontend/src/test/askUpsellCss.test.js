@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readAppCss } from './appCss.js';
 
 /**
  * The Ask upsell's stylesheet rules (docs/engineering/ask-upsell-plan.md §3.1, §4), read as text: jsdom
@@ -8,7 +7,7 @@ import { resolve } from 'node:path';
  * the Ask block that `askCss.test.js`'s `ruleBody` starts from. Comments are stripped so prose naming a
  * selector can never satisfy a check.
  */
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** Every rule as { selectors: string[], body }, at-rule wrappers flattened (their inner rules still match). */
 function rules() {

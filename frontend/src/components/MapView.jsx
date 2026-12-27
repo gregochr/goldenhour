@@ -1079,29 +1079,29 @@ function MapView(props) {
       // query needs to hide Leaflet's OWN zoom control (a real `.leaflet-control-zoom` DOM node
       // this component never renders itself, so there is no React-owned element to gate).
       className="flex flex-col flex-1 min-h-0 wf-map-tab"
-      // While a hot topic is selected the ordinary name chips step back (index.css).
+      // While a hot topic is selected the ordinary name chips step back (map.css).
       data-topic-selected={topicMarksDrawn ? 'true' : undefined}
-      // The phone's topic column is showing: the top-left chrome gives up its right 52px (index.css).
+      // The phone's topic column is showing: the top-left chrome gives up its right 52px (map.css).
       data-topic-column={topicColumnShown ? 'true' : undefined}
-      // A Met Office warning's places are picked out: every chip outside it fades (index.css, the warning lens).
+      // A Met Office warning's places are picked out: every chip outside it fades (map.css, the warning lens).
       data-warn-lens={warnCovered ? 'true' : undefined}
-      // The docked place panel is open: index.css moves the right-hand controls by `--wf-place-w` while it is.
+      // The docked place panel is open: map.css moves the right-hand controls by `--wf-place-w` while it is.
       // An aurora window is a night island on a light page: index.css gives the map's panes the dark tokens while this is set.
       data-map-surface={isAuroraMode ? 'night' : undefined}
       data-place-panel={placePanelOpen ? 'open' : undefined}
-      // Too little clear map beside the panel for the legend bar and the scored toast together: the toast stands down (index.css).
+      // Too little clear map beside the panel for the legend bar and the scored toast together: the toast stands down (map.css).
       data-place-narrow={placePanelOpen && paneWidth > 0 && placePanelNarrow(paneWidth) ? 'true' : undefined}
       // It exists so a test can pin that `MAP_PANE_SELECTOR`'s class sits on THIS element, the one
       // carrying `mapPaneRef` and the pane's key handler, rather than merely existing somewhere in
       // the tree.
       data-testid="wf-map-pane"
-      // The peek sheet's RESTING height, published for everything that clears it (`index.css`'s
+      // The peek sheet's RESTING height, published for everything that clears it (`map.css`'s
       // lifted stack, the Leaflet corner's padding, the place sheet's `bottom`) and for the sheet's pan, which reads
       // it off this element. 74 in every resting state (the minimised line included) since C2;
       // it was state-driven (74 / 126 / 112) while the Ask row stood above the buttons. Phone only — unset elsewhere, so desktop and tablet
       // see exactly the stylesheet's own value (none), as before.
       // Desktop and tablet publish the map room the docked place panel leaves (`--wf-room-w`), which bounds the toolbar's
-      // dropdowns so none runs under the panel (index.css).
+      // dropdowns so none runs under the panel (map.css).
       style={isMobile ? { '--psh': `${peekResting}px` } : toolbarRoomStyle(paneWidth, placePanelOpen)}
       onKeyDown={handleMapPaneKeyDown}
       // A programmatic-only focus target (never a tab stop): where focus goes when the callout's ✕ unmounts.
@@ -1181,7 +1181,7 @@ function MapView(props) {
           }}
         />
         {/* ── Full-frame map chrome (map-tab-v2-plan.md §3 P7/P10/P11) ──
-            Every corner is claimed exactly once, per the plan's z-ladder (index.css): chrome
+            Every corner is claimed exactly once, per the plan's z-ladder (map.css): chrome
             1100, menus 1500 (a menu must beat every other chip so its own dropdown/panel is
             never hidden under a sibling). Fell F5f: the toolbar (Regions, List, Tide, Filters) top-left, the first
             row of the top-left group (the window control rides in the view header); the legend bar bottom-left

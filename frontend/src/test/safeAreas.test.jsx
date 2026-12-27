@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import BottomSheet from '../components/BottomSheet';
 import Modal from '../components/shared/Modal';
+import { readAppCss } from './appCss.js';
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
@@ -20,7 +21,7 @@ const decls = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** Slices `index.css` from a rule's selector to the closing brace of its declaration block. */
 const rule = (selector) => {
-  const css = decls(read('../index.css'));
+  const css = decls(readAppCss());
   const start = css.indexOf(`${selector} {`);
   expect(start, `${selector} must still be findable in index.css`).toBeGreaterThan(-1);
   const end = css.indexOf('}', start);
@@ -58,7 +59,7 @@ describe('safe areas', () => {
       // geometry it replaced wherever no inset is reported. Measured: at zero insets the app root
       // computes `0px` padding, the modal `16px` on all four sides (exactly the `p-4` it replaced),
       // and the phone popup `0px` — byte-identical to before this work.
-      const css = decls(read('../index.css'));
+      const css = decls(readAppCss());
       const uses = [...css.matchAll(/env\(safe-area-inset-[a-z]+[^)]*\)/g)].map((m) => m[0]);
 
       expect(uses.length, 'the stylesheet must use env() somewhere, or this proves nothing')
@@ -126,7 +127,7 @@ describe('safe areas', () => {
       // up by the inset. `useLensReserve` publishes a height and knows nothing about the offset, so
       // without this term a keyboard-focused card is obscured by exactly the inset — WCAG 2.2
       // SC 2.4.11 Focus Not Obscured (Minimum), the defect the reservation exists to prevent.
-      const css = decls(read('../index.css'));
+      const css = decls(readAppCss());
       const reserves = [...css.matchAll(/scroll-margin-top: [^;]+wf-lens-reserve[^;]*/g)]
         .map((m) => m[0]);
 
@@ -162,7 +163,7 @@ describe('safe areas', () => {
       // Once `.app-safe-modal` made that padding `max(1rem, inset)`, each cap ate the whole
       // safe-area padding and left the panel's foot exactly where it was — the feature was a no-op
       // for precisely the dialogs that reach their cap. `--safe-v`/`--safe-b` give it back.
-      const sources = ['../index.css', '../components/PlanSearch.jsx', '../components/BottomSheet.jsx'];
+      const sources = ['../index.css', '../map.css', '../components/PlanSearch.jsx', '../components/BottomSheet.jsx'];
 
       sources.forEach((file) => {
         const text = file.endsWith('.css') ? decls(read(file)) : read(file);
@@ -212,7 +213,7 @@ describe('safe areas', () => {
     });
 
     it('from 640px it centres and the top padding is the inset alone', () => {
-      const css = decls(read('../index.css'));
+      const css = decls(readAppCss());
       const media = css.indexOf('@media (min-width: 640px)', css.indexOf('.auth-shell {'));
       expect(media, 'the 640px override must follow the base rule').toBeGreaterThan(-1);
       const inner = css.slice(css.indexOf('.auth-shell {', media), css.indexOf('}', css.indexOf('.auth-shell {', media)));

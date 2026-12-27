@@ -16,10 +16,9 @@ import {
 import {
   render, screen, fireEvent, within, cleanup,
 } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import WindowControl from '../components/map/WindowControl.jsx';
 import { setRewind } from '../utils/rewind.js';
+import { readAppCss } from './appCss.js';
 
 // The menu names each day against the app clock (`dayNames.js`); pin it to the fixtures' own "today", Fri 16 Oct.
 beforeEach(() => setRewind('2026-10-16T09:00:00Z'));
@@ -470,7 +469,7 @@ describe('an older day that loaded with no rows (§4 #15, amended 2026-10-17)', 
   });
 
   it('the stylesheet gives it the Load row\'s sub-line voice (tabular 10px, muted ink)', () => {
-    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
+    const css = readAppCss();
     const rule = css.match(/\.wf-win-none\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/font-variant-numeric:\s*tabular-nums/);
     expect(rule).toMatch(/font-size:\s*10px/);
@@ -622,7 +621,7 @@ describe('opening the menu keeps the window on screen in view', () => {
 });
 
 describe('the stylesheet (jsdom applies none, so the real rules are read)', () => {
-  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
   const bodyOf = (selector) => {
     const escaped = selector.replace(/[.*+?^${}()|[\]\\:]/g, '\\$&');
     const match = css.match(new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`));

@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { readAppCss } from './appCss.js';
 
 /**
  * The map view's stylesheet rules (`docs/engineering/one-screen-plan.md` D10, D11, D12), asserted against the REAL
@@ -12,7 +11,7 @@ import { describe, it, expect } from 'vitest';
  * a missing `[hidden]` rule shows a closed view; the wrong z-index puts the view over a dialog or under the Ask bar;
  * a phone view that is not `100dvh` leaves a band under the browser chrome.
  */
-const SOURCE = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const SOURCE = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** The body of the first rule whose selector is exactly {@code selector}, outside any media query. */
 function topLevelRule(selector) {

@@ -5,8 +5,8 @@ import {
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import MastheadToday from '../components/MastheadToday.jsx';
 import { MastheadFind, MastheadFindField } from '../components/MastheadFind.jsx';
-import { readFileSync } from 'node:fs';
 import { SET_POSTCODE_DESKTOP, SET_POSTCODE_SHORT } from '../utils/postcodeNudge.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * Today's light in the masthead (Fell F5c): home, away, away with no light, no postcode and no answer, each on the phone
@@ -275,7 +275,7 @@ describe('MastheadFind — the phone button and the wide field', () => {
 
 describe('MastheadToday — an away place is always named, and capped', () => {
   const LONG = { id: 9, name: 'Northumberland', baseName: "St Mary's Lighthouse, Whitley Bay" };
-  const css = readFileSync('src/index.css', 'utf8');
+  const css = readAppCss();
 
   it('carries the full name as the title and the group name, on a capped, ellipsised label', () => {
     render(<Host light={HOME} awayLight={AWAY} origin={LONG} />);

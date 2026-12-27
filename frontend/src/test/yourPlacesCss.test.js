@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { lineRuleBody, readRelative } from './cssTestKit.js';
+import { lineRuleBody } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * Your places as one line of text above This week (docs/engineering/your-places-line-plan.md), asserted as text because
  * jsdom has no layout and the stylesheet is not loaded.
  */
-const css = readRelative('../index.css');
+const css = readAppCss();
 
 /** The declarations of the first rule whose selector is exactly this one. */
 const ruleOf = (selector) => lineRuleBody(css, selector);

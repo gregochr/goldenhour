@@ -1,13 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { blockFrom } from './cssTestKit.js';
+import { readAppCss } from './appCss.js';
 
 /**
  * The themed scrollbars, read from the stylesheet as text (jsdom loads no CSS). They live in
  * `@layer base` so the hidden-scrollbar scrollers' own unlayered rules still win.
  */
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** Every `@layer <name> { ... }` body, with the offset of the at-rule. */
 function layers(name) {
