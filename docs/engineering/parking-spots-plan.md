@@ -1,6 +1,6 @@
 # Parking spots: more than one place to park, and the walk from the car
 
-Status: **planned and reviewed 2026-12-27, not built; starts after Plan (`plan-a-shoot-plan.md`) has merged**. Example places
+Status: **planned and reviewed; both parts approved by the owner 2026-12-27; starts once Plan (`plan-a-shoot-plan.md`) has merged**. Example places
 are invented.
 
 ## Why
