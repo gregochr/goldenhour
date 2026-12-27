@@ -68,7 +68,7 @@ function useNightField({
   /**
    * The astro field's own confidence — adversarial review finding (real #3). Astro carries no
    * `heat.windows` entry, so `heatWindow?.conf` (the solar path's own scalar, computed once in
-   * `WindowFirstMapPane.jsx`) is always null for it, and the field was painting at full strength
+   * `utils/paneHeat.js`) is always null for it, and the field was painting at full strength
    * regardless of horizon. Computed with the identical formula `utils/mapEvents.js`'s `nightRow`
    * uses for the astro EV row's own `confidence` field (`resolveConfidence(null, daysOut(...))`,
    * capped-inference since astro serves no confidence of its own) — re-derived here rather than

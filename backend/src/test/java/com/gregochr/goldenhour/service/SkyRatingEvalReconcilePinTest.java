@@ -24,6 +24,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -93,7 +95,7 @@ class SkyRatingEvalReconcilePinTest {
     @BeforeEach
     void setUp() {
         service = new SkyRatingEvalBatchService(evalService, batchClient, requestFactory, scheduler, parser,
-                objectMapper, true, TIMEOUT_SECONDS);
+                objectMapper, mock(PaidWork.class), true, TIMEOUT_SECONDS, Clock.systemUTC());
         log = new CapturedLog(SkyRatingEvalBatchService.class);
     }
 

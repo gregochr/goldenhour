@@ -6,19 +6,19 @@ const EVENT = '2026-10-23T16:00:00';
 const facts = (extra) => calloutFacts({ driveMinutes: 75, eventTimeIso: EVENT, eventType: 'SUNSET', ...extra });
 
 describe('calloutFacts: whole rows', () => {
-  it('gives drive, leave by and dark sky in order, the leave fact with its detail last', () => {
+  it('gives drive, leave by and dark sky in order, the leave fact with its arrival parts last', () => {
     const out = facts({ distanceMiles: 40, bortleClass: 3 });
     expect(out.map((f) => f.key)).toEqual(['drive', 'leave', 'dark']);
     expect(out[0]).toStrictEqual({ key: 'drive', label: 'Drive', value: '1h 15min · 40 mi' });
-    expect(Object.keys(out[1])).toEqual(['key', 'label', 'value', 'detail']);
-    expect(out[1].detail).toBe('arrive 16:40, 20 min before sunset');
+    expect(Object.keys(out[1])).toEqual(['key', 'label', 'value', 'arrive', 'setupMinutes', 'eventWord']);
+    expect(out[1]).toMatchObject({ arrive: '16:40', setupMinutes: 20, eventWord: 'sunset' });
   });
 
   it('says the drive point and drops the miles', () => {
     expect(facts({ distanceMiles: 40, driveTo: 'Glenridding' })[0].value).toBe('1h 15min to Glenridding');
   });
 
-  it('omits the detail key for an unknown event word', () => {
+  it('omits the arrival keys for an unknown event word', () => {
     expect(Object.keys(facts({ eventType: 'ASTRO' })[1])).toEqual(['key', 'label', 'value']);
     expect(Object.keys(facts({ eventType: null })[1])).toEqual(['key', 'label', 'value']);
   });

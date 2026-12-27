@@ -129,19 +129,6 @@ public interface TideExtremeRepository extends JpaRepository<TideExtremeEntity, 
             @Param("to") LocalDateTime to);
 
     /**
-     * Returns {@code true} if any tide extremes exist for the location within the given window.
-     *
-     * <p>Used by the backfill process to skip date ranges that already have data,
-     * avoiding duplicate WorldTides API calls.
-     *
-     * @param locationId the location primary key
-     * @param from       window start (inclusive)
-     * @param to         window end (inclusive)
-     * @return {@code true} if at least one tide extreme exists in the window
-     */
-    boolean existsByLocationIdAndEventTimeBetween(Long locationId, LocalDateTime from, LocalDateTime to);
-
-    /**
      * Returns the latest stored event time at or after {@code from}, or {@code null} if the
      * location has no stored extremes in that range.
      *

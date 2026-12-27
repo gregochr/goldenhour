@@ -88,6 +88,7 @@ class AskFlagOffPrecedenceTest extends AbstractControllerTest {
     private static final String ROUTES = """
             POST, /api/ask
             GET, /api/ask/ready
+            POST, /api/ask/ready/BEST_NEXT/opened
             POST, /api/admin/ask/dry-run
             POST, /api/admin/ask/ready/precompute
             GET, /api/admin/ask/metrics
@@ -105,6 +106,7 @@ class AskFlagOffPrecedenceTest extends AbstractControllerTest {
     @CsvSource(textBlock = """
             POST, /api/ask, 403
             GET, /api/ask/ready, 403
+            POST, /api/ask/ready/BEST_NEXT/opened, 403
             POST, /api/admin/ask/dry-run, 403
             POST, /api/admin/ask/ready/precompute, 403
             GET, /api/admin/ask/metrics, 403
@@ -139,6 +141,7 @@ class AskFlagOffPrecedenceTest extends AbstractControllerTest {
     @CsvSource(textBlock = """
             POST, /api/ask
             GET, /api/ask/ready
+            POST, /api/ask/ready/BEST_NEXT/opened
             """)
     @DisplayName("a PRO caller with the flag off is 404 on the public routes: the flag, not the role, answers")
     void proSeesTheFlag(String method, String path) throws Exception {

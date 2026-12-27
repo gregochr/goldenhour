@@ -1,6 +1,18 @@
 import PropTypes from 'prop-types';
 
 /**
+ * One quiet pulsing block where a card, or the rest of one, will be.
+ *
+ * @param {object} props
+ * @param {string} props.className the block's height and margin
+ */
+export function SkeletonBlock({ className }) {
+  return <div className={`animate-pulse rounded-xl bg-chip/60 motion-reduce:animate-none ${className}`} />;
+}
+
+SkeletonBlock.propTypes = { className: PropTypes.string.isRequired };
+
+/**
  * The Cost and Timing views' loading skeleton: quiet pulsing blocks where the cards will be (F13).
  *
  * @param {object} props

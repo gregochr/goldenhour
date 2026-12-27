@@ -90,7 +90,7 @@ import java.util.stream.Collectors;
  *   <li>{@code cached_evaluation} for today..T+4, through {@code BriefingEvaluationService.mergeFromBatch};</li>
  *   <li>the briefing slots and days from synthetic weather;</li>
  *   <li>{@code BriefingRegionEvaluationRollup.enrich}, with the resolvers built as
- *       {@code BriefingService.bulkScoreResolver} builds them. Persisting without it drops every pick;</li>
+ *       {@code BriefingBulkResolvers.scores} builds them. Persisting without it drops every pick;</li>
  *   <li>the stamped gloss, the headline, and the {@code daily_briefing_cache} row, serialised with the
  *       Jackson 2 mapper; then {@code loadPersistedBriefing} and an almanac refresh;</li>
  *   <li>the self-check, and only then {@code UP}.</li>
@@ -649,8 +649,8 @@ public class E2eLocalFixtureSeeder {
     }
 
     /**
-     * The scored hierarchy, with the resolvers built as {@code BriefingService.bulkScoreResolver} and
-     * {@code bulkTriagedResolver} build them: one bulk load over the days' whole range and target types.
+     * The scored hierarchy, with the resolvers built as {@code BriefingBulkResolvers.scores} and
+     * {@code BriefingBulkResolvers.triaged} build them: one bulk load over the days' whole range and target types.
      */
     private List<BriefingDay> enrich(List<BriefingDay> days) {
         LocalDate start = days.getFirst().date();

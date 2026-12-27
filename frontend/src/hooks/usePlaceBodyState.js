@@ -4,8 +4,12 @@ import { warningsForWindow } from '../utils/warnings.js';
 import { warningInputsFor } from '../utils/locationSheet.js';
 import { isWildlifeOnly } from '../utils/locationTypes.js';
 import { parseUtcInstant } from '../utils/conversions.js';
+import { hasPlaceCard, isDayCard } from '../utils/placeCardRules.js';
+import { noteSignpost } from '../utils/locationNote.js';
 import { rowKey } from './useOutcomeRatings.js';
 import { useSlotRatings } from './useSlotRatings.js';
+import useLocationNote from './useLocationNote.js';
+import useForecastHistory from './useForecastHistory.js';
 import { useClockBoundary } from './useClockBoundary.js';
 import { ratingView, showsSeenChips } from '../components/map/OutcomeRatingBlock.jsx';
 import { seenLabel } from '../components/map/outcomeRatingCopy.js';
@@ -16,6 +20,9 @@ import { isEventTimePast, AFTERGLOW_MS } from '../utils/briefingDisplay.js';
 function selectionKey(location) {
   return location?.id ?? location?.name ?? null;
 }
+
+/** A wood's or a bluebell wood's star is combined from two results and no table keeps it, so it has no history. */
+const NO_HISTORY_TYPES = ['WOODLAND', 'BLUEBELL'];
 
 /** THIS place's own event time for a solar window, from its stored forecast row; null otherwise. */
 function solarEventTime(location, event) {
@@ -86,6 +93,66 @@ function warningLayoutOf(served, warnings) {
 }
 
 /**
+ * The place's access note (access-notes-plan A2), for an ADMIN only, asked when a card is drawn on a window not past
+ * ({@code wanted}). Once asked for a place it stays asked, so stepping onto a past window neither cancels nor repeats the
+ * read, and a collapsed sheet keeps the answer. Anyone else passes no id, so nothing is asked.
+ */
+function useAccessNote(isAdmin, location, wanted) {
+  const placeId = isAdmin ? (location?.id ?? null) : null;
+  const [askedFor, setAskedFor] = useState(null);
+  if (wanted && placeId != null && askedFor !== placeId) setAskedFor(placeId);
+  return useLocationNote(placeId != null && askedFor === placeId ? placeId : null);
+}
+
+/**
+ * The note's state: the read, its signpost's words, the title the signposts go to (held by a callback ref, because it
+ * remounts when a past window gives way to a live one) and whether its other sections are open.
+ */
+function useNoteState(isAdmin, location, event, drawn, locKey) {
+  const past = Boolean(event?.past);
+  const accessNote = useAccessNote(isAdmin, location, drawn && !past);
+  const [noteTitle, setNoteTitle] = useState(null);
+  const [noteOpen, setNoteOpen] = useState(false);
+  // The note's other sections start closed on a new place; a window step keeps them as they are.
+  const [prevPlace, setPrevPlace] = useState(locKey);
+  if (locKey !== prevPlace) {
+    setPrevPlace(locKey);
+    setNoteOpen(false);
+  }
+  return {
+    accessNote,
+    noteSignpost: past ? null : noteSignpost(accessNote.note),
+    noteTitle,
+    setNoteTitle,
+    noteOpen,
+    setNoteOpen,
+  };
+}
+
+/** Whether the card may show how the forecast has moved: Pro or Admin, a sunrise or sunset of a place with one. */
+function mayShowHistory({ userRole, location, event, isHide, travelDay }) {
+  if (userRole !== 'ADMIN' && userRole !== 'PRO_USER') return false;
+  if (event?.kind !== 'solar' || location?.id == null || isHide) return false;
+  const types = [location.locationType ?? []].flat();
+  return !travelDay && getRewindTo() == null && !types.some((t) => NO_HISTORY_TYPES.includes(t));
+}
+
+/** The history of the window on screen, or null where the card shows none. */
+function useMoved({
+  drawn, userRole, location, event, isHide, travelDay, rating, ratingKnown,
+}) {
+  const cardStars = Number.isFinite(rating) ? Math.round(rating) : null;
+  return useForecastHistory({
+    wanted: drawn && mayShowHistory({ userRole, location, event, isHide, travelDay }),
+    locationId: location?.id ?? null,
+    date: event?.date ?? null,
+    type: event?.eventType ?? null,
+    cardStars,
+    cardKnown: cardStars != null || Boolean(ratingKnown),
+  });
+}
+
+/**
  * The state the Map tab's place card keeps ABOVE its content, shared by both parents (the phone's floating
  * {@code MapCallout} and the docked {@code MapPlacePanel}; docs/engineering/map-place-panel-plan.md section 6 #2).
  *
@@ -97,19 +164,23 @@ function warningLayoutOf(served, warnings) {
  *
  * <p>What it owns: the rating block's two layout flags, the rating block's mount
  * condition and the reader's own rating for the slot, the Admin's "All ratings" rows, and the Met Office warnings for
- * the window. The rating flags reset during render when the selection or the window changes, so a new selection never paints one frame with the previous place's state.
+ * the window, and an ADMIN's access note, and how the forecast has moved (Pro and Admin). The rating flags reset during render when the selection or the window changes, so a new selection never paints one frame with the previous place's state.
  *
  * @param {object} args
  * @param {?object} args.location the selected location
  * @param {?object} args.event the active EV row
+ * @param {boolean} [args.dayMode] the tab has no event: a wildlife hide then still has a card
  * @param {?string} args.userRole the reader's role
  * @param {?object} args.ratings {@code useOutcomeRatings}'s return value, or null
  * @param {?object} args.slotIndex the briefing slot index
  * @param {?object} args.scoreIndex the score index
+ * @param {boolean} [args.travelDay] the window falls on a travel day
+ * @param {?number} [args.rating] the rating the card prints, which the history must agree with
+ * @param {boolean} [args.ratingKnown] whether that answer has arrived
  * @returns {object} the state; see the keys below
  */
 export function usePlaceBodyState({
-  location, event, userRole, ratings, slotIndex, scoreIndex,
+  location, event, dayMode, userRole, ratings, slotIndex, scoreIndex, travelDay, rating, ratingKnown,
 }) {
   // The shared Met Office warnings (a hook, so called unconditionally by the parent).
   const served = useWarnings();
@@ -149,6 +220,12 @@ export function usePlaceBodyState({
   });
   const adminLayout = adminLayoutOf(isAdmin && showRating, adminOpen, slotRatings);
 
+  const drawn = hasPlaceCard(location, event, isDayCard(event, dayMode, isHide));
+  const note = useNoteState(isAdmin, location, event, drawn, locKey);
+  const moved = useMoved({
+    drawn, userRole, location, event, isHide, travelDay, rating, ratingKnown,
+  });
+
   // Met Office warnings for this window (weather-warnings-plan.md W2).
   const windowWarnings = warningsHere(served, {
     location, event, slotIndex, scoreIndex,
@@ -163,7 +240,6 @@ export function usePlaceBodyState({
     setChanging(false);
     setAdminOpen(false);
   }
-
   return {
     locKey,
     blockKey,
@@ -185,5 +261,8 @@ export function usePlaceBodyState({
     adminLayout,
     windowWarnings,
     warningLayout,
+    moved,
+    placeEventTime,
+    ...note,
   };
 }

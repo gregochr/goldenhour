@@ -1338,7 +1338,7 @@ public class EvaluationViewService {
      * A Codex review of #943 (P1-B) had this method compare the WINNING source's own evaluation
      * instant against a {@code FORCE_EVALUATED} disposition's {@code created_at}, on the theory
      * that a rating no earlier than the disposition must have come from it. A later review found
-     * that inference provably wrong: {@code ScheduledBatchEvaluationService.persistCycleDispositions}
+     * that inference provably wrong: {@code SubmissionDispositions.persistCycleDispositions}
      * anchors EVERY disposition in a cycle to the cycle's FIRST submitted bucket's job run — not the
      * specific bucket that actually force-evaluated the slot, which is typically a different job run
      * — and dispositions are written at submission, before any Claude result lands. So an entirely

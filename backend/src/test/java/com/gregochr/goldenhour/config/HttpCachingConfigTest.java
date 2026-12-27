@@ -100,6 +100,10 @@ class HttpCachingConfigTest {
         "/api/outcome/ratings",
         "/api/outcome/ratings/all",
         "/api/travel-days",
+        // A reader's plans (plan-a-shoot-plan section 3): the caller's own places and dates, and the update
+        // built from them.
+        "/api/user/plans",
+        "/api/user/plans/2026-12-28/SUNRISE/update",
         "/api/user/settings",
         // The window-first reach lens. Home-derived per-user data, and the reason it lives under
         // /api/user/settings rather than beside the briefing it is joined to on the client.
@@ -164,6 +168,13 @@ class HttpCachingConfigTest {
     void adminUnroutableDriveTimesAreNeverFiltered() {
         assertThat(filter.shouldNotFilter(get("/api/admin/drive-times/unroutable"))).isTrue();
         assertThat(filter.shouldNotFilter(get("/api/admin/drive-times"))).isTrue();
+    }
+
+    @Test
+    @DisplayName("The admin access notes are never ETag-filtered (admin only, no-store)")
+    void adminLocationNotesAreNeverFiltered() {
+        assertThat(filter.shouldNotFilter(get("/api/admin/location-notes/7"))).isTrue();
+        assertThat(filter.shouldNotFilter(get("/api/admin/location-notes"))).isTrue();
     }
 
     @Test

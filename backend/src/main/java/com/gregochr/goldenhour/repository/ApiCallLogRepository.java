@@ -111,6 +111,45 @@ public interface ApiCallLogRepository extends JpaRepository<ApiCallLogEntity, Lo
     long sumCostMicroDollarsByRunTypeStartedSince(@Param("runType") RunType runType,
             @Param("since") LocalDateTime since);
 
+    /** One run's logged cost, with what is needed to price it in pounds. */
+    interface RunSpend {
+
+        /**
+         * When the run started.
+         *
+         * @return the start (UTC)
+         */
+        LocalDateTime getStartedAt();
+
+        /**
+         * The rate the run recorded.
+         *
+         * @return pounds per dollar, or null when it recorded none
+         */
+        Double getRate();
+
+        /**
+         * The run's logged cost.
+         *
+         * @return micro-dollars
+         */
+        long getMicro();
+    }
+
+    /**
+     * The logged cost of each run of a type that started since an instant.
+     *
+     * @param runType the run type
+     * @param since   the earliest run start, inclusive (UTC)
+     * @return one row per run with a logged cost
+     */
+    @Query("SELECT j.startedAt AS startedAt, j.exchangeRateGbpPerUsd AS rate, "
+            + "COALESCE(SUM(a.costMicroDollars), 0) AS micro FROM ApiCallLogEntity a, JobRunEntity j "
+            + "WHERE a.jobRunId = j.id AND j.runType = :runType AND j.startedAt >= :since "
+            + "GROUP BY j.id, j.startedAt, j.exchangeRateGbpPerUsd")
+    List<RunSpend> spendPerRunByRunTypeStartedSince(@Param("runType") RunType runType,
+            @Param("since") LocalDateTime since);
+
     /**
      * Sums the recorded cost of every call logged against one job run, in the database, so
      * completing a run never loads the rows (and their large text columns). Null costs are ignored.

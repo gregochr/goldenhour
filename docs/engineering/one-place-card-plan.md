@@ -135,6 +135,9 @@ Added by the review:
 - `EclipseSpotLine` sits after Light.
 - The guide's `map.html` and `reading-the-forecast.html` text changes here, with the controls it describes.
 
+**Amended 2026-12-26** (`getting-there-placement-plan.md`): an admin's access note is the last block of the card, above
+the action; the phone's full view scrolls everything above a pinned action; and the go button names its destination.
+
 ## 6. Phase 4: delete the sheet and re-point the routes (one PR)
 
 | Route | New |

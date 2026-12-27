@@ -1,8 +1,9 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, afterEach,
 } from 'vitest';
+import { blocksText, flattenRules, readCssNoComments, topLevelBlocks } from './cssTestKit.js';
 
 /**
  * The Map tab's PHONE chrome (map-tab-v2-plan.md §3 P12, `docs/design/map-tab-v2/README.md`
@@ -19,7 +20,7 @@ import {
  * rule inside it) is silently skipped. That is fine for the sibling files, which slice rules that
  * live at the top level. Every rule this file cares about lives one level deeper.
  *
- * <p>{@link sliceTopLevelBlocks} is the same scanner, factored so it can be applied a SECOND time
+ * <p>`flattenRules` (`cssTestKit.js`) applies the same scanner a SECOND time
  * to a media block's own inner text — recursion, not a new algorithm. The media condition itself
  * is discarded on purpose: jsdom does not evaluate `@media` (this suite's `matchMedia` stub always
  * answers `matches: false`, `src/test/setup.js`), so "does this query match a 390px viewport" stays
@@ -29,37 +30,6 @@ import {
  */
 
 const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
-/**
- * Every TOP-LEVEL block in `css` — `{selector, bodyInner}` pairs, in source order. A block whose
- * selector is an `@media` rule carries its nested rules verbatim in `bodyInner`, unparsed; the
- * caller decides whether to recurse.
- *
- * @param {string} css
- * @returns {Array<{selector: string, bodyInner: string}>}
- */
-function sliceTopLevelBlocks(css) {
-  const blocks = [];
-  let depth = 0;
-  let selectorStart = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        blocks.push({
-          selector: css.slice(selectorStart, blockStart).trim(),
-          bodyInner: css.slice(blockStart + 1, i),
-        });
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return blocks;
-}
 
 /**
  * Every rule in `index.css` whose selector contains ANY of {@code needles} — top-level OR one
@@ -79,23 +49,9 @@ function sliceTopLevelBlocks(css) {
  * @returns {string} the concatenated rules, ready to inject
  */
 function extractRulesIncludingMedia(needles) {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
   const list = Array.isArray(needles) ? needles : [needles];
-  const matches = (selector) => list.some((needle) => selector.includes(needle));
-  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  for (const block of sliceTopLevelBlocks(css)) {
-    if (block.selector.startsWith('@media')) {
-      for (const nested of sliceTopLevelBlocks(block.bodyInner)) {
-        if (matches(nested.selector)) {
-          rules.push(`${nested.selector} {${nested.bodyInner}}`);
-        }
-      }
-    } else if (matches(block.selector)) {
-      rules.push(`${block.selector} {${block.bodyInner}}`);
-    }
-  }
-  return rules.join('\n');
+  return blocksText(flattenRules(readCssNoComments(), (header) => header.startsWith('@media'))
+    .filter((b) => list.some((needle) => b.selector.includes(needle))));
 }
 
 /** Injects `slice` into a fresh `<style>` tag; returns a cleanup function. */
@@ -718,13 +674,13 @@ describe('the phone attribution is ONE tappable line, below the sheet (C2)', () 
 
   it('every phone attribution rule sits inside the (max-width: 639px) query — desktop and tablet are provably unchanged', () => {
     const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    const phone = sliceTopLevelBlocks(css).filter((b) => b.selector.startsWith('@media') && b.selector.includes('max-width: 639px'));
-    const inPhone = phone.map((b) => b.bodyInner).join('\n');
+    const phone = topLevelBlocks(css).filter((b) => b.selector.startsWith('@media') && b.selector.includes('max-width: 639px'));
+    const inPhone = phone.map((b) => b.body).join('\n');
     expect(inPhone).toContain('.wf-map-tab .leaflet-control-attribution {');
     expect(inPhone).toContain('.wf-attr-full');
     expect(inPhone).toContain('.wf-attr-open');
     // …and nothing outside a media block mentions the toggle classes.
-    const outside = sliceTopLevelBlocks(css).filter((b) => !b.selector.startsWith('@media')).map((b) => b.selector).join('\n');
+    const outside = topLevelBlocks(css).filter((b) => !b.selector.startsWith('@media')).map((b) => b.selector).join('\n');
     expect(outside).not.toMatch(/wf-attr-(full|open)/);
   });
 

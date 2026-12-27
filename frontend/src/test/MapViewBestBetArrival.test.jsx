@@ -142,6 +142,89 @@ describe('the best bet on arrival, tablet and desktop', () => {
   });
 });
 
+describe('a reader who picks the dropped place again while the best bet is still waiting', () => {
+  it('keeps their place when the window\'s card lands', async () => {
+    const view = await renderMap({ planHandoff: null });
+    await view.again({ planHandoff: { ...WINDOW_DOOR, locationName: 'Bamburgh', nonce: 2 } });
+    const door = { ...WINDOW_DOOR, nonce: 3 };
+    await view.again({ planHandoff: door, windowCardsByKey: new Map() });
+    expect(selected()).toBeNull();
+    await view.again({
+      planHandoff: door, windowCardsByKey: new Map(), findPick: { kind: 'place', id: 1, name: 'Bamburgh', nonce: 1 },
+    });
+    expect(selected()).toBe('Bamburgh');
+
+    await view.again({ planHandoff: door, windowCardsByKey: cardsByKey() });
+
+    expect(selected()).toBe('Bamburgh');
+  });
+});
+
+/** A window door whose card is still waiting, what the reader does meanwhile (given the map), then the card. */
+const landLateAfter = async (touch) => {
+  const { container, ...view } = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
+  await act(async () => { touch(container.querySelector('.wf-map-tab')); });
+  await view.again({ windowCardsByKey: cardsByKey() });
+};
+
+describe('a best bet whose card lands late', () => {
+  it.each([
+    ['the reader has pressed anything', () => fireEvent.pointerDown(document.body)],
+    ['the reader has typed anything', () => fireEvent.keyDown(document.body, { key: 'a' })],
+    ['a wheel zoom over the map', (map) => fireEvent.wheel(map)],
+    ['a press its target keeps to itself', () => {
+      const outside = document.body.appendChild(document.createElement('button'));
+      outside.addEventListener('pointerdown', (e) => e.stopPropagation());
+      fireEvent.pointerDown(outside);
+      outside.remove();
+    }],
+  ])('does not open after %s', async (_how, touch) => {
+    await landLateAfter(touch);
+
+    expect(selected()).toBeNull();
+  });
+
+  it.each([
+    ['a page scroll away from the map', () => fireEvent.wheel(document.body)],
+    ['a modifier key alone', () => ['Shift', 'Control', 'Alt', 'Meta']
+      .forEach((key) => fireEvent.keyDown(document.body, { key }))],
+  ])('still opens after %s', async (_how, touch) => {
+    await landLateAfter(touch);
+
+    expect(selected()).toBe('Wastwater');
+  });
+
+  it('does not open when the map first draws with the reader already typing outside it (Ask)', async () => {
+    const field = document.body.appendChild(document.createElement('input'));
+    field.focus();
+
+    await renderMap({ planHandoff: WINDOW_DOOR });
+
+    expect(selected()).toBeNull();
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
+  it('still opens for a press made before its door arrived', async () => {
+    const view = await renderMap({ planHandoff: null });
+    await act(async () => { fireEvent.pointerDown(document.body); });
+    await view.again({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
+
+    await view.again({ planHandoff: WINDOW_DOOR, windowCardsByKey: cardsByKey() });
+
+    expect(selected()).toBe('Wastwater');
+  });
+
+  it('gives the next door its own chance', async () => {
+    const view = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
+    await act(async () => { fireEvent.pointerDown(document.body); });
+
+    await view.again({ planHandoff: { ...WINDOW_DOOR, nonce: 2 }, windowCardsByKey: cardsByKey() });
+
+    expect(selected()).toBe('Wastwater');
+  });
+});
+
 /** The Escape ladder the view publishes (one press, one layer): true when it closed a layer. */
 const pressEscape = async () => {
   let closed;
@@ -169,6 +252,18 @@ describe('the arrival selection is not a layer the reader opened', () => {
     await view.again({ planHandoff: { ...WINDOW_DOOR, locationName: 'Bamburgh', nonce: 2 } });
     expect(selected()).toBe('Bamburgh');
     expect(await pressEscape()).toBe(true);
+  });
+});
+
+describe('a Find pick of the place the arrival had already opened', () => {
+  it('makes it the reader\'s own: the first Escape closes the place, not the view', async () => {
+    const view = await renderMap({ planHandoff: WINDOW_DOOR });
+    await view.again({ findPick: { kind: 'place', id: 3, name: 'Wastwater', nonce: 1 } });
+    expect(selected()).toBe('Wastwater');
+
+    expect(await pressEscape()).toBe(true);
+
+    expect(selected()).toBeNull();
   });
 });
 
@@ -405,7 +500,7 @@ describe('what makes the arrival selection the reader\'s own', () => {
     const listener = captured('focusin').find((fn) => captured('pointerdown').includes(fn) && captured('keydown').includes(fn));
     expect(listener).toBeTypeOf('function');
     unmount();
-    for (const type of ['pointerdown', 'keydown', 'focusin']) {
+    for (const type of ['pointerdown', 'keydown', 'focusin', 'wheel']) {
       expect(removed).toHaveBeenCalledWith(type, listener, true);
     }
     added.mockRestore();

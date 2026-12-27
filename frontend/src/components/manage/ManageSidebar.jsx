@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { GROUPS, countsShape } from './manageTabs.js';
+import handNavFocus from './handNavFocus.js';
 import TabCount from './TabCount.jsx';
 
 /**
@@ -14,6 +15,7 @@ import TabCount from './TabCount.jsx';
 export default function ManageSidebar({ activeTab, counts, onSelectTab }) {
   return (
     <nav
+      ref={handNavFocus(activeTab)}
       aria-label="Operations sections"
       className="w-44 shrink-0 flex flex-col gap-4"
       data-testid="manage-sidebar"

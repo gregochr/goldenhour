@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import { pluralLocations } from './StartRunScope.jsx';
-import { START_GROUPS, isBatchOption } from '../../utils/startRunOptions.js';
+import { isBatchOption, startOption } from '../../utils/startRunOptions.js';
 import { textButtonClass } from '../users/userFormClasses.js';
 import { ignoreHeldKey } from '../../utils/paidRuns.js';
 
@@ -27,7 +27,7 @@ function footerScope(selected, coverage) {
  * @param {() => void} props.onStart starts the chosen option
  */
 export default function StartRunFooter({ selected, coverage, disabled, onCancel, onStart }) {
-  const startLabel = START_GROUPS.flatMap((g) => g.options).find((o) => o.key === selected).startLabel;
+  const { startLabel } = startOption(selected);
   return (
     <div
       className="flex flex-wrap items-center gap-x-3 gap-y-2 px-[18px] py-3 max-[639px]:px-4"

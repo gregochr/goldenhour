@@ -15,7 +15,8 @@ import java.util.Set;
  * validator still holds every pick to the live snapshot.
  *
  * @param pairs     the (location, window) pairs {@code rank_spots} or {@code rank_night_spots} returned
- * @param events    the events {@code get_hot_topics} and {@code get_coming_up} returned
+ * @param events    the events {@code get_hot_topics} and {@code get_coming_up} returned, in the order returned: the
+ *                  validator takes the first of two that tie, so this order decides the label shown
  * @param toolCalls how many tool calls the conversation made (errors included)
  * @param thread    what the thread offered; null reads as nothing
  * @param listedWindows the solar window ids {@code list_windows} returned in this conversation, whose
@@ -27,11 +28,11 @@ import java.util.Set;
 public record AskEvidence(Set<Pair> pairs, Set<EventFact> events, int toolCalls, ThreadFact thread,
         Set<String> listedWindows, Set<String> warningIds) {
 
-    /** Canonical constructor: takes immutable copies; a null set reads as empty. */
+    /** Canonical constructor: takes immutable copies, events and warning ids in order; a null set reads as empty. */
     public AskEvidence {
         warningIds = warningIds == null ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(warningIds));
         pairs = pairs == null ? Set.of() : Set.copyOf(pairs);
-        events = events == null ? Set.of() : Set.copyOf(events);
+        events = events == null ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(events));
         thread = thread == null ? ThreadFact.NONE : thread;
         listedWindows = listedWindows == null ? Set.of() : Set.copyOf(listedWindows);
     }

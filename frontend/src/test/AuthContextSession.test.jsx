@@ -2,10 +2,13 @@ import { render, screen, act, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AuthProvider, useAuth } from '../context/AuthContext.jsx';
 import * as AuthApi from '../api/authApi.js';
+import apiClient from '../api/axiosClient.js';
+import { modelSavesOut, sendModelSave } from '../utils/modelSaves.js';
 import { shareWhileOut, writesStillOut } from '../api/sharedWrites.js';
 import {
   reportRefusal, setRemovalRefused, trackWrite, travelWrites,
 } from '../utils/travelWrites.js';
+import { keepRunAnswer, runAnswer, runSession } from '../utils/paidRuns.js';
 
 vi.mock('../api/authApi.js');
 vi.mock('../api/forecastApi.js', () => ({ clearForecastDetailCache: vi.fn() }));
@@ -264,6 +267,28 @@ describe('AuthContext.logout', () => {
     await click('do-logout');
 
     expect(travelWrites()).toMatchObject({ out: [], refusals: [], failed: [] });
+  });
+
+  it('forgets the model saves still out, so the next account is held by none of them', async () => {
+    const put = vi.spyOn(apiClient, 'put').mockReturnValue(new Promise(() => {}));
+    sendModelSave('ASK', 'OPUS');
+    renderProbe();
+
+    await click('do-logout');
+
+    expect(modelSavesOut()).toEqual([]);
+    put.mockRestore();
+  });
+
+  it('forgets the start answer not yet said, and any still to come', async () => {
+    const sentIn = runSession();
+    keepRunAnswer({ option: 'briefing', type: 'error', message: 'Refused.' }, sentIn);
+    renderProbe();
+
+    await click('do-logout');
+    keepRunAnswer({ option: 'briefing', type: 'error', message: 'Late.' }, sentIn);
+
+    expect(runAnswer()).toBeNull();
   });
 
   it('restores the marketing default to opted-in', async () => {

@@ -147,7 +147,7 @@ describe('ManageView shell: the People group pill', () => {
 describe('ManageView shell: what moves a count', () => {
   beforeEach(() => resetWorld('wide'));
 
-  it('the views\' own reports replace the counts, and a later shell answer replaces them again', async () => {
+  it('the views\' own reports replace the counts, and the answers asked for before them do not', async () => {
     const late = { waitlist: deferred(), locations: deferred() };
     api.getWaitlist.mockReturnValue(late.waitlist.promise);
     api.fetchLocations.mockReturnValue(late.locations.promise);
@@ -164,14 +164,14 @@ describe('ManageView shell: what moves a count', () => {
       late.waitlist.resolve([1]);
       late.locations.resolve([FAILING, FAILING]);
     });
-    expect(tabWords('wide', 'locations')).toBe('Locations2');
-    expect(tabWords('wide', 'waitlist')).toBe('Waitlist1');
+    expect(tabWords('wide', 'locations')).toBe('Locations7');
+    expect(tabWords('wide', 'waitlist')).toBe('Waitlist8');
 
     act(() => seen.waitlist.props.onCountChange(0));
     expect(tabWords('wide', 'waitlist')).toBe('Waitlist');
   });
 
-  it('the Runs view report sets the live count, and a late poll answer replaces it', async () => {
+  it('the Runs view report sets the live count, and a poll asked before it does not replace it', async () => {
     const late = deferred();
     api.fetchRuns.mockReturnValue(late.promise);
     loadAt('#manage/scheduler');
@@ -180,7 +180,7 @@ describe('ManageView shell: what moves a count', () => {
     act(() => seen.runs.props.onLiveCountChange(3));
     expect(tabWords('wide', 'runs')).toBe('Runs3 running');
     await act(async () => { late.resolve({ runningCount: 1 }); });
-    expect(tabWords('wide', 'runs')).toBe('Runs1 running');
+    expect(tabWords('wide', 'runs')).toBe('Runs3 running');
   });
 
   it('a later poll that finds nothing running clears the count', async () => {

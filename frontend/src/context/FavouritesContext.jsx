@@ -31,6 +31,7 @@ export const OFF_FAVOURITES = Object.freeze({
   isAreaStarred: () => false,
   isDateWatched: () => false,
   registerWatchHome: () => () => {},
+  notify: () => {},
   setStar: () => Promise.resolve(false),
   toggle: () => Promise.resolve(false),
 });
@@ -165,7 +166,12 @@ function useStarWrites({ sessionRef, bodyRef, setBody, watchHomeRef, show }) {
     const run = chainRef.current.then(async () => {
       // The session this press belongs to has ended (sign-out, a different reader): the request must never go out,
       // because the shared HTTP client would send it with whoever is signed in NOW.
-      if (mySession !== sessionRef.current) return false;
+      if (mySession !== sessionRef.current) {
+        // Never sent, so counted down here: left counted, no later re-read or answer would be taken. The writes are
+        // serialised, so an ended session's have all counted down before the next one's answers.
+        pendingRef.current -= 1;
+        return false;
+      }
       let next = null;
       let error = null;
       try {
@@ -262,12 +268,14 @@ export function FavouritesProvider({ pro, children }) {
       isAreaStarred: (id) => sets.areaIds.has(id),
       isDateWatched: (key) => sets.dateKeys.has(key),
       registerWatchHome,
+      // The one toast of the app, for another Pro write (a plan's) to say what it did.
+      notify: toast.show,
       setStar,
       toggle: (kind, id, name) => setStar(
         kind, id, name, !({ area: sets.areaIds, date: sets.dateKeys }[kind] ?? sets.placeIds).has(id),
       ),
     };
-  }, [pro, body, failed, sets, bookmarkedAreas, setStar, registerWatchHome]);
+  }, [pro, body, failed, sets, bookmarkedAreas, setStar, registerWatchHome, toast.show]);
 
   return (
     <FavouritesContext.Provider value={value}>

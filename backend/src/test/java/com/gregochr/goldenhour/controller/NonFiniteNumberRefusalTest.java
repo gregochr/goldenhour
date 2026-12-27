@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.controller;
 
+import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.client.OpenMeteoForecastApi;
 import com.gregochr.goldenhour.client.PostcodesIoClient;
 import com.gregochr.goldenhour.client.LightPollutionClient;
@@ -23,6 +24,7 @@ import com.gregochr.goldenhour.service.DrivePointLookupService;
 import com.gregochr.goldenhour.service.DriveRoutabilityGuard;
 import com.gregochr.goldenhour.service.LocationEnrichmentService;
 import com.gregochr.goldenhour.service.LocationService;
+import com.gregochr.goldenhour.service.ParkingSpotService;
 import com.gregochr.goldenhour.service.NameNamespaceGuard;
 import com.gregochr.goldenhour.service.OpenMeteoUsage;
 import com.gregochr.goldenhour.service.RegionDriveDurationService;
@@ -136,7 +138,7 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
                 aurora, restClient, openMeteo, usage, Runnable::run);
         LocationService locationWrites = new LocationService(locations, regions, mock(TideService.class),
                 enrichment, mock(NameNamespaceGuard.class), mock(SubRegionMembershipService.class), epoch,
-                mock(UserDriveTimeWriter.class), mock(RegionDriveTimeWriter.class));
+                mock(UserDriveTimeWriter.class), mock(RegionDriveTimeWriter.class), mock(ParkingSpotService.class));
         RegionService regionWrites = new RegionService(regions, mock(RegionDriveTimeWriter.class),
                 mock(BriefingRegionSnapshotRepository.class), epoch, locations);
         UserSettingsService userWrites = new UserSettingsService(users, postcodes,
@@ -147,8 +149,9 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
         mvc = MockMvcBuilders.standaloneSetup(
                         new RegionController(regionWrites, mock(RegionDriveDurationService.class)),
                         new LocationController(locationWrites, enrichment, mock(LocationDtoMapper.class),
-                                mock(SubRegionMembershipService.class),
-                                new DriveRoutabilityGuard(ors, regions, locationWrites)),
+                                mock(SubRegionMembershipService.class), mock(ParkingSpotService.class),
+                                new DriveRoutabilityGuard(ors, regions, locationWrites,
+                                        mock(ParkingSpotService.class))),
                         new AdminDriveTimesController(mock(UnroutableLocationService.class),
                                 new DrivePointLookupService(postcodes)),
                         new UserSettingsController(userWrites, mock(ReachService.class),
@@ -158,7 +161,7 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
                         new AuroraAdminController(mock(BortleEnrichmentService.class),
                                 aurora, auroraState, mock(AuroraPollingJob.class),
                                 mock(JobRunService.class), Runnable::run, locations,
-                                mock(AuroraAlertSnapshotStore.class)))
+                                mock(AuroraAlertSnapshotStore.class), mock(PaidWork.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(jsonMapper))
                 .build();

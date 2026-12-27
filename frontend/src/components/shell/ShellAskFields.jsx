@@ -31,42 +31,37 @@ export default function ShellAskFields({
     askLocked, askBlocked, askUpsellOpen, askUpsellId, askUpsellRootRef, askTriggerRef, onAskTriggerKeyDown,
     toggleAskUpsell, closeAskUpsell, isForeignDialogOpen,
   } = askDoor;
+  const sheetField = {
+    width: 260,
+    expanded: askSheetShown,
+    onOpen: askLocked ? toggleAskUpsell : openAskSheet,
+    onWarm: askLocked ? undefined : warmAskSheet,
+  };
+  // From 1024px the same field opens the DOCK, and says so: no popup-dialog claim, a pointer at the dock while it
+  // is open, and the `/` key cap only where there is room for it (the 340px form, from 1180px). `controls` is what
+  // takes the dialog claim off (see `AskField`).
+  const dockField = {
+    width: askFieldWidth,
+    showKeyHint: askSurface === 'wide',
+    keyShortcut: true,
+    expanded: askDockShown,
+    controls: ASK_DOCK_ID,
+    onOpen: askLocked ? toggleAskUpsell : openAskDock,
+    onWarm: askLocked ? undefined : warmAskDock,
+  };
   return (
     <>
-      {askEntry === 'field' && (
+      {/* ONE field in one place, so a width that changes which surface it opens keeps its node, and focus with it. */}
+      {(askEntry === 'field' || askDockEntry) && (
         <AskField
-          width={260}
           prompt={ASK_PROMPT}
           disabled={askBlocked}
           locked={askLocked}
-          expanded={askSheetShown}
           upsellOpen={askUpsellOpen}
           upsellId={askUpsellId}
           onKeyDown={askUpsellOpen ? onAskTriggerKeyDown : undefined}
-          onOpen={askLocked ? toggleAskUpsell : openAskSheet}
-          onWarm={askLocked ? undefined : warmAskSheet}
           buttonRef={askTriggerRef}
-        />
-      )}
-      {/* From 1024px the same field opens the DOCK, and says so: no popup-dialog claim, a pointer at the
-          dock while it is open, and the `/` key cap only where there is room for it (the 340px form,
-          from 1180px). `controls` is what takes the dialog claim off (see `AskField`). */}
-      {askDockEntry && (
-        <AskField
-          width={askFieldWidth}
-          showKeyHint={askSurface === 'wide'}
-          keyShortcut
-          prompt={ASK_PROMPT}
-          disabled={askBlocked}
-          locked={askLocked}
-          expanded={askDockShown}
-          controls={ASK_DOCK_ID}
-          upsellOpen={askUpsellOpen}
-          upsellId={askUpsellId}
-          onKeyDown={askUpsellOpen ? onAskTriggerKeyDown : undefined}
-          onOpen={askLocked ? toggleAskUpsell : openAskDock}
-          onWarm={askLocked ? undefined : warmAskDock}
-          buttonRef={askTriggerRef}
+          {...(askDockEntry ? dockField : sheetField)}
         />
       )}
       {askUpsellOpen && askEntryKind !== 'bar' && (

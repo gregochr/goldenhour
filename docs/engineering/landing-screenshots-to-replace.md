@@ -151,3 +151,32 @@ height. Retake from production, keeping the file name and figure id, and rewrite
 
 - [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): shows "High cloud overhead" and a tide
   line ending "-1.9 m"
+
+## Ask footer and allowance wording (2026-12-26)
+
+- [ ] `guide/shots/ask-on-map.webp` (`ask-photocast.html#shot-ask`): shows the old allowance label "30 of 30 left today";
+  it now reads "30 of 30 questions left today". Retake it, and change the alt text then (it describes today's picture).
+
+## Ask question buttons (2026-12-26)
+
+- [ ] `guide/shots/ask-on-map.webp` (`ask-photocast.html#shot-ask`): retaken for the footer wording above, it should also
+  show the question buttons; rewrite the alt text to match.
+
+## How a forecast has changed (`forecast-moved-plan.md`, 2026-12-27)
+
+The new guide text has no picture yet. After the release, capture from production:
+
+- [ ] a place card whose line reads "4★ until …" and whose panel shows How it's changed with its graph, for
+  `guide/reading-the-forecast.html#changes`
+- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): retake so it shows How it's changed, and rewrite
+  the alt text to match
+
+## Shots that still show the old go button (`getting-there-placement-plan.md`, 2026-12-26)
+
+The button now has a ↗ at the right in place of the navigation arrow, and the line under it gives the arrival, the drive
+and the destination. Retake from production, keeping the file name and figure id, and rewrite the alt text if needed:
+
+- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`)
+- [ ] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`)
+- [ ] `field-decide.webp` (home page): a genuine historical capture, so per the rule above never replace it; listed only
+  so it is known

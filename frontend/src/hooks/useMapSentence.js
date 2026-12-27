@@ -49,7 +49,8 @@ export function useMapSentenceClears({
   // spoken here, once, AFTER the row-change clear above has run (declaration order).
   useEffect(() => {
     const pending = pendingTopicAnnounceRef.current;
-    if (!pending) return;
+    // Between a row going and the next one landing there is no window: said then, the next row's clear would wipe it.
+    if (!pending || topicRowId == null) return;
     pendingTopicAnnounceRef.current = null;
     setTopicAnnounce(pending);
   }, [topicRowId, pendingTopicAnnounceRef, setTopicAnnounce]);

@@ -66,6 +66,26 @@ public class PipelineRunService {
     }
 
     /**
+     * Records a cycle that will not run at all, as one row saved already {@code FAILED}: a row left
+     * {@code RUNNING} by a failed second write would count as paid work in progress.
+     *
+     * @param cycleType the cycle type
+     * @param reason    failure reason
+     * @return the persisted run entity (with id assigned)
+     */
+    @Transactional
+    public PipelineRunEntity recordFailedRun(CycleType cycleType, String reason) {
+        Instant now = clock.instant();
+        PipelineRunEntity run = new PipelineRunEntity(cycleType, now);
+        run.setStatus(PipelineRunStatus.FAILED);
+        run.setFailureReason(reason);
+        run.setCompletedAt(now);
+        PipelineRunEntity saved = pipelineRunRepository.save(run);
+        LOG.warn("Pipeline run {}: FAILED — {}", saved.getId(), reason);
+        return saved;
+    }
+
+    /**
      * Marks the given phase as RUNNING on this run, persists a new phase row,
      * and updates {@code currentPhase} on the parent run.
      *

@@ -14,6 +14,7 @@ vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => true }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import MapTouchWatch from '../components/map/controllers/MapTouchWatch.jsx';
 import { CAMERA_FIT_EVENT } from '../components/map/camera/cameraGeometry.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
 
@@ -275,6 +276,63 @@ describe('the marker stays above the sheet', () => {
     expect(currentMap.pans[0][0]).toEqual([0, y]);
   });
 
+  describe('the top chrome growing after the pan (a warning answered late)', () => {
+    /** A map that really moves when panned, so what the pan left behind can be read back. */
+    function movingMap() {
+      const moved = { x: 0, y: 0 };
+      // The group the sheet watches is there from the start; its rows come later.
+      addChrome(0);
+      currentMap.latLngToContainerPoint = () => ({ x: 130 - moved.x, y: 600 - moved.y });
+      currentMap.panBy = function panBy([x, y]) { moved.x += x; moved.y += y; this.pans.push([[x, y]]); };
+      return moved;
+    }
+    const grow = async (bottom = 92) => {
+      addChrome(bottom);
+      await act(async () => { resizeCallbacks.forEach((c) => c.run()); });
+    };
+
+    it('moves the place to where it would have been had the chrome been there first', async () => {
+      const moved = movingMap();
+      await mount({ location: LOW });
+      await grow();
+      expect(moved.y).toBe(600 - 209);
+    });
+
+    it.each([
+      ['a press on the header\'s window arrows', (arrow) => fireEvent.pointerDown(arrow)],
+      ['a key on them', (arrow) => fireEvent.keyDown(arrow, { key: 'Enter' })],
+    ])('leaves the map alone after %s, which is in the view but off the map', async (_how, touch) => {
+      const moved = movingMap();
+      const view = document.body.appendChild(document.createElement('div'));
+      view.setAttribute('data-map-screen', '');
+      const arrow = view.appendChild(document.createElement('button'));
+      view.appendChild(currentMap.pane);
+      render(<MapTouchWatch />);
+      await mount({ location: LOW });
+      touch(arrow);
+      await grow();
+      expect(moved.y).toBe(600 - 163);
+    });
+
+    it('leaves the map alone when something else has moved it since the pan', async () => {
+      const moved = movingMap();
+      await mount({ location: LOW });
+      moved.y += 40;
+      await grow();
+      expect(currentMap.pans).toHaveLength(1);
+    });
+
+    it('waits for the pan under way to land', async () => {
+      const moved = movingMap();
+      await mount({ location: LOW });
+      moved.y -= 100;
+      await grow();
+      moved.y += 100;
+      await act(async () => { currentMap.fire('moveend'); });
+      expect(moved.y).toBe(600 - 209);
+    });
+  });
+
   it('pans again when a fit moves the camera under the selection', async () => {
     await mount({ location: LOW });
     await act(async () => { currentMap.fire(CAMERA_FIT_EVENT); });
@@ -404,5 +462,58 @@ describe('the marker stays above the sheet', () => {
     const view = await mount({ onSheetHeight });
     view.unmount();
     expect(onSheetHeight).toHaveBeenLastCalledWith(0);
+  });
+});
+
+describe('one tree in both views (getting-there-placement-plan.md §3)', () => {
+  const scroller = () => screen.getByTestId('map-sheet-scroll');
+  const action = () => screen.getByTestId('map-callout-go').parentElement;
+
+  it('keeps the toggle and the action as the same nodes when it opens and closes, the action outside the scroller', async () => {
+    await mount();
+    const toggle = more();
+    const row = action();
+    const wrapper = scroller();
+    for (const view of ['full', 'first']) {
+      toggle.focus();
+      fireEvent.click(toggle);
+      expect(sheet()).toHaveAttribute('data-view', view);
+      expect(more()).toBe(toggle);
+      expect(action()).toBe(row);
+      expect(scroller()).toBe(wrapper);
+      expect(toggle).toHaveFocus();
+      expect(scroller()).not.toContainElement(row);
+      expect(scroller()).toContainElement(toggle);
+    }
+  });
+
+  it('orders the full view: first view, toggle, rest, then the action', async () => {
+    await mount();
+    fireEvent.click(more());
+    const order = [screen.getByTestId('map-callout-window-row'), more(), rest(), action()];
+    order.slice(1).forEach((node, i) => {
+      expect(order[i].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+
+  it('keeps the same order on a past window, the rating block above the toggle and "Zoom to it" last', async () => {
+    await mount({ event: { ...EVENT, past: true } });
+    fireEvent.click(more());
+    const zoom = screen.getByTestId('map-callout-zoom');
+    expect(scroller()).not.toContainElement(zoom);
+    expect(rest().compareDocumentPosition(zoom) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('opens at the top: an old offset on the scroller or the body is dropped', async () => {
+    await mount();
+    scroller().scrollTop = 40;
+    screen.getByTestId('map-sheet-body').scrollTop = 40;
+    fireEvent.click(more());
+    expect(scroller().scrollTop).toBe(0);
+    expect(screen.getByTestId('map-sheet-body').scrollTop).toBe(0);
+    scroller().scrollTop = 40;
+    fireEvent.click(more());
+    fireEvent.click(more());
+    expect(scroller().scrollTop).toBe(0);
   });
 });

@@ -19,7 +19,7 @@
 > address and 400 for a blank one. **429** comes only for a pending account that has had three sends in 15 minutes, so it
 > tells a caller that the address has an unfinished registration (`settings-register-split-plan.md` §7 item 13).
 
-> `/login`'s `username` field takes a username OR an email address (the wire name is unchanged so existing clients work). `/login` also answers **429** when the account has had 10 failed sign-ins in 15 minutes (any path, checked before the password), besides the gate's and the fallback's own 429s.
+> `/login`'s `username` field takes a username OR an email address (the wire name is unchanged so existing clients work). `/login` answers **400** "Password is required" for a missing or blank password, and **429** when the account, or a name with none, has had 10 failed sign-ins in 15 minutes (any path, checked before the password), besides the gate's and the fallback's own 429s.
 > `/forgot-password` `{email, turnstileToken?}` answers 200 `{"message": "If that email has an account, we've sent a reset
 > link."}` for every well-formed address (400 for a blank, malformed or failed-CAPTCHA one); `/reset-password` `{token,
 > password}` answers 200 with the `/login` body (the resetting device is signed in) or 400 with "This reset link is invalid" /
@@ -98,10 +98,53 @@
 
 > **Role-shaped (scores and written why Pro gate S2, `docs/engineering/pro-features-gate-plan.md` §6).** `GET /api/forecast`, `?date=` and `GET /api/forecast/{id}` serve PRO_USER and ADMIN the enhanced `fierySkyPotential`, `goldenHourPotential`, `summary` and (detail) `headline`, plus the detail tide heights `nextHighTideHeightMetres`, `nextLowTideHeightMetres` and the match `tideAligned` (Pro since 2026-10-26, shaped in `ForecastDtoMapper.toDto`; the list DTOs `ForecastListDto` carry no tide heights). Anyone else (LITE, and anything not positively PRO or ADMIN, fail-closed) gets all of them `null`, on rich rows, sparse cached-only rows (`toSparseListDto`, which carries `summary` inline for PRO) and passed sparse slots alike. `rating`, `tideState`, the high/low-water times, `lunarTideType` and every `surge*` field are free for every role; `bluebellSummary` is untouched (a separate follow-up). **Tide at the light (tide-light-pro-plan.md A9, B1):** `triageReason` and `triageMessage` are free except that a `TIDE_MISALIGNED` stand-down (it states the water against the light) is served to a non-Pro reader as `GENERIC` with a null `triageMessage`, on `GET /api/forecast/{id}` (`ForecastDtoMapper.toDto`), the list rows and the sparse rows alike; the stand-down itself, the rating and every other triage reason are unchanged for every role. The `basic_*` columns are never served. The ETag is hashed from the role-shaped body, so the variants never share a validator.
 
-### Forecast backtesting (removed)
-**Removed 2026-10-30 (dead-code sweep Phase C):** `GET /api/forecast/history` and `GET /api/forecast/compare`.
-They were ADMIN-only backtesting tools with no frontend caller. They are no longer mapped, so a request answers
-404 through the `NoResourceFoundException` handler. The per-run history stays in `forecast_evaluation`.
+### Plans (PRO and ADMIN)
+`GET /api/user/plans` | `PUT`/`DELETE /api/user/plans/{date}/{type}/places/{locationId}` | `GET /api/user/plans/{date}/{type}/update` | `POST /api/user/plans/{date}/{type}/opened` | `POST /api/user/plans/{date}/{type}/outcome-done`
+
+> A reader's own places for one sunrise or sunset (`docs/engineering/plan-a-shoot-plan.md` section 3). **PRO_USER and ADMIN;
+> LITE is 403** and a signed-out caller 401, from a `SecurityConfig` matcher. `type` is SUNRISE or SUNSET, `date` is
+> `yyyy-MM-dd` in this century (else 400). Every read and write is scoped to the caller: another reader's plan is a 404.
+> Not on `HttpCachingConfig`'s list, so no ETag and `no-store`.
+>
+> `GET`, `PUT` and `DELETE` answer `{plans: [{date, type, locationIds, openedAt|null, outcomeDoneAt|null}]}`, from yesterday
+> (UK) on, sunrise before sunset, places in the order added. `PUT` adds a place (idempotent): **409** "Four places maximum. Remove
+> one first." at four; **404** for an unknown place; **400** for a passed event, a date past T+3
+> (`PlanHorizon`), a disabled place, a woodland, bluebell or pure wildlife place, or an event the place is not forecast for (`LocationEntity.supportsTargetType`). `DELETE` is idempotent and checks
+> nothing about the place or date; the last place deletes the plan. An add also deletes the caller's plans more than 7 days
+> past; there is no scheduled job. `POST .../opened` and `.../outcome-done` answer 204, the first call wins, 404 with no plan.
+>
+> `GET .../update` (404 with no plan) is computed on each read and stores nothing: `{date, type, baselineAt, baselinePassed,
+> latestForecastAt|null, places: [{locationId, name|null, state: "RATED"|"NOT_RATED"|"STOOD_DOWN"|"UNAVAILABLE",
+> stars|null, tooChangeable, before: {state, stars}|null, reason|null, latestAt|null, fresh, history}], best: [ids],
+> bestBefore: [ids]}`. `state` and `stars` are what `ForecastHistoryService` resolves for the card; `history` is the body of
+> `GET /api/forecast/history`. The baseline is 22:00 UK the evening before a sunrise and 09:00 UK the same day for a sunset;
+> before it, `before` is null, `fresh` false and `bestBefore` empty; `bestBefore` is also empty when any place is
+> `UNAVAILABLE`. A null `before` means nothing to compare. A disabled
+> or missing place is `UNAVAILABLE` and never fails the rest; any other failure to read a place fails the request.
+
+### Forecast history (PRO and ADMIN)
+`GET /api/forecast/history?locationId=&date=&type=SUNRISE|SUNSET`
+
+> How one slot's forecast has moved (`docs/engineering/forecast-moved-plan.md` section 3, `ForecastHistoryService` and the pure
+> `ForecastHistoryBuilder`). **PRO_USER and ADMIN; LITE is 403** from a `SecurityConfig` matcher. 400 for any other `type`, a
+> malformed or missing parameter; 404 for a place that does not exist or is disabled. Read only: it never causes a forecast.
+> Not on `HttpCachingConfig`'s list, so no ETag, and Spring Security's `no-store` applies. Body (null fields are present):
+>
+> `{ "points": [{ "at", "state": "RATED"|"NOT_RATED"|"STOOD_DOWN", "stars": 1-5|null, "tooChangeable" }], "move": { "from", "to", "at", "acrossGap" }|null, "reason": string|null }`
+>
+> Points are oldest first, from at most four days before the event, at most 12 (the oldest middles of runs of equal points are
+> thinned first; only if there are still more than 12 changes are the oldest points dropped). RATED and STOOD_DOWN are
+> `forecast_evaluation` rows at `scored_at`; NOT_RATED is a `SKIPPED_STABILITY` disposition at `created_at`, with
+> `tooChangeable` true only for a skip two or three days ahead. Leading NOT_RATED points and late results are dropped.
+> `move` runs from the last RATED point before the final run of equal stars to that run's first point; `acrossGap` says an
+> unrated point lies between. `reason` is "more low cloud expected on the horizon" or "less low cloud expected on the horizon"
+> (a change of 20 points or more in the agreeing direction, no gap), else null. The last point is what the card shows: where the
+> stored rows disagree with the serve path, the served state is appended at its own instant (stored points not older than it
+> are dropped), and with no honest instant the list is empty. No points (empty list, null `move` and `reason`) also for woodland
+> and bluebell places and pure wildlife hides.
+
+**Removed 2026-10-30 (dead-code sweep Phase C):** the ADMIN-only backtesting `GET /api/forecast/history` (the path above is
+a different endpoint) and `GET /api/forecast/compare`, which still answers 404.
 
 ### Forecast runs (ADMIN)
 `POST /api/forecast/run/tide` | `POST /api/forecast/run/tide/backfill`
@@ -122,12 +165,34 @@ They were ADMIN-only backtesting tools with no frontend caller. They are no long
 > handed to the executor, so there is no accepted-but-not-started gap. Two overlapping refreshes both
 > paid WorldTides for the same window, and the slower one's inserts could collide on
 > `uq_tide_extreme`. A refused schedule fire or Run Now is only logged — Run Now still shows
-> "Triggered ✓", because `triggerNow` queues before the guard is consulted. The backfill is not guarded.
+> "Triggered ✓", because `triggerNow` queues before the guard is consulted. The backfill has its own guard (below).
 
+> **Paid runs (`PaidWork`): a press is refused with 409 while paid work of that kind is unfinished; a timetabled,
+> catch-up or retry fire is not.** It covers `POST /api/admin/scheduler/jobs/{key}/trigger` for
+> `near_term_batch_evaluation`, `intraday_forecast_refresh`, `evening_sunrise_refresh` (forecast) and
+> `aurora_batch_evaluation` (aurora), and both `POST /api/admin/batches/submit-scheduled` and `/submit-jfdi`
+> (forecast), and the trigger for `sky_rating_eval` (the weekly sky-rating check). Forecast work is a `RUNNING` pipeline run or a `SUBMITTED` `FORECAST` batch; aurora work is a
+> `SUBMITTED` `AURORA` batch; sky-rating work is a `RUNNING` `sky_rating_eval_run` with a batch id; an earlier press that has stored nothing yet holds an in-memory claim. Rows started
+> more than 24 hours ago are ignored. The body is `{"error": "A forecast run started at 14:05 is still going. Its
+> results will arrive by themselves."}` ("An aurora run …", "A weekly sky-rating check …"; " yesterday" after the time when it started the day
+> before, UK time). There is no override (`/reset-guards` forgets only the in-memory claim of a forecast, aurora or sky-check submission that hangs). **One timetabled fire is skipped too: the weekly sky-rating check's**, recorded SKIPPED with the same sentence, because it is only a test. The owner's manual check (`POST /api/admin/sky-rating-eval/check` and `/run`) is separate: it neither blocks the weekly run nor is blocked by it. A timetabled aurora fire that is still choosing places has no row and no claim, so a press then answers 200 and is logged SKIPPED; nothing is paid twice. Run Now on any other job answers 200 as before.
+>
+> **`POST /api/forecast/run/tide/backfill` and `POST /api/aurora/admin/enrich-bortle` answer 409 while an earlier
+> one is running** (`PaidWork`, claim only, in memory: both die with the process). The body is `{"error": "A tide
+> history backfill started at 14:05 is still going. Its results will arrive by themselves."}` ("A light pollution
+> run …"). `/reset-guards` leaves these claims. The light pollution 409 opens no job run. The backfill and the
+> tide refresh do not refuse each other: they meet only in the backfill's last chunk, and a refusal would drop the
+> weekly refresh for a week.
+>
 > **`POST /api/admin/scheduler/jobs/sky_rating_eval/trigger` answers 409 while that job is running**, by hand or on
 > its timetable (`registerOneAtATimeJobTarget`, `OneAtATimeTarget`, in memory). A timetabled fire that meets a manual
-> run is recorded SKIPPED "Already running — skipped". On the batched path the job ends once the batch is submitted,
-> so a Run Now **while that batch is still pending is not refused** and is billed again. Other jobs keep their own
+> run is recorded SKIPPED "Already running — skipped". On the batched path the job ends once the batch is submitted;
+> from then on *Paid runs* above refuses the press. `sky_rating_eval_batch_poll` runs one at a time in the same way
+> (two ticks over one ended batch would write its results twice). A batch that
+> has ended but whose results cannot be collected is retried each tick until all its runs are twice
+> `photocast.eval.batch.poll-timeout-seconds` old and collection has also been failing for an hour (held in memory,
+> so a restart starts the hour again); they are then FAILED with "Results could not be collected: …", their
+> partly saved result rows are deleted, and the tick counts that batch as failed. Other jobs keep their own
 > guards and the trigger endpoint answers 200 for them.
 
 ### Locations & Regions (Bearer / ADMIN for writes)
@@ -162,6 +227,17 @@ They were ADMIN-only backtesting tools with no frontend caller. They are no long
 > the base **discards** that region's stored drive times rather than leaving figures that measure a
 > journey from the old town — unknown is safe, wrong is not — and the nightly
 > `region_drive_time_refresh` job refills them.
+
+### Access notes (ADMIN; access-notes-plan A1)
+`GET|PUT|DELETE /api/admin/location-notes/{locationId}` (**ADMIN** `@PreAuthorize`; 403 for Pro and Lite, 401
+anonymous; never ETag-shared, `no-store`). No other payload carries a note. `GET` answers 200 with
+`{locationId, beforeText, parkingText, otherHoursText, tideText, source, checkedOn, statusLine, updatedAt}`, or **204**
+when there is none. `statusLine` is the server's wording of `checkedOn`: "Not checked by PhotoCast yet" or "Checked by
+PhotoCast, 14 March 2027". `PUT` takes `{beforeText, parkingText, otherHoursText, tideText, source, checkedOn}` and
+creates or replaces the whole note (200 with it as stored; last write wins): text is trimmed and a blank is null; 400
+names the field for a section over 600 characters or a source over 200, for a note with no section filled, and for a
+`checkedOn` after today (the UK date). `DELETE` answers 204, also when there was none. All three are 404 for an unknown
+location.
 
 ### Sub-region pick limit (ADMIN)
 `GET /api/admin/sub-region-policy[?candidate=n]` (`{liteLimit, maxLimit, liteUsersOverLimit, candidateLimit, updatedAt, updatedBy}`; `maxLimit` is the number of sub-regions, at most 24; `liteUsersOverLimit` counts Lite readers holding more picks than `candidate`, or than the saved limit when none is asked about, so the Operations control can warn BEFORE a lowered value is saved) | `PUT /api/admin/sub-region-policy` `{liteLimit}` (400 unless 1..`maxLimit`; answers the same body with the count against the new limit; readers over it keep their picks until they next change).
@@ -200,8 +276,10 @@ Proven on Postgres only in CI (`AccountDeletionIntegrationTest`).
 > `GET /api/admin/build-info` (`AdminBuildInfoController`),
 > `POST /api/admin/batches/force-submit` and `GET /api/admin/batches/force-result/{batchId}`
 > (`POST /api/admin/batches/submit-jfdi` stays and is the way to force a batch; it and `/submit-scheduled` answer
-> 409 when a batch is already SUBMITTED, and 409 with a sentence while an earlier request to either is still building
-> or sending its batch: one claim over both, in `BatchAdminController`, in memory),
+> 409 with a sentence while a forecast run is unfinished, see *Paid runs* above. `/submit-scheduled` sends inland then
+> coastal: an ordinary failure of one is logged and the other still goes (200 with the batch that was accepted,
+> inland preferred; 422 if neither). When one was accepted and the other was not, the answer also carries `failedHalf` (`"inland"` or `"coastal"`), and Operations says so the next time Start a run is opened. A batch sent but not recorded (`OrphanedBatchException`) answers 409 naming the
+> batch id and saying not to submit again; if it was the inland one, coastal is not sent),
 > `GET /api/locations/grid-cells`, `GET /api/user/settings/drive-times`
 > (`POST /api/user/settings/drive-times/refresh` and `GET /api/user/settings/reach` stay) and
 > `GET /api/admin/sky-rating-eval/runs/{id}/results` (the run list, single run, trend and `POST /run` stay).
@@ -365,7 +443,12 @@ unchanged and still never writes past T+3, because a component there requires a 
 evaluation and Gate 4 never submits T+4+ to Claude at all — bluebell has no deterministic substitute
 for the Claude rating and stays scored-only by design (cloud inversion's did exist, in
 `InversionScoreCalculator`, and Phase 2 is the strategy moving onto it) — aurora inspects only
-`fromDate` and `fromDate+1`. It is also travel-day filtered and simulation-overridable. `AlmanacSource` is a separate
+`fromDate` and `fromDate+1`. It is also travel-day filtered and simulation-overridable.
+
+Snow topic types on the wire (`snow-possible-plan.md`): `SNOW_FRESH` ("Snow lying"), `SNOW_POSSIBLE` ("Snow possible", for snow
+forecast where none is known to be on the ground), `SNOW_MIST` and `SNOW_TOPS`. `SNOW_FRESH` and `SNOW_POSSIBLE` carry `eventType`.
+
+`AlmanacSource` is a separate
 interface whose contract is *answer for the whole range or do not exist*; seven implementations cover
 tide runs, meteor peaks, supermoons, equinox/solstice, the NLC season, `EclipseAlmanacSource` and
 `LunarEclipseAlmanacSource` (the lunar eclipse catalogue, `docs/engineering/lunar-eclipse-plan.md`).
@@ -406,7 +489,7 @@ ETag-revalidated; safe to share because it carries no per-user data.
 
 **The feed is cached per UK day and refreshed, not just filled.** A build in which a source or a tide read failed is retried after five minutes and does not replace a fuller one for the same day (`hot-topics-tides-eclipse.md`, "Coming up: a failed tide read"). `AlmanacService.refresh()` builds the default
 90-day feed and swaps it in whole (never evict-then-build), and runs from the pipeline's tail
-(`PipelineOrchestrator.dispatchAlmanacRefresh`, after `finishRun`, on the background executor, nothing it throws reaches the run)
+(`CycleFinisher.dispatchAlmanacRefresh`, after `finishRun`, on the background executor, nothing it throws reaches the run)
 and once on `ApplicationReadyEvent`, so the chronology follows each cycle's data (the served `conditions` array and its builder were deleted by coming-up-glance B2; the warm stays for the chronology) and a restart or a new day does not leave
 the first reader to pay for the build. There is no midnight job: the first reader after midnight still builds, which the memos
 below keep short. `TideService.getTideStats` is memoised per location per UTC cutoff day and `TideSizeIndex.measure` and
@@ -430,7 +513,7 @@ year through the real sources and the real assembler, landing 11 badge arrivals/
 interrupt — the design's own ~10/year, one-or-two-interrupts target.
 
 ### Ask PhotoCast (Bearer / PRO_USER and ADMIN)
-`GET /api/ask/ready?scope=all|<regionId>` | `POST /api/ask` | `GET /api/user/settings/ask` (listed under User Settings) | ADMIN: `POST /api/admin/ask/dry-run` | `POST /api/admin/ask/ready/precompute` | `GET /api/admin/ask/metrics?days=`
+`GET /api/ask/ready?scope=all|<regionId>` | `POST /api/ask/ready/{id}/opened` | `POST /api/ask` | `GET /api/user/settings/ask` (listed under User Settings) | ADMIN: `POST /api/admin/ask/dry-run` | `POST /api/admin/ask/ready/precompute` | `GET /api/admin/ask/metrics?days=`
 
 > `GET /api/ask/ready` and `POST /api/ask` are **PRO_USER and ADMIN only** (owner decision 2026-10-24, `ask-pro-gating-plan.md`): a
 > `SecurityConfig` matcher on `/api/ask` and `/api/ask/**` sits above `/api/**` → `.authenticated()`, in the security chain and so ahead of
@@ -446,6 +529,11 @@ interrupt — the design's own ~10/year, one-or-two-interrupts target.
 > Ask route checks the role first (403) and the flag second (the public routes in the security chain, the admin routes by method security): the interceptor runs before method security, so its admin-route instance stands down
 > unless the caller holds `ROLE_ADMIN` and `@PreAuthorize` answers everyone else; the order 401, 403, 404 is pinned through the real chain in
 > `AskFlagOffPrecedenceTest`. Controllers parse and delegate (`AskDryRunService` holds the dry-run).
+>
+> **`POST /api/ask/ready/{id}/opened`** (no body, **204**; `ask-follow-ups-plan.md` §4, the press counter): counts that a Ready answer was opened,
+> one total per UK civil day, question and reader role (`ADMIN`/`PRO_USER`; `ask_ready_open`, V245; no user recorded). `{id}` must be a `ReadyQuestion` name, else 400
+> `INVALID`. Role gate and flag-off 404 as above. It never touches the allowance, the rate limit or Claude; a count that cannot be written is
+> logged and still 204. Not ETag-filtered.
 >
 > **`GET /api/ask/ready`** → `{scope, questions: [{id, text, tabs, generatedAt, runLabel, answer: {answerable, kind: "ready", summary, picks,
 > events, missing, try}}]}`. `scope` defaults to `all`; anything that is neither `all` nor the id of an ENABLED region is 400 `{error}` (no
@@ -477,7 +565,11 @@ interrupt — the design's own ~10/year, one-or-two-interrupts target.
 > runs the Ready precompute now on the calling thread → 200 `{written, skipped, failed}`, or 409 `{error}` when it was refused whole (no fresh
 > briefing, a simulation active, another precompute running); with the Claude engine it spends real money. **`GET /api/admin/ask/metrics?days=`**
 > (clamped 1..90, default 7, non-numeric 400): outcome counts, `cacheHitRate`, `readyMatchRate`, `cantRate` (each null on a zero denominator),
-> the top `missing` phrases, and the typed and Ready spend; it never returns a question, raw or normalised.
+> the top `missing` phrases, the typed and Ready spend, and `readyOpens: [{id, text, opens, adminOpens, proOpens}]` (every `ReadyQuestion` in catalogue
+> order with its opens over the window, zero included, `opens` being the two roles' sum; `text` is the question in words that do not depend on the day; an unknown stored name is ignored);
+> it never returns a reader's question, raw or normalised. Also `typedSpendGbp` / `readySpendGbp` (the same spend converted run by run
+> with each run's stored rate, as the Runs cost table does; no rate is fetched) and `readyOpensSince` (the first day any open was counted,
+> else null).
 
 ### Astro Conditions (Bearer)
 `GET /api/astro/conditions` | `GET /api/astro/conditions/available-dates`
@@ -538,8 +630,10 @@ CLAUDE.md's Almanac section) |
 
 `POST /api/locations` and `PUT /api/locations/{id}` (ADMIN) take `drivePointName`/`drivePointLat`/`drivePointLon` (all three or none, else 400; `PUT` also `clearDrivePoint`, rejected alongside values) and answer **422** `{error, code: "NO_ROAD_ROUTE", field: "drivePoint"}` on exactly three triggers: a create, a pin move on a place with no drive point, and clearing a drive point, when the routing point has no road route (and when a set drive point has none). The check is made before the transaction and never refuses on an ORS outage (see `platform.md`, drive point). `GET /api/locations` serves the three fields (role-free); `GET /api/user/settings/reach` entries carry `driveTo` (the name) when the place has a drive point.
 
+`POST /api/locations` and `PUT /api/locations/{id}` also take `drivePointWalkMinutes` (0–180; absent leaves it on `PUT`), `parkingSpots: [{name, lat, lon, whenToUse, walkMinutes}]` (at most four; absent leaves them, `[]` removes them) and, on `PUT`, `clearDrivePointWalk` (400 with a value). A drive point more than 25 km from the pin is **400** `{error, field: "drivePoint"}`. A refusal about a spot is **400** or **422** `{error, field: "parkingSpot", spotIndex}` (the 422 also has `code: "NO_ROAD_ROUTE"`). `GET /api/locations` serves `drivePointWalkMinutes` and `parkingSpots` (never null, role-free); reach entries carry `walkMinutes` when the entry's minutes were measured to the drive point (`parking-spots-plan.md`).
+
 ### Weather warnings (`GET /api/warnings` any authenticated role; `/api/admin/warnings/*` ADMIN)
-`GET /api/warnings` (**any authenticated role**, `WarningsController`, not under `/api/admin/` so Rewind applies; returns `{enabled, lastCheckedAt, stale, metOfficeUrl, attribution, warnings: [{warningId, warningVersion, level, weatherTypes, likelihood, impact, validFrom, validTo, issuedAt, modifiedAt, headline, whatToExpect, furtherDetails, updateDescription, whatShouldIDo, updated, affectedAreas, geometry, upgradedFrom, upgradedAt, locationIds, simulated, regions: [{id, name, placeCount, totalPlaces}], affectedAreaNames}]}` (`regions`: the enabled PhotoCast regions the covered places sit in, most places first then name then id; `affectedAreaNames`: Met Office names parallel to `affectedAreas`, an unknown code passing through; both serve-time and shared, not personal); only warnings in force that cover at least one enabled location; simulated rows never appear, for anyone; `stale` true when never checked since startup, last good poll older than `photocast.warnings.poll-stale-minutes`, or the feature is not active (switched off, or no API key; then `enabled: false`); ETag-revalidatable via `REVALIDATABLE_READ_PATHS`; 401 unauthenticated) | `GET /api/admin/warnings/status` (**ADMIN**, `WarningsAdminController`; returns `{enabled, active, apiKeyConfigured, feedUrlConfigured, lastAttempt, lastSuccessAt, stale, storedVersions, simulatedVersions, unknownTypes, activeWarnings}` with simulated warnings included; never the key; `no-store`; 401 unauthenticated, 403 non-admin) | `POST /api/admin/warnings/simulate` (**ADMIN**; body `{level?, weatherTypes?, headline?, durationHours?, latitude, longitude}`; inserts one clearly simulated warning, a 0.5 degree square, never visible outside the admin status; 201 with the stored warning, 400 for an unknown level, coordinates out of range or `durationHours` outside 1 to 72, 401, 403)
+`GET /api/warnings` (**any authenticated role**, `WarningsController`, not under `/api/admin/` so Rewind applies; returns `{enabled, lastCheckedAt, stale, metOfficeUrl, attribution, warnings: [{warningId, warningVersion, level, weatherTypes, likelihood, impact, validFrom, validTo, issuedAt, modifiedAt, headline, whatToExpect, furtherDetails, updateDescription, whatShouldIDo, updated, affectedAreas, geometry, upgradedFrom, upgradedAt, locationIds, simulated, regions: [{id, name, placeCount, totalPlaces}], affectedAreaNames}]}` (`regions`: the enabled PhotoCast regions the covered places sit in, most places first then name then id; `affectedAreaNames`: Met Office names parallel to `affectedAreas`, an unknown code passing through; both serve-time and shared, not personal); only warnings in force that cover at least one enabled location; simulated rows never appear, for anyone; `stale` true when never checked since startup, last good poll older than `photocast.warnings.poll-stale-minutes`, or the feature is not active (switched off, or no API key; then `enabled: false`); ETag-revalidatable via `REVALIDATABLE_READ_PATHS`; 401 unauthenticated) | `GET /api/admin/warnings/status` (**ADMIN**, `WarningsAdminController`; returns `{enabled, active, apiKeyConfigured, feedUrlConfigured, lastAttempt, lastSuccessAt, stale, storedVersions, simulatedVersions, unknownTypes, activeWarnings}` with simulated warnings included; never the key; `no-store`; 401 unauthenticated, 403 non-admin) | `POST /api/admin/warnings/simulate` (**ADMIN**; body `{level?, weatherTypes?, headline?, durationHours?, latitude, longitude}`; inserts one clearly simulated warning, a 0.5 degree square, never visible outside the admin status; 201 with the stored warning, 400 for an unknown level, coordinates out of range or `durationHours` outside 1 to 72, 401, 403) | `DELETE /api/admin/warnings/simulated` (**ADMIN**; removes every simulated warning, in force or expired, and no real one: the delete names `simulated = true` itself; 204, also when there was none; 401, 403)
 
 **Warning overlay on existing payloads (W1b; present only when warnings are active (switch on and API key set), omitted when null).** `GET /api/briefing` windows (`days[].eventSummaries[].window`) gain `warningIds` (strings) and `warningPlaceCounts` (`[{warningId, regionName, covered, total}]`, "N of M places in this area" over all enabled places in the region, never the reader's reach); `GET /api/forecast` and `GET /api/forecast?date=` rows gain `warningIds`. Serve-time only, never in `daily_briefing_cache`, identical for LITE, PRO and ADMIN (including `gated` slots), simulated and cancelled warnings never listed. See `weather-warnings.md`.
 

@@ -44,6 +44,12 @@ class AskReadyStoreTest {
         return new AskReadyStore(repository, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
+    /** Writes an answer that is not night-bound. */
+    private void upsert(String scopeKey, ReadyQuestion question, ReadyQuestion.Offer offer, AskAnswer answer,
+            LocalDateTime built, Long runId, EvaluationModel model) {
+        store().upsert(new AskReadyStore.Write(scopeKey, question, offer, answer, built, runId, null, model));
+    }
+
     private static AskAnswer answer(String summary) {
         AskPick pick = new AskPick(1, 1L, "Bamburgh", "Northumberland", LocalDate.of(2026, 10, 10),
                 AskWindowKind.SUNSET, "2026-10-10_sunset", "Clear sky.", 5, DisplayVerdict.WORTH_IT.name());
@@ -60,7 +66,7 @@ class AskReadyStoreTest {
     @DisplayName("an answer round-trips with each pick's rating and verdict at answer time, the event's "
             + "safety note, the question text and its windows")
     void roundTrip() {
-        store().upsert("ALL", ReadyQuestion.BEST_WEEKEND, offer("Best spot this weekend?"), answer("First."),
+        upsert("ALL", ReadyQuestion.BEST_WEEKEND, offer("Best spot this weekend?"), answer("First."),
                 BUILT, 42L, EvaluationModel.HAIKU);
 
         List<AskReadyStore.Stored> found = store().findScope("ALL");
@@ -87,7 +93,7 @@ class AskReadyStoreTest {
     @DisplayName("an upsert writes the model that wrote the answer, an update overwrites it, and Stored "
             + "exposes it")
     void upsertWritesAndOverwritesTheModel() {
-        store().upsert("ALL", ReadyQuestion.BEST_NEXT, offer("Best spot tonight?"), answer("First."), BUILT, 1L,
+        upsert("ALL", ReadyQuestion.BEST_NEXT, offer("Best spot tonight?"), answer("First."), BUILT, 1L,
                 EvaluationModel.HAIKU);
 
         assertThat(repository.findAll()).singleElement()
@@ -95,7 +101,7 @@ class AskReadyStoreTest {
         assertThat(store().findScope("ALL")).singleElement()
                 .satisfies(s -> assertThat(s.evaluationModel()).isEqualTo(EvaluationModel.HAIKU));
 
-        store().upsert("ALL", ReadyQuestion.BEST_NEXT, offer("Best spot tonight?"), answer("Second."), BUILT, 2L,
+        upsert("ALL", ReadyQuestion.BEST_NEXT, offer("Best spot tonight?"), answer("Second."), BUILT, 2L,
                 EvaluationModel.HAIKU_55);
 
         assertThat(repository.findAll()).singleElement()
@@ -108,9 +114,9 @@ class AskReadyStoreTest {
     @DisplayName("writing the same scope and question twice replaces the row: still one row, the newer "
             + "answer, the newer text and windows")
     void upsertIsIdempotent() {
-        store().upsert("ALL", ReadyQuestion.BEST_NEXT, offer("Best spot tonight?"), answer("First."), BUILT, 1L,
+        upsert("ALL", ReadyQuestion.BEST_NEXT, offer("Best spot tonight?"), answer("First."), BUILT, 1L,
                 EvaluationModel.HAIKU);
-        store().upsert("ALL", ReadyQuestion.BEST_NEXT,
+        upsert("ALL", ReadyQuestion.BEST_NEXT,
                 new ReadyQuestion.Offer("Best spot tomorrow morning?", List.of("2026-10-06_sunrise"), null),
                 answer("Second."), BUILT.plusHours(12), null, EvaluationModel.HAIKU);
 
@@ -128,9 +134,9 @@ class AskReadyStoreTest {
     @Test
     @DisplayName("scopes and questions are separate rows; a scope's read returns only its own")
     void scopesAreSeparate() {
-        store().upsert("ALL", ReadyQuestion.BEST_NEXT, offer("a"), answer("all"), BUILT, 1L, EvaluationModel.HAIKU);
-        store().upsert("3", ReadyQuestion.BEST_NEXT, offer("b"), answer("region"), BUILT, 1L, EvaluationModel.HAIKU);
-        store().upsert("3", ReadyQuestion.SNOW_TOPS, offer("c"), answer("region snow"), BUILT, 1L,
+        upsert("ALL", ReadyQuestion.BEST_NEXT, offer("a"), answer("all"), BUILT, 1L, EvaluationModel.HAIKU);
+        upsert("3", ReadyQuestion.BEST_NEXT, offer("b"), answer("region"), BUILT, 1L, EvaluationModel.HAIKU);
+        upsert("3", ReadyQuestion.SNOW_TOPS, offer("c"), answer("region snow"), BUILT, 1L,
                 EvaluationModel.HAIKU);
 
         assertThat(store().findScope("3")).extracting(AskReadyStore.Stored::questionId)
@@ -158,7 +164,7 @@ class AskReadyStoreTest {
     @Test
     @DisplayName("a question with no windows is stored with an empty window list and read back as one")
     void emptyWindows() {
-        store().upsert("ALL", ReadyQuestion.RARE_EVENTS, new ReadyQuestion.Offer("Any?", List.of(), null),
+        upsert("ALL", ReadyQuestion.RARE_EVENTS, new ReadyQuestion.Offer("Any?", List.of(), null),
                 answer("Events."), BUILT, null, EvaluationModel.HAIKU);
 
         assertThat(store().findScope("ALL").getFirst().windowIds()).isEmpty();
@@ -203,7 +209,7 @@ class AskReadyStoreTest {
     @DisplayName("an answer written with no version (every other question, every row from before the property "
             + "existed) reads back with a null version and carries no such property")
     void noVersionByDefault() {
-        store().upsert("ALL", ReadyQuestion.BEST_WEEKEND, offer("Best spot this weekend?"), answer("First."),
+        upsert("ALL", ReadyQuestion.BEST_WEEKEND, offer("Best spot this weekend?"), answer("First."),
                 BUILT, 42L, EvaluationModel.HAIKU);
 
         assertThat(store().findScope("ALL").getFirst().astroVersion()).isNull();
@@ -242,7 +248,7 @@ class AskReadyStoreTest {
                 "n1;2026-10-05=2", EvaluationModel.HAIKU));
         assertThat(store().findScope("ALL").getFirst().astroVersion()).isEqualTo("n1;2026-10-05=2");
 
-        store().upsert("ALL", ReadyQuestion.NIGHT_SKY, offer, nightAnswer(), BUILT, null, EvaluationModel.HAIKU);
+        upsert("ALL", ReadyQuestion.NIGHT_SKY, offer, nightAnswer(), BUILT, null, EvaluationModel.HAIKU);
 
         assertThat(repository.findAll()).hasSize(1);
         assertThat(store().findScope("ALL").getFirst().astroVersion()).isNull();
@@ -288,7 +294,7 @@ class AskReadyStoreTest {
     void windowsAndCoveredRoundTrip() {
         ReadyQuestion.Offer offer = new ReadyQuestion.Offer("Best spot this weekend?",
                 List.of("2026-10-10_sunset"), null, List.of("2026-10-10_sunrise", "2026-10-10_sunset"));
-        store().upsert("ALL", ReadyQuestion.BEST_WEEKEND, offer, answerWithWindows(), BUILT, 1L, EvaluationModel.HAIKU);
+        upsert("ALL", ReadyQuestion.BEST_WEEKEND, offer, answerWithWindows(), BUILT, 1L, EvaluationModel.HAIKU);
 
         AskReadyStore.Stored found = store().findScope("ALL").getFirst();
 
@@ -305,7 +311,7 @@ class AskReadyStoreTest {
         store().upsert(new AskReadyStore.Write("ALL", ReadyQuestion.NIGHT_SKY,
                 new ReadyQuestion.Offer("Anything for the night sky tonight?", List.of("2026-10-05_astro"), null),
                 nightAnswer(), BUILT, null, "n1;2026-10-05=1", EvaluationModel.HAIKU));
-        store().upsert("ALL", ReadyQuestion.RARE_EVENTS, new ReadyQuestion.Offer("Any?", List.of(), null),
+        upsert("ALL", ReadyQuestion.RARE_EVENTS, new ReadyQuestion.Offer("Any?", List.of(), null),
                 answer("Events."), BUILT, null, EvaluationModel.HAIKU);
 
         assertThat(store().findScope("ALL")).extracting(AskReadyStore.Stored::coveredWindowIds)

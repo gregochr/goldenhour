@@ -1,6 +1,8 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
+import {
+  render, screen, fireEvent, within, cleanup, waitFor,
+} from '@testing-library/react';
 import { unratedRulesFor, setsVerdictHue } from './unratedStylesheet.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { auroraRampHex } from '../utils/auroraRamp.js';
@@ -824,5 +826,43 @@ describe('MapPeekWindowsSection — the EARLIER group', () => {
       expect(within(live).queryByTestId('wf-win-rated')).not.toBeInTheDocument();
       expect(live).toHaveTextContent('Worth it');
     });
+  });
+});
+
+describe('MapPeekSheet — Ask switched off while focus is on it', () => {
+  const sheet = (askMode, windowsRef) => (
+    <MapPeekSheet
+      section={null}
+      onPressWindows={() => {}}
+      onPressLayers={() => {}}
+      windowsButtonRef={windowsRef}
+      fallbackFocusRef={windowsRef}
+      askMode={askMode}
+      askButton={askMode === 'off' ? null : <button type="button" className="wf-map-peek-btn-ask">ask</button>}
+      ask={askMode === 'off' ? null : <div className="wf-map-peek-ask"><input data-testid="ask-input" /></div>}
+    />
+  );
+
+  it.each([
+    ['the field', () => screen.getByTestId('ask-input')],
+    ['the Ask button', () => screen.getByText('ask')],
+  ])('with focus on %s, hands it to the Other windows button', async (_, target) => {
+    const windowsRef = { current: null };
+    const { rerender } = render(sheet('expanded', windowsRef));
+    target().focus();
+
+    rerender(sheet('off', windowsRef));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-btn-win')));
+  });
+
+  it('takes nothing from a reader whose focus is elsewhere', () => {
+    const windowsRef = { current: null };
+    const { rerender } = render(<><button type="button">other</button>{sheet('expanded', windowsRef)}</>);
+    screen.getByText('other').focus();
+
+    rerender(<><button type="button">other</button>{sheet('off', windowsRef)}</>);
+
+    expect(document.activeElement).toBe(screen.getByText('other'));
   });
 });

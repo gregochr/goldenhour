@@ -7,9 +7,11 @@ import BoundsTracker from './controllers/BoundsTracker.jsx';
 import FlyToController from './camera/FlyToController.jsx';
 import FitBoundsController from './camera/FitBoundsController.jsx';
 import SheetDismissOnMapTouch from './controllers/SheetDismissOnMapTouch.jsx';
+import MapTouchWatch from './controllers/MapTouchWatch.jsx';
 import TideUpsellDismissOnMapMove from './controllers/TideUpsellDismissOnMapMove.jsx';
 import MapBackgroundClickController from './controllers/MapBackgroundClickController.jsx';
 import MapSizeSync from './controllers/MapSizeSync.jsx';
+import MapName from './controllers/MapName.jsx';
 import CentreOnHomeControl from './controllers/CentreOnHomeControl.jsx';
 
 // The map's non-drawing children (trackers, dismissals, cameras), split out of `MapCanvasLayers.jsx`
@@ -19,6 +21,7 @@ import CentreOnHomeControl from './controllers/CentreOnHomeControl.jsx';
 export function ChromeControllers({ chrome, isMobile }) {
   return (
     <>
+      <MapName />
       <ZoomTracker onZoom={chrome.setZoom} />
       <CentreOnHomeControl
         homeCoords={chrome.homeCoords}
@@ -78,6 +81,7 @@ export function DismissControllers({ dismiss, isMobile }) {
     <>
       {/* The peek sheet's map-touch collapse (map-mobile-sheet-plan.md §3 M2 task 7) — phone
           only; the sheet itself is never mounted on desktop/tablet. */}
+      {isMobile && <MapTouchWatch />}
       {isMobile && (
         <SheetDismissOnMapTouch
           open={dismiss.sheetSection != null

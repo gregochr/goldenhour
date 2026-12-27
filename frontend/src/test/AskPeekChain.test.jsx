@@ -10,13 +10,17 @@
  */
 import React, { useState } from 'react';
 import {
+  chain, newFakeMap,
+} from './askChainMocks.jsx';
+import { arrangeChain, chips, pickChips } from './askChainSetup.js';
+import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
   act, fireEvent, render, screen, waitFor,
 } from '@testing-library/react';
 import {
-  astroRow, nightPick, NOW, ownResponse, pick, readyResponse, SALTBURN, settings, WHITBY,
+  astroRow, nightPick, ownResponse, pick, SALTBURN, settings, WHITBY,
 } from './askFixtures.js';
 import { AskProvider } from '../context/AskContext.jsx';
 import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
@@ -24,149 +28,12 @@ import {
   context, LOCATIONS, TODAY, TOMORROW,
 } from './askMapFixtures.js';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  const STOPPED_EVENTS = ['mousedown', 'touchstart', 'dblclick', 'contextmenu'];
-  const DomEvent = {
-    disableClickPropagation: (el) => {
-      for (const type of STOPPED_EVENTS) el.addEventListener(type, (e) => e.stopPropagation());
-      el._leaflet_disable_click = true;
-    },
-    disableScrollPropagation: () => {},
-  };
-  const DomUtil = { setPosition: () => {} };
-  const latLngBounds = (points) => ({ points });
-  const L = {
-    icon, divIcon, point, DomEvent, DomUtil, latLngBounds,
-  };
-  return { default: L, ...L };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-let fakeMap;
-
-function makeMap() {
-  const handlers = new Map();
-  const container = document.createElement('div');
-  document.body.appendChild(container);
-  Object.defineProperty(container, 'offsetWidth', { value: 800, configurable: true });
-  const panes = {};
-  // Leaflet's attribution control in its corner, as `AttributionToggle` finds it (C2).
-  const corner = document.createElement('div');
-  corner.className = 'leaflet-bottom leaflet-right';
-  const attribution = document.createElement('div');
-  attribution.className = 'leaflet-control-attribution leaflet-control';
-  corner.appendChild(attribution);
-  container.appendChild(corner);
-  return {
-    attribution,
-    corner,
-    attributionControl: { getContainer: () => attribution },
-    flyToBoundsCalls: [],
-    flyToCalls: [],
-    zoom: 9,
-    container,
-    getZoom() { return this.zoom; },
-    getSize: () => ({ x: 800, y: 500 }),
-    getContainer: () => container,
-    getCenter: () => ({ lat: 55, lng: -2 }),
-    getBounds: () => ({ contains: () => true }),
-    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 100, y: (56 - lat) * 100 }),
-    containerPointToLayerPoint: (p) => ({ x: -40 + p[0], y: -25 + p[1] }),
-    project: ([lat, lng]) => ({ add: ([dx, dy]) => ({ lat: lat + dy, lng: lng + dx }) }),
-    unproject: (p) => p,
-    createPane: (name) => {
-      const el = document.createElement('div');
-      panes[name] = el;
-      container.appendChild(el);
-      return el;
-    },
-    getPane: (name) => panes[name] || null,
-    on(events, fn) { for (const e of events.split(' ')) handlers.set(e, [...(handlers.get(e) || []), fn]); },
-    off(events, fn) {
-      for (const e of events.split(' ')) handlers.set(e, (handlers.get(e) || []).filter((h) => h !== fn));
-    },
-    once: () => {},
-    eachLayer: () => {},
-    fitBounds: () => {},
-    setView: () => {},
-    invalidateSize: () => {},
-    panInside: () => {},
-    flyToBounds(bounds, options) { this.flyToBoundsCalls.push([bounds, options]); },
-    flyTo(latlng, zoom) { this.flyToCalls.push([latlng, zoom]); },
-  };
-}
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div>{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: (handlers) => {
-    React.useEffect(() => {
-      const target = fakeMap.container;
-      const entries = Object.entries(handlers || {}).map(([eventName, handler]) => {
-        if (eventName !== 'click') return [eventName, handler];
-        const gated = (e) => {
-          let el = e.target;
-          while (el && el !== target) {
-            if (el._leaflet_disable_click) return;
-            el = el.parentNode;
-          }
-          handler(e);
-        };
-        return [eventName, gated];
-      });
-      for (const [eventName, handler] of entries) target.addEventListener(eventName, handler);
-      return () => {
-        for (const [eventName, handler] of entries) target.removeEventListener(eventName, handler);
-      };
-    });
-    return fakeMap;
-  },
-  useMap: () => fakeMap,
-}));
-
-vi.mock('../components/MapHeatLayer.jsx', () => ({
-  default: ({ dim }) => <div data-testid="map-heat-layer" data-dim={dim} />,
-}));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-let mockIsMobile = true;
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../api/askApi.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getReady: vi.fn(),
-  ask: vi.fn(),
-  getAskSettings: vi.fn(),
-}));
-import { ask, getAskSettings, getReady } from '../api/askApi.js';
-
-let briefingValue = null;
-vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
-  useWindowFirstBriefing: () => briefingValue,
-}));
+import { ask, getAskSettings } from '../api/askApi.js';
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
 import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
 
+let fakeMap;
 let selectedDates;
 /** A parent that owns the date, as `App` does — a pick moves the window only if the parent follows. */
 function Harness({
@@ -193,19 +60,6 @@ function Harness({
   );
 }
 
-function withMeasuredLayout(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
-
 /** Saltburn tonight at 4★ and Whitby TOMORROW's sunrise at 4★ — the second is another window. */
 const answer = () => ownResponse({
   picks: [
@@ -218,10 +72,10 @@ const answer = () => ownResponse({
   ],
 });
 
-let restoreLayout;
+let tearDown;
 async function renderMap(props = {}) {
-  briefingValue = context(props.ctx);
-  fakeMap = makeMap();
+  chain.briefing = context(props.ctx);
+  fakeMap = newFakeMap({ attribution: true });
   const root = document.createElement('div');
   document.body.appendChild(root);
   let result;
@@ -239,29 +93,13 @@ async function renderMap(props = {}) {
   await waitFor(() => expect(ask$?.availability).toBe(props.availability ?? 'on'));
   return result;
 }
-const chips = () => [...document.querySelectorAll('[data-testid="map-label-chip"]')];
-const pickChips = () => chips().filter((c) => c.dataset.ask === 'pick');
 
 beforeEach(() => {
-  mockIsMobile = true;
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
-  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
-  restoreLayout = withMeasuredLayout(90, 22);
-  localStorage.clear();
   selectedDates = [];
-  getReady.mockResolvedValue(readyResponse());
-  getAskSettings.mockResolvedValue(settings());
+  tearDown = arrangeChain({ isMobile: true });
 });
 
-afterEach(() => {
-  restoreLayout();
-  briefingValue = null;
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  vi.clearAllMocks();
-  fakeMap?.container.remove();
-});
+afterEach(() => tearDown(fakeMap));
 
 const sheet = () => screen.getByTestId('wf-map-peek');
 const mode = () => sheet().getAttribute('data-ask');
@@ -308,7 +146,7 @@ describe('the row, on the real chain', () => {
   });
 
   it('is exactly the old Map on a tablet or desktop: no sheet, no --psh, Ask on', async () => {
-    mockIsMobile = false;
+    chain.isMobile = false;
 
     await renderMap();
 
@@ -602,7 +440,6 @@ describe('Escape from an expanded answer, from where focus really is', () => {
   });
 });
 
-
 describe('a NIGHT pick in the phone peek (docs/engineering/ask-night-plan.md §2.6)', () => {
   afterEach(() => {
     getAstroConditions.mockReset();
@@ -872,7 +709,7 @@ describe('C2 — the one-line attribution, tap to expand (phone only)', () => {
   });
 
   it('on a tablet or desktop nothing listens: the control is exactly what Leaflet drew', async () => {
-    mockIsMobile = false;
+    chain.isMobile = false;
     await renderMap();
 
     fireEvent.click(fakeMap.attribution);

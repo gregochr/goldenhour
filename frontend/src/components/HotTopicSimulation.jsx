@@ -1,4 +1,53 @@
+import PropTypes from 'prop-types';
 import useHotTopicSimulation from '../hooks/useHotTopicSimulation.js';
+
+/**
+ * One topic's row: its checkbox, its name and, when its own switch failed, that said beside it (a line above the list
+ * was off the top of a phone's screen).
+ */
+function TopicRow({
+  topic, enabled, failure, onToggle,
+}) {
+  return (
+    <div className="flex items-center gap-2.5 max-[639px]:min-h-11" data-testid={`simulation-type-${topic.type}`}>
+      <label className="flex items-center gap-2.5 cursor-pointer group max-[639px]:min-h-11">
+        <input
+          type="checkbox"
+          checked={topic.active}
+          // Off: out of the tab order and inert to a press, without the native disabled look.
+          tabIndex={enabled ? undefined : -1}
+          aria-disabled={!enabled || undefined}
+          onChange={() => { if (enabled) void onToggle(topic.type); }}
+          className="accent-on max-[639px]:size-5"
+          data-testid={`simulation-checkbox-${topic.type}`}
+          aria-describedby={failure ? `simulation-failure-${topic.type}` : undefined}
+        />
+        <span className="text-sm text-ink group-hover:text-ink">{topic.label}</span>
+      </label>
+      {/* Outside the label: a press on the message must not send the switch again. */}
+      {failure && (
+        <span
+          id={`simulation-failure-${topic.type}`}
+          role="alert"
+          className="min-w-0 flex-1 text-right text-xs leading-tight text-danger [overflow-wrap:anywhere]"
+        >
+          {failure}
+        </span>
+      )}
+    </div>
+  );
+}
+
+TopicRow.propTypes = {
+  topic: PropTypes.shape({
+    type: PropTypes.string.isRequired,
+    label: PropTypes.string.isRequired,
+    active: PropTypes.bool.isRequired,
+  }).isRequired,
+  enabled: PropTypes.bool.isRequired,
+  failure: PropTypes.string,
+  onToggle: PropTypes.func.isRequired,
+};
 
 /**
  * Admin tool for toggling simulated Hot Topics in the Plan tab.
@@ -15,9 +64,10 @@ export default function HotTopicSimulation() {
     );
   }
 
-  if (error) {
+  // Only a state that never loaded takes the panel's place; a failed switch is said inside it.
+  if (!state) {
     return (
-      <p className="text-danger text-sm">{error}</p>
+      <p className="text-danger text-sm">{error?.text}</p>
     );
   }
 
@@ -43,6 +93,10 @@ export default function HotTopicSimulation() {
         </button>
       </div>
 
+      {error && !error.type && (
+        <p className="text-danger text-sm" role="alert">{error.text}</p>
+      )}
+
       {/* Type list */}
       <div
         className={`flex flex-col gap-2 transition-opacity ${
@@ -50,22 +104,13 @@ export default function HotTopicSimulation() {
         }`}
       >
         {state.types.map((t) => (
-          <label
+          <TopicRow
             key={t.type}
-            className="flex items-center gap-2.5 cursor-pointer group max-[639px]:min-h-11"
-            data-testid={`simulation-type-${t.type}`}
-          >
-            <input
-              type="checkbox"
-              checked={t.active}
-              onChange={() => toggleType(t.type)}
-              className="accent-on max-[639px]:size-5"
-              data-testid={`simulation-checkbox-${t.type}`}
-            />
-            <span className="text-sm text-ink group-hover:text-ink">
-              {t.label}
-            </span>
-          </label>
+            topic={t}
+            enabled={state.enabled}
+            failure={error?.type === t.type ? error.text : null}
+            onToggle={toggleType}
+          />
         ))}
       </div>
 

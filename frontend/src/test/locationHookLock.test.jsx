@@ -73,14 +73,16 @@ describe('useLocationEditor while a save is out', () => {
     await settle(pending);
   });
 
-  it('lets a cancelled draft be edited again while the old save is still out', async () => {
+  it('holds the same place\'s form, showing what was sent, while its save is still out', async () => {
     const { result } = editor();
     act(() => result.current.start(LOC));
+    act(() => result.current.change('name', 'First'));
     const pending = start(result.current.save);
     act(() => result.current.cancel());
     act(() => result.current.start(LOC));
     act(() => result.current.change('name', 'Second'));
-    expect(result.current.values.name).toBe('Second');
+    expect(result.current.values.name).toBe('First');
+    expect(result.current.saving).toBe(true);
     await settle(pending);
   });
 

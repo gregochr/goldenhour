@@ -53,7 +53,11 @@ public class HotTopicEventEnricher {
             // FROST_MIST is sunrise-only and its detector stamps SUNRISE; the entry is the simulation fallback.
             Map.entry("FROST_MIST", SUNRISE),
             Map.entry("DUST", SUNSET),
+            // SNOW_FRESH names its own event per topic (sunrise AND sunset rows both count), so this
+            // entry is only the simulation fallback.
             Map.entry("SNOW_FRESH", SUNRISE),
+            // SNOW_POSSIBLE names its own event as SNOW_FRESH does; this entry is the simulation fallback.
+            Map.entry("SNOW_POSSIBLE", SUNRISE),
             Map.entry("SNOW_MIST", SUNRISE),
             Map.entry("SNOW_TOPS", SUNRISE),
             Map.entry("BLUEBELL", SUNRISE),
@@ -65,13 +69,14 @@ public class HotTopicEventEnricher {
 
     /**
      * Topic types whose detector stamps the event itself (it varies per topic, so no static policy
-     * can name it). MIST and STORM_SURGE leave the clock time to this class; the two eclipses stamp
-     * the time as well, so for them the {@code timeOnly} branch never fires. ⚠️ A non-day-scoped
+     * can name it). MIST, SNOW_FRESH, SNOW_POSSIBLE and STORM_SURGE leave the clock time to this class; the two
+     * eclipses stamp the time as well, so for them the {@code timeOnly} branch never fires. ⚠️ A non-day-scoped
      * type in neither this set nor {@link #EVENT_BY_TYPE} is dropped from every Plan card
      * ({@code PlanWindowProjector.keysFor}); {@code HotTopicWindowAnchorRosterTest} enforces it.
      */
     private static final Set<String> EVENT_STAMPED_BY_DETECTOR =
-            Set.of("MIST", "SEA_MIST", "FROST_MIST", "STORM_SURGE", "ECLIPSE", "LUNAR_ECLIPSE");
+            Set.of("MIST", "SEA_MIST", "FROST_MIST", "SNOW_FRESH", "SNOW_POSSIBLE", "STORM_SURGE", "ECLIPSE",
+                    "LUNAR_ECLIPSE");
 
     private static final ZoneId LONDON = ZoneId.of("Europe/London");
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
@@ -162,7 +167,7 @@ public class HotTopicEventEnricher {
         HotTopic result = topic;
 
         // Photographic event type + time — skip when already set, or the topic has no date/anchor.
-        // A detector-stamped event with no time yet (MIST) keeps its event and gains the time.
+        // A detector-stamped event with no time yet (MIST, SNOW_FRESH, SNOW_POSSIBLE) keeps it and gains the time.
         boolean timeOnly = topic.eventType() != null && topic.eventTime() == null
                 && EVENT_STAMPED_BY_DETECTOR.contains(topic.type())
                 && (SUNRISE.equals(topic.eventType()) || SUNSET.equals(topic.eventType()));

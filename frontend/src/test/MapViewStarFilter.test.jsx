@@ -4,32 +4,11 @@
  * MapView mounts Leaflet, which needs heavy mocking in JSDOM. Everything map-related
  * is stubbed here; tests focus solely on the star filter UI behaviour.
  */
+import './mapViewLeafletMocks.jsx';
+import { rosterHeat } from './rosterHeat.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-
-// ── Leaflet / react-leaflet stubs ────────────────────────────────────────────
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = () => ({});
-  return { default: { icon, divIcon }, icon, divIcon };
-});
-
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-  }),
-}));
-
 
 // ── App dependencies ─────────────────────────────────────────────────────────
 
@@ -103,21 +82,6 @@ function makeLocations(ratings = [4, 3, 2]) {
   }));
 }
 
-/** A roster join over the rendered locations, so the heat field is offered and the counts footer mounts. */
-function heatFor(locations) {
-  const spots = locations.map((l) => ({ id: l.id, name: l.name, lat: l.lat, lng: l.lon, rid: l.regionName ?? 'North East' }));
-  return {
-    enabled: true,
-    hasHome: false,
-    spots,
-    areaSpots: spots,
-    pointsByKey: new Map(),
-    windows: [],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [56.4, -1.3]],
-  };
-}
-
 /**
  * How many locations the map draws: the N of the counts footer's "N of M shown" (the filtered set).
  */
@@ -143,7 +107,7 @@ function renderMap({ openFilters = true, ...overrides } = {}) {
     autoEventType: null,
     ...overrides,
   };
-  const result = render(<MapView {...props} heat={props.heat ?? heatFor(props.locations)} />);
+  const result = render(<MapView {...props} heat={props.heat ?? rosterHeat(props.locations)} />);
   if (openFilters) fireEvent.click(screen.getByTestId('wf-filters-chip'));
   return result;
 }
@@ -260,37 +224,13 @@ describe('MapView star filter — localStorage persistence', () => {
       }
     });
 
-    it('defaults to the 3★+ threshold when localStorage is empty (3/4/5 highlighted)', () => {
-      renderMap();
-      expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-3').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
-    });
-
-    it('pre-selects the saved minimum from localStorage on mount — highlights that star and all above', () => {
-      localStorage.setItem('mapFilterMinStars', '3');
-      renderMap();
-      expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-3').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
-    });
-
-    it('ignores invalid localStorage values and falls back to the default 3★+ threshold', () => {
-      localStorage.setItem('mapFilterMinStars', 'banana');
-      renderMap();
-      expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-3').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
-    });
-
-    it('ignores out-of-range localStorage values and falls back to the default 3★+ threshold', () => {
-      localStorage.setItem('mapFilterMinStars', '9');
+    it.each([
+      ['defaults to the 3★+ threshold when localStorage is empty (3/4/5 highlighted)', null],
+      ['pre-selects the saved minimum from localStorage on mount — highlights that star and all above', '3'],
+      ['ignores invalid localStorage values and falls back to the default 3★+ threshold', 'banana'],
+      ['ignores out-of-range localStorage values and falls back to the default 3★+ threshold', '9'],
+    ])('%s', (_name, stored) => {
+      if (stored !== null) localStorage.setItem('mapFilterMinStars', stored);
       renderMap();
       expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
       expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);

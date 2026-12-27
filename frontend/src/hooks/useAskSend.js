@@ -1,11 +1,12 @@
 import {
   useCallback, useEffect, useRef, useState,
 } from 'react';
-import { ask as postAsk } from '../api/askApi.js';
+import { ask as postAsk, markReadyOpened } from '../api/askApi.js';
 import { ACTION, errorFor, normaliseAnswer, threadForWire } from '../utils/askConversation.js';
 import { ukDateStr } from '../utils/mapDates.js';
+import { getRewindTo } from '../utils/rewind.js';
 
-/** How long a Ready answer's busy line is held (design State 2: 400 ms). No request is made. */
+/** How long a Ready answer's busy line is held (design State 2: 400 ms). Nothing is fetched for it. */
 export const READY_OPEN_MS = 400;
 
 /**
@@ -29,6 +30,15 @@ const REFUSAL_SENTENCE = {
 
 /** The two refusals that cannot have moved the allowance, so need no re-read. */
 const NOTHING_MOVED = new Set(['INVALID', 'RATE_LIMITED']);
+
+/**
+ * Tells the server a Ready answer was opened, for the owner's press counts. Not awaited and a failure is
+ * dropped, so it never changes what the reader sees; never under an admin's Rewind, which writes nothing.
+ */
+function countOpen(id) {
+  if (typeof id !== 'string' || getRewindTo() != null) return;
+  markReadyOpened(id).catch(() => {});
+}
 
 /**
  * The context a question is stored with: the one it was asked in, saying how many exchanges came before
@@ -128,7 +138,8 @@ function settleFailure(err, {
  * @param {function({left: number, limit: number}): void} deps.applyServed takes a POST answer's figures
  * @returns {{send: function, openReady: function, clear: function(): void, serverOff: boolean,
  *   blocked: ?{date: string}}} {@code send(text, askedIn)} resolves
- *   {@code 'answered'|'refused'|'failed'|'superseded'}
+ *   {@code 'answered'|'refused'|'failed'|'superseded'}, or {@code 'duplicate'} (nothing sent) for the
+ *   question already out
  */
 export default function useAskSend({
   dispatch, thread, isPro, refetchAllowance, applyServed,
@@ -140,18 +151,25 @@ export default function useAskSend({
   /** Numbers the answers that land; see {@code AskContextValue.answer.id}. */
   const answerSeqRef = useRef(0);
   const openTimerRef = useRef(null);
+  /** The newest question still out: its sequence number and its body. */
+  const outRef = useRef(null);
   // A Ready answer still opening must not land on an unmounted provider; a response still out needs
   // no such guard — React ignores an update to a tree that is gone.
   useEffect(() => () => clearTimeout(openTimerRef.current), []);
 
   const send = useCallback(async (text, askedIn) => {
+    const asked = askedWith(askedIn, thread.length);
+    const body = wireBody(text, asked, thread);
+    // Two presses before the busy state is drawn: the same question would be sent, and paid for, twice. A
+    // different question still overtakes the one out, and a clear or a Ready tap lets the same one go again.
+    const wire = JSON.stringify(body);
+    const out = outRef.current;
+    if (out && out.sequence === sequenceRef.current && out.wire === wire) return 'duplicate';
     sequenceRef.current += 1;
     const mine = sequenceRef.current;
+    outRef.current = { sequence: mine, wire };
     clearTimeout(openTimerRef.current);
-    const asked = askedWith(askedIn, thread.length);
     dispatch({ type: ACTION.ASK_SENT, question: text, asked });
-
-    const body = wireBody(text, asked, thread);
 
     try {
       const data = await postAsk(body);
@@ -170,6 +188,8 @@ export default function useAskSend({
       return settleFailure(err, {
         dispatch, refetchAllowance, setServerOff, setBlocked,
       });
+    } finally {
+      if (outRef.current?.sequence === mine) outRef.current = null;
     }
   }, [applyServed, refetchAllowance, thread, dispatch]);
 
@@ -203,7 +223,10 @@ export default function useAskSend({
     dispatch({
       type: ACTION.READY_OPENED, question, asked, runLabel: answer.runLabel,
     });
-    openTimerRef.current = setTimeout(() => dispatch({ type: ACTION.ANSWERED, answer }), READY_OPEN_MS);
+    openTimerRef.current = setTimeout(() => {
+      dispatch({ type: ACTION.ANSWERED, answer });
+      countOpen(readyQuestion.id);
+    }, READY_OPEN_MS);
   }, [isPro, dispatch]);
 
   const clear = useCallback(() => {

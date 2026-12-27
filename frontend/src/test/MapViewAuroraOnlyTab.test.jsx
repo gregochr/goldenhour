@@ -13,26 +13,11 @@
  */
 process.env.TZ = 'Europe/London';
 
+import './mapViewLeafletMocks.jsx';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { getAstroAvailableDates } from '../api/astroApi.js';
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({ eachLayer: () => {}, getContainer: () => ({ clientHeight: 500, clientWidth: 800 }) }),
-}));
 
 const { auroraStatusRef, roleRef, mobileRef } = vi.hoisted(() => ({
   auroraStatusRef: { current: null },
@@ -60,16 +45,8 @@ vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({
   default: ({ viewline }) => (viewline ? <div data-testid="aurora-viewline-overlay" /> : null),
 }));
-// `MapLabels` needs a real Leaflet pane to place a chip (its own test's job). What THIS file reads is
-// the `spots` array `MapView` hands it: one spot per place drawn on the map.
-const labelSpotsSeen = { last: null };
-vi.mock('../components/map/MapLabels.jsx', () => ({
-  default: ({ spots }) => {
-    labelSpotsSeen.last = spots;
-    return <div data-testid="map-labels-stub" />;
-  },
-}));
 
+import { labelSpotsSeen } from './labelSpotsMocks.jsx';
 import MapView from '../components/MapView.jsx';
 import {
   getAuroraLocations, getAuroraForecastResults, getAuroraForecastAvailableDates,

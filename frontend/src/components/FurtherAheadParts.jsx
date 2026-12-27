@@ -151,9 +151,13 @@ FilterChips.propTypes = {
  * name stays its text (the badge is `aria-hidden`; the jump on This week's heading speaks the count), and the
  * chips are a labelled group beside it, not inside it. `tabIndex=-1` makes the heading the section's focus
  * target, and `scroll-margin` (index.css) keeps it clear of the sticky stack.
+ *
+ * <p>While the chips are not here yet ({@code reserveChips}) an invisible chip holds their row. On a phone the row is a
+ * second line, and a sticky bar that grows when the feed lands makes scroll anchoring move the page by that height:
+ * a reader who had just jumped here was left with the section's top off the screen.
  */
 export function FurtherAheadBar({
-  headingId, setHeadingNode, badge, showChips, chips,
+  headingId, setHeadingNode, badge, showChips, reserveChips, chips,
 }) {
   return (
     <div className="wf-sec-bar wf-sec-bar-ahead" data-testid="further-ahead-bar">
@@ -174,6 +178,11 @@ export function FurtherAheadBar({
           yet during `idle`/`loading`/`error`, and a row of chips reading zero everywhere would understate the sky
           rather than describe it. */}
       {showChips && <FilterChips {...chips} />}
+      {reserveChips && (
+        <div className="wf-cu-chips invisible" aria-hidden="true" data-testid="coming-up-chips-reserve">
+          <span className="wf-cu-chip">All</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -186,6 +195,7 @@ FurtherAheadBar.propTypes = {
     count: PropTypes.number,
   }),
   showChips: PropTypes.bool.isRequired,
+  reserveChips: PropTypes.bool.isRequired,
   chips: PropTypes.shape(FilterChips.propTypes).isRequired,
 };
 

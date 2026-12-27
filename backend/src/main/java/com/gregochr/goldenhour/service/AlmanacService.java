@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.model.comingup.ComingUpEntry;
 import com.gregochr.goldenhour.model.comingup.ComingUpResponse;
 import com.gregochr.goldenhour.service.comingup.ComingUpAssembler;
 import com.gregochr.goldenhour.util.ForecastHorizon;
+import com.gregochr.goldenhour.util.LogSanitizer;
 import com.gregochr.goldenhour.util.Rewind;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,8 +28,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * Assembles the "Coming up" almanac feed from every {@link AlmanacSource}.
  *
  * <p><strong>Why this does not go through {@code HotTopicAggregator}.</strong> Three reasons, any
- * one of which would be enough. Ten of its thirteen strategies are bounded well short of ninety
- * days whatever range they are handed. It applies a travel-day filter, which is a "should you go
+ * one of which would be enough. Some of its strategies read signals held for only a few days, so
+ * they cannot cover ninety whatever range they are handed. It applies a travel-day filter, which is a "should you go
  * out tonight" concern that would silently delete a solstice. And it honours a simulation override
  * that exists for demoing the Plan tab — a feed quietly serving simulated tides months out is
  * exactly the failure the degrade rule is written to prevent.
@@ -344,7 +345,7 @@ public class AlmanacService {
         int failed = 0;
         for (AlmanacSource source : sources) {
             try {
-                all.addAll(source.events(from, to));
+                all.addAll(typed(source, source.events(from, to)));
             } catch (RuntimeException e) {
                 // One source failing must not blank the feed. A missing tide run is a smaller
                 // problem than an empty Coming-up tab, and the alternative — letting it propagate —
@@ -355,6 +356,24 @@ public class AlmanacService {
             }
         }
         return new Built(all.stream().sorted().toList(), failed);
+    }
+
+    /**
+     * Leaves out, with a log line, any event with no type: the feed switches and sorts on it, so one
+     * such event would fail the whole response.
+     */
+    private static List<AlmanacEvent> typed(AlmanacSource source, List<AlmanacEvent> events) {
+        List<AlmanacEvent> kept = new ArrayList<>(events.size());
+        for (AlmanacEvent event : events) {
+            if (event.type() == null) {
+                LOG.warn("Almanac source {} gave an event with no type for {}..{}; left out: {}",
+                        source.getClass().getSimpleName(), event.startDate(), event.endDate(),
+                        LogSanitizer.sanitize(event.title()));
+            } else {
+                kept.add(event);
+            }
+        }
+        return kept;
     }
 
     /**

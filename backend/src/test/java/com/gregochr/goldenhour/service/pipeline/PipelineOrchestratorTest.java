@@ -274,29 +274,6 @@ class PipelineOrchestratorTest {
             verify(briefingService).refreshBriefing(RUN_ID);
             verify(pipelineRunService).completeRun(RUN_ID);
         }
-
-        @Test
-        @DisplayName("currentCompletionState exposed for direct verification at boundary")
-        void completion_state_at_boundary() {
-            // N-1 of N → not terminal
-            when(forecastBatchRepository.findByPipelineRunId(RUN_ID)).thenReturn(List.of(
-                    batch(BatchStatus.COMPLETED),
-                    batch(BatchStatus.COMPLETED),
-                    batch(BatchStatus.SUBMITTED)));
-            PipelineOrchestrator.BatchCompletionResult notDone =
-                    orchestrator.currentCompletionState(RUN_ID);
-            assertThat(notDone.allTerminal()).isFalse();
-            assertThat(notDone.waitingOnText()).isEqualTo("forecast batch set (2 of 3 complete)");
-
-            // N of N → terminal
-            when(forecastBatchRepository.findByPipelineRunId(RUN_ID)).thenReturn(List.of(
-                    batch(BatchStatus.COMPLETED),
-                    batch(BatchStatus.COMPLETED),
-                    batch(BatchStatus.COMPLETED)));
-            PipelineOrchestrator.BatchCompletionResult done =
-                    orchestrator.currentCompletionState(RUN_ID);
-            assertThat(done.allTerminal()).isTrue();
-        }
     }
 
     @Nested

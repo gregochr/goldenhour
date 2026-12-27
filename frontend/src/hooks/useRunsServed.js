@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchRunCost, fetchRunTiming } from '../api/runsApi.js';
+import { getAskMetrics } from '../api/metricsApi.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 
 /**
@@ -32,17 +33,19 @@ function useServed(key, fetcher, enabled) {
     const seq = requested.current;
     try {
       const data = await fetcherRef.current();
-      if (liveKey.current !== requestKey || seq < applied.current) return;
+      if (liveKey.current !== requestKey || seq < applied.current) return undefined;
       applied.current = seq;
       setState({ key: requestKey, data, error: null, updatedAt: new Date() });
+      return true;
     } catch (err) {
-      if (liveKey.current !== requestKey || seq < applied.current) return;
+      if (liveKey.current !== requestKey || seq < applied.current) return undefined;
       setState((prev) => ({
         key: requestKey,
         data: prev.key === requestKey ? prev.data : null,
         updatedAt: prev.key === requestKey ? prev.updatedAt : null,
         error: apiErrorMessage(err, err?.message || 'Failed to load'),
       }));
+      return false;
     }
   }, [key]);
 
@@ -82,4 +85,28 @@ export function useRunsCost(days, { enabled = true } = {}) {
  */
 export function useRunsTiming(type, days, measure, { enabled = true } = {}) {
   return useServed(`timing:${type}:${days}:${measure}`, () => fetchRunTiming({ type, days, measure }), enabled);
+}
+
+/** The window of the Ask ready-questions panel, in UK civil days. */
+export const ASK_METRICS_DAYS = 30;
+
+/** The Ask figures, with a 404 (Ask switched off) served as {@code {off: true}} rather than as a failure. */
+async function fetchAskMetrics() {
+  try {
+    const response = await getAskMetrics(ASK_METRICS_DAYS);
+    return response.data;
+  } catch (err) {
+    if (err?.response?.status === 404) return { off: true };
+    throw err;
+  }
+}
+
+/**
+ * The Ask ready-questions panel's data ({@code GET /api/admin/ask/metrics}).
+ *
+ * @param {{enabled?: boolean}} [options] {@code enabled: false} makes the hook inert
+ * @returns {{data: object|null, loading: boolean, error: string|null, updatedAt: Date|null, refresh: () => void}}
+ */
+export function useAskMetrics({ enabled = true } = {}) {
+  return useServed('ask', fetchAskMetrics, enabled);
 }

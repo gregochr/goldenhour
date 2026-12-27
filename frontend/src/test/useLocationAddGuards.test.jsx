@@ -74,6 +74,7 @@ describe('a lookup overtaken by a second lookup', () => {
     geocodePlace.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     const { result } = namedSetup();
     const one = start(() => result.current.geocode());
+    act(() => { result.current.set('placeName', 'Another place'); });
     const two = start(() => result.current.geocode());
 
     await settle(first, 'resolve', { lat: 1, lon: 1 }, one);
@@ -92,6 +93,7 @@ describe('a lookup overtaken by a second lookup', () => {
     geocodePlace.mockReturnValueOnce(first.promise).mockReturnValueOnce(deferred().promise);
     const { result } = namedSetup();
     const one = start(() => result.current.geocode());
+    act(() => { result.current.set('placeName', 'Another place'); });
     start(() => result.current.geocode());
 
     await settle(first, 'reject', new Error('old'), one);
@@ -158,12 +160,16 @@ describe('the drive-point refusal', () => {
     expect(result.current.errorField).toBeNull();
   });
 
-  it.each(['manualLat', 'manualLon'])('goes, with the point, when %s is typed', async (field) => {
+  it.each(['manualLat', 'manualLon'])('goes when %s is typed, and the point and its walk stay', async (field) => {
     const { result } = manualSetup();
+    act(() => result.current.setDrivePoint(POINT));
+    act(() => result.current.setWalk('12'));
     await refused(result);
 
     act(() => result.current.set(field, '50'));
 
+    expect(result.current.form.drivePoint).toEqual(POINT);
+    expect(result.current.form.drivePointWalk).toBe('12');
     expect(result.current.form.drivePointRequired).toBe(false);
     expect(result.current.error).toBe('');
     expect(result.current.errorField).toBeNull();

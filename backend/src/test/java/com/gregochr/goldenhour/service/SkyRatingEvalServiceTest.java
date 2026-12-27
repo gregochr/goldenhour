@@ -291,12 +291,10 @@ class SkyRatingEvalServiceTest {
     @Test
     void attachBatchIdSetsIdAndSaves() {
         SkyRatingEvalRunEntity run = SkyRatingEvalRunEntity.builder().id(1L).build();
-        when(runRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-
-        service().attachBatchId(run, "msgbatch_42");
+        service().attachBatchId(List.of(run), "msgbatch_42");
 
         assertThat(run.getBatchId()).isEqualTo("msgbatch_42");
-        verify(runRepository).save(run);
+        verify(runRepository).attachBatchId(List.of(1L), "msgbatch_42");
     }
 
     @Test

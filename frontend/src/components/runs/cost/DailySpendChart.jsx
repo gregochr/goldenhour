@@ -4,6 +4,7 @@ import { Chip, ChipDivider, ChipGroup, ChipRow } from '../../data/Chips.jsx';
 import Segmented from '../../data/Segmented.jsx';
 import useMeasuredWidth from '../../../hooks/useMeasuredWidth.js';
 import useRovingSlots from '../../../hooks/useRovingSlots.js';
+import { SkeletonBlock } from '../RunsViewState.jsx';
 import {
   COST_ORDER, TEST_SUITES, TEST_SWATCH, chartSeries, costSelection, costTypeLabel, selectionSummary, sinceLabel,
   testingDayMap, testingOf,
@@ -11,6 +12,7 @@ import {
 import { toggleType } from '../../../utils/runsQuery.js';
 import { formatGbp, typeStyle } from '../../../utils/runsDay.js';
 import { COST_RANGES, niceScale } from '../../../utils/runsTiming.js';
+import { axisLabel, dateAxis } from '../../../utils/costAxis.js';
 import { useIsMobile } from '../../../hooks/useIsMobile.js';
 import { formatDay, formatDayMonth } from '../../../utils/travelDays.js';
 
@@ -32,8 +34,6 @@ const MIN_GAP_SLOT = 5;
 const MAX_BAR = 40;
 /** How faint the types that are not selected are drawn. */
 const DIM = 0.12;
-/** The most labels on the x axis, roughly. */
-const X_LABELS = 8;
 /** The period buttons: the long labels, and the short ones a phone has room for (the accessible name stays long). */
 const rangeOptions = (short) => COST_RANGES.map((range) => {
   const long = range === 'all' ? 'All time' : `${range} days`;
@@ -61,9 +61,6 @@ function HatchPattern({ id, tint, stripe }) {
 }
 
 HatchPattern.propTypes = { id: PropTypes.string.isRequired, tint: PropTypes.string.isRequired, stripe: PropTypes.string.isRequired };
-
-/** The y axis label for a gridline: pence only while the scale is small. */
-const axisLabel = (value, step) => `£${value.toFixed(step < 1 ? 2 : (step % 1 !== 0 ? 1 : 0))}`;
 
 /** Where everything sits in the drawing space, for the days drawn at this measured width. */
 function plotGeometry(measured, shown, testingDays, withTesting) {
@@ -161,12 +158,11 @@ SpendBars.propTypes = {
 function dayLabel(day, testing) {
   const dayTesting = testing.on ? testing.days.get(day.date) ?? null : null;
   const soFar = day.costComplete === false ? ' so far' : '';
-  return dayTesting
-    ? `${formatDay(day.date)}: ${formatGbp(dayTesting.appPlusTestingGbp)} in total${soFar}. `
-      + `App ${formatGbp(day.totalGbp)}. `
-      + `${TEST_SUITES.map((suite) => `${testing.label(suite)} ${formatGbp(dayTesting.byType?.[suite] ?? 0)}`).join('. ')}. `
-      + 'Open this day.'
-    : `${formatDay(day.date)}: ${formatGbp(day.totalGbp)}${soFar}. Open this day.`;
+  if (!dayTesting) return `${formatDay(day.date)}: ${formatGbp(day.totalGbp)}${soFar}. Open this day.`;
+  const suiteWords = (suite) => `${testing.label(suite)} ${formatGbp(dayTesting.byType?.[suite] ?? 0)}`;
+  const suites = TEST_SUITES.map(suiteWords).join('. ');
+  return `${formatDay(day.date)}: ${formatGbp(dayTesting.appPlusTestingGbp)} in total${soFar}. `
+    + `App ${formatGbp(day.totalGbp)}. ${suites}. Open this day.`;
 }
 
 /** The full-height transparent targets over the days: hover or focus shows the tooltip, click or Enter opens the day. */
@@ -306,10 +302,11 @@ SpendTooltip.propTypes = {
 function SpendSvg({ days, average, picked, types, testing, geometry, label, onOpenDay }) {
   const [hover, setHover] = useState(null);
   const { containerRef, slotProps } = useRovingSlots(days.length);
-  const { viewW, slot, n, y } = geometry;
+  const { viewW, plotW, slot, n, y } = geometry;
   const now = new Date();
-  const everyNth = Math.ceil(n / X_LABELS);
-  // The index is kept across a change of period, so it can be past the end of the days now drawn.
+  const dates = days.map((day) => formatDayMonth(day.date, now));
+  const { everyNth, tucked } = dateAxis(dates, { n, slot, right: RIGHT });
+  // A refresh can serve fewer days than were on screen, so a hovered index can be past the end.
   const hovered = hover != null ? days[hover] : null;
   return (
     <svg
@@ -339,8 +336,15 @@ function SpendSvg({ days, average, picked, types, testing, geometry, label, onOp
       />
       <DayHitTargets days={days} testing={testing} geometry={geometry} slotProps={slotProps} onHover={setHover} onOpenDay={onOpenDay} />
       {days.map((day, i) => ((n - 1 - i) % everyNth === 0 ? (
-        <text key={day.date} x={LEFT + i * slot + slot / 2} y={HEIGHT - 6} fontSize="10" textAnchor="middle" className="fill-ink-3 tabular-nums">
-          {formatDayMonth(day.date, now)}
+        <text
+          key={day.date}
+          x={tucked && i === n - 1 ? LEFT + plotW : LEFT + i * slot + slot / 2}
+          y={HEIGHT - 6}
+          fontSize="10"
+          textAnchor={tucked && i === n - 1 ? 'end' : 'middle'}
+          className="fill-ink-3 tabular-nums"
+        >
+          {dates[i]}
         </text>
       ) : null))}
       {hovered && (
@@ -376,6 +380,7 @@ function SpendHeader({ range, short, onRangeChange }) {
           value={String(range)}
           onChange={(value) => onRangeChange(value === 'all' ? 'all' : Number(value))}
           testId="runs-cost-range"
+          tightOnPhone
         />
       </span>
     </div>
@@ -436,25 +441,11 @@ SpendLegend.propTypes = {
 };
 
 /**
- * The Cost view's "Daily spend by type" card (the handoff's Daily spend chart): a hand-rolled SVG of one stacked bar
- * per full UK day (today is left out: it is incomplete), in the handoff's stack order, with a 7-day average line, the
- * legend chips that pick any number of types (the others drop to 12%, the line follows the picked types' sum, and a
- * line under the chips totals them), a hover and focus tooltip with each type's pounds, the picked types' subtotal
- * (when two or more are picked) and the total, and a click or Enter on a day that opens that day in the Day view. Tooltips live inside the SVG (no positioned overlay, no inline style).
- *
- * <p>The bars, their order and every figure are served; the 7-day average is the licensed derivation in
- * {@code utils/runsTiming.js}.
- *
- * @param {object} props
- * @param {object} props.data the served {@code RunCostResponse}
- * @param {string|null} props.selected the picked types as a comma-separated list, or null for all
- * @param {(types: string|null) => void} props.onSelect picks types (the new list; null clears)
- * @param {number|'all'} props.range the period in days (7, 14, 30, 60 or 90), or {@code 'all'}
- * @param {(days: number|'all') => void} props.onRangeChange picks a period
- * @param {(date: string) => void} props.onOpenDay opens a day in the Day view
+ * Everything under the card's header once the period has been answered: the legend chips, the picked types' total and
+ * the drawing. Its props are {@link DailySpendChart}'s.
  */
-export default function DailySpendChart({
-  data, selected, onSelect, range, onRangeChange, onOpenDay, showTesting = false, onShowTestingChange = () => {},
+function SpendBody({
+  data, selected, onSelect, range, onOpenDay, showTesting, onShowTestingChange,
 }) {
   const patternId = useId().replace(/:/g, '');
   const testing = testingOf(data);
@@ -464,7 +455,6 @@ export default function DailySpendChart({
   const testingDays = useMemo(() => testingDayMap(data), [data]);
   const suiteLabel = (suite) => testing?.types.find((t) => t.suite === suite)?.label ?? TEST_LABEL[suite];
   const [widthRef, measured] = useMeasuredWidth();
-  const isMobile = useIsMobile();
   const allTime = data.allTime === true;
   const since = allTime ? sinceLabel(data.firstDay) : null;
   const picked = costSelection(selected);
@@ -474,8 +464,7 @@ export default function DailySpendChart({
   const chartName = allTime ? `Daily spend by type since ${since}` : `Daily spend by type over the last ${range} days`;
 
   return (
-    <section className={CARD} data-testid="runs-cost-chart-card">
-      <SpendHeader range={range} short={isMobile} onRangeChange={onRangeChange} />
+    <>
       <div className="mt-3">
         <SpendLegend
           types={data.types}
@@ -514,6 +503,63 @@ export default function DailySpendChart({
           </p>
         )}
       </div>
+    </>
+  );
+}
+
+SpendBody.propTypes = {
+  data: PropTypes.object.isRequired,
+  selected: PropTypes.string,
+  onSelect: PropTypes.func.isRequired,
+  range: PropTypes.oneOfType([PropTypes.number, PropTypes.oneOf(['all'])]).isRequired,
+  onOpenDay: PropTypes.func.isRequired,
+  showTesting: PropTypes.bool.isRequired,
+  onShowTestingChange: PropTypes.func.isRequired,
+};
+
+/**
+ * The Cost view's "Daily spend by type" card (the handoff's Daily spend chart): a hand-rolled SVG of one stacked bar
+ * per full UK day (today is left out: it is incomplete), in the handoff's stack order, with a 7-day average line, the
+ * legend chips that pick any number of types (the others drop to 12%, the line follows the picked types' sum, and a
+ * line under the chips totals them), a hover and focus tooltip with each type's pounds, the picked types' subtotal
+ * (when two or more are picked) and the total, and a click or Enter on a day that opens that day in the Day view. Tooltips live inside the SVG (no positioned overlay, no inline style).
+ *
+ * <p>The bars, their order and every figure are served; the 7-day average is the licensed derivation in
+ * {@code utils/runsTiming.js}.
+ *
+ * <p>The card and its period buttons stay while a period is loading (so the button pressed keeps focus); only what is
+ * under them waits.
+ *
+ * @param {object} props
+ * @param {object|null} props.data the served {@code RunCostResponse}, or null while the period has no answer
+ * @param {boolean} [props.loading] true while that answer is on its way: a skeleton stands under the header
+ * @param {string|null} props.selected the picked types as a comma-separated list, or null for all
+ * @param {(types: string|null) => void} props.onSelect picks types (the new list; null clears)
+ * @param {number|'all'} props.range the period in days (7, 14, 30, 60 or 90), or {@code 'all'}
+ * @param {(days: number|'all') => void} props.onRangeChange picks a period
+ * @param {(date: string) => void} props.onOpenDay opens a day in the Day view
+ */
+export default function DailySpendChart({
+  data, loading = false, selected, onSelect, range, onRangeChange, onOpenDay, showTesting = false,
+  onShowTestingChange = () => {},
+}) {
+  const isMobile = useIsMobile();
+
+  return (
+    <section className={CARD} data-testid="runs-cost-chart-card">
+      <SpendHeader range={range} short={isMobile} onRangeChange={onRangeChange} />
+      {data && (
+        <SpendBody
+          data={data}
+          selected={selected}
+          onSelect={onSelect}
+          range={range}
+          onOpenDay={onOpenDay}
+          showTesting={showTesting}
+          onShowTestingChange={onShowTestingChange}
+        />
+      )}
+      {!data && loading && <SkeletonBlock className="mt-3 h-[240px]" />}
     </section>
   );
 }
@@ -526,7 +572,8 @@ DailySpendChart.propTypes = {
     firstDay: PropTypes.string,
     allTime: PropTypes.bool,
     testing: PropTypes.object,
-  }).isRequired,
+  }),
+  loading: PropTypes.bool,
   selected: PropTypes.string,
   onSelect: PropTypes.func.isRequired,
   range: PropTypes.oneOfType([PropTypes.number, PropTypes.oneOf(['all'])]).isRequired,

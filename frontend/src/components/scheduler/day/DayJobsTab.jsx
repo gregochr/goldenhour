@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import ErrorBanner from '../../shared/ErrorBanner.jsx';
+import RetryError from '../../shared/RetryError.jsx';
 import Segmented from '../../data/Segmented.jsx';
 import useDayJobsModel from '../../../hooks/useDayJobsModel.js';
 import usePanelReturnFocus from '../../../hooks/usePanelReturnFocus.js';
@@ -21,6 +21,9 @@ const ZOOM_OPTIONS = [
   { value: ZOOM_DAY, label: 'Whole day' },
   { value: ZOOM_CLOSE_UP, label: '02:00–05:00 close-up' },
 ];
+
+/** Where focus goes when a Retry that held it succeeds. */
+const LAND = { within: '[data-testid="scheduler-view"]', landOn: '[data-testid="scheduler-heading"]' };
 
 /** Which UK zone the day is in; both names on the day the clocks change. */
 function zoneText(data) {
@@ -85,6 +88,7 @@ DayToolbar.propTypes = {
  * @param {object} props
  * @param {Array<object>} props.jobs the served jobs list (empty until it has loaded)
  * @param {string|null} [props.jobsError] the jobs list's error, shown as a banner
+ * @param {() => void} props.onRetryJobs reads the jobs list again
  * @param {string|null} [props.selectedKey] the job whose panel is open, for returning focus when it closes
  * @param {(jobKey: string) => void} props.onSelect opens a job's panel
  * @param {(word: string) => void} [props.onDayWord] told the viewed day's word ("Today", "Fri 30 Oct") for the tab's sub-label
@@ -92,7 +96,7 @@ DayToolbar.propTypes = {
  *   can re-read the day after a pause, resume, run or schedule save
  */
 export default function DayJobsTab({
-  jobs, jobsError = null, selectedKey = null, onSelect, onDayWord = undefined, registerReload = undefined,
+  jobs, jobsError = null, onRetryJobs, selectedKey = null, onSelect, onDayWord = undefined, registerReload = undefined,
 }) {
   const rootRef = useRef(null);
   const day = useSchedulerDay(rootRef);
@@ -127,8 +131,8 @@ export default function DayJobsTab({
       {day.notice && (
         <p className="text-xs text-ink-2" role="status" data-testid="scheduler-day-notice">{day.notice}</p>
       )}
-      <ErrorBanner message={jobsError} data-testid="scheduler-error" />
-      <ErrorBanner message={day.error} data-testid="scheduler-day-error" />
+      <RetryError message={jobsError} onRetry={onRetryJobs} testId="scheduler-error" {...LAND} />
+      <RetryError message={day.error} onRetry={day.reload} testId="scheduler-day-error" {...LAND} />
 
       {day.loading && (
         <p className="py-6 text-sm text-ink-2" role="status" data-testid="scheduler-day-loading">
@@ -174,6 +178,7 @@ export default function DayJobsTab({
 DayJobsTab.propTypes = {
   jobs: PropTypes.arrayOf(PropTypes.object).isRequired,
   jobsError: PropTypes.string,
+  onRetryJobs: PropTypes.func.isRequired,
   selectedKey: PropTypes.string,
   onSelect: PropTypes.func.isRequired,
   onDayWord: PropTypes.func,

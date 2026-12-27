@@ -169,6 +169,19 @@ final class NoaaSwpcParser {
         return false;
     }
 
+    /**
+     * When an OVATION grid says it was made: its {@code Observation Time}, else its
+     * {@code Forecast Time}.
+     *
+     * @param json raw OVATION JSON from NOAA
+     * @return the time, or empty when neither field reads as one
+     */
+    Optional<ZonedDateTime> gridTime(String json) {
+        JsonNode root = mapper.readTree(json);
+        return parseUtcDateTime(root.path("Observation Time").asString(""))
+                .or(() -> parseUtcDateTime(root.path("Forecast Time").asString("")));
+    }
+
     /** The grid's {@code Forecast Time}, or now when it is absent or unreadable. */
     private ZonedDateTime forecastTime(JsonNode root) {
         return parseUtcDateTime(root.path("Forecast Time").asString(""))

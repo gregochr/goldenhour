@@ -1,9 +1,11 @@
 package com.gregochr.goldenhour.repository;
 
 import com.gregochr.goldenhour.entity.WeatherWarningVersionEntity;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -12,8 +14,9 @@ import java.util.Optional;
 
 /**
  * Insert-and-read access to {@code weather_warning_version}. Deliberately extends the bare {@link Repository}
- * marker, not {@code JpaRepository}: the table is insert-only, so no delete or update method is declared, and a
- * test pins that.
+ * marker, not {@code JpaRepository}: a real Met Office version is never updated or deleted. The one delete
+ * declared, {@link #deleteSimulated()}, names {@code simulated = true} in its own query, and a test pins that
+ * there is no other.
  */
 public interface WeatherWarningVersionRepository extends Repository<WeatherWarningVersionEntity, Long> {
 
@@ -25,6 +28,17 @@ public interface WeatherWarningVersionRepository extends Repository<WeatherWarni
      * @return the stored row
      */
     WeatherWarningVersionEntity save(WeatherWarningVersionEntity entity);
+
+    /**
+     * Deletes every admin-simulated row, in force or expired, in its own transaction. The condition is part of the
+     * query, so no argument or caller can widen it to a real Met Office warning.
+     *
+     * @return the number of rows removed
+     */
+    @Transactional
+    @Modifying
+    @Query("delete from WeatherWarningVersionEntity w where w.simulated = true")
+    int deleteSimulated();
 
     /**
      * Whether a version is already stored.

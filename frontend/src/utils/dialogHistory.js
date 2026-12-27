@@ -50,8 +50,12 @@ export const SETTLED_ATTRIBUTE = 'data-back-depth';
 /** The value of {@link SETTLED_ATTRIBUTE} while a traversal or reconcile is outstanding. */
 export const BUSY_VALUE = 'busy';
 
-/** More stacked layers than this is a bug in the caller: the map view plus two (a sheet or Find, and one over it). */
-export const MAX_LAYER_DEPTH = 3;
+/**
+ * More stacked layers than this is a bug in the caller: the map view plus three. Only the phone's sub-regions path over
+ * the map view needs the third (Settings, the picker sheet, its confirmation's own layer); new screens should still aim
+ * for two dialogs. It drives the development warning only: no refusal reads it.
+ */
+export const MAX_LAYER_DEPTH = 4;
 
 /** How long an issued `go` may stay unanswered before the store re-reads the history. */
 export const TRAVERSAL_TIMEOUT_MS = 1000;

@@ -50,6 +50,8 @@ export function optionalHandoffFields(door) {
     ...(door.night ? { night: door.night } : {}),
     ...(door.focusNames?.length ? { focusNames: door.focusNames } : {}),
     ...(door.focusPoints?.length ? { focusPoints: door.focusPoints } : {}),
+    // Named places that must all be seen: the map relaxes its own filters for them, in memory.
+    ...(door.showAll ? { showAll: true } : {}),
     ...(door.filterAction ? { filterAction: door.filterAction } : {}),
     ...(door.darkSky ? { darkSky: true } : {}),
     // A warning's places picked out on the Map (the warning lens, weather-warnings-plan.md section 16.6).

@@ -559,7 +559,11 @@ describe('what the panel hands its head and actions', () => {
 
   it('measures the go link to the drive point the minutes were measured to', async () => {
     await mount({
-      location: { ...LOCATION, drivePointLat: 55.7, drivePointLon: -1.8 }, driveMinutes: 40, driveTo: 'Car park',
+      location: {
+        ...LOCATION, drivePointName: 'Car park', drivePointLat: 55.7, drivePointLon: -1.8,
+      },
+      driveMinutes: 40,
+      driveTo: 'Car park',
     });
 
     expect(screen.getByTestId('map-callout-go').getAttribute('href')).toContain('55.7');

@@ -58,8 +58,8 @@ Scope: `landing/guide/*.html` (nine pages) and `landing/guide/guide-search.js`. 
 12. Drive-time refresh: usually seconds but not guaranteed — say "When the calculation finishes, …".
 13. Ask PhotoCast: the heading label is "Ready questions · free" (exact app label — keep "Ready questions").
     Ready answers don't use the daily allowance (footer: "Ready answer · no question used"). Pro allowance is
-    30 typed questions per UK day; the counter reads "N of 30 left today" — fix the "3 of 3 left today"
-    example (use e.g. "30 of 30 left today"). Context chips under "Asking about": a sunrise/sunset chip
+    30 typed questions per UK day; the counter reads "N of 30 questions left today" — fix the "3 of 3 left today"
+    example (use e.g. "30 of 30 questions left today"). Context chips under "Asking about": a sunrise/sunset chip
     (removable with ✕), a view chip such as "Map · My area" (not removable), and "follow-up · N so far".
 14. WX = weather-driven: only known from the forecast (mist, inversion, dust, storm surge, snow, aurora,
     noctilucent cloud …).

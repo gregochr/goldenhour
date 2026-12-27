@@ -1,4 +1,5 @@
 import PropTypes from 'prop-types';
+import AskReadyPanel from './cost/AskReadyPanel.jsx';
 import RunsCostView from './cost/RunsCostView.jsx';
 import RunsDayView from './day/RunsDayView.jsx';
 import RunsTimingView from './timing/RunsTimingView.jsx';
@@ -34,14 +35,17 @@ export default function RunsViewBody({ address, views, selectedKey = null, panel
   }
   if (query.view === 'cost') {
     return (
-      <RunsCostView
-        cost={views.cost}
-        range={views.costRange}
-        onRangeChange={(range) => handleParams({ range })}
-        selected={query.type}
-        onSelect={(type) => handleParams({ type })}
-        onOpenDay={handleOpenDay}
-      />
+      <>
+        <RunsCostView
+          cost={views.cost}
+          range={views.costRange}
+          onRangeChange={(range) => handleParams({ range })}
+          selected={query.type}
+          onSelect={(type) => handleParams({ type })}
+          onOpenDay={handleOpenDay}
+        />
+        <AskReadyPanel ask={views.ask} />
+      </>
     );
   }
   return (
@@ -69,6 +73,7 @@ RunsViewBody.propTypes = {
   views: PropTypes.shape({
     day: PropTypes.object.isRequired,
     cost: PropTypes.object.isRequired,
+    ask: PropTypes.object.isRequired,
     costRange: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
     timing: PropTypes.object.isRequired,
     timingType: PropTypes.string.isRequired,

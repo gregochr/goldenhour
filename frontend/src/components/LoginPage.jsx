@@ -50,7 +50,7 @@ LoginPasswordRow.propTypes = {
  */
 export default function LoginPage({ onRegister = null, onForgotPassword = null }) {
   const {
-    sessionExpired, turnstile, error, username, failures, submitAction, isPending,
+    sessionExpired, turnstile, error, username, failures, submitAction, onSubmit, isPending,
   } = useSignIn();
   const passwordRef = useRef(null);
 
@@ -64,6 +64,7 @@ export default function LoginPage({ onRegister = null, onForgotPassword = null }
     <AuthShell>
       <form
         action={submitAction}
+        onSubmit={onSubmit}
         className="card flex flex-col gap-4"
       >
         {sessionExpired && (

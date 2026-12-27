@@ -1,21 +1,25 @@
 import { calloutFacts } from './mapCallout.js';
 import { eventInstantOf, lookupForWindow } from './locationSheet.js';
 import { formatDriveDuration } from './briefingDisplay.js';
+import { getMapsApp } from './mapsApp.js';
 
 /**
- * The place panel's one "go" action (Fell F5g, `docs/engineering/screen-spec.md` C4): "Leave by 06:13" with the drive
- * and the arrival under it, or "Directions" when there is no leave-by to give. Pure; no React.
+ * The place panel's one "go" action (Fell F5g, `docs/engineering/screen-spec.md` C4): "Leave by 06:13" with the arrival,
+ * the drive and where it goes under it, or "Directions" with the drive or the destination. Pure; no React.
  *
- * <p>Nothing here is derived afresh: the leave-by, its midnight day word, the arrival detail and the past suppression
+ * <p>Nothing here is derived afresh: the leave-by, its midnight day word, the arrival and the past suppression
  * are {@link calloutFacts}' own (the facts row's source, which reads {@code leaveBy.js}); this only words them as a
  * button and builds the link.
  */
 
-/** The maps link every "go" button opens: a destination and nothing else (no origin, no postcode). */
-const DIRECTIONS_BASE = 'https://www.google.com/maps/dir/?api=1&destination=';
+/** The maps links a "go" button can open: a destination and nothing else (no origin, no postcode, no place name). */
+const DIRECTIONS_URL = {
+  apple: (at) => `https://maps.apple.com/?daddr=${at}&dirflg=d`,
+  google: (at) => `https://www.google.com/maps/dir/?api=1&destination=${at}`,
+};
 
 /**
- * A maps URL that carries ONLY a pair of coordinates. The reader's maps app supplies the start (their own position),
+ * A maps URL that carries ONLY a pair of coordinates, for the maps app in force ({@link getMapsApp}). The reader's maps app supplies the start (their own position),
  * so neither the home postcode nor the planning origin can leave the app through this link.
  *
  * @param {number} lat the destination's latitude
@@ -23,24 +27,47 @@ const DIRECTIONS_BASE = 'https://www.google.com/maps/dir/?api=1&destination=';
  * @returns {string} the URL
  */
 export function directionsUrl(lat, lon) {
-  return `${DIRECTIONS_BASE}${lat},${lon}`;
+  return DIRECTIONS_URL[getMapsApp()](`${lat},${lon}`);
+}
+
+/** The place's drive point, when it has one that can be navigated to and named; else null. */
+function drivePointOf(location) {
+  const { drivePointLat: lat, drivePointLon: lon, drivePointName: name } = location;
+  return name && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, name } : null;
 }
 
 /**
- * The coordinates "go" navigates to: the place's drive point when its drive minutes are measured to one (so the link
- * agrees with the minutes beside it), else the place's own.
+ * Where "go" navigates to and what that place is called: the drive point when the place has one, measured or not, else
+ * the place's own. One answer, so the link and the words cannot disagree.
  *
- * @param {object} location the place ({@code lat}, {@code lon}, optional {@code drivePointLat}/{@code drivePointLon})
- * @param {?number} driveMinutes the measured drive, or null
- * @param {?string} driveTo the drive point's name when the minutes are measured to one
- * @returns {{lat: number, lon: number}} the destination
+ * @param {object} location the place ({@code name}, {@code lat}, {@code lon}, optional {@code drivePoint*})
+ * @returns {{lat: number, lon: number, name: string}} the destination
  */
-export function goDestination(location, driveMinutes, driveTo) {
-  const toPoint = Number.isFinite(driveMinutes) && driveTo
-    && Number.isFinite(location.drivePointLat) && Number.isFinite(location.drivePointLon);
-  return toPoint
-    ? { lat: location.drivePointLat, lon: location.drivePointLon }
-    : { lat: location.lat, lon: location.lon };
+export function goDestination(location) {
+  return drivePointOf(location) ?? { lat: location.lat, lon: location.lon, name: location.name };
+}
+
+/**
+ * Whether the reader's drive minutes were measured to {@link goDestination}: to the drive point the place has, or to the
+ * pin when it has none. Minutes that do not fit are shown nowhere, on the button or in the card's head.
+ *
+ * @param {object} location the place
+ * @param {?string} driveTo the drive point's name when the minutes are measured to one
+ * @returns {boolean}
+ */
+export function driveFits(location, driveTo) {
+  return (driveTo || null) === (drivePointOf(location)?.name ?? null);
+}
+
+/** The line under the label: the arrival first, so that a long name cannot cut it off. */
+function subLine(leave, drive, destination) {
+  if (!drive) return `To ${destination}`;
+  return leave?.arrive ? `Arrive ${leave.arrive}, ${drive}` : drive;
+}
+
+/** How long before the event the arrival is, said only: "arriving 20 minutes before sunrise". */
+function arrivalWords(leave) {
+  return leave?.arrive ? `arriving ${leave.setupMinutes} minutes before ${leave.eventWord}` : null;
 }
 
 /**
@@ -52,10 +79,11 @@ export function goDestination(location, driveMinutes, driveTo) {
  * @param {?object} args.scoreIndex the score index the event instant is read from
  * @param {?number} args.driveMinutes the reader's measured drive (the active origin's), or null
  * @param {?string} args.driveTo the drive point's name when the minutes are measured to one
- * @param {?number} [args.distanceMiles] the served straight-line miles (home origin only); printed after the drive unless
- *        the minutes are to a drive point
- * @returns {{label: string, sub: ?string, href: string}} the button's label ("Leave by 06:13 (Sat)" or "Directions"),
- *          its sub-line ("1h 48min drive, arrive 08:01, 20 min before sunrise", or null) and its link
+ * @param {?number} [args.distanceMiles] the served straight-line miles (home origin only); said in the accessible name
+ *        unless the minutes are to a drive point
+ * @returns {{label: string, sub: string, name: string, href: string}} the button's label ("Leave by 06:13 (Sat)" or
+ *          "Directions"), its sub-line ("Arrive 08:01, 1h 10min drive to X", "1h 10min drive to X" or "To X"), its
+ *          accessible name and its link
  */
 export function placeGo({
   location, event, scoreIndex, driveMinutes, driveTo, distanceMiles = null,
@@ -65,7 +93,7 @@ export function placeGo({
     ? lookupForWindow(scoreIndex, location.id, location.name, event.date, event.eventType)
     : null;
   const facts = calloutFacts({
-    driveMinutes,
+    driveMinutes: driveFits(location, driveTo) ? driveMinutes : null,
     distanceMiles,
     driveTo,
     eventTimeIso: eventInstantOf(score, event?.eventType),
@@ -74,16 +102,18 @@ export function placeGo({
   });
   const leave = facts.find((fact) => fact.key === 'leave') ?? null;
   const driven = facts.some((fact) => fact.key === 'drive');
-  // The facts' own rule: minutes to a drive point name it and print no miles; otherwise the served miles, when it has them.
-  const miles = !driveTo && Number.isFinite(distanceMiles) ? ` · ${distanceMiles} mi` : '';
-  const driveText = driven
-    ? `${formatDriveDuration(driveMinutes)} drive${driveTo ? ` to ${driveTo}` : miles}`
-    : null;
-  const sub = [driveText, leave?.detail].filter(Boolean).join(', ') || null;
-  const { lat, lon } = goDestination(location, driveMinutes, driveTo);
+  const { lat, lon, name: destination } = goDestination(location);
+  const drive = driven ? `${formatDriveDuration(driveMinutes)} drive to ${destination}` : null;
+  const label = leave ? `Leave by ${leave.value}` : 'Directions';
+  // The facts' own rule: minutes to a drive point print no miles (those are measured to the pin).
+  const miles = driven && !driveTo && Number.isFinite(distanceMiles) ? `${distanceMiles} mi` : null;
+  const sub = subLine(leave, drive, destination);
+  // The visible words come first, whole and in order (WCAG 2.5.3, label in name); what is only spoken follows.
+  const said = [label, sub, miles, drive && arrivalWords(leave)].filter(Boolean).join(', ');
   return {
-    label: leave ? `Leave by ${leave.value}` : 'Directions',
+    label,
     sub,
+    name: `${said}. Opens maps in a new tab.`,
     href: directionsUrl(lat, lon),
   };
 }

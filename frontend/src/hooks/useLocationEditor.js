@@ -1,31 +1,78 @@
 import { useCallback, useRef, useState } from 'react';
-import { updateLocation, fetchValleyFloorCandidates, fetchValleyFloorCell } from '../api/forecastApi.js';
-import { setLocationAliases } from '../api/areaApi.js';
-import { parseAliases, formatAliases } from '../utils/aliasText.js';
+import { fetchValleyFloorCandidates, fetchValleyFloorCell } from '../api/forecastApi.js';
+import { formatAliases } from '../utils/aliasText.js';
 import useHeldActions from './useHeldActions.js';
+import useFollowedSave, { sendSave } from './useFollowedSave.js';
+import { trackPlaceSave } from '../utils/placeWrites.js';
 import {
-  applyEditChange, buildEditValues, locationSaveFailure, planEditSave, withSavedBaselines,
+  applyEditChange, buildEditValues, planEditSave,
 } from '../utils/locationEdit.js';
+import { isParkingError, makeMainSpot, walkAfterDrivePoint } from '../utils/parkingSpots.js';
 
 /**
- * Writes a location's other names and puts the server's copy in the map. A failure is returned, not thrown: the
- * location itself is already saved.
+ * The draft's parking changes: the drive point, the walk from it, the other spots and the swap with the main one.
+ * A message on a parking field is spent by the change that answers it, so it can never sit on the wrong row.
  *
- * @returns {Promise<?{error: *}>} null when written
+ * @param {object} options
+ * @param {?object} options.values the draft's values
+ * @param {Function} options.setValues sets the draft's values
+ * @param {?string} options.errorField the field the current message belongs to
+ * @param {Function} options.setError sets the message
+ * @param {Function} options.setErrorField sets its field
  */
-async function writeOtherNames(id, aliases, setAliasesByLocation) {
-  try {
-    const savedAliases = await setLocationAliases(id, parseAliases(aliases));
-    setAliasesByLocation((prev) => ({ ...prev, [id]: savedAliases }));
-    return null;
-  } catch (aliasErr) {
-    return { error: aliasErr };
-  }
-}
+function useParkingDraft({ values, setValues, errorField, setError, setErrorField }) {
+  const spend = useCallback(() => {
+    setError('');
+    setErrorField(null);
+  }, [setError, setErrorField]);
+  const clearParkingError = useCallback(() => {
+    if (isParkingError(errorField)) spend();
+  }, [errorField, spend]);
 
-/** Whether the other names loaded and then moved off the text they started with. */
-function namesEdited(values) {
-  return values.aliasesLoaded && values.aliases !== values.aliasesBaseline;
+  /** A moved pin answers a message about the drive point or a spot, each of which is measured from it. */
+  const clearPinErrors = useCallback(() => {
+    if (errorField === 'drivePoint' || isParkingError(errorField)) spend();
+  }, [errorField, spend]);
+
+  /** Types in the paste boxes, or empties them once "Use" has taken them. */
+  const setPaste = useCallback((paste) => {
+    setValues((prev) => (prev ? { ...prev, paste } : prev));
+    if (errorField === 'paste') spend();
+  }, [setValues, errorField, spend]);
+
+  /** Picks (or, with null, clears) the drive point; the lookup itself lives in the field. */
+  const setDrivePoint = useCallback((point) => {
+    // Picking one ends "required": the refusal it answered is spent, and so is its message.
+    setValues((prev) => (prev ? {
+      ...prev,
+      drivePoint: point,
+      drivePointWalk: walkAfterDrivePoint(prev, point),
+      drivePointRequired: point ? false : prev.drivePointRequired,
+    } : prev));
+    // Clearing the point a road-route refusal asked for does not answer it; anything else about it is answered.
+    if (errorField === 'drivePoint' && (point || !values?.drivePointRequired)) spend();
+    clearParkingError();
+  }, [values, setValues, errorField, spend, clearParkingError]);
+
+  /** Types the walk from the drive point. */
+  const setWalk = useCallback((drivePointWalk) => {
+    setValues((prev) => (prev ? { ...prev, drivePointWalk } : prev));
+    clearParkingError();
+  }, [setValues, clearParkingError]);
+
+  /** Sets the rows of the other parking spots. */
+  const setSpots = useCallback((parkingSpots) => {
+    setValues((prev) => (prev ? { ...prev, parkingSpots } : prev));
+    clearParkingError();
+  }, [setValues, clearParkingError]);
+
+  /** Swaps a row with the main spot. */
+  const makeMain = useCallback((index) => {
+    setValues((prev) => (prev ? makeMainSpot(prev, index) : prev));
+    spend();
+  }, [setValues, spend]);
+
+  return { setDrivePoint, setWalk, setSpots, makeMain, setPaste, clearPinErrors };
 }
 
 /**
@@ -93,26 +140,19 @@ function useEditDraft({ areas, subRegions, aliasesByLocation }) {
     discard();
   }, [discard]);
 
-  const change = useCallback((field, value) => {
-    setValues((prev) => applyEditChange(prev, field, value, subRegions));
-  }, [subRegions]);
-
   /** Sets fields with no change rule (the light and tide toggles). */
   const patch = useCallback((fields) => {
     setValues((prev) => ({ ...prev, ...fields }));
   }, []);
 
-  /** Picks (or, with null, clears) the drive point; the lookup itself lives in the field. */
-  const setDrivePoint = useCallback((point) => {
-    // Picking one ends "required": the refusal it answered is spent, and so is its message.
-    setValues((prev) => (prev ? {
-      ...prev, drivePoint: point, drivePointRequired: point ? false : prev.drivePointRequired,
-    } : prev));
-    if (point && errorField === 'drivePoint') {
-      setError('');
-      setErrorField(null);
-    }
-  }, [errorField]);
+  const { setDrivePoint, setWalk, setSpots, makeMain, setPaste, clearPinErrors } = useParkingDraft({
+    values, setValues, errorField, setError, setErrorField,
+  });
+
+  const change = useCallback((field, value) => {
+    setValues((prev) => applyEditChange(prev, field, value, subRegions));
+    if (field === 'lat' || field === 'lon') clearPinErrors();
+  }, [subRegions, clearPinErrors]);
 
   function clearTidePoint() {
     setValues((prev) => ({ ...prev, tideLat: '', tideLng: '' }));
@@ -121,6 +161,7 @@ function useEditDraft({ areas, subRegions, aliasesByLocation }) {
   return {
     editingId, values, setValues, error, setError, errorField, setErrorField, saving, setSaving, aliasDetail,
     setAliasDetail, floorTokenRef, saveTokenRef, start, cancel, discard, change, patch, setDrivePoint, clearTidePoint,
+    setWalk, setSpots, makeMain, setPaste,
   };
 }
 
@@ -216,6 +257,10 @@ function useValleyFloor({ values, setValues, floorTokenRef }) {
  * field moved off the text it started with. If that last write fails, the location is saved: every baseline moves to
  * what the form holds (a second save resends nothing) and the message says only the other names were not.
  *
+ * <p>A save outlives its form ({@code utils/placeWrites}): one per location at a time. Editing a location whose save is
+ * still out shows what was sent, held, and takes the answer. An answer with no form left to show it, that is a refusal,
+ * is said in the list's notices.
+ *
  * <p>While a save is out the draft does not change: every setter the form reaches ignores its call (one wrap, at the
  * foot of this hook) and a second {@code save} sends nothing. Opening or cancelling leaves that draft behind.
  *
@@ -229,20 +274,33 @@ function useValleyFloor({ values, setValues, floorTokenRef }) {
  * @param {Function} options.setAliasesByLocation sets that map
  * @param {() => Promise<void>} options.refreshLocations re-reads the locations
  * @param {() => Promise<void>} options.refreshAreas re-reads the areas
+ * @param {() => Promise<boolean>} [options.refreshAliases] re-reads the other names, for a view that missed a write
  * @param {() => void} options.onLocationsChanged called after a save (and after an other-names failure)
  */
 export default function useLocationEditor({
-  areas, subRegions, aliasesByLocation, setAliasesByLocation, refreshLocations, refreshAreas, onLocationsChanged,
+  areas, subRegions, aliasesByLocation, setAliasesByLocation, refreshLocations, refreshAreas, refreshAliases = undefined,
+  onLocationsChanged,
 }) {
   const {
     editingId, values, setValues, error, setError, errorField, setErrorField, saving, setSaving, aliasDetail,
     setAliasDetail, floorTokenRef, saveTokenRef, start, cancel, discard, change, patch, setDrivePoint, clearTidePoint,
+    setWalk, setSpots, makeMain, setPaste,
   } = useEditDraft({ areas, subRegions, aliasesByLocation });
   const { suggestFloor, pickFloor, changeFloorHeight, clearFloor } = useValleyFloor({ values, setValues, floorTokenRef });
 
-  // The token of the save that is out, or null: the draft is held while it is the newest one.
-  const outTokenRef = useRef(null);
-  const isHeld = useCallback(() => outTokenRef.current === saveTokenRef.current, [saveTokenRef]);
+  const { follow, open, isHeld } = useFollowedSave({
+    editingId, setValues, setError, setErrorField, setSaving, setAliasDetail, saveTokenRef, cancel,
+  }, { refreshLocations, refreshAreas, refreshAliases });
+
+  // The place's name as the list has it, which is what a late refusal calls it.
+  const listedNameRef = useRef('');
+
+  /** Opens the edit form; on a save still out for this location it shows what was sent, and follows it. */
+  const openDraft = useCallback((loc) => {
+    listedNameRef.current = loc.name;
+    start(loc);
+    open(loc.id);
+  }, [start, open]);
 
   /**
    * Validates and saves. Resolves true when the edit is fully saved (the editor has closed), false otherwise
@@ -256,55 +314,22 @@ export default function useLocationEditor({
       setErrorField(plan.field);
       return false;
     }
-    const token = ++saveTokenRef.current;
-    outTokenRef.current = token;
+    ++saveTokenRef.current;
     const id = editingId;
-    // After any await the draft may have moved on (another row opened, or Cancel): then nothing here touches the form.
-    const current = () => token === saveTokenRef.current;
-    setSaving(true);
     setError('');
     setErrorField(null);
     setAliasDetail('');
-    try {
-      await updateLocation(id, plan.payload);
-      // The region and sub-region may both have moved memberships: read them again.
-      await refreshAreas();
-      // Other names are a separate write, AFTER the location's own save succeeds, and only when the field
-      // was edited: an unedited field must never overwrite names it may not have seen.
-      // The comparison is against the text the field STARTED with (recorded when the editor opened, or when
-      // the names landed), never the live map: an editor opened before the load must not read as "cleared".
-      const namesFailure = namesEdited(values) ? await writeOtherNames(id, values.aliases, setAliasesByLocation) : null;
-      await refreshLocations();
-      onLocationsChanged();
-      if (!current()) return false;
-      if (namesFailure) {
-        setValues((prev) => (prev ? withSavedBaselines(prev, values) : prev));
-        setError('Location saved; its other names were not');
-        setErrorField('aliases');
-        setAliasDetail(namesFailure.error?.response?.data?.error ?? '');
-        return false;
-      }
-      cancel();
-      return true;
-    } catch (err) {
-      if (current()) {
-        const { message, noRoute } = locationSaveFailure(err);
-        setError(message);
-        setErrorField(noRoute ? 'drivePoint' : null);
-        if (noRoute) setValues((prev) => (prev ? { ...prev, drivePointRequired: true } : prev));
-      }
-      return false;
-    } finally {
-      if (current()) {
-        outTokenRef.current = null;
-        setSaving(false);
-      }
-    }
+    const name = listedNameRef.current;
+    const done = sendSave({ id, name, payload: plan.payload, values }, {
+      setAliasesByLocation, refreshLocations, refreshAreas, onLocationsChanged,
+    });
+    return follow(trackPlaceSave(`location:${id}`, { name, values }, done));
   }
 
   const actions = useHeldActions(isHeld, {
-    change, patch, suggestFloor, pickFloor, changeFloorHeight, clearFloor, clearTidePoint, setDrivePoint,
+    change, patch, suggestFloor, pickFloor, changeFloorHeight, clearFloor, clearTidePoint, setDrivePoint, setWalk,
+    setSpots, makeMain, setPaste,
   });
 
-  return { editingId, values, error, errorField, aliasDetail, saving, start, cancel, discard, save, ...actions };
+  return { editingId, values, error, errorField, aliasDetail, saving, start: openDraft, cancel, discard, save, ...actions };
 }

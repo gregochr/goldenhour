@@ -11,8 +11,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * @param {(selection: object, how: {yielding: boolean}) => void} args.select opens a panel
  * @param {(how: {yielding: boolean}) => void} args.closePanel closes the open one
  * @param {{current: HTMLElement|null}} args.rootRef the view's root, to tell whether its pane is hidden
- * @returns {{handleRunStarted: (jobRunId: number) => void, handleStartFinished: (message: string) => void,
- *   toast: ({text: string, count: number}|null), clearToast: () => void}}
+ * @returns {{handleRunStarted: (jobRunId: number, warning?: string) => void,
+ *   handleStartFinished: (message: string) => void, toast: ({text: string, count: number}|null),
+ *   clearToast: () => void, hushToast: (text: string) => void}}
  */
 export default function useRunsStartOutcome({
   starting, onActiveRunChange, refreshAll, select, closePanel, rootRef,
@@ -29,11 +30,22 @@ export default function useRunsStartOutcome({
 
   // A start that returned a job run id: the progress panel on the list follows it (ManageView keeps the id), the
   // list's head reloads, and, while the Start panel is still the open one, the new run's own panel replaces it.
-  const handleRunStarted = (jobRunId) => {
+  // Not while the Operations pane is hidden (the reader is on the Map or Plan tab): the line would float over it.
+  // The counter restarts the toast's timer when the same line comes round again.
+  const say = (text) => {
+    if (rootRef.current.closest('[hidden]') != null) return;
+    toastCountRef.current += 1;
+    setToast({ text, count: toastCountRef.current });
+  };
+  // A line the panel now says itself is taken out of the toast, so it is not said twice.
+  const hushToast = useCallback((text) => setToast((up) => (up?.text === text ? null : up)), []);
+
+  const handleRunStarted = (jobRunId, warning) => {
     onActiveRunChange(jobRunId);
     // A late answer after the reader left Runs: the run is still followed, but nobody is moved and nothing is read.
     if (!rootRef.current) return;
     refreshAll();
+    if (warning) say(warning);
     // An answer, not a press: it gives way to one that is waiting for the history.
     if (startingRef.current) select({ type: 'job', id: jobRunId }, { yielding: true });
   };
@@ -44,14 +56,9 @@ export default function useRunsStartOutcome({
     // A late answer (the aurora dialog's) after the reader left Runs: this view must not move the address or fetch.
     if (!rootRef.current) return;
     refreshAll();
-    // Not while the Operations pane is hidden (the reader is on the Map or Plan tab): the line would float over it.
-    // The counter restarts the toast's timer when the same line comes round again.
-    if (rootRef.current.closest('[hidden]') == null) {
-      toastCountRef.current += 1;
-      setToast({ text: message, count: toastCountRef.current });
-    }
+    say(message);
     if (startingRef.current) closePanel({ yielding: true });
   };
 
-  return { handleRunStarted, handleStartFinished, toast, clearToast };
+  return { handleRunStarted, handleStartFinished, toast, clearToast, hushToast };
 }

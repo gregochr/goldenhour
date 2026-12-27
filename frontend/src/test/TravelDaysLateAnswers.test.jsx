@@ -272,3 +272,45 @@ describe('focus and size while busy', () => {
     expect(byId('travel-heading')).toHaveFocus();
   });
 });
+
+describe('dismissing a refusal', () => {
+  const dismiss = () => screen.getByRole('button', { name: /^Dismiss the message about / });
+
+  it.each([
+    ['a removal left behind', true, async () => {
+      const request = await removeLondonThenOpenSingle();
+      await settle(() => request.reject(new Error('down')));
+    }],
+    ['an add from the panel left behind', true, async () => {
+      await mount();
+      const request = held(addTravelDay);
+      pressId('travel-day-add-open');
+      fillAdd();
+      pressId('travel-day-add');
+      openRow(2);
+      await settle(() => request.reject(new Error('down')));
+    }],
+    ['the draft bar\'s, refused under an Add form since closed', true, async () => {
+      const request = await sendDraftThenOpenAdd();
+      await settle(() => request.reject(new Error('down')));
+      escape();
+    }],
+    ['the draft bar\'s own, under the panel', false, async () => {
+      await mount();
+      addTravelDay.mockRejectedValue(new Error('down'));
+      draftDays();
+      await settle(() => pressId('travel-draft-add'));
+      openRow(1);
+    }],
+  ])('drops %s for good', async (_, split, arrange) => {
+    useIsSplitLayout.mockReturnValue(split);
+    await arrange();
+    expect(allById('travel-notice')).toHaveLength(1);
+    fireEvent.click(dismiss());
+    expect(allById('travel-notice')).toEqual([]);
+    openRow(1);
+    expect(screen.queryByTestId('travel-remove-error')).not.toBeInTheDocument();
+    escape();
+    expect(allById('travel-notice')).toEqual([]);
+  });
+});

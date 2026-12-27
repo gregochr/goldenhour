@@ -9,7 +9,7 @@ describe('useLateRefusal', () => {
     const onToast = vi.fn();
     const { result } = renderHook(() => useLateRefusal(onToast), { wrapper: StrictMode });
 
-    result.current(show, 'Refused', 'Refused for anna_r');
+    result.current('edit:1')(show, 'Refused', 'Refused for anna_r');
 
     expect(show).toHaveBeenCalledWith('Refused');
     expect(onToast).not.toHaveBeenCalled();

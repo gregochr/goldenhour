@@ -21,6 +21,7 @@ import { useMapWarnings } from './map/MapWarningChips.jsx';
 import {
   regionWarningLines,
 } from '../utils/warningLens.js';
+import { MapLayerFailureContext } from '../context/MapLayerFailureContext.jsx';
 import MapCanvasLayers from './map/MapCanvasLayers.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
 import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
@@ -38,6 +39,8 @@ import MapLensLine from './map/MapLensLine.jsx';
 import MapLegendCounts from './map/MapLegendCounts.jsx';
 import MapScoredToast from './map/MapScoredToast.jsx';
 import MapBottomLeftChrome from './map/MapBottomLeftChrome.jsx';
+import MapLayerNote from './map/MapLayerNote.jsx';
+import { useLayerFailures } from '../hooks/useLayerFailures.js';
 import MapToolbar from './map/MapToolbar.jsx';
 import MapTopicChips from './map/MapTopicChips.jsx';
 import MapEmptyPills from './map/MapEmptyPills.jsx';
@@ -72,15 +75,13 @@ import { buildMapFrame } from '../utils/mapFrame.js';
 import { useMapFilters } from '../hooks/useMapFilters.js';
 import { buildDoorLens, useDoorLens, useDoorLensLifetime } from '../hooks/useDoorLens.js';
 import { useMapReach } from '../hooks/useMapReach.js';
+import { showsAllNamed } from '../utils/mapDoorPlans.js';
 import { buildReachFacts } from '../utils/mapReachFacts.js';
 import { buildFilterSummary } from '../utils/mapFilterSummary.js';
 import { useMapMeasurements } from '../hooks/useMapMeasurements.js';
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
-import {
-  EMPTY_DATES, NO_BIG_SEAS,
-  NO_HOT_TOPICS,
-  NO_ASK_PICKS, NO_PAST_WINDOWS,
-} from '../utils/mapViewConstants.js';
+import withDefaults from '../utils/withDefaults.js';
+import { MAP_VIEW_DEFAULTS } from './map/mapViewDefaults.js';
 import {
   toolbarRoomStyle,
 } from '../utils/mapViewHelpers.js';
@@ -117,110 +118,43 @@ import { buildBottomLeftChromeProps } from './map/mapBottomLeftProps.js';
 import { mapViewPropTypes } from './MapView.propTypes.js';
 
 /**
- * Map view showing all locations as a score field with label chips for a given date.
- * Selecting a location draws an orange (sunrise) or purple (sunset) azimuth line off the edge of the map.
+ * Map view showing all locations as a score field with label chips for a given date. Selecting a location draws an
+ * orange (sunrise) or purple (sunset) azimuth line off the edge of the map.
  *
- * <p>The selection callout's five new props (map-tab-v2-plan.md §3 P9):
- *
- * - `scoreIndex`/`scoresKnown` — from `utils/locationSheet.buildScoreIndex` over the SAME
- *   `scoreRows` the screen reads (`WindowFirstBriefingContext`), so the card's reason prose and
- *   its "every window" strip can never disagree with it about what this location was rated.
- * - `slotIndex` — from `utils/locationSheet.buildSlotIndex` over the briefing's `days`; the callout
- *   reads only a slot's served `displayVerdict` from it, as the fallback behind `scoreIndex`'s for a
- *   slot the scores endpoint has no row for (unrated-verdict-plan.md U2, Codex #1140 round 2).
- * - `regionGlossIndex` — from `utils/mapCallout.buildRegionGlossIndex`, the reason prose's fallback
- *   when this location's own window carries no served summary.
- * - `reachById` — the per-user HOME reach map (`{driveMinutes, distanceMiles}`). Originally read
- *   ONLY for the callout's straight-line miles fact; since D1 (plan-to-map-doors-plan.md) it is
- *   ALSO the tab's home-path source for `driveMinutesFor`, the Regions jump list and
- *   `mapReachMeasured` — see `driveMinutesFor`'s own doc block (`hooks/useMapReach.js`) for the unification. Deliberately
- *   separate from `heat.driveOverrideById` (the AWAY origin's drive minutes, already plumbed): an
- *   away origin's map has no `distanceMiles` at all (`utils/planOrigin.js`'s own rule — those miles
- *   are measured from home, and printing them under an away drive would put two journeys on one
- *   line), so this prop is never consulted for MINUTES once `driveOverride` is set (it stays the
- *   miles source regardless, since `driveOverride` never carries miles either).
- * - `tideAlignmentIndex` — from `utils/locationSheet.buildTideAlignmentIndex` over the SAME
- *   `briefing.days` `regionGlossIndex`/`regionBestIndex` already read (bundle rev 2's tide-chip
- *   tweak): whether THIS window's water lands on the light for a location, read through
- *   {@link lookupForWindow} exactly like `scoreIndex` — never {@code tideAligned}, a different
- *   question (see that function's own doc).
- * - `eclipseIndex` — from `utils/locationSheet.buildEclipseIndex` (L4), over the SAME
- *   `briefing.days` (L7, `docs/engineering/lunar-eclipse-plan.md` §3 L7): the callout's per-location
- *   eclipse line, read through {@link lookupForWindow} exactly like `tideAlignmentIndex` above.
- *
- * `origin` (doors D1, plan-to-map-doors-plan.md §3) — `{id, name, baseName}` from
- * `WindowFirstBriefingContext`, or null at home; the pane passes the context's live value. Gates
- * home geography - see
- * `homeGeo` below.
- *
- * <h2>Ask PhotoCast's six props (`docs/engineering/ask-photocast-plan.md` §2.7, F3)</h2>
- * With none passed this component draws exactly what it drew before they existed.
- * <ul>
- *   <li>{@code askPicks} — the answer's picks as {@code {rank, locationId, name, date, eventType,
- *       shortWindow, rating, verdict, label}}, each already joined to the briefing (the card's own
- *       facts: the rating and verdict are the PICK'S window's, not the active one's). They become the
- *       numbered chips and pins, and dim everything else, while any is on the map.</li>
- *   <li>{@code askSelectedRank}, {@code onSelectAskPick} — the chosen card's rank, and the chip's way
- *       of choosing one.</li>
- *   <li>{@code askWindow} — {@code {date, eventType, nonce, callout, locationId}}: the window a chosen pick
- *       names, and — when {@code callout} is true (a pick chip on the phone) — the place whose callout
- *       to open once it is followed. Its own
- *       channel and its own effect, NOT {@code planHandoff}: that effect applies the Plan lens (rating
- *       floor, reach tier, scope) and mounts the breadcrumb for every source that is not
- *       {@code 'map'}, and is one slot a second writer would clobber. This one sets the window and
- *       nothing else (no lens, no scope, no camera, no breadcrumb).</li>
- *   <li>{@code askAnswerId} — the answer on screen, so the camera fits ONCE per answer.</li>
- *   <li>{@code onAskContext} — called with the facts a question asked from here carries (the region in
- *       scope, the window on the pill), whenever they change.</li>
- * </ul>
- *
- * <h2>…and the phone's three (F4, plan §2.7's phone paragraph and state table)</h2>
- * <ul>
- *   <li>{@code askOffered} — the peek sheet draws the Ask button (Ask is on, locked (a live door to the upsell), or
- *       unreachable and shown disabled; never while rewound). False draws the sheet exactly as it was before Ask.</li>
- *   <li>{@code askPhase} — {@code AskContext.phase}. Whether an answer is SETTLED decides whether the
- *       buttons or the minimised line are drawn (the resting height is 74 either way), and a map touch
- *       leaves an answer that is still being fetched alone.</li>
- *   <li>{@code panelShown} — the shell is showing this pane's tab. Going false closes the Ask section
- *       (the table's "tab switch away and back": closed with nothing settled, minimised with an answer),
- *       which `closeShellLayers` cannot do: the pane is mounted but hidden between visits and `openMapMenu` is
- *       this component's own state.</li>
- * </ul>
- *
- * <h2>…and the older-day fetch's five (outcome-rating-plan.md §2 #2, O3b; §4 #15 as amended)</h2>
- * <ul>
- *   <li>{@code canLoadOlder} / {@code olderDayDate} — the pane's verdict on whether one more stored
- *       past day can be fetched, and which (the day before the oldest it holds, never older than T-4,
- *       never under a rewind). This component only names the day ({@code Thu 13}) to the window
- *       control and the peek sheet.</li>
- *   <li>{@code emptyOlderDayDate} — the most recently loaded older day when it came back with no rows
- *       (the pane's {@code emptyOlderDay}); named to the menus as {@code Fri 16}, which say there is no
- *       stored forecast for it (added 2026-10-17).</li>
- *   <li>{@code olderDayLoading} — the date being fetched, or null. Puts the control in its loading
- *       state and, on its way back to null, lands the selection on the new day (below).</li>
- *   <li>{@code onLoadOlderDay} — {@code (date) => void}; the fetch itself lives in {@code useForecasts}.</li>
- * </ul>
- *
- * <h2>…and the counts and the badge (outcome-rating-plan.md §2 #6, O4b)</h2>
- * <ul>
- *   <li>{@code ratedCounts} — row id to the reader's rated-location count, built in the pane
- *       ({@code utils/outcomeRatingJoin.ratedCountByWindow}); forwarded untouched to the window
- *       control and the phone peek sheet. An id it lacks is unknown and prints nothing.</li>
- *   <li>{@code outcomeRatings} also feeds {@code spot.myRating} in {@code labelSpots}: the reader's
- *       own record for a place, set ONLY while the window on screen is past, which {@code MapLabels}
- *       draws as the corner badge. Per-user joins, not derivations.</li>
- * </ul>
+ * <p>This file is the outline. Each job is in its own file and is called from here, in this order, which is also the
+ * order its effects run (docs/engineering/mapview-split-plan.md §4 and Appendix B):
+ * <ol>
+ *   <li>the props, with their defaults (`map/mapViewDefaults.js`; what each is: `MapView.propTypes.js`);</li>
+ *   <li>the reader's state: the window, the place, the filters, the camera and the menus;</li>
+ *   <li>what is served, as dates, the field, the ratings and the places;</li>
+ *   <li>the ways in, and what follows them: doors, sheets, the event rows, warnings, the view's header, Ask, Find,
+ *       an older day;</li>
+ *   <li>the tide, the labels and the hot topics;</li>
+ *   <li>the one early return, when there is nothing to draw. No hook may come after it;</li>
+ *   <li>plain builders and handlers: the counts, the drilldown, the Escape ladder, then each child's props
+ *       (`map/map*Props.js`);</li>
+ *   <li>the JSX: the Leaflet container, then the chrome over it.</li>
+ * </ol>
+ * How to add a prop, a menu or a layer: the plan's closing section.
  *
  * @param {object} props
  * @param {Array<{name: string, lat: number, lon: number, forecastsByDate: Map}>} props.locations
  * @param {string|null} props.date - The target date (YYYY-MM-DD) to display ratings for.
  */
-function MapView({ locations, date, dateChoice = null, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null, baseLight = null }) {
-  // `mapTideMode` and `saveTideMode` (map-mobile-sheet-plan.md M4) are threaded
-  // — App.jsx's `useReaderSettings` → `WindowFirstMapPane` → here — one hook instance shared by
-  // both phases. M5 is the first consumer: `mapTideMode` feeds `tideCuesOn`'s Auto/Always/Off rule
-  // (below) and the Layers section's own segment; `saveTideMode` is that segment's press handler
-  // (`handleTideModePress`, further down) — never a second `useReaderSettings` call.
+function MapView(props) {
+  const {
+    locations, date, autoEventType, homeCoords,
+    dateChoice, onSelectDate, forecastDates, pastSolarWindows,
+    canLoadOlder, olderDayDate, emptyOlderDayDate, olderDayLoading, onLoadOlderDay,
+    heat, briefingScores, scoreIndex, slotIndex, scoresKnown, regionGlossIndex, regionBestIndex, regionVerdictIndex,
+    shapedLeadIndex, tideAlignmentIndex, eclipseIndex, windowCardsByKey, baseLight,
+    seasonalFeatures, bigSeas, hotTopics,
+    origin, reachById, reachLens, reachMeasured, reachScope, driveLocked, mapTideMode, saveTideMode, tideLocked,
+    outcomeRatings, ratedCounts,
+    planHandoff, findPick, findOpen, onOpenList, onOpenSettings,
+    askPicks, askSelectedRank, onSelectAskPick, askWindow, askAnswerId, onAskContext, askOffered, askPhase,
+    resizeNonce, paneVisible, panelShown,
+  } = withDefaults(props, MAP_VIEW_DEFAULTS);
   const { role } = useAuth();
   const isMobile = useIsMobile();
   // The theme's colours (F4a): objects with a stable identity per theme, so they are safe in the memo deps below.
@@ -237,11 +171,14 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
    * folded into `tideCuesOn`, which also decides the phone peek's visibility (§5.3).
    */
   const mapTideIndex = tideLocked ? null : tideAlignmentIndex;
+  // ── The reader's state ──
   // The window on screen, as state: `hooks/useMapWindow.js`.
   const {
     userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, localNightDate, setLocalNightDate,
     forwardedDateRef, auroraJumpSpentRef, nightDate,
-  } = useMapWindowState({ locations, date, dateChoice, isLite: role === 'LITE_USER' });
+  } = useMapWindowState({
+    locations, date, dateChoice, isLite: role === 'LITE_USER', planHandoff, autoEventType,
+  });
   // The map's one selected place, with what remembers how it was chosen (`hooks/useMapSelection.js`).
   const { selectedLocationName, setSelectedLocationName, placeOpenerRef, stepPlaceRef } = useMapSelectionState();
   const [zoom, setZoom] = useState(9);
@@ -258,7 +195,6 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   // The label placer's repaint key once held a nonce that moved when the top-right controls finished sliding clear of
   // the docked place panel (map-place-panel-plan.md section 6 #9). Fell F5f moved them to the left-anchored toolbar, which
   // never slides, so nothing moves it and it stays 0.
-  const placeShiftNonce = 0;
   // Ask's column, where the place panel may stack (map-place-panel-plan.md K5). Null outside the shell.
   const placeSlot = useAskPlaceSlot();
   // The reader's filters (place types, the persisted rating floor, unrated, the persisted stand-down lens and
@@ -268,15 +204,6 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     activeTypeFilters, minStars, showUnrated, showStandDown, darkSkyFilter,
     setActiveTypeFilters, setShowUnrated, setDarkSkyFilter,
   } = filters;
-  // Drive and reach: the accessors, the shared tier and a Find pick's relaxation (`hooks/useMapReach.js`).
-  const reach = useMapReach({ heat, reachById, reachLens, reachMeasured, driveLocked, selectedLocationName });
-  const {
-    driveOverride, driveMinutesFor, reachEntryFor, driveTier, driveTierMeasured,
-    effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
-  } = reach;
-  // Travel-day ranges — drive the "forecast not executed (away)" popup badge.
-  const [travelRanges, setTravelRanges] = useState([]);
-  useEffect(() => { fetchTravelDayRanges().then(setTravelRanges).catch(() => {}); }, []);
   /**
    * The door's TEMPORARY spot-set lens (overlay convergence C1, `planHandoff.focusNames`): the exact
    * spots a Coming up card named, as a Set of location names, or null. ⚠️ A NAMED lens, never a
@@ -287,6 +214,18 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
    * replaced).
    */
   const [focusLensNames, setFocusLensNames] = useState(null);
+  // Drive and reach: the accessors, the shared tier and a Find pick's relaxation (`hooks/useMapReach.js`).
+  const reach = useMapReach({
+    heat, reachById, reachLens, reachMeasured, driveLocked, selectedLocationName,
+    driveOff: showsAllNamed(planHandoff, focusLensNames),
+  });
+  const {
+    driveOverride, driveMinutesFor, reachEntryFor, driveTier, driveTierMeasured,
+    effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
+  } = reach;
+  // Travel-day ranges — drive the "forecast not executed (away)" popup badge.
+  const [travelRanges, setTravelRanges] = useState([]);
+  useEffect(() => { fetchTravelDayRanges().then(setTravelRanges).catch(() => {}); }, []);
   /** The last `planHandoff` night this map followed - see `useNightDoor`. */
   const appliedPlanNightNonce = useRef(null);
   /**
@@ -311,6 +250,8 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   } = camera;
   /** The door already waiting when this map first mounted: its fit jumps (see `FitBoundsController`'s `instant`). */
   const [mountDoorNonce] = useState(() => planHandoff?.nonce ?? null);
+  /** Which of the map's layers failed to load, for the one note that says so. */
+  const layerFailures = useLayerFailures();
   /** Moves with each place the reader taps: the area fit counts the view as theirs. */
   const [tappedMark, setTappedMark] = useState(0);
   /**
@@ -374,6 +315,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     auroraAvailable,
   } = night;
 
+  // ── What is served: dates, field, ratings, places ──
   // Dates and pastness, above the effects that read them.
   const {
     mapTodayStr, horizonDates, solarRowExists, activeWindowPast,
@@ -382,9 +324,10 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   useMapWindowResets({
     eventType, setEventType, setLocalNightDate, auroraAvailable, setShowUnrated, autoEventType, userHasOverriddenEvent,
     locations, date, forecastDates, onSelectDate, forwardedDateRef, auroraJumpSpentRef, localNightDate, auroraNight,
-    auroraAvailableDates, astroAvailableDates,
+    auroraAvailableDates, astroAvailableDates, pendingTopicAnnounceRef, auroraStatus: night.auroraStatus,
   });
 
+  // ── The ways in, and what follows them ──
   // The door's filter lens (`hooks/useDoorLens.js`): the last plan door and what it applied, above the landing that
   // applies it. Plain functions, new on every render.
   const {
@@ -418,6 +361,8 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
 
   // Index briefing scores once per map so the per-location lookup is O(1), instead of scanning the
   // whole Map for every location.
+  // The compiler cannot prove a map that came through `withDefaults` is never written to; nothing here writes it.
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const briefingScoreIndex = useMemo(() => buildBriefingScoreIndex(briefingScores), [briefingScores]);
 
   const isAuroraMode = eventType === 'AURORA';
@@ -634,10 +579,15 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   // Ask on the Map: what a question from here carries, and the newest choice (`hooks/useMapAsk.js`).
   const { askSuperseded, askRowFound, appliedAskNonceRef, lastAskNonceRef, tappedOverAskNonceRef } = useMapAsk({
     askWindow, mapScreen, mapEvents, activeMapEvent, onAskContext, jumpFitOverride, heat, heatArea, regionsInScope,
+    selectedLocationName, locations, slotIndex,
   });
 
-  // A chosen pick is followed (`followAskChoice` says how). Called from here, not from the hook, while React Compiler
-  // still skips `MapView`: docs/engineering/mapview-split-plan.md, D5 and Appendix C.
+  /** The name a pick's (or a found place's) location is selected under: `utils/mapAsk.js`, over this render's list. */
+  function askPlaceName(locationId, fallbackName) {
+    return placeNameFor(locations, locationId, fallbackName);
+  }
+
+  // A chosen pick is followed (`followAskChoice` says how).
   useEffect(() => {
     followAskChoice({
       askWindow, paneVisible, askSuperseded, askRowFound, askMayOpenPlace, askPicks, askSelectedRank, askPlaceName,
@@ -657,7 +607,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     findPick, findOpen, paneVisible, locations, heat, heatArea, selectedLocationName, setSelectedLocationName,
     focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
     setActiveTypeFilters, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor, setDriveRelaxedFor,
-    getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky,
+    getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky, arrivalOpenNameRef,
   });
 
   // A door that names a night is followed once its row arrives.
@@ -680,9 +630,11 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   const peekOtherWindow = otherWindow(mapEvents, activeEvIndex, evVerdicts);
   const peekOtherWindowVerdict = peekOtherWindow ? (evVerdicts.get(peekOtherWindow.id) ?? null) : null;
 
+  // ── The tide, the labels and the hot topics ──
   // The latest report, read at render. A ref read is safe here because a changed answer always arrives with
   // a `tideBoundsVersion` bump (see `handleTideBounds`); `tideBoundsSeen` is the null-then-first-report gate.
   const tideBoundsSeen = tideBoundsVersion > 0;
+  // eslint-disable-next-line react-hooks/refs -- the ref is written before the version bump that re-renders
   const tideViewBounds = tideBoundsSeen ? tideBoundsRef.current : null;
   // The tide gate (`hooks/useMapTide.js`), computed from the undecorated spot list, never from `labelSpots`.
   const { tideGatePool, activeWindowTier, tideCuesOn, tidePeekShown } = useMapTideCues({
@@ -724,7 +676,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   const { bigSeasDay, bigSeasChips, bigSeasShown } = seasChips;
   // The hot-topic chips and the four-day grid (hot-topics-by-day-plan §3 M1/M2): `hooks/useMapTopicData.js`.
   const {
-    topicRoster, locationsById, topicChips, topicGrid, pulldownHwTicks,
+    topicIndex, topicRoster, locationsById, topicChips, topicGrid, pulldownHwTicks,
   } = useMapTopicData({
     hotTopics, heat, heatArea, reachById, origin, locations, activeMapEvent, palette, bigSeasDay, tideLocked,
     mapEvents, bigSeas, mapTodayStr, auroraNight,
@@ -808,6 +760,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     driveOverride, reachById, origin, homeCoords,
   });
 
+  // ── Nothing to draw. No hook below this line. ──
   if (!date || locations.length === 0) {
     return (
       <p className="text-ink-3 text-sm text-center py-8">
@@ -816,6 +769,10 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     );
   }
 
+  // ── Plain builders and handlers ──
+  /* eslint-disable react-hooks/refs -- From here to the `return`: three refs hold the latest value for an effect or a
+     handler, written below the early return, so an empty render does not touch them; every other ref is only handed to
+     a builder, which reads it in a handler (docs/engineering/mapview-split-plan.md, D5 and Appendix C). */
   const { bounds, sunriseAzimuth, sunsetAzimuth } = buildMarkerGeometry({ locations, selectedLoc, date });
 
   const {
@@ -941,11 +898,6 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     return origin instanceof HTMLElement && origin.isConnected ? origin : null;
   }
 
-  /** The name a pick's (or a found place's) location is selected under: `utils/mapAsk.js`, over this render's list. */
-  function askPlaceName(locationId, fallbackName) {
-    return placeNameFor(locations, locationId, fallbackName);
-  }
-
   /**
    * The peek sheet's own open section — a VALUE of `openMapMenu`, not a second piece of state
    * (map-mobile-sheet-plan.md §5 D-1). `'peek:win' | 'peek:tide' | 'peek:lay'` strip down to
@@ -1065,7 +1017,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     askActive, panelShown, placePanelOpen, homeGeo, ringsEnabled, zoom, jumpFitOverride, keepViewMark,
     tideUpsellMoveClocks, heat, planHandoff, tappedMark, bounds, activeWindowTier, mapReachMeasured,
     selectedLocationName, onSelectAskPick, handleSelectAskPick, mapEventLabel, bigSeasChips, chromeTlNonce,
-    chromeBlNonce, placeShiftNonce, openMapMenu, regionPickCounts, warnCovered, warnRegionLines, peekTarget,
+    chromeBlNonce, openMapMenu, regionPickCounts, warnCovered, warnRegionLines, peekTarget,
     paneVisible, askAnswerId, askPickSpots, askSelection, askInset, askPlaceCover, stampAskMove, panelWouldDock,
     askPanelRoom, mapScreen, setZoom, homeCoords, origin, resetToMyArea, onOpenSettings, handleTideBounds,
     sheetSection, askMode, askPhase, setOpenMapMenu, askMoveClockRef, setSelectedLocationName, resizeNonce,
@@ -1075,7 +1027,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
       mapPaneRef, selectedCard, scoreIndex, slotIndex, scoresKnown, shaped, heat, regionGlossIndex, outcomeRatings, role,
       mapEvents,
       astroConditionsByDate, auroraNightRows, pendingNightRowIds, setPlaceSheetHeight, travelRanges, date,
-      selectEvRow, stackNode, panelPickNav,
+      selectEvRow, stackNode, panelPickNav, topicIndex,
     }),
   });
   const topLeftProps = buildTopLeftChromeProps({
@@ -1107,6 +1059,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     ringsEnabled, toggleRings, hasHomeCoords, mapReachMeasured, isAuroraMode, isAstroMode, bigSeasShown,
     legendPicks, unscoredLineShown, unscoredLineText, legendCountsProps,
   });
+  /* eslint-enable react-hooks/refs */
   return (
     // The pane root is a programmatic-only focus target (`tabIndex -1`) that hears Escape from
     // anything inside it, so it is not an interactive control in its own right.
@@ -1205,7 +1158,9 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
              `undefined`, which would shadow the prototype's default of `1` as falsy. */
           zoomSnap={0}
         >
-          <MapCanvasLayers {...canvasProps} />
+          <MapLayerFailureContext.Provider value={layerFailures.report}>
+            <MapCanvasLayers {...canvasProps} />
+          </MapLayerFailureContext.Provider>
         </MapContainer>
         </MapSurfaceThemeContext.Provider>
 
@@ -1304,7 +1259,14 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
 
         {/* Bottom-left chrome: `components/map/MapBottomLeftChrome.jsx`. Mounted unconditionally: it owns the
             tide strip's and the topic strip's session state and decides itself whether the corner is occupied. */}
-        <MapBottomLeftChrome {...bottomLeftProps} />
+        <MapBottomLeftChrome
+          {...bottomLeftProps}
+          {...(layerFailures.labels.length > 0 && {
+            layerNote: (
+              <MapLayerNote labels={layerFailures.labels} onDismiss={layerFailures.dismiss} mapPaneRef={mapPaneRef} />
+            ),
+          })}
+        />
 
         {/* The scored-locations toast and its phone fade: `components/map/MapScoredToast.jsx`. */}
         <MapScoredToast

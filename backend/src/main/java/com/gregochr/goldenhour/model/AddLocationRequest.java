@@ -4,6 +4,9 @@ import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -32,6 +35,8 @@ import java.util.Set;
  * @param drivePointName     optional drive point name (e.g. "Glenridding"); set with the next two or not at all
  * @param drivePointLat      optional drive point latitude
  * @param drivePointLon      optional drive point longitude
+ * @param drivePointWalkMinutes optional walk from the drive point in minutes; needs a drive point
+ * @param parkingSpots       optional other parking spots, in order (null and empty both mean none)
  */
 public record AddLocationRequest(
         String name,
@@ -52,8 +57,44 @@ public record AddLocationRequest(
         Long subRegionId,
         String drivePointName,
         Double drivePointLat,
-        Double drivePointLon
+        Double drivePointLon,
+        Integer drivePointWalkMinutes,
+        List<ParkingSpot> parkingSpots
 ) {
+    /**
+     * Constructor for callers that predate the walk and the other parking spots: both read as absent.
+     *
+     * @param name             human-readable location identifier
+     * @param lat              latitude in decimal degrees
+     * @param lon              longitude in decimal degrees
+     * @param solarEventTypes  which solar events to evaluate
+     * @param locationTypes    photography types
+     * @param tideTypes        tide preferences
+     * @param regionId         optional region ID
+     * @param bortleClass      auto-detected Bortle class (nullable)
+     * @param skyBrightnessSqm auto-detected sky brightness (nullable)
+     * @param elevationMetres  auto-detected elevation in metres (nullable)
+     * @param gridLat          Open-Meteo snapped grid latitude (nullable)
+     * @param gridLng          Open-Meteo snapped grid longitude (nullable)
+     * @param overlooksWater   manual toggle — overlooks a body of water
+     * @param coastalTidal     manual toggle — coastal and tidally influenced
+     * @param mistProne        manual toggle — mist forms around this location
+     * @param subRegionId      optional sub-region
+     * @param drivePointName   optional drive point name
+     * @param drivePointLat    optional drive point latitude
+     * @param drivePointLon    optional drive point longitude
+     */
+    public AddLocationRequest(String name, double lat, double lon,
+            Set<SolarEventType> solarEventTypes, Set<LocationType> locationTypes,
+            Set<TideType> tideTypes, Long regionId, Integer bortleClass, Double skyBrightnessSqm,
+            Integer elevationMetres, Double gridLat, Double gridLng, Boolean overlooksWater,
+            Boolean coastalTidal, Boolean mistProne, Long subRegionId, String drivePointName,
+            Double drivePointLat, Double drivePointLon) {
+        this(name, lat, lon, solarEventTypes, locationTypes, tideTypes, regionId, bortleClass,
+                skyBrightnessSqm, elevationMetres, gridLat, gridLng, overlooksWater, coastalTidal,
+                mistProne, subRegionId, drivePointName, drivePointLat, drivePointLon, null, null);
+    }
+
     /**
      * Constructor for callers that predate the drive point: it reads as absent.
      *
@@ -81,7 +122,7 @@ public record AddLocationRequest(
             Boolean coastalTidal, Boolean mistProne, Long subRegionId) {
         this(name, lat, lon, solarEventTypes, locationTypes, tideTypes, regionId, bortleClass,
                 skyBrightnessSqm, elevationMetres, gridLat, gridLng, overlooksWater, coastalTidal,
-                mistProne, subRegionId, null, null, null);
+                mistProne, subRegionId, null, null, null, null, null);
     }
 
     /**
@@ -110,7 +151,7 @@ public record AddLocationRequest(
             Boolean coastalTidal, Boolean mistProne) {
         this(name, lat, lon, solarEventTypes, locationTypes, tideTypes, regionId, bortleClass,
                 skyBrightnessSqm, elevationMetres, gridLat, gridLng, overlooksWater, coastalTidal,
-                mistProne, null, null, null, null);
+                mistProne, null, null, null, null, null, null);
     }
 
     /**
@@ -138,7 +179,7 @@ public record AddLocationRequest(
             Boolean coastalTidal) {
         this(name, lat, lon, solarEventTypes, locationTypes, tideTypes, regionId, bortleClass,
                 skyBrightnessSqm, elevationMetres, gridLat, gridLng, overlooksWater, coastalTidal,
-                null, null, null, null, null);
+                null, null, null, null, null, null, null);
     }
 
     /** Compact canonical constructor — defensive copy of mutable sets. */
@@ -146,5 +187,7 @@ public record AddLocationRequest(
         solarEventTypes = solarEventTypes == null ? Set.of() : Set.copyOf(solarEventTypes);
         locationTypes = locationTypes == null ? Set.of() : Set.copyOf(locationTypes);
         tideTypes = tideTypes == null ? Set.of() : Set.copyOf(tideTypes);
+        // Not List.copyOf: a null entry is the client's error, to be answered (400) by ParkingSpot.parseList.
+        parkingSpots = parkingSpots == null ? null : Collections.unmodifiableList(new ArrayList<>(parkingSpots));
     }
 }

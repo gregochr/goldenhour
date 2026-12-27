@@ -61,6 +61,7 @@ first, matching `TokenIssuer.rotate`), revoke the presented refresh with the exi
 `RefreshTokenRepository.revokeIfActive(hash)`, then a new column-scoped
 `AppUserRepository.bumpCredentialsVersion(id)` (**not** `applyCredentialChange`: no
 `credentials_changed_at` stamp, so replay detection still reads `REVOKED_SEEN`).
+Since V242 a signed-out token is refused without ending other sessions (`platform.md`, "Renewal allowance").
 **Client order matters:** `AuthContext.logout` (`:82-91`) must capture the refresh token, then clear
 localStorage and in-memory tokens, **then** await `apiLogout`; otherwise a 401 in the window makes
 `axiosClient` (`:92-135`) post `/refresh` with the revoked token, which `TokenIssuer` classifies

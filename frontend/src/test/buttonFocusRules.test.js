@@ -2,10 +2,10 @@ import {
   describe, it, expect, beforeAll,
 } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { compile } from 'tailwindcss';
+import { join } from 'node:path';
+import {
+  allBlocks, compileAppCss, declarationsIn, onlyBlock, parseCss, pathOf, read, skipBraces, skipQuoted, stripComments,
+} from './focusRuleKit.js';
 
 /**
  * The focus rules of the shared `.btn`, `.btn-primary`, `.btn-secondary` and `.btn-danger` classes — every
@@ -28,11 +28,6 @@ import { compile } from 'tailwindcss';
  * a later cascade layer than these component classes and so beat them.
  */
 
-// The path goes through a parameter: Vite rewrites a LITERAL `new URL('…', import.meta.url)` into an
-// asset URL, which is not a file path.
-const pathOf = (rel) => fileURLToPath(new URL(rel, import.meta.url));
-const read = (rel) => readFileSync(pathOf(rel), 'utf8');
-
 const CLASSES = ['.btn', '.btn-primary', '.btn-secondary', '.btn-danger'];
 /** A `.btn*` class in a selector, and not a longer class that merely starts the same way. */
 const BTN_SELECTOR = /\.btn(-primary|-secondary|-danger)?(?![\w-])/;
@@ -40,85 +35,6 @@ const BTN_SELECTOR = /\.btn(-primary|-secondary|-danger)?(?![\w-])/;
 const BTN_CLASS = /^btn(-primary|-secondary|-danger)?$/;
 /** Any Tailwind outline or ring utility, under any variant. */
 const OUTLINE_OR_RING_UTILITY = /(^|:)(outline|ring)(-|$)/;
-
-/** Skips the quoted string opening at `i`; returns the index of its closing quote. */
-function skipQuoted(text, i) {
-  for (let j = i + 1; j < text.length; j += 1) {
-    if (text[j] === '\\') j += 1;
-    else if (text[j] === text[i]) return j;
-  }
-  throw new Error(`unterminated string at ${i}`);
-}
-
-/** Skips the template literal opening at `i`, `${…}` included; returns the index of its closing backtick. */
-function skipTemplate(text, i) {
-  for (let j = i + 1; j < text.length; j += 1) {
-    if (text[j] === '\\') j += 1;
-    else if (text[j] === '`') return j;
-    else if (text[j] === '$' && text[j + 1] === '{') j = skipBraces(text, j + 1);
-  }
-  throw new Error(`unterminated template literal at ${i}`);
-}
-
-/** Skips the `{…}` opening at `i`, strings and templates inside it included; returns the index of its `}`. */
-function skipBraces(text, i) {
-  let depth = 0;
-  for (let j = i; j < text.length; j += 1) {
-    const ch = text[j];
-    if (ch === '{') depth += 1;
-    else if (ch === '}') {
-      depth -= 1;
-      if (depth === 0) return j;
-    } else if (ch === '"' || ch === '\'') j = skipQuoted(text, j);
-    else if (ch === '`') j = skipTemplate(text, j);
-  }
-  throw new Error(`unbalanced braces at ${i}`);
-}
-
-/**
- * CSS as a tree of blocks — `{ prelude, declarations, children }` — so a rule is found by its WHOLE
- * prelude at any depth: inside `@layer components`, and inside the nesting Tailwind compiles to.
- * Comments must be stripped first; this file's comments carry both braces and class names.
- */
-function parseCss(css) {
-  const root = { prelude: '', declarations: [], children: [] };
-  const stack = [root];
-  let start = 0;
-  for (let i = 0; i < css.length; i += 1) {
-    const ch = css[i];
-    if (ch === '"' || ch === '\'') {
-      i = skipQuoted(css, i);
-    } else if (ch === ';' || ch === '{' || ch === '}') {
-      const text = css.slice(start, i).trim();
-      if (ch === '{') {
-        const block = { prelude: text, declarations: [], children: [] };
-        stack.at(-1).children.push(block);
-        stack.push(block);
-      } else {
-        if (text) stack.at(-1).declarations.push(text);
-        if (ch === '}') stack.pop();
-      }
-      start = i + 1;
-    }
-  }
-  if (stack.length !== 1) throw new Error(`${stack.length - 1} block(s) never closed`);
-  return root;
-}
-
-const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
-const allBlocks = (block) => block.children.flatMap((child) => [child, ...allBlocks(child)]);
-
-function onlyBlock(tree, prelude) {
-  const found = allBlocks(tree).filter((block) => block.prelude === prelude);
-  expect(found, `exactly one block for ${prelude}`).toHaveLength(1);
-  return found[0];
-}
-
-/** Every declaration in a block and its descendants, with the preludes of the blocks it sits in. */
-const declarationsIn = (block, path = []) => [
-  ...block.declarations.map((declaration) => ({ path, declaration })),
-  ...block.children.flatMap((child) => declarationsIn(child, [...path, child.prelude])),
-];
 
 /** The utilities a class rule `@apply`s. */
 function appliedUtilities(tree, selector) {
@@ -196,15 +112,7 @@ describe('the shared button classes — their focus utilities as written', () =>
 describe('the shared button classes — what Tailwind compiles them to', () => {
   let compiled;
   beforeAll(async () => {
-    // Tailwind's own compiler over the real stylesheet, with `@import "tailwindcss"` resolved to the
-    // installed package: the build's answer, before Lightning CSS flattens the nesting.
-    const tailwindCss = createRequire(pathOf('../../package.json')).resolve('tailwindcss/index.css');
-    const loadStylesheet = async (id, base) => {
-      const path = id === 'tailwindcss' ? tailwindCss : resolve(base, id);
-      return { path, base: dirname(path), content: readFileSync(path, 'utf8') };
-    };
-    const compiler = await compile(read('../index.css'), { base: pathOf('..'), loadStylesheet });
-    compiled = parseCss(stripComments(compiler.build([])));
+    compiled = await compileAppCss();
   });
 
   it.each(CLASSES)('%s outlines only in forced colours: 2px solid transparent, at a 2px offset, on :focus-visible', (selector) => {

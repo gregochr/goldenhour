@@ -16,6 +16,7 @@ import {
 import {
   renderReader, settle, press, dialog, answer, dialogWords, actionError,
 } from './readerPanelKit.jsx';
+import { forgetUserRefusals, userRefusals } from '../utils/userRefusals.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
 
 vi.mock('../api/userApi.js', async () => (await import('./userApiMock.js')).userApiMock());
@@ -188,6 +189,9 @@ describe('a success', () => {
 });
 
 describe('a refusal', () => {
+  const kept = () => userRefusals().map((one) => one.message);
+  beforeEach(forgetUserRefusals);
+
   it.each(TABLE)('keeps a refused %s in the panel, in its own words when the server says nothing', async (_, action) => {
     const view = await open(action);
     action.api.mockRejectedValue(new Error('boom'));
@@ -219,7 +223,7 @@ describe('a refusal', () => {
     expect(actionError()).toBeNull();
   });
 
-  it.each(TABLE)('says a %s refused after the panel has gone in a toast naming the reader', async (_, action) => {
+  it.each(TABLE)('says a %s refused after the panel has gone in a notice naming the reader', async (_, action) => {
     const view = await open(action);
     const out = deferred();
     action.api.mockReturnValue(out.promise);
@@ -227,10 +231,11 @@ describe('a refusal', () => {
     view.unmount();
     out.reject(refusal('Too late.'));
     await settle();
-    expect(view.log).toEqual([['toast', `Couldn't ${action.late} tom_h: Too late.`]]);
+    expect(kept()).toEqual([`Couldn't ${action.late} tom_h: Too late.`]);
+    expect(view.log).toEqual([]);
   });
 
-  it('says "try again." in that toast when the server gave no words', async () => {
+  it('says "try again." in that notice when the server gave no words', async () => {
     const view = await open(BY_NAME.enable);
     const out = deferred();
     updateUserEnabled.mockReturnValue(out.promise);
@@ -238,7 +243,7 @@ describe('a refusal', () => {
     view.unmount();
     out.reject(new Error('boom'));
     await settle();
-    expect(view.log).toEqual([['toast', "Couldn't enable tom_h: try again."]]);
+    expect(kept()).toEqual(["Couldn't enable tom_h: try again."]);
   });
 });
 
@@ -270,7 +275,7 @@ describe('while the write is out', () => {
   it.each([
     ['reset', 'Reset', 'Resetting…'],
     ['resend', 'Resend verification email', 'Sending…'],
-  ])('disables %s under its busy words until it answers, then frees it', async (name, idle, busy) => {
+  ])('holds %s under its busy words until it answers, then frees it', async (name, idle, busy) => {
     const action = BY_NAME[name];
     const out = deferred();
     await open(action);
@@ -278,14 +283,14 @@ describe('while the write is out', () => {
     run(action);
     const button = screen.getByTestId(action.button);
     expect(button).toHaveTextContent(busy);
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(button);
     expect(dialog()).toBeNull();
     expect(action.api).toHaveBeenCalledTimes(1);
     out.resolve(action.reply);
     await settle();
     expect(screen.getByTestId(action.button)).toHaveTextContent(idle);
-    expect(screen.getByTestId(action.button)).toBeEnabled();
+    expect(screen.getByTestId(action.button)).not.toHaveAttribute('aria-disabled');
     expect(screen.getByTestId(action.button)).toBe(button);
   });
 
@@ -296,10 +301,10 @@ describe('while the write is out', () => {
     resendVerification.mockResolvedValue({});
     press('resend-verify-1');
     await settle();
-    expect(screen.getByTestId('resend-verify-1')).toBeDisabled();
+    expect(screen.getByTestId('resend-verify-1')).toHaveAttribute('aria-disabled', 'true');
     reread.resolve();
     await settle();
-    expect(screen.getByTestId('resend-verify-1')).toBeEnabled();
+    expect(screen.getByTestId('resend-verify-1')).not.toHaveAttribute('aria-disabled');
   });
 
   it('marks Delete busy without disabling it, ignores a second press, and frees it after a refusal', async () => {
@@ -324,25 +329,37 @@ describe('while the write is out', () => {
     expect(deleteUser).toHaveBeenCalledTimes(2);
   });
 
-  it.each(['disable', 'opt out', 'clear lock', 'enable'])(
-    'has no busy state for %s, so a second go sends a second write', async (name) => {
-      const action = BY_NAME[name];
-      await open(action);
-      action.api.mockReturnValue(deferred().promise);
-      run(action);
-      expect(screen.getByTestId(action.button)).toBeEnabled();
-      run(action);
-      expect(action.api).toHaveBeenCalledTimes(2);
-    });
+  it.each([
+    ['disable', 'Disabling…'], ['opt out', 'Opting out…'], ['clear lock', 'Clearing…'], ['enable', 'Enabling…'],
+  ])('holds %s busy, with its button focusable, so a second go sends nothing', async (name, words) => {
+    const action = BY_NAME[name];
+    await open(action);
+    const out = deferred();
+    action.api.mockReturnValueOnce(out.promise).mockReturnValue(deferred().promise);
+    const button = screen.getByTestId(action.button);
+    run(action);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toBeEnabled();
+    expect(button).toHaveTextContent(words);
+    fireEvent.click(button);
+    expect(dialog()).toBeNull();
+    expect(action.api).toHaveBeenCalledTimes(1);
+    out.reject(new Error('boom'));
+    await settle();
+    expect(button).not.toHaveAttribute('aria-disabled');
+    expect(button).not.toHaveTextContent(words);
+    run(action);
+    expect(action.api).toHaveBeenCalledTimes(2);
+  });
 
   it('leaves Reset free while a delete is out, and Delete free while a reset is out', async () => {
     await open(BY_NAME.delete);
     deleteUser.mockReturnValue(deferred().promise);
     resetUserPassword.mockReturnValue(deferred().promise);
     run(BY_NAME.delete);
-    expect(screen.getByTestId('reset-password-1')).toBeEnabled();
+    expect(screen.getByTestId('reset-password-1')).not.toHaveAttribute('aria-disabled');
     run(BY_NAME.reset);
-    expect(screen.getByTestId('reset-password-1')).toBeDisabled();
+    expect(screen.getByTestId('reset-password-1')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('delete-user-1')).toHaveTextContent('Deleting…');
   });
 });
@@ -356,12 +373,12 @@ describe('an action that finishes while a reset is out', () => {
     run(BY_NAME.reset);
     run(action);
     await settle();
-    expect(screen.getByTestId('reset-password-1')).toBeDisabled();
+    expect(screen.getByTestId('reset-password-1')).toHaveAttribute('aria-disabled', 'true');
   });
 });
 
 describe('focus once a dialog is confirmed', () => {
-  it.each(ASKING)('goes back to the button after %s, or to the page where the button cannot take it', async (name, action) => {
+  it.each(ASKING)('goes back to the button after %s', async (_, action) => {
     await open(action);
     action.api.mockReturnValue(deferred().promise);
     const button = screen.getByTestId(action.button);
@@ -369,7 +386,7 @@ describe('focus once a dialog is confirmed', () => {
     press(action.button);
     answer(action.dialog.confirm);
     await act(async () => { await new Promise((done) => { requestAnimationFrame(() => done()); }); });
-    expect(document.activeElement).toBe(name === 'reset' ? document.body : button);
+    expect(document.activeElement).toBe(button);
   });
 });
 
@@ -385,11 +402,12 @@ describe('Escape and Back with a dialog open, on the Users screen', () => {
     await browser.settle();
   };
 
-  it('leaves the dialog and the panel on Escape', async () => {
+  it('cancels the dialog on Escape, keeping the panel and sending nothing', async () => {
     await openDisable();
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(dialog()).toHaveAttribute('aria-label', 'Disable tom_h?');
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(dialog()).toBeNull();
     expect(screen.getByTestId('user-reader-panel')).toBeInTheDocument();
+    expect(updateUserEnabled).not.toHaveBeenCalled();
   });
 
   it('cancels the dialog on Back, keeping the panel and sending nothing', async () => {

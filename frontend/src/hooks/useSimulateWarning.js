@@ -15,7 +15,8 @@ export const MAX_HOURS = 72;
 
 /** Whether a number-ish form value is a finite number. */
 function isNumber(value) {
-  return value !== '' && Number.isFinite(Number(value));
+  // Trimmed first: Number('   ') is 0.
+  return value.trim() !== '' && Number.isFinite(Number(value));
 }
 
 /** The first problem with the simulate form, or null when it can be sent. */
@@ -51,21 +52,23 @@ function toRequest(form) {
  * both survive the form being taken down by a failed reload.
  *
  * @param {() => Promise<void>} load re-reads the status once a warning has been stored
+ * @param {{current: boolean}} sendingRef true while any action on simulated warnings is out; shared with clearing
  */
-export default function useSimulateWarning(load) {
+export default function useSimulateWarning(load, sendingRef) {
   const [form, setForm] = useState(DEFAULT_FORM);
   const [formError, setFormError] = useState(null);
   const [created, setCreated] = useState(null);
   const [busy, setBusy] = useState(false);
-
   const setField = (name) => (event) => setForm((f) => ({ ...f, [name]: event.target.value }));
 
   const submit = async (event) => {
     event.preventDefault();
+    if (sendingRef.current) return;
     const problem = formProblem(form);
     setCreated(null);
     setFormError(problem);
     if (problem) return;
+    sendingRef.current = true;
     setBusy(true);
     try {
       const stored = await simulateWarning(toRequest(form));
@@ -74,9 +77,15 @@ export default function useSimulateWarning(load) {
     } catch {
       setFormError('The warning could not be simulated');
     } finally {
+      sendingRef.current = false;
       setBusy(false);
     }
   };
 
-  return { form, setField, submit, busy, formError, created };
+  const forgetOutcome = () => {
+    setCreated(null);
+    setFormError(null);
+  };
+
+  return { form, setField, submit, busy, formError, created, forgetOutcome };
 }

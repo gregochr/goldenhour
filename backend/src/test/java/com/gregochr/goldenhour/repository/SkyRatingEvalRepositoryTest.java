@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.entity.SkyRatingEvalRunEntity;
 import com.gregochr.goldenhour.entity.SkyRatingEvalStatus;
 import com.gregochr.goldenhour.entity.SkyRatingEvalTrigger;
 import com.gregochr.goldenhour.eval.MissDirection;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,27 @@ class SkyRatingEvalRepositoryTest {
 
     @Autowired
     private SkyRatingEvalResultRepository resultRepository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Test
+    @DisplayName("attachBatchId writes the id on the named runs only")
+    void attachBatchIdWritesTheNamedRuns() {
+        LocalDateTime when = LocalDateTime.of(2031, 6, 7, 3, 0);
+        SkyRatingEvalRunEntity first = runRepository.save(buildRun(when, SkyRatingEvalStatus.RUNNING));
+        SkyRatingEvalRunEntity second = runRepository.save(buildRun(when, SkyRatingEvalStatus.RUNNING));
+        SkyRatingEvalRunEntity other = runRepository.save(buildRun(when, SkyRatingEvalStatus.RUNNING));
+        entityManager.flush();
+
+        int written = runRepository.attachBatchId(List.of(first.getId(), second.getId()), "msgbatch_7");
+        entityManager.clear();
+
+        assertThat(written).isEqualTo(2);
+        assertThat(runRepository.findById(first.getId()).orElseThrow().getBatchId()).isEqualTo("msgbatch_7");
+        assertThat(runRepository.findById(second.getId()).orElseThrow().getBatchId()).isEqualTo("msgbatch_7");
+        assertThat(runRepository.findById(other.getId()).orElseThrow().getBatchId()).isNull();
+    }
 
     @Test
     @DisplayName("a run round-trips with all aggregate, cost, and git fields")

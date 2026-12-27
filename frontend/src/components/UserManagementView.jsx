@@ -1,7 +1,6 @@
-import { useCallback, useState } from 'react';
-import ErrorBanner from './shared/ErrorBanner.jsx';
 import DataSplitLayout from './data/DataSplitLayout.jsx';
 import SubRegionToast from './subregions/SubRegionToast.jsx';
+import UsersScreen from './users/UsersScreen.jsx';
 import UserListPane from './users/UserListPane.jsx';
 import LiteLimitButton from './users/LiteLimitButton.jsx';
 import UserReaderPanel from './users/UserReaderPanel.jsx';
@@ -9,6 +8,7 @@ import UserAddPanel from './users/UserAddPanel.jsx';
 import TempPasswordModal from './users/TempPasswordModal.jsx';
 import EditReaderButton from './users/EditReaderButton.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
+import useUsersToast from '../hooks/useUsersToast.js';
 import useUsersList from '../hooks/useUsersList.js';
 import useUserPanel from '../hooks/useUserPanel.js';
 import useTempPasswords from '../hooks/useTempPasswords.js';
@@ -27,20 +27,19 @@ import { panelNaming } from '../utils/userAdmin.js';
  * back from Change picks or Edit to the reader, then closes the panel; an open dialog keeps the key.
  */
 export default function UserManagementView() {
-  const { users, loading, loadError, refreshUsers } = useUsersList();
+  const { users, loading, loadError, refreshUsers, retry } = useUsersList();
   const { current: tempPassword, show: showTempPassword, dismiss: dismissTempPassword } = useTempPasswords();
-  const [toast, setToast] = useState(null);
-  const clearToast = useCallback(() => setToast(null), []);
+  const { message: toast, say, clear: clearToast } = useUsersToast();
   const { policyVersion, rereadSubRegions, handlePolicySaved } = useSubRegionVersion(refreshUsers);
   const isMobile = useIsMobile();
   const {
     selectedUser, panelOpen, adding, mode, setMode, panelRef,
     closePanel, selectUser, startAdd, handleCreated, handleSaveDone, handleDeleted, panelTitle,
-  } = useUserPanel({ users, loading, loadError, refreshUsers, onToast: setToast, onStaleSave: rereadSubRegions });
+  } = useUserPanel({ users, loading, loadError, refreshUsers, onToast: say, onStaleSave: rereadSubRegions });
 
   let panel = null;
   if (adding) {
-    panel = <UserAddPanel onClose={closePanel} onCreated={handleCreated} onToast={setToast} />;
+    panel = <UserAddPanel onClose={closePanel} onCreated={handleCreated} />;
   } else if (selectedUser) {
     panel = (
       <UserReaderPanel
@@ -52,7 +51,7 @@ export default function UserManagementView() {
         onClose={closePanel}
         onUsersChanged={refreshUsers}
         onTempPassword={showTempPassword}
-        onToast={setToast}
+        onToast={say}
         onDeleted={handleDeleted}
         policyVersion={policyVersion}
         hideEdit={isMobile}
@@ -68,10 +67,7 @@ export default function UserManagementView() {
   const { panelLabel, backLabel, inSubMode, selectionKey, focusKey } = panelNaming({ adding, selectedUser, mode });
 
   return (
-    <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="user-management">
-      {loading && <p className="p-4 text-sm text-ink-3 animate-pulse">Loading users...</p>}
-      <ErrorBanner message={loadError} className="m-4" data-testid="users-load-error" />
-
+    <UsersScreen loading={loading} loadError={loadError} onRetry={retry} panelOpen={panelOpen}>
       {!loading && !loadError && (
         <DataSplitLayout
           list={(
@@ -109,6 +105,6 @@ export default function UserManagementView() {
         />
       )}
       <SubRegionToast message={toast} onDone={clearToast} />
-    </div>
+    </UsersScreen>
   );
 }

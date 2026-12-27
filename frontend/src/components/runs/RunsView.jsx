@@ -14,6 +14,7 @@ import SubRegionToast from '../subregions/SubRegionToast.jsx';
 import useHashSelection from '../../hooks/useHashSelection.js';
 import useCycleDetail from '../../hooks/useCycleDetail.js';
 import useJobRunDetail from '../../hooks/useJobRunDetail.js';
+import useMovable from '../../hooks/useMovable.jsx';
 import usePanelEscape from '../../hooks/usePanelEscape.js';
 import useRunsAddress from '../../hooks/useRunsAddress.js';
 import { useBatchRowFocus, useDismissedRunFocus, useStartButtonFocus } from '../../hooks/useRunsFocus.js';
@@ -95,7 +96,7 @@ export default function RunsView({
   // The cycle's served name, when the Day on screen holds its row; the banner and panel fall back to the cycle type's.
   const cycleRow = (id) => day.data?.runs.find((row) => row.id === `cycle-${id}`) ?? null;
 
-  const { headingRef, handleDismissRun } = useDismissedRunFocus(activeRunId, onActiveRunClear);
+  const { headingRef, handleDismissRun } = useDismissedRunFocus(activeRunId, onActiveRunClear, panelRef);
 
   const closePanel = useCallback((how) => clear(how), [clear]);
 
@@ -109,7 +110,9 @@ export default function RunsView({
   usePanelEscape({ active: panelOpen, panelRef, onEscape: isBatch ? backToCycle : closePanel });
 
   useBatchRowFocus({ selection, isCycle, cycleDetail: cycle.detail, panelRef });
-  const { handleRunStarted, handleStartFinished, toast, clearToast } = useRunsStartOutcome({
+  const {
+    handleRunStarted, handleStartFinished, toast, clearToast, hushToast,
+  } = useRunsStartOutcome({
     starting, onActiveRunChange, refreshAll, select, closePanel, rootRef,
   });
   const startButtonRef = useStartButtonFocus(starting);
@@ -120,7 +123,8 @@ export default function RunsView({
     else select({ type: 'job', id: row.jobRunId });
   }
 
-  const progress = activeRunId ? (
+  // Mounted once, below, and moved between the list and the job-run panel: remounting it re-opened the live stream.
+  const progress = useMovable(activeRunId ? (
     <RunProgressPanel
       // key: starting another run while a finished one is kept must replace the panel, not hand a new run id to a
       // panel still holding the old run's tasks, summary and failure line.
@@ -130,8 +134,8 @@ export default function RunsView({
       onAutoClear={onActiveRunClear}
       onDismiss={handleDismissRun}
     />
-  ) : null;
-  // Not while the panel is failed (it shows no progress then, and a move would re-open the stream).
+  ) : null);
+  // Not while the panel is failed (it shows no progress then).
   const progressInPanel = progressSitsInPanel({ isSplit, jobId, activeRunId, job });
 
   const panel = runsPanel({
@@ -139,8 +143,10 @@ export default function RunsView({
     job,
     cycle,
     cycleRow,
-    run: { activeRunId, progress, progressInPanel },
-    start: { onRunStarted: handleRunStarted, onFinished: handleStartFinished, runState: startState },
+    run: { activeRunId, progress: progress.slot, progressInPanel },
+    start: {
+      onRunStarted: handleRunStarted, onFinished: handleStartFinished, onHeldSaid: hushToast, runState: startState,
+    },
     actions: {
       onClose: closePanel,
       onBackToCycle: backToCycle,
@@ -181,7 +187,7 @@ export default function RunsView({
               onStart={() => select({ type: 'start' })}
             />
             <RunsTopStack
-              progress={progressInPanel ? null : progress}
+              progress={progressInPanel ? null : progress.slot}
               error={facts.error}
               liveStrip={liveStrip}
             />
@@ -209,6 +215,7 @@ export default function RunsView({
         rowTestIdPrefix="runs"
         testId="runs-split"
       />
+      {progress.mount}
       <SubRegionToast message={toast?.text ?? null} nonce={toast?.count} onDone={clearToast} />
     </div>
   );

@@ -384,9 +384,10 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
     await expectBaseline(page, base);
   });
 
-  // Glance-to-map review H1: the Map's phone sheets portal to <body>, so hiding the pane on Back must close them.
-  // The seeded fixture's warnings sit on single windows (T+1 and T+2 sunset) the card arrival does not choose, so the Regions sheet
-  // stands in for the warning sheet (same mount, same `modal={false}`, no Back layer of its own).
+  // The Map's phone sheets portal to <body>, so none may stay over This week once the view has gone (glance-to-map
+  // review H1). Back takes the Regions sheet down first, then the view. (The seeded fixture's warnings sit on windows
+  // the card arrival does not choose, so the Regions sheet stands in for a warning sheet: same mount, same
+  // `modal={false}`.)
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
@@ -402,13 +403,20 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
       await page.getByTestId('wf-map-peek-lay-regions').click();
       await expect(page.getByTestId('wf-jump-menu')).toBeVisible();
       await expect(page.getByTestId('bottom-sheet-root')).toHaveCount(1);
+      await settled(page, 2);
 
       await page.goBack();
 
-      await expect(page.getByTestId('map-screen')).toBeHidden();
-      await expect(page.getByTestId('this-week-heading')).toBeVisible();
       await expect(page.getByTestId('bottom-sheet-root')).toHaveCount(0);
+      await expect(page.getByTestId('map-screen')).toBeVisible();
+      await settled(page, 1);
+
+      await page.goBack();
+
+      await expect(page.getByTestId('this-week-heading')).toBeVisible();
       await expect(page.getByTestId('wf-jump-menu')).toHaveCount(0);
+      await expect(page.getByTestId('bottom-sheet-root')).toHaveCount(0);
+      await expect(page.getByTestId('map-screen')).toBeHidden();
       await expectBaseline(page, base);
     });
   });
@@ -509,6 +517,92 @@ async function raisePostcodePrompt(page) {
     json: { ...body, postcodePromptDue: false },
   }));
 }
+
+/** Waits for focus to land on the test id (and, for a map chip, on the named one). */
+const focusedId = (page, testId) => expect(page.getByTestId(testId)).toBeFocused();
+
+/**
+ * The one path that reaches four layers, on a phone: the map view, Settings (opened from a place outside the reader's
+ * sub-regions), the picker sheet and its confirmation. Nothing is saved: the confirmation is only ever dismissed.
+ * The press list names each close in order, 'back' or 'escape'; the place card is no layer, so only Escape has a
+ * press of its own for it, and a Back from Settings' closing goes straight past the card with the view.
+ */
+const FOUR_DEEP = [
+  { by: 'Back', presses: ['back', 'back', 'back', 'back'] },
+  { by: 'Escape', presses: ['escape', 'escape', 'escape', 'escape', 'escape'] },
+  { by: 'a mix', presses: ['escape', 'back', 'escape', 'escape', 'back'] },
+];
+
+test.describe('Back closes the top dialog: four deep on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const { by, presses } of FOUR_DEEP) {
+    test(`map view, Settings, sub-regions sheet and confirmation close one at a time by ${by}`, async ({ page }) => {
+      const writes = [];
+      page.on('request', (request) => {
+        if (request.method() === 'PUT' && request.url().includes('/sub-regions')) writes.push(request.url());
+      });
+      await loginAndWaitForForecast(page, 'lite');
+      const base = await entryIndex(page);
+      const startUrl = page.url();
+      await openPlaceFromFind(page, 'Malham Cove');
+      await settled(page, 1);
+      const cardUrl = page.url();
+      expect(cardUrl).toContain('#map/');
+
+      await page.getByTestId('map-callout-subregion-action').click();
+      await expect(page.getByTestId('sub-regions-save')).toBeVisible();
+      await settled(page, 3);
+      const sheet = page.getByRole('dialog', { name: 'Your sub-regions' });
+      await sheet.locator('label').filter({ has: page.locator('input:checked') }).first().click();
+      await page.getByTestId('sub-regions-save').click();
+      const confirm = page.getByTestId('sub-region-confirm');
+      await expect(confirm).toBeVisible();
+      await settled(page, 4);
+      await focusedId(page, 'sub-region-confirm-title');
+
+      const press = async (how) => (how === 'back' ? page.goBack() : page.keyboard.press('Escape'));
+      const queue = [...presses];
+
+      await press(queue.shift());
+      await expect(confirm).toHaveCount(0);
+      await expect(sheet).toBeVisible();
+      await settled(page, 3);
+      await focusedId(page, 'sub-regions-save');
+      expect(page.url()).toBe(cardUrl);
+
+      await press(queue.shift());
+      await expect(sheet).toHaveCount(0);
+      await expect(settingsDialog(page)).toBeVisible();
+      await settled(page, 2);
+      await focusedId(page, 'sub-regions-open');
+      expect(page.url()).toBe(cardUrl);
+
+      await press(queue.shift());
+      await expect(settingsDialog(page)).toHaveCount(0);
+      await expect(page.getByTestId('map-screen')).toBeVisible();
+      await settled(page, 1);
+      await focusedId(page, 'map-callout-subregion-action');
+      expect(page.url()).toBe(cardUrl);
+
+      if (queue.length > 1) {
+        await press(queue.shift());
+        await expect(page.getByTestId('map-callout')).toHaveCount(0);
+        await expect(page.getByTestId('map-screen')).toBeVisible();
+        await settled(page, 1);
+        await expect(page.getByRole('button', { name: 'Malham Cove, outside your sub-regions' })).toBeFocused();
+        expect(page.url()).toContain('#map/');
+      }
+
+      await press(queue.shift());
+      await expect(page.getByTestId('map-screen')).toBeHidden();
+      await expectBaseline(page, base);
+      expect(page.url()).toBe(startUrl);
+      await focusedId(page, 'window-first-search');
+      expect(writes, 'nothing is saved').toEqual([]);
+    });
+  }
+});
 
 /**
  * The sub-region sign-in prompt for a Lite reader: the real state with `status: 'FIRST_CHOICE'`, no picks and the

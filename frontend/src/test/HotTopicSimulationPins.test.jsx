@@ -85,8 +85,9 @@ describe('HotTopicSimulation pins', () => {
     await act(async () => fireEvent.click(screen.getByTestId('simulation-checkbox-NLC')));
     await act(async () => slow.resolve(state(false, false, false)));
     expect(screen.getByText('Failed to toggle NLC')).toBeInTheDocument();
-    expect(screen.queryByTestId('simulation-master-toggle')).toBeNull();
-    expect(getSimulationState).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('simulation-master-toggle')).toBeInTheDocument();
+    // The two overlapped, so the server is asked again once both have answered.
+    expect(getSimulationState).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the same switch and checkbox nodes, with focus, when the server answers', async () => {

@@ -170,8 +170,8 @@ describe('DataSplitLayout', () => {
       renderLayout();
       const box = screen.getByTestId('data-split-panel-box').className;
       expect(box).toContain('sticky');
-      expect(box).toContain('top-0');
-      expect(box).toContain('max-h-[min(100dvh,100%)]');
+      expect(box).toContain('top-[var(--notices-foot,0px)]');
+      expect(box).toContain('max-h-[min(100dvh-var(--notices-foot,0px),100%)]');
       expect(box).toContain('min-h-0');
     });
 

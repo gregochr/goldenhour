@@ -9,20 +9,14 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { MapContainer } from 'react-leaflet';
+import { seen, stub } from './mapCanvasMocks.jsx';
 
 // Fell F4a: a two-theme world (themeFakes.js), dark unless a test flips it, so the dark expectations below are unchanged.
 vi.mock('../hooks/useTheme.js', async () => (await import('./themeFakes.js')).fakeUseThemeModule());
 vi.mock('../utils/scoreRamp.js', async (importOriginal) => (await import('./themeFakes.js')).fakeRampModule(await importOriginal()));
 
-const seen = {};
 /** How many times each mocked tile layer has mounted: a keyed URL change must remount, an unchanged theme must not. */
 const tileMounts = { 'tile-base': 0, 'tile-ref': 0 };
-function stub(name) {
-  return function Stub(props) {
-    seen[name] = props;
-    return <div data-testid={name} />;
-  };
-}
 
 vi.mock('react-leaflet', async () => {
   const actual = await vi.importActual('react-leaflet');
@@ -47,29 +41,7 @@ vi.mock('../components/map/MapLabels.jsx', () => ({ default: (p) => stub('map-la
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: (p) => stub('viewline')(p) }));
 vi.mock('../components/map/MapCallout.jsx', () => ({ default: (p) => stub('callout')(p) }));
 vi.mock('../components/map/MapPlacePanel.jsx', () => ({ default: (p) => stub('place-panel')(p) }));
-vi.mock('../components/map/AskCameraController.jsx', () => ({ default: (p) => stub('ask-camera')(p) }));
-vi.mock('../components/map/AttributionToggle.jsx', () => ({ default: (p) => stub('attribution')(p) }));
-vi.mock('../components/map/controllers/ZoomTracker.jsx', () => ({ default: (p) => stub('zoom-tracker')(p) }));
-vi.mock('../components/map/controllers/ZoomControlPositioner.jsx', () => ({
-  default: (p) => stub('zoom-positioner')(p),
-}));
-vi.mock('../components/map/controllers/BoundsTracker.jsx', () => ({ default: (p) => stub('bounds-tracker')(p) }));
 vi.mock('../components/map/camera/HeatBoundsController.jsx', () => ({ default: (p) => stub('heat-bounds')(p) }));
-vi.mock('../components/map/camera/FlyToController.jsx', () => ({ default: (p) => stub('fly-to')(p) }));
-vi.mock('../components/map/camera/FitBoundsController.jsx', () => ({ default: (p) => stub('fit-bounds')(p) }));
-vi.mock('../components/map/controllers/SheetDismissOnMapTouch.jsx', () => ({
-  default: (p) => stub('sheet-dismiss')(p),
-}));
-vi.mock('../components/map/controllers/TideUpsellDismissOnMapMove.jsx', () => ({
-  default: (p) => stub('tide-dismiss')(p),
-}));
-vi.mock('../components/map/controllers/MapBackgroundClickController.jsx', () => ({
-  default: (p) => stub('background-click')(p),
-}));
-vi.mock('../components/map/controllers/MapSizeSync.jsx', () => ({ default: (p) => stub('size-sync')(p) }));
-vi.mock('../components/map/controllers/CentreOnHomeControl.jsx', () => ({
-  default: (p) => stub('centre-home')(p),
-}));
 
 import MapCanvasLayers from '../components/map/MapCanvasLayers.jsx';
 import { sunLinePoints } from '../components/map/camera/cameraGeometry.js';
@@ -129,7 +101,6 @@ function props(over = {}) {
       chromeTlNonce: 1,
       chromeBlNonce: 2,
       topicChipsKey: 4,
-      placeShiftNonce: 3,
       regionPicks: { north: 2 },
       warnCovered: null,
       warnRegions: null,
@@ -469,6 +440,15 @@ describe('MapCanvasLayers selection card', () => {
     expect(seen['place-panel'].topicMarks).toBe(topicMarks);
   });
 
+  it('hands the window\'s served topics to the card and to the panel, for the place filter', () => {
+    const topicIndex = new Map();
+    const { view } = mount({ isMobile: true, selection: { loc: LOC, activeMapEvent: SOLAR }, card: { topicIndex } });
+    expect(seen.callout.topicIndex).toBe(topicIndex);
+    view.unmount();
+    mount({ selection: { loc: LOC, activeMapEvent: SOLAR }, card: { topicIndex } });
+    expect(seen['place-panel'].topicIndex).toBe(topicIndex);
+  });
+
   it('gives the laptop panel the Ask stack props, and the phone card none', () => {
     const stackNode = document.createElement('div');
     const { p, view } = mount({
@@ -701,7 +681,7 @@ describe('MapCanvasLayers labels', () => {
     await act(async () => { setFakeTheme('dark'); });
     expect(labels.omitUnrated).toBe(false);
     expect(labels.bigSeasChips).toBe(p.labels.bigSeasChips);
-    expect(labels.chromeKey).toBe('1.2.4.p3');
+    expect(labels.chromeKey).toBe('1.2.4.p');
     expect(labels.regionPicks).toBe(p.labels.regionPicks);
     expect(labels.warnCovered).toBeNull();
     expect(labels.warnRegions).toBeNull();
@@ -712,13 +692,13 @@ describe('MapCanvasLayers labels', () => {
     mount({ placePanelOpen: false });
     await screen.findByTestId('map-labels');
 
-    expect(seen['map-labels'].chromeKey).toBe('1.2.4.n3');
+    expect(seen['map-labels'].chromeKey).toBe('1.2.4.n');
   });
 
   it('puts the open map menu in the chrome key, and drops it when the menu closes', async () => {
     const { p } = mount({ placePanelOpen: false, labels: { openMapMenu: 'filters' } });
     await screen.findByTestId('map-labels');
-    expect(seen['map-labels'].chromeKey).toBe('filters|1.2.4.n3');
+    expect(seen['map-labels'].chromeKey).toBe('filters|1.2.4.n');
     expect(p.labels.openMapMenu).toBe('filters');
   });
 

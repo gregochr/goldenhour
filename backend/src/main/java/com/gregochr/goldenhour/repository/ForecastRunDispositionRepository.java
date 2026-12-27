@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.repository;
 
 import com.gregochr.goldenhour.entity.ForecastRunDispositionEntity;
 import com.gregochr.goldenhour.model.CycleDisposition;
+import com.gregochr.goldenhour.model.StabilitySkip;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -132,6 +133,30 @@ public interface ForecastRunDispositionRepository
             @Param("upTo") Instant upTo);
 
     /**
+     * One slot's {@code SKIPPED_STABILITY} dispositions recorded at or before {@code upTo}, with how
+     * far ahead each was, for the history of a forecast ({@code ForecastHistoryService}). Served by
+     * the V160 slot index.
+     *
+     * @param locationName   the place's name, the key the retraction rule joins on
+     * @param evaluationDate the event date
+     * @param eventType      SUNRISE or SUNSET
+     * @param upTo           the latest instant of interest
+     * @return the skips, oldest first
+     */
+    @Query("SELECT new com.gregochr.goldenhour.model.StabilitySkip(d.createdAt, d.daysAhead) "
+            + "FROM ForecastRunDispositionEntity d "
+            + "WHERE d.disposition = 'SKIPPED_STABILITY' "
+            + "AND d.locationName = :locationName "
+            + "AND d.evaluationDate = :evaluationDate AND d.eventType = :eventType "
+            + "AND d.createdAt <= :upTo "
+            + "ORDER BY d.createdAt")
+    List<StabilitySkip> findStabilitySkipsOfSlot(
+            @Param("locationName") String locationName,
+            @Param("evaluationDate") LocalDate evaluationDate,
+            @Param("eventType") String eventType,
+            @Param("upTo") Instant upTo);
+
+    /**
      * For every (location name, evaluation date, event type) with at least one disposition in the
      * range OTHER THAN {@code SKIPPED_CACHED}, returns the disposition AND {@code created_at} of
      * the <em>most recent</em> such row.
@@ -158,7 +183,7 @@ public interface ForecastRunDispositionRepository
      * row exists only for a slot whose task reached submission at all — meaning tonight's own
      * fresh-weather triage looked at it and PASSED it (it started life as {@code EVALUATED}/
      * {@code FORCE_EVALUATED} and was rewritten after the batch failed to reach Anthropic; see
-     * {@code ScheduledBatchEvaluationService#applySubmissionFailures}). That is a real, newer,
+     * {@code SubmissionDispositions#applySubmissionFailures}). That is a real, newer,
      * slot-specific fact — tonight's triage disagreed with an older {@code SKIPPED_TRIAGED} row —
      * and it must be read exactly like a bare {@code EVALUATED} row: the latest decision for the
      * slot, and NOT triaged. The first cut of this method excluded {@code SUBMISSION_FAILED} on
@@ -229,7 +254,7 @@ public interface ForecastRunDispositionRepository
      * {@code forecast_batch}, and it does NOT accept {@code EVALUATED}/{@code FORCE_EVALUATED}.</b>
      * Both were found wrong against production on 2026-09-29 (pipeline run 249): every one of that
      * intraday cycle's three Anthropic batch submissions failed (HTTP 500), so
-     * {@code ScheduledBatchEvaluationService#persistCycleDispositions} anchored its 589 dispositions
+     * {@code SubmissionDispositions#persistCycleDispositions} anchored its 589 dispositions
      * — 510 {@code EVALUATED}, 76 {@code SKIPPED_TRIAGED}, 3 {@code SKIPPED_UNKNOWN_LOCATION} — to a
      * disposition-only "anchor run" job_run with NO {@code forecast_batch} row at all. Two
      * consequences: (1) a three-entity join through {@code forecast_batch} cannot see any

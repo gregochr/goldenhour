@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.controller;
 import com.gregochr.goldenhour.config.AskAdmissionInterceptor;
 import com.gregochr.goldenhour.entity.AppUserEntity;
 import com.gregochr.goldenhour.repository.RegionRepository;
+import com.gregochr.goldenhour.service.ask.AskReadyOpenStore;
 import com.gregochr.goldenhour.service.ask.AskReadyServing;
 import com.gregochr.goldenhour.service.ask.AskRequest;
 import com.gregochr.goldenhour.service.ask.AskResponse;
@@ -29,7 +30,8 @@ class AskControllerAdmissionTest {
 
     private final AskService askService = mock(AskService.class);
     private final AskController controller =
-            new AskController(mock(AskReadyServing.class), mock(RegionRepository.class), askService);
+            new AskController(mock(AskReadyServing.class), mock(RegionRepository.class), askService,
+                    mock(AskReadyOpenStore.class));
     private final Authentication auth = UsernamePasswordAuthenticationToken.authenticated("reader", "n/a",
             AuthorityUtils.createAuthorityList("ROLE_PRO_USER"));
     private final AskRequest request = mock(AskRequest.class);

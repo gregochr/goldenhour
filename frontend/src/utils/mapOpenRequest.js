@@ -41,6 +41,7 @@ const FOCUS_DOORS = {
     region: null,
     locationName: null,
     focusNames: focus.focusNames,
+    ...(focus.showAll ? { showAll: true, focusPoints: focus.focusPoints } : {}),
   }),
   aurora: (win) => normalizeMapTrigger({ kind: 'aurora', date: win.date }),
   warning: (win, focus) => normalizeMapTrigger({

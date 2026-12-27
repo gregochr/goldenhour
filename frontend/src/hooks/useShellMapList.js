@@ -25,8 +25,8 @@ export default function useShellMapList({
    * Escape and outside-press rule stands down for it through {@code foreignModalOver}.
    *
    * <p>Refused (returns false, nothing taken down) while any other layer stands: Ask's sheet, search, the guide, a
-   * sheet layer, settings, or any dialog this shell does not own. That is the depth cap
-   * ({@code MAX_LAYER_DEPTH}) held in the one place that can see every layer, and it is the same refusal the other
+   * sheet layer, settings, or any dialog this shell does not own. That keeps the screen to two dialogs, held in the one
+   * place that can see every layer (it does not read {@code MAX_LAYER_DEPTH}), and it is the same refusal the other
    * way: with the list open, {@code askDialogOpen} counts it, so Ask's entry is disabled. A plain function behind a
    * ref so the door handed to the Map is stable (the pane is {@code React.memo}'d) yet always reads this render.
    */

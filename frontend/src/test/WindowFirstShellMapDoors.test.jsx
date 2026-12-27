@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
+import { reachLensFixture, shellContext } from './shellContextFixtures.js';
 
 /**
  * The shell's wiring of the Plan tab's "show this on the map" producers (overlay convergence C4,
@@ -51,52 +52,20 @@ vi.mock('../components/FurtherAhead.jsx', () => ({
   ),
 }));
 
-vi.mock('../utils/heatField.js', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    load: vi.fn(() => Promise.resolve({ type: 'FeatureCollection', features: [] })),
-    land: vi.fn(() => ({ type: 'FeatureCollection', features: [] })),
-    drawGeo: vi.fn(() => ([lng, lat]) => [lng * 10, lat * 10]),
-  };
-});
+vi.mock('../utils/heatField.js', async (importOriginal) => (
+  (await import('./heatFieldStub.js')).heatFieldStub(importOriginal)
+));
 
 const TODAY = '2026-08-08';
 
-const ctx = (briefing = { generatedAt: `${TODAY}T12:00:00`, hotTopics: [], days: [] }) => ({
+const ctx = (briefing = { generatedAt: `${TODAY}T12:00:00`, hotTopics: [], days: [] }) => shellContext({
   briefing,
-  loading: false,
-  heatStripCards: [],
-  heatSpots: [],
-  heatPointSets: new Map(),
   regionSeries: new Map(),
-  windowCards: [],
-  paneItems: [],
-  upcomingEvents: [],
-  travelDayDates: new Set(),
-  evaluationScores: new Map(),
-  scoreIndex: new Map(),
-  reachById: new Map(),
-  todayStr: TODAY,
-  tomorrowStr: '2026-08-09',
-  homePlace: 'Newcastle',
-  isPro: true,
-  isLiteUser: false,
-  reachLens: {
-    tier: { id: '60', label: '1h', limitMinutes: 60 },
-    tierId: '60',
-    defaultTier: { id: '60', label: '1h', limitMinutes: 60 },
-    defaultTierId: '60',
-    weekend: false,
-    overridden: false,
-    locked: false,
-    selectTier: vi.fn(),
-    resetToDefault: vi.fn(),
-  },
+  reachLens: reachLensFixture({ id: '60', label: '1h', limitMinutes: 60 }),
   ratingLens: {
     floor: { id: '4', min: 4, label: '4★+' }, floorId: '4', minRating: 4, selectFloor: vi.fn(),
   },
-});
+}, { today: TODAY });
 
 async function renderShell(props = {}, briefing = undefined) {
   vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx(briefing));

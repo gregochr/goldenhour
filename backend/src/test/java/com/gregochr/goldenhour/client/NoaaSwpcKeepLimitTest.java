@@ -62,7 +62,7 @@ class NoaaSwpcKeepLimitTest {
                 read("cached forecast", 24 * 60, NoaaSwpcClient::getCachedKpForecast, null),
                 read("OVATION", 60, NoaaSwpcClient::fetchOvation, null),
                 read("background OVATION", 60, NoaaSwpcClient::getOrRefreshAsyncOvation, null),
-                read("viewline", 60, c -> c.fetchViewline().points(), List.of()));
+                read("viewline", 60, c -> NoaaSwpcTestClients.viewline(c).points(), List.of()));
     }
 
     private static Arguments read(String name, int keepMinutes, Function<NoaaSwpcClient, Object> read,
@@ -97,7 +97,7 @@ class NoaaSwpcKeepLimitTest {
         client.fetchKp();
         client.fetchKpForecast();
         client.fetchOvation();
-        client.fetchViewline();
+        NoaaSwpcTestClients.viewline(client);
         Object first = read.apply(client);
         replies.replaceAll((url, body) -> "[]");
         return first;

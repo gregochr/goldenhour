@@ -3,11 +3,11 @@ import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import TopicIcon, { TOPIC_ICON_TYPES, topicIconKey } from '../components/map/TopicIcon.jsx';
 
-// The backend's 20 topic types, plus BIG_SEAS (a client-side chip). Held as a literal on
+// The backend's 21 topic types, plus BIG_SEAS (a client-side chip). Held as a literal on
 // purpose, as windowFirstTopics.test.js does: a new backend type must be added here by hand.
 const TOPIC_TYPES = [
   'ECLIPSE', 'LUNAR_ECLIPSE', 'SUPERMOON', 'EQUINOX', 'KING_TIDE', 'AURORA', 'METEOR',
-  'STORM_SURGE', 'INVERSION', 'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'DUST', 'CLEARANCE',
+  'STORM_SURGE', 'INVERSION', 'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE', 'DUST', 'CLEARANCE',
   'BLUEBELL', 'NLC', 'SPRING_TIDE', 'MIST', 'SEA_MIST',
   'FROST_MIST', 'BIG_SEAS',
 ];
@@ -94,6 +94,12 @@ describe('TopicIcon', () => {
     const svg = iconOf(type);
     expect(svg.getAttribute('aria-hidden')).toBe('true');
     expect(svg.getAttribute('focusable')).toBe('false');
+  });
+
+  it('draws snow possible as a flake over a dashed, empty ground line: three separate dashes', () => {
+    const d = iconOf('SNOW_POSSIBLE').querySelector('path').getAttribute('d');
+    expect(d.match(/M\d+ 14h2/g)).toHaveLength(3);
+    expect(iconOf('SNOW_FRESH').querySelector('path').getAttribute('d')).not.toMatch(/ 14h/);
   });
 
   it('passes className through', () => {

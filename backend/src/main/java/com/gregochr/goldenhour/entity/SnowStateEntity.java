@@ -72,6 +72,13 @@ public class SnowStateEntity {
     @Column(name = "low_cloud_pct")
     private Integer lowCloudPct;
 
+    /**
+     * Modelled snow water equivalent at the last whole hour at or before the run that last wrote the row while its
+     * event was still ahead, mm (V244); null when unknown.
+     */
+    @Column(name = "snow_water_now_mm")
+    private Double snowWaterNowMm;
+
     /** When the row was last written (UTC wall clock); the reader's freshness rule measures from it. */
     @Column(name = "computed_at", nullable = false)
     private LocalDateTime computedAt;

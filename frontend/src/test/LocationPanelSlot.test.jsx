@@ -5,6 +5,7 @@ import useLocationEditor from '../hooks/useLocationEditor.js';
 import useLocationAdd from '../hooks/useLocationAdd.js';
 import useLocationFailureReset from '../hooks/useLocationFailureReset.js';
 
+vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
 vi.mock('../api/forecastApi', () => ({
   updateLocation: vi.fn(),
   addLocation: vi.fn(),

@@ -76,7 +76,9 @@ function layoutClasses({ open, isMobile, drawer }) {
   if (isMobile) panelClass = 'min-w-0 bg-surface pb-[var(--safe-b)] pl-[var(--safe-l)] pr-[var(--safe-r)]';
   // Overlay and split: the content rides in a box that sticks to the top and is no taller than the viewport (or the
   // card, when that is shorter), so the panel stays in view as the list scrolls and its body scrolls inside it.
-  const stickyClass = isMobile ? '' : 'sticky top-0 flex max-h-[min(100dvh,100%)] min-h-0 flex-col';
+  const stickyClass = isMobile
+    ? ''
+    : 'sticky top-[var(--notices-foot,0px)] flex max-h-[min(100dvh-var(--notices-foot,0px),100%)] min-h-0 flex-col';
   return { rootClass, panelClass, stickyClass };
 }
 

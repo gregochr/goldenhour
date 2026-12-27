@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "./test";
 
 @theme {
   --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
@@ -871,6 +872,10 @@
   padding-bottom: var(--safe-b);
 }
 
+/* While notices are pinned at the head of Locations or Regions (`hooks/useClearOfNotices`) the page's scroll padding
+   already clears them, so a message's own room for the phone's back bar would be counted twice. */
+:root[data-notices-up] [role='alert'] { scroll-margin-top: 8px; }
+
 @layer base {
   body {
     @apply bg-bg text-ink min-h-screen;
@@ -1108,6 +1113,21 @@
 /* Leaflet's own stylesheet (loaded with the lazy map chunk, so after this file) sets its container in Helvetica; every
    label and control inside it inherits the app's face instead. `!important` for the same reason as the attribution. */
 .leaflet-container { font-family: var(--font-sans) !important; }
+/* The map takes keyboard focus. The browser's own ring sits outside the frame, which clips it, and an outline on the
+   container is painted under Leaflet's panes: so the ring is drawn inside, on a layer above them, keyboard use only. */
+.wf-map-tab .leaflet-container:focus-visible { outline: none; }
+.wf-map-tab .leaflet-container:focus-visible:not([data-by-pointer])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .wf-map-tab .leaflet-container:focus-visible:not([data-by-pointer])::after { outline-color: Highlight; }
+}
 .leaflet-control-attribution {
   background: color-mix(in srgb, var(--color-bg) 62%, transparent) !important;
   color: var(--color-ink-a30) !important;
@@ -1476,6 +1496,8 @@
      shape. The line is `.wf-mast-row`, drawn in `shell/ShellMasthead.jsx`: the compact wordmark, then the right-hand
      group (golden times, the admin's status dot, the ⋯ menu). */
   .wf-mast { padding: 0 var(--wf-gutter); }
+  /* A size container whose em follows the text size, so the gate further down reads the room in characters. */
+  .wf-mast { container: wf-mastphone / inline-size; font-size: var(--fs-meta); }
   /* ≤ 52px in all (Fell F5c; screen-spec.md section 4): 51px of row and the band's 1px bottom border. The light is
      stacked two lines inside it, so the band gains no height. */
   .wf-mast-row {
@@ -1514,7 +1536,8 @@
     box-shadow: inset 0 0 0 2px var(--color-focus);
   }
   /* Today's light (Fell F5c): sunrise over sunset, 13px 700, a 44px-tall button between the wordmark and ⌕ Find. */
-  .wf-today-wrap { position: relative; min-width: 0; }
+  /* Not positioned: the popover is placed against `.wf-mast-row`, so it can be held inside the screen. */
+  .wf-today-wrap { position: static; min-width: 0; }
   .wf-today-btn {
     display: flex;
     flex-direction: column;
@@ -1547,7 +1570,22 @@
   .wf-today-btn .wf-today-one .wf-today-glyph { display: none; }
   .wf-today-btn .wf-today-glyph { width: 14px; height: 14px; }
   .wf-today-btn[data-open='true'] { color: var(--color-ink); }
-  .wf-today-phone-name { color: var(--color-ink-2); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  /* One line, cut with an ellipsis where the row has no room for the place's name. */
+  .wf-today-phone-name {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--color-ink-2);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  /* Away from home the place's name can be long. The buttons on the right keep their width, and the light gives: the
+     name is cut with an ellipsis and, with less room still, the two times stack. The row stays one line. */
+  .wf-mast-row:has(.wf-today-btn small, .wf-today-phone-name) > .wf-mast-right { flex: none; }
+  .wf-today-btn:has(small) { max-width: 100%; }
+  .wf-today-btn .wf-today-one { flex-wrap: wrap; row-gap: 0; }
   .wf-today-nudge-wrap { min-width: 0; }
   /* One line where it fits (360 and up); at 320 it wraps to two short lines rather than push the row off the viewport. */
   .wf-today-nudge {
@@ -1561,15 +1599,31 @@
   @media (max-width: 339px) {
     .wf-today-nudge { max-width: 84px; padding: 0 4px; white-space: normal; }
   }
+  /* 200% text at 320px: the one-line row cannot hold Find, the status dot and the menu, so it takes further lines.
+     The 23em gate is 253px at the normal 11px text, so normal text does not wrap at a 320px layout width or wider (the
+     row is 260px); a narrower layout, such as 305px, does. After the 339px rule above, whose 84px cap it lifts. */
+  @container wf-mastphone (max-width: 23em) {
+    .wf-mast-row { height: auto; min-height: 51px; flex-wrap: wrap; }
+    .wf-today-nudge { max-width: none; white-space: normal; }
+    /* The light has a line to itself here, so the away place's name takes all of it. */
+    .wf-today-btn small { max-width: 100%; }
+  }
   .wf-today-nudge .wf-today-glyph { display: none; }
   /* The popover is non-modal and sits under the row; the catcher swallows the press that dismisses it. */
   .wf-today-catcher { position: fixed; inset: 0; z-index: 1; background: transparent; }
+  /* The bleed is for a browser that confines a fixed box to a size container (see `.wf-mast-menu-catcher`). */
+  .wf-today-catcher::before { content: ''; position: absolute; inset: -100vh 0; }
+  /* Under the light button where it fits (95.6px along the row), pulled left where it would leave the screen: it may
+     run 16px past the row, into the page's own side padding. `top` is from the row's foot: 6px under the 44px button on a
+     one-line row. `1rem`: the masthead's own size is not for it. */
   .wf-today-pop {
     position: absolute;
-    top: calc(100% + 6px);
-    left: -6px;
+    top: calc(100% + 2.5px);
+    left: min(95.6px, calc(100% + 16px - 250px));
     z-index: 2;
     width: 250px;
+    max-width: 100%;
+    font-size: 1rem;
     padding: 12px 14px 4px;
     background: var(--color-surface);
     border: 1px solid var(--color-line);
@@ -1677,6 +1731,13 @@
   border: 1px solid var(--color-line);
   border-radius: var(--r-panel);
   box-shadow: 0 18px 40px color-mix(in srgb, var(--color-shade) 60%, transparent);
+}
+@media (max-width: 639px) {
+  /* The masthead is a size container on a phone, and a browser that still gives one layout containment would confine
+     this `position: fixed` catcher to the band: its `::before` bleeds a screen above and below, so the press still lands.
+     The catcher's own box is unchanged. */
+  .wf-mast-menu-catcher::before { content: ''; position: absolute; inset: -100vh 0; }
+  .wf-mast-menu-pop { font-size: 1rem; }
 }
 .wf-mast-menu-row,
 .wf-mast-menu-status {
@@ -3057,6 +3118,15 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+/* 200% text at 320px: the key and its "What does this do?" are wider than the page. The gate is in em: 230px at the
+   foot's 10px text, so normal text does not wrap at a 320px layout width or wider (the foot is 260px); a narrower
+   layout does. */
+@media (max-width: 639px) {
+  .wf-hstrip-foot { container: wf-hstrip-foot / inline-size; }
+  @container wf-hstrip-foot (max-width: 23em) {
+    .wf-hstrip-key { flex-wrap: wrap; }
+  }
 }
 .wf-hstrip-sw {
   display: inline-block;
@@ -8300,7 +8370,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-family: var(--font-sans);
 }
 .wf-psheet[data-view='full'] {
-  max-height: calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px);
+  /* Never less than the first view's cap: with warning rows up on a short phone, "More" shrank the sheet. */
+  max-height: max(calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px), 55%, 300px);
 }
 /* Everything but the body is rigid: the squeeze of a capped sheet lands on the body alone. */
 .wf-psheet > :not(.wf-callout-body) {
@@ -8331,7 +8402,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   background: var(--color-edge);
 }
 .wf-psheet-grab:focus-visible,
-.wf-psheet-more:focus-visible {
+.wf-psheet-more:focus-visible,
+.wf-place-access-row:focus-visible,
+.wf-place-access-head:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
   border-radius: var(--r-ctl);
@@ -8360,22 +8433,43 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-psheet-rest > * {
   flex: none;
 }
-/* The first view: the middle scrolls, the foot (Leave by, or a past window's rating block) stays put. */
-.wf-psheet[data-view='first'] .wf-psheet-body {
-  overflow: hidden;
+/* One tree for both views, so the toggle and the action are never remounted. In the first view the wrapper has no box
+   and its blocks are the body's own flex items: the middle gives way first, the action stays put (flex: none). If even
+   that leaves too little room (200% text on a short phone), the body scrolls as a whole. */
+.wf-psheet-scroll {
+  display: contents;
+}
+/* The sheet's inner scrollers do not contain their overscroll: a swipe that reaches their end must pass on to the body
+   when the body itself has to scroll. The body contains it, so the map still never pans. */
+/* In the full view the wrapper is the scroller and everything above the action scrolls together. Both attribute
+   selectors, because `.wf-callout-body > * { flex: none }` comes later at lower specificity. */
+.wf-psheet[data-view='full'] .wf-psheet-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 88px;
+  overflow-y: auto;
+}
+.wf-psheet-scroll > * {
+  flex: none;
 }
 /* The middle takes the squeeze (shrink 1000 to the foot's 1) down to one line's worth, then the foot scrolls. */
 .wf-psheet[data-view='first'] .wf-psheet-first {
   flex: 1 1000 auto;
   min-height: 44px;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
+/* The rating and the toggle: never shorter than the toggle. */
 .wf-psheet[data-view='first'] .wf-psheet-foot {
   flex: 0 1 auto;
-  min-height: 0;
+  min-height: 44px;
   overflow-y: auto;
-  overscroll-behavior: contain;
+}
+/* A live window's foot is the toggle row alone: it keeps its whole height at any text size (the body scrolls instead).
+   Only a past window's rating block is squeezed and scrolls. */
+.wf-psheet[data-view='first'] .wf-psheet-foot:has(> .wf-psheet-morerow:only-child) {
+  flex-shrink: 0;
 }
 /* A short phone cuts the middle mid-line: fade it out instead. The padding lets its last line scroll clear of the fade. */
 @media (max-height: 600px) {
@@ -8384,15 +8478,30 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
     mask-image: linear-gradient(to bottom, var(--color-ink) calc(100% - 16px), transparent calc(100% - 4px));
   }
 }
+.wf-psheet-morerow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
 .wf-psheet-more {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   min-height: 44px;
+  padding: 0 12px;
   border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   background: none;
   font-size: var(--fs-ctl);
   font-weight: 600;
+  text-align: left;
   color: var(--color-ink-2);
   cursor: pointer;
+}
+.wf-psheet-signpost {
+  flex: 0 1 auto;
 }
 /* The one flexible child, and it is ALWAYS rendered. `flex: 1 1 auto` + `min-height: 0` lets a card
    at its band ceiling squeeze this and only this; `overscroll-behavior` keeps a scroll that runs out
@@ -9142,6 +9251,102 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-size: var(--fs-row);
   color: var(--color-ink);
 }
+/* The access note (access-notes-plan A2), ADMIN only, last on the card: a rule above it with 16px either side (the
+   margin makes up each parent's own gap), no box, no colour. */
+.wf-place-access {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-line);
+}
+.wf-place-panel .wf-place-access {
+  margin-top: 6px;
+}
+.wf-place-access p,
+.wf-place-access-head,
+.wf-place-access-failed p {
+  margin: 0;
+}
+.wf-place-access-head {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.wf-place-access-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wf-place-access-others {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wf-place-access-before {
+  border-left: 3px solid var(--color-ink);
+  padding-left: 12px;
+}
+.wf-place-access-label {
+  font-size: var(--fs-ctl);
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+.wf-place-access-before .wf-place-access-label {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.wf-place-access-text {
+  font-size: var(--fs-read);
+  line-height: 1.5;
+  color: var(--color-ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.wf-place-access-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--r-ctl);
+  background: none;
+  font-size: var(--fs-ctl);
+  font-weight: 600;
+  text-align: left;
+  color: var(--color-ink-2);
+  cursor: pointer;
+}
+.wf-place-access-status {
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-ink-3);
+}
+.wf-place-access-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+/* Try again keeps a 44px target. */
+.wf-place-access-failed .wf-btn {
+  min-height: 44px;
+}
+.wf-place-panel .wf-place-access-failed .wf-btn {
+  min-height: var(--side-ctl-h);
+}
+/* Holds focus after a retry. */
+.wf-place-access-slot:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--r-ctl);
+}
 .wf-place-panel .wf-place-breakdown,
 .wf-place-panel .wf-place-light,
 .wf-place-panel .wf-place-topline,
@@ -9287,30 +9492,153 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   border-radius: var(--side-radius);
   font-size: var(--side-row);
 }
-/* The go action (Fell F5g), drawn as the design's `.mv .primary` (Fell States.html): a 64px amber button, the icon at the
-   left, the label over the drive and the arrival, both left-aligned. It wraps (the phone card is narrow), so its height
-   is a floor. Scale: 18px label -> `--fs-title`, 14px/600 sub-line -> `--fs-read`. Ink on amber is 9:1 in both themes. */
+/* The go action (Fell F5g; getting-there-placement-plan.md §2): an amber button, the label over the arrival, the drive
+   and where it goes, ↗ at the right of the label. Ink on amber is 9:1 in both themes. */
 .wf-btn.wf-place-go,
 .wf-place-actions .wf-btn.wf-place-go {
   flex: 1 1 100%;
-  justify-content: flex-start;
-  gap: 14px;
-  min-height: 64px;
-  padding: 10px 18px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 12px 16px;
+  border-radius: var(--r-ctl);
   white-space: normal;
   text-align: left;
 }
-.wf-place-go-icon { width: 26px; height: 26px; flex: none; }
+.wf-place-go-icon { width: 20px; height: 20px; flex: none; }
 .wf-place-go-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.wf-place-go-label { font-size: var(--fs-title); font-weight: 700; line-height: 1.2; }
+.wf-place-go-label { font-size: var(--fs-title); font-weight: 800; line-height: 1.25; }
 .wf-place-go-sub {
-  font-size: var(--fs-read);
-  font-weight: 600;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-ctl);
+  font-weight: 500;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
+/* The panel's signpost to the access note: a text button above the go action, at the panel's control height. */
+.wf-place-actions .wf-btn.wf-place-signpost {
+  flex: 1 1 100%;
+  justify-content: flex-start;
+  min-height: var(--side-ctl-h);
+  font-size: var(--fs-ctl);
+  font-weight: 600;
+}
 /* The Lite viewline offer keeps its natural width: it is a pill, not a bar. */
 .wf-place-actions .wf-viewline-upsell { align-self: flex-start; }
+/* "How it's changed" (forecast-moved-plan §4): a rule above it, the sentence, the graph and the reason. No colour carries
+   meaning on the graph. */
+.wf-place-moved {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+}
+.wf-place-moved p,
+.wf-place-moved-head {
+  margin: 0;
+}
+.wf-place-moved-head {
+  font-size: var(--fs-ctl);
+  font-weight: 700;
+  color: var(--color-ink-2);
+}
+.wf-place-moved-sentence {
+  font-size: var(--fs-read);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.wf-place-moved-why {
+  font-size: var(--fs-ctl);
+  line-height: 1.45;
+  color: var(--color-ink-2);
+}
+.wf-place-moved-status {
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-ink-3);
+}
+.wf-place-moved-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.wf-place-moved-failed .wf-btn {
+  min-height: 44px;
+}
+.wf-place-panel .wf-place-moved-failed .wf-btn {
+  min-height: var(--side-ctl-h);
+}
+.wf-place-moved-slot:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--r-ctl);
+}
+.wf-moved-graph {
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+.wf-moved-graph svg {
+  display: block;
+  overflow: visible;
+}
+.wf-moved-row,
+.wf-moved-day {
+  stroke: var(--color-line);
+  stroke-width: 1;
+}
+.wf-moved-step {
+  fill: none;
+  stroke: var(--color-ink-2);
+  stroke-width: 2;
+}
+.wf-moved-label {
+  fill: var(--color-ink-3);
+}
+.wf-moved-nowword,
+.wf-moved-mark {
+  fill: var(--color-ink);
+  font-weight: 700;
+}
+.wf-moved-dot {
+  fill: var(--color-ink-2);
+}
+.wf-moved-now,
+.wf-moved-mine {
+  fill: var(--color-ink);
+}
+.wf-moved-ring {
+  fill: none;
+  stroke: var(--color-ink-2);
+  stroke-width: 2;
+}
+.wf-moved-dash {
+  stroke: var(--color-ink-2);
+  stroke-width: 3;
+}
+.wf-moved-event {
+  stroke: var(--color-ink);
+  stroke-width: 2;
+  stroke-dasharray: 2 3;
+}
+.wf-moved-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  color: var(--color-ink-3);
+}
+
 /* "Why it's the best bet" (Fell F5g): one text, the pick place's own write-up, else the region gloss. */
 .wf-callout-bestbet {
   display: flex;
@@ -9423,6 +9751,28 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-variant-numeric: tabular-nums;
   font-size: var(--side-val, var(--fs-meta));
   color: var(--color-ink-2);
+}
+/* "4★ until last night" (forecast-moved-plan §4): the unseen ghost keeps the box the window's name had, so the verdict
+   never gets taller; the box takes the rest of its row and the words are drawn over the ghost. A confidence that would
+   need another line drops onto it whole and is clipped. */
+.wf-place-when--moved {
+  position: relative;
+  flex: 1 1 auto;
+}
+.wf-place-when-ghost {
+  visibility: hidden;
+}
+.wf-place-when-moved {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.wf-place-when-moved--out {
+  visibility: hidden;
+}
+.wf-place-when-conf {
+  display: inline-block;
+  white-space: nowrap;
 }
 .wf-place-kind[data-kind="aurora"] {
   color: var(--color-aurora-bright);
@@ -9805,6 +10155,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   .wf-lens-disc-val { display: inline-flex; align-items: center; gap: 6px; }
   /* Non-modal, like the masthead's light popover: the catcher swallows the press that dismisses it. */
   .wf-lens-disc-catcher { position: fixed; inset: 0; z-index: 1; background: transparent; }
+  /* The bleed is for a browser that confines a fixed box to a size container, which the lens is. */
+  .wf-lens-disc-catcher::before { content: ''; position: absolute; inset: -100vh 0; }
   .wf-lens-disc-pop {
     position: absolute;
     top: calc(100% + 4px);
@@ -9815,8 +10167,19 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
     border: 1px solid var(--color-line);
     border-radius: var(--r-ctl);
     box-shadow: 0 18px 40px color-mix(in srgb, var(--color-shade) 60%, transparent);
+    font-size: 1rem;
   }
   .wf-lens-rule + .wf-lens-disc-group .wf-lens-disc-pop { left: auto; right: 0; }
+  /* Away, "From <place>" pushes the Drive button along the row and its popover off the screen. So only then (a caption,
+     on the group before the rule: Drive) the disc is not its containing block: the popover takes the lens's left gutter,
+     at the height it had (`top: auto` is where it falls after the button). At home nothing moves. */
+  .wf-lens-disc-group:has(> .wf-lens-k):has(+ .wf-lens-rule) > .wf-lens-disc { position: static; }
+  .wf-lens-disc-group:has(> .wf-lens-k):has(+ .wf-lens-rule) .wf-lens-disc-pop {
+    top: auto;
+    left: var(--wf-gutter);
+    max-width: calc(100% - 2 * var(--wf-gutter));
+    margin-top: 4px;
+  }
   .wf-lens-disc-seg { flex-direction: column; border: 0; border-radius: var(--r-ctl); }
   .wf-lens .wf-lens-disc-seg .wf-seg-btn {
     flex: none;
@@ -9837,6 +10200,16 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   .wf-lens-stick,
   .wf-lens-pro,
   .wf-lens-reset { flex: 0 0 auto; }
+  /* 200% text at 320px, planning away from home: the caption ("From <place>") and the Drive button are wider than the
+     page, so they stack. A size container whose em follows the text size; the 23em gate is 253px at the normal 11px
+     text, so normal text does not wrap at a 320px layout width or wider (the lens is 260px); a narrower layout, such as
+     305px, does. */
+  .wf-lens { container: wf-lensphone / inline-size; font-size: var(--fs-meta); }
+  @container wf-lensphone (max-width: 23em) {
+    .wf-lens-group.wf-lens-disc-group { flex-wrap: wrap; max-width: 100%; }
+    .wf-lens-disc-group > .wf-lens-k { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+    .wf-lens-disc-group > .wf-lens-disc { flex: none; }
+  }
   /* Two stacked actions at 11px/1.7 put their centres 23.7px apart — 0.3px inside WCAG 2.2 SC
      2.5.8's 24px circle, and a real regression rather than an inherited one: the state they replace
      was an inline link inside a `<p>`, where that criterion's inline exception applied. Both loosen
@@ -10744,6 +11117,10 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   min-width: 0;
 }
 .wf-cu-subregion-door:empty { display: none; }
+/* 200% text at 320px: "Change your sub-regions" is wider than the page on one line. */
+@media (max-width: 639px) {
+  .wf-cu-subregion-door > .wf-btn { white-space: normal; max-width: 100%; }
+}
 /* The Lite locked row (coming-up-tide-light-locked-row-plan.md §2.2): where Pro's sunrise and sunset
    high-water rows sit, in the opened panel's facts block. It always takes its own line. */
 .wf-cu-facts > .wf-cu-locked {
@@ -11164,6 +11541,10 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
   border-radius: 4px;
 }
 
+/* Holds the space under This week while it is still to be drawn (`useThisWeekDrawn`), so the footer stays below the
+   fold and nothing jumps when the cards arrive. Gone once drawn; never put this height on `.wf-this-week`. */
+.wf-draw-reserve { visibility: hidden; flex: none; height: 100vh; height: 100dvh; }
+
 /* ── The screen's two sections: This week and Further ahead (`docs/engineering/one-screen-plan.md` O2, D5, D6, D11) ──
    Each is a `<section aria-labelledby>` under a sticky bar holding its `<h2>`. The bar sticks at the LENS BAR's bottom
    edge (`--wf-bar-h`, the bar alone, which `useLensReserve` measures), so the two headings, one in each section's own
@@ -11265,6 +11646,8 @@ div.wf-lane { cursor: default; }
   /* The bar is one thin line (screen-spec.md section 4, about 28 px): a smaller help ? and a tighter best button, so the
      week's best keeps as many words as the line allows before its ellipsis. */
   .wf-sec-bar-week { padding: 0; gap: 4px; }
+  /* 200% text at 320px: the heading, the ? and "Further ahead" never shrink, so the bar takes a second line. */
+  .wf-sec-bar-week { flex-wrap: wrap; }
   .wf-sec-bar-week > .wf-sec-jump { min-height: 28px; padding: 2px 6px; }
   .wf-sec-bar-week > .wf-guide-link { margin: 0 0 0 -2px; }
   .wf-sec-best { flex: 1 1 0; justify-content: flex-start; padding: 2px 2px; font-size: var(--fs-meta); }
@@ -11274,7 +11657,11 @@ div.wf-lane { cursor: default; }
    ruled off beneath. A grid: the label in column 1, the list in column 2; a wrapped line hangs under the first place, never
    under the label. On a phone the grid is one column (the label, then the list). No boxes, no scroller: every place is
    visible. `.wf-body`'s gutter is the strip's gutter and its 10px gap sits under the rule, so the strip carries neither. */
-.wf-body > .wf-yp { margin: 0; scroll-margin-top: calc(var(--safe-t) + var(--wf-bar-h, 54px)); }
+/* The section is drawn in `.wf-yp-slot` (ShellYourPlaces), which holds its remembered height while the answers are out
+   (`useYourPlacesReserve`, set on the element). With nothing drawn and nothing held it takes no room, its gap included. */
+.wf-yp-slot { display: flex; flex-direction: column; flex: none; }
+.wf-yp-slot:empty:not([data-held]) { margin-top: -10px; }
+.wf-yp-slot > .wf-yp { margin: 0; scroll-margin-top: calc(var(--safe-t) + var(--wf-bar-h, 54px)); }
 section.wf-yp {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -12560,6 +12947,21 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
 }
 .wf-ask-ready-h { margin-bottom: 2px; }
 
+/* The question buttons (ask-question-buttons-plan.md B7): `.wf-btn--secondary` at the side column's control height (34px
+   only in the fine-pointer dock), wrapping a long place name rather than truncating it. */
+.wf-ask-q { min-width: 0; }
+.wf-ask-q-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.wf-ask-q .wf-btn {
+  min-height: var(--side-ctl-h, 44px);
+  max-width: 100%;
+  padding-block: 6px;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.wf-ask-q-mark,
+.wf-ask-q .wf-bookmark { flex: none; }
+
 /* "Asking about" chips */
 .wf-ask-ctx {
   display: flex;
@@ -12742,6 +13144,8 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   font-size: 10px;
   color: var(--color-ink-2);
 }
+/* The footer's facts (the briefing time, the allowance) are unrelated, so they sit further apart than a fact row's. */
+.wf-ask-foot .wf-fact-row { column-gap: 14px; }
 .wf-ask-notice {
   margin: 0;
   font-size: var(--fs-ctl);
@@ -14656,6 +15060,8 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
 @media (max-width: 639px) {
   .wf-fav-wrap { min-height: 44px; }
   .wf-fav { min-width: 30px; min-height: 30px; justify-content: center; padding: 0 6px; }
+  /* 200% text at 320px: the locked watch button (words and Pro pill) is wider than an opened Further ahead row. */
+  .wf-cu .wf-fav { max-width: 100%; flex-wrap: wrap; white-space: normal; }
 }
 
 /* ═══ THE MAP VIEW (`docs/engineering/one-screen-plan.md` D1, D10, D11, D12) ═══════════════════════════════════════════
@@ -14899,6 +15305,10 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .wf-hc-sky-word,
 .wf-hc-sky-share { flex: none; }
 .wf-hc-sky-share { color: var(--color-ink-2); }
+/* 200% text at 320px: "Partly cloudy" is wider than the half-width card, so it wraps inside it. */
+@media (max-width: 639px) {
+  .wf-hc-sky > .wf-hc-sky-word { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+}
 /* Measured (headless Chromium, the card's content box, which is what `wf-card` queries): the row is 112px at a 320 phone,
    147px at 390, 161px in the 800px four-column strip and 236px at 1100. "Partly cloudy · 10 in 10" needs 179px and the
    longest short word ("Overcast · 10 in 10") 146px, which leaves nothing at 390 and does not fit a 375 phone's 135px, so
@@ -14970,3 +15380,155 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   transform: rotate(180deg);
 }
 
+
+/* ── A plan (docs/engineering/plan-a-shoot-plan.md §4) ──────────────────────────────────────────────────────────────────
+   The card's "＋ Plan" button sits beside the directions button and as tall as it: 64px, growing to the full row only when
+   it has to drop under the directions button (320px, or 200% text), so that button's words are never cut. */
+.wf-place-go-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; flex: 1 1 100%; }
+.wf-place-go-row .wf-btn.wf-place-go { flex: 999 1 min(100%, 13em); }
+.wf-place-go-row .wf-btn.wf-plan-btn,
+.wf-callout-actions .wf-place-go-row .wf-btn.wf-plan-btn,
+.wf-place-actions .wf-place-go-row .wf-btn.wf-plan-btn {
+  flex: 1 0 64px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 64px;
+  min-height: 60px;
+  padding: 6px;
+  border-radius: var(--r-ctl);
+}
+/* Beside the Plan button the directions button is narrower: its sub-line takes the lines it needs, never a clamp. */
+.wf-place-go-row .wf-place-go-sub,
+.wf-plan-go .wf-place-go-sub { display: block; overflow: visible; }
+.wf-plan-mark { font-size: var(--fs-title); font-weight: 800; line-height: 1; }
+
+/* The strip: one button, two lines and "›", never amber. */
+.wf-plan-strip {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--r-ctl);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wf-plan-strip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.wf-plan-strip-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.wf-plan-strip-1 { font-size: var(--fs-ctl); font-weight: 700; line-height: 1.3; }
+.wf-plan-strip-2 { font-size: var(--fs-meta); color: var(--color-ink-2); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.wf-plan-strip-go { flex: none; font-size: var(--fs-title); color: var(--color-ink-2); }
+.wf-map-screen-box > .wf-plan-strip { flex: none; width: auto; margin: 6px 12px; }
+/* In the map view the strip is one line per strip line (the whole text stays in its name), and on a short screen it gives
+   way to an open place card. This week's may wrap. */
+.wf-map-screen-box > .wf-plan-strip .wf-plan-strip-text { flex: 1; }
+.wf-map-screen-box > .wf-plan-strip .wf-plan-strip-1,
+.wf-map-screen-box > .wf-plan-strip .wf-plan-strip-2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-height: 600px) {
+  .wf-map-screen-box:has([data-testid="map-callout"]) > .wf-plan-strip { display: none; }
+}
+/* While a toast shows on a phone, the plan page scrolls far enough to bring its last link above it. */
+@media (max-width: 639px) {
+  body:has([data-testid="undo-toast"]) .wf-plan-body { padding-bottom: calc(150px + var(--safe-b)); }
+}
+.wf-body > .wf-plan-strip { flex: none; }
+
+/* The page: full screen on a phone, a 560px column on wider screens. */
+.wf-trip-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100dvh - 32px - var(--safe-v));
+  overflow: hidden;
+  background: var(--color-bg);
+  border: 1px solid var(--color-card-line);
+  border-radius: var(--r-panel);
+  color: var(--color-ink);
+}
+@media (max-width: 639px) {
+  .app-safe-modal:has(> .wf-trip-page) { padding: 0; }
+  .wf-trip-page {
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  }
+}
+.wf-plan-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 12px 10px 16px;
+  border-bottom: 1px solid var(--color-line);
+}
+.wf-plan-titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wf-plan-title { margin: 0; font-size: var(--fs-title); font-weight: 700; line-height: 1.25; }
+.wf-plan-latest { margin: 0; font-size: var(--fs-meta); color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
+.wf-plan-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 20px;
+}
+.wf-plan-body > * { flex: none; }
+.wf-plan-switch { flex-wrap: wrap; }
+.wf-plan-switch .wf-seg-btn { flex: 1 0 auto; border-bottom: 1px solid var(--color-edge); margin-bottom: -1px; }
+.wf-plan-answer { display: flex; flex-direction: column; gap: 6px; }
+.wf-plan-answer p,
+.wf-plan-headline,
+.wf-plan-loading,
+.wf-plan-failed p,
+.wf-plan-warnings p { margin: 0; }
+.wf-plan-headline { font-size: var(--fs-title); font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.wf-plan-sub { font-size: var(--fs-read); color: var(--color-ink-2); }
+.wf-plan-line { font-size: var(--fs-read); line-height: 1.45; overflow-wrap: anywhere; }
+.wf-plan-loading { font-size: var(--fs-ctl); color: var(--color-ink-2); }
+.wf-plan-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wf-plan-warnings { display: flex; flex-direction: column; gap: 4px; }
+.wf-plan-warnings-at { font-size: var(--fs-meta); color: var(--color-ink-2); }
+.wf-plan-cards { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wf-plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-card);
+  background: var(--color-surface);
+}
+.wf-plan-card[data-best="true"] { border-color: var(--color-ink); }
+.wf-plan-card-head,
+.wf-plan-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.wf-plan-card-name { font-size: var(--fs-ctl); font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.wf-plan-card-state,
+.wf-plan-card-at { font-size: var(--fs-row); color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
+.wf-plan-go { display: flex; flex-direction: column; gap: 8px; }
+/* In a column the card's `flex: 1 1 100%` would stretch the amber button and squeeze the links under their words. */
+.wf-plan-go > .wf-btn,
+.wf-plan-go > .wf-btn.wf-place-go { flex: none; }
+.wf-btn.wf-plan-directions {
+  padding: 8px 14px;
+  justify-content: space-between;
+  gap: 12px;
+  white-space: normal;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.wf-plan-map { align-self: center; }

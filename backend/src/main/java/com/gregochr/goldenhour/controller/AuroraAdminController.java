@@ -8,6 +8,7 @@ import com.gregochr.goldenhour.model.AuroraSimulationRequest;
 import com.gregochr.goldenhour.model.AuroraSimulationResponse;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.JobRunService;
+import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.service.aurora.AuroraAlertSnapshotStore;
 import com.gregochr.goldenhour.service.aurora.AuroraPollOutcome;
 import com.gregochr.goldenhour.service.aurora.AuroraPollingJob;
@@ -26,7 +27,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 /**
@@ -50,6 +50,7 @@ public class AuroraAdminController {
     private final Executor forecastExecutor;
     private final LocationRepository locationRepository;
     private final AuroraAlertSnapshotStore snapshotStore;
+    private final PaidWork paidWork;
 
     /**
      * Constructs the admin controller with all aurora management dependencies.
@@ -63,6 +64,7 @@ public class AuroraAdminController {
      * @param locationRepository location data access for counting eligible locations
      * @param snapshotStore      the persisted standing alert, deleted when the state machine is reset or
      *                           a simulation replaces the real alert
+     * @param paidWork           refuses a second enrichment while one is running
      */
     public AuroraAdminController(BortleEnrichmentService enrichmentService,
             AuroraProperties properties,
@@ -71,7 +73,9 @@ public class AuroraAdminController {
             JobRunService jobRunService,
             Executor forecastExecutor,
             LocationRepository locationRepository,
-            AuroraAlertSnapshotStore snapshotStore) {
+            AuroraAlertSnapshotStore snapshotStore,
+            PaidWork paidWork) {
+        this.paidWork = paidWork;
         this.enrichmentService = enrichmentService;
         this.properties = properties;
         this.stateCache = stateCache;
@@ -88,9 +92,10 @@ public class AuroraAdminController {
      *
      * <p>Returns 202 Accepted immediately; the enrichment runs in the background.
      * With ~200 locations and a 500 ms inter-call delay, expect ~2 minutes to complete.
-     * Safe to re-run — only unenriched locations are processed.
+     * Safe to re-run — only unenriched locations are processed. Refused with 409, with a sentence, while an
+     * earlier run is still going (see {@link PaidWork}), so no job run is opened for it.
      *
-     * @return 202 Accepted with job run ID, or 400 if the API key is not configured
+     * @return 202 Accepted with job run ID, 400 if the API key is not configured, or 409 while one is running
      */
     @PostMapping("/enrich-bortle")
     public ResponseEntity<Map<String, Object>> enrichBortle() {
@@ -100,9 +105,10 @@ public class AuroraAdminController {
                     .body(Map.of("error", "aurora.light-pollution-api-key is not configured"));
         }
 
-        JobRunEntity jobRun = jobRunService.startRun(RunType.LIGHT_POLLUTION, true, null, null);
+        JobRunEntity jobRun = paidWork.startPrepared(PaidWork.Kind.LIGHT_POLLUTION, forecastExecutor,
+                () -> jobRunService.startRun(RunType.LIGHT_POLLUTION, true, null, null),
+                run -> enrichmentService.enrichAll(apiKey, run));
         LOG.info("Admin triggered Bortle enrichment job (jobRunId={})", jobRun.getId());
-        CompletableFuture.runAsync(() -> enrichmentService.enrichAll(apiKey, jobRun), forecastExecutor);
 
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(Map.of("status", "Light pollution enrichment started",

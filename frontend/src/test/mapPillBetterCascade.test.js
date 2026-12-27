@@ -1,6 +1,5 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { readCssNoComments } from './cssTestKit.js';
 
 /**
  * The window pill's "is better" line, asserted against the real `index.css`
@@ -14,13 +13,7 @@ import { describe, it, expect } from 'vitest';
  * measuring (`WindowControlBetter.test.jsx`), and a width query would only paper over that.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
-/** `index.css` with comments stripped — they carry both braces and the class names. */
-function readCss() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
-  return readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-}
+const readCss = () => readCssNoComments();
 
 /** The declarations of the rule whose selector is exactly {@code selector} (first match, any depth). */
 function declarations(css, selector) {
