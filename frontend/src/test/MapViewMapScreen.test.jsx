@@ -572,10 +572,10 @@ describe('MapView and the docked place panel (map-place-panel-plan.md K1, sectio
   it('re-keys the label layer when the panel opens', async () => {
     await renderTab({ planHandoff: door({ locationName: 'Near' }) });
     const keyOf = () => mapLabelsCalls.at(-1).chromeKey;
-    expect(keyOf()).toMatch(/\.p0$/);
+    expect(keyOf()).toMatch(/\.p$/);
     // (The top-right cluster whose `right` slide re-keyed the layer is gone, Fell F5f: nothing there slides.)
     await act(async () => { escapeRegistered.mock.calls.at(-1)[0](); });
-    expect(keyOf()).toMatch(/\.n0$/);
+    expect(keyOf()).toMatch(/\.n$/);
   });
 
   it('re-keys the label layer when a map menu opens and again when it closes (a menu is a label obstacle)', async () => {

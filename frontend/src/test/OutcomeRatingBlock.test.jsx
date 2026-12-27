@@ -338,12 +338,11 @@ describe('OutcomeRatingBlock — Save failed', () => {
     expect(onClearError).toHaveBeenCalledTimes(1);
   });
 
-  it('unmounting (a new selection, a closed callout) tells the owner to clear it', () => {
+  it('unmounting (a new selection, a closed callout) leaves the line for the next time it is shown', () => {
     const onClearError = vi.fn();
     const { unmount } = mount({ initialSaveError: true, onClearError });
-    expect(onClearError).not.toHaveBeenCalled();
     unmount();
-    expect(onClearError).toHaveBeenCalledTimes(1);
+    expect(onClearError).not.toHaveBeenCalled();
   });
 });
 

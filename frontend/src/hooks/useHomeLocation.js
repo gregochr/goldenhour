@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback } from 'react';
 import useGeolocationPostcode from './useGeolocationPostcode.js';
 import useLatestLookup from './useLatestLookup.js';
+import { postcodeLookupFailure } from '../utils/postcodeLookupError.js';
 
 /**
  * The Settings dialog's home location: the postcode typed, its lookup by hand or by "Use my
@@ -30,7 +31,7 @@ export default function useHomeLocation({
     postcode, fill, lookingUp, isOut, forget, run,
   } = useLatestLookup();
   const [lookupResult, setLookupResult] = useState(null);
-  const [lookupError, setLookupError] = useState(null);
+  const [lookupFailure, setLookupFailure] = useState(null);
   // "Use my location" lands in the SAME `lookupResult` a typed lookup does, so the Save button, the
   // radius and every focus landing below see one result whichever way it was produced.
   const {
@@ -65,11 +66,11 @@ export default function useHomeLocation({
     if (!asked || isOut(asked)) return;
     cancel();
     clearLocateError();
-    setLookupError(null);
+    setLookupFailure(null);
     setLookupResult(null);
     await run(asked, {
       found: landResult,
-      failed: () => setLookupError('Invalid postcode'),
+      failed: (error) => setLookupFailure(postcodeLookupFailure(error)),
     });
   };
 
@@ -82,7 +83,7 @@ export default function useHomeLocation({
   const handleLocate = async () => {
     if (locating || lookingUp || saving) return;
     forget();
-    setLookupError(null);
+    setLookupFailure(null);
     const found = await locate();
     if (!found) return;
     fill(found.postcode);
@@ -131,7 +132,9 @@ export default function useHomeLocation({
   };
 
   // A location request's own failure replaces the typed lookup's line; the two never show together.
-  const shownError = locateError || lookupError;
+  const shownError = locateError || (lookupFailure?.message ?? null);
+  // Only a refusal of the postcode marks the field.
+  const lookupError = lookupFailure?.refused ? lookupFailure.message : null;
 
   return {
     postcode, setPostcode, postcodeRef, homeLineRef, saveButtonRef, lookupResult, lookupError, shownError, lookingUp,

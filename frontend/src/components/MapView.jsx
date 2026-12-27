@@ -189,7 +189,6 @@ function MapView(props) {
   // The label placer's repaint key once held a nonce that moved when the top-right controls finished sliding clear of
   // the docked place panel (map-place-panel-plan.md section 6 #9). Fell F5f moved them to the left-anchored toolbar, which
   // never slides, so nothing moves it and it stays 0.
-  const placeShiftNonce = 0;
   // Ask's column, where the place panel may stack (map-place-panel-plan.md K5). Null outside the shell.
   const placeSlot = useAskPlaceSlot();
   // The reader's filters (place types, the persisted rating floor, unrated, the persisted stand-down lens and
@@ -1007,7 +1006,7 @@ function MapView(props) {
     askActive, panelShown, placePanelOpen, homeGeo, ringsEnabled, zoom, jumpFitOverride, keepViewMark,
     tideUpsellMoveClocks, heat, planHandoff, tappedMark, bounds, activeWindowTier, mapReachMeasured,
     selectedLocationName, onSelectAskPick, handleSelectAskPick, mapEventLabel, bigSeasChips, chromeTlNonce,
-    chromeBlNonce, placeShiftNonce, openMapMenu, regionPickCounts, warnCovered, warnRegionLines, peekTarget,
+    chromeBlNonce, openMapMenu, regionPickCounts, warnCovered, warnRegionLines, peekTarget,
     paneVisible, askAnswerId, askPickSpots, askSelection, askInset, askPlaceCover, stampAskMove, panelWouldDock,
     askPanelRoom, mapScreen, setZoom, homeCoords, origin, resetToMyArea, onOpenSettings, handleTideBounds,
     sheetSection, askMode, askPhase, setOpenMapMenu, askMoveClockRef, setSelectedLocationName, resizeNonce,

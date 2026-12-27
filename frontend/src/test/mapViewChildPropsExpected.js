@@ -63,7 +63,7 @@ export const ON_EVERY_WIDTH = {
       heatLayer.heatWindow heatLayer.isAstroMode heatLayer.outsideGround heatLayer.points heatLayer.stood
       heatLayer.unrated heatOffered homeGeo isAuroraMode isMobile labels.bigSeasChips labels.chromeBlNonce
       labels.chromeTlNonce labels.eventLabel labels.markOnlySpots labels.onSelect labels.onSelectAskPick
-      labels.openMapMenu labels.peekTarget labels.placeShiftNonce labels.reachMeasured labels.regionPicks
+      labels.openMapMenu labels.peekTarget labels.reachMeasured labels.regionPicks
       labels.selectedName labels.spots labels.standRegions labels.stoodPlaces labels.topicChipsKey
       labels.warnCovered labels.warnRegions panelShown placePanelOpen ringsEnabled selection.activeMapEvent
       selection.eventType selection.hideDayCard selection.loc selection.sunriseAzimuth selection.sunsetAzimuth

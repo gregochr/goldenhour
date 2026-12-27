@@ -107,7 +107,7 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
     it('a late refusal does not replace Invalid postcode', async () => {
       const user = userEvent.setup();
       const requests = heldGeolocation();
-      lookupPostcode.mockRejectedValue(new Error('400'));
+      lookupPostcode.mockRejectedValue({ response: { status: 400 } });
       mount();
       await user.click(el('use-location'));
       await user.type(el('input'), 'zz{Enter}');
@@ -132,7 +132,7 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
       expect(el('use-location')).toHaveTextContent('Use my location');
       // The cancelled request is no failure: it must not pull focus to the field mid-lookup.
       expect(el('input')).not.toHaveFocus();
-      await act(async () => { lookup.reject(new Error('400')); });
+      await act(async () => { lookup.reject({ response: { status: 400 } }); });
       expect(el('use-location')).toBeEnabled();
     });
   });
@@ -208,7 +208,7 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
       const user = userEvent.setup();
       const lookup = await editWhileOut(user);
 
-      await act(async () => { lookup.reject(new Error('400')); });
+      await act(async () => { lookup.reject({ response: { status: 400 } }); });
 
       gone('error');
       expect(el('input')).not.toHaveAttribute('aria-invalid');
@@ -239,7 +239,7 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
       const lookup = await editWhileOut(user);
       el('secondary').focus();
 
-      await act(async () => { lookup.reject(new Error('400')); });
+      await act(async () => { lookup.reject({ response: { status: 400 } }); });
 
       expect(el('secondary')).toHaveFocus();
     });
@@ -279,13 +279,13 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
       await user.type(el('input'), 'NE61 1AA{Enter}');
 
       expect(el('use-location')).toBeDisabled();
-      await act(async () => { lookup.reject(new Error('400')); });
+      await act(async () => { lookup.reject({ response: { status: 400 } }); });
       expect(el('use-location')).toBeEnabled();
     });
 
     it('a retry takes the old Invalid postcode down while it is out', async () => {
       const user = userEvent.setup();
-      lookupPostcode.mockRejectedValueOnce(new Error('400')).mockReturnValue(deferred().promise);
+      lookupPostcode.mockRejectedValueOnce({ response: { status: 400 } }).mockReturnValue(deferred().promise);
       mount();
       await user.type(el('input'), 'zz{Enter}');
       expect(el('error')).toHaveTextContent('Invalid postcode');
@@ -346,7 +346,7 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
       await user.type(el('input'), '{Enter}');
       expect(lookupPostcode).toHaveBeenLastCalledWith('NE61 1AA');
 
-      await act(async () => { first.reject(new Error('400')); });
+      await act(async () => { first.reject({ response: { status: 400 } }); });
 
       gone('error');
       expect(el('lookup')).toHaveTextContent('Looking up…');
@@ -359,7 +359,7 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
       const { first, second } = await secondText(user);
       await user.type(el('input'), '{Enter}');
 
-      await act(async () => { second.reject(new Error('400')); });
+      await act(async () => { second.reject({ response: { status: 400 } }); });
       await act(async () => { first.resolve(DURHAM); });
 
       expect(el('error')).toHaveTextContent('Invalid postcode');
@@ -375,7 +375,7 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
       await user.clear(el('input'));
       await user.type(el('input'), 'zz{Enter}');
 
-      await act(async () => { first.reject(new Error('400')); });
+      await act(async () => { first.reject({ response: { status: 400 } }); });
 
       gone('error');
       expect(el('lookup')).toHaveTextContent('Looking up…');
@@ -419,7 +419,7 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
       const { first } = await secondText(user);
       await user.click(el('use-location'));
 
-      await act(async () => { first.reject(new Error('400')); });
+      await act(async () => { first.reject({ response: { status: 400 } }); });
       await act(async () => { requests[0].ok(FIX); });
 
       gone('error');
@@ -448,7 +448,7 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
         const lookup = deferred();
         lookupPostcode.mockReturnValue(lookup.promise);
         await user.type(el('input'), 'zz{Enter}');
-        return () => lookup.reject(new Error('400'));
+        return () => lookup.reject({ response: { status: 400 } });
       }],
       ['a location request', async (user, requests) => {
         await user.click(el('use-location'));
@@ -484,7 +484,7 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
 
     it('a failed Look up press puts focus in the field although the button still holds it', async () => {
       const user = userEvent.setup();
-      lookupPostcode.mockRejectedValue(new Error('400'));
+      lookupPostcode.mockRejectedValue({ response: { status: 400 } });
       mount();
       await user.type(el('input'), 'zz');
 

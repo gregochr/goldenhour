@@ -254,14 +254,21 @@ describe('PostcodeCapture', () => {
       expect(screen.getByTestId('home-lookup')).toBeEnabled();
     });
 
-    it('any failure of the lookup reads Invalid postcode, an outage included', async () => {
+    it.each([
+      ['the postcode service is down', { response: { status: 502 } }],
+      ['the server faults', { response: { status: 500 } }],
+      ['the network fails', new Error('Network Error')],
+    ])('does not call the postcode invalid when %s', async (_cause, failure) => {
       const user = userEvent.setup();
-      lookupPostcode.mockRejectedValue({ response: { status: 502 } });
+      lookupPostcode.mockRejectedValue(failure);
       mount();
 
       await typeAndLookUp(user, 'NE61 1AA');
 
-      expect(await screen.findByTestId('home-error')).toHaveTextContent('Invalid postcode');
+      expect(await screen.findByTestId('home-error')).toHaveTextContent("Couldn't look that up. Try again.");
+      const input = screen.getByTestId('home-input');
+      expect(input).not.toHaveClass('field-error');
+      expect(input).not.toHaveAttribute('aria-invalid');
     });
 
     it('a good lookup after a bad one clears the error', async () => {
@@ -528,7 +535,7 @@ describe('PostcodeCapture', () => {
     it('a refused permission shows its sentence IN PLACE of the error line, and the field is no longer marked', async () => {
       const user = userEvent.setup();
       installGeolocation(vi.fn((_ok, fail) => fail({ code: 1 })));
-      lookupPostcode.mockRejectedValue(new Error('no'));
+      lookupPostcode.mockRejectedValue({ response: { status: 400 } });
       mount();
       await typeAndLookUp(user, 'NE61 9ZZ');
       expect(await screen.findByTestId('home-error')).toHaveTextContent('Invalid postcode');

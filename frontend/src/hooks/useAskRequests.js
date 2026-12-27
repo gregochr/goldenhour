@@ -9,7 +9,8 @@ import {
  * @param {object} deps
  * @param {boolean} deps.isPro PRO_USER or ADMIN
  * @param {object} deps.conv the conversation (`utils/askConversation.js`)
- * @param {function(string, object): Promise<string>} deps.send {@code useAskSend}'s
+ * @param {function(string, object): Promise<string>} deps.send {@code useAskSend}'s (which answers {@code 'duplicate'},
+ *   sending nothing, for the question already out)
  * @param {function(): void} deps.clear {@code useAskSend}'s
  * @returns {{removedWindow: ?string, askTyped: function, retry: function(): Promise<void>,
  *   removeContextWindow: function(string): void, restoreContextWindow: function(): void}}

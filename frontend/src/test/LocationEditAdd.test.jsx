@@ -77,11 +77,11 @@ describe('LocationManagementView — the edit form', () => {
   it('moves focus to the panel title when it opens, and again when it returns to the view', async () => {
     renderView();
     await openEdit(1);
-    expect(screen.getByTestId('location-panel-title')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('location-panel-title')).toHaveFocus());
 
     fireEvent.click(screen.getByTestId('location-edit-cancel'));
     await screen.findByTestId('location-view-panel');
-    expect(screen.getByTestId('location-panel-title')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('location-panel-title')).toHaveFocus());
   });
 
   it('has no Bortle field: the sky facts are read-only here and set only when a location is added', async () => {
