@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo } from 'react';
+import { Suspense, lazy, useContext, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { TileLayer, Polyline } from 'react-leaflet';
 import AuroraViewlineOverlay from '../AuroraViewlineOverlay.jsx';
@@ -10,6 +10,7 @@ import { sunLinePoints } from './camera/cameraGeometry.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../../utils/auroraRamp.js';
 import { MAP_SUNRISE_LINE, MAP_SUNSET_LINE } from '../../utils/palette.js';
 import { rampFor } from '../../utils/scoreRamp.js';
+import { MapNoteHostContext } from '../../context/MapNoteHostContext.jsx';
 import { useMapSurfaceTheme } from '../../hooks/useMapSurfaceTheme.js';
 import { confidenceScalar } from '../../utils/confidenceUtils.js';
 import { isTravelDate } from '../../utils/conversions.js';
@@ -73,10 +74,11 @@ function heatConfidence({
 
 /**
  * A layer whose chunk did not arrive: the map stays as it is (tiles, lens, drilldown, list), and a small note over it
- * says which part is missing and offers the reload. {@code noteHost} is {@code MapView}'s own box over the map, outside
- * Leaflet's container, so a press on the note is not a press on the map.
+ * says which part is missing and offers the reload. The note goes in {@code MapView}'s own box over the map
+ * ({@code MapNoteHostContext}), outside Leaflet's container, so a press on it is not a press on the map.
  */
-function LayerBoundary({ label, noteHost, children }) {
+function LayerBoundary({ label, children }) {
+  const noteHost = useContext(MapNoteHostContext);
   return (
     <ChunkErrorBoundary variant="block" label={label} portalTo={noteHost} onlyChunkErrors>
       {children}
@@ -86,7 +88,6 @@ function LayerBoundary({ label, noteHost, children }) {
 
 LayerBoundary.propTypes = {
   label: PropTypes.string.isRequired,
-  noteHost: PropTypes.instanceOf(Element),
   children: PropTypes.node.isRequired,
 };
 
@@ -100,12 +101,10 @@ LayerBoundary.propTypes = {
  * lazy layer's chunk takes to resolve, which is exactly the flash-of-nothing this
  * component's own `fallback={null}` choice exists to avoid.
  */
-function HeatFieldLayer({
-  heatLayer, isAuroraMode, homeGeo, ringsEnabled, askActive, noteHost,
-}) {
+function HeatFieldLayer({ heatLayer, isAuroraMode, homeGeo, ringsEnabled, askActive }) {
   const { outsideGround, activeWindowTier } = heatLayer;
   return (
-    <LayerBoundary label="the forecast colours" noteHost={noteHost}>
+    <LayerBoundary label="the forecast colours">
       <Suspense fallback={null}>
         <MapHeatLayer
           points={heatLayer.points}
@@ -149,7 +148,6 @@ HeatFieldLayer.propTypes = {
   homeGeo: PropTypes.shape({ lat: PropTypes.number, lon: PropTypes.number }),
   ringsEnabled: PropTypes.bool,
   askActive: PropTypes.bool,
-  noteHost: PropTypes.instanceOf(Element),
 };
 
 /**
@@ -159,12 +157,12 @@ HeatFieldLayer.propTypes = {
  * why the two must not share one.
  */
 function LabelsLayer({
-  labels, isAuroraMode, homeGeo, ringsEnabled, isMobile, askActive, placePanelOpen, noteHost,
+  labels, isAuroraMode, homeGeo, ringsEnabled, isMobile, askActive, placePanelOpen,
 }) {
   // The chips' colours follow the map surface's theme (F4b); `hex` has a stable identity per theme, so the labels re-memo on a change.
   const themeRamp = rampFor(useMapSurfaceTheme());
   return (
-    <LayerBoundary label="the place labels" noteHost={noteHost}>
+    <LayerBoundary label="the place labels">
       <Suspense fallback={null}>
         <MapLabels
           spots={labels.spots}
@@ -225,7 +223,6 @@ LabelsLayer.propTypes = {
   isMobile: PropTypes.bool,
   askActive: PropTypes.bool,
   placePanelOpen: PropTypes.bool,
-  noteHost: PropTypes.instanceOf(Element),
 };
 
 /** Esri's keyless Canvas basemap pairs, by theme (Fell F4b): the same host, the same attribution, the same two layers. */
@@ -556,7 +553,7 @@ SelectionCard.propTypes = {
  */
 export default function MapCanvasLayers({
   heatOffered, isAuroraMode, isMobile, askActive, panelShown, placePanelOpen, homeGeo, ringsEnabled, zoom,
-  heatBounds, heatLayer, labels, camera, chrome, dismiss, viewline, selection, card, noteHost,
+  heatBounds, heatLayer, labels, camera, chrome, dismiss, viewline, selection, card,
 }) {
   const {
     loc, activeMapEvent, hideDayCard, sunriseAzimuth, sunsetAzimuth, eventType,
@@ -570,7 +567,6 @@ export default function MapCanvasLayers({
           homeGeo={homeGeo}
           ringsEnabled={ringsEnabled}
           askActive={askActive}
-          noteHost={noteHost}
         />
       )}
       {heatOffered && (
@@ -582,7 +578,6 @@ export default function MapCanvasLayers({
           isMobile={isMobile}
           askActive={askActive}
           placePanelOpen={placePanelOpen}
-          noteHost={noteHost}
         />
       )}
       {/* ⚠️ The heat bounds controller below is NOT gated on `heatOffered` (PR #740 review — a confirmed Codex
@@ -677,8 +672,6 @@ MapCanvasLayers.propTypes = {
   }).isRequired,
   heatLayer: HeatFieldLayer.propTypes.heatLayer,
   labels: LabelsLayer.propTypes.labels,
-  /** Where a layer that failed to load puts its note: {@code MapView}'s box over the map. */
-  noteHost: PropTypes.instanceOf(Element),
   camera: CameraControllers.propTypes.camera,
   chrome: ChromeControllers.propTypes.chrome,
   dismiss: DismissControllers.propTypes.dismiss,

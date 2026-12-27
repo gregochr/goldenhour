@@ -1,6 +1,5 @@
 /** The map view's and Operations' chunks fail to load: the view says so, and its own way out still works. */
 import { openMapView } from './shellMapDoor.js';
-import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { buildMapPane, buildOperationsPane } from '../components/app/appPanes.jsx';

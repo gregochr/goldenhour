@@ -21,6 +21,7 @@ import { useMapWarnings } from './map/MapWarningChips.jsx';
 import {
   regionWarningLines,
 } from '../utils/warningLens.js';
+import { MapNoteHostContext } from '../context/MapNoteHostContext.jsx';
 import MapCanvasLayers from './map/MapCanvasLayers.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
 import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
@@ -246,6 +247,8 @@ function MapView(props) {
   /** The door already waiting when this map first mounted: its fit jumps (see `FitBoundsController`'s `instant`). */
   const [mountDoorNonce] = useState(() => planHandoff?.nonce ?? null);
   /** Moves with each place the reader taps: the area fit counts the view as theirs. */
+  /** The box over the map where a layer that failed to load says so. */
+  const [layerNoteHost, setLayerNoteHost] = useState(null);
   const [tappedMark, setTappedMark] = useState(0);
   /**
    * This pane's own root. The Escape rules read it (`utils/mapEscapeLadder.js`); see `handleMapPaneKeyDown`'s ⚠️
@@ -1004,8 +1007,6 @@ function MapView(props) {
     activeMapEvent, bigSeasChips, filterActiveCountWithDoor, noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount,
     standFooterCount, countsSecondLine,
   });
-  /** The box over the map where a layer that failed to load says so. */
-  const [layerNoteHost, setLayerNoteHost] = useState(null);
   // What each child of the screen is handed, one builder each beside the component it feeds (`components/map/`).
   const canvasProps = buildMapCanvasProps({
     field, night, marks, ratings, camera, frame, tideUpsell, selectionActions, isAuroraMode, isAstroMode, isMobile,
@@ -1153,7 +1154,9 @@ function MapView(props) {
              `undefined`, which would shadow the prototype's default of `1` as falsy. */
           zoomSnap={0}
         >
-          <MapCanvasLayers {...canvasProps} noteHost={layerNoteHost} />
+          <MapNoteHostContext.Provider value={layerNoteHost}>
+            <MapCanvasLayers {...canvasProps} />
+          </MapNoteHostContext.Provider>
         </MapContainer>
         </MapSurfaceThemeContext.Provider>
 

@@ -164,19 +164,22 @@ export default class ChunkErrorBoundary extends React.Component {
 
   render() {
     const {
-      children, label = 'this part of the app', variant = 'inline', onClose = undefined, id = undefined,
-      open = true, backLayer = true, onlyChunkErrors = false, portalTo = undefined, restoreFocus = undefined,
+      children, label = 'this part of the app', onlyChunkErrors = false, open = true,
     } = this.props;
     const { failed, error } = this.state;
     if (!failed) return children;
     // Thrown from a boundary's own render, this goes to the boundary above.
     if (onlyChunkErrors && !error?.isChunkLoadError) throw error;
     // A surface that stays mounted while closed (Ask's sheet) shows its failure only while it is open.
-    if (!open) return null;
+    return open ? this.renderSurface(label) : null;
+  }
 
+  /** The message and its controls, the same in every variant. */
+  renderBody(label) {
+    const { variant = 'inline', onClose = undefined, portalTo = undefined } = this.props;
     // A note over the map is compact, so the map stays in view around it.
     const compact = portalTo !== undefined;
-    const body = (
+    return (
       <div
         className={`relative flex flex-col items-center text-center ${compact ? 'gap-2 p-3 text-ctl' : 'gap-3 p-6'}`}
         data-testid="chunk-error"
@@ -200,31 +203,41 @@ export default class ChunkErrorBoundary extends React.Component {
         </button>
       </div>
     );
+  }
 
-    if (variant === 'page') {
-      return <div className="min-h-screen flex items-center justify-center">{body}</div>;
-    }
-    if (variant === 'overlay') {
-      return (
-        <OverlayDialog
-          label={label}
-          describedBy={this.messageId}
-          onClose={onClose ? this.handleClose : undefined}
-          backLayer={backLayer}
-          opener={this.readOpener}
-          restoreFocus={restoreFocus}
-        >
-          {body}
-        </OverlayDialog>
-      );
-    }
-    if (variant === 'block') {
-      const size = compact ? 'my-1 max-w-72' : 'my-4 max-w-sm';
-      const panel = <div className={`${size} mx-auto w-[calc(100%-2rem)] bg-surface border border-line rounded-lg`}>{body}</div>;
-      if (portalTo === undefined) return panel;
-      return portalTo ? createPortal(panel, portalTo) : null;
-    }
+  /** The body in the variant's own frame. */
+  renderSurface(label) {
+    const { variant = 'inline', id = undefined } = this.props;
+    const body = this.renderBody(label);
+    if (variant === 'page') return <div className="min-h-screen flex items-center justify-center">{body}</div>;
+    if (variant === 'overlay') return this.renderOverlay(label, body);
+    if (variant === 'block') return this.renderBlock(body);
     return <aside id={id} className="wf-ask-dock" aria-label={label}>{body}</aside>;
+  }
+
+  renderOverlay(label, body) {
+    const { onClose = undefined, backLayer = true, restoreFocus = undefined } = this.props;
+    return (
+      <OverlayDialog
+        label={label}
+        describedBy={this.messageId}
+        onClose={onClose ? this.handleClose : undefined}
+        backLayer={backLayer}
+        opener={this.readOpener}
+        restoreFocus={restoreFocus}
+      >
+        {body}
+      </OverlayDialog>
+    );
+  }
+
+  /** In the flow where it is, or portalled into {@code portalTo} (nothing until that element is there). */
+  renderBlock(body) {
+    const { portalTo = undefined } = this.props;
+    const size = portalTo === undefined ? 'my-4 max-w-sm' : 'my-1 max-w-72';
+    const panel = <div className={`${size} mx-auto w-[calc(100%-2rem)] bg-surface border border-line rounded-lg`}>{body}</div>;
+    if (portalTo === undefined) return panel;
+    return portalTo ? createPortal(panel, portalTo) : null;
   }
 }
 

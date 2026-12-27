@@ -253,7 +253,7 @@ is a `role="alert"`.
 | auth pages (`App`) | `page` | Reload |
 | Settings, Find, the area sheet, Ask's sheet | `overlay`: a modal dialog with focus on Reload | ✕, Escape, Back; focus returns to the opener |
 | Ask's dock | `inline` | ✕ |
-| the map view, Operations (`app/appPanes.jsx`) | `block` | Reload, or the view's own ✕ / "‹ PhotoCast" |
+| the map view (`ShellMapView`), Operations (`OperationsScreen`) | `block` | Reload, or the view's own ✕ / "‹ PhotoCast" |
 | This week's heat strip | `block`, inside the section | Reload |
 | the map's heat and label layers (`MapCanvasLayers`) | `block`, portalled into `.wf-map-layer-notes` over the map | Reload; the map stays usable |
 | the aurora banner's thumbnail | none: its own `FieldBoundary` shows the pending slot | |
