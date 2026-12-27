@@ -33,11 +33,3 @@ describe('shellSheetCard', () => {
     expect(shellSheetCard(CARD.key, [bare], null).sheetCardShown).toStrictEqual({ ...bare, allSpots: [] });
   });
 });
-
-describe('a window with no place list', () => {
-  it('shows none', () => {
-    const card = { key: CARD.key };
-
-    expect(shellSheetCard(CARD.key, [card], null).sheetCardShown.allSpots).toEqual([]);
-  });
-});

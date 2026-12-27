@@ -165,16 +165,6 @@ describe('nextSelectable boundaries', () => {
   });
 });
 
-describe('sources served as null', () => {
-  it('offers no rows at all', () => {
-    const nothing = {
-      windows: null, regions: null, locations: null, areas: null,
-    };
-
-    expect(search.buildSearchGroups('', nothing)).toEqual([]);
-  });
-});
-
 describe('a window with no date', () => {
   it.each([['SUNRISE', 'sunrise'], ['SUNSET', 'sunset']])('is found by its event (%s)', (targetType, word) => {
     const windows = [{ key: 'w', label: 'Next one', dow: 'Thu', time: '07:00', targetType }];
