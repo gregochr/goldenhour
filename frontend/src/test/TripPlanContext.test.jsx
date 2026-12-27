@@ -213,4 +213,54 @@ describe('TripPlanProvider', () => {
     expect(setTripPlanPlace).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/Added to your plan/)).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['with the write on the wire', 1],
+    ['with another queued behind it', 2],
+  ])('is not left saving when the role flips under it %s', async (_name, count) => {
+    let first;
+    setTripPlanPlace.mockReturnValueOnce(new Promise((resolve) => { first = resolve; }));
+    const tree = (on) => (
+      <FavouritesProvider pro={on}>
+        <TripPlanProvider on={on}><Spy /></TripPlanProvider>
+      </FavouritesProvider>
+    );
+    const view = render(tree(true));
+    await screen.findByText('ready');
+    let all;
+    await act(async () => {
+      all = Promise.all([2, 3].slice(0, count).map((id) => spy.current.setPlanned(DATE, 'SUNRISE', id, true)));
+    });
+    expect(spy.current.saving).toBe(true);
+    view.rerender(tree(false));
+    view.rerender(tree(true));
+    await act(async () => { first({ plans: [plan(1, 2)] }); await all; });
+    expect(spy.current.saving).toBe(false);
+  });
+
+  it('stays saving for the new session\'s write while an ended session\'s lands', async () => {
+    let old;
+    let fresh;
+    setTripPlanPlace
+      .mockReturnValueOnce(new Promise((resolve) => { old = resolve; }))
+      .mockReturnValueOnce(new Promise((resolve) => { fresh = resolve; }));
+    const tree = (on) => (
+      <FavouritesProvider pro={on}>
+        <TripPlanProvider on={on}><Spy /></TripPlanProvider>
+      </FavouritesProvider>
+    );
+    const view = render(tree(true));
+    await screen.findByText('ready');
+    let before;
+    await act(async () => { before = spy.current.setPlanned(DATE, 'SUNRISE', 2, true); });
+    view.rerender(tree(false));
+    view.rerender(tree(true));
+    await screen.findByText('ready');
+    let after;
+    await act(async () => { after = spy.current.setPlanned(DATE, 'SUNRISE', 3, true); });
+    await act(async () => { old({ plans: [plan(1, 2)] }); await before; });
+    expect(spy.current.saving).toBe(true);
+    await act(async () => { fresh({ plans: [plan(1, 3)] }); await after; });
+    expect(spy.current.saving).toBe(false);
+  });
 });

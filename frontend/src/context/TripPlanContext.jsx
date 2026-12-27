@@ -117,6 +117,13 @@ function usePlanWrites({
   // True while a change is on its way, so that no update is read about places the server does not hold yet.
   const [saving, setSaving] = useState(false);
 
+  // One write off the count. Also for a write whose session has ended: {@code saving} outlives it when the role flips
+  // under a mounted provider, and the count holds the new session's writes, so theirs keep it true.
+  const settle = useCallback(() => {
+    pendingRef.current -= 1;
+    if (pendingRef.current === 0) setSaving(false);
+  }, []);
+
   const setPlanned = useCallback((date, type, locationId, on, { undo = false, focusBack = null } = {}) => {
     if (plansRef.current == null) return Promise.resolve(false);
     const returnTo = focusBack ?? lazyReturnTo(document.activeElement);
@@ -128,7 +135,7 @@ function usePlanWrites({
     setSaving(true);
     const run = chainRef.current.then(async () => {
       if (over()) {
-        pendingRef.current -= 1;
+        settle();
         return false;
       }
       let body = null;
@@ -138,11 +145,10 @@ function usePlanWrites({
       } catch (err) {
         error = err;
       }
-      pendingRef.current -= 1;
+      settle();
       if (over()) return false;
       // Counted again as it lands: a list read sent while it was on its way may not know of it.
       writesRef.current += 1;
-      if (pendingRef.current === 0) setSaving(false);
       if (error == null) {
         if (pendingRef.current === 0) {
           setPlans(plansOf(body));
@@ -174,7 +180,7 @@ function usePlanWrites({
     });
     chainRef.current = run;
     return run;
-  }, [sessionRef, plansRef, setPlans, writesRef, notify]);
+  }, [sessionRef, plansRef, setPlans, writesRef, notify, settle]);
   useEffect(() => { setRef.current = setPlanned; }, [setPlanned]);
   return { saving, setPlanned };
 }
