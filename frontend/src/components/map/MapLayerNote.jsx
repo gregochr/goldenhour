@@ -9,8 +9,12 @@ import ChunkFailurePanel, { loadFailureText } from '../shared/ChunkFailurePanel.
  * @param {string[]} props.labels what failed, as each reads mid-sentence
  * @param {function(): void} props.onDismiss hides the note until the next page load
  * @param {{current: ?HTMLElement}} props.mapPaneRef where focus goes as the note goes
+ * @param {function(): void} [props.reload] defaults to reloading the page (overridable for tests: jsdom cannot stub
+ *        {@code window.location.reload})
  */
-export default function MapLayerNote({ labels, onDismiss, mapPaneRef }) {
+export default function MapLayerNote({
+  labels, onDismiss, mapPaneRef, reload = () => window.location.reload(),
+}) {
   const handleDismiss = () => {
     mapPaneRef.current?.focus({ preventScroll: true });
     onDismiss();
@@ -19,7 +23,7 @@ export default function MapLayerNote({ labels, onDismiss, mapPaneRef }) {
     <div className="max-w-60 bg-surface border border-line rounded-lg" data-testid="map-layer-note">
       <ChunkFailurePanel
         message={loadFailureText(labels.join(' and '))}
-        onReload={() => window.location.reload()}
+        onReload={reload}
         onClose={handleDismiss}
         closeLabel="Dismiss map loading message"
         closeSize="s"
@@ -33,4 +37,5 @@ MapLayerNote.propTypes = {
   labels: PropTypes.arrayOf(PropTypes.string).isRequired,
   onDismiss: PropTypes.func.isRequired,
   mapPaneRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
+  reload: PropTypes.func,
 };
