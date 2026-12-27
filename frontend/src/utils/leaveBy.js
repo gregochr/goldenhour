@@ -79,8 +79,7 @@ import { ukDateStr } from './mapDates.js';
  * The home arm has the same hole from the other end — {@code GET /api/user/settings/reach} also
  * covers the whole roster. {@link leaveByParts} is where that surface reads its departure, and it
  * returns the day as data. This function's shape is <b>unchanged</b>, deliberately: it is called
- * once per rendered spot card and per peek, {@code formatInstantUk} builds an {@code Intl}
- * formatter per call (the cost {@code buildWindowSpots} records for the same reason), and the two
+ * once per rendered spot card and per peek (the cost {@code buildWindowSpots} records for the same reason), and the two
  * bare-{@code HH:mm} surfaces still sit inside the ceiling this section measures. The arithmetic
  * itself is shared rather than copied, so the two cannot answer differently.
  *

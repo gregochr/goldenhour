@@ -671,3 +671,20 @@ for a Pro or Admin reader whose plans have been read, outside a Rewind, on a liv
 night, High water, day mode or a travel day) at an enabled sky place (not wildlife-only, woodland or bluebell); otherwise
 the directions button is exactly as it was. Pressing is optimistic, serialised and toasted with Undo through the
 bookmark's toast (`useFavourites().notify`); the fifth place and an ineligible add show the server's sentence.
+
+## Heat field painting cost and the door's first window (2026-12-27, frontend performance P1a)
+
+**The soft-mask route paints on a reduced surface** (`heatFieldKernel.js` `paint`, `softSurface`). The temp surface the
+field, bloom and land mask are composed on is at most ONE px per CSS px, then drawn back onto the target with image
+smoothing on; on a DPR-2 screen it was a quarter of the pixels to blur. ⚠️ A `ctx.filter` blur length is in the
+surface's BITMAP px and ignores the transform, so every blur on that surface (field, bloom, `bloomPasses`, `clipSoft`)
+is multiplied by surface width / target width (`blitField` and `applySoftMask` take it; default 1). `clipGrow`,
+`clipDx` and `clipDy` follow the transform and are not scaled. The hard-clip route and the hatch masks
+(`heatFieldMasks.paintMask`) stay at full size and scale 1. Where `ctx.filter` is unsupported the surface stays full
+size, since nothing would blur the coarser mask edge.
+
+**A door's window is adopted during render** (`hooks/useMapWindow.js`, `useDoorWindowAdoption`). `App` moves `date` in
+the same batch as the handoff, so an event that followed in the door's landing effect painted the new date with the old
+event first. Event, override flag and kept night are adopted together, in `applyDoorWindow`'s order (`keepWindow` and
+`night` adopt nothing, then the named event, else auto); the landing effect is unchanged and idempotent. The claim is
+"no wrong window", not "one paint": the landing's floor, scope and lens still follow in a later commit.
