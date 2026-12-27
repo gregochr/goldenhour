@@ -110,6 +110,8 @@ export const shellPropTypes = {
   placesHintDue: PropTypes.bool,
   /** Whether the reader's settings have neither answered nor failed; This week's first drawing waits for them. */
   settingsPending: PropTypes.bool,
+  /** Whether the places (the forecasts fetch) are still on their way (`useThisWeekDrawn`). */
+  placesPending: PropTypes.bool,
   /** Records the hint's dismissal (hides it at once and writes the flag). Absent in tests that do not render the hint. */
   onDismissPlacesHint: PropTypes.func,
   /** Told once the reader has saved a favourite while the hint was due, so the page's own flag drops with no write. */

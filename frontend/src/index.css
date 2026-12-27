@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "./test";
 
 @theme {
   --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
@@ -11540,6 +11541,10 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
   border-radius: 4px;
 }
 
+/* Holds the space under This week while it is still to be drawn (`useThisWeekDrawn`), so the footer stays below the
+   fold and nothing jumps when the cards arrive. Gone once drawn; never put this height on `.wf-this-week`. */
+.wf-draw-reserve { visibility: hidden; flex: none; height: 100vh; height: 100dvh; }
+
 /* ── The screen's two sections: This week and Further ahead (`docs/engineering/one-screen-plan.md` O2, D5, D6, D11) ──
    Each is a `<section aria-labelledby>` under a sticky bar holding its `<h2>`. The bar sticks at the LENS BAR's bottom
    edge (`--wf-bar-h`, the bar alone, which `useLensReserve` measures), so the two headings, one in each section's own
@@ -11652,7 +11657,11 @@ div.wf-lane { cursor: default; }
    ruled off beneath. A grid: the label in column 1, the list in column 2; a wrapped line hangs under the first place, never
    under the label. On a phone the grid is one column (the label, then the list). No boxes, no scroller: every place is
    visible. `.wf-body`'s gutter is the strip's gutter and its 10px gap sits under the rule, so the strip carries neither. */
-.wf-body > .wf-yp { margin: 0; scroll-margin-top: calc(var(--safe-t) + var(--wf-bar-h, 54px)); }
+/* The section is drawn in `.wf-yp-slot` (ShellYourPlaces), which holds its remembered height while the answers are out
+   (`useYourPlacesReserve`, set on the element). With nothing drawn and nothing held it takes no room, its gap included. */
+.wf-yp-slot { display: flex; flex-direction: column; flex: none; }
+.wf-yp-slot:empty:not([data-held]) { margin-top: -10px; }
+.wf-yp-slot > .wf-yp { margin: 0; scroll-margin-top: calc(var(--safe-t) + var(--wf-bar-h, 54px)); }
 section.wf-yp {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
