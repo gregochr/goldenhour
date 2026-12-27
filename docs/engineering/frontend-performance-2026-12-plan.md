@@ -89,7 +89,7 @@ Trial build: entry CSS 60,964 → 46,438 bytes gzip. First visits only; returnin
 | P2 | #2739 | see the table below |
 | P4b | #2747 | render-blocking CSS 59.8 to 45.7 KB; the map's own sheet (15 KB) loads with the map |
 
-Everything together, `c420775` against `main` plus #2747, same session, 252 places, Pro, medians. Phone is 390 px at DPR 3
+Everything together, `c420775` against `main` with #2747, same session, 252 places, Pro, medians. Phone is 390 px at DPR 3
 with 4x CPU; loads add Fast 4G. Desktop is 1440 px at DPR 2, with 4x CPU for the map step only. KB here is 1,000 bytes, gzip.
 
 | | before | after |
