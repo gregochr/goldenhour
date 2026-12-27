@@ -41,7 +41,7 @@ public class TripPlanService {
     public static final int KEEP_PAST_DAYS = 7;
 
     /** What the reader is told at the cap. */
-    public static final String LIMIT_MESSAGE = "A plan holds four places. Remove one first.";
+    public static final String LIMIT_MESSAGE = "Four places maximum. Remove one first.";
 
     private static final Logger LOG = LoggerFactory.getLogger(TripPlanService.class);
 

@@ -145,7 +145,7 @@ class TripPlanServiceJpaTest {
 
         assertThatThrownBy(() -> add(TOMORROW, TargetType.SUNRISE, ids.get(4)))
                 .isInstanceOf(TripPlanLimitException.class)
-                .hasMessage("A plan holds four places. Remove one first.");
+                .hasMessage("Four places maximum. Remove one first.");
         assertThat(add(TOMORROW, TargetType.SUNRISE, ids.get(0)).plans().getFirst().locationIds()).hasSize(4);
         assertThat(add(TOMORROW, TargetType.SUNSET, ids.get(4)).plans()).hasSize(2);
     }

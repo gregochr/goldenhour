@@ -107,8 +107,8 @@
 > Not on `HttpCachingConfig`'s list, so no ETag and `no-store`.
 >
 > `GET`, `PUT` and `DELETE` answer `{plans: [{date, type, locationIds, openedAt|null, outcomeDoneAt|null}]}`, from yesterday
-> (UK) on, sunrise before sunset, places in the order added. `PUT` adds a place (idempotent): **409** "A plan holds four
-> places. Remove one first." at four; **404** for an unknown place; **400** for a passed event, a date past T+3
+> (UK) on, sunrise before sunset, places in the order added. `PUT` adds a place (idempotent): **409** "Four places maximum. Remove
+> one first." at four; **404** for an unknown place; **400** for a passed event, a date past T+3
 > (`PlanHorizon`), a disabled place, a woodland, bluebell or pure wildlife place, or an event the place is not forecast for (`LocationEntity.supportsTargetType`). `DELETE` is idempotent and checks
 > nothing about the place or date; the last place deletes the plan. An add also deletes the caller's plans more than 7 days
 > past; there is no scheduled job. `POST .../opened` and `.../outcome-done` answer 204, the first call wins, 404 with no plan.

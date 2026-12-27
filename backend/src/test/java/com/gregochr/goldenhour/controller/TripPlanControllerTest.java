@@ -173,14 +173,14 @@ class TripPlanControllerTest extends AbstractControllerTest {
     @DisplayName("a full plan is a 409 with the sentence, a missing plan a 404, a refused add a 400")
     void statuses() throws Exception {
         when(tripPlanService.add("pat", DATE, TargetType.SUNRISE, 7L))
-                .thenThrow(new TripPlanLimitException("A plan holds four places. Remove one first."));
+                .thenThrow(new TripPlanLimitException("Four places maximum. Remove one first."));
         when(tripPlanUpdateService.update("pat", DATE, TargetType.SUNRISE))
                 .thenThrow(new NoSuchElementException("No plan for that sunrise or sunset"));
         when(tripPlanService.add("pat", DATE, TargetType.SUNSET, 7L))
                 .thenThrow(new IllegalArgumentException("That sunset has already happened."));
 
         call(request("add"), "PRO_USER").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("A plan holds four places. Remove one first."));
+                .andExpect(jsonPath("$.error").value("Four places maximum. Remove one first."));
         call(request("update"), "PRO_USER").andExpect(status().isNotFound());
         call(put(BASE + "/2026-12-28/SUNSET/places/7"), "PRO_USER").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("That sunset has already happened."));
