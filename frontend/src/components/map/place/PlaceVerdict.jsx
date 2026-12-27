@@ -70,7 +70,7 @@ function MovedLine({
     };
     read();
     // A late font changes the words' width without changing the box.
-    document.fonts?.ready.then(read);
+    void document.fonts?.ready.then(read);
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
     observer?.observe(boxRef.current);
     return () => {
