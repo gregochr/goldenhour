@@ -536,3 +536,10 @@ plan ahead has reached its opening time and `outcomeDoneAt` is unset, the strip 
 it opens that past window on the map. More, or a plan ahead too: the page shows "Which one did you go to?" (the
 strip's question for one place; `TripPlanAfter.jsx`) with no forecast and the switch to the plan ahead, which the
 strip also mentions. "Not now" and rating any planned place post `outcome-done`. A sunset after about 21:30 is never asked about.
+
+**The page is a lazy chunk** (the entry size limit). `shellChunks.js` declares it and `components/shell/ShellTripPlan.jsx`
+puts it behind the boundary and `DialogFallback` the other lazy dialogs use; `useShellTripPlan` warms it as soon as there is
+a plan. Two things follow. Its **Back layer is the hook's** (`useBackLayer`), not the dialog's, so Back closes the page while
+the chunk is on its way or has failed. And **`opened` is posted by the page itself**, so a chunk not yet here, or one that
+failed, spends nothing. Words only the page says are in `utils/tripPlanPageWords.js`; the strip's stay in `tripPlanWords.js`.
+

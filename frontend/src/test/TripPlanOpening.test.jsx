@@ -21,6 +21,12 @@ const notify = vi.fn();
 vi.mock('../context/FavouritesContext.jsx', () => ({ useFavourites: () => ({ notify }) }));
 vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({ useWindowFirstBriefing: vi.fn() }));
 vi.mock('../context/WarningsContext.jsx', () => ({ useWarnings: vi.fn(() => ({ warnings: [] })) }));
+// The page is lazy in the app (TripPlanLazy.test.jsx tests that); here it is there at once.
+vi.mock('../components/shell/shellChunks.js', async (original) => ({
+  ...await original(),
+  TripPlanPage: (await import('../components/plan/TripPlanPage.jsx')).default,
+  warmTripPlanPage: () => {},
+}));
 
 import {
   fetchTripPlans, fetchTripPlanUpdate, postTripPlanOpened, postTripPlanOutcomeDone, setTripPlanPlace,

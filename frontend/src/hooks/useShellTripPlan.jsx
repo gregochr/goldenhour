@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
-import TripPlanPage from '../components/plan/TripPlanPage.jsx';
+import ShellTripPlan from '../components/shell/ShellTripPlan.jsx';
+import { warmTripPlanPage } from '../components/shell/shellChunks.js';
 import TripPlanStrip from '../components/plan/TripPlanStrip.jsx';
 import { useTripPlans } from '../context/TripPlanContext.jsx';
+import useBackLayer from './useBackLayer.js';
 import usePlanAutoOpen from './usePlanAutoOpen.js';
 import { entryKey, usePlanUpdate, useUpcomingPlans } from './useTripPlanView.js';
 import {
@@ -108,17 +110,13 @@ function shownPlan({ upcoming, asking, planPage }) {
 }
 
 /**
- * The page seen after its opening time, however it got there, is the one opening: said once. A hidden tab's page is not
- * seen (its clock still ticks), so it is checked again on each return to the front.
+ * What the lazy page needs from outside itself: its chunk warmed as soon as there is a plan, and its Back layer, held
+ * here and not on the dialog so that Back closes the page while the chunk is on its way or has failed.
  */
-function useSeenOpening(ahead, view) {
-  const { markOpened, visit } = useTripPlans();
-  const seen = Boolean(ahead && view.answer && view.opened);
-  const date = ahead?.plan.date;
-  const type = ahead?.plan.type;
-  useEffect(() => {
-    if (seen && document.visibilityState === 'visible') markOpened(date, type);
-  }, [seen, date, type, visit, markOpened]);
+function usePageShell(shown, plans, setPlanPage) {
+  const hasPlan = plans.some(Boolean);
+  useBackLayer({ open: Boolean(shown), onBack: () => setPlanPage(null) });
+  useEffect(() => { if (hasPlan) warmTripPlanPage(); }, [hasPlan]);
 }
 
 /** The strip's lines and presses: the plan ahead, or "How was it?" while no plan ahead has reached its opening time. */
@@ -177,7 +175,7 @@ export default function useShellTripPlan({
   usePlanAutoOpen({
     nearest, view: nearestView, ready, busy: planPage != null || operationsShown, open: setPlanPage,
   });
-  useSeenOpening(ahead, shownView);
+  usePageShell(shown, [nearest, asked], setPlanPage);
 
   // Never over another dialog: the strip stays reachable by Tab behind one, and two must not answer one Escape.
   const openPage = (key) => {
@@ -188,7 +186,7 @@ export default function useShellTripPlan({
   });
   if (!props) return { strip: null, mapStrip: null, page: null };
   const page = shown && (
-    <TripPlanPage
+    <ShellTripPlan
       entries={switchable(upcoming, asked, nearestView.opened)}
       stacked={guideModal}
       entry={shown}

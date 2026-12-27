@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
-  addedWords, changeLines, headlineFor, placesWords, planButtonWords, planEventName, planTitle, stripLines,
+  addedWords, headlineFor, placesWords, planButtonWords, planEventName, planTitle, stripLines,
 } from '../utils/tripPlanWords.js';
+import { changeLines } from '../utils/tripPlanPageWords.js';
 
 const NOW = new Date('2026-05-10T05:00:00Z');
 const TODAY = '2026-05-09';
