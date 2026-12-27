@@ -21,7 +21,8 @@ import { peekRestingHeight } from '../utils/askPeek.js';
  * @returns {boolean} true when the selection goes
  */
 function doorDropsSelection(door) {
-  return door.source !== 'map' && !door.locationName && !doorLensScope(door).lensNames;
+  // A show-all door closes an open card too: it would cover the places the press asked to see.
+  return door.source !== 'map' && !door.locationName && (door.showAll || !doorLensScope(door).lensNames);
 }
 
 /**
