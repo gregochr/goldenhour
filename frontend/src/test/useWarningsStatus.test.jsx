@@ -22,7 +22,7 @@ const twoOut = () => {
   getWarningsStatus.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
   const rootRef = { current: null };
   const hook = renderHook(() => useWarningsStatus(rootRef));
-  act(() => { hook.result.current.load(); });
+  act(() => { void hook.result.current.load(); });
   return { first, second, hook };
 };
 
@@ -58,7 +58,7 @@ describe('useWarningsStatus', () => {
     const hook = renderHook(() => useWarningsStatus(rootRef));
     await waitFor(() => expect(hook.result.current.status).toEqual({ id: 'first' }));
 
-    act(() => { hook.result.current.load(); });
+    act(() => { void hook.result.current.load(); });
     await act(async () => { await hook.result.current.load(); });
     await act(async () => { older.reject(new Error('late')); });
 

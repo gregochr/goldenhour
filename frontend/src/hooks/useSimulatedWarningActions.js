@@ -24,7 +24,7 @@ export default function useSimulatedWarningActions(load) {
 
   const onSubmit = (event) => {
     if (!sendingRef.current) resetClear();
-    submit(event);
+    void submit(event); // it catches its own failures
   };
 
   const onClear = async () => {
