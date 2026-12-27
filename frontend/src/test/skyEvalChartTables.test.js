@@ -96,7 +96,7 @@ describe('version labels', () => {
       sha: `v${ms}`, committedAt: new Date(ms).toISOString(), message: 'm',
     })), 0, 648);
 
-    expect(made.map((m) => m.labelY)).toEqual([12, 1, 12]);
+    expect(made.map((m) => [m.labelX, m.labelY])).toEqual([[140, 12], [167, 1], [168, 12]]);
   });
 });
 
