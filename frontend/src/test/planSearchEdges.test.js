@@ -164,3 +164,23 @@ describe('nextSelectable boundaries', () => {
     expect(search.nextSelectable(list, 0, 1)).toBe(1);
   });
 });
+
+describe('sources served as null', () => {
+  it('offers no rows at all', () => {
+    const nothing = {
+      windows: null, regions: null, locations: null, areas: null,
+    };
+
+    expect(search.buildSearchGroups('', nothing)).toEqual([]);
+  });
+});
+
+describe('a window with no date', () => {
+  it.each([['SUNRISE', 'sunrise'], ['SUNSET', 'sunset']])('is found by its event (%s)', (targetType, word) => {
+    const windows = [{ key: 'w', label: 'Next one', dow: 'Thu', time: '07:00', targetType }];
+
+    const [group] = search.buildSearchGroups(word, { windows });
+
+    expect(group.rows).toHaveLength(1);
+  });
+});
