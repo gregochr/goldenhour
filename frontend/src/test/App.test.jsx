@@ -2188,3 +2188,201 @@ describe('App — the postcode prompt dismissal answer', () => {
     await waitFor(() => expect(providerProps(providerSpy).homePlace).toBe('Morpeth'));
   });
 });
+
+// ── A link opened in a tab already on its path (only the fragment changes, so nothing reloads) ───
+
+describe('App — an emailed link opened over the same page', () => {
+  /** What the browser does then: a new entry and a hashchange, no load. */
+  function openOver(url) {
+    act(() => {
+      openLink(url);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+  }
+
+  beforeEach(() => {
+    resetPassword.mockReset().mockResolvedValue(RESET_SESSION);
+    register.mockReset().mockResolvedValue({ message: 'sent' });
+    verifyEmail.mockReset().mockReturnValue(new Promise(() => {}));
+    window.turnstile = {
+      render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
+      remove: vi.fn(),
+      reset: vi.fn(),
+    };
+  });
+
+  afterEach(() => {
+    window.history.pushState({}, '', '/');
+    delete window.turnstile;
+  });
+
+  /** Fills the registration form and sends it. */
+  async function sendRegistration(user) {
+    await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
+    await user.type(screen.getByTestId('reg-username'), 'newuser');
+    await user.click(screen.getByTestId('reg-terms-accepted'));
+    await user.click(screen.getByTestId('reg-submit'));
+  }
+
+  it('/reset: the new token replaces the old one, and the form starts clean', async () => {
+    const user = userEvent.setup();
+    resetPassword.mockRejectedValueOnce({ response: { data: { error: 'Try again' } } });
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await submitReset(user);
+    await screen.findByTestId('reset-error');
+
+    openOver('/reset#token=fake-new');
+
+    expect(screen.queryByTestId('reset-error')).not.toBeInTheDocument();
+    expect(screen.getByTestId('reset-new-password')).toHaveValue('');
+    expect(screen.getByTestId('reset-confirm-password')).toHaveValue('');
+    expect(window.location.hash).toBe('');
+    await submitReset(user);
+    await waitFor(() => expect(resetPassword).toHaveBeenLastCalledWith('fake-new', 'Abcdef1!'));
+  });
+
+  it('/reset: a dead link is replaced by the new one', async () => {
+    const user = userEvent.setup();
+    resetPassword.mockRejectedValueOnce({ response: { data: { error: 'This reset link has expired' } } });
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await submitReset(user);
+    await screen.findByTestId('reset-new-link');
+
+    openOver('/reset#token=fake-new');
+
+    expect(screen.queryByTestId('reset-new-link')).not.toBeInTheDocument();
+    expect(screen.getByTestId('reset-new-password')).toHaveValue('');
+  });
+
+  it('/reset: the same link opened again leaves what has been typed', async () => {
+    const user = userEvent.setup();
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await user.type(await screen.findByTestId('reset-new-password'), 'half');
+
+    openOver('/reset#token=fake-old');
+
+    expect(screen.getByTestId('reset-new-password')).toHaveValue('half');
+    expect(window.location.hash).toBe('');
+    expect(resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('/reset: an answer for the old link does not clear the new one', async () => {
+    const user = userEvent.setup();
+    let answer;
+    resetPassword.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await submitReset(user);
+    openOver('/reset#token=fake-new');
+
+    await act(async () => { answer(RESET_SESSION); });
+
+    expect(localStorage.getItem('goldenhour_token')).toBe('reset-access');
+    expect(screen.getByTestId('reset-form')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the sign-in page', async () => { await screen.findByTestId('login-submit'); }],
+    ['the forgot-password page', async (user) => {
+      await user.click(await screen.findByTestId('login-forgot-link'));
+      await screen.findByTestId('forgot-form');
+    }],
+    ['the registration form', async (user) => {
+      await user.click(await screen.findByRole('button', { name: "Don't have an account? Create one" }));
+      await screen.findByTestId('register-form');
+    }],
+  ])('/reset: opens the reset form over %s, and the reader lands in the app afterwards', async (_, reach) => {
+    const user = userEvent.setup();
+    openLink('/reset');
+    render(<App />);
+    await reach(user);
+
+    openOver('/reset#token=fake-new');
+
+    expect(await screen.findByTestId('reset-form')).toBeInTheDocument();
+    await submitReset(user);
+    expect(await screen.findByTestId('window-first-shell')).toBeInTheDocument();
+    expect(screen.queryByTestId('forgot-form')).not.toBeInTheDocument();
+  });
+
+  it('/reset: signed in, the app gives way to the reset form', async () => {
+    seedAuth('PRO_USER');
+    openLink('/reset');
+    render(<App />);
+    await screen.findByTestId('window-first-shell');
+
+    openOver('/reset#token=fake-new');
+
+    expect(await screen.findByTestId('reset-form')).toBeInTheDocument();
+    expect(screen.queryByTestId('window-first-shell')).not.toBeInTheDocument();
+    expect(window.location.hash).toBe('');
+    expect(resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('/register: signed out, a new invitation starts again from the first step with its token', async () => {
+    const user = userEvent.setup();
+    openLink('/register#invite=fake-old');
+    render(<App />);
+    await sendRegistration(user);
+    await screen.findByTestId('check-email');
+
+    openOver('/register#invite=fake-new');
+
+    expect(screen.getByTestId('reg-email')).toHaveValue('');
+    expect(window.location.hash).toBe('');
+    await sendRegistration(user);
+    await waitFor(() => expect(register).toHaveBeenLastCalledWith(
+      expect.objectContaining({ inviteToken: 'fake-new' }),
+    ));
+  });
+
+  it.each([
+    ['the sign-in page', async () => { await screen.findByTestId('login-submit'); }],
+    ['the forgot-password page', async (user) => {
+      await user.click(await screen.findByTestId('login-forgot-link'));
+      await screen.findByTestId('forgot-form');
+    }],
+  ])('/register: signed out, opens registration over %s', async (_, reach) => {
+    const user = userEvent.setup();
+    openLink('/register');
+    render(<App />);
+    await reach(user);
+
+    openOver('/register#invite=fake-new');
+
+    expect(await screen.findByTestId('register-form')).toBeInTheDocument();
+  });
+
+  it('/register: signed in, the address is cleaned and the app stays', async () => {
+    seedAuth('PRO_USER');
+    openLink('/register');
+    render(<App />);
+    await screen.findByTestId('window-first-shell');
+
+    openOver('/register#invite=fake-new');
+
+    expect(window.location.hash).toBe('');
+    expect(screen.getByTestId('window-first-shell')).toBeInTheDocument();
+    expect(screen.queryByTestId('register-form')).not.toBeInTheDocument();
+  });
+
+  it('/register: a registration past account creation is not interrupted', async () => {
+    const user = userEvent.setup();
+    verifyEmail.mockResolvedValue({ userId: 7, verified: true, setupToken: 'fake-setup' });
+    setPasswordForNewUser.mockReset().mockResolvedValue(RESET_SESSION);
+    openLink('/register?token=fake-verify');
+    render(<App />);
+    await user.type(await screen.findByTestId('sp-password'), 'Abcdef1!');
+    await user.type(screen.getByTestId('sp-confirm'), 'Abcdef1!');
+    await user.click(screen.getByTestId('sp-submit'));
+    await screen.findByTestId('home-step');
+
+    openOver('/register#invite=fake-new');
+
+    expect(screen.getByTestId('home-step')).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
+  });
+});
