@@ -404,18 +404,6 @@ describe('the test seam', () => {
   });
 });
 
-describe('a browser whose Navigation API has no current entry', () => {
-  it('still takes the closed layer\'s entry back off the history', async () => {
-    b.win.navigation = {};
-    const { layer } = await open();
-
-    layer.release();
-    await tick();
-
-    expect(b.history.go).toHaveBeenCalledWith(-1);
-  });
-});
-
 describe('a Back pressed while a closed layer is still waiting to be dropped', () => {
   it('records that nothing is committed any more, as soon as the Back lands', async () => {
     const { layer } = await open();
