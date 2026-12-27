@@ -89,6 +89,13 @@ describe('planPlaces', () => {
     expect(new Date(first.leaveMs).toISOString().slice(0, 10)).toBe('2026-05-09');
   });
 
+  it('gives no departure where the minutes were not measured to the drive point', () => {
+    const [place] = planPlaces({ ...plan, locationIds: [2] }, {
+      locations, scoreIndex, slotIndex, reachById: new Map([[2, { driveMinutes: 60 }]]), away: false,
+    });
+    expect(place.leaveMs).toBeNull();
+  });
+
   it('works with no roster at all', () => {
     const [first] = planPlaces({ ...plan, type: 'SUNSET' }, { scoreIndex: null, slotIndex: null, reachById: null, away: true });
     expect(first.go).toBeNull();
