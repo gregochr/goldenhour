@@ -93,6 +93,83 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
   });
 }
 
+/** Takes the confidence words off every slot of the served briefing, so the sized line is the window's name alone. */
+async function dropConfidence(page) {
+  await page.route('**/api/briefing', async (route) => {
+    const response = await route.fetch();
+    if (response.status() !== 200) return route.fulfill({ response });
+    const body = JSON.parse(await response.text(), (key, value) => (key === 'confidence' ? undefined : value));
+    return route.fulfill({ response, json: body });
+  });
+}
+
+/** A move made this afternoon, the longest words the line has: "4★ until this afternoon". */
+async function serveAfternoonMove(page) {
+  const at = new Date(pinnedNow());
+  at.setUTCHours(14, 0, 0, 0);
+  let release;
+  const released = new Promise((resolve) => { release = resolve; });
+  await page.route('**/api/forecast/history**', async (route) => {
+    await released;
+    const stars = Number.parseInt(await page.getByTestId('map-callout-score').textContent(), 10);
+    const before = stars < 5 ? stars + 1 : stars - 1;
+    const rated = (when, n) => ({ at: when, state: 'RATED', stars: n, tooChangeable: false });
+    await route.fulfill({
+      json: {
+        points: [rated(ago(20), before), rated(at.toISOString(), stars)],
+        move: { from: before, to: stars, at: at.toISOString(), acrossGap: false },
+        reason: null,
+      },
+    });
+  });
+  return { release };
+}
+
+const BIG_TEXT = ':root{--fs-kicker:20px!important;--fs-meta:22px!important;--fs-row:25px!important;'
+  + '--fs-ctl:26px!important;--fs-read:28px!important;--fs-title:32px!important}';
+
+/**
+ * What the quiet line shows: the new words whole inside their box, or the window's name with the new words unseen.
+ * Anything else is a cut.
+ */
+const quietLine = (page) => page.evaluate(() => {
+  const box = document.querySelector('[data-testid="map-callout-moved-line"]');
+  if (!box) return 'no answer yet';
+  if (window.getComputedStyle(box).visibility === 'hidden') {
+    const name = box.previousElementSibling;
+    return window.getComputedStyle(name).visibility === 'visible' ? 'name' : 'nothing';
+  }
+  const room = box.getBoundingClientRect();
+  const words = [...box.querySelector('.wf-place-kind').getClientRects()];
+  const whole = words.every((r) => (r.top + r.bottom) / 2 <= room.bottom && r.right <= room.right + 0.5);
+  return whole && box.textContent.includes('until this afternoon') ? 'words' : 'cut';
+});
+
+for (const W of [320, 390]) {
+  for (const big of [false, true]) {
+    for (const confident of [true, false]) {
+      test.describe(`The first-view line at ${W}, ${big ? 200 : 100}% text, confidence ${confident}`, () => {
+        test.use({ viewport: { width: W, height: 844 } });
+
+        test('is never cut, and never makes the verdict taller', async ({ page }) => {
+          test.setTimeout(60_000);
+          if (!confident) await dropConfidence(page);
+          const held = await serveAfternoonMove(page);
+          await openPlace(page, 'pro');
+          if (big) await page.addStyleTag({ content: BIG_TEXT });
+          await expect(page.getByTestId('map-callout-when')).toBeVisible();
+          const before = await verdictHeight(page);
+          held.release();
+          await expect.poll(() => quietLine(page)).toMatch(big ? /^(words|name)$/ : /^words$/);
+          await expect(page.getByTestId('map-callout-when')).toContainText(confident ? 'confidence' : 'until');
+          expect(await verdictHeight(page)).toBe(before);
+          expect(await sideways(page)).toEqual(expect.objectContaining({ card: 0 }));
+        });
+      });
+    }
+  }
+}
+
 test.describe('How a forecast has moved, for a Lite reader', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

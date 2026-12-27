@@ -97,7 +97,7 @@ describe('a past window', () => {
   const eventAt = '2026-06-14T03:40:00Z';
 
   it('keeps a forecast made just before the event clear of the reader\'s marker', () => {
-    const late = layout([rated('2026-06-12T12:00:00Z', 4), rated('2026-06-14T03:30:00Z', 4)], { eventAt, mine: 4 });
+    const late = layout([rated('2026-06-12T12:00:00Z', 4), rated('2026-06-14T03:30:00Z', 4)], { past: true, eventAt, mine: 4 });
     const last = late.dots.at(-1);
 
     expect(late.mine.y).toBe(last.y);
@@ -106,14 +106,14 @@ describe('a past window', () => {
   });
 
   it('draws the event after the last forecast, the reader\'s rating on it, and no "now"', () => {
-    const past = layout(points, { eventAt, mine: 4 });
+    const past = layout(points, { past: true, eventAt, mine: 4 });
     expect(past.eventX).toBeGreaterThan(past.dots[1].x);
     expect(past.mine).toEqual({ x: past.eventX, y: past.rows[1].y });
     expect(past.dots.some((d) => d.now)).toBe(false);
   });
 
   it('draws no diamond without a rating, and nothing of the kind on a live window', () => {
-    expect(layout(points, { eventAt }).mine).toBeNull();
+    expect(layout(points, { past: true, eventAt }).mine).toBeNull();
     const live = layout(points);
     expect(live.eventX).toBeNull();
     expect(live.mine).toBeNull();

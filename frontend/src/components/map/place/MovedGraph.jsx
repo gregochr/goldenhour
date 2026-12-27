@@ -96,15 +96,16 @@ Key.propTypes = { states: PropTypes.arrayOf(PropTypes.string).isRequired };
  * @param {Array<object>} props.points oldest first, two or more
  * @param {string} props.name the accessible name
  * @param {'sunrise'|'sunset'} props.kind
+ * @param {boolean} [props.past] the window has passed: no "now"
  * @param {?string} [props.eventAt] the event instant of a past window
  * @param {?number} [props.mine] the reader's rating of a past window
  */
 export default function MovedGraph({
-  points, name, kind, eventAt = null, mine = null,
+  points, name, kind, past = false, eventAt = null, mine = null,
 }) {
   const { ref, width, scale } = useMeasured();
   const layout = graphLayout({
-    points, width, scale, eventAt, mine,
+    points, width, scale, past, eventAt, mine,
   });
   return (
     <div className="wf-moved-graph" ref={ref}>
@@ -139,6 +140,7 @@ MovedGraph.propTypes = {
   })).isRequired,
   name: PropTypes.string.isRequired,
   kind: PropTypes.oneOf(['sunrise', 'sunset']).isRequired,
+  past: PropTypes.bool,
   eventAt: PropTypes.string,
   mine: PropTypes.number,
 };

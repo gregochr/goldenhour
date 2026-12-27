@@ -85,7 +85,8 @@ they differ, read once more, and draw nothing if they still do. A failure in the
 
 **First view** (`PlaceVerdict`, `verdictWhen`). When there is a `move`, no gap lies across it, the last point is RATED, the
 change is under 24 hours old and the window is not past, "sunrise Tue 08:21" gives way to
-"4★ until last night". Same element, size and colour; no arrow. Up reads like down. The window's name stays for a screen
+"4★ until last night". Same element, size and colour; no arrow. Up reads like down. Where the new words would
+be cut, the window's name stays. The window's name stays for a screen
 reader (`sr-only`). ⚠️ The verdict block never gets taller, at 390 and 320, before or after the answer arrives.
 
 **Full view: "How it's moved"** (`place/PlaceMoved.jsx`), after `PlaceReason`, before `PlaceScores`: a rule above, title
@@ -98,9 +99,10 @@ reader (`sr-only`). ⚠️ The verdict block never gets taller, at 390 and 320, 
 | Two or more | Dropped from 4★ to 1★ last night. / Up from 2★ to 4★ on Sat. |
 | Changed over 24 hours ago | 4★ since yesterday, after 3★ before. |
 | One forecast | First forecast for this sunrise, made at 21:10. Nothing to compare yet. (no graph) |
-| Last not rated | Not rated at 02:00: the weather is too changeable. 4★ before that. (the reason only when `tooChangeable`) |
+| Last not rated | Not rated at 02:00: the weather is too changeable. 4★ before that. (the reason only when `tooChangeable`; "was" on a past window) |
 | Last stood down | Stood down at 02:00: the weather looked poor. 4★ before that. (the last sentence only when there was a star) |
-| First star after a gap | Rated 3★ last night, after standing down before. / Rated 3★ last night. Not rated before that. |
+| First star after a gap | Rated 3★ last night, after standing down before. / Rated 3★ last night. Not rated just before that. |
+| Same star since a gap (live window) | Rated 3★ last night, after standing down before. It was 4★ before the gap. / Rated 3★ last night. Not rated just before that. It was 4★ before the gap. (also when it was the same star; replaces the steady and move sentences, and no "Why:") |
 | Past | It ended at 3★, after 4★ before. (plus "You gave it 4★." when they did) |
 | No points | the block is not drawn |
 

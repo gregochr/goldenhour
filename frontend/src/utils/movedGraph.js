@@ -79,25 +79,25 @@ function spaced(labels, minGap) {
  * @param {Array<{at: string, state: string, stars: ?number}>} args.points oldest first, two or more
  * @param {number} args.width the plot's measured width
  * @param {number} args.scale the text size over the base size
- * @param {?string} [args.eventAt] the past window's event instant; null for a live one
+ * @param {boolean} [args.past] the window has passed, so no dot is "now"
+ * @param {?string} [args.eventAt] a past window's event instant, where one is stored
  * @param {?number} [args.mine] the reader's rating of it
  * @returns {object} rows, dots, steps, lines, labels and the event marks, with the total height
  */
 export function graphLayout({
-  points, width, scale, eventAt = null, mine = null,
+  points, width, scale, past = false, eventAt = null, mine = null,
 }) {
-  const past = eventAt != null;
   const { left, right, top } = frame(width, scale, past);
   const times = points.map((p) => parseUtcInstant(p.at).getTime());
   const start = times[0];
-  const event = past ? parseUtcInstant(eventAt).getTime() : null;
+  const event = past && eventAt != null ? parseUtcInstant(eventAt).getTime() : null;
   const end = Math.max(times.at(-1), event ?? times.at(-1));
   const xOf = (t) => (end === start ? right : left + ((t - start) / (end - start)) * (right - left));
   const lane = rowY(1, top, scale) + 16 * scale;
   const hasGap = points.some((p) => p.state !== 'RATED');
   const radii = points.map((p, i) => (i === points.length - 1 && !past ? 6 : 4) * scale);
   // The reader's ◆ takes part in the nudge, so a forecast made just before the event cannot cover it.
-  const marked = past && mine != null;
+  const marked = event != null && mine != null;
   const xs = marked
     ? nudge([...times.map(xOf), xOf(event)], [...radii, 5 * scale], scale, xOf(event)).slice(0, -1)
     : nudge(times.map(xOf), radii, scale, right);
@@ -122,7 +122,7 @@ export function graphLayout({
     steps: steps(dots),
     days,
     dayLabels: spaced(days, 30 * scale),
-    eventX: past ? xOf(event) : null,
+    eventX: event != null ? xOf(event) : null,
     mine: marked ? { x: xOf(event), y: rowY(mine, top, scale) } : null,
   };
 }

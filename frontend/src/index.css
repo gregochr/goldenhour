@@ -9716,6 +9716,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   inset: 0;
   overflow: hidden;
 }
+.wf-place-when-moved--out {
+  visibility: hidden;
+}
 .wf-place-when-conf {
   display: inline-block;
   white-space: nowrap;

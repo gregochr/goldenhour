@@ -24,7 +24,7 @@ function History({
   const now = appNow();
   const kind = event.eventType === 'SUNRISE' ? 'sunrise' : 'sunset';
   const past = Boolean(event.past);
-  const why = reasonLine(history);
+  const why = reasonLine(history, { past });
   return (
     <Frame testId="map-callout-moved">
       <p className="wf-place-moved-sentence" data-testid="map-callout-moved-sentence">
@@ -37,6 +37,7 @@ function History({
           points={history.points}
           name={graphName(history, { now, mine: past ? mine : null })}
           kind={kind}
+          past={past}
           eventAt={past ? eventAt : null}
           mine={past ? mine : null}
         />

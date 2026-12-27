@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { rampFor } from '../../../utils/scoreRamp.js';
 import { useTheme } from '../../../hooks/useTheme.js';
@@ -38,26 +39,62 @@ Score.propTypes = {
 };
 
 /**
+ * Whether the new words can be read whole: every line of them inside the box the window's name sized, and the confidence
+ * either inside it too or dropped whole below it.
+ */
+function wordsFit(box, words, confidence) {
+  const room = box.getBoundingClientRect();
+  const shown = (rect) => (rect.top + rect.bottom) / 2 <= room.bottom;
+  const inside = (rect) => shown(rect) && rect.right <= room.right + 0.5;
+  return [...words.getClientRects()].every(inside)
+    && [...(confidence?.getClientRects() ?? [])].every((rect) => !shown(rect) || inside(rect));
+}
+
+/**
  * The quiet line while the forecast has moved: "4★ until last night · medium confidence" in place of the window's name.
  * The name's own words stay, unseen, to size the line, so the block is never taller than before the answer arrived; the
- * new words are drawn over them, and where they need another line the confidence is the part that goes.
+ * new words are drawn over them, and where they need another line the confidence is the part that goes. Where the new
+ * words themselves would be cut, the window's name stays instead.
  */
 function MovedLine({
   when, kind, confidence, movedLine,
 }) {
+  const boxRef = useRef(null);
+  const wordsRef = useRef(null);
+  const confidenceRef = useRef(null);
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    let live = true;
+    const read = () => {
+      if (live) setFits(wordsFit(boxRef.current, wordsRef.current, confidenceRef.current));
+    };
+    read();
+    // A late font changes the words' width without changing the box.
+    document.fonts?.ready.then(read);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
+    observer?.observe(boxRef.current);
+    return () => {
+      live = false;
+      observer?.disconnect();
+    };
+  }, [when, confidence, movedLine]);
   return (
     <>
-      <span className="wf-place-when-ghost" aria-hidden="true">
-        <span className="wf-place-kind">{when}</span>
+      <span className={fits ? 'wf-place-when-ghost' : undefined} aria-hidden={fits ? 'true' : undefined}>
+        <span className="wf-place-kind" data-kind={fits ? undefined : kind}>{when}</span>
         {confidence && ` · ${confidence}`}
       </span>
-      <span className="wf-place-when-moved" data-testid="map-callout-moved-line">
+      <span
+        ref={boxRef}
+        className={fits ? 'wf-place-when-moved' : 'wf-place-when-moved wf-place-when-moved--out'}
+        data-testid="map-callout-moved-line"
+      >
         <span className="sr-only">{`${when}, `}</span>
-        <span className="wf-place-kind" data-kind={kind}>{movedLine}</span>
+        <span ref={wordsRef} className="wf-place-kind" data-kind={kind}>{movedLine}</span>
         {confidence && (
           <>
             {' '}
-            <span className="wf-place-when-conf">{`· ${confidence}`}</span>
+            <span ref={confidenceRef} className="wf-place-when-conf">{`· ${confidence}`}</span>
           </>
         )}
       </span>

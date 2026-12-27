@@ -175,6 +175,39 @@ describe('the first view', () => {
   });
 });
 
+describe('where the new words would be cut', () => {
+  const rect = (bottom, right) => ({ top: bottom - 10, bottom, left: 0, right });
+  /** The box is 100 wide and one 10px line tall; the words and the confidence sit where a case puts them. */
+  const lay = (words, confidence) => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(rect(10, 100));
+    vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(function rects() {
+      return this.classList.contains('wf-place-when-conf') ? [confidence] : words;
+    });
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ['wrap below the box', [rect(10, 80), rect(20, 40)], rect(30, 60)],
+    ['run past its edge', [rect(10, 120)], rect(30, 60)],
+    ['leave the confidence cut at the edge', [rect(10, 80)], rect(10, 120)],
+  ])('keeps the window\'s name when the words %s', async (_name, words, confidence) => {
+    lay(words, confidence);
+    await mount(panel());
+    expect(line()).toHaveClass('wf-place-when-moved--out');
+    const name = when().firstElementChild;
+    expect(name).not.toHaveAttribute('aria-hidden');
+    expect(name).not.toHaveClass('wf-place-when-ghost');
+    expect(name).toHaveTextContent('sunset Mon 21:10 · medium confidence');
+  });
+
+  it('draws the new words when they fit and the confidence drops whole', async () => {
+    lay([rect(10, 80)], rect(20, 60));
+    await mount(panel());
+    expect(line()).not.toHaveClass('wf-place-when-moved--out');
+    expect(declared('.wf-place-when-moved--out', 'visibility')).toBe('hidden');
+  });
+});
+
 describe('the full view', () => {
   it('has the sentence, the graph with its name, and the reason', async () => {
     await mount(panel());
@@ -262,6 +295,14 @@ describe('the full view', () => {
     expect(screen.getByRole('img', { name: /You gave it 4★\.$/ })).toBeInTheDocument();
     expect(line()).toBeNull();
   });
+
+  it('on a past window with no stored event time still says no "now", and draws no event line', async () => {
+    await mount(panel({ event: PAST }));
+    expect(screen.getByRole('img', { name: /^Rating at each forecast: / })).toBeInTheDocument();
+    expect(screen.queryByText('now')).toBeNull();
+    expect(screen.queryByTestId('moved-mine')).toBeNull();
+    expect(document.querySelector('.wf-moved-event')).toBeNull();
+  });
 });
 
 describe('when the pill and the last point disagree', () => {
@@ -289,6 +330,26 @@ describe('when the pill and the last point disagree', () => {
     expect(block()).toBeNull();
     await act(async () => { view.rerender(panel({ rating: 3 })); });
     expect(block()).not.toBeNull();
+  });
+
+  it.each([
+    ['agrees', 5, true],
+    ['still disagrees', 4, false],
+  ])('reads for a pill that changed while a read was in flight, once, when the answer %s', async (_name, stars, drawn) => {
+    let answer;
+    const held = () => new Promise((resolve) => { answer = resolve; });
+    const ending = (n) => ({ points: [rated(AT, n)], move: null, reason: null });
+    fetchForecastHistory.mockResolvedValueOnce(ending(4)).mockImplementationOnce(held).mockResolvedValue(ending(stars));
+    const view = await mount(panel({ rating: 3 }));
+    expect(fetchForecastHistory).toHaveBeenCalledTimes(2);
+
+    await act(async () => { view.rerender(panel({ rating: 5 })); });
+    expect(fetchForecastHistory).toHaveBeenCalledTimes(2);
+    await act(async () => { answer(ending(4)); });
+    await act(async () => {});
+
+    expect(fetchForecastHistory).toHaveBeenCalledTimes(3);
+    expect(block() !== null).toBe(drawn);
   });
 
   it('waits, without reading again, while the pill\'s own answer is not in', async () => {

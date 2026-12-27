@@ -192,7 +192,8 @@ on list rows, leave-by times or verdicts. The Map's drive filter is unchanged.
 (`hooks/useForecastHistory.js`), asked when the card opens, for Pro and Admin only, on a sunrise or sunset of a sky place
 that is not woodland or bluebell, never on a travel day or under Rewind. An answer whose last point disagrees with the
 card's own star is read once more and then drawn nowhere. The first view's `4★ until last night` (`PlaceVerdict`) is drawn
-over an unseen copy of the window's name, so the verdict never gets taller. The full view's block is `place/PlaceMoved.jsx`
+over an unseen copy of the window's name, so the verdict never gets taller. Where the new words would be cut, the name stays instead
+(measured, `PlaceVerdict`). A live window's sentence never compares across a gap (`movedWords.returnAfterGap`). The full view's block is `place/PlaceMoved.jsx`
 and `place/MovedGraph.jsx`; the served `move` and `reason` are computed over rated points, so both can arrive under a gap,
 and `Why:` is printed only when the last point is a rating under a sentence that describes the move. The words are `utils/movedWords.js` and the geometry `utils/movedGraph.js`. In tests
 `src/test/setup.js` answers the read with no points unless a suite mocks it itself.

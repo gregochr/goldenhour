@@ -55,6 +55,8 @@ export default function useForecastHistory({
   const entry = key ? entries.get(key) : undefined;
   const { disagrees, need, marker } = readState(key, entry, cardStars, cardKnown);
 
+  // `entry` is a dependency so that a card value that changed again while a read was in flight is still read for once
+  // the answer lands; `rereadFor` stops that becoming a loop.
   useEffect(() => {
     if (!need || inFlight.current.has(key)) return;
     inFlight.current.add(key);
@@ -67,7 +69,7 @@ export default function useForecastHistory({
       (history) => hold(Array.isArray(history?.points) ? { history, failed: false } : { history: null, failed: true }),
       () => hold({ history: null, failed: true }),
     );
-  }, [need, key, marker, locationId, date, type]);
+  }, [need, key, marker, entry, locationId, date, type]);
 
   const retry = useCallback(() => {
     setEntries((held) => {
