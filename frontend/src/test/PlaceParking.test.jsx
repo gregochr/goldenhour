@@ -19,6 +19,8 @@ vi.mock('../api/locationNotesApi.js', () => ({
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
 import MapCallout from '../components/map/MapCallout.jsx';
 import { fetchLocationNote } from '../api/locationNotesApi.js';
+import PlaceParking from '../components/map/place/PlaceParking.jsx';
+import { resetMapsAppForTests, setMapsApp } from '../utils/mapsApp.js';
 
 const DATE = '2026-06-15';
 const LIVE = {
@@ -130,5 +132,21 @@ describe('the phone sheet', () => {
     expect(screen.getByTestId('map-sheet-rest')).toContainElement(block());
     fireEvent.click(screen.getByTestId('map-sheet-more'));
     expect(block()).toBeNull();
+  });
+});
+
+describe('the maps app setting', () => {
+  afterEach(() => {
+    localStorage.clear();
+    resetMapsAppForTests();
+  });
+
+  it('changes a spot\'s link already on screen, without a remount', () => {
+    setMapsApp('google');
+    render(<PlaceParking spots={SPOTS} />);
+    const link = screen.getByRole('link', { name: 'Directions to Example Castle lay-by. Opens maps in a new tab.' });
+    expect(link).toHaveAttribute('href', 'https://www.google.com/maps/dir/?api=1&destination=54.571,-3.171');
+    act(() => setMapsApp('apple'));
+    expect(link).toHaveAttribute('href', 'https://maps.apple.com/?daddr=54.571,-3.171&dirflg=d');
   });
 });

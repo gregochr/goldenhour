@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import PropTypes from 'prop-types';
+import { useMapsApp } from '../../../hooks/useMapsApp.js';
 import { directionsUrl } from '../../../utils/mapPlaceGo.js';
 
 /** One other place to park: what it is called, when to use it, the walk, and the way there. */
@@ -36,8 +37,8 @@ Spot.propTypes = { spot: spotShape.isRequired };
 
 /**
  * "Other places to park" on the place card (parking-spots-plan.md "The place card"), for every signed-in role. It
- * draws nothing for a place with no other spots, or on a past window (no trip left to make). No drive time is measured to them, so none is shown. The amber go
- * button stays the card's one primary action (`screen-spec.md` C4).
+ * draws nothing for a place with no other spots, or on a past window (no trip left to make).
+ * No drive time is measured to them, so none is shown. The amber go button stays the card's one primary action (`screen-spec.md` C4).
  *
  * @param {object} props
  * @param {Array<{name: string, lat: number, lon: number, whenToUse: ?string, walkMinutes: ?number}>} [props.spots]
@@ -46,6 +47,7 @@ Spot.propTypes = { spot: spotShape.isRequired };
  */
 export default function PlaceParking({ spots = [], event = null }) {
   const headingId = useId();
+  useMapsApp(); // redraws the links when the maps app changes
   if (event?.past || spots.length === 0) return null;
   return (
     <section className="wf-place-park" aria-labelledby={headingId} data-testid="map-callout-parking">

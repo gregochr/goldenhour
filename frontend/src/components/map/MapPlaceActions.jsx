@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
+import { useMapsApp } from '../../hooks/useMapsApp.js';
 import { focusAtTop } from '../../utils/focusAtTop.js';
 import Chevron from '../shared/Chevron.jsx';
 import { placeGo } from '../../utils/mapPlaceGo.js';
@@ -155,6 +156,7 @@ export default function MapPlaceActions({
   testId = undefined, onZoom, viewlineUpsell = null,
   signpost = null, noteTitle = null, travelDay,
 }) {
+  useMapsApp(); // redraws the link when the maps app changes
   const past = Boolean(event?.past);
   const go = past ? null : placeGo({
     location, event, scoreIndex, driveMinutes, driveTo, walkMinutes, distanceMiles,

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useClockBoundary } from './useClockBoundary.js';
+import { useMapsApp } from './useMapsApp.js';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { useTripPlans } from '../context/TripPlanContext.jsx';
 import { buildScoreIndex, buildSlotIndex } from '../utils/locationSheet.js';
@@ -49,6 +50,7 @@ function byEvent(a, b) {
  *           opening time is judged on half of them
  */
 export function useUpcomingPlans(locations) {
+  useMapsApp(); // redraws the places' links when the maps app changes
   const { plans, isOutcomeDone } = useTripPlans();
   const {
     scoreRows, scoresLoaded, loading, briefing, effectiveReachById, origin, reachSettled,
