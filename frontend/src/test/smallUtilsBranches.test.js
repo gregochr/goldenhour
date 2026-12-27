@@ -3,13 +3,12 @@ import { parseAliases, formatAliases, errorText } from '../utils/aliasText.js';
 import {
   comingUpOutsideFacts, entrySubject, outsideLineText, COASTAL_KIND, DARK_SKY_KIND,
 } from '../utils/comingUpOutside.js';
-import { firstClause } from '../utils/firstClause.js';
 import { formatCostGbp, formatCostUsd, formatTokens } from '../utils/formatCost.js';
-import { resolveInitialTab } from '../utils/initialTab.js';
 import {
   buildLocationTypeMap, locationTypeLabel, isSkyPromptCandidate, subjectWordsOf, isWildlifeOnly,
 } from '../utils/locationTypes.js';
-import { topicStyle, DEFAULT_SWATCH_COLOR } from '../utils/topicPalette.js';
+import { DARK_PALETTE, topicStyle } from './topicHost.js';
+const DEFAULT_SWATCH_COLOR = DARK_PALETTE.topicFallback;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -113,31 +112,6 @@ describe('comingUpOutside', () => {
   });
 });
 
-describe('firstClause', () => {
-  it('returns null for null and for blank text', () => {
-    expect(firstClause(null)).toBeNull();
-    expect(firstClause('   ')).toBeNull();
-  });
-
-  it('cuts at the first boundary past the minimum length', () => {
-    expect(firstClause('Clear skies over the coast this morning, with some haze later'))
-      .toBe('Clear skies over the coast this morning.');
-  });
-
-  it('keeps the whole text when a late boundary leaves only junk before it', () => {
-    const junk = ','.repeat(30);
-    expect(firstClause(junk)).toBe(`${junk}.`);
-  });
-
-  it('keeps a short text whole and full-stops it', () => {
-    expect(firstClause('Short, text')).toBe('Short, text.');
-  });
-
-  it('keeps text that already ends in terminal punctuation', () => {
-    expect(firstClause('Short text!')).toBe('Short text!');
-  });
-});
-
 describe('formatCost', () => {
   it('formats GBP above and below one penny, and a dash for missing inputs', () => {
     expect(formatCostGbp(2_000_000, 0.8)).toBe('£1.6000');
@@ -158,27 +132,6 @@ describe('formatCost', () => {
     expect(formatTokens(1234567)).toBe((1234567).toLocaleString());
     expect(formatTokens(0)).toBe('—');
     expect(formatTokens(null)).toBe('—');
-  });
-});
-
-describe('initialTab', () => {
-  it('opens Plan when the window cannot answer media queries', () => {
-    expect(resolveInitialTab({})).toBe('plan');
-  });
-
-  it('opens Plan on a phone and Map otherwise', () => {
-    expect(resolveInitialTab({ matchMedia: () => ({ matches: true }) })).toBe('plan');
-    expect(resolveInitialTab({ matchMedia: () => ({ matches: false }) })).toBe('map');
-  });
-
-  it('reads the global window by default', () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: false }));
-    expect(resolveInitialTab()).toBe('map');
-  });
-
-  it('opens Plan with no window at all', () => {
-    vi.stubGlobal('window', undefined);
-    expect(resolveInitialTab()).toBe('plan');
   });
 });
 
@@ -224,13 +177,13 @@ describe('locationTypes', () => {
 describe('topicPalette', () => {
   it('styles a known type with its colour and a chip name', () => {
     expect(topicStyle('king_tide', 'ignored')).toMatchObject({
-      colour: '#6FA8B0', glyph: '🌊', name: 'King tide', placeNoun: 'coastal',
+      colour: '#6CC3E0', name: 'King tide', placeNoun: 'coastal',
     });
   });
 
   it('names an unknown type by its label, then its type, then a default', () => {
     expect(topicStyle('WEIRD', 'Weird thing')).toEqual({
-      colour: DEFAULT_SWATCH_COLOR, glyph: '•', name: 'Weird thing',
+      colour: DEFAULT_SWATCH_COLOR, name: 'Weird thing',
     });
     expect(topicStyle('WEIRD').name).toBe('WEIRD');
     expect(topicStyle(null).name).toBe('Topic');

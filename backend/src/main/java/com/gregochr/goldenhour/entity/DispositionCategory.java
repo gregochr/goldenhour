@@ -11,8 +11,8 @@ import java.util.Optional;
  * production logs.
  *
  * <p>The column type in the schema is {@code VARCHAR(40)} (not a native enum),
- * so adding a new category later (notably the reserved
- * {@link #SKIPPED_NO_REFRESH_NEEDED} for the future intraday refresh path)
+ * so adding a new category later (notably
+ * {@link #SKIPPED_NO_REFRESH_NEEDED})
  * needs only a code change here, not a migration. Reads tolerate unknown
  * stored values via {@link #fromString(String)} returning {@link Optional#empty()}.
  */
@@ -100,9 +100,11 @@ public enum DispositionCategory {
     SKIPPED_ERROR,
 
     /**
-     * Reserved for the future intraday refresh path. Stability-classified
-     * SETTLED candidates whose cached evaluation is still within threshold for
-     * the intraday refresh would be tagged with this — not used yet.
+     * The candidate passed triage but was not sent to Claude this cycle, because its earlier
+     * rating is carried forward: either a T+1 slot that already holds a live rating and is
+     * deferred to the evening refresh, or a SETTLED slot skipped by the intraday eligibility
+     * policy. Written by both paths. The neighbour guard treats such a slot's rating as unseen
+     * by the latest look.
      */
     SKIPPED_NO_REFRESH_NEEDED,
 

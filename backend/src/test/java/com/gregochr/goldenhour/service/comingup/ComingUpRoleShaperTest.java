@@ -46,7 +46,7 @@ class ComingUpRoleShaperTest {
     }
 
     private static ComingUpResponse feed(ComingUpEntry... entries) {
-        return new ComingUpResponse(BUILT, null, null, List.of(entries));
+        return new ComingUpResponse(BUILT, null, null, List.of(entries), false);
     }
 
     @Test
@@ -191,8 +191,8 @@ class ComingUpRoleShaperTest {
     void everyEntryComponentIsClassified() {
         Set<String> rebuilt = Set.of("facts", "coincidence", "lightRowsWithheld");
         Set<String> kept = Set.of("startDate", "endDate", "kind", "type", "title", "detail", "meta",
-                "regions", "enteredWindow", "id", "family", "kindTag", "superlative", "metric", "prose",
-                "aside", "threshold", "scoreNote", "action", "bits", "interim", "tide", "joinNote",
+                "regions", "enteredWindow", "id", "family", "superlative", "metric", "prose",
+                "threshold", "scoreNote", "action", "bits", "interim", "tide", "joinNote",
                 "dayMarks", "dayRanges", "rangeAverageMetres");
 
         assertThat(names(ComingUpEntry.class))

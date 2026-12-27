@@ -17,6 +17,7 @@ import {
   render, screen, fireEvent, within,
 } from '@testing-library/react';
 import MapPeekTideSection from '../components/map/MapPeekTideSection.jsx';
+import { baseModel, activeRow } from './tideStripFixtures.js';
 
 function tideFixture(overrides = {}) {
   return {
@@ -39,22 +40,6 @@ function tideFixture(overrides = {}) {
   };
 }
 
-function baseModel(overrides = {}) {
-  return {
-    visible: true,
-    representative: 'Bamburgh Castle',
-    namedCoastal: new Array(16).fill(0).map((_, i) => ({ name: `Spot${i}` })),
-    dimmed: [],
-    matched: [],
-    dominantWant: null,
-    dominantWantCount: 0,
-    nextFitRow: -1,
-    ...overrides,
-  };
-}
-
-const activeRow = { date: '2026-09-20', eventType: 'SUNRISE', time: '05:44', dayLabel: 'Today' };
-
 describe('MapPeekTideSection — every line from one fixture', () => {
   it('renders null when there is no served tide at all', () => {
     const { container } = render(
@@ -69,7 +54,7 @@ describe('MapPeekTideSection — every line from one fixture', () => {
       extremes: [],
     });
     render(<MapPeekTideSection tide={bare} activeRow={activeRow} model={baseModel({ fitKnown: false })} />);
-    expect(screen.getByTestId('wf-map-peek-tide-phase')).toHaveTextContent('mid tide, rising');
+    expect(screen.getByTestId('wf-map-peek-tide-phase')).toHaveTextContent('Mid tide, rising');
     expect(screen.queryByTestId('wf-tide-strip-chart')).toBeNull();
     expect(screen.queryByTestId('wf-tide-strip-svg')).toBeNull();
     const footer = screen.getByTestId('wf-tide-strip-footer');
@@ -84,7 +69,7 @@ describe('MapPeekTideSection — every line from one fixture', () => {
 
   it('the phase line is the served state/direction phrase', () => {
     render(<MapPeekTideSection tide={tideFixture()} activeRow={activeRow} model={baseModel()} />);
-    expect(screen.getByTestId('wf-map-peek-tide-phase')).toHaveTextContent('mid tide, rising');
+    expect(screen.getByTestId('wf-map-peek-tide-phase')).toHaveTextContent('Mid tide, rising');
   });
 
   it('the height/time clause joins the served height and the window\'s own served clock time', () => {
@@ -117,7 +102,7 @@ describe('MapPeekTideSection — every line from one fixture', () => {
       />,
     );
     expect(screen.getByTestId('wf-tide-strip-footer')).toHaveTextContent(
-      '6 of 6 coastal spots have the water they want',
+      '6 of 6 coastal spots have good water',
     );
   });
 

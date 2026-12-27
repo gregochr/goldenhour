@@ -7,11 +7,12 @@ import { modelLabel } from '../../utils/modelLabels.js';
 import { cacheBadge, parseCacheDiagnostics, tallyCacheDiagnostics } from '../../utils/cacheDiagnostics.js';
 import { batchStatusView } from '../../utils/runStatus.js';
 import { MAX_DIAGNOSED_ROWS, failedCallHeading, serviceStats } from '../../utils/jobRunPanel.js';
+import Chevron from '../shared/Chevron.jsx';
 
 /** "Tokens: 100 in / 50 out / 25 cache write / 30 cache read", the optional parts only when above zero. */
 function TokenLine({ input, output, cacheWrite, cacheRead }) {
   return (
-    <p className="mt-0.5 text-xs text-plex-text-muted">
+    <p className="mt-0.5 text-xs text-ink-3">
       Tokens: {formatTokens(input)} in
       {' / '}{formatTokens(output)} out
       {cacheWrite > 0 && <> / {formatTokens(cacheWrite)} cache write</>}
@@ -45,9 +46,9 @@ function serviceLabel(service) {
 function Cost({ microDollars, rate }) {
   return (
     <>
-      <span className="font-mono text-[12.5px] text-plex-text">{formatCostGbp(microDollars, rate)}</span>
+      <span className="tabular-nums text-row text-ink">{formatCostGbp(microDollars, rate)}</span>
       {microDollars > 0 && (
-        <span className="ml-1.5 font-mono text-[11px] text-plex-text-muted">{formatCostUsd(microDollars)}</span>
+        <span className="ml-1.5 tabular-nums text-meta text-ink-3">{formatCostUsd(microDollars)}</span>
       )}
     </>
   );
@@ -58,12 +59,12 @@ Cost.propTypes = { microDollars: PropTypes.number, rate: PropTypes.number };
 /** One service's row: its name and figures on the left, its cost and outcome on the right. */
 function ServiceRow({ stats, rate }) {
   const failRate = stats.count > 0 ? stats.errorCount / stats.count : 0;
-  const failTone = failRate < 0.05 ? 'text-verdict-marginal' : 'text-plex-coral';
+  const failTone = failRate < 0.05 ? 'text-caution' : 'text-danger';
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-plex-border/60 py-2.5 text-[13px] last:border-b-0" data-testid={`job-run-service-${stats.service}`}>
+    <div className="flex items-start justify-between gap-3 border-b border-line/60 py-2.5 text-ctl last:border-b-0" data-testid={`job-run-service-${stats.service}`}>
       <div className="min-w-0">
-        <p className="font-medium text-plex-text">{serviceLabel(stats.service)}</p>
-        <p className="mt-0.5 text-xs text-plex-text-muted">
+        <p className="font-medium text-ink">{serviceLabel(stats.service)}</p>
+        <p className="mt-0.5 text-xs text-ink-3">
           {stats.count} calls {'·'} avg {stats.avgMs} ms
         </p>
         {stats.service === 'ANTHROPIC' && stats.inputTokens > 0 && (
@@ -79,7 +80,7 @@ function ServiceRow({ stats, rate }) {
         <Cost microDollars={stats.costMicroDollars} rate={rate} />
         {stats.errorCount > 0
           ? <p className={`mt-0.5 text-xs ${failTone}`}>{stats.errorCount} errors ({(failRate * 100).toFixed(2)}%)</p>
-          : <p className="mt-0.5 text-xs text-plex-text-muted">all ok</p>}
+          : <p className="mt-0.5 text-xs text-ink-3">all ok</p>}
       </div>
     </div>
   );
@@ -92,10 +93,10 @@ function BatchRow({ summary, rate }) {
   const status = batchStatusView(summary.status);
   const hasTokens = summary.totalInputTokens > 0 || summary.totalOutputTokens > 0;
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-plex-border/60 py-2.5 text-[13px]" data-testid="job-run-batch-row">
+    <div className="flex items-start justify-between gap-3 border-b border-line/60 py-2.5 text-ctl" data-testid="job-run-batch-row">
       <div className="min-w-0">
-        <p className="font-medium text-plex-text">Anthropic {'·'} batch</p>
-        <p className="mt-0.5 text-xs text-plex-text-muted">
+        <p className="font-medium text-ink">Anthropic {'·'} batch</p>
+        <p className="mt-0.5 text-xs text-ink-3">
           {summary.requestCount} requests: {summary.succeededCount ?? 0} succeeded, {summary.erroredCount ?? 0} errored
         </p>
         {hasTokens ? (
@@ -106,7 +107,7 @@ function BatchRow({ summary, rate }) {
             cacheRead={summary.totalCacheReadTokens}
           />
         ) : (
-          <p className="mt-0.5 text-xs text-plex-text-muted">No token data — batch failed before processing</p>
+          <p className="mt-0.5 text-xs text-ink-3">No token data — batch failed before processing</p>
         )}
       </div>
       <div className="shrink-0 text-right">
@@ -136,14 +137,14 @@ export function CallsSection({ apiCalls, batchSummary, rate = null, loading, err
   if (loading) {
     return (
       <PanelSection label="Calls" testId="job-run-calls">
-        <p className="text-sm text-plex-text-muted">Loading...</p>
+        <p className="text-sm text-ink-3">Loading...</p>
       </PanelSection>
     );
   }
   if (error) {
     return (
       <PanelSection label="Calls" testId="job-run-calls">
-        <p className="text-sm text-plex-coral" data-testid="job-run-calls-error">Error: {error}</p>
+        <p className="text-sm text-danger" data-testid="job-run-calls-error">Error: {error}</p>
       </PanelSection>
     );
   }
@@ -158,15 +159,15 @@ export function CallsSection({ apiCalls, batchSummary, rate = null, loading, err
     <PanelSection label="Calls" testId="job-run-calls">
       {showBatchRow && <BatchRow summary={batchSummary} rate={rate} />}
       {!showBatchRow && stats.length === 0 && (
-        <p className="text-sm text-plex-text-muted">No API calls recorded</p>
+        <p className="text-sm text-ink-3">No API calls recorded</p>
       )}
       {stats.map((s) => <ServiceRow key={s.service} stats={s} rate={rate} />)}
       {total > 0 && (
-        <div className="mt-2.5 flex items-center justify-between border-t border-plex-border pt-2.5" data-testid="job-run-total-cost">
-          <span className="text-[13px] font-medium text-plex-text">Total cost</span>
+        <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2.5" data-testid="job-run-total-cost">
+          <span className="text-ctl font-medium text-ink">Total cost</span>
           <span className="text-right">
-            <span className="font-mono text-base font-semibold text-plex-text">{formatCostGbp(total, rate)}</span>
-            <span className="block font-mono text-[11px] text-plex-text-muted">{formatCostUsd(total)}</span>
+            <span className="tabular-nums text-base font-semibold text-ink">{formatCostGbp(total, rate)}</span>
+            <span className="block tabular-nums text-meta text-ink-3">{formatCostUsd(total)}</span>
           </span>
         </div>
       )}
@@ -193,9 +194,9 @@ export function EvaluationsSection({ rows }) {
   if (rows.length === 0) return null;
   return (
     <PanelSection label="Evaluations" testId="job-run-evaluations">
-      <table className="w-full text-left text-[13px]">
+      <table className="w-full text-left text-ctl">
         <thead>
-          <tr className="text-xs text-plex-text-muted">
+          <tr className="text-xs text-ink-3">
             <th scope="col" className="pb-1.5 pr-2 font-normal">Date</th>
             <th scope="col" className="pb-1.5 pr-2 font-normal">Event</th>
             <th scope="col" className="pb-1.5 pr-2 font-normal">Model</th>
@@ -204,11 +205,11 @@ export function EvaluationsSection({ rows }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={`${row.date}|${row.event}|${row.model}`} className="border-t border-plex-border/60">
-              <td className="py-1.5 pr-2 font-mono text-[12.5px] text-plex-text">{row.date}</td>
-              <td className="py-1.5 pr-2 text-plex-text">{row.event}</td>
-              <td className="py-1.5 pr-2 text-plex-text">{modelLabel(row.model)}</td>
-              <td className="py-1.5 text-right font-mono text-[12.5px] text-plex-text">{row.count}</td>
+            <tr key={`${row.date}|${row.event}|${row.model}`} className="border-t border-line/60">
+              <td className="py-1.5 pr-2 tabular-nums text-row text-ink">{row.date}</td>
+              <td className="py-1.5 pr-2 text-ink">{row.event}</td>
+              <td className="py-1.5 pr-2 text-ink">{modelLabel(row.model)}</td>
+              <td className="py-1.5 text-right tabular-nums text-row text-ink">{row.count}</td>
             </tr>
           ))}
         </tbody>
@@ -230,17 +231,17 @@ EvaluationsSection.propTypes = {
 function Disclosure({ id, label, count, children }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="border-b border-plex-border/60 last:border-b-0" data-testid={`diagnostics-${id}`}>
+    <div className="border-b border-line/60 last:border-b-0" data-testid={`diagnostics-${id}`}>
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-9 w-full cursor-pointer items-center gap-2 py-2 text-left text-[13px] text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+        className="flex min-h-9 w-full cursor-pointer items-center gap-2 py-2 text-left text-ctl text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
         data-testid={`diagnostics-${id}-toggle`}
       >
         <span className="min-w-0 flex-1">{label}</span>
-        <span className="font-mono text-[12.5px] text-plex-text-secondary">{count}</span>
-        <span className="w-3 text-center text-plex-text-muted" aria-hidden="true">{open ? '▾' : '▸'}</span>
+        <span className="tabular-nums text-row text-ink-2">{count}</span>
+        <Chevron open={open} variant="tree" className="text-ink-3" />
       </button>
       {open && <div className="pb-2.5">{children}</div>}
     </div>
@@ -259,9 +260,17 @@ function FailedCalls({ calls }) {
   return (
     <div className="space-y-1">
       {calls.map((call) => (
-        <div key={call.id} className="min-w-0 rounded-sm bg-plex-coral/10 p-2 text-xs text-plex-coral">
+        <div key={call.id} className="min-w-0 rounded-sm bg-danger/10 p-2 text-xs text-danger">
           <div className="font-medium" data-testid="failed-call-heading">{failedCallHeading(call)}</div>
           <div className="[overflow-wrap:anywhere]">{call.errorMessage}</div>
+          {call.requestId && (
+            <div
+              className="mt-0.5 tabular-nums text-ink-3 [overflow-wrap:anywhere]"
+              data-testid="failed-call-request-id"
+            >
+              Request {call.requestId}
+            </div>
+          )}
         </div>
       ))}
     </div>
@@ -274,7 +283,7 @@ FailedCalls.propTypes = { calls: PropTypes.arrayOf(PropTypes.object).isRequired 
 function CacheDiagnostics({ calls }) {
   return (
     <div data-testid="cache-diagnostics">
-      <p className="text-xs text-plex-text-muted">
+      <p className="text-xs text-ink-3">
         Where each call&apos;s prompt diverged from the previous message it was compared with.
         {' '}messages_changed alone means the cached system prompt matched.
       </p>
@@ -282,7 +291,7 @@ function CacheDiagnostics({ calls }) {
         {tallyCacheDiagnostics(calls).map(({ label, count }) => (
           <span
             key={label}
-            className="rounded-sm border border-plex-border bg-plex-surface px-2 py-0.5 text-xs text-plex-text"
+            className="rounded-sm border border-edge bg-surface px-2 py-0.5 text-xs text-ink"
           >
             {label} &times;{count}
           </span>
@@ -293,17 +302,17 @@ function CacheDiagnostics({ calls }) {
           <li
             key={call.id ?? call.customId}
             data-testid="cache-diagnostics-row"
-            className="flex items-center justify-between gap-2 rounded-sm border border-plex-border bg-plex-surface px-2 py-1 max-[639px]:flex-wrap"
+            className="flex items-center justify-between gap-2 rounded-sm border border-line bg-surface px-2 py-1 max-[639px]:flex-wrap"
           >
-            <span className="min-w-0 break-all font-mono text-xs text-plex-text">
+            <span className="min-w-0 break-all tabular-nums text-xs text-ink">
               {call.customId ?? `${call.targetDate ?? ''} ${call.targetType ?? ''}`.trim()}
             </span>
-            <span className="min-w-0 break-words [overflow-wrap:anywhere] text-xs text-plex-text-muted" data-testid="cache-badge">{cacheBadge(call)}</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere] text-xs text-ink-3" data-testid="cache-badge">{cacheBadge(call)}</span>
           </li>
         ))}
       </ul>
       {calls.length > MAX_DIAGNOSED_ROWS && (
-        <div className="mt-1 text-xs text-plex-text-muted" data-testid="cache-diagnostics-more">
+        <div className="mt-1 text-xs text-ink-3" data-testid="cache-diagnostics-more">
           +{calls.length - MAX_DIAGNOSED_ROWS} more
         </div>
       )}
@@ -324,7 +333,7 @@ function FallbackParses({ calls }) {
   });
   return (
     <div data-testid="fallback-parses">
-      <p className="text-xs text-plex-text-muted">
+      <p className="text-xs text-ink-3">
         Responses whose JSON needed the regex fallback (possible over-capture). Raw text captured for diagnosis.
       </p>
       <ul className="mt-2 space-y-1">
@@ -332,7 +341,7 @@ function FallbackParses({ calls }) {
           const key = call.id ?? call.customId;
           const isOpen = open.has(key);
           return (
-            <li key={key} className="rounded-sm border border-plex-border bg-plex-surface">
+            <li key={key} className="rounded-sm border border-line bg-surface">
               <button
                 type="button"
                 onClick={() => toggle(key)}
@@ -340,13 +349,13 @@ function FallbackParses({ calls }) {
                 data-testid="fallback-parse-toggle"
                 className="flex w-full items-center justify-between px-2 py-1 text-left max-[639px]:min-h-11"
               >
-                <span className="min-w-0 break-all font-mono text-xs text-plex-text">{call.customId}</span>
-                <span className="text-xs text-plex-text-muted">{isOpen ? '▲' : '▼'}</span>
+                <span className="min-w-0 break-all tabular-nums text-xs text-ink">{call.customId}</span>
+                <Chevron open={isOpen} variant="tree" className="text-ink-3" />
               </button>
               {isOpen && (
                 <pre
                   data-testid="fallback-parse-raw"
-                  className="overflow-x-auto whitespace-pre-wrap border-t border-plex-border px-2 py-1 font-mono text-xs text-plex-text-muted"
+                  className="overflow-x-auto whitespace-pre-wrap border-t border-line px-2 py-1 tabular-nums text-xs text-ink-3"
                 >
                   {call.responseBody}
                 </pre>

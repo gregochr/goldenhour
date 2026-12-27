@@ -11,6 +11,7 @@ import AuroraFieldThumb from '../components/AuroraFieldThumb.jsx';
 import { drawGeo, load } from '../utils/heatField.js';
 import { AURORA_BLOOM, AURORA_RAMP } from '../utils/auroraRamp.js';
 import { deferred } from './askFixtures.js';
+import { paletteFor } from '../utils/palette.js';
 
 /**
  * The aurora banner's field thumbnail (docs/engineering/aurora-banner-plan.md B2). jsdom has no
@@ -86,6 +87,7 @@ describe('AuroraFieldThumb — the draw', () => {
     expect(win).toBe(0);
     expect(opts).toEqual({
       fit: FIT,
+      palette: paletteFor('dark'),
       ramp: AURORA_RAMP.rgb,
       radius: 7,
       grid: 3,
@@ -184,7 +186,7 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
   const label = () => screen.queryByTestId('aurora-banner-viewline-label');
   const dashed = () => ctx.calls.filter(([n]) => n === 'setLineDash');
 
-  it('draws a dashed amber 1.2px line across the 96px at the projected latitude, fenced by save/restore', async () => {
+  it('draws a dashed cream 1.2px line on a solid 3px casing across the 96px at the projected latitude, fenced by save/restore', async () => {
     const projection = projectionAt(60);
     drawGeo.mockReturnValue(projection);
     await mount({ viewline: VIEWLINE });
@@ -192,11 +194,13 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
     expect(projection).toHaveBeenCalledWith([-2, 54.5]);
     expect(ctx.calls).toEqual([
       ['save'],
-      ['setLineDash', [4, 3]],
       ['beginPath'],
       ['moveTo', 0, 60],
       ['lineTo', 96, 60],
-      ['stroke', '#E0A542', 1.2],
+      // The casing first, solid and 3px (cream alone is 1.05:1 on the 4 and 5 star glow), then the dashed cream core.
+      ['stroke', '#0E141B', 3],
+      ['setLineDash', [4, 3]],
+      ['stroke', '#EDF2F7', 1.2],
       ['restore'],
     ]);
   });
@@ -213,7 +217,7 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
     await mount({ viewline: { ...VIEWLINE, kp: 8 } });
     expect(ctx.calls).toContainEqual(['moveTo', 0, 116]);
     expect(ctx.calls).toContainEqual(['lineTo', 96, 116]);
-    expect(label()).toHaveTextContent('Kp 8 · all ↓');
+    expect(label()).toHaveTextContent('Kp 8, all ↓');
   });
 
   it('keeps a line near the top (y=2) when the limit is north of the frame, and says line ↑', async () => {
@@ -221,10 +225,10 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
     await mount({ viewline: VIEWLINE });
     expect(ctx.calls).toContainEqual(['moveTo', 0, 2]);
     expect(ctx.calls).toContainEqual(['lineTo', 96, 2]);
-    expect(label()).toHaveTextContent('Kp 6 · line ↑');
+    expect(label()).toHaveTextContent('Kp 6, line ↑');
   });
 
-  it.each([[0, 'in', 'Kp 6 line'], [116, 'in', 'Kp 6 line'], [116.5, 'south', 'Kp 6 · all ↓'], [-0.5, 'north', 'Kp 6 · line ↑']])(
+  it.each([[0, 'in', 'Kp 6 line'], [116, 'in', 'Kp 6 line'], [116.5, 'south', 'Kp 6, all ↓'], [-0.5, 'north', 'Kp 6, line ↑']])(
     'places a projected y of %s as %s',
     async (y, _mode, text) => {
       drawGeo.mockReturnValue(projectionAt(y));
@@ -247,8 +251,8 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
 
   it.each([
     [60, 'Viewline'],
-    [300, 'Viewline · all ↓'],
-    [-40, 'Viewline · line ↑'],
+    [300, 'Viewline, all ↓'],
+    [-40, 'Viewline, line ↑'],
   ])('omits the Kp from the label (y=%s) when neither source knows it', async (y, text) => {
     drawGeo.mockReturnValue(projectionAt(y));
     await mount({ viewline: { ...VIEWLINE, kp: null } });
@@ -272,6 +276,17 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
     await mount({ viewline: VIEWLINE });
     expect(dashed()).toEqual([]);
     expect(label()).toBeNull();
+  });
+
+  it('casts the casing on the clamped bottom edge too (mode south, the worst case on a bright field)', async () => {
+    drawGeo.mockReturnValue(projectionAt(300));
+    await mount({ viewline: VIEWLINE });
+    const strokes = ctx.calls.filter(([n]) => n === 'stroke');
+    expect(strokes).toEqual([['stroke', '#0E141B', 3], ['stroke', '#EDF2F7', 1.2]]);
+    expect(ctx.calls.filter(([n]) => n === 'moveTo').every(([, , y]) => y === 116)).toBe(true);
+    // The casing is solid: it is stroked before the dash is set.
+    const names = ctx.calls.map(([n]) => n);
+    expect(names.indexOf('stroke')).toBeLessThan(names.indexOf('setLineDash'));
   });
 
   it('draws no line when the projection cannot place the latitude', async () => {
@@ -327,13 +342,13 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
     await act(async () => {
       view.rerender(<AuroraFieldThumb spots={SPOTS} fit={FIT} viewline={{ ...VIEWLINE, southernmostLatitude: 51 }} />);
     });
-    expect(label()).toHaveTextContent('Kp 6 · all ↓');
+    expect(label()).toHaveTextContent('Kp 6, all ↓');
 
     drawGeo.mockReturnValue(projectionAt(-40));
     await act(async () => {
       view.rerender(<AuroraFieldThumb spots={SPOTS} fit={FIT} viewline={{ ...VIEWLINE, southernmostLatitude: 58 }} />);
     });
-    expect(label()).toHaveTextContent('Kp 6 · line ↑');
+    expect(label()).toHaveTextContent('Kp 6, line ↑');
   });
 
   it('removes the label when a redraw can no longer place the line', async () => {
@@ -374,7 +389,7 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
 
     drawGeo.mockReturnValue(projectionAt(300));
     await act(async () => { land.resolve({}); });
-    expect(label()).toHaveTextContent('Kp 6 · all ↓');
+    expect(label()).toHaveTextContent('Kp 6, all ↓');
   });
 
   it('drops the line and its label when the viewline goes inactive', async () => {

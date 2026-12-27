@@ -4,15 +4,15 @@ import { swatchClass } from '../../utils/skyEval.js';
 
 /** Ink classes for a pass-rate tone (whole literal strings, never built at runtime). */
 export const TONE_TEXT = {
-  none: 'text-plex-text-muted',
-  ink: 'text-plex-text',
-  amber: 'text-verdict-marginal',
-  coral: 'text-plex-coral',
+  none: 'text-ink-3',
+  ink: 'text-ink',
+  amber: 'text-caution',
+  danger: 'text-danger',
 };
 
 /** The card frame shared by every Sky Eval section. */
 export const CARD_CLASS =
-  'relative flex min-w-0 flex-col gap-3 rounded-xl border border-plex-border bg-plex-surface p-4';
+  'relative flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface p-4';
 
 /** A small coloured square for a model. */
 export function Swatch({ model, large = false }) {
@@ -38,7 +38,7 @@ ModelName.propTypes = { model: PropTypes.string.isRequired };
 export function ProdTag() {
   return (
     <span
-      className="whitespace-nowrap rounded border border-[rgba(201,162,75,0.5)] px-1 font-mono text-[9.5px] font-medium uppercase tracking-[0.1em] text-skyeval-version"
+      className="whitespace-nowrap rounded border border-[color-mix(in_srgb,var(--color-home)_50%,transparent)] px-1 text-kicker font-semibold text-skyeval-version"
       data-testid="sky-eval-prod-tag"
     >
       prod
@@ -50,7 +50,7 @@ export function ProdTag() {
 export function VersionTag({ shortSha, title = undefined }) {
   return (
     <span
-      className="w-fit whitespace-nowrap rounded bg-[rgba(201,162,75,0.1)] px-[5px] font-mono text-[11.5px] text-skyeval-version"
+      className="w-fit whitespace-nowrap rounded bg-[color-mix(in_srgb,var(--color-home)_10%,transparent)] px-[5px] tabular-nums text-row text-skyeval-version"
       title={title}
       data-testid="sky-eval-version-tag"
     >
@@ -76,7 +76,7 @@ export function Bar({ widthPct, fillClass }) {
       className="block h-1.5 w-full overflow-hidden rounded-[3px]"
       aria-hidden="true"
     >
-      <rect x="0" y="0" width="100" height="6" className="fill-plex-surface-light" />
+      <rect x="0" y="0" width="100" height="6" className="fill-chip" />
       <rect x="0" y="0" width={widthPct} height="6" className={fillClass} />
     </svg>
   );

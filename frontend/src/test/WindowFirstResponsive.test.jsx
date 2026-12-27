@@ -2,8 +2,6 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
-import WindowFirstComingUp from '../components/WindowFirstComingUp.jsx';
-import WindowSheetDialog from '../components/WindowSheetDialog.jsx';
 
 /**
  * P14 — the responsive pass.
@@ -23,7 +21,7 @@ import WindowSheetDialog from '../components/WindowSheetDialog.jsx';
  * What IS honest, and what this file does, is `frontend-test-standards.md:189-191` verbatim:
  * "assert the class or attribute the component sets, and leave the pixel behaviour to the browser
  * check." Every phone rule P14 added hooks onto a class or a `data-`/`aria-` attribute, and this
- * file pins that hook for the components it renders — the shell, both panes and the window popup —
+ * file pins that hook for the components it renders — the shell, both panes —
  * so a rename cannot silently orphan a rule.
  *
  * It does NOT cover the whole arm, and the gap is worth naming rather than implying: the heat
@@ -37,69 +35,11 @@ import WindowSheetDialog from '../components/WindowSheetDialog.jsx';
  * should be read as if it did.
  */
 
-const TODAY = '2026-08-09';
-
 function renderShell(props = {}) {
   const handlers = { onOpenSettings: vi.fn(), onSignOut: vi.fn(), ...props };
   render(<WindowFirstShell {...handlers} />);
   return handlers;
 }
-
-function card(overrides = {}) {
-  return {
-    key: `${TODAY}:SUNSET`,
-    date: TODAY,
-    targetType: 'SUNSET',
-    lead: false,
-    kicker: null,
-    when: 'Tonight',
-    time: '20:41',
-    verdict: 'WORTH_IT',
-    verdictLabel: 'Worth it',
-    bestRating: 4,
-    withinReachCount: 3,
-    confidence: 'high',
-    allBadges: [],
-    rows: [],
-    pick: null,
-    spots: [],
-    allSpots: [],
-    pool: [],
-    ...overrides,
-  };
-}
-
-/** The popup's field inputs, in the shape the shell builds — nothing here paints. */
-const FIELD = {
-  eventSummary: null,
-  // One catalogue spot, because the popup's grid takes its second column only when there is a field
-  // to put in it — an empty catalogue is a real state and it is the OTHER arm of the same test.
-  spots: [{
-    id: 1, name: 'Bamburgh Beach', lat: 6, lng: 4, regionName: 'Coast', rid: 'Coast', skySubject: true, scores: [4],
-  }],
-  points: [],
-  windows: [],
-  series: new Map(),
-  reachById: new Map(),
-  lens: {},
-  onSelectRegion: () => {},
-  selectedRegion: null,
-  singleRegionScope: false,
-  origin: null,
-};
-
-const renderPopup = (overrides = {}) => render(
-  <WindowSheetDialog
-    card={card(overrides)}
-    index={0}
-    total={6}
-    field={FIELD}
-    topicIndex={new Map()}
-    scopeNames={[]}
-    todayStr={TODAY}
-    onClose={vi.fn()}
-  />,
-);
 
 describe('P14 responsive hooks — shell chrome', () => {
   // Each of these carries a `@media (max-width: 639px)` rule in index.css. The class IS the hook;
@@ -108,8 +48,7 @@ describe('P14 responsive hooks — shell chrome', () => {
   it.each([
     ['window-first-shell', 'wf-shell'],
     ['window-first-masthead', 'wf-mast'],
-    ['window-first-tickline', 'wf-tick'],
-    ['window-first-tabs', 'wf-tabs'],
+    ['window-first-mast-row-wide', 'wf-mast-wide'],
     ['window-first-pane', 'wf-body'],
   ])('%s carries %s, the class its phone rule selects', (testId, className) => {
     renderShell();
@@ -122,64 +61,34 @@ describe('P14 responsive hooks — shell chrome', () => {
   it('declares the gutter on an ancestor of everything that consumes it', () => {
     renderShell();
     const shell = screen.getByTestId('window-first-shell');
-    ['window-first-masthead', 'window-first-tickline', 'window-first-tabs', 'window-first-pane']
+    ['window-first-masthead', 'window-first-mast-row-wide', 'window-first-pane']
       .forEach((testId) => expect(shell).toContainElement(screen.getByTestId(testId)));
   });
 
-  it('gives every tab the class its phone type scale selects', () => {
+  // The tabs and their classes are gone (one-screen-plan.md O3); what the phone rules still hang off is the shell and the pane.
+  it('draws no tab, so no `.wf-tab` rule has an element to select', () => {
     renderShell();
-    const tabs = within(screen.getByTestId('window-first-tabs')).getAllByRole('tab');
-    expect(tabs).toHaveLength(2);
-    tabs.forEach((tab) => expect(tab).toHaveClass('wf-tab'));
-  });
-
-  // Both halves, because `.wf-tab[aria-selected='true']` is now the ONLY carrier of the selected
-  // weight and the gold top rule — a state that used to be an inline ternary. Asserting only the
-  // true half would pass if the attribute were hard-coded.
-  it('marks exactly one tab selected, which is what the selected paint hangs off', () => {
-    renderShell();
-    const tabs = within(screen.getByTestId('window-first-tabs')).getAllByRole('tab');
-    const selected = tabs.filter((t) => t.getAttribute('aria-selected') === 'true');
-    const unselected = tabs.filter((t) => t.getAttribute('aria-selected') === 'false');
-    expect(selected).toHaveLength(1);
-    expect(unselected).toHaveLength(1);
-    expect(selected[0]).toHaveAttribute('data-testid', 'window-first-tab-plan');
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    expect(document.querySelector('.wf-tab, .wf-tabs, .wf-tabrow')).toBeNull();
   });
 
   // §5h handed P14 a literal `14px 18px 20px` duplicated across two files with a comment asking the
   // next reader to keep them in step. One class replaces the comment; this is the test that makes
   // the coupling real, and it fails if either pane drops it.
-  it('gives both panes the same inset class, so the frame cannot move on a tab change', () => {
+  it('draws Further ahead inside the Plan pane, so one inset frames both sections and the frame cannot move', () => {
     renderShell();
-    expect(screen.getByTestId('window-first-pane')).toHaveClass('wf-body');
-    expect(screen.getByTestId('window-first-coming-up')).toHaveClass('wf-body');
-  });
-
-  it('keeps the inset class on the Coming up pane when it is the hidden one', () => {
-    render(
-      <WindowFirstComingUp
-        id="p"
-        labelledBy="t"
-        hidden
-        status="ready"
-        events={[]}
-        todayStr={TODAY}
-        onRetry={vi.fn()}
-        onGoToPlan={vi.fn()}
-        onShowOnMap={vi.fn()}
-      />,
-    );
-    const pane = screen.getByTestId('window-first-coming-up', { hidden: true });
+    const pane = screen.getByTestId('window-first-pane');
     expect(pane).toHaveClass('wf-body');
-    expect(pane).toHaveClass('hidden');
+    expect(pane).toContainElement(screen.getByTestId('further-ahead'));
+    expect(pane).toContainElement(screen.getByTestId('this-week'));
   });
 
   // The mock hides ⚙ and Sign out on phone (`.wrap.mob .ghost{display:none}`). This arm declines
-  // that, because they are its only route to settings and its only route out — see §5i. The rule is
-  // unconditional on purpose: a CSS-only hide would leave this green while pinning nothing, so if
+  // that, because they are its only route to settings and its only route out — see §5i (they are the ☰ menu's rows now, and
+  // the one menu button is drawn at every width). The rule is unconditional on purpose: a CSS-only hide would leave this green while pinning nothing, so if
   // this ever needs to become "two at desktop" it must be a JS branch, and this test must fail.
   //
-  // ⚠️ M3 added the tick line's two controls to the same band, so the row is asserted as an EXACT
+  // ⚠️ M3 added the tick line's two controls to the same band (Fell F5c: the tick line is gone and Find is a field in the row), so the row is asserted as an EXACT
   // list of testids rather than as a count or as `toContain`. A count passes when one control is
   // swapped for another; a `toContain` passes when a phone-only extra is added — which is exactly
   // the axis this file exists to guard.
@@ -187,8 +96,7 @@ describe('P14 responsive hooks — shell chrome', () => {
     renderShell();
     const masthead = screen.getByTestId('window-first-masthead');
     expect(within(masthead).getAllByRole('button').map((b) => b.getAttribute('data-testid')))
-      .toEqual(['window-first-settings', 'window-first-guide', 'window-first-signout',
-        'window-first-origin-chip', 'window-first-search']);
+      .toEqual(['window-first-search', 'masthead-menu-button']);
   });
 
   // Same argument one row down. "Edit reach" was the rail footer's escape hatch and M3 deleted the
@@ -198,65 +106,7 @@ describe('P14 responsive hooks — shell chrome', () => {
   // its keyboard chip on a phone, never the button.
   it('keeps the search affordance at every width', () => {
     renderShell();
-    const tick = screen.getByTestId('window-first-tickline');
-    expect(within(tick).getByTestId('window-first-search')).toBeInTheDocument();
-  });
-});
-
-describe('P14 responsive hooks — the window popup', () => {
-  // ⚠️ Every rule below lives in a `@media` block index.css owns, and jsdom evaluates none of them
-  // — so the CLASS is the hook and the pixels are a browser claim. What is asserted is the hook
-  // itself on a NAMED element, never `container.querySelector` (the standards forbid that form) and
-  // never the bare presence of the dialog, which every other file already pins.
-  it('carries the card class its full-screen phone rule selects', () => {
-    renderPopup();
-    expect(screen.getByTestId('window-sheet-card')).toHaveClass('wf-wsh');
-  });
-
-  it('gives the nav its own class, so the phone rule can move it to its own row', () => {
-    renderPopup();
-    expect(screen.getByTestId('window-sheet-nav')).toHaveClass('wf-wsh-nav');
-  });
-
-  // ⚠️ The two-column grid is DATA-driven as well as media-driven, and the data half is testable:
-  // `.wf-wsh-grid` is one column by default and takes its second only when there is a field to put
-  // in it. Both arms, because a hard-coded attribute would satisfy either one alone.
-  it('asks for two columns only when there is a field to draw', () => {
-    const { unmount } = renderPopup();
-    expect(screen.getByTestId('window-sheet-grid')).toHaveAttribute('data-field', 'true');
-    unmount();
-
-    render(
-      <WindowSheetDialog
-        card={card()}
-        index={0}
-        total={6}
-        field={{ ...FIELD, spots: [] }}
-        topicIndex={new Map()}
-        scopeNames={[]}
-        todayStr={TODAY}
-        onClose={vi.fn()}
-      />,
-    );
-    expect(screen.getByTestId('window-sheet-grid')).not.toHaveAttribute('data-field');
-  });
-
-  // The popup opens with no catalogue at all — the state before `/api/locations` resolves. Gating
-  // the dialog on it made every matrix cell a control with no visible effect.
-  it('opens without a field, rather than not opening', () => {
-    render(
-      <WindowSheetDialog
-        card={card()}
-        index={0}
-        total={6}
-        field={{ ...FIELD, spots: [] }}
-        topicIndex={new Map()}
-        scopeNames={[]}
-        todayStr={TODAY}
-        onClose={vi.fn()}
-      />,
-    );
-    expect(screen.getByTestId('window-sheet-title')).toBeInTheDocument();
-    expect(screen.queryByTestId('wf-row-map')).toBeNull();
+    const row = screen.getByTestId('window-first-mast-row-wide');
+    expect(within(row).getByTestId('window-first-search')).toBeInTheDocument();
   });
 });

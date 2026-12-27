@@ -173,13 +173,7 @@ public final class LunarEclipseCatalog {
          * class-load time rather than shipping a wrong figure.
          */
         public LunarEclipse {
-            Objects.requireNonNull(date, "date");
-            Objects.requireNonNull(kind, "kind");
-            Objects.requireNonNull(p1, "p1");
-            Objects.requireNonNull(u1, "u1");
-            Objects.requireNonNull(max, "max");
-            Objects.requireNonNull(u4, "u4");
-            Objects.requireNonNull(p4, "p4");
+            requireMandatoryFields(date, kind, p1, u1, max, u4, p4);
 
             boolean isTotal = kind == Kind.TOTAL;
             if (isTotal != (umbralMagnitude >= TOTAL_MAGNITUDE_THRESHOLD)) {
@@ -196,34 +190,56 @@ public final class LunarEclipseCatalog {
             }
             // u1 < u4 follows transitively from either branch below (u1 < max < u4, with u2/u3
             // sandwiched in between for a total eclipse), so it is not checked again separately.
-            //
-            // The u2/u3-presence check and the ordering check that dereferences them are
-            // deliberately ONE block per kind, not two — a static analyser (CodeQL flagged this in
-            // review, #911) cannot see that `isTotal != (u2 != null)` earlier in the method implies
-            // u2 is non-null here, so the null guard has to sit immediately before the dereference
-            // it protects, in the same branch.
             if (isTotal) {
-                if (u2 == null || u3 == null) {
-                    throw new IllegalArgumentException(
-                            "kind " + kind + " requires u2/u3 non-null iff TOTAL, got u2=" + u2 + " u3=" + u3);
-                }
-                if (!u1.isBefore(u2) || !u2.isBefore(max) || !max.isBefore(u3) || !u3.isBefore(u4)) {
-                    throw new IllegalArgumentException(
-                            "contacts out of order: u1=" + u1 + " u2=" + u2 + " max=" + max
-                                    + " u3=" + u3 + " u4=" + u4);
-                }
+                requireTotalContactsInOrder(kind, u1, u2, max, u3, u4);
             } else {
-                if (u2 != null || u3 != null) {
-                    throw new IllegalArgumentException(
-                            "kind " + kind + " requires u2/u3 non-null iff TOTAL, got u2=" + u2 + " u3=" + u3);
-                }
-                if (!u1.isBefore(max) || !max.isBefore(u4)) {
-                    throw new IllegalArgumentException(
-                            "contacts out of order: u1=" + u1 + " max=" + max + " u4=" + u4);
-                }
+                requirePartialContactsInOrder(kind, u1, u2, max, u3, u4);
             }
             if (!u4.isBefore(p4)) {
                 throw new IllegalArgumentException("u4 must be before p4: " + u4 + " / " + p4);
+            }
+        }
+
+        /** Rejects a null in any field every eclipse must carry, in the order the fields are declared. */
+        private static void requireMandatoryFields(LocalDate date, Kind kind, LocalDateTime p1,
+                LocalDateTime u1, LocalDateTime max, LocalDateTime u4, LocalDateTime p4) {
+            Objects.requireNonNull(date, "date");
+            Objects.requireNonNull(kind, "kind");
+            Objects.requireNonNull(p1, "p1");
+            Objects.requireNonNull(u1, "u1");
+            Objects.requireNonNull(max, "max");
+            Objects.requireNonNull(u4, "u4");
+            Objects.requireNonNull(p4, "p4");
+        }
+
+        // The u2/u3-presence check and the ordering check that dereferences them are
+        // deliberately ONE block per kind, not two — a static analyser (CodeQL flagged this in
+        // review, #911) cannot see that `isTotal != (u2 != null)` earlier in the method implies
+        // u2 is non-null here, so the null guard has to sit immediately before the dereference
+        // it protects, in the same branch.
+        private static void requireTotalContactsInOrder(Kind kind, LocalDateTime u1, LocalDateTime u2,
+                LocalDateTime max, LocalDateTime u3, LocalDateTime u4) {
+            if (u2 == null || u3 == null) {
+                throw new IllegalArgumentException(
+                        "kind " + kind + " requires u2/u3 non-null iff TOTAL, got u2=" + u2 + " u3=" + u3);
+            }
+            if (!u1.isBefore(u2) || !u2.isBefore(max) || !max.isBefore(u3) || !u3.isBefore(u4)) {
+                throw new IllegalArgumentException(
+                        "contacts out of order: u1=" + u1 + " u2=" + u2 + " max=" + max
+                                + " u3=" + u3 + " u4=" + u4);
+            }
+        }
+
+        /** The partial-eclipse counterpart of {@link #requireTotalContactsInOrder}. */
+        private static void requirePartialContactsInOrder(Kind kind, LocalDateTime u1, LocalDateTime u2,
+                LocalDateTime max, LocalDateTime u3, LocalDateTime u4) {
+            if (u2 != null || u3 != null) {
+                throw new IllegalArgumentException(
+                        "kind " + kind + " requires u2/u3 non-null iff TOTAL, got u2=" + u2 + " u3=" + u3);
+            }
+            if (!u1.isBefore(max) || !max.isBefore(u4)) {
+                throw new IllegalArgumentException(
+                        "contacts out of order: u1=" + u1 + " max=" + max + " u4=" + u4);
             }
         }
     }
@@ -254,13 +270,14 @@ public final class LunarEclipseCatalog {
      */
     private static final LunarEclipse LE_2025_03_14 = raw(
             Kind.TOTAL, 1.18038,
-            LocalDateTime.of(2025, 3, 14, 3, 57, 9),
-            LocalDateTime.of(2025, 3, 14, 5, 9, 22),
-            LocalDateTime.of(2025, 3, 14, 6, 25, 57),
-            LocalDateTime.of(2025, 3, 14, 6, 58, 44),
-            LocalDateTime.of(2025, 3, 14, 7, 32, 1),
-            LocalDateTime.of(2025, 3, 14, 8, 48, 18),
-            LocalDateTime.of(2025, 3, 14, 10, 0, 31));
+            new Contacts(
+                LocalDateTime.of(2025, 3, 14, 3, 57, 9),
+                LocalDateTime.of(2025, 3, 14, 5, 9, 22),
+                LocalDateTime.of(2025, 3, 14, 6, 25, 57),
+                LocalDateTime.of(2025, 3, 14, 6, 58, 44),
+                LocalDateTime.of(2025, 3, 14, 7, 32, 1),
+                LocalDateTime.of(2025, 3, 14, 8, 48, 18),
+                LocalDateTime.of(2025, 3, 14, 10, 0, 31)));
 
     /**
      * 2025 Sep 07 total lunar eclipse — also historical, seeded for the same reason as the March
@@ -272,13 +289,14 @@ public final class LunarEclipseCatalog {
      */
     private static final LunarEclipse LE_2025_09_07 = raw(
             Kind.TOTAL, 1.36379,
-            LocalDateTime.of(2025, 9, 7, 15, 28, 6),
-            LocalDateTime.of(2025, 9, 7, 16, 26, 51),
-            LocalDateTime.of(2025, 9, 7, 17, 30, 37),
-            LocalDateTime.of(2025, 9, 7, 18, 11, 46),
-            LocalDateTime.of(2025, 9, 7, 18, 53, 18),
-            LocalDateTime.of(2025, 9, 7, 19, 56, 53),
-            LocalDateTime.of(2025, 9, 7, 20, 55, 28));
+            new Contacts(
+                LocalDateTime.of(2025, 9, 7, 15, 28, 6),
+                LocalDateTime.of(2025, 9, 7, 16, 26, 51),
+                LocalDateTime.of(2025, 9, 7, 17, 30, 37),
+                LocalDateTime.of(2025, 9, 7, 18, 11, 46),
+                LocalDateTime.of(2025, 9, 7, 18, 53, 18),
+                LocalDateTime.of(2025, 9, 7, 19, 56, 53),
+                LocalDateTime.of(2025, 9, 7, 20, 55, 28)));
 
     /**
      * 2026 Aug 28 deep partial lunar eclipse — the worked example throughout
@@ -292,13 +310,14 @@ public final class LunarEclipseCatalog {
      */
     private static final LunarEclipse LE_2026_08_28 = raw(
             Kind.PARTIAL, 0.93187,
-            LocalDateTime.of(2026, 8, 28, 1, 23, 29),
-            LocalDateTime.of(2026, 8, 28, 2, 33, 21),
-            null,
-            LocalDateTime.of(2026, 8, 28, 4, 12, 52),
-            null,
-            LocalDateTime.of(2026, 8, 28, 5, 52, 9),
-            LocalDateTime.of(2026, 8, 28, 7, 1, 59));
+            new Contacts(
+                LocalDateTime.of(2026, 8, 28, 1, 23, 29),
+                LocalDateTime.of(2026, 8, 28, 2, 33, 21),
+                null,
+                LocalDateTime.of(2026, 8, 28, 4, 12, 52),
+                null,
+                LocalDateTime.of(2026, 8, 28, 5, 52, 9),
+                LocalDateTime.of(2026, 8, 28, 7, 1, 59)));
 
     /**
      * 2028 Jan 12 partial lunar eclipse — a shallow one, umbral magnitude 0.0679 (independently
@@ -309,13 +328,14 @@ public final class LunarEclipseCatalog {
      */
     private static final LunarEclipse LE_2028_01_12 = raw(
             Kind.PARTIAL, 0.0679,
-            LocalDateTime.of(2028, 1, 12, 2, 7, 24),
-            LocalDateTime.of(2028, 1, 12, 3, 44, 46),
-            null,
-            LocalDateTime.of(2028, 1, 12, 4, 13, 0),
-            null,
-            LocalDateTime.of(2028, 1, 12, 4, 41, 38),
-            LocalDateTime.of(2028, 1, 12, 6, 18, 50));
+            new Contacts(
+                LocalDateTime.of(2028, 1, 12, 2, 7, 24),
+                LocalDateTime.of(2028, 1, 12, 3, 44, 46),
+                null,
+                LocalDateTime.of(2028, 1, 12, 4, 13, 0),
+                null,
+                LocalDateTime.of(2028, 1, 12, 4, 41, 38),
+                LocalDateTime.of(2028, 1, 12, 6, 18, 50)));
 
     /**
      * 2028 Dec 31 total lunar eclipse — a New Year's Eve evening event, umbral magnitude 1.24785.
@@ -326,13 +346,14 @@ public final class LunarEclipseCatalog {
      */
     private static final LunarEclipse LE_2028_12_31 = raw(
             Kind.TOTAL, 1.24785,
-            LocalDateTime.of(2028, 12, 31, 14, 3, 27),
-            LocalDateTime.of(2028, 12, 31, 15, 7, 17),
-            LocalDateTime.of(2028, 12, 31, 16, 16, 6),
-            LocalDateTime.of(2028, 12, 31, 16, 52, 1),
-            LocalDateTime.of(2028, 12, 31, 17, 28, 8),
-            LocalDateTime.of(2028, 12, 31, 18, 36, 53),
-            LocalDateTime.of(2028, 12, 31, 19, 40, 33));
+            new Contacts(
+                LocalDateTime.of(2028, 12, 31, 14, 3, 27),
+                LocalDateTime.of(2028, 12, 31, 15, 7, 17),
+                LocalDateTime.of(2028, 12, 31, 16, 16, 6),
+                LocalDateTime.of(2028, 12, 31, 16, 52, 1),
+                LocalDateTime.of(2028, 12, 31, 17, 28, 8),
+                LocalDateTime.of(2028, 12, 31, 18, 36, 53),
+                LocalDateTime.of(2028, 12, 31, 19, 40, 33)));
 
     /**
      * 2029 Jun 26 total lunar eclipse — a pre-dawn event and the deepest of this catalogue, umbral
@@ -343,13 +364,14 @@ public final class LunarEclipseCatalog {
      */
     private static final LunarEclipse LE_2029_06_26 = raw(
             Kind.TOTAL, 1.8452,
-            LocalDateTime.of(2029, 6, 26, 0, 34, 11),
-            LocalDateTime.of(2029, 6, 26, 1, 31, 57),
-            LocalDateTime.of(2029, 6, 26, 2, 30, 48),
-            LocalDateTime.of(2029, 6, 26, 3, 22, 8),
-            LocalDateTime.of(2029, 6, 26, 4, 13, 28),
-            LocalDateTime.of(2029, 6, 26, 5, 12, 17),
-            LocalDateTime.of(2029, 6, 26, 6, 10, 12));
+            new Contacts(
+                LocalDateTime.of(2029, 6, 26, 0, 34, 11),
+                LocalDateTime.of(2029, 6, 26, 1, 31, 57),
+                LocalDateTime.of(2029, 6, 26, 2, 30, 48),
+                LocalDateTime.of(2029, 6, 26, 3, 22, 8),
+                LocalDateTime.of(2029, 6, 26, 4, 13, 28),
+                LocalDateTime.of(2029, 6, 26, 5, 12, 17),
+                LocalDateTime.of(2029, 6, 26, 6, 10, 12)));
 
     /**
      * 2029 Dec 20 total lunar eclipse — a full-evening event, umbral magnitude 1.11895, the Moon
@@ -358,13 +380,14 @@ public final class LunarEclipseCatalog {
      */
     private static final LunarEclipse LE_2029_12_20 = raw(
             Kind.TOTAL, 1.11895,
-            LocalDateTime.of(2029, 12, 20, 19, 42, 27),
-            LocalDateTime.of(2029, 12, 20, 20, 54, 54),
-            LocalDateTime.of(2029, 12, 20, 22, 14, 44),
-            LocalDateTime.of(2029, 12, 20, 22, 41, 57),
-            LocalDateTime.of(2029, 12, 20, 23, 9, 7),
-            LocalDateTime.of(2029, 12, 21, 0, 29, 1),
-            LocalDateTime.of(2029, 12, 21, 1, 41, 22));
+            new Contacts(
+                LocalDateTime.of(2029, 12, 20, 19, 42, 27),
+                LocalDateTime.of(2029, 12, 20, 20, 54, 54),
+                LocalDateTime.of(2029, 12, 20, 22, 14, 44),
+                LocalDateTime.of(2029, 12, 20, 22, 41, 57),
+                LocalDateTime.of(2029, 12, 20, 23, 9, 7),
+                LocalDateTime.of(2029, 12, 21, 0, 29, 1),
+                LocalDateTime.of(2029, 12, 21, 1, 41, 22)));
 
     /**
      * Every eclipse this catalogue knows about, in date order, with {@code nextComparable}/
@@ -388,10 +411,14 @@ public final class LunarEclipseCatalog {
      * from {@code max} rather than transcribed, so the date and the instant it is derived from can
      * never silently disagree.
      */
-    private static LunarEclipse raw(Kind kind, double umbralMagnitude, LocalDateTime p1, LocalDateTime u1,
-            LocalDateTime u2, LocalDateTime max, LocalDateTime u3, LocalDateTime u4, LocalDateTime p4) {
-        return new LunarEclipse(londonCivilDateOfMax(max), kind, umbralMagnitude, p1, u1, u2, max, u3, u4, p4,
-                null, null);
+    private static LunarEclipse raw(Kind kind, double umbralMagnitude, Contacts c) {
+        return new LunarEclipse(londonCivilDateOfMax(c.max()), kind, umbralMagnitude, c.p1(), c.u1(), c.u2(),
+                c.max(), c.u3(), c.u4(), c.p4(), null, null);
+    }
+
+    /** The seven published contact instants of one seeded eclipse, in UTC, in {@link #raw}'s input. */
+    private record Contacts(LocalDateTime p1, LocalDateTime u1, LocalDateTime u2, LocalDateTime max,
+            LocalDateTime u3, LocalDateTime u4, LocalDateTime p4) {
     }
 
     /**

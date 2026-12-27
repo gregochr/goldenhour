@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { lineRuleBody, readRelative } from './cssTestKit.js';
 
 /**
- * "The days ahead" lanes, and the slim empty slots and best-location name that ship with them, asserted as TEXT —
+ * The day lanes, and the slim empty slots and best-location name that ship with them, asserted as TEXT —
  * {@code vite.config.js} sets {@code css: false} and jsdom has no layout engine, so nothing here can measure a box
  * ({@code heatTokens.test.js} reads {@code index.css} the same way). What is pinned is the part a later edit could
  * quietly break (days-ahead-lanes-plan.md):
@@ -21,17 +20,10 @@ import { fileURLToPath } from 'node:url';
  * <p>The geometry itself (lanes aligned with the date chips, no overflow, "Not forecast" not spilling) is a browser
  * measurement.
  */
-// The path goes through a parameter, never a literal: Vite statically rewrites
-// `new URL('<literal>', import.meta.url)` into an asset reference, which is not a file URL.
-const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const css = read('../index.css');
+const css = readRelative('../index.css');
 
 /** The text of the first rule with exactly this selector (the one before the next `}`). */
-const ruleBody = (selector) => {
-  const start = css.indexOf(`\n${selector} {`);
-  if (start === -1) throw new Error(`${selector} is not declared in index.css`);
-  return css.slice(start, css.indexOf('}', start));
-};
+const ruleBody = (selector) => lineRuleBody(css, selector);
 
 /** The body of the first `@media` block whose query is exactly this, brace-matched. */
 const mediaBlock = (query, from = 0) => {
@@ -48,7 +40,7 @@ const mediaBlock = (query, from = 0) => {
   throw new Error('unbalanced');
 };
 
-const lanesStart = css.indexOf('/* "The days ahead" lanes (days-ahead-lanes-plan.md');
+const lanesStart = css.indexOf('/* The day lanes (days-ahead-lanes-plan.md');
 const lanesEnd = css.indexOf('/* An empty cell says why it is empty', lanesStart);
 const lanesCss = css.slice(lanesStart, lanesEnd);
 const phone = mediaBlock('(max-width: 639px)', lanesStart);
@@ -83,7 +75,7 @@ describe('the days-ahead lanes stylesheet', () => {
     const body = ruleBody('.wf-lane');
     for (const decl of [
       'display: flex;', 'align-items: center;', 'gap: 8px;', 'flex-wrap: wrap;', 'row-gap: 0;',
-      'min-height: 28px;', 'padding: 4px 10px;', 'border-radius: 6px;', 'line-height: 1.35;',
+      'min-height: 28px;', 'padding: 4px 10px;', 'border-radius: var(--r-ctl);', 'line-height: 1.35;',
     ]) {
       expect(body).toContain(decl);
     }
@@ -97,11 +89,11 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(layer).toContain('position: absolute;');
     expect(layer).toContain('inset: 0;');
     expect(layer).toContain('z-index: -1;');
-    expect(layer).toContain('border: 1px solid var(--color-plex-border-light);');
-    expect(layer).toContain('background: #1f1a17;');
+    expect(layer).toContain('border: 1px solid var(--color-line);');
+    expect(layer).toContain('background: var(--color-surface);');
     const fade = ruleBody(".wf-lane[data-ends-after='true']::before");
     expect(fade).toContain('border-right-color: transparent;');
-    expect(fade).toContain('mask-image: linear-gradient(90deg, #000 calc(100% - 36px), rgba(0, 0, 0, 0.25));');
+    expect(fade).toContain('mask-image: linear-gradient(90deg, var(--color-shade) calc(100% - 36px), color-mix(in srgb, var(--color-shade) 25%, transparent));');
     expect(fade).toContain('border-top-right-radius: 0;');
   });
 
@@ -110,13 +102,13 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(multi).toContain('color-mix(in srgb, var(--c) 14%, transparent)');
     expect(multi).toContain('color-mix(in srgb, var(--c) 5%, transparent)');
     const aurora = ruleBody(".wf-lane[data-topic='AURORA']::before");
-    expect(aurora).toContain('background: #241f33;');
-    expect(aurora).toContain('border-color: #4a3f6e;');
+    expect(aurora).toContain('background: var(--color-aurora-plate);');
+    expect(aurora).toContain('border-color: var(--color-aurora-plate-edge);');
   });
 
   it('marks a lane that began earlier with a 2px dotted secondary-ink left edge and square left corners', () => {
     const body = ruleBody(".wf-lane[data-starts-before='true']::before");
-    expect(body).toContain('border-left: 2px dotted var(--color-plex-text-secondary);');
+    expect(body).toContain('border-left: 2px dotted var(--color-ink-2);');
     expect(body).toContain('border-top-left-radius: 0;');
     expect(body).toContain('border-bottom-left-radius: 0;');
   });
@@ -129,32 +121,31 @@ describe('the days-ahead lanes stylesheet', () => {
   });
 
   it('keeps the hover and focus border on the muted ink and the focus ring gold, on the button itself', () => {
-    expect(ruleBody('.wf-lane:hover::before,\n.wf-lane:focus-visible::before'))
-      .toContain('border-color: var(--color-plex-text-muted);');
+    expect(ruleBody('.wf-lane:where(button):hover::before,\n.wf-lane:focus-visible::before'))
+      .toContain('border-color: var(--color-ink-3);');
     const ring = ruleBody('.wf-lane:focus-visible');
-    expect(ring).toContain('outline: 2px solid var(--color-plex-gold);');
+    expect(ring).toContain('outline: 2px solid var(--color-focus);');
     // The hover rule comes BEFORE the edge rules, so it cannot repaint the ends-after lane's transparent right edge.
-    expect(css.indexOf('.wf-lane:hover::before,'))
+    expect(css.indexOf('.wf-lane:where(button):hover::before,'))
       .toBeLessThan(css.indexOf(".wf-lane[data-ends-after='true']::before {"));
   });
 
   it('sets the name, the PEAK tag and the detail in the handoff\'s type, the detail never truncated', () => {
     const name = ruleBody('.wf-lane-name');
     expect(name).toContain('font-family: var(--font-sans);');
-    expect(name).toContain('font-size: 12.5px;');
+    expect(name).toContain('font-size: var(--fs-row);');
     expect(name).toContain('font-weight: 600;');
     const val = ruleBody('.wf-lane-val');
-    expect(val).toContain('font-family: var(--font-mono);');
-    expect(val).toContain('font-size: 10.5px;');
+    expect(val).toContain('font-variant-numeric: tabular-nums;');
+    expect(val).toContain('font-size: var(--fs-meta);');
     expect(val).toContain('font-weight: 400;');
-    expect(val).toContain('color: var(--color-plex-text-secondary);');
+    expect(val).toContain('color: var(--color-ink-2);');
     expect(val).not.toContain('nowrap');
     expect(val).not.toContain('ellipsis');
-    expect(ruleBody('.wf-lane-sw')).toContain('width: 8px;');
-    expect(ruleBody('.wf-lane-sw')).toContain('height: 8px;');
-    expect(ruleBody('.wf-lane-sw')).toContain('border-radius: 2px;');
-    expect(ruleBody('.wf-lane-sw')).toContain('background: var(--c);');
-    expect(ruleBody('.wf-lane-peak')).toContain('text-transform: uppercase;');
+    expect(ruleBody('.wf-lane-ico')).toContain('color: var(--c);');
+    expect(ruleBody('.wf-lane-ico')).not.toContain('background');
+    expect(css).not.toContain('wf-lane-sw');
+    expect(ruleBody('.wf-lane-peak')).not.toContain('text-transform');
   });
 
   it('gives a focused lane the cards\' scroll margin so the sticky date row never covers it', () => {
@@ -168,11 +159,11 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(outsidePhone).not.toContain('wf-lanecell');
   });
 
-  it('keeps forced colours: a real edge, the dotted and faded edges stated, a swatch border, a focus outline', () => {
+  it('keeps forced colours: a real edge, the dotted and faded edges stated, an icon in text ink, a focus outline', () => {
     expect(forced).toContain('.wf-lane::before { border-color: CanvasText; }');
     expect(forced).toContain(".wf-lane[data-starts-before='true']::before { border-left-color: CanvasText; }");
     expect(forced).toContain(".wf-lane[data-ends-after='true']::before { border-right-color: CanvasText; }");
-    expect(forced).toContain('.wf-lane-sw { border: 1px solid CanvasText; }');
+    expect(forced).toContain('.wf-lane-ico { color: CanvasText; }');
     expect(forced).toContain('.wf-lane:focus-visible { outline: 2px solid Highlight; }');
   });
 
@@ -188,11 +179,11 @@ describe('the slim empty slots', () => {
     expect(body).toContain('min-height: 0;');
     expect(body).toContain('align-self: start;');
     expect(body).toContain('padding: 12px 10px;');
-    expect(ruleBody('.wf-hstrip-rows .wf-hcards > .wf-hgap span')).toContain('font-size: 11px;');
+    expect(ruleBody('.wf-hstrip-rows .wf-hcards > .wf-hgap span')).toContain('font-size: var(--fs-meta);');
     // The base rule keeps the dashed border and the secondary ink (muted fails AA).
     const base = ruleBody('.wf-hgap');
-    expect(base).toContain('border: 1px dashed var(--color-plex-border);');
-    expect(ruleBody('.wf-hgap span')).toContain('color: var(--color-plex-text-secondary);');
+    expect(base).toContain('border: 1px dashed var(--color-line);');
+    expect(ruleBody('.wf-hgap span')).toContain('color: var(--color-ink-2);');
   });
 
   it('drops the empty slot\'s 110px minimum on the phone only, so it takes its partner card\'s height', () => {
@@ -236,16 +227,21 @@ describe('the slim empty slots', () => {
 });
 
 describe('the best-location name', () => {
-  it('is mono 10.5px, 400, secondary ink', () => {
+  it('is 10.5px, 400, secondary ink, tabular', () => {
     const body = ruleBody('.wf-hc-best');
-    expect(body).toContain('font-family: var(--font-mono);');
-    expect(body).toContain('font-size: 10.5px;');
+    expect(body).toContain('font-variant-numeric: tabular-nums;');
+    expect(body).toContain('font-size: var(--fs-meta);');
     expect(body).toContain('font-weight: 400;');
-    expect(body).toContain('color: var(--color-plex-text-secondary);');
+    expect(body).toContain('color: var(--color-ink-2);');
   });
 
   it('keeps `.none` and `.beyond` on their own rules', () => {
-    expect(ruleBody('.wf-hc-best.none')).toContain('color: var(--color-plex-text-secondary);');
+    expect(ruleBody('.wf-hc-best.none')).toContain('color: var(--color-ink-2);');
     expect(ruleBody('.wf-hc-best.beyond')).toContain('font-size: 10px;');
+  });
+
+  it('highlights only the tappable lane on hover: a plain-text lane (a div) takes no hover border or outline', () => {
+    expect(css).not.toMatch(/\.wf-lane:hover/);
+    expect(css).toContain('.wf-lane:where(button):hover { outline: 1px solid Highlight; }');
   });
 });

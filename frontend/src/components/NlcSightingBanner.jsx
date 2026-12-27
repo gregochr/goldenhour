@@ -3,6 +3,9 @@ import PropTypes from 'prop-types';
 import { useNlcSighting } from '../hooks/useNlcSighting.js';
 import { formatInstantUk, parseUtcInstant } from '../utils/conversions.js';
 import { ukDateStr, ukDateStrOffset } from '../utils/mapDates.js';
+import CloseButton from './shared/CloseButton.jsx';
+import { focusMain } from '../utils/focusReturn.js';
+import Facts from './shared/Facts.jsx';
 import './NlcSightingBanner.css';
 
 /**
@@ -45,6 +48,17 @@ export function formatReportedAt(isoTimestamp, now = new Date()) {
   return `${formatInstantUk(reported, { day: 'numeric', month: 'short' })} ${time}`;
 }
 
+/** What the banner prints from a sighting's optional fields, apart from its age. */
+function bannerFacts(sighting) {
+  const observer = sighting.observerLocation || null;
+  return {
+    accent: sighting.hexColour || 'var(--color-astro)',
+    observerText: observer && sighting.source ? `${observer} via ${sighting.source}` : observer,
+    lookDirection: sighting.lookDirection || null,
+    darkSkyCount: sighting.darkSkyLocationCount ?? 0,
+  };
+}
+
 /**
  * Full-width noctilucent-cloud sighting banner.
  *
@@ -81,19 +95,17 @@ export default function NlcSightingBanner({ eligible = false }) {
   const dismissKey = sighting.reportedAt || 'active';
   if (dismissedKey === dismissKey) return null;
 
-  const accent = sighting.hexColour || '#8E86D6';
-  const reportedLabel = formatReportedAt(sighting.reportedAt);
-  const observer = sighting.observerLocation || null;
-  const source = sighting.source || null;
-  const lookDirection = sighting.lookDirection || null;
-  const darkSkyCount = sighting.darkSkyLocationCount ?? 0;
+  const {
+    accent, observerText, lookDirection, darkSkyCount,
+  } = bannerFacts(sighting);
+  const sevLabel = <Facts items={['Sighting', formatReportedAt(sighting.reportedAt)]} />;
 
-  const sevLabel = reportedLabel ? `Sighting · ${reportedLabel}` : 'Sighting';
-  const observerText = observer
-    ? (source ? `${observer} via ${source}` : observer)
-    : null;
-
+  /**
+   * Hides the banner for this report. The ✕ unmounts with it, and focus on a node that goes falls to `<body>`, so it
+   * moves first to the page's `<main>` (made a programmatic-only target), the nearest stable landmark.
+   */
   function handleDismiss() {
+    focusMain();
     setDismissedKey(dismissKey);
   }
 
@@ -104,7 +116,7 @@ export default function NlcSightingBanner({ eligible = false }) {
         data-testid="nlc-sighting-banner"
         style={{
           '--nlc-accent': accent,
-          backgroundColor: 'var(--color-plex-surface)',
+          backgroundColor: 'var(--color-surface)',
         }}
         className="nlc-a px-4 py-3 rounded-xl"
       >
@@ -120,7 +132,7 @@ export default function NlcSightingBanner({ eligible = false }) {
                 <span className="nlc-dot" />
                 {sevLabel}
               </span>
-              <span className="nlc-when">Noctilucent · live report</span>
+              <span className="nlc-when"><Facts items={['Noctilucent', 'live report']} /></span>
             </div>
 
             <p className="nlc-title">{sighting.description}</p>
@@ -128,7 +140,7 @@ export default function NlcSightingBanner({ eligible = false }) {
             <p className="nlc-meta">
               {observerText && <span className="nlc-key">{observerText}</span>}
               {observerText && <span className="nlc-div" aria-hidden="true" />}
-              <span>Clear skies <strong className="italic">tonight</strong></span>
+              <span>Clear skies <strong>tonight</strong></span>
               {lookDirection && <span className="nlc-div" aria-hidden="true" />}
               {lookDirection && <span>Look {lookDirection}, low</span>}
             </p>
@@ -140,14 +152,12 @@ export default function NlcSightingBanner({ eligible = false }) {
             )}
           </div>
 
-          <button
+          <CloseButton
+            size="s"
+            label="Dismiss NLC sighting"
             onClick={handleDismiss}
-            aria-label="Dismiss noctilucent sighting banner"
-            data-testid="nlc-sighting-dismiss"
-            className="nlc-x"
-          >
-            ✕
-          </button>
+            testId="nlc-sighting-dismiss"
+          />
         </div>
       </div>
     </>

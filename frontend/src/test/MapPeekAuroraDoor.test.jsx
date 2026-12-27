@@ -18,7 +18,6 @@ const ROWS = [
   },
 ];
 const DOOR = { label: 'Aurora tonight' };
-const TOPICS = <div data-testid="topics-probe">topics</div>;
 
 const draw = (props = {}) => render(
   <MapPeekWindowsSection
@@ -26,14 +25,13 @@ const draw = (props = {}) => render(
     rows={ROWS}
     onSelect={() => {}}
     onOpenDrilldown={() => {}}
-    topics={TOPICS}
     {...props}
   />,
 );
 const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe('MapPeekWindowsSection — the Lite aurora door', () => {
-  it('sits after the list and its drilldown row and BEFORE the topics strip, outside the listbox', () => {
+  it('sits after the list and its drilldown row, outside the listbox', () => {
     draw({ auroraDoor: DOOR });
 
     const wrapper = screen.getByTestId('wf-map-peek-aurora-door');
@@ -41,7 +39,6 @@ describe('MapPeekWindowsSection — the Lite aurora door', () => {
     expect(listbox).not.toContainElement(wrapper);
     expect(follows(listbox, wrapper)).toBe(true);
     expect(follows(screen.getByTestId('wf-map-peek-drilldown'), wrapper)).toBe(true);
-    expect(follows(wrapper, screen.getByTestId('topics-probe'))).toBe(true);
     expect(within(listbox).getAllByRole('option')).toHaveLength(ROWS.length);
   });
 

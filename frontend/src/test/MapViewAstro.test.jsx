@@ -13,32 +13,11 @@
  * clicking the row for the wanted event type. Every pin this file held before P6 is preserved
  * exactly; only the mechanism for entering a mode changed.
  */
+import './mapViewLeafletMocks.jsx';
+import { rosterHeat } from './rosterHeat.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
-
-// ── Leaflet / react-leaflet stubs ────────────────────────────────────────────
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = () => ({});
-  return { default: { icon, divIcon }, icon, divIcon };
-});
-
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-  }),
-}));
-
 
 // ── App dependencies ─────────────────────────────────────────────────────────
 
@@ -129,21 +108,6 @@ function makeLocations() {
     { name: 'LightPolluted', lat: 55.1, lon: -1.6, forecastsByDate: makeForecastsByDate(3), locationType: ['LANDSCAPE'], bortleClass: null },
     { name: 'ModerateSky', lat: 55.2, lon: -1.5, forecastsByDate: makeForecastsByDate(5), locationType: ['LANDSCAPE'], bortleClass: 5 },
   ];
-}
-
-/** A roster join over the rendered locations, so the heat field is offered and the counts footer mounts. */
-function heatFor(locations) {
-  const spots = locations.map((l) => ({ id: l.id, name: l.name, lat: l.lat, lng: l.lon, rid: l.regionName ?? 'North East' }));
-  return {
-    enabled: true,
-    hasHome: false,
-    spots,
-    areaSpots: spots,
-    pointsByKey: new Map(),
-    windows: [],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [56.4, -1.3]],
-  };
 }
 
 /**
@@ -292,7 +256,7 @@ describe('MapView astro mode filtering', () => {
   afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
 
   it('astro_mode_filters_to_bortle_locations_only', async () => {
-    renderMap({ heat: heatFor(makeLocations()) });
+    renderMap({ heat: rosterHeat(makeLocations()) });
     // All 3 locations visible in default SUNRISE/SUNSET mode
     expect(visibleCount()).toBe(3);
     // Switch to ASTRO mode
@@ -304,8 +268,19 @@ describe('MapView astro mode filtering', () => {
     await waitFor(() => expect(visibleCount()).toBe(2));
   });
 
+  it('keeps a named place with no bortleClass off an astro night', async () => {
+    renderMap({
+      heat: rosterHeat(makeLocations()),
+      planHandoff: {
+        source: 'plan', nonce: 1, date: TODAY, eventType: 'ASTRO', region: null, minRating: null, limitMinutes: null,
+        locationName: null, focusNames: ['DarkSite', 'LightPolluted'],
+      },
+    });
+    await waitFor(() => expect(visibleCount()).toBe(1));
+  });
+
   it('non-astro mode shows all locations including those without bortleClass', () => {
-    renderMap({ heat: heatFor(makeLocations()) });
+    renderMap({ heat: rosterHeat(makeLocations()) });
     expect(visibleCount()).toBe(3);
   });
 });

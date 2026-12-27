@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 // Edge behaviour of the Plan->Map door's pure resolution: clock and day labels, malformed input, the
 // exact shape of every headline and handoff, and the best-spot / neighbour-outlier arithmetic.
 import {
-  normalizeMapTrigger, resolveDoor, doorHeadline, doorFromTrigger, outlierKeysOf, spotsNamed,
+  normalizeMapTrigger, resolveDoor, doorFromTrigger, outlierKeysOf, spotsNamed,
 } from '../utils/mapDoor.js';
 
 const DATE = '2026-07-04'; // a Saturday
@@ -40,42 +40,42 @@ const location = (name, extra = {}) => ({
 describe('location door: clock and day wording', () => {
   it('reads a UTC-suffixed solar time as the same instant, in London time', () => {
     const l = loc('Spot', 'A', 3, { time: `${DATE}T20:49:00Z` });
-    expect(resolveDoor(location('Spot'), ctx([l])).subLine).toBe('Sat sunset · 21:49');
+    expect(resolveDoor(location('Spot'), ctx([l])).subLine).toBe('Sat 4 sunset · 21:49');
   });
 
   it('shows no clock for an unparseable solar time', () => {
     const l = loc('Spot', 'A', 3, { time: 'not-a-date' });
-    expect(resolveDoor(location('Spot'), ctx([l])).subLine).toBe('Sat sunset');
+    expect(resolveDoor(location('Spot'), ctx([l])).subLine).toBe('Sat 4 sunset');
   });
 
   it('shows no clock when the spot has no forecast for the date', () => {
     const l = { ...loc('Spot', 'A', 3), forecastsByDate: new Map() };
-    expect(resolveDoor(location('Spot'), ctx([l])).subLine).toBe('Sat sunset');
+    expect(resolveDoor(location('Spot'), ctx([l])).subLine).toBe('Sat 4 sunset');
   });
 
-  it('labels the day Today, Tomorrow, or its short weekday', () => {
+  it('labels the day Today, Tomorrow, or its short weekday and date', () => {
     const l = loc('Spot', 'A', 3, { time: null });
-    const sub = (todayStr, tomorrowStr) => resolveDoor(location('Spot'), ctx([l], { todayStr, tomorrowStr })).subLine;
-    expect(sub(DATE, TOMORROW)).toBe('Today sunset');
-    expect(sub(TODAY, DATE)).toBe('Tomorrow sunset');
-    expect(sub(TODAY, TOMORROW)).toBe('Sat sunset');
+    const sub = (todayStr) => resolveDoor(location('Spot'), ctx([l], { todayStr })).subLine;
+    expect(sub(DATE)).toBe('Today sunset');
+    expect(sub('2026-07-03')).toBe('Tomorrow sunset');
+    expect(sub(TODAY)).toBe('Sat 4 sunset');
   });
 
   it('words each event type, and says nothing for a missing one', () => {
     const l = loc('Spot', 'A', 3, { time: null });
     const sub = (eventType) => resolveDoor(location('Spot', { eventType }), ctx([l])).subLine;
-    expect(sub('SUNRISE')).toBe('Sat sunrise');
-    expect(sub('SUNSET')).toBe('Sat sunset');
-    expect(sub('HIGH_WATER')).toBe('Sat high_water');
-    expect(sub(undefined)).toBe('Sat');
-    expect(sub(null)).toBe('Sat');
+    expect(sub('SUNRISE')).toBe('Sat 4 sunrise');
+    expect(sub('SUNSET')).toBe('Sat 4 sunset');
+    expect(sub('HIGH_WATER')).toBe('Sat 4 high_water');
+    expect(sub(undefined)).toBe('Sat 4');
+    expect(sub(null)).toBe('Sat 4');
   });
 
   it('puts the clock after a middot, only when there is one', () => {
     const withTime = loc('Spot', 'A', 3);
     const noTime = loc('Spot', 'A', 3, { time: null });
-    expect(resolveDoor(location('Spot'), ctx([withTime])).subLine).toBe('Sat sunset · 21:49');
-    expect(resolveDoor(location('Spot'), ctx([noTime])).subLine).toBe('Sat sunset');
+    expect(resolveDoor(location('Spot'), ctx([withTime])).subLine).toBe('Sat 4 sunset · 21:49');
+    expect(resolveDoor(location('Spot'), ctx([noTime])).subLine).toBe('Sat 4 sunset');
   });
 
   it('leaves the day out when the trigger has no date', () => {
@@ -86,7 +86,7 @@ describe('location door: clock and day wording', () => {
   it('finds the named spot among several for the clock', () => {
     const first = loc('First', 'A', 3, { time: `${DATE}T18:00:00` });
     const second = loc('Second', 'A', 3, { time: `${DATE}T20:49:00` });
-    expect(resolveDoor(location('Second'), ctx([first, second])).subLine).toBe('Sat sunset · 21:49');
+    expect(resolveDoor(location('Second'), ctx([first, second])).subLine).toBe('Sat 4 sunset · 21:49');
   });
 
   it('reads the sunrise forecast for a sunrise door, not the sunset', () => {
@@ -97,12 +97,12 @@ describe('location door: clock and day wording', () => {
         sunset: { rating: 5, solarEventTime: `${DATE}T20:49:00` },
       }]]),
     };
-    expect(resolveDoor(location('Spot', { eventType: 'SUNRISE' }), ctx([l])).subLine).toBe('Sat sunrise · 05:30');
+    expect(resolveDoor(location('Spot', { eventType: 'SUNRISE' }), ctx([l])).subLine).toBe('Sat 4 sunrise · 05:30');
   });
 
   it('shows no clock for a high-water door', () => {
     const l = loc('Spot', 'A', 3);
-    expect(resolveDoor(location('Spot', { eventType: 'HIGH_WATER' }), ctx([l])).subLine).toBe('Sat high_water');
+    expect(resolveDoor(location('Spot', { eventType: 'HIGH_WATER' }), ctx([l])).subLine).toBe('Sat 4 high_water');
   });
 
   it('survives a spot with no forecast table, a table without a getter, or a day without the event', () => {
@@ -112,16 +112,16 @@ describe('location door: clock and day wording', () => {
       ...loc('Spot', 'A', 3),
       forecastsByDate: new Map([[DATE, { sunrise: { rating: 1, solarEventTime: `${DATE}T04:30:00` } }]]),
     };
-    expect(resolveDoor(location('Spot'), ctx([none])).subLine).toBe('Sat sunset');
-    expect(resolveDoor(location('Spot'), ctx([plain])).subLine).toBe('Sat sunset');
-    expect(resolveDoor(location('Spot'), ctx([sunriseOnly])).subLine).toBe('Sat sunset');
-    expect(resolveDoor(location('Spot', { eventType: 'SUNRISE' }), ctx([none])).subLine).toBe('Sat sunrise');
-    expect(resolveDoor(location('Spot', { eventType: 'SUNRISE' }), ctx([plain])).subLine).toBe('Sat sunrise');
+    expect(resolveDoor(location('Spot'), ctx([none])).subLine).toBe('Sat 4 sunset');
+    expect(resolveDoor(location('Spot'), ctx([plain])).subLine).toBe('Sat 4 sunset');
+    expect(resolveDoor(location('Spot'), ctx([sunriseOnly])).subLine).toBe('Sat 4 sunset');
+    expect(resolveDoor(location('Spot', { eventType: 'SUNRISE' }), ctx([none])).subLine).toBe('Sat 4 sunrise');
+    expect(resolveDoor(location('Spot', { eventType: 'SUNRISE' }), ctx([plain])).subLine).toBe('Sat 4 sunrise');
     const sunsetOnly = {
       ...loc('Spot', 'A', 3),
       forecastsByDate: new Map([[DATE, { sunset: { rating: 1, solarEventTime: `${DATE}T20:49:00` } }]]),
     };
-    expect(resolveDoor(location('Spot', { eventType: 'SUNRISE' }), ctx([sunsetOnly])).subLine).toBe('Sat sunrise');
+    expect(resolveDoor(location('Spot', { eventType: 'SUNRISE' }), ctx([sunsetOnly])).subLine).toBe('Sat 4 sunrise');
   });
 
   it('has an exact location handoff and no focus', () => {
@@ -204,7 +204,7 @@ describe('roster filter', () => {
 });
 
 describe('coming-up door', () => {
-  const comingUp = (extra = {}) => ({ kind: 'coming-up', date: DATE, ...extra });
+  const comingUp = (extra = {}) => ({ kind: 'further-ahead', date: DATE, ...extra });
 
   it('counts distinct regions, not matching spots, and says "region" for exactly one', () => {
     const locs = [loc('A1', 'North', 3), loc('A2', 'North', 3)];
@@ -257,7 +257,7 @@ describe('region and event doors', () => {
   it('treats a region door with no region as every region', () => {
     const locs = [loc('Alpha', 'A', 5), loc('Beta', 'B', 2)];
     const r = resolveDoor({ kind: 'region', region: null, date: DATE, eventType: 'SUNSET' }, ctx(locs));
-    expect(r.title).toBe('Sat sunset');
+    expect(r.title).toBe('Sat 4 sunset');
     expect(r.focus.points).toHaveLength(2);
   });
 
@@ -295,7 +295,7 @@ describe('region and event doors', () => {
     ];
     const r = resolveDoor(event(), ctx(locs));
     expect(r).toEqual({
-      title: 'Sat sunset',
+      title: 'Sat 4 sunset',
       subLine: '2 regions · 21:49',
       focus: { points: [[1, 2], [3, 4]] },
       handoff: { eventType: 'SUNSET', date: DATE },
@@ -324,7 +324,7 @@ describe('qualifying spots (locationNames)', () => {
     const r = resolveDoor(region('A', { locationNames: ['One', 'Two'], label: 'Elevated' }), ctx(locs));
     expect(r).toEqual({
       title: 'A',
-      subLine: 'Elevated · Sat',
+      subLine: 'Elevated · Sat 4',
       focus: { points: [[1, 1], [2, 2]], names: ['One', 'Two'] },
       handoff: { eventType: 'SUNSET', date: DATE, filterAction: null },
     });
@@ -335,10 +335,10 @@ describe('qualifying spots (locationNames)', () => {
       event({ locationNames: ['One', 'Two'], label: 'Elevated' }), ctx(locs),
     );
     expect(labelled.title).toBe('Elevated');
-    expect(labelled.subLine).toBe('Elevated · Sat');
+    expect(labelled.subLine).toBe('Elevated · Sat 4');
     const unlabelled = resolveDoor(event({ locationNames: ['One', 'Two'] }), ctx(locs));
     expect(unlabelled.title).toBe('On the map');
-    expect(unlabelled.subLine).toBe('Sat');
+    expect(unlabelled.subLine).toBe('Sat 4');
     const bare = resolveDoor(event({ locationNames: ['One', 'Two'], date: undefined }), ctx(locs));
     expect(bare.subLine).toBeNull();
   });
@@ -351,7 +351,7 @@ describe('qualifying spots (locationNames)', () => {
   it('restricts the map to a single qualifying spot without points', () => {
     const r = resolveDoor(region('A', { locationNames: ['Two'], label: 'Solo' }), ctx(locs));
     expect(r.focus).toEqual({ names: ['Two'] });
-    expect(r.subLine).toBe('Solo · Sat');
+    expect(r.subLine).toBe('Solo · Sat 4');
     expect(r.handoff.locationName).toBe('Two');
   });
 
@@ -389,13 +389,13 @@ describe('single region: best spot and neighbour outliers', () => {
 
   it('builds the sub-line from the label, or from day, event and clock', () => {
     const labelled = resolveDoor(region('A', { label: 'Mist' }), ctx([loc('S', 'A', 3)]));
-    expect(labelled.subLine).toBe('Mist · Sat');
+    expect(labelled.subLine).toBe('Mist · Sat 4');
     const labelOnly = resolveDoor(region('A', { label: 'Mist', date: undefined }), ctx([loc('S', 'A', 3)]));
     expect(labelOnly.subLine).toBe('Mist');
     const plain = resolveDoor(region('A'), ctx([loc('S', 'A', 3)]));
-    expect(plain.subLine).toBe('Sat sunset · 21:49');
+    expect(plain.subLine).toBe('Sat 4 sunset · 21:49');
     const noClock = resolveDoor(region('A'), ctx([loc('S', 'A', 3, { time: null })]));
-    expect(noClock.subLine).toBe('Sat sunset');
+    expect(noClock.subLine).toBe('Sat 4 sunset');
   });
 
   const marked = (...names) => new Set(names.map((n) => `${n}|${DATE}|SUNSET`));
@@ -560,10 +560,10 @@ describe('normalizeMapTrigger edges', () => {
 
   it('keeps the coming-up fields, defaulting them', () => {
     expect(normalizeMapTrigger({
-      kind: 'coming-up', date: DATE, filterAction: 'SEASCAPE', darkSky: true, label: 'L',
-    })).toEqual({ kind: 'coming-up', filterAction: 'SEASCAPE', darkSky: true, label: 'L', date: DATE });
-    expect(normalizeMapTrigger({ kind: 'coming-up', date: DATE })).toEqual({
-      kind: 'coming-up', filterAction: null, darkSky: false, label: null, date: DATE,
+      kind: 'further-ahead', date: DATE, filterAction: 'SEASCAPE', darkSky: true, label: 'L',
+    })).toEqual({ kind: 'further-ahead', filterAction: 'SEASCAPE', darkSky: true, label: 'L', date: DATE });
+    expect(normalizeMapTrigger({ kind: 'further-ahead', date: DATE })).toEqual({
+      kind: 'further-ahead', filterAction: null, darkSky: false, label: null, date: DATE,
     });
   });
 
@@ -614,30 +614,36 @@ describe('doorFromTrigger edges', () => {
     const fit = doorFromTrigger(event(), ctx(locs));
     expect(fit.focusPoints).toEqual([[1, 2], [3, 4]]);
     expect('focusNames' in fit).toBe(false);
-    const lens = doorFromTrigger({ kind: 'coming-up', date: DATE, filterAction: 'LANDSCAPE' }, ctx(locs));
+    const lens = doorFromTrigger({ kind: 'further-ahead', date: DATE, filterAction: 'LANDSCAPE' }, ctx(locs));
     expect(lens.focusNames).toEqual(['A', 'B']);
     expect(lens.filterAction).toBe('LANDSCAPE');
     expect('darkSky' in lens).toBe(false);
   });
 
   it('flags dark-sky and an aurora night, and copies the lens fields that are present', () => {
-    const dark = doorFromTrigger({ kind: 'coming-up', date: DATE, darkSky: true }, ctx([loc('A', 'R', 4, { bortleClass: 2 })]));
+    const dark = doorFromTrigger({ kind: 'further-ahead', date: DATE, darkSky: true }, ctx([loc('A', 'R', 4, { bortleClass: 2 })]));
     expect(dark.darkSky).toBe(true);
     const aurora = doorFromTrigger({ kind: 'aurora', date: DATE }, ctx([]));
     expect(aurora.night).toEqual({ kind: 'aurora', date: DATE });
     expect(aurora.targetType).toBe('AURORA');
     const lens = doorFromTrigger(
-      { ...event(), minRating: 0, limitMinutes: 90, inPlace: false, from: 'plan' }, ctx([loc('A', 'R', 4)]),
+      { ...event(), minRating: 0, limitMinutes: 90, inPlace: false }, ctx([loc('A', 'R', 4)]),
     );
-    expect(lens).toMatchObject({ minRating: 0, limitMinutes: 90, inPlace: false, from: 'plan' });
+    expect(lens).toMatchObject({ minRating: 0, limitMinutes: 90, inPlace: false });
     const plain = doorFromTrigger(event(), ctx([loc('A', 'R', 4)]));
-    ['minRating', 'limitMinutes', 'inPlace', 'from', 'night'].forEach((k) => expect(k in plain).toBe(false));
+    ['minRating', 'limitMinutes', 'inPlace', 'night'].forEach((k) => expect(k in plain).toBe(false));
   });
+});
 
-  it('reads the headline from the resolution', () => {
-    expect(doorHeadline(location('S'), ctx([loc('S', 'A', 4)]))).toEqual({
-      title: 'S', caption: 'Sat sunset · 21:49',
+describe('resolveDoor — an event door over places with no rating', () => {
+  it('names the region of the first place, not of the last, when the later place has no region', () => {
+    const unrated = (name, regionName) => ({
+      name, regionName, lat: 54, lon: -1, enabled: true, locationType: ['LANDSCAPE'], forecastsByDate: new Map(),
     });
-    expect(doorHeadline({ kind: 'aurora', date: DATE }, ctx([]))).toEqual({ title: 'Aurora tonight', caption: null });
+    const door = resolveDoor(
+      { kind: 'event', date: DATE, eventType: 'SUNSET' },
+      ctx([unrated('First', 'North'), unrated('Second', undefined)]),
+    );
+    expect(door.title).toBe('North');
   });
 });

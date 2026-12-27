@@ -1,22 +1,11 @@
 package com.gregochr.goldenhour.service;
 
-import com.gregochr.goldenhour.entity.AlertLevel;
-import com.gregochr.goldenhour.entity.AuroraForecastResultEntity;
-import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
-import com.gregochr.goldenhour.entity.LocationEntity;
-import com.gregochr.goldenhour.entity.RegionEntity;
-import com.gregochr.goldenhour.entity.StormSurgeDetails;
-import com.gregochr.goldenhour.entity.SlotAtmosphereEntity;
-import com.gregochr.goldenhour.entity.TargetType;
-import com.gregochr.goldenhour.entity.TideExtremeEntity;
-import com.gregochr.goldenhour.entity.TideExtremeType;
 import com.gregochr.goldenhour.entity.TopicDailyLogEntity;
-import com.gregochr.goldenhour.model.MistPotential;
-import com.gregochr.goldenhour.model.TideStats;
 import com.gregochr.goldenhour.repository.AuroraForecastResultRepository;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.repository.SlotAtmosphereRepository;
+import com.gregochr.goldenhour.repository.SnowStateRepository;
 import com.gregochr.goldenhour.repository.TideExtremeRepository;
 import com.gregochr.goldenhour.repository.TopicDailyLogRepository;
 import com.gregochr.goldenhour.util.ForecastHorizon;
@@ -26,16 +15,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -95,15 +77,18 @@ import java.util.Map;
  *       highest score, nothing for an unmeasured region. The name carries the population, so a
  *       rarity computation reads {@value #TYPE_MIST} alone. Nothing reads it yet: it is
  *       kept as a measurement record for a future rarity computation.</li>
- *   <li><b>SNOW</b> — {@code slot_atmosphere} (survivor-only; the only source — the
- *       {@code forecast_evaluation} snow columns were dropped in V116). The plan's candidate list
- *       names one "SNOW" topic, but the codebase has two live snow strategies:
- *       {@link SnowFreshHotTopicStrategy} (lying-depth threshold, a plain column reading) and
- *       {@link SnowTopsHotTopicStrategy} (a derived, fell-summit condition gated on freezing level
- *       against a location's elevation). This job logs {@code SnowFreshHotTopicStrategy}'s reading:
- *       it is the direct presence/intensity pair the table's two columns were shaped for, where
- *       "tops" is a compositional variant of the same underlying reading rather than a second
- *       independent phenomenon. Revisit if a future phase wants fell-summit snow logged as its own
+ *   <li><b>SNOW</b> — {@code snow_state} (snow-topics-truth-plan §3.6): the modelled snowpack at each
+ *       enabled place's own sunrise (the S2 point snowpack; {@code slot_atmosphere.snow_depth_m} is a 9 km grid
+ *       value and is no longer read here). The log is a census of what happened, so
+ *       {@code present} means any place in the region had its own snow lying
+ *       ({@link SnowRows#isLying}: modelled snow water at or above {@code PointSnowpack.LYING_MM}), at any
+ *       height, and {@code intensity} is the region's highest modelled snow water in <b>millimetres</b>.
+ *       ⚠️ <b>Unit change:</b> rows logged before the snow-topics S3 deploy (2026-11-25) carry grid depth in
+ *       <em>metres</em>; rows from then on carry snow water in <em>mm</em>. {@code topic_type} is unchanged, so
+ *       a rarity computation must split the series at that date (recorded in
+ *       {@code docs/engineering/reference/conditions.md}). A region with no snow row logs nothing for the
+ *       night: unmeasured, never "no snow". Rows are read straight from the repository (a census is not
+ *       subject to the 36 h serve freshness rule). SNOW_TOPS (white summits in view) is not logged as its own
  *       topic type.</li>
  *   <li><b>SPRING_TIDE, KING_TIDE</b> — {@code tide_extreme} + each location's spring-tide height
  *       threshold ({@code TideService.getTideStats}), the same unbiased, ephemeris-and-measurement
@@ -115,7 +100,7 @@ import java.util.Map;
  *       agrees on one label that day. A qualifying date logs {@code KING_TIDE} when its nearest
  *       syzygy is perigean and {@code SPRING_TIDE} otherwise — including a big spring that clears
  *       its port's P95 without being perigean, the exact case
- *       {@code KingTideHotTopicStrategy.isPerigeanSpring}'s own history warns against re-admitting.
+ *       {@code KingTideHotTopicStrategy}'s own history warns against re-admitting.
  *       {@code TideStats.p95HighMetres} is therefore never read here.</li>
  *   <li><b>AURORA</b> — {@code aurora_forecast_result}, written only when an admin manually
  *       triggers a run. Most nights carry no row at all; this job writes nothing for a region with
@@ -153,8 +138,6 @@ public class TopicDailyLogJob {
     /** Scheduler key; matches the {@code scheduler_job_config} row seeded by V151. */
     static final String JOB_KEY = "topic_daily_log";
 
-    private static final ZoneId LONDON = ZoneId.of("Europe/London");
-
     static final String TYPE_DUST = "DUST";
     /**
      * Inversion, logged from the calculator's own readings ({@code slot_atmosphere}) — the unbiased
@@ -185,19 +168,7 @@ public class TopicDailyLogJob {
     static final String TYPE_AURORA = "AURORA";
     static final String TYPE_NLC = "NLC";
 
-    private static final String STORM_SURGE_HIGH = "HIGH";
-
-    private static final List<TargetType> EVENT_TARGET_TYPES = List.of(TargetType.SUNRISE, TargetType.SUNSET);
-
-    private final ForecastEvaluationRepository forecastEvaluationRepository;
-    private final SlotAtmosphereRepository slotAtmosphereRepository;
-    private final TideExtremeRepository tideExtremeRepository;
-    private final TideService tideService;
-    private final LunarPhaseService lunarPhaseService;
-    private final LocationRepository locationRepository;
-    private final AuroraForecastResultRepository auroraForecastResultRepository;
-    private final NlcClarityService nlcClarityService;
-    private final RegionService regionService;
+    private final TopicReadings readings;
     private final TopicDailyLogRepository topicDailyLogRepository;
     private final DynamicSchedulerService dynamicSchedulerService;
     private final Clock clock;
@@ -206,7 +177,8 @@ public class TopicDailyLogJob {
      * Constructs the job.
      *
      * @param forecastEvaluationRepository  the complete-population source for DUST and STORM_SURGE
-     * @param slotAtmosphereRepository      the readings source for INVERSION_CALC and SNOW
+     * @param slotAtmosphereRepository      the readings source for INVERSION_CALC and MIST_CALC
+     * @param snowStateRepository           the modelled point snowpack for SNOW
      * @param tideExtremeRepository         stored tide extremes for SPRING_TIDE/KING_TIDE
      * @param tideService                   per-location spring-tide height threshold
      * @param lunarPhaseService             decides the SPRING_TIDE vs KING_TIDE label (never height)
@@ -220,6 +192,7 @@ public class TopicDailyLogJob {
      */
     public TopicDailyLogJob(ForecastEvaluationRepository forecastEvaluationRepository,
             SlotAtmosphereRepository slotAtmosphereRepository,
+            SnowStateRepository snowStateRepository,
             TideExtremeRepository tideExtremeRepository,
             TideService tideService,
             LunarPhaseService lunarPhaseService,
@@ -230,15 +203,9 @@ public class TopicDailyLogJob {
             TopicDailyLogRepository topicDailyLogRepository,
             DynamicSchedulerService dynamicSchedulerService,
             Clock clock) {
-        this.forecastEvaluationRepository = forecastEvaluationRepository;
-        this.slotAtmosphereRepository = slotAtmosphereRepository;
-        this.tideExtremeRepository = tideExtremeRepository;
-        this.tideService = tideService;
-        this.lunarPhaseService = lunarPhaseService;
-        this.locationRepository = locationRepository;
-        this.auroraForecastResultRepository = auroraForecastResultRepository;
-        this.nlcClarityService = nlcClarityService;
-        this.regionService = regionService;
+        this.readings = new TopicReadings(forecastEvaluationRepository, slotAtmosphereRepository,
+                snowStateRepository, tideExtremeRepository, tideService, lunarPhaseService, locationRepository,
+                auroraForecastResultRepository, nlcClarityService, regionService);
         this.topicDailyLogRepository = topicDailyLogRepository;
         this.dynamicSchedulerService = dynamicSchedulerService;
         this.clock = clock;
@@ -285,46 +252,11 @@ public class TopicDailyLogJob {
      * {@code forecast_evaluation} rows, so reading them together halves the roster sweep.
      */
     private boolean logDustAndStormSurge(LocalDate date) {
-        try {
-            List<ForecastEvaluationEntity> rows =
-                    forecastEvaluationRepository.findByTargetDateAndTargetTypeIn(date, EVENT_TARGET_TYPES);
-            Map<Long, Reading> dustByRegion = new LinkedHashMap<>();
-            Map<Long, Reading> surgeByRegion = new LinkedHashMap<>();
-
-            for (ForecastEvaluationEntity row : rows) {
-                RegionEntity region = regionOf(row.getLocation());
-                if (region == null || region.getId() == null) {
-                    continue;
-                }
-
-                Reading dust = dustByRegion.computeIfAbsent(region.getId(), id -> new Reading());
-                if (DustHotTopicStrategy.isDustEnhanced(
-                        row.getAerosolOpticalDepth(), row.getDust(), row.getPm25())) {
-                    dust.present = true;
-                    dust.landedOnWindow = Boolean.TRUE;
-                }
-                dust.maxIntensity = maxOf(dust.maxIntensity, row.getAerosolOpticalDepth());
-
-                StormSurgeDetails surge = row.getSurge();
-                if (surge != null) {
-                    Reading surgeReading = surgeByRegion.computeIfAbsent(region.getId(), id -> new Reading());
-                    if (STORM_SURGE_HIGH.equals(surge.getRiskLevel())) {
-                        surgeReading.present = true;
-                        surgeReading.landedOnWindow = Boolean.TRUE;
-                    }
-                    Double total = surge.getTotalMetres();
-                    surgeReading.maxIntensity =
-                            maxOf(surgeReading.maxIntensity, total == null ? null : BigDecimal.valueOf(total));
-                }
-            }
-
-            persist(TYPE_DUST, date, dustByRegion);
-            persist(TYPE_STORM_SURGE, date, surgeByRegion);
-            return true;
-        } catch (Exception e) {
-            LOG.warn("Topic daily log: DUST/STORM_SURGE failed for {}: {}", date, e.getMessage());
-            return false;
-        }
+        return guarded("DUST/STORM_SURGE", date, () -> {
+            var night = readings.dustAndStormSurge(date);
+            persist(TYPE_DUST, date, night.dust());
+            persist(TYPE_STORM_SURGE, date, night.surge());
+        });
     }
 
     /**
@@ -335,36 +267,7 @@ public class TopicDailyLogJob {
      * did. See the class javadoc for why this is a different topic type from the one logged before.
      */
     private boolean logInversion(LocalDate date) {
-        try {
-            List<SlotAtmosphereEntity> rows = slotAtmosphereRepository.findInDateRange(date, date);
-            Map<Long, Reading> byRegion = new LinkedHashMap<>();
-
-            for (SlotAtmosphereEntity row : rows) {
-                if (row.getEventType() != TargetType.SUNRISE || !row.isInversionScored()) {
-                    continue;
-                }
-                Double score = row.getInversionScore();
-                if (score == null) {
-                    continue;
-                }
-                RegionEntity region = regionOf(row.getLocation());
-                if (region == null || region.getId() == null) {
-                    continue;
-                }
-                Reading reading = byRegion.computeIfAbsent(region.getId(), id -> new Reading());
-                if (score >= InversionHotTopicStrategy.STRONG_SCORE_INCLUSIVE) {
-                    reading.present = true;
-                    reading.landedOnWindow = Boolean.TRUE;
-                }
-                reading.maxIntensity = maxOf(reading.maxIntensity, BigDecimal.valueOf(score));
-            }
-
-            persist(TYPE_INVERSION, date, byRegion);
-            return true;
-        } catch (Exception e) {
-            LOG.warn("Topic daily log: INVERSION failed for {}: {}", date, e.getMessage());
-            return false;
-        }
+        return guarded("INVERSION", date, () -> persist(TYPE_INVERSION, date, readings.inversion(date)));
     }
 
     /**
@@ -380,140 +283,36 @@ public class TopicDailyLogJob {
      * re-derived from the score, and Claude's echo (which does not exist yet) is never consulted.
      */
     private boolean logMist(LocalDate date) {
-        try {
-            List<SlotAtmosphereEntity> rows = slotAtmosphereRepository.findInDateRange(date, date);
-            Map<Long, Reading> byRegion = new LinkedHashMap<>();
-
-            for (SlotAtmosphereEntity row : rows) {
-                if (!EVENT_TARGET_TYPES.contains(row.getEventType()) || !row.isMistScored()) {
-                    continue;
-                }
-                Double score = row.getMistScore();
-                if (score == null || row.getMistPotential() == null) {
-                    continue;
-                }
-                RegionEntity region = regionOf(row.getLocation());
-                if (region == null || region.getId() == null) {
-                    continue;
-                }
-                Reading reading = byRegion.computeIfAbsent(region.getId(), id -> new Reading());
-                if (MistPotential.LIKELY.name().equals(row.getMistPotential())) {
-                    reading.present = true;
-                    reading.landedOnWindow = Boolean.TRUE;
-                }
-                reading.maxIntensity = maxOf(reading.maxIntensity, BigDecimal.valueOf(score));
-            }
-
-            persist(TYPE_MIST, date, byRegion);
-            return true;
-        } catch (Exception e) {
-            LOG.warn("Topic daily log: MIST failed for {}: {}", date, e.getMessage());
-            return false;
-        }
+        return guarded("MIST", date, () -> persist(TYPE_MIST, date, readings.mist(date)));
     }
 
     private boolean logSnow(LocalDate date) {
-        try {
-            List<SlotAtmosphereEntity> rows = slotAtmosphereRepository.findInDateRange(date, date);
-            Map<Long, Reading> byRegion = new LinkedHashMap<>();
-
-            for (SlotAtmosphereEntity row : rows) {
-                RegionEntity region = regionOf(row.getLocation());
-                if (region == null || region.getId() == null) {
-                    continue;
-                }
-                Reading reading = byRegion.computeIfAbsent(region.getId(), id -> new Reading());
-                Double depth = row.getSnowDepthMetres();
-                if (SnowFreshHotTopicStrategy.isFreshSnow(depth)) {
-                    reading.present = true;
-                    reading.landedOnWindow = Boolean.TRUE;
-                }
-                if (depth != null) {
-                    reading.maxIntensity = maxOf(reading.maxIntensity, BigDecimal.valueOf(depth));
-                }
-            }
-
-            persist(TYPE_SNOW, date, byRegion);
-            return true;
-        } catch (Exception e) {
-            LOG.warn("Topic daily log: SNOW failed for {}: {}", date, e.getMessage());
-            return false;
-        }
+        return guarded("SNOW", date, () -> persist(TYPE_SNOW, date, readings.snow(date)));
     }
 
     /**
      * SPRING_TIDE and KING_TIDE, measured the same way {@link TideSizeIndex} measures them
      * roster-wide — the day's biggest high water at each coastal location against that location's
      * own spring/P95 thresholds — but grouped per region rather than unioned across the roster.
+     * A roster with no coastal location logs nothing. The two-axis rule ("never OR the height test
+     * into the king label") is documented on {@link TideTopicReader}.
      */
     private boolean logTides(LocalDate date) {
+        return guarded("SPRING_TIDE/KING_TIDE", date, () -> readings.tides(date)
+                .ifPresent(night -> persist(night.topicType(), date, night.byRegion())));
+    }
+
+    /**
+     * Runs one topic group, logging and stepping over any failure so the other groups still log.
+     *
+     * @return {@code true} when the group completed, {@code false} when it threw
+     */
+    private boolean guarded(String label, LocalDate date, Runnable group) {
         try {
-            List<LocationEntity> coastal = locationRepository.findCoastalLocations();
-            Map<Long, LocationEntity> locationById = new HashMap<>();
-            for (LocationEntity location : coastal) {
-                if (location.getId() != null) {
-                    locationById.put(location.getId(), location);
-                }
-            }
-            if (locationById.isEmpty()) {
-                return true;
-            }
-
-            LocalDateTime windowStart = ForecastHorizon.ukDayStartUtc(date);
-            LocalDateTime windowEnd = ForecastHorizon.ukDayStartUtc(date.plusDays(1));
-
-            List<TideExtremeEntity> extremes = tideExtremeRepository
-                    .findByLocationIdInAndTypeAndEventTimeBetweenOrderByEventTimeAsc(
-                            locationById.keySet(), TideExtremeType.HIGH, windowStart, windowEnd);
-
-            Map<Long, Double> dayMaxByLocation = new HashMap<>();
-            for (TideExtremeEntity extreme : extremes) {
-                if (extreme.getHeightMetres() == null || extreme.getEventTime() == null) {
-                    continue;
-                }
-                LocalDate local = extreme.getEventTime().atOffset(ZoneOffset.UTC)
-                        .atZoneSameInstant(LONDON).toLocalDate();
-                if (!local.equals(date)) {
-                    continue;
-                }
-                dayMaxByLocation.merge(extreme.getLocationId(), extreme.getHeightMetres().doubleValue(), Math::max);
-            }
-
-            // Which dates and how big is the height test (TideSizeIndex's own axis); what KIND of
-            // event it is is the moon's alone, asked once per date so every location on the roster
-            // agrees on the same label that day — never OR the height test into the king label
-            // (backend/AGENTS.md §2). A date whose nearest syzygy is perigean logs KING_TIDE; every
-            // other qualifying date logs SPRING_TIDE — including a big spring that clears its port's
-            // P95 without being perigean (the exact case `KingTideHotTopicStrategy.isPerigeanSpring`
-            // stopped accepting `heightAboveP95()` for). `p95HighMetres` is therefore not read here
-            // at all: it answers a different, size-only question this job does not ask.
-            boolean king = lunarPhaseService.nearestSyzygyIsPerigean(date);
-            String labelType = king ? TYPE_KING_TIDE : TYPE_SPRING_TIDE;
-            Map<Long, Reading> byRegion = new LinkedHashMap<>();
-
-            for (Map.Entry<Long, Double> entry : dayMaxByLocation.entrySet()) {
-                LocationEntity location = locationById.get(entry.getKey());
-                RegionEntity region = regionOf(location);
-                if (region == null || region.getId() == null) {
-                    continue;
-                }
-                TideStats stats = tideService.getTideStats(entry.getKey()).orElse(null);
-                if (stats == null || stats.springTideThreshold() == null) {
-                    continue;
-                }
-                double high = entry.getValue();
-                if (high <= stats.springTideThreshold().doubleValue()) {
-                    continue;
-                }
-                Reading reading = byRegion.computeIfAbsent(region.getId(), id -> new Reading());
-                reading.present = true;
-                reading.maxIntensity = maxOf(reading.maxIntensity, BigDecimal.valueOf(high));
-            }
-
-            persist(labelType, date, byRegion);
+            group.run();
             return true;
         } catch (Exception e) {
-            LOG.warn("Topic daily log: SPRING_TIDE/KING_TIDE failed for {}: {}", date, e.getMessage());
+            LOG.warn("Topic daily log: {} failed for {}: {}", label, date, e.getMessage());
             return false;
         }
     }
@@ -526,39 +325,7 @@ public class TopicDailyLogJob {
      * night nothing real was ever measured on.
      */
     private boolean logAurora(LocalDate date) {
-        try {
-            List<AuroraForecastResultEntity> rows = auroraForecastResultRepository
-                    .findByForecastDateAndSimulatedFalseFetchingLocation(date);
-            Map<Long, Reading> byRegion = new LinkedHashMap<>();
-
-            for (AuroraForecastResultEntity row : rows) {
-                RegionEntity region = regionOf(row.getLocation());
-                if (region == null || region.getId() == null) {
-                    continue;
-                }
-                Reading reading = byRegion.computeIfAbsent(region.getId(), id -> new Reading());
-                if (isAlertWorthy(row.getAlertLevel())) {
-                    reading.present = true;
-                }
-            }
-
-            persist(TYPE_AURORA, date, byRegion);
-            return true;
-        } catch (Exception e) {
-            LOG.warn("Topic daily log: AURORA failed for {}: {}", date, e.getMessage());
-            return false;
-        }
-    }
-
-    private static boolean isAlertWorthy(String alertLevel) {
-        if (alertLevel == null) {
-            return false;
-        }
-        try {
-            return AlertLevel.valueOf(alertLevel).isAlertWorthy();
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
+        return guarded("AURORA", date, () -> persist(TYPE_AURORA, date, readings.aurora(date)));
     }
 
     /**
@@ -567,24 +334,7 @@ public class TopicDailyLogJob {
      * season is not region-specific, so every region gets the same reading.
      */
     private boolean logNlc(LocalDate date) {
-        try {
-            boolean inSeason = nlcClarityService.isNlcSeason(date);
-            Map<Long, Reading> byRegion = new LinkedHashMap<>();
-            for (RegionEntity region : regionService.findAll()) {
-                if (region.getId() == null) {
-                    continue;
-                }
-                Reading reading = new Reading();
-                reading.present = inSeason;
-                byRegion.put(region.getId(), reading);
-            }
-
-            persist(TYPE_NLC, date, byRegion);
-            return true;
-        } catch (Exception e) {
-            LOG.warn("Topic daily log: NLC failed for {}: {}", date, e.getMessage());
-            return false;
-        }
+        return guarded("NLC", date, () -> persist(TYPE_NLC, date, readings.nlc(date)));
     }
 
     /**
@@ -599,22 +349,22 @@ public class TopicDailyLogJob {
      * it persists after DUST in the same try block) — for an append-only table with no backfill
      * path, that is a permanently missing night for every region after the one that collided.
      */
-    private void persist(String topicType, LocalDate date, Map<Long, Reading> byRegion) {
+    private void persist(String topicType, LocalDate date, Map<Long, TopicReading> byRegion) {
         OffsetDateTime now = OffsetDateTime.now(clock);
-        for (Map.Entry<Long, Reading> entry : byRegion.entrySet()) {
+        for (Map.Entry<Long, TopicReading> entry : byRegion.entrySet()) {
             Long regionId = entry.getKey();
             if (topicDailyLogRepository.existsByTopicTypeAndLogDateAndRegionId(topicType, date, regionId)) {
                 continue;
             }
-            Reading reading = entry.getValue();
+            TopicReading reading = entry.getValue();
             try {
                 topicDailyLogRepository.save(TopicDailyLogEntity.builder()
                         .topicType(topicType)
                         .logDate(date)
                         .regionId(regionId)
-                        .present(reading.present)
-                        .intensity(reading.maxIntensity)
-                        .landedOnWindow(reading.landedOnWindow)
+                        .present(reading.present())
+                        .intensity(reading.maxIntensity())
+                        .landedOnWindow(reading.landedOnWindow())
                         .loggedAt(now)
                         .build());
             } catch (DataIntegrityViolationException e) {
@@ -622,23 +372,5 @@ public class TopicDailyLogJob {
                         topicType, date, regionId);
             }
         }
-    }
-
-    private static RegionEntity regionOf(LocationEntity location) {
-        return location == null ? null : location.getRegion();
-    }
-
-    private static BigDecimal maxOf(BigDecimal current, BigDecimal candidate) {
-        if (candidate == null) {
-            return current;
-        }
-        return current == null ? candidate : current.max(candidate);
-    }
-
-    /** Mutable per-region accumulator for one topic's night. */
-    private static final class Reading {
-        private boolean present;
-        private BigDecimal maxIntensity;
-        private Boolean landedOnWindow;
     }
 }

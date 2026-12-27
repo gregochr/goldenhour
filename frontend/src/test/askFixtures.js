@@ -196,7 +196,8 @@ export function readyResponse() {
       {
         id: 'RARE_EVENTS',
         text: 'Any rare events coming up?',
-        tabs: ['coming-up', 'map'],
+        // The Coming up tab folded into the plan view (one-screen-plan.md D8): the server offers it on plan and map.
+        tabs: ['plan', 'map'],
         generatedAt: '2026-10-05T05:02:11',
         runLabel: '06:02',
         answer: {
@@ -231,6 +232,27 @@ export function ownResponse(over = {}) {
     charged: true,
     generatedAt: '2026-10-05T05:02:11',
     runLabel: '06:02',
+    ...over,
+  };
+}
+
+/** The `warnings` a typed answer carries when its prose mentions a Met Office warning (plan §14, W6). */
+export function warningsBody(over = {}) {
+  return {
+    stale: false,
+    attribution: 'Met Office Weather Warnings © Crown Copyright 2026',
+    url: 'https://www.metoffice.gov.uk/public/weather/warnings/',
+    items: [{
+      id: 'W1',
+      version: '2.0',
+      level: 'AMBER',
+      weatherTypes: ['SNOW'],
+      phrase: 'Amber warning of snow',
+      validFrom: '2026-10-05T06:00:00Z',
+      validTo: '2026-10-06T18:00:00Z',
+      headline: 'Snow, heavy at times',
+      updated: true,
+    }],
     ...over,
   };
 }

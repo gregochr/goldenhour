@@ -3,10 +3,12 @@ package com.gregochr.goldenhour.model;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 
 /**
  * One entry in the 90-day "Coming up" feed.
@@ -59,8 +61,21 @@ public record AlmanacEvent(
             throw new IllegalArgumentException(
                     "endDate " + endDate + " is before startDate " + startDate);
         }
-        meta = meta == null ? Map.of() : Map.copyOf(meta);
+        meta = sortedByKey(meta);
         regions = regions == null ? List.of() : List.copyOf(regions);
+    }
+
+    /**
+     * Returns an unmodifiable copy of a map in key order, empty for null. The JSON body is written in
+     * the map's order and the ETag is its hash; {@code Map.copyOf}'s order changes with each JVM.
+     *
+     * @param <V>    the value type
+     * @param source the map to copy, may be null; no null keys or values
+     * @return the sorted copy
+     */
+    public static <V> Map<String, V> sortedByKey(Map<String, V> source) {
+        return source == null ? Map.of()
+                : Collections.unmodifiableMap(new TreeMap<>(Map.copyOf(source)));
     }
 
     /**

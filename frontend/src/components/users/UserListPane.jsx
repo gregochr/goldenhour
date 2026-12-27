@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
-import Pagination from '../Pagination.jsx';
-import DataGrid from '../data/DataGrid.jsx';
+import NoMatch from '../data/NoMatch.jsx';
+import PagedDataGrid from '../data/PagedDataGrid.jsx';
 import { Chip, ChipDivider, ChipGroup, ChipRow, SortChip } from '../data/Chips.jsx';
 import { DataSearch, DataTools } from '../data/DataTools.jsx';
 import StatusDot from '../data/StatusDot.jsx';
@@ -12,7 +12,6 @@ import {
   NO_FILTERS, STATUS, STATUS_LABELS, USER_SORT_ACCESSORS, applyUserFilters, chipCounts, formatJoined,
   formatLastActive, roleLabel, statusOf, subRegionsCell,
 } from '../../utils/userAdmin.js';
-import { textButtonClass } from './userFormClasses.js';
 
 const ROLE_CHIPS = [
   { value: 'ALL', label: 'All', count: 'all' },
@@ -43,7 +42,7 @@ const SORT_OPTIONS = [
 ];
 
 /** Role text: Lite plain, Pro in gold, Admin in the tide colour. */
-const ROLE_TEXT = { LITE_USER: 'text-plex-text', PRO_USER: 'text-plex-gold', ADMIN: 'text-tide' };
+const ROLE_TEXT = { LITE_USER: 'text-ink', PRO_USER: 'text-on', ADMIN: 'text-tide' };
 
 /** The status as a {@link StatusDot} tone: active is go, awaiting verification amber, disabled the quiet ink. */
 const STATUS_DOT_TONE = { [STATUS.ACTIVE]: 'go', [STATUS.AWAITING]: 'amber', [STATUS.DISABLED]: 'off' };
@@ -55,16 +54,16 @@ const userId = (user) => user.id;
 function SubRegionsCell({ user }) {
   const cell = subRegionsCell(user);
   if (cell.kind !== 'picks') {
-    return <span className="text-xs text-plex-text-muted">{cell.text}</span>;
+    return <span className="text-xs text-ink-3">{cell.text}</span>;
   }
   return (
     <>
-      <span className="block truncate text-xs text-plex-text-secondary">
-        <span className="font-mono font-bold text-plex-text">{cell.count}</span>
+      <span className="block truncate text-xs text-ink-2">
+        <span className="tabular-nums font-bold text-ink">{cell.count}</span>
         {' '}
         {cell.detail}
       </span>
-      <span className="block truncate text-xs text-plex-text-secondary @max-[540px]:hidden" title={cell.names}>
+      <span className="block truncate text-xs text-ink-2 @max-[540px]:hidden" title={cell.names}>
         {cell.names}
       </span>
     </>
@@ -78,10 +77,10 @@ function RoleCell({ user }) {
   const status = statusOf(user);
   return (
     <span className="text-xs">
-      <span className={ROLE_TEXT[user.role] ?? 'text-plex-text'}>{roleLabel(user.role)}</span>
+      <span className={ROLE_TEXT[user.role] ?? 'text-ink'}>{roleLabel(user.role)}</span>
       {status !== STATUS.ACTIVE && (
         <span className="mt-0.5 hidden @max-[820px]:flex">
-          <StatusDot tone={STATUS_DOT_TONE[status]} className="text-[11px]">{STATUS_LABELS[status]}</StatusDot>
+          <StatusDot tone={STATUS_DOT_TONE[status]} className="text-meta">{STATUS_LABELS[status]}</StatusDot>
         </span>
       )}
     </span>
@@ -110,8 +109,8 @@ const COLUMNS = [
     card: 'title',
     cell: (user) => (
       <>
-        <span className="block truncate font-medium text-plex-text" title={user.username}>{user.username}</span>
-        <span className="block truncate text-xs text-plex-text-secondary" title={user.email || ''}>
+        <span className="block truncate font-medium text-ink" title={user.username}>{user.username}</span>
+        <span className="block truncate text-xs text-ink-2" title={user.email || ''}>
           {user.email || '—'}
         </span>
       </>
@@ -138,7 +137,7 @@ const COLUMNS = [
   {
     key: 'status',
     header: 'Status',
-    width: '1.4fr',
+    width: '1.25fr',
     sortKey: 'status',
     secondary: true,
     cell: (user) => {
@@ -151,11 +150,11 @@ const COLUMNS = [
   {
     key: 'lastActive',
     header: 'Last active',
-    width: '.95fr',
+    width: '1.1fr',
     sortKey: 'lastActive',
     secondary: true,
     cell: (user) => (
-      <span className="font-mono text-[11.5px] text-plex-text-secondary">{formatLastActive(user.lastActiveAt)}</span>
+      <span className="whitespace-nowrap tabular-nums text-row text-ink-2">{formatLastActive(user.lastActiveAt)}</span>
     ),
   },
   {
@@ -165,10 +164,85 @@ const COLUMNS = [
     sortKey: 'joined',
     secondary: true,
     cell: (user) => (
-      <span className="font-mono text-[11.5px] text-plex-text-secondary">{formatJoined(user.createdAt)}</span>
+      <span className="tabular-nums text-row text-ink-2">{formatJoined(user.createdAt)}</span>
     ),
   },
 ];
+
+/**
+ * The search, the role and standing chips (hidden while a panel is open) and the sort chip a card list shows. The
+ * filters themselves stay with the pane, which outlives the chips.
+ */
+function UserListTools({ counts, filters, setFilters, panelOpen, sort }) {
+  const toggle = (key) => setFilters((f) => ({ ...f, [key]: !f[key] }));
+  return (
+    <DataTools testId="user-tools">
+      <DataSearch
+        value={filters.search}
+        onChange={(search) => setFilters((f) => ({ ...f, search }))}
+        placeholder="Search username or email"
+        testId="user-search"
+      />
+      {!panelOpen && (
+        <ChipRow>
+          <ChipGroup label="Role">
+            {ROLE_CHIPS.map((chip) => (
+              <Chip
+                key={chip.value}
+                label={chip.label}
+                count={counts[chip.count]}
+                on={filters.role === chip.value}
+                onClick={() => setFilters((f) => ({ ...f, role: chip.value }))}
+                testId={`chip-role-${chip.value}`}
+              />
+            ))}
+          </ChipGroup>
+          <ChipDivider />
+          <ChipGroup label="Status">
+            {STATUS_CHIPS.map((chip) => (
+              <Chip
+                key={chip.key}
+                label={chip.label}
+                count={counts[chip.key]}
+                on={filters[chip.key]}
+                onClick={() => toggle(chip.key)}
+                testId={`chip-${chip.key}`}
+              />
+            ))}
+          </ChipGroup>
+          <ChipDivider />
+          <ChipGroup label="Sub-regions">
+            {SUB_REGION_CHIPS.map((chip) => (
+              <Chip
+                key={chip.key}
+                label={chip.label}
+                count={counts[chip.key]}
+                on={filters[chip.key]}
+                onClick={() => toggle(chip.key)}
+                testId={`chip-${chip.key}`}
+              />
+            ))}
+          </ChipGroup>
+        </ChipRow>
+      )}
+      <SortChip
+        options={SORT_OPTIONS}
+        sortKey={sort.sortKey}
+        sortDir={sort.sortDir}
+        onChange={sort.setSort}
+        testId="user-sort-chip"
+      />
+    </DataTools>
+  );
+}
+
+UserListTools.propTypes = {
+  counts: PropTypes.object.isRequired,
+  filters: PropTypes.object.isRequired,
+  setFilters: PropTypes.func.isRequired,
+  panelOpen: PropTypes.bool.isRequired,
+  sort: PropTypes.object.isRequired,
+};
 
 /**
  * The Users list on the shared Data grid (handoff B2): one search box over username or email, the chip filters with
@@ -205,15 +279,14 @@ export default function UserListPane({
   const anyFilter = filters.search !== '' || filters.role !== 'ALL' || STATUS_CHIPS.some((c) => filters[c.key])
     || SUB_REGION_CHIPS.some((c) => filters[c.key]);
 
-  const toggle = (key) => setFilters((f) => ({ ...f, [key]: !f[key] }));
   const clear = () => setFilters(NO_FILTERS);
 
   return (
     <div className="@container flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="user-list-pane">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="flex items-baseline gap-2 text-sm font-semibold text-plex-text">
+        <h2 className="flex items-baseline gap-2 text-sm font-semibold text-ink">
           Users
-          <span className="font-mono text-[11px] font-normal text-plex-text-muted" data-testid="user-total">
+          <span className="tabular-nums text-meta font-normal text-ink-3" data-testid="user-total">
             {users.length}
           </span>
         </h2>
@@ -230,76 +303,15 @@ export default function UserListPane({
         </div>
       </div>
 
-      <DataTools testId="user-tools">
-        <DataSearch
-          value={filters.search}
-          onChange={(search) => setFilters((f) => ({ ...f, search }))}
-          placeholder="Search username or email"
-          testId="user-search"
-        />
-        {!panelOpen && (
-          <ChipRow>
-            <ChipGroup label="Role">
-              {ROLE_CHIPS.map((chip) => (
-                <Chip
-                  key={chip.value}
-                  label={chip.label}
-                  count={counts[chip.count]}
-                  on={filters.role === chip.value}
-                  onClick={() => setFilters((f) => ({ ...f, role: chip.value }))}
-                  testId={`chip-role-${chip.value}`}
-                />
-              ))}
-            </ChipGroup>
-            <ChipDivider />
-            <ChipGroup label="Status">
-              {STATUS_CHIPS.map((chip) => (
-                <Chip
-                  key={chip.key}
-                  label={chip.label}
-                  count={counts[chip.key]}
-                  on={filters[chip.key]}
-                  onClick={() => toggle(chip.key)}
-                  testId={`chip-${chip.key}`}
-                />
-              ))}
-            </ChipGroup>
-            <ChipDivider />
-            <ChipGroup label="Sub-regions">
-              {SUB_REGION_CHIPS.map((chip) => (
-                <Chip
-                  key={chip.key}
-                  label={chip.label}
-                  count={counts[chip.key]}
-                  on={filters[chip.key]}
-                  onClick={() => toggle(chip.key)}
-                  testId={`chip-${chip.key}`}
-                />
-              ))}
-            </ChipGroup>
-          </ChipRow>
-        )}
-        <SortChip
-          options={SORT_OPTIONS}
-          sortKey={sort.sortKey}
-          sortDir={sort.sortDir}
-          onChange={sort.setSort}
-          testId="user-sort-chip"
-        />
-      </DataTools>
+      <UserListTools counts={counts} filters={filters} setFilters={setFilters} panelOpen={panelOpen} sort={sort} />
 
       {sorted.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-8 text-center" data-testid="user-empty">
-          <p className="text-sm text-plex-text-secondary">No users match.</p>
-          {anyFilter && (
-            <button type="button" className={`${textButtonClass} underline`} onClick={clear} data-testid="clear-filters">
-              Clear filters
-            </button>
-          )}
+          <NoMatch message="No users match." onClear={anyFilter ? clear : null} clearTestId="clear-filters" />
         </div>
       ) : (
         <div>
-          <DataGrid
+          <PagedDataGrid
             columns={COLUMNS}
             rows={pageItems}
             getRowId={userId}
@@ -307,20 +319,10 @@ export default function UserListPane({
             selectedId={selectedId}
             onSelect={onSelect}
             isOff={(user) => statusOf(user) === STATUS.DISABLED}
-            sort={{ key: sort.sortKey, dir: sort.sortDir }}
-            onSort={sort.handleSort}
             testIdPrefix="users"
-          />
-          <Pagination
-            page={pagination.page}
-            totalPages={pagination.totalPages}
-            pageSize={pagination.pageSize}
+            sort={sort}
+            pagination={pagination}
             totalItems={sorted.length}
-            onNextPage={pagination.nextPage}
-            onPrevPage={pagination.prevPage}
-            onFirstPage={pagination.firstPage}
-            onLastPage={pagination.lastPage}
-            onSetPageSize={pagination.setPageSize}
           />
         </div>
       )}

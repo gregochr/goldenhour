@@ -23,7 +23,7 @@ export default function SkyEvalWeeklyModels() {
   const [toggling, setToggling] = useState([]);
 
   useEffect(() => {
-    (async () => {
+    void (async () => {
       try {
         const res = await getSkyRatingEvalSchedule();
         const next = {};
@@ -72,7 +72,7 @@ export default function SkyEvalWeeklyModels() {
               checked={ready && schedule[m] === true}
               disabled={!ready || toggling.includes(m)}
               onChange={(e) => toggle(m, e.target.checked)}
-              className="accent-plex-gold"
+              className="accent-on"
               data-testid={`sky-eval-schedule-${m}`}
             />
             <Swatch model={m} />
@@ -80,10 +80,10 @@ export default function SkyEvalWeeklyModels() {
           </label>
         ))}
       </div>
-      {loadError && <p className="mt-2 text-xs text-red-400" data-testid="sky-eval-schedule-error">{loadError}</p>}
+      {loadError && <p className="mt-2 text-xs text-danger" data-testid="sky-eval-schedule-error">{loadError}</p>}
       <ErrorBanner message={toggleError} className="mt-2" data-testid="sky-eval-error" />
       {noneScheduled && (
-        <p className="mt-2 text-xs text-amber-300" data-testid="sky-eval-schedule-none">
+        <p className="mt-2 text-xs text-caution" data-testid="sky-eval-schedule-none">
           No model is ticked, so the weekly run will be skipped.
         </p>
       )}

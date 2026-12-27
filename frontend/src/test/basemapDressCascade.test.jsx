@@ -1,8 +1,9 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll, beforeEach, afterEach,
 } from 'vitest';
+import { sliceRules } from './cssTestKit.js';
 
 /**
  * Which `filter` a tile's warm-dress class resolves to, and which background wins on the
@@ -29,7 +30,7 @@ import {
  *
  * <p>jsdom resolves specificity and source order but does not resolve `var()` — moot for the
  * filters, since both declarations are bare literals (`saturate(.5) sepia(.32) brightness(.9)
- * contrast(1.08)` and `saturate(.35) sepia(.3) brightness(1.02)`), copied verbatim from
+ * contrast(1.08)` and `saturate(0.35) sepia(0.3) brightness(1.02)`), copied verbatim from
  * `docs/design/map-tab-v2/README.md`'s "The basemap" section, and moot for the attribution
  * background, which is also a bare literal. What it cannot prove in either case is the rendered
  * PIXEL result — that is a browser claim, made separately by the coordinator's browser
@@ -54,40 +55,8 @@ function normalise(s) {
   return s.replace(/\s+/g, ' ').trim();
 }
 
-/**
- * Every rule in `index.css` whose selector mentions the basemap-dress classes, in source order.
- *
- * <p>Comments are stripped first — they contain both braces and the class names, in the very
- * blocks being extracted — and the scan is brace-depth aware so a rule inside an `@media` block
- * cannot be silently re-associated with the wrong selector. The same slicer, for the same reasons,
- * as `movementToneCascade.test.jsx`/`mapChipFlipCascade.test.jsx`.
- *
- * @returns {string} the concatenated rules, ready to inject
- */
-function extractBasemapRules() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
-  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (/\.wf-basemap-warm\b/.test(selector) || /\.wf-basemap-ref\b/.test(selector)) {
-          rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        }
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules.join('\n');
-}
+/** Every rule in `index.css` whose selector mentions the basemap-dress classes, in source order. */
+const extractBasemapRules = () => sliceRules((selector) => /\.wf-basemap-(warm|ref)\b/.test(selector));
 
 /**
  * Fail loudly if the slice no longer contains the rules under test.
@@ -101,7 +70,7 @@ function assertSliceIsIntact(slice) {
   expect(slice, 'no basemap-dress rules were extracted from index.css').not.toBe('');
   expect(slice).toContain('.wf-basemap-warm {');
   expect(slice).toContain('.wf-basemap-ref {');
-  expect(slice).toContain('saturate');
+  expect(slice).toContain('var(--basemap-filter)');
 }
 
 let styleEl;
@@ -123,25 +92,37 @@ function probe(className) {
   return el;
 }
 
-describe('the basemap-dress classes resolve their filter, not merely carry the name', () => {
-  it('.wf-basemap-warm resolves the base tile filter verbatim from the design README', () => {
+/** The value a `--basemap-*` token holds in the block opened by `selector` (comments already stripped). */
+function tokenIn(selector, name) {
+  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const from = css.indexOf(selector === ':root' ? ':root {\n  color-scheme: dark;' : `${selector} {`);
+  expect(from, `${selector} block`).toBeGreaterThan(-1);
+  const m = new RegExp(`${name}:\\s*([^;]+);`).exec(css.slice(from));
+  return m && m[1].trim();
+}
+
+describe('the basemap-dress classes read their filter from the theme token, and the dark value is the design README\'s', () => {
+  it('.wf-basemap-warm reads --basemap-filter, whose dark value is the base tile filter verbatim', () => {
     const el = probe('wf-basemap-warm');
-    expect(normalise(getComputedStyle(el).filter)).toBe(normalise('saturate(.5) sepia(.32) brightness(.9) contrast(1.08)'));
+    expect(extractBasemapRules()).toMatch(/\.wf-basemap-warm \{\s*filter: var\(--basemap-filter\);/);
+    expect(normalise(tokenIn(':root', '--basemap-filter'))).toBe(normalise('saturate(.5) sepia(.32) brightness(.9) contrast(1.08)'));
     el.remove();
   });
 
-  it('.wf-basemap-ref resolves the reference (place-name) tile filter verbatim', () => {
+  it('.wf-basemap-ref reads --basemap-ref-filter, whose dark value is the reference tile filter verbatim', () => {
     const el = probe('wf-basemap-ref');
-    expect(normalise(getComputedStyle(el).filter)).toBe(normalise('saturate(.35) sepia(.3) brightness(1.02)'));
+    expect(extractBasemapRules()).toMatch(/\.wf-basemap-ref \{\s*filter: var\(--basemap-ref-filter\);/);
+    expect(normalise(tokenIn(':root', '--basemap-ref-filter'))).toBe(normalise('saturate(.35) sepia(.3) brightness(1.02)'));
     el.remove();
   });
 
-  it('the two filters are not accidentally identical — a copy-paste that painted both tiles the same', () => {
-    const warm = probe('wf-basemap-warm');
-    const ref = probe('wf-basemap-ref');
-    expect(getComputedStyle(warm).filter).not.toBe(getComputedStyle(ref).filter);
-    warm.remove();
-    ref.remove();
+  it('the light theme\'s filters are a plain desaturate (Light Gray is already pale), and the night island restores the dark ones', () => {
+    expect(tokenIn(':root[data-theme="light"]', '--basemap-filter')).toBe('saturate(.4)');
+    expect(tokenIn(':root[data-theme="light"]', '--basemap-ref-filter')).toBe('saturate(.4)');
+  });
+
+  it('the two dark filters are not accidentally identical - a copy-paste that painted both tiles the same', () => {
+    expect(tokenIn(':root', '--basemap-filter')).not.toBe(tokenIn(':root', '--basemap-ref-filter'));
   });
 
   it('an element with neither class carries no filter at all', () => {
@@ -150,38 +131,6 @@ describe('the basemap-dress classes resolve their filter, not merely carry the n
     el.remove();
   });
 });
-
-/**
- * Every rule in a stylesheet whose selector contains {@code needle}, in source order — the same
- * slicer as `markerInertCascade.test.jsx`, for the same reason: a specificity contest against
- * Leaflet's own sheet needs BOTH sides sliced from their real sources, not paraphrased.
- *
- * @param {string} path   stylesheet to read
- * @param {string} needle substring the selector must contain
- * @returns {string} the concatenated rules, ready to inject
- */
-function sliceFile(path, needle) {
-  expect(existsSync(path), `stylesheet not found at ${path} — run vitest from frontend/`).toBe(true);
-  const css = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (selector.includes(needle)) rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules.join('\n');
-}
 
 /**
  * The attribution restyle's whole reason for existing: it must out-specify Leaflet's own
@@ -197,14 +146,14 @@ describe('the attribution restyle out-specifies Leaflet\'s own rule, and needs !
   let container;
 
   beforeAll(() => {
-    const appRules = sliceFile(CSS_PATH, 'leaflet-control-attribution');
-    const leafletRules = sliceFile(LEAFLET_CSS_PATH, 'leaflet-control-attribution');
+    const appRules = sliceRules('leaflet-control-attribution', CSS_PATH);
+    const leafletRules = sliceRules('leaflet-control-attribution', LEAFLET_CSS_PATH);
     // Both sides have to be present or every assertion below passes for the wrong reason: with no
     // Leaflet rule there is nothing to out-specify, and with no rule of ours there is nothing to
     // win with.
     expect(appRules, 'no .leaflet-control-attribution rules were extracted from index.css').not.toBe('');
     expect(appRules).toContain('!important');
-    expect(appRules).toContain('rgba(20, 16, 13, 0.62)');
+    expect(appRules).toContain('color-mix(in srgb, var(--color-bg) 62%, transparent)');
     expect(leafletRules, 'no .leaflet-control-attribution rules were extracted from leaflet.css').not.toBe('');
     expect(leafletRules).toContain('.leaflet-container .leaflet-control-attribution');
     expect(leafletRules).toContain('rgba(255, 255, 255, 0.8)');
@@ -216,7 +165,8 @@ describe('the attribution restyle out-specifies Leaflet\'s own rule, and needs !
     // genuine regression (the `!important` stripped) would still pass on a source-order tie that
     // does not exist in the real app.
     ours = document.createElement('style');
-    ours.textContent = appRules;
+    // jsdom resolves neither `var()` nor `color-mix()`, so the one token read is written out as the colour it is.
+    ours.textContent = appRules.replace('color-mix(in srgb, var(--color-bg) 62%, transparent)', 'rgba(14, 20, 27, 0.62)');
     document.head.appendChild(ours);
     theirs = document.createElement('style');
     theirs.textContent = leafletRules;
@@ -240,7 +190,7 @@ describe('the attribution restyle out-specifies Leaflet\'s own rule, and needs !
 
   it('wins the background over Leaflet\'s own compound selector — the exact case !important protects', () => {
     const attribution = container.querySelector('.leaflet-control-attribution');
-    expect(getComputedStyle(attribution).backgroundColor).toBe('rgba(20, 16, 13, 0.62)');
+    expect(getComputedStyle(attribution).backgroundColor).toBe('rgba(14, 20, 27, 0.62)');
     // The control, asserted explicitly rather than only by omission: Leaflet's own value, so a
     // slice that extracted nothing from one side (both '') could not pass the line above for the
     // wrong reason and still fail this one for the right one.

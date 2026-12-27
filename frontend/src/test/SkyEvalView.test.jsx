@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import SkyEvalView from '../components/skyeval/SkyEvalView.jsx';
 import {
-  AVAILABLE, NOW_ISO, PREV, modelStats, overview, run, runFixture, session,
+  AVAILABLE, HEAD, NOW_ISO, PREV, modelStats, overview, run, runFixture, session,
 } from './skyEvalFixtures.js';
 
 vi.mock('../api/skyRatingEvalApi', () => ({
@@ -180,12 +180,14 @@ describe('SkyEvalView: lane cards', () => {
     const lane = screen.getByTestId('sky-eval-lane-BATCH_NEAR_TERM');
     expect(lane).toHaveTextContent('T and T+1 forecasts');
     expect(lane).toHaveTextContent('Sonnet 5.5');
-    expect(lane).toHaveTextContent('Must be as accurate as possible');
+    expect(lane).toHaveTextContent('Prioritise rating quality');
     expect(within(lane).getByTestId('sky-eval-lane-stat-head')).toHaveTextContent("Today's version99.4%2 runs · a91b0e2");
     expect(within(lane).getByTestId('sky-eval-lane-stat-weekly')).toHaveTextContent('Last 4 weekly98.8%in band');
     expect(within(lane).getByTestId('sky-eval-lane-stat-misses')).toHaveTextContent('1 below 3 above');
     expect(within(lane).getByTestId('sky-eval-lane-stat-misses')).toHaveTextContent('of 320 ratings');
-    expect(within(lane).getByTestId('sky-eval-lane-stat-cost')).toHaveTextContent('£0.28');
+    expect(within(lane).getByTestId('sky-eval-lane-stat-cost')).toHaveTextContent('Per month£12.40estimate');
+    expect(within(screen.getByTestId('sky-eval-lane-BATCH_FAR_TERM')).getByTestId('sky-eval-lane-stat-cost'))
+      .toHaveTextContent('Per month£5.50estimate');
     expect(screen.getByTestId('sky-eval-lane-BATCH_FAR_TERM')).toHaveTextContent('Haiku 4.5');
   });
 
@@ -213,7 +215,7 @@ describe('SkyEvalView: lane cards', () => {
     expect(bar).toHaveTextContent('Held after a91b0e2: 97.5% → 99.4% over 2 runs.');
   });
 
-  it('shows a dropped lane in coral with the drop and a See which fixtures link', async () => {
+  it('shows a dropped lane in danger with the drop and a See which fixtures link', async () => {
     await mountView(overview({
       models: [
         modelStats({
@@ -292,25 +294,25 @@ describe('SkyEvalView: lane cards', () => {
     expect(bar).toHaveTextContent('Nothing to compare a91b0e2 with yet');
   });
 
-  it('lists the compared models with points, cost multiple and a PROD tag where relevant', async () => {
+  it('lists the compared models with points, monthly cost and a PROD tag where relevant', async () => {
     await mountView();
     const haiku = screen.getByTestId('sky-eval-compared-BATCH_NEAR_TERM-HAIKU');
     expect(haiku).toHaveTextContent('Haiku 4.5');
     expect(haiku).toHaveTextContent('93.4%');
     expect(haiku).toHaveTextContent('−5.3 pts');
-    expect(haiku).toHaveTextContent('0.30× cost');
+    expect(within(haiku).getByTestId('sky-eval-compared-monthly')).toHaveTextContent('£4.20/mo');
     expect(within(haiku).getByTestId('sky-eval-prod-tag')).toBeInTheDocument();
     const opus = screen.getByTestId('sky-eval-compared-BATCH_NEAR_TERM-OPUS');
     expect(within(opus).queryByTestId('sky-eval-prod-tag')).not.toBeInTheDocument();
-    expect(opus).toHaveTextContent('2.2× cost');
+    expect(within(opus).getByTestId('sky-eval-compared-monthly')).toHaveTextContent('—');
   });
 
   it('colours the difference green when better and amber when worse', async () => {
     await mountView();
     const worse = within(screen.getByTestId('sky-eval-compared-BATCH_NEAR_TERM-HAIKU')).getByTestId('sky-eval-compared-pts');
     const better = within(screen.getByTestId('sky-eval-compared-BATCH_FAR_TERM-SONNET_55')).getByTestId('sky-eval-compared-pts');
-    expect(worse.className).toContain('text-verdict-marginal');
-    expect(better.className).toContain('text-verdict-go');
+    expect(worse.className).toContain('text-caution');
+    expect(better.className).toContain('text-ok');
   });
 
   it('adds a "Fell to" line only for a model the server says fell on HEAD', async () => {
@@ -337,35 +339,55 @@ describe('SkyEvalView: accuracy chart', () => {
     expect(screen.queryByTestId('sky-eval-chart-chip-OPUS')).not.toBeInTheDocument();
   });
 
-  it('colours production models and greys the rest', async () => {
+  it('draws every model in its own colour, the models in use thicker and on top', async () => {
     await mountView();
-    expect(screen.getByTestId('sky-eval-series-SONNET_55')).toHaveAttribute('data-emphasised', 'true');
-    expect(screen.getByTestId('sky-eval-series-HAIKU')).toHaveAttribute('data-emphasised', 'true');
-    expect(screen.getByTestId('sky-eval-series-HAIKU_55')).toHaveAttribute('data-emphasised', 'false');
-    const line = screen.getByTestId('sky-eval-series-SONNET_55').querySelector('polyline');
-    expect(line).toHaveAttribute('stroke', 'oklch(.74 .14 340)');
-    expect(line).toHaveAttribute('stroke-width', '2');
-    const grey = screen.getByTestId('sky-eval-series-HAIKU_55').querySelector('polyline');
-    expect(grey).toHaveAttribute('stroke-width', '1');
-    expect(grey).toHaveAttribute('opacity', '0.6');
+    const series = (m) => screen.getByTestId(`sky-eval-series-${m}`);
+    expect(series('SONNET_55')).toHaveAttribute('data-production', 'true');
+    expect(series('HAIKU')).toHaveAttribute('data-production', 'true');
+    expect(series('HAIKU_55')).toHaveAttribute('data-production', 'false');
+    const prod = series('SONNET_55').querySelector('polyline');
+    expect(prod.style.stroke).toBe('var(--color-model-sonnet-55)');
+    expect(prod).toHaveAttribute('stroke-width', '2');
+    expect(series('SONNET_55').querySelector('circle')).toHaveAttribute('r', '3.5');
+    const other = series('HAIKU_55').querySelector('polyline');
+    expect(other.style.stroke).toBe('var(--color-model-haiku-55)');
+    expect(other).toHaveAttribute('stroke-width', '1.25');
+    expect(series('HAIKU_55').querySelector('circle')).toHaveAttribute('r', '2.5');
+    const order = [...document.querySelectorAll('[data-testid^="sky-eval-series-"]')].map((g) => g.dataset.production);
+    expect(order).toEqual(['false', 'true', 'true']);
   });
 
   it('draws manual points hollow and weekly points filled, with a tooltip on each', async () => {
     await mountView();
     const points = [...screen.getByTestId('sky-eval-series-SONNET_55').querySelectorAll('circle')];
     expect(points.map((p) => p.getAttribute('data-manual'))).toEqual(['false', 'true']);
-    expect(points[1].getAttribute('fill')).toBe('#221A15');
-    expect(points[0].getAttribute('fill')).toBe('oklch(.74 .14 340)');
+    expect(points[1].style.fill).toBe('var(--color-surface)');
+    expect(points[0].style.fill).toBe('var(--color-model-sonnet-55)');
     expect(points[1].querySelector('title').textContent).toBe(
       'Sonnet 5.5 · 99.4%\nMon 2 Nov · manual · 2 runs\nversion a91b0e2',
     );
   });
 
-  it('draws a gold line per version with a four-character label and the detail in its title', async () => {
+  it('draws a gold line per version with a four-character label', async () => {
     await mountView();
     const lines = screen.getAllByTestId('sky-eval-version-line');
-    expect(lines.map((l) => l.querySelector('text').lastChild.textContent)).toEqual(['c41e', 'a91b']);
-    expect(lines[1].querySelector('title').textContent).toBe('a91b0e2 · Prompt: stricter cirrus penalty · Mon 2 Nov');
+    expect(lines.map((l) => l.querySelector('text').textContent)).toEqual(['c41e', 'a91b']);
+  });
+
+  it('captions the thick lines as what production runs now', async () => {
+    await mountView();
+    expect(screen.getByTestId('sky-eval-accuracy')).toHaveTextContent('thicker lines are what production runs now');
+  });
+
+  it('captions the version lines as dashed, and keys hollow points under the chart, not in it', async () => {
+    await mountView();
+    expect(screen.getByTestId('sky-eval-accuracy')).toHaveTextContent('dashed lines are new versions');
+    expect(screen.getByTestId('sky-eval-accuracy-svg')).not.toHaveTextContent('hollow');
+  });
+
+  it('names the chart by what it measures, not as accuracy', async () => {
+    await mountView();
+    expect(screen.getByRole('heading', { name: 'Ratings within expected ranges' })).toBeInTheDocument();
   });
 
   it('scales with its card: a fixed viewBox and a full-width class, no measured size', async () => {
@@ -375,73 +397,349 @@ describe('SkyEvalView: accuracy chart', () => {
     expect(svg.className.baseVal).toContain('w-full');
     expect(svg).not.toHaveAttribute('width');
   });
+});
 
-  it('highlights a model from its chip, then clears it on a second press', async () => {
-    await mountView();
-    click('sky-eval-chart-chip-HAIKU_55');
-    expect(pressed('sky-eval-chart-chip-HAIKU_55')).toBe('true');
-    expect(screen.getByTestId('sky-eval-series-HAIKU_55')).toHaveAttribute('data-emphasised', 'true');
-    expect(screen.getByTestId('sky-eval-series-SONNET_55')).toHaveAttribute('data-emphasised', 'false');
-    click('sky-eval-chart-chip-HAIKU_55');
-    expect(pressed('sky-eval-chart-chip-HAIKU_55')).toBe('false');
-    expect(screen.getByTestId('sky-eval-series-SONNET_55')).toHaveAttribute('data-emphasised', 'true');
+/** An overview with ratings older than the default period. */
+function history() {
+  const old = (id, startedAt, model, inBandPct) => session({
+    id, trigger: 'SCHEDULED', startedAt, runs: [], byModel: [{ model, runCount: 1, inBandPct }],
+  });
+  return overview({
+    sessions: [
+      ...overview().sessions,
+      old(30, '2026-08-15T04:00:00Z', 'OPUS', 99),
+      old(20, '2026-09-15T04:00:00Z', 'SONNET_55', 82),
+      old(10, '2026-04-01T04:00:00Z', 'SONNET_55', 40),
+    ],
+    versions: [
+      HEAD, PREV,
+      { sha: 'eeee111122', shortSha: 'eeee111', message: 'Old one', committedAt: '2026-08-20T09:00:00Z' },
+    ],
+  });
+}
+
+const points = (model) => screen.queryByTestId(`sky-eval-series-${model}`)?.querySelectorAll('circle').length ?? 0;
+const versionLines = () => screen.queryAllByTestId('sky-eval-version-line').length;
+const scaleText = () => screen.queryByTestId('sky-eval-chart-scale')?.textContent ?? null;
+const emptyText = () => screen.queryByTestId('sky-eval-chart-empty')?.textContent ?? null;
+const tickText = () => [...screen.getByTestId('sky-eval-accuracy-svg').querySelectorAll('text')]
+  .map((t) => t.textContent).filter((t) => /^\d+ [A-Z]/.test(t));
+
+describe('SkyEvalView: chart period', () => {
+  it('opens on 60 days and offers 30, 60, 90 and all time', async () => {
+    await mountView(history());
+    const group = screen.getByRole('group', { name: 'Period' });
+    expect(within(group).getAllByRole('button').map((b) => b.textContent))
+      .toEqual(['30 days', '60 days', '90 days', 'All time']);
+    expect(pressed('sky-eval-chart-range-60')).toBe('true');
+    expect(screen.getByTestId('sky-eval-accuracy-svg'))
+      .toHaveAccessibleName('Ratings within expected ranges over time, percent per model, last 60 days, scale from 70% to 100%');
   });
 
-  it('compares several models: two chips emphasise both series and leave the rest grey', async () => {
+  it('changes the points, version lines, ticks and scale with the period', async () => {
+    await mountView(history());
+    expect([points('SONNET_55'), points('OPUS'), versionLines()]).toEqual([3, 0, 2]);
+    const at60 = tickText();
+    click('sky-eval-chart-range-30');
+    expect([points('SONNET_55'), points('OPUS'), versionLines()]).toEqual([2, 0, 2]);
+    expect(tickText()).not.toEqual(at60);
+    click('sky-eval-chart-range-90');
+    expect([points('SONNET_55'), points('OPUS'), versionLines()]).toEqual([3, 1, 3]);
+    click('sky-eval-chart-range-all');
+    expect([points('SONNET_55'), points('OPUS'), versionLines()]).toEqual([4, 1, 3]);
+    expect(scaleText()).toBe('Scale runs from 40% to 100%, not from 0%. Hollow points are manual runs.');
+    expect(screen.getByTestId('sky-eval-accuracy-svg').getAttribute('aria-label')).toContain(', all time, ');
+  });
+
+  it('leaves the lane cards the same whatever the period', async () => {
+    await mountView(history());
+    const before = screen.getByTestId('sky-eval-lanes').textContent;
+    ['30', '90', 'all'].forEach((r) => {
+      click(`sky-eval-chart-range-${r}`);
+      expect(screen.getByTestId('sky-eval-lanes').textContent).toBe(before);
+    });
+  });
+
+  it('uses short labels with long names on a phone', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    try {
+      await mountView();
+      const buttons = within(screen.getByRole('group', { name: 'Period' })).getAllByRole('button');
+      expect(buttons.map((b) => b.textContent)).toEqual(['30d', '60d', '90d', 'All']);
+      expect(buttons[3]).toHaveAccessibleName('All time');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('keeps only the hollow-points sentence when the floor is zero', async () => {
+    await mountView(overview({
+      sessions: [session({ byModel: [{ model: 'SONNET_55', runCount: 1, inBandPct: 0 }] })],
+    }));
+    expect(scaleText()).toBe('Hollow points are manual runs.');
+    expect(screen.getByTestId('sky-eval-accuracy-svg').getAttribute('aria-label')).toContain('scale from 0% to 100%');
+  });
+
+  it('says when the period holds nothing', async () => {
+    await mountView(overview({ sessions: [session({ startedAt: '2026-08-01T04:00:00Z' })] }));
+    expect(emptyText()).toBe('No ratings in the last 60 days.');
+    expect(scaleText()).toBe('Scale runs from 90% to 100%, not from 0%. Hollow points are manual runs.');
+    click('sky-eval-chart-range-all');
+    expect(emptyText()).toBeNull();
+  });
+
+  it('says there are no ratings yet when there have never been any', async () => {
+    await mountView(overview({ sessions: [] }));
+    click('sky-eval-chart-range-all');
+    expect(emptyText()).toBe('No ratings yet.');
+  });
+});
+
+describe('SkyEvalView: models shown in the chart', () => {
+  const drawn = () => ['SONNET_55', 'HAIKU_55', 'HAIKU', 'OPUS']
+    .filter((m) => screen.queryByTestId(`sky-eval-series-${m}`));
+  const lit = () => [pressed('sky-eval-chart-models-inuse'), pressed('sky-eval-chart-models-all')];
+
+  it('shows every model with ratings to start, with All lit and no Clear', async () => {
     await mountView();
-    click('sky-eval-chart-chip-HAIKU_55');
-    click('sky-eval-chart-chip-HAIKU');
+    expect(drawn()).toEqual(['SONNET_55', 'HAIKU_55', 'HAIKU']);
+    expect(lit()).toEqual(['false', 'true']);
     expect(pressed('sky-eval-chart-chip-HAIKU_55')).toBe('true');
-    expect(pressed('sky-eval-chart-chip-HAIKU')).toBe('true');
+    expect(screen.queryByTestId('sky-eval-chart-clear')).not.toBeInTheDocument();
+  });
+
+  it('hides a model from its chip and shows it again', async () => {
+    await mountView();
+    click('sky-eval-chart-chip-SONNET_55');
+    expect(drawn()).toEqual(['HAIKU_55', 'HAIKU']);
     expect(pressed('sky-eval-chart-chip-SONNET_55')).toBe('false');
-    expect(screen.getByTestId('sky-eval-series-HAIKU_55')).toHaveAttribute('data-emphasised', 'true');
-    expect(screen.getByTestId('sky-eval-series-HAIKU')).toHaveAttribute('data-emphasised', 'true');
-    expect(screen.getByTestId('sky-eval-series-SONNET_55')).toHaveAttribute('data-emphasised', 'false');
+    expect(lit()).toEqual(['false', 'false']);
+    click('sky-eval-chart-chip-SONNET_55');
+    expect(drawn()).toEqual(['SONNET_55', 'HAIKU_55', 'HAIKU']);
+    expect(lit()).toEqual(['false', 'true']);
   });
 
-  it('removes only the pressed model when one of several chips is pressed again', async () => {
+  it('shows only the models production runs for "In use", and goes back with All', async () => {
     await mountView();
-    click('sky-eval-chart-chip-HAIKU_55');
-    click('sky-eval-chart-chip-HAIKU');
-    click('sky-eval-chart-chip-HAIKU_55');
-    expect(pressed('sky-eval-chart-chip-HAIKU_55')).toBe('false');
-    expect(pressed('sky-eval-chart-chip-HAIKU')).toBe('true');
-    expect(screen.getByTestId('sky-eval-series-HAIKU_55')).toHaveAttribute('data-emphasised', 'false');
-    expect(screen.getByTestId('sky-eval-series-HAIKU')).toHaveAttribute('data-emphasised', 'true');
+    click('sky-eval-chart-models-inuse');
+    expect(drawn()).toEqual(['SONNET_55', 'HAIKU']);
+    expect(lit()).toEqual(['true', 'false']);
+    click('sky-eval-chart-models-all');
+    expect(drawn()).toEqual(['SONNET_55', 'HAIKU_55', 'HAIKU']);
   });
 
-  it('shows a Clear chip only with a selection, and Clear restores the production default', async () => {
-    await mountView();
-    expect(screen.queryByTestId('sky-eval-chart-clear')).not.toBeInTheDocument();
-    click('sky-eval-chart-chip-HAIKU_55');
-    click('sky-eval-chart-chip-HAIKU');
-    expect(screen.getByTestId('sky-eval-chart-clear')).toHaveAccessibleName('Clear model selection');
-    click('sky-eval-chart-clear');
-    expect(screen.queryByTestId('sky-eval-chart-clear')).not.toBeInTheDocument();
-    expect(pressed('sky-eval-chart-chip-HAIKU_55')).toBe('false');
-    expect(pressed('sky-eval-chart-chip-HAIKU')).toBe('false');
-    expect(screen.getByTestId('sky-eval-series-SONNET_55')).toHaveAttribute('data-emphasised', 'true');
-    expect(screen.getByTestId('sky-eval-series-HAIKU_55')).toHaveAttribute('data-emphasised', 'false');
-  });
-
-  it('adds a pressed table row to an existing chip selection', async () => {
-    await mountView();
-    click('sky-eval-chart-chip-HAIKU');
-    click('sky-eval-model-row-HAIKU_55');
-    expect(pressed('sky-eval-chart-chip-HAIKU')).toBe('true');
-    expect(pressed('sky-eval-chart-chip-HAIKU_55')).toBe('true');
-    expect(pressed('sky-eval-model-row-HAIKU')).toBe('true');
-    expect(pressed('sky-eval-model-row-HAIKU_55')).toBe('true');
-    expect(screen.getByTestId('sky-eval-series-HAIKU')).toHaveAttribute('data-emphasised', 'true');
-    expect(screen.getByTestId('sky-eval-series-HAIKU_55')).toHaveAttribute('data-emphasised', 'true');
-  });
-
-  it('moves focus to the first chip when Clear is pressed and unmounts', async () => {
+  it('lights "In use" when the chips are pressed into that set', async () => {
     await mountView();
     click('sky-eval-chart-chip-HAIKU_55');
-    click('sky-eval-chart-clear');
-    expect(screen.queryByTestId('sky-eval-chart-clear')).not.toBeInTheDocument();
-    expect(document.activeElement).toBe(screen.getByTestId('sky-eval-chart-chip-SONNET_55'));
+    expect(lit()).toEqual(['true', 'false']);
+  });
+
+  it('takes "In use" from the lanes as served', async () => {
+    const lanes = overview().lanes.map((l) => (l.runType === 'BATCH_FAR_TERM' ? { ...l, model: 'HAIKU_55' } : l));
+    await mountView(overview({ lanes }));
+    click('sky-eval-chart-models-inuse');
+    expect(drawn()).toEqual(['SONNET_55', 'HAIKU_55']);
+  });
+
+  /** The overview with the model each lane's latest switch replaced, and any extra sessions and model rows. */
+  const switched = (previous, extra = [], models = []) => {
+    const base = overview();
+    return {
+      ...base,
+      lanes: base.lanes.map((l) => ({ ...l, previousModel: previous[l.runType] ?? null })),
+      sessions: [...base.sessions, ...extra],
+      models: [...base.models, ...models],
+    };
+  };
+  /** A weekly session rating one model. */
+  const rated = (id, startedAt, model) => session({
+    id, trigger: 'SCHEDULED', startedAt, runs: [], byModel: [{ model, runCount: 1, inBandPct: 92 }],
+  });
+
+  it('shows production and the replaced model for "In use", the replaced one thin, and not the rest', async () => {
+    await mountView(switched(
+      { BATCH_NEAR_TERM: 'HAIKU_55' },
+      [rated(30, '2026-10-25T04:00:00Z', 'SONNET')],
+      [modelStats({ model: 'SONNET', label: 'Sonnet 4.6' })],
+    ));
+    const series = (m) => screen.queryByTestId(`sky-eval-series-${m}`);
+    expect(series('SONNET')).toBeInTheDocument();
+    click('sky-eval-chart-models-inuse');
+    expect(lit()).toEqual(['true', 'false']);
+    expect(series('SONNET')).not.toBeInTheDocument();
+    expect(drawn()).toEqual(['SONNET_55', 'HAIKU_55', 'HAIKU']);
+    expect(series('SONNET_55')).toHaveAttribute('data-production', 'true');
+    expect(series('HAIKU')).toHaveAttribute('data-production', 'true');
+    expect(series('HAIKU_55')).toHaveAttribute('data-production', 'false');
+    expect(series('HAIKU_55').querySelector('polyline')).toHaveAttribute('stroke-width', '1.25');
+  });
+
+  it('keeps "In use" including the replaced model when chips are toggled from it or into it', async () => {
+    await mountView(switched(
+      { BATCH_NEAR_TERM: 'HAIKU_55' },
+      [rated(30, '2026-10-25T04:00:00Z', 'SONNET')],
+      [modelStats({ model: 'SONNET', label: 'Sonnet 4.6' })],
+    ));
+    const chip = (m) => click(`sky-eval-chart-chip-${m}`);
+    const inUseLines = ['SONNET_55', 'HAIKU_55', 'HAIKU'];
+    click('sky-eval-chart-models-inuse');
+    chip('SONNET_55');
+    expect(drawn()).toEqual(['HAIKU_55', 'HAIKU']);
+    expect(lit()).toEqual(['false', 'false']);
+    chip('SONNET_55');
+    expect(drawn()).toEqual(inUseLines);
+    expect(lit()).toEqual(['true', 'false']);
+    click('sky-eval-chart-models-all');
+    chip('SONNET');
+    expect(lit()).toEqual(['true', 'false']);
+    expect(drawn()).toEqual(inUseLines);
+  });
+
+  it('leaves a replaced model that was never rated out of "In use", saying nothing about it', async () => {
+    await mountView(switched({ BATCH_NEAR_TERM: 'OPUS' }));
+    click('sky-eval-chart-models-inuse');
+    expect(drawn()).toEqual(['SONNET_55', 'HAIKU']);
+    expect(emptyText()).toBeNull();
+  });
+
+  it('names a replaced model rated only before the chosen period', async () => {
+    await mountView(switched({ BATCH_NEAR_TERM: 'OPUS' }, [rated(30, '2026-08-15T04:00:00Z', 'OPUS')]));
+    click('sky-eval-chart-models-inuse');
+    expect(emptyText()).toBe('No ratings for Opus in the last 60 days.');
+    click('sky-eval-chart-range-90');
+    expect(emptyText()).toBeNull();
+    expect(drawn()).toEqual(['SONNET_55', 'HAIKU', 'OPUS']);
+  });
+
+  it('says so when every model is hidden', async () => {
+    await mountView();
+    ['SONNET_55', 'HAIKU_55', 'HAIKU'].forEach((m) => click(`sky-eval-chart-chip-${m}`));
+    expect(drawn()).toEqual([]);
+    expect(emptyText()).toBe('No models chosen.');
+    expect(screen.getByTestId('sky-eval-accuracy-svg')).toBeInTheDocument();
+  });
+
+  it('fits the scale to the models shown', async () => {
+    await mountView(history());
+    expect(scaleText()).toBe('Scale runs from 70% to 100%, not from 0%. Hollow points are manual runs.');
+    click('sky-eval-chart-chip-SONNET_55');
+    expect(scaleText()).toBe('Scale runs from 90% to 100%, not from 0%. Hollow points are manual runs.');
+  });
+
+  it('names a chosen model with nothing in the period, but says nothing under All', async () => {
+    await mountView(history());
+    expect(emptyText()).toBeNull();
+    click('sky-eval-chart-chip-SONNET_55');
+    expect(emptyText()).toBe('No ratings for Opus in the last 60 days.');
+    click('sky-eval-chart-range-all');
+    expect(emptyText()).toBeNull();
+  });
+
+  it('keeps the chosen models across a period change, and the period across a model change', async () => {
+    await mountView(history());
+    click('sky-eval-chart-models-inuse');
+    click('sky-eval-chart-range-90');
+    expect(lit()).toEqual(['true', 'false']);
+    expect(drawn()).toEqual(['SONNET_55', 'HAIKU']);
+    click('sky-eval-chart-models-all');
+    expect(pressed('sky-eval-chart-range-90')).toBe('true');
+    expect(screen.getByTestId('sky-eval-chart-chip-OPUS')).toBeInTheDocument();
+  });
+});
+
+describe('SkyEvalView: version lines', () => {
+  const hit = (sha) => screen.getByTestId(`sky-eval-version-hit-${sha}`);
+  const readout = () => screen.getByTestId('sky-eval-chart-version').textContent;
+  const HINT = 'Point at or tap a dashed line for its version';
+  const HEAD_DETAIL = 'a91b0e2 · Mon 2 Nov · Prompt: stricter cirrus penalty';
+
+  it('hints until a line is pointed at, then prints its commit, message and date', async () => {
+    await mountView();
+    expect(readout()).toBe(HINT);
+    fireEvent.mouseEnter(hit('a91b0e2'));
+    expect(readout()).toBe(HEAD_DETAIL);
+    expect(screen.getAllByTestId('sky-eval-version-line').map((l) => l.dataset.active)).toEqual(['false', 'true']);
+    fireEvent.mouseLeave(hit('a91b0e2'));
+    expect(readout()).toBe(HINT);
+  });
+
+  it('keeps a clicked line chosen, showing a hovered one over it', async () => {
+    await mountView();
+    click('sky-eval-version-hit-a91b0e2');
+    fireEvent.mouseEnter(hit(PREV.shortSha));
+    expect(readout()).toBe('c41e2d8 · Sat 24 Oct · Scorer: per-fixture band tolerance');
+    fireEvent.mouseLeave(hit(PREV.shortSha));
+    expect(readout()).toBe(HEAD_DETAIL);
+  });
+
+  it('is one tab stop, moved by the arrow keys without the page seeing them', async () => {
+    await mountView();
+    const first = hit(PREV.shortSha);
+    const last = hit('a91b0e2');
+    expect([first.getAttribute('tabindex'), last.getAttribute('tabindex')]).toEqual(['0', '-1']);
+    expect(last).toHaveAccessibleName('Version a91b0e2, Mon 2 Nov, Prompt: stricter cirrus penalty');
+    const onKey = vi.fn();
+    window.addEventListener('keydown', onKey);
+    act(() => { first.focus(); });
+    expect(fireEvent.keyDown(first, { key: 'ArrowRight' })).toBe(false);
+    expect(document.activeElement).toBe(last);
+    expect(readout()).toBe(HEAD_DETAIL);
+    fireEvent.keyDown(last, { key: 'Home' });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'End' });
+    expect(document.activeElement).toBe(last);
+    expect(onKey).not.toHaveBeenCalled();
+    fireEvent.keyDown(last, { key: 'a' });
+    expect(onKey).toHaveBeenCalledTimes(1);
+    window.removeEventListener('keydown', onKey);
+  });
+
+  it('lets the keyboard take over from a pointer resting on a line', async () => {
+    await mountView();
+    const first = hit(PREV.shortSha);
+    fireEvent.mouseEnter(first);
+    click(`sky-eval-version-hit-${PREV.shortSha}`);
+    act(() => { first.focus(); });
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(readout()).toBe(HEAD_DETAIL);
+  });
+
+  it('leaves the series lines out of the pointer\'s way and the points in it', async () => {
+    await mountView();
+    const series = screen.getByTestId('sky-eval-series-SONNET_55');
+    expect(series.querySelector('polyline')).toHaveAttribute('pointer-events', 'none');
+    expect(series.querySelector('circle')).not.toHaveAttribute('pointer-events');
+  });
+
+  it('encloses both label rows in a line\'s target', async () => {
+    await mountView();
+    expect(hit('a91b0e2')).toHaveAttribute('y', '-10');
+    expect(hit('a91b0e2')).toHaveAttribute('height', '238');
+  });
+
+  it('chooses with Enter and Space', async () => {
+    await mountView();
+    fireEvent.keyDown(hit('a91b0e2'), { key: 'Enter' });
+    expect(readout()).toBe(HEAD_DETAIL);
+    fireEvent.keyDown(hit(PREV.shortSha), { key: ' ' });
+    expect(readout()).toBe('c41e2d8 · Sat 24 Oct · Scorer: per-fixture band tolerance');
+  });
+
+  it('forgets a chosen line that leaves the period', async () => {
+    await mountView(history());
+    click('sky-eval-chart-range-90');
+    click('sky-eval-version-hit-eeee111');
+    fireEvent.mouseEnter(hit('eeee111'));
+    click('sky-eval-chart-range-30');
+    expect(readout()).toBe(HINT);
+    click('sky-eval-chart-range-90');
+    expect(readout()).toBe(HINT);
+  });
+
+  it('prints no hint when there is no version line', async () => {
+    await mountView(overview({ versions: [] }));
+    expect(readout()).toBe('');
   });
 });
 
@@ -458,12 +756,12 @@ describe('SkyEvalView: did a change make ratings worse', () => {
     expect(within(sonnet).getByTestId('sky-eval-prod-tag')).toBeInTheDocument();
   });
 
-  it('colours a change of -3 or worse coral and a change inside 3 points neutral', async () => {
+  it('colours a change of -3 or worse danger and a change inside 3 points neutral', async () => {
     await mountView();
     const bad = within(screen.getByTestId('sky-eval-compare-row-HAIKU_55')).getByTestId('sky-eval-compare-change');
     const flat = within(screen.getByTestId('sky-eval-compare-row-SONNET_55')).getByTestId('sky-eval-compare-change');
     expect(bad).toHaveAttribute('data-tone', 'bad');
-    expect(bad.className).toContain('text-plex-coral');
+    expect(bad.className).toContain('text-danger');
     expect(flat).toHaveAttribute('data-tone', 'neutral');
   });
 
@@ -529,8 +827,36 @@ describe('SkyEvalView: all models', () => {
     expect(screen.getByTestId('sky-eval-model-row-OPUS')).toHaveTextContent('—');
   });
 
-  it('dims a stale model and marks it older version', async () => {
+  it('shows output per rating and both monthly figures, with the served reasons for the dashes', async () => {
     await mountView();
+    const haiku = screen.getByTestId('sky-eval-model-row-HAIKU');
+    expect(within(haiku).getByTestId('sky-eval-model-output')).toHaveTextContent('1,240');
+    expect(within(haiku).getByTestId('sky-eval-model-near')).toHaveTextContent('£4.20');
+    expect(within(haiku).getByTestId('sky-eval-model-far')).toHaveTextContent('£5.50');
+    const opus = screen.getByTestId('sky-eval-model-row-OPUS');
+    expect(within(opus).getByTestId('sky-eval-model-near')).toHaveTextContent('—');
+    expect(within(opus).getByTestId('sky-eval-model-far')).toHaveTextContent('—');
+    const notes = screen.getByTestId('sky-eval-monthly-notes');
+    expect(notes).toHaveTextContent('No Near-term figure for Opus: run it in the same check as Sonnet 5.5.');
+    expect(notes).toHaveTextContent('estimates from logged tokens at today\'s prices, on sky ratings only');
+    expect(notes).toHaveTextContent('they assume every model uses the same number of tokens');
+  });
+
+  it('renders an overview that carries no monthly notes at all', async () => {
+    await mountView(overview({ monthlyNotes: undefined }));
+    expect(screen.getByTestId('sky-eval-monthly-notes').querySelectorAll('p')).toHaveLength(1);
+  });
+
+  it('says where the reason is on a lane card with no monthly figure', async () => {
+    await mountView(overview({
+      models: [modelStats({ model: 'SONNET_55', lanes: ['BATCH_NEAR_TERM'], nearTermMonthlyGbp: null })],
+    }));
+    const tile = within(screen.getByTestId('sky-eval-lane-BATCH_NEAR_TERM')).getByTestId('sky-eval-lane-stat-cost');
+    expect(tile).toHaveTextContent('Per month—see All models');
+  });
+
+  it('dims a stale model and marks it older version', async () => {
+    await mountView(history());
     const opus = screen.getByTestId('sky-eval-model-row-OPUS');
     expect(opus).toHaveAttribute('data-fresh', 'false');
     expect(opus.className).toContain('opacity-70');
@@ -540,13 +866,23 @@ describe('SkyEvalView: all models', () => {
     expect(fresh).not.toHaveTextContent('older version');
   });
 
-  it('highlights a model in the chart when its row is pressed', async () => {
+  it('hides and shows a model in the chart when its row is pressed', async () => {
     await mountView();
-    click('sky-eval-model-row-HAIKU_55');
     expect(pressed('sky-eval-model-row-HAIKU_55')).toBe('true');
-    expect(pressed('sky-eval-chart-chip-HAIKU_55')).toBe('true');
-    expect(screen.getByTestId('sky-eval-series-HAIKU_55')).toHaveAttribute('data-emphasised', 'true');
-    expect(screen.getByTestId('sky-eval-series-SONNET_55')).toHaveAttribute('data-emphasised', 'false');
+    click('sky-eval-model-row-HAIKU_55');
+    expect(pressed('sky-eval-model-row-HAIKU_55')).toBe('false');
+    expect(pressed('sky-eval-chart-chip-HAIKU_55')).toBe('false');
+    expect(screen.queryByTestId('sky-eval-series-HAIKU_55')).not.toBeInTheDocument();
+    click('sky-eval-model-row-HAIKU_55');
+    expect(screen.getByTestId('sky-eval-series-HAIKU_55')).toBeInTheDocument();
+  });
+
+  it('disables the row of a model with nothing to show, keeping it a button', async () => {
+    await mountView();
+    const row = screen.getByTestId('sky-eval-model-row-OPUS');
+    expect(row).toBeDisabled();
+    expect(row).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('sky-eval-model-row-HAIKU')).toBeEnabled();
   });
 
   it('makes each row a real button', async () => {
@@ -727,18 +1063,18 @@ describe('SkyEvalView: Run a check panel', () => {
 describe('SkyEvalView: Runs tab', () => {
   const runsTab = async (ov = overview()) => mountView(ov, 'runs');
 
-  it('lists sessions with when, trigger (WEEKLY for SCHEDULED), version and status', async () => {
+  it('lists sessions with when, trigger (Weekly for SCHEDULED), version and status', async () => {
     await runsTab();
     const manual = screen.getByTestId('sky-eval-session-56');
     expect(manual).toHaveTextContent('50m ago');
     expect(manual).toHaveTextContent('Mon 2 Nov 08:36');
-    expect(within(manual).getByTestId('sky-eval-session-trigger')).toHaveTextContent('MANUAL');
+    expect(within(manual).getByTestId('sky-eval-session-trigger')).toHaveTextContent('Manual');
     expect(manual).toHaveTextContent('a91b0e2');
     expect(manual).toHaveTextContent('Prompt: stricter cirrus penalty');
     expect(manual).toHaveTextContent('£0.60');
     expect(within(manual).getByTestId('sky-eval-session-status')).toHaveTextContent('Done');
     const weekly = screen.getByTestId('sky-eval-session-40');
-    expect(within(weekly).getByTestId('sky-eval-session-trigger')).toHaveTextContent('WEEKLY');
+    expect(within(weekly).getByTestId('sky-eval-session-trigger')).toHaveTextContent('Weekly');
     expect(weekly).toHaveTextContent('c41e2d8');
   });
 
@@ -761,7 +1097,7 @@ describe('SkyEvalView: Runs tab', () => {
     const chips = within(screen.getByTestId('sky-eval-session-models'));
     expect(screen.getByTestId('sky-eval-session-models')).toHaveTextContent('Sonnet 5.5×297%');
     const tones = [...screen.getByTestId('sky-eval-session-models').querySelectorAll('b')].map((b) => b.dataset.tone);
-    expect(tones).toEqual(['ink', 'amber', 'coral', 'none']);
+    expect(tones).toEqual(['ink', 'amber', 'danger', 'none']);
     expect(chips.getByText('—')).toBeInTheDocument();
   });
 
@@ -788,7 +1124,7 @@ describe('SkyEvalView: Runs tab', () => {
       runFixtures: [runFixture(56, 'copt-hill-11mar-false-positive'), runFixture(57, 'copt-hill-11mar-false-positive')],
     }));
     fireEvent.click(screen.getByTestId('sky-eval-session-toggle-56'));
-    expect(within(screen.getByTestId('sky-eval-run-56')).getByTestId('sky-eval-run-fixtures-56')).toHaveTextContent('Fixtures →');
+    expect(within(screen.getByTestId('sky-eval-run-56')).getByTestId('sky-eval-run-fixtures-56')).toHaveTextContent('Fixtures ›');
     fireEvent.click(screen.getByTestId('sky-eval-run-fixtures-57'));
     expect(screen.getByTestId('sky-eval-tab-fixtures')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('sky-eval-fixtures-tab')).toHaveAttribute('data-model', 'SONNET_55');
@@ -802,7 +1138,7 @@ describe('SkyEvalView: Runs tab', () => {
       })],
     }));
     fireEvent.click(screen.getByTestId('sky-eval-session-toggle-56'));
-    expect(screen.queryByText(/Fixtures →/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Fixtures ›/)).not.toBeInTheDocument();
   });
 
   it('shows a progress bar and an approximate cost while running', async () => {

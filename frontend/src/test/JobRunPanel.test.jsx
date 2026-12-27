@@ -155,7 +155,7 @@ describe('JobRunPanel: the header', () => {
     );
     const title = screen.getByTestId('job-run-panel-title');
     expect(title).toHaveTextContent('msgbatch_01JBX…Q7');
-    expect(title.className).toContain('font-mono');
+    expect(title.className).toContain('tabular-nums');
   });
 });
 
@@ -179,7 +179,7 @@ describe('JobRunPanel: Scope, Anthropic batch id', () => {
 
   it('renders the batch id in mono', () => {
     renderPanel({ ...BATCH_NOTES, notes: 'Anthropic batch: msgbatch_abc' }, { group: 'BATCHES' });
-    expect(screen.getByTestId('job-run-batch-id').className).toContain('font-mono');
+    expect(screen.getByTestId('job-run-batch-id').className).toContain('tabular-nums');
   });
 
   it('prefers the served batch row\'s id over the notes', () => {
@@ -353,7 +353,7 @@ describe('JobRunPanel: Scope, strategies, completion and notes', () => {
     const note = screen.getByTestId('job-run-note');
     expect(note).toHaveTextContent('14 requests errored');
     expect(note).toHaveTextContent('Partial');
-    expect(note.querySelector('p').className).toContain('text-verdict-marginal');
+    expect(note.querySelector('p').className).toContain('text-caution');
   });
 
   it('shows no note box when the server served none', () => {
@@ -421,19 +421,19 @@ describe('JobRunPanel: Calls', () => {
     getApiCalls.mockResolvedValue({ data: calls });
     renderPanel();
     const badge = await screen.findByText(/^1 errors \(/);
-    expect(badge.className).toContain('text-verdict-marginal');
-    expect(badge.className).not.toContain('text-plex-coral');
+    expect(badge.className).toContain('text-caution');
+    expect(badge.className).not.toContain('text-danger');
   });
 
-  it('marks an error rate of 5% or more coral', async () => {
+  it('marks an error rate of 5% or more danger', async () => {
     // 1 error out of 10 calls is 10%.
     const calls = Array.from({ length: 9 }, (_, i) => ({ ...ANTHROPIC_CALL, id: i + 1, succeeded: true }));
     calls.push({ ...ANTHROPIC_CALL, id: 10, succeeded: false, errorMessage: 'rate limit' });
     getApiCalls.mockResolvedValue({ data: calls });
     renderPanel();
     const badge = await screen.findByText(/^1 errors \(/);
-    expect(badge.className).toContain('text-plex-coral');
-    expect(badge.className).not.toContain('text-verdict-marginal');
+    expect(badge.className).toContain('text-danger');
+    expect(badge.className).not.toContain('text-caution');
   });
 
   it('shows the error percentage in the service row', async () => {
@@ -834,7 +834,7 @@ describe('JobRunPanel: fallback-parsed responses', () => {
     fireEvent.click(screen.getByTestId('fallback-parse-toggle'));
     const raw = screen.getByTestId('fallback-parse-raw');
     expect(raw.textContent).toContain('Clear horizon.');
-    expect(raw.className).toContain('font-mono');
+    expect(raw.className).toContain('tabular-nums');
   });
 
   it('hides the row entirely when there are no fallback parses', async () => {

@@ -184,6 +184,20 @@ class AskToolsTest {
     }
 
     @Test
+    @DisplayName("good water sorts before poor, and timed good water before good-by-level, at equal rating")
+    void rankSpots_goodThenTimedBreaksATie() {
+        BriefingRegion region = AskFixtures.region("Coast", true,
+                AskFixtures.coastal(1L, "Aaa Poor", 4, "HIGH", false),
+                AskFixtures.coastalGoodByLevel(2L, "Bbb Level", 4),
+                AskFixtures.coastal(3L, "Zzz Timed", 4, "HIGH", true));
+
+        List<SpotInfo> found = spots(tools(snapshotOfRegions(region)).rankSpots(rank(5)));
+
+        assertThat(found).extracting(SpotInfo::name).containsExactly("Zzz Timed", "Bbb Level", "Aaa Poor");
+        assertThat(found).extracting(SpotInfo::tideAligned).containsExactly(true, true, false);
+    }
+
+    @Test
     @DisplayName("an inland spot has neither a tide state nor a tide preference field")
     void rankSpots_inlandSpotHasNoTideFields() {
         BriefingRegion region = AskFixtures.region("Coast", true, AskFixtures.slot(1L, "Inland", 4));
@@ -841,6 +855,23 @@ class AskToolsTest {
     }
 
     @Test
+    @DisplayName("the evidence keeps the events in the order the two event tools returned them")
+    void events_keepTheOrderTheToolsReturned() {
+        List<String> types = List.of("AURORA", "KING_TIDE", "DUST", "VALLEY_MIST", "STORM_SURGE", "METEOR_SHOWER");
+        AskSnapshot snapshot = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(),
+                types.stream().map(t -> AskFixtures.topic(t, t + " topic", "d", TODAY, List.of())).toList()),
+                List.of(AskSnapshotBuilderTest.almanacEntry("KING_TIDE", "King tide run", TODAY, TODAY, "d")));
+        AskTools tools = tools(snapshot);
+
+        tools.getHotTopics(new HotTopicsArgs(null, 10));
+        tools.getComingUp(new ComingUpArgs(30, 10));
+
+        assertThat(tools.evidence().events()).extracting(AskEvidence.EventFact::label).containsExactly(
+                "AURORA topic", "KING_TIDE topic", "DUST topic", "VALLEY_MIST topic", "STORM_SURGE topic",
+                "METEOR_SHOWER topic", "King tide run");
+    }
+
+    @Test
     @DisplayName("get_coming_up is the snapshot's timeline cut to the limit, nothing more and nothing less")
     void getComingUp_isTheSnapshotsTimeline() {
         AskSnapshot snapshot = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(), List.of(
@@ -994,6 +1025,22 @@ class AskToolsTest {
     }
 
     @Test
+    @DisplayName("get_hot_topics: a date's sunrise and sunset SNOW_FRESH fold to one, keeping the sunrise detail")
+    void getHotTopics_snowFreshPair_foldsToOne() {
+        AskSnapshot snapshot = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(), List.of(
+                AskFixtures.topic("SNOW_FRESH", "Fresh snow", "Fresh snow overnight", TODAY, List.of("Dales"))
+                        .withEvent("SUNRISE", null),
+                AskFixtures.topic("SNOW_FRESH", "Fresh snow", "Snow lying", TODAY, List.of("Coast"))
+                        .withEvent("SUNSET", null))));
+
+        HotTopicsResult result = (HotTopicsResult) tools(snapshot).getHotTopics(null).payload();
+
+        assertThat(result.topics()).extracting(AskTools.TopicInfo::type, AskTools.TopicInfo::detail,
+                        AskTools.TopicInfo::regions)
+                .containsExactly(tuple("SNOW_FRESH", "Fresh snow overnight", List.of("Dales", "Coast")));
+    }
+
+    @Test
     @DisplayName("get_coming_up: a kind split by event stands in the timeline once per day")
     void getComingUp_onePerKindAndDay() {
         List<AskTools.ComingUpInfo> served = tools(splitSurgeSnapshot()).getComingUp(null).payload().entries();
@@ -1004,6 +1051,61 @@ class AskToolsTest {
                         tuple("STORM_SURGE", TODAY.plusDays(1).toString()),
                         tuple("AURORA", TODAY.plusDays(2).toString()),
                         tuple("STORM_SURGE", TODAY.plusDays(2).toString()));
+    }
+
+    /** Four per-day snow topics (SNOW_FRESH on the days, dates in order) and an aurora after them. */
+    private static AskSnapshot fourSnowDaysAndAuroraSnapshot() {
+        List<com.gregochr.goldenhour.model.HotTopic> topics = new ArrayList<>();
+        for (int day = 0; day < 4; day++) {
+            topics.add(AskFixtures.topic("SNOW_FRESH", "Fresh snow", "snow lying", TODAY.plusDays(day),
+                    List.of()));
+        }
+        topics.add(AskFixtures.topic("AURORA", "Aurora", "Kp 6", TODAY.plusDays(3), List.of()));
+        return AskFixtures.snapshotOf(AskFixtures.briefing(List.of(), topics));
+    }
+
+    @Test
+    @DisplayName("get_hot_topics: a four-day snow spell does not push the aurora out of the default limit")
+    void getHotTopics_kindRoundRobin_auroraSurvivesSnowSpell() {
+        HotTopicsResult result = (HotTopicsResult) tools(fourSnowDaysAndAuroraSnapshot())
+                .getHotTopics(new HotTopicsArgs(null, 3)).payload();
+
+        // Each kind's first day beats any kind's second: snow day 1, snow day 2 is cut for the aurora.
+        assertThat(result.topics()).extracting(AskTools.TopicInfo::type, AskTools.TopicInfo::date)
+                .containsExactly(
+                        tuple("SNOW_FRESH", TODAY.toString()),
+                        tuple("SNOW_FRESH", TODAY.plusDays(1).toString()),
+                        tuple("AURORA", TODAY.plusDays(3).toString()));
+    }
+
+    @Test
+    @DisplayName("get_hot_topics: later snow days stay in the answer, with their own dates, while slots remain")
+    void getHotTopics_kindRoundRobin_keepsLaterDays() {
+        HotTopicsResult result = (HotTopicsResult) tools(fourSnowDaysAndAuroraSnapshot())
+                .getHotTopics(null).payload();
+
+        assertThat(result.topics()).extracting(AskTools.TopicInfo::date)
+                .contains(TODAY.plusDays(2).toString(), TODAY.plusDays(3).toString());
+        assertThat(result.topics()).extracting(AskTools.TopicInfo::type).contains("AURORA");
+    }
+
+    @Test
+    @DisplayName("get_coming_up: a four-day snow spell does not push the aurora out of a short limit")
+    void getComingUp_kindRoundRobin_auroraSurvivesSnowSpell() {
+        List<AskTools.ComingUpInfo> served = tools(fourSnowDaysAndAuroraSnapshot())
+                .getComingUp(new ComingUpArgs(30, 2)).payload().entries();
+
+        assertThat(served).extracting(AskTools.ComingUpInfo::type)
+                .containsExactly("SNOW_FRESH", "AURORA");
+    }
+
+    @Test
+    @DisplayName("round-robin: a negative limit keeps nothing and an empty list stays empty")
+    void roundRobinLimit_edges() {
+        assertThat(AskSnapshot.roundRobinLimit(List.of("a", "a", "b"), s -> s, -1)).isEmpty();
+        assertThat(AskSnapshot.roundRobinLimit(List.<String>of(), s -> s, 5)).isEmpty();
+        assertThat(AskSnapshot.roundRobinLimit(List.of("a", "a", "b", "a"), s -> s, 3))
+                .containsExactly("a", "a", "b");
     }
 
     @Test
@@ -1377,7 +1479,7 @@ class AskToolsTest {
         assertThat(direct).isEqualTo(new SpotInfo(viaTool.locationId(), viaTool.name(), viaTool.region(),
                 viaTool.windowId(), viaTool.rating(), viaTool.verdict(), viaTool.tideState(),
                 viaTool.tideAligned(), viaTool.tideFitPhrase(), viaTool.headline(), viaTool.pick(), 12,
-                null, null));
+                null, null, null, null, "19:00"));
         assertThat(AskTools.dayWord(TODAY, TODAY)).isEqualTo("Today");
         assertThat(AskTools.dayWord(TODAY.plusDays(1), TODAY)).isEqualTo("Tomorrow");
         assertThat(AskTools.dayWord(TODAY.plusDays(2), TODAY)).isEqualTo("Wednesday");
@@ -1567,7 +1669,7 @@ class AskToolsTest {
     }
 
     @Test
-    @DisplayName("a typed rank_spots carries each slot's served Fiery Sky and Golden Hour")
+    @DisplayName("a typed rank_spots carries each slot's served Red Sky and Golden Hour")
     void rankSpots_typedCarriesBothScores() {
         List<SpotInfo> found = spots(tools(snapshotOfRegions(lightRegion(78, 60)), USER, TestScopes.of())
                 .rankSpots(rank(8)));

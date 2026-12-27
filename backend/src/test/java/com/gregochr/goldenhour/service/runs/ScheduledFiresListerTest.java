@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.entity.ScheduleType;
 import com.gregochr.goldenhour.entity.SchedulerJobConfigEntity;
 import com.gregochr.goldenhour.entity.SchedulerJobStatus;
 import com.gregochr.goldenhour.entity.SolarEvent;
+import com.gregochr.goldenhour.model.runs.RunDeepType;
 import com.gregochr.goldenhour.repository.SchedulerJobConfigRepository;
 import com.gregochr.goldenhour.service.DynamicSchedulerService;
 import com.gregochr.goldenhour.service.ForecastCycleJobs;
@@ -152,5 +153,64 @@ class ScheduledFiresListerTest {
                 new RunStats(Map.of(nightly, cycles, briefing, briefings)), null, AFTER, BEFORE);
 
         assertThat(rows).extracting(ScheduledFiresLister.Upcoming::name).containsExactly("Overnight");
+    }
+
+    @Test
+    @DisplayName("each fire becomes its row and the children it chains, with estimates, and the rows are in time order")
+    void rowsWithChildren() {
+        StatKey nightly = StatKey.ofCycle(com.gregochr.goldenhour.entity.CycleType.NIGHTLY);
+        StatKey astro = StatKey.ofJob(com.gregochr.goldenhour.entity.RunType.WEATHER, null);
+        StatKey briefing = StatKey.ofJob(com.gregochr.goldenhour.entity.RunType.BRIEFING, null);
+        StatKey ask = StatKey.ofJob(com.gregochr.goldenhour.entity.RunType.ASK_READY, null);
+        ScheduledFiresLister.Fire cycle = new ScheduledFiresLister.Fire("n", "Overnight", nightly,
+                ScheduledFiresLister.Role.CYCLE, FIRE, "a", com.gregochr.goldenhour.entity.CycleType.NIGHTLY);
+        ScheduledFiresLister.Fire astroFire = new ScheduledFiresLister.Fire("as", "Astro conditions", astro,
+                ScheduledFiresLister.Role.ASTRO, FIRE.plusSeconds(10_000), "b", null);
+        ScheduledFiresLister.Fire aurora = new ScheduledFiresLister.Fire("au", "Aurora batch", null,
+                ScheduledFiresLister.Role.PLAIN, FIRE.plusSeconds(100), "c", null);
+        RunStats stats = new RunStats(Map.of(nightly, samples(3, 1000, 7L), briefing, samples(3, 100, 8L),
+                ask, samples(3, 50, 9L), astro, samples(2, 60, 1L)));
+
+        List<ScheduledFiresLister.Upcoming> rows =
+                lister.rows(List.of(cycle, astroFire, aurora), stats, 5L, AFTER, BEFORE);
+
+        long epoch = FIRE.getEpochSecond();
+        assertThat(rows).containsExactly(
+                new ScheduledFiresLister.Upcoming("sched-n-" + epoch, RunDeepType.OVERNIGHT,
+                        "Overnight", "a", FIRE, false, 1000L, 7L, FIRE.plusSeconds(1000)),
+                new ScheduledFiresLister.Upcoming("sched-au-" + (epoch + 100),
+                        RunDeepType.OTHER, "Aurora batch", "c",
+                        FIRE.plusSeconds(100), false, null, null, null),
+                new ScheduledFiresLister.Upcoming("sched-n-" + epoch + "-briefing",
+                        RunDeepType.BRIEFING, "Daily briefing",
+                        "Runs at the end of Overnight", FIRE.plusSeconds(900), true, 100L, 8L,
+                        FIRE.plusSeconds(1000)),
+                new ScheduledFiresLister.Upcoming("sched-n-" + epoch + "-ask",
+                        RunDeepType.ASK_READY, "Ask ready answers",
+                        "Runs after Overnight", FIRE.plusSeconds(1005), true, 50L, 9L, FIRE.plusSeconds(1055)),
+                new ScheduledFiresLister.Upcoming("sched-as-" + (epoch + 10_000),
+                        RunDeepType.OTHER, "Astro conditions", "b",
+                        FIRE.plusSeconds(10_000), false, null, null, null),
+                new ScheduledFiresLister.Upcoming("sched-as-" + (epoch + 10_000) + "-ask",
+                        RunDeepType.ASK_READY, "Ask ready answers",
+                        "After Astro conditions", FIRE.plusSeconds(10_005), true, 50L, 9L,
+                        FIRE.plusSeconds(10_055)));
+    }
+
+    @Test
+    @DisplayName("a cycle without enough history of its own chains nothing")
+    void cycleWithoutHistoryChainsNothing() {
+        StatKey nightly = StatKey.ofCycle(com.gregochr.goldenhour.entity.CycleType.NIGHTLY);
+        StatKey ask = StatKey.ofJob(com.gregochr.goldenhour.entity.RunType.ASK_READY, null);
+        ScheduledFiresLister.Fire cycle = new ScheduledFiresLister.Fire("n", "Overnight", nightly,
+                ScheduledFiresLister.Role.CYCLE, FIRE, "a", com.gregochr.goldenhour.entity.CycleType.NIGHTLY);
+
+        assertThat(lister.rows(List.of(cycle), new RunStats(Map.of(nightly, samples(2, 1000, 7L),
+                ask, samples(3, 50, 9L))), null, AFTER, BEFORE)).hasSize(1);
+    }
+
+    private static List<RunStats.Sample> samples(int count, long seconds, Long cost) {
+        return java.util.stream.IntStream.range(0, count).mapToObj(i -> new RunStats.Sample(
+                Instant.parse("2026-10-01T01:00:00Z").plusSeconds(i), seconds, cost)).toList();
     }
 }

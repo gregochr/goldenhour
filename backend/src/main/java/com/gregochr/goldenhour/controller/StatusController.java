@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.model.StatusResponse;
 import com.gregochr.goldenhour.model.StatusResponse.BuildInfo;
 import com.gregochr.goldenhour.model.StatusResponse.ComponentStatus;
 import com.gregochr.goldenhour.model.StatusResponse.SessionInfo;
+import com.gregochr.goldenhour.service.GitInfoService;
 import com.gregochr.goldenhour.service.JwtService;
 import com.gregochr.goldenhour.util.Authorities;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,6 +18,7 @@ import org.springframework.boot.info.GitProperties;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,6 +27,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -73,6 +77,7 @@ public class StatusController {
 
     private final HealthEndpoint healthEndpoint;
     private final GitProperties gitProperties;
+    private final GitInfoService gitInfoService;
     private final JwtService jwtService;
     private final ScheduledExecutorService scheduler;
     private final List<EmitterEntry> emitters = new CopyOnWriteArrayList<>();
@@ -83,15 +88,18 @@ public class StatusController {
      * Constructs a {@code StatusController}.
      *
      * @param healthEndpoint Spring Boot health endpoint bean
-     * @param gitProperties  git metadata (null in dev if git.properties not generated)
+     * @param gitProperties  git metadata from git.properties; may hold no commit (a build without .git)
      * @param jwtService     JWT service for parsing issued-at claims
+     * @param gitInfoService the commit when {@code gitProperties} has none (the GIT_COMMIT_* environment)
      */
     public StatusController(HealthEndpoint healthEndpoint,
             GitProperties gitProperties,
-            JwtService jwtService) {
+            JwtService jwtService,
+            GitInfoService gitInfoService) {
         this.healthEndpoint = healthEndpoint;
         this.gitProperties = gitProperties;
         this.jwtService = jwtService;
+        this.gitInfoService = gitInfoService;
         this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "status-sse-push");
             t.setDaemon(true);
@@ -290,14 +298,28 @@ public class StatusController {
     }
 
     private BuildInfo buildInfo() {
-        if (gitProperties == null) {
-            return new BuildInfo(null, null, null, false);
+        if (gitProperties == null || !StringUtils.hasText(gitProperties.getShortCommitId())) {
+            return fallbackBuildInfo();
         }
         return new BuildInfo(
                 gitProperties.getShortCommitId(),
                 gitProperties.getBranch(),
                 gitProperties.get("commit.time"),
                 "true".equals(gitProperties.get("dirty")));
+    }
+
+    /** The build as {@link GitInfoService} knows it; all null when it knows no commit. */
+    private BuildInfo fallbackBuildInfo() {
+        if (!StringUtils.hasText(gitInfoService.getCommitHash())) {
+            return new BuildInfo(null, null, null, false);
+        }
+        LocalDateTime time = gitInfoService.getCommitDate();
+        String branch = gitInfoService.getBranch();
+        return new BuildInfo(
+                gitInfoService.getCommitAbbrev(),
+                StringUtils.hasText(branch) ? branch : null,
+                time != null ? time.toInstant(ZoneOffset.UTC).toString() : null,
+                gitInfoService.isDirty());
     }
 
     private SessionInfo extractSession(Authentication auth, HttpServletRequest request) {

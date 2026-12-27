@@ -1,12 +1,11 @@
+import { windowsOf } from './windowKeys.js';
+
 /**
  * The briefing's per-window region glosses, indexed for lookup.
  *
- * <p>Lives in its own module rather than in `mapCallout.js`, where it was written, because BOTH the
- * map callout and the location sheet read it — and the sheet must, since the callout's clamped prose
- * is now a button into the sheet (increment §1). If only the callout had the fallback, a location
- * with no per-location summary would show the region gloss on the card and nothing at all on the
- * sheet it opens, which is exactly the information loss increment §2's "strict subset" rule forbids.
- * `mapCallout.js` imports `locationSheet.js`, so the sheet cannot import it back.
+ * <p>Lives in its own module rather than in `mapCallout.js`, where it was written, because
+ * {@code locationSheet.js} may not import {@code mapCallout.js}: the latter imports the former, so the shared glosses
+ * sit below both.
  */
 /**
  * Each window's region gloss, keyed the way {@code locationSheet.buildSlotIndex} keys its own
@@ -32,18 +31,14 @@
  */
 export function buildRegionGlossIndex(days) {
   const index = new Map();
-  for (const day of Array.isArray(days) ? days : []) {
-    if (!day?.date) continue;
-    for (const summary of day.eventSummaries ?? []) {
-      if (!summary?.targetType) continue;
-      for (const region of summary.regions ?? []) {
-        if (!region?.regionName) continue;
-        const headline = region.glossHeadline || null;
-        const detail = region.glossDetail || null;
-        if (!headline && !detail) continue;
-        const key = `${day.date}|${summary.targetType}|${region.regionName}`;
-        if (!index.has(key)) index.set(key, { headline, detail });
-      }
+  for (const { summary, tail } of windowsOf(days)) {
+    for (const region of summary.regions ?? []) {
+      if (!region?.regionName) continue;
+      const headline = region.glossHeadline || null;
+      const detail = region.glossDetail || null;
+      if (!headline && !detail) continue;
+      const key = `${tail}|${region.regionName}`;
+      if (!index.has(key)) index.set(key, { headline, detail });
     }
   }
   return index;

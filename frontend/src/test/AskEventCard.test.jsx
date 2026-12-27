@@ -86,7 +86,7 @@ describe('AskEventCard — the card', () => {
     render(<AskEventCard event={eclipseEvent()} />);
 
     const card = screen.getByTestId('ask-event-card');
-    expect(card).toHaveTextContent('ECLIPSE');
+    expect(card).toHaveTextContent('Eclipse');
     expect(card).toHaveTextContent('Partial solar eclipse');
     expect(screen.getByTestId('ask-event-when')).toHaveTextContent('Sat 10 Oct');
     expect(card).toHaveTextContent('A partial eclipse peaks at midday on Saturday.');
@@ -109,7 +109,7 @@ describe('AskEventCard — the card', () => {
   it('reads an underscored type as words in the kicker', () => {
     render(<AskEventCard event={eclipseEvent({ type: 'LUNAR_ECLIPSE', safetyNote: undefined })} />);
 
-    expect(screen.getByTestId('ask-event-card')).toHaveTextContent('LUNAR ECLIPSE');
+    expect(screen.getByTestId('ask-event-card')).toHaveTextContent('Lunar eclipse');
   });
 
   it('renders without a date or a reason when the server sent neither', () => {

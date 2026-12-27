@@ -23,6 +23,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
   getAskSettings: vi.fn(),
 }));
 import { getAskSettings, getReady } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 /**
  * Back on the Ask sheet (below 1024 px; back-closes-dialogs-plan.md, PR 2a). The shell's Plan dates are
@@ -69,7 +70,7 @@ describe('the Ask sheet', () => {
   it('Back closes it and hands the page back, with no second press needed', async () => {
     renderAskShell({ width: 390, props: { mapPane: MAP_PANE } });
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     await settle();
     expect(b.history.pushState).toHaveBeenCalledTimes(1);
     expect(__inspectForTests().layers).toBe(1);
@@ -101,7 +102,7 @@ describe('the Ask sheet', () => {
     await settle();
     expect(b.history.pushState).toHaveBeenCalledTimes(1);
     expect(__inspectForTests()).toMatchObject({ layers: 1, committedDepth: 1 });
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     await settle();
     // The sheet arriving adds no layer and no entry.
     expect(__inspectForTests()).toMatchObject({ layers: 1, committedDepth: 1 });
@@ -111,7 +112,7 @@ describe('the Ask sheet', () => {
   it('closing it with its own close control takes its history entry with it', async () => {
     renderAskShell({ width: 390, props: { mapPane: MAP_PANE } });
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    const dialog = await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    const dialog = await findAskSheet();
     await settle();
 
     fireEvent.click(within(dialog).getByRole('button', { name: /close/i }));

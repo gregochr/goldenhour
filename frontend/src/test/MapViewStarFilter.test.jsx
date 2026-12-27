@@ -4,32 +4,11 @@
  * MapView mounts Leaflet, which needs heavy mocking in JSDOM. Everything map-related
  * is stubbed here; tests focus solely on the star filter UI behaviour.
  */
+import './mapViewLeafletMocks.jsx';
+import { rosterHeat } from './rosterHeat.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-
-// ── Leaflet / react-leaflet stubs ────────────────────────────────────────────
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = () => ({});
-  return { default: { icon, divIcon }, icon, divIcon };
-});
-
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-  }),
-}));
-
 
 // ── App dependencies ─────────────────────────────────────────────────────────
 
@@ -67,6 +46,8 @@ vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => <div data-tes
 // ── Test helpers ─────────────────────────────────────────────────────────────
 
 import MapView from '../components/MapView.jsx';
+import { rampFor } from '../utils/scoreRamp.js';
+import { cssRgb } from './rampExpect.js';
 
 // Fixed "today" + a pinned noon clock so the test's date and MapView's computed today always
 // agree — previously flaked near local midnight when the machine-local date diverged from the
@@ -101,21 +82,6 @@ function makeLocations(ratings = [4, 3, 2]) {
   }));
 }
 
-/** A roster join over the rendered locations, so the heat field is offered and the counts footer mounts. */
-function heatFor(locations) {
-  const spots = locations.map((l) => ({ id: l.id, name: l.name, lat: l.lat, lng: l.lon, rid: l.regionName ?? 'North East' }));
-  return {
-    enabled: true,
-    hasHome: false,
-    spots,
-    areaSpots: spots,
-    pointsByKey: new Map(),
-    windows: [],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [56.4, -1.3]],
-  };
-}
-
 /**
  * How many locations the map draws: the N of the counts footer's "N of M shown" (the filtered set).
  */
@@ -141,7 +107,7 @@ function renderMap({ openFilters = true, ...overrides } = {}) {
     autoEventType: null,
     ...overrides,
   };
-  const result = render(<MapView {...props} heat={props.heat ?? heatFor(props.locations)} />);
+  const result = render(<MapView {...props} heat={props.heat ?? rosterHeat(props.locations)} />);
   if (openFilters) fireEvent.click(screen.getByTestId('wf-filters-chip'));
   return result;
 }
@@ -195,7 +161,7 @@ describe('MapView filters popover', () => {
     renderMap({ openFilters: false });
     fireEvent.click(chip());
     fireEvent.click(screen.getByTestId('star-filter-5'));
-    expect(chip()).toHaveTextContent('Filters (1)');
+    expect(chip()).toHaveTextContent('Filters 1');
     expect(chip().className).toContain('active');
   });
 
@@ -258,37 +224,13 @@ describe('MapView star filter — localStorage persistence', () => {
       }
     });
 
-    it('defaults to the 3★+ threshold when localStorage is empty (3/4/5 highlighted)', () => {
-      renderMap();
-      expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-3').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
-    });
-
-    it('pre-selects the saved minimum from localStorage on mount — highlights that star and all above', () => {
-      localStorage.setItem('mapFilterMinStars', '3');
-      renderMap();
-      expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-3').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
-    });
-
-    it('ignores invalid localStorage values and falls back to the default 3★+ threshold', () => {
-      localStorage.setItem('mapFilterMinStars', 'banana');
-      renderMap();
-      expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-3').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-4').className).toMatch(/\bon\b/);
-      expect(screen.getByTestId('star-filter-5').className).toMatch(/\bon\b/);
-    });
-
-    it('ignores out-of-range localStorage values and falls back to the default 3★+ threshold', () => {
-      localStorage.setItem('mapFilterMinStars', '9');
+    it.each([
+      ['defaults to the 3★+ threshold when localStorage is empty (3/4/5 highlighted)', null],
+      ['pre-selects the saved minimum from localStorage on mount — highlights that star and all above', '3'],
+      ['ignores invalid localStorage values and falls back to the default 3★+ threshold', 'banana'],
+      ['ignores out-of-range localStorage values and falls back to the default 3★+ threshold', '9'],
+    ])('%s', (_name, stored) => {
+      if (stored !== null) localStorage.setItem('mapFilterMinStars', stored);
       renderMap();
       expect(screen.getByTestId('star-filter-1').className).not.toMatch(/\bon\b/);
       expect(screen.getByTestId('star-filter-2').className).not.toMatch(/\bon\b/);
@@ -419,7 +361,7 @@ describe('MapView star filter — localStorage persistence', () => {
       // no value, and moves with that decision.
       localStorage.setItem('mapFilterMinStars', '4');
       renderMap({ openFilters: false });
-      expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Filters 1' })).toBeInTheDocument();
 
       switchToSunrise();
       // The chip's count is what catches a floor of the wrong type: the string '3' presses the right
@@ -520,17 +462,10 @@ describe('MapView stand-down filter pill', () => {
   });
 });
 
-// Exact rgb each pill must render. JSDOM normalises hex to "rgb(r, g, b)"
-// in element.style.backgroundColor, so these assertions catch colour swaps.
-// These are the score ramp's five stops (scoreRamp.js STOPS_VERDICT) — the star-filter swatch is
-// one of the map surfaces that paints from the ramp now, not v1's separate RATING_COLOURS table.
-const EXPECTED_DOT_RGB = {
-  1: 'rgb(176, 58, 42)',   // #B03A2A
-  2: 'rgb(200, 69, 47)',   // #C8452F
-  3: 'rgb(224, 165, 66)',  // #E0A542
-  4: 'rgb(176, 190, 116)', // #B0BE74
-  5: 'rgb(138, 174, 114)', // #8AAE72
-};
+// The exact rgb each pill must render: the score ramp's own colour at that whole star (the star-filter swatch is one of
+// the map surfaces that paints from the ramp). JSDOM normalises hex to "rgb(r, g, b)" in element.style.backgroundColor,
+// so these assertions catch colour swaps; the ramp owns the values, so a palette change does not touch this file.
+const EXPECTED_DOT_RGB = Object.fromEntries([1, 2, 3, 4, 5].map((star) => [star, cssRgb(rampFor('dark').hex(star))]));
 
 function getDot(pill) {
   return pill.querySelector('span[aria-hidden="true"]');
@@ -876,7 +811,7 @@ describe('MapView filters chip count — admin stand-down/unknown are uncounted,
     renderMap({ locations: [...makeLocations(), makeStandDownLocation()] });
     fireEvent.click(screen.getByTestId('star-filter-standdown'));
     fireEvent.click(screen.getByTestId('star-filter-4'));
-    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters (1)');
+    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters 1');
   });
 
   it('Clear all stays absent with only stand-down active — there is nothing for it to clear', () => {

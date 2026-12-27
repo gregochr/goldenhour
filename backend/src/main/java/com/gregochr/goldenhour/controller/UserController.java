@@ -11,6 +11,7 @@ import com.gregochr.goldenhour.service.UserService;
 import com.gregochr.goldenhour.service.UserSubRegionService;
 import com.gregochr.goldenhour.service.notification.UserEmailService;
 import com.gregochr.goldenhour.util.EmailValidator;
+import com.gregochr.goldenhour.util.LogSanitizer;
 import com.gregochr.goldenhour.util.UniqueViolation;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -92,10 +93,7 @@ public class UserController {
         String roleStr  = body.get("role");
         String email    = body.get("email");
 
-        if (username == null || username.isBlank()
-                || password == null || password.isBlank()
-                || roleStr == null || roleStr.isBlank()
-                || email == null || email.isBlank()) {
+        if (anyBlank(username, password, roleStr, email)) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "username, password, role, and email are required"));
         }
@@ -105,10 +103,8 @@ public class UserController {
                     .body(Map.of("error", "Invalid email address: " + email));
         }
 
-        UserRole role;
-        try {
-            role = UserRole.valueOf(roleStr.toUpperCase());
-        } catch (IllegalArgumentException ex) {
+        UserRole role = parseRole(roleStr);
+        if (role == null) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "Invalid role: " + roleStr));
         }
@@ -142,6 +138,26 @@ public class UserController {
         try {
             userService.setEnabled(id, enabled);
             return ResponseEntity.ok(Map.of("message", "Updated"));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
+    }
+
+    /**
+     * Withdraws a user's marketing-email consent. Admin action; takes no body and can only ever write
+     * {@code false}: consent is the user's own act, so an admin may withdraw it, never give it. Idempotent.
+     *
+     * @param id        the user's primary key
+     * @param principal the authenticated admin (named in the log)
+     * @return 200 with {@code {"marketingEmailOptIn": false}}, or 400 if the user is not found
+     */
+    @PutMapping("/{id}/marketing-opt-out")
+    public ResponseEntity<Object> optOutOfMarketing(@PathVariable Long id, Principal principal) {
+        try {
+            userService.optOutOfMarketing(id);
+            LOG.info("Admin '{}' opted user id={} out of marketing emails",
+                    LogSanitizer.sanitize(principal.getName()), id);
+            return ResponseEntity.ok(Map.of("marketingEmailOptIn", false));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
         }
@@ -199,10 +215,8 @@ public class UserController {
         if (roleStr == null || roleStr.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "role field required"));
         }
-        UserRole role;
-        try {
-            role = UserRole.valueOf(roleStr.toUpperCase());
-        } catch (IllegalArgumentException ex) {
+        UserRole role = parseRole(roleStr);
+        if (role == null) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "Invalid role: " + roleStr));
         }
@@ -294,6 +308,35 @@ public class UserController {
     }
 
     /**
+     * Tells whether any of the given request fields is missing or blank.
+     *
+     * @param fields the request fields to test
+     * @return true when at least one is null or blank
+     */
+    static boolean anyBlank(String... fields) {
+        for (String field : fields) {
+            if (field == null || field.isBlank()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Parses a role name case-insensitively.
+     *
+     * @param roleStr the role name from the request body
+     * @return the role, or null when the name is not a {@link UserRole}
+     */
+    static UserRole parseRole(String roleStr) {
+        try {
+            return UserRole.valueOf(roleStr.toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    /**
      * Translates a unique-key violation to a 409 naming the field; any other violation is a bug and is
      * rethrown.
      *
@@ -317,9 +360,22 @@ public class UserController {
      */
     private Map<String, Object> toSummary(AppUserEntity user, UserSubRegionSummary standing,
             Instant verificationSent) {
+        Map<String, Object> summary = new HashMap<>();
+        putAccountFields(summary, user);
+        putSubRegionFields(summary, standing);
+        putVerificationFields(summary, user, verificationSent);
+        return summary;
+    }
+
+    /**
+     * Puts the account's own columns into a summary map.
+     *
+     * @param summary the map being built
+     * @param user    the entity to read
+     */
+    static void putAccountFields(Map<String, Object> summary, AppUserEntity user) {
         LocalDateTime createdAt = user.getCreatedAt();
         LocalDateTime lastActiveAt = user.getLastActiveAt();
-        Map<String, Object> summary = new HashMap<>();
         summary.put("id", user.getId());
         summary.put("username", user.getUsername());
         summary.put("email", user.getEmail() != null ? user.getEmail() : "");
@@ -332,6 +388,15 @@ public class UserController {
         summary.put("termsVersion", user.getTermsVersion());
         summary.put("homePostcode", user.getHomePostcode());
         summary.put("marketingEmailOptIn", user.isMarketingEmailOptIn());
+    }
+
+    /**
+     * Puts the sub-region standing fields into a summary map.
+     *
+     * @param summary  the map being built
+     * @param standing the user's standing, or null when none was computed
+     */
+    static void putSubRegionFields(Map<String, Object> summary, UserSubRegionSummary standing) {
         summary.put("subRegions", standing != null ? standing.names() : List.of());
         summary.put("subRegionStatus", standing != null ? standing.status() : null);
         summary.put("freeUntil", standing != null && standing.freeUntil() != null
@@ -339,6 +404,17 @@ public class UserController {
         summary.put("nextChangeOn", standing != null && standing.nextChangeOn() != null
                 ? standing.nextChangeOn().toString() : null);
         summary.put("overLimit", standing != null && standing.overLimit());
+    }
+
+    /**
+     * Puts the email-verification fields into a summary map.
+     *
+     * @param summary          the map being built
+     * @param user             the entity to read
+     * @param verificationSent when the user's newest unverified link was minted, or null
+     */
+    static void putVerificationFields(Map<String, Object> summary, AppUserEntity user,
+            Instant verificationSent) {
         // A self-registration still waiting on its verification link: disabled with the empty password marker,
         // the same shape RegistrationService.adminResendVerification acts on. An admin-disabled account holds a
         // password hash, so it is never mistaken for one.
@@ -347,6 +423,5 @@ public class UserController {
         summary.put("awaitingVerification", awaiting);
         summary.put("verificationSentAt",
                 awaiting && verificationSent != null ? verificationSent.toString() : null);
-        return summary;
     }
 }

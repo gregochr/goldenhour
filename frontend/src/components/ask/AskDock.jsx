@@ -1,13 +1,17 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import {
+  useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore,
+} from 'react';
 import PropTypes from 'prop-types';
 import AskClearAnswer from './AskClearAnswer.jsx';
 import AskConversation from './AskConversation.jsx';
 import AskInputRow from './AskInputRow.jsx';
 import { planActionsShape, refShape } from './askShapes.js';
 import useStickyViewportFill from '../../hooks/useStickyViewportFill.js';
-import { useGuide } from '../../context/GuideContext.jsx';
+import GuideLink from '../guide/GuideLink.jsx';
+import { useAskPlaceSlot, createCoverStore } from '../../context/AskPlaceSlotContext.jsx';
 
 import { ASK_DOCK_ID } from './askIds.js';
+import CloseButton from '../shared/CloseButton.jsx';
 
 /**
  * Keeps focus from falling to {@code <body>} when the dock stops being something focus can be in.
@@ -46,6 +50,35 @@ function useKeepFocusAlive(ref, inert, fallbackFocus) {
 }
 
 /**
+ * Escape closes the dock only while focus is inside it.
+ *
+ * <p>A native listener on the dock's own node, not a React prop: a keydown reaches it only when the
+ * focused element is inside the dock, which is exactly the rule, and stopping it here stops it for
+ * every {@code document}-level Escape rule too (React's own listener is further up, at the root).
+ * {@code onClose} is held in a ref so a fresh one each render does not re-subscribe.
+ *
+ * @param {{current: ?HTMLElement}} ref the dock
+ * @param {function(): void} onClose closes the dock and returns focus
+ */
+function useDockEscape(ref, onClose) {
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      // The stacked place panel answers its own Escape (Back to Ask); a press inside it is not the dock's.
+      if (event.target instanceof Element && event.target.closest('[data-place-slot]')) return;
+      event.stopPropagation();
+      onCloseRef.current();
+    };
+    node.addEventListener('keydown', onKeyDown);
+    return () => node.removeEventListener('keydown', onKeyDown);
+  }, [ref]);
+}
+
+/**
  * Ask PhotoCast's docked column — the answer surface from 1024px up (plan §2.6; design README, "Where
  * Ask lives": a 380px column docked right, main content narrows). The shell mounts it as a SIBLING of
  * the whole shell column (masthead, tab row and panel), so the masthead and the panel narrow together
@@ -70,6 +103,12 @@ function useKeepFocusAlive(ref, inert, fallbackFocus) {
  * <p><b>Closing keeps the conversation</b> (✕ and Escape only close); "New conversation" ends it. The
  * dock unmounts when closed, so its input row's text resets with each opening — the sheet's rule.
  *
+ * <p><b>The Map's place panel stacks over it</b> (map-place-panel-plan.md K5). The dock's stage holds the body (the
+ * conversation, its scroll and the input row) and, over it and below the header, an empty slot
+ * ({@code [data-place-slot]}) whose node is published through {@code AskPlaceSlotContext}. While a panel covers the body
+ * it is {@code inert} and {@code aria-hidden} but stays mounted, so typed text and scroll are kept; the header and its
+ * ✕ stay live. Escape from inside the slot is the panel's (Back to Ask), never the dock's.
+ *
  * <p>{@code data-ask-surface} is what {@code useOutsideDismiss} reads: a press in here dismisses no
  * map panel, so choosing a pick card does not close the drilldown it is being compared with.
  *
@@ -78,7 +117,7 @@ function useKeepFocusAlive(ref, inert, fallbackFocus) {
  * @param {boolean} props.sticky Plan and Coming up (the document scrolls: stick to the viewport); false
  *        on the Map, where the dock is the frame's own height
  * @param {boolean} props.inert a shell dialog, search or settings is open
- * @param {'map'|'plan'|'coming-up'} props.view the tab the suggestions are offered for and the view the
+ * @param {'map'|'plan'} props.view the screen the suggestions are offered for and the view the
  *        question is sent with
  * @param {string} props.viewLabel the view chip's text, e.g. "Plan · all regions"
  * @param {string} props.contextLabel what the header says the dock is beside, e.g. "on Plan"
@@ -89,16 +128,16 @@ function useKeepFocusAlive(ref, inert, fallbackFocus) {
  * @param {function(object): React.ReactNode} [props.pickActions] controls for each pick card's row
  * @param {boolean} [props.focusOnMount] false when the dock returns after the docked guide closed with focus
  *        already back on the guide's door; the question field is then left alone. Default true.
- * @param {{openInPlan: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
- *        the doors out of "Plan this" (F5). The dock is not modal, so {@code openInPlan} leaves it open
- *        beside the location sheet it opens (which makes it {@code inert} while it is up)
+ * @param {boolean} [props.held] the dock replaces a stand-in that already opened the column: no width-in
+ * @param {{showOnMap: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
+ *        the doors out of "Plan this" (F5). The dock is not modal, so {@code showOnMap} leaves it open
+ *        behind the map view it opens (which holds focus while it is up)
  */
 export default function AskDock({
   band, sticky, inert, view, viewLabel, contextLabel, inputRef, onClose, fallbackFocus,
-  pickActions = undefined, planActions = undefined, focusOnMount = true,
+  pickActions = undefined, planActions = undefined, focusOnMount = true, held = false,
 }) {
   const dockRef = useRef(null);
-  const { openGuide } = useGuide();
   useStickyViewportFill(dockRef, sticky);
   useKeepFocusAlive(dockRef, inert, fallbackFocus);
   // Opening focuses the question field — the mock's own behaviour, and the whole of what `/` means
@@ -106,29 +145,23 @@ export default function AskDock({
   // questions are off, and still the right place for focus (it names the reason).
   // Suppressed (`focusOnMount={false}`) when the dock is coming back after the docked guide closed and
   // focus is already on the guide's door: the dock reappearing is not the reader asking to type.
+  const placeSlot = useAskPlaceSlot();
+  // A place panel already open (the dock opened over it) stacks over this dock at once: the reader asked for the
+  // place, not for the field, so the field is not focused under it.
+  const placeOpenRef = placeSlot?.placeOpenRef ?? null;
   useEffect(() => {
-    if (focusOnMount) inputRef.current?.focus({ preventScroll: true });
+    if (focusOnMount && !placeOpenRef?.current) inputRef.current?.focus({ preventScroll: true });
     // Once per mounting, whatever `focusOnMount` does afterwards.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inputRef]);
 
-  // A native listener on the dock's own node, not a React prop: a keydown reaches it only when the
-  // focused element is inside the dock, which is exactly the rule, and stopping it here stops it for
-  // every `document`-level Escape rule too (React's own listener is further up, at the root).
-  // Held in a ref so a fresh `onClose` each render does not re-subscribe.
-  const onCloseRef = useRef(onClose);
-  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
-  useEffect(() => {
-    const node = dockRef.current;
-    if (!node) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
-      event.stopPropagation();
-      onCloseRef.current();
-    };
-    node.addEventListener('keydown', onKeyDown);
-    return () => node.removeEventListener('keydown', onKeyDown);
-  }, []);
+  useDockEscape(dockRef, onClose);
+
+  // Whether a place panel stands over the dock's body (the Map's K5): the body stays mounted, so the conversation, its
+  // scroll and the typed text are kept by construction, and is inert and hidden from assistive technology meanwhile.
+  const [fallbackCover] = useState(createCoverStore);
+  const cover = placeSlot?.cover ?? fallbackCover;
+  const covered = useSyncExternalStore(cover.subscribe, cover.get);
 
   return (
     <aside
@@ -139,6 +172,7 @@ export default function AskDock({
       data-testid="ask-dock"
       data-band={band}
       data-sticky={sticky ? '' : undefined}
+      data-held={held ? '' : undefined}
       inert={inert || undefined}
       className="wf-ask-dock"
     >
@@ -146,38 +180,38 @@ export default function AskDock({
         <header className="wf-ask-dock-head">
           <span className="wf-ask-dock-t" aria-hidden="true">Ask</span>
           <span className="wf-ask-dock-ctx" data-testid="ask-dock-context">
-            <span aria-hidden="true">· </span>
             {contextLabel}
           </span>
-          <button
-            type="button"
-            className="wf-ask-dock-x wf-ask-dock-help"
-            data-testid="ask-dock-guide"
-            aria-label="Guide for Ask PhotoCast"
-            onClick={() => openGuide('ask-photocast')}
-          >
-            <span aria-hidden="true">?</span>
-          </button>
-          <button
-            type="button"
-            className="wf-ask-dock-x wf-ask-dock-close"
-            data-testid="ask-dock-close"
-            aria-label="Close Ask"
-            onClick={onClose}
-          >
-            <span aria-hidden="true">✕</span>
-          </button>
+          <GuideLink page="ask-photocast" label="Guide for Ask PhotoCast" testId="ask-dock-guide" />
+          <CloseButton label="Close Ask" testId="ask-dock-close" onClick={onClose} />
         </header>
-        <div className="wf-ask-dock-scroll" data-testid="ask-dock-scroller">
-          <AskConversation
-            view={view}
-            viewLabel={viewLabel}
-            pickActions={pickActions}
-            planActions={planActions}
+        <div className="wf-ask-dock-stage">
+          <div
+            className="wf-ask-dock-body"
+            data-testid="ask-dock-body"
+            inert={covered || undefined}
+            aria-hidden={covered || undefined}
+          >
+            <div className="wf-ask-dock-scroll" data-testid="ask-dock-scroller" tabIndex={-1}>
+              <AskConversation
+                view={view}
+                viewLabel={viewLabel}
+                pickActions={pickActions}
+                planActions={planActions}
+              />
+              <AskClearAnswer inputRef={inputRef} />
+            </div>
+            <AskInputRow inputRef={inputRef} view={view} viewLabel={viewLabel} />
+          </div>
+          {/* The Map's place panel stacks here (a layer over the body, starting below the header so Ask's own ✕ stays
+              live). Empty unless a panel is stacked; the shell's context hands the node to the Map. */}
+          <div
+            className="wf-ask-dock-slot"
+            data-place-slot=""
+            data-testid="ask-dock-place-slot"
+            ref={placeSlot?.publishNode}
           />
-          <AskClearAnswer inputRef={inputRef} />
         </div>
-        <AskInputRow inputRef={inputRef} view={view} viewLabel={viewLabel} />
       </div>
     </aside>
   );
@@ -187,7 +221,7 @@ AskDock.propTypes = {
   band: PropTypes.oneOf(['desktop', 'wide']).isRequired,
   sticky: PropTypes.bool.isRequired,
   inert: PropTypes.bool.isRequired,
-  view: PropTypes.oneOf(['map', 'plan', 'coming-up']).isRequired,
+  view: PropTypes.oneOf(['map', 'plan']).isRequired,
   viewLabel: PropTypes.string.isRequired,
   contextLabel: PropTypes.string.isRequired,
   inputRef: refShape.isRequired,
@@ -196,4 +230,5 @@ AskDock.propTypes = {
   pickActions: PropTypes.func,
   planActions: planActionsShape,
   focusOnMount: PropTypes.bool,
+  held: PropTypes.bool,
 };

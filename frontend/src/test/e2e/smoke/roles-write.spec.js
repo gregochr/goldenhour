@@ -1,5 +1,5 @@
 import {
-  test, expect, loginAndWaitForForecast, openMapTab, stepIntoPast, clickMiddleChip, apiGet,
+  test, expect, loginAndWaitForForecast, openMapView, openFurtherAhead, stepIntoPastDay, clickMiddleChip, apiGet,
 } from './fixture.js';
 
 // A taller viewport than the default 1280x720: a Map callout opens beside its chip and is not scrollable, so with a
@@ -23,8 +23,8 @@ test.describe('Pro reader rates a past window', () => {
   test('the stars save, the block reads rated, and the saved row reads back', async ({ page }, testInfo) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page, 'pro');
-    await openMapTab(page);
-    await stepIntoPast(page);
+    await openMapView(page);
+    await stepIntoPastDay(page);
     await clickMiddleChip(page);
 
     const block = page.getByTestId('outcome-rating-block');
@@ -66,5 +66,124 @@ test.describe('Pro reader rates a past window', () => {
       && r.eventDate === sent.eventDate);
     expect(row, 'the saved rating is in the reader\'s own list').toBeTruthy();
     expect(row.rating).toBe(stars);
+  });
+});
+
+/**
+ * The Pro reader watches a date (docs/engineering/one-screen-plan.md O2b, D16; strip-back-plan.md SB3): "Watch this date"
+ * in an OPENED Further ahead row writes one favourite row (`POST /api/user/settings/favourites/dates/{key}`), and the row
+ * stays in its month, marked (the bookmark mark, "watching," in its name), still selected with focus still on its toggle. There
+ * is no Watching group, and the date is never a chip in Your places. Un-watching leaves the panel open too.
+ *
+ * <p>Like the rating above it WRITES shared state (the `pro` reader's own list), so it lives in this serial project and
+ * takes the watch straight back, even when an assertion fails, so a re-run (`--repeat-each`) finds the list as it began.
+ * It does not depend on which dates the seeded almanac holds: it takes the LAST row, the one furthest beyond the forecast,
+ * so it has no lane in This week to graduate to.
+ */
+test.describe('Pro reader watches a date', () => {
+  test('the watched row stays in its month, marked and open, and un-watching keeps it open', async ({ page }) => {
+    test.setTimeout(60_000);
+    await loginAndWaitForForecast(page, 'pro');
+    await openFurtherAhead(page);
+
+    // The smoke project runs at 1280 px, the desktop layout (Fell F5h): a row SELECTS and its panel is the detail beside
+    // the list, so Watch this date lives in `further-ahead-detail`. (The phone layout opens the row in place.)
+    const entries = page.getByTestId('coming-up-entry');
+    await expect(entries.last()).toBeVisible();
+    const entryId = await entries.last().getAttribute('data-entry-id');
+    const entry = page.locator(`[data-testid="coming-up-entry"][data-entry-id="${entryId}"]`);
+    const row = entry.getByTestId('coming-up-row');
+    await row.click();
+    await expect(row).toHaveAttribute('aria-current', 'true');
+
+    // By accessible name, never `aria-pressed` (screen-spec.md D1): an unwatched toggle is named "Watch this date", a
+    // watched one "Watching".
+    const toggle = page.getByTestId('further-ahead-detail').getByTestId('coming-up-watch-toggle');
+    await expect(toggle, 'a selected row offers Watch this date to a Pro reader').toBeVisible();
+    await expect(toggle).toHaveAccessibleName('Watch this date');
+    const dateChips = page.locator('[data-testid="your-places-chip"][data-kind="date"]');
+
+    try {
+      const saved = page.waitForResponse((r) => r.url().includes('/api/user/settings/favourites/dates/')
+        && r.request().method() === 'POST');
+      await toggle.click();
+      const response = await saved;
+      expect(response.status(), 'POST .../favourites/dates/{key}').toBe(200);
+      const key = decodeURIComponent(response.url().split('/dates/')[1]);
+      expect(key).toMatch(/^[a-z-]+:\d{4}-\d{2}-\d{2}$/);
+      expect((await response.json()).dates.map((d) => d.key)).toContain(key);
+
+      // The same row, in the same month list: marked, still open, focus never moved, no Watching group anywhere.
+      await expect(page.locator(`[data-testid="coming-up-list"] [data-entry-id="${entryId}"]`)).toHaveCount(1);
+      await expect(entry).toHaveAttribute('data-watched', 'true');
+      await expect(row).toHaveAttribute('aria-current', 'true');
+      await expect(row).toHaveAccessibleName(/watching,/);
+      await expect(toggle).toHaveAccessibleName('Watching');
+      await expect(toggle).toBeFocused();
+      await expect(page.getByRole('heading', { level: 3, name: 'Watching' })).toHaveCount(0);
+      await expect(dateChips).toHaveCount(0);
+
+      // The list reads back from the reader's own endpoint.
+      const own = await apiGet(page, '/api/user/settings/favourites');
+      expect(own.status()).toBe(200);
+      expect((await own.json()).dates.map((d) => d.key)).toContain(key);
+
+      // And back: un-watching leaves the panel open (the press is stored first), focus still on its toggle.
+      await toggle.click();
+      await expect(entry).not.toHaveAttribute('data-watched', 'true');
+      await expect(row).toHaveAttribute('aria-current', 'true');
+      await expect(toggle).toHaveAccessibleName('Watch this date');
+      await expect(toggle).toBeFocused();
+    } finally {
+      if ((await toggle.getAttribute('data-starred')) === 'true') {
+        await toggle.click();
+        await expect(toggle).toHaveAccessibleName('Watch this date');
+      }
+    }
+  });
+});
+
+/**
+ * The same watch at 390 px (the phone layout, Fell F5h): the row OPENS in place, the toggle lives inside the opened entry,
+ * and watching keeps the row open (`aria-expanded`) with focus still on the toggle. Takes the watch straight back.
+ */
+test.describe('Pro reader watches a date on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('the row stays open and focus stays on the toggle', async ({ page }) => {
+    test.setTimeout(60_000);
+    await loginAndWaitForForecast(page, 'pro');
+    await openFurtherAhead(page);
+
+    const entries = page.getByTestId('coming-up-entry');
+    await expect(entries.last()).toBeVisible();
+    const entryId = await entries.last().getAttribute('data-entry-id');
+    const entry = page.locator(`[data-testid="coming-up-entry"][data-entry-id="${entryId}"]`);
+    const row = entry.getByTestId('coming-up-row');
+    await row.click();
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('further-ahead-detail')).toHaveCount(0);
+
+    const toggle = entry.getByTestId('coming-up-watch-toggle');
+    await expect(toggle).toHaveAccessibleName('Watch this date');
+    try {
+      const saved = page.waitForResponse((r) => r.url().includes('/api/user/settings/favourites/dates/')
+        && r.request().method() === 'POST');
+      await toggle.click();
+      expect((await saved).status()).toBe(200);
+      await expect(entry).toHaveAttribute('data-watched', 'true');
+      await expect(row).toHaveAttribute('aria-expanded', 'true');
+      await expect(toggle).toHaveAccessibleName('Watching');
+      await expect(toggle).toBeFocused();
+      await toggle.click();
+      await expect(entry).not.toHaveAttribute('data-watched', 'true');
+      await expect(row).toHaveAttribute('aria-expanded', 'true');
+      await expect(toggle).toBeFocused();
+    } finally {
+      if ((await toggle.getAttribute('data-starred')) === 'true') {
+        await toggle.click();
+        await expect(toggle).toHaveAccessibleName('Watch this date');
+      }
+    }
   });
 });

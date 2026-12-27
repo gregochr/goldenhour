@@ -6,6 +6,7 @@ import com.anthropic.models.messages.TextBlockParam;
 import com.anthropic.models.messages.batches.BatchCreateParams;
 import com.gregochr.goldenhour.config.BatchCachePrimerProperties;
 import com.gregochr.goldenhour.entity.EvaluationModel;
+import com.gregochr.goldenhour.entity.EvaluationModel.RequestStyle;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -244,13 +245,16 @@ public class BatchRequestFactory {
      *
      * @param model the evaluation model
      * @param data  the atmospheric data of the task
-     * @return a stable key, equal for two tasks exactly when they share a cache prefix
+     * @return a stable key, equal for two tasks exactly when they may share a cache prefix
      */
     public String cachePrefixKey(EvaluationModel model, AtmosphericData data) {
         Objects.requireNonNull(model, "model");
         Objects.requireNonNull(data, "data");
         String builderName = selectBuilder(data) == coastalBuilder ? "coastal" : "inland";
-        return model.getModelId() + "|" + builderName;
+        // HAIKU_55 and HAIKU_55_T share a model id but send different effort and thinking
+        // settings, so they must not share a primer. The builder name stays last.
+        String variant = model.requestStyle() == RequestStyle.MEDIUM_EFFORT_ADAPTIVE ? "+medium" : "";
+        return model.getModelId() + variant + "|" + builderName;
     }
 
     private static CacheControlEphemeral skyCacheControl(boolean longLived) {

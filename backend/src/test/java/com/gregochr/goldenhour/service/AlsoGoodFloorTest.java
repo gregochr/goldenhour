@@ -43,6 +43,26 @@ class AlsoGoodFloorTest {
     }
 
     @Nested
+    @DisplayName("minimum for any pick")
+    class MinimumForAnyPick {
+
+        @Test
+        void atExactlyThreeClears() {
+            assertThat(AlsoGoodFloor.clearsMinimum(3.0)).isTrue();
+        }
+
+        @Test
+        void justBelowThreeDoesNot() {
+            assertThat(AlsoGoodFloor.clearsMinimum(2.9)).isFalse();
+        }
+
+        @Test
+        void justAboveThreeClears() {
+            assertThat(AlsoGoodFloor.clearsMinimum(3.1)).isTrue();
+        }
+    }
+
+    @Nested
     @DisplayName("gap from the top region")
     class GapFromTop {
 

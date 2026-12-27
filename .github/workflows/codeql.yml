@@ -116,10 +116,25 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: maven
+
+      # Restore-only Maven cache, prefix-matched to the cache ci.yml's Backend job saves under setup-java's
+      # key shape (`setup-java-<OS>-<arch>-maven-<pom hash>`). This job never runs the full verify build, so
+      # a cache it saved would be partial and, under the exact key, an exact hit for every later job on that
+      # pom; never save from here.
+      - name: Restore Maven cache (restore-only)
+        if: needs.changes.outputs.docs_only != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-restore-only
+          restore-keys: setup-java-${{ runner.os }}-
+
+      - name: Prepare Maven wrapper
+        if: needs.changes.outputs.docs_only != 'true'
+        uses: ./.github/actions/maven-wrapper
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: ${{ needs.changes.outputs.docs_only == 'true' && 'javascript-typescript' || 'javascript-typescript, java-kotlin' }}
           config-file: ./.github/codeql/codeql-config.yml
@@ -135,12 +150,12 @@ jobs:
 
       - name: Perform CodeQL Analysis (Java/Kotlin)
         if: needs.changes.outputs.docs_only != 'true'
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: "/language:java-kotlin"
 
       - name: Perform CodeQL Analysis (JavaScript/TypeScript)
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: "/language:javascript-typescript"
 

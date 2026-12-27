@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect } from '@playwright/test';
+import { pinnedNow, pinnedUkToday } from './pinned-clock.js';
 
 /**
  * The smoke suite's shared fixture (docs/engineering/engineering-gaps-plan.md, Phases 2 and 3a.1).
@@ -95,6 +96,13 @@ export function loginAsAdmin(page) {
 }
 
 export const test = base.extend({
+  // The pinned clock (pinned-clock.js): every page starts at the run's one fixed instant and ticks on in real time,
+  // so the browser's "today" is the backend's. Timers stay real; only Date and friends are moved.
+  context: async ({ context }, use) => {
+    await context.clock.install({ time: pinnedNow() });
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    await use(context);
+  },
   // How many basemap tile requests the page has made (each is fulfilled by the stub below). A spec polls it
   // with expect.poll rather than waitForRequest, which could arm after the request had already gone.
   tiles: async ({ page }, use) => {
@@ -233,6 +241,19 @@ export async function fetchForecast(page, date) {
 }
 
 /**
+ * The briefing as this session is served it (the weather oracle for the place card's weather).
+ *
+ * @param {import('@playwright/test').Page} page a signed-in page
+ * @returns {Promise<object>}
+ */
+export async function fetchBriefing(page) {
+  const token = await tokenOf(page);
+  const response = await page.request.get('/api/briefing', { headers: { Authorization: `Bearer ${token}` } });
+  expect(response.status(), 'GET /api/briefing').toBe(200);
+  return response.json();
+}
+
+/**
  * The served rows of one window, from a forecast read.
  *
  * @param {Array<object>} rows `fetchForecast`'s rows
@@ -260,19 +281,41 @@ export function starsOf(rows, evId) {
 }
 
 /**
- * Selects a tab by its id and waits for it to read as selected.
+ * Opens the ☰ menu and waits for its rows. The menu is one mount at every width (one-screen-plan.md D9, D14).
  *
  * @param {import('@playwright/test').Page} page
- * @param {string} id 'plan' | 'coming-up' | 'map' | 'operations'
  */
-export async function openTab(page, id) {
-  const tab = page.getByTestId(`window-first-tab-${id}`);
-  await tab.click();
-  await expect(tab).toHaveAttribute('aria-selected', 'true');
+export async function openMenu(page) {
+  await page.getByTestId('masthead-menu-button').click();
+  await expect(page.getByTestId('masthead-menu')).toBeVisible();
 }
 
 /**
- * Signs in, waits for the shell, and waits for the Map tab (it is offered only once the forecast has arrived).
+ * Opens Operations through the ☰ menu's row (admin only) and waits for the view and its content.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+export async function openOperations(page) {
+  await openMenu(page);
+  await page.getByTestId('masthead-menu-operations').click();
+  await expect(page.getByTestId('operations-screen')).toBeVisible();
+}
+
+/**
+ * Goes to Further ahead, the bottom section of the screen, by the "Further ahead ↓" jump at the top of This week, and
+ * waits until its heading is the focused element (one-screen-plan.md O2). The Coming up tab no longer shows a panel: it
+ * is a door onto this section, and nothing else links to it.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+export async function openFurtherAhead(page) {
+  await page.getByTestId('further-ahead-jump').click();
+  await expect(page.getByTestId('further-ahead-heading')).toBeFocused();
+}
+
+/**
+ * Signs in, waits for the shell, and waits for the forecast to land: the heat strip's window cards are what the map
+ * view's doors hang from (every device opens on This week, one-screen-plan.md §7 Q1, so there is no landing to settle).
  *
  * @param {import('@playwright/test').Page} page
  * @param {'admin'|'lite'|'pro'} [role] which seeded account
@@ -280,7 +323,7 @@ export async function openTab(page, id) {
 export async function loginAndWaitForForecast(page, role = 'admin') {
   await loginAs(page, role);
   await expect(page.getByTestId('window-first-shell')).toBeVisible();
-  await expect(page.getByTestId('window-first-tab-map')).toBeVisible();
+  await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
 }
 
 /** The guide site's origin, which the app frames. Stubbed by {@link stubGuideFrame}: the suite never reaches it. */
@@ -331,16 +374,52 @@ export function visibleChips(page) {
 }
 
 /**
- * Opens the Map tab and waits until its label layer has measured and placed its chips (`data-placed`), the
- * fonts have loaded and at least one chip is visible, so no spec reads a position mid-placement.
+ * Opens the map VIEW through a This week card (the third, never the first: it may be the window about to pass) and waits
+ * until its label layer has measured and placed its chips (`data-placed`), the fonts have loaded and at least one chip is
+ * visible, so no spec reads a position mid-placement. (The Map is a view, not a tab, and has no button of its own:
+ * one-screen-plan.md D1.)
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {number} [index] which window card to press
+ * @param {{plain?: boolean}} [options] `plain` presses the Filters popover's door-lens Clear, so the map reads as it did when its own
+ *        button opened it: no card's reach tier or rating floor carried over (a few specs assert on the whole roster)
+ */
+export async function openMapView(page, index = 2, { plain = false } = {}) {
+  // Visible cards only: a card inside a folded quiet day is mounted but hidden, and is not a card the reader can press.
+  await page.getByTestId('wf-heat-card').filter({ visible: true }).nth(index).click();
+  await expect(page.getByTestId('map-screen')).toBeVisible();
+  await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toHaveCount(1);
+  if (plain) {
+    // Only once the pane has placed its chips is the door's lens drawn or absent for good: a check earlier would skip it.
+    // Since Fell F5f the lens is a row in the Filters popover on tablet and desktop, so open it, clear, close it again.
+    // The phone has no Filters chip: it keeps the lens line above the map frame, with its own Clear.
+    const phoneClear = page.getByTestId('map-lens-note-clear');
+    if (await phoneClear.isVisible()) await phoneClear.click();
+    const chip = page.getByTestId('wf-filters-chip');
+    if (await chip.isVisible()) {
+      // The door leaves focus on the view's title: pressing the chip takes it, so hand it back after.
+      const title = page.getByTestId('map-screen-title');
+      const titleHadFocus = await title.evaluate((el) => el === document.activeElement).catch(() => false);
+      await chip.click();
+      const clear = page.getByTestId('wf-filters-door-lens-clear');
+      if (await clear.isVisible()) await clear.click();
+      if (await page.getByTestId('wf-filters-panel').isVisible()) await chip.click();
+      await expect(page.getByTestId('wf-filters-panel')).toHaveCount(0);
+      if (titleHadFocus) await title.focus();
+    }
+  }
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => visibleChips(page).count()).toBeGreaterThan(0);
+}
+
+/**
+ * Closes the map view with its close button and waits for it to be gone.
  *
  * @param {import('@playwright/test').Page} page
  */
-export async function openMapTab(page) {
-  await openTab(page, 'map');
-  await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toHaveCount(1);
-  await page.evaluate(() => document.fonts.ready);
-  await expect.poll(() => visibleChips(page).count()).toBeGreaterThan(0);
+export async function closeMapView(page) {
+  await page.getByTestId('map-screen-close').click();
+  await expect(page.getByTestId('map-screen')).toBeHidden();
 }
 
 /**
@@ -370,17 +449,35 @@ export async function chipStars(page) {
  * @returns {Promise<Array<{name: string, star: number}>>}
  */
 export async function settledChipStars(page) {
+  await unchangedOverThreeFrames(page, () => chipStars(page), 'the Map labels to settle after the last change');
+  return chipStars(page);
+}
+
+/** Polls until {@code read} returns the same thing on both sides of three animation frames. */
+async function unchangedOverThreeFrames(page, read, message) {
   let previous = null;
   await expect.poll(async () => {
     await page.evaluate(() => new Promise((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     }));
-    const current = JSON.stringify(await chipStars(page));
+    const current = JSON.stringify(await read());
     const unchanged = current === previous;
     previous = current;
     return unchanged;
-  }, { message: 'the Map labels to settle after the last change' }).toBe(true);
-  return chipStars(page);
+  }, { message }).toBe(true);
+}
+
+/**
+ * Resolves once no visible chip has moved for three animation frames: the camera has come to rest. A flight can
+ * leave the chip LIST alone for longer than that while every chip is still travelling, so this compares positions.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+export async function chipsAtRest(page) {
+  await unchangedOverThreeFrames(page, () => visibleChips(page).evaluateAll((els) => els.map((el) => {
+    const box = el.getBoundingClientRect();
+    return [el.getAttribute('aria-label'), Math.round(box.left), Math.round(box.top)];
+  })), 'the Map labels to come to rest');
 }
 
 /**
@@ -415,21 +512,29 @@ export async function activeWindowId(page) {
 }
 
 /**
- * Clicks the visible chip nearest the vertical middle of the viewport. A Map callout opens beside its chip and
- * cannot scroll, so a chip low on the map can leave the callout's lower controls (the "How was it?" stars) below
- * the fold, and which chip is first in the DOM varies with how the label layer culled them. A middle chip always
- * leaves room both ways.
+ * Clicks the visible chip nearest the vertical middle of the viewport and waits for its callout. A Map callout
+ * opens beside its chip and cannot scroll, so a chip low on the map can leave the callout's lower controls (the
+ * "How was it?" stars) below the fold, and which chip is first in the DOM varies with how the label layer culled
+ * them. A middle chip always leaves room both ways.
+ *
+ * ⚠️ The label layer re-places its chips a frame or two after a window change or a close (see `settledChipStars`),
+ * so this first waits for the chips to settle, then clicks the chosen chip by its accessible name rather than by
+ * index: a repaint between measuring and clicking can re-order or drop chips, and an index would then land the
+ * click on bare map (the roles.spec.js "no LITE locks" flake, which saw no callout at all). It finishes by
+ * asserting the callout opened, which every caller expects.
  *
  * @param {import('@playwright/test').Page} page
  */
 export async function clickMiddleChip(page) {
-  const chips = visibleChips(page);
+  await settledChipStars(page);
   const middle = page.viewportSize().height / 2;
-  const distances = await chips.evaluateAll((els, mid) => els.map((el) => {
+  const measured = await visibleChips(page).evaluateAll((els, mid) => els.map((el) => {
     const box = el.getBoundingClientRect();
-    return Math.abs(box.top + box.height / 2 - mid);
+    return { label: el.getAttribute('aria-label'), distance: Math.abs(box.top + box.height / 2 - mid) };
   }), middle);
-  await chips.nth(distances.indexOf(Math.min(...distances))).click();
+  const nearest = measured.reduce((best, chip) => (chip.distance < best.distance ? chip : best));
+  await page.getByRole('button', { name: nearest.label, exact: true }).first().click();
+  await expect(page.getByTestId('map-callout')).toBeVisible();
 }
 
 /**
@@ -449,6 +554,36 @@ export async function stepIntoPast(page) {
 }
 
 /**
+ * Steps the Map's window control back until the active window is a past window on an EARLIER DAY than today's UK
+ * date (the pill reads "Past" and the window id `solar:YYYY-MM-DD:TYPE` carries an earlier date). Use it, not
+ * `stepIntoPast`, at every "How was it?" step.
+ *
+ * Why: two clocks disagree. The window's "Past" pill flips 30 min after the EARLIEST place's event, but each place
+ * opens its rating block 30 min after ITS OWN event, and the seeder's real sunrise and sunset times spread its places
+ * over about 14 minutes. In that gap `stepIntoPast` stops on today's window while most places are not yet ratable,
+ * and the middle chip often has no rating block. Every place's event on an earlier day is more than 30 min old, so
+ * every chip is ratable whatever the time of day. Each step waits for the pill to change, so no press is lost.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+export async function stepIntoPastDay(page) {
+  const pill = page.getByTestId('wf-win-pill');
+  const today = pinnedUkToday();
+  const isEarlierDay = async () => {
+    const id = await activeWindowId(page);
+    const date = id === undefined ? null : SOLAR_ID.exec(id)?.[1];
+    return date !== null && date !== undefined && date < today;
+  };
+  for (let i = 0; i < 12 && !(await isEarlierDay()); i += 1) {
+    const before = await pill.innerText();
+    await page.getByTestId('wf-win-prev').click();
+    await expect(pill).not.toHaveText(before);
+  }
+  expect(await isEarlierDay(), 'the active window is on an earlier day than today').toBe(true);
+  await expect(page.getByTestId('wf-win-past')).toBeVisible();
+}
+
+/**
  * A served JSON body, read with the signed-in reader's own token through `page.request`, which the page's
  * hygiene recorder never sees (so a refusal can be asserted without being a finding).
  *
@@ -461,3 +596,37 @@ export async function apiGet(page, path) {
 }
 
 export { expect };
+
+/**
+ * Waits for the home page to stop changing height, so a later probe compares like with like. Call it BEFORE signing in (it
+ * has to see the answers go by). `answered()` resolves once the answers that move the height (warnings, settings,
+ * favourites) are in; `settled()` also waits for every thumbnail on show to be painted and for two reads of the height a
+ * poll apart to agree. No fixed sleep, and not `networkidle`, which this page never reaches.
+ *
+ * Pro or Admin only: a Lite page never asks for the favourites, so these waits would time out there.
+ *
+ * @param {import('@playwright/test').Page} page the page, not yet signed in
+ * @returns {{answered: function(): Promise<*>, settled: function(): Promise<void>}} the two waits
+ */
+export function watchPageSettling(page) {
+  const answers = ['/api/warnings', '/api/user/settings', '/api/user/settings/favourites'].map((path) => page.waitForResponse(
+    (response) => new URL(response.url()).pathname === path));
+  // Joined and marked handled at once: a test that skips or ends without awaiting would otherwise turn red on the
+  // unhandled "Test ended" rejections. Awaiting `answered()` still rejects.
+  const all = Promise.all(answers);
+  all.catch(() => {});
+  const answered = () => all;
+  const settled = async () => {
+    await answered();
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="wf-heat-canvas"]')]
+      .every((canvas) => canvas.offsetParent === null || canvas.style.height !== ''));
+    let last = null;
+    await expect.poll(async () => {
+      const height = await page.evaluate(() => document.scrollingElement.scrollHeight);
+      const same = height === last;
+      last = height;
+      return same;
+    }, { message: 'the page height holds steady', intervals: [250] }).toBe(true);
+  };
+  return { answered, settled };
+}

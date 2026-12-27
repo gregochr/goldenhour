@@ -1,7 +1,8 @@
 import PropTypes from 'prop-types';
 import PanelSection from '../data/PanelSection.jsx';
 import { isCycleJob } from '../../utils/schedulerSolar.js';
-import { STATUS_ACTIVE, STATUS_OFF } from '../../utils/schedulerView.js';
+import { ignoreHeldKey } from '../../utils/paidRuns.js';
+import { STATUS_ACTIVE, STATUS_OFF, configRequirementSuffix } from '../../utils/schedulerView.js';
 
 /** What Run now says it does: a cycle job starts a cycle and tonight's still runs; any other just runs. */
 const RUN_NOW_CYCLE = "Starts a cycle straight away. Tonight's still runs.";
@@ -34,14 +35,15 @@ export function RunNowButton({ jobKey, disabled, pending, triggered, description
   return (
     <div className={ROW} data-testid={`run-now-${jobKey}`}>
       <div className="min-w-0">
-        <p className="text-[13px] text-plex-text">Run now</p>
-        <p className="text-xs text-plex-text-secondary" aria-live="polite" data-testid={`run-now-text-${jobKey}`}>
+        <p className="text-ctl text-ink">Run now</p>
+        <p className="text-xs text-ink-2" aria-live="polite" data-testid={`run-now-text-${jobKey}`}>
           {triggered ? TRIGGERED_TEXT : description}
         </p>
       </div>
       <button
         type="button"
         onClick={() => { if (!blocked) onRun(); }}
+        onKeyDown={ignoreHeldKey}
         className={BUTTON}
         disabled={disabled}
         aria-disabled={blocked || undefined}
@@ -82,8 +84,9 @@ export default function JobActions({ job, actions, onRunNow, onPause, onResume }
     <PanelSection label="Job actions" testId="scheduler-panel-actions">
       <div className="flex flex-col gap-4">
         {off && job.configSource && (
-          <p className="text-xs text-plex-text-secondary" data-testid={`requires-${job.jobKey}`}>
-            Requires <span className="break-all font-mono text-plex-text">{job.configSource}</span>
+          <p className="text-xs text-ink-2" data-testid={`requires-${job.jobKey}`}>
+            Requires <span className="break-all tabular-nums text-ink">{job.configSource}</span>
+            {configRequirementSuffix(job.configSource)}
           </p>
         )}
         <RunNowButton
@@ -96,8 +99,8 @@ export default function JobActions({ job, actions, onRunNow, onPause, onResume }
         />
         <div className={ROW}>
           <div className="min-w-0">
-            <p className="text-[13px] text-plex-text">{active ? 'Pause' : 'Resume'}</p>
-            <p className="text-xs text-plex-text-secondary" aria-live="polite" data-testid={`pause-text-${job.jobKey}`}>
+            <p className="text-ctl text-ink">{active ? 'Pause' : 'Resume'}</p>
+            <p className="text-xs text-ink-2" aria-live="polite" data-testid={`pause-text-${job.jobKey}`}>
               {active ? 'Skips its fires until you resume it.' : 'Fires again from its next time.'}
             </p>
           </div>
@@ -113,7 +116,7 @@ export default function JobActions({ job, actions, onRunNow, onPause, onResume }
           </button>
         </div>
         {actions.error && (
-          <p className="text-xs text-plex-coral" role="alert" data-testid="scheduler-action-error">
+          <p className="text-xs text-danger" role="alert" data-testid="scheduler-action-error">
             {actions.error}
           </p>
         )}

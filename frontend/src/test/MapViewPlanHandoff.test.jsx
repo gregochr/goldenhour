@@ -9,122 +9,44 @@
  * `FiltersPopover` mocked to probes exposing exactly the state this file asserts on, since the real
  * children add nothing this file needs and a lot jsdom cannot lay out.
  */
+import './mapViewQuietMocks.jsx';
+import { mountCorner, removeCorner } from './mapViewCornerMocks.js';
+import { camera } from './mapViewCameraMocks.jsx';
+import {
+  heatLayerCalls, mapLabelsCalls, NEAR, spotOf, TODAY,
+} from './mapViewDoorProbes.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 
-let cornerEl;
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-
-  class Control {
-    constructor(options = {}) { this.options = options; }
-
-    addTo(map) {
-      this._container = this.onAdd(map);
-      this._container.classList.add('leaflet-control');
-      map._corner.appendChild(this._container);
-      return this;
-    }
-
-    remove() {
-      this._container?.remove();
-      return this;
-    }
-  }
-
-  const DomEvent = {
-    disableClickPropagation: () => {},
-    disableScrollPropagation: () => {},
-  };
-  // `latLngBounds` for `FitBoundsController` (the `focusPoints` door fits through it).
-  const latLngBounds = (points) => ({ points });
-  const L = { icon, divIcon, point, Control, DomEvent, latLngBounds };
-  return { default: L, ...L };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: (...args) => { flyToCalls.push(args); },
-    fitBounds: (bounds) => { fitBoundsCalls.push(bounds); },
-    addControl: () => {},
-    _corner: cornerEl,
-  }),
-}));
-
 /** Every `map.flyTo` call - the camera a LOCATION door flies, read off the map. */
-const flyToCalls = [];
+const flyToCalls = camera.flyTo;
 
 /** Every `map.fitBounds` call - what the `focusPoints` door's camera does, read off the map. */
-const fitBoundsCalls = [];
-
-/** The field, recording the points it is handed - the lens is asserted on what the kernel gets. */
-const heatLayerCalls = [];
-vi.mock('../components/MapHeatLayer.jsx', () => ({
-  default: (props) => { heatLayerCalls.push(props); return <div data-testid="map-heat-layer" />; },
-}));
-
-/** Captures every props object handed to `MapLabels` — the filtered/visible pool, for the region
- *  scope-flip assertion (`heatArea`/`areaSpots` vs `spots`). */
-const mapLabelsCalls = [];
-vi.mock('../components/map/MapLabels.jsx', () => ({
-  default: (props) => { mapLabelsCalls.push(props); return null; },
-}));
-
-/** The selection callout, mocked to a probe — proves a location the carried floor filters OUT of
- *  the visible pool still gets its callout, because the effect is a direct state write. */
-vi.mock('../components/map/MapCallout.jsx', () => ({
-  default: (props) => (
-    <div data-testid="probe-callout">
-      <span data-testid="probe-callout-name">{props.location?.name ?? ''}</span>
-    </div>
-  ),
-}));
+const fitBoundsCalls = camera.fitBounds;
 
 /** Every filter/scope figure the effect writes, read straight off what `MapView` hands the REAL
  *  filter popover — never re-derived, so this file cannot disagree with the production wiring
- *  about which prop carries which state. `DRIVE_TIME_TIERS` re-exported because `MapBreadcrumb`
+ *  about which prop carries which state. `DRIVE_TIME_TIERS` re-exported because the filter chrome
  *  imports it from this same module. */
 const filtersPopoverCalls = [];
 vi.mock('../components/map/FiltersPopover.jsx', () => ({
-  default: (props) => { filtersPopoverCalls.push(props); return null; },
+  // Fell F5f: the door's lens is a row of the Filters popover (the lens note is gone). The probe draws what MapView
+  // hands it (`doorLens`: the words and the one Clear) under the old test ids, so every claim below still reads it.
+  default: (props) => {
+    filtersPopoverCalls.push(props);
+    if (!props.doorLens) return null;
+    return (
+      <div data-testid="map-lens-note">
+        <span>{props.doorLens.text}</span>
+        <button type="button" data-testid="map-lens-note-clear" onClick={props.doorLens.onClear}>Clear</button>
+      </div>
+    );
+  },
   DRIVE_TIME_TIERS: [[0, 'Any'], [45, '45 min'], [90, '1h 30'], [150, '2h 30']],
 }));
-
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn(() => Promise.resolve({})) }));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
 import { getAstroAvailableDates } from '../api/astroApi.js';
@@ -133,20 +55,11 @@ import { deferred } from './askFixtures.js';
 import { reachLensStub } from './reachLensStub.js';
 import { tierById } from '../utils/reachLens.js';
 
-const TODAY = '2026-01-15';
-
 // One rated 5★, in "North East" (the area region); one rated 1★ — below the door's 4★ floor, so it
 // is dropped from the visible/labelled pool at that floor but is still the door's OWN carried
 // location — also in "North East"; one in "Lake District", outside the area, to prove a jump there
 // flips scope. All three carry a SUNSET forecast for TODAY so `MapCallout` (gated on
 // `selectedLoc && activeMapEvent`) can render regardless of which one is selected.
-const NEAR = {
-  id: 1, name: 'Near', lat: 55.61, lon: -1.71, regionName: 'North East', locationType: ['LANDSCAPE'],
-  forecastsByDate: new Map([[TODAY, {
-    sunset: { rating: 5, solarEventTime: `${TODAY}T16:12:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-    sunrise: { rating: 5, solarEventTime: `${TODAY}T08:12:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-  }]]),
-};
 const FILTERED_OUT = {
   id: 2, name: 'Filtered Out', lat: 55.62, lon: -1.72, regionName: 'North East', locationType: ['LANDSCAPE'],
   forecastsByDate: new Map([[TODAY, {
@@ -171,13 +84,6 @@ const EXCLUDED_UNSELECTED = {
   }]]),
 };
 
-function spotOf(loc, rating = 5) {
-  return {
-    id: loc.id, name: loc.name, lat: loc.lat, lng: loc.lon, regionName: loc.regionName,
-    rid: loc.regionName, bortleClass: 4, r: [rating],
-  };
-}
-
 const ALL_LOCATIONS = [NEAR, FILTERED_OUT, FAR, EXCLUDED_UNSELECTED];
 const AREA_SPOTS = [spotOf(NEAR, 5), spotOf(FILTERED_OUT, 1), spotOf(EXCLUDED_UNSELECTED, 1)]; // "My area" = North East only
 const ALL_SPOTS = [...AREA_SPOTS, spotOf(FAR, 5)];
@@ -196,6 +102,7 @@ const HEAT = {
   catalogueBounds: [[53.9, -3.4], [55.7, -1.3]],
 };
 
+const FAR_NIGHT = '2026-01-20';
 const DOOR_BASE = {
   source: 'plan', eventType: 'SUNSET', date: TODAY, region: null,
   minRating: null, limitMinutes: null, locationName: null,
@@ -225,21 +132,19 @@ beforeEach(() => {
   heatLayerCalls.length = 0;
   fitBoundsCalls.length = 0;
   flyToCalls.length = 0;
-  cornerEl = document.createElement('div');
-  cornerEl.className = 'leaflet-bottom leaflet-right';
-  document.body.appendChild(cornerEl);
+  mountCorner();
 });
 
 afterEach(() => {
   localStorage.clear();
-  cornerEl.remove();
+  removeCorner();
   vi.clearAllMocks();
 });
 
 describe('MapView — the door-landing effect applies the WHOLE payload atomically', () => {
-  it('event: sets eventType — the crumb\'s window clause names the carried kind, not the initial one', async () => {
+  it('event: sets eventType — the window control names the carried kind, not the initial one', async () => {
     await renderTab({ planHandoff: { ...DOOR_BASE, eventType: 'SUNRISE', nonce: 1 } });
-    expect(screen.getByTestId('wf-map-breadcrumb-window')).toHaveTextContent('Tonight sunrise');
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/Sunrise Tonight/);
   });
 
   it('event: marks the door\'s window as the reader\'s OWN choice (userHasOverriddenEvent=true), '
@@ -247,7 +152,7 @@ describe('MapView — the door-landing effect applies the WHOLE payload atomical
       + 'copied `false` silently clobbers (2026-09-04 review, plan §4 #12)', async () => {
     // Mount on SUNRISE via auto-follow (flag starts false).
     const { rerender } = await renderTab({ autoEventType: 'SUNRISE', planHandoff: null });
-    expect(screen.queryByTestId('wf-map-breadcrumb')).toBeNull();
+    expect(screen.queryByTestId('map-lens-note')).toBeNull();
 
     // The reader manually steps the window control — `selectEvRow` sets the flag true, exactly
     // like a click on any row. This is the "has used the window control before" precondition.
@@ -273,7 +178,7 @@ describe('MapView — the door-landing effect applies the WHOLE payload atomical
     // screens up, re-running it on the NEXT commit and silently pulling the event back onto
     // `autoEventType` — this assertion is what catches that, not the shallower "did SUNRISE ever
     // appear" check the first test above makes.
-    expect(screen.getByTestId('wf-map-breadcrumb-window')).toHaveTextContent('sunrise');
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
 
     // A LATER autoEventType prop change must not move it either — the door's choice is sticky,
     // the same way a manual window-control press already is.
@@ -289,7 +194,7 @@ describe('MapView — the door-landing effect applies the WHOLE payload atomical
         />,
       );
     });
-    expect(screen.getByTestId('wf-map-breadcrumb-window')).toHaveTextContent('sunrise');
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
   });
 
   it('floor: minRating null lands as minStars=1 — NEVER null — and never touches showUnrated', async () => {
@@ -321,7 +226,7 @@ describe('MapView — the door-landing effect applies the WHOLE payload atomical
   it('region: a region OUTSIDE "My area" jumps AND flips scope to the whole catalogue', async () => {
     await renderTab({ planHandoff: { ...DOOR_BASE, region: 'Lake District', nonce: 1 } });
     expect(filtersPopoverCalls.at(-1).heatArea).toBe(false);
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('Lake District');
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Lake District');
     // Far's own spot is only in the whole-catalogue pool, never in AREA_SPOTS — its presence in
     // what MapLabels was handed proves the scope really flipped, not just the crumb's own claim.
     expect(mapLabelsCalls.at(-1).spots.some((s) => s.name === 'Far')).toBe(true);
@@ -330,7 +235,7 @@ describe('MapView — the door-landing effect applies the WHOLE payload atomical
   it('region: a region ALREADY inside "My area" jumps WITHOUT flipping scope', async () => {
     await renderTab({ planHandoff: { ...DOOR_BASE, region: 'North East', nonce: 1 } });
     expect(filtersPopoverCalls.at(-1).heatArea).toBe(true);
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('North East');
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('North East');
   });
 
   it('no region: resets to My area (resetToMyArea, never FitBoundsController) — proven by first '
@@ -360,7 +265,7 @@ describe('MapView — the door-landing effect applies the WHOLE payload atomical
       );
     });
     expect(filtersPopoverCalls.at(-1).heatArea).toBe(true);
-    expect(screen.queryByTestId('wf-map-breadcrumb-carrying')).toBeNull();
+    expect(screen.queryByTestId('map-lens-note')).toBeNull();
     // The scope really did narrow back — Far (Lake District) is out of the pool again.
     expect(mapLabelsCalls.at(-1).spots.some((s) => s.name === 'Far')).toBe(false);
   });
@@ -387,7 +292,7 @@ describe('MapView — the door-landing effect is nonce-guarded, not payload-guar
     const { rerender } = await renderTab({
       planHandoff: { ...DOOR_BASE, eventType: 'SUNRISE', minRating: null, nonce: 1 },
     });
-    expect(screen.getByTestId('wf-map-breadcrumb-window')).toHaveTextContent('sunrise');
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
     expect(filtersPopoverCalls.at(-1).minStars).toBe(1);
 
     await act(async () => {
@@ -403,7 +308,7 @@ describe('MapView — the door-landing effect is nonce-guarded, not payload-guar
         />,
       );
     });
-    expect(screen.getByTestId('wf-map-breadcrumb-window')).toHaveTextContent('sunrise');
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
     expect(filtersPopoverCalls.at(-1).minStars).toBe(1);
   });
 
@@ -423,7 +328,7 @@ describe('MapView — the door-landing effect is nonce-guarded, not payload-guar
         />,
       );
     });
-    expect(screen.getByTestId('wf-map-breadcrumb-window')).toHaveTextContent('sunset');
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunset/i);
     expect(filtersPopoverCalls.at(-1).minStars).toBe(4);
   });
 });
@@ -436,7 +341,7 @@ describe('MapView — a `source: \'map\'` handoff moves the window and the selec
   const IN_PLACE = { source: 'map', eventType: 'SUNRISE', date: TODAY, locationName: null };
 
   it('applies NO lens, NO tier and NO scope reset — the map keeps what the reader set on it', async () => {
-    const { rerender } = await renderTab({ planHandoff: null });
+    const { rerender } = await renderTab({ planHandoff: null, reachMeasured: true });
     // The reader's own state on this map — driven through the SAME callbacks `MapView` hands the
     // real popover, so this cannot set state by a route production does not have.
     await act(async () => { filtersPopoverCalls.at(-1).onSelectMinStars(4); });
@@ -451,6 +356,7 @@ describe('MapView — a `source: \'map\'` handoff moves the window and the selec
           date={TODAY}
           forecastDates={[TODAY]}
           heat={HEAT}
+          reachMeasured
           planHandoff={{ ...IN_PLACE, nonce: 1 }}
         />,
       );
@@ -462,7 +368,7 @@ describe('MapView — a `source: \'map\'` handoff moves the window and the selec
 
   it('mounts NO landing strip — "Where you came from · ← Plan" would be false on this route', async () => {
     await renderTab({ planHandoff: { ...IN_PLACE, nonce: 1 } });
-    expect(screen.queryByTestId('wf-map-breadcrumb')).toBeNull();
+    expect(screen.queryByTestId('map-lens-note')).toBeNull();
   });
 
   it('⚠️ keeps the window it names, against a DIFFERENT autoEventType — the P1 the hatch route lost', async () => {
@@ -494,149 +400,12 @@ describe('MapView — a `source: \'map\'` handoff moves the window and the selec
   });
 });
 
-describe('MapView — the crumb never mounts without a live, tab-mode door handoff', () => {
+describe('MapView — the lens note never mounts without a live, tab-mode door handoff', () => {
   it('is absent with no handoff at all', async () => {
     await renderTab({ planHandoff: null });
-    expect(screen.queryByTestId('wf-map-breadcrumb')).toBeNull();
+    expect(screen.queryByTestId('map-lens-note')).toBeNull();
     // And the map's own default floor (3★) is left untouched — proof the effect is a true no-op.
     expect(filtersPopoverCalls.at(-1).minStars).toBe(3);
-  });
-});
-
-describe('MapView — the crumb\'s clear button really resets the map (integration, not just the callback wiring)', () => {
-  it('resets the floor to the map\'s own default, the tier to Any, and scope to My area', async () => {
-    const onClearOrigin = vi.fn();
-    // A STATEFUL shared lens (the real contract: selectTier moves the tier the Map reads back), so this integrates the
-    // crumb, the shared state and what the Map then shows, not just the callback wiring.
-    function SharedLensHost(props) {
-      const [id, setId] = React.useState('150');
-      const lens = { tier: tierById(id), tierId: id, selectTier: setId };
-      return (
-        <MapView
-          locations={ALL_LOCATIONS}
-          date={TODAY}
-          autoEventType="SUNSET"
-          forecastDates={[TODAY]}
-          heat={HEAT}
-          reachLens={lens}
-          reachMeasured
-          {...props}
-        />
-      );
-    }
-    await act(async () => {
-      render(
-        <SharedLensHost
-          origin={{ id: 'lakes', name: 'Lake District', baseName: 'Keswick' }}
-          onClearOrigin={onClearOrigin}
-          planHandoff={{
-            ...DOOR_BASE, minRating: 4, limitMinutes: 150, region: 'Lake District', nonce: 1,
-          }}
-        />,
-      );
-    });
-    expect(filtersPopoverCalls.at(-1).minStars).toBe(4);
-    expect(filtersPopoverCalls.at(-1).driveTimeFilter).toBe(150);
-    expect(filtersPopoverCalls.at(-1).heatArea).toBe(false);
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('within');
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'clear' }));
-    });
-
-    expect(filtersPopoverCalls.at(-1).minStars).toBe(3); // DEFAULT_MIN_STARS
-    // The tier is the SHARED one: clearing writes Any to it, and the Map reads Any back.
-    expect(filtersPopoverCalls.at(-1).driveTimeFilter).toBe(0);
-    expect(filtersPopoverCalls.at(-1).heatArea).toBe(true);
-    // `onClearOrigin` is called — asserted directly, rather than through the `origin` prop
-    // changing, because THIS component receives `origin` as a plain prop from its caller (the
-    // context live-value plumbing is `WindowFirstMapPane`'s job, not `MapView`'s own); a real
-    // click would flow `setOrigin(null)` back through the provider and re-render this component
-    // with `origin=null` on the next tick, which is exactly what this callback stands in for.
-    expect(onClearOrigin).toHaveBeenCalledTimes(1);
-    // The crumb itself survives clear — only the RATING/REACH/REGION clauses empty (plan §5 rule
-    // 4); the origin clause stays because `origin` itself is unchanged in this isolated render.
-    expect(screen.getByTestId('wf-map-breadcrumb')).toBeInTheDocument();
-    const carrying = screen.getByTestId('wf-map-breadcrumb-carrying');
-    expect(carrying).not.toHaveTextContent('★+');
-    expect(carrying).not.toHaveTextContent('within');
-    expect(carrying).not.toHaveTextContent('Lake District');
-  });
-});
-
-describe('MapView — the crumb\'s clear keeps a keyboard reader inside the pane', () => {
-  // A door carrying a 4★ floor and a location: `clear` resets the floor to 3★, which ends the only
-  // clause and takes `clear` with it, while `Near` (5★) stays selected — a selection the pane's own
-  // Escape rule is there to clear, and so the proof that a key pressed after the press reaches it.
-  const DOOR = { ...DOOR_BASE, minRating: 4, locationName: 'Near', nonce: 1 };
-
-  async function pressClear() {
-    const clear = screen.getByRole('button', { name: 'clear' });
-    // `fireEvent.click` does not move focus, so a keyboard reader's focus is put there first.
-    clear.focus();
-    expect(clear).toHaveFocus();
-    await act(async () => {
-      fireEvent.click(clear);
-    });
-  }
-
-  it('lands the reader on the crumb when the press takes clear away', async () => {
-    await renderTab({ planHandoff: DOOR });
-
-    await pressClear();
-
-    expect(screen.queryByRole('button', { name: 'clear' })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('navigation', { name: 'Where you came from' }));
-  });
-
-  it('lets an Escape pressed straight after it reach the pane, which clears the selection', async () => {
-    await renderTab({ planHandoff: DOOR });
-    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
-
-    await pressClear();
-    // The premise, asserted: an Escape pressed while `clear` itself still held focus would reach the
-    // pane too, so this test proves nothing unless the press really took `clear` away.
-    expect(screen.queryByRole('button', { name: 'clear' })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('navigation', { name: 'Where you came from' }));
-    // At the FOCUSED node, as a keyboard sends it — from `<body>` the pane's `onKeyDown` never runs.
-    await act(async () => {
-      fireEvent.keyDown(document.activeElement, { key: 'Escape' });
-    });
-
-    expect(screen.queryByTestId('probe-callout')).toBeNull();
-  });
-
-  it('lands the reader on the crumb with a dialog from outside the pane open over it — no foreign-modal '
-      + 'guard, by decision', async () => {
-    // The four-day sheet is exactly this to the pane: an `aria-modal` dialog outside it, holding no
-    // trap, so a keyboard reader can Tab back onto `clear` and press it. `MapBreadcrumb`'s class
-    // comment records why the handoff does not stand down for it, as `useRowFocusRescue` would.
-    await renderTab({ planHandoff: DOOR });
-    const sheet = document.createElement('div');
-    sheet.setAttribute('role', 'dialog');
-    sheet.setAttribute('aria-modal', 'true');
-    document.body.appendChild(sheet);
-    try {
-      await pressClear();
-
-      expect(screen.queryByRole('button', { name: 'clear' })).toBeNull();
-      expect(document.activeElement).toBe(screen.getByRole('navigation', { name: 'Where you came from' }));
-    } finally {
-      sheet.remove();
-    }
-  });
-
-  it('leaves clear standing, with the reader on it, when the carried floor is the map\'s own 3★ default', async () => {
-    // The premise is asserted, not assumed: if the map's default floor ever moves, `clear` no longer
-    // survives this press and the test must say so rather than pass on the other branch.
-    await renderTab({ planHandoff: { ...DOOR_BASE, minRating: 3, nonce: 1 } });
-    const clear = screen.getByRole('button', { name: 'clear' });
-
-    await pressClear();
-
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('carrying 3★+ clear');
-    expect(screen.getByRole('button', { name: 'clear' })).toBe(clear);
-    expect(document.activeElement).toBe(clear);
   });
 });
 
@@ -670,21 +439,70 @@ async function rerenderWith(rerender, props = {}) {
   });
 }
 
-describe('MapView — the door\'s headline (title · caption)', () => {
-  it('prints title and caption in the crumb when the door carries them', async () => {
-    await renderTab({
-      planHandoff: {
-        ...DOOR_BASE, title: 'Tyne and Wear', caption: 'Tomorrow sunrise · 06:12', nonce: 1,
-      },
-    });
-    expect(screen.getByTestId('wf-map-breadcrumb-title')).toHaveTextContent(
-      'Tyne and Wear · Tomorrow sunrise · 06:12',
+describe('MapView — the lens note carries the retired breadcrumb\'s clauses (one-screen-plan D12)', () => {
+  // A STATEFUL shared lens (the real contract: selectTier moves the tier the Map reads back).
+  function SharedLensHost(props) {
+    const [id, setId] = React.useState('150');
+    const lens = { tier: tierById(id), tierId: id, selectTier: setId };
+    return (
+      <MapView
+        locations={ALL_LOCATIONS}
+        date={TODAY}
+        autoEventType="SUNSET"
+        forecastDates={[TODAY]}
+        heat={HEAT}
+        reachLens={lens}
+        reachMeasured
+        {...props}
+      />
     );
+  }
+
+  it('states the rating floor the door carried, and the clause goes when the reader moves the floor (a live claim)', async () => {
+    await renderTab({ planHandoff: { ...DOOR_BASE, minRating: 4, nonce: 1 } });
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Carrying 4★+');
+    await act(async () => { filtersPopoverCalls.at(-1).onSelectMinStars(5); });
+    expect(filtersPopoverCalls.at(-1).minStars).toBe(5);
+    expect(screen.queryByTestId('map-lens-note')).toBeNull();
   });
 
-  it('prints no headline when the door carries neither', async () => {
-    await renderTab({ planHandoff: { ...DOOR_BASE, nonce: 1 } });
-    expect(screen.queryByTestId('wf-map-breadcrumb-title')).toBeNull();
+  it('states the reach tier the door carried while the shared tier still equals it', async () => {
+    await act(async () => {
+      render(<SharedLensHost planHandoff={{ ...DOOR_BASE, limitMinutes: 150, nonce: 1 }} />);
+    });
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Carrying within 2h 30');
+  });
+
+  it('Clear is ONE control: floor to the map\'s default, tier to Any, scope to My area, then the door\'s lenses', async () => {
+    await act(async () => {
+      render(
+        <SharedLensHost
+          planHandoff={{
+            ...DOOR_BASE, minRating: 4, limitMinutes: 150, region: 'Lake District', nonce: 1,
+          }}
+        />,
+      );
+    });
+    expect(filtersPopoverCalls.at(-1).minStars).toBe(4);
+    expect(filtersPopoverCalls.at(-1).driveTimeFilter).toBe(150);
+    expect(filtersPopoverCalls.at(-1).heatArea).toBe(false);
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('within');
+
+    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
+
+    expect(filtersPopoverCalls.at(-1).minStars).toBe(3); // DEFAULT_MIN_STARS
+    // The tier is the SHARED one: clearing writes Any to it, and the Map reads Any back.
+    expect(filtersPopoverCalls.at(-1).driveTimeFilter).toBe(0);
+    expect(filtersPopoverCalls.at(-1).heatArea).toBe(true);
+    expect(screen.queryByTestId('map-lens-note')).toBeNull();
+  });
+
+  it('a Clear takes the line off when the carried floor IS the default 3★', async () => {
+    // The premise is asserted, not assumed: the floor a Clear puts back is the one this door carried.
+    await renderTab({ planHandoff: { ...DOOR_BASE, minRating: 3, nonce: 1 } });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
+    expect(filtersPopoverCalls.at(-1).minStars).toBe(3);
+    expect(screen.queryByTestId('map-lens-note')).toBeNull();
   });
 });
 
@@ -701,7 +519,7 @@ describe('MapView — focusNames: a TEMPORARY, NAMED spot-set lens, restored who
     // The field paints ONLY the named spots - proven on the points the kernel is handed.
     expect(fieldNames()).toEqual(['Far', 'Near']);
     // The floor the door lands on is 1★ (no minRating), so both named spots are in the pool.
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('showing 2 spots');
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Showing 2 spots');
   });
 
   it('narrows the "not rated yet" hatch by the same lens as the colour (thin-sample F4)', async () => {
@@ -755,7 +573,7 @@ describe('MapView — focusNames: a TEMPORARY, NAMED spot-set lens, restored who
     });
     expect(heatLayerCalls.at(-1).points).toHaveLength(2);
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'clear' })); });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
 
     expect(heatLayerCalls.at(-1).points).toHaveLength(before);
     expect(fieldNames()).toEqual(['Excluded Unselected', 'Far', 'Filtered Out', 'Near']);
@@ -771,8 +589,8 @@ describe('MapView — focusNames: a TEMPORARY, NAMED spot-set lens, restored who
     });
     // The 1★ spot is named by the door but the 4★ floor still decides the pool; the crumb counts
     // the pool actually drawn, so "showing 1 spot" can never outrun the filters.
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('showing 1 spot');
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).not.toHaveTextContent('showing 1 spots');
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Carrying 4★+ · showing 1 spot');
+    expect(screen.getByTestId('map-lens-note')).not.toHaveTextContent('showing 1 spots');
   });
 
   it('⚠️ clears a selection OUTSIDE the incoming lens: no callout, no label for it, and the count matches the drawn pool', async () => {
@@ -790,7 +608,7 @@ describe('MapView — focusNames: a TEMPORARY, NAMED spot-set lens, restored who
 
     expect(screen.queryByTestId('probe-callout')).toBeNull();
     expect(mapLabelsCalls.at(-1).spots.map((s) => s.name)).not.toContain('Far');
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('showing 1 spot');
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Showing 1 spot');
   });
 
   it('...but a selection INSIDE the lens survives it', async () => {
@@ -804,24 +622,16 @@ describe('MapView — focusNames: a TEMPORARY, NAMED spot-set lens, restored who
     expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
   });
 
-  it('a focusPoints fit clears a selection that is not one of its pins, and keeps one that is', async () => {
+  // A focusPoints door is a forecast card: it names no place, so no selection rides it, a pin's included.
+  it.each(['Far', 'Near'])('a focusPoints fit drops the selected place (%s), one of its pins or not', async (name) => {
     const { rerender } = await renderTab({
       heat: HEAT_WITH_POINTS,
-      planHandoff: { ...DOOR_BASE, locationName: 'Far', nonce: 1 },
+      planHandoff: { ...DOOR_BASE, locationName: name, nonce: 1 },
     });
     await rerenderWith(rerender, {
       planHandoff: { ...DOOR_BASE, focusPoints: [[55.61, -1.71], [55.62, -1.72]], nonce: 2 },
     });
     expect(screen.queryByTestId('probe-callout')).toBeNull();
-
-    await rerenderWith(rerender, {
-      planHandoff: { ...DOOR_BASE, locationName: 'Near', nonce: 3 },
-    });
-    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
-    await rerenderWith(rerender, {
-      planHandoff: { ...DOOR_BASE, focusPoints: [[55.61, -1.71], [55.62, -1.72]], nonce: 4 },
-    });
-    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
   });
 
   it('is ignored when absent: no narrowing, no clause', async () => {
@@ -843,7 +653,7 @@ describe('MapView — focusNames: a TEMPORARY, NAMED spot-set lens, restored who
     expect(screen.queryByText(/showing/)).toBeNull();
   });
 
-  it('⚠️ a map-sourced handoff (the banner or the sheet footer, over the map) is a window change only: the lens and its breadcrumb STAND (C4, S1)', async () => {
+  it('⚠️ a map-sourced handoff (the banner or the sheet footer, over the map) is a window change only: the lens and its note STAND (C4, S1)', async () => {
     const { rerender } = await renderTab({
       heat: HEAT_WITH_POINTS,
       planHandoff: { ...DOOR_BASE, focusNames: ['Near'], nonce: 1 },
@@ -855,12 +665,11 @@ describe('MapView — focusNames: a TEMPORARY, NAMED spot-set lens, restored who
     });
 
     // The strip is still mounted, still naming the lens, and the field is still the named spot's.
-    expect(screen.getByTestId('wf-map-breadcrumb')).toBeInTheDocument();
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('showing 1 spot');
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Showing 1 spot');
     expect(heatLayerCalls.at(-1).points).toHaveLength(1);
   });
 
-  it('a NEW plan door after a map-sourced one replaces the lens and the strip\'s door', async () => {
+  it('a NEW plan door after a map-sourced one replaces the lens', async () => {
     const { rerender } = await renderTab({
       heat: HEAT_WITH_POINTS,
       planHandoff: { ...DOOR_BASE, focusNames: ['Near'], title: 'First', nonce: 1 },
@@ -872,7 +681,7 @@ describe('MapView — focusNames: a TEMPORARY, NAMED spot-set lens, restored who
       planHandoff: { ...DOOR_BASE, title: 'Second', nonce: 3 },
     });
 
-    expect(screen.getByTestId('wf-map-breadcrumb-title')).toHaveTextContent('Second');
+    expect(screen.queryByTestId('map-lens-note')).toBeNull();
     expect(heatLayerCalls.at(-1).points).toHaveLength(4);
   });
 
@@ -910,15 +719,15 @@ describe('MapView — a REGION door frames the region AND selects its top spot (
       planHandoff: { ...DOOR_BASE, region: 'Lake District', locationName: 'Far', nonce: 1 },
     });
     expect(filtersPopoverCalls.at(-1).heatArea).toBe(false);
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('Lake District');
     expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
     expect(mapLabelsCalls.at(-1).spots.some((sp) => sp.name === 'Far')).toBe(true);
   });
 
-  it('...and without the region the same door would strand it out of scope (the defect the region carry fixes)', async () => {
+  it('a plan door that names no region takes the place’s own when it lies outside the area', async () => {
     await renderTab({ planHandoff: { ...DOOR_BASE, region: null, locationName: 'Far', nonce: 1 } });
-    // resetToMyArea: scope back to the area, where `Far`'s region is not.
-    expect(filtersPopoverCalls.at(-1).heatArea).toBe(true);
+
+    expect(filtersPopoverCalls.at(-1).heatArea).toBe(false);
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
   });
 
   it('the camera is the REGION\'s fit, not a fly to the one spot (the two would race)', async () => {
@@ -967,7 +776,7 @@ describe('MapView — a NAMED spot is exempt from the unrated withholding, not f
       locations: WITH_UNRATED,
       planHandoff: { ...DOOR_BASE, focusNames: ['Unrated A', 'Unrated B'], nonce: 1 },
     });
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('showing 2 spots');
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Showing 2 spots');
   });
 
   it('a STOOD-DOWN named spot is drawn too, and an unnamed stood-down one is not', async () => {
@@ -979,7 +788,7 @@ describe('MapView — a NAMED spot is exempt from the unrated withholding, not f
       locations: [...ALL_LOCATIONS, stood(7, 'Stood A'), stood(8, 'Stood B')],
       planHandoff: { ...DOOR_BASE, focusNames: ['Stood A', 'Near'], nonce: 1 },
     });
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('showing 2 spots');
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Showing 2 spots');
     expect(mapLabelsCalls.at(-1).spots.map((sp) => sp.name)).not.toContain('Stood B');
   });
 
@@ -988,11 +797,11 @@ describe('MapView — a NAMED spot is exempt from the unrated withholding, not f
       locations: WITH_UNRATED,
       planHandoff: { ...DOOR_BASE, focusNames: ['Unrated A', 'Near'], nonce: 1 },
     });
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('showing 2 spots');
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Showing 2 spots');
     expect(mapLabelsCalls.at(-1).spots.map((sp) => sp.name)).not.toContain('Unrated B');
   });
 
-  it('the reader\'s own filters still apply to it: a reach tier with no drive time drops it, and the crumb says WHY, never "showing 0"', async () => {
+  it('the reader\'s own filters still apply to it: a reach tier with no drive time drops it, and the note says WHY, never "showing 0"', async () => {
     await renderTab({
       locations: WITH_UNRATED,
       reachLens: reachLensStub(45),
@@ -1001,8 +810,8 @@ describe('MapView — a NAMED spot is exempt from the unrated withholding, not f
         ...DOOR_BASE, limitMinutes: 45, focusNames: ['Unrated A', 'Unrated B'], nonce: 1,
       },
     });
-    const carrying = screen.getByTestId('wf-map-breadcrumb-carrying');
-    expect(carrying).toHaveTextContent('none of the 2 named spots is rated for this day');
+    const carrying = screen.getByTestId('map-lens-note');
+    expect(carrying).toHaveTextContent(/none of the 2 named spots is rated for this day/i);
     expect(carrying).not.toHaveTextContent(/showing 0/);
   });
 
@@ -1013,8 +822,8 @@ describe('MapView — a NAMED spot is exempt from the unrated withholding, not f
       reachMeasured: true,
       planHandoff: { ...DOOR_BASE, limitMinutes: 45, focusNames: ['Unrated A'], nonce: 1 },
     });
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying'))
-      .toHaveTextContent('the named spot is not rated for this day');
+    expect(screen.getByTestId('map-lens-note'))
+      .toHaveTextContent(/the named spot is not rated for this day/i);
   });
 
   it('when the named spots ARE rated but the reader\'s filters hold them back, it says so instead', async () => {
@@ -1022,37 +831,8 @@ describe('MapView — a NAMED spot is exempt from the unrated withholding, not f
       heat: HEAT_WITH_POINTS,
       planHandoff: { ...DOOR_BASE, minRating: 4, focusNames: ['Excluded Unselected', 'Filtered Out'], nonce: 1 },
     });
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying'))
-      .toHaveTextContent('none of the 2 named spots passes your filters');
-  });
-});
-
-describe('MapView — the breadcrumb\'s return names the tab the door came from (C4, S2)', () => {
-  it.each([
-    ['coming-up', 'Coming up'],
-    ['operations', 'Operations'],
-    [undefined, /^At a Glance/],
-  ])('a door from %s returns there', async (from, label) => {
-    const onReturnToPlan = vi.fn();
-    await renderTab({
-      onReturnToPlan,
-      planHandoff: { ...DOOR_BASE, ...(from ? { from } : {}), nonce: 1 },
-    });
-    fireEvent.click(screen.getByRole('button', { name: label }));
-    expect(onReturnToPlan).toHaveBeenCalledExactlyOnceWith(from ?? 'plan');
-  });
-
-  it('keeps naming the door\'s tab after a map-sourced handoff arrives (the return is the last PLAN door\'s)', async () => {
-    const onReturnToPlan = vi.fn();
-    const { rerender } = await renderTab({
-      onReturnToPlan, planHandoff: { ...DOOR_BASE, from: 'coming-up', nonce: 1 },
-    });
-    await rerenderWith(rerender, {
-      onReturnToPlan,
-      planHandoff: { source: 'map', eventType: 'SUNSET', date: TODAY, locationName: null, nonce: 2 },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Coming up' }));
-    expect(onReturnToPlan).toHaveBeenCalledExactlyOnceWith('coming-up');
+    expect(screen.getByTestId('map-lens-note'))
+      .toHaveTextContent(/none of the 2 named spots passes your filters/i);
   });
 });
 
@@ -1064,7 +844,7 @@ describe('MapView — focusPoints: the camera fits the named pins', () => {
     expect(fitBoundsCalls.some((b) => JSON.stringify(b.points) === JSON.stringify(PINS))).toBe(true);
   });
 
-  it('does not reset scope to My area (the scope reset refits and would race the fit)', async () => {
+  it('puts back the scope a door\'s region widened, and the pins still have the last fit', async () => {
     const { rerender } = await renderTab({
       planHandoff: { ...DOOR_BASE, region: 'Lake District', nonce: 1 },
     });
@@ -1073,7 +853,8 @@ describe('MapView — focusPoints: the camera fits the named pins', () => {
       heat: HEAT,
       planHandoff: { ...DOOR_BASE, focusPoints: PINS, nonce: 2 },
     });
-    expect(filtersPopoverCalls.at(-1).heatArea).toBe(false);
+    expect(filtersPopoverCalls.at(-1).heatArea).toBe(true);
+    expect(fitBoundsCalls.at(-1).points).toEqual(PINS);
   });
 
   it('is ignored when absent: no fit, and the scope still resets as it always did', async () => {
@@ -1092,9 +873,9 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
   it('filterAction switches the subject filter on and the crumb names it; clear takes it off again', async () => {
     await renderTab({ planHandoff: { ...DOOR_BASE, filterAction: 'SEASCAPE', nonce: 1 } });
     expect([...filtersPopoverCalls.at(-1).activeTypeFilters]).toEqual(['SEASCAPE']);
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('coastal spots');
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Coastal spots');
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'clear' })); });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
 
     expect(filtersPopoverCalls.at(-1).activeTypeFilters.size).toBe(0);
   });
@@ -1102,9 +883,9 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
   it('darkSky switches the toggle on and the crumb names it; clear switches it off', async () => {
     await renderTab({ planHandoff: { ...DOOR_BASE, darkSky: true, nonce: 1 } });
     expect(filtersPopoverCalls.at(-1).darkSkyFilter).toBe(true);
-    expect(screen.getByTestId('wf-map-breadcrumb-carrying')).toHaveTextContent('dark-sky spots');
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Dark-sky spots');
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'clear' })); });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
 
     expect(filtersPopoverCalls.at(-1).darkSkyFilter).toBe(false);
   });
@@ -1150,7 +931,7 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
     // A chip the reader adds AFTER the door is theirs too.
     await act(async () => { filtersPopoverCalls.at(-1).onToggleType('LANDSCAPE'); });
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'clear' })); });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
 
     expect(filtersPopoverCalls.at(-1).darkSkyFilter).toBe(true);
     expect([...filtersPopoverCalls.at(-1).activeTypeFilters].sort()).toEqual(['LANDSCAPE', 'SEASCAPE']);
@@ -1162,7 +943,7 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
     await rerenderWith(rerender, {
       heat: HEAT, planHandoff: { ...DOOR_BASE, darkSky: true, nonce: 1 },
     });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'clear' })); });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
     expect(filtersPopoverCalls.at(-1).darkSkyFilter).toBe(true);
   });
 
@@ -1176,7 +957,7 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
     expect([...filtersPopoverCalls.at(-1).activeTypeFilters]).toEqual(['LANDSCAPE']);
   });
 
-  it('⚠️ Clear all ends the door\'s filter lens: the breadcrumb\'s clear does not resurrect a filter the reader cleared', async () => {
+  it('⚠️ Clear all ends the door\'s filter lens and lifts the door\'s own narrowing too: nothing is left to resurrect a cleared filter', async () => {
     const { rerender } = await renderTab({ planHandoff: null });
     await act(async () => { filtersPopoverCalls.at(-1).onToggleType('LANDSCAPE'); });
     await act(async () => { filtersPopoverCalls.at(-1).onToggleDarkSky(); });
@@ -1186,7 +967,8 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
     await act(async () => { filtersPopoverCalls.at(-1).onClearAll(); });
     expect(filtersPopoverCalls.at(-1).activeTypeFilters.size).toBe(0);
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'clear' })); });
+    expect(screen.queryByTestId('map-lens-note-clear')).toBeNull();
+    expect(filtersPopoverCalls.at(-1).doorLens).toBeNull();
 
     expect(filtersPopoverCalls.at(-1).activeTypeFilters.size).toBe(0);
     expect(filtersPopoverCalls.at(-1).darkSkyFilter).toBe(false);
@@ -1205,7 +987,7 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
     expect(filtersPopoverCalls.at(-1).activeTypeFilters.size).toBe(0);
   });
 
-  it('⚠️ SEASCAPE on before a coastal door, switched off under it: the breadcrumb\'s clear leaves it off', async () => {
+  it('⚠️ SEASCAPE on before a coastal door, switched off under it: the note\'s clear leaves it off', async () => {
     const { rerender } = await renderTab({ planHandoff: null });
     await act(async () => { filtersPopoverCalls.at(-1).onToggleType('SEASCAPE'); });
     await rerenderWith(rerender, {
@@ -1214,7 +996,7 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
     await act(async () => { filtersPopoverCalls.at(-1).onToggleType('SEASCAPE'); });
     expect(filtersPopoverCalls.at(-1).activeTypeFilters.has('SEASCAPE')).toBe(false);
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'clear' })); });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
 
     expect(filtersPopoverCalls.at(-1).activeTypeFilters.has('SEASCAPE')).toBe(false);
   });
@@ -1233,7 +1015,7 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
     expect(filtersPopoverCalls.at(-1).darkSkyFilter).toBe(false);
   });
 
-  it('⚠️ LANDSCAPE + SEASCAPE on, coastal door, SEASCAPE switched off: the breadcrumb\'s clear brings LANDSCAPE back', async () => {
+  it('⚠️ LANDSCAPE + SEASCAPE on, coastal door, SEASCAPE switched off: the note\'s clear brings LANDSCAPE back', async () => {
     const { rerender } = await renderTab({ planHandoff: null });
     await act(async () => { filtersPopoverCalls.at(-1).onToggleType('LANDSCAPE'); });
     await act(async () => { filtersPopoverCalls.at(-1).onToggleType('SEASCAPE'); });
@@ -1243,7 +1025,7 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
     expect([...filtersPopoverCalls.at(-1).activeTypeFilters]).toEqual(['SEASCAPE']);
     await act(async () => { filtersPopoverCalls.at(-1).onToggleType('SEASCAPE'); });
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'clear' })); });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
 
     expect([...filtersPopoverCalls.at(-1).activeTypeFilters]).toEqual(['LANDSCAPE']);
   });
@@ -1271,19 +1053,19 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
     expect(filtersPopoverCalls.at(-1).darkSkyFilter).toBe(true);
     await act(async () => { filtersPopoverCalls.at(-1).onToggleType('LANDSCAPE'); });
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'clear' })); });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
 
     expect(filtersPopoverCalls.at(-1).activeTypeFilters.size).toBe(0);
     expect(filtersPopoverCalls.at(-1).darkSkyFilter).toBe(false);
   });
 
-  it('control: LANDSCAPE on before a coastal door, untouched under it: the breadcrumb\'s clear restores it', async () => {
+  it('control: LANDSCAPE on before a coastal door, untouched under it: the note\'s clear restores it', async () => {
     const { rerender } = await renderTab({ planHandoff: null });
     await act(async () => { filtersPopoverCalls.at(-1).onToggleType('LANDSCAPE'); });
     await rerenderWith(rerender, {
       heat: HEAT, planHandoff: { ...DOOR_BASE, filterAction: 'SEASCAPE', nonce: 1 },
     });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'clear' })); });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
     expect([...filtersPopoverCalls.at(-1).activeTypeFilters]).toEqual(['LANDSCAPE']);
   });
 
@@ -1443,6 +1225,70 @@ describe('MapView — night: select the night\'s row, but not until the row exis
     expect(onSelectDate).toHaveBeenCalledWith(TODAY, { isNight: true });
   });
 
+  /** Puts the map on the astro night of a date `App` would not take, by the reader's own arrows. */
+  async function keepFarNight(props) {
+    getAstroAvailableDates.mockResolvedValue([FAR_NIGHT]);
+    const view = await renderTab({ planHandoff: null, ...props });
+    for (let i = 0; i < 6 && !/astro/i.test(screen.getByTestId('wf-win-pill').textContent); i += 1) {
+      await act(async () => { fireEvent.click(screen.getByTestId('wf-win-next')); });
+    }
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    return view;
+  }
+  const auroraDoor = (nonce = 1) => ({
+    ...DOOR_BASE, eventType: 'AURORA', night: { kind: 'aurora', date: TODAY }, nonce,
+  });
+
+  it('a night door whose row never comes leaves the reader\'s kept night on screen, arrows working', async () => {
+    const onSelectDate = vi.fn();
+    const { rerender } = await keepFarNight({ onSelectDate });
+    const kept = screen.getByTestId('wf-win-pill').textContent.trim();
+
+    await rerenderWith(rerender, { onSelectDate, planHandoff: auroraDoor() });
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(kept);
+    expect(onSelectDate).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-prev')); });
+    expect(screen.getByTestId('wf-win-pill')).not.toHaveTextContent(kept);
+  });
+
+  it('a night door whose row comes late then wins over the kept night', async () => {
+    const gate = deferred();
+    getAuroraForecastAvailableDates.mockReturnValue(gate.promise);
+    const onSelectDate = vi.fn();
+    const { rerender } = await keepFarNight({ onSelectDate });
+    await rerenderWith(rerender, { onSelectDate, planHandoff: auroraDoor() });
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+
+    await act(async () => { gate.resolve([TODAY]); await gate.promise; });
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/aurora/i);
+    expect(onSelectDate).toHaveBeenCalledWith(TODAY, { isNight: true });
+  });
+
+  it('a solar door after a night door wins, though the night\'s row lands late', async () => {
+    const gate = deferred();
+    getAuroraForecastAvailableDates.mockReturnValue(gate.promise);
+    const { rerender } = await renderTab({ planHandoff: auroraDoor() });
+    await rerenderWith(rerender, { planHandoff: { ...DOOR_BASE, eventType: 'SUNRISE', nonce: 2 } });
+
+    await act(async () => { gate.resolve([TODAY]); await gate.promise; });
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
+  });
+
+  it('a night door after a solar door wins once its row lands', async () => {
+    const gate = deferred();
+    getAuroraForecastAvailableDates.mockReturnValue(gate.promise);
+    const { rerender } = await renderTab({ planHandoff: { ...DOOR_BASE, eventType: 'SUNRISE', nonce: 1 } });
+    await rerenderWith(rerender, { planHandoff: auroraDoor(2) });
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
+
+    await act(async () => { gate.resolve([TODAY]); await gate.promise; });
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/aurora/i);
+  });
+
   it('follows a night row that is already there at once, with the row\'s own provenance', async () => {
     getAstroAvailableDates.mockResolvedValue([TODAY]);
     const onSelectDate = vi.fn();
@@ -1502,7 +1348,199 @@ describe('MapView — night: select the night\'s row, but not until the row exis
     });
     expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
     expect(onSelectDate).toHaveBeenCalledWith(TODAY, { isNight: true });
-    // A map-sourced handoff is a window change and nothing more: no breadcrumb, no lens.
-    expect(screen.queryByTestId('wf-map-breadcrumb')).toBeNull();
+    // A map-sourced handoff is a window change and nothing more: no lens note, no lens.
+    expect(screen.queryByTestId('map-lens-note')).toBeNull();
+  });
+});
+
+// one-place-card-plan.md §6: a place with no window of its own (a quiet or unrated place, a hide, one outside the
+// reader's picks) still opens its card, over whatever was selected, on the window the map is already on.
+describe('MapView — a windowless place door (keepWindow)', () => {
+  const tree = (planHandoff) => (
+    <MapView
+      locations={ALL_LOCATIONS}
+      date={TODAY}
+      autoEventType="SUNSET"
+      forecastDates={[TODAY]}
+      heat={HEAT}
+      planHandoff={planHandoff}
+    />
+  );
+
+  it('opens that place’s card in place of a stale selection, and leaves the window where it was', async () => {
+    const { rerender } = await renderTab({
+      planHandoff: { ...DOOR_BASE, eventType: 'SUNRISE', locationName: 'Near', nonce: 1 },
+    });
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+
+    await act(async () => {
+      rerender(tree({ source: 'plan', locationName: 'Far', keepWindow: true, nonce: 2 }));
+    });
+
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
+    // Far lies outside the reader's area, so the scope widens to its own region rather than stranding it.
+    expect(filtersPopoverCalls.at(-1).heatArea).toBe(false);
+  });
+});
+
+const YESTERDAY = '2026-01-14';
+
+/** MapView with `App`'s side of the date: `onSelectDate` moves it, as the real shell does. */
+function DatedMap({ start, onSelectDate, ...props }) {
+  const [date, setDate] = React.useState(start);
+  return (
+    <MapView
+      locations={ALL_LOCATIONS}
+      autoEventType="SUNSET"
+      forecastDates={[YESTERDAY, TODAY]}
+      pastSolarWindows={[{ date: YESTERDAY, targetType: 'SUNRISE', earliestEventTime: `${YESTERDAY}T08:12:00` }]}
+      heat={HEAT}
+      {...props}
+      date={date}
+      onSelectDate={(next, opts) => { onSelectDate(next, opts); setDate(next); }}
+    />
+  );
+}
+
+describe('MapView — a windowless place door leaves a window that is over', () => {
+  const KEEP = { source: 'plan', locationName: 'Far', keepWindow: true, nonce: 2 };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${TODAY}T10:00:00Z`));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    getAstroAvailableDates.mockReset();
+    getAstroAvailableDates.mockResolvedValue([]);
+  });
+
+  /** Mounts with `first`, then lands `second` on the same map. */
+  async function land(start, first, second) {
+    const onSelectDate = vi.fn();
+    let result;
+    await act(async () => {
+      result = render(<DatedMap start={start} onSelectDate={onSelectDate} planHandoff={first} />);
+    });
+    onSelectDate.mockClear();
+    await act(async () => {
+      result.rerender(<DatedMap start={start} onSelectDate={onSelectDate} planHandoff={second} />);
+    });
+    return onSelectDate;
+  }
+
+  const pill = () => screen.getByTestId('wf-win-pill');
+
+  it('past: takes the next window and its date', async () => {
+    const past = { ...DOOR_BASE, eventType: 'SUNRISE', date: YESTERDAY, nonce: 1 };
+    const onSelectDate = await land(YESTERDAY, past, KEEP);
+    expect(onSelectDate).toHaveBeenCalledWith(TODAY, undefined);
+    expect(pill()).toHaveTextContent(/sunset/i);
+    expect(pill()).not.toHaveTextContent(/past/i);
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
+  });
+
+  it('night: leaves the night for the next sunrise or sunset', async () => {
+    getAstroAvailableDates.mockResolvedValue([TODAY]);
+    const night = { ...DOOR_BASE, eventType: 'ASTRO', night: { kind: 'astro', date: TODAY }, nonce: 1 };
+    await land(TODAY, night, KEEP);
+    expect(pill()).toHaveTextContent(/sunset/i);
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
+  });
+
+  it('upcoming: keeps the sunrise or sunset the map is on', async () => {
+    const upcoming = { ...DOOR_BASE, eventType: 'SUNRISE', nonce: 1 };
+    const onSelectDate = await land(TODAY, upcoming, KEEP);
+    expect(onSelectDate).not.toHaveBeenCalled();
+    expect(pill()).toHaveTextContent(/sunrise/i);
+  });
+
+  it('a door pressed on the map itself never moves the window', async () => {
+    const past = { ...DOOR_BASE, eventType: 'SUNRISE', date: YESTERDAY, nonce: 1 };
+    const onSelectDate = await land(YESTERDAY, past, { ...KEEP, source: 'map' });
+    expect(onSelectDate).not.toHaveBeenCalled();
+    expect(pill()).toHaveTextContent(/sunrise/i);
+  });
+});
+
+describe('MapView — the saved star floor under a door from This week', () => {
+  const KEY = 'mapFilterMinStars';
+  const callout = () => screen.getByTestId('probe-callout-name');
+  const floorNow = () => filtersPopoverCalls.at(-1).minStars;
+
+  it.each([
+    ['a place with no window of its own', { source: 'plan', locationName: 'Filtered Out', keepWindow: true, nonce: 1 }],
+    ['a place at its best window', { ...DOOR_BASE, locationName: 'Filtered Out', nonce: 1 }],
+  ])('keeps a saved 4 for %s, and still draws and selects it', async (_, door) => {
+    localStorage.setItem(KEY, '4');
+    await renderTab({ planHandoff: door });
+    expect(localStorage.getItem(KEY)).toBe('4');
+    expect(floorNow()).toBe(4);
+    expect(callout()).toHaveTextContent('Filtered Out');
+    const drawn = mapLabelsCalls.at(-1).spots.map((s) => s.name);
+    expect(drawn).toContain('Filtered Out');
+    expect(drawn).not.toContain('Excluded Unselected');
+  });
+
+  it('takes the floor a door carries', async () => {
+    localStorage.setItem(KEY, '4');
+    await renderTab({ planHandoff: { ...DOOR_BASE, locationName: 'Near', minRating: 3, nonce: 1 } });
+    expect(localStorage.getItem(KEY)).toBe('3');
+  });
+
+  it('still sets 1 for a door that names no place and carries none', async () => {
+    localStorage.setItem(KEY, '4');
+    await renderTab({ planHandoff: { ...DOOR_BASE, nonce: 1 } });
+    expect(localStorage.getItem(KEY)).toBe('1');
+  });
+});
+
+describe('MapView — a door naming no place drops the last place’s card', () => {
+  const FIRST = { ...DOOR_BASE, locationName: 'Near', nonce: 1 };
+
+  async function land(second, extra = {}) {
+    const { rerender } = await renderTab({ planHandoff: FIRST });
+    await act(async () => {
+      rerender(
+        <MapView
+          locations={ALL_LOCATIONS}
+          date={TODAY}
+          autoEventType="SUNSET"
+          forecastDates={[TODAY]}
+          heat={HEAT}
+          planHandoff={second}
+          {...extra}
+        />,
+      );
+    });
+  }
+
+  it('clears it for a forecast card', async () => {
+    await land({ ...DOOR_BASE, eventType: 'SUNRISE', nonce: 2 });
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+  });
+
+  // Every real card door carries the fit over its regions' spots, the last card's place among them.
+  it('clears it for a forecast card whose camera fit holds the place', async () => {
+    await land({ ...DOOR_BASE, eventType: 'SUNRISE', focusPoints: [[NEAR.lat, NEAR.lon], [FAR.lat, FAR.lon]], nonce: 2 });
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+  });
+
+  it('keeps it inside a named-spot lens', async () => {
+    await land({ ...DOOR_BASE, focusNames: ['Near', 'Far'], nonce: 2 });
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+  });
+
+  it('lets that window’s best place open instead', async () => {
+    const cards = new Map([[`${TODAY}:SUNRISE`, { pick: { locationId: 3, locationName: 'Far' } }]]);
+    await land({ ...DOOR_BASE, eventType: 'SUNRISE', nonce: 2 }, { windowCardsByKey: cards });
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
+  });
+
+  it('keeps it for a door pressed on the map itself', async () => {
+    await land({ source: 'map', date: TODAY, eventType: 'SUNRISE', locationName: null, nonce: 2 });
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
   });
 });

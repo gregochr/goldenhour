@@ -12,11 +12,16 @@
  * control moves, and the fact that the window selector drives the map's own date rather than
  * holding a second one.
  */
+import { quiet } from './mapViewQuietMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+
+// Fell F4a: a two-theme world (themeFakes.js), dark unless a test flips it.
+vi.mock('../hooks/useTheme.js', async () => (await import('./themeFakes.js')).fakeUseThemeModule());
+vi.mock('../utils/scoreRamp.js', async (importOriginal) => (await import('./themeFakes.js')).fakeRampModule(await importOriginal()));
 
 vi.mock('leaflet', () => {
   const icon = () => ({});
@@ -73,16 +78,19 @@ vi.mock('react-leaflet', () => ({
   }),
 }));
 
-
 /** The lazy heat layer, replaced by a probe that records exactly what it was handed. */
-const heatLayerProps = { last: null, mounts: 0 };
-vi.mock('../components/MapHeatLayer.jsx', () => ({
-  default: (props) => {
+const heatLayerProps = { last: null, mounts: 0, surface: null };
+vi.mock('../components/MapHeatLayer.jsx', async () => {
+  const { useMapSurfaceTheme } = await import('../hooks/useMapSurfaceTheme.js');
+  /** The probe, a named component so it may read the map surface theme the way the real layer does. */
+  function HeatLayerProbe(props) {
+    heatLayerProps.surface = useMapSurfaceTheme();
     heatLayerProps.last = props;
     heatLayerProps.mounts += 1;
     return <div data-testid="map-heat-layer" />;
-  },
-}));
+  }
+  return { default: HeatLayerProbe };
+});
 
 /**
  * The lazy label layer, replaced by the same probe pattern as `MapHeatLayer` above. This file's
@@ -106,32 +114,21 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role }) }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 let auroraStatus = null;
 let liteAlert = null;
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: auroraStatus, liteAlert }) }));
-let viewlineAnswer = null;
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: viewlineAnswer, source: viewlineAnswer ? 'live' : null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
+quiet.auroraStatus = () => ({ status: auroraStatus, liteAlert });
+quiet.auroraViewline = () => ({ viewline: viewlineAnswer, source: viewlineAnswer ? 'live' : null });
 // A test can ask whether the overlay is MOUNTED (the legend's `viewlineShown` tracks it).
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => <div data-testid="aurora-viewline-overlay" /> }));
+quiet.viewlineOverlay = () => <div data-testid="aurora-viewline-overlay" />;
+let viewlineAnswer = null;
+vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { buildPastSolarWindows } from '../utils/mapEvents.js';
-import {
-  STOPS_VERDICT, STOPS_TEMP, setMode, rampHex,
-} from '../utils/scoreRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
+import { LIGHT_RGB, setFakeTheme } from './themeFakes.js';
+
+const rampHex = rampFor('dark').hex;
+import { STOPS_DARK } from '../utils/palette.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../utils/auroraRamp.js';
 import { getAuroraLocations, getAuroraForecastResults, getAuroraForecastAvailableDates } from '../api/auroraApi.js';
 import { getAstroConditions, getAstroAvailableDates } from '../api/astroApi.js';
@@ -375,11 +372,11 @@ afterEach(() => {
 });
 
 describe('MapView heat — the opt-in is off by default', () => {
-  it('renders no toolbar and no field when no heat prop is passed', async () => {
+  it('renders no legend bar and no field when no heat prop is passed', async () => {
     // The pinned default-off test — deleting the `heatOffered` guard, or defaulting `heat` to a
     // truthy object, is exactly the change this catches, and nothing else in the suite would.
     await renderMap({});
-    expect(screen.queryByTestId('wf-map-toolbar')).toBeNull();
+    expect(screen.queryByTestId('wf-legend-chip')).toBeNull();
     expect(screen.queryByTestId('map-heat-layer')).toBeNull();
     expect(heatLayerProps.mounts).toBe(0);
   });
@@ -395,7 +392,7 @@ describe('MapView heat — the opt-in is off by default', () => {
     // The map is intact and the controls that would explain a field are absent, rather than a
     // toolbar offering to reframe a picture that does not exist.
     await renderMap({ heat: heatProp({ enabled: false }) });
-    expect(screen.queryByTestId('wf-map-toolbar')).toBeNull();
+    expect(screen.queryByTestId('wf-legend-chip')).toBeNull();
     expect(screen.queryByTestId('map-heat-layer')).toBeNull();
   });
 });
@@ -405,10 +402,10 @@ describe('MapView heat — degrade paths', () => {
     // The three `heat.windows || []` guards and the `pointsByKey?.get` are otherwise decoration —
     // and a payload cached before a field existed is exactly the shape §8 says to expect.
     await renderMap({ heat: { enabled: true, hasHome: true, spots: SPOTS } });
-    // Nothing is scored and the empty-state sentence speaks, so the toolbar has neither the key nor
-    // the unscored line to hold: it is not drawn at all, rather than an empty bordered cluster.
+    // Nothing is scored and the empty-state sentence speaks, so the legend bar carries no ramp (Fell F5f: the bar stays,
+    // as the door to the popover, and says so in place of the ramp).
     expect(screen.getByTestId('wf-map-no-forecast')).toBeInTheDocument();
-    expect(screen.queryByTestId('wf-map-toolbar')).toBeNull();
+    expect(screen.queryByTestId('wf-map-heat-legend')).toBeNull();
     // No `heat.windows` and no `forecastDates` means the EV list itself is empty — the window
     // control renders nothing at all (map-tab-v2-plan.md §3 P6's own degrade for a truly empty
     // list), distinct from the "no forecast window" pill a non-empty list with no match shows.
@@ -455,7 +452,7 @@ describe('MapView heat — the toolbar', () => {
     // RENDERED, so it cannot pass vacuously on a toolbar that never mounted.
     await renderMap({ heat: heatProp() });
     expect(await screen.findByTestId('map-heat-layer')).toBeInTheDocument();
-    expect(screen.getByTestId('wf-map-toolbar')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
     expect(screen.getByTestId('wf-map-heat-legend')).toHaveTextContent('Poor');
     expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
     expect(screen.queryByTestId('wf-map-view-heat')).toBeNull();
@@ -783,7 +780,7 @@ describe('MapView heat — the tide-alignment index join (bundle rev 2)', () => 
 
     const spot = bamburghSpot();
     expect(spot.onTheLight).toBe(false);
-    // `MapView.jsx`'s `spotOf` only carries the phrase alongside `onTheLight: true` — a phrase
+    // `useMapSpots`' `spotOf` only carries the phrase alongside `onTheLight: true` — a phrase
     // beside a false flag would be a fact about the wrong extreme dressed as the useful one.
     expect(spot.nearestSolarOffsetPhrase).toBeNull();
   });
@@ -1038,9 +1035,16 @@ describe('MapView heat — the modes it stands down for', () => {
     auroraStatus = { active: true, level: 'QUIET' };
     await renderMap({ heat: heatProp(), autoEventType: 'AURORA' });
     await screen.findByTestId('map-heat-layer');
-    // The night is unrated and the empty-state sentence speaks; the toolbar holds neither key nor
-    // line, so it is not drawn (it used to hold the Heat | Pins segment and so always showed).
-    expect(screen.queryByTestId('wf-map-toolbar')).toBeNull();
+    // The night is unrated and the empty-state sentence speaks; the legend bar draws no ramp.
+    expect(screen.queryByTestId('wf-map-heat-legend')).toBeNull();
+  });
+
+  it('still says the night is not scored when only a place outside the field has a star', async () => {
+    const locations = makeLocations();
+    auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
+    getAuroraLocations.mockResolvedValue([{ location: { name: locations[0].name }, stars: 4 }]);
+    await renderMap({ locations, heat: heatProp(), autoEventType: 'AURORA' });
+    expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('This event is not scored yet');
   });
 
   it('paints the live night from the LIVE aurora stars, and leaves an unrated location out', async () => {
@@ -1222,7 +1226,7 @@ describe('MapView heat — the modes it stands down for', () => {
     liveNight([[0, 4]]);
     await renderMap({ heat: heatProp(), autoEventType: 'AURORA', locations: plainLocations() });
     const key = await screen.findByTestId('wf-map-heat-legend');
-    expect(key).toHaveAttribute('aria-label', 'Colour key: the field runs from 1★ to 5★ aurora rating');
+    expect(key).toHaveTextContent('Colour key: the field runs from 1★ to 5★ aurora rating');
     expect(key).toHaveTextContent('1★');
     expect(key).toHaveTextContent('5★');
     expect(key).not.toHaveTextContent('Poor');
@@ -1233,14 +1237,12 @@ describe('MapView heat — the modes it stands down for', () => {
 
   it('keeps the solar colour key and the solar legend in a solar window', async () => {
     await renderMap({ heat: heatProp() });
-    expect(screen.getByTestId('wf-map-heat-legend')).toHaveAttribute(
-      'aria-label', 'Colour key: the field runs from Poor to Worth it',
-    );
+    expect(screen.getByTestId('wf-map-heat-legend')).toHaveTextContent('Colour key: the field runs from Poor to Worth it');
     expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
 
     openLegend();
     expect(screen.getByTestId('wf-legend-panel')).toHaveTextContent('1\u2605 poor');
-    expect(screen.getByTestId('wf-legend-panel')).not.toHaveTextContent('AURORA RATING');
+    expect(screen.getByTestId('wf-legend-panel')).not.toHaveTextContent('aurora rating');
   });
 
   it('mounts the legend panel in aurora mode with the aurora variant; the note names the viewline on the live night', async () => {
@@ -1250,8 +1252,8 @@ describe('MapView heat — the modes it stands down for', () => {
     await screen.findByTestId('wf-map-heat-legend');
     openLegend();
     const panel = screen.getByTestId('wf-legend-panel');
-    expect(panel).toHaveTextContent('COLOUR = AURORA RATING');
-    expect(panel).toHaveTextContent('5\u2605 aurora green');
+    expect(panel).toHaveTextContent('Colour = aurora rating');
+    expect(panel).toHaveTextContent('5\u2605 bright aurora');
     // viewlineShown tracks the overlay's own mount: both true on the live night.
     expect(screen.getByTestId('aurora-viewline-overlay')).toBeInTheDocument();
     expect(screen.getByTestId('wf-legend-note')).toHaveTextContent('The line is where the aurora clears the northern horizon on camera');
@@ -1280,7 +1282,7 @@ describe('MapView heat — the modes it stands down for', () => {
     await renderMap({ heat: heatProp(), autoEventType: 'AURORA', locations: plainLocations() });
     await waitFor(() => expect(heatLayerProps.last.points).toHaveLength(1));
     openLegend();
-    expect(screen.getByTestId('wf-legend-panel')).toHaveTextContent('COLOUR = AURORA RATING');
+    expect(screen.getByTestId('wf-legend-panel')).toHaveTextContent('Colour = aurora rating');
     expect(screen.queryByTestId('aurora-viewline-overlay')).toBeNull();
     expect(screen.queryByTestId('wf-legend-note')).toBeNull();
   });
@@ -1308,7 +1310,7 @@ describe('MapView heat — the modes it stands down for', () => {
     // This file's `astroApi` mock resolves no conditions for any date, so the field exists but has
     // nothing to paint — the same shape aurora now has (aurora heat A2 offers the toolbar there too).
     await renderMap({ heat: heatProp(), autoEventType: 'ASTRO' });
-    expect(screen.getByTestId('wf-map-toolbar')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
     await screen.findByTestId('map-heat-layer');
     expect(heatLayerProps.last.points).toEqual([]);
     expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('This event is not scored yet');
@@ -1348,6 +1350,21 @@ describe('MapView heat — the modes it stands down for', () => {
     expect(heatLayerProps.last.conf).toBe(0.5);
   });
 
+  // Four days out is 'low'; past UK midnight the same night is three, 'medium'. Aurora takes the same formula.
+  it.each(['ASTRO', 'AURORA'])('re-reads the %s field\'s confidence on a map left open over UK midnight', async (kind) => {
+    vi.setSystemTime(new Date(`${TODAY}T23:30:00Z`));
+    auroraStatus = { active: true, level: 'QUIET' };
+    const night = { heat: heatProp(), date: '2026-01-19', autoEventType: kind };
+    const view = await renderMap(night);
+    await screen.findByTestId('map-heat-layer');
+    expect(heatLayerProps.last.conf).toBe(0.5);
+
+    vi.setSystemTime(new Date('2026-01-16T00:10:00Z'));
+    await act(async () => { view.rerender(<MapView locations={makeLocations()} {...night} />); });
+
+    expect(heatLayerProps.last.conf).toBe(0.82);
+  });
+
   it('bounds the astro multi-date preview fetch to the solar horizon, not the full available-dates list (PR #731 review)', async () => {
     // The real `getAstroConditions/getAstroAvailableDates` endpoints answer with every distinct
     // date ever persisted — a writer replaces a rerun date's row rather than pruning it — so an
@@ -1362,7 +1379,7 @@ describe('MapView heat — the modes it stands down for', () => {
     await renderMap({ heat: heatProp() });
     // `findByTestId` waits for the toolbar to exist, which is unconditional — the actual proof is
     // the `waitFor` below, which needs something async to have actually settled first.
-    await screen.findByTestId('wf-map-toolbar');
+    await screen.findByTestId('wf-legend-chip');
     await waitFor(() => expect(getAstroConditions).toHaveBeenCalled());
 
     const fetchedDates = getAstroConditions.mock.calls.map((args) => args[0]).sort();
@@ -1443,7 +1460,7 @@ describe('MapView heat — role gating (§9.6, ungated for the pilot)', () => {
     // assessment, as a test rather than as a sentence.
     role = 'LITE_USER';
     await renderMap({ heat: heatProp() });
-    expect(screen.getByTestId('wf-map-toolbar')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
     await screen.findByTestId('map-heat-layer');
     expect(heatLayerProps.last.points.length).toBeGreaterThan(0);
   });
@@ -1459,7 +1476,8 @@ describe('MapView heat — the ramp is the map\'s only score colour language (D2
     // handed over, so a `MapView` that started handing the wrong rating would be caught here.
     for (const spot of spots) {
       expect(spot.rating).toBe(4);
-      expect(rampHex(spot.rating)).toBe(STOPS_VERDICT[3].hex);
+      expect(rampHex(spot.rating)).toBe(rampHex(4));
+      expect(rampHex(spot.rating)).not.toBe(rampHex(3));
     }
   });
 
@@ -1468,47 +1486,9 @@ describe('MapView heat — the ramp is the map\'s only score colour language (D2
     // jsdom normalises hex to `rgb()` in a computed gradient, so the stops are compared as
     // channels — which is the same claim, and the one a browser would render.
     const style = screen.getByTestId('wf-map-heat-legend-ramp').getAttribute('style');
-    for (const stop of STOPS_VERDICT) {
+    for (const stop of STOPS_DARK) {
       const n = parseInt(stop.hex.slice(1), 16);
       expect(style).toContain(`rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`);
-    }
-  });
-});
-
-describe('MapView heat — the legend follows scoreRamp\'s active mode (heat-scale unification Stage 2)', () => {
-  // MODE is scoreRamp module state, not a per-test fixture — a test that switches it and forgets to
-  // undo it leaks into every case that runs after it, in this file or another.
-  afterEach(() => {
-    setMode('verdict');
-  });
-
-  it('stays on the verdict stops while nothing has switched the mode — the zero-visual-change proof', async () => {
-    await renderMap({ heat: heatProp() });
-    const style = screen.getByTestId('wf-map-heat-legend-ramp').getAttribute('style');
-    for (const stop of STOPS_VERDICT) {
-      const n = parseInt(stop.hex.slice(1), 16);
-      expect(style).toContain(`rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`);
-    }
-    for (const stop of STOPS_TEMP) {
-      const n = parseInt(stop.hex.slice(1), 16);
-      expect(style).not.toContain(`rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`);
-    }
-  });
-
-  it('repaints from the temperature stops once setMode(\'temp\') is called', async () => {
-    // Called before the render rather than before the import — the import already happened at the
-    // top of this file, so this is what proves the legend reads the ramp's mode at render time
-    // rather than off a value captured once when `MapView` first loaded.
-    setMode('temp');
-    await renderMap({ heat: heatProp() });
-    const style = screen.getByTestId('wf-map-heat-legend-ramp').getAttribute('style');
-    for (const stop of STOPS_TEMP) {
-      const n = parseInt(stop.hex.slice(1), 16);
-      expect(style).toContain(`rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`);
-    }
-    for (const stop of STOPS_VERDICT) {
-      const n = parseInt(stop.hex.slice(1), 16);
-      expect(style).not.toContain(`rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`);
     }
   });
 });
@@ -1685,7 +1665,7 @@ describe('MapView heat — scope is excluded from the filters chip\'s own count'
     openFilters();
     fireEvent.click(screen.getByRole('button', { name: 'Everywhere' }));
     fireEvent.click(screen.getByTestId('dark-sky-filter-toggle'));
-    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters (1)');
+    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters 1');
   });
 
   it('Clear all resets a genuine filter but leaves a flipped scope exactly where it was — "everything but scope" (README §4)', async () => {
@@ -1693,7 +1673,7 @@ describe('MapView heat — scope is excluded from the filters chip\'s own count'
     openFilters();
     fireEvent.click(screen.getByRole('button', { name: 'Everywhere' }));
     fireEvent.click(screen.getByTestId('dark-sky-filter-toggle'));
-    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters (1)');
+    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters 1');
 
     fireEvent.click(screen.getByTestId('clear-all-filters'));
     // The genuine filter is gone...
@@ -1712,29 +1692,16 @@ describe('MapView heat — scope is excluded from the filters chip\'s own count'
  * in the changelog, `MapView.jsx`'s azimuth-lines suite respectively).
  */
 describe('MapView heat — the Legend panel (map-tab-v2-plan.md §3 P10)', () => {
-  it('stacks with the LITE viewline-upsell chip rather than one suppressing the other (adversarial review C1/C3)', async () => {
-    // The two are independent axes: the upsell keys on `liteAlert`'s ALERT LEVEL, live
-    // regardless of which event type is on screen; the Legend chip keys on
-    // `heatOffered`, which excludes AURORA MODE specifically — and a LITE reader can never enter
-    // aurora mode at all (`viewlineEnabled` is PRO/ADMIN-only), so an alert can fire while they sit
-    // on an ordinary Heat-view sunset. A prior revision wrongly assumed these were the same axis.
+  it('keeps the LITE viewline offer in the corner with the Legend chip while no place is open (Fell F5g: an open place carries it)', async () => {
+    // The two are independent axes (the offer keys on `liteAlert`'s alert level, the Legend chip on `heatOffered`), so
+    // a LITE reader can have both. They stack in the corner (`MapBottomLeftChrome.test.jsx`) whenever no place panel is
+    // open; with a place open on a tablet or desktop the offer is the panel's (`MapViewViewline.test.jsx`).
     role = 'LITE_USER';
     liteAlert = { level: 'MODERATE', active: true, allOvercast: false, currentNightEndsAt: null };
     await renderMap({ heat: heatProp() });
-    const upsell = screen.getByTestId('viewline-upsell-chip');
-    const legendChip = screen.getByTestId('wf-legend-chip');
-    expect(upsell).toBeInTheDocument();
-    expect(legendChip).toBeInTheDocument();
-    // Both are plain flex children of ONE positioned wrapper, not two independently `absolute`
-    // chips claiming the same coordinates — jsdom computes no real layout, so this structural
-    // check (one shared wrapper, neither child self-positioning) is the provable proxy for
-    // "disjoint" here; the live browser pass (adversarial review) measured the rendered rects and
-    // confirmed they do not overlap.
-    const wrapper = screen.getByTestId('wf-map-chrome-bl');
-    expect(wrapper).toContainElement(upsell);
-    expect(wrapper).toContainElement(legendChip);
-    expect(upsell.className).not.toMatch(/\babsolute\b/);
-    expect(legendChip.className).not.toMatch(/\babsolute\b/);
+    expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-map-chrome-bl')).toContainElement(screen.getByTestId('wf-legend-chip'));
+    expect(screen.getByTestId('wf-map-chrome-bl')).toContainElement(screen.getByTestId('viewline-upsell-chip'));
   });
 
   it('withholds the rings toggle with no home COORDINATE, even though heatProp()\'s hasHome is true (adversarial review C4)', async () => {
@@ -1929,7 +1896,7 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
    * browser finding (map-tab-v2-plan.md §3 P11). The design bundle is silent on this (its own
    * `jumpTo` closes every menu unconditionally on ANY interaction, including a filter change, so it
    * never had to decide this on its own terms); the reasoning is stated once, in code, on
-   * `MapView.jsx`'s `jumpToRegion`: a jump is a COMPLETED navigation — the camera has already moved
+   * `useMapScope`'s `jumpToRegion`: a jump is a COMPLETED navigation — the camera has already moved
    * — where `FiltersPopover`'s rows are a STANDING choice still being composed one control at a
    * time, and closing on the first press there would make every later one a fresh re-open.
    */
@@ -1981,10 +1948,20 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
   });
 
   /**
-   * The way back (`RegionsJump`'s reset row, `MapView.clearRegionJump`). The component suite
+   * The way back (`RegionsJump`'s reset row, `useMapScope`'s `clearRegionJump`). The component suite
    * covers the row's own anatomy; these pin the two things only the CALLER can be wrong about —
    * which scope the press lands in, and whether the camera actually leaves the region's box.
    */
+  it('names "My area" on the way back from a jump to a region already inside it', async () => {
+    await renderMap({ heat: heatProp() });
+    openJump();
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('North East')));
+
+    openJump();
+
+    expect(screen.getByTestId('wf-jump-reset')).toHaveTextContent('My area');
+  });
+
   it('offers no way back until there is a jump to undo', async () => {
     await renderMap({ heat: heatProp(), reachById: REACH_BY_ID, regionBestIndex: REGION_BEST_INDEX });
     openJump();
@@ -2165,6 +2142,69 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
     openJump();
     expect(screen.queryByTestId('wf-filters-panel')).not.toBeInTheDocument();
     expect(screen.getByTestId('wf-jump-menu')).toBeInTheDocument();
+  });
+
+  it('puts the legend popover in the same group — opening it closes Filters and Regions, and each of them closes it (Fell F5f)', async () => {
+    await renderMap({ heat: heatProp() });
+    const legend = () => screen.getByTestId('wf-legend-chip');
+    openFilters();
+    fireEvent.click(legend());
+    expect(screen.getByTestId('wf-legend-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('wf-filters-panel')).not.toBeInTheDocument();
+
+    openFilters();
+    expect(screen.queryByTestId('wf-legend-panel')).not.toBeInTheDocument();
+    expect(screen.getByTestId('wf-filters-panel')).toBeInTheDocument();
+
+    fireEvent.click(legend());
+    fireEvent.click(screen.getByTestId('wf-jump-chip'));
+    expect(screen.queryByTestId('wf-legend-panel')).not.toBeInTheDocument();
+    expect(screen.getByTestId('wf-jump-menu')).toBeInTheDocument();
+  });
+
+  it('closes the legend popover on Escape, leaving no history entry behind', async () => {
+    await renderMap({ heat: heatProp() });
+    const before = window.history.length;
+    fireEvent.click(screen.getByTestId('wf-legend-chip'));
+    expect(screen.getByTestId('wf-legend-panel')).toBeInTheDocument();
+    expect(window.history.length).toBe(before);
+    fireEvent.keyDown(screen.getByTestId('wf-legend-chip'), { key: 'Escape' });
+    expect(screen.queryByTestId('wf-legend-panel')).not.toBeInTheDocument();
+    expect(window.history.length).toBe(before);
+  });
+
+  it('draws the toolbar in its order: Regions, List (when offered), Tide (when offered), Filters (Fell F5f)', async () => {
+    await renderMap({ heat: heatProp() });
+    const toolbar = screen.getByTestId('wf-map-toolbar');
+    expect(toolbar).toHaveAttribute('role', 'group');
+    const order = [...toolbar.querySelectorAll('[data-testid="wf-jump-chip"], [data-testid="map-list-button"], [data-testid="map-tide-button"], [data-testid="wf-filters-chip"]')]
+      .map((el) => el.getAttribute('data-testid'));
+    expect(order[0]).toBe('wf-jump-chip');
+    expect(order.at(-1)).toBe('wf-filters-chip');
+  });
+
+  it('fits the same region again when it is picked a second time', async () => {
+    const northEast = latLngBounds(SPOTS.filter((sp) => sp.regionName === 'North East'), 0.06);
+    await renderMap({ heat: heatProp() });
+    openJump();
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('North East')));
+    fitBounds.mockClear();
+
+    openJump();
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('North East')));
+
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+    expect(fitBounds).toHaveBeenCalledWith(northEast, { padding: [40, 40], animate: false });
+  });
+
+  it('names the area a reader is planning around on the way back', async () => {
+    await renderMap({ heat: heatProp({ areaLabel: 'Around Keswick' }) });
+    openJump();
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('The Borders')));
+
+    openJump();
+
+    expect(screen.getByTestId('wf-jump-reset')).toHaveTextContent('Back to Around Keswick');
   });
 });
 
@@ -2657,7 +2697,7 @@ describe('the window panel — this window, region by region', () => {
  * than collapsing the drilldown (§4 #28), the sheet opens with `inPlan: false` after the panel is
  * closed, and the two looked-up per-location facts actually reach the row from `MapView`'s props.
  */
-describe('the region panel — one region, into the sheet that already exists', () => {
+describe('the region panel — one region, into the place it names', () => {
   /**
    * ⚠️ **TWO windows, and The Lakes has a row on both with DIFFERENT figures.** With one window the
    * "re-found by name, never stored" claim was structurally untestable — a review lens implemented
@@ -2994,15 +3034,14 @@ describe('the region panel — one region, into the sheet that already exists', 
    * survives, so it can. These cannot, and need a survivor: the pill the drilldown hangs from.
    * Measured in Chromium and WebKit against a control whose trigger stays mounted.
    */
-  it('⚠️ leaves focus on the pill when a region row hands off to the sheet', async () => {
-    const onOpenLocationSheet = vi.fn();
-    await renderMap(panelProps({ onOpenLocationSheet }));
+  it('⚠️ leaves focus on the pill, never <body>, when a region row selects its place', async () => {
+    await renderMap(panelProps());
     openPanel();
     openRegion('The Lakes');
 
     fireEvent.click(screen.getAllByTestId('wf-reg-panel-row')[0]);
 
-    expect(onOpenLocationSheet).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('wf-reg-panel')).toBeNull();
     expect(document.activeElement).toBe(screen.getByTestId('wf-win-pill'));
   });
 
@@ -3324,92 +3363,33 @@ describe('the region panel — one region, into the sheet that already exists', 
     expect(screen.getByRole('button', { name: 'My area' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('opens the four-day sheet OVER the map, and closes the panel first', async () => {
-    const onOpenLocationSheet = vi.fn();
-    await renderMap(panelProps({ onOpenLocationSheet }));
+  it('closes both drilldown levels as a row is pressed, so nothing is left over the card', async () => {
+    await renderMap(panelProps());
     openPanel();
-    openRegion('The Lakes');
+    openRegion('North East');
 
-    fireEvent.click(screen.getByTestId('wf-reg-panel-four-days'));
+    fireEvent.click(screen.getAllByTestId('wf-reg-panel-row')[0]);
 
-    // ⚠️ `inPlan: false` — the peek route (O-18), so the sheet's own footer map door is stamped
-    // `inPlace` and cannot import the Plan's lens onto the map this reader is already on.
-    expect(onOpenLocationSheet).toHaveBeenCalledWith(expect.objectContaining({
-      id: 3, regionName: 'The Lakes', inPlan: false, date: TODAY, targetType: 'SUNSET',
-    }));
-    // ⚠️ Closed FIRST — the close-then-move ordering every door onto a map already uses. These
-    // panels are not `Modal`s, and one left mounted under the sheet is O-20's named hazard.
     expect(screen.queryByTestId('wf-reg-panel')).toBeNull();
     expect(screen.queryByTestId('wf-win-panel')).toBeNull();
   });
 
-  it('opens it for a row pressed directly, not only for the one the action names', async () => {
-    const onOpenLocationSheet = vi.fn();
-    await renderMap(panelProps({ onOpenLocationSheet }));
-    openPanel();
-    openRegion('North East');
-
-    fireEvent.click(screen.getAllByTestId('wf-reg-panel-row')
-      .find((r) => r.getAttribute('data-location') === 'Alnmouth'));
-
-    expect(onOpenLocationSheet).toHaveBeenCalledWith(expect.objectContaining({
-      id: 5, name: 'Alnmouth', regionName: 'North East', inPlan: false,
-    }));
-  });
-
   /**
-   * ⚠️ **Rebuilt on the azimuth fixture, because the first cut could not fail.** Its only
-   * observable was `queryByTestId('map-callout')`, and `MapCallout` cannot render under this file's
-   * `react-leaflet` mock at all — it portals into `map.getContainer().parentElement` and the mocked
-   * container is a bare object. A review lens proved it by adding the very selection the test's name
-   * forbids and watching it stay green. The `Polyline` IS observable, and `MapView` draws it only
-   * for a selected location.
+   * The row pressed wins over what was already selected: the selection is proven first (the azimuth line), and the
+   * press must take it away for a place that has none.
    */
-  it('does not move the current selection on the way — the sheet is opened for a place, not by selecting it', async () => {
-    const onOpenLocationSheet = vi.fn();
-    const locations = [...makeAzimuthLocation(), ...makeLocations()];
-    await renderMap(panelProps({ onOpenLocationSheet, locations }));
-    openPanel();
-    openRegion('The Lakes');
-    polylineCalls.length = 0;
-
-    fireEvent.click(screen.getByTestId('wf-reg-panel-four-days'));
-
-    expect(onOpenLocationSheet).toHaveBeenCalledTimes(1);
-    // Nothing became selected: no azimuth line was drawn for AzimuthSpot or for anything else.
-    expect(polylineCalls).toHaveLength(0);
-  });
-
-  /**
-   * ⚠️ **The place the panel names WINS over the selection, and mutation testing is what exposed
-   * the gap.** Swapping the handler's `spot ?? selectedLoc` for `selectedLoc ?? spot` survived every
-   * test above, because none of them had a location selected — so the fallback answered for the
-   * argument. A reader with a callout open who presses a different location's row must get a sheet
-   * for the place they pressed, not for the pin still ringed behind the panel.
-   */
-  it('⚠️ opens the sheet for the row pressed, even with a DIFFERENT location selected', async () => {
-    const onOpenLocationSheet = vi.fn();
-    // ⚠️ The selection has to be PROVEN, or this passes whether or not one took — the fixture would
-    // then pre-satisfy its own predicate, which is how the last few dead tests in this repo hid.
-    // `MapCallout` cannot render under this file's `react-leaflet` mock (it portals into
-    // `map.getContainer().parentElement`, and the mocked container is a bare object), so the
-    // azimuth `Polyline` is the observable: `MapView` draws it only for a SELECTED location, and
-    // only `makeAzimuthLocation`'s fixture carries the `azimuthDeg` it needs.
+  it('⚠️ replaces a DIFFERENT selection with the row pressed', async () => {
     const locations = [...makeAzimuthLocation(), ...makeLocations()];
     polylineCalls.length = 0;
-    await renderMap(panelProps({
-      onOpenLocationSheet, locations, planHandoff: selectSpot('AzimuthSpot', 7),
-    }));
+    await renderMap(panelProps({ locations, planHandoff: selectSpot('AzimuthSpot', 7) }));
     expect(polylineCalls.length).toBeGreaterThan(0);
     openPanel();
-    // AzimuthSpot is in North East; the panel is opened on The Lakes, whose one place is Wastwater.
     openRegion('The Lakes');
+    polylineCalls.length = 0;
 
-    fireEvent.click(screen.getByTestId('wf-reg-panel-four-days'));
+    fireEvent.click(screen.getAllByTestId('wf-reg-panel-row')[0]);
 
-    expect(onOpenLocationSheet).toHaveBeenCalledWith(expect.objectContaining({
-      id: 3, regionName: 'The Lakes',
-    }));
+    expect(polylineCalls).toHaveLength(0);
   });
 });
 
@@ -3475,11 +3455,10 @@ describe('MapView heat — the key slot while an astro night\'s own request fail
   });
 });
 
-describe('MapView heat — the pill’s time follows the scope, not the whole catalogue', () => {
+describe('MapView heat — the pill’s time is the reader’s base, else the card’s (ux-findings-plan.md F1)', () => {
   /**
-   * The served window time is the earliest sunset ANYWHERE (`PlanWindowProjector.earliestEventTime`),
-   * which on 2026-10-13 put "18:09" — a north-coast minute — on a "My area" pill whose places all
-   * said 18:14. Kelso is the one spot outside the area here, and it sets first.
+   * The served row carries the Plan card's own value (`heat.windows[].time`). Kelso sets first of all the places and
+   * Bamburgh first in the reader's area: neither minute is the pill's, at any scope.
    */
   const timedLocations = () => makeLocations().map((loc) => {
     const sunsetAt = { 1: '16:10', 4: '16:05' }[loc.id] ?? '16:12';
@@ -3493,18 +3472,24 @@ describe('MapView heat — the pill’s time follows the scope, not the whole ca
     };
   });
   const pillTime = () => screen.getByTestId('wf-win-pill').querySelector('.wf-win-time');
-
-  it('shows the earliest sunset among the places in “My area”, not the served catalogue time', async () => {
-    await renderMap({ heat: heatProp(), locations: timedLocations() });
-    // Served: 16:12. Catalogue-earliest: Kelso, 16:05, out of area. In area: Bamburgh, 16:10.
-    expect(pillTime()).toHaveTextContent('16:10');
-  });
-
-  it('moves to the catalogue-earliest when the scope widens to “Everywhere”', async () => {
-    await renderMap({ heat: heatProp(), locations: timedLocations() });
+  const widen = () => {
     openFilters();
     fireEvent.click(screen.getByRole('button', { name: 'Everywhere' }));
-    expect(pillTime()).toHaveTextContent('16:05');
+  };
+
+  it('prints the card’s value with no base, in “My area” and “Everywhere” alike', async () => {
+    await renderMap({ heat: heatProp(), locations: timedLocations() });
+    expect(pillTime()).toHaveTextContent('16:12');
+    widen();
+    expect(pillTime()).toHaveTextContent('16:12');
+  });
+
+  it('prints the base’s time over the card’s, at any scope', async () => {
+    const baseLight = { light: { days: [{ date: TODAY, sunrise: '08:20', sunset: '16:21' }] }, pending: false };
+    await renderMap({ heat: heatProp(), locations: timedLocations(), baseLight });
+    expect(pillTime()).toHaveTextContent('16:21');
+    widen();
+    expect(pillTime()).toHaveTextContent('16:21');
   });
 });
 
@@ -3836,5 +3821,70 @@ describe('MapView heat — a past window\'s hatch comes from the pane\'s window 
     });
     await screen.findByTestId('map-heat-layer');
     expect(heatLayerProps.last.unrated.map((p) => p.name)).toEqual(['Wastwater']);
+  });
+});
+
+describe('MapView heat — the colour key follows the theme (Fell F4a)', () => {
+  afterEach(() => { act(() => { setFakeTheme('dark'); }); });
+
+  it('paints the toolbar key from the theme ramp and repaints it on a theme flip', async () => {
+    await renderMap({ heat: heatProp() });
+    await screen.findByTestId('map-heat-layer');
+    const bar = () => screen.getByTestId('wf-map-heat-legend-ramp').style.background;
+    expect(bar()).not.toContain(LIGHT_RGB);
+    await act(async () => { setFakeTheme('light'); });
+    expect(bar()).toContain(LIGHT_RGB);
+  });
+});
+
+describe('MapView heat — the map night island follows the window kind, not the page (Fell F4b, addendum A)', () => {
+  afterEach(() => { act(() => { setFakeTheme('dark'); }); });
+
+  const surfaceOf = () => document.querySelector('.wf-map-tab').getAttribute('data-map-surface');
+
+  it('marks the pane night and gives the painters the dark theme for an AURORA window on a light page', async () => {
+    await act(async () => { setFakeTheme('light'); });
+    auroraStatus = { active: true, level: 'QUIET' };
+    await renderMap({ heat: heatProp(), autoEventType: 'AURORA' });
+    await screen.findByTestId('map-heat-layer');
+    expect(surfaceOf()).toBe('night');
+    expect(heatLayerProps.surface).toBe('dark');
+  });
+
+  it('keeps a sunrise window on the page theme, with no night mark', async () => {
+    await act(async () => { setFakeTheme('light'); });
+    await renderMap({ heat: heatProp(), autoEventType: 'SUNRISE' });
+    await screen.findByTestId('map-heat-layer');
+    expect(surfaceOf()).toBeNull();
+    expect(heatLayerProps.surface).toBe('light');
+  });
+
+  it('leaves a dark page dark for both kinds', async () => {
+    await renderMap({ heat: heatProp(), autoEventType: 'SUNRISE' });
+    await screen.findByTestId('map-heat-layer');
+    expect(surfaceOf()).toBeNull();
+    expect(heatLayerProps.surface).toBe('dark');
+  });
+});
+
+describe('MapView heat — the reset row names a shaped body\'s segment frame', () => {
+  const press = (testId) => fireEvent.click(screen.getByTestId(testId));
+  const shaped = { shaped: true, allowedBounds: [[54.4, -3.2], [55.2, -1.4]] };
+
+  it.each([
+    ['wf-filters-scope-picks', 'Back to Your sub-regions', shaped.allowedBounds],
+    ['wf-filters-scope-everywhere', 'Back to Everywhere', CATALOGUE_BOUNDS],
+  ])('%s: %s, which is where the press lands', async (segment, label, bounds) => {
+    await renderMap({ heat: heatProp(shaped) });
+    press('wf-filters-chip');
+    press(segment);
+    press('wf-jump-chip');
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('The Borders')));
+    press('wf-jump-chip');
+
+    expect(screen.getByTestId('wf-jump-reset')).toHaveTextContent(label);
+    fitBounds.mockClear();
+    press('wf-jump-reset');
+    expect(fitBounds).toHaveBeenCalledWith(bounds, { padding: [28, 28], animate: false });
   });
 });

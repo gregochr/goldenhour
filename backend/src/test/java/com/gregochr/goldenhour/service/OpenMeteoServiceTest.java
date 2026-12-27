@@ -5,9 +5,11 @@ import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.AtmosphericData;
+import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.CloudApproachData;
 import com.gregochr.goldenhour.model.DirectionalCloudData;
 import com.gregochr.goldenhour.model.ForecastRequest;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.PrefetchCall;
@@ -36,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -64,6 +66,16 @@ class OpenMeteoServiceTest {
     @BeforeEach
     void setUp() {
         openMeteoService = new OpenMeteoService(openMeteoClient, jobRunService);
+    }
+
+    @Test
+    @DisplayName("currentCoolOff reads the cool-off from the client")
+    void currentCoolOff_delegatesToClient() {
+        OpenMeteoClient.CoolOffState coolOff = new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.HOURLY_LIMIT, java.time.Instant.parse("2026-11-30T21:00:00Z"));
+        when(openMeteoClient.currentCoolOff()).thenReturn(java.util.Optional.of(coolOff));
+
+        assertThat(openMeteoService.currentCoolOff()).contains(coolOff);
     }
 
     @Test
@@ -1051,8 +1063,8 @@ class OpenMeteoServiceTest {
                 .thenReturn(List.of(solarForecast, solarForecast, solarForecast, upwindForecast));
 
         CloudApproachData result = openMeteoService.fetchCloudApproachData(
-                54.8975, -1.5076, 245, eventTime, currentTime,
-                TargetType.SUNSET, 228, 5.7, null);
+                new DirectionalCloudFetcher.ApproachQuery(54.8975, -1.5076, 245, eventTime, currentTime,
+                        TargetType.SUNSET, 228, 5.7), null);
 
         assertThat(result).isNotNull();
 
@@ -1079,8 +1091,8 @@ class OpenMeteoServiceTest {
                 .thenThrow(new RuntimeException("network error"));
 
         CloudApproachData result = openMeteoService.fetchCloudApproachData(
-                54.8975, -1.5076, 245, eventTime, currentTime,
-                TargetType.SUNSET, 228, 5.7, null);
+                new DirectionalCloudFetcher.ApproachQuery(54.8975, -1.5076, 245, eventTime, currentTime,
+                        TargetType.SUNSET, 228, 5.7), null);
 
         assertThat(result).isNull();
     }
@@ -1101,8 +1113,8 @@ class OpenMeteoServiceTest {
                 .thenReturn(List.of(solarForecast));
 
         CloudApproachData result = openMeteoService.fetchCloudApproachData(
-                54.8975, -1.5076, 245, eventTime, currentTime,
-                TargetType.SUNSET, 228, 0.0, null);
+                new DirectionalCloudFetcher.ApproachQuery(54.8975, -1.5076, 245, eventTime, currentTime,
+                        TargetType.SUNSET, 228, 0.0), null);
 
         assertThat(result).isNotNull();
         assertThat(result.solarTrend()).isNotNull();
@@ -1125,8 +1137,8 @@ class OpenMeteoServiceTest {
                 .thenReturn(List.of(solarForecast));
 
         CloudApproachData result = openMeteoService.fetchCloudApproachData(
-                54.8975, -1.5076, 245, eventTime, currentTime,
-                TargetType.SUNSET, 228, 5.7, null);
+                new DirectionalCloudFetcher.ApproachQuery(54.8975, -1.5076, 245, eventTime, currentTime,
+                        TargetType.SUNSET, 228, 5.7), null);
 
         assertThat(result).isNotNull();
         assertThat(result.solarTrend()).isNotNull();
@@ -2089,9 +2101,9 @@ class OpenMeteoServiceTest {
             openMeteoService.getAtmosphericDataWithResponse(request, eventTime, jobRun);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(true), any());
+                    any(HttpExchange.class), argThat(CallOutcome::succeeded));
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_AIR_QUALITY),
-                    any(), any(), any(), anyLong(), any(), any(), eq(true), any());
+                    any(HttpExchange.class), argThat(CallOutcome::succeeded));
         }
 
         @Test
@@ -2105,7 +2117,7 @@ class OpenMeteoServiceTest {
                     .isInstanceOf(RuntimeException.class);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(false), any());
+                    any(HttpExchange.class), argThat(o -> !o.succeeded()));
         }
 
         @Test
@@ -2121,9 +2133,9 @@ class OpenMeteoServiceTest {
                     LocalDateTime.of(2026, 6, 21, 20, 0), jobRun);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(true), any());
+                    any(HttpExchange.class), argThat(CallOutcome::succeeded));
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_AIR_QUALITY),
-                    any(), any(), any(), anyLong(), any(), any(), eq(true), any());
+                    any(HttpExchange.class), argThat(CallOutcome::succeeded));
         }
 
         @Test
@@ -2139,9 +2151,9 @@ class OpenMeteoServiceTest {
                     .isInstanceOf(RuntimeException.class);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(false), any());
+                    any(HttpExchange.class), argThat(o -> !o.succeeded()));
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_AIR_QUALITY),
-                    any(), any(), any(), anyLong(), any(), any(), eq(false), any());
+                    any(HttpExchange.class), argThat(o -> !o.succeeded()));
         }
 
         @Test
@@ -2155,7 +2167,7 @@ class OpenMeteoServiceTest {
                     55.0, -1.5, 270, eventTime, TargetType.SUNSET, jobRun);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(true), any());
+                    any(HttpExchange.class), argThat(CallOutcome::succeeded));
         }
 
         @Test
@@ -2171,8 +2183,8 @@ class OpenMeteoServiceTest {
                     55.0, -1.5, 270, eventTime, TargetType.SUNSET, jobRun);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), eq("pressure-level-cloud(1)"), any(), anyLong(), any(), any(),
-                    eq(false), any());
+                    argThat(e -> "pressure-level-cloud(1)".equals(e.requestUrl())),
+                    argThat(o -> !o.succeeded()));
         }
 
         @Test
@@ -2188,8 +2200,8 @@ class OpenMeteoServiceTest {
                     55.0, -1.5, 270, eventTime, TargetType.SUNSET, jobRun);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), eq("pressure-level-cloud(1)"), any(), anyLong(), any(), any(),
-                    eq(true), any());
+                    argThat(e -> "pressure-level-cloud(1)".equals(e.requestUrl())),
+                    argThat(CallOutcome::succeeded));
         }
 
         @Test
@@ -2203,7 +2215,7 @@ class OpenMeteoServiceTest {
 
             assertThat(result).isNull();
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(false), any());
+                    any(HttpExchange.class), argThat(o -> !o.succeeded()));
         }
 
         @Test
@@ -2213,14 +2225,13 @@ class OpenMeteoServiceTest {
             when(openMeteoClient.fetchCloudOnlyBatch(anyList()))
                     .thenReturn(List.of(singleSlotCloud()));
 
-            var result = openMeteoService.fetchCloudApproachData(
-                    55.0, -1.5, 270, eventTime,
-                    LocalDateTime.of(2026, 6, 21, 19, 0),
-                    TargetType.SUNSET, 270, 0.0, jobRun);
+            var result = openMeteoService.fetchCloudApproachData(new DirectionalCloudFetcher.ApproachQuery(55.0,
+                    -1.5, 270, eventTime, LocalDateTime.of(2026, 6, 21, 19, 0), TargetType.SUNSET, 270, 0.0),
+                    jobRun);
 
             assertThat(result).isNotNull();
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(true), any());
+                    any(HttpExchange.class), argThat(CallOutcome::succeeded));
         }
 
         @Test
@@ -2229,14 +2240,13 @@ class OpenMeteoServiceTest {
             when(openMeteoClient.fetchCloudOnlyBatch(anyList()))
                     .thenThrow(new RuntimeException("approach API error"));
 
-            var result = openMeteoService.fetchCloudApproachData(
-                    55.0, -1.5, 270, eventTime,
-                    LocalDateTime.of(2026, 6, 21, 19, 0),
-                    TargetType.SUNSET, 270, 0.0, jobRun);
+            var result = openMeteoService.fetchCloudApproachData(new DirectionalCloudFetcher.ApproachQuery(55.0,
+                    -1.5, 270, eventTime, LocalDateTime.of(2026, 6, 21, 19, 0), TargetType.SUNSET, 270, 0.0),
+                    jobRun);
 
             assertThat(result).isNull();
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(false), any());
+                    any(HttpExchange.class), argThat(o -> !o.succeeded()));
         }
 
         @Test
@@ -2378,12 +2388,11 @@ class OpenMeteoServiceTest {
             when(openMeteoClient.fetchPressureLevelCloudBatch(anyList()))
                     .thenReturn(List.of(pressureLevelResponse(List.of("2026-06-21T20:00"))));
             org.mockito.Mockito.doAnswer(inv -> {
-                if ("pressure-level-cloud(1)".equals(inv.getArgument(3))) {
+                if ("pressure-level-cloud(1)".equals(((HttpExchange) inv.getArgument(2)).requestUrl())) {
                     throw new RuntimeException("db down");
                 }
                 return null;
-            }).when(jobRunService).logApiCall(any(), any(), any(), any(), any(), anyLong(), any(), any(),
-                    org.mockito.ArgumentMatchers.anyBoolean(), any());
+            }).when(jobRunService).logApiCall(any(), any(), any(), any());
 
             var result = openMeteoService.fetchDirectionalCloudData(
                     55.0, -1.5, 270, eventTime, TargetType.SUNSET, jobRun);
@@ -2404,8 +2413,8 @@ class OpenMeteoServiceTest {
                     55.0, -1.5, 270, eventTime, TargetType.SUNSET, jobRun);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), eq("pressure-level-cloud(1)"), any(), anyLong(), any(), any(),
-                    eq(false), eq("empty pressure-level response"));
+                    argThat(e -> "pressure-level-cloud(1)".equals(e.requestUrl())),
+                    eq(CallOutcome.failed("empty pressure-level response")));
         }
 
         @Test
@@ -2497,9 +2506,8 @@ class OpenMeteoServiceTest {
                             (java.util.List<double[]> c) -> c != null && c.size() == 4)))
                     .thenReturn(java.util.Arrays.asList(cloud, cloud, cloud, cloud));
 
-            var result = openMeteoService.fetchCloudApproachData(
-                    55.0, -1.5, 270, eventTime, currentTime,
-                    TargetType.SUNSET, 270, 5.0, null);
+            var result = openMeteoService.fetchCloudApproachData(new DirectionalCloudFetcher.ApproachQuery(55.0,
+                    -1.5, 270, eventTime, currentTime, TargetType.SUNSET, 270, 5.0), null);
 
             assertThat(result).isNotNull();
             assertThat(result.upwindSample()).isNotNull();
@@ -2524,9 +2532,8 @@ class OpenMeteoServiceTest {
         when(openMeteoClient.fetchCloudOnlyBatch(anyList()))
                 .thenReturn(java.util.Arrays.asList(cloud, cloud, cloud, cloud));
 
-        var result = openMeteoService.fetchCloudApproachData(
-                55.0, -1.5, 270, eventTime, currentTime,
-                TargetType.SUNSET, 270, 10.0, null);
+        var result = openMeteoService.fetchCloudApproachData(new DirectionalCloudFetcher.ApproachQuery(55.0,
+                -1.5, 270, eventTime, currentTime, TargetType.SUNSET, 270, 10.0), null);
 
         assertThat(result).isNotNull();
         assertThat(result.upwindSample()).isNotNull();
@@ -2721,10 +2728,8 @@ class OpenMeteoServiceTest {
         var cloudCache = new com.gregochr.goldenhour.model.CloudPointCache(cacheMap);
 
         var result = openMeteoService.fetchCloudApproachDataFromCache(
-                55.0, -1.5, 270,
-                LocalDateTime.of(2026, 6, 21, 20, 0),
-                LocalDateTime.of(2026, 6, 21, 19, 0),
-                TargetType.SUNSET, 270, 0.0, cloudCache);
+                new DirectionalCloudFetcher.ApproachQuery(55.0, -1.5, 270, LocalDateTime.of(2026, 6, 21, 20, 0),
+                LocalDateTime.of(2026, 6, 21, 19, 0), TargetType.SUNSET, 270, 0.0), cloudCache);
 
         assertThat(result).isNotNull();
     }
@@ -2754,8 +2759,8 @@ class OpenMeteoServiceTest {
         var cloudCache = new com.gregochr.goldenhour.model.CloudPointCache(cacheMap);
 
         var result = openMeteoService.fetchCloudApproachDataFromCache(
-                55.0, -1.5, 270, eventTime, currentTime,
-                TargetType.SUNSET, windFromDeg, windSpeedMs, cloudCache);
+                new DirectionalCloudFetcher.ApproachQuery(55.0, -1.5, 270, eventTime, currentTime,
+                TargetType.SUNSET, windFromDeg, windSpeedMs), cloudCache);
 
         assertThat(result).isNotNull();
         assertThat(result.upwindSample()).isNotNull();
@@ -2770,10 +2775,8 @@ class OpenMeteoServiceTest {
         var cloudCache = new com.gregochr.goldenhour.model.CloudPointCache(java.util.Map.of());
 
         var result = openMeteoService.fetchCloudApproachDataFromCache(
-                55.0, -1.5, 270,
-                LocalDateTime.of(2026, 6, 21, 20, 0),
-                LocalDateTime.of(2026, 6, 21, 19, 0),
-                TargetType.SUNSET, 270, 5.0, cloudCache);
+                new DirectionalCloudFetcher.ApproachQuery(55.0, -1.5, 270, LocalDateTime.of(2026, 6, 21, 20, 0),
+                LocalDateTime.of(2026, 6, 21, 19, 0), TargetType.SUNSET, 270, 5.0), cloudCache);
 
         assertThat(result).isNull();
     }

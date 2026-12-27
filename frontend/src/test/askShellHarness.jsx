@@ -1,12 +1,16 @@
+import { registerMapDoor } from './shellMapDoor.js';
 import React from 'react';
-import { vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { vi, beforeEach, afterEach } from 'vitest';
+import { render, cleanup } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import { AskProvider } from '../context/AskContext.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
-import { getAskSettings } from '../api/askApi.js';
-import { installViewport } from './askViewport.js';
-import { briefing, SALTBURN, settings, WHITBY } from './askFixtures.js';
+import { getAskSettings, getReady } from '../api/askApi.js';
+import { installViewport, resetViewport } from './askViewport.js';
+import {
+  briefing, NOW, readyResponse, SALTBURN, settings, WHITBY,
+} from './askFixtures.js';
+import { shellContext, stripDescriptor, tonightCard } from './shellContextFixtures.js';
 
 /**
  * The Plan shell with Ask mounted around it, the way `App.jsx` mounts it (F1b).
@@ -23,73 +27,40 @@ import { briefing, SALTBURN, settings, WHITBY } from './askFixtures.js';
 
 export const TODAY = '2026-10-05';
 
-const card = () => ({
-  key: `${TODAY}:SUNSET`,
-  date: TODAY,
-  targetType: 'SUNSET',
-  lead: true,
-  kicker: 'Tonight',
-  when: 'Sunset',
-  time: '17:41',
-  verdict: 'WORTH_IT',
-  verdictLabel: 'Worth it',
-  bestRating: 5,
-  confidence: 'high',
-  badges: [],
-  rows: [],
-  pick: null,
-  spots: [],
-  allSpots: [],
-  reachTotal: 0,
-});
+/** Each test starts on the frozen evening with Ask on and its Ready answers served, and leaves nothing mounted. */
+export function registerAskShellLifecycle() {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    localStorage.clear();
+    vi.resetAllMocks();
+    getReady.mockResolvedValue(readyResponse());
+    getAskSettings.mockResolvedValue(settings());
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    resetViewport();
+  });
+}
+
+const card = () => ({ ...tonightCard(TODAY), time: '17:41' });
 
 /** What the shell reads from the briefing provider, with the Ask fixtures' briefing in it. */
-export const shellCtx = (overrides = {}) => {
-  const cards = overrides.windowCards ?? [card()];
-  return {
-    briefing: { ...briefing(), hotTopics: [] },
-    loading: false,
-    heatStripCards: [],
-    heatSpots: [],
-    heatPointSets: new Map(),
-    windowCards: cards,
-    paneItems: cards.map((c) => ({ kind: 'card', key: c.key, card: c })),
-    upcomingEvents: [],
-    travelDayDates: new Set(),
-    evaluationScores: new Map(),
-    scoreIndex: new Map(),
-    reachById: new Map([
-      [WHITBY, { locationId: WHITBY, driveMinutes: 95, distanceMiles: 60 }],
-      [SALTBURN, { locationId: SALTBURN, driveMinutes: 50, distanceMiles: 35 }],
-    ]),
-    todayStr: TODAY,
-    tomorrowStr: '2026-10-06',
-    homePlace: 'Newcastle',
-    isPro: true,
-    isLiteUser: false,
-    reachLens: {
-      tier: { id: '45', label: '45 min', limitMinutes: 45 },
-      tierId: '45',
-      defaultTier: { id: '45', label: '45 min', limitMinutes: 45 },
-      defaultTierId: '45',
-      weekend: false,
-      overridden: false,
-      locked: false,
-      selectTier: vi.fn(),
-      resetToDefault: vi.fn(),
-    },
-    ratingLens: {
-      floor: { id: 'any', min: null, label: 'Any rating' },
-      floorId: 'any',
-      minRating: null,
-      selectFloor: vi.fn(),
-    },
-    ...overrides,
-  };
-};
+export const shellCtx = (overrides = {}) => shellContext({
+  briefing: { ...briefing(), hotTopics: [] },
+  reachById: new Map([
+    [WHITBY, { locationId: WHITBY, driveMinutes: 95, distanceMiles: 60 }],
+    [SALTBURN, { locationId: SALTBURN, driveMinutes: 50, distanceMiles: 35 }],
+  ]),
+  tomorrowStr: '2026-10-06',
+  ...overrides,
+}, { today: TODAY, cards: [card()] });
 
 /**
- * The matrix's descriptor and catalogue, so a window card exists to press and the popup it opens has
+ * The matrix's descriptor and catalogue, so a window card exists to press and the sheet it opens has
  * something to show — the same minimum `WindowFirstShellSheet.test.jsx` uses (one card, one spot,
  * nothing that paints). Spread into {@code ctx}.
  */
@@ -102,7 +73,7 @@ export const matrixCtx = () => {
     key: '2', locationId: SALTBURN, locationName: 'Saltburn', regionName: 'North York Moors & Coast',
     rating: 5, driveMinutes: 400, distanceMiles: 300, far: true,
   };
-  // Two spots, one beyond the reach tier: the popup's "all spots" trigger only draws when there is
+  // Two spots, one beyond the reach tier: the "all spots" trigger only draws when there is
   // something the tier left out.
   return {
     windowCards: [{ ...card(), spots: [near], allSpots: [near, far], reachTotal: 2 }],
@@ -111,22 +82,7 @@ export const matrixCtx = () => {
 };
 
 const matrixDescriptors = (near) => ({
-  heatStripCards: [{
-    key: `${TODAY}:SUNSET`,
-    date: TODAY,
-    targetType: 'SUNSET',
-    dow: 'Mon',
-    sunrise: false,
-    label: 'Tonight Sunset',
-    time: '17:41',
-    verdict: 'WORTH_IT',
-    verdictLabel: 'Worth it',
-    pickKind: null,
-    away: false,
-    confidence: 'high',
-    pool: [near],
-    badges: [],
-  }],
+  heatStripCards: [stripDescriptor(card(), { dow: 'Mon', pool: [near] })],
   heatSpots: [{
     id: WHITBY,
     name: 'Whitby',
@@ -156,7 +112,7 @@ export const OPERATIONS_PANE = <div data-testid="operations-pane-stub">operation
  * @returns the RTL render result plus {@code viewport} (to resize) and {@code rerenderShell} (new props)
  */
 export function renderAskShell({
-  width = 390, ctx = {}, props = {}, askSettings = settings(),
+  width = 390, ctx = {}, props = {}, askSettings = settings(), wrapper,
 } = {}) {
   const viewport = installViewport(width);
   vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(shellCtx(ctx));
@@ -166,6 +122,7 @@ export function renderAskShell({
     onSignOut: vi.fn(),
     onShowOnMap: vi.fn(),
     locations: [],
+    registerOpenMap: registerMapDoor,
     ...props,
   };
   const ui = (next = {}) => (
@@ -173,7 +130,7 @@ export function renderAskShell({
       <WindowFirstShell {...baseProps} {...next} />
     </AskProvider>
   );
-  const view = render(ui());
+  const view = render(ui(), { wrapper });
   return {
     ...view,
     viewport,

@@ -1,0 +1,182 @@
+# Landing and guide screenshots to replace
+
+Internal checklist (see `website-editorial-guide.md`, rule 3). Replace each with a production
+capture when a suitable photographic forecast arrives, keep the file name, width/height
+attributes and alt text accurate, then tick it off here. When a home-page capture is real, drop
+"Example forecast." from its caption.
+
+## Production captures of 2026-12-23
+
+`map-phone.webp` (home page), `shot-ahead.webp`, and `guide/shots/this-week-phone.webp`, `map-place-panel.webp`,
+`tide-match.webp`, `find-open.webp`, `bookmark-undo.webp` and `aurora-banner.webp` were taken from production on
+2026-12-23, with the home marker, reach rings, origin chip and drive figures hidden for privacy. No forecast figure was
+changed. `capture.mjs` skips the ones it knows unless they are named.
+
+## Home page (`landing/index.html`)
+
+- [x] `guide/shots/this-week-phone.webp` — hero, This week on a phone (also used in the guide; production, 2026-12-23)
+- [x] `map-phone.webp` — hero, the map view a card opens. The hero now uses `landing/map-phone.webp`, a production phone
+  capture (retaken 2026-12-23). `guide/shots/map-phone.webp` stays in the guide (`map.html#shot-map-phone`) as the
+  local capture.
+- [x] `shot-ahead.webp` — Further ahead, in the planning section (production, 2026-12-23)
+
+The Hadrian's Wall images (`field-*.webp`) are genuine historical captures and the owner's own
+photograph. Never replace them.
+
+## Guide placeholders (`landing/guide/`) — hidden on the public site until captured
+
+These figures hold a striped `.ph` block instead of an image; `guide.css` hides them
+(`.shot:has(> .ph)`). Filling one: see `landing/README.md`, "Filling a placeholder screenshot".
+The figure ids are pinned by `frontend/src/test/guideShotPlaceholders.test.js`.
+
+- [x] `finding-places#shot-find-open` — the Find panel with results (2026-12-23)
+- [x] `your-places#shot-star-toggle` — Bookmarked button and the Undo message (2026-12-23)
+- [x] `night-sky#shot-banner` — the Pro aurora banner (Moderate forecast night, 2026-12-23)
+- [x] `map#shot-tide-match` — tide panel on a good match (2026-12-23)
+- [ ] `further-ahead#shot-warn-coming-up` — a warning entry in Further ahead
+- [ ] `weather-warnings#shot-warn-ask` — an Ask answer that mentions a warning
+- [ ] `weather-warnings#shot-warn-stale` — the out-of-date warnings line
+
+No visible link or sentence points at these hidden figures (audited 2026-11-28; the one link,
+weather-warnings → `further-ahead#shot-warn-coming-up`, was removed). One indirect route
+remains: `guide/moved.js` sends an old `planning.html#shot-warn-coming-up` bookmark to
+`further-ahead.html#shot-warn-coming-up`, which lands at the top of the right page while the
+figure is hidden. When filling a placeholder, restore any "See …" link you want to it.
+
+## Guide screenshots that show the card as it was before the one place card (`one-place-card-plan.md`)
+
+A local capture has made-up ratings, so these wait for a production capture. Their alt text describes what is in the
+picture today and must be rewritten with the new image.
+
+- [x] `guide/shots/map-place-panel.webp` (`map#shot-map-place-panel`) — retaken from production 2026-12-23
+- [ ] `guide/shots/warn-callout.webp` (`map#shot-warn-callout`) — the old card, with its Low, Mid, High and Rain bars
+
+The two `map-phone.webp` images show the map with no place open, so this change does not touch them.
+
+## Guide screenshots likely from local builds (confirm, replace when convenient)
+
+Committed with the one-screen and screen-spec series (2026-11-24/25) and probably captured
+locally: `ask-on-map`, `further-ahead-filters`, `further-ahead-list`, `further-ahead-tide`,
+`map-hot-topics`, `map-sunset`, `map-tide`, `map-window`, `open-map`, `quiet-days`,
+`this-week-days`, `this-week-top`, `this-week-warning`, `your-places-row` (all in
+`landing/guide/shots/`). Their guide captions describe the interface only and make no claim about
+the forecast, so they are not misleading as they stand.
+
+## Guide screenshots that may still show the old floating card on a laptop (place panel, 2026-11-28)
+
+The docked place panel (`map-place-panel-plan.md`, P1) replaced the floating card on every width but the phone.
+`map-place-panel.webp` and `warn-callout.webp` were retaken for it (from the seeded local stack, with an illustrative
+write-up). Check these for a floating card on a laptop frame, and retake any that show one, captioning by what the shot
+shows ("Example forecast." only for illustrative ratings) and keeping the file name and figure id:
+
+- [x] `guide/shots/map-sunset.webp`, `map-tide.webp`, `map-window.webp`, `open-map.webp`, `warn-map-open.webp` and
+  `ask-on-map.webp`; `map-phone.webp` is the phone card and is unchanged (all retaken 2026-11-29: each shows the docked
+  place panel or none, never a floating card)
+
+## Guide shots that still show the old controls (UI controls U2/U3, 2026-11-29)
+
+U2 and U3 (`ui-controls-plan.md`) changed every close, disclosure, menu and "go" mark. These shots could not be retaken
+from the seeded local fixture, so they still show the old marks (✕ in a box, "Open ▴", ▸, →). Retake each when a
+forecast with the content it documents is available; keep the file name, size and any annotation pins.
+
+- [x] `map-tide.webp`, `map-window.webp`, `further-ahead-tide.webp` — annotated figures (numbered pins and a key fixed
+  to the crop): retake and re-pin together
+- [x] `map-hot-topics.webp`, `open-map.webp` — need a window with hot topics
+- [x] `aurora-strip.webp` — needs an aurora alert
+- [x] `quiet-days.webp` — needs a quiet-day fold
+- [x] `this-week-days.webp` — needs King tide / Supermoon lanes and a watched date (only a `›` changed)
+
+## Every guide shot retaken after the UI controls series (2026-11-29)
+
+Every file in `landing/guide/shots/` and `landing/shot-ahead.webp` was retaken from a local build on `main` after U1 to U6
+(closes, chevrons and carets, `›`, buttons in place of action pills, the radius and type scales) by
+`frontend/scripts/guide-shots/capture.mjs` (see `landing/README.md`, "Retaking the guide's screenshots"). The seeded
+fixture has no hot topics, tide curve, aurora alert, quiet day, watched date or five-day tide run, so those shots
+(`map-tide`, `map-window`, `further-ahead-tide`, `map-hot-topics`, `open-map`, `aurora-strip`, `quiet-days`,
+`this-week-days`) and the written summaries on `map-place-panel` and `warn-callout` are taken with illustrative content
+added in the browser. Their ratings are illustrative: keep "Example forecast." where a caption has it. The home-page
+boxes at the top (`this-week-phone`, `shot-ahead`) were ticked on 2026-12-23, when production captures replaced them,
+and the hero caption lost "Example forecast.".
+
+Retaking since 2026-12-02: the script's dates are no longer fixed to 29 November. Day 0 is the backend's first served day
+(today's UK civil date) and every mock and card label is an offset from it, so any shot can be retaken on any day. The
+exception is wording that names a weekday or date in a shot's alt text or key: keep that generic ("Today") for a retaken shot.
+
+## Home page production captures that show the old topic controls (Fell F5j T4, 2026-12-18)
+
+Checked against the F5j map (hot topics as buttons after the toolbar, a symbol on each marked place, none in the window
+menu). None shows topics in the window menu or a Big seas bolt, and none is wrong enough to need a caption change, but each
+predates the Fell map and draws topics the old way. Replace them with production captures of the current map (a window with
+two topics switched on makes the best one), keeping file names and sizes:
+
+- [x] `map-phone.webp` — retaken from production 2026-12-23 (the right-edge column of topic buttons)
+- [ ] `field-map.webp` — shows the old "No hot topics on this window" chip under the window control and a "Hot topics ·
+  next four days" strip at the bottom left
+- [ ] `field-decide.webp` — the same two (the strip, and "No hot topics" behind the opened Steel Rigg place panel)
+
+## Retaken for Your places above This week (2026-12-19, `your-places-line-plan.md`)
+
+`your-places-row`, `this-week-days`, `quiet-days`, `this-week-phone`, `this-week-top`, `this-week-warning` and `menu`
+(all in `landing/guide/shots/`) were retaken from a local build with `capture.mjs`, on the seeded fixture with illustrative
+ratings and bookmarks (so each is still a local capture, as the lists above record). `this-week-phone` is also the home
+page's hero (`landing/index.html`; its alt there needed no change). `this-week-top` is cropped to the masthead and the lens
+only (it no longer reaches the Your places line, which sits under it); `this-week-warning` does not show the strip
+(its crop starts at the warning lane); `menu` shows a sliver of it under the lens bar, behind the open menu. New sizes: `your-places-row` 1600 x 102, `this-week-days` 1600 x 1298,
+`quiet-days` 780 x 338, `this-week-top` 1680 x 296; the others keep theirs.
+
+`this-week-phone` has since been replaced by a production capture (2026-12-23), 639 x 1233.
+
+## Heat colours blend (2026-12-21, `docs/design/heat-ramp-blend/`)
+
+- [x] `map-phone.webp` (retaken from production 2026-12-23)
+- [ ] `field-map.webp` and `field-decide.webp` show the pre-blend heat colours (tan and
+  rust in light, the old gold ramp in dark) and need a production recapture. The local capture script does not retake them.
+
+## Shots that still show the old place card (one-place-card phase 3, 2026-12-23)
+
+The map's place card now has a row of sunrises and sunsets, a conditions box without cloud bars, the Pro figures on the
+card, and no "Four days here" link, "Every event here" toggle or "Show in This week". Retake these from production,
+keeping the file name and figure id, and rewrite the alt text to match the new picture:
+
+- [x] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): retaken from production 2026-12-23
+- [ ] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`): the warning chip is unchanged, but the sky block
+  under it is the old one, with bars
+- [ ] `field-decide.webp` (home page): a historical Steel Rigg capture with a place panel open. It is a genuine capture,
+  so per the rule above never replace it; listed only so it is known that the panel in it is an older one
+
+## Shots that still show the cloud heading and tide height (2026-12-24)
+
+The place panel no longer names a cloud or clear sky ("High cloud overhead"), and its tide line no longer ends in a
+height. Retake from production, keeping the file name and figure id, and rewrite the alt text to match:
+
+- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): shows "High cloud overhead" and a tide
+  line ending "-1.9 m"
+
+## Ask footer and allowance wording (2026-12-26)
+
+- [ ] `guide/shots/ask-on-map.webp` (`ask-photocast.html#shot-ask`): shows the old allowance label "30 of 30 left today";
+  it now reads "30 of 30 questions left today". Retake it, and change the alt text then (it describes today's picture).
+
+## Ask question buttons (2026-12-26)
+
+- [ ] `guide/shots/ask-on-map.webp` (`ask-photocast.html#shot-ask`): retaken for the footer wording above, it should also
+  show the question buttons; rewrite the alt text to match.
+
+## How a forecast has changed (`forecast-moved-plan.md`, 2026-12-27)
+
+The new guide text has no picture yet. After the release, capture from production:
+
+- [ ] a place card whose line reads "4★ until …" and whose panel shows How it's changed with its graph, for
+  `guide/reading-the-forecast.html#changes`
+- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): retake so it shows How it's changed, and rewrite
+  the alt text to match
+
+## Shots that still show the old go button (`getting-there-placement-plan.md`, 2026-12-26)
+
+The button now has a ↗ at the right in place of the navigation arrow, and the line under it gives the arrival, the drive
+and the destination. Retake from production, keeping the file name and figure id, and rewrite the alt text if needed:
+
+- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`)
+- [ ] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`)
+- [ ] `field-decide.webp` (home page): a genuine historical capture, so per the rule above never replace it; listed only
+  so it is known

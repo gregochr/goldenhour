@@ -1,13 +1,10 @@
-import { useState } from 'react';
 import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
-import { updateUserEmail, updateUserRole } from '../../api/userApi.js';
+import useAccountEdit from '../../hooks/useAccountEdit.js';
 import {
   ROLE_OPTIONS, STATUS_LABELS, roleChangeNote, roleLabel, statusOf,
 } from '../../utils/userAdmin.js';
 import { inputClass, labelClass, selectClass } from './userFormClasses.js';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Edit account, in the panel rather than on a screen of its own (handoff B5). Email and Role, the role
@@ -28,54 +25,13 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  *   did not: the list must refetch, and the email message stays visible beside the error
  */
 export default function UserEditAccount({ user, pickCount, limit, onClose, onCancel, onSaved, onPartial }) {
-  const [email, setEmail] = useState(user.email || '');
-  const [role, setRole] = useState(user.role);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState(null);
+  const {
+    email, setEmail, role, setRole, saving, error, notice, handleSave,
+  } = useAccountEdit({ user, onSaved, onPartial });
 
   const note = pickCount == null
     ? null
     : roleChangeNote({ from: user.role, to: role, username: user.username, pickCount, limit });
-
-  async function handleSave() {
-    const trimmed = email.trim();
-    if (!trimmed) {
-      setError('Email address is required.');
-      return;
-    }
-    if (!EMAIL_PATTERN.test(trimmed)) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-    setError('');
-    setSaving(true);
-    try {
-      let message = null;
-      let emailSaved = false;
-      if (trimmed !== (user.email || '')) {
-        const result = await updateUserEmail(user.id, trimmed);
-        emailSaved = true;
-        if (result?.message && result.message !== 'Updated') message = result.message;
-      }
-      if (role !== user.role) {
-        try {
-          await updateUserRole(user.id, role);
-        } catch (err) {
-          if (emailSaved) {
-            setNotice(message);
-            await onPartial();
-          }
-          throw err;
-        }
-      }
-      onSaved(message);
-    } catch (err) {
-      setError(err?.response?.data?.error ?? 'Failed to save changes.');
-    } finally {
-      setSaving(false);
-    }
-  }
 
   return (
     <PanelShell
@@ -112,7 +68,7 @@ export default function UserEditAccount({ user, pickCount, limit, onClose, onCan
           </select>
           {note && (
             <p
-              className="mt-2 rounded border border-verdict-marginal/50 bg-verdict-marginal/10 px-3 py-2 text-xs text-plex-text"
+              className="mt-2 rounded border border-caution/50 bg-caution/10 px-3 py-2 text-xs text-ink"
               data-testid="role-change-note"
             >
               {note}
@@ -120,13 +76,13 @@ export default function UserEditAccount({ user, pickCount, limit, onClose, onCan
           )}
         </div>
 
-        {notice && <p className="text-xs text-plex-text-secondary" data-testid="edit-notice">{notice}</p>}
-        {error && <p className="text-xs text-plex-error" role="alert">{error}</p>}
+        {notice && <p className="text-xs text-ink-2" data-testid="edit-notice">{notice}</p>}
+        {error && <p className="text-xs text-danger" role="alert">{error}</p>}
 
         <div className="flex items-center justify-end gap-3">
           <button
             type="button"
-            className="rounded-sm px-1 py-0.5 text-sm text-plex-text-secondary hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+            className="rounded-sm px-1 py-0.5 text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
             onClick={onCancel}
             disabled={saving}
             data-testid="edit-cancel"

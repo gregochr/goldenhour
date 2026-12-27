@@ -16,6 +16,8 @@ import java.util.function.Predicate;
  */
 public class ClaudeRetryPredicate implements Predicate<Throwable> {
 
+    private static final String CONTENT_FILTER_PHRASE = "content filtering";
+
     @Override
     public boolean test(Throwable throwable) {
         if (throwable instanceof AnthropicServiceException ex) {
@@ -28,15 +30,20 @@ public class ClaudeRetryPredicate implements Predicate<Throwable> {
 
     /**
      * Whether an Anthropic error is the intermittent output content-filter rejection (HTTP 400 whose
-     * message names "content filtering"). Shared with the failure classifier so the retry rule and the
-     * reason an admin reads can never disagree about what a content-filter failure is.
+     * message names "content filtering"). The API's own {@code error.message} is read first, then the
+     * exception's message, so the match survives an SDK that reformats {@code getMessage()}. Shared with
+     * the failure classifier so the retry rule and the reason an admin reads can never disagree about
+     * what a content-filter failure is.
      *
      * @param ex the Anthropic service error
      * @return {@code true} for a content-filter 400
      */
     public static boolean isContentFilter(AnthropicServiceException ex) {
-        return ex.statusCode() == 400
-                && ex.getMessage() != null
-                && ex.getMessage().contains("content filtering");
+        if (ex.statusCode() != 400) {
+            return false;
+        }
+        boolean inApiMessage = ex.apiMessage().map(m -> m.contains(CONTENT_FILTER_PHRASE)).orElse(false);
+        String message = ex.getMessage();
+        return inApiMessage || (message != null && message.contains(CONTENT_FILTER_PHRASE));
     }
 }

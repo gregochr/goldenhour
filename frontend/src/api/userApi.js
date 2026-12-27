@@ -1,4 +1,5 @@
 import apiClient from './axiosClient.js';
+import { shareWhileOut } from './sharedWrites.js';
 
 /**
  * Fetches all user accounts. Requires ADMIN role.
@@ -20,9 +21,8 @@ export async function getUsers() {
  * @param {string} user.role - Role (ADMIN, PRO_USER, or LITE_USER).
  * @returns {Promise<object>} The created user entity.
  */
-export async function createUser(user) {
-  const response = await apiClient.post('/api/users', user);
-  return response.data;
+export function createUser(user) {
+  return shareWhileOut(`add:${JSON.stringify(user)}`, async () => (await apiClient.post('/api/users', user)).data);
 }
 
 /**
@@ -33,9 +33,8 @@ export async function createUser(user) {
  * @param {number} userId - The user's primary key.
  * @returns {Promise<{temporaryPassword: string}>} The generated temporary password.
  */
-export async function resetUserPassword(userId) {
-  const response = await apiClient.put(`/api/users/${userId}/reset-password`);
-  return response.data;
+export function resetUserPassword(userId) {
+  return shareWhileOut(`reset:${userId}`, async () => (await apiClient.put(`/api/users/${userId}/reset-password`)).data);
 }
 
 /**
@@ -69,9 +68,25 @@ export async function updateUserRole(userId, role) {
  * @param {boolean} enabled - Whether the user should be enabled.
  * @returns {Promise<{message: string}>} Confirmation message.
  */
-export async function updateUserEnabled(userId, enabled) {
-  const response = await apiClient.put(`/api/users/${userId}/enabled`, { enabled });
-  return response.data;
+export function updateUserEnabled(userId, enabled) {
+  return shareWhileOut(
+    `enabled:${userId}:${enabled}`,
+    async () => (await apiClient.put(`/api/users/${userId}/enabled`, { enabled })).data,
+  );
+}
+
+/**
+ * Withdraws a user's marketing-email consent. Requires ADMIN role. Takes no body and can only ever
+ * turn marketing off: opting in is the user's own act.
+ *
+ * @param {number} userId - The user's primary key.
+ * @returns {Promise<{marketingEmailOptIn: boolean}>} The new consent (always false).
+ */
+export function optOutUserMarketing(userId) {
+  return shareWhileOut(
+    `optOut:${userId}`,
+    async () => (await apiClient.put(`/api/users/${userId}/marketing-opt-out`)).data,
+  );
 }
 
 /**
@@ -80,9 +95,8 @@ export async function updateUserEnabled(userId, enabled) {
  * @param {number} userId - The user's primary key.
  * @returns {Promise<{message: string}>} Confirmation message.
  */
-export async function deleteUser(userId) {
-  const response = await apiClient.delete(`/api/users/${userId}`);
-  return response.data;
+export function deleteUser(userId) {
+  return shareWhileOut(`delete:${userId}`, async () => (await apiClient.delete(`/api/users/${userId}`)).data);
 }
 
 /**
@@ -128,6 +142,8 @@ export async function saveUserSubRegions(userId, areaIds) {
  * @param {number} userId - The user's primary key.
  * @returns {Promise<void>}
  */
-export async function clearUserSubRegionLock(userId) {
-  await apiClient.delete(`/api/users/${userId}/sub-regions/lock`);
+export function clearUserSubRegionLock(userId) {
+  return shareWhileOut(`lock:${userId}`, async () => {
+    await apiClient.delete(`/api/users/${userId}/sub-regions/lock`);
+  });
 }

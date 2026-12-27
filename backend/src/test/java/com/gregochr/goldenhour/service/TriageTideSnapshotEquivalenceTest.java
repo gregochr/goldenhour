@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -100,7 +101,7 @@ class TriageTideSnapshotEquivalenceTest {
         tideService = new TideService(restClient, repo, tideFetchRepository, tideFetchRecorder,
                 worldTidesProperties, jobRunService);
         augmentor = new ForecastDataAugmentor(null, solarService, tideService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService),
+                new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class)),
                 null, null, null,
                 new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"));
 
@@ -272,10 +273,14 @@ class TriageTideSnapshotEquivalenceTest {
                 for (TargetType type : EVENTS) {
                     LocalDateTime eventTime = sun(date, type == TargetType.SUNRISE);
                     AtmosphericData result = snapshot == null
-                            ? augmentor.augmentWithTideData(base, loc.getId(), eventTime,
-                                    loc.getTideType(), loc.getLat(), loc.getLon(), type)
-                            : augmentor.augmentWithTideData(base, loc.getId(), eventTime,
-                                    loc.getTideType(), loc.getLat(), loc.getLon(), type, snapshot);
+                            ? augmentor.augmentWithTideData(base,
+                                    new ForecastDataAugmentor.TideSlot(loc.getId(), eventTime,
+                                            loc.getLat(), loc.getLon(), type),
+                                    loc.getTideType())
+                            : augmentor.augmentWithTideData(base,
+                                    new ForecastDataAugmentor.TideSlot(loc.getId(), eventTime,
+                                            loc.getLat(), loc.getLon(), type),
+                                    loc.getTideType(), snapshot);
                     out.put(loc.getId() + "|" + date + "|" + type, result);
                 }
             }
@@ -355,8 +360,10 @@ class TriageTideSnapshotEquivalenceTest {
                 A_HIGH, eventTime.minusDays(2), eventTime.plusDays(2)))
                 .thenReturn(between(A_HIGH, eventTime.minusDays(2), eventTime.plusDays(2)));
 
-        augmentor.augmentWithTideData(TestAtmosphericData.defaults(), loc.getId(), eventTime,
-                loc.getTideType(), loc.getLat(), loc.getLon(), TargetType.SUNSET);
+        augmentor.augmentWithTideData(TestAtmosphericData.defaults(),
+                new ForecastDataAugmentor.TideSlot(loc.getId(), eventTime, loc.getLat(), loc.getLon(),
+                        TargetType.SUNSET),
+                loc.getTideType());
 
         verify(repo, times(1)).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 A_HIGH, eventTime.minusDays(2), eventTime.plusDays(2));
@@ -376,8 +383,10 @@ class TriageTideSnapshotEquivalenceTest {
                 A_HIGH, farEvent.minusDays(2), farEvent.plusDays(2))).thenReturn(List.of());
         TideExtremeSnapshot snapshot = augmentor.tideSnapshotFor(List.of(loc), List.of(FIRST));
 
-        augmentor.augmentWithTideData(TestAtmosphericData.defaults(), loc.getId(), farEvent,
-                loc.getTideType(), loc.getLat(), loc.getLon(), TargetType.SUNSET, snapshot);
+        augmentor.augmentWithTideData(TestAtmosphericData.defaults(),
+                new ForecastDataAugmentor.TideSlot(loc.getId(), farEvent, loc.getLat(), loc.getLon(),
+                        TargetType.SUNSET),
+                loc.getTideType(), snapshot);
 
         verify(repo, times(1)).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 A_HIGH, farEvent.minusDays(2), farEvent.plusDays(2));

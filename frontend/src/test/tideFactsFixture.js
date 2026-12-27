@@ -12,7 +12,7 @@ import { buildTideAlignmentIndex } from '../utils/locationSheet.js';
 
 const FACT_FIELDS = [
   'tideState', 'tideAligned', 'tideAlignmentQuality', 'tideOnTheLight', 'nearestSolarOffsetPhrase',
-  'tideLevel', 'tideDirection', 'tideHeight', 'tideShortfall', 'tideFitPhrase',
+  'tideLevel', 'tideDirection', 'tideShortfall', 'tideFitPhrase',
 ];
 
 /** The facts for a list of slots, in order, skipping any slot with no tide state. */

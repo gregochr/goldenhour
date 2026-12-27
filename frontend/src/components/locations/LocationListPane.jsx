@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import PropTypes from 'prop-types';
-import Pagination from '../Pagination.jsx';
-import DataGrid from '../data/DataGrid.jsx';
+import NoMatch from '../data/NoMatch.jsx';
+import PagedDataGrid from '../data/PagedDataGrid.jsx';
 import StatusDot from '../data/StatusDot.jsx';
 import {
   Chip, ChipDivider, ChipGroup, ChipRow, ChipSelect, SortChip,
@@ -35,11 +35,11 @@ const locationId = (loc) => loc.id;
 /** Mono tokens, the held ones in ink and the others in the faintest ink ("Rise Set Day", "H M L"). */
 function Tokens({ tokens, held, testIdPrefix }) {
   return (
-    <span className="inline-flex gap-1.5 font-mono text-[11px]">
+    <span className="inline-flex gap-1.5 tabular-nums text-meta">
       {tokens.map((t) => (
         <span
           key={t.value}
-          className={held.includes(t.value) ? 'text-plex-text' : 'text-plex-text-faint'}
+          className={held.includes(t.value) ? 'text-ink' : 'text-ink-3'}
           data-testid={`${testIdPrefix}-${t.value}`}
         >
           {t.label}
@@ -81,7 +81,7 @@ const COLUMNS = [
           <span className="truncate font-medium" title={loc.name} data-testid={`location-name-${loc.id}`}>{loc.name}</span>
           {loc.mistProne === true && (
             <span
-              className="shrink-0 rounded-sm bg-plex-surface-light px-1.5 py-px font-mono text-[10px] text-plex-text-secondary"
+              className="shrink-0 rounded-sm bg-chip px-1.5 py-px tabular-nums text-kicker text-ink-2"
               title="Mist forms here: valley floor, riverside, lake shore"
               data-testid={`mist-prone-badge-${loc.id}`}
             >
@@ -90,11 +90,11 @@ const COLUMNS = [
           )}
         </span>
         {loc.subRegionName && (
-          <span className="block truncate text-xs text-plex-text-secondary @max-[540px]:hidden">{loc.subRegionName}</span>
+          <span className="block truncate text-xs text-ink-2 @max-[540px]:hidden">{loc.subRegionName}</span>
         )}
         {loc.driveFlag && (
           <span
-            className="block truncate text-xs text-verdict-marginal"
+            className="block truncate text-xs text-caution"
             title={driveFlagText(loc.driveFlag)}
             data-testid={`location-drive-flag-${loc.id}`}
           >
@@ -130,7 +130,7 @@ const COLUMNS = [
     width: '.6fr',
     cell: (loc) => (isSeascape(loc)
       ? <Tokens tokens={TIDE_TOKENS} held={loc.tideType ?? []} testIdPrefix={`location-tides-${loc.id}`} />
-      : <span className="text-plex-text-muted" data-testid={`location-tides-none-${loc.id}`}>{NO_VALUE}</span>),
+      : <span className="text-ink-3" data-testid={`location-tides-none-${loc.id}`}>{NO_VALUE}</span>),
   },
   {
     key: 'bortle',
@@ -139,7 +139,7 @@ const COLUMNS = [
     sortKey: 'bortle',
     secondary: true,
     cell: (loc) => (
-      <span className="font-mono text-[12.5px] text-plex-text-secondary" data-testid={`bortle-${loc.id}`}>
+      <span className="tabular-nums text-row text-ink-2" data-testid={`bortle-${loc.id}`}>
         {loc.bortleClass ?? NO_VALUE}
       </span>
     ),
@@ -156,7 +156,7 @@ const COLUMNS = [
     key: 'card-summary',
     card: 'summary',
     cardOnly: true,
-    cell: (loc) => <span className="block truncate text-xs text-plex-text-secondary">{locationSummary(loc)}</span>,
+    cell: (loc) => <span className="block truncate text-xs text-ink-2">{locationSummary(loc)}</span>,
   },
 ];
 
@@ -168,30 +168,30 @@ const COLUMNS = [
 function AttentionAlert({ summary, onShow }) {
   return (
     <div
-      className="flex items-start gap-2.5 rounded-lg border border-verdict-marginal/30 bg-verdict-marginal/10 px-3 py-2.5 text-[13px] text-plex-text-secondary"
+      className="flex items-start gap-2.5 rounded-lg border border-caution/30 bg-caution/10 px-3 py-2.5 text-ctl text-ink-2"
       data-testid="locations-attention-alert"
     >
-      <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-verdict-marginal" aria-hidden="true" />
+      <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-caution" aria-hidden="true" />
       <p className="min-w-0 flex-1">
-        <strong className="font-semibold text-plex-text" data-testid="locations-attention-count">{summary.headline}</strong>
+        <strong className="font-semibold text-ink" data-testid="locations-attention-count">{summary.headline}</strong>
         {summary.failing && (
           <>
             {' '}
-            <span className="text-plex-text" data-testid="locations-attention-failing">{summary.failing.name}</span>
+            <span className="text-ink" data-testid="locations-attention-failing">{summary.failing.name}</span>
             {' '}{summary.failing.text}
           </>
         )}
         {summary.turnedOff && (
           <>
             {' '}
-            <span className="text-plex-text" data-testid="locations-attention-turned-off">{summary.turnedOff.name}</span>
+            <span className="text-ink" data-testid="locations-attention-turned-off">{summary.turnedOff.name}</span>
             {' '}{summary.turnedOff.text}
           </>
         )}
       </p>
       <button
         type="button"
-        className={`${textButtonClass} shrink-0 py-0 text-xs text-plex-text underline`}
+        className={`${textButtonClass} shrink-0 py-0 text-xs text-ink underline`}
         onClick={onShow}
         data-testid="locations-show-attention"
       >
@@ -204,6 +204,83 @@ function AttentionAlert({ summary, onShow }) {
 AttentionAlert.propTypes = {
   summary: PropTypes.object.isRequired,
   onShow: PropTypes.func.isRequired,
+};
+
+/** The search, the type and status chips, the region select and the sort chip a card list shows. */
+function LocationTools({ filters, regions, sort }) {
+  const regionOptions = useMemo(() => [
+    { value: ALL_REGIONS, label: 'All regions' },
+    ...[...regions].sort((a, b) => a.name.localeCompare(b.name)).map((r) => ({ value: String(r.id), label: r.name })),
+  ], [regions]);
+
+  return (
+    <DataTools>
+      <DataSearch
+        value={filters.query}
+        onChange={filters.setQuery}
+        placeholder="Search name or sub-region"
+        testId="locations-search"
+      />
+      <ChipRow>
+        <ChipGroup label="Type">
+          <Chip label="All" count={filters.typeCounts['']} on={filters.type === ''} onClick={() => filters.setType('')} testId="locations-chip-all" />
+          {DISPLAY_TYPES.map((t) => (
+            <Chip
+              key={t}
+              label={locationTypeLabel(t)}
+              count={filters.typeCounts[t]}
+              on={filters.type === t}
+              onClick={() => filters.setType(filters.type === t ? '' : t)}
+              testId={`locations-chip-${t}`}
+            />
+          ))}
+        </ChipGroup>
+        <ChipDivider />
+        <ChipGroup label="Status">
+          <Chip
+            label="Needs attention"
+            count={filters.statusCounts[STATUS_FILTERS.ATTENTION]}
+            on={filters.status === STATUS_FILTERS.ATTENTION}
+            onClick={() => filters.toggleStatus(STATUS_FILTERS.ATTENTION)}
+            testId="locations-chip-attention"
+          />
+          <Chip
+            label="Disabled"
+            count={filters.statusCounts[STATUS_FILTERS.DISABLED]}
+            on={filters.status === STATUS_FILTERS.DISABLED}
+            onClick={() => filters.toggleStatus(STATUS_FILTERS.DISABLED)}
+            testId="locations-chip-disabled"
+          />
+        </ChipGroup>
+        {regions.length > 0 && (
+          <>
+            <ChipDivider />
+            <ChipSelect
+              label="Filter by region"
+              value={filters.region}
+              options={regionOptions}
+              onChange={filters.setRegion}
+              on={filters.region !== ALL_REGIONS}
+              testId="locations-region"
+            />
+          </>
+        )}
+      </ChipRow>
+      <SortChip
+        options={SORT_OPTIONS}
+        sortKey={sort.sortKey}
+        sortDir={sort.sortDir}
+        onChange={sort.setSort}
+        testId="locations-sort-chip"
+      />
+    </DataTools>
+  );
+}
+
+LocationTools.propTypes = {
+  filters: PropTypes.object.isRequired,
+  regions: PropTypes.arrayOf(PropTypes.object).isRequired,
+  sort: PropTypes.object.isRequired,
 };
 
 /**
@@ -233,29 +310,20 @@ export default function LocationListPane({
     [pageItems, unroutable],
   );
   const summary = useMemo(() => attentionSummary(locations), [locations]);
-  const regionOptions = useMemo(() => [
-    { value: ALL_REGIONS, label: 'All regions' },
-    ...[...regions].sort((a, b) => a.name.localeCompare(b.name)).map((r) => ({ value: String(r.id), label: r.name })),
-  ], [regions]);
 
   let body;
   if (locations.length === 0) {
-    body = <p className="text-sm text-plex-text-muted" data-testid="locations-empty">No locations configured. Add one to get started.</p>;
+    body = <p className="text-sm text-ink-3" data-testid="locations-empty">No locations configured. Add one to get started.</p>;
   } else if (sorted.length === 0) {
     body = (
       <div className="flex flex-col items-center gap-2 py-8 text-center" data-testid="locations-no-match">
-        <p className="text-sm text-plex-text-secondary">No locations match.</p>
-        {filters.anyFilter && (
-          <button type="button" className={`${textButtonClass} underline`} onClick={filters.clear} data-testid="locations-clear-filters">
-            Clear filters
-          </button>
-        )}
+        <NoMatch message="No locations match." onClear={filters.anyFilter ? filters.clear : null} clearTestId="locations-clear-filters" />
       </div>
     );
   } else {
     body = (
       <div>
-        <DataGrid
+        <PagedDataGrid
           columns={COLUMNS}
           rows={rows}
           getRowId={locationId}
@@ -263,20 +331,10 @@ export default function LocationListPane({
           selectedId={selectedId}
           onSelect={onSelect}
           isOff={(loc) => !loc.enabled}
-          sort={{ key: sort.sortKey, dir: sort.sortDir }}
-          onSort={sort.handleSort}
           testIdPrefix="locations"
-        />
-        <Pagination
-          page={pagination.page}
-          totalPages={pagination.totalPages}
-          pageSize={pagination.pageSize}
+          sort={sort}
+          pagination={pagination}
           totalItems={sorted.length}
-          onNextPage={pagination.nextPage}
-          onPrevPage={pagination.prevPage}
-          onFirstPage={pagination.firstPage}
-          onLastPage={pagination.lastPage}
-          onSetPageSize={pagination.setPageSize}
         />
       </div>
     );
@@ -285,9 +343,9 @@ export default function LocationListPane({
   return (
     <div className="@container flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="locations-list-pane">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="flex items-baseline gap-2 text-sm font-semibold text-plex-text">
+        <h2 className="flex items-baseline gap-2 text-sm font-semibold text-ink">
           Locations
-          <span className="font-mono text-[11px] font-normal text-plex-text-muted" data-testid="locations-total">
+          <span className="tabular-nums text-meta font-normal text-ink-3" data-testid="locations-total">
             {locations.length}
           </span>
         </h2>
@@ -303,68 +361,7 @@ export default function LocationListPane({
 
       {summary && <AttentionAlert summary={summary} onShow={filters.showAttention} />}
 
-      {locations.length > 0 && (
-        <DataTools>
-          <DataSearch
-            value={filters.query}
-            onChange={filters.setQuery}
-            placeholder="Search name or sub-region"
-            testId="locations-search"
-          />
-          <ChipRow>
-            <ChipGroup label="Type">
-              <Chip label="All" count={filters.typeCounts['']} on={filters.type === ''} onClick={() => filters.setType('')} testId="locations-chip-all" />
-              {DISPLAY_TYPES.map((t) => (
-                <Chip
-                  key={t}
-                  label={locationTypeLabel(t)}
-                  count={filters.typeCounts[t]}
-                  on={filters.type === t}
-                  onClick={() => filters.setType(filters.type === t ? '' : t)}
-                  testId={`locations-chip-${t}`}
-                />
-              ))}
-            </ChipGroup>
-            <ChipDivider />
-            <ChipGroup label="Status">
-              <Chip
-                label="Needs attention"
-                count={filters.statusCounts[STATUS_FILTERS.ATTENTION]}
-                on={filters.status === STATUS_FILTERS.ATTENTION}
-                onClick={() => filters.toggleStatus(STATUS_FILTERS.ATTENTION)}
-                testId="locations-chip-attention"
-              />
-              <Chip
-                label="Disabled"
-                count={filters.statusCounts[STATUS_FILTERS.DISABLED]}
-                on={filters.status === STATUS_FILTERS.DISABLED}
-                onClick={() => filters.toggleStatus(STATUS_FILTERS.DISABLED)}
-                testId="locations-chip-disabled"
-              />
-            </ChipGroup>
-            {regions.length > 0 && (
-              <>
-                <ChipDivider />
-                <ChipSelect
-                  label="Filter by region"
-                  value={filters.region}
-                  options={regionOptions}
-                  onChange={filters.setRegion}
-                  on={filters.region !== ALL_REGIONS}
-                  testId="locations-region"
-                />
-              </>
-            )}
-          </ChipRow>
-          <SortChip
-            options={SORT_OPTIONS}
-            sortKey={sort.sortKey}
-            sortDir={sort.sortDir}
-            onChange={sort.setSort}
-            testId="locations-sort-chip"
-          />
-        </DataTools>
-      )}
+      {locations.length > 0 && <LocationTools filters={filters} regions={regions} sort={sort} />}
 
       {body}
     </div>

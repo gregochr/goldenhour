@@ -3,10 +3,11 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
+import { reachLensFixture, shellContext } from './shellContextFixtures.js';
 
 /**
  * The shell's wiring of the Plan tab's "show this on the map" producers (overlay convergence C4,
- * `docs/engineering/overlay-convergence-plan.md` section 3 C4): the Coming up cards and day chips.
+ * `docs/engineering/overlay-convergence-plan.md` section 3 C4): the Further ahead cards and day chips.
  * Each used to be handed `App`'s overlay trigger (`onShowOnMap`); the shell now builds ONE function,
  * over its `openMapTab`, and hands that to every producer - so each sends the normalised trigger and
  * carries the Plan's live lens.
@@ -17,23 +18,32 @@ import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
  * can be wrong about is the join between them.
  */
 
-vi.mock('../components/WindowFirstComingUp.jsx', () => ({
+vi.mock('../components/FurtherAhead.jsx', () => ({
   default: ({ onShowOnMap }) => (
     <div data-testid="stub-coming-up">
       <button
         type="button"
         data-testid="coming-up-coastal"
         onClick={() => onShowOnMap({
-          kind: 'coming-up', filterAction: 'SEASCAPE', label: 'Spring tide run', date: '2026-08-10',
+          kind: 'further-ahead', filterAction: 'SEASCAPE', label: 'Spring tide run', date: '2026-08-10',
         })}
       >
         coastal
       </button>
       <button
         type="button"
+        data-testid="coming-up-warning"
+        onClick={() => onShowOnMap({
+          kind: 'warning', date: '2026-08-10', eventType: 'SUNSET', warningId: 'w1', regionId: 4,
+        })}
+      >
+        warning
+      </button>
+      <button
+        type="button"
         data-testid="coming-up-dark-sky"
         onClick={() => onShowOnMap({
-          kind: 'coming-up', darkSky: true, label: 'Meteor shower', date: '2026-08-11',
+          kind: 'further-ahead', darkSky: true, label: 'Meteor shower', date: '2026-08-11',
         })}
       >
         dark sky
@@ -42,52 +52,20 @@ vi.mock('../components/WindowFirstComingUp.jsx', () => ({
   ),
 }));
 
-vi.mock('../utils/heatField.js', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    load: vi.fn(() => Promise.resolve({ type: 'FeatureCollection', features: [] })),
-    land: vi.fn(() => ({ type: 'FeatureCollection', features: [] })),
-    drawGeo: vi.fn(() => ([lng, lat]) => [lng * 10, lat * 10]),
-  };
-});
+vi.mock('../utils/heatField.js', async (importOriginal) => (
+  (await import('./heatFieldStub.js')).heatFieldStub(importOriginal)
+));
 
 const TODAY = '2026-08-08';
 
-const ctx = (briefing = { generatedAt: `${TODAY}T12:00:00`, hotTopics: [], days: [] }) => ({
+const ctx = (briefing = { generatedAt: `${TODAY}T12:00:00`, hotTopics: [], days: [] }) => shellContext({
   briefing,
-  loading: false,
-  heatStripCards: [],
-  heatSpots: [],
-  heatPointSets: new Map(),
   regionSeries: new Map(),
-  windowCards: [],
-  paneItems: [],
-  upcomingEvents: [],
-  travelDayDates: new Set(),
-  evaluationScores: new Map(),
-  scoreIndex: new Map(),
-  reachById: new Map(),
-  todayStr: TODAY,
-  tomorrowStr: '2026-08-09',
-  homePlace: 'Newcastle',
-  isPro: true,
-  isLiteUser: false,
-  reachLens: {
-    tier: { id: '60', label: '1h', limitMinutes: 60 },
-    tierId: '60',
-    defaultTier: { id: '60', label: '1h', limitMinutes: 60 },
-    defaultTierId: '60',
-    weekend: false,
-    overridden: false,
-    locked: false,
-    selectTier: vi.fn(),
-    resetToDefault: vi.fn(),
-  },
+  reachLens: reachLensFixture({ id: '60', label: '1h', limitMinutes: 60 }),
   ratingLens: {
     floor: { id: '4', min: 4, label: '4★+' }, floorId: '4', minRating: 4, selectFloor: vi.fn(),
   },
-});
+}, { today: TODAY });
 
 async function renderShell(props = {}, briefing = undefined) {
   vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx(briefing));
@@ -118,8 +96,8 @@ describe('WindowFirstShell — the Plan tab\'s map producers share one structure
     await act(async () => { fireEvent.click(screen.getByTestId('coming-up-coastal')); });
 
     expect(onOpenMapTab).toHaveBeenCalledExactlyOnceWith({
-      kind: 'coming-up', filterAction: 'SEASCAPE', darkSky: false, label: 'Spring tide run',
-      date: '2026-08-10', inPlace: false, from: 'plan', minRating: 4, limitMinutes: 60, outlierKeys: expect.any(Set),
+      kind: 'further-ahead', filterAction: 'SEASCAPE', darkSky: false, label: 'Spring tide run',
+      date: '2026-08-10', inPlace: false, minRating: 4, limitMinutes: 60, outlierKeys: expect.any(Set),
     });
   });
 
@@ -129,8 +107,18 @@ describe('WindowFirstShell — the Plan tab\'s map producers share one structure
     await act(async () => { fireEvent.click(screen.getByTestId('coming-up-dark-sky')); });
 
     expect(onOpenMapTab).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      kind: 'coming-up', darkSky: true, filterAction: null, date: '2026-08-11',
+      kind: 'further-ahead', darkSky: true, filterAction: null, date: '2026-08-11',
       minRating: 4, limitMinutes: 60,
+    }));
+  });
+
+  it('a Coming up warning\'s places door sends the normalised warning trigger, with the live lens', async () => {
+    const { onOpenMapTab } = await renderShell();
+
+    await act(async () => { fireEvent.click(screen.getByTestId('coming-up-warning')); });
+
+    expect(onOpenMapTab).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      kind: 'warning', date: '2026-08-10', eventType: 'SUNSET', warningId: 'w1', regionId: 4, inPlace: false,
     }));
   });
 

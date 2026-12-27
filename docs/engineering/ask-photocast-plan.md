@@ -709,9 +709,16 @@ expanded"; whether an answer exists and whether it is minimised is Ask state.
 | Escape | collapse | minimise | as today (clears selection) |
 | Window pill / a peek button | switch section | minimise, open that section | open that section |
 | That section closes | — | — | back to the 112 line |
-| ✕ in the ask row | collapse | clear answer, restore buttons | — |
+| ✕ in the ask row | collapse | minimise (the answer is kept; ✕ never clears, UI controls U2) | — |
 | Tap the 112 line | — | — | expand |
 | Tab switch away and back | closed | answer kept, minimised | kept |
+
+> **Superseded 2026-11-29 (ui-controls-plan.md U2).** The ✕ in the ask row is `CloseButton` "Close Ask" in every
+> phase and only closes: it parks focus and closes the section, so a settled answer lands in the minimised line, as
+> Escape and a second press of the Ask button leave it. Ending the conversation is "New conversation"
+> (`AskClearAnswer`, the same button the sheet and the dock draw), rendered at the foot of the section's body once
+> something is settled and never while an answer is being fetched; it clears, keeps the section open and moves
+> focus to the field. The "clear answer, restore buttons" cell above is the F4 rule as first built.
 
 > **Superseded 2026-10-17 (phone-pick-callout-plan.md P1).** The "Pick chip press" row above is the F4 rule as
 > built; it is replaced, on the phone only: a chip or pin tap chooses the card, minimises the answer from any
@@ -1342,8 +1349,8 @@ when the provider's origin is away; the live region is empty while hidden; nothi
   hands out a list fetched for the key it is asked about, so a scope change, a rebuilt briefing or a surface shown again
   after being hidden shows an empty list rather than the old one while the new one loads. State is per mount, so a
   surface that unmounts when closed (`BottomSheet` returns `null`) refetches each time it opens, which the browser's
-  ETag revalidation makes cheap. The "READY FROM THE HH:MM RUN · FREE" line names the **newest** run among the questions
-  offered on that tab (each question carries its own `runLabel`); the suggestions are every served question whose `tabs`
+  ETag revalidation makes cheap. The list is headed "Ready questions · free" with no time, because the questions listed can
+  come from different runs (each carries its own `runLabel`); the suggestions are every served question whose `tabs`
   names the view, in served order, not the design's three. A `cant` reply's `try` suggestions are resolved against the
   list the reader already holds, and one that does not resolve is left out.
 - **A pick whose slot is in the client's briefing but has no usable rating keeps its card** (verdict word "Not scored",
@@ -1497,7 +1504,8 @@ keyboard does not cover the input.
   button after the conversation (answer, not-in-the-forecast and error phases; never while busy, since clearing then
   drops a charged answer), which moves focus to the question field first (it unmounts when pressed) and is the only
   way back to the Ready suggestions, which the conversation shows only in its empty phase. The phone-Map ask row's ✕
-  (F4) is the F4 table's own "clear answer". Navigating away keeps it too.
+  (F4) first cleared a settled answer; since UI controls U2 it only closes, like the sheet's and the dock's, and the
+  peek draws "New conversation" as they do. Navigating away keeps it too.
 - **`askOpen` cannot outlive its surface.** `askSheetOpen = askOpen && askEntry !== null`, so with the window crossing
   1024px, a phone Map, or Ask switched off, the sheet unmounted but `askOpen` stayed true and the sheet **came back by
   itself** (focus and all) when an entry next existed. The shell now lets `askOpen` go in the render the entry goes
@@ -1771,7 +1779,8 @@ equal to its card's.
   back to a window the reader had left); it **waits for `paneVisible`** (a card chosen in the dock on Plan must not move
   the app's date behind the reader, and one chosen in the tablet's sheet applies when the sheet closes, with the camera);
   and a choice made while the pane was never mounted applies at its first mount, which is what "Show on map ›" from Plan
-  needs.
+  needs. Since 2026-12-22 a door pressed
+  after the choice beats it, on every one of these routes (`useAskChoiceSuperseded`).
 - **The context channel.** The pane publishes `{regionIds, regionNames, windowId, windowLabel, viewLabel}` into
   `AskContext.mapContext` (`registerMapContext`, de-duplicated by value, `null` on unmount). `MapView` computes the facts
   (`jumpFitOverride?.regionName` = the focused region; `heat.hasHome && heatArea` = "My area"; the scope pool's region names;
@@ -1838,7 +1847,8 @@ equal to its card's.
   (which moves the window to a solar one); the camera still fits. (2) **A typed question in flight empties the conversation**,
   so the numbering, the dim and the fade go for the duration and return with a refused question's restored answer. (3) **A
   stale selection applies at the pane's first mount** and, being later in effect order than the Plan door's handoff, would
-  win over it for a reader who chose a pick and then opened the Map for the first time through a door. (4) **A pick appended
+  win over it for a reader who chose a pick and then opened the Map for the first time through a door.
+  *(Fixed 2026-12-22: whichever the reader pressed later wins, `useAskChoiceSuperseded`.)* (4) **A pick appended
   past the reader's filters joins `labelSpots`, which also feeds the tide strip's in-view coastal counts** — the
   selected-location append already did. (5) **On a phone** the picks are numbered and fitted too (F1b's "Show on map ›"
   reaches the Map), with only the base 60px bottom padding against the 74px peek sheet; the sheet and its inset are F4's.
@@ -1891,8 +1901,10 @@ callout do not overlap (measured rects).
   `MapPeekSheet.jsx` (`askMode`/`ask`/`fallbackFocusRef`, the button row's focus rescue), `MapView.jsx`,
   `WindowFirstMapPane.jsx` (three new props), `MapCallout.jsx` (`bandKey`), `MapLabels.jsx` (`bottomInset`),
   `AskCameraController.jsx` (`onOwnMove`), the F4 blocks of `index.css`. `AskInputRow` and `AskConversation` are reused
-  unchanged. **`AskClearAnswer` is not** (the brief said the row reuses it): its text button has no place in a 44px
-  row, and the ✕ implements the same rule itself — clear what is settled, never what is still being fetched.
+  unchanged. **`AskClearAnswer` was not** (the brief said the row reuses it): its text button had no place in a 44px
+  row, so the ✕ implemented the same rule itself — clear what is settled, never what is still being fetched.
+  Superseded by UI controls U2: the ✕ only closes, and the peek's body renders `AskClearAnswer` after the
+  conversation, as the sheet and the dock do.
 - **The sheet's state is derived, not stored — that is how "one test per cell" stays honest.** Three facts decide it:
   whether the Ask section is **expanded** (`openMapMenu === 'peek:ask'`, D-1's one gate, and nothing else), whether
   another section is open, and whether the conversation has something **settled** (`AskContext.phase` in

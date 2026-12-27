@@ -5,6 +5,8 @@
  * a night that is over; a Pro or Admin reader sees a door (or makes the request); the phone and the desktop
  * draw the door together, or the other width's DOM changes.
  */
+import './mapViewQuietMocks.jsx';
+import { fakeMap } from './mapViewLeafletMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -13,59 +15,25 @@ import {
   act, render, screen, fireEvent,
 } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
 const mockMapInstance = {
   getZoom: () => 9,
   getBounds: () => ({ pad: () => ({ contains: () => false }) }),
 };
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => mockMapInstance,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500, offsetWidth: 800, parentElement: document.body }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    panInside: () => {},
-    getSize: () => ({ x: 390, y: 844 }),
-    latLngToContainerPoint: () => ({ x: 195, y: 400 }),
-  }),
-}));
+fakeMap.events = () => mockMapInstance;
+fakeMap.extras = {
+  getContainer: () => ({ clientHeight: 500, offsetWidth: 800, parentElement: document.body }),
+  panInside: () => {},
+  getSize: () => ({ x: 390, y: 844 }),
+  latLngToContainerPoint: () => ({ x: 195, y: 400 }),
+};
 
 let mockRole = 'LITE_USER';
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
 let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn(),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 vi.mock('../components/map/MapCallout.jsx', () => ({ default: () => null }));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => null }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: () => null }));
@@ -208,7 +176,7 @@ describe('MapView — the Lite aurora door (desktop)', () => {
     served([YESTERDAY, TODAY], `${TODAY}T22:00:00Z`);
     await renderMap();
     openDesktopMenu();
-    expect(screen.getByRole('button', { name: 'Aurora Wednesday night Pro' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Aurora Wed 14 night Pro' })).toBeInTheDocument();
   });
 
   it('once currentNightEndsAt has passed, the current night is dropped and the next one leads', async () => {
@@ -217,14 +185,14 @@ describe('MapView — the Lite aurora door (desktop)', () => {
     await renderMap();
     openDesktopMenu();
     expect(screen.getByRole('button', { name: 'Aurora tonight Pro' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Wednesday/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Wed 14/ })).toBeNull();
   });
 
   it('a null currentNightEndsAt never ends the night: every served night stays, as in D-14', async () => {
     served([YESTERDAY, TODAY], null);
     await renderMap();
     openDesktopMenu();
-    expect(screen.getByRole('button', { name: 'Aurora Wednesday night Pro' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Aurora Wed 14 night Pro' })).toBeInTheDocument();
   });
 
   it('if only the ended night was served, no door', async () => {

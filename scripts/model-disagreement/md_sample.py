@@ -227,11 +227,11 @@ def main(argv: Optional[List[str]] = None, client: Optional[mc.om.Client] = None
     if not a.go:
         print("\nSTOPPED. Nothing written, no network touched. Check the days and the power table, then re-run "
               "with --go to write %s." % os.path.join(a.out, "fetch_list.csv"))
-        return 0
-    path = os.path.join(a.out, "fetch_list.csv")
-    write_fetch_list(path, fetch_rows(sample, pop.worked))
-    print("\nwrote %s (%d sample + %d worked units). Next: md_fetch.py %s" %
-          (path, len(sample), len(pop.worked), path))
+    else:
+        path = os.path.join(a.out, "fetch_list.csv")
+        write_fetch_list(path, fetch_rows(sample, pop.worked))
+        print("\nwrote %s (%d sample + %d worked units). Next: md_fetch.py %s" %
+              (path, len(sample), len(pop.worked), path))
     return 0
 
 

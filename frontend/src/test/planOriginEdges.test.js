@@ -110,3 +110,15 @@ describe('the roster visibility margin', () => {
     expect(missingDriveStatus(measured, null)).toBe('PENDING');
   });
 });
+
+describe('missingDriveStatus — the zone a stamp carries', () => {
+  it('reads a zone written without a colon as the zone it names, not as a bare time', () => {
+    // 12:00 at +01:00 is 11:00Z; the place changed at 08:00Z, three hours (over the margin) before.
+    expect(missingDriveStatus('2026-10-23T12:00:00+0100', '2026-10-23T08:00:00')).toBe(DRIVE_UNROUTABLE);
+  });
+
+  it('reads a zone written with a colon, and a Z, as the zone they name', () => {
+    expect(missingDriveStatus('2026-10-23T12:00:00+01:00', '2026-10-23T08:00:00')).toBe(DRIVE_UNROUTABLE);
+    expect(missingDriveStatus('2026-10-23T12:00:00Z', '2026-10-23T08:00:00')).toBe(DRIVE_UNROUTABLE);
+  });
+});

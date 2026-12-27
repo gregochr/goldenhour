@@ -31,9 +31,11 @@ import java.util.Set;
  *   <li><b>Tide un-derivable</b> (a data gap — no tide context, e.g. no stored extremes):
  *       {@link OptionalInt#empty()}. The location scores on sky alone. A data gap must not
  *       penalise — the same epistemic principle as a missing sky rating.</li>
- *   <li><b>King/spring tide aligned within the tight golden/blue-hour window:</b> 5.</li>
- *   <li><b>Aligned within the tight window</b> (regular tide): 4. This tier is the existing
- *       {@code TideService.calculateTideAligned} check, reused unchanged.</li>
+ *   <li><b>Good tide on a king/spring date:</b> 5. Good means tightly aligned (the
+ *       {@code TideService.calculateTideAligned} check) or a water level at the event in the top
+ *       quarter of the past year's ({@code TideContext.tideGood}). The clause claims timing only for
+ *       an aligned tide.</li>
+ *   <li><b>Good tide</b> (regular tide): 4.</li>
  *   <li><b>Aligned only within the widened window</b> (the existing window extended 60 minutes
  *       beyond each edge, but not the tight window): 3 — an imperfect tide that a great sky
  *       could still work into an average foreground.</li>
@@ -44,10 +46,10 @@ import java.util.Set;
 @Component
 public class TideVisitor implements Visitor {
 
-    /** Tight-window aligned + king/spring lunar tide — the strongest, most dramatic foreground. */
+    /** Good tide + king/spring lunar tide — the strongest, most dramatic foreground. */
     private static final int SCORE_KING_OR_SPRING_ALIGNED = 5;
 
-    /** Tight-window aligned, regular tide — a well-timed tide. */
+    /** Good tide, regular tide. */
     private static final int SCORE_TIGHT_ALIGNED = 4;
 
     /** Aligned only within the window widened by 60 min each edge — an imperfect but workable tide. */
@@ -99,15 +101,8 @@ public class TideVisitor implements Visitor {
             return null;
         }
         TideSnapshot snapshot = tide.snapshot();
-        if (Boolean.TRUE.equals(snapshot.tideAligned())) {
-            LunarTideType lunar = snapshot.lunarTideType();
-            if (lunar == LunarTideType.KING_TIDE) {
-                return Band.KING_ALIGNED;
-            }
-            if (lunar == LunarTideType.SPRING_TIDE) {
-                return Band.SPRING_ALIGNED;
-            }
-            return Band.REGULAR_ALIGNED;
+        if (tide.tideGood()) {
+            return goodBand(snapshot);
         }
         if (tide.widenedAligned()) {
             return Band.WIDENED_ALIGNED;
@@ -115,8 +110,21 @@ public class TideVisitor implements Visitor {
         return Band.MISALIGNED;
     }
 
+    /** The band for a good tide: by timing when it is aligned, otherwise by the water level alone. */
+    private static Band goodBand(TideSnapshot snapshot) {
+        boolean aligned = Boolean.TRUE.equals(snapshot.tideAligned());
+        LunarTideType lunar = snapshot.lunarTideType();
+        if (lunar == LunarTideType.KING_TIDE) {
+            return aligned ? Band.KING_ALIGNED : Band.KING_LEVEL;
+        }
+        if (lunar == LunarTideType.SPRING_TIDE) {
+            return aligned ? Band.SPRING_ALIGNED : Band.SPRING_LEVEL;
+        }
+        return aligned ? Band.REGULAR_ALIGNED : Band.REGULAR_LEVEL;
+    }
+
     /**
-     * The five tide-alignment bands, each pairing its 1–5 score with the deterministic clause
+     * The tide bands, each pairing its 1–5 score with the deterministic clause
      * recorded on the {@link ForecastType#TIDAL} component row. King and spring both score 5
      * but carry distinct wording.
      */
@@ -132,6 +140,17 @@ public class TideVisitor implements Visitor {
 
         /** Tight-aligned regular tide — a well-timed tide. */
         REGULAR_ALIGNED(SCORE_TIGHT_ALIGNED, "Tide aligns well with the event"),
+
+        /** King tide, good by water level only. */
+        KING_LEVEL(SCORE_KING_OR_SPRING_ALIGNED,
+                "King tide, and the water level suits this spot at the event"),
+
+        /** Spring tide, good by water level only. */
+        SPRING_LEVEL(SCORE_KING_OR_SPRING_ALIGNED,
+                "Spring tide, and the water level suits this spot at the event"),
+
+        /** Regular tide, good by water level only. */
+        REGULAR_LEVEL(SCORE_TIGHT_ALIGNED, "The water level suits this spot at the event"),
 
         /** Aligned only within the widened window — imperfect but workable. */
         WIDENED_ALIGNED(SCORE_WIDENED_ALIGNED, "Tide alignment is workable but not ideal"),

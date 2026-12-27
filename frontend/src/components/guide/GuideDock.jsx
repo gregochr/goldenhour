@@ -24,6 +24,7 @@ export default function GuideDock({ band, sticky, inert }) {
       hash={guide.hash}
       nonce={guide.nonce}
       focusKey={guide.focusKey}
+      note={guide.note}
       tracked={guide.tracked}
       onTrack={guide.trackGuide}
       onClose={() => guide.closeGuide()}

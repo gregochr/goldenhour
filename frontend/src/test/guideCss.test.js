@@ -1,24 +1,31 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readCssNoComments, ruleBodies } from './cssTestKit.js';
 
 /**
  * The guide panel's stylesheet contract (docs/engineering/user-guide-plan.md, G2), read as text the way
  * `askDockCss.test.js` reads the dock's. jsdom loads no stylesheet and has no layout, so what the
  * component tests cannot see is pinned here; whether it LOOKS right is a browser check.
  */
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readCssNoComments();
 
-/** The body of the first rule whose selector list has `selector` as an entry. */
-function ruleBody(selector) {
-  const rule = /([^{}]+)\{([^{}]*)\}/g;
-  let m = rule.exec(css);
-  while (m !== null) {
-    if (m[1].split(',').some((entry) => entry.trim() === selector)) return m[2];
-    m = rule.exec(css);
-  }
-  return null;
-}
+/** The body of the first rule whose selector list has `selector` as an entry, or null. */
+const ruleBody = (selector) => ruleBodies(css, selector)[0] ?? null;
+
+describe('the warning source line door', () => {
+  it('is a compact 16px ? with a 24px hit area, no negative margins, an 8px gap to the link', () => {
+    expect(ruleBody('.wf-guide-link--compact')).toMatch(/width:\s*16px/);
+    expect(ruleBody('.wf-guide-link--compact')).toMatch(/height:\s*16px/);
+    expect(ruleBody('.wf-guide-link--compact')).toMatch(/font-size:\s*10px/);
+    expect(ruleBody('.wf-guide-link--compact::after')).toMatch(/inset:\s*-4px/);
+    expect(ruleBody('.wf-warning-guide')).toMatch(/margin-left:\s*8px/);
+    expect(ruleBody('.wf-warning-guide')).not.toMatch(/margin[^;]*-\d/);
+  });
+
+  it('sits in the warnings\' own columns with a tight 1px lift and 7px of air below', () => {
+    expect(ruleBody('.wf-warnfoot')).toMatch(/margin:\s*-1px 0 7px/);
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanes > .wf-warnfoot')).toBeNull();
+  });
+});
 
 describe('the docked guide column', () => {
   it('is 440px by default (the wide band, from 1180px) and 380px in the desktop band (1024-1179px)', () => {

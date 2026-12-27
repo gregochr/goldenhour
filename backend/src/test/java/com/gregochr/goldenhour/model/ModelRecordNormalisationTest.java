@@ -41,7 +41,7 @@ class ModelRecordNormalisationTest {
             List<ComingUpFact> facts, List<ComingUpCoincidenceLine> coincidence,
             List<ComingUpDayMark> dayMarks, List<ComingUpDayRange> dayRanges) {
         return new ComingUpEntry(DAY, DAY, AlmanacKind.ALMANAC, "SUPERMOON", "Title", "Detail", meta,
-                regions, DAY, "id-1", "night-sky", "Almanac", null, null, null, facts, null, null, null,
+                regions, DAY, "id-1", "night-sky", null, null, null, facts, null, null,
                 null, null, false, null, coincidence, null, dayMarks, dayRanges, null);
     }
 
@@ -93,29 +93,25 @@ class ModelRecordNormalisationTest {
     @DisplayName("ComingUpEntry rejects a missing identity field")
     void comingUpEntry_missingRequiredField_throws() {
         assertThatThrownBy(() -> new ComingUpEntry(null, DAY, AlmanacKind.ALMANAC, "T", "t", "d", null, null,
-                DAY, "id", "fam", "tag", null, null, null, null, null, null, null, null, null, false, null,
+                DAY, "id", "fam", null, null, null, null, null, null, null, null, false, null,
                 null, null, null, null, null))
                 .isInstanceOf(NullPointerException.class).hasMessage("startDate");
         assertThatThrownBy(() -> new ComingUpEntry(DAY, null, AlmanacKind.ALMANAC, "T", "t", "d", null, null,
-                DAY, "id", "fam", "tag", null, null, null, null, null, null, null, null, null, false, null,
+                DAY, "id", "fam", null, null, null, null, null, null, null, null, false, null,
                 null, null, null, null, null))
                 .isInstanceOf(NullPointerException.class).hasMessage("endDate");
         assertThatThrownBy(() -> new ComingUpEntry(DAY, DAY, AlmanacKind.ALMANAC, "T", "t", "d", null, null,
-                null, "id", "fam", "tag", null, null, null, null, null, null, null, null, null, false, null,
+                null, "id", "fam", null, null, null, null, null, null, null, null, false, null,
                 null, null, null, null, null))
                 .isInstanceOf(NullPointerException.class).hasMessage("enteredWindow");
         assertThatThrownBy(() -> new ComingUpEntry(DAY, DAY, AlmanacKind.ALMANAC, "T", "t", "d", null, null,
-                DAY, null, "fam", "tag", null, null, null, null, null, null, null, null, null, false, null,
+                DAY, null, "fam", null, null, null, null, null, null, null, null, false, null,
                 null, null, null, null, null))
                 .isInstanceOf(NullPointerException.class).hasMessage("id");
         assertThatThrownBy(() -> new ComingUpEntry(DAY, DAY, AlmanacKind.ALMANAC, "T", "t", "d", null, null,
-                DAY, "id", null, "tag", null, null, null, null, null, null, null, null, null, false, null,
+                DAY, "id", null, null, null, null, null, null, null, null, null, false, null,
                 null, null, null, null, null))
                 .isInstanceOf(NullPointerException.class).hasMessage("family");
-        assertThatThrownBy(() -> new ComingUpEntry(DAY, DAY, AlmanacKind.ALMANAC, "T", "t", "d", null, null,
-                DAY, "id", "fam", null, null, null, null, null, null, null, null, null, null, false, null,
-                null, null, null, null, null))
-                .isInstanceOf(NullPointerException.class).hasMessage("kindTag");
     }
 
     @Test
@@ -143,7 +139,6 @@ class ModelRecordNormalisationTest {
 
         assertThat(e.id()).isEqualTo("METEOR_SHOWER:2026-11-05:2026-11-06");
         assertThat(e.family()).isEqualTo("night-sky");
-        assertThat(e.kindTag()).isEqualTo("Almanac");
         assertThat(e.interim()).isTrue();
         assertThat(e.enteredWindow()).isEqualTo(DAY.minusDays(3));
         assertThat(e.action()).isEqualTo(new ComingUpAction("See the plan for 2026-11-05 →", "plan", DAY));
@@ -154,7 +149,7 @@ class ModelRecordNormalisationTest {
     @Test
     @DisplayName("ComingUpResponse turns null entries into an empty list and withEntries swaps them")
     void comingUpResponse_nullEntries_becomeEmpty() {
-        ComingUpResponse response = new ComingUpResponse(DAY, null, null, null);
+        ComingUpResponse response = new ComingUpResponse(DAY, null, null, null, false);
         assertThat(response.entries()).isEmpty();
 
         ComingUpEntry e = entry(null, null, null, null, null, null);
@@ -208,25 +203,6 @@ class ModelRecordNormalisationTest {
         nights.clear();
         assertThat(response.nights()).containsExactly(night);
         assertThat(response.totalClaudeCalls()).isEqualTo(3);
-    }
-
-    // ── best bet ─────────────────────────────────────────────────────────────
-
-    @Test
-    @DisplayName("BestBetResult factories carry the right status and a null picks list becomes empty")
-    void bestBetResult_factoriesAndNullPicks() {
-        BestBet pick = mock(BestBet.class);
-        List<BestBet> picks = new ArrayList<>(List.of(pick));
-
-        BestBetResult withPicks = BestBetResult.withPicks(picks);
-        picks.clear();
-
-        assertThat(withPicks.status()).isEqualTo(BestBetStatus.SUCCESS_WITH_PICKS);
-        assertThat(withPicks.picks()).containsExactly(pick);
-        assertThat(BestBetResult.noPicks().status()).isEqualTo(BestBetStatus.SUCCESS_NO_PICKS);
-        assertThat(BestBetResult.failed().status()).isEqualTo(BestBetStatus.FAILED);
-        assertThat(BestBetResult.failed().picks()).isEmpty();
-        assertThat(new BestBetResult(BestBetStatus.FAILED, null).picks()).isEmpty();
     }
 
     @Test
@@ -333,8 +309,8 @@ class ModelRecordNormalisationTest {
     @DisplayName("BackfillBatch.isBlank() is true only when rows were written but none had observations")
     void backfillBatch_isBlank() {
         assertThat(BackfillBatch.EMPTY.isBlank()).isFalse();
-        assertThat(new BackfillBatch(3, 0).isBlank()).isTrue();
-        assertThat(new BackfillBatch(3, 2).isBlank()).isFalse();
+        assertThat(new BackfillBatch(3, 0, 0, false).isBlank()).isTrue();
+        assertThat(new BackfillBatch(3, 2, 0, false).isBlank()).isFalse();
     }
 
     @Test

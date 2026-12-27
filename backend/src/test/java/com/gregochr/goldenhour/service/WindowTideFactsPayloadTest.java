@@ -57,8 +57,7 @@ class WindowTideFactsPayloadTest {
                     sunrise ? "sunrise" : "sunset");
             String height = TideWording.metres(2.0 + (id % 30) / 10.0);
             String fit = TideWording.tideFitPhrase(aligned, Set.of(TideType.HIGH, TideType.MID),
-                    state, direction, offset, LocalDateTime.of(2026, 10, 8, 6, 30), height,
-                    TideWording.metres(5.1));
+                    state, direction, offset, LocalDateTime.of(2026, 10, 8, 6, 30));
             tide = new BriefingSlot.TideInfo(state, aligned,
                     LocalDateTime.of(2026, 10, 8 + day, 5, 40), new BigDecimal("4.9"), false,
                     false, null, "Waxing gibbous", false, 25, "HW", aligned, offset,
@@ -102,7 +101,7 @@ class WindowTideFactsPayloadTest {
             days.add(new BriefingDay(START.plusDays(d), summaries));
         }
         DailyBriefingResponse raw = new DailyBriefingResponse(LocalDateTime.of(2026, 10, 8, 6, 0),
-                "headline", days, List.of(), null, null, false, null, List.of(),
+                "headline", days, null, null, false, List.of(),
                 List.of());
         Map<PlanWindowProjector.WindowKey, List<LocationTideFact>> facts = withFacts
                 ? WindowTideFactProjector.project(days) : Map.of();

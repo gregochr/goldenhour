@@ -1,8 +1,9 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, afterEach,
 } from 'vitest';
+import { blocksText, flattenRules, readCssNoComments, topLevelBlocks } from './cssTestKit.js';
 
 /**
  * The Map tab's PHONE chrome (map-tab-v2-plan.md §3 P12, `docs/design/map-tab-v2/README.md`
@@ -19,7 +20,7 @@ import {
  * rule inside it) is silently skipped. That is fine for the sibling files, which slice rules that
  * live at the top level. Every rule this file cares about lives one level deeper.
  *
- * <p>{@link sliceTopLevelBlocks} is the same scanner, factored so it can be applied a SECOND time
+ * <p>`flattenRules` (`cssTestKit.js`) applies the same scanner a SECOND time
  * to a media block's own inner text — recursion, not a new algorithm. The media condition itself
  * is discarded on purpose: jsdom does not evaluate `@media` (this suite's `matchMedia` stub always
  * answers `matches: false`, `src/test/setup.js`), so "does this query match a 390px viewport" stays
@@ -31,37 +32,6 @@ import {
 const CSS_PATH = resolve(process.cwd(), 'src/index.css');
 
 /**
- * Every TOP-LEVEL block in `css` — `{selector, bodyInner}` pairs, in source order. A block whose
- * selector is an `@media` rule carries its nested rules verbatim in `bodyInner`, unparsed; the
- * caller decides whether to recurse.
- *
- * @param {string} css
- * @returns {Array<{selector: string, bodyInner: string}>}
- */
-function sliceTopLevelBlocks(css) {
-  const blocks = [];
-  let depth = 0;
-  let selectorStart = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        blocks.push({
-          selector: css.slice(selectorStart, blockStart).trim(),
-          bodyInner: css.slice(blockStart + 1, i),
-        });
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return blocks;
-}
-
-/**
  * Every rule in `index.css` whose selector contains ANY of {@code needles} — top-level OR one
  * level inside an `@media` block, the latter with its media wrapper stripped (see the class doc).
  * Concatenated in SOURCE order, which is what makes the result behaviourally equivalent to "what
@@ -69,8 +39,8 @@ function sliceTopLevelBlocks(css) {
  * unconditional one at the same source position once its condition is true.
  *
  * <p>⚠️ Takes every needle in ONE pass rather than letting a caller concatenate two separate
- * single-needle calls — a rule that matches BOTH needles (`.wf-filters-seg-btn, .wf-filters-chip-
- * btn { min-height: 32px }` matches both `.wf-filters-seg-btn` and `.wf-filters-chip-btn`) would
+ * single-needle calls — a rule that matches BOTH needles (`.wf-seg-btn, .wf-filters-chip-
+ * btn { min-height: 32px }` would match both `.wf-seg-btn` and `.wf-filters-chip-btn`) would
  * otherwise be extracted and injected TWICE, the second copy landing after a later single-needle
  * override and silently winning the cascade for the wrong reason — caught by this file's own first
  * run, which read `.wf-filters-chip-btn` as 32px instead of its real 30px.
@@ -79,23 +49,9 @@ function sliceTopLevelBlocks(css) {
  * @returns {string} the concatenated rules, ready to inject
  */
 function extractRulesIncludingMedia(needles) {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
   const list = Array.isArray(needles) ? needles : [needles];
-  const matches = (selector) => list.some((needle) => selector.includes(needle));
-  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  for (const block of sliceTopLevelBlocks(css)) {
-    if (block.selector.startsWith('@media')) {
-      for (const nested of sliceTopLevelBlocks(block.bodyInner)) {
-        if (matches(nested.selector)) {
-          rules.push(`${nested.selector} {${nested.bodyInner}}`);
-        }
-      }
-    } else if (matches(block.selector)) {
-      rules.push(`${block.selector} {${block.bodyInner}}`);
-    }
-  }
-  return rules.join('\n');
+  return blocksText(flattenRules(readCssNoComments(), (header) => header.startsWith('@media'))
+    .filter((b) => list.some((needle) => b.selector.includes(needle))));
 }
 
 /** Injects `slice` into a fresh `<style>` tag; returns a cleanup function. */
@@ -148,14 +104,13 @@ function computedStyleFor(className, ancestors = []) {
 }
 
 describe('phone touch targets — the README minima (30px chips · 32px segments · 40px mobile pills)', () => {
-  it('a chip button (.wf-filters-chip-btn) sits at 30px, its segment sibling at 32px', () => {
-    const slice = extractRulesIncludingMedia(['.wf-filters-chip-btn', '.wf-filters-seg-btn']);
+  it('a chip button (.wf-filters-chip-btn) sits at 30px; the segmented control it shares is the controls token', () => {
+    const slice = extractRulesIncludingMedia(['.wf-filters-chip-btn', '.wf-seg-btn']);
     expect(slice).toContain('min-height: 30px');
-    expect(slice).toContain('min-height: 32px');
+    expect(slice).toContain('min-height: var(--h-ctl)');
     const cleanup = inject(slice);
     try {
       expect(computedStyleFor('wf-filters-chip-btn').minHeight).toBe('30px');
-      expect(computedStyleFor('wf-filters-seg-btn').minHeight).toBe('32px');
     } finally {
       cleanup();
     }
@@ -232,63 +187,6 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
     }
   });
 
-  it('Regions / Heat-Pins / Filters becomes a bottom bar — row direction, space-between, off the bottom edge', () => {
-    const slice = extractRulesIncludingMedia('.wf-map-chrome-tr');
-    const cleanup = inject(slice);
-    try {
-      const style = computedStyleFor('wf-map-chrome-tr', ['wf-map-tab']);
-      expect(style.flexDirection).toBe('row');
-      expect(style.justifyContent).toBe('space-between');
-      expect(style.bottom).toBe('8px');
-    } finally {
-      cleanup();
-    }
-  });
-
-  it('the bar\'s three segments share it equally (flex: 1)', () => {
-    const slice = extractRulesIncludingMedia('.wf-map-chrome-tr');
-    const cleanup = inject(slice);
-    try {
-      // `.wf-map-chrome-tr > *` needs a REAL child, not merely the descendant chain
-      // `computedStyleFor` builds (which nests one level per name, not siblings under one parent).
-      const root = document.createElement('div');
-      root.className = 'wf-map-tab';
-      const bar = document.createElement('div');
-      bar.className = 'wf-map-chrome-tr';
-      const segment = document.createElement('div');
-      bar.appendChild(segment);
-      root.appendChild(bar);
-      document.body.appendChild(root);
-      cleanupFns.push(() => root.remove());
-      expect(getComputedStyle(segment).flexGrow).toBe('1');
-    } finally {
-      cleanup();
-    }
-  });
-
-  it('⚠️ M2 (map-mobile-sheet-plan.md §3 M2 task 8): the counts footer has no phone home at all now — unconditionally `sr-only`-clipped, not merely lifted', () => {
-    // Withdrawn from the lifted stack entirely (plan §4 #10, §6 Q3 — "hidden until asked"), not
-    // given a new row in it: with the bar gone there is nowhere left for its "N of M shown" line
-    // to stand without either colliding with the peek sheet or duplicating a count the sheet's own
-    // Layers section states nowhere yet. Kept in the accessibility tree via the SAME `sr-only`
-    // clip the tide-strip-on case used to apply CONDITIONALLY (below) — now unconditional, since
-    // the footer has nothing to be conditional ON any more.
-    const slice = extractRulesIncludingMedia(['.wf-map-counts-footer', '.wf-map-counts-second']);
-    expect(slice).toContain('.wf-map-tab .wf-map-counts-second');
-    const cleanup = inject(slice);
-    try {
-      const style = computedStyleFor('wf-map-counts-footer', ['wf-map-tab']);
-      expect(style.position).toBe('absolute');
-      expect(style.width).toBe('1px');
-      expect(style.height).toBe('1px');
-      expect(style.overflow).toBe('hidden');
-      expect(style.clipPath).toBe('inset(50%)');
-      expect(computedStyleFor('wf-map-counts-second', ['wf-map-tab']).display).toBe('none');
-    } finally {
-      cleanup();
-    }
-  });
-
   it('the second line stays shown without the `.wf-map-tab` ancestor', () => {
     const slice = extractRulesIncludingMedia('.wf-map-counts-second');
     const cleanup = inject(slice);
@@ -320,23 +218,6 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
     }
   });
 
-  it('the Heat/Pins cluster stays a CENTRED COLUMN on the phone, not a row (review finding)', () => {
-    // An earlier cut switched this to `flex-direction: row`, which meant fitting the segmented
-    // toggle AND the ramp key side by side in one ~125px bar column instead of stacking them —
-    // the opposite of what a cramped column needs. The fix keeps the desktop's column direction
-    // (no override) and only re-centres the cross-axis alignment.
-    const slice = extractRulesIncludingMedia('.wf-map-toolbar-cluster');
-    const cleanup = inject(slice);
-    try {
-      const style = computedStyleFor('wf-map-toolbar-cluster', ['wf-map-tab']);
-      expect(style.flexDirection).not.toBe('row');
-      expect(style.alignItems).toBe('center');
-      expect(style.justifyContent).toBe('center');
-    } finally {
-      cleanup();
-    }
-  });
-
   it('⚠️ the ramp key STAYS on the phone — hiding it here AND the Legend below left no colour key at all', () => {
     const slice = extractRulesIncludingMedia('.wf-map-key');
     const cleanup = inject(slice);
@@ -344,7 +225,7 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
       const style = computedStyleFor('wf-map-key', ['wf-map-tab', 'wf-map-toolbar-cluster']);
       expect(style.display).not.toBe('none');
       // Shrunk to fit its ~125px column (one narrow mono line), not hidden.
-      expect(style.fontSize).toBe('8px');
+      expect(style.fontSize).toBe('10px');
       expect(computedStyleFor('wf-map-key-ramp', ['wf-map-tab', 'wf-map-toolbar-cluster']).width).toBe('26px');
     } finally {
       cleanup();
@@ -435,8 +316,22 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
     const cleanup = inject(slice);
     try {
       const style = computedStyleFor('wf-map-scored-legend', ['wf-map-tab']);
-      // 62px when `--wf-chrome-tl-h` is unset (40px control + 22); `bigSeasCascade.test.js` evaluates it.
-      expect(style.top).toBe('calc(var(--wf-chrome-tl-h, 40px) + 22px)');
+      // 62px when `--wf-chrome-tl-h` is unset (40px control + 22); jsdom 31 resolves the `calc(var())`.
+      // Two figures, so a plain `top: 62px` rule that ignored the variable would fail the second: with
+      // the control at 50px the toast sits at 72px, and no bottom-stack offset (152px) matches either.
+      expect(style.top).toBe('62px');
+      const tab = document.createElement('div');
+      tab.className = 'wf-map-tab';
+      tab.style.setProperty('--wf-chrome-tl-h', '50px');
+      const toast = document.createElement('div');
+      toast.className = 'wf-map-scored-legend';
+      tab.appendChild(toast);
+      document.body.appendChild(tab);
+      try {
+        expect(getComputedStyle(toast).top).toBe('72px');
+      } finally {
+        tab.remove();
+      }
       expect(style.left).toBe('50%');
       expect(style.bottom).toBe('auto');
       expect(style.right).toBe('auto');
@@ -533,11 +428,13 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
     // remain independent, so a legibility regression could never hide behind this file's own
     // green geometry assertions above.
     const slice = extractRulesIncludingMedia('.leaflet-control-attribution');
-    const cleanup = inject(slice);
+    // jsdom resolves neither `var()` nor `color-mix()`: the one token read is written out as the colour it is.
+    expect(slice).toContain('color: var(--color-ink-a30)');
+    const cleanup = inject(slice.replace('var(--color-ink-a30)', 'rgba(237, 242, 247, 0.3)'));
     try {
       const style = computedStyleFor('leaflet-control-attribution');
       expect(style.fontSize).toBe('9px');
-      expect(style.color).toBe('rgba(242, 231, 211, 0.3)');
+      expect(style.color).toBe('rgba(237, 242, 247, 0.3)');
     } finally {
       cleanup();
     }
@@ -600,8 +497,8 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
    *     all under `isMobile`; there is no element to collide.
    *   - `.wf-maplab-tip` (the desktop hover tooltip) — mouse-only by construction
    *     (`onMouseEnter`/`onMouseMove`), which a touch tap never fires; it cannot appear on a phone.
-   *   - `.wf-selmk` / `.wf-callout` (the selection ring/card) — not a static `bottom:` rule at all;
-   *     `MapCallout`'s own phone band reads the sheet's fixed `--psh` obstacle directly rather than
+   *   - `.wf-selmk` / `.wf-psheet` (the selection ring and place sheet) — not a static `bottom:` rule at all;
+   *     the sheet stands on `--psh` (`.wf-psheet`) rather than
    *     measuring a DOM rect (map-mobile-sheet-plan.md §5 D-7) — a browser claim, not this file's.
    *   - `WindowControl`'s dropdown — never opens on the phone at all (the pill body opens the peek
    *     sheet's Windows section instead, §3 M2 task 4).
@@ -731,35 +628,24 @@ describe('the phone tide strip is retired (map-mobile-sheet-plan.md §3 M3)', ()
     }
   });
 
-  it('the counts footer stays `sr-only`-clipped on the phone, unconditionally — unaffected by the strip\'s removal (§4 #10, unconditional since M2)', () => {
-    const slice = extractRulesIncludingMedia('.wf-map-counts-footer');
-    const cleanup = inject(slice);
-    try {
-      for (const ancestors of [['wf-map-tab'], ['wf-map-tab wf-tide-strip-on']]) {
-        const style = computedStyleFor('wf-map-counts-footer', ancestors);
-        expect(style.display).not.toBe('none');
-        expect(style.position).toBe('absolute');
-        expect(style.width).toBe('1px');
-        expect(style.height).toBe('1px');
-        expect(style.overflow).toBe('hidden');
-        expect(style.clipPath).toBe('inset(50%)');
-      }
-    } finally {
-      cleanup();
-    }
+  it('the counts footer is no longer a positioned element: the legend popover owns it, `sr-only` on the phone (Fell F5f)', () => {
+    const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).not.toMatch(/\.wf-map-counts-footer\s*\{/);
+    expect(css).toMatch(/\.wf-legend-counts\s*\{/);
   });
+
 });
 
 // map-mobile-compact-plan.md C2 step 5 / S9; docs/design/map-mobile-compact/README.md §5.
 describe('the phone attribution is ONE tappable line, below the sheet (C2)', () => {
   const ATTRIBUTION = ['.leaflet-control-attribution', '.leaflet-bottom.leaflet-right'];
 
-  it('is one line on the phone: 8.5px / 14px, nowrap, ellipsis, clipped, max 240px, a pointer', () => {
+  it('is one line on the phone: 10px / 14px, nowrap, ellipsis, clipped, max 240px, a pointer', () => {
     const slice = extractRulesIncludingMedia(ATTRIBUTION);
     const cleanup = inject(slice);
     try {
       const style = computedStyleFor('leaflet-control-attribution', ['wf-map-tab']);
-      expect(style.fontSize).toBe('8.5px');
+      expect(style.fontSize).toBe('10px');
       expect(style.lineHeight).toBe('14px');
       expect(style.whiteSpace).toBe('nowrap');
       expect(style.overflow).toBe('hidden');
@@ -788,24 +674,26 @@ describe('the phone attribution is ONE tappable line, below the sheet (C2)', () 
 
   it('every phone attribution rule sits inside the (max-width: 639px) query — desktop and tablet are provably unchanged', () => {
     const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    const phone = sliceTopLevelBlocks(css).filter((b) => b.selector.startsWith('@media') && b.selector.includes('max-width: 639px'));
-    const inPhone = phone.map((b) => b.bodyInner).join('\n');
+    const phone = topLevelBlocks(css).filter((b) => b.selector.startsWith('@media') && b.selector.includes('max-width: 639px'));
+    const inPhone = phone.map((b) => b.body).join('\n');
     expect(inPhone).toContain('.wf-map-tab .leaflet-control-attribution {');
     expect(inPhone).toContain('.wf-attr-full');
     expect(inPhone).toContain('.wf-attr-open');
     // …and nothing outside a media block mentions the toggle classes.
-    const outside = sliceTopLevelBlocks(css).filter((b) => !b.selector.startsWith('@media')).map((b) => b.selector).join('\n');
+    const outside = topLevelBlocks(css).filter((b) => !b.selector.startsWith('@media')).map((b) => b.selector).join('\n');
     expect(outside).not.toMatch(/wf-attr-(full|open)/);
   });
 
   it('expanded (`wf-attr-full`): wraps, grows to 370px, and is OPAQUE', () => {
     const slice = extractRulesIncludingMedia(ATTRIBUTION);
-    const cleanup = inject(slice);
+    // jsdom does not resolve `var()`: the opaque fill is the `bg` token, written out as the colour it is.
+    expect(slice).toContain('var(--color-bg)');
+    const cleanup = inject(slice.replaceAll('var(--color-bg)', '#0E141B'));
     try {
       const style = computedStyleFor('leaflet-control-attribution wf-attr-full', ['wf-map-tab']);
       expect(style.whiteSpace).toBe('normal');
       expect(style.maxWidth).toBe('370px');
-      expect(style.backgroundColor).toBe('rgb(20, 16, 13)');
+      expect(style.backgroundColor).toBe('rgb(14, 20, 27)');
     } finally {
       cleanup();
     }

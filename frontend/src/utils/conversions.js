@@ -2,7 +2,9 @@
  * Utility functions for unit conversions and date/label formatting.
  */
 import { ukDateStr, ukDateStrOffset, ukDayOffset, UK_ZONE } from './mapDates.js';
+import { formatDate } from './intlFormat.js';
 import { appNow } from './rewind.js';
+import { compareText } from './compareText.js';
 
 const COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const COMPASS_POINTS_16 = [
@@ -41,7 +43,7 @@ export function formatDuration(milliseconds) {
  * @returns {number} Speed in miles per hour, rounded to one decimal place.
  */
 export function mpsToMph(mps) {
-  return Math.round(parseFloat(mps) * MS_TO_MPH * 10) / 10;
+  return Math.round(Number.parseFloat(mps) * MS_TO_MPH * 10) / 10;
 }
 
 /**
@@ -51,7 +53,7 @@ export function mpsToMph(mps) {
  * @returns {string} Compass point (e.g. "NE", "SW").
  */
 export function degreesToCompass(degrees) {
-  const index = Math.round(parseFloat(degrees) / 45) % 8;
+  const index = Math.round(Number.parseFloat(degrees) / 45) % 8;
   return COMPASS_POINTS[(index + 8) % 8];
 }
 
@@ -64,7 +66,7 @@ export function degreesToCompass(degrees) {
  * @returns {string} Compass point (e.g. "NNE", "WSW").
  */
 export function degreesToCompass16(degrees) {
-  const index = Math.round(parseFloat(degrees) / 22.5) % 16;
+  const index = Math.round(Number.parseFloat(degrees) / 22.5) % 16;
   return COMPASS_POINTS_16[(index + 16) % 16];
 }
 
@@ -92,7 +94,7 @@ export function formatDateLabel(dateStr, now = appNow(), skipRelative = false) {
   }
 
   const date = new Date(targetUtc);
-  return date.toLocaleDateString('en-GB', {
+  return formatDate(date, 'en-GB', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -134,11 +136,15 @@ const HAS_ZONE_SUFFIX = /(?:Z|[+-]\d{2}:?\d{2})$/;
  */
 export function parseUtcInstant(value) {
   if (!value) return null;
-  if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
   if (typeof value !== 'string') return null;
   const d = new Date(HAS_ZONE_SUFFIX.test(value) ? value : `${value}Z`);
-  return isNaN(d.getTime()) ? null : d;
+  return Number.isNaN(d.getTime()) ? null : d;
 }
+
+/** The options that name a field to print; {@code toLocaleString} supplies defaults only when none of them is set. */
+const FIELD_OPTIONS = ['weekday', 'year', 'month', 'day', 'dayPeriod', 'hour', 'minute', 'second',
+  'fractionalSecondDigits', 'dateStyle', 'timeStyle'];
 
 /**
  * Formats a backend instant on the <b>UK</b> calendar and clock, with the caller's own field set.
@@ -162,7 +168,10 @@ export function parseUtcInstant(value) {
 export function formatInstantUk(value, options) {
   const d = parseUtcInstant(value);
   if (!d) return null;
-  return d.toLocaleString('en-GB', { ...options, timeZone: UK_ZONE });
+  const zoned = { ...options, timeZone: UK_ZONE };
+  // With no date or time field named, toLocaleString adds them all and the constructor adds the date only.
+  if (!FIELD_OPTIONS.some((key) => zoned[key] !== undefined)) return d.toLocaleString('en-GB', zoned);
+  return formatDate(d, 'en-GB', zoned);
 }
 
 /**
@@ -179,21 +188,65 @@ export function formatEventTimeUk(utcDateTimeStr) {
 }
 
 /**
+ * The UK weekday, day, month and 24-hour clock of an instant as separate fields.
+ *
+ * <p>⚠️ Built from {@link Intl.DateTimeFormat#formatToParts} and never from the punctuation of a formatted string:
+ * Node's ICU prints {@code "Mon, 30 Nov, 09:00"} but newer ICU (iOS Safari) prints {@code "Mon 30 Nov at 09:00"}, so
+ * any code that slices on {@code ", "} garbles the date on one of them. Every {@code literal} part is ignored.
+ *
+ * @param {string|Date|null} value - a backend instant (bare or `Z`-suffixed), or a Date
+ * @returns {?{weekday: string, day: string, month: string, hour: string, minute: string}} null when absent or unparseable
+ */
+export function ukDayClockParts(value) {
+  const d = parseUtcInstant(value);
+  if (!d) return null;
+  const out = {};
+  new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+    hourCycle: 'h23', timeZone: UK_ZONE,
+  }).formatToParts(d).forEach((part) => {
+    if (part.type !== 'literal') out[part.type] = part.value;
+  });
+  if (out.hour === '24') out.hour = '00';
+  const { weekday, day, month, hour, minute } = out;
+  if ([weekday, day, month, hour, minute].some((v) => v == null)) return null;
+  return { weekday, day, month, hour, minute };
+}
+
+/**
  * Formats an instant as the UK day and clock a reader acts on: "Sun 4 Oct, 05:58".
  *
- * <p>`en-GB` puts its own comma between the weekday and the day ("Sun, 4 Oct, 05:58"); the first
- * is dropped so the phrase reads as one. The Rewind bar and the Operations Rewind view print the
- * moment the app is rendering as of in this form.
+ * <p>Joined from {@link ukDayClockParts} so the shape is the same on every browser. The Rewind bar and the
+ * Operations Rewind view print the moment the app is rendering as of in this form.
  *
  * @param {string|Date|null} value - a backend instant (bare or `Z`-suffixed), or a Date
  * @returns {string|null} e.g. "Sun 4 Oct, 05:58", or null when the instant is absent or unparseable
  */
 export function formatDayClockUk(value) {
-  const s = formatInstantUk(value, {
-    weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-    hourCycle: 'h23',
-  });
-  return s == null ? null : s.replace(/^(\w{3}),/, '$1');
+  const p = ukDayClockParts(value);
+  return p == null ? null : `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute}`;
+}
+
+/**
+ * The UK weekday and clock of an instant: "Mon 09:00".
+ *
+ * @param {string|Date|null} value - a backend instant, or a Date
+ * @returns {string|null} the text, or null when absent or unparseable
+ */
+export function formatWeekdayClockUk(value) {
+  const p = ukDayClockParts(value);
+  return p == null ? null : `${p.weekday} ${p.hour}:${p.minute}`;
+}
+
+/**
+ * The UK 24-hour clock of an instant: "09:00".
+ *
+ * @param {string|Date|null} value - a backend instant, or a Date
+ * @returns {string|null} the text, or null when absent or unparseable
+ */
+export function formatClockPartsUk(value) {
+  const p = ukDayClockParts(value);
+  return p == null ? null : `${p.hour}:${p.minute}`;
 }
 
 /**
@@ -232,8 +285,8 @@ export function groupForecastsByLocation(forecasts) {
     if (!locationMap.has(name)) {
       locationMap.set(name, {
         name,
-        lat: parseFloat(forecast.locationLat),
-        lon: parseFloat(forecast.locationLon),
+        lat: Number.parseFloat(forecast.locationLat),
+        lon: Number.parseFloat(forecast.locationLon),
         evaluations: [],
       });
     }
@@ -351,7 +404,7 @@ export function colourForecastDates(locations) {
       if (entry?.sunrise || entry?.sunset) dates.add(date);
     }
   }
-  return [...dates].sort();
+  return [...dates].sort(compareText);
 }
 
 /**
@@ -397,7 +450,7 @@ export function formatTimestampUk(utcDateTimeStr) {
 export function formatRelativeTimeUk(utcDateTimeStr) {
   if (!utcDateTimeStr) return '';
   const d = new Date(utcDateTimeStr.endsWith('Z') ? utcDateTimeStr : utcDateTimeStr + 'Z');
-  if (isNaN(d.getTime())) return '';
+  if (Number.isNaN(d.getTime())) return '';
   const diffMin = Math.round((Date.now() - d.getTime()) / 60000);
   if (diffMin < 1) return 'just now';
   if (diffMin < 60) return `${diffMin}m ago`;
@@ -423,7 +476,7 @@ export function formatRelativeTimeUk(utcDateTimeStr) {
 export function formatElapsedSince(startedAtUtc, nowMs = Date.now()) {
   if (!startedAtUtc) return null;
   const d = new Date(startedAtUtc.endsWith('Z') ? startedAtUtc : startedAtUtc + 'Z');
-  if (isNaN(d.getTime())) return null;
+  if (Number.isNaN(d.getTime())) return null;
   const totalSec = Math.floor((nowMs - d.getTime()) / 1000);
   // A start in the future is clock skew between the browser and the server, not a negative
   // duration. Saying nothing is honest; "-3s elapsed" is not.

@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
 /**
@@ -238,8 +239,10 @@ import java.util.List;
  *                                     serve path, so it is never persisted into {@code
  *                                     daily_briefing_cache}; {@code null} on every region the filter
  *                                     did not blank and on a legacy payload, which reads as "not
- *                                     known" (never as a stand-down). Ask PhotoCast is its only reader
- *                                     (the window spread's region tallies); the Plan tab ignores it.
+ *                                     known" (never as a stand-down). Ask PhotoCast reads it (the window spread's
+ *                                     region tallies) and the Plan card reads it through the window
+ *                                     ({@link BriefingWindow#coverageReason}), which carries the reason of the
+ *                                     blanked region whose word it wears.
  *                                     Every {@code with...} method below carries it, because the
  *                                     assembler rebuilds each region after the filter.
  * @param picksBestRating             the highest rating among the places a Lite reader may see ratings for,
@@ -253,8 +256,28 @@ import java.util.List;
  *                                     stripped for a Lite reader and a client-side max over the served slots
  *                                     would drop the canopy rule. Neighbour outliers are included exactly as
  *                                     {@link #bestRating} includes them. Every {@code with...} method carries it.
+ * @param fog                         {@code TRUE} when this blanked region's {@link CoverageReason#STOOD_DOWN} was
+ *                                     mostly weather triage's visibility rule (the label reads "Fog forecast"),
+ *                                     so a card can say "fog" from the served fact rather than parsing the label.
+ *                                     Set ONLY by {@code BriefingHonestyFilter}'s rewrite on the serve path (and
+ *                                     by its reach-tier twin), when true; {@code null} (absent from the JSON) on
+ *                                     every other region. Serve-time, never persisted. Every {@code with...}
+ *                                     method carries it (unscored-reason-card-plan 3.2)
+ * @param sky                         the most common sky ({@link SkyCondition#commonOf}) over this blanked
+ *                                     region's scoreable slots, set ONLY by {@code BriefingHonestyFilter}'s
+ *                                     rewrite and ONLY for a {@link CoverageReason#STOOD_DOWN} region, so the
+ *                                     card's Best row can suggest what to do instead by the weather
+ *                                     (rest-line-plan 3); {@code null} (absent from the JSON) on every other
+ *                                     region. Serve-time, never persisted. Every {@code with...} method carries it
+ * @param changeable                  {@code TRUE} when this blanked region is {@link CoverageReason#NOT_ATTEMPTED}
+ *                                     while still inside the rated horizon (T+2 and T+3), i.e. Gate 4 waited for
+ *                                     the weather pattern to settle rather than the date being out of range, so a
+ *                                     card can say "undecided" instead of "too far out"
+ *                                     (changeable-plan 2). Set ONLY by {@code BriefingHonestyFilter}'s rewrite;
+ *                                     {@code null} (absent from the JSON) on every other region. Serve-time, never
+ *                                     persisted. Every {@code with...} method carries it
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
+@JsonIgnoreProperties(value = "earlyPromise", allowGetters = true, ignoreUnknown = true)
 public record BriefingRegion(
         String regionName,
         Verdict verdict,
@@ -277,7 +300,10 @@ public record BriefingRegion(
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean sampleSufficient,
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean forcedSample,
         @JsonInclude(JsonInclude.Include.NON_NULL) CoverageReason coverageReason,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Integer picksBestRating) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer picksBestRating,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean fog,
+        @JsonInclude(JsonInclude.Include.NON_NULL) SkyCondition sky,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean changeable) {
 
     /**
      * Canonical constructor: takes immutable copies of {@code tideHighlights} and {@code slots}, so
@@ -287,6 +313,141 @@ public record BriefingRegion(
     public BriefingRegion {
         tideHighlights = List.copyOf(tideHighlights);
         slots = List.copyOf(slots);
+    }
+
+    /**
+     * Backwards-compatible convenience constructor matching the pre-{@code changeable} canonical signature, so every
+     * existing 24-arg call site keeps compiling. Defaults {@code changeable} to {@code null}.
+     *
+     * @param regionName                       display name
+     * @param verdict                          triage verdict
+     * @param summary                          one-line summary
+     * @param tideHighlights                   tide summary lines
+     * @param slots                            per-location assessments
+     * @param regionTemperatureCelsius         representative temperature
+     * @param regionApparentTemperatureCelsius feels-like temperature
+     * @param regionWindSpeedMs                representative wind speed
+     * @param regionWeatherCode                WMO weather code
+     * @param glossHeadline                    Claude gloss headline
+     * @param glossDetail                      Claude gloss detail
+     * @param displayVerdict                   unified colour/label signal
+     * @param scoredLocationCount              how many locations contributed a rating
+     * @param verdictLabel                     pill-label override
+     * @param confidence                       derived confidence, or null
+     * @param meanRating                       the 1dp voting mean, or null
+     * @param bestRating                       the voting max, or null
+     * @param meanRatingDelta                  the 1dp movement since the last build, or null
+     * @param sampleSufficient                 whether the raw sample-size test passed, or null
+     * @param forcedSample                     whether the force-evaluation exemption applies, or null
+     * @param coverageReason                   why the honesty filter blanked the region, or null
+     * @param picksBestRating                  the picks-only best rating, or null
+     * @param fog                              TRUE for a visibility stand-down, or null
+     * @param sky                              the common sky of a stood-down region, or null
+     */
+    public BriefingRegion(String regionName, Verdict verdict, String summary,
+            List<String> tideHighlights, List<BriefingSlot> slots,
+            Double regionTemperatureCelsius, Double regionApparentTemperatureCelsius,
+            Double regionWindSpeedMs, Integer regionWeatherCode,
+            String glossHeadline, String glossDetail,
+            DisplayVerdict displayVerdict, int scoredLocationCount,
+            String verdictLabel, Confidence confidence,
+            Double meanRating, Integer bestRating, Double meanRatingDelta,
+            Boolean sampleSufficient, Boolean forcedSample, CoverageReason coverageReason,
+            Integer picksBestRating, Boolean fog, SkyCondition sky) {
+        this(regionName, verdict, summary, tideHighlights, slots,
+                regionTemperatureCelsius, regionApparentTemperatureCelsius,
+                regionWindSpeedMs, regionWeatherCode, glossHeadline, glossDetail,
+                displayVerdict, scoredLocationCount, verdictLabel, confidence, meanRating, bestRating,
+                meanRatingDelta, sampleSufficient, forcedSample, coverageReason, picksBestRating, fog, sky, null);
+    }
+
+    /**
+     * Backwards-compatible convenience constructor matching the pre-{@code sky} canonical signature, so every
+     * existing 23-arg call site keeps compiling. Defaults {@code sky} to {@code null}.
+     *
+     * @param regionName                       display name
+     * @param verdict                          triage verdict
+     * @param summary                          one-line summary
+     * @param tideHighlights                   tide summary lines
+     * @param slots                            per-location assessments
+     * @param regionTemperatureCelsius         representative temperature
+     * @param regionApparentTemperatureCelsius feels-like temperature
+     * @param regionWindSpeedMs                representative wind speed
+     * @param regionWeatherCode                WMO weather code
+     * @param glossHeadline                    Claude gloss headline
+     * @param glossDetail                      Claude gloss detail
+     * @param displayVerdict                   unified colour/label signal
+     * @param scoredLocationCount              how many locations contributed a rating
+     * @param verdictLabel                     pill-label override
+     * @param confidence                       derived confidence, or null
+     * @param meanRating                       the 1dp voting mean, or null
+     * @param bestRating                       the voting max, or null
+     * @param meanRatingDelta                  the 1dp movement since the last build, or null
+     * @param sampleSufficient                 whether the raw sample-size test passed, or null
+     * @param forcedSample                     whether the force-evaluation exemption applies, or null
+     * @param coverageReason                   why the honesty filter blanked the region, or null
+     * @param picksBestRating                  the picks-only best rating, or null
+     * @param fog                              TRUE for a visibility stand-down, or null
+     */
+    public BriefingRegion(String regionName, Verdict verdict, String summary,
+            List<String> tideHighlights, List<BriefingSlot> slots,
+            Double regionTemperatureCelsius, Double regionApparentTemperatureCelsius,
+            Double regionWindSpeedMs, Integer regionWeatherCode,
+            String glossHeadline, String glossDetail,
+            DisplayVerdict displayVerdict, int scoredLocationCount,
+            String verdictLabel, Confidence confidence,
+            Double meanRating, Integer bestRating, Double meanRatingDelta,
+            Boolean sampleSufficient, Boolean forcedSample, CoverageReason coverageReason,
+            Integer picksBestRating, Boolean fog) {
+        this(regionName, verdict, summary, tideHighlights, slots,
+                regionTemperatureCelsius, regionApparentTemperatureCelsius,
+                regionWindSpeedMs, regionWeatherCode, glossHeadline, glossDetail,
+                displayVerdict, scoredLocationCount, verdictLabel, confidence, meanRating, bestRating,
+                meanRatingDelta, sampleSufficient, forcedSample, coverageReason, picksBestRating, fog, null);
+    }
+
+    /**
+     * Backwards-compatible convenience constructor matching the pre-{@code fog} canonical signature, so every
+     * existing 22-arg call site keeps compiling. Defaults {@code fog} to {@code null} ("not a fog stand-down").
+     *
+     * @param regionName                       display name
+     * @param verdict                          triage verdict
+     * @param summary                          one-line summary
+     * @param tideHighlights                   tide summary lines
+     * @param slots                            per-location assessments
+     * @param regionTemperatureCelsius         representative temperature
+     * @param regionApparentTemperatureCelsius feels-like temperature
+     * @param regionWindSpeedMs                representative wind speed
+     * @param regionWeatherCode                WMO weather code
+     * @param glossHeadline                    Claude gloss headline
+     * @param glossDetail                      Claude gloss detail
+     * @param displayVerdict                   unified colour/label signal
+     * @param scoredLocationCount              how many locations contributed a rating
+     * @param verdictLabel                     pill-label override
+     * @param confidence                       derived confidence, or null
+     * @param meanRating                       the 1dp voting mean, or null
+     * @param bestRating                       the voting max, or null
+     * @param meanRatingDelta                  the 1dp movement since the last build, or null
+     * @param sampleSufficient                 whether the raw sample-size test passed, or null
+     * @param forcedSample                     whether the force-evaluation exemption applies, or null
+     * @param coverageReason                   why the honesty filter blanked the region, or null
+     * @param picksBestRating                  the picks-only best rating, or null
+     */
+    public BriefingRegion(String regionName, Verdict verdict, String summary,
+            List<String> tideHighlights, List<BriefingSlot> slots,
+            Double regionTemperatureCelsius, Double regionApparentTemperatureCelsius,
+            Double regionWindSpeedMs, Integer regionWeatherCode,
+            String glossHeadline, String glossDetail,
+            DisplayVerdict displayVerdict, int scoredLocationCount,
+            String verdictLabel, Confidence confidence,
+            Double meanRating, Integer bestRating, Double meanRatingDelta,
+            Boolean sampleSufficient, Boolean forcedSample, CoverageReason coverageReason,
+            Integer picksBestRating) {
+        this(regionName, verdict, summary, tideHighlights, slots,
+                regionTemperatureCelsius, regionApparentTemperatureCelsius,
+                regionWindSpeedMs, regionWeatherCode, glossHeadline, glossDetail,
+                displayVerdict, scoredLocationCount, verdictLabel, confidence, meanRating, bestRating,
+                meanRatingDelta, sampleSufficient, forcedSample, coverageReason, picksBestRating, null);
     }
 
     /**
@@ -513,7 +674,8 @@ public record BriefingRegion(
                 regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, newMeanRating,
-                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason, picksBestRating);
+                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -531,7 +693,8 @@ public record BriefingRegion(
                 regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
-                newBestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason, picksBestRating);
+                newBestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -549,7 +712,8 @@ public record BriefingRegion(
                 regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
-                bestRating, newMeanRatingDelta, sampleSufficient, forcedSample, coverageReason, picksBestRating);
+                bestRating, newMeanRatingDelta, sampleSufficient, forcedSample, coverageReason,
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -569,7 +733,8 @@ public record BriefingRegion(
                 regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
-                bestRating, meanRatingDelta, newSampleSufficient, forcedSample, coverageReason, picksBestRating);
+                bestRating, meanRatingDelta, newSampleSufficient, forcedSample, coverageReason,
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -587,7 +752,8 @@ public record BriefingRegion(
                 regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
-                bestRating, meanRatingDelta, sampleSufficient, newForcedSample, coverageReason, picksBestRating);
+                bestRating, meanRatingDelta, sampleSufficient, newForcedSample, coverageReason,
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -603,26 +769,23 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                newPicksBestRating);
+                newPicksBestRating, fog, sky, changeable);
     }
 
     /**
-     * Whether this region's ratings are trusted enough to set its own verdict, crown a pick, be
-     * named in {@code bestBets}, or outrank another region on their raw averages — the verdict-
+     * Whether this region's ratings are trusted enough to set its own verdict, crown a pick, or
+     * outrank another region on their raw averages — the verdict-
      * minimum-sample rule ({@code VerdictSampleGate}) plus its force-evaluation exemption, both
      * already resolved onto the region by {@code BriefingRegionEvaluationRollup} at enrichment
      * time.
      *
      * <p><b>The ONE shared test — round 10 (P1-B).</b> Originally private to {@code
-     * PlanWindowProjector} (the Plan tab's own ranking), a Codex review found {@code
-     * BriefingBestBetAdvisor}'s {@code BriefingRollupBuilder}/{@code BestBetRanker} recomputed
-     * rating coverage independently and never consulted this test at all, so an insufficient,
-     * non-exempt region — one the Plan tab correctly withholds a rating-derived verdict from —
-     * could still be named in {@code DailyBriefingResponse.bestBets}, {@code pipeline_run_pick}
-     * and (via the advisor's own model-comparison surfaces) get treated as though its average
-     * meant something. Moved here, onto the record both call sites already hold a reference to,
-     * so there is exactly one method to call and no second copy of the condition to drift from
-     * this one.
+     * PlanWindowProjector} (the Plan tab's own ranking), a Codex review found the (since
+     * retired) best-bet advisor recomputed rating coverage independently and never consulted
+     * this test at all, so an insufficient, non-exempt region — one the Plan tab correctly
+     * withholds a rating-derived verdict from — could still be named as a pick. Moved here, onto
+     * the record every call site already holds a reference to, so there is exactly one method to
+     * call and no second copy of the condition to drift from this one.
      *
      * <p>{@code null} on either field — a payload cached before this rule existed — reads as
      * <b>not</b> eligible, the safe direction: the same convention {@link #sampleSufficient} and
@@ -635,8 +798,7 @@ public record BriefingRegion(
     }
 
     /**
-     * Whether this region may be named a pick: BEST BET or ALSO GOOD on the Plan tab, an entry in
-     * {@code DailyBriefingResponse.bestBets} or {@code pipeline_run_pick}, or an Ask pick. Owner
+     * Whether this region may be named a pick: BEST BET or ALSO GOOD on the Plan tab, or an Ask pick. Owner
      * decision, 2026-10-22: a pick is a recommendation to drive somewhere, and a handful of
      * force-evaluated ratings in a large region is too thin a basis for one, so unlike {@link
      * #verdictEligible()} this does NOT count the {@link #forcedSample} exemption — a sufficient
@@ -648,6 +810,39 @@ public record BriefingRegion(
      */
     public boolean pickEligible() {
         return Boolean.TRUE.equals(sampleSufficient);
+    }
+
+    /**
+     * Whether this region's "Worth it" rests on an early, thin sample, so a card may say "Early promise": the word
+     * is {@code WORTH_IT}, it is there only through the {@link #forcedSample} exemption (not a
+     * {@link #sampleSufficient sufficient} sample) and at least one voting place is still left to rate: unrated, and
+     * not stood down by the weather ({@link BriefingSlot#triaged}), which is not waiting for a rating. It qualifies
+     * the free verdict; it is never a pick, and it moves no verdict, star or order (owner, 2026-12-22).
+     *
+     * <p>Derived, serialised and read-only: never a record component, so it takes no part in equality or in any
+     * constructor, and a cached payload carrying it reads back without it. The home card reads the copy
+     * {@code PlanWindowProjector} puts on {@link BriefingWindow#earlyPromise}; this one answers for the origin's own
+     * region (away) and for a drive tier's pruned region.
+     *
+     * <p>On a body shaped for a Lite reader's picks the unpicked places carry no rating
+     * ({@link BriefingSlot#forGated}), so a gated region is judged from {@link #scoredLocationCount} instead: fewer
+     * rated places (woods included) than voting places that were not stood down proves one is left to rate. It can
+     * only stay silent where the unshaped answer would speak, never the reverse.
+     *
+     * @return TRUE, or null (absent from the JSON) when it does not apply
+     */
+    @JsonProperty("earlyPromise")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Boolean earlyPromise() {
+        if (displayVerdict != DisplayVerdict.WORTH_IT || !Boolean.TRUE.equals(forcedSample) || pickEligible()) {
+            return null;
+        }
+        List<BriefingSlot> voting = BriefingSlot.votingSlots(slots);
+        boolean gated = voting.stream().anyMatch(slot -> Boolean.TRUE.equals(slot.gated()));
+        boolean unrated = gated
+                ? scoredLocationCount < voting.stream().filter(slot -> !slot.triaged()).count()
+                : voting.stream().anyMatch(slot -> slot.claudeRating() == null && !slot.triaged());
+        return unrated ? Boolean.TRUE : null;
     }
 
     /**
@@ -702,7 +897,8 @@ public record BriefingRegion(
                 regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, newConfidence, meanRating,
-                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason, picksBestRating);
+                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -720,7 +916,8 @@ public record BriefingRegion(
                 regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
                 regionWeatherCode, newGlossHeadline, newGlossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
-                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason, picksBestRating);
+                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -740,7 +937,8 @@ public record BriefingRegion(
                 regionTemperatureCelsius, regionApparentTemperatureCelsius, regionWindSpeedMs,
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
-                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason, picksBestRating);
+                bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
+                picksBestRating, fog, sky, changeable);
     }
 
     /**

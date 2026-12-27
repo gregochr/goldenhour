@@ -1,6 +1,118 @@
-/* Phone-only enhancements for index.html. Does nothing above 720px; fully undoes itself when the
-   viewport grows past it. Plain ES5, no dependencies. Every rule that hides content is scoped to
-   html.js-phone in index.html, so without this script a phone sees every word. */
+/* Enhancements for index.html. Plain ES5, no dependencies, and without this script every word shows.
+   The story rotator (first block) runs at every width. The rest is phone-only: it does nothing above
+   720px, fully undoes itself when the viewport grows past it, and every rule that hides content there
+   is scoped to html.js-phone. */
+
+/* From the field: one story at a time, changing every 8 seconds. Each .slide in .rota is a story, so
+   another story is one more block of HTML. */
+(function () {
+  'use strict';
+  var root = document.querySelector('.rota');
+  if (!root) return;
+  var slides = Array.prototype.slice.call(root.querySelectorAll('.slide'));
+  if (slides.length < 2) return;
+
+  var DELAY = 8000;
+  var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var current = 0;
+  var playing = true; // the reader's choice: Pause or picking a story turns it off
+  var hovered = false;
+  var focused = false;
+  var offScreen = false;
+  var timer = 0;
+
+  var controls = document.createElement('div');
+  controls.className = 'rota-controls';
+  var play = document.createElement('button');
+  play.type = 'button';
+  play.className = 'btn ghost sm rota-play';
+  var dots = document.createElement('div');
+  dots.className = 'dots';
+  var picks = slides.map(function (slide, i) {
+    var b = document.createElement('button');
+    var title = slide.querySelector('h3');
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Show story ' + (i + 1) + ' of ' + slides.length + (title ? ': ' + title.textContent : ''));
+    b.addEventListener('click', function () {
+      playing = false;
+      show(i);
+      sync();
+    });
+    dots.appendChild(b);
+    return b;
+  });
+  controls.appendChild(play);
+  controls.appendChild(dots);
+
+  function show(n) {
+    current = n;
+    slides.forEach(function (s, i) {
+      var on = i === n;
+      if (on) {
+        s.classList.add('is-current');
+        s.removeAttribute('inert');
+        picks[i].setAttribute('aria-current', 'true');
+      } else {
+        s.classList.remove('is-current');
+        s.setAttribute('inert', '');
+        picks[i].removeAttribute('aria-current');
+      }
+    });
+  }
+
+  // Starts or stops the clock to match the state. A hold that ends starts a full interval again.
+  function sync() {
+    var still = !!(reduce && reduce.matches);
+    play.hidden = still;
+    play.textContent = playing ? 'Pause' : 'Play';
+    var run = playing && !still && !hovered && !focused && !offScreen && document.visibilityState !== 'hidden';
+    if (!run) {
+      window.clearTimeout(timer);
+      timer = 0;
+    } else if (!timer) {
+      timer = window.setTimeout(function () {
+        timer = 0;
+        show((current + 1) % slides.length);
+        sync();
+      }, DELAY);
+    }
+  }
+
+  play.addEventListener('click', function () {
+    playing = !playing;
+    // Pressing Play is a request to move, so the pointer and focus on the button do not hold it.
+    if (playing) { hovered = false; focused = false; }
+    sync();
+  });
+  root.addEventListener('mouseenter', function () { hovered = true; sync(); });
+  root.addEventListener('mouseleave', function () { hovered = false; sync(); });
+  root.addEventListener('focusin', function () { focused = true; sync(); });
+  root.addEventListener('focusout', function (e) {
+    if (e.relatedTarget && root.contains(e.relatedTarget)) return;
+    focused = false;
+    sync();
+  });
+  document.addEventListener('visibilitychange', sync);
+  if (reduce) {
+    if (reduce.addEventListener) reduce.addEventListener('change', sync);
+    else if (reduce.addListener) reduce.addListener(sync);
+  }
+  if (window.IntersectionObserver) {
+    offScreen = true;
+    new window.IntersectionObserver(function (entries) {
+      offScreen = !entries[entries.length - 1].isIntersecting;
+      sync();
+    }).observe(root);
+  }
+
+  root.classList.add('is-live');
+  root.setAttribute('role', 'region');
+  root.setAttribute('aria-label', 'Stories from the field');
+  root.appendChild(controls);
+  show(0);
+  sync();
+})();
+
 (function () {
   'use strict';
   if (!window.matchMedia) return;
@@ -27,7 +139,7 @@
       var el = document.getElementById(a.getAttribute('href').slice(1));
       if (el) targets.push({ link: a, el: el });
     });
-    var watch = all('#field, #platforms, #story, .close').concat(targets.map(function (t) { return t.el; }));
+    var watch = all('#plan, #field, #story, .close').concat(targets.map(function (t) { return t.el; }));
     var HEADER = 112;
 
     function update() {
@@ -198,8 +310,16 @@
     return clone.textContent.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
   }
 
+  function planSteps(cleanups) {
+    var s = document.querySelector('#plan .feats');
+    if (!s) return;
+    carousel(s, 'Plan a shoot', function (i, n, card) {
+      return 'Step ' + (i + 1) + ' of ' + n + ': ' + cardTitle(card);
+    }, cleanups, { fitHeight: false });
+  }
+
   function features(cleanups) {
-    var s = document.querySelector('.feats');
+    var s = document.querySelector('#features .feats');
     if (!s) return;
     carousel(s, 'Features', function (i, n, card) {
       return 'Feature ' + (i + 1) + ' of ' + n + ': ' + cardTitle(card);
@@ -258,42 +378,16 @@
     });
   }
 
-  /* From the field: steps 1 and 2 behind a toggle. */
-  function field(cleanups) {
-    var steps = document.querySelector('#field .steps');
-    if (!steps) return;
-    var hadId = !!steps.id;
-    if (!hadId) steps.id = 'field-steps';
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn ghost sm steps-toggle';
-    btn.setAttribute('aria-expanded', 'false');
-    btn.setAttribute('aria-controls', steps.id);
-    btn.textContent = 'See how PhotoCast called it';
-    btn.addEventListener('click', function () {
-      var open = btn.getAttribute('aria-expanded') !== 'true';
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open) steps.classList.add('is-open');
-      else steps.classList.remove('is-open');
-    });
-    steps.parentNode.insertBefore(btn, steps);
-    cleanups.push(function () {
-      if (btn.parentNode) btn.parentNode.removeChild(btn);
-      steps.classList.remove('is-open');
-      if (!hadId) steps.removeAttribute('id');
-    });
-  }
-
   function enter() {
     if (undo) return;
     var cleanups = [];
     undo = cleanups;
     document.documentElement.classList.add('js-phone');
     sectionBar(cleanups);
+    planSteps(cleanups);
     features(cleanups);
     pricing(cleanups);
     faq(cleanups);
-    field(cleanups);
   }
 
   function leave() {

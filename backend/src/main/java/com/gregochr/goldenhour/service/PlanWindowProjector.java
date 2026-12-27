@@ -9,11 +9,13 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.BriefingWindowTide;
 import com.gregochr.goldenhour.model.Confidence;
+import com.gregochr.goldenhour.model.CoverageReason;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.LocationTideFact;
 import com.gregochr.goldenhour.model.PlanRenderedEvent;
+import com.gregochr.goldenhour.model.SkyCondition;
 import com.gregochr.goldenhour.service.evaluation.RatingValidator;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -91,8 +93,8 @@ public final class PlanWindowProjector {
      * rated region averaging lower — the defect this whole rule exists to close. Every other term
      * is unchanged, so two regions on the SAME side of the eligibility line are still ordered
      * exactly as before. ⚠️ The test itself moved onto {@link BriefingRegion#verdictEligible()} in
-     * round 10 (P1-B) so {@code BriefingBestBetAdvisor} could share it rather than recompute its
-     * own copy — see that method's javadoc.
+     * round 10 (P1-B) so every caller shares it rather than recomputing its own copy — see that
+     * method's javadoc.
      */
     private static final Comparator<RankedRegion> BY_RANK =
             Comparator.comparing((RankedRegion r) -> r.region().verdictEligible()).reversed()
@@ -112,8 +114,38 @@ public final class PlanWindowProjector {
                     // all, so the verdict never depends on which name sorts first.
                     .thenComparing((RankedRegion r) -> r.region().slots().isEmpty()
                             && r.region().displayVerdict() == DisplayVerdict.AWAITING)
+                    // Between blanked AWAITING regions the word is the same but the reason is not, and the card
+                    // now says it (unscored-reason-card-plan 3.2). Facts about the date and horizon
+                    // (NOT_ATTEMPTED, AWAY) speak before a failed run, which speaks before a record that cannot
+                    // say, so the reason on the window is chosen by rule and never by which name sorts first.
+                    .thenComparingInt((RankedRegion r) -> blankedReasonPriority(r.region()))
                     .thenComparing(r -> r.region().regionName(),
                             Comparator.nullsLast(Comparator.naturalOrder()));
+
+    /**
+     * Where a blanked region's reason sits in the order a window's reason is chosen from: horizon facts (beyond the
+     * horizon, or changeable inside it) first, then a failed run, then an unknowable record. A region that is not
+     * blanked (or carries no reason) ties at 0, and the earlier comparator steps have already separated blanked
+     * from unblanked and stand-down from awaiting.
+     */
+    private static int blankedReasonPriority(BriefingRegion region) {
+        if (!region.slots().isEmpty() || region.coverageReason() == null) {
+            return 0;
+        }
+        return switch (region.coverageReason()) {
+            case NOT_ATTEMPTED, AWAY, STOOD_DOWN -> 0;
+            case FAILED -> 1;
+            case UNKNOWN -> 2;
+        };
+    }
+
+    /**
+     * Whether the region is one the honesty filter (or its reach twin) blanked, so its word is a reason rather than a
+     * reading: no slots, and a reason on the region.
+     */
+    private static boolean isBlanked(BriefingRegion region) {
+        return region != null && region.slots().isEmpty() && region.coverageReason() != null;
+    }
 
     /** Ranks a slot above another for the Pick's named location: better rating, then name. */
     private static final Comparator<BriefingSlot> BY_SLOT_RATING =
@@ -368,15 +400,24 @@ public final class PlanWindowProjector {
         List<BriefingWindow.Badge> badges =
                 badgesByWindow.getOrDefault(new WindowKey(date, summary.targetType()), List.of());
 
+        BriefingRegion region = top == null ? null : top.region();
+        // The blanked top region, whose reason a window wears; null when the word is a reading of a region.
+        BriefingRegion blanked = isBlanked(region) ? region : null;
+
         return new Draft(
                 new WindowKey(date, summary.targetType()),
                 earliestEventTime(summary),
                 verdict(top),
                 bestRating,
-                top == null ? null : top.region().confidence(),
+                region == null ? null : region.confidence(),
                 candidate(top, canopyCounts),
                 top == null ? 0.0 : top.stats().averageRating(),
-                badges);
+                badges,
+                blanked == null ? null : blanked.coverageReason(),
+                blanked == null ? null : blanked.fog(),
+                blanked == null ? null : blanked.sky(),
+                blanked == null ? null : blanked.changeable(),
+                region == null ? null : region.earlyPromise());
     }
 
     /**
@@ -400,6 +441,7 @@ public final class PlanWindowProjector {
         List<Draft> eligible = drafts.stream()
                 .filter(d -> d.candidate() != null)
                 .filter(d -> rendered.contains(d.key()))
+                .filter(d -> AlsoGoodFloor.clearsMinimum(d.averageRating()))
                 .sorted(BY_PICK_RANK)
                 .toList();
         if (eligible.isEmpty()) {
@@ -670,7 +712,7 @@ public final class PlanWindowProjector {
      * to a place chosen by the opposite measure of a good morning.
      *
      * <p><b>A neighbour outlier is never named</b> (docs/engineering/neighbour-guard-plan.md §3): a
-     * slot the serve-time guard marked as rated far above the places beside it is skipped, and the
+     * slot the serve-time guard marked as out of line with the places beside it is skipped, and the
      * next slot is named instead. If one was skipped, that next slot must itself be rated at least
      * {@link NeighbourOutlierGuard#NAMED_FLOOR} (a fixed 3, not the guard's configurable floor, so
      * the client's twin constant can match it), or the result is null and the Pick names the region
@@ -879,12 +921,18 @@ public final class PlanWindowProjector {
             Confidence confidence,
             BriefingWindow.Pick candidate,
             double averageRating,
-            List<BriefingWindow.Badge> badges) {
+            List<BriefingWindow.Badge> badges,
+            CoverageReason coverageReason,
+            Boolean fog,
+            SkyCondition sky,
+            Boolean changeable,
+            Boolean earlyPromise) {
 
         BriefingWindow toWindow(BriefingWindow.Pick awarded, BriefingWindowTide tide,
                 List<LocationTideFact> tideFacts) {
             return new BriefingWindow(eventTime, verdict, bestRating, confidence,
-                    awarded, badges, tide, tideFacts);
+                    awarded, badges, tide, tideFacts, null, null, coverageReason, fog, sky, changeable,
+                    earlyPromise);
         }
     }
 

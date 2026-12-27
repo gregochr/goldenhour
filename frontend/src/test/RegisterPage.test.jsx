@@ -29,6 +29,35 @@ const renderPage = (props = {}) =>
     </AuthProvider>,
   );
 
+const EARLY_ACCESS_FULL = { response: { status: 403, data: { error: 'Early access is currently full' } } };
+
+const refuseAsFull = () => vi.spyOn(AuthApi, 'register').mockRejectedValue(EARLY_ACCESS_FULL);
+
+/** Fills the two fields, ticks the terms (and any box named in `alsoTick`) and presses Create account. */
+async function fillAndSubmit(user, { username = 'newuser', email = 'new@example.com', alsoTick = [] } = {}) {
+  await user.type(screen.getByTestId('reg-username'), username);
+  await user.type(screen.getByTestId('reg-email'), email);
+  for (const box of ['reg-terms-accepted', ...alsoTick]) await user.click(screen.getByTestId(box));
+  await user.click(screen.getByTestId('reg-submit'));
+}
+
+/** Waits for the one registration call, with `changed` over what the filled form sends by default. */
+const expectRegistered = (changed = {}) => waitFor(() => {
+  expect(AuthApi.register).toHaveBeenCalledWith({
+    username: 'newuser', email: 'new@example.com', turnstileToken: 'test-turnstile-token',
+    marketingEmailOptIn: false, termsAccepted: true, inviteToken: null, ...changed,
+  });
+});
+
+/** Registers with `email`, waits for the waitlist step the refusal opens, and joins the waitlist. */
+async function joinWaitlistAs(user, email) {
+  await fillAndSubmit(user, { email });
+  await waitFor(() => {
+    expect(screen.getByTestId('waitlist-step')).toBeInTheDocument();
+  });
+  await user.click(screen.getByTestId('waitlist-submit'));
+}
+
 describe('RegisterPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -48,16 +77,11 @@ describe('RegisterPage', () => {
 
   it('shows waitlist form when registration returns 403', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue({
-      response: { status: 403, data: { error: 'Early access is currently full' } },
-    });
+    refuseAsFull();
 
     renderPage();
 
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'new@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await fillAndSubmit(user);
 
     await waitFor(() => {
       expect(screen.getByTestId('waitlist-step')).toBeInTheDocument();
@@ -70,16 +94,11 @@ describe('RegisterPage', () => {
 
   it('pre-fills waitlist email from registration email', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue({
-      response: { status: 403, data: { error: 'Early access is currently full' } },
-    });
+    refuseAsFull();
 
     renderPage();
 
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'prefilled@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await fillAndSubmit(user, { email: 'prefilled@example.com' });
 
     await waitFor(() => {
       expect(screen.getByTestId('waitlist-email')).toHaveValue('prefilled@example.com');
@@ -88,25 +107,12 @@ describe('RegisterPage', () => {
 
   it('submits waitlist email and shows success message', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue({
-      response: { status: 403, data: { error: 'Early access is currently full' } },
-    });
+    refuseAsFull();
     vi.spyOn(AuthApi, 'submitWaitlist').mockResolvedValue({ message: "You're on the list" });
 
     renderPage();
 
-    // Trigger 403 to get to waitlist step
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'wait@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('waitlist-step')).toBeInTheDocument();
-    });
-
-    // Submit waitlist
-    await user.click(screen.getByTestId('waitlist-submit'));
+    await joinWaitlistAs(user, 'wait@example.com');
 
     await waitFor(() => {
       expect(screen.getByTestId('waitlist-success')).toBeInTheDocument();
@@ -117,25 +123,14 @@ describe('RegisterPage', () => {
 
   it('shows error on waitlist submit failure', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue({
-      response: { status: 403, data: { error: 'Early access is currently full' } },
-    });
+    refuseAsFull();
     vi.spyOn(AuthApi, 'submitWaitlist').mockRejectedValue({
       response: { status: 500, data: { error: 'Server error' } },
     });
 
     renderPage();
 
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'fail@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('waitlist-step')).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByTestId('waitlist-submit'));
+    await joinWaitlistAs(user, 'fail@example.com');
 
     await waitFor(() => {
       expect(screen.getByTestId('waitlist-error')).toBeInTheDocument();
@@ -151,10 +146,7 @@ describe('RegisterPage', () => {
 
     renderPage();
 
-    await user.type(screen.getByTestId('reg-username'), 'taken');
-    await user.type(screen.getByTestId('reg-email'), 'new@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await fillAndSubmit(user, { username: 'taken' });
 
     await waitFor(() => {
       expect(screen.getByTestId('reg-error')).toBeInTheDocument();
@@ -178,10 +170,7 @@ describe('RegisterPage', () => {
       </AuthProvider>,
     );
 
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'back@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await fillAndSubmit(user, { email: 'back@example.com' });
 
     await waitFor(() => {
       expect(screen.getByTestId('waitlist-step')).toBeInTheDocument();
@@ -194,8 +183,6 @@ describe('RegisterPage', () => {
 
 /** Waitlist invitations and the waitlist step's own CAPTCHA (audit-followups-plan.md, W). */
 describe('RegisterPage waitlist invitations', () => {
-  const full = { response: { status: 403, data: { error: 'Early access is currently full' } } };
-
   beforeEach(() => {
     vi.clearAllMocks();
     installTurnstileMock();
@@ -205,13 +192,6 @@ describe('RegisterPage waitlist invitations', () => {
     delete window.turnstile;
   });
 
-  async function fillAndSubmit(user) {
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'new@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
-  }
-
   it('sends the invite token from the link with the registration', async () => {
     const user = userEvent.setup();
     vi.spyOn(AuthApi, 'register').mockResolvedValue(undefined);
@@ -219,11 +199,7 @@ describe('RegisterPage waitlist invitations', () => {
 
     await fillAndSubmit(user);
 
-    await waitFor(() => {
-      expect(AuthApi.register).toHaveBeenCalledWith(
-        'newuser', 'new@example.com', 'test-turnstile-token', false, true, 'invite-raw',
-      );
-    });
+    await expectRegistered({ inviteToken: 'invite-raw' });
   });
 
   it('sends null (no invitation) when the page was not opened from an invitation', async () => {
@@ -233,16 +209,12 @@ describe('RegisterPage waitlist invitations', () => {
 
     await fillAndSubmit(user);
 
-    await waitFor(() => {
-      expect(AuthApi.register).toHaveBeenCalledWith(
-        'newuser', 'new@example.com', 'test-turnstile-token', false, true, null,
-      );
-    });
+    await expectRegistered();
   });
 
   it('an invitation that is refused still lands on the waitlist step', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue(full);
+    refuseAsFull();
     renderPage({ inviteToken: 'stale' });
 
     await fillAndSubmit(user);
@@ -252,7 +224,7 @@ describe('RegisterPage waitlist invitations', () => {
 
   it('the waitlist step promises an emailed invitation, and shows it again once submitted', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue(full);
+    refuseAsFull();
     vi.spyOn(AuthApi, 'submitWaitlist').mockResolvedValue({ message: "You're on the list" });
     renderPage();
 
@@ -267,7 +239,7 @@ describe('RegisterPage waitlist invitations', () => {
 
   it('mounts exactly one Turnstile on the waitlist step (the register one is gone) and sends its token', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue(full);
+    refuseAsFull();
     vi.spyOn(AuthApi, 'submitWaitlist').mockResolvedValue({ message: 'ok' });
     renderPage();
 
@@ -283,7 +255,7 @@ describe('RegisterPage waitlist invitations', () => {
 
   it('keeps the waitlist submit disabled until the challenge produces a token', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue(full);
+    refuseAsFull();
     let waitlistCallback;
     window.turnstile = {
       render: vi.fn((_container, opts) => {
@@ -307,7 +279,7 @@ describe('RegisterPage waitlist invitations', () => {
 
   it('says so, and keeps submit disabled, when the waitlist Turnstile cannot load (no fallback)', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue(full);
+    refuseAsFull();
     vi.spyOn(AuthApi, 'submitWaitlist').mockResolvedValue({ message: 'ok' });
     let renders = 0;
     window.turnstile = {
@@ -333,7 +305,7 @@ describe('RegisterPage waitlist invitations', () => {
 
   it('a 429 from the waitlist shows the server sentence and asks for a fresh challenge', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue(full);
+    refuseAsFull();
     vi.spyOn(AuthApi, 'submitWaitlist').mockRejectedValue({
       response: { status: 429, data: { error: 'Too many attempts. Please wait a few minutes and try again.' } },
     });
@@ -365,13 +337,6 @@ describe('RegisterPage visual foundation', () => {
     localStorage.clear();
   });
 
-  const fillAndSubmit = async (user) => {
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'new@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
-  };
-
   const h2 = (name) => screen.getByRole('heading', { level: 2, name });
 
   it('sits in the auth shell under the one h1, with an h2 card heading on the form step', () => {
@@ -379,19 +344,19 @@ describe('RegisterPage visual foundation', () => {
 
     expect(screen.getByTestId('auth-shell')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(h2('Create an account')).toHaveClass('font-serif', 'text-[22px]');
+    expect(h2('Create an account')).toHaveClass('font-extrabold', 'text-[22px]');
   });
 
   it('colours an invalid username with the error token and its hint with secondary ink', async () => {
     const user = userEvent.setup();
     renderPage();
     const hint = screen.getByText('3–30 letters, numbers, - or _');
-    expect(hint).toHaveClass('text-plex-text-secondary');
+    expect(hint).toHaveClass('text-ink-2');
 
     await user.type(screen.getByTestId('reg-username'), 'a');
 
-    expect(hint).toHaveClass('text-plex-error');
-    expect(hint).not.toHaveClass('text-plex-text-secondary');
+    expect(hint).toHaveClass('text-danger');
+    expect(hint).not.toHaveClass('text-ink-2');
     expect(screen.getByTestId('reg-username')).toHaveClass('field-error');
   });
 
@@ -399,15 +364,15 @@ describe('RegisterPage visual foundation', () => {
     const user = userEvent.setup();
     renderPage();
     const hint = screen.getByText("We'll send a link to confirm it.");
-    expect(hint).toHaveClass('text-plex-text-secondary');
+    expect(hint).toHaveClass('text-ink-2');
 
     await user.type(screen.getByTestId('reg-email'), 'nope');
 
     expect(screen.getByTestId('reg-email')).toHaveClass('field', 'field-error');
     const error = screen.getByText('Please enter a valid email address');
     expect(error).toBe(hint);
-    expect(error).toHaveClass('text-plex-error');
-    expect(error).not.toHaveClass('text-plex-text-secondary');
+    expect(error).toHaveClass('text-danger');
+    expect(error).not.toHaveClass('text-ink-2');
     expect(screen.queryByText("We'll send a link to confirm it.")).not.toBeInTheDocument();
   });
 
@@ -419,7 +384,7 @@ describe('RegisterPage visual foundation', () => {
 
     const alert = await screen.findByTestId('reg-error');
     expect(alert).toHaveTextContent('Taken');
-    expect(alert).toHaveClass('text-plex-error');
+    expect(alert).toHaveClass('text-danger');
   });
 
   it('left-aligns the Check your email card and keeps its copy', async () => {
@@ -432,7 +397,7 @@ describe('RegisterPage visual foundation', () => {
     expect(h2('Check your email')).toBeInTheDocument();
     expect(card).not.toHaveClass('text-center');
     expect(screen.getByText('new@example.com')).toBeInTheDocument();
-    expect(screen.getByText(/Click the link in the email to verify your address/)).toHaveClass('text-plex-text-secondary');
+    expect(screen.getByText(/Click the link in the email to verify your address/)).toHaveClass('text-ink-2');
   });
 
   it('left-aligns the waitlist cards, both the form and the confirmation', async () => {
@@ -460,7 +425,7 @@ describe('RegisterPage visual foundation', () => {
     expect(card).not.toHaveClass('text-center');
     expect(await screen.findByTestId('verify-error')).toHaveTextContent('Link expired');
     expect(h2('Verification failed')).toBeInTheDocument();
-    expect(screen.getByTestId('verify-error')).toHaveClass('text-plex-text-secondary');
+    expect(screen.getByTestId('verify-error')).toHaveClass('text-ink-2');
   });
 
   describe('the set-password step', () => {
@@ -470,7 +435,7 @@ describe('RegisterPage visual foundation', () => {
       await screen.findByTestId('set-password-form');
     };
 
-    it('renders the shared checklist, unmet as ○ until each rule is met, then ✓ in plex-ok', async () => {
+    it('renders the shared checklist, unmet as ○ until each rule is met, then ✓ in ok', async () => {
       const user = userEvent.setup();
       await toSetPassword();
       const checklist = screen.getByTestId('sp-checklist');
@@ -479,13 +444,13 @@ describe('RegisterPage visual foundation', () => {
         '○At least 8 characters', '○One uppercase letter', '○One lowercase letter',
         '○One number', '○One special character', '○Passwords match',
       ]);
-      items().forEach((li) => expect(li).toHaveClass('text-plex-text-secondary'));
+      items().forEach((li) => expect(li).toHaveClass('text-ink-2'));
 
       await user.type(screen.getByTestId('sp-password'), 'Abcdef1!');
       await user.type(screen.getByTestId('sp-confirm'), 'Abcdef1!');
 
       expect(items().map((li) => li.textContent.charAt(0))).toEqual(['✓', '✓', '✓', '✓', '✓', '✓']);
-      items().forEach((li) => expect(li).toHaveClass('text-plex-ok'));
+      items().forEach((li) => expect(li).toHaveClass('text-ok'));
     });
 
     it('marks only the rules actually met', async () => {
@@ -516,7 +481,7 @@ describe('RegisterPage visual foundation', () => {
       await toSetPassword();
 
       expect(h2('Set your password')).toBeInTheDocument();
-      expect(screen.getByText(/Your email has been verified/)).toHaveClass('text-plex-text-secondary');
+      expect(screen.getByText(/Your email has been verified/)).toHaveClass('text-ink-2');
       expect(screen.getByTestId('sp-submit')).toBeDisabled();
     });
 
@@ -531,7 +496,7 @@ describe('RegisterPage visual foundation', () => {
 
       const error = await screen.findByTestId('sp-error');
       expect(error).toHaveTextContent('Nope');
-      expect(error).toHaveClass('text-plex-error');
+      expect(error).toHaveClass('text-danger');
       expect(AuthApi.setPasswordForNewUser).toHaveBeenCalledWith('setup-tok', 'Abcdef1!');
     });
 
@@ -611,8 +576,8 @@ describe('RegisterPage registration form (R2b)', () => {
       await user.type(screen.getByTestId('reg-email'), '@example.com');
 
       const hint = screen.getByText("We'll send a link to confirm it.");
-      expect(hint).toHaveClass('text-plex-text-secondary');
-      expect(hint).not.toHaveClass('text-plex-error');
+      expect(hint).toHaveClass('text-ink-2');
+      expect(hint).not.toHaveClass('text-danger');
       expect(screen.getByTestId('reg-email')).not.toHaveClass('field-error');
     });
 
@@ -632,8 +597,8 @@ describe('RegisterPage registration form (R2b)', () => {
 
       const emailHint = screen.getByText("We'll send a link to confirm it.");
       const usernameHint = screen.getByText('3–30 letters, numbers, - or _');
-      expect(emailHint).toHaveClass('text-xs', 'text-plex-text-secondary');
-      expect(usernameHint).toHaveClass('text-xs', 'text-plex-text-secondary');
+      expect(emailHint).toHaveClass('text-xs', 'text-ink-2');
+      expect(usernameHint).toHaveClass('text-xs', 'text-ink-2');
       expect(screen.getByTestId('reg-email')).toHaveAttribute('aria-describedby', emailHint.id);
       expect(screen.getByTestId('reg-username')).toHaveAttribute('aria-describedby', usernameHint.id);
       // The email hint belongs to the email field, the username hint to the username field.
@@ -675,16 +640,9 @@ describe('RegisterPage registration form (R2b)', () => {
       vi.spyOn(AuthApi, 'register').mockResolvedValue(undefined);
       renderPage();
 
-      await user.type(screen.getByTestId('reg-email'), 'new@example.com');
-      await user.type(screen.getByTestId('reg-username'), 'newuser');
-      await user.click(screen.getByTestId('reg-terms-accepted'));
-      await user.click(screen.getByTestId('reg-submit'));
+      await fillAndSubmit(user);
 
-      await waitFor(() => {
-        expect(AuthApi.register).toHaveBeenCalledWith(
-          'newuser', 'new@example.com', 'test-turnstile-token', false, true, null,
-        );
-      });
+      await expectRegistered();
     });
 
     it('registers with marketingEmailOptIn true once the reader ticks it', async () => {
@@ -692,17 +650,9 @@ describe('RegisterPage registration form (R2b)', () => {
       vi.spyOn(AuthApi, 'register').mockResolvedValue(undefined);
       renderPage();
 
-      await user.type(screen.getByTestId('reg-email'), 'new@example.com');
-      await user.type(screen.getByTestId('reg-username'), 'newuser');
-      await user.click(screen.getByTestId('reg-terms-accepted'));
-      await user.click(screen.getByTestId('reg-marketing-opt-in'));
-      await user.click(screen.getByTestId('reg-submit'));
+      await fillAndSubmit(user, { alsoTick: ['reg-marketing-opt-in'] });
 
-      await waitFor(() => {
-        expect(AuthApi.register).toHaveBeenCalledWith(
-          'newuser', 'new@example.com', 'test-turnstile-token', true, true, null,
-        );
-      });
+      await expectRegistered({ marketingEmailOptIn: true });
     });
   });
 
@@ -712,7 +662,7 @@ describe('RegisterPage registration form (R2b)', () => {
 
       const hint = screen.getByTestId('reg-terms-hint');
       expect(hint).toHaveTextContent('Agree to the terms to continue');
-      expect(hint).toHaveClass('text-xs', 'text-plex-text-secondary', 'text-center', '-mt-2');
+      expect(hint).toHaveClass('text-xs', 'text-ink-2', 'text-center', '-mt-2');
       expect(screen.getByTestId('reg-submit')).toBeDisabled();
       expect(screen.getByTestId('reg-submit')).toHaveAttribute('aria-describedby', hint.id);
       // Directly under the button, above the "Already have an account?" link.
@@ -760,7 +710,7 @@ describe('RegisterPage registration form (R2b)', () => {
 
       const line = await screen.findByTestId('turnstile-unavailable');
       expect(line).toHaveTextContent(REGISTER_FALLBACK);
-      expect(line).toHaveClass('text-xs', 'text-plex-text-secondary');
+      expect(line).toHaveClass('text-xs', 'text-ink-2');
       expect(line).toHaveAttribute('role', 'status');
       expect(line.className).not.toMatch(/amber|red/);
       expect(screen.queryByText(LOGIN_FALLBACK)).not.toBeInTheDocument();
@@ -894,6 +844,29 @@ describe('RegisterPage registration form (R2b)', () => {
 
       await screen.findByTestId('set-password-form');
       expect(screen.queryByTestId('verify-error')).not.toBeInTheDocument();
+    });
+
+    it('a dead link and then the first again, pasted while the password is saving, leaves the save held', async () => {
+      const user = userEvent.setup();
+      vi.spyOn(AuthApi, 'verifyEmail')
+        .mockResolvedValueOnce({ setupToken: 'setup-tok' })
+        .mockRejectedValue({ response: { data: { error: 'Spent.' } } });
+      vi.spyOn(AuthApi, 'setPasswordForNewUser').mockReturnValue(new Promise(() => {}));
+      const page = (verifyToken) => (
+        <AuthProvider>
+          <RegisterPage verifyToken={verifyToken} onBackToLogin={vi.fn()} />
+        </AuthProvider>
+      );
+      const { rerender } = render(page('tok'));
+      await screen.findByTestId('set-password-form');
+      await fillAndSubmit(user);
+      rerender(page('dead'));
+      await screen.findByTestId('verify-error');
+
+      rerender(page('tok'));
+
+      await screen.findByTestId('set-password-form');
+      expect(screen.getByTestId('sp-submit')).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('keeps the setup token in React state only: never in storage or the URL', async () => {

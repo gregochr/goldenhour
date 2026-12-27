@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.entity.ImoCalendarFetchOutcome;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
 import com.gregochr.goldenhour.entity.SchedulerFireTrigger;
+import com.gregochr.goldenhour.entity.SeenTag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -48,7 +49,8 @@ import java.util.regex.Pattern;
  * <p><b>Why a registry and not every enum column.</b> Finding every enum column from Hibernate's
  * mapping needs internal metamodel API that moves between versions; a short list is reviewable.
  * {@link #TARGETS} has the columns a new value has been written to so far
- * (the Ask phases' run types, the evening cycle's cycle type). <em>Add a line
+ * (the Ask phases' run types, the evening cycle's cycle type), and every column holding an
+ * evaluation model, so adding a model needs no line here. <em>Add a line
  * when a change adds a value to an enum whose column an existing local database must accept.</em>
  *
  * <p><b>Local H2 only, and it cannot misfire elsewhere.</b> The bean exists only under the
@@ -83,9 +85,15 @@ public class LocalH2EnumWidener implements SmartInitializingSingleton {
             new Target("model_selection", "run_type", RunType.class),
             new Target("pipeline_run", "cycle_type", CycleType.class),
             new Target("sky_rating_eval_run", "model", EvaluationModel.class),
+            new Target("model_selection", "active_model", EvaluationModel.class),
+            new Target("model_selection", "previous_model", EvaluationModel.class),
+            new Target("api_call_log", "evaluation_model", EvaluationModel.class),
+            new Target("job_run", "evaluation_model", EvaluationModel.class),
+            new Target("forecast_evaluation", "evaluation_model", EvaluationModel.class),
             new Target("scheduler_fire_log", "status", SchedulerFireStatus.class),
             new Target("scheduler_fire_log", "trigger", SchedulerFireTrigger.class),
-            new Target("imo_calendar_fetch", "outcome", ImoCalendarFetchOutcome.class));
+            new Target("imo_calendar_fetch", "outcome", ImoCalendarFetchOutcome.class),
+            new Target("outcome_rating", "seen", SeenTag.class));
 
     private final DataSource dataSource;
 

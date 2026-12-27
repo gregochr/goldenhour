@@ -120,29 +120,26 @@ class ParallelGlossExecutorTest {
         })));
 
         assertThat(firstRunning.await(10, TimeUnit.SECONDS)).isTrue();
-        // The second item's worker is parked on the single permit; interrupt exactly that thread.
+        // The second item's worker is waiting for the single permit; interrupt exactly that thread.
         Thread waiter = null;
         long deadline = System.currentTimeMillis() + 10_000;
         while (waiter == null && System.currentTimeMillis() < deadline) {
             for (var entry : Thread.getAllStackTraces().entrySet()) {
-                StackTraceElement[] frames = entry.getValue();
-                boolean parkedOnPermit = java.util.Arrays.stream(frames)
-                        .anyMatch(f -> f.getClassName().equals("java.util.concurrent.Semaphore")
-                                && f.getMethodName().startsWith("acquire"))
-                        // Only this executor's own worker: a leftover thread from another test
-                        // parked on some other semaphore must never match.
-                        && java.util.Arrays.stream(frames)
-                        .anyMatch(f -> f.getClassName().equals(ParallelGlossExecutor.class.getName()));
-                if (parkedOnPermit) {
+                if (waitingForPermit(entry.getValue())) {
                     waiter = entry.getKey();
                 }
             }
-            if (waiter == null) {
-                Thread.sleep(10);
-            }
+            Thread.onSpinWait();
         }
-        assertThat(waiter).as("a worker parked waiting for the permit").isNotNull();
+        assertThat(waiter).as("a worker waiting for the permit").isNotNull();
         waiter.interrupt();
+        // Seen inside acquire() is not yet parked there: a worker that has not parked has not read the interrupt, and
+        // would take a permit freed now. Free it only once the worker has left acquire(), which it can only do by
+        // throwing while the first item still holds the permit.
+        while (waitingForPermit(waiter.getStackTrace()) && System.currentTimeMillis() < deadline) {
+            Thread.onSpinWait();
+        }
+        assertThat(waitingForPermit(waiter.getStackTrace())).as("the interrupted worker left the wait").isFalse();
         releaseFirst.countDown();
 
         var result = run.get(10, TimeUnit.SECONDS);
@@ -150,5 +147,16 @@ class ParallelGlossExecutorTest {
         assertThat(result.succeeded()).isEqualTo(1);
         assertThat(result.failed()).isEqualTo(1);
         assertThat(processed).as("only the item that held the permit was processed").hasSize(1);
+    }
+
+    /** True for a stack of this executor's own worker inside {@code Semaphore.acquire}. */
+    private static boolean waitingForPermit(StackTraceElement[] frames) {
+        return java.util.Arrays.stream(frames)
+                .anyMatch(f -> f.getClassName().equals("java.util.concurrent.Semaphore")
+                        && f.getMethodName().startsWith("acquire"))
+                // Only this executor's own worker: a leftover thread from another test parked on some other
+                // semaphore must never match.
+                && java.util.Arrays.stream(frames)
+                .anyMatch(f -> f.getClassName().equals(ParallelGlossExecutor.class.getName()));
     }
 }

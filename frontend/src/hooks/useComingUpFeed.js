@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAlmanac } from '../api/almanacApi.js';
 
+/** How long after a failed silent refetch the next one is tried (ms). */
+export const SILENT_RETRY_MS = 30 * 1000;
+
 /**
  * The "Coming up" feed's fetch: eager (plan D13, P5), once per day, and held across tab switches.
  *
@@ -10,8 +13,10 @@ import { getAlmanac } from '../api/almanacApi.js';
  * eagerly would make every reader of the Plan tab — which is every reader, since Plan is the
  * default tab — pay a request for a pane they may never open." The tab badge (plan D3/D4) breaks
  * that premise: it needs to know about arrivals whether or not the reader ever opens the pane, so
- * {@code WindowFirstShell} now calls this hook with {@code enabled} always true, firing the request
- * after first paint for every reader. The cost this used to refuse is now spent on purpose — a
+ * the request fires at load for every reader. "Eager" is not "immediate": {@code useFurtherAheadFeed}
+ * holds {@code enabled} false until the first warnings read has answered or failed (never longer than
+ * {@code WARNINGS_FIRST_READ_CAP_MS}), so a live warning does not make the feed be fetched twice.
+ * The cost this used to refuse is now spent on purpose — a
  * count of dated arrivals is a decision-changing signal ("something new and rare is coming") where
  * a row count of what is already there was not (see {@code WindowFirstComingUp}'s own "still no
  * count on the tab" section, which draws exactly that line). The payload is a few KB and
@@ -39,9 +44,9 @@ import { getAlmanac } from '../api/almanacApi.js';
  * <h2>Eager, and latched</h2>
  *
  * <p>{@code enabled} is kept as a parameter — the hook itself stays generic, the same shape
- * {@code useAuroraViewline} uses for a fetch gated on its surface being on screen — but
- * {@code WindowFirstShell} now passes {@code true} unconditionally rather than the tab's selected
- * state, per the reversal above. The latch is what makes an eager fetch cheap rather than merely
+ * {@code useAuroraViewline} uses for a fetch gated on its surface being on screen. Its caller turns
+ * it on once, for the warnings read above, and not on any tab's selected state.
+ * The latch is what makes an eager fetch cheap rather than merely
  * early: without it, a feed fetched once per mount would still be fine (this hook mounts once, with
  * the shell), but the latch is also what makes returning to a closed-then-reopened tab free, and
  * what {@code ManageView}'s remount-every-time behaviour would have cost here had this hook lived
@@ -66,21 +71,35 @@ import { getAlmanac } from '../api/almanacApi.js';
  * buy a pre-network paint on a surface that was not on screen a moment ago, at the cost of a third
  * namespace against iOS Safari's ~5 MB ceiling that {@code swrCache.js} already rations.
  *
- * @param {boolean} enabled  whether the fetch may run — {@code WindowFirstShell} passes `true`
- *                           unconditionally (plan D13); kept as a parameter for the hook's own
- *                           testability and because it stays a generally useful gate
+ * @param {boolean} enabled  whether the fetch may run — false only while the caller waits for the first
+ *                           warnings read
  * @param {string}  todayStr the reader's today, `YYYY-MM-DD`; the latch key
+ * @param {string}  [warningsKey] {@code warningsKey(useWarnings())}: when it changes the feed is refetched silently
+ *                           (no loading state, as for a new day once a feed has been shown), because the server
+ *                           merges the Met Office warning entries per
+ *                           request and the licence bounds how long a new or withdrawn warning may take to show
  * @returns {{status: string, events: ?object, retry: function}} `status` is
  *          `idle` before the fetch has fired, then `loading`, then `ready` or `error`; `events` is
  *          the wrapped {@code ComingUpResponse} once it has arrived
  */
-export default function useComingUpFeed(enabled, todayStr) {
+export default function useComingUpFeed(enabled, todayStr, warningsKey = '') {
   const [status, setStatus] = useState('idle');
   const [events, setEvents] = useState(null);
   const fetchedForRef = useRef(null);
+  /** The warning-set key the last fetch was made under; a change refetches silently (see the class doc's last note). */
+  const warningsKeyRef = useRef(warningsKey);
+  /** Whether a fetch has ever succeeded, so a silent refetch that fails never blanks a feed that was never shown. */
+  const everReadyRef = useRef(false);
   /** Monotonic id of the in-flight request, so a late response cannot overwrite a newer one. */
   const runIdRef = useRef(0);
   const [attempt, setAttempt] = useState(0);
+  /** Set when a silent refetch failed: the next effect run refetches even though the warning key did not change. */
+  const silentRetryDueRef = useRef(false);
+  /** Consecutive silent failures before any fetch has succeeded (one is tolerated: a superseded first fetch). */
+  const silentFailuresRef = useRef(0);
+  const silentRetryTimerRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(silentRetryTimerRef.current), []);
 
   /** Clears the latch and re-runs the effect. The error state's only affordance. */
   const retry = useCallback(() => {
@@ -90,7 +109,18 @@ export default function useComingUpFeed(enabled, todayStr) {
 
   useEffect(() => {
     if (!enabled) return;
-    if (fetchedForRef.current === todayStr) return;
+    const dayChanged = fetchedForRef.current !== todayStr;
+    // A change of the polled warning set refetches the feed WITHOUT the loading state: the warning entries are
+    // merged per request on the server, so a new, raised or withdrawn warning is only in the feed after a refetch,
+    // and the licence bounds how long that may take. An unchanged feed answers 304.
+    const warningsChanged = warningsKeyRef.current !== warningsKey;
+    warningsKeyRef.current = warningsKey;
+    const silentRetry = silentRetryDueRef.current;
+    silentRetryDueRef.current = false;
+    if (!dayChanged && !warningsChanged && !silentRetry) return;
+    clearTimeout(silentRetryTimerRef.current);
+    // A day that rolled over under a feed already shown keeps it on screen; `retry` clears the latch, so it is not one.
+    const keepsList = everReadyRef.current && fetchedForRef.current !== null;
     fetchedForRef.current = todayStr;
     // Which request this is. Two can only ever overlap one way — the date rolls past midnight while
     // the tab is open and the latch reopens on a request that has not come back — and responses
@@ -106,11 +136,14 @@ export default function useComingUpFeed(enabled, todayStr) {
     const isStale = () => runIdRef.current !== runId;
     // The inline async IIFE is this codebase's answer to `react-hooks/set-state-in-effect`: the
     // state changes happen inside the async body rather than in the effect's own synchronous run.
-    (async () => {
-      setStatus('loading');
+    void (async () => {
+      // A new day keeps the old list, and the reader's place in it, until the new one arrives.
+      if (dayChanged && !keepsList) setStatus('loading');
       try {
         const data = await getAlmanac();
         if (isStale()) return;
+        everReadyRef.current = true;
+        silentFailuresRef.current = 0;
         // The wrapped ComingUpResponse, always — the endpoint has no 204; its body is role-shaped (a Lite copy
         // has no event-water facts and marks `lightRowsWithheld`) but always the same wrapper. A
         // non-object would mean something upstream changed shape, and rendering an empty feed is
@@ -122,12 +155,24 @@ export default function useComingUpFeed(enabled, todayStr) {
         setStatus('ready');
       } catch {
         if (isStale()) return;
-        // The latch stays SET on failure so a re-render does not retry in a loop; `retry` is the
-        // only way back, and it is a button the reader presses.
-        setStatus('error');
+        // The latch stays SET on failure so a re-render does not retry in a loop. A first load that fails shows the
+        // error, and `retry`, a button the reader presses, is the way back. A feed already on screen stays there (the
+        // polled warnings still reconcile it) and is asked for again after a short backoff.
+        if (dayChanged && !keepsList) {
+          setStatus('error');
+          return;
+        }
+        // A failed silent refetch must not strand the warning set: the key it was made for will not change again,
+        // and a new warning can only reach the feed through a refetch, so retry after a short backoff. Before any
+        // success a single failure is tolerated (the first fetch may only have been superseded by this one); the
+        // second shows the error.
+        silentFailuresRef.current += 1;
+        if (!everReadyRef.current && silentFailuresRef.current >= 2) setStatus('error');
+        silentRetryDueRef.current = true;
+        silentRetryTimerRef.current = setTimeout(() => setAttempt((n) => n + 1), SILENT_RETRY_MS);
       }
     })();
-  }, [enabled, todayStr, attempt]);
+  }, [enabled, todayStr, attempt, warningsKey]);
 
   return { status, events, retry };
 }

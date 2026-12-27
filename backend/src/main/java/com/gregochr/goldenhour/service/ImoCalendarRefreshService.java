@@ -8,6 +8,7 @@ import com.gregochr.goldenhour.entity.MeteorShowerPeakEntity;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
 import com.gregochr.goldenhour.repository.ImoCalendarFetchRepository;
 import com.gregochr.goldenhour.repository.MeteorShowerPeakRepository;
+import com.gregochr.goldenhour.service.ImoCalendarAlertRules.Alert;
 import com.gregochr.goldenhour.service.ImoCalendarParser.ParsedPeak;
 import com.gregochr.goldenhour.service.notification.AdminAlertService;
 import com.gregochr.goldenhour.util.ForecastHorizon;
@@ -25,16 +26,14 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.Month;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -69,23 +68,16 @@ public class ImoCalendarRefreshService {
 
     private static final Logger LOG = LoggerFactory.getLogger(ImoCalendarRefreshService.class);
 
-    private static final int FAILED_RUNS_BEFORE_ALERT = 3;
-
     private static final int DETAIL_MAX = 500;
 
     private static final int HTTP_OK = 200;
 
     private static final int HTTP_NOT_FOUND = 404;
 
-    /** From this month of the current year, an unpublished next-year calendar is worth one alert. */
-    private static final Month NEXT_YEAR_EXPECTED_BY = Month.OCTOBER;
-
-    private static final EnumSet<ImoCalendarFetchOutcome> PARSED_OUTCOMES = EnumSet.of(
-            ImoCalendarFetchOutcome.INVALID, ImoCalendarFetchOutcome.STORED, ImoCalendarFetchOutcome.UNCHANGED);
-
     private final ImoCalendarClient client;
     private final MeteorShowerPeakRepository peaks;
     private final ImoCalendarFetchRepository fetchLog;
+    private final ImoCalendarAlertRules alertRules;
     private final MeteorPeakCalendar peakCalendar;
     private final AdminAlertService alerts;
     private final DynamicSchedulerService scheduler;
@@ -112,6 +104,7 @@ public class ImoCalendarRefreshService {
         this.client = client;
         this.peaks = peaks;
         this.fetchLog = fetchLog;
+        this.alertRules = new ImoCalendarAlertRules(fetchLog);
         this.peakCalendar = peakCalendar;
         this.alerts = alerts;
         this.scheduler = scheduler;
@@ -127,8 +120,8 @@ public class ImoCalendarRefreshService {
         scheduler.registerJobTarget(JOB_KEY, this::refresh);
     }
 
-    /** One email to send once the run's writes are done. */
-    private record Alert(String subject, String body) { }
+    /** What every step of one year's attempt needs: the year, the calendar URL, the PDF's SHA-256 and the run time. */
+    private record Source(int year, String url, String sha, Instant now) { }
 
     /** What a year's attempt came to. */
     private record YearResult(int year, ImoCalendarFetchOutcome outcome, boolean firstFill) { }
@@ -182,108 +175,119 @@ public class ImoCalendarRefreshService {
             return failed(year, now, null, url + " could not be fetched: " + e, url, out);
         }
         if (!fetched.found()) {
-            if (currentYear) {
-                return failed(year, now, HTTP_NOT_FOUND,
-                        url + " answered 404 for the current year (the URL may have moved)", url, out);
-            }
-            return notPublished(year, today, now, url, out);
+            return unfound(year, currentYear, today, now, url, out);
         }
-        String sha = sha256(fetched.pdf());
+        return parseAndStore(new Source(year, url, sha256(fetched.pdf()), now), fetched.pdf(), out);
+    }
+
+    /** A 404 is FAILED for this year (a moved URL must be noticed) and NOT_PUBLISHED for next year. */
+    private YearResult unfound(int year, boolean currentYear, LocalDate today, Instant now, String url,
+            List<Alert> out) {
+        if (currentYear) {
+            return failed(year, now, HTTP_NOT_FOUND,
+                    url + " answered 404 for the current year (the URL may have moved)", url, out);
+        }
+        return notPublished(year, today, now, url, out);
+    }
+
+    /** Extracts, parses and validates the PDF; an unreadable or invalid one writes only an INVALID log row. */
+    private YearResult parseAndStore(Source source, byte[] pdf, List<Alert> out) {
         Map<String, ParsedPeak> parsed;
         List<String> problems;
         try {
-            parsed = ImoCalendarParser.parse(ImoCalendarPdfExtractor.extract(fetched.pdf()), year);
-            problems = ImoCalendarParser.problems(parsed, year);
+            parsed = ImoCalendarParser.parse(ImoCalendarPdfExtractor.extract(pdf), source.year());
+            problems = ImoCalendarParser.problems(parsed, source.year());
         } catch (IOException | RuntimeException e) {
-            return invalid(year, now, sha, List.of("the PDF could not be read: " + e.getMessage()), url, out);
+            return invalid(source.year(), source.now(), source.sha(),
+                    List.of("the PDF could not be read: " + e.getMessage()), source.url(), out);
         }
         if (!problems.isEmpty()) {
-            return invalid(year, now, sha, problems, url, out);
+            return invalid(source.year(), source.now(), source.sha(), problems, source.url(), out);
         }
+        return storeAndReload(source, parsed, out);
+    }
+
+    /** Runs the upsert transaction, then reloads the calendar after a commit that wrote rows and queues the alert. */
+    private YearResult storeAndReload(Source source, Map<String, ParsedPeak> parsed, List<Alert> out) {
         Stored stored;
         try {
-            stored = tx.execute(status -> store(year, url, sha, parsed, now));
+            stored = tx.execute(status -> store(source, parsed));
         } catch (RuntimeException e) {
-            return failed(year, now, HTTP_OK, "the calendar was read but could not be stored: " + e, url, out);
+            return failed(source.year(), source.now(), HTTP_OK,
+                    "the calendar was read but could not be stored: " + e, source.url(), out);
         }
         if (stored.outcome() == ImoCalendarFetchOutcome.STORED) {
             peakCalendar.reload();
         }
         if (!stored.revisions().isEmpty()) {
-            out.add(revisionAlert(year, url, stored.revisions()));
+            out.add(ImoCalendarAlertRules.revisionAlert(source.year(), source.url(), stored.revisions()));
         }
-        return new YearResult(year, stored.outcome(), stored.firstFill());
+        return new YearResult(source.year(), stored.outcome(), stored.firstFill());
     }
 
     /** The upsert, the diff and the STORED/UNCHANGED log row, all in the caller's one transaction. */
-    private Stored store(int year, String url, String sha, Map<String, ParsedPeak> parsed, Instant now) {
+    private Stored store(Source source, Map<String, ParsedPeak> parsed) {
+        Map<String, MeteorShowerPeakEntity> existing = existingPeaks(source.year());
+        boolean firstFill = existing.isEmpty();
+        List<String> revisions = new ArrayList<>();
+        int written = 0;
+        for (Map.Entry<String, ParsedPeak> entry : parsed.entrySet()) {
+            if (upsert(entry.getKey(), entry.getValue(), existing.get(entry.getKey()), source, revisions)) {
+                written++;
+            }
+        }
+        ImoCalendarFetchOutcome outcome = written > 0
+                ? ImoCalendarFetchOutcome.STORED : ImoCalendarFetchOutcome.UNCHANGED;
+        fetchLog.save(logRow(source.year(), source.now(), outcome, HTTP_OK, source.sha(),
+                written > 0 ? written + " row(s) written" : "no change"));
+        return new Stored(outcome, revisions, firstFill && written > 0);
+    }
+
+    private Map<String, MeteorShowerPeakEntity> existingPeaks(int year) {
         Map<String, MeteorShowerPeakEntity> existing = new HashMap<>();
         for (MeteorShowerPeakEntity row : peaks.findAll()) {
             if (row.getCalendarYear() == year) {
                 existing.put(row.getShowerCode(), row);
             }
         }
-        boolean firstFill = existing.isEmpty();
-        List<String> revisions = new ArrayList<>();
-        int written = 0;
-        for (Map.Entry<String, ParsedPeak> entry : parsed.entrySet()) {
-            String code = entry.getKey();
-            ParsedPeak peak = entry.getValue();
-            MeteorShowerPeakEntity row = existing.get(code);
-            if (row == null) {
-                peaks.save(new MeteorShowerPeakEntity(code, year, peak.night(), peak.maxUtc(), peak.zhr(), url, sha,
-                        now));
-                written++;
-                continue;
-            }
-            boolean moved = !row.getPeakNight().equals(peak.night()) || row.getZhr() != peak.zhr();
-            boolean timeChanged = !Objects.equals(row.getMaxUtc(), peak.maxUtc());
-            if (moved) {
-                revisions.add(code + ": night " + row.getPeakNight() + " -> " + peak.night() + ", ZHR "
-                        + row.getZhr() + " -> " + peak.zhr());
-            }
-            if (moved || timeChanged) {
-                row.setPeakNight(peak.night());
-                row.setMaxUtc(peak.maxUtc());
-                row.setZhr(peak.zhr());
-                row.setSourceUrl(url);
-                row.setSourceSha256(sha);
-                row.setFetchedAt(now);
-                peaks.save(row);
-                written++;
-            } else if (!sha.equals(row.getSourceSha256())) {
-                row.setSourceSha256(sha);
-                peaks.save(row);
-            }
+        return existing;
+    }
+
+    /** Inserts a new shower or revises the stored row; true when a peak row was written (not a hash-only fill). */
+    private boolean upsert(String code, ParsedPeak peak, MeteorShowerPeakEntity row, Source source,
+            List<String> revisions) {
+        if (row == null) {
+            peaks.save(new MeteorShowerPeakEntity(code, source.year(), peak.night(), peak.maxUtc(), peak.zhr(),
+                    source.url(), source.sha(), source.now()));
+            return true;
         }
-        ImoCalendarFetchOutcome outcome = written > 0
-                ? ImoCalendarFetchOutcome.STORED : ImoCalendarFetchOutcome.UNCHANGED;
-        fetchLog.save(logRow(year, now, outcome, HTTP_OK, sha,
-                written > 0 ? written + " row(s) written" : "no change"));
-        return new Stored(outcome, revisions, firstFill && written > 0);
+        boolean moved = !row.getPeakNight().equals(peak.night()) || row.getZhr() != peak.zhr();
+        boolean timeChanged = !Objects.equals(row.getMaxUtc(), peak.maxUtc());
+        if (moved) {
+            revisions.add(code + ": night " + row.getPeakNight() + " -> " + peak.night() + ", ZHR "
+                    + row.getZhr() + " -> " + peak.zhr());
+        }
+        if (moved || timeChanged) {
+            row.setPeakNight(peak.night());
+            row.setMaxUtc(peak.maxUtc());
+            row.setZhr(peak.zhr());
+            row.setSourceUrl(source.url());
+            row.setSourceSha256(source.sha());
+            row.setFetchedAt(source.now());
+            peaks.save(row);
+            return true;
+        }
+        if (!source.sha().equals(row.getSourceSha256())) {
+            row.setSourceSha256(source.sha());
+            peaks.save(row);
+        }
+        return false;
     }
 
     private YearResult failed(int year, Instant now, Integer status, String detail, String url, List<Alert> out) {
         LOG.warn("IMO calendar {}: fetch failed: {}", year, detail);
         record(logRow(year, now, ImoCalendarFetchOutcome.FAILED, status, null, detail));
-        try {
-            List<ImoCalendarFetchEntity> latest = fetchLog.findTop4ByCalendarYearOrderByAttemptedAtDescIdDesc(year);
-            int run = 0;
-            while (run < latest.size() && latest.get(run).getOutcome() == ImoCalendarFetchOutcome.FAILED) {
-                run++;
-            }
-            if (run == FAILED_RUNS_BEFORE_ALERT) {
-                out.add(new Alert("PhotoCast: the IMO " + year + " meteor calendar has failed to load three runs "
-                        + "in a row",
-                        "The weekly meteor calendar refresh could not fetch " + url + " on three runs in a row "
-                                + "(Run Now counts as a run). Latest: " + detail + "\n\nThe stored peak table is "
-                                + "unchanged and the app keeps using it. The usual cause is a moved URL "
-                                + "(photocast.meteor.imo.base-url) or the host not being reachable from "
-                                + "production.\n"));
-            }
-        } catch (RuntimeException e) {
-            LOG.warn("IMO calendar {}: could not read the failure history for the alert rule", year, e);
-        }
+        alertRules.failureAlert(year, url, detail).ifPresent(out::add);
         return new YearResult(year, ImoCalendarFetchOutcome.FAILED, false);
     }
 
@@ -291,54 +295,18 @@ public class ImoCalendarRefreshService {
             List<Alert> out) {
         String detail = String.join("; ", problems);
         LOG.warn("IMO calendar {}: not usable, nothing written: {}", year, detail);
-        boolean alert = true;
-        try {
-            alert = fetchLog.findFirstByCalendarYearAndOutcomeInOrderByAttemptedAtDescIdDesc(year, PARSED_OUTCOMES)
-                    .map(prev -> !(prev.getOutcome() == ImoCalendarFetchOutcome.INVALID
-                            && sha.equals(prev.getSha256())))
-                    .orElse(true);
-        } catch (RuntimeException e) {
-            LOG.warn("IMO calendar {}: could not read the INVALID history, alerting", year, e);
-        }
+        Optional<Alert> alert = alertRules.invalidAlert(year, url, sha, problems);
         record(logRow(year, now, ImoCalendarFetchOutcome.INVALID, HTTP_OK, sha, detail));
-        if (alert) {
-            out.add(new Alert("PhotoCast: the IMO " + year + " meteor calendar could not be read",
-                    "The IMO " + year + " calendar at " + url + " was fetched but did not parse and validate, "
-                            + "so nothing was written and the stored " + year + " rows are unchanged.\n\n"
-                            + "Problems:\n- " + String.join("\n- ", problems) + "\n\nThis usually means IMO changed "
-                            + "the layout of Table 5 or its prose. The parser is ImoCalendarParser.\n"));
-        }
+        alert.ifPresent(out::add);
         return new YearResult(year, ImoCalendarFetchOutcome.INVALID, false);
     }
 
     private YearResult notPublished(int year, LocalDate today, Instant now, String url, List<Alert> out) {
-        boolean alert = false;
-        try {
-            if (!today.isBefore(LocalDate.of(today.getYear(), NEXT_YEAR_EXPECTED_BY, 1))) {
-                Instant since = ForecastHorizon.ukDayStartUtc(LocalDate.of(today.getYear(), NEXT_YEAR_EXPECTED_BY, 1))
-                        .toInstant(ZoneOffset.UTC);
-                alert = !fetchLog.existsByCalendarYearAndOutcomeAndAttemptedAtGreaterThanEqual(
-                        year, ImoCalendarFetchOutcome.NOT_PUBLISHED, since);
-            }
-        } catch (RuntimeException e) {
-            LOG.warn("IMO calendar {}: could not read the not-published history", year, e);
-        }
+        Optional<Alert> alert = alertRules.notPublishedAlert(year, url, today);
         record(logRow(year, now, ImoCalendarFetchOutcome.NOT_PUBLISHED, HTTP_NOT_FOUND, null,
                 "not published yet"));
-        if (alert) {
-            out.add(new Alert("PhotoCast: the IMO " + year + " meteor calendar is not published yet",
-                    "It is " + today + " and " + url + " still answers 404. IMO normally publishes next year's "
-                            + "calendar by the autumn. Until it does, " + year + " meteor peaks use the code's "
-                            + "fixed dates and rates. This alert is sent once.\n"));
-        }
+        alert.ifPresent(out::add);
         return new YearResult(year, ImoCalendarFetchOutcome.NOT_PUBLISHED, false);
-    }
-
-    private static Alert revisionAlert(int year, String url, List<String> revisions) {
-        return new Alert("PhotoCast: IMO revised its " + year + " meteor calendar",
-                "The IMO " + year + " calendar at " + url + " now differs from the peaks stored for " + year
-                        + " (IMO revised it). The new values are already stored.\n\nBefore -> after:\n- "
-                        + String.join("\n- ", revisions) + "\n");
     }
 
     private ImoCalendarFetchEntity logRow(int year, Instant now, ImoCalendarFetchOutcome outcome, Integer status,

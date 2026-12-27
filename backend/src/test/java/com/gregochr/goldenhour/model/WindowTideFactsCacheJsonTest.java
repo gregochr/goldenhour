@@ -37,8 +37,8 @@ class WindowTideFactsCacheJsonTest {
                 DisplayVerdict.WORTH_IT, 1, null, null);
         return new DailyBriefingResponse(LocalDateTime.of(2026, 10, 8, 6, 0), "h",
                 List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(
-                        new BriefingEventSummary(TargetType.SUNRISE, List.of(region), List.of())))),
-                List.of(), null, null, false, null, List.of(), List.of());
+                        new BriefingEventSummary(TargetType.SUNRISE, List.of(region), List.of())))), null, null, false,
+                        List.of(), List.of());
     }
 
     @Test
@@ -68,6 +68,19 @@ class WindowTideFactsCacheJsonTest {
         BriefingWindow legacy = mapper.readValue(
                 "{\"verdict\":\"AWAITING\",\"badges\":[]}", BriefingWindow.class);
         assertThat(legacy.tideFacts()).isNull();
+    }
+
+    @Test
+    @DisplayName("cached briefing JSON written before tideMatch existed reads back with a null match")
+    void legacyCacheJsonReadsNullTideMatch() throws Exception {
+        String json = mapper.writeValueAsString(cacheShape());
+        assertThat(json).doesNotContain("tideMatch");
+
+        BriefingSlot slot = mapper.readValue(json, DailyBriefingResponse.class).days().get(0)
+                .eventSummaries().get(0).regions().get(0).slots().get(0);
+
+        assertThat(slot.tide().tideState()).isEqualTo("HIGH");
+        assertThat(slot.tide().tideMatch()).isNull();
     }
 
     @Test

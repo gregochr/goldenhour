@@ -119,12 +119,13 @@ describe('InfoTip', () => {
   });
 
   describe('accent card variant', () => {
-    it('renders an accent-coloured mono heading and a serif italic body', () => {
+    it('renders an accent-coloured sentence-case heading and an upright body', () => {
       render(<InfoTip text="Dust scatters blue light." heading="The science" accentColor="#f97316" />);
       fireEvent.click(screen.getByTestId('infotip-trigger'));
 
       expect(screen.getByText('The science')).toHaveStyle({ color: 'rgb(249, 115, 22)' });
-      expect(screen.getByText('Dust scatters blue light.')).toHaveStyle({ fontStyle: 'italic' });
+      expect(screen.getByText('The science')).toHaveClass('text-kicker', 'font-semibold');
+      expect(screen.getByText('Dust scatters blue light.')).toHaveClass('text-row');
     });
 
     it('draws the accent left border on the card', () => {
@@ -132,8 +133,10 @@ describe('InfoTip', () => {
       fireEvent.click(screen.getByTestId('infotip-trigger'));
 
       const popover = screen.getByTestId('infotip-popover');
-      expect(popover.style.borderLeft).toContain('3px solid');
-      expect(popover.className).not.toContain('bg-plex-surface');
+      expect(popover).toHaveClass('border-l-[3px]');
+      expect(popover.style.borderLeftColor).not.toBe('');
+      expect(popover).not.toHaveClass('bg-surface');
+      expect(popover).toHaveClass('bg-chip', 'rounded-ctl');
     });
 
     it('tints the trigger with the accent colour', () => {
@@ -146,8 +149,8 @@ describe('InfoTip', () => {
       fireEvent.click(screen.getByTestId('infotip-trigger'));
 
       const popover = screen.getByTestId('infotip-popover');
-      expect(popover.className).toContain('bg-plex-surface');
-      expect(popover.style.borderLeft).toBe('');
+      expect(popover.className).toContain('bg-surface');
+      expect(popover.style.borderLeftColor).toBe('');
     });
   });
 });

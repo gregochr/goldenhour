@@ -1,19 +1,21 @@
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
+import React from 'react';
 import {
-  act, cleanup, fireEvent, screen, waitFor,
+  act, cleanup, fireEvent, screen,
 } from '@testing-library/react';
+import * as guideContext from '../context/GuideContext.jsx';
+import { useMapList } from '../context/MapListContext.jsx';
 import { resetViewport } from './askViewport.js';
-import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
-import { matrixCtx, renderAskShell, shellCtx } from './askShellHarness.jsx';
+import { matrixCtx, renderAskShell, TODAY } from './askShellHarness.jsx';
 import {
-  NOW, readyResponse, settings, WHITBY,
+  NOW, readyResponse, settings,
 } from './askFixtures.js';
 
 /**
  * "Opening Ask never closes a dialog" and "the sheet is the single modal" (plan §2.6, Dialogs):
- * while a window popup, the drill-down over it, the location sheet, search or settings is open the
+ * while the location sheet, search or settings is open the
  * Ask entry is DISABLED — a refusal, with nothing taken down — and while Ask's sheet is open nothing
  * else can be opened.
  *
@@ -38,17 +40,11 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
   getAskSettings: vi.fn(),
 }));
 import { getAskSettings, getReady } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 const bar = () => screen.getByTestId('ask-bar');
 const askDialog = () => screen.queryByRole('dialog', { name: 'Ask PhotoCast' });
 const modalCount = () => document.querySelectorAll('[aria-modal="true"]').length;
-
-/** Opens the first window's popup, awaiting the matrix's own lazy boundary first. */
-async function openPopup() {
-  await screen.findByTestId('wf-heat-strip');
-  await act(async () => { fireEvent.click(screen.getAllByTestId('wf-heat-card')[0]); });
-  return screen.findByTestId('window-sheet');
-}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -68,40 +64,21 @@ afterEach(() => {
 });
 
 describe('Ask over an open dialog is refused, and nothing is closed', () => {
-  it('the window popup: the bar is disabled, pressing it opens nothing, the popup stays', async () => {
-    renderAskShell({ width: 390, ctx: matrixCtx() });
-    await openPopup();
-    expect(bar()).toBeDisabled();
-    fireEvent.click(bar());
+  /**
+   * Opens Ask and closes it, so its lazy sheet has rendered once. From then on a press that is let through draws the
+   * dialog at once, so `askDialog()` being null straight after a press means it was refused. Without this the sheet is
+   * still loading at that moment whether or not anything refused it.
+   */
+  async function openAndCloseAsk() {
+    fireEvent.click(await screen.findByTestId('ask-bar'));
+    await findAskSheet();
+    fireEvent.keyDown(document, { key: 'Escape' });
     expect(askDialog()).toBeNull();
-    expect(screen.getByTestId('window-sheet')).toBeInTheDocument();
-    expect(modalCount()).toBe(1);
-  });
-
-  it('the same on the tablet: the field is disabled over the popup', async () => {
-    renderAskShell({ width: 800, ctx: matrixCtx() });
-    await openPopup();
-    expect(screen.getByTestId('ask-field')).toBeDisabled();
-    fireEvent.click(screen.getByTestId('ask-field'));
-    expect(askDialog()).toBeNull();
-    expect(screen.getByTestId('window-sheet')).toBeInTheDocument();
-  });
-
-  it('the drill-down stacked over the popup: still disabled, both layers stay', async () => {
-    renderAskShell({ width: 390, ctx: matrixCtx() });
-    await openPopup();
-    fireEvent.click(screen.getByTestId('window-spot-all'));
-    expect(screen.getByTestId('window-spot-sheet')).toBeInTheDocument();
-    expect(bar()).toBeDisabled();
-    fireEvent.click(bar());
-    expect(askDialog()).toBeNull();
-    expect(screen.getByTestId('window-spot-sheet')).toBeInTheDocument();
-    expect(screen.getByTestId('window-sheet')).toBeInTheDocument();
-  });
+  }
 
   it('search: the bar is disabled while search is open, and search stays', async () => {
     renderAskShell({ width: 390 });
-    await screen.findByTestId('ask-bar');
+    await openAndCloseAsk();
     fireEvent.click(screen.getByTestId('window-first-search'));
     expect(await screen.findByTestId('plan-search-panel')).toBeInTheDocument();
     expect(bar()).toBeDisabled();
@@ -110,24 +87,20 @@ describe('Ask over an open dialog is refused, and nothing is closed', () => {
     expect(screen.getByTestId('plan-search-panel')).toBeInTheDocument();
   });
 
-  it('the four-day location sheet (a handoff from the Map): disabled, and the sheet stays', async () => {
-    const { rerenderShell } = renderAskShell({ width: 390 });
-    await screen.findByTestId('ask-bar');
-    rerenderShell({
-      locationSheetHandoff: {
-        id: WHITBY, name: 'Whitby', regionName: 'North York Moors & Coast', nonce: 1,
-      },
-    });
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
+  it('search: disabled, and it stays', async () => {
+    renderAskShell({ width: 390 });
+    await openAndCloseAsk();
+    await act(async () => { fireEvent.click(screen.getByTestId('window-first-search')); });
+    expect(await screen.findByTestId('plan-search')).toBeInTheDocument();
     expect(bar()).toBeDisabled();
     fireEvent.click(bar());
     expect(askDialog()).toBeNull();
-    expect(screen.getByTestId('location-sheet')).toBeInTheDocument();
+    expect(screen.getByTestId('plan-search')).toBeInTheDocument();
   });
 
   it('settings: disabled while it is open, and re-enabled when it closes', async () => {
     const { rerenderShell } = renderAskShell({ width: 390 });
-    await screen.findByTestId('ask-bar');
+    await openAndCloseAsk();
     rerenderShell({ settingsOpen: true });
     expect(bar()).toBeDisabled();
     fireEvent.click(bar());
@@ -140,7 +113,7 @@ describe('Ask over an open dialog is refused, and nothing is closed', () => {
     // The map overlay and the settings modal are siblings of the shell, so the shell cannot see them
     // as state — it finds them the way `/` does, in the document, at press time.
     renderAskShell({ width: 390 });
-    await screen.findByTestId('ask-bar');
+    await openAndCloseAsk();
     const foreign = document.createElement('div');
     foreign.setAttribute('role', 'dialog');
     foreign.setAttribute('aria-modal', 'true');
@@ -151,38 +124,20 @@ describe('Ask over an open dialog is refused, and nothing is closed', () => {
 
     expect(askDialog()).toBeNull();
     expect(modalCount()).toBe(1);
+
+    // The control: the same press with the foreign dialog gone draws the sheet at once.
+    foreign.remove();
+    fireEvent.click(bar());
+    expect(askDialog()).not.toBeNull();
   });
 
-  it('is NOT disabled by a popup whose window has gone: the key outlives its card, the dialog does not', async () => {
-    // `openWindowKey` is deliberately never released when its card leaves the list (the event
-    // passed); the popup stops rendering, and Ask must follow what is on screen, not the stale key.
-    const { rerenderShell } = renderAskShell({ width: 390, ctx: matrixCtx() });
-    await openPopup();
-    expect(bar()).toBeDisabled();
-
-    vi.spyOn(briefingContext, 'useWindowFirstBriefing')
-      .mockReturnValue(shellCtx({ ...matrixCtx(), windowCards: [], heatStripCards: [] }));
-    rerenderShell();
-
-    await waitFor(() => expect(screen.queryByTestId('window-sheet')).toBeNull());
-    expect(bar()).toBeEnabled();
-  });
-
-  it('is enabled again as soon as the popup closes', async () => {
-    renderAskShell({ width: 390, ctx: matrixCtx() });
-    await openPopup();
-    expect(bar()).toBeDisabled();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId('window-sheet')).toBeNull());
-    expect(bar()).toBeEnabled();
-  });
 });
 
 describe('with Ask\'s sheet open, nothing else can open', () => {
   it('the "/" key does nothing under the sheet: below 1024px it has no meaning at all (the dock\'s own suite holds the controls)', async () => {
     renderAskShell({ width: 390 });
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
 
     const pressed = fireEvent.keyDown(document, { key: '/' });
 
@@ -197,7 +152,7 @@ describe('with Ask\'s sheet open, nothing else can open', () => {
     renderAskShell({ width: 390, ctx: matrixCtx() });
     await screen.findByTestId('wf-heat-strip');
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     const container = screen.getByTestId('window-first-shell').closest('body > *');
     expect(container).toHaveAttribute('inert');
     expect(container).toContainElement(screen.getAllByTestId('wf-heat-card')[0]);
@@ -209,9 +164,96 @@ describe('with Ask\'s sheet open, nothing else can open', () => {
     renderAskShell({ width: 390, ctx: matrixCtx() });
     await screen.findByTestId('wf-heat-strip');
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
-    fireEvent.click(screen.getByRole('tab', { name: 'Coming up' }));
+    await findAskSheet();
+    fireEvent.click(screen.getByTestId('further-ahead-jump'));
     expect(askDialog()).toBeNull();
     expect(modalCount()).toBe(0);
+  });
+});
+
+/* The Map List's depth cap, in both directions (glance-to-map-plan.md G1; review finding M2). Tablet width, where Ask has an entry on the Map. */
+const LIST_KEY = `${TODAY}:SUNSET`;
+
+/** The Map pane stand-in: it holds the shell's List door and presses it, reporting the answer. */
+function MapProbe({ report }) {
+  const door = useMapList();
+  return (
+    <div className="wf-map-tab" data-testid="map-probe">
+      <button
+        type="button"
+        data-testid="probe-open"
+        onClick={() => report(door?.openList({
+          key: LIST_KEY, spotKeys: new Set(['#1']), floorId: 'any', tierId: 'any', onPick: vi.fn(),
+        }))}
+      >
+        open
+      </button>
+    </div>
+  );
+}
+
+const mountOnMap = () => {
+  const report = vi.fn();
+  renderAskShell({
+    width: 800,
+    props: { mapPane: <MapProbe report={report} />, loadMapRoute: { preferred: true } },
+  });
+  return report;
+};
+const pressList = () => act(async () => { fireEvent.click(screen.getByTestId('probe-open')); });
+
+describe('the Map List and the depth cap', () => {
+  it('is refused over Ask\'s sheet, which stays open', async () => {
+    const report = mountOnMap();
+    fireEvent.click(await screen.findByTestId('ask-field'));
+    await findAskSheet();
+    await pressList();
+    expect(report).toHaveBeenCalledWith(false);
+    expect(screen.queryByTestId('window-spot-sheet')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Ask PhotoCast' })).toBeInTheDocument();
+  });
+
+  it('is refused over search, which stays open', async () => {
+    const report = mountOnMap();
+    await screen.findByTestId('ask-field');
+    fireEvent.click(screen.getByTestId('window-first-search'));
+    expect(await screen.findByTestId('plan-search-panel')).toBeInTheDocument();
+    await pressList();
+    expect(report).toHaveBeenCalledWith(false);
+    expect(screen.queryByTestId('window-spot-sheet')).toBeNull();
+    expect(screen.getByTestId('plan-search-panel')).toBeInTheDocument();
+  });
+
+  it('is refused over a modal guide', async () => {
+    vi.spyOn(guideContext, 'useGuide').mockReturnValue({
+      open: true,
+      presentation: 'sheet',
+      page: 'map',
+      hash: '',
+      nonce: 0,
+      focusKey: 0,
+      tracked: null,
+      guideModal: true,
+      lastClose: { seq: 0, restoreFocus: true, doorInDock: false },
+      openGuide: vi.fn(),
+      closeGuide: vi.fn(),
+      trackGuide: vi.fn(),
+    });
+    const report = mountOnMap();
+    await screen.findByTestId('ask-field');
+    await pressList();
+    expect(report).toHaveBeenCalledWith(false);
+    expect(screen.queryByTestId('window-spot-sheet')).toBeNull();
+  });
+
+  it('opens when nothing else stands, and then disables Ask\'s entry until it closes', async () => {
+    const report = mountOnMap();
+    expect(await screen.findByTestId('ask-field')).toBeEnabled();
+    await pressList();
+    expect(report).toHaveBeenCalledWith(true);
+    expect(screen.getByTestId('window-spot-sheet')).toBeInTheDocument();
+    expect(screen.getByTestId('ask-field')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('window-spot-sheet-close'));
+    expect(screen.getByTestId('ask-field')).toBeEnabled();
   });
 });

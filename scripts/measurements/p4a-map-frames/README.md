@@ -15,10 +15,11 @@ gestures on the Map tab for 10 s each, and buckets per-frame costs into count / 
 - A local backend on 8083 (`APP` / `API` env vars override the URLs; default app port is 5190) with an
   invalid Anthropic key so nothing can bill, a dense roster (`scripts/dev-seed-locations.sh --dense`) and
   synthetic `cached_evaluation` ratings for today to +3.
-- It hard-codes the default local login (`admin` / `golden2026`); run it only against a local backend.
+- It logs in as `admin` with the password in `ADMIN_PASSWORD` (required; CLAUDE.md gives the local default).
+  Run it only against a local backend.
 - Run it on an idle host. A saturated host inflates every millisecond figure.
 
 ```bash
-cd frontend && node ../scripts/measurements/p4a-map-frames/measure.mjs
+cd frontend && ADMIN_PASSWORD=... node ../scripts/measurements/p4a-map-frames/measure.mjs
 # RUNS=2 GESTURE_MS=10000 OUT=<dir> are the other knobs
 ```

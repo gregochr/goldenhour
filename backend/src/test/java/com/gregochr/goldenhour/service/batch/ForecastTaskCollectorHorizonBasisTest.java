@@ -149,7 +149,7 @@ class ForecastTaskCollectorHorizonBasisTest {
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService,
                 MIN_PREFETCH_RATIO, 0, BST_PRE_MIDNIGHT,
-                BLUEBELL_SEASON);
+                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache());
         lenient().when(freshnessResolver.maxAgeFor(any())).thenReturn(Duration.ofHours(6));
         lenient().when(freshnessResolver.maxAgeFor(anyInt(), any())).thenReturn(Duration.ofHours(6));
     }
@@ -290,8 +290,8 @@ class ForecastTaskCollectorHorizonBasisTest {
                 null, null, null, null, null, null);
         BriefingEventSummary eventSummary = new BriefingEventSummary(
                 TargetType.SUNSET, List.of(region), List.of());
-        return new DailyBriefingResponse(null, null, List.of(new BriefingDay(date, List.of(eventSummary))),
-                null, null, null, false, null, List.of(), List.of());
+        return new DailyBriefingResponse(null, null, List.of(new BriefingDay(date, List.of(eventSummary))), null, null,
+        false, List.of(), List.of());
     }
 
     private ForecastPreEvalResult sunsetPreEval(LocationEntity loc, LocalDate date, int daysAhead) {

@@ -8,6 +8,8 @@ import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -27,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
@@ -39,7 +42,6 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -155,7 +157,8 @@ class WildlifeComfortRefreshJobTest {
         verify(openMeteoClient).fetchForecastBriefingBatch(coords.capture());
         assertThat(coords.getValue()).hasSize(1);
         assertThat(coords.getValue().getFirst()).containsExactly(54.65, -1.70);
-        // One forecast request and nothing else — in particular no air-quality call.
+        // One forecast request, the day's usage line and nothing else — in particular no air-quality call.
+        verify(openMeteoClient).logUsageToday();
         verifyNoMoreInteractions(openMeteoClient);
 
         ArgumentCaptor<List<ForecastEvaluationEntity>> rows = ArgumentCaptor.captor();
@@ -315,9 +318,9 @@ class WildlifeComfortRefreshJobTest {
         assertThat(report.summary()).isEqualTo("Open-Meteo forecast failed: Open-Meteo unreachable");
         verifyNoInteractions(writer);
         verify(jobRunService).completeRun(jobRun, 0, 12, DATES);
-        verify(jobRunService).logApiCall(eq(77L), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("wildlife-comfort-forecast-batch(2)"), isNull(), anyLong(), isNull(), isNull(),
-                eq(false), eq("Open-Meteo unreachable"));
+        verify(jobRunService).logApiCall(eq(77L), eq(ServiceName.OPEN_METEO_FORECAST),
+                anyGet("wildlife-comfort-forecast-batch(2)", null),
+                eq(CallOutcome.failed("Open-Meteo unreachable")));
     }
 
     @Test
@@ -334,12 +337,10 @@ class WildlifeComfortRefreshJobTest {
 
         job.run(false);
 
-        verify(jobRunService).logApiCall(eq(77L), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("wildlife-comfort-forecast-batch(1)"), isNull(), anyLong(), eq(200), isNull(),
-                eq(true), isNull());
+        verify(jobRunService).logApiCall(eq(77L), eq(ServiceName.OPEN_METEO_FORECAST),
+                anyGet("wildlife-comfort-forecast-batch(1)", 200), eq(CallOutcome.ok()));
         verify(jobRunService, never()).logApiCall(eq(77L), eq(ServiceName.OPEN_METEO_AIR_QUALITY),
-                eq("GET"), eq("wildlife-comfort-forecast-batch(1)"), isNull(), anyLong(), eq(200),
-                isNull(), eq(true), isNull());
+                anyGet("wildlife-comfort-forecast-batch(1)", 200), eq(CallOutcome.ok()));
     }
 
     @Test
@@ -483,5 +484,89 @@ class WildlifeComfortRefreshJobTest {
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.SKIPPED);
         assertThat(report.summary()).isEqualTo("Already running — skipped");
         verifyNoInteractions(jobRunService, locationService, openMeteoClient, writer);
+    }
+
+    @Test
+    @DisplayName("a reply shorter than the hides fails the unanswered hide's dates and writes the answered one")
+    void shortReply_failsTheUnansweredHide() {
+        stubJobRun(false);
+        stubSolarTimes();
+        LocationEntity a = place(5L, "Low Barns", 54.65, -1.70, LocationType.WILDLIFE);
+        LocationEntity b = place(6L, "Saltholme", 54.60, -1.25, LocationType.WILDLIFE);
+        when(locationService.findAllEnabled()).thenReturn(List.of(a, b));
+        when(openMeteoClient.fetchForecastBriefingBatch(coordsOf(BARNS, SALTHOLME)))
+                .thenReturn(responses(ComfortForecastFixtures.forecast(TODAY, 6)));
+        for (LocalDate date : DATES) {
+            when(writer.replaceHourlyRows(eq(5L), eq(date), argThat(rows -> rows.size() == HOURS_PER_DAY)))
+                    .thenReturn(HOURS_PER_DAY);
+        }
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(() -> job.run(false));
+
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.PARTIAL);
+        assertThat(report.summary()).isEqualTo("2 hides · 6 of 12 days written");
+        verify(writer, never()).replaceHourlyRows(eq(6L), any(LocalDate.class), argThat(rows -> rows != null));
+        verify(jobRunService).completeRun(jobRun, 6, 6, DATES);
+    }
+
+    @Test
+    @DisplayName("every date unwritten reports FAILED, and a single hide is worded in the singular")
+    void nothingWritten_reportsFailed() {
+        stubJobRun(false);
+        LocationEntity hide = place(5L, "Low Barns", 54.65, -1.70, LocationType.WILDLIFE);
+        when(locationService.findAllEnabled()).thenReturn(List.of(hide));
+        when(openMeteoClient.fetchForecastBriefingBatch(coordsOf(BARNS)))
+                .thenReturn(responses((OpenMeteoForecastResponse) null));
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(() -> job.run(false));
+
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.FAILED);
+        assertThat(report.summary()).isEqualTo("1 hide · 0 of 6 days written");
+        verify(openMeteoClient).logUsageToday();
+    }
+
+    @Test
+    @DisplayName("a batch failure whose exception has no message still fails the run and writes nothing")
+    void batchFailureWithoutAMessage_stillFails() {
+        stubJobRun(false);
+        LocationEntity hide = place(5L, "Low Barns", 54.65, -1.70, LocationType.WILDLIFE);
+        when(locationService.findAllEnabled()).thenReturn(List.of(hide));
+        when(openMeteoClient.fetchForecastBriefingBatch(coordsOf(BARNS)))
+                .thenThrow(new IllegalStateException());
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(() -> job.run(false));
+
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.FAILED);
+        assertThat(report.summary()).isEqualTo("Open-Meteo forecast failed: null");
+        verifyNoInteractions(writer);
+        verify(jobRunService).completeRun(jobRun, 0, 6, DATES);
+        verify(openMeteoClient, never()).logUsageToday();
+    }
+
+    @Test
+    @DisplayName("a failure to log the successful call is handled as a failed fetch")
+    void loggingTheSuccessfulCallThrows_failsTheRun() {
+        stubJobRun(false);
+        LocationEntity hide = place(5L, "Low Barns", 54.65, -1.70, LocationType.WILDLIFE);
+        when(locationService.findAllEnabled()).thenReturn(List.of(hide));
+        when(openMeteoClient.fetchForecastBriefingBatch(coordsOf(BARNS)))
+                .thenReturn(responses(ComfortForecastFixtures.forecast(TODAY, 6)));
+        org.mockito.Mockito.doThrow(new IllegalStateException("log table full")).doReturn(null)
+                .when(jobRunService).logApiCall(eq(77L), eq(ServiceName.OPEN_METEO_FORECAST),
+                        argThat(e -> e != null && "wildlife-comfort-forecast-batch(1)".equals(e.requestUrl())),
+                        argThat(outcome -> outcome != null));
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(() -> job.run(false));
+
+        assertThat(report.summary()).isEqualTo("Open-Meteo forecast failed: log table full");
+        verifyNoInteractions(writer);
+        verify(jobRunService).completeRun(jobRun, 0, 6, DATES);
+    }
+
+    /** Matches a body-less {@code GET} exchange for the given URL and status, whatever its duration. */
+    private static HttpExchange anyGet(String url, Integer status) {
+        return argThat(e -> e != null && "GET".equals(e.requestMethod()) && url.equals(e.requestUrl())
+                && e.requestBody() == null && Objects.equals(status, e.statusCode())
+                && e.responseBody() == null);
     }
 }

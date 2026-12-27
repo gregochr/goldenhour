@@ -97,11 +97,11 @@ import static org.mockito.Mockito.when;
  *       {@code TideFactDeriver}'s own comparison is pinned in its own suite; {@link #aboveThreshold}
  *       mirrors it deliberately and a divergence there would not show up here.</li>
  *   <li><b>It does not model the ±90-minute solar gate.</b>
- *       {@code BriefingSlotBuilder.calculateTideData} zeroes both height flags unless a high water
+ *       {@code BriefingSlotTideFacts.gatedHeightFlags} zeroes both height flags unless a high water
  *       lands within 90 minutes of the solar event, while {@code TideSizeIndex} applies no solar
  *       gate. So the real surfaces can disagree on a run's <b>edge</b> days, where the big water has
  *       drifted out of the light. That asymmetry is intended — see
- *       {@code SpringTideHotTopicStrategy#isSpringNotKing} — and is covered by
+ *       {@code SpringTideHotTopicStrategy}'s class documentation — and is covered by
  *       {@code BriefingSlotBuilderTest}. What is pinned here is the failure that actually shipped:
  *       one surface going silent for a whole run while the other reports it.</li>
  *   <li><b>The third assertion (plan §7 P4) pins the almanac producer.</b> It pins that
@@ -446,7 +446,7 @@ class TideSurfaceAgreementTest {
             // Real TideFactDeriver, shared by both builders — the same formula sizes the tight
             // alignment window for the row and for the slot beneath it, matching production.
             TideFactDeriver tideFactDeriver =
-                    new TideFactDeriver(tideService, lunarPhaseService, solarService);
+                    new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class));
             when(solarService.goldenBlueWindow(anyDouble(), anyDouble(), any(), anyBoolean()))
                     .thenReturn(new SolarService.SolarWindow(
                             SUNSET.minusMinutes(30), SUNSET.minusMinutes(15),
@@ -484,7 +484,7 @@ class TideSurfaceAgreementTest {
                     eq(15L), eq(75L)))
                     .thenReturn(Optional.of(new TideService.DualWindowTideData(midTide, midTide)));
             when(tideService.calculateTideAligned(any(), any())).thenReturn(true);
-            // BriefingSlotBuilder.curveFacts: SUNSET +/- 2 days, pinned exact for the same reason
+            // BriefingSlotTideFacts.curveFacts: SUNSET +/- 2 days, pinned exact for the same reason
             // as the rollup's own fetch above — the two windows must stay the "same rows" the
             // class javadoc promises, and a mutant narrowing either one alone must fail here.
             when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
@@ -510,7 +510,7 @@ class TideSurfaceAgreementTest {
             LocationEntity location = coastalLocation();
             List<TideExtremeEntity> extremes = symmetricDay();
             TideFactDeriver tideFactDeriver =
-                    new TideFactDeriver(tideService, lunarPhaseService, solarService);
+                    new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class));
             when(solarService.goldenBlueWindow(anyDouble(), anyDouble(), any(), anyBoolean()))
                     .thenReturn(new SolarService.SolarWindow(
                             SUNSET.minusMinutes(30), SUNSET.minusMinutes(15),

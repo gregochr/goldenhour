@@ -136,6 +136,14 @@ public class ApiCallLogEntity {
     @Column(name = "error_type", length = 100)
     private String errorType;
 
+    /**
+     * Anthropic's {@code request-id} header for a failed call (V233), the reference Anthropic support asks for.
+     * Null on success and for any failure that had no HTTP answer. Kept out of {@code error_message}, which
+     * the Job Runs error grouping keys on.
+     */
+    @Column(name = "request_id", length = 100)
+    private String requestId;
+
     /** Anthropic batch ID (e.g. "msgbatch_01VyXG"). Null for SSE calls. */
     @Column(name = "batch_id", length = 100)
     private String batchId;

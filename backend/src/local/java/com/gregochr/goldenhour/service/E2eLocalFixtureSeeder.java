@@ -14,7 +14,6 @@ import com.gregochr.goldenhour.entity.TideExtremeEntity;
 import com.gregochr.goldenhour.entity.TideExtremeType;
 import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.entity.TideType;
-import com.gregochr.goldenhour.model.BestBetResult;
 import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.BriefingEventSummary;
@@ -91,7 +90,7 @@ import java.util.stream.Collectors;
  *   <li>{@code cached_evaluation} for today..T+4, through {@code BriefingEvaluationService.mergeFromBatch};</li>
  *   <li>the briefing slots and days from synthetic weather;</li>
  *   <li>{@code BriefingRegionEvaluationRollup.enrich}, with the resolvers built as
- *       {@code BriefingService.bulkScoreResolver} builds them. Persisting without it drops every pick;</li>
+ *       {@code BriefingBulkResolvers.scores} builds them. Persisting without it drops every pick;</li>
  *   <li>the stamped gloss, the headline, and the {@code daily_briefing_cache} row, serialised with the
  *       Jackson 2 mapper; then {@code loadPersistedBriefing} and an almanac refresh;</li>
  *   <li>the self-check, and only then {@code UP}.</li>
@@ -194,6 +193,7 @@ public class E2eLocalFixtureSeeder {
     private final RegionRepository regionRepository;
     private final LocationRepository locationRepository;
     private final TideExtremeRepository tideExtremeRepository;
+    private final TideService tideService;
     private final ForecastEvaluationRepository forecastEvaluationRepository;
     private final DailyBriefingCacheRepository briefingCacheRepository;
     private final BriefingEvaluationService evaluationService;
@@ -211,6 +211,7 @@ public class E2eLocalFixtureSeeder {
     private final ObjectMapper objectMapper;
     private final E2eFixtureHealthIndicator health;
     private final E2eRoleUsers roleUsers;
+    private final E2eWarningFixture warningFixture;
 
     /**
      * Creates the seeder.
@@ -218,6 +219,7 @@ public class E2eLocalFixtureSeeder {
      * @param regionRepository             regions
      * @param locationRepository           locations
      * @param tideExtremeRepository        stored tide extremes
+     * @param tideService                  told of each place's tides, so no statistic computed before them is kept
      * @param forecastEvaluationRepository the rich per-slot forecast rows
      * @param briefingCacheRepository      the single-row briefing cache
      * @param evaluationService            the service the batch pipeline writes {@code cached_evaluation} through
@@ -236,9 +238,10 @@ public class E2eLocalFixtureSeeder {
      * @param health                       readiness, {@code UP} only once the self-check passes
      * @param roleUsers                    the {@code lite} and {@code pro} readers and the sub-regions the Lite
      *                                     reader's picks need
+     * @param warningFixture               the one Met Office warning the Map's chip journey needs
      */
     public E2eLocalFixtureSeeder(RegionRepository regionRepository, LocationRepository locationRepository,
-            TideExtremeRepository tideExtremeRepository,
+            TideExtremeRepository tideExtremeRepository, TideService tideService,
             ForecastEvaluationRepository forecastEvaluationRepository,
             DailyBriefingCacheRepository briefingCacheRepository, BriefingEvaluationService evaluationService,
             BriefingService briefingService, BriefingSlotBuilder slotBuilder,
@@ -246,10 +249,11 @@ public class E2eLocalFixtureSeeder {
             BriefingHeadlineGenerator headlineGenerator, EvaluationViewService evaluationViewService,
             AlmanacService almanacService, SolarEventFreshness freshness, DataSource dataSource,
             Environment environment, Clock clock, ObjectMapper objectMapper, E2eFixtureHealthIndicator health,
-            E2eRoleUsers roleUsers) {
+            E2eRoleUsers roleUsers, E2eWarningFixture warningFixture) {
         this.regionRepository = regionRepository;
         this.locationRepository = locationRepository;
         this.tideExtremeRepository = tideExtremeRepository;
+        this.tideService = tideService;
         this.forecastEvaluationRepository = forecastEvaluationRepository;
         this.briefingCacheRepository = briefingCacheRepository;
         this.evaluationService = evaluationService;
@@ -267,6 +271,7 @@ public class E2eLocalFixtureSeeder {
         this.objectMapper = objectMapper;
         this.health = health;
         this.roleUsers = roleUsers;
+        this.warningFixture = warningFixture;
     }
 
     /**
@@ -344,6 +349,7 @@ public class E2eLocalFixtureSeeder {
         List<LocationEntity> locations = savePlaces(regions);
         int tides = saveTides(locations, today);
         String roles = roleUsers.seed(locations);
+        String warning = warningFixture.seed(locations);
 
         int forecastRows = saveForecastRows(locations, today, seedStart);
         int cachedEntries = saveCachedEvaluations(locations, today);
@@ -362,9 +368,10 @@ public class E2eLocalFixtureSeeder {
 
         int picks = selfCheck(forecastRows, cachedEntries);
         roleUsers.verify();
+        warningFixture.verify(locations);
         return regions.size() + " regions, " + locations.size() + " places, " + forecastRows
                 + " forecast rows, " + cachedEntries + " cached entries, " + tides + " tide extremes, "
-                + picks + " windows with a pick, " + roles;
+                + picks + " windows with a pick, " + roles + ", " + warning;
     }
 
     // -- the ratings -------------------------------------------------------------------------
@@ -464,6 +471,9 @@ public class E2eLocalFixtureSeeder {
                 type = type == TideExtremeType.HIGH ? TideExtremeType.LOW : TideExtremeType.HIGH;
             }
             tideExtremeRepository.saveAll(rows);
+            // As production's write paths do. The almanac warm-up runs beside this seeder and may already have
+            // memoised "no statistics" for the day from the place saved without its tides.
+            tideService.evictTideStats(location.getId());
             total += rows.size();
         }
         return total;
@@ -639,8 +649,8 @@ public class E2eLocalFixtureSeeder {
     }
 
     /**
-     * The scored hierarchy, with the resolvers built as {@code BriefingService.bulkScoreResolver} and
-     * {@code bulkTriagedResolver} build them: one bulk load over the days' whole range and target types.
+     * The scored hierarchy, with the resolvers built as {@code BriefingBulkResolvers.scores} and
+     * {@code BriefingBulkResolvers.triaged} build them: one bulk load over the days' whole range and target types.
      */
     private List<BriefingDay> enrich(List<BriefingDay> days) {
         LocalDate start = days.getFirst().date();
@@ -678,9 +688,8 @@ public class E2eLocalFixtureSeeder {
     }
 
     private void persistBriefing(String headline, List<BriefingDay> days) {
-        BestBetResult noPicks = BestBetResult.noPicks();
         DailyBriefingResponse response = new DailyBriefingResponse(LocalDateTime.now(clock), headline, days,
-                noPicks.picks(), null, null, false, "fixture", List.of(), List.of(), noPicks.status());
+                null, null, false, List.of(), List.of());
         try {
             DailyBriefingCacheEntity entity = new DailyBriefingCacheEntity();
             entity.setId(1);

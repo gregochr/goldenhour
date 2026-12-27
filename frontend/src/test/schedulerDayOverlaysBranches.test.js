@@ -252,7 +252,7 @@ describe('tooltips', () => {
       watchdog: 'Watchdog window 05:00–06:00', watchdogEvent: 'Sunrise',
     });
     expect(fireTip({ ...row, alias: null }, { at: T('02:00'), status: 'MISSED' })).toEqual({
-      name: 'Job', status: { label: 'Missed', tone: 'coral' }, time: '02:00', duration: '', note: '', alias: '',
+      name: 'Job', status: { label: 'Missed', tone: 'danger' }, time: '02:00', duration: '', note: '', alias: '',
       watchdog: '', watchdogEvent: '',
     });
   });
@@ -299,7 +299,7 @@ describe('tooltips', () => {
 
   it('problemTip gives the reason, or nothing', () => {
     expect(problemTip(row, { status: 'FAILED', at: T('04:00'), summary: 'boom' })).toEqual({
-      name: 'Job', status: { label: 'Failed', tone: 'coral' }, time: '04:00', note: 'boom', alias: 'Al',
+      name: 'Job', status: { label: 'Failed', tone: 'danger' }, time: '04:00', note: 'boom', alias: 'Al',
     });
     expect(problemTip({ ...row, alias: null }, { status: 'PARTIAL', at: T('04:00') }).note).toBe('');
   });

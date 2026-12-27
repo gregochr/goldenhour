@@ -6,10 +6,10 @@ import { TIDE_HALO_CLASS } from '../../utils/tideHalo.js';
 
 /** The dot per phase state: done is a filled go dot, current a tide dot with a halo, failed coral, not yet an outline. */
 function dotClass(status) {
-  if (status === 'COMPLETED') return 'bg-plex-ok';
+  if (status === 'COMPLETED') return 'bg-ok';
   if (status === 'RUNNING') return `bg-tide ${TIDE_HALO_CLASS}`;
-  if (status === 'FAILED') return 'bg-plex-coral';
-  return 'border border-plex-text-faint bg-transparent';
+  if (status === 'FAILED') return 'bg-danger';
+  return 'border border-ink-4 bg-transparent';
 }
 
 /** The state in words, for a screen reader: the dot and its colour carry nothing on their own. */
@@ -32,14 +32,14 @@ function Duration({ phase, cycleRunning }) {
     const elapsed = elapsedText(phase.startedAt);
     if (elapsed) {
       return (
-        <span className="shrink-0 font-mono text-[12.5px] text-tide" data-testid={`cycle-phase-elapsed-${phase.phase}`}>
-          {elapsed} <span className="text-[11px] text-plex-text-muted">so far</span>
+        <span className="shrink-0 tabular-nums text-row text-tide" data-testid={`cycle-phase-elapsed-${phase.phase}`}>
+          {elapsed} <span className="text-meta text-ink-3">so far</span>
         </span>
       );
     }
   }
   return (
-    <span className="shrink-0 font-mono text-[12.5px] text-plex-text-secondary" data-testid={`cycle-phase-duration-${phase.phase}`}>
+    <span className="shrink-0 tabular-nums text-row text-ink-2" data-testid={`cycle-phase-duration-${phase.phase}`}>
       {formatSeconds(phase.durationSeconds)}
     </span>
   );
@@ -65,7 +65,7 @@ export default function CyclePhases({ detail }) {
     <PanelSection
       label="Phases"
       testId="cycle-phases"
-      action={<span className="font-mono text-[11.5px] text-plex-text-muted" data-testid="cycle-phases-meta">{meta}</span>}
+      action={<span className="tabular-nums text-row text-ink-3" data-testid="cycle-phases-meta">{meta}</span>}
     >
       <ol className="flex flex-col gap-3.5">
         {rows.map((phase, index) => {
@@ -74,7 +74,7 @@ export default function CyclePhases({ detail }) {
           return (
             <li
               key={`${phase.phase}-${phase.sequenceOrder}`}
-              className={`relative pl-7 ${index < rows.length - 1 ? 'after:absolute after:bottom-[-19px] after:left-[4.5px] after:top-4 after:w-px after:bg-plex-border' : ''}`}
+              className={`relative pl-7 ${index < rows.length - 1 ? 'after:absolute after:bottom-[-19px] after:left-[4.5px] after:top-4 after:w-px after:bg-line' : ''}`}
               data-testid={`cycle-phase-${phase.phase}`}
               data-state={pending ? 'pending' : phase.status.toLowerCase()}
             >
@@ -83,11 +83,11 @@ export default function CyclePhases({ detail }) {
                 aria-hidden="true"
               />
               <div className="flex items-baseline justify-between gap-3">
-                <span className={`min-w-0 break-words text-[13.5px] font-medium ${pending ? 'text-plex-text-muted' : 'text-plex-text'}`}>
+                <span className={`min-w-0 break-words text-read font-medium ${pending ? 'text-ink-3' : 'text-ink'}`}>
                   <span className="sr-only">{STATE_WORD[phase.status] ?? 'Not yet run'}: </span>
                   {phaseLabel(phase.phase)}
                   {phase.status === 'FAILED' && (
-                    <span className="ml-2 text-[11px] font-semibold text-plex-coral" data-testid={`cycle-phase-failed-${phase.phase}`}>
+                    <span className="ml-2 text-meta font-semibold text-danger" data-testid={`cycle-phase-failed-${phase.phase}`}>
                       Failed
                     </span>
                   )}
@@ -95,7 +95,7 @@ export default function CyclePhases({ detail }) {
                 <Duration phase={phase} cycleRunning={running} />
               </div>
               {line && (
-                <p className="mt-0.5 break-words text-[12px] text-plex-text-secondary" data-testid={`cycle-phase-detail-${phase.phase}`}>
+                <p className="mt-0.5 break-words text-row text-ink-2" data-testid={`cycle-phase-detail-${phase.phase}`}>
                   {line}
                 </p>
               )}

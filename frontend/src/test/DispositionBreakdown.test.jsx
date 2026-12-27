@@ -94,6 +94,29 @@ describe('DispositionBreakdown — visibility', () => {
     expect(container.firstChild).toBeNull();
   });
 
+  it('ignores a response that arrives after the panel is gone (no report to the parent)', async () => {
+    let resolve;
+    getDispositionBreakdown.mockReturnValue(new Promise((r) => { resolve = r; }));
+    const onLoaded = vi.fn();
+    const { unmount } = render(<DispositionBreakdown jobRunId={1} onLoaded={onLoaded} />);
+    unmount();
+    resolve({ data: POPULATED_RESPONSE });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onLoaded).not.toHaveBeenCalled();
+  });
+
+  it('ignores a failure that arrives after the panel is gone', async () => {
+    let reject;
+    getDispositionBreakdown.mockReturnValue(new Promise((_, r) => { reject = r; }));
+    const { unmount } = render(<DispositionBreakdown jobRunId={1} />);
+    unmount();
+    reject(new Error('late'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(getDispositionBreakdown).toHaveBeenCalledTimes(1);
+  });
+
   it('renders the section when totalCount > 0', async () => {
     getDispositionBreakdown.mockResolvedValue({ data: POPULATED_RESPONSE });
     render(<DispositionBreakdown jobRunId={348} />);

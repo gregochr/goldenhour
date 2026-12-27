@@ -54,8 +54,8 @@ jobs:
              targets:([range(77;83)|[$s+"."+([.]|implode)+"*"]|.[0]] + [$s+".batch.*"] | join(","))},
             {shard:"4", name:"service S-Z + comingup",
              targets:([range(83;91)|[$s+"."+([.]|implode)+"*"]|.[0]] + [$s+".comingup.*"] | join(","))},
-            {shard:"5", name:"evaluation + notification + pipeline + runs",
-             targets:([$s+".evaluation.*", $s+".notification.*", $s+".pipeline.*", $s+".runs.*"] | join(","))}
+            {shard:"5", name:"evaluation + notification + pipeline + runs + ci + warnings",
+             targets:([$s+".evaluation.*", $s+".notification.*", $s+".pipeline.*", $s+".runs.*", $s+".ci.*", $s+".warnings.*"] | join(","))}
           ]}')
           echo "$matrix" | jq -r '.include[] | "shard \(.shard): \(.targets)"'
 
@@ -107,7 +107,20 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: maven
+
+      # Restore-only Maven cache, prefix-matched to the cache ci.yml's Backend job saves under setup-java's
+      # key shape (`setup-java-<OS>-<arch>-maven-<pom hash>`). This job never runs the full verify build, so
+      # a cache it saved would be partial and, under the exact key, an exact hit for every later job on that
+      # pom; never save from here.
+      - name: Restore Maven cache (restore-only)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-restore-only
+          restore-keys: setup-java-${{ runner.os }}-
+
+      - name: Prepare Maven wrapper
+        uses: ./.github/actions/maven-wrapper
 
       - name: Run PIT mutation testing
         id: pitest

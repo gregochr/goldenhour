@@ -13,6 +13,7 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.BriefingWindowTide;
 import com.gregochr.goldenhour.model.Confidence;
+import com.gregochr.goldenhour.model.CoverageReason;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.HotTopic;
@@ -28,6 +29,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -583,11 +585,12 @@ class PlanWindowProjectorTest {
         }
 
         @Test
-        void namesNoLocationWhenNothingIsRated() {
+        @DisplayName("a region with nothing rated averages 0 and is no pick at all")
+        void nothingRatedMeansNoPick() {
             BriefingRegion r = regionWithSlots("R", List.of(unratedSlot("Loc")),
                     DisplayVerdict.MAYBE, null, HEADLINE);
 
-            assertThat(projectOne(r).pick().locationName()).isNull();
+            assertThat(projectOne(r).pick()).isNull();
         }
 
         @Test
@@ -692,6 +695,49 @@ class PlanWindowProjectorTest {
 
             assertThat(firstWindow(out, 0).pick().kind()).isEqualTo(BriefingWindow.PickKind.BEST);
             assertThat(firstWindow(out, 1).pick()).isNull();
+        }
+
+        @Test
+        @DisplayName("a sole window averaging 2.1 is no Best Bet: the forecast has no pick at all")
+        void aPoorWindowIsNotPickedEvenWhenItIsTheOnlyOne() {
+            BriefingWindow w = projectOne(region("Poor", 2, 2, 2, 2, 2, 2, 2, 2, 2, 3));
+
+            assertThat(w.pick()).isNull();
+            assertThat(w.bestRating()).isEqualTo(3);
+        }
+
+        @Test
+        @DisplayName("an average of exactly 3.0 is a Best Bet")
+        void anAverageOfExactlyThreeIsPicked() {
+            BriefingWindow w = projectOne(region("Fair", 3, 3));
+
+            assertThat(w.pick().kind()).isEqualTo(BriefingWindow.PickKind.BEST);
+            assertThat(w.pick().averageRating()).isEqualTo(3.0);
+        }
+
+        @Test
+        @DisplayName("a poor eligible window is not named Best because a 4.7 window failed the sample gate")
+        void aPoorWindowDoesNotInheritThePickFromAnIneligibleOne() {
+            DailyBriefingResponse out = projectDays(
+                    dayOf(TODAY, region("Poor", 2, 2, 2, 2, 2, 2, 2, 2, 2, 3)),
+                    dayOf(TODAY.plusDays(1), region("Thin", 5, 5, 4).withSampleSufficient(false)));
+
+            assertThat(picksOf(out)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("a re-projection over pruned regions applies the same minimum to its own mean")
+        void reprojectionAppliesTheMinimumToo() {
+            Set<PlanWindowProjector.WindowKey> rendered = Set.of(keyOf(TargetType.SUNSET));
+
+            Map<PlanWindowProjector.WindowKey, PlanWindowProjector.ScopedWindow> poor =
+                    PlanWindowProjector.reproject(List.of(dayOf(TODAY, region("Poor", 3, 3, 2, 2, 2))), rendered);
+            Map<PlanWindowProjector.WindowKey, PlanWindowProjector.ScopedWindow> fair =
+                    PlanWindowProjector.reproject(List.of(dayOf(TODAY, region("Fair", 3, 3))), rendered);
+
+            assertThat(poor.get(keyOf(TargetType.SUNSET)).window().pick()).isNull();
+            assertThat(fair.get(keyOf(TargetType.SUNSET)).window().pick().kind())
+                    .isEqualTo(BriefingWindow.PickKind.BEST);
         }
 
         @Test
@@ -1598,7 +1644,9 @@ class PlanWindowProjectorTest {
         // renders perfectly: the only way to see it is to open the drill-down.
         BriefingRegion zeroCoverage = new BriefingRegion(
                 "North East", Verdict.GO, "summary", List.of(),
-                List.of(unratedSlot("Bamburgh"), unratedSlot("Alnmouth")),
+                // Rated slots behind a zero scored count: unrated ones would average 0 and be refused by the
+                // pick minimum whichever order ran, leaving nothing to prove the ordering with.
+                List.of(ratedSlot("Bamburgh", 4, false), ratedSlot("Alnmouth", 4, false)),
                 14.0, 13.0, 4.5, 3, HEADLINE, DETAIL,
                 DisplayVerdict.WORTH_IT, 0, null, Confidence.HIGH)
                 .withSampleSufficient(true);
@@ -1660,6 +1708,152 @@ class PlanWindowProjectorTest {
     private static BriefingRegion blankedRegion(String name, DisplayVerdict verdict) {
         return new BriefingRegion(name, Verdict.GO, "summary", List.of(), List.of(),
                 14.0, 13.0, 4.5, 3, null, null, verdict, 0);
+    }
+
+    /** A region the honesty filter blanked: no slots, the verdict its reason is worded with, and the reason. */
+    private static BriefingRegion blankedFor(String name, CoverageReason reason, Boolean fog) {
+        return blankedFor(name, reason, fog, null);
+    }
+
+    private static BriefingRegion blankedFor(String name, CoverageReason reason, Boolean fog,
+            com.gregochr.goldenhour.model.SkyCondition sky) {
+        DisplayVerdict verdict = reason == CoverageReason.STOOD_DOWN ? DisplayVerdict.STAND_DOWN
+                : DisplayVerdict.AWAITING;
+        return new BriefingRegion(name, Verdict.GO, "summary", List.of(), List.of(), 14.0, 13.0, 4.5, 3, null, null,
+                verdict, 0, "label", null, null, null, null, null, null, reason, null, fog, sky);
+    }
+
+    /** A blanked region the filter marked changeable (a not-attempted window still inside the rated horizon). */
+    private static BriefingRegion changeableRegion(String name) {
+        return new BriefingRegion(name, Verdict.GO, "summary", List.of(), List.of(), 14.0, 13.0, 4.5, 3, null, null,
+                DisplayVerdict.AWAITING, 0, "label", null, null, null, null, null, null, CoverageReason.NOT_ATTEMPTED,
+                null, null, null, Boolean.TRUE);
+    }
+
+    /** A forced, thin "Worth it" with a place still to rate (so early), or the same region on a sufficient sample. */
+    private static BriefingRegion promising(String name, double mean, boolean early) {
+        return new BriefingRegion(name, Verdict.GO, "summary", List.of(),
+                List.of(unratedSlot(name + " spot")), 14.0, 13.0, 4.5, 3, null, null, DisplayVerdict.WORTH_IT, 0,
+                null, null, mean, null, null, !early, early, null, null, null, null);
+    }
+
+    @Test
+    @DisplayName("the window's early promise is the top region's, whichever way round")
+    void earlyPromiseComesFromTheTopRegion() {
+        assertThat(projectOne(promising("A", 4.5, true), promising("B", 4.0, false)).earlyPromise()).isTrue();
+        assertThat(projectOne(promising("A", 4.5, false), promising("B", 4.0, true)).earlyPromise()).isNull();
+    }
+
+    @Test
+    @DisplayName("a window with no region carries no early promise")
+    void noRegionNoEarlyPromise() {
+        assertThat(projectOne().earlyPromise()).isNull();
+    }
+
+    private static BriefingWindow windowOf(BriefingRegion... regions) {
+        DailyBriefingResponse in = response(
+                List.of(new BriefingDay(TODAY, List.of(new BriefingEventSummary(
+                        TargetType.SUNSET, List.of(regions), List.of())))),
+                List.of());
+        return PlanWindowProjector.apply(in, NOW, TODAY, Map.of(), Map.of())
+                .days().get(0).eventSummaries().get(0).window();
+    }
+
+    @Test
+    @DisplayName("blanked FAILED and blanked NOT_ATTEMPTED: the window's reason is NOT_ATTEMPTED whichever name "
+            + "sorts first (a fact about the date before a failed run)")
+    void blankedReasonIsChosenByRuleNotByName() {
+        for (String[] names : new String[][] {{"Alpha", "Zulu"}, {"Zulu", "Alpha"}}) {
+            BriefingWindow window = windowOf(blankedFor(names[0], CoverageReason.FAILED, null),
+                    blankedFor(names[1], CoverageReason.NOT_ATTEMPTED, null));
+
+            assertThat(window.coverageReason()).as("names %s/%s", names[0], names[1])
+                    .isEqualTo(CoverageReason.NOT_ATTEMPTED);
+            assertThat(window.fog()).isNull();
+            assertThat(window.verdict()).isEqualTo(DisplayVerdict.AWAITING);
+        }
+    }
+
+    @Test
+    @DisplayName("blanked AWAY outranks a failed run, and a failed run outranks a record that cannot say")
+    void blankedReasonPriorityOrder() {
+        for (String[] names : new String[][] {{"Alpha", "Zulu"}, {"Zulu", "Alpha"}}) {
+            assertThat(windowOf(blankedFor(names[0], CoverageReason.UNKNOWN, null),
+                    blankedFor(names[1], CoverageReason.FAILED, null)).coverageReason())
+                    .as("failed over unknown, names %s/%s", names[0], names[1]).isEqualTo(CoverageReason.FAILED);
+            assertThat(windowOf(blankedFor(names[0], CoverageReason.FAILED, null),
+                    blankedFor(names[1], CoverageReason.AWAY, null)).coverageReason())
+                    .as("away over failed, names %s/%s", names[0], names[1]).isEqualTo(CoverageReason.AWAY);
+        }
+    }
+
+    @Test
+    @DisplayName("a blanked stand-down carries its fog marker onto the window, and outranks a blanked AWAITING one")
+    void blankedFogRidesTheWindow() {
+        BriefingWindow window = windowOf(blankedFor("Alpha", CoverageReason.NOT_ATTEMPTED, null),
+                blankedFor("Zulu", CoverageReason.STOOD_DOWN, Boolean.TRUE));
+
+        assertThat(window.verdict()).isEqualTo(DisplayVerdict.STAND_DOWN);
+        assertThat(window.coverageReason()).isEqualTo(CoverageReason.STOOD_DOWN);
+        assertThat(window.fog()).isTrue();
+    }
+
+    @Test
+    @DisplayName("rest-line: the window's sky is the top blanked region's, and null when that region has no sky")
+    void blankedSkyRidesTheWindow() {
+        BriefingWindow rainy = windowOf(blankedFor("Alpha", CoverageReason.NOT_ATTEMPTED, null),
+                blankedFor("Zulu", CoverageReason.STOOD_DOWN, null, com.gregochr.goldenhour.model.SkyCondition.RAIN));
+        BriefingWindow unsaid = windowOf(blankedFor("Alpha", CoverageReason.NOT_ATTEMPTED, null));
+
+        assertThat(rainy.sky()).isEqualTo(com.gregochr.goldenhour.model.SkyCondition.RAIN);
+        assertThat(unsaid.sky()).isNull();
+    }
+
+    @Test
+    @DisplayName("changeable: the window's flag is the top blanked region's, and null when that region has none")
+    void blankedChangeableRidesTheWindow() {
+        BriefingWindow undecided = windowOf(changeableRegion("Alpha"));
+        BriefingWindow plain = windowOf(blankedFor("Alpha", CoverageReason.NOT_ATTEMPTED, null));
+
+        assertThat(undecided.changeable()).isTrue();
+        assertThat(undecided.coverageReason()).isEqualTo(CoverageReason.NOT_ATTEMPTED);
+        assertThat(plain.changeable()).isNull();
+    }
+
+    @Test
+    @DisplayName("changeable: a region that has slots, whatever it carries, gives the window no flag")
+    void aRegionWithSlotsGivesNoChangeable() {
+        BriefingRegion rated = new BriefingRegion("Rated", Verdict.GO, "summary", List.of(),
+                List.of(unratedSlot("Bamburgh")), 14.0, 13.0, 4.5, 3, HEADLINE, DETAIL,
+                DisplayVerdict.WORTH_IT, 1, null, Confidence.HIGH, 4.0, 4, null, true, null,
+                CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE);
+
+        assertThat(windowOf(rated).changeable()).isNull();
+    }
+
+    @Test
+    @DisplayName("rest-line: a region that has slots, whatever it carries, gives the window no sky")
+    void aRegionWithSlotsGivesNoSky() {
+        BriefingRegion rated = new BriefingRegion("Rated", Verdict.GO, "summary", List.of(),
+                List.of(unratedSlot("Bamburgh")), 14.0, 13.0, 4.5, 3, HEADLINE, DETAIL,
+                DisplayVerdict.WORTH_IT, 1, null, Confidence.HIGH, 4.0, 4, null, true, null,
+                CoverageReason.STOOD_DOWN, null, null, com.gregochr.goldenhour.model.SkyCondition.RAIN);
+
+        assertThat(windowOf(rated).sky()).isNull();
+    }
+
+    @Test
+    @DisplayName("a rated window, and a region with no reason or with slots, carry no reason on the window")
+    void unblankedWindowsCarryNoReason() {
+        BriefingRegion rated = new BriefingRegion("Rated", Verdict.GO, "summary", List.of(),
+                List.of(unratedSlot("Bamburgh")), 14.0, 13.0, 4.5, 3, HEADLINE, DETAIL,
+                DisplayVerdict.WORTH_IT, 1, null, Confidence.HIGH, 4.0, 4, null, true, null,
+                CoverageReason.NOT_ATTEMPTED, null, Boolean.TRUE);
+
+        assertThat(windowOf(rated).coverageReason()).as("a region with slots is not blanked").isNull();
+        assertThat(windowOf(rated).fog()).isNull();
+        assertThat(windowOf(blankedRegion("Legacy", DisplayVerdict.AWAITING)).coverageReason())
+                .as("a legacy blank with no reason").isNull();
     }
 
     // ── The tide rollup ──────────────────────────────────────────────────────
@@ -2060,8 +2254,7 @@ class PlanWindowProjectorTest {
 
     private static DailyBriefingResponse response(List<BriefingDay> days, List<HotTopic> topics) {
         return new DailyBriefingResponse(
-                LocalDateTime.of(TODAY, LocalTime.NOON), "headline", days,
-                List.of(), null, null, false, null, topics, List.of());
+                LocalDateTime.of(TODAY, LocalTime.NOON), "headline", days, null, null, false, topics, List.of());
     }
 
     private static List<BriefingDay> twoWindowDay() {

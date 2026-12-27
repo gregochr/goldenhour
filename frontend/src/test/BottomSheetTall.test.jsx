@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
+import PropTypes from 'prop-types';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import BottomSheet from '../components/BottomSheet.jsx';
@@ -44,7 +45,7 @@ describe('BottomSheet — the defaults every existing caller has', () => {
   it('keeps the exact class strings it has always had, focus:outline-none included', () => {
     render(<BottomSheet open onClose={vi.fn()}><p>Body</p></BottomSheet>);
     expect(sheetOf().className).toBe(
-      'app-safe-sheet fixed bottom-0 rounded-t-2xl bg-plex-surface border-t border-plex-border animate-slide-up focus:outline-none',
+      'app-safe-sheet fixed bottom-0 rounded-t-2xl bg-surface border-t border-line animate-slide-up focus:outline-none',
     );
     expect(scrollerOf().className).toBe('overflow-y-auto px-4 pb-6');
   });
@@ -154,7 +155,31 @@ describe('BottomSheet — size="tall"', () => {
   });
 });
 
+/**
+ * Presses Escape inside the commit that mounts the sheet: its layout effects have run, its passive
+ * ones have not, which is the window where it is drawn but a passive listener is not yet attached.
+ */
+function EscapeInMountCommit({ onClose, closeOnEscape = false }) {
+  useLayoutEffect(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  }, []);
+  return <BottomSheet open onClose={onClose} closeOnEscape={closeOnEscape}><p>Body</p></BottomSheet>;
+}
+EscapeInMountCommit.propTypes = { onClose: PropTypes.func.isRequired, closeOnEscape: PropTypes.bool };
+
 describe('BottomSheet — closeOnEscape', () => {
+  it('answers an Escape pressed as the sheet is committed, before passive effects run', () => {
+    const onClose = vi.fn();
+    render(<EscapeInMountCommit onClose={onClose} closeOnEscape />);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('still ignores that early Escape when the caller did not opt in', () => {
+    const onClose = vi.fn();
+    render(<EscapeInMountCommit onClose={onClose} />);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('closes on Escape when opted in', () => {
     const onClose = vi.fn();
     render(<BottomSheet open onClose={onClose} closeOnEscape><p>Body</p></BottomSheet>);

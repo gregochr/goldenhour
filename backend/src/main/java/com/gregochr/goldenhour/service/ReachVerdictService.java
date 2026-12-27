@@ -6,19 +6,19 @@ import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.model.BriefingEventSummary;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
-import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
-import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.DriveStatus;
 import com.gregochr.goldenhour.model.PlanRenderedEvent;
 import com.gregochr.goldenhour.model.ReachEntry;
 import com.gregochr.goldenhour.model.ReachVerdictResponse;
 import com.gregochr.goldenhour.service.PlanWindowProjector.ScopedWindow;
 import com.gregochr.goldenhour.service.PlanWindowProjector.WindowKey;
-import com.gregochr.goldenhour.service.evaluation.RatingValidator;
+import com.gregochr.goldenhour.service.ReachWindowBody.Dropped;
+import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -70,6 +70,7 @@ public class ReachVerdictService {
     private final RegionService regionService;
     private final RegionDriveDurationService regionDriveDurationService;
     private final LocationService locationService;
+    private final Clock clock;
 
     /**
      * Constructs a {@code ReachVerdictService}.
@@ -80,16 +81,18 @@ public class ReachVerdictService {
      * @param regionService              resolves the away origin region
      * @param regionDriveDurationService supplies the region base drive-time matrix
      * @param locationService            supplies the enabled roster, for each place's drive-target stamp
+     * @param clock                      the clock {@code daysAhead} is measured on, for the coverage-reason fold
      */
     public ReachVerdictService(BriefingService briefingService, BriefingRegionEvaluationRollup rollup,
             ReachService reachService, RegionService regionService,
-            RegionDriveDurationService regionDriveDurationService, LocationService locationService) {
+            RegionDriveDurationService regionDriveDurationService, LocationService locationService, Clock clock) {
         this.briefingService = briefingService;
         this.rollup = rollup;
         this.reachService = reachService;
         this.regionService = regionService;
         this.regionDriveDurationService = regionDriveDurationService;
         this.locationService = locationService;
+        this.clock = clock;
     }
 
     /**
@@ -117,10 +120,10 @@ public class ReachVerdictService {
      * @return the three tiers in one body; every tier list empty when the origin has no measured drive or there is
      *         no briefing
      * @throws IllegalArgumentException if {@code originRegionId} names a region with no base (a 400)
-     * @throws java.util.NoSuchElementException if no such region exists (a 404)
+     * @throws java.util.NoSuchElementException if no such region exists, or it is disabled (a 404)
      */
     public ReachVerdictResponse compute(Authentication auth, Long originRegionId) {
-        RegionEntity origin = originRegionId == null ? null : regionService.findById(originRegionId);
+        RegionEntity origin = originRegionId == null ? null : requireEnabledOrigin(originRegionId);
         if (origin != null && !RegionDriveDurationService.hasBase(origin)) {
             throw new IllegalArgumentException("Region " + origin.getName() + " has no base to plan from");
         }
@@ -163,13 +166,16 @@ public class ReachVerdictService {
             int tier, RegionEntity origin) {
         String originName = origin == null ? null : origin.getName();
         List<BriefingDay> days = new ArrayList<>(served.days().size());
+        Map<WindowKey, Dropped> dropped = new HashMap<>();
         for (BriefingDay day : served.days()) {
             List<BriefingEventSummary> events = new ArrayList<>(day.eventSummaries().size());
             for (BriefingEventSummary summary : day.eventSummaries()) {
                 List<BriefingRegion> regions = new ArrayList<>(summary.regions().size());
+                Dropped lost = dropped.computeIfAbsent(new WindowKey(day.date(), summary.targetType()),
+                        key -> new Dropped());
                 for (BriefingRegion region : summary.regions()) {
                     boolean scoped = originName == null || originName.equals(region.regionName());
-                    BriefingRegion kept = scoped ? prune(region, cells, tier, day, summary) : region;
+                    BriefingRegion kept = scoped ? prune(region, cells, tier, day, summary, lost) : region;
                     if (kept != null) {
                         regions.add(kept);
                     }
@@ -180,7 +186,8 @@ public class ReachVerdictService {
         }
         Map<WindowKey, ScopedWindow> windows = PlanWindowProjector.reproject(days, renderedOf(served));
         List<ReachVerdictResponse.Window> out = new ArrayList<>(windows.size());
-        windows.forEach((key, scopedWindow) -> out.add(windowBody(key, scopedWindow, originName)));
+        windows.forEach((key, scopedWindow) -> out.add(
+                ReachWindowBody.build(key, scopedWindow, originName, dropped.getOrDefault(key, new Dropped()))));
         return out;
     }
 
@@ -190,11 +197,13 @@ public class ReachVerdictService {
      * before ranking), else the extracted arithmetic re-run on the survivors.
      */
     private BriefingRegion prune(BriefingRegion region, Map<Long, Cell> cells, int tier, BriefingDay day,
-            BriefingEventSummary summary) {
+            BriefingEventSummary summary, Dropped lost) {
         // A region with no place to measure (the honesty filter blanked it) has no place in reach either, so at
         // a finite tier it is dropped like any region the tier empties: a distant blanked region must not speak
         // for a window it cannot be reached for.
+        // Its reason is remembered, though: if it empties the window, a date-level one may still be said.
         if (region.slots().isEmpty()) {
+            lost.blanked(region.coverageReason(), region.changeable());
             return null;
         }
         List<BriefingSlot> inReach = region.slots().stream()
@@ -204,13 +213,15 @@ public class ReachVerdictService {
             return region;
         }
         if (inReach.isEmpty()) {
+            lost.outOfReach();
             return null;
         }
         BriefingRegion rerolled = rollup.rerollRegion(region, inReach, day.date(), summary.targetType());
         // Nothing rated survived: word it as the served pipeline words a zero-coverage region, not as a rating.
         boolean scoreable = inReach.stream().anyMatch(BriefingSlot::couldCarryRating);
         if (rerolled.scoredLocationCount() == 0 && scoreable) {
-            return BriefingHonestyFilter.blankedForReach(rerolled, inReach.stream().anyMatch(BriefingSlot::triaged));
+            return BriefingHonestyFilter.blankedForReach(rerolled, inReach, day.date(), summary.targetType(),
+                    ForecastHorizon.daysAhead(day.date(), clock));
         }
         return rerolled;
     }
@@ -221,6 +232,22 @@ public class ReachVerdictService {
         }
         Cell cell = cells.get(slot.locationId());
         return cell == null || cell.inReach(tier);
+    }
+
+    /**
+     * Resolves an away origin, treating a disabled region as absent: the same rule as today's light, so one origin
+     * never resolves for drive times and 404s for its light.
+     *
+     * @param originRegionId the region id
+     * @return the enabled region
+     * @throws java.util.NoSuchElementException if it does not exist or is disabled
+     */
+    private RegionEntity requireEnabledOrigin(Long originRegionId) {
+        RegionEntity origin = regionService.findById(originRegionId);
+        if (!origin.isEnabled()) {
+            throw new java.util.NoSuchElementException("No region with id " + originRegionId);
+        }
+        return origin;
     }
 
     /** The served render horizon, so a pruned pick can only land on a window that has a card. */
@@ -235,68 +262,5 @@ public class ReachVerdictService {
             rendered.add(new WindowKey(event.date(), event.targetType()));
         }
         return rendered;
-    }
-
-    private ReachVerdictResponse.Window windowBody(WindowKey key, ScopedWindow scoped, String originName) {
-        BriefingWindow window = scoped.window();
-        BriefingRegion region;
-        DisplayVerdict verdict;
-        BriefingWindow.Pick pick;
-        List<ReachVerdictResponse.RegionVerdict> regions;
-        if (originName == null) {
-            region = scoped.ranked().isEmpty() ? null : scoped.ranked().get(0);
-            verdict = window.verdict();
-            pick = window.pick();
-            regions = scoped.ranked().stream().map(ReachVerdictService::regionVerdict).toList();
-        } else {
-            // Away: the card is the origin region's, whatever the window's top region is.
-            // Found among ALL the window's regions, not the ranked ones: the projector's window-level canopy rule
-            // thins `ranked`, and an away card about a base whose only place in reach is a wood is still that card.
-            region = scoped.all().stream()
-                    .filter(r -> originName.equals(r.regionName()))
-                    .findFirst()
-                    .orElse(null);
-            verdict = region == null || region.displayVerdict() == null
-                    ? DisplayVerdict.AWAITING : region.displayVerdict();
-            pick = window.pick() != null && originName.equals(window.pick().regionName()) ? window.pick() : null;
-            regions = region == null ? List.of() : List.of(regionVerdict(region));
-        }
-        return new ReachVerdictResponse.Window(key.date(), key.targetType(), verdict,
-                printableMean(region, verdict), region == null ? null : region.meanRating(),
-                region == null ? null : region.confidence(), region == null ? null : region.regionName(),
-                verdict == DisplayVerdict.STAND_DOWN && region != null && region.slots().isEmpty(),
-                thinCount(region, verdict), pick, pick == null ? null : pick.regionName(), regions);
-    }
-
-    private static ReachVerdictResponse.RegionVerdict regionVerdict(BriefingRegion region) {
-        return new ReachVerdictResponse.RegionVerdict(region.regionName(), region.displayVerdict(),
-                region.meanRating());
-    }
-
-    /**
-     * The mean the card may print beside its word: the region's own mean when the word is a reading of it
-     * (verdict-eligible) or an UNRATED word whose evidence it is, else null. The rule {@code verdictMeanOf} applies
-     * to a served region on the client, applied here to the pruned one.
-     */
-    private static Double printableMean(BriefingRegion region, DisplayVerdict verdict) {
-        if (region == null || region.meanRating() == null) {
-            return null;
-        }
-        return region.verdictEligible() || verdict == DisplayVerdict.UNRATED ? region.meanRating() : null;
-    }
-
-    /**
-     * The count behind a rated word whose sample is thin: a rated word over a region that is verdict-eligible only
-     * because a force-evaluation exempted it from the sample gate. Null for every other state.
-     */
-    private static Integer thinCount(BriefingRegion region, DisplayVerdict verdict) {
-        boolean rated = verdict == DisplayVerdict.WORTH_IT || verdict == DisplayVerdict.MAYBE;
-        if (region == null || !rated || Boolean.TRUE.equals(region.sampleSufficient())) {
-            return null;
-        }
-        long count = BriefingSlot.votingSlots(region.slots()).stream()
-                .filter(slot -> RatingValidator.isInRange(slot.claudeRating()))
-                .count();
-        return count > 0 ? (int) count : null;
     }
 }

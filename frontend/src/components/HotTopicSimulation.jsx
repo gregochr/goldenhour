@@ -1,9 +1,53 @@
-import { useState, useEffect, useCallback } from 'react';
-import {
-  getSimulationState,
-  toggleSimulation,
-  toggleTopicType,
-} from '../api/hotTopicSimulationApi.js';
+import PropTypes from 'prop-types';
+import useHotTopicSimulation from '../hooks/useHotTopicSimulation.js';
+
+/**
+ * One topic's row: its checkbox, its name and, when its own switch failed, that said beside it (a line above the list
+ * was off the top of a phone's screen).
+ */
+function TopicRow({
+  topic, enabled, failure, onToggle,
+}) {
+  return (
+    <div className="flex items-center gap-2.5 max-[639px]:min-h-11" data-testid={`simulation-type-${topic.type}`}>
+      <label className="flex items-center gap-2.5 cursor-pointer group max-[639px]:min-h-11">
+        <input
+          type="checkbox"
+          checked={topic.active}
+          // Off: out of the tab order and inert to a press, without the native disabled look.
+          tabIndex={enabled ? undefined : -1}
+          aria-disabled={!enabled || undefined}
+          onChange={() => { if (enabled) void onToggle(topic.type); }}
+          className="accent-on max-[639px]:size-5"
+          data-testid={`simulation-checkbox-${topic.type}`}
+          aria-describedby={failure ? `simulation-failure-${topic.type}` : undefined}
+        />
+        <span className="text-sm text-ink group-hover:text-ink">{topic.label}</span>
+      </label>
+      {/* Outside the label: a press on the message must not send the switch again. */}
+      {failure && (
+        <span
+          id={`simulation-failure-${topic.type}`}
+          role="alert"
+          className="min-w-0 flex-1 text-right text-xs leading-tight text-danger [overflow-wrap:anywhere]"
+        >
+          {failure}
+        </span>
+      )}
+    </div>
+  );
+}
+
+TopicRow.propTypes = {
+  topic: PropTypes.shape({
+    type: PropTypes.string.isRequired,
+    label: PropTypes.string.isRequired,
+    active: PropTypes.bool.isRequired,
+  }).isRequired,
+  enabled: PropTypes.bool.isRequired,
+  failure: PropTypes.string,
+  onToggle: PropTypes.func.isRequired,
+};
 
 /**
  * Admin tool for toggling simulated Hot Topics in the Plan tab.
@@ -12,55 +56,18 @@ import {
  * topic types appear as pills — without waiting for real conditions to trigger.
  */
 export default function HotTopicSimulation() {
-  const [state, setState] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const loadState = useCallback(async () => {
-    try {
-      const data = await getSimulationState();
-      setState(data);
-      setError(null);
-    } catch {
-      setError('Failed to load simulation state');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    (async () => {
-      await loadState();
-    })();
-  }, [loadState]);
-
-  const handleToggleEnabled = async () => {
-    try {
-      const updated = await toggleSimulation();
-      setState(updated);
-    } catch {
-      setError('Failed to toggle simulation');
-    }
-  };
-
-  const handleToggleType = async (type) => {
-    try {
-      const updated = await toggleTopicType(type);
-      setState(updated);
-    } catch {
-      setError(`Failed to toggle ${type}`);
-    }
-  };
+  const { state, loading, error, toggleEnabled, toggleType } = useHotTopicSimulation();
 
   if (loading) {
     return (
-      <p className="text-plex-text-muted text-sm">Loading…</p>
+      <p className="text-ink-3 text-sm">Loading…</p>
     );
   }
 
-  if (error) {
+  // Only a state that never loaded takes the panel's place; a failed switch is said inside it.
+  if (!state) {
     return (
-      <p className="text-red-400 text-sm">{error}</p>
+      <p className="text-danger text-sm">{error?.text}</p>
     );
   }
 
@@ -72,19 +79,23 @@ export default function HotTopicSimulation() {
 
       {/* Master toggle */}
       <div className="flex items-center gap-4">
-        <span className="text-sm text-plex-text-secondary">Simulation mode</span>
+        <span className="text-sm text-ink-2">Simulation mode</span>
         <button
           data-testid="simulation-master-toggle"
-          onClick={handleToggleEnabled}
+          onClick={toggleEnabled}
           className={`px-4 py-1.5 rounded text-xs font-semibold transition-colors max-[639px]:min-h-11 ${
             state.enabled
-              ? 'bg-plex-gold text-plex-bg hover:bg-plex-gold/80'
-              : 'bg-plex-surface border border-plex-border text-plex-text-muted hover:text-plex-text'
+              ? 'bg-on text-bg hover:bg-on/80'
+              : 'bg-surface border border-edge text-ink-3 hover:text-ink'
           }`}
         >
-          {state.enabled ? 'ON' : 'OFF'}
+          {state.enabled ? 'On' : 'Off'}
         </button>
       </div>
+
+      {error && !error.type && (
+        <p className="text-danger text-sm" role="alert">{error.text}</p>
+      )}
 
       {/* Type list */}
       <div
@@ -93,35 +104,26 @@ export default function HotTopicSimulation() {
         }`}
       >
         {state.types.map((t) => (
-          <label
+          <TopicRow
             key={t.type}
-            className="flex items-center gap-2.5 cursor-pointer group max-[639px]:min-h-11"
-            data-testid={`simulation-type-${t.type}`}
-          >
-            <input
-              type="checkbox"
-              checked={t.active}
-              onChange={() => handleToggleType(t.type)}
-              className="accent-plex-gold max-[639px]:size-5"
-              data-testid={`simulation-checkbox-${t.type}`}
-            />
-            <span className="text-sm text-plex-text group-hover:text-plex-text">
-              {t.label}
-            </span>
-          </label>
+            topic={t}
+            enabled={state.enabled}
+            failure={error?.type === t.type ? error.text : null}
+            onToggle={toggleType}
+          />
         ))}
       </div>
 
       {/* Counter and hint */}
-      <div className="flex flex-col gap-1 pt-1 border-t border-plex-border">
-        <p className="text-xs text-plex-text-muted">
+      <div className="flex flex-col gap-1 pt-1 border-t border-line">
+        <p className="text-xs text-ink-3">
           {state.enabled
             ? `Simulating ${activeCount} of ${totalCount} topics`
             : `${activeCount} of ${totalCount} topics selected — toggle ON to activate`}
         </p>
         {state.enabled && (
-          <p className="text-xs text-plex-text-muted">
-            Switch to the At a Glance tab to see the pills
+          <p className="text-xs text-ink-3">
+            Scroll up to This week to see the pills
           </p>
         )}
       </div>

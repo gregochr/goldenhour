@@ -19,6 +19,17 @@ export function tidePosition(metres) {
   return Math.min(1, Math.max(0, fraction)) * 100;
 }
 
+/**
+ * The band from {@code low} to {@code high} as percentages of the track. A band needs both ends and a clamped right
+ * edge past its left: min above max, or a band wholly off the scale (both ends clamp to the same edge), draws nothing.
+ */
+function bandOf(low, high) {
+  const left = tidePosition(low);
+  const right = tidePosition(high);
+  if (left == null || right == null || !(right > left)) return null;
+  return { left, width: right - left };
+}
+
 /** The accessible name: the numbers the bar draws, leaving out any that are missing. */
 function describe({ minLow, avgLow, avgHigh, maxHigh, p95High }) {
   const parts = [];
@@ -52,13 +63,10 @@ export default function TideRangeBar({
 }) {
   const large = size === 'lg';
   const band = large ? 'h-3' : 'h-2';
-  const full = [tidePosition(minLow), tidePosition(maxHigh)];
-  const avg = [tidePosition(avgLow), tidePosition(avgHigh)];
+  // The label still reads the real numbers when a band draws nothing.
+  const full = bandOf(minLow, maxHigh);
+  const avg = bandOf(avgLow, avgHigh);
   const p95 = tidePosition(p95High);
-  // A band needs both ends and a clamped right edge past its left: min above max, or a band wholly off the scale
-  // (both ends clamp to the same edge), draws nothing. The label still reads the real numbers.
-  const hasFull = full[0] != null && full[1] != null && full[1] > full[0];
-  const hasAvg = avg[0] != null && avg[1] != null && avg[1] > avg[0];
   const zero = tidePosition(0);
 
   return (
@@ -68,32 +76,32 @@ export default function TideRangeBar({
       className={`relative w-full ${large ? 'h-[30px]' : 'h-[18px]'}`}
       data-testid={testId}
     >
-      <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-plex-border" aria-hidden="true" />
-      {hasFull && (
+      <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-line" aria-hidden="true" />
+      {full && (
         <span
           className={`absolute top-1/2 -translate-y-1/2 rounded-sm bg-tide/[.22] ${band}`}
-          style={{ left: `${full[0]}%`, width: `${full[1] - full[0]}%` }}
+          style={{ left: `${full.left}%`, width: `${full.width}%` }}
           aria-hidden="true"
           data-testid={`${testId}-full`}
         />
       )}
-      {hasAvg && (
+      {avg && (
         <span
           className={`absolute top-1/2 -translate-y-1/2 rounded-sm bg-tide/[.62] ${band}`}
-          style={{ left: `${avg[0]}%`, width: `${avg[1] - avg[0]}%` }}
+          style={{ left: `${avg.left}%`, width: `${avg.width}%` }}
           aria-hidden="true"
           data-testid={`${testId}-avg`}
         />
       )}
       <span
-        className="absolute inset-y-0 w-px bg-plex-text-muted"
+        className="absolute inset-y-0 w-px bg-ink-3"
         style={{ left: `${zero}%` }}
         aria-hidden="true"
         data-testid={`${testId}-zero`}
       />
       {p95 != null && (
         <span
-          className={`absolute top-1/2 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-verdict-marginal ${large ? 'h-[22px]' : 'h-3.5'}`}
+          className={`absolute top-1/2 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-topic-marker ${large ? 'h-[22px]' : 'h-3.5'}`}
           style={{ left: `${p95}%` }}
           aria-hidden="true"
           data-testid={`${testId}-p95`}

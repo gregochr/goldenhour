@@ -82,7 +82,7 @@ describe('PostcodeCapture', () => {
 
       expect(screen.getByRole('heading', { level: 2, name: "Where's home?" })).toBeInTheDocument();
       expect(screen.getByText('Your postcode sets the sunrise and sunset times shown at the top of the app.'))
-        .toHaveClass('text-xs', 'text-plex-text-secondary');
+        .toHaveClass('text-xs', 'text-ink-2');
       expect(screen.getByLabelText('Home postcode')).toBe(screen.getByTestId('home-input'));
       expect(screen.getByPlaceholderText('Enter UK postcode')).toBe(screen.getByTestId('home-input'));
       expect(screen.getByTestId('home-lookup')).toHaveTextContent('Look up');
@@ -110,12 +110,12 @@ describe('PostcodeCapture', () => {
       expect(input).toHaveClass('field');
       expect(input).not.toHaveClass('field-error');
       expect(input).not.toHaveClass('text-sm');
-      expect(input).not.toHaveClass('bg-plex-surface-light');
+      expect(input).not.toHaveClass('bg-chip');
       expect(screen.getByTestId('home-lookup')).toHaveClass('btn-secondary');
       expect(screen.getByTestId('home-primary')).toHaveClass('btn-primary', 'w-full');
       const secondary = screen.getByTestId('home-secondary');
-      expect(secondary).toHaveClass('text-plex-text-secondary');
-      expect(secondary).not.toHaveClass('text-plex-text-muted');
+      expect(secondary).toHaveClass('text-ink-2');
+      expect(secondary).not.toHaveClass('text-ink-3');
     });
 
     it('shows the Pro line to every reader, with a PRO tag and no link', () => {
@@ -174,7 +174,7 @@ describe('PostcodeCapture', () => {
       expect(found).toHaveTextContent('✓');
       expect(screen.getByTestId('home-place')).toHaveTextContent('Morpeth, Northumberland');
       expect(screen.getByTestId('home-found-postcode')).toHaveTextContent('NE61 1AA');
-      expect(screen.getByTestId('home-found-postcode')).toHaveClass('font-mono', 'text-[11px]');
+      expect(screen.getByTestId('home-found-postcode')).toHaveClass('tabular-nums', 'text-meta');
       expect(screen.getByTestId('home-change')).toHaveTextContent('Change');
       expect(screen.queryByTestId('home-input')).toBeNull();
       expect(screen.queryByTestId('home-lookup')).toBeNull();
@@ -242,7 +242,7 @@ describe('PostcodeCapture', () => {
 
       const error = await screen.findByTestId('home-error');
       expect(error).toHaveTextContent('Invalid postcode');
-      expect(error).toHaveClass('text-plex-error', 'text-xs');
+      expect(error).toHaveClass('text-danger', 'text-xs');
       expect(error).toHaveAttribute('role', 'alert');
       const input = screen.getByTestId('home-input');
       expect(input).toHaveClass('field', 'field-error');
@@ -254,14 +254,21 @@ describe('PostcodeCapture', () => {
       expect(screen.getByTestId('home-lookup')).toBeEnabled();
     });
 
-    it('any failure of the lookup reads Invalid postcode, an outage included', async () => {
+    it.each([
+      ['the postcode service is down', { response: { status: 502 } }],
+      ['the server faults', { response: { status: 500 } }],
+      ['the network fails', new Error('Network Error')],
+    ])('does not call the postcode invalid when %s', async (_cause, failure) => {
       const user = userEvent.setup();
-      lookupPostcode.mockRejectedValue({ response: { status: 502 } });
+      lookupPostcode.mockRejectedValue(failure);
       mount();
 
       await typeAndLookUp(user, 'NE61 1AA');
 
-      expect(await screen.findByTestId('home-error')).toHaveTextContent('Invalid postcode');
+      expect(await screen.findByTestId('home-error')).toHaveTextContent("Couldn't look that up. Try again.");
+      const input = screen.getByTestId('home-input');
+      expect(input).not.toHaveClass('field-error');
+      expect(input).not.toHaveAttribute('aria-invalid');
     });
 
     it('a good lookup after a bad one clears the error', async () => {
@@ -351,7 +358,7 @@ describe('PostcodeCapture', () => {
 
       const failure = await screen.findByTestId('home-save-error');
       expect(failure).toHaveTextContent("Couldn't save. Try again.");
-      expect(failure).toHaveClass('text-plex-error');
+      expect(failure).toHaveClass('text-danger');
       expect(failure).toHaveAttribute('role', 'alert');
       expect(screen.getByTestId('home-found')).toBeInTheDocument();
       expect(screen.getByTestId('home-primary')).toBeEnabled();
@@ -439,7 +446,7 @@ describe('PostcodeCapture', () => {
 
       const link = screen.getByTestId('home-use-location');
       expect(link).toHaveTextContent('Use my location');
-      expect(link).toHaveClass('text-xs', 'text-plex-gold');
+      expect(link).toHaveClass('text-xs', 'text-on');
       expect(link.parentElement.contains(screen.getByTestId('home-input'))).toBe(false);
     });
 
@@ -528,7 +535,7 @@ describe('PostcodeCapture', () => {
     it('a refused permission shows its sentence IN PLACE of the error line, and the field is no longer marked', async () => {
       const user = userEvent.setup();
       installGeolocation(vi.fn((_ok, fail) => fail({ code: 1 })));
-      lookupPostcode.mockRejectedValue(new Error('no'));
+      lookupPostcode.mockRejectedValue({ response: { status: 400 } });
       mount();
       await typeAndLookUp(user, 'NE61 9ZZ');
       expect(await screen.findByTestId('home-error')).toHaveTextContent('Invalid postcode');

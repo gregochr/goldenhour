@@ -4,26 +4,26 @@
  * file tests the component as a pure, fully-controlled one, driven directly by a `mapTideFit.stripModel`-
  * shaped `model` and a `BriefingWindowTide`-shaped `tide` — never through a real `MapView`.
  *
- * Covers T6 #8 and plan §7 checks 3–6: visibility both ways for the three conditions with the
- * no `--tsh`/class written on the pane; the
+ * Covers T6 #8 and plan §7 checks 3–6: visibility both ways for the three conditions; the
  * light dot's placement against `TY(windowLevel)` and the fixture's own curve/windowLevel agreement
  * (mirroring `TideSurfaceAgreementTest`'s server-side intent — see the note on {@link tideFixture}
  * below for why the two are derived independently rather than one from the other); footer copy for
  * all four count cases and the three next-fit outcomes (jump, plain text, beyond) with exact strings, both as pure functions and
  * through a real render; the `aria-hidden` chart (the WHOLE overlay, not only the svg) and the state
  * phrase as real text; the landmark role/label and the collapse toggle's accessible name (excluding
- * its decorative glyph); focus moving to the strip after the next-fit jump; collapse toggling;
- * `onHeightChange` reported on mount and nulled on unmount/hide.
+ * its decorative glyph); focus moving to the strip after the next-fit jump; collapse toggling.
  */
 import React from 'react';
 import {
-  describe, it, expect, vi, beforeEach, afterEach,
+  describe, it, expect, vi, beforeEach,
 } from 'vitest';
 import {
   render, screen, fireEvent, within,
 } from '@testing-library/react';
 import MapTideStrip, { TY, footerModel, nextFitCopy } from '../components/map/MapTideStrip.jsx';
 import { mockOpenGuide } from './guideContextMock.js';
+import { cssNumber } from './cssTestKit.js';
+import { baseModel, activeRow } from './tideStripFixtures.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
@@ -78,75 +78,16 @@ function tideFixture(overrides = {}) {
   };
 }
 
-function baseModel(overrides = {}) {
-  return {
-    visible: true,
-    representative: 'Bamburgh Castle',
-    namedCoastal: new Array(16).fill(0).map((_, i) => ({ name: `Spot${i}` })),
-    dimmed: [],
-    matched: [],
-    dominantWant: null,
-    dominantWantCount: 0,
-    nextFitRow: -1,
-    ...overrides,
-  };
-}
-
-function stubOffsetHeight(height) {
-  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
-    configurable: true,
-    get: () => height,
-  });
-  return () => {
-    if (original) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', original);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
-
-/** jsdom implements no `ResizeObserver`; a stub that RUNS its callback is enough — the component
- *  also measures synchronously on attach, so the initial write does not depend on this firing. */
-function installResizeObserver() {
-  const original = global.ResizeObserver;
-  global.ResizeObserver = class {
-    observe() {}
-
-    disconnect() {}
-  };
-  return () => {
-    global.ResizeObserver = original;
-  };
-}
-
-function mapPane() {
-  const el = document.createElement('div');
-  document.body.appendChild(el);
-  return { current: el };
-}
-
-const activeRow = { date: '2026-09-20', eventType: 'SUNRISE', time: '05:44', dayLabel: 'Today' };
-
 describe('MapTideStrip — visibility', () => {
-  let restoreHeight;
-  let restoreRO;
 
-  beforeEach(() => {
-    restoreHeight = stubOffsetHeight(120);
-    restoreRO = installResizeObserver();
-  });
 
-  afterEach(() => {
-    restoreHeight();
-    restoreRO();
-  });
 
   it('with no curve and no positions: header without the missing meta, no chart, and never the negative match claim (F0)', () => {
-    const ref = mapPane();
     const bare = tideFixture({
       curve: [], windowPosition: undefined, windowLevel: undefined, heightAtWindow: undefined,
       rangeAnomaly: undefined, locationName: undefined, extremes: [],
     });
-    render(<MapTideStrip model={baseModel({ fitKnown: false })} tide={bare} activeRow={activeRow} mapPaneRef={ref} />);
+    render(<MapTideStrip model={baseModel({ fitKnown: false })} tide={bare} activeRow={activeRow} />);
     expect(screen.getByTestId('wf-tide-strip-state')).toBeInTheDocument();
     expect(screen.queryByTestId('wf-tide-strip-chart')).toBeNull();
     expect(screen.queryByTestId('wf-tide-strip-svg')).toBeNull();
@@ -158,150 +99,30 @@ describe('MapTideStrip — visibility', () => {
   });
 
   it('keeps the "No coastal spot here" wording when the curve IS served (F0 does not change PRO)', () => {
-    const ref = mapPane();
-    render(<MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref} />);
+    render(<MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} />);
     expect(screen.getByTestId('wf-tide-strip-footer'))
       .toHaveTextContent('No coastal spot here has its water on this light');
   });
 
   it('renders when the model is visible', () => {
-    const ref = mapPane();
     render(
-      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref} />,
+      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} />,
     );
     expect(screen.getByTestId('wf-tide-strip')).toBeInTheDocument();
   });
 
   it('renders nothing when the model is not visible (astro row / no coastal spot in view)', () => {
-    const ref = mapPane();
     render(
-      <MapTideStrip model={baseModel({ visible: false })} tide={null} activeRow={activeRow} mapPaneRef={ref} />,
+      <MapTideStrip model={baseModel({ visible: false })} tide={null} activeRow={activeRow} />,
     );
     expect(screen.queryByTestId('wf-tide-strip')).not.toBeInTheDocument();
   });
 
   it('renders nothing when visible but the tide object itself is absent', () => {
-    const ref = mapPane();
-    render(<MapTideStrip model={baseModel()} tide={null} activeRow={activeRow} mapPaneRef={ref} />);
+    render(<MapTideStrip model={baseModel()} tide={null} activeRow={activeRow} />);
     expect(screen.queryByTestId('wf-tide-strip')).not.toBeInTheDocument();
   });
 
-  it('the mapPaneRef carries no --tsh and no wf-tide-strip-on class while hidden', () => {
-    const ref = mapPane();
-    render(
-      <MapTideStrip model={baseModel({ visible: false })} tide={null} activeRow={activeRow} mapPaneRef={ref} />,
-    );
-    expect(ref.current.style.getPropertyValue('--tsh')).toBe('');
-    expect(ref.current.classList.contains('wf-tide-strip-on')).toBe(false);
-  });
-});
-
-describe('MapTideStrip — no tab-root custom property or class is written (counts footer lifts by measurement)', () => {
-  let restoreRO;
-  let restoreHeight;
-
-  beforeEach(() => {
-    restoreRO = installResizeObserver();
-    restoreHeight = stubOffsetHeight(166);
-  });
-
-  afterEach(() => {
-    restoreRO();
-    restoreHeight?.();
-  });
-
-  it('leaves the pane without --tsh and without wf-tide-strip-on while the strip is showing', () => {
-    const ref = mapPane();
-    render(
-      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref} />,
-    );
-    expect(screen.getByTestId('wf-tide-strip')).toBeInTheDocument();
-    expect(ref.current.style.getPropertyValue('--tsh')).toBe('');
-    expect(ref.current.classList.contains('wf-tide-strip-on')).toBe(false);
-  });
-});
-
-/**
- * `onHeightChange` (T7 follow-up, Codex P1 on the T7 PR) — the strip's resize callback
- * reports the number to this callback, so `MapView` can retrigger `MapCallout`'s own repaint
- * when the strip's real rect changes. This suite pins the callback's own contract in isolation
- * (called with the right number, on the right occasions, `null` on cleanup) — `MapCallout.test.jsx`
- * pins the OTHER half, that a changing prop actually re-triggers that component's repaint.
- */
-describe('MapTideStrip — onHeightChange (T7 follow-up, Codex P1)', () => {
-  let restoreRO;
-  let restoreHeight;
-
-  beforeEach(() => {
-    restoreRO = installResizeObserver();
-    restoreHeight = null;
-  });
-
-  afterEach(() => {
-    restoreRO();
-    restoreHeight?.();
-  });
-
-  it('is called with the real height, open', () => {
-    restoreHeight = stubOffsetHeight(166);
-    const ref = mapPane();
-    const onHeightChange = vi.fn();
-    render(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref}
-        onHeightChange={onHeightChange}
-      />,
-    );
-    expect(onHeightChange).toHaveBeenCalledWith(166);
-  });
-
-  it('is called with the real height, collapsed — a DIFFERENT number from open, a real measurement', () => {
-    restoreHeight = stubOffsetHeight(34);
-    const ref = mapPane();
-    const onHeightChange = vi.fn();
-    render(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} collapsed mapPaneRef={ref}
-        onHeightChange={onHeightChange}
-      />,
-    );
-    expect(onHeightChange).toHaveBeenCalledWith(34);
-  });
-
-  it('is called with null on unmount — a stale height is exactly as wrong as no height', () => {
-    restoreHeight = stubOffsetHeight(166);
-    const ref = mapPane();
-    const onHeightChange = vi.fn();
-    const { unmount } = render(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref}
-        onHeightChange={onHeightChange}
-      />,
-    );
-    onHeightChange.mockClear();
-    unmount();
-    expect(onHeightChange).toHaveBeenCalledWith(null);
-  });
-
-  it('is never called at all when the strip never mounts (not visible)', () => {
-    const ref = mapPane();
-    const onHeightChange = vi.fn();
-    render(
-      <MapTideStrip
-        model={baseModel({ visible: false })} tide={null} activeRow={activeRow} mapPaneRef={ref}
-        onHeightChange={onHeightChange}
-      />,
-    );
-    expect(onHeightChange).not.toHaveBeenCalled();
-  });
-
-  it('tolerates no onHeightChange at all — the desktop-vs-phone mount split means only one caller ever passes it live at a time, but neither may crash without it', () => {
-    restoreHeight = stubOffsetHeight(166);
-    const ref = mapPane();
-    expect(() => render(
-      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref} />,
-    )).not.toThrow();
-  });
 });
 
 describe('TY — the design\'s vertical mapping', () => {
@@ -319,23 +140,16 @@ describe('TY — the design\'s vertical mapping', () => {
 });
 
 describe('MapTideStrip — the chart mapping (plan §7 check 5)', () => {
-  let restoreRO;
 
-  beforeEach(() => {
-    restoreRO = installResizeObserver();
-  });
 
-  afterEach(() => {
-    restoreRO();
-  });
 
   it('places the light dot at left: windowPosition·100%, top: TY(windowLevel)', () => {
     const tide = tideFixture();
-    const ref = mapPane();
-    render(<MapTideStrip model={baseModel()} tide={tide} activeRow={activeRow} mapPaneRef={ref} />);
+    render(<MapTideStrip model={baseModel()} tide={tide} activeRow={activeRow} />);
     const dot = screen.getByTestId('wf-tide-strip-dot');
-    expect(dot.style.top).toBe(`${TY(tide.windowLevel)}%`);
-    expect(dot.style.left).toBe(`${tide.windowPosition * 100}%`);
+    // jsdom 31 reads a style figure back at six significant digits (cssTestKit's cssNumber).
+    expect(dot.style.top).toBe(`${cssNumber(TY(tide.windowLevel))}%`);
+    expect(dot.style.left).toBe(`${cssNumber(tide.windowPosition * 100)}%`);
   });
 
   it('the fixture\'s own curve and windowLevel agree within 0.02 (mirrors TideSurfaceAgreementTest)', () => {
@@ -350,23 +164,20 @@ describe('MapTideStrip — the chart mapping (plan §7 check 5)', () => {
   });
 
   it('draws no dot when windowPosition is not finite, even with a finite windowLevel', () => {
-    const ref = mapPane();
     const tide = tideFixture({ windowPosition: null });
-    render(<MapTideStrip model={baseModel()} tide={tide} activeRow={activeRow} mapPaneRef={ref} />);
+    render(<MapTideStrip model={baseModel()} tide={tide} activeRow={activeRow} />);
     expect(screen.queryByTestId('wf-tide-strip-dot')).not.toBeInTheDocument();
   });
 
   it('draws no dot when windowLevel is not finite, even with a finite windowPosition', () => {
-    const ref = mapPane();
     const tide = tideFixture({ windowLevel: undefined });
-    render(<MapTideStrip model={baseModel()} tide={tide} activeRow={activeRow} mapPaneRef={ref} />);
+    render(<MapTideStrip model={baseModel()} tide={tide} activeRow={activeRow} />);
     expect(screen.queryByTestId('wf-tide-strip-dot')).not.toBeInTheDocument();
   });
 
   it('draws the night rects\' x/width from the served sunrise/sunset positions', () => {
-    const ref = mapPane();
     const tide = tideFixture({ sunrisePosition: 0.25, sunsetPosition: 0.8 });
-    render(<MapTideStrip model={baseModel()} tide={tide} activeRow={activeRow} mapPaneRef={ref} />);
+    render(<MapTideStrip model={baseModel()} tide={tide} activeRow={activeRow} />);
     const svg = screen.getByTestId('wf-tide-strip-svg');
     const rects = svg.querySelectorAll('rect');
     expect(rects).toHaveLength(2);
@@ -377,16 +188,14 @@ describe('MapTideStrip — the chart mapping (plan §7 check 5)', () => {
   });
 
   it('draws no night rects when the sunrise/sunset positions are absent (e.g. a polar day)', () => {
-    const ref = mapPane();
     const tide = tideFixture({ sunrisePosition: null, sunsetPosition: null });
-    render(<MapTideStrip model={baseModel()} tide={tide} activeRow={activeRow} mapPaneRef={ref} />);
+    render(<MapTideStrip model={baseModel()} tide={tide} activeRow={activeRow} />);
     expect(screen.getByTestId('wf-tide-strip-svg').querySelectorAll('rect')).toHaveLength(0);
   });
 
   it('the whole chart overlay is aria-hidden — not only the svg', () => {
-    const ref = mapPane();
     render(
-      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref} />,
+      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} />,
     );
     // The overlay HTML labels (sunrise/sunset, extrema, the dot's height) are siblings of the svg
     // inside this same container, not descendants of it — hiding only the svg would leave them
@@ -396,21 +205,16 @@ describe('MapTideStrip — the chart mapping (plan §7 check 5)', () => {
   });
 
   it('the state phrase is real accessible text beside the hidden chart', () => {
-    const ref = mapPane();
     render(
-      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref} />,
+      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} />,
     );
-    expect(screen.getByTestId('wf-tide-strip-state')).toHaveTextContent('mid tide, rising');
+    expect(screen.getByTestId('wf-tide-strip-state')).toHaveTextContent('Mid tide, rising');
   });
 });
 
 describe('MapTideStrip — the plain-text next-fit line, rendered', () => {
-  let restoreRO;
-  beforeEach(() => { restoreRO = installResizeObserver(); });
-  afterEach(() => { restoreRO(); });
 
   it('renders the noStrip kind as plain text: no button, no ›, no "beyond"', () => {
-    const ref = mapPane();
     render(
       <MapTideStrip
         model={baseModel({
@@ -421,7 +225,7 @@ describe('MapTideStrip — the plain-text next-fit line, rendered', () => {
         })}
         tide={tideFixture()}
         activeRow={activeRow}
-        mapPaneRef={ref}
+       
       />,
     );
     const footer = screen.getByTestId('wf-tide-strip-footer');
@@ -434,47 +238,35 @@ describe('MapTideStrip — the plain-text next-fit line, rendered', () => {
 });
 
 describe('MapTideStrip — accessibility (adversarial review)', () => {
-  let restoreRO;
 
-  beforeEach(() => {
-    restoreRO = installResizeObserver();
-  });
 
-  afterEach(() => {
-    restoreRO();
-  });
 
   it('the strip is a labelled landmark a screen reader can jump to as one unit', () => {
-    const ref = mapPane();
     render(
-      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref} />,
+      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} />,
     );
     expect(screen.getByRole('group', { name: 'Tide' })).toBe(screen.getByTestId('wf-tide-strip'));
   });
 
-  it('the collapsed toggle\'s accessible name excludes the decorative glyph', () => {
-    const ref = mapPane();
+  it('the header control is named "Close tide", with a decorative chevron and no expanded state of its own', () => {
     render(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} collapsed mapPaneRef={ref}
-      />,
+      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} />,
     );
-    // `▴` sits in its own `aria-hidden` span (MapTideStrip.jsx) — an accessible-name computation
-    // that still picked it up would mean the wrapping regressed back to a bare glyph.
-    expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument();
+    const close = screen.getByRole('button', { name: 'Close tide' });
+    expect(close).not.toHaveAttribute('aria-expanded');
+    expect(close.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('moves focus to the strip after the next-fit jump, so activating it never drops focus to <body>', () => {
     const onSelectEv = vi.fn();
     const nextRow = { dayLabel: 'Thursday', eventType: 'SUNSET' };
-    const ref = mapPane();
     render(
       <MapTideStrip
         model={baseModel({ dimmed: [{ name: 'X' }], dominantWant: 'HIGH', nextFitRow: nextRow })}
         tide={tideFixture()}
         activeRow={activeRow}
         onSelectEv={onSelectEv}
-        mapPaneRef={ref}
+       
       />,
     );
     fireEvent.click(screen.getByTestId('wf-tide-strip-next'));
@@ -510,7 +302,7 @@ describe('footerModel — exact copy, all four count cases (plan §7, T6 #8)', (
   it('none miss', () => {
     const model = baseModel({ namedCoastal: new Array(16).fill(0), matched: new Array(6).fill(0) });
     const { countText, restText } = footerModel(model);
-    expect(`${countText}${restText}`).toBe('6 of 16 coastal spots have the water they want');
+    expect(`${countText}${restText}`).toBe('6 of 16 coastal spots have good water');
   });
 
   it('no fit either way', () => {
@@ -608,27 +400,19 @@ describe('nextFitCopy — the three outcomes: jump, plain text, beyond (plan §7
 });
 
 describe('MapTideStrip — footer wiring', () => {
-  let restoreRO;
 
-  beforeEach(() => {
-    restoreRO = installResizeObserver();
-  });
 
-  afterEach(() => {
-    restoreRO();
-  });
 
   it('renders the jump button and calls onSelectEv with the row object, not an index', () => {
     const onSelectEv = vi.fn();
     const nextRow = { dayLabel: 'Thursday', eventType: 'SUNSET' };
-    const ref = mapPane();
     render(
       <MapTideStrip
         model={baseModel({ dimmed: [{ name: 'X' }], dominantWant: 'HIGH', nextFitRow: nextRow })}
         tide={tideFixture()}
         activeRow={activeRow}
         onSelectEv={onSelectEv}
-        mapPaneRef={ref}
+       
       />,
     );
     fireEvent.click(screen.getByTestId('wf-tide-strip-next'));
@@ -636,13 +420,12 @@ describe('MapTideStrip — footer wiring', () => {
   });
 
   it('renders the beyond denial, with no button, when nextFitRow is -1', () => {
-    const ref = mapPane();
     render(
       <MapTideStrip
         model={baseModel({ dimmed: [{ name: 'X' }], dominantWant: 'HIGH', nextFitRow: -1 })}
         tide={tideFixture()}
         activeRow={activeRow}
-        mapPaneRef={ref}
+       
       />,
     );
     expect(screen.queryByTestId('wf-tide-strip-next')).not.toBeInTheDocument();
@@ -652,7 +435,6 @@ describe('MapTideStrip — footer wiring', () => {
   });
 
   it('renders the leading count sentence itself — not only asserted against footerModel in isolation', () => {
-    const ref = mapPane();
     render(
       <MapTideStrip
         model={baseModel({
@@ -663,7 +445,7 @@ describe('MapTideStrip — footer wiring', () => {
         })}
         tide={tideFixture()}
         activeRow={activeRow}
-        mapPaneRef={ref}
+       
       />,
     );
     expect(screen.getByTestId('wf-tide-strip-footer')).toHaveTextContent(
@@ -672,176 +454,42 @@ describe('MapTideStrip — footer wiring', () => {
   });
 });
 
-describe('MapTideStrip — collapse', () => {
-  let restoreRO;
+describe('MapTideStrip — the close control', () => {
 
-  beforeEach(() => {
-    restoreRO = installResizeObserver();
+
+
+  it('is always the open form: the header, the chart and the footer, never a collapsed row', () => {
+    render(
+      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} />,
+    );
+    expect(screen.getByTestId('wf-tide-strip-header')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-tide-strip-footer')).toBeInTheDocument();
+    expect(screen.queryByTestId('wf-tide-strip-collapsed')).toBeNull();
   });
 
-  afterEach(() => {
-    restoreRO();
-  });
-
-  it('renders the collapsed row instead of the header/chart/footer when collapsed', () => {
-    const ref = mapPane();
+  it('calls onToggleCollapse on the header control', () => {
+    const onToggleCollapse = vi.fn();
     render(
       <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} collapsed mapPaneRef={ref}
-      />,
-    );
-    expect(screen.getByTestId('wf-tide-strip-collapsed')).toBeInTheDocument();
-    expect(screen.queryByTestId('wf-tide-strip-header')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('wf-tide-strip-footer')).not.toBeInTheDocument();
-  });
-
-  describe('the collapsed row\'s aligned count (collapse-and-topic-pips-plan.md §4)', () => {
-    const collapsedWith = (model) => render(
-      <MapTideStrip
-        model={model} tide={tideFixture()} activeRow={{ ...activeRow, time: '16:23' }} collapsed mapPaneRef={mapPane()}
-      />,
-    );
-
-    it('says K of N aligned, drops the time and never says dimmed', () => {
-      collapsedWith(baseModel({ dimmed: new Array(10).fill(0) }));
-      const row = screen.getByTestId('wf-tide-strip-collapsed');
-      expect(screen.getByTestId('wf-tide-strip-aligned')).toHaveTextContent('6 of 16 aligned');
-      expect(screen.getByTestId('wf-tide-strip-aligned')).toHaveAttribute('data-kind', 'some');
-      expect(row).not.toHaveTextContent('16:23');
-      expect(row).not.toHaveTextContent('dimmed');
-      expect(row).toHaveTextContent('2.6 m');
-    });
-
-    it('says none of N aligned when every spot is dimmed, and all N aligned when none is', () => {
-      const { unmount } = collapsedWith(baseModel({ dimmed: new Array(16).fill(0) }));
-      expect(screen.getByTestId('wf-tide-strip-aligned')).toHaveTextContent('none of 16 aligned');
-      expect(screen.getByTestId('wf-tide-strip-aligned')).toHaveAttribute('data-kind', 'none');
-      unmount();
-      collapsedWith(baseModel({ dimmed: [] }));
-      expect(screen.getByTestId('wf-tide-strip-aligned')).toHaveTextContent('all 16 aligned');
-    });
-
-    it('draws no count when the fit is unknown or no coastal spot is in view', () => {
-      const { unmount } = collapsedWith(baseModel({ fitKnown: false }));
-      expect(screen.queryByTestId('wf-tide-strip-aligned')).toBeNull();
-      unmount();
-      collapsedWith(baseModel({ namedCoastal: [] }));
-      expect(screen.queryByTestId('wf-tide-strip-aligned')).toBeNull();
-    });
-  });
-
-  it('calls onToggleCollapse on the toggle button, in both directions', () => {
-    const onToggleCollapse = vi.fn();
-    const ref = mapPane();
-    const { rerender } = render(
-      <MapTideStrip
         model={baseModel()} tide={tideFixture()} activeRow={activeRow}
-        collapsed={false} onToggleCollapse={onToggleCollapse} mapPaneRef={ref}
+        onToggleCollapse={onToggleCollapse}
       />,
     );
     fireEvent.click(screen.getByTestId('wf-tide-strip-toggle'));
     expect(onToggleCollapse).toHaveBeenCalledTimes(1);
-
-    rerender(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow}
-        collapsed onToggleCollapse={onToggleCollapse} mapPaneRef={ref}
-      />,
-    );
-    fireEvent.click(screen.getByTestId('wf-tide-strip-toggle'));
-    expect(onToggleCollapse).toHaveBeenCalledTimes(2);
-  });
-
-  it('leaves focus on the new toggle after "Open" and after "Collapse" (the button remounts between forms)', () => {
-    const ref = mapPane();
-    function Host() {
-      const [collapsed, setCollapsed] = React.useState(true);
-      return (
-        <MapTideStrip
-          model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref}
-          collapsed={collapsed} onToggleCollapse={() => setCollapsed((v) => !v)}
-        />
-      );
-    }
-    render(<Host />);
-    screen.getByTestId('wf-tide-strip-toggle').focus();
-    fireEvent.click(screen.getByTestId('wf-tide-strip-toggle'));
-    expect(screen.queryByTestId('wf-tide-strip-collapsed')).toBeNull();
-    expect(document.activeElement).toBe(screen.getByTestId('wf-tide-strip-toggle'));
-    fireEvent.click(screen.getByTestId('wf-tide-strip-toggle'));
-    expect(screen.getByTestId('wf-tide-strip-collapsed')).toBeInTheDocument();
-    expect(document.activeElement).toBe(screen.getByTestId('wf-tide-strip-toggle'));
-  });
-
-  it('does not take focus when the collapse came from elsewhere', () => {
-    const ref = mapPane();
-    const outside = document.createElement('button');
-    document.body.appendChild(outside);
-    const { rerender } = render(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref} collapsed={false}
-      />,
-    );
-    outside.focus();
-    rerender(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref} collapsed
-      />,
-    );
-    expect(document.activeElement).toBe(outside);
-    outside.remove();
-  });
-
-  // ⚠️ This proves the CONTROLLED-COMPONENT half of "collapse does not reset on window change"
-  // (plan T6 item 5) — that `collapsed` is a plain prop this component never overrides on its own
-  // when `model`/`tide`/`activeRow` change under it. It does NOT exercise the other half of that
-  // guarantee: that `MapView`'s own `tideStripCollapsed` state (a plain `useState`, never reset by
-  // any effect) is itself never reset on a real window change — that guarantee currently has no
-  // test anywhere in the suite (adversarial review, test-quality lens), and is simple enough by
-  // inspection (no effect reaches it) that this phase accepts the gap rather than standing up a
-  // full `MapView` render just to prove a `useState` does what `useState` does.
-  it('a new model/tide/activeRow triple does not reset the collapsed prop this component was handed', () => {
-    const ref = mapPane();
-    const { rerender } = render(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} collapsed mapPaneRef={ref}
-      />,
-    );
-    expect(screen.getByTestId('wf-tide-strip-collapsed')).toBeInTheDocument();
-
-    const otherTide = tideFixture({ locationName: 'Robin Hood\'s Bay', state: 'HIGH' });
-    rerender(
-      <MapTideStrip
-        model={baseModel({ representative: 'Robin Hood\'s Bay' })}
-        tide={otherTide}
-        activeRow={{ ...activeRow, date: '2026-09-21', eventType: 'SUNSET', time: '19:52' }}
-        collapsed
-        mapPaneRef={ref}
-      />,
-    );
-    expect(screen.getByTestId('wf-tide-strip-collapsed')).toBeInTheDocument();
-    expect(screen.queryByTestId('wf-tide-strip-header')).not.toBeInTheDocument();
   });
 });
 
 describe('MapTideStrip — the guide door (G3)', () => {
-  let restoreHeight;
-  let restoreRO;
   beforeEach(() => {
     mockOpenGuide.mockClear();
-    restoreHeight = stubOffsetHeight(120);
-    restoreRO = installResizeObserver();
-  });
-  afterEach(() => {
-    restoreHeight();
-    restoreRO();
   });
 
   it('puts a ? in the header, before the collapse toggle, that opens map#tide without collapsing the strip', () => {
     const onToggle = vi.fn();
     render(
       <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={mapPane()} onToggle={onToggle}
+        model={baseModel()} tide={tideFixture()} activeRow={activeRow} onToggle={onToggle}
       />,
     );
     const header = screen.getByTestId('wf-tide-strip-header');
@@ -851,14 +499,5 @@ describe('MapTideStrip — the guide door (G3)', () => {
     fireEvent.click(link);
     expect(mockOpenGuide).toHaveBeenCalledWith('map', 'tide', expect.any(Object));
     expect(onToggle).not.toHaveBeenCalled();
-  });
-
-  it('draws no ? on the locked teaser, which is one button (the upsell popover carries its own door)', () => {
-    render(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={mapPane()} locked
-      />,
-    );
-    expect(screen.queryByTestId('guide-link')).toBeNull();
   });
 });

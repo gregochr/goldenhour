@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildPickCards, eventKicker, newestRunLabel, readyBusyLine, resolveSuggestions,
+  buildPickCards, eventKicker, readyBusyLine, resolveSuggestions,
 } from '../utils/askModel.js';
 import {
   astroRow, auroraRow, briefing, nightPick, pick, slot,
@@ -73,7 +73,7 @@ describe('buildPickCards — night cards, edge by edge', () => {
       nightsOf({ astro: new Map([['2026-10-05', [astroRow({ moonPhase: ' Full Moon ' })]]]) }));
 
     expect(blank[0].moon).toBe('23%');
-    expect(padded[0].moon).toBe('Full Moon · 23%');
+    expect(padded[0].moon).toBe('Full Moon, 23%');
   });
 
   it('prints a night window only when both ends are served', () => {
@@ -229,38 +229,6 @@ describe('resolveSuggestions — edges', () => {
   });
 });
 
-describe('newestRunLabel — edges', () => {
-  it('skips a question with no usable run label however new it is', () => {
-    const questions = [
-      { runLabel: null, generatedAt: '2026-10-06T05:00:00' },
-      { runLabel: '06:02', generatedAt: '2026-10-05T05:02:11' },
-    ];
-
-    expect(newestRunLabel(questions)).toBe('06:02');
-  });
-
-  it('tolerates a hole in the list', () => {
-    expect(newestRunLabel([null, { runLabel: '06:02', generatedAt: '2026-10-05T05:02:11' }])).toBe('06:02');
-  });
-
-  it('keeps the first of two runs generated at the same instant', () => {
-    const questions = [
-      { runLabel: '06:02', generatedAt: '2026-10-05T05:02:11' },
-      { runLabel: '06:03', generatedAt: '2026-10-05T05:02:11' },
-    ];
-
-    expect(newestRunLabel(questions)).toBe('06:02');
-  });
-
-  it('takes the later of two runs whichever order they are served in', () => {
-    const early = { runLabel: '06:02', generatedAt: '2026-10-05T05:02:11' };
-    const late = { runLabel: '18:03', generatedAt: '2026-10-05T17:03:40' };
-
-    expect(newestRunLabel([early, late])).toBe('18:03');
-    expect(newestRunLabel([late, early])).toBe('18:03');
-  });
-});
-
 describe('readyBusyLine and eventKicker — edges', () => {
   it.each([
     ['06:02', 'Opening this morning’s answer'],
@@ -288,9 +256,9 @@ describe('readyBusyLine and eventKicker — edges', () => {
   });
 
   it('spells an event type for reading and trims the space it leaves', () => {
-    expect(eventKicker('LUNAR_ECLIPSE')).toBe('LUNAR ECLIPSE');
-    expect(eventKicker('_ECLIPSE_')).toBe('ECLIPSE');
-    expect(eventKicker(' ECLIPSE ')).toBe('ECLIPSE');
+    expect(eventKicker('LUNAR_ECLIPSE')).toBe('Lunar eclipse');
+    expect(eventKicker('_ECLIPSE_')).toBe('Eclipse');
+    expect(eventKicker(' ECLIPSE ')).toBe('Eclipse');
     expect(eventKicker(null)).toBe('');
     expect(eventKicker(undefined)).toBe('');
   });

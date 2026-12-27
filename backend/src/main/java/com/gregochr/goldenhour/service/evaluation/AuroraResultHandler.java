@@ -4,6 +4,9 @@ import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.model.AuroraForecastScore;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.ModelUsage;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.JobRunService;
@@ -131,12 +134,7 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
 
         AlertLevel level = parsedAlertLevel != null ? parsedAlertLevel : AlertLevel.QUIET;
 
-        int threshold = (level == AlertLevel.STRONG)
-                ? auroraProperties.getBortleThreshold().getStrong()
-                : auroraProperties.getBortleThreshold().getModerate();
-
-        List<LocationEntity> candidates = locationRepository
-                .findByBortleClassLessThanEqualAndEnabledTrue(threshold);
+        List<LocationEntity> candidates = candidatesFor(level);
         if (candidates.isEmpty()) {
             LOG.info("Aurora batch result: no Bortle-eligible locations for re-triage");
             return AuroraBatchOutcome.failure("No Bortle-eligible locations at result processing time");
@@ -155,9 +153,27 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
             return AuroraBatchOutcome.failure("No viable locations after re-triage");
         }
 
+        return scoreAndCache(outcome.rawText(), level, triage);
+    }
+
+    /** The enabled locations dark enough (by Bortle class) for this alert level. */
+    private List<LocationEntity> candidatesFor(AlertLevel level) {
+        int threshold = (level == AlertLevel.STRONG)
+                ? auroraProperties.getBortleThreshold().getStrong()
+                : auroraProperties.getBortleThreshold().getModerate();
+
+        return locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(threshold);
+    }
+
+    /**
+     * Scores the viable places from Claude's response, adds the 1★ fallback for the rejected ones
+     * and writes both to {@link AuroraStateCache}.
+     */
+    private AuroraBatchOutcome scoreAndCache(String rawText, AlertLevel level,
+            WeatherTriageService.TriageResult triage) {
         try {
             List<AuroraForecastScore> scores = claudeAuroraInterpreter.parseBatchResponse(
-                    outcome.rawText(), level, triage.viable(), triage.cloudByLocation());
+                    rawText, level, triage.viable(), triage.cloudByLocation());
 
             List<AuroraForecastScore> allScores = new ArrayList<>(scores);
             for (LocationEntity rejected : triage.rejected()) {
@@ -221,10 +237,9 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
         try {
             jobRunService.logBatchResult(
                     context.jobRunId(), context.batchId(), outcome.customId(),
-                    outcome.succeeded(),
-                    outcome.errorType(), outcome.errorMessage(),
-                    model, outcome.tokenUsage(),
-                    null, null, null, outcome.cacheDiagnostics());
+                    new CallOutcome(outcome.succeeded(), outcome.errorMessage(), outcome.errorType()),
+                    ModelUsage.batch(model, outcome.tokenUsage(), outcome.cacheDiagnostics()),
+                    TargetEvent.NONE, null);
         } catch (Exception e) {
             LOG.warn("Aurora batch: failed to persist api_call_log for customId={}: {}",
                     outcome.customId(), e.getMessage());
@@ -251,11 +266,10 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
                     context.jobRunId(), outcome.durationMs(),
                     outcome.loggedStatusCode(),
                     outcome.succeeded() ? null : outcome.errorMessage(),
-                    outcome.succeeded(), outcome.errorMessage(),
-                    task.model(), tokens,
-                    false,
-                    null, null,
-                    outcome.errorType(), outcome.cacheDiagnostics());
+                    new CallOutcome(outcome.succeeded(), outcome.errorMessage(), outcome.errorType(),
+                            outcome.requestId()),
+                    ModelUsage.live(task.model(), tokens, outcome.cacheDiagnostics()),
+                    TargetEvent.NONE);
         } catch (Exception e) {
             LOG.warn("Aurora sync: failed to persist api_call_log for {}: {}",
                     task.taskKey(), e.getMessage());

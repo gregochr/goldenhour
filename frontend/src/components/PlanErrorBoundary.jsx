@@ -12,7 +12,7 @@ import { purgeServiceWorkerState } from '../utils/serviceWorkerReset.js';
  * <h2>Why this exists at all, and why it is not general error handling</h2>
  *
  * <p>The Plan shell hydrates persisted state on every mount — a ~1.3 MB briefing payload from
- * {@code photocast_swr:v4:} ({@code WindowFirstBriefingContext.jsx}), the forecast cache
+ * {@code photocast_swr:v4:} ({@code useBriefingFeeds.js}), the forecast cache
  * {@code useForecasts} keeps, the reach lens, the rating floor —
  * and the cog and Sign out live INSIDE the subtree this boundary guards, with no header outside it.
  * A crash reproduced from any of that survives a plain reload: blank page, reload, blank page, with
@@ -48,6 +48,7 @@ import { purgeServiceWorkerState } from '../utils/serviceWorkerReset.js';
  * @param {object}   props
  * @param {React.ReactNode} props.children   the subtree this guards
  * @param {function} props.onSignOut         ends the session; the button's handler
+ * @param {function} [props.onCrash]         told when the guarded subtree crashed, so state derived from it can reset
  * @param {function} [props.reload]          defaults to reloading the page. Overridable because
  *        jsdom 30 cannot stub `window.location.reload` directly (own non-configurable property).
  */
@@ -67,6 +68,8 @@ class PlanErrorBoundary extends React.Component {
     // The stack goes here rather than on screen: it is the thing worth having in a bug report and
     // the thing nobody can act on in a panel.
     console.error('Plan crashed:', error, info?.componentStack);
+    // The page around the boundary resets whatever it derived from the crashed shell (the map view's inert footer).
+    this.props.onCrash?.();
   }
 
   componentDidMount() {
@@ -121,14 +124,14 @@ class PlanErrorBoundary extends React.Component {
     if (!error) return children;
 
     // ⚠️ The fallback carries its OWN <main>: since the aurora banner's provider lift
-    // (docs/engineering/aurora-banner-plan.md §4 D1) this boundary sits OUTSIDE App's <main>, so a
+    // (docs/engineering/aurora-banner-plan.md §4 D1) this boundary sits OUTSIDE AppMain's <main>, so a
     // crash would otherwise leave the page with no main landmark and the card flush to the viewport
     // edges. `flex-1 min-h-0 overflow-y-auto` is inert on the block-flow tabs and, on the Map tab's
     // fixed-height flex column, lets the card take the column and scroll. A healthy boundary returns
     // `children`, so there is never a second <main>.
     return (
       <main className="px-4 py-6 flex-1 min-h-0 overflow-y-auto">
-      <div data-testid="plan-error" className="card border-red-900/50 text-center py-8" role="alert">
+      <div data-testid="plan-error" className="card border-danger/50 text-center py-8" role="alert">
         {/* The subtree that died normally supplies the page's only <h1>. Without this the fallback
             is a page with no heading at all. */}
         <div className="flex justify-center mb-4">
@@ -146,14 +149,14 @@ class PlanErrorBoundary extends React.Component {
             that PR's scope, since a correct fix here needs BOTH the missing `focus:` prefix AND a
             real design call on whether a decorative, non-interactive landing heading wants a ring at
             all, not a mechanical substitution. */}
-        <h2 ref={this.headingRef} tabIndex={-1} className="text-red-400 font-medium mb-2 outline-none">
-          At a Glance stopped working
+        <h2 ref={this.headingRef} tabIndex={-1} className="text-danger font-medium mb-2 outline-none">
+          This week stopped working
         </h2>
         {/* The message, not the stack. Enough to quote into a bug report; the rest is in the console. */}
-        <p data-testid="plan-error-detail" className="text-plex-text-secondary text-sm mb-4">
+        <p data-testid="plan-error-detail" className="text-ink-2 text-sm mb-4">
           {error.message || String(error)}
         </p>
-        <p className="text-plex-text-muted text-xs mb-4">You will stay signed in.</p>
+        <p className="text-ink-3 text-xs mb-4">You will stay signed in.</p>
         <div className="flex justify-center gap-3">
           <button
             type="button"
@@ -181,6 +184,7 @@ class PlanErrorBoundary extends React.Component {
 PlanErrorBoundary.propTypes = {
   children: PropTypes.node,
   onSignOut: PropTypes.func.isRequired,
+  onCrash: PropTypes.func,
   reload: PropTypes.func,
 };
 

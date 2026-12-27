@@ -164,6 +164,14 @@ public class LocationEntity {
     @Column(name = "drive_point_lon", updatable = false)
     private Double drivePointLon;
 
+    /**
+     * The walk from the drive point to the place in minutes (parking-spots-plan), or null when not recorded. Only
+     * meaningful beside a drive point (the service enforces that). Not updatable through the entity: written only by
+     * {@code LocationRepository.updateDrivePoint} and the insert.
+     */
+    @Column(name = "drive_point_walk_minutes", updatable = false)
+    private Integer drivePointWalkMinutes;
+
     /** Number of consecutive forecast failures for this location. Used for auto-disabling. */
     @Column(name = "consecutive_failures", updatable = false)
     @Builder.Default
@@ -408,7 +416,7 @@ public class LocationEntity {
         // location under a canopy has no sky to forecast. #347 added
         // WOODLAND here, which silently undid V132: those woods had been removed from the sky lane
         // by losing LANDSCAPE, and this put them straight back, so every engine would have sent
-        // them to the fiery-sky prompt on clear mornings. That is the opposite of what #347's own
+        // them to the red-sky prompt on clear mornings. That is the opposite of what #347's own
         // commit message claimed ("deliberately no rating and no model call").
         //
         // Woods reach the BRIEFING through a different predicate — BriefingService.isColourLocation

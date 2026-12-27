@@ -196,7 +196,8 @@ function itemsFor(vpName, centre, zoom, selectedName = null) {
   return { items, w, h, inView: inView.size };
 }
 
-const seed = (rects) => seedObstacles(rects, { left: 0, top: 0 }, 5);
+// A surface that no longer exists in the harness (the retired landing card, `wf-land`) leaves a hole: skip it, so its arm reads as the baseline.
+const seed = (rects) => seedObstacles(rects.filter(Boolean), { left: 0, top: 0 }, 5);
 const run = (items, w, h, rects) => placeLabelPass(items, w, h, seed(rects));
 const hits = (b, o) => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y;
 

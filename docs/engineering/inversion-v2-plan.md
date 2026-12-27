@@ -989,6 +989,22 @@ after a month. The two raw 8s on the 31st sunrise are v2-scored sites other than
   morning, so `inside` agrees with the model; the photographer at 395 m says the real top was lower. That
   is model resolution, not a rule to change on one morning.
 
+**Recheck, 2026-12-27 (before building; 5a is merged, #1652, and none of 5b is built).** Corrections to the text above:
+
+- Raw ≥ 8 is **not** an upper bound: raw is taken after the `in-cloud` cap, so the slots 5b would release are not in it.
+- Option B can lift more than a 6 or 7: a v1 score of 4 is stored as at most 5 today and could become 8. Where the slot is
+  rated, that puts the inversion block in the user message, so option B as decided needs the owner's Sky Eval.
+- Six new response fields, not seven: `cloud_cover_850hPa` is already parsed. The raise cap now lives in
+  `InversionAugmentation`.
+- The level-cloud readings in the table were left in a session scratchpad and are gone; they must be fetched again.
+- `photocast.inversion.v2.enabled` turns off all of v2, so 5b wants its own switch.
+
+**Proposed, owner to decide.** First count, on production, the mornings the old `in-cloud` test held down; build only if at
+least three separate mornings would newly alert and the known negatives (Skiddaw 4 Nov 2024, the 451 m site 15 Oct 2025)
+stay capped. If built, **narrow** option B: skip the raise cap only where the old `in-cloud` test fired and the level-cloud
+test overruled it. Lingmoor still stores 8, and rated slots are almost untouched, because the old test needs visibility
+under 5 km, which triage already stands down.
+
 **Order and gates.** The v2 recount first; then 5a (small, and it makes the roster's 8s visible at all);
 then 5b. Each PR runs the backend ladder, updates `conditions.md`, adds a `changelog.d/` entry, and is
 built by Sonnet per CLAUDE.md. Revert: 5b by `photocast.inversion.v2.enabled` (config, no deploy); 5a by

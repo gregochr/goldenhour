@@ -14,7 +14,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,6 +24,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -57,11 +60,13 @@ import java.util.function.Predicate;
  * @param laterWindows solar windows the Plan tab does not render, or travel days, that have not passed and carry
  *                    tide facts (ask-place-tide plan T2-1): served for tide questions only, never rated, never in
  *                    {@link #windows}; chronological, empty when there are none
+ * @param warnings    the Met Office weather warnings in force, read-only facts for Ask's typed conversations
+ *                    (weather-warnings-plan.md section 14, W6); {@link Warnings#NONE} when the feature is off
  */
 public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate today,
         List<Window> windows, List<Topic> hotTopics, List<ComingUp> comingUp,
         boolean briefingStale, Nights nights, List<Area> areas, Map<Long, List<String>> locationAliases,
-        List<LaterWindow> laterWindows) {
+        List<LaterWindow> laterWindows, Warnings warnings) {
 
     /** The least served rating a slot may carry and still be offered as a pick. */
     public static final int MIN_PICK_RATING = 3;
@@ -81,13 +86,122 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
 
     /** Canonical constructor: takes immutable copies; a null list reads as empty, null nights as none. */
     public AskSnapshot {
-        windows = windows == null ? List.of() : List.copyOf(windows);
-        hotTopics = hotTopics == null ? List.of() : List.copyOf(hotTopics);
-        comingUp = comingUp == null ? List.of() : List.copyOf(comingUp);
+        windows = copyOrEmpty(windows);
+        hotTopics = copyOrEmpty(hotTopics);
+        comingUp = copyOrEmpty(comingUp);
         nights = nights == null ? Nights.NONE : nights;
-        areas = areas == null ? List.of() : List.copyOf(areas);
+        areas = copyOrEmpty(areas);
         locationAliases = locationAliases == null ? Map.of() : copyAliases(locationAliases);
-        laterWindows = laterWindows == null ? List.of() : List.copyOf(laterWindows);
+        laterWindows = copyOrEmpty(laterWindows);
+        warnings = warnings == null ? Warnings.NONE : warnings;
+    }
+
+    /**
+     * A snapshot with no weather warnings (the shape before W6).
+     *
+     * @param generatedAt     when the briefing was built (UTC), or null
+     * @param runLabel        {@code HH:mm} Europe/London of {@code generatedAt}, or null
+     * @param today           today on the UK civil calendar
+     * @param windows         the window set
+     * @param hotTopics       the served hot topics
+     * @param comingUp        the almanac entries
+     * @param briefingStale   whether the served briefing is the last-known-good one
+     * @param nights          the night forecasts
+     * @param areas           the named areas
+     * @param locationAliases other names by location id
+     * @param laterWindows    the later windows
+     */
+    public AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate today,
+            List<Window> windows, List<Topic> hotTopics, List<ComingUp> comingUp,
+            boolean briefingStale, Nights nights, List<Area> areas, Map<Long, List<String>> locationAliases,
+            List<LaterWindow> laterWindows) {
+        this(generatedAt, runLabel, today, windows, hotTopics, comingUp, briefingStale, nights, areas,
+                locationAliases, laterWindows, Warnings.NONE);
+    }
+
+    /**
+     * The Met Office weather warnings in force at the moment the snapshot was built, as served by
+     * {@code WarningService.served()} (stored versions, the injected clock, never a simulated row).
+     *
+     * @param enabled     whether the warnings feature is on; false means Ask knows nothing of warnings and its
+     *                    prompt, tools and answers are exactly what they were before W6
+     * @param stale       whether the feed is too old (or never read) to be trusted as complete
+     * @param items       the warnings in force that cover an enabled place, most severe first
+     * @param url         the public Met Office warnings page, or null
+     * @param attribution the attribution line the licence requires beside warning text, or null
+     * @param checkedAt   when the feed was last read successfully, as {@code WarningsResponse.lastCheckedAt} (the
+     *                    clock the client's polled list also carries, so the two can be ordered), or null
+     */
+    public record Warnings(boolean enabled, boolean stale, List<Warning> items, String url, String attribution,
+            java.time.Instant checkedAt) {
+
+        /**
+         * Warnings with no feed-check time (the shape before the answer carried one).
+         *
+         * @param enabled     whether the feature is on
+         * @param stale       whether the feed is stale
+         * @param items       the warnings in force
+         * @param url         the Met Office page, or null
+         * @param attribution the attribution line, or null
+         */
+        public Warnings(boolean enabled, boolean stale, List<Warning> items, String url, String attribution) {
+            this(enabled, stale, items, url, attribution, null);
+        }
+
+        /** No warnings and no knowledge of them: the feature is off. */
+        public static final Warnings NONE = new Warnings(false, false, List.of(), null, null);
+
+        /** Canonical constructor: takes an immutable copy; null reads as empty. */
+        public Warnings {
+            items = items == null ? List.of() : List.copyOf(items);
+        }
+
+        /**
+         * Finds a warning by its id.
+         *
+         * @param id the Met Office warning id
+         * @return the warning, or empty
+         */
+        public Optional<Warning> find(String id) {
+            return items.stream().filter(w -> w.id().equals(id)).findFirst();
+        }
+    }
+
+    /**
+     * One warning as the Met Office sent it: nothing here is derived, softened or re-worded.
+     *
+     * @param id           the Met Office warning id
+     * @param version      the version in force, as the feed writes it
+     * @param level        the level word as the Met Office sent it (upper case)
+     * @param types        the weather types as the Met Office sent them
+     * @param validFrom    start of validity, or null
+     * @param validTo      end of validity, or null
+     * @param headline     the Met Office headline, or null
+     * @param whatToExpect the Met Office "what to expect" lines
+     * @param updated      whether the version in force is an update (the style guide's "Updated" label)
+     * @param locationIds  the enabled locations inside the warning's area
+     */
+    public record Warning(String id, String version, String level, List<String> types, java.time.Instant validFrom,
+            java.time.Instant validTo, String headline, List<String> whatToExpect, boolean updated,
+            Set<Long> locationIds) {
+
+        /** Canonical constructor: takes immutable copies; null reads as empty. */
+        public Warning {
+            types = types == null ? List.of() : List.copyOf(types);
+            whatToExpect = whatToExpect == null ? List.of() : List.copyOf(whatToExpect);
+            locationIds = locationIds == null ? Set.of() : Set.copyOf(locationIds);
+        }
+    }
+
+    /**
+     * This snapshot with these warnings.
+     *
+     * @param newWarnings the warnings
+     * @return the snapshot, otherwise unchanged
+     */
+    public AskSnapshot withWarnings(Warnings newWarnings) {
+        return new AskSnapshot(generatedAt, runLabel, today, windows, hotTopics, comingUp, briefingStale, nights,
+                areas, locationAliases, laterWindows, newWarnings);
     }
 
     /**
@@ -141,9 +255,28 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
      * @param tideAligned  whether the location's own wanted water is the water at the event
      * @param tideFitPhrase the served tide-fit sentence, or null
      * @param nearestTide  the nearest high or low water and its offset from the light, or null
+     * @param tideGood     whether the water is good here: aligned, or a top-quarter level at the event
      */
     public record LaterTide(long locationId, String name, String region, String tideState, boolean coastal,
-            boolean tideAligned, String tideFitPhrase, String nearestTide) {
+            boolean tideAligned, String tideFitPhrase, String nearestTide, boolean tideGood) {
+
+        /**
+         * A tide row with no water-level knowledge: good exactly when aligned.
+         *
+         * @param locationId    the location id
+         * @param name          the location name
+         * @param region        the region name
+         * @param tideState     the served tide state
+         * @param coastal       whether the location is coastal
+         * @param tideAligned   the preference fact
+         * @param tideFitPhrase the served tide-fit sentence, or null
+         * @param nearestTide   the nearest water phrase, or null
+         */
+        public LaterTide(long locationId, String name, String region, String tideState, boolean coastal,
+                boolean tideAligned, String tideFitPhrase, String nearestTide) {
+            this(locationId, name, region, tideState, coastal, tideAligned, tideFitPhrase, nearestTide,
+                    tideAligned);
+        }
     }
 
     /**
@@ -184,7 +317,12 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
      */
     public AskSnapshot withNames(List<Area> newAreas, Map<Long, List<String>> newAliases) {
         return new AskSnapshot(generatedAt, runLabel, today, windows, hotTopics, comingUp, briefingStale, nights,
-                newAreas, newAliases, laterWindows);
+                newAreas, newAliases, laterWindows, warnings);
+    }
+
+    /** An immutable copy of the list; null reads as empty. */
+    private static <T> List<T> copyOrEmpty(List<T> list) {
+        return list == null ? List.of() : List.copyOf(list);
     }
 
     private static Map<Long, List<String>> copyAliases(Map<Long, List<String>> aliases) {
@@ -326,16 +464,77 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
      *                       but it is never offered as a pick
      * @param summary        the served evaluation's prose reason for the sky, or null (cleared on retraction)
      * @param skyRating      the sky's own component score, before the tide is combined in, or null
-     * @param fierySky       the served Fiery Sky potential out of 100, or null
+     * @param fierySky       the served Red Sky potential out of 100, or null
      * @param goldenHour     the served Golden Hour potential out of 100, or null
      * @param nearestTide    the served nearest high or low water and its offset from the light
      *                       ({@code LocationTideFact.nearestSolarOffsetPhrase}), or null; it is of
      *                       either kind, so it never says when the tide would suit
+     * @param tideGood       whether the water is good here: aligned, or a top-quarter level at the event
+     * @param solarEventTime this location's own sunrise or sunset time (UTC), or null; never the window's
+     *                       {@link Window#eventTime}, which is the earliest across all places
      */
     public record Slot(Long locationId, String name, Integer rating, DisplayVerdict verdict,
             String headline, boolean canopy, String tideState, boolean tideAligned,
             String tideFitPhrase, boolean neighbourOutlier, String summary, Integer skyRating,
-            Integer fierySky, Integer goldenHour, String nearestTide) {
+            Integer fierySky, Integer goldenHour, String nearestTide, boolean tideGood,
+            LocalDateTime solarEventTime) {
+
+        /**
+         * A slot with no event time of its own.
+         *
+         * @param locationId       the location id, or null
+         * @param name             the location name
+         * @param rating           the served rating, or null
+         * @param verdict          the slot's served display verdict
+         * @param headline         the served headline, or null
+         * @param canopy           true when this is a wood
+         * @param tideState        the served tide state band, or null for an inland place
+         * @param tideAligned      the preference fact
+         * @param tideFitPhrase    the served tide-fit sentence, or null
+         * @param neighbourOutlier true when the neighbour guard marked this slot
+         * @param summary          the served prose reason, or null
+         * @param skyRating        the sky's own component score, or null
+         * @param fierySky         the served Red Sky potential, or null
+         * @param goldenHour       the served Golden Hour potential, or null
+         * @param nearestTide      the nearest water phrase, or null
+         * @param tideGood         whether the water is good here
+         */
+        public Slot(Long locationId, String name, Integer rating, DisplayVerdict verdict,
+                String headline, boolean canopy, String tideState, boolean tideAligned,
+                String tideFitPhrase, boolean neighbourOutlier, String summary, Integer skyRating,
+                Integer fierySky, Integer goldenHour, String nearestTide, boolean tideGood) {
+            this(locationId, name, rating, verdict, headline, canopy, tideState, tideAligned,
+                    tideFitPhrase, neighbourOutlier, summary, skyRating, fierySky, goldenHour, nearestTide,
+                    tideGood, null);
+        }
+
+        /**
+         * A slot with no water-level knowledge: the tide is good exactly when it is aligned.
+         *
+         * @param locationId       the location id, or null
+         * @param name             the location name
+         * @param rating           the served rating, or null
+         * @param verdict          the slot's served display verdict
+         * @param headline         the served headline, or null
+         * @param canopy           true when this is a wood
+         * @param tideState        the served tide state band, or null for an inland place
+         * @param tideAligned      the preference fact
+         * @param tideFitPhrase    the served tide-fit sentence, or null
+         * @param neighbourOutlier true when the neighbour guard marked this slot
+         * @param summary          the served prose reason, or null
+         * @param skyRating        the sky's own component score, or null
+         * @param fierySky         the served Red Sky potential, or null
+         * @param goldenHour       the served Golden Hour potential, or null
+         * @param nearestTide      the nearest water phrase, or null
+         */
+        public Slot(Long locationId, String name, Integer rating, DisplayVerdict verdict,
+                String headline, boolean canopy, String tideState, boolean tideAligned,
+                String tideFitPhrase, boolean neighbourOutlier, String summary, Integer skyRating,
+                Integer fierySky, Integer goldenHour, String nearestTide) {
+            this(locationId, name, rating, verdict, headline, canopy, tideState, tideAligned,
+                    tideFitPhrase, neighbourOutlier, summary, skyRating, fierySky, goldenHour, nearestTide,
+                    tideAligned);
+        }
 
         /**
          * A slot with no nearest-tide phrase.
@@ -352,7 +551,7 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
          * @param neighbourOutlier true when the neighbour guard marked this slot
          * @param summary          the served prose reason, or null
          * @param skyRating        the sky's own component score, or null
-         * @param fierySky         the served Fiery Sky potential, or null
+         * @param fierySky         the served Red Sky potential, or null
          * @param goldenHour       the served Golden Hour potential, or null
          */
         public Slot(Long locationId, String name, Integer rating, DisplayVerdict verdict,
@@ -690,78 +889,102 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
          * @return the spread; its {@code rated} is 0 and its bands empty when no counted region is rated
          */
         public static Spread of(Window window, AskScope scope) {
-            int[] bands = new int[STARS];
-            int unrated = 0;
-            int slotsStoodDown = 0;
-            int heldBack = 0;
-            int counted = 0;
-            int thin = 0;
-            int regionsStoodDown = 0;
-            int notScored = 0;
-            List<Pocket> pockets = new ArrayList<>();
+            Tally tally = new Tally();
             for (Region region : window.regions()) {
-                if (!scope.contains(region.name())) {
-                    continue;
+                if (scope.contains(region.name())) {
+                    tally.addRegion(region);
                 }
+            }
+            return tally.toSpread(scope);
+        }
+
+        /** The running counts of one {@link #of} fold, filled region by region. */
+        private static final class Tally {
+            private final int[] bands = new int[STARS];
+            private final List<Pocket> pockets = new ArrayList<>();
+            private int unrated;
+            private int slotsStoodDown;
+            private int heldBack;
+            private int counted;
+            private int thin;
+            private int regionsStoodDown;
+            private int notScored;
+
+            /** Files one in-scope region: stood down or not scored, thin, or counted slot by slot. */
+            void addRegion(Region region) {
                 if (region.slots().isEmpty()) {
                     if (region.coverageReason() == CoverageReason.STOOD_DOWN) {
                         regionsStoodDown++;
                     } else {
                         notScored++;
                     }
-                    continue;
+                    return;
                 }
                 if (!region.verdictEligible()) {
                     thin++;
-                    continue;
+                    return;
                 }
                 counted++;
-                int regionRated = 0;
-                int regionGameOn = 0;
-                int regionSum = 0;
+                RegionTally regionTally = new RegionTally();
                 for (Slot slot : region.slots()) {
-                    if (slot.canopy()) {
-                        continue;
-                    }
-                    if (slot.neighbourOutlier() && slotMeetsPickRules(slot)) {
-                        // The spread is a VERDICT question: the region is verdict-eligible here
-                        // (checked above), so the mark alone holds the slot back, as before the
-                        // pick/verdict split of 2026-10-22.
-                        heldBack++;
-                    } else if (RatingValidator.isInRange(slot.rating())) {
-                        bands[slot.rating() - 1]++;
-                        regionRated++;
-                        regionSum += slot.rating();
-                        regionGameOn += slot.rating() >= GAME_ON_FROM ? 1 : 0;
-                    } else {
-                        unrated++;
-                        slotsStoodDown += slot.verdict() == DisplayVerdict.STAND_DOWN ? 1 : 0;
-                    }
+                    addSlot(slot, regionTally);
                 }
-                if (regionGameOn > 0) {
-                    pockets.add(new Pocket(region.name(), regionGameOn,
-                            Math.round(regionSum * 10.0 / regionRated) / 10.0));
+                if (regionTally.gameOn > 0) {
+                    pockets.add(new Pocket(region.name(), regionTally.gameOn,
+                            Math.round(regionTally.sum * 10.0 / regionTally.rated) / 10.0));
                 }
             }
-            pockets.sort(Comparator.comparingInt(Pocket::gameOn).reversed()
-                    .thenComparing(Comparator.comparingDouble(Pocket::mean).reversed())
-                    .thenComparing(Pocket::region));
-            int rated = 0;
-            for (int n : bands) {
-                rated += n;
+
+            /** Files one slot of a counted region: skipped (canopy), held back, banded by rating, or unrated. */
+            private void addSlot(Slot slot, RegionTally regionTally) {
+                if (slot.canopy()) {
+                    return;
+                }
+                if (slot.neighbourOutlier() && slotMeetsPickRules(slot)) {
+                    // The spread is a VERDICT question: the region is verdict-eligible here
+                    // (checked above), so the mark alone holds the slot back, as before the
+                    // pick/verdict split of 2026-10-22.
+                    heldBack++;
+                } else if (RatingValidator.isInRange(slot.rating())) {
+                    bands[slot.rating() - 1]++;
+                    regionTally.rated++;
+                    regionTally.sum += slot.rating();
+                    regionTally.gameOn += slot.rating() >= GAME_ON_FROM ? 1 : 0;
+                } else {
+                    unrated++;
+                    slotsStoodDown += slot.verdict() == DisplayVerdict.STAND_DOWN ? 1 : 0;
+                }
             }
-            int gameOn = bands[GAME_ON_FROM - 1] + bands[STARS - 1];
-            List<Integer> bandList = new ArrayList<>(STARS);
-            for (int n : bands) {
-                bandList.add(n);
+
+            /** Orders the pockets and assembles the spread over the scope. */
+            Spread toSpread(AskScope scope) {
+                pockets.sort(Comparator.comparingInt(Pocket::gameOn).reversed()
+                        .thenComparing(Comparator.comparingDouble(Pocket::mean).reversed())
+                        .thenComparing(Pocket::region));
+                int rated = 0;
+                for (int n : bands) {
+                    rated += n;
+                }
+                int gameOn = bands[GAME_ON_FROM - 1] + bands[STARS - 1];
+                List<Integer> bandList = new ArrayList<>(STARS);
+                for (int n : bands) {
+                    bandList.add(n);
+                }
+                return new Spread(overName(scope), rated, bandList, gameOn,
+                        rated == 0 ? 0 : (int) Math.round(100.0 * gameOn / rated), bands[STARS - 1],
+                        rated - gameOn, bands[0] + bands[1], orNull(unrated), orNull(slotsStoodDown),
+                        orNull(heldBack),
+                        new Regions(counted, orNull(thin), orNull(regionsStoodDown), orNull(notScored)),
+                        pockets.size() > MAX_POCKETS ? pockets.subList(0, MAX_POCKETS) : pockets,
+                        pockets.size() > MAX_POCKETS ? pockets.size() - MAX_POCKETS : null);
             }
-            return new Spread(overName(scope), rated, bandList, gameOn,
-                    rated == 0 ? 0 : (int) Math.round(100.0 * gameOn / rated), bands[STARS - 1],
-                    rated - gameOn, bands[0] + bands[1], orNull(unrated), orNull(slotsStoodDown),
-                    orNull(heldBack),
-                    new Regions(counted, orNull(thin), orNull(regionsStoodDown), orNull(notScored)),
-                    pockets.size() > MAX_POCKETS ? pockets.subList(0, MAX_POCKETS) : pockets,
-                    pockets.size() > MAX_POCKETS ? pockets.size() - MAX_POCKETS : null);
+        }
+
+        /** One counted region's rated places, game-on places and rating sum, for its pocket. */
+        private static final class RegionTally {
+            private int rated;
+            private int gameOn;
+            private int sum;
         }
 
         private static Integer orNull(int count) {
@@ -1138,8 +1361,8 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
     }
 
     /**
-     * Whether the slot is a pick in every respect but one: the neighbour guard has marked it as rated
-     * far above the places beside it. Only the thread's wording asks, to say why an earlier pick is no
+     * Whether the slot is a pick in every respect but one: the neighbour guard has marked it as
+     * out of line with the places beside it. Only the thread's wording asks, to say why an earlier pick is no
      * longer offered ("held back") rather than that its rating fell, which it has not.
      *
      * @param region the slot's region
@@ -1266,12 +1489,49 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
      * @param topics the topics, in the order they will be offered
      * @return one topic per kind and date, in first-seen order
      */
-    static List<Topic> onePerKindAndDay(List<Topic> topics) {
+    public static List<Topic> onePerKindAndDay(List<Topic> topics) {
         Map<String, Topic> byKindAndDay = new LinkedHashMap<>();
         for (Topic t : topics) {
             byKindAndDay.merge(AskEventType.key(t.type()) + "|" + t.date(), t, Topic::foldedWith);
         }
         return List.copyOf(byKindAndDay.values());
+    }
+
+    /**
+     * The first {@code limit} items when every kind's first item is offered before any kind's second,
+     * the survivors returned in their original order.
+     *
+     * <p>A detector may emit one topic per day (snow lying for four days is four topics), and a plain
+     * cut to a tool's few result slots would let that one kind fill every slot and crowd aurora, dust
+     * or surge out. Ranking by how many of its own kind came before an item (stable otherwise) gives
+     * each kind its first day before any kind its second, while the dates stay intact, so an answer
+     * can still name a later day of a long spell when slots remain.
+     *
+     * @param items   the items, in the order they would be offered
+     * @param kindOf  the kind an item belongs to
+     * @param limit   how many to keep
+     * @param <T>     the item type
+     * @return at most {@code limit} items, in their original relative order
+     */
+    public static <T> List<T> roundRobinLimit(List<T> items, Function<T, String> kindOf, int limit) {
+        Map<String, Integer> seenOfKind = new HashMap<>();
+        int[] rank = new int[items.size()];
+        for (int i = 0; i < items.size(); i++) {
+            rank[i] = seenOfKind.merge(kindOf.apply(items.get(i)), 1, Integer::sum) - 1;
+        }
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            order.add(i);
+        }
+        // List.sort is stable, so equal ranks keep their original order.
+        order.sort(Comparator.comparingInt(i -> rank[i]));
+        List<Integer> kept = new ArrayList<>(order.subList(0, Math.max(0, Math.min(limit, order.size()))));
+        Collections.sort(kept);
+        List<T> result = new ArrayList<>();
+        for (int i : kept) {
+            result.add(items.get(i));
+        }
+        return List.copyOf(result);
     }
 
     /**

@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Guards the briefing records' {@code with*} copy methods against silently dropping a component.
  *
  * <p>These records grew new components one at a time ({@code renderedEvents},
- * {@code previousGeneratedAt}, {@code bestBetsWithdrawn}, {@code solarEventTime}...), and every
+ * {@code previousGeneratedAt}, {@code bigSeas}, {@code solarEventTime}...), and every
  * positional rebuild that predated a component dropped it without a compile error. This test
  * fills <em>every</em> component of a record with a distinct sentinel, calls each wither by
  * reflection, and asserts that every component the wither does not name survives and every one it
@@ -72,13 +72,10 @@ class RecordWitherPreservationTest {
             Wither.of(DailyBriefingResponse.class, "withDays", "days"),
             Wither.of(DailyBriefingResponse.class, "withMovement", "days", "previousGeneratedAt"),
             Wither.of(DailyBriefingResponse.class, "withPlan", "days", "renderedEvents"),
-            Wither.of(DailyBriefingResponse.class, "withBestBets", "bestBets", "bestBetsWithdrawn"),
             Wither.of(DailyBriefingResponse.class, "withLiveOverlays",
                     "auroraTonight", "auroraTomorrow", "hotTopics"),
             Wither.of(DailyBriefingResponse.class, "withBigSeas", "bigSeas"),
             Wither.of(DailyBriefingResponse.class, "withPickScope", "hotTopics", "allowedLocationIds"),
-            Wither.of(DailyBriefingResponse.class, "withBestBetModel", "bestBetModel"),
-            Wither.of(DailyBriefingResponse.class, "withBestBetStatus", "bestBetStatus"),
             Wither.of(DailyBriefingResponse.class, "withBriefingVersion", "briefingVersion"),
             Wither.of(BriefingRegion.class, "withMeanRating", "meanRating"),
             Wither.of(BriefingRegion.class, "withBestRating", "bestRating"),
@@ -105,7 +102,10 @@ class RecordWitherPreservationTest {
             Wither.of(BriefingWindow.class, "withTideFacts", "tideFacts"),
             Wither.of(BriefingWindow.class, "withPick", "pick"),
             Wither.of(BriefingWindow.class, "withBestRating", "bestRating"),
-            Wither.of(BriefingWindow.class, "withBadges", "badges"));
+            Wither.of(BriefingWindow.class, "withBadges", "badges"),
+            Wither.of(BriefingWindow.class, "withWarnings", "warningIds", "warningPlaceCounts"),
+            Wither.of(BriefingWindow.class, "withCoverage", "coverageReason", "fog", "sky", "changeable"),
+            Wither.of(BriefingSlot.class, "withDisposition", "disposition"));
 
     /**
      * Withers deliberately outside the table: {@code BriefingSlot.withClaudeScores} is overloaded
@@ -234,7 +234,8 @@ class RecordWitherPreservationTest {
         assertThat(Arrays.stream(BriefingWindow.class.getDeclaredMethods())
                 .filter(m -> isWither(BriefingWindow.class, m)).map(java.lang.reflect.Method::getName))
                 .as("BriefingWindow gained a wither: add it to WITHERS")
-                .containsExactlyInAnyOrder("withTide", "withTideFacts", "withPick", "withBestRating", "withBadges");
+                .containsExactlyInAnyOrder("withTide", "withTideFacts", "withPick", "withBestRating", "withBadges",
+                        "withWarnings", "withCoverage");
 
         Object built = Sentinels.record(BriefingWindow.class, 1, Map.of());
         Object[] values = new Object[BriefingWindow.class.getRecordComponents().length];
@@ -259,7 +260,16 @@ class RecordWitherPreservationTest {
         // The 7-arg form (every component but tideFacts) is the one P1 added so the existing
         // `new BriefingWindow(` sites compile unchanged; it defaults tideFacts to null. A
         // constructor added later must be registered, which is the moment to state what it defaults.
-        Map<Integer, Set<String>> documentedDefaults = Map.of(7, Set.of("tideFacts"));
+        // The 8-arg form (every component but the warning overlay, W1b) keeps the pre-warnings sites compiling.
+        Map<Integer, Set<String>> documentedDefaults = Map.of(
+                7, Set.of("tideFacts", "warningIds", "warningPlaceCounts", "coverageReason", "fog", "sky",
+                        "changeable", "earlyPromise"),
+                8, Set.of("warningIds", "warningPlaceCounts", "coverageReason", "fog", "sky", "changeable",
+                        "earlyPromise"),
+                10, Set.of("coverageReason", "fog", "sky", "changeable", "earlyPromise"),
+                12, Set.of("sky", "changeable", "earlyPromise"),
+                13, Set.of("changeable", "earlyPromise"),
+                14, Set.of("earlyPromise"));
 
         RecordComponent[] components = BriefingWindow.class.getRecordComponents();
         Object full = Sentinels.record(BriefingWindow.class, 1, Map.of());

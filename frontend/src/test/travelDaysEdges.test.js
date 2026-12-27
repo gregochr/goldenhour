@@ -99,49 +99,49 @@ describe('cellClasses cascade', () => {
 
   it('builds the exact class string for a plain cell, single-spaced with no empties', () => {
     expect(cellClasses(base)).toBe(
-      'flex min-h-9 cursor-pointer select-none items-center justify-center font-mono text-[12px] '
-      + 'max-[639px]:min-h-11 rounded-l-[5px] rounded-r-[5px] bg-plex-surface-light text-plex-text-secondary '
-      + 'opacity-100 hover:bg-white/8',
+      'flex min-h-9 cursor-pointer select-none items-center justify-center tabular-nums text-row '
+      + 'max-[639px]:min-h-11 rounded-l-ctl rounded-r-ctl bg-chip text-ink-2 '
+      + 'opacity-100 hover:bg-wash/8',
     );
   });
 
   it('adds the focus outline only for the cursor cell, and drops empty ring and hover entries', () => {
     expect(cellClasses({ ...base, cursor: true, today: true, away: true })).toBe(
-      'flex min-h-9 cursor-pointer select-none items-center justify-center font-mono text-[12px] '
-      + 'max-[639px]:min-h-11 rounded-l-[5px] rounded-r-[5px] bg-tide/55 text-plex-text opacity-100 '
-      + 'inset-ring-[1.5px] inset-ring-plex-text '
-      + 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-plex-text',
+      'flex min-h-9 cursor-pointer select-none items-center justify-center tabular-nums text-row '
+      + 'max-[639px]:min-h-11 rounded-l-ctl rounded-r-ctl bg-tide/55 text-ink opacity-100 '
+      + 'inset-ring-[1.5px] inset-ring-ink '
+      + 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-focus',
     );
   });
 
   it.each(['away', 'selected', 'draft', 'today'])('uses the strong text colour when only %s is set', (flag) => {
     const c = classes({ [flag]: true });
-    expect(c).toContain('text-plex-text');
-    expect(c).not.toContain('text-plex-text-secondary');
+    expect(c).toContain('text-ink');
+    expect(c).not.toContain('text-ink-2');
   });
 
   it('uses the secondary text colour when none is set', () => {
-    expect(classes({})).toContain('text-plex-text-secondary');
+    expect(classes({})).toContain('text-ink-2');
   });
 
   it.each(['away', 'selected', 'draft'])('has no hover class when only %s is set', (flag) => {
-    expect(classes({ [flag]: true })).not.toContain('hover:bg-white/8');
+    expect(classes({ [flag]: true })).not.toContain('hover:bg-wash/8');
   });
 
   it('keeps the hover class on a today-only cell', () => {
-    expect(classes({ today: true })).toContain('hover:bg-white/8');
+    expect(classes({ today: true })).toContain('hover:bg-wash/8');
   });
 
   it('joins sides: a left join pulls the cell over and squares its left edge, a right join squares the right', () => {
     const left = classes({ joinLeft: true });
     expect(left).toContain('-ml-[3px]');
     expect(left).toContain('rounded-l-none');
-    expect(left).not.toContain('rounded-l-[5px]');
-    expect(left).toContain('rounded-r-[5px]');
+    expect(left).not.toContain('rounded-l-ctl');
+    expect(left).toContain('rounded-r-ctl');
     const right = classes({ joinRight: true });
     expect(right).toContain('rounded-r-none');
-    expect(right).not.toContain('rounded-r-[5px]');
-    expect(right).toContain('rounded-l-[5px]');
+    expect(right).not.toContain('rounded-r-ctl');
+    expect(right).toContain('rounded-l-ctl');
   });
 
   it('resolves background, opacity and ring in the stated cascade', () => {
@@ -152,7 +152,7 @@ describe('cellClasses cascade', () => {
     expect(classes({ outside: true })).toContain('opacity-35');
     expect(classes({ draft: true, past: true, outside: true })).toContain('opacity-100');
     expect(classes({ draft: true, today: true })).toContain('inset-ring-tide/90');
-    expect(classes({ today: true })).toContain('inset-ring-plex-text');
+    expect(classes({ today: true })).toContain('inset-ring-ink');
   });
 });
 

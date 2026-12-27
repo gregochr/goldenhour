@@ -27,7 +27,7 @@ function activeSighting(overrides = {}) {
     source: 'NLCNET',
     lookDirection: 'N–NW',
     darkSkyLocationCount: 64,
-    hexColour: '#8E86D6',
+    hexColour: 'var(--color-astro)',
     description: 'Noctilucent cloud reported over southern Scotland',
     ...overrides,
   };
@@ -99,7 +99,7 @@ describe('NlcSightingBanner', () => {
     vi.setSystemTime(new Date('2026-07-15T11:00:00Z')); // 12:00 BST
     try {
       renderBanner(activeSighting());
-      expect(screen.getByText(/Sighting · 2h ago/i)).toBeInTheDocument();
+      expect(screen.getByTestId('nlc-sighting-banner')).toHaveTextContent(/Sighting, 2h ago/i);
     } finally {
       vi.useRealTimers();
     }
@@ -142,7 +142,7 @@ describe('NlcSightingBanner', () => {
     const s = activeSighting();
     delete s.hexColour;
     renderBanner(s);
-    expect(screen.getByTestId('nlc-sighting-banner').style.getPropertyValue('--nlc-accent')).toBe('#8E86D6');
+    expect(screen.getByTestId('nlc-sighting-banner').style.getPropertyValue('--nlc-accent')).toBe('var(--color-astro)');
   });
 
   // ---------------------------------------------------------------------------
@@ -163,6 +163,17 @@ describe('NlcSightingBanner', () => {
     useNlcSighting.mockReturnValue({ sighting: s, loading: false });
     rerender(<NlcSightingBanner eligible />);
     expect(screen.queryByTestId('nlc-sighting-banner')).not.toBeInTheDocument();
+  });
+
+  it('dismissing sends focus to the page\'s main landmark, not <body>', () => {
+    useNlcSighting.mockReturnValue({ sighting: activeSighting(), loading: false });
+    render(<main data-testid="page-main"><NlcSightingBanner eligible /></main>);
+    screen.getByTestId('nlc-sighting-dismiss').focus();
+
+    fireEvent.click(screen.getByTestId('nlc-sighting-dismiss'));
+
+    expect(screen.queryByTestId('nlc-sighting-banner')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByTestId('page-main'));
   });
 
   it('re-shows after dismiss when a NEWER report arrives', () => {
@@ -190,7 +201,7 @@ describe('NlcSightingBanner', () => {
 
   it('dismiss button has an accessible label', () => {
     renderBanner(activeSighting());
-    expect(screen.getByLabelText(/dismiss noctilucent sighting banner/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dismiss NLC sighting' })).toBeInTheDocument();
   });
 
   // ---------------------------------------------------------------------------

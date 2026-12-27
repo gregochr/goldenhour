@@ -15,22 +15,40 @@ import java.util.Set;
  * validator still holds every pick to the live snapshot.
  *
  * @param pairs     the (location, window) pairs {@code rank_spots} or {@code rank_night_spots} returned
- * @param events    the events {@code get_hot_topics} and {@code get_coming_up} returned
+ * @param events    the events {@code get_hot_topics} and {@code get_coming_up} returned, in the order returned: the
+ *                  validator takes the first of two that tie, so this order decides the label shown
  * @param toolCalls how many tool calls the conversation made (errors included)
  * @param thread    what the thread offered; null reads as nothing
  * @param listedWindows the solar window ids {@code list_windows} returned in this conversation, whose
  *                  spreads the answer may have quoted and so must carry; a result the character cap
  *                  refused lists nothing
+ * @param warningIds the Met Office warning ids a tool result showed the model in this conversation (W6): the only
+ *                  warnings an answer may mention, and the ones the server attaches to an answer that does
  */
 public record AskEvidence(Set<Pair> pairs, Set<EventFact> events, int toolCalls, ThreadFact thread,
-        Set<String> listedWindows) {
+        Set<String> listedWindows, Set<String> warningIds) {
 
-    /** Canonical constructor: takes immutable copies; a null set reads as empty. */
+    /** Canonical constructor: takes immutable copies, events and warning ids in order; a null set reads as empty. */
     public AskEvidence {
+        warningIds = warningIds == null ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(warningIds));
         pairs = pairs == null ? Set.of() : Set.copyOf(pairs);
-        events = events == null ? Set.of() : Set.copyOf(events);
+        events = events == null ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(events));
         thread = thread == null ? ThreadFact.NONE : thread;
         listedWindows = listedWindows == null ? Set.of() : Set.copyOf(listedWindows);
+    }
+
+    /**
+     * Evidence that showed no warning.
+     *
+     * @param pairs         the (location, window) pairs {@code rank_spots} or {@code rank_night_spots} returned
+     * @param events        the events the event tools returned
+     * @param toolCalls     how many tool calls the conversation made
+     * @param thread        what the thread offered
+     * @param listedWindows the solar window ids {@code list_windows} returned
+     */
+    public AskEvidence(Set<Pair> pairs, Set<EventFact> events, int toolCalls, ThreadFact thread,
+            Set<String> listedWindows) {
+        this(pairs, events, toolCalls, thread, listedWindows, Set.of());
     }
 
     /**
@@ -63,7 +81,7 @@ public record AskEvidence(Set<Pair> pairs, Set<EventFact> events, int toolCalls,
      * @return the combined evidence
      */
     public AskEvidence withThread(ThreadFact offered) {
-        return new AskEvidence(pairs, events, toolCalls, offered, listedWindows);
+        return new AskEvidence(pairs, events, toolCalls, offered, listedWindows, warningIds);
     }
 
     /**
@@ -106,7 +124,7 @@ public record AskEvidence(Set<Pair> pairs, Set<EventFact> events, int toolCalls,
      *                     down ({@code ReadyIntentRules.turnsDownEarlierPlaces}); empty otherwise. The
      *                     validator drops any submitted pick at one of them, at every window
      * @param heldBack     the subset of {@code droppedPicks} dropped for one reason alone: the neighbour
-     *                     guard marked the slot as rated far above the places beside it (its rating has
+     *                     guard marked the slot as out of line with the places beside it (its rating has
      *                     not fallen, so "no longer in the forecast" would be false)
      */
     public record ThreadFact(Set<Pair> picks, Set<Pair> droppedPicks, Set<EventFact> events,

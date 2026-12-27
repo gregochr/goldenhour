@@ -167,7 +167,7 @@ class ForecastTaskCollectorMutationGapsTest {
         assertThat(result.weatherPrefetch().abortReason()).isEqualTo("0/2 locations returned");
         // any(): a never() verify - triage must not run for any candidate at all.
         verify(forecastService, never()).fetchWeatherAndTriage(any(), any(), any(), any(), any(), any(),
-                any(), any(), any(), any());
+                any());
         // any(): a never() verify - no snapshot may be published whatever it holds.
         verify(stabilitySnapshotProvider, never()).update(any());
         verifyNoInteractions(stabilityClassifier);
@@ -259,7 +259,7 @@ class ForecastTaskCollectorMutationGapsTest {
                 .isEqualTo("1/3 locations returned, ratio 0.33 below threshold 0.50");
         // any(): a never() verify - triage must not run for any candidate at all.
         verify(forecastService, never()).fetchWeatherAndTriage(any(), any(), any(), any(), any(), any(),
-                any(), any(), any(), any());
+                any());
     }
 
     // ── The "nothing included" exit ───────────────────────────────────────────
@@ -851,7 +851,8 @@ class ForecastTaskCollectorMutationGapsTest {
                 forecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService,
-                minRatio, forceCap, clock, BLUEBELL_SEASON);
+                minRatio, forceCap, clock, BLUEBELL_SEASON,
+                new com.gregochr.goldenhour.service.RecentForecastCache());
     }
 
     private ScheduledBatchTasks collect(LocalDate clockDay, double minRatio, int forceCap) {
@@ -941,7 +942,7 @@ class ForecastTaskCollectorMutationGapsTest {
                     new BriefingEventSummary(TargetType.SUNRISE, List.of(region), List.of()))));
         }
         when(briefingService.getCachedBriefing()).thenReturn(new DailyBriefingResponse(
-                null, null, days, null, null, null, false, null, List.of(), List.of()));
+                null, null, days, null, null, false, List.of(), List.of()));
         when(locationService.findAllEnabled()).thenReturn(enabledLocations);
         Map<String, WeatherExtractionResult> weather = new HashMap<>();
         for (LocationEntity l : prefetched) {

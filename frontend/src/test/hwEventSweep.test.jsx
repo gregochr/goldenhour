@@ -20,6 +20,7 @@
  * The row's own shape is `mapEventsHighWater.test.js`'s; the callout and the rating block's own refusal are
  * `MapCalloutHighWater.test.jsx`'s. Thursday 22 Oct 2026; Friday 23 Oct (BST) is the High-water day.
  */
+import './mapViewQuietMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -85,27 +86,13 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
     />
   ),
 }));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
 let mockRole = 'PRO_USER';
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
 import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
@@ -113,6 +100,7 @@ import { getAuroraForecastResults } from '../api/auroraApi.js';
 import { setRewind } from '../utils/rewind.js';
 import { windowKey } from '../utils/windowKeys.js';
 import { FRIDAY_HW } from './bigSeasFixtures.js';
+import { openPulldown } from './mapPulldownHelpers.js';
 
 const TODAY = '2026-10-22';
 const FRI = '2026-10-23';
@@ -221,7 +209,7 @@ let onSelectDate;
 const pane = { current: null };
 function Pane({
   startDate = TODAY, autoEventType = 'SUNSET', bigSeas: initialBigSeas = [FRIDAY_HW], windows = null,
-  forecastDates = [TODAY, FRI], briefingScores = undefined,
+  forecastDates = [TODAY, FRI], briefingScores = undefined, hotTopics = [KING_TIDE],
 }) {
   const [date, setDate] = React.useState(startDate);
   const [handoff, setHandoff] = React.useState(null);
@@ -248,7 +236,7 @@ function Pane({
       planHandoff={handoff}
       briefingScores={briefingScores}
       bigSeas={bigSeas}
-      hotTopics={[KING_TIDE]}
+      hotTopics={hotTopics}
       onSelectDate={(d, opts) => { onSelectDate(d, opts); setDate(d); }}
     />
   );
@@ -262,7 +250,9 @@ async function renderMap(props = {}) {
 
 /** Chooses a row through the week menu. */
 async function choose(id) {
-  await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
+  if (!screen.queryByTestId('wf-win-menu')) {
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
+  }
   const row = screen.getAllByTestId('wf-win-row').find((r) => r.getAttribute('data-ev-id') === id);
   await act(async () => { fireEvent.click(row); });
 }
@@ -270,7 +260,7 @@ async function choose(id) {
 const lastSpots = () => probes.labels.at(-1).spots;
 const lastChips = () => probes.labels.at(-1).bigSeasChips;
 const pill = () => screen.getByTestId('wf-win-pill');
-const bigSeasChip = () => screen.getByTestId('wf-topic-chip-BIG_SEAS');
+const bigSeasChip = async () => screen.getByTestId('wf-topic-chip-BIG_SEAS');
 
 beforeEach(() => {
   localStorage.clear();
@@ -359,9 +349,12 @@ describe('hwEventSweep: what the map shows on the row', () => {
 
   it('shows no tide strip (the row carries no tide) where the sunrise beside it does', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
+    // The strip lives behind the toolbar's Tide button (Fell F5f); the row that carries no tide has no button.
+    await act(async () => { fireEvent.click(screen.getByTestId('map-tide-button')); });
     expect(screen.getByTestId('wf-tide-strip')).toBeInTheDocument();
     await choose(HW_ID);
     expect(screen.queryByTestId('wf-tide-strip')).toBeNull();
+    expect(screen.queryByTestId('map-tide-button')).toBeNull();
   });
 
   it('the chips are Big seas only, named with the high water, and pressed (auto-selected)', async () => {
@@ -370,18 +363,18 @@ describe('hwEventSweep: what the map shows on the row', () => {
     expect(screen.getByTestId('wf-topic-chip-KING_TIDE')).toBeInTheDocument();
     await choose(HW_ID);
     expect(screen.queryByTestId('wf-topic-chip-KING_TIDE')).toBeNull();
-    expect(bigSeasChip()).toHaveTextContent('Big seas · HW 12:40');
-    expect(bigSeasChip()).toHaveAttribute('aria-pressed', 'true');
+    expect((await bigSeasChip())).toHaveTextContent('Big seas · HW 12:40');
+    expect((await bigSeasChip())).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('wf-map-pane')).toHaveAttribute('data-topic-selected', 'true');
   });
 
   it('the auto-selection clears when the reader leaves the row', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
     await choose(HW_ID);
-    expect(bigSeasChip()).toHaveAttribute('aria-pressed', 'true');
+    expect((await bigSeasChip())).toHaveAttribute('aria-pressed', 'true');
     await choose(SUNSET_ID);
     // Big seas is on the sunset too, but the reader never chose it.
-    expect(bigSeasChip()).toHaveAttribute('aria-pressed', 'false');
+    expect((await bigSeasChip())).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByTestId('wf-map-pane')).not.toHaveAttribute('data-topic-selected');
   });
 
@@ -389,27 +382,27 @@ describe('hwEventSweep: what the map shows on the row', () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
     await choose(HW_ID);
     // Clearing and re-selecting by hand makes it theirs.
-    await act(async () => { fireEvent.click(bigSeasChip()); });
-    expect(bigSeasChip()).toHaveAttribute('aria-pressed', 'false');
-    await act(async () => { fireEvent.click(bigSeasChip()); });
-    expect(bigSeasChip()).toHaveAttribute('aria-pressed', 'true');
+    await act(async () => { fireEvent.click((await bigSeasChip())); });
+    expect((await bigSeasChip())).toHaveAttribute('aria-pressed', 'false');
+    await act(async () => { fireEvent.click((await bigSeasChip())); });
+    expect((await bigSeasChip())).toHaveAttribute('aria-pressed', 'true');
     await choose(SUNSET_ID);
-    expect(bigSeasChip()).toHaveAttribute('aria-pressed', 'true');
+    expect((await bigSeasChip())).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('a selection made BEFORE arriving is the reader\'s, and is not cleared on leaving', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
-    await act(async () => { fireEvent.click(bigSeasChip()); });
+    await act(async () => { fireEvent.click((await bigSeasChip())); });
     await choose(HW_ID);
     await choose(SUNSET_ID);
-    expect(bigSeasChip()).toHaveAttribute('aria-pressed', 'true');
+    expect((await bigSeasChip())).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('the reader clearing the auto-selection on the row is not undone by a re-render', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
     await choose(HW_ID);
-    await act(async () => { fireEvent.click(bigSeasChip()); });
-    expect(bigSeasChip()).toHaveAttribute('aria-pressed', 'false');
+    await act(async () => { fireEvent.click((await bigSeasChip())); });
+    expect((await bigSeasChip())).toHaveAttribute('aria-pressed', 'false');
   });
 });
 
@@ -451,22 +444,24 @@ describe('hwEventSweep: a FUTURE High-water row keeps the parent date and the pa
     expect(lastChips()).toHaveLength(3);
   });
 
-  it('from the strip\'s tick: the same hand-off, announced once', async () => {
+  it('from the pull-down\'s high-water button: the same hand-off, announced once', async () => {
     await renderMap({ startDate: TODAY, autoEventType: 'SUNSET' });
-    // The panel starts collapsed (collapse-and-topic-pips-plan.md §1): open it to reach the tick.
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-topic-strip-toggle')); });
-    await act(async () => { fireEvent.click(screen.getByTestId(`wf-topic-strip-hw-tick-${FRI}`)); });
+    await openPulldown();
+    await act(async () => { fireEvent.click(screen.getByTestId(`wf-big-seas-hw-${FRI}`)); });
     expect(onSelectDate).toHaveBeenCalledWith(FRI, { isNight: false });
     expect(pill()).toHaveTextContent('High water');
-    expect(screen.getByTestId('map-status')).toHaveTextContent('Window moved to Friday high water 12:40');
-    expect(screen.getByTestId(`wf-topic-strip-hw-tick-${FRI}`)).toHaveAttribute('data-current', 'true');
+    expect(screen.getByTestId('map-status').textContent).toBe('Window moved to Friday high water 12:40 Big seas on.');
+    await openPulldown();
+    expect(screen.getByTestId(`wf-big-seas-hw-${FRI}`)).toHaveAttribute('data-current', 'true');
   });
 
   it('the big-seas line\'s "At high water 12:40 ›" action goes to the row, and is gone on it', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
+    await openPulldown();
     expect(screen.getByTestId('wf-big-seas-go')).toHaveTextContent('At high water 12:40 ›');
     await act(async () => { fireEvent.click(screen.getByTestId('wf-big-seas-go')); });
     expect(pill()).toHaveTextContent('High water');
+    await openPulldown();
     expect(screen.queryByTestId('wf-big-seas-go')).toBeNull();
   });
 });
@@ -583,17 +578,16 @@ describe('hwEventSweep: nothing reads the row as a night', () => {
     await act(async () => { fireEvent.click(screen.getByTestId('wf-topic-chip-KING_TIDE')); });
     expect(screen.getByTestId('wf-topic-chip-KING_TIDE')).toHaveAttribute('aria-pressed', 'true');
     await choose(HW_ID);
-    expect(bigSeasChip()).toHaveAttribute('aria-pressed', 'true');
+    expect((await bigSeasChip())).toHaveAttribute('aria-pressed', 'true');
     const status = screen.getByTestId('map-status');
-    expect(status).toHaveTextContent('Big seas selected: 3 structures ringed.');
-    expect(status).not.toHaveTextContent(/cleared/i);
+    expect(status.textContent).toBe('King tide is not on this window. Big seas on.');
   });
 
-  it('arriving with nothing selected selects Big seas silently', async () => {
+  it('arriving with nothing selected selects Big seas, and says so once', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
     await choose(HW_ID);
-    expect(bigSeasChip()).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('map-status')).toBeEmptyDOMElement();
+    expect((await bigSeasChip())).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('map-status').textContent).toBe('Big seas on.');
   });
 });
 
@@ -624,6 +618,18 @@ describe('hwEventSweep: a date that moves from OUTSIDE wins over the row', () =>
     expect(pill()).toHaveTextContent('Sunset');
     expect(pill()).toHaveTextContent(TODAY);
     expect(onSelectDate).not.toHaveBeenCalled();
+  });
+
+  it('that fallback is the auto-selected event, whichever it is', async () => {
+    await renderMap({
+      startDate: FRI,
+      autoEventType: 'SUNRISE',
+      windows: [windowOf(TODAY, 'SUNRISE'), windowOf(TODAY, 'SUNSET'), windowOf(FRI, 'SUNRISE', { tide: TIDE })],
+    });
+    await choose(HW_ID);
+    await act(async () => { pane.current.setDate(TODAY); });
+    expect(pill()).toHaveTextContent('Sunrise');
+    expect(pill()).toHaveTextContent(TODAY);
   });
 
   it('a clamp of the parent\'s date (no door at all) moves the pane locally and never forwards', async () => {
@@ -732,6 +738,58 @@ describe('hwEventSweep: expiry', () => {
     expect(pill()).toHaveTextContent('Sunrise');
     expect(pill()).toHaveTextContent(FRI);
     expect(pill()).not.toHaveTextContent('Astro');
+  });
+
+  it('with its own date outside the forecast it lands on the next date\'s window and hands that date to the parent', async () => {
+    useTimers();
+    const SAT = '2026-10-24';
+    await renderMap({
+      startDate: FRI,
+      autoEventType: 'SUNSET',
+      forecastDates: [TODAY, SAT],
+      windows: [windowOf(TODAY, 'SUNSET'), windowOf(FRI, 'SUNRISE'), windowOf(SAT, 'SUNRISE')],
+    });
+    await choose(HW_ID);
+    onSelectDate.mockClear();
+    await advance(61 * 60 * 1000);
+    expect(onSelectDate).toHaveBeenCalledWith(SAT, { isNight: false });
+    expect(pill()).toHaveTextContent('Sunrise');
+    expect(pill()).toHaveTextContent(SAT);
+  });
+
+  it('the row dropped by a poll while the map is off screen moves, and says so, when the map returns', async () => {
+    useTimers();
+    await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
+    await choose(HW_ID);
+    await act(async () => { pane.current.setVisible(false); });
+    await act(async () => {
+      pane.current.setBigSeas([{ ...FRIDAY_HW, daylightHighWater: false, alignedEvent: 'SUNSET' }]);
+    });
+    expect(screen.getByTestId('map-status').textContent).toBe('');
+    await act(async () => { pane.current.setVisible(true); });
+    expect(pill()).toHaveTextContent('Sunset');
+    expect(screen.getByTestId('map-status').textContent).toContain('High water has passed: now Sunset');
+  });
+
+  it('⚠️ the row expiring hands the held topic back: Snow lying on, High water (held, Big seas auto), expiry, Snow lying is back', async () => {
+    useTimers();
+    const snow = (eventType) => ({
+      type: 'SNOW_FRESH', label: 'Fresh snow', date: FRI, eventType, regions: [NE], locationNames: [SPOT.name],
+    });
+    await renderMap({ startDate: FRI, autoEventType: 'SUNRISE', hotTopics: [snow('SUNRISE'), snow('SUNSET')] });
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-topic-chip-SNOW_FRESH')); });
+    expect(screen.getByTestId('wf-topic-chip-SNOW_FRESH')).toHaveAttribute('aria-pressed', 'true');
+    await choose(HW_ID);
+    expect(screen.getByTestId('wf-topic-chip-BIG_SEAS')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('wf-topic-chip-SNOW_FRESH')).toBeNull();
+    await advance(61 * 60 * 1000);
+    expect(pill()).toHaveTextContent('Sunset');
+    // Big seas (auto) went with the row, never reported as "not on this window"; the held Snow lying is back.
+    expect(screen.getByTestId('wf-topic-chip-SNOW_FRESH')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('wf-topic-chip-BIG_SEAS')?.getAttribute('aria-pressed') ?? 'false').toBe('false');
+    const said = screen.getByTestId('map-status').textContent;
+    expect(said).toBe('High water has passed: now Sunset 17:40 Snow lying back on.');
+    expect(said).not.toContain('not on this window');
   });
 
   it('says so once, in words: "High water has passed: now Sunset 17:40"', async () => {

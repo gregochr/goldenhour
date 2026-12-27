@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.config;
 
+import com.gregochr.goldenhour.service.OpenMeteoClient;
+import com.gregochr.goldenhour.service.OpenMeteoUsage;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -16,11 +18,14 @@ public class HealthProbeConfig {
     /**
      * Open-Meteo weather API health probe.
      *
+     * @param openMeteoClient the client whose cool-off the probe respects
+     * @param openMeteoUsage  the daily usage counter the probe is recorded in
      * @return health indicator bean
      */
     @Bean("openMeteo")
-    public OpenMeteoHealthIndicator openMeteoHealthIndicator() {
-        return new OpenMeteoHealthIndicator();
+    public OpenMeteoHealthIndicator openMeteoHealthIndicator(OpenMeteoClient openMeteoClient,
+                                                            OpenMeteoUsage openMeteoUsage) {
+        return new OpenMeteoHealthIndicator(openMeteoClient, openMeteoUsage);
     }
 
     /**

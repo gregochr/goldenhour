@@ -113,6 +113,19 @@ class LitePickShaperTest {
         return new BriefingWindow(AT, DisplayVerdict.WORTH_IT, 5, Confidence.HIGH, null, List.of(), null, null);
     }
 
+    @Test
+    @DisplayName("shaping keeps the window's early promise, beside a region that lost its mean")
+    void windowEarlyPromise_survivesShaping() {
+        BriefingWindow early = new BriefingWindow(AT, DisplayVerdict.WORTH_IT, 5, Confidence.HIGH, null, List.of(),
+                null, null, null, null, null, null, null, null, Boolean.TRUE);
+
+        BriefingWindow shaped = eventOf(shaper.shapeBriefing(
+                briefing(List.of(), List.of(), early, List.of()), scopeOfPicked())).window();
+
+        assertThat(shaped.earlyPromise()).isTrue();
+        assertThat(shaped.bestRating()).isNull();
+    }
+
     private static HotTopic bluebellTopic() {
         ExpandedHotTopicDetail detail = new ExpandedHotTopicDetail(List.of(
                 new RegionGroup("North East", null, null, null, List.of(
@@ -138,8 +151,8 @@ class LitePickShaperTest {
             BriefingWindow window, List<HotTopic> topics) {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, regions, unregioned, AT,
                 window);
-        return new DailyBriefingResponse(AT, "headline", List.of(new BriefingDay(DAY, List.of(summary))),
-                List.of(), null, null, false, null, topics, List.of());
+        return new DailyBriefingResponse(AT, "headline", List.of(new BriefingDay(DAY, List.of(summary))), null, null,
+        false, topics, List.of());
     }
 
     private static BriefingEventSummary eventOf(DailyBriefingResponse response) {
@@ -748,7 +761,7 @@ class LitePickShaperTest {
                         "goldenHourPotential", "claudeSummary", "displayVerdict", "claudeHeadline",
                         "neighbourOutlier"),
                 Set.of("locationId", "locationName", "solarEventTime", "weather", "tide", "canopy",
-                        "eclipse", "forced", "triaged"));
+                        "eclipse", "forced", "triaged", "disposition"));
     }
 
     @Test
@@ -762,7 +775,7 @@ class LitePickShaperTest {
                 Set.of("id", "locationName", "locationLat", "locationLon", "targetDate", "targetType",
                         "forecastRunAt", "solarEventTime", "azimuthDeg", "temperatureCelsius",
                         "apparentTemperatureCelsius", "windSpeed", "windDirection", "precipitation",
-                        "precipitationProbabilityPercent"));
+                        "precipitationProbabilityPercent", "warningIds"));
     }
 
     @Test
@@ -847,7 +860,8 @@ class LitePickShaperTest {
         BriefingWindow shaped = window.withBestRating(null);
         assertThat(names(BriefingWindow.class)).containsExactlyInAnyOrderElementsOf(
                 union(Set.of("bestRating"), Set.of("eventTime", "verdict", "confidence", "pick", "badges",
-                        "tide", "tideFacts")));
+                        "tide", "tideFacts", "warningIds", "warningPlaceCounts", "coverageReason", "fog", "sky",
+                        "changeable", "earlyPromise")));
         for (RecordComponent c : BriefingWindow.class.getRecordComponents()) {
             if (c.getName().equals("bestRating")) {
                 assertThat(get(c, window)).isNotNull();
@@ -874,7 +888,7 @@ class LitePickShaperTest {
                 "regionTemperatureCelsius", "regionApparentTemperatureCelsius", "regionWindSpeedMs",
                 "regionWeatherCode", "glossHeadline", "glossDetail", "displayVerdict", "scoredLocationCount",
                 "verdictLabel", "confidence", "sampleSufficient", "forcedSample",
-                "coverageReason");
+                "coverageReason", "fog", "sky", "changeable");
         assertThat(names(BriefingRegion.class)).as("classify every BriefingRegion component")
                 .containsExactlyInAnyOrderElementsOf(union(stripped, computed, shapedPerSlot, kept));
         for (RecordComponent c : BriefingRegion.class.getRecordComponents()) {
@@ -892,9 +906,8 @@ class LitePickShaperTest {
     void completeness_briefingTree() {
         assertThat(names(DailyBriefingResponse.class)).containsExactlyInAnyOrderElementsOf(union(
                 Set.of("days", "hotTopics", "allowedLocationIds"),
-                Set.of("generatedAt", "headline", "bestBets", "auroraTonight", "auroraTomorrow", "stale",
-                        "bestBetModel", "seasonalFeatures",
-                        "bestBetStatus", "bestBetsWithdrawn", "renderedEvents", "previousGeneratedAt",
+                Set.of("generatedAt", "headline", "auroraTonight", "auroraTomorrow", "stale",
+                        "seasonalFeatures", "renderedEvents", "previousGeneratedAt",
                         "bigSeas", "briefingVersion")));
         assertThat(names(BriefingDay.class)).containsExactlyInAnyOrderElementsOf(
                 Set.of("eventSummaries", "date", "peak"));

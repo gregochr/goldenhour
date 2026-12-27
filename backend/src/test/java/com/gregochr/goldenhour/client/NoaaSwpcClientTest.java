@@ -7,8 +7,8 @@ import com.gregochr.goldenhour.model.KpForecast;
 import com.gregochr.goldenhour.model.KpReading;
 import com.gregochr.goldenhour.model.OvationReading;
 import com.gregochr.goldenhour.model.SpaceWeatherAlert;
-import com.gregochr.goldenhour.service.aurora.AuroraViewlineRule;
 import com.gregochr.goldenhour.model.SolarWindReading;
+import com.gregochr.goldenhour.service.aurora.AuroraViewlineRule;
 import com.gregochr.goldenhour.util.RestClientMocks;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -48,7 +48,7 @@ class NoaaSwpcClientTest {
 
     @BeforeEach
     void setUp() {
-        clock = new MutableClock(Instant.parse("2026-07-17T12:00:00Z"));
+        clock = new MutableClock(Instant.parse("2025-08-01T00:00:00Z"));
         client = new NoaaSwpcClient(restClient, new AuroraProperties(), new ObjectMapper(), clock);
     }
 
@@ -765,8 +765,8 @@ class NoaaSwpcClientTest {
         AuroraViewlineResponse result = client.buildForecastViewline(6.67);
 
         assertThat(result.points()).hasSize(17);
-        assertThat(result.points().get(0).longitude()).isEqualTo(NoaaSwpcClient.VIEWLINE_LON_WEST);
-        assertThat(result.points().get(16).longitude()).isEqualTo(NoaaSwpcClient.VIEWLINE_LON_EAST);
+        assertThat(result.points().get(0).longitude()).isEqualTo(AuroraViewlineRule.LON_WEST_DEG);
+        assertThat(result.points().get(16).longitude()).isEqualTo(AuroraViewlineRule.LON_EAST_DEG);
         assertThat(result.points().get(10).longitude()).isEqualTo(-2.0);
         assertThat(result.points().get(10).latitude()).isBetween(46.2, 47.2);
         // southernmost is the rule at the reference longitude (-2), NOT the curve's west-end minimum.
@@ -897,9 +897,9 @@ class NoaaSwpcClientTest {
     void fetchViewline_withinTtl_doesNotRefetch() {
         RestClientMocks.stubGet(restClient, String.class, viewlineJson());
 
-        client.fetchViewline();
+        NoaaSwpcTestClients.viewline(client);
         clock.advanceMinutes(4);
-        client.fetchViewline();
+        NoaaSwpcTestClients.viewline(client);
 
         verify(restClient, times(1)).get();
     }
@@ -909,9 +909,9 @@ class NoaaSwpcClientTest {
     void fetchViewline_neverClampsTheContour() {
         RestClientMocks.stubGet(restClient, String.class, viewlineJsonFrom(49));
 
-        AuroraViewlineResponse fetched = client.fetchViewline();
+        AuroraViewlineResponse fetched = NoaaSwpcTestClients.viewline(client);
         clock.advanceMinutes(1);
-        AuroraViewlineResponse cached = client.fetchViewline();
+        AuroraViewlineResponse cached = NoaaSwpcTestClients.viewline(client);
 
         verify(restClient, times(1)).get();
         assertThat(fetched.southernmostLatitude()).isEqualTo(49.0);
@@ -926,12 +926,12 @@ class NoaaSwpcClientTest {
     @DisplayName("fetchViewline keeps serving the unclamped contour when NOAA fails after a good fetch")
     void fetchViewline_staleOnFailure_isUnclamped() {
         RestClientMocks.stubGet(restClient, String.class, viewlineJsonFrom(49));
-        client.fetchViewline();
+        NoaaSwpcTestClients.viewline(client);
 
         clock.advanceMinutes(6);
         RestClientMocks.stubGetThrows(restClient, String.class, new RestClientException("NOAA down"));
 
-        assertThat(client.fetchViewline().southernmostLatitude()).isEqualTo(49.0);
+        assertThat(NoaaSwpcTestClients.viewline(client).southernmostLatitude()).isEqualTo(49.0);
     }
 
     @Test
@@ -939,9 +939,9 @@ class NoaaSwpcClientTest {
     void fetchViewline_afterTtl_refetches() {
         RestClientMocks.stubGet(restClient, String.class, viewlineJson());
 
-        client.fetchViewline();
+        NoaaSwpcTestClients.viewline(client);
         clock.advanceMinutes(6);
-        client.fetchViewline();
+        NoaaSwpcTestClients.viewline(client);
 
         verify(restClient, times(2)).get();
     }
@@ -950,12 +950,12 @@ class NoaaSwpcClientTest {
     @DisplayName("fetchViewline fails open — an outage keeps the overlay rather than blanking it")
     void fetchViewline_failureAfterSuccess_retainsStale() {
         RestClientMocks.stubGet(restClient, String.class, viewlineJson());
-        AuroraViewlineResponse fresh = client.fetchViewline();
+        AuroraViewlineResponse fresh = NoaaSwpcTestClients.viewline(client);
         assertThat(fresh.active()).isTrue();
 
         clock.advanceMinutes(6);
         RestClientMocks.stubGetThrows(restClient, String.class, new RestClientException("NOAA down"));
-        AuroraViewlineResponse stale = client.fetchViewline();
+        AuroraViewlineResponse stale = NoaaSwpcTestClients.viewline(client);
 
         assertThat(stale.active()).isTrue();
         assertThat(stale.southernmostLatitude()).isEqualTo(fresh.southernmostLatitude());
@@ -966,7 +966,7 @@ class NoaaSwpcClientTest {
     void fetchViewline_failureWhenCold_returnsInactive() {
         RestClientMocks.stubGetThrows(restClient, String.class, new RestClientException("NOAA down"));
 
-        AuroraViewlineResponse response = client.fetchViewline();
+        AuroraViewlineResponse response = NoaaSwpcTestClients.viewline(client);
 
         assertThat(response.active()).isFalse();
         assertThat(response.summary()).isEqualTo("Aurora viewline unavailable");

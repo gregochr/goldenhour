@@ -1,8 +1,9 @@
 import PropTypes from 'prop-types';
 import { PANEL_TITLE_ATTR } from './DataSplitLayout.jsx';
+import CloseButton from '../shared/CloseButton.jsx';
 
 /** The panel title's default look: the serif face at 22px. */
-const TITLE_CLASS = 'break-words font-serif text-[22px] font-semibold leading-tight text-plex-text';
+const TITLE_CLASS = 'break-words text-[22px] font-extrabold leading-tight text-ink';
 
 /**
  * The Data tabs' panel frame (handoff, shared rules): the title in the serif face, a one-line meta, the ×, then the
@@ -35,7 +36,7 @@ export default function PanelShell({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid={testId ?? testIdPrefix}>
-      <header className="flex shrink-0 items-start justify-between gap-3 border-b border-plex-border px-[18px] pb-4 pt-[18px] max-[639px]:px-4">
+      <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-[18px] pb-4 pt-[18px] max-[639px]:px-4">
         <div className="min-w-0">
           <h2
             className={`${titleClassName} focus:outline-hidden`}
@@ -46,28 +47,24 @@ export default function PanelShell({
             {title}
           </h2>
           {subtitle && (
-            <p className="mt-1 text-[12.5px] text-plex-text-secondary" data-testid={`${testIdPrefix}-subtitle`}>
+            <p className="mt-1 text-row text-ink-2" data-testid={`${testIdPrefix}-subtitle`}>
               {subtitle}
             </p>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
         {headerAction}
-        <button
-          type="button"
-          className="-mr-1 flex size-9 shrink-0 items-center justify-center rounded text-lg leading-none text-plex-text-secondary hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:hidden"
-          aria-label="Close panel"
-          onClick={onClose}
-          data-testid={`${testIdPrefix}-close`}
-        >
-          <span aria-hidden="true">&times;</span>
-        </button>
+        {/* Wrapped, because the phone has no ✕ here (its own Back and the sheet close it) and an unlayered `.wf-close`
+            display would beat a utility `hidden` on the button itself. */}
+        <span className="flex max-[639px]:hidden">
+          <CloseButton escape={false} label={`Close ${title}`} testId={`${testIdPrefix}-close`} onClick={onClose} />
+        </span>
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto" data-testid={`${testIdPrefix}-body`}>{children}</div>
       {footer && (
         <div
-          className="shrink-0 border-t border-plex-border bg-plex-panel max-[639px]:sticky max-[639px]:bottom-0"
+          className="shrink-0 border-t border-line bg-surface max-[639px]:sticky max-[639px]:bottom-0"
           data-testid={`${testIdPrefix}-footer`}
         >
           {footer}

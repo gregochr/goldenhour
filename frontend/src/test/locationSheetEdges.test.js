@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildEclipseIndex, buildLocationSheet, buildScoreIndex, buildSlotIndex, buildTideAlignmentIndex,
-  lookupForWindow, slotsOf, windowsOf,
+  buildEclipseIndex, buildScoreIndex, buildSlotIndex, buildTideAlignmentIndex,
+  lookupForWindow, slotsOf, warningInputsFor, windowsOf,
 } from '../utils/locationSheet.js';
 
 /**
- * Edge behaviour of the location sheet's joins: malformed payload members (null days, summaries,
- * slots, rows, badges), first-wins collisions in the tide join, the handoff and lead-line rules, and
- * the defaults of `buildLocationSheet`. Companion to locationSheet.test.js; each case pins an answer
+ * Edge behaviour of the per-place index joins (`utils/locationSheet.js`): malformed payload members (null days, summaries,
+ * slots, rows, badges), first-wins collisions in the tide join,
+ * the warning inputs of a place with no stored forecast. Companion to locationSheet.test.js; each case pins an answer
  * the join gives to input the happy-path tests never send.
  */
 
@@ -15,14 +15,9 @@ const TAIL = '2026-08-19|SUNSET';
 
 const day = (summary, date = '2026-08-19') => ({ date, eventSummaries: [summary] });
 const sunset = (o = {}) => ({ targetType: 'SUNSET', ...o });
-const card = (o = {}) => ({
-  key: '2026-08-19:SUNSET', date: '2026-08-19', targetType: 'SUNSET', dow: 'Wed', sunrise: false,
-  label: 'Tonight Sunset', time: '20:00', verdictLabel: 'Worth it', away: false, ...o,
-});
 const scoreRow = (o = {}) => ({
   locationId: 1, locationName: 'Bamburgh', date: '2026-08-19', targetType: 'SUNSET', rating: 3, ...o,
 });
-const SPOT = { id: 1, name: 'Bamburgh', regionName: 'North East' };
 
 describe('slotsOf', () => {
   it('answers an empty list for a missing summary, an empty one and one with empty lists', () => {
@@ -73,6 +68,9 @@ describe('buildSlotIndex', () => {
     expect([...idx.byId.keys()]).toEqual([`2|${TAIL}`]);
     expect(idx.byId.get(`2|${TAIL}`)).toEqual({
       eventTime: '2026-08-19T19:41:00', confidence: null, displayVerdict: null,
+      sky: null, precipitationMm: null, precipitationProbabilityPercent: null,
+      temperatureCelsius: null, apparentTemperatureCelsius: null,
+      windSpeedMs: null, windDirectionDegrees: null,
     });
   });
 });
@@ -163,92 +161,21 @@ describe('lookupForWindow', () => {
   });
 });
 
-describe('buildLocationSheet defaults and null spots', () => {
-  it('makes no claim about what is scored unless told the ratings arrived', () => {
-    const sheet = buildLocationSheet(SPOT, [card()], {});
-    expect(sheet.lead).toBeNull();
-    expect(sheet.rows[0].scoresKnown).toBe(false);
+describe('warningInputsFor: a place whose stored forecast cannot be read', () => {
+  const EVENT = { date: '2026-08-19', eventType: 'SUNSET' };
+
+  it('has no stored row when the place carries no forecast map', () => {
+    const place = { id: 1, name: 'Bamburgh', forecastsByDate: {} };
+
+    expect(warningInputsFor(place, EVENT, null, null)).toEqual({ row: null, eventIso: null });
   });
 
-  it('gives a sheet with no windows no lead line even when the ratings are known', () => {
-    expect(buildLocationSheet(SPOT, [], { scoresKnown: true }).lead).toBeNull();
-    expect(buildLocationSheet(SPOT, [null], { scoresKnown: true }).lead).toBeNull();
-  });
+  it('has no stored row for a day the place has no forecast on, and reads the event instant from its score row', () => {
+    const place = { id: 1, name: 'Bamburgh', forecastsByDate: new Map() };
+    const scoreIndex = buildScoreIndex([scoreRow({ goldenHourEnd: '2026-08-19T19:40:00' })]);
 
-  it('counts a window at four stars as strong and a three-star one as not', () => {
-    const windows = [card(), card({ key: '2026-08-20:SUNRISE', date: '2026-08-20', targetType: 'SUNRISE' })];
-    const scoreIndex = buildScoreIndex([
-      scoreRow({ rating: 4 }), scoreRow({ date: '2026-08-20', targetType: 'SUNRISE', rating: 3 }),
-    ]);
-    expect(buildLocationSheet(SPOT, windows, { scoreIndex, scoresKnown: true }).lead)
-      .toBe('The next 2 days here · 1 window at 4★+');
-  });
-
-  it('reads no drive from a reach entry keyed on null when the spot has no id', () => {
-    const reachById = new Map([[null, { driveMinutes: 30, driveTo: 'Nowhere' }]]);
-    const sheet = buildLocationSheet({ name: 'Bamburgh' }, [card()], { reachById });
-    expect(sheet.driveMinutes).toBeNull();
-    expect(sheet.driveTo).toBeNull();
-  });
-
-  it('builds a sheet for a null spot, with no region and a borrowed gloss left unread', () => {
-    const sheet = buildLocationSheet(null, [card()], {
-      regionGlossIndex: new Map([['2026-08-19|SUNSET|North East', { headline: 'h', detail: 'd' }]]),
-    });
-    expect(sheet.name).toBe('');
-    expect(sheet.regionName).toBeNull();
-    expect(sheet.rows[0].summary).toBeNull();
-    expect(sheet.rows[0].summaryRegion).toBeNull();
-  });
-
-  it('marks nothing as outside the scope for a null spot', () => {
-    const sheet = buildLocationSheet(null, [card()], { scopeRegionNames: ['Lake District'] });
-    expect(sheet.outsideScope).toBe(false);
-  });
-
-  it('hands off the earliest of two equally rated windows', () => {
-    const windows = [
-      card({ key: 'a', date: '2026-08-19' }),
-      card({ key: 'b', date: '2026-08-20' }),
-      card({ key: 'c', date: '2026-08-21' }),
-    ];
-    const scoreIndex = buildScoreIndex([
-      scoreRow({ date: '2026-08-19', rating: 4 }),
-      scoreRow({ date: '2026-08-20', rating: 4 }),
-      scoreRow({ date: '2026-08-21', rating: 2 }),
-    ]);
-    const sheet = buildLocationSheet(SPOT, windows, { scoreIndex, scoresKnown: true });
-    expect(sheet.handoffKey).toBe('a');
-    expect(sheet.bestKey).toBe('a');
+    expect(warningInputsFor(place, EVENT, null, scoreIndex).row).toBeNull();
+    expect(warningInputsFor(place, EVENT, null, scoreIndex).eventIso).toBe('2026-08-19T19:40:00');
   });
 });
 
-describe('buildLocationSheet meta row', () => {
-  const metaOf = (location, windows = []) => buildLocationSheet(SPOT, windows, { location }).meta;
-
-  it('names no subjects for a location whose type has no display word', () => {
-    expect(metaOf({ locationType: [] })).toEqual([]);
-    expect(metaOf({})).toEqual([]);
-  });
-
-  it('names the subjects, then the dark sky, then the coast', () => {
-    expect(metaOf({ locationType: ['SEASCAPE'], bortleClass: 3, tideType: ['HIGH'] })).toEqual([
-      { key: 'subjects', text: 'Seascape' },
-      { key: 'darksky', text: 'Dark sky 3 · dark' },
-      { key: 'coastal', text: 'Coastal · the tide matters here' },
-    ]);
-  });
-
-  it('reads topics from the windows, trimmed and de-duplicated, skipping null windows and bad badges', () => {
-    const windows = [
-      null,
-      card({ badges: [null, { label: 7 }, { label: '  Mist  ' }, { label: '' }, { label: 'Mist' }] }),
-      card({ badges: [{ label: 'Eclipse' }, { label: 'Mist' }] }),
-      card({}),
-    ];
-    expect(metaOf({}, windows)).toEqual([
-      { key: 'topic:Mist', text: 'Mist' },
-      { key: 'topic:Eclipse', text: 'Eclipse' },
-    ]);
-  });
-});

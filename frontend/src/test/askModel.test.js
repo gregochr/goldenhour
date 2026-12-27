@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildPickCards, eventKicker, meridiemOf, newestRunLabel, questionsForView, readyBusyLine,
+  buildPickCards, eventKicker, meridiemOf, questionsForView, readyBusyLine,
   resolveSuggestions, shortWindow,
 } from '../utils/askModel.js';
 import { windowKey } from '../utils/windowKeys.js';
@@ -79,7 +79,7 @@ describe('buildPickCards — a served pick joined to the briefing', () => {
     const [card] = buildPickCards([pick()], briefing().days, null);
 
     expect(card.tide).toEqual({
-      tier: 'match', state: 'HIGH', shortfall: null, clause: 'high water, right here',
+      tier: 'match', state: 'HIGH', timed: true, shortfall: null, clause: 'high water, right here',
     });
   });
 
@@ -300,27 +300,16 @@ describe('the Ready list', () => {
   const { questions } = readyResponse();
 
   it('offers on a tab exactly the questions that name it, in served order', () => {
-    expect(questionsForView(questions, 'plan').map((q) => q.id)).toEqual(['BEST_NEXT', 'AM_OR_PM']);
+    expect(questionsForView(questions, 'plan').map((q) => q.id)).toEqual(['BEST_NEXT', 'AM_OR_PM', 'RARE_EVENTS']);
     expect(questionsForView(questions, 'map').map((q) => q.id))
       .toEqual(['BEST_NEXT', 'COASTAL_HIGH', 'RARE_EVENTS']);
-    expect(questionsForView(questions, 'coming-up').map((q) => q.id)).toEqual(['RARE_EVENTS']);
+    // A view no served question names offers nothing (the Coming up view is retired: one-screen-plan.md D8).
+    expect(questionsForView(questions, 'nowhere')).toEqual([]);
   });
 
   it('offers nothing from a malformed list', () => {
     expect(questionsForView(null, 'plan')).toEqual([]);
     expect(questionsForView([null, { id: 'X' }, { id: 'Y', tabs: 'plan' }], 'plan')).toEqual([]);
-  });
-
-  it('names the NEWEST run among the questions offered, read off the payload', () => {
-    expect(newestRunLabel(questions)).toBe('18:03');
-    expect(newestRunLabel(questions.slice(0, 2))).toBe('06:02');
-  });
-
-  it('names no run when none is served', () => {
-    expect(newestRunLabel([])).toBeNull();
-    expect(newestRunLabel(null)).toBeNull();
-    expect(newestRunLabel([{ generatedAt: '2026-10-05T05:02:11', runLabel: '' }, { runLabel: null }]))
-      .toBeNull();
   });
 
   it('resolves a cant reply’s suggestions to the questions already in hand, in suggestion order', () => {
@@ -348,8 +337,8 @@ describe('the Ready list', () => {
 
 describe('eventKicker and readyBusyLine', () => {
   it('reads an underscored type as words and tolerates nothing', () => {
-    expect(eventKicker('LUNAR_ECLIPSE')).toBe('LUNAR ECLIPSE');
-    expect(eventKicker('AURORA')).toBe('AURORA');
+    expect(eventKicker('LUNAR_ECLIPSE')).toBe('Lunar eclipse');
+    expect(eventKicker('AURORA')).toBe('Aurora');
     expect(eventKicker(null)).toBe('');
   });
 
@@ -412,7 +401,7 @@ describe('buildPickCards — a NIGHT pick (docs/engineering/ask-night-plan.md §
     const nights = nightsOf({ astro: new Map([[TOMORROW, [astroRow()]], ['2026-10-09', [astroRow()]]]) });
 
     expect(build([nightPick({ date: TOMORROW })], nights)[0].nightWord).toBe('Tomorrow night');
-    expect(build([nightPick({ date: '2026-10-09' })], nights)[0].nightWord).toBe('Friday night');
+    expect(build([nightPick({ date: '2026-10-09' })], nights)[0].nightWord).toBe('Fri 9 night');
   });
 
   it('has no verdict and no tide — a night has neither — and says so rather than inventing a word', () => {
@@ -428,7 +417,7 @@ describe('buildPickCards — a NIGHT pick (docs/engineering/ask-night-plan.md §
 
     expect(card.summary).toBe('Clear and dark: low cloud, good visibility, little moon.');
     expect(card.clearSky).toBe('Cloud cover 12% — clear for most of the night.');
-    expect(card.moon).toBe('Waxing Crescent · 23%');
+    expect(card.moon).toBe('Waxing Crescent, 23%');
   });
 
   it('gives a rank circle a name that says the night and the kind, as the map marker for the pick will', () => {

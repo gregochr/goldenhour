@@ -7,10 +7,10 @@ import {
 // The glyphs sit beside the figure they name, so each must be hidden from assistive technology and drawn with its
 // own stroke colour (the one thing that tells the four apart in the popup).
 const ICONS = [
-  ['ThermometerIcon', ThermometerIcon, '#ef4444', 1],
-  ['WindIcon', WindIcon, '#60a5fa', 3],
-  ['RainIcon', RainIcon, '#38bdf8', 4],
-  ['DropletIcon', DropletIcon, '#38bdf8', 1],
+  ['ThermometerIcon', ThermometerIcon, 'var(--color-wx-temperature)', 1],
+  ['WindIcon', WindIcon, 'var(--color-wx-wind)', 3],
+  ['RainIcon', RainIcon, 'var(--color-wx-rain)', 4],
+  ['DropletIcon', DropletIcon, 'var(--color-wx-rain)', 1],
 ];
 
 describe('WeatherIcons', () => {

@@ -245,8 +245,20 @@ final class TideCurveCalculator {
             return b.height();
         }
         double f = Math.min(1.0, Math.max(0.0, (minutes - (double) a.minutes()) / span));
-        double eased = (1 - Math.cos(Math.PI * f)) / 2;
-        return a.height() + (b.height() - a.height()) * eased;
+        return cosineBetween(a.height(), b.height(), f);
+    }
+
+    /**
+     * The half-cosine between two successive extremes' heights.
+     *
+     * @param from     height at the earlier extreme
+     * @param to       height at the later extreme
+     * @param fraction how far through the interval, 0 to 1
+     * @return the interpolated height
+     */
+    static double cosineBetween(double from, double to, double fraction) {
+        double eased = (1 - Math.cos(Math.PI * fraction)) / 2;
+        return from + (to - from) * eased;
     }
 
     /**

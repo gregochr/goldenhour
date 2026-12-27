@@ -169,7 +169,7 @@ describe('MapRegionPanel — a shaped body', () => {
 
   function renderRegion(props = {}) {
     const handlers = {
-      onBack: vi.fn(), onClose: vi.fn(), onZoomToRegion: vi.fn(), onOpenLocationSheet: vi.fn(),
+      onBack: vi.fn(), onClose: vi.fn(), onZoomToRegion: vi.fn(), onSelectLocation: vi.fn(),
     };
     const view = render(
       <MapRegionPanel
@@ -237,7 +237,7 @@ describe('MapRegionPanel — a shaped body', () => {
   it('prints the divider with the count and the sub-regions it spans, and the outside rows with no star or tag', () => {
     renderRegion({ region: MIXED, picks: PICKED_MIXED(3) });
 
-    expect(screen.getByTestId('wf-reg-panel-outside-head')).toHaveTextContent('OUTSIDE YOUR SUB-REGIONS');
+    expect(screen.getByTestId('wf-reg-panel-outside-head')).toHaveTextContent('Outside your sub-regions');
     expect(screen.getByTestId('wf-reg-panel-outside-count')).toHaveTextContent('3 places in 2 sub-regions');
     const rows = screen.getAllByTestId('wf-reg-panel-outside-row');
     expect(rows.map((r) => r.dataset.location)).toEqual(['Place 00', 'Place 01', 'Place 02']);
@@ -269,12 +269,11 @@ describe('MapRegionPanel — a shaped body', () => {
 
     expect(screen.getAllByTestId('wf-reg-panel-outside-row')).toHaveLength(3);
     const more = screen.getByTestId('wf-reg-panel-show-all');
-    expect(more).toHaveTextContent('Show all 5');
+    expect(more).toHaveTextContent('All 5 outside places');
     expect(more).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(more);
     expect(screen.getAllByTestId('wf-reg-panel-outside-row')).toHaveLength(5);
-    expect(screen.getByTestId('wf-reg-panel-show-all')).toHaveTextContent('Show fewer');
-    expect(screen.getByTestId('wf-reg-panel-show-all')).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByTestId('wf-reg-panel-show-all')).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByTestId('wf-reg-panel-show-all'));
     expect(screen.getAllByTestId('wf-reg-panel-outside-row')).toHaveLength(3);
   });
@@ -290,11 +289,11 @@ describe('MapRegionPanel — a shaped body', () => {
     expect(onBack).toHaveBeenCalled();
   });
 
-  it('opens the location sheet from an outside row with the place', () => {
-    const { onOpenLocationSheet } = renderRegion({ region: MIXED, picks: PICKED_MIXED(2) });
+  it('selects the place from an outside row', () => {
+    const { onSelectLocation } = renderRegion({ region: MIXED, picks: PICKED_MIXED(2) });
 
     fireEvent.click(screen.getAllByTestId('wf-reg-panel-outside-row')[1]);
-    expect(onOpenLocationSheet).toHaveBeenCalledWith(expect.objectContaining({ name: 'Place 01' }));
+    expect(onSelectLocation).toHaveBeenCalledWith(expect.objectContaining({ name: 'Place 01' }));
   });
 
   it('draws no outside block and no divider when none of the region lies outside the picks', () => {
@@ -314,12 +313,12 @@ describe('MapRegionPanel — a shaped body', () => {
         onBack={vi.fn()}
         onClose={vi.fn()}
         onZoomToRegion={vi.fn()}
-        onOpenLocationSheet={vi.fn()}
+        onSelectLocation={vi.fn()}
       />,
     );
 
     expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent(/2 of 10 at 4★\+.*· nearest 1h 35min · average 4\.2★/);
-    expect(screen.getByTestId('wf-reg-panel-four-days')).toBeInTheDocument();
+    expect(screen.getAllByTestId('wf-reg-panel-row')).toHaveLength(1);
     expect(container.textContent).not.toMatch(/outside|none picked|sub-region/i);
   });
 });

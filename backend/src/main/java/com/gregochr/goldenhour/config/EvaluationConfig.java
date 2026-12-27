@@ -12,6 +12,8 @@ import com.gregochr.goldenhour.service.evaluation.PromptBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.Map;
 
 /**
@@ -20,8 +22,7 @@ import java.util.Map;
  * <p>Each {@link EvaluationModel} maps to an {@link EvaluationStrategy}: the three Claude
  * models use {@link ClaudeEvaluationStrategy} with different model identifiers, and WILDLIFE
  * uses {@link NoOpEvaluationStrategy}. {@link com.gregochr.goldenhour.service.EvaluationService}
- * looks up the correct strategy by model at call time, optionally wrapping it with a
- * {@link com.gregochr.goldenhour.service.evaluation.MetricsLoggingDecorator}.
+ * looks up the correct strategy by model at call time.
  */
 @Configuration
 public class EvaluationConfig {
@@ -47,7 +48,7 @@ public class EvaluationConfig {
     }
 
     /**
-     * Maps each {@link EvaluationModel} to its evaluation strategy.
+     * Maps each selectable {@link EvaluationModel}, and WILDLIFE, to its evaluation strategy.
      *
      * @param anthropicApiClient   resilient Anthropic API client
      * @param promptBuilder        shared prompt builder for inland locations
@@ -63,23 +64,12 @@ public class EvaluationConfig {
             CoastalPromptBuilder coastalPromptBuilder,
             ObjectMapper objectMapper,
             SunsetEvaluationParser parser) {
-        return Map.of(
-                EvaluationModel.HAIKU,
-                new ClaudeEvaluationStrategy(anthropicApiClient, promptBuilder,
-                        coastalPromptBuilder, objectMapper, EvaluationModel.HAIKU, parser),
-                EvaluationModel.SONNET,
-                new ClaudeEvaluationStrategy(anthropicApiClient, promptBuilder,
-                        coastalPromptBuilder, objectMapper, EvaluationModel.SONNET, parser),
-                EvaluationModel.SONNET_55,
-                new ClaudeEvaluationStrategy(anthropicApiClient, promptBuilder,
-                        coastalPromptBuilder, objectMapper, EvaluationModel.SONNET_55, parser),
-                EvaluationModel.HAIKU_55,
-                new ClaudeEvaluationStrategy(anthropicApiClient, promptBuilder,
-                        coastalPromptBuilder, objectMapper, EvaluationModel.HAIKU_55, parser),
-                EvaluationModel.OPUS,
-                new ClaudeEvaluationStrategy(anthropicApiClient, promptBuilder,
-                        coastalPromptBuilder, objectMapper, EvaluationModel.OPUS, parser),
-                EvaluationModel.WILDLIFE,
-                new NoOpEvaluationStrategy());
+        Map<EvaluationModel, EvaluationStrategy> strategies = new EnumMap<>(EvaluationModel.class);
+        for (EvaluationModel model : EvaluationModel.selectable()) {
+            strategies.put(model, new ClaudeEvaluationStrategy(anthropicApiClient, promptBuilder,
+                    coastalPromptBuilder, objectMapper, model, parser));
+        }
+        strategies.put(EvaluationModel.WILDLIFE, new NoOpEvaluationStrategy());
+        return Collections.unmodifiableMap(strategies);
     }
 }

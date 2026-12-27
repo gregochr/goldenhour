@@ -1,4 +1,5 @@
 import { render, screen, act, fireEvent, cleanup } from '@testing-library/react';
+import { placeNoticeSender, placeNotices, placeSaveOut, trackPlaceSave } from '../utils/placeWrites.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AuthProvider, useAuth } from '../context/AuthContext.jsx';
 import { writeSwrCache, readSwrCache } from '../utils/swrCache.js';
@@ -211,6 +212,23 @@ describe('AuthContext', () => {
       });
 
       expect(readSwrCache('briefing:ADMIN')).toBeNull();
+    });
+
+    it('forgets the Locations and Regions writes that are out, and what was said about them', async () => {
+      trackPlaceSave('region:1', { name: 'Alpha', values: {} }, new Promise(() => {}));
+      placeNoticeSender()('location:9', 'Latrigg', 'Changes to Latrigg were not saved.');
+      render(
+        <AuthProvider>
+          <AuthStateDisplay />
+        </AuthProvider>
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('logout-btn'));
+      });
+
+      expect(placeNotices()).toEqual([]);
+      expect(placeSaveOut('region:1')).toBeUndefined();
     });
   });
 

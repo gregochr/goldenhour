@@ -1,8 +1,9 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll, afterEach,
 } from 'vitest';
+import { sliceRuleList } from './cssTestKit.js';
 
 /**
  * What the topic dim does to a chip or a pin, asserted against the REAL `index.css`
@@ -17,36 +18,12 @@ import {
 
 const INDEX_CSS = resolve(process.cwd(), 'src/index.css');
 
-/** Every top-level rule whose selector mentions {@code needle}, comments stripped, brace-depth aware. */
-function sliceRules(needle) {
-  expect(existsSync(INDEX_CSS), `index.css not found at ${INDEX_CSS} — run vitest from frontend/`).toBe(true);
-  const css = readFileSync(INDEX_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (selector.includes(needle)) rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules;
-}
-
 let style;
 beforeAll(() => {
   const rules = [
-    ...sliceRules('wf-maplab-chip'), ...sliceRules('wf-maplab-pick'),
-    ...sliceRules('wf-topics'), ...sliceRules('wf-tch'),
-    ...sliceRules('wf-map-chrome-tl'), ...sliceRules('wf-win-control'), ...sliceRules('wf-big-seas'),
+    ...sliceRuleList('wf-maplab-chip'), ...sliceRuleList('wf-maplab-pick'),
+    ...sliceRuleList('wf-topics'), ...sliceRuleList('wf-tch'), ...sliceRuleList('wf-topic-alone'),
+    ...sliceRuleList('wf-map-chrome-tl'), ...sliceRuleList('wf-win-control'), ...sliceRuleList('wf-big-seas'),
   ].join('\n');
   expect(rules).toContain('data-topic-selected');
   style = document.createElement('style');
@@ -89,9 +66,9 @@ describe.each([['chip', 'wf-maplab-chip']])('an ordinary %s', (_, className) => 
     expect(opacityOf(mark('button', className, { 'data-ask': 'fade', 'data-tide': 'miss' }))).toBe('0.25');
   });
 
-  it('⚠️ never dims a place the selected topic rings (data-topic-ring); Ask\'s fade still wins on it', () => {
-    expect(opacityOf(mark('button', className, { 'data-topic-ring': 'true' }))).not.toBe('0.5');
-    expect(opacityOf(mark('button', className, { 'data-topic-ring': 'true', 'data-ask': 'fade' }))).toBe('0.25');
+  it('⚠️ never dims a place the selected topic rings (data-topic-mark); Ask\'s fade still wins on it', () => {
+    expect(opacityOf(mark('button', className, { 'data-topic-mark': 'true' }))).not.toBe('0.5');
+    expect(opacityOf(mark('button', className, { 'data-topic-mark': 'true', 'data-ask': 'fade' }))).toBe('0.25');
     // And an ordinary one beside it still reads .5.
     expect(opacityOf(mark('button', className))).toBe('0.5');
   });
@@ -105,7 +82,7 @@ describe.each([['chip', 'wf-maplab-chip']])('an ordinary %s', (_, className) => 
   });
 
   it('names hover and keyboard focus as exclusions in the selector, so they restore it', () => {
-    const dim = sliceRules('data-topic-selected').filter((r) => r.includes(className) && r.includes('opacity: 0.5'));
+    const dim = sliceRuleList('data-topic-selected').filter((r) => r.includes(className) && r.includes('opacity: 0.5'));
     expect(dim.length).toBeGreaterThan(0);
     for (const rule of dim) {
       expect(rule).toContain(':not(:hover)');
@@ -114,8 +91,22 @@ describe.each([['chip', 'wf-maplab-chip']])('an ordinary %s', (_, className) => 
   });
 });
 
+describe('badges alone (a marked place with no chip)', () => {
+  it('is never dimmed by the topic dim: it is not a .wf-maplab-chip, and it is the answer', () => {
+    expect(opacityOf(mark('button', 'wf-topic-alone'))).not.toBe('0.5');
+  });
+
+  it('still fades to .25 while an answer\'s picks are on the map, restored on hover, focus and selection', () => {
+    expect(opacityOf(mark('button', 'wf-topic-alone', { 'data-ask': 'fade' }))).toBe('0.25');
+    expect(opacityOf(mark('button', 'wf-topic-alone', { 'data-ask': 'fade', 'data-selected': 'true' }))).toBe('1');
+    const rules = sliceRuleList('wf-topic-alone').join('\n');
+    expect(rules).toContain("[data-ask='fade']:hover");
+    expect(rules).toContain("[data-ask='fade']:focus-visible");
+  });
+});
+
 describe('a big-seas chip', () => {
-  it('never dims: it is the ringed answer on a big-seas day', () => {
+  it('never dims: it is the marked answer on a big-seas day', () => {
     expect(opacityOf(mark('button', 'wf-maplab-chip wf-bsc'))).not.toBe('0.5');
   });
 });
@@ -132,13 +123,12 @@ describe('the chips row', () => {
     expect(getComputedStyle(chip).pointerEvents).toBe('auto');
   });
 
-  it('hides the "where" text only inside the phone media query', () => {
+  it('the phone column is a 36px round icon button, and nothing hides a "where" text any more', () => {
     const css = readFileSync(INDEX_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    const phone = /@media \(max-width: 639px\) \{([^@]*?\.wf-tch-w \{ display: none; \}[^@]*?)\}\s*\n/.exec(css);
-    expect(phone, 'a (max-width: 639px) block hiding .wf-tch-w').not.toBeNull();
-    // And the base rule for it does not hide anything outside that query.
-    const baseWhere = sliceRules('.wf-tch-w').filter((r) => r.startsWith('.wf-tch-w '));
-    expect(baseWhere.join('\n')).not.toMatch(/display:\s*none/);
+    const column = sliceRuleList('.wf-topics--column .wf-tch').filter((r) => r.startsWith('.wf-topics--column .wf-tch '));
+    expect(column.join('\n')).toMatch(/width:\s*36px/);
+    expect(column.join('\n')).toMatch(/border-radius:\s*50%/);
+    expect(css).not.toMatch(/\.wf-tch-w/);
   });
 
   it('keeps a real outline on the selected chip in forced colours', () => {
@@ -166,13 +156,11 @@ describe('hit-testing in the top-left chrome group', () => {
     expect(group()('g')).toBe('none');
   });
 
-  it('the controls opt back in: the window control (and what it contains), the big-seas line and the chips', () => {
+  it('the controls opt back in: the window control (and what it contains, the big-seas line in the pull-down too) and the chips', () => {
     const pe = group();
     expect(pe('control')).toBe('auto');
     expect(pe('pill')).toBe('auto');
     expect(pe('menu')).toBe('auto');
-    expect(pe('seas')).toBe('auto');
-    expect(pe('go')).toBe('auto');
     expect(pe('chip')).toBe('auto');
   });
 

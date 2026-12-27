@@ -13,7 +13,6 @@ import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.LocationTideFact;
 import com.gregochr.goldenhour.model.PlanRenderedEvent;
-import com.gregochr.goldenhour.service.pipeline.BestBetFallbackService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,6 +39,7 @@ import static com.gregochr.goldenhour.service.TideFactFixtures.region;
 import static com.gregochr.goldenhour.service.TideFactFixtures.summary;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -58,8 +58,6 @@ class ServedBriefingAssemblerTest {
     private static final Clock CLOCK =
             Clock.fixed(Instant.parse("2026-10-08T08:00:00Z"), ZoneOffset.UTC);
 
-    @Mock
-    private BestBetFallbackService bestBetFallbackService;
     @Mock
     private BriefingRegionSnapshotService regionSnapshotService;
     @Mock
@@ -86,7 +84,7 @@ class ServedBriefingAssemblerTest {
                 .thenReturn(EvaluationViewService.ServeTriage.EMPTY);
         // The enricher is a stub that leaves the hierarchy as cached: the fixture region's
         // scoredLocationCount of zero is then exactly what the honesty filter reads.
-        assembler = new ServedBriefingAssembler(bestBetFallbackService, regionSnapshotService,
+        assembler = new ServedBriefingAssembler(regionSnapshotService,
                 windowTideRollupBuilder, evaluationViewService, CLOCK,
                 (days, resolver, triaged) -> days, locationPointProvider, neighbourGuardProperties,
                 new NeighbourGuardLog(line -> { }), bigSeasBuilder);
@@ -94,7 +92,7 @@ class ServedBriefingAssemblerTest {
 
     private static DailyBriefingResponse snapshot(BriefingEventSummary... summaries) {
         return new DailyBriefingResponse(LocalDateTime.of(2026, 10, 8, 6, 0), "headline",
-                List.of(day(D, summaries)), List.of(), null, null, false, null,
+                List.of(day(D, summaries)), null, null, false,
                 List.of(), List.of());
     }
 
@@ -132,7 +130,7 @@ class ServedBriefingAssemblerTest {
         // is the 12th: the 11th is behind the horizon and the 15th (T+3) is inside it. The clock is
         // read once, so the rendered set and the version hash agree on the same `today`.
         Clock bstMidnight = Clock.fixed(Instant.parse("2026-10-11T23:30:00Z"), ZoneOffset.UTC);
-        ServedBriefingAssembler bst = new ServedBriefingAssembler(bestBetFallbackService,
+        ServedBriefingAssembler bst = new ServedBriefingAssembler(
                 regionSnapshotService, windowTideRollupBuilder, evaluationViewService, bstMidnight,
                 (days, resolver, triaged) -> days, locationPointProvider, neighbourGuardProperties,
                 new NeighbourGuardLog(line -> { }), bigSeasBuilder);
@@ -142,8 +140,8 @@ class ServedBriefingAssemblerTest {
                 List.of(day(D, summary(TargetType.SUNRISE,
                                 List.of(region("Dales", 0, inland(1L, "Hawes"))), List.of())),
                         day(D.plusDays(4), summary(TargetType.SUNRISE,
-                                List.of(region("Dales", 0, inland(1L, "Hawes"))), List.of()))),
-                List.of(), null, null, false, null, List.of(), List.of());
+                                List.of(region("Dales", 0, inland(1L, "Hawes"))), List.of()))), null, null, false,
+                                List.of(), List.of());
 
         DailyBriefingResponse served = bst.assembleForPlan(cached, 0.5);
 
@@ -271,7 +269,7 @@ class ServedBriefingAssemblerTest {
     @DisplayName("the slotless-days case: a day with no summaries yields no facts and no failure")
     void dayWithoutSummaries() {
         DailyBriefingResponse snap = new DailyBriefingResponse(LocalDateTime.of(2026, 10, 8, 6, 0),
-                "h", List.of(new BriefingDay(D, List.of())), List.of(), null, null, false, null, List.of(), List.of());
+                "h", List.of(new BriefingDay(D, List.of())), null, null, false, List.of(), List.of());
 
         assertThat(assembler.assembleForPlan(snap, 0.5).days()).hasSize(1);
     }
@@ -387,8 +385,8 @@ class ServedBriefingAssemblerTest {
         return assembler.assembleForPlan(new DailyBriefingResponse(
                 LocalDateTime.of(2026, 10, 8, 6, 0), "headline",
                 List.of(day(date, summary(TargetType.SUNRISE, List.of(region("North East", 0,
-                        inland(1L, "Durham"), inland(2L, "Hawes"))), List.of()))),
-                List.of(), null, null, false, null, List.of(), List.of()), 0.5);
+                        inland(1L, "Durham"), inland(2L, "Hawes"))), List.of()))), null, null, false, List.of(),
+                        List.of()), 0.5);
     }
 
     @Test
@@ -454,8 +452,7 @@ class ServedBriefingAssemblerTest {
                 List.of(day(date, summary(TargetType.SUNRISE, List.of(
                         region("Aaa Dales", 0, inland(3L, "Richmond"), inland(4L, "Askrigg")),
                         region("Zzz North East", 0, inland(1L, "Durham"), inland(2L, "Hawes"))),
-                        List.of()))),
-                List.of(), null, null, false, null, List.of(), List.of()), 0.5)
+                        List.of()))), null, null, false, List.of(), List.of()), 0.5)
                 .days().get(0).eventSummaries().get(0);
     }
 
@@ -522,6 +519,33 @@ class ServedBriefingAssemblerTest {
 
         assertThat(served.days().get(0).eventSummaries().get(0).regions())
                 .extracting(BriefingRegion::coverageReason).containsOnlyNulls();
+    }
+
+    @Test
+    @DisplayName("each served slot is stamped with its own latest disposition from the serve's one read, "
+            + "and a slot the record cannot settle keeps no stamp (a drive tier re-runs the fold from these)")
+    void slotsCarryTheirLatestDispositionStamp() {
+        EvaluationViewService.LatestDisposition stability =
+                new EvaluationViewService.LatestDisposition(DispositionCategory.SKIPPED_STABILITY, false);
+        EvaluationViewService.LatestDisposition fog =
+                new EvaluationViewService.LatestDisposition(DispositionCategory.SKIPPED_TRIAGED, false, true);
+        when(evaluationViewService.loadServeTriage(eq(D), eq(D),
+                eq(java.util.EnumSet.of(TargetType.SUNRISE, TargetType.SUNSET))))
+                .thenReturn(new EvaluationViewService.ServeTriage(Map.of(), Map.of(
+                        EvaluationViewService.stabilitySkipKey("Bamburgh", D, TargetType.SUNRISE), stability,
+                        EvaluationViewService.stabilitySkipKey("Whitby", D, TargetType.SUNRISE), fog,
+                        // A different window's record for Durham must not stamp this window's Durham.
+                        EvaluationViewService.stabilitySkipKey("Durham", D, TargetType.SUNSET), stability)));
+
+        DailyBriefingResponse served = assembler.assembleForPlan(scoredSnapshot(), 0.5);
+
+        Map<String, EvaluationViewService.LatestDisposition> sunrise = new java.util.HashMap<>();
+        for (BriefingSlot slot : served.days().get(0).eventSummaries().get(0).regions().get(0).slots()) {
+            sunrise.put(slot.locationName(), slot.disposition());
+        }
+        assertThat(sunrise.get("Bamburgh")).isEqualTo(stability);
+        assertThat(sunrise.get("Whitby")).isEqualTo(fog);
+        assertThat(sunrise.get("Durham")).isNull();
     }
 
     @Test

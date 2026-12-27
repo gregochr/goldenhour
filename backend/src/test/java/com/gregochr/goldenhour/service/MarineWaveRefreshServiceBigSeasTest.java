@@ -7,6 +7,8 @@ import com.gregochr.goldenhour.entity.MarineWaveEntity;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideType;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.MarineWavePeak;
 import com.gregochr.goldenhour.model.MarineWaveSample;
 import com.gregochr.goldenhour.model.OpenMeteoMarineResponse;
@@ -29,14 +31,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -364,9 +365,8 @@ class MarineWaveRefreshServiceBigSeasTest {
         assertThat(captor.getValue()).hasSize(1);
         assertThat(captor.getValue().getFirst().getEventType()).isEqualTo(TargetType.SUNRISE);
         assertThat(captor.getValue().getFirst().getSignificantWaveHeightMetres()).isEqualTo(2.2);
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE), eq("GET"),
-                eq("briefing-marine(batch 1/1, 1 locations)"), isNull(), anyLong(), eq(200), isNull(), eq(true),
-                isNull());
+        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE),
+                anyGet("briefing-marine(batch 1/1, 1 locations)", 200), eq(CallOutcome.ok()));
     }
 
     @Test
@@ -493,5 +493,34 @@ class MarineWaveRefreshServiceBigSeasTest {
         service.refresh(List.of(roker), List.of(), JOB_RUN_ID);
 
         verifyNoInteractions(highWaterWriter, tideExtremeRepository);
+    }
+
+    @Test
+    @DisplayName("spring clock change: 23:30Z on 28 Mar is the 28th, 23:30Z on 29 Mar is the 30th and is ignored; "
+            + "the range ends at 23:00Z")
+    void springChange_civilDateOfAHighWater() {
+        LocalDate saturday = LocalDate.of(2026, 3, 28);
+        LocalDate sunday = LocalDate.of(2026, 3, 29);
+        LocalDateTime from = LocalDateTime.of(2026, 3, 28, 0, 0);
+        LocalDateTime to = LocalDateTime.of(2026, 3, 29, 23, 0);
+        LocationEntity roker = structure(STRUCTURE_ID, "Roker");
+        when(marineClient.fetchMarineBatch(List.of(POINT))).thenReturn(List.of(response));
+        stubDaylight(saturday, LocalDateTime.of(2026, 3, 28, 5, 0), LocalDateTime.of(2026, 3, 28, 19, 30));
+        when(tideExtremeRepository.findHighWatersInWindow(List.of(STRUCTURE_ID), from, to))
+                .thenReturn(List.of(hw(STRUCTURE_ID, LocalDateTime.of(2026, 3, 28, 23, 30)),
+                        hw(STRUCTURE_ID, LocalDateTime.of(2026, 3, 29, 23, 30))));
+
+        service.refresh(List.of(roker), List.of(saturday, sunday), JOB_RUN_ID);
+
+        assertThat(writtenRows(STRUCTURE_ID, from, to)).isEmpty();
+        verify(solarService).civilDawnUtc(LAT, LON, saturday);
+        verify(solarService, never()).civilDawnUtc(LAT, LON, sunday);
+    }
+
+    /** Matches a body-less {@code GET} exchange for the given URL and status, whatever its duration. */
+    private static HttpExchange anyGet(String url, Integer status) {
+        return argThat(e -> e != null && "GET".equals(e.requestMethod()) && url.equals(e.requestUrl())
+                && e.requestBody() == null && Objects.equals(status, e.statusCode())
+                && e.responseBody() == null);
     }
 }

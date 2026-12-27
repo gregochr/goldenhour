@@ -12,12 +12,19 @@ export async function getSettings() {
 }
 
 /**
+ * How long a typed lookup may take. The server allows itself 10 s to connect to the postcode service and 30 s to
+ * read its answer, so anything shorter would call a good, slow answer a failure.
+ */
+const LOOKUP_TIMEOUT_MS = 45000;
+
+/**
  * Looks up a UK postcode, returning coordinates and place name.
  * @param {string} postcode
  * @returns {Promise<Object>} PostcodeLookupResult
  */
 export async function lookupPostcode(postcode) {
-  const response = await apiClient.post(`${BASE_URL}/home/lookup`, { postcode });
+  // Bounded: axios has no default timeout, and a lookup that never settled would stay "Looking up…".
+  const response = await apiClient.post(`${BASE_URL}/home/lookup`, { postcode }, { timeout: LOOKUP_TIMEOUT_MS });
   return response.data;
 }
 
@@ -47,9 +54,11 @@ export async function reverseLookupPostcode(latitude, longitude) {
  * @returns {Promise<Object>} UserSettingsResponse
  */
 export async function saveHome(postcode, latitude, longitude, localRadiusMiles = null) {
+  // Bounded: the dialog sends these one at a time, so a request that never settled would hold back every
+  // later one, and axios has no default timeout.
   const response = await apiClient.put(`${BASE_URL}/home`, {
     postcode, latitude, longitude, localRadiusMiles,
-  });
+  }, { timeout: 10000 });
   return response.data;
 }
 
@@ -63,24 +72,9 @@ export async function refreshDriveTimes() {
 }
 
 /**
- * Saves the caller's map colour preferences.
- *
- * <p>Its own endpoint rather than fields on `saveHome`: a colour preference is not home-derived,
- * so folding it into that request would deserialise the home fields to null and wipe a saved
- * postcode.
- *
- * @param {'temp'|'verdict'} mapColourScale which ramp paints the map
- * @returns {Promise<Object>} UserSettingsResponse
- */
-export async function saveMapColourPreferences(mapColourScale) {
-  const response = await apiClient.put(`${BASE_URL}/map-colours`, { mapColourScale });
-  return response.data;
-}
-
-/**
  * Saves the caller's Map tab tide mode (map-mobile-sheet-plan.md M4).
  *
- * <p>Its own endpoint, matching `saveMapColourPreferences`'s reasoning: a tide mode is not
+ * <p>Its own endpoint, a tide mode is not
  * home-derived, so folding it into `saveHome` would deserialise the home fields to null and wipe a
  * saved postcode.
  *
@@ -94,8 +88,7 @@ export async function saveMapTideMode(mapTideMode) {
 
 /**
  * Records that the caller has just looked at the "Coming up" tab (plan D3/P5) — the badge's only
- * write. Its own endpoint rather than fields on `saveHome`, matching `saveMapColourPreferences`'s
- * precedent: this is not home-derived, so folding it into that request would deserialise the home
+ * write. Its own endpoint rather than fields on `saveHome`: this is not home-derived, so folding it into that request would deserialise the home
  * fields to null and wipe a saved postcode. No request body: "now" is the server's clock.
  *
  * @returns {Promise<Object>} UserSettingsResponse, with the freshly updated `comingUpLastSeenDate`
@@ -166,5 +159,17 @@ export async function getReachVerdicts(originId) {
 export async function markPostcodePromptDismissed() {
   // Bounded: the prompt that awaits this holds the app inert, and axios has no default timeout.
   const response = await apiClient.put(`${BASE_URL}/postcode-prompt-dismissed`, undefined, { timeout: 10000 });
+  return response.data;
+}
+
+/**
+ * Records that the caller dismissed the one-time "Your places appear here" hint (screen-spec.md D8). The
+ * `markPostcodePromptDismissed` shape: its own endpoint, no body, idempotent, open to every role (a Lite reader sees
+ * the hint too). The server stamps the same flag on the reader's first favourite of any kind.
+ *
+ * @returns {Promise<Object>} UserSettingsResponse, with `placesHintDue` now false
+ */
+export async function markPlacesHintDismissed() {
+  const response = await apiClient.put(`${BASE_URL}/places-hint-dismissed`, undefined, { timeout: 10000 });
   return response.data;
 }

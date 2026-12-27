@@ -20,26 +20,9 @@ vi.mock('../api/outcomeRatingApi.js', () => ({
 }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import { openFullView } from './sheetKit.js';
+import { makeCalloutMap } from './calloutMapKit.js';
 import OutcomeRatingBlock from '../components/map/OutcomeRatingBlock.jsx';
-
-function makeMap() {
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  Object.defineProperty(container, 'offsetWidth', { value: 800, configurable: true });
-  return {
-    zoom: 9,
-    getZoom() { return this.zoom; },
-    getSize: () => ({ x: 800, y: 500 }),
-    getContainer: () => container,
-    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 100, y: (56 - lat) * 100 }),
-    panInside() {},
-    flyTo() {},
-    on() {},
-    off() {},
-  };
-}
 
 const NOW = new Date('2026-10-22T09:40:00Z');
 const FRI = '2026-10-23';
@@ -93,7 +76,7 @@ beforeEach(() => {
   originalCancel = global.cancelAnimationFrame;
   global.requestAnimationFrame = () => 1;
   global.cancelAnimationFrame = () => {};
-  currentMap = makeMap();
+  currentMap = makeCalloutMap();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -121,6 +104,7 @@ async function mount(props = {}) {
       />,
     );
   });
+  openFullView();
   return result;
 }
 
@@ -128,13 +112,13 @@ describe('MapCallout on the High-water row', () => {
   it('names the row, says "Big seas" instead of a score, and borrows no sunset stars', async () => {
     await mount();
     const verdict = screen.getByTestId('map-callout-verdict');
-    expect(verdict).toHaveTextContent('High water');
-    expect(verdict).toHaveTextContent('Tomorrow · 12:40');
+    expect(screen.getByTestId('map-callout-when')).toHaveTextContent(/^high water \w{3}$/);
+    expect(verdict.textContent).not.toContain('12:40');
     expect(screen.getByTestId('map-callout-hw-word')).toHaveTextContent('Big seas');
     expect(screen.queryByTestId('map-callout-score')).toBeNull();
     expect(verdict.textContent).not.toMatch(/★|Not scored|Loading/);
     // The kind chip is the tide-light variant, not a sunset's.
-    expect(verdict.querySelector('.wf-hc-sun')).toHaveClass('hw');
+    expect(verdict.querySelector('.wf-place-kind')).toHaveAttribute('data-kind', 'hw');
   });
 
   it('prints the lead copy in the body, and no region gloss or reason button', async () => {
@@ -143,11 +127,14 @@ describe('MapCallout on the High-water row', () => {
     expect(screen.queryByTestId('map-callout-reason')).toBeNull();
   });
 
-  it('leaves the row out of the every-window strip (it holds no figure for a place)', async () => {
+  it('gives the row one cell while it is the window on screen, saying why and holding no star', async () => {
     await mount();
-    act(() => { screen.getByTestId('map-callout-strip-toggle').click(); });
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    expect(cells.map((c) => c.getAttribute('data-ev-id'))).toEqual([SUNSET.id]);
+    const cells = screen.getAllByTestId('map-callout-window');
+    expect(cells.map((c) => c.getAttribute('data-ev-id'))).toEqual([SUNSET.id, HW.id].filter((id) => (
+      cells.some((c) => c.getAttribute('data-ev-id') === id))));
+    const hwCell = cells.find((c) => c.getAttribute('data-ev-id') === HW.id);
+    expect(hwCell).toHaveTextContent('Big seas');
+    expect(hwCell.textContent).not.toContain('★');
   });
 
   // A PIN, not a mutation-proof guard: `ratingKey` is already null for any non-solar row (`kind === 'solar'`),

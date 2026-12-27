@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { textButtonClass } from '../users/userFormClasses.js';
 import { formatClockUk } from '../../utils/runsView.js';
@@ -17,20 +18,28 @@ import { formatClockUk } from '../../utils/runsView.js';
  * @param {() => void} props.onStart called by Start a run
  */
 export default function RunsHeader({ headingRef, startButtonRef = undefined, updatedAt = null, refreshes = true, onRefresh, onStart }) {
+  // While a view loads there is no time to give, but the line keeps its space (unseen, unread): without it the header
+  // can unwrap on a phone and everything under it, a just-pressed button included, moves up and back.
+  const [last, setLast] = useState(updatedAt);
+  if (updatedAt && updatedAt !== last) setLast(updatedAt);
+  const stamp = updatedAt ?? last;
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2
           ref={headingRef}
           tabIndex={-1}
-          className="text-sm font-semibold text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
+          className="text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-focus"
           data-testid="runs-heading"
         >
           Runs
         </h2>
-        {updatedAt && (
-          <span className="font-mono text-[11px] text-plex-text-muted" data-testid="runs-updated">
-            Updated {formatClockUk(updatedAt)}{refreshes ? ' \u00b7 refreshes every minute' : ''}
+        {stamp && (
+          <span
+            className={`tabular-nums text-meta text-ink-3 ${updatedAt ? '' : 'invisible'}`}
+            data-testid={updatedAt ? 'runs-updated' : undefined}
+          >
+            Updated {formatClockUk(stamp)}{refreshes ? ' \u00b7 refreshes every minute' : ''}
           </span>
         )}
       </div>

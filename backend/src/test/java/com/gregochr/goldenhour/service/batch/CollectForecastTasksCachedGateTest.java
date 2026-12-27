@@ -112,7 +112,7 @@ class CollectForecastTasksCachedGateTest {
                 modelSelectionService, openMeteoService, solarService,
                 freshnessResolver, stabilitySnapshotProvider,
                 travelDayService, 0.5, 0, CLOCK,
-                BLUEBELL_SEASON);
+                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache());
     }
 
     @SuppressWarnings("unchecked")
@@ -171,8 +171,8 @@ class CollectForecastTasksCachedGateTest {
                 TargetType.SUNRISE, List.of(region), List.of());
         BriefingDay day = new BriefingDay(date, List.of(eventSummary));
         return new DailyBriefingResponse(
-                LocalDateTime.now(), null, List.of(day), List.of(),
-                null, null, false, null, List.of(), List.of());
+                LocalDateTime.now(), null, List.of(day),
+                null, null, false, List.of(), List.of());
     }
 
     /**

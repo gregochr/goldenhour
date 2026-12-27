@@ -79,7 +79,7 @@ public final class RunClassifier {
             case BRIEFING -> RunGroup.BRIEFING;
             // Never written today: BATCH_NEAR_TERM, BATCH_FAR_TERM, BRIEFING_GLOSS, BRIEFING_BEST_BET,
             // AURORA_GLOSS, BLUEBELL_GLOSS are model_selection keys only. They sit in OTHER for completeness.
-            case WEATHER, LIGHT_POLLUTION, ASK, ASK_READY, BATCH_NEAR_TERM, BATCH_FAR_TERM,
+            case WEATHER, LIGHT_POLLUTION, ASK, ASK_READY, SNOW_STATE, BATCH_NEAR_TERM, BATCH_FAR_TERM,
                  BRIEFING_GLOSS, BRIEFING_BEST_BET, AURORA_GLOSS, BLUEBELL_GLOSS -> RunGroup.OTHER;
         };
     }
@@ -109,6 +109,7 @@ public final class RunClassifier {
             case LIGHT_POLLUTION -> "Light pollution";
             case ASK -> "Ask PhotoCast";
             case ASK_READY -> "Ask ready answers";
+            case SNOW_STATE -> "Snow state";
         };
     }
 
@@ -187,7 +188,7 @@ public final class RunClassifier {
             return new Outcome(RunListStatus.DONE, null, null);
         }
         boolean partial = (long) succeeded * PARTIAL_DENOMINATOR >= (long) total * PARTIAL_NUMERATOR;
-        String note = failed + " requests errored";
+        String note = failedNote(run.getRunType(), failed);
         return partial
                 ? new Outcome(RunListStatus.PARTIAL, note, NoteTone.WARN)
                 : new Outcome(RunListStatus.FAILED, note, NoteTone.ERROR);
@@ -223,6 +224,14 @@ public final class RunClassifier {
             }
         }
         return false;
+    }
+
+    /**
+     * The note of a partly failed job run. An Ask Ready run's failures include answers thrown away or not
+     * written, so it says "answers not stored"; every other type says "requests errored".
+     */
+    private static String failedNote(RunType type, int failed) {
+        return type == RunType.ASK_READY ? failed + " answers not stored" : failed + " requests errored";
     }
 
     private static String blankToNull(String value) {

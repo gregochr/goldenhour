@@ -13,25 +13,11 @@
  */
 process.env.TZ = 'Europe/London';
 
+import './mapViewLeafletMocks.jsx';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({ eachLayer: () => {}, getContainer: () => ({ clientHeight: 500, clientWidth: 800 }) }),
-}));
+import { getAstroAvailableDates } from '../api/astroApi.js';
 
 const { auroraStatusRef, roleRef, mobileRef } = vi.hoisted(() => ({
   auroraStatusRef: { current: null },
@@ -53,22 +39,14 @@ vi.mock('../api/astroApi.js', () => ({
   getAstroConditions: vi.fn().mockResolvedValue([]),
   getAstroAvailableDates: vi.fn().mockResolvedValue([]),
 }));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
+vi.mock('../api/settingsApi.js', () => ({}));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({
   default: ({ viewline }) => (viewline ? <div data-testid="aurora-viewline-overlay" /> : null),
 }));
-// `MapLabels` needs a real Leaflet pane to place a chip (its own test's job). What THIS file reads is
-// the `spots` array `MapView` hands it: one spot per place drawn on the map.
-const labelSpotsSeen = { last: null };
-vi.mock('../components/map/MapLabels.jsx', () => ({
-  default: ({ spots }) => {
-    labelSpotsSeen.last = spots;
-    return <div data-testid="map-labels-stub" />;
-  },
-}));
 
+import { labelSpotsSeen } from './labelSpotsMocks.jsx';
 import MapView from '../components/MapView.jsx';
 import {
   getAuroraLocations, getAuroraForecastResults, getAuroraForecastAvailableDates,
@@ -160,6 +138,13 @@ describe('a real live alert, no solar forecast and no stored run', () => {
     expect(rows[0].getAttribute('data-ev-id')).toBe(`aur:${THE_NIGHT}:AURORA`);
     // bestOfNight over the live scores: the same best the field paints.
     expect(rows[0]).toHaveTextContent('5★');
+  });
+
+  it('marks the pill\'s Aurora chip with the alert\'s level', async () => {
+    await mount();
+    const pill = await screen.findByTestId('wf-win-pill');
+    expect(within(pill).getByText('Aurora').closest('[data-aurora-level]'))
+      .toHaveAttribute('data-aurora-level', 'strong');
   });
 
   it('draws the live place on the map (the field and the chips work on the live row)', async () => {
@@ -329,5 +314,87 @@ describe('with solar windows present, nothing about them moves', () => {
     await mount({ locations: withSolar(), autoEventType: 'SUNSET', forecastDates: [THE_NIGHT] });
     const ids = (await openRows()).map((r) => r.getAttribute('data-ev-id'));
     expect(ids.every((id) => id.startsWith('solar:'))).toBe(true);
+  });
+});
+
+describe('the live night opens the map by itself only when nothing else should', () => {
+  const pillText = async () => {
+    await settled();
+    return screen.getByTestId('wf-win-pill').textContent;
+  };
+
+  it('leaves the reader on the astro night they chose over it', async () => {
+    vi.mocked(getAstroAvailableDates).mockResolvedValueOnce([THE_NIGHT]);
+    await mount();
+    await settled();
+    await openRows();
+    await act(async () => {
+      fireEvent.click(screen.getAllByTestId('wf-win-row')
+        .find((row) => row.getAttribute('data-ev-id') === `astro:${THE_NIGHT}:ASTRO`));
+    });
+    expect(await pillText()).toContain('Astro');
+  });
+
+  it('stays out of aurora with stored results and no real alert', async () => {
+    auroraStatusRef.current = { ...REAL, level: 'QUIET', active: false };
+    getAuroraForecastAvailableDates.mockResolvedValue([THE_NIGHT]);
+    getAuroraForecastResults.mockResolvedValue([{ locationName: LOC, stars: 3, nightStart: `${THE_NIGHT}T21:30:00` }]);
+    await mount();
+    // The stored night's row is there to be chosen: the absence below is a verdict.
+    await settled();
+    expect((await openRows()).map((row) => row.getAttribute('data-ev-id'))).toContain(`aur:${THE_NIGHT}:AURORA`);
+    expect(await pillText()).not.toContain('Aurora');
+  });
+
+  it('stays out of aurora when the field holds tonight\'s sunset, though no forecast row does', async () => {
+    const spots = [{ name: LOC, lat: 55.0, lng: -1.7, rid: 'North East' }];
+    await mount({
+      heat: {
+        enabled: true,
+        hasHome: false,
+        spots,
+        areaSpots: spots,
+        pointsByKey: new Map(),
+        windows: [{
+          key: `${THE_NIGHT}:SUNSET`, date: THE_NIGHT, targetType: 'SUNSET', label: 'Sunset', time: '20:30',
+          bestRating: 4, conf: 1,
+        }],
+        areaBounds: [[54.3, -3.4], [55.7, -1.3]],
+        catalogueBounds: [[54.3, -3.4], [56.4, -1.3]],
+      },
+    });
+    expect(await pillText()).not.toContain('Aurora');
+  });
+});
+
+describe('an alert ending in the render the forecast names an event', () => {
+  it('lands on the forecast\'s event', async () => {
+    const view = await mount();
+    await waitFor(() => expect(screen.getByTestId('wf-win-pill')).toHaveTextContent('Aurora'));
+    const spots = [{ name: LOC, lat: 55.0, lng: -1.7, rid: 'North East' }];
+    const solar = (targetType) => ({
+      key: `${THE_NIGHT}:${targetType}`, date: THE_NIGHT, targetType, label: targetType, time: '20:30',
+      bestRating: 4, conf: 1,
+    });
+    auroraStatusRef.current = { ...REAL, level: 'QUIET', active: false };
+    await act(async () => {
+      view.rerender(<MapView
+        locations={noSolar()}
+        date={THE_NIGHT}
+        autoEventType="SUNRISE"
+        heat={{
+          enabled: true,
+          hasHome: false,
+          spots,
+          areaSpots: spots,
+          pointsByKey: new Map(),
+          windows: [solar('SUNRISE'), solar('SUNSET')],
+          areaBounds: [[54.3, -3.4], [55.7, -1.3]],
+          catalogueBounds: [[54.3, -3.4], [56.4, -1.3]],
+        }}
+      />);
+    });
+    await settled();
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent('Sunrise');
   });
 });

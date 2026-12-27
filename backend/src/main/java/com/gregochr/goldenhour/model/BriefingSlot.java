@@ -3,9 +3,11 @@ package com.gregochr.goldenhour.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.gregochr.goldenhour.entity.LunarTideType;
 import com.gregochr.goldenhour.entity.TideStatisticalSize;
+import com.gregochr.goldenhour.service.EvaluationViewService.LatestDisposition;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -50,8 +52,9 @@ import java.util.List;
  *                            "coastal, agreeing" — a distinction no surface needs, since the two
  *                            render identically. Never present without {@link #claudeRating}: the
  *                            sky component cannot score without the sky evaluation the combined
- *                            rating is itself built from
- * @param fierySkyPotential   cached Claude fiery sky score 0-100, or null
+ *                            rating is itself built from. <b>Pro on the wire:</b> {@link #forLite()}
+ *                            nulls it, since beside the combined star it is the star breakdown
+ * @param fierySkyPotential   cached Claude red sky score 0-100, or null
  * @param goldenHourPotential cached Claude golden hour score 0-100, or null
  * @param claudeSummary       cached Claude prose summary, or null
  * @param displayVerdict      unified colour/label signal; never null, recomputed whenever
@@ -108,8 +111,14 @@ import java.util.List;
  * @param triaged             {@code true} when the pipeline looked at this slot and stood it down on weather this
  *                            cycle (the batch disposition table united with a resolved triage reason). Same rules as
  *                            {@link #forced}: a re-run input, {@code @JsonIgnore}, stamped by the rollup
+ * @param disposition         the pipeline's latest non-cached disposition for this slot (what it last did with it),
+ *                            or null when none is recorded. Stamped by the serve-time assembler from the same
+ *                            {@code latestBySlot} read the honesty filter folds, so a drive-tier recomputation can
+ *                            run the SAME {@code CoverageReasons} fold over the in-reach slots without re-reading
+ *                            the stores (unscored-reason-card-plan 3.1). Same rules as {@link #forced}:
+ *                            {@code @JsonIgnore}, never on the wire, never persisted
  */
-@JsonIgnoreProperties(value = {"forced", "triaged"}, ignoreUnknown = true)
+@JsonIgnoreProperties(value = {"forced", "triaged", "disposition"}, ignoreUnknown = true)
 public record BriefingSlot(
         @JsonInclude(JsonInclude.Include.NON_NULL) Long locationId,
         String locationName,
@@ -130,7 +139,8 @@ public record BriefingSlot(
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean neighbourOutlier,
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean gated,
         @JsonIgnore boolean forced,
-        @JsonIgnore boolean triaged) {
+        @JsonIgnore boolean triaged,
+        @JsonIgnore LatestDisposition disposition) {
 
     /**
      * Canonical constructor: takes an immutable copy of {@code flags}, so a caller's later changes
@@ -139,6 +149,44 @@ public record BriefingSlot(
      */
     public BriefingSlot {
         flags = List.copyOf(flags);
+    }
+
+    /**
+     * Twenty-component form, defaulting the {@link #disposition} stamp to null. Retained so every call site that
+     * predates it compiles unchanged; the withers thread the stamp through from {@code this}.
+     *
+     * @param locationId          database id of the location, or null
+     * @param locationName        human-readable location name
+     * @param solarEventTime      UTC time of the sunrise or sunset
+     * @param verdict             GO, MARGINAL, or STANDDOWN
+     * @param weather             weather conditions at the observer point
+     * @param tide                tide data for coastal locations
+     * @param flags               human-readable flag strings
+     * @param claudeRating        cached Claude 1-5 star rating, or null
+     * @param skyRating           the sky visitor's own component score, or null
+     * @param fierySkyPotential   cached Claude red sky score 0-100, or null
+     * @param goldenHourPotential cached Claude golden hour score 0-100, or null
+     * @param claudeSummary       cached Claude prose summary, or null
+     * @param displayVerdict      unified colour/label signal
+     * @param claudeHeadline      4-9 word Claude-authored card header, or null
+     * @param canopy              true when this slot came from the woodland evaluator
+     * @param eclipse             the lunar eclipse sight, or null
+     * @param neighbourOutlier    the neighbour guard's outlier mark, or null
+     * @param gated               the Lite shaper's gated mark, or null
+     * @param forced              whether the rating was force-evaluated
+     * @param triaged             whether the pipeline stood this slot down on weather
+     */
+    public BriefingSlot(Long locationId, String locationName, LocalDateTime solarEventTime,
+            Verdict verdict, WeatherConditions weather, TideInfo tide, List<String> flags,
+            Integer claudeRating, Integer skyRating,
+            Integer fierySkyPotential, Integer goldenHourPotential, String claudeSummary,
+            DisplayVerdict displayVerdict, String claudeHeadline, boolean canopy,
+            EclipseSight eclipse, Boolean neighbourOutlier, Boolean gated, boolean forced,
+            boolean triaged) {
+        this(locationId, locationName, solarEventTime, verdict, weather, tide, flags,
+                claudeRating, skyRating, fierySkyPotential, goldenHourPotential,
+                claudeSummary, displayVerdict, claudeHeadline, canopy, eclipse, neighbourOutlier, gated,
+                forced, triaged, null);
     }
 
     /**
@@ -155,7 +203,7 @@ public record BriefingSlot(
      * @param flags               human-readable flag strings
      * @param claudeRating        cached Claude 1-5 star rating, or null
      * @param skyRating           the sky visitor's own component score, or null
-     * @param fierySkyPotential   cached Claude fiery sky score 0-100, or null
+     * @param fierySkyPotential   cached Claude red sky score 0-100, or null
      * @param goldenHourPotential cached Claude golden hour score 0-100, or null
      * @param claudeSummary       cached Claude prose summary, or null
      * @param displayVerdict      unified colour/label signal
@@ -174,7 +222,7 @@ public record BriefingSlot(
         this(locationId, locationName, solarEventTime, verdict, weather, tide, flags,
                 claudeRating, skyRating, fierySkyPotential, goldenHourPotential,
                 claudeSummary, displayVerdict, claudeHeadline, canopy, eclipse, neighbourOutlier, gated,
-                false, false);
+                false, false, null);
     }
 
     /**
@@ -192,7 +240,7 @@ public record BriefingSlot(
      * @param flags               human-readable flag strings
      * @param claudeRating        cached Claude 1-5 star rating, or null
      * @param skyRating           the sky visitor's own component score, or null
-     * @param fierySkyPotential   cached Claude fiery sky score 0-100, or null
+     * @param fierySkyPotential   cached Claude red sky score 0-100, or null
      * @param goldenHourPotential cached Claude golden hour score 0-100, or null
      * @param claudeSummary       cached Claude prose summary, or null
      * @param displayVerdict      unified colour/label signal
@@ -232,7 +280,7 @@ public record BriefingSlot(
      * @param flags               human-readable flag strings
      * @param claudeRating        cached Claude 1-5 star rating, or null
      * @param skyRating           the sky visitor's own component score, or null
-     * @param fierySkyPotential   cached Claude fiery sky score 0-100, or null
+     * @param fierySkyPotential   cached Claude red sky score 0-100, or null
      * @param goldenHourPotential cached Claude golden hour score 0-100, or null
      * @param claudeSummary       cached Claude prose summary, or null
      * @param displayVerdict      unified colour/label signal
@@ -270,7 +318,7 @@ public record BriefingSlot(
      * @param flags               human-readable flag strings
      * @param claudeRating        cached Claude 1-5 star rating, or null
      * @param skyRating           the sky visitor's own component score, or null
-     * @param fierySkyPotential   cached Claude fiery sky score 0-100, or null
+     * @param fierySkyPotential   cached Claude red sky score 0-100, or null
      * @param goldenHourPotential cached Claude golden hour score 0-100, or null
      * @param claudeSummary       cached Claude prose summary, or null
      * @param displayVerdict      unified colour/label signal
@@ -318,7 +366,7 @@ public record BriefingSlot(
         return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, newTide,
                 flags, claudeRating, skyRating, fierySkyPotential,
                 goldenHourPotential, claudeSummary, displayVerdict, claudeHeadline, canopy,
-                eclipse, neighbourOutlier, gated, forced, triaged);
+                eclipse, neighbourOutlier, gated, forced, triaged, disposition);
     }
 
     /**
@@ -337,30 +385,33 @@ public record BriefingSlot(
         return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, tide,
                 flags, claudeRating, skyRating, fierySkyPotential,
                 goldenHourPotential, claudeSummary, displayVerdict, claudeHeadline, canopy,
-                eclipse, neighbourOutlier, gated, forced, triaged);
+                eclipse, neighbourOutlier, gated, forced, triaged, disposition);
     }
 
     /**
-     * Returns a copy of this slot as a LITE reader may see it: the Fiery Sky and Golden Hour
-     * potentials and the per-location written why ({@link #claudeSummary} and
-     * {@link #claudeHeadline}) are null, every other component unchanged.
+     * Returns a copy of this slot as a LITE reader may see it: the Red Sky and Golden Hour
+     * potentials, the sky component ({@link #skyRating}) and the per-location written why
+     * ({@link #claudeSummary} and {@link #claudeHeadline}) are null, every other component
+     * unchanged apart from the tide block below.
      *
      * <p>Built on the canonical constructor on purpose, <b>not</b> on {@link #withClaudeScores},
      * which recomputes {@link #displayVerdict} from the rating and would overwrite a triage,
-     * neighbour-guard or sample-gate verdict. The star rating, the sky component and the verdict
-     * are free for every role.
+     * neighbour-guard or sample-gate verdict. The star rating and the verdict are free for every
+     * role. The sky component ({@link #skyRating}) is Pro: beside the combined
+     * {@link #claudeRating} it is the star breakdown.
      *
      * <p>The slot's {@link TideInfo} is also narrowed to {@link TideInfo#forLite()}: the
      * per-location tide match, the heights and the tide against the light are Pro, as they are on the
      * window's per-location facts.
      *
-     * @return a new slot with the potentials, the written why and the Pro tide fields removed
+     * @return a new slot with the potentials, the sky component, the written why and the Pro tide
+     *         fields removed
      */
     public BriefingSlot forLite() {
         TideInfo liteTide = tide == null ? null : tide.forLite();
         return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, liteTide,
-                flags, claudeRating, skyRating, null, null, null,
-                displayVerdict, null, canopy, eclipse, neighbourOutlier, gated, forced, triaged);
+                flags, claudeRating, null, null, null, null,
+                displayVerdict, null, canopy, eclipse, neighbourOutlier, gated, forced, triaged, disposition);
     }
 
     /**
@@ -375,7 +426,7 @@ public record BriefingSlot(
     public BriefingSlot forGated() {
         return new BriefingSlot(locationId, locationName, solarEventTime, null, weather, tide,
                 List.of(), null, null, null, null, null,
-                null, null, canopy, eclipse, null, Boolean.TRUE, forced, triaged);
+                null, null, canopy, eclipse, null, Boolean.TRUE, forced, triaged, disposition);
     }
 
     /**
@@ -388,7 +439,7 @@ public record BriefingSlot(
         return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, tide,
                 newFlags, claudeRating, skyRating, fierySkyPotential,
                 goldenHourPotential, claudeSummary, displayVerdict, claudeHeadline, canopy,
-                eclipse, neighbourOutlier, gated, forced, triaged);
+                eclipse, neighbourOutlier, gated, forced, triaged, disposition);
     }
 
     /**
@@ -403,7 +454,20 @@ public record BriefingSlot(
         return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, tide,
                 flags, claudeRating, skyRating, fierySkyPotential,
                 goldenHourPotential, claudeSummary, displayVerdict, claudeHeadline, canopy,
-                eclipse, neighbourOutlier, gated, newForced, newTriaged);
+                eclipse, neighbourOutlier, gated, newForced, newTriaged, disposition);
+    }
+
+    /**
+     * Returns a copy stamped with the pipeline's latest disposition for this slot, every other component unchanged.
+     *
+     * @param newDisposition what the pipeline last did with this slot, or null when none is recorded
+     * @return the stamped copy
+     */
+    public BriefingSlot withDisposition(LatestDisposition newDisposition) {
+        return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, tide,
+                flags, claudeRating, skyRating, fierySkyPotential,
+                goldenHourPotential, claudeSummary, displayVerdict, claudeHeadline, canopy,
+                eclipse, neighbourOutlier, gated, forced, triaged, newDisposition);
     }
 
     /**
@@ -418,7 +482,7 @@ public record BriefingSlot(
         return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, tide,
                 flags, claudeRating, skyRating, fierySkyPotential,
                 goldenHourPotential, claudeSummary, displayVerdict, claudeHeadline, canopy,
-                eclipse, neighbourOutlier, gated, forced, triaged);
+                eclipse, neighbourOutlier, gated, forced, triaged, disposition);
     }
 
     /**
@@ -498,10 +562,9 @@ public record BriefingSlot(
      * {@code votingSlots}, the confidence roster's {@code voting} count, the enrichment pass's
      * rating rollup and the Plan projector's region ranking — and one of them was missing, which is
      * how a rated wood came to lift a window's badge a band above every rating its card rendered.
-     * Two prompt builders joined them afterwards ({@code BriefingGlossService} and
-     * {@code BriefingRollupBuilder}), each averaging over this list while counting over the full
-     * one. Call it; do not re-derive it — an inline copy is how the gap opened last time, and the
-     * all-canopy fallback below is the clause a copy tends to drop.
+     * A prompt builder joined them afterwards ({@code BriefingGlossService}), averaging over this
+     * list while counting over the full one. Call it; do not re-derive it — an inline copy is how
+     * the gap opened last time, and the all-canopy fallback below is the clause a copy tends to drop.
      * Woods are not lost by any of them: they keep their own slot, verdict and flags in the
      * drill-down. They simply do not vote on a question they are not answering.
      *
@@ -540,7 +603,7 @@ public record BriefingSlot(
      * component unknown). The {@code displayVerdict} is recomputed from the new rating.
      *
      * @param rating      Claude 1-5 star rating
-     * @param fierySky    fiery sky potential 0-100
+     * @param fierySky    red sky potential 0-100
      * @param goldenHour  golden hour potential 0-100
      * @param summary     Claude prose summary
      * @return new slot with Claude fields set, headline and {@link #skyRating} left null
@@ -556,7 +619,7 @@ public record BriefingSlot(
      * rating.
      *
      * @param rating      Claude 1-5 star rating
-     * @param fierySky    fiery sky potential 0-100
+     * @param fierySky    red sky potential 0-100
      * @param goldenHour  golden hour potential 0-100
      * @param summary     Claude prose summary
      * @param headline    4-9 word Claude-authored card header, or null when omitted
@@ -575,7 +638,7 @@ public record BriefingSlot(
      *
      * @param rating      Claude 1-5 star rating — the served, combined figure
      * @param skyRating   the sky visitor's own component score, or null when unknown
-     * @param fierySky    fiery sky potential 0-100
+     * @param fierySky    red sky potential 0-100
      * @param goldenHour  golden hour potential 0-100
      * @param summary     Claude prose summary
      * @param headline    4-9 word Claude-authored card header, or null when omitted
@@ -586,13 +649,16 @@ public record BriefingSlot(
         return new BriefingSlot(locationId, locationName, solarEventTime, verdict, weather, tide,
                 flags, rating, skyRating, fierySky, goldenHour, summary,
                 DisplayVerdict.resolve(rating, verdict), headline, canopy,
-                eclipse, neighbourOutlier, gated, forced, triaged);
+                eclipse, neighbourOutlier, gated, forced, triaged, disposition);
     }
 
     /**
      * Weather conditions for a briefing slot: the observer point's own figures, plus, on a sky slot
      * built with horizon data, the cloud layers about 110 km out on the sun side and the opposite
      * side (the briefing's horizon points).
+     *
+     * <p>Stored in full; the HTTP response drops the figures only the server reads
+     * ({@code ServedBriefingJsonConfig}).
      *
      * @param lowCloudPercent             low cloud cover (%)
      * @param precipitationMm             precipitation in mm
@@ -609,6 +675,9 @@ public record BriefingSlot(
      * @param sunSideHighCloudPercent     high cloud on the event's own horizon point, or null
      * @param antiSunSideMidCloudPercent  mid cloud on the opposite horizon point, or null
      * @param antiSunSideHighCloudPercent high cloud on the opposite horizon point, or null
+     * @param windDirectionDegrees        direction the wind blows from, in degrees, or null when the forecast
+     *                                    had none (or the cached slot predates the field)
+     * @param precipitationProbabilityPercent chance of precipitation (%), or null on the same terms
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record WeatherConditions(
@@ -626,7 +695,39 @@ public record BriefingSlot(
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer sunSideMidCloudPercent,
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer sunSideHighCloudPercent,
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer antiSunSideMidCloudPercent,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Integer antiSunSideHighCloudPercent) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer antiSunSideHighCloudPercent,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer windDirectionDegrees,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer precipitationProbabilityPercent) {
+
+        /**
+         * Form without wind direction or rain chance: both are null.
+         *
+         * @param lowCloudPercent             low cloud cover (%)
+         * @param precipitationMm             precipitation in mm
+         * @param visibilityMetres            visibility in metres
+         * @param humidityPercent             relative humidity (%)
+         * @param temperatureCelsius          temperature in degrees Celsius
+         * @param apparentTemperatureCelsius  feels-like temperature in degrees Celsius
+         * @param weatherCode                 WMO weather code, or null
+         * @param windSpeedMs                 wind speed in m/s
+         * @param midCloudPercent             mid-level cloud cover (%)
+         * @param highCloudPercent            high-level cloud cover (%)
+         * @param sunSideLowCloudPercent      low cloud on the event's own horizon point, or null
+         * @param sunSideMidCloudPercent      mid cloud on the event's own horizon point, or null
+         * @param sunSideHighCloudPercent     high cloud on the event's own horizon point, or null
+         * @param antiSunSideMidCloudPercent  mid cloud on the opposite horizon point, or null
+         * @param antiSunSideHighCloudPercent high cloud on the opposite horizon point, or null
+         */
+        public WeatherConditions(int lowCloudPercent, BigDecimal precipitationMm, int visibilityMetres,
+                int humidityPercent, Double temperatureCelsius, Double apparentTemperatureCelsius,
+                Integer weatherCode, BigDecimal windSpeedMs, int midCloudPercent, int highCloudPercent,
+                Integer sunSideLowCloudPercent, Integer sunSideMidCloudPercent, Integer sunSideHighCloudPercent,
+                Integer antiSunSideMidCloudPercent, Integer antiSunSideHighCloudPercent) {
+            this(lowCloudPercent, precipitationMm, visibilityMetres, humidityPercent, temperatureCelsius,
+                    apparentTemperatureCelsius, weatherCode, windSpeedMs, midCloudPercent, highCloudPercent,
+                    sunSideLowCloudPercent, sunSideMidCloudPercent, sunSideHighCloudPercent,
+                    antiSunSideMidCloudPercent, antiSunSideHighCloudPercent, null, null);
+        }
 
         /**
          * Observer-point-only form: the five horizon layers are all null.
@@ -648,6 +749,18 @@ public record BriefingSlot(
             this(lowCloudPercent, precipitationMm, visibilityMetres, humidityPercent, temperatureCelsius,
                     apparentTemperatureCelsius, weatherCode, windSpeedMs, midCloudPercent, highCloudPercent,
                     null, null, null, null, null);
+        }
+
+        /**
+         * The sky condition these figures describe, derived rather than stored so that briefings already
+         * cached serve it without a rebuild. Serialised as {@code sky} (the record is unwrapped into the slot)
+         * and ignored when a cached JSON carrying it is read back.
+         *
+         * @return the sky condition
+         */
+        @JsonProperty("sky")
+        public SkyCondition sky() {
+            return SkyCondition.of(this);
         }
     }
 
@@ -692,7 +805,7 @@ public record BriefingSlot(
      *                                  stored
      * @param tideDirection             {@code "RISING"} or {@code "FALLING"} at the light, null
      *                                  alongside {@link #tideLevel}
-     * @param tideHeight                the interpolated height at the light, already formatted,
+     * @param tideHeight                (stored, not served) the interpolated height at the light, already formatted,
      *                                  e.g. {@code "2.6 m"}; null alongside {@link #tideLevel}
      * @param tideShortfall             {@code "HIGHER"} when the state sits below every water the
      *                                  location wants, {@code "LOWER"} when it sits above every
@@ -711,6 +824,16 @@ public record BriefingSlot(
      *                                  1.0 dead centre. {@code null} unless {@link #tideAligned}.
      *                                  Never level- or height-derived (CLAUDE.md's two-tide-axes
      *                                  rule); the run ranking's own tiebreak, not shown on the card
+     * @param tideMatch                 how close the light is to the water the location wants, 0 to
+     *                                  100, on a cosine over minutes (timing only, never height,
+     *                                  level, size or lunar); present whether or not {@link
+     *                                  #tideAligned}; with a water-level rank it follows the level
+     *                                  (75 or more means good water); null when unknown, inland or for
+     *                                  a LITE reader
+     * @param tideGood                  true when the water is good for this location: {@link
+     *                                  #tideAligned}, or a level at the light in the top quarter of the
+     *                                  past year's. Null when unknown (a briefing cached before the field),
+     *                                  inland or for a LITE reader; readers then use {@link #tideAligned}
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TideInfo(
@@ -732,11 +855,102 @@ public record BriefingSlot(
             @JsonInclude(JsonInclude.Include.NON_NULL) String tideHeight,
             @JsonInclude(JsonInclude.Include.NON_NULL) String tideShortfall,
             @JsonInclude(JsonInclude.Include.NON_NULL) String tideFitPhrase,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Double tideAlignmentQuality) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Double tideAlignmentQuality,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer tideMatch,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean tideGood) {
+
+        /**
+         * Whether the water is good here, falling back to {@link #tideAligned} on a block with no
+         * {@link #tideGood}.
+         *
+         * @return the answer, or null when neither is known
+         */
+        public Boolean goodOrAligned() {
+            return tideGood != null ? tideGood : tideAligned;
+        }
+
+        /**
+         * Legacy 20-field constructor, retained so the call sites that predate {@code tideGood} keep
+         * compiling unchanged. Defaults it to null, "unknown".
+         *
+         * @param tideState                 HIGH, MID, LOW, or null for inland
+         * @param tideAligned               true if tide matches location preference, or null
+         * @param nearestHighTideTime       UTC time of nearest high tide, or null
+         * @param nearestHighTideHeight     height of nearest high tide in metres, or null
+         * @param heightAboveP95            true if the nearest high tide exceeds P95
+         * @param heightAboveSpringThreshold true if the nearest high tide exceeds 125% avg
+         * @param lunarTideType             astronomical tide classification, or null
+         * @param lunarPhase                human-readable moon phase name, or null
+         * @param moonAtPerigee             true if the moon is near perigee, or null
+         * @param nearestSolarOffsetMinutes signed minutes from the light to the nearest extreme
+         * @param nearestExtremeKind        {@code "HW"} or {@code "LW"}, or null
+         * @param tideOnTheLight            true when that extreme lands inside the tight window
+         * @param nearestSolarOffsetPhrase  the same fact already formatted, or null
+         * @param tideLevel                 the water level at the light, or null
+         * @param tideDirection             {@code "RISING"} or {@code "FALLING"}, or null
+         * @param tideHeight                the formatted height at the light, or null
+         * @param tideShortfall             the shortfall direction, or null
+         * @param tideFitPhrase             the fit sentence, or null
+         * @param tideAlignmentQuality      the alignment quality, or null
+         * @param tideMatch                 the tide match, or null
+         */
+        public TideInfo(String tideState, Boolean tideAligned, LocalDateTime nearestHighTideTime,
+                BigDecimal nearestHighTideHeight, boolean heightAboveP95,
+                boolean heightAboveSpringThreshold, LunarTideType lunarTideType,
+                String lunarPhase, Boolean moonAtPerigee, Integer nearestSolarOffsetMinutes,
+                String nearestExtremeKind, Boolean tideOnTheLight,
+                String nearestSolarOffsetPhrase, Double tideLevel, String tideDirection,
+                String tideHeight, String tideShortfall, String tideFitPhrase,
+                Double tideAlignmentQuality, Integer tideMatch) {
+            this(tideState, tideAligned, nearestHighTideTime, nearestHighTideHeight,
+                    heightAboveP95, heightAboveSpringThreshold, lunarTideType, lunarPhase,
+                    moonAtPerigee, nearestSolarOffsetMinutes, nearestExtremeKind, tideOnTheLight,
+                    nearestSolarOffsetPhrase, tideLevel, tideDirection, tideHeight, tideShortfall,
+                    tideFitPhrase, tideAlignmentQuality, tideMatch, null);
+        }
 
         /** Tide info for inland locations with no tide data. */
         public static final TideInfo NONE =
                 new TideInfo(null, false, null, null, false, false, null, null, null);
+
+        /**
+         * Legacy 19-field constructor, retained so the call sites that predate {@code tideMatch}
+         * keep compiling unchanged. Defaults it to null, "unknown".
+         *
+         * @param tideState                 HIGH, MID, LOW, or null for inland
+         * @param tideAligned               true if tide matches location preference, or null
+         * @param nearestHighTideTime       UTC time of nearest high tide, or null
+         * @param nearestHighTideHeight     height of nearest high tide in metres, or null
+         * @param heightAboveP95            true if the nearest high tide exceeds P95
+         * @param heightAboveSpringThreshold true if the nearest high tide exceeds 125% avg
+         * @param lunarTideType             astronomical tide classification, or null
+         * @param lunarPhase                human-readable moon phase name, or null
+         * @param moonAtPerigee             true if the moon is near perigee, or null
+         * @param nearestSolarOffsetMinutes signed minutes from the light to the nearest extreme
+         * @param nearestExtremeKind        {@code "HW"} or {@code "LW"}, or null
+         * @param tideOnTheLight            true when that extreme lands inside the tight window
+         * @param nearestSolarOffsetPhrase  the same fact already formatted, or null
+         * @param tideLevel                 the water level at the light, or null
+         * @param tideDirection             {@code "RISING"} or {@code "FALLING"}, or null
+         * @param tideHeight                the formatted height at the light, or null
+         * @param tideShortfall             the shortfall direction, or null
+         * @param tideFitPhrase             the fit sentence, or null
+         * @param tideAlignmentQuality      the alignment quality, or null
+         */
+        public TideInfo(String tideState, Boolean tideAligned, LocalDateTime nearestHighTideTime,
+                BigDecimal nearestHighTideHeight, boolean heightAboveP95,
+                boolean heightAboveSpringThreshold, LunarTideType lunarTideType,
+                String lunarPhase, Boolean moonAtPerigee, Integer nearestSolarOffsetMinutes,
+                String nearestExtremeKind, Boolean tideOnTheLight,
+                String nearestSolarOffsetPhrase, Double tideLevel, String tideDirection,
+                String tideHeight, String tideShortfall, String tideFitPhrase,
+                Double tideAlignmentQuality) {
+            this(tideState, tideAligned, nearestHighTideTime, nearestHighTideHeight,
+                    heightAboveP95, heightAboveSpringThreshold, lunarTideType, lunarPhase,
+                    moonAtPerigee, nearestSolarOffsetMinutes, nearestExtremeKind, tideOnTheLight,
+                    nearestSolarOffsetPhrase, tideLevel, tideDirection, tideHeight, tideShortfall,
+                    tideFitPhrase, tideAlignmentQuality, null);
+        }
 
         /**
          * Legacy 9-field constructor, retained so the many existing call sites (mostly tests)
@@ -798,7 +1012,8 @@ public record BriefingSlot(
         /**
          * Returns a copy of this tide block as a LITE reader may see it, mirroring
          * {@link LocationTideFact#forLite()}: the per-location match ({@code tideAligned},
-         * {@code tideAlignmentQuality}, {@code tideShortfall}, {@code tideFitPhrase}) and every
+         * {@code tideAlignmentQuality}, {@code tideShortfall}, {@code tideFitPhrase},
+         * {@code tideMatch}, {@code tideGood}) and every
          * height ({@code tideHeight}, {@code tideLevel}, {@code nearestHighTideHeight}) are null.
          * The tide against the light is Pro too (tide-light-pro-plan.md): {@code
          * nearestSolarOffsetMinutes}, {@code nearestExtremeKind}, {@code tideOnTheLight} and {@code
@@ -811,7 +1026,7 @@ public record BriefingSlot(
         public TideInfo forLite() {
             return new TideInfo(tideState, null, nearestHighTideTime, null, heightAboveP95,
                     heightAboveSpringThreshold, lunarTideType, lunarPhase, moonAtPerigee,
-                    null, null, null, null, null, tideDirection, null, null, null, null);
+                    null, null, null, null, null, tideDirection, null, null, null, null, null, null);
         }
 
         /**
@@ -908,7 +1123,7 @@ public record BriefingSlot(
     /**
      * One point on the dawn/dusk race's light gradient.
      *
-     * @param key  a key from the frontend's {@code MastheadLight.RULE_COLOURS} map (e.g.
+     * @param key  a key from the frontend's dawn/dusk race colour map (e.g.
      *             {@code "NAUTICAL_DAWN"}, {@code "SUNSET"}) — never invented here, so the popup's
      *             race can feed this list straight into the same gradient builder the masthead's
      *             own light rule already uses, with no client-side re-mapping

@@ -8,6 +8,8 @@
  * `MapLegendPanel`, `buildMapEvents`, `bigSeasFor`. Saturday 24 Oct 2026 is still BST; the wall clock
  * is frozen on Thursday 22 Oct, so both Saturday events are ahead.
  */
+import './mapViewQuietMocks.jsx';
+import { fakeMap } from './mapViewLeafletMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -16,38 +18,16 @@ import {
   act, fireEvent, render, screen,
 } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
 const VIEWPORT = { pad: () => ({ contains: () => true }) };
 let mockZoom = 9;
 const zoomHandlers = [];
 const mockMapInstance = { getZoom: () => mockZoom };
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div>{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: (handlers) => {
-    zoomHandlers.push(handlers);
-    return mockMapInstance;
-  },
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => mockZoom,
-    getBounds: () => VIEWPORT,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-  }),
-}));
+fakeMap.containerTestId = undefined;
+fakeMap.events = (handlers) => {
+  zoomHandlers.push(handlers);
+  return mockMapInstance;
+};
+fakeMap.extras = { getContainer: () => ({ clientHeight: 500 }), getZoom: () => mockZoom, getBounds: () => VIEWPORT };
 
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 const labelProps = { last: null, extra: null };
@@ -62,29 +42,16 @@ let mockRole = 'PRO_USER';
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
 let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/map/MapCallout.jsx', () => ({
   default: (props) => (
     <button type="button" data-testid="map-callout-close" onClick={props.onClose}>close</button>
   ),
 }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
+import { openPulldown } from './mapPulldownHelpers.js';
 import MapView from '../components/MapView.jsx';
 import { getAstroAvailableDates } from '../api/astroApi.js';
 import { windowKey } from '../utils/windowKeys.js';
@@ -179,8 +146,15 @@ function Pane(props) {
 async function renderMap(props = {}, { stay = false } = {}) {
   let result;
   await act(async () => { result = render(<Pane {...props} />); });
-  if (!stay && screen.queryByTestId('wf-big-seas-go')) {
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-big-seas-go')); });
+  // On a phone with nothing to put in the pull-down there is no door to it.
+  if (!stay && !(mockIsMobile && !screen.queryByTestId('wf-win-pull'))) {
+    // The line lives in the pull-down now: open it, press "See Saturday" (which closes it), or close it again.
+    await openPulldown({ phone: mockIsMobile });
+    if (screen.queryByTestId('wf-big-seas-go')) {
+      await act(async () => { fireEvent.click(screen.getByTestId('wf-big-seas-go')); });
+    } else {
+      await act(async () => { fireEvent.click(screen.getByTestId(mockIsMobile ? 'wf-win-pull' : 'wf-win-pill')); });
+    }
   }
   return result;
 }
@@ -239,6 +213,11 @@ describe('MapView — the big-seas chips', () => {
 
   it('hands none when no big-seas day is served, and on a window the day is not on', async () => {
     await renderMap({ bigSeas: undefined });
+    expect(labelProps.last.bigSeasChips).toHaveLength(0);
+  });
+
+  it('hands none while the big-seas day is still ahead of the window on screen', async () => {
+    await renderMap({}, { stay: true });
     expect(labelProps.last.bigSeasChips).toHaveLength(0);
   });
 

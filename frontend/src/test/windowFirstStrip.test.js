@@ -63,10 +63,10 @@ describe('buildHeatStripCards — one thumbnail per rendered window', () => {
 
   it('names the window the way the card names it, kicker included', () => {
     // The accessible name is built from this string, and the card's header is built from the same
-    // two fields — so a lead sunset reads "Tonight Sunset" in both places or the strip is naming a
+    // two fields — so a lead sunset reads "Tonight sunset" in both places or the strip is naming a
     // window the row below it calls something else.
     const events = [{ date: TODAY, targetType: 'SUNSET' }];
-    expect(build(events, [card()])[0].label).toBe('Tonight Sunset');
+    expect(build(events, [card()])[0].label).toBe('Tonight sunset');
   });
 
   it('marks a sunrise as one, which is what the arrow glyph draws', () => {
@@ -136,12 +136,22 @@ describe('buildHeatStripCards — one thumbnail per rendered window', () => {
     expect(build(events, [])[0].verdictMean).toBeNull();
   });
 
-  it('folds verdictBlanked from the card, false when absent (verdict-honesty H4)', () => {
+  it('folds blankedReason from the card, null when absent (verdict-honesty H4)', () => {
     const events = [{ date: TODAY, targetType: 'SUNSET' }];
 
-    expect(build(events, [card({ verdictBlanked: true })])[0].verdictBlanked).toBe(true);
-    expect(build(events, [card()])[0].verdictBlanked).toBe(false);
-    expect(build(events, [])[0].verdictBlanked).toBe(false);
+    expect(build(events, [card({ blankedReason: 'STOOD_DOWN' })])[0].blankedReason).toBe('STOOD_DOWN');
+    expect(build(events, [card()])[0].blankedReason).toBeNull();
+    expect(build(events, [])[0].blankedReason).toBeNull();
+  });
+
+  it('folds blankedSky from the card, null when absent or when the window is away (rest-line-plan)', () => {
+    const events = [{ date: TODAY, targetType: 'SUNSET' }];
+
+    expect(build(events, [card({ blankedReason: 'STOOD_DOWN', blankedSky: 'RAIN' })])[0].blankedSky).toBe('RAIN');
+    expect(build(events, [card()])[0].blankedSky).toBeNull();
+    expect(build(events, [])[0].blankedSky).toBeNull();
+    const away = build(events, [card({ blankedReason: 'STOOD_DOWN', blankedSky: 'RAIN' })], new Set([TODAY]));
+    expect(away[0].blankedSky).toBeNull();
   });
 
   it('carries the active tier\'s minutes through to the thumbnail, null when none (verdict-honesty H2)', () => {
@@ -345,34 +355,6 @@ describe('buildHeatStripCards — tide (tide-window-plan.md T6)', () => {
 
     expect(only.away).toBe(true);
     expect(only.tide).toBeNull();
-  });
-});
-
-describe('buildHeatStripCards — tideFit (tide-plan-card-plan.md C1)', () => {
-  // The strip never sees `buildWindowCards`' output directly (see the `tide` suite above) — this is
-  // the one place `windowFirstTideRun.js#tideRun` can read the client-derived summary, so a field
-  // dropped from THIS fold would leave every live window unlabelled with the count and every day
-  // silently un-rankable, while `windowFirstCards.test.js` stayed green.
-  const events = [{ date: TODAY, targetType: 'SUNSET' }];
-
-  it('folds the card\'s tideFit through untouched', () => {
-    const tideFit = { coastal: 9, matched: 6, live: true, meanQuality: 0.72 };
-    expect(build(events, [card({ tideFit })])[0].tideFit).toBe(tideFit);
-  });
-
-  it('is null when the card carries none', () => {
-    expect(build(events, [card({ tideFit: null })])[0].tideFit).toBeNull();
-  });
-
-  it('is null on an away day, which has no card to fold it from', () => {
-    const AWAY_DAYS = [{
-      date: TODAY,
-      eventSummaries: [{ targetType: 'SUNSET', solarEventTime: `${TODAY}T20:11:00` }],
-    }];
-    const [only] = build(events, [], new Set([TODAY]), AWAY_DAYS);
-
-    expect(only.away).toBe(true);
-    expect(only.tideFit).toBeNull();
   });
 });
 

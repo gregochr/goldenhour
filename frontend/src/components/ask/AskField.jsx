@@ -3,23 +3,42 @@ import { refShape } from './askShapes.js';
 import { ASK_PROMPT } from '../../utils/askModel.js';
 
 /**
- * The Ask field at the right end of the tab row (design README, "Where Ask lives": the 340 × 34 px
- * field with a `/` hint on desktop, 260px from 640px to 1179px, where the room goes to the dock or the
- * tab list). Below 1024px it opens the sheet; from 1024px it opens the dock.
+ * What the field claims about the surface it opens: the popup, the id it controls, whether that is open and the
+ * {@code /} key. A locked field speaks only for its upsell. A null {@code controls} still counts as given.
+ */
+function askFieldClaims({
+  locked, expanded, controls, upsellOpen, upsellId, showKeyHint, keyShortcut,
+}) {
+  if (locked) {
+    return {
+      popup: 'dialog', controlsId: upsellOpen ? upsellId : undefined, expanded: upsellOpen, keys: undefined,
+    };
+  }
+  const given = controls !== undefined;
+  return {
+    popup: given ? undefined : 'dialog',
+    controlsId: given && expanded ? controls : undefined,
+    expanded,
+    keys: showKeyHint || keyShortcut ? '/' : undefined,
+  };
+}
+
+/**
+ * The Ask field in the masthead's right-hand cluster, beside the ☰ menu (one-screen-plan.md D14; design README,
+ * "Where Ask lives": the 340 × 34 px field with a `/` hint on desktop, 260px from 640px to 1179px). Below 1024px it
+ * opens the sheet; from 1024px it opens the dock.
  *
  * <p>Like the phone's bar it is a BUTTON that opens the Ask surface — the mock's `<button
  * class="askf">` — not an input: the question is typed on the surface, where the answer is.
  *
- * <p><b>It sits BESIDE the tab list, never inside it.</b> The tab list has roving arrow keys and
- * {@code overflow-x: auto}; a control inside it would join that key handling and scroll away with the
- * tabs. The shell renders it as the tab row's second child.
- *
- * <p><b>Collapsing.</b> With four tabs (an admin) there is not room for 260px beside the bar below
- * 720px of COLUMN width (a container query on the tab row: the dock narrows the column, not the
- * window), so the stylesheet takes the field down to a 34px "Ask" button there — and steps the 340px
- * form down to 260 under 800px first. It is CSS-only and keeps the prompt in the accessible name: the
- * label is clipped, never {@code display: none}. Whether it fits is a browser check, not a jsdom test
- * (plan §2.6).
+ * <p><b>Collapsing.</b> The room is a CONTAINER (`.wf-mast-askwrap`, the share of the masthead the brand, the health pill and
+ * the menu leave), not the window: the dock narrows the masthead and not the viewport. The stylesheet steps the 340px
+ * form down to 260 under 340px of room and draws the folded "Ask" button under 260px. From 1024px the wrapper is also
+ * folded by the whole tools cluster's room ({@code wf-masttools}: at 396px and under, or 437px beside the admin's health pill),
+ * which a docked column takes. Below 1024px it is always folded, in a 92px wrapper that narrows to 48px at 237px of tools
+ * room beside the admin's pill. It is CSS-only and keeps the prompt in the accessible name: the label is clipped, never
+ * {@code display: none}. Whether it fits is a browser check, not a jsdom test
+ * (`smoke/masthead-docked.spec.js` measures the rows).
  *
  * <p>{@code showKeyHint} draws the "/" key cap (aria-hidden) — only where there is room for it, from
  * 1180px. {@code keyShortcut} says the key works, to assistive technology, through
@@ -49,6 +68,8 @@ import { ASK_PROMPT } from '../../utils/askModel.js';
  * @param {boolean} [props.upsellOpen] locked only: the upsell popover is open
  * @param {string} [props.upsellId] locked only: the open popover's id
  * @param {function(React.KeyboardEvent): void} [props.onKeyDown] the shell's Escape handler for the open upsell
+ * @param {function(): void} [props.onWarm] called on pointer-enter and focus, so the shell can prefetch the lazy
+ *        surface this opens before the press (a failed prefetch is the shell's to swallow)
  * @param {boolean} [props.expanded] whether the surface this opens is open
  * @param {string} [props.prompt] the field's text
  * @param {React.Ref} [props.buttonRef] the button's node, for the shell's focus return
@@ -57,18 +78,11 @@ import { ASK_PROMPT } from '../../utils/askModel.js';
  */
 export default function AskField({
   onOpen, width = 260, showKeyHint = false, keyShortcut = false, disabled = false, locked = false, expanded = false,
-  prompt = ASK_PROMPT, buttonRef = undefined, controls = undefined,
-  upsellOpen = false, upsellId = undefined, onKeyDown = undefined,
+  prompt = ASK_PROMPT, buttonRef, controls, upsellOpen = false, upsellId, onKeyDown, onWarm,
 }) {
-  let popup;
-  let controlsId;
-  if (locked) {
-    popup = 'dialog';
-    controlsId = upsellOpen ? upsellId : undefined;
-  } else {
-    popup = controls === undefined ? 'dialog' : undefined;
-    controlsId = controls !== undefined && expanded ? controls : undefined;
-  }
+  const claims = askFieldClaims({
+    locked, expanded, controls, upsellOpen, upsellId, showKeyHint, keyShortcut,
+  });
   return (
     <button
       ref={buttonRef}
@@ -77,15 +91,20 @@ export default function AskField({
       data-testid="ask-field"
       data-width={width}
       data-locked={locked ? 'true' : undefined}
-      aria-haspopup={popup}
-      aria-controls={controlsId}
-      aria-expanded={locked ? upsellOpen : expanded}
-      aria-keyshortcuts={(showKeyHint || keyShortcut) && !locked ? '/' : undefined}
+      aria-haspopup={claims.popup}
+      aria-controls={claims.controlsId}
+      aria-expanded={claims.expanded}
+      aria-keyshortcuts={claims.keys}
       disabled={disabled}
       onClick={onOpen}
+      onPointerEnter={onWarm}
+      onFocus={onWarm}
       onKeyDown={onKeyDown}
     >
       <span className="wf-askf-q">{prompt}</span>
+      {/* The folded masthead form's visible word (Fell F5i §K): the prompt is clipped there, and an empty 34px box read as a
+          missing control. Hidden at every other size; aria-hidden, since the clipped prompt is the name and starts with it. */}
+      <span className="wf-askf-short" aria-hidden="true">Ask</span>
       {showKeyHint && !locked && <kbd className="wf-askf-kbd" aria-hidden="true">/</kbd>}
       {locked && <span className="wf-lens-pro" data-testid="ask-field-upsell">Pro</span>}
     </button>
@@ -106,4 +125,5 @@ AskField.propTypes = {
   upsellOpen: PropTypes.bool,
   upsellId: PropTypes.string,
   onKeyDown: PropTypes.func,
+  onWarm: PropTypes.func,
 };

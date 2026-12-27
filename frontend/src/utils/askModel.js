@@ -1,4 +1,4 @@
-import { dayLabelFor, eventWord, SLOT_VERDICT_LABEL } from './windowFirstCards.js';
+import { eventWord, SLOT_VERDICT_LABEL } from './windowFirstCards.js';
 import {
   buildSlotIndex, buildTideAlignmentIndex, lookupForWindow, shortDow, slotsOf,
 } from './locationSheet.js';
@@ -8,6 +8,7 @@ import { formatEventTimeUk } from './conversions.js';
 import { nightLabel } from './mapEvents.js';
 import { isNightType, NIGHT_TYPE, nightRowFor } from './askNights.js';
 import { windowKey } from './windowKeys.js';
+import { formatDate } from './intlFormat.js';
 
 /**
  * Ask PhotoCast's client model — pure, no React, no clock.
@@ -19,8 +20,7 @@ import { windowKey } from './windowKeys.js';
  * a new one: nothing ranks, counts a population or decides a verdict. What it does do, named so
  * nobody has to guess: join (a pick to its slot, its tide fact and its home drive time), filter (the
  * Ready questions offered on a tab, the picks with a slot), look up (a suggestion's id in the list),
- * SELECT the latest of several served {@code generatedAt}s ({@link newestRunLabel} — a pick of one
- * served value, not a computed one) and lexically map a served {@code HH:mm} to morning or evening
+ * lexically map a served {@code HH:mm} to morning or evening
  * ({@link readyBusyLine}, the same class as the AM/PM word). A pick arrives from the
  * server already ranked, already validated against the briefing the answer was built from
  * (`AskAnswerValidator`), and carrying only its identity — location, window, why
@@ -29,7 +29,7 @@ import { windowKey } from './windowKeys.js';
  * so Ask and the Plan tab cannot disagree about one slot. The one figure that is per-user, drive
  * time, is joined from the reader's HOME reach map (§1 #24).
  *
- * <p>The tide fact is the PREFERENCE axis ({@code tideAligned}, via {@link tierOf}), never
+ * <p>The tide fact is the PREFERENCE axis ({@code tideGood}, else {@code tideAligned}, via {@link tierOf}), never
  * {@code tideOnTheLight} — CLAUDE.md's two-tide-axes rule, the same one the map's chip answers.
  *
  * <p>No module-level state: a logout must not carry an answer to the next reader.
@@ -112,9 +112,9 @@ export function shortWindow(pick) {
 
 /** The full weekday for an accessible name — {@link shortDow}'s own fixed-noon, named-zone rule. */
 function longDow(dateStr) {
-  // `dayLabelFor` answers "Today"/"Tomorrow" only for the two dates it is told; told neither, it is
-  // the app's one long-weekday formatter, and the label must not turn into "Today" at midnight.
-  return dayLabelFor(dateStr, null, null);
+  // Never "Today"/"Tomorrow": the label must not turn into either at midnight. Ask keeps the long weekday
+  // (out of the F5a day-names scope), the same noon-UTC read as `shortDow`.
+  return formatDate(new Date(`${dateStr}T12:00:00Z`), 'en-GB', { weekday: 'long', timeZone: 'UTC' });
 }
 
 /** A rating on Claude's 1–5 scale, or null — the bound {@code buildScoreIndex} applies. */
@@ -176,11 +176,11 @@ function homeDriveMinutes(homeReachById, locationId) {
     : null;
 }
 
-/** "Waxing Crescent · 23%": the served moon facts of an astro row, or null with neither. */
+/** "Waxing Crescent, 23%": the served moon facts of an astro row, or null with neither. */
 function moonOf(row) {
   const phase = textOrNull(row?.moonPhase);
   const pct = Number.isFinite(row?.moonIlluminationPct) ? `${Math.round(row.moonIlluminationPct)}%` : null;
-  return [phase, pct].filter(Boolean).join(' · ') || null;
+  return [phase, pct].filter(Boolean).join(', ') || null;
 }
 
 /** "21:40–05:10" in the UK clock, or null when either end is not served. */
@@ -188,6 +188,35 @@ function nightWindowOf(start, end) {
   const from = formatEventTimeUk(start);
   const to = formatEventTimeUk(end);
   return from && to ? `${from}–${to}` : null;
+}
+
+/** The fields a solar card and a night card open with, in the order both have them. */
+function pickBase(pick, name) {
+  return {
+    rank: pick.rank,
+    locationId: pick.locationId,
+    name,
+    regionName: pick.regionName ?? null,
+    date: pick.date,
+    targetType: pick.targetType,
+    windowId: pick.windowId ?? null,
+    windowKey: windowKey(pick.date, pick.targetType),
+    why: typeof pick.why === 'string' ? pick.why : '',
+  };
+}
+
+/**
+ * A night's served start and end, read together off one row: the pick's own when it has a start, else
+ * whichever kind's row is held.
+ */
+function nightSpan(own, astroRow, auroraRow) {
+  const row = own.nightStart ? own : (astroRow ?? auroraRow);
+  return { nightStart: row?.nightStart ?? null, nightEnd: row?.nightEnd ?? null };
+}
+
+/** The first whole-number Bortle class among the rows, or null. */
+function bortleOf(rows) {
+  return rows.map((row) => row?.bortleClass).find((value) => Number.isInteger(value)) ?? null;
 }
 
 /**
@@ -204,7 +233,7 @@ function nightWindowOf(start, end) {
  * reads a verdict (the map chip's tier colour) is given a made-up one.
  */
 function nightCard(pick, nights, homeReachById) {
-  const { canSeeAurora = false, todayStr = '', tomorrowStr = '' } = nights;
+  const { canSeeAurora = false, todayStr = '' } = nights;
   const isAstro = pick.targetType === NIGHT_TYPE.ASTRO;
   const astroRow = nightRowFor(nights.astro, pick.date, pick.locationId);
   const auroraRow = canSeeAurora ? nightRowFor(nights.aurora, pick.date, pick.locationId) : null;
@@ -214,38 +243,25 @@ function nightCard(pick, nights, homeReachById) {
   if (!name) return null;
   const astroStars = boundedRating(astroRow?.stars);
   const auroraStars = boundedRating(auroraRow?.stars);
-  const rating = isAstro ? astroStars : auroraStars;
-  const otherRating = isAstro ? auroraStars : astroStars;
-  const windowRow = own.nightStart ? own : (astroRow ?? auroraRow);
-  const nightStart = windowRow?.nightStart ?? null;
-  const nightEnd = windowRow?.nightEnd ?? null;
-  const bortle = [own, astroRow, auroraRow]
-    .map((row) => row?.bortleClass)
-    .find((value) => Number.isInteger(value)) ?? null;
-  const nightWord = nightLabel(pick.date, todayStr, tomorrowStr);
+  const [rating, otherRating] = isAstro ? [astroStars, auroraStars] : [auroraStars, astroStars];
+  const [kindWord, otherKindWord] = isAstro ? ['astro', 'aurora'] : ['aurora', 'astro'];
+  const { nightStart, nightEnd } = nightSpan(own, astroRow, auroraRow);
+  const nightWord = nightLabel(pick.date, todayStr);
   const driveMinutes = homeDriveMinutes(homeReachById, pick.locationId);
   return {
-    rank: pick.rank,
-    locationId: pick.locationId,
-    name,
-    regionName: pick.regionName ?? null,
-    date: pick.date,
-    targetType: pick.targetType,
-    windowId: pick.windowId ?? null,
-    windowKey: windowKey(pick.date, pick.targetType),
-    why: typeof pick.why === 'string' ? pick.why : '',
+    ...pickBase(pick, name),
     rating,
     verdict: null,
     verdictLabel: null,
     night: true,
-    kind: isAstro ? 'astro' : 'aurora',
+    kind: kindWord,
     nightWord,
     astroStars,
     auroraStars,
     nightStart,
     nightEnd,
     nightWindow: nightWindowOf(nightStart, nightEnd),
-    bortle,
+    bortle: bortleOf([own, astroRow, auroraRow]),
     moon: moonOf(astroRow),
     clearSky: textOrNull(astroRow?.cloudExplanation),
     // The night's start is the time "Leave home" counts back from, and the one clock the minimised line shows.
@@ -262,11 +278,64 @@ function nightCard(pick, nights, homeReachById) {
       name,
       windowWord: shortWindow(pick),
       nightWord,
-      kindWord: isAstro ? 'astro' : 'aurora',
+      kindWord,
       rating,
-      otherKindWord: isAstro ? 'aurora' : 'astro',
+      otherKindWord,
       otherRating,
     }),
+  };
+}
+
+/** A solar pick's tide fact as the card draws it, or null when the place has none. */
+function tideOf(fact) {
+  const tier = tierOf(fact);
+  return tier
+    ? {
+      tier,
+      state: fact.state ?? null,
+      timed: fact.aligned === true,
+      shortfall: fact.shortfall ?? null,
+      clause: tideAccessibleClause(tier, fact.shortfall, fact.state, fact.aligned === true),
+    }
+    : null;
+}
+
+/**
+ * One SOLAR pick's card, joined to the briefing's slot, its event time and its tide fact; null when the
+ * pick is not a sunrise or sunset, or the briefing has no slot or name for it.
+ */
+function solarCard(pick, {
+  briefingDays, slotIdx, tideIdx, homeReachById,
+}) {
+  if (!meridiemOf(pick.targetType)) return null;
+  const slot = slotFor(briefingDays, pick);
+  if (!slot) return null;
+  const name = slot.locationName || pick.locationName;
+  if (!name) return null;
+  const rating = boundedRating(slot.claudeRating);
+  // A SLOT's verdict, so the slot-level words (SLOT_VERDICT_LABEL: UNRATED reads "Not rated", never
+  // the region's "Too few rated"). UNRATED passes through as itself — it is a known value, and the
+  // chip's tier colour (`.wf-ask-sc[data-tier]`) has no rule for it, which is the neutral AWAITING
+  // ink by design (unrated-verdict-plan.md U2): a place nothing has rated gets no verdict hue. A
+  // value this map does not know still collapses to AWAITING, never to a recommending word.
+  const verdict = SLOT_VERDICT_LABEL[slot.displayVerdict] ? slot.displayVerdict : 'AWAITING';
+  const timed = lookupForWindow(slotIdx, pick.locationId, name, pick.date, pick.targetType);
+  const fact = lookupForWindow(tideIdx, pick.locationId, name, pick.date, pick.targetType);
+  const driveMinutes = homeDriveMinutes(homeReachById, pick.locationId);
+  return {
+    ...pickBase(pick, name),
+    rating,
+    verdict,
+    verdictLabel: SLOT_VERDICT_LABEL[verdict],
+    eventTime: formatEventTimeUk(timed?.eventTime) ?? null,
+    eventInstant: timed?.eventTime ?? null,
+    summary: textOrNull(slot.claudeSummary),
+    dayWord: shortDow(pick.date),
+    shortWindow: shortWindow(pick),
+    driveMinutes,
+    driveLabel: formatDriveDuration(driveMinutes),
+    tide: tideOf(fact),
+    label: pickLabel({ rank: pick.rank, name, date: pick.date, targetType: pick.targetType, rating }),
   };
 }
 
@@ -314,8 +383,12 @@ function nightCard(pick, nights, homeReachById) {
  */
 export function buildPickCards(picks, briefingDays, homeReachById, nights = null) {
   if (!Array.isArray(picks) || picks.length === 0) return [];
-  const slotIdx = buildSlotIndex(briefingDays);
-  const tideIdx = buildTideAlignmentIndex(briefingDays);
+  const sources = {
+    briefingDays,
+    slotIdx: buildSlotIndex(briefingDays),
+    tideIdx: buildTideAlignmentIndex(briefingDays),
+    homeReachById,
+  };
   const cards = [];
   for (const pick of picks) {
     if (!pick || !Number.isInteger(pick.rank) || pick.locationId == null
@@ -325,54 +398,8 @@ export function buildPickCards(picks, briefingDays, homeReachById, nights = null
       if (night) cards.push(night);
       continue;
     }
-    if (!meridiemOf(pick.targetType)) continue;
-    const slot = slotFor(briefingDays, pick);
-    if (!slot) continue;
-    const name = slot.locationName || pick.locationName;
-    if (!name) continue;
-    const rating = boundedRating(slot.claudeRating);
-    // A SLOT's verdict, so the slot-level words (SLOT_VERDICT_LABEL: UNRATED reads "Not rated", never
-    // the region's "Too few rated"). UNRATED passes through as itself — it is a known value, and the
-    // chip's tier colour (`.wf-ask-sc[data-tier]`) has no rule for it, which is the neutral AWAITING
-    // ink by design (unrated-verdict-plan.md U2): a place nothing has rated gets no verdict hue. A
-    // value this map does not know still collapses to AWAITING, never to a recommending word.
-    const verdict = SLOT_VERDICT_LABEL[slot.displayVerdict] ? slot.displayVerdict : 'AWAITING';
-    const timed = lookupForWindow(slotIdx, pick.locationId, name, pick.date, pick.targetType);
-    const fact = lookupForWindow(tideIdx, pick.locationId, name, pick.date, pick.targetType);
-    const tier = tierOf(fact);
-    const driveMinutes = homeDriveMinutes(homeReachById, pick.locationId);
-    cards.push({
-      rank: pick.rank,
-      locationId: pick.locationId,
-      name,
-      regionName: pick.regionName ?? null,
-      date: pick.date,
-      targetType: pick.targetType,
-      windowId: pick.windowId ?? null,
-      windowKey: windowKey(pick.date, pick.targetType),
-      why: typeof pick.why === 'string' ? pick.why : '',
-      rating,
-      verdict,
-      verdictLabel: SLOT_VERDICT_LABEL[verdict],
-      eventTime: formatEventTimeUk(timed?.eventTime) ?? null,
-      eventInstant: timed?.eventTime ?? null,
-      summary: typeof slot.claudeSummary === 'string' && slot.claudeSummary.trim() !== ''
-        ? slot.claudeSummary.trim()
-        : null,
-      dayWord: shortDow(pick.date),
-      shortWindow: shortWindow(pick),
-      driveMinutes,
-      driveLabel: formatDriveDuration(driveMinutes),
-      tide: tier
-        ? {
-          tier,
-          state: fact.state ?? null,
-          shortfall: fact.shortfall ?? null,
-          clause: tideAccessibleClause(tier, fact.shortfall, fact.state),
-        }
-        : null,
-      label: pickLabel({ rank: pick.rank, name, date: pick.date, targetType: pick.targetType, rating }),
-    });
+    const card = solarCard(pick, sources);
+    if (card) cards.push(card);
   }
   return cards;
 }
@@ -387,27 +414,6 @@ export function buildPickCards(picks, briefingDays, homeReachById, nights = null
 export function questionsForView(questions, view) {
   return (Array.isArray(questions) ? questions : [])
     .filter((q) => q && Array.isArray(q.tabs) && q.tabs.includes(view));
-}
-
-/**
- * The run the "Ready from the HH:MM run" line names: the NEWEST among the listed questions.
- *
- * <p>Each Ready question carries the run its own answer was built from, and they can differ (a
- * question whose answer could not be rebuilt in a later cycle keeps its earlier row, until it goes
- * stale). The line is honest about the freshest, and the label is read off the payload — never a
- * hard-coded "06:00". {@code generatedAt} is a bare ISO local date-time, so string order is time
- * order.
- *
- * @param {Array<{generatedAt: ?string, runLabel: ?string}>} questions
- * @returns {?string} {@code HH:mm}, or null when no listed question carries one
- */
-export function newestRunLabel(questions) {
-  let best = null;
-  for (const q of Array.isArray(questions) ? questions : []) {
-    if (typeof q?.runLabel !== 'string' || q.runLabel === '') continue;
-    if (best === null || String(q.generatedAt ?? '') > String(best.generatedAt ?? '')) best = q;
-  }
-  return best ? best.runLabel : null;
 }
 
 /**
@@ -431,13 +437,14 @@ export function resolveSuggestions(suggestions, questions) {
 
 /**
  * The kicker over an event card: the served type, spelled for reading ({@code LUNAR_ECLIPSE} →
- * "LUNAR ECLIPSE"). A lexical map, not a catalogue — a new type needs no change here.
+ * "Lunar eclipse"). A lexical map, not a catalogue — a new type needs no change here.
  *
  * @param {?string} type the event's served type
  * @returns {string} the type with underscores read as spaces, or ''
  */
 export function eventKicker(type) {
-  return String(type ?? '').replace(/_/g, ' ').trim();
+  const words = String(type ?? '').replace(/_/g, ' ').trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /**

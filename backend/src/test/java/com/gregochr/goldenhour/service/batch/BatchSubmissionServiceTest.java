@@ -6,6 +6,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.anthropic.models.messages.batches.BatchCreateParams;
 import com.anthropic.models.messages.batches.MessageBatch;
+import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
 import com.gregochr.goldenhour.entity.JobRunEntity;
@@ -17,23 +18,28 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatcher;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -386,6 +392,75 @@ class BatchSubmissionServiceTest {
         }
     }
 
+    @Test
+    @DisplayName("submit: request_models is already set on the entity given to the first save, distinct "
+            + "and in declaration order")
+    void submit_requestModels_setBeforeFirstSave() {
+        stubBatchCreate("msgbatch_models");
+        List<String> atSave = new ArrayList<>();
+        ArgumentMatcher<ForecastBatchEntity> thisBatch =
+                e -> "msgbatch_models".equals(e.getAnthropicBatchId());
+        when(batchRepository.save(argThat(thisBatch))).thenAnswer(invocation -> {
+            ForecastBatchEntity saved = invocation.getArgument(0);
+            atSave.add(saved.getRequestModels());
+            return saved;
+        });
+        when(jobRunService.startBatchRun(1, "msgbatch_models")).thenReturn(null);
+
+        service.submit(List.of(aRequest()), BatchType.FORECAST, BatchTriggerSource.SCHEDULED,
+                "Test models", null, false,
+                List.of(EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55_T, EvaluationModel.SONNET_55));
+
+        assertThat(atSave).containsExactly("HAIKU_55_T,SONNET_55");
+    }
+
+    @Test
+    @DisplayName("submit: a caller that names no models leaves request_models null")
+    void submit_noRequestModels_leavesColumnNull() {
+        stubBatchCreate("msgbatch_nomodels");
+        stubSaveEchoes();
+        when(jobRunService.startBatchRun(1, "msgbatch_nomodels")).thenReturn(null);
+
+        service.submit(List.of(aRequest()), BatchType.AURORA, BatchTriggerSource.SCHEDULED,
+                "Test aurora");
+
+        ArgumentCaptor<ForecastBatchEntity> captor = ArgumentCaptor.forClass(ForecastBatchEntity.class);
+        verify(batchRepository).save(captor.capture());
+        assertThat(captor.getValue().getRequestModels()).isNull();
+    }
+
+    @Test
+    @DisplayName("submit: the ORPHANED BATCH line names the requested models, for the hand-inserted row")
+    void submit_persistFails_orphanLineNamesModels() {
+        stubBatchCreate("msgbatch_orphan_models");
+        when(batchRepository.save(argThat((ForecastBatchEntity e) ->
+                "msgbatch_orphan_models".equals(e.getAnthropicBatchId()))))
+                .thenThrow(new IllegalStateException("db down"));
+
+        assertThatThrownBy(() -> service.submit(List.of(aRequest()), BatchType.FORECAST,
+                BatchTriggerSource.SCHEDULED, "Test orphan", null, false,
+                List.of(EvaluationModel.HAIKU_55_T)))
+                .isInstanceOf(OrphanedBatchException.class);
+
+        assertThat(logAppender.list)
+                .filteredOn(e -> e.getLevel() == Level.ERROR)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .singleElement()
+                .asString()
+                .startsWith("ORPHANED BATCH msgbatch_orphan_models")
+                .contains("request_models=HAIKU_55_T.");
+    }
+
+    @Test
+    @DisplayName("every model name joined together fits request_models VARCHAR(100)")
+    void requestModels_allNamesFitTheColumn() {
+        ForecastBatchEntity entity = new ForecastBatchEntity();
+
+        entity.setRequestModels(List.of(EvaluationModel.values()));
+
+        assertThat(entity.getRequestModels().length()).isLessThanOrEqualTo(100);
+    }
+
     private static BatchCreateParams.Request aRequest() {
         return BatchCreateParams.Request.builder()
                 .customId("fc-1-2026-04-16-SUNRISE")
@@ -395,5 +470,100 @@ class BatchSubmissionServiceTest {
                         .addUserMessage("test")
                         .build())
                 .build();
+    }
+
+    @Test
+    @DisplayName("submit: when the tracking row fails to save, no job run is started for the batch")
+    void submit_trackingRowFails_startsNoJobRun() {
+        stubBatchCreate("msgbatch_orphan_norun");
+        when(batchRepository.save(argThat(rowFor("msgbatch_orphan_norun"))))
+                .thenThrow(new RuntimeException("connection reset"));
+
+        assertThatThrownBy(() -> service.submit(List.of(aRequest()), BatchType.FORECAST,
+                BatchTriggerSource.SCHEDULED, "Test orphan"))
+                .isInstanceOf(OrphanedBatchException.class);
+
+        verifyNoInteractions(jobRunService);
+    }
+
+    private static ArgumentMatcher<ForecastBatchEntity> rowFor(String batchId) {
+        return row -> row != null && batchId.equals(row.getAnthropicBatchId());
+    }
+
+    @Test
+    @DisplayName("submit: a failing job-run link does not throw and reports no job run id")
+    void submit_linkJobRunThrows_returnsResultWithNullJobRunId() {
+        stubBatchCreate("msgbatch_link_throws");
+        stubSaveEchoes();
+        JobRunEntity jobRun = new JobRunEntity();
+        jobRun.setId(8L);
+        when(jobRunService.startBatchRun(1, "msgbatch_link_throws")).thenReturn(jobRun);
+        doThrow(new RuntimeException("update failed")).when(batchRepository).linkJobRun(null, 8L);
+
+        BatchSubmitResult result = service.submit(List.of(aRequest()), BatchType.FORECAST,
+                BatchTriggerSource.SCHEDULED, "Test link throws");
+
+        assertThat(result).isEqualTo(new BatchSubmitResult(null, "msgbatch_link_throws", 1));
+    }
+
+    @Test
+    @DisplayName("submit: the job run is linked by the id of the row the save returned")
+    void submit_linksTheSavedRow() {
+        stubBatchCreate("msgbatch_saved_row");
+        ForecastBatchEntity stored = org.mockito.Mockito.mock(ForecastBatchEntity.class);
+        when(stored.getId()).thenReturn(55L);
+        when(batchRepository.save(argThat(rowFor("msgbatch_saved_row")))).thenReturn(stored);
+        JobRunEntity jobRun = new JobRunEntity();
+        jobRun.setId(9L);
+        when(jobRunService.startBatchRun(1, "msgbatch_saved_row")).thenReturn(jobRun);
+
+        BatchSubmitResult result = service.submit(List.of(aRequest()), BatchType.FORECAST,
+                BatchTriggerSource.SCHEDULED, "Test saved row");
+
+        verify(batchRepository).linkJobRun(55L, 9L);
+        verify(stored).setJobRunId(9L);
+        assertThat(result.jobRunId()).isEqualTo(9L);
+    }
+
+    private void stubTwoRequestBatch(String batchId) {
+        when(anthropicBatchClient.createBatch(argThat((BatchCreateParams params) ->
+                params != null && params.requests().size() == 2))).thenReturn(messageBatch);
+        when(messageBatch.id()).thenReturn(batchId);
+        when(messageBatch.expiresAt()).thenReturn(OffsetDateTime.parse("2026-04-17T10:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("submit: the ORPHANED BATCH line gives the request count, trigger and expiry")
+    void submit_persistFails_orphanLineGivesCountTriggerAndExpiry() {
+        stubTwoRequestBatch("msgbatch_two_orphan");
+        when(batchRepository.save(argThat(rowFor("msgbatch_two_orphan"))))
+                .thenThrow(new RuntimeException("connection reset"));
+
+        assertThatThrownBy(() -> service.submit(List.of(aRequest(), aRequest()), BatchType.FORECAST,
+                BatchTriggerSource.SCHEDULED, "Test two"))
+                .isInstanceOf(OrphanedBatchException.class);
+
+        assertThat(logAppender.list).extracting(ILoggingEvent::getFormattedMessage)
+                .containsExactly("ORPHANED BATCH msgbatch_two_orphan: submitted to Anthropic but the "
+                        + "tracking row could not be persisted, so polling will never discover it. "
+                        + "2 request(s), trigger=SCHEDULED, expires=2026-04-17T10:00:00Z, "
+                        + "request_models=null. Recover by inserting a forecast_batch row for this id.");
+    }
+
+    @Test
+    @DisplayName("submit: the job run is started with the number of requests in the batch")
+    void submit_twoRequests_startsJobRunForTwo() {
+        stubTwoRequestBatch("msgbatch_two_run");
+        when(batchRepository.save(argThat(rowFor("msgbatch_two_run"))))
+                .thenAnswer(inv -> inv.getArgument(0));
+        JobRunEntity jobRun = new JobRunEntity();
+        jobRun.setId(11L);
+        when(jobRunService.startBatchRun(2, "msgbatch_two_run")).thenReturn(jobRun);
+
+        BatchSubmitResult result = service.submit(List.of(aRequest(), aRequest()), BatchType.FORECAST,
+                BatchTriggerSource.SCHEDULED, "Test two");
+
+        verify(jobRunService).startBatchRun(2, "msgbatch_two_run");
+        assertThat(result).isEqualTo(new BatchSubmitResult(11L, "msgbatch_two_run", 2));
     }
 }

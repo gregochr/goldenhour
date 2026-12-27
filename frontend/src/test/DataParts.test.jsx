@@ -19,12 +19,12 @@ describe('PanelShell', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('draws the title as a serif heading and the × at 36px, hidden on a phone where the back bar closes', () => {
+  it('draws the title as a heading and the close, hidden on a phone where the back bar closes', () => {
     render(<PanelShell title="Ada" onClose={vi.fn()} testIdPrefix="p">body</PanelShell>);
-    expect(screen.getByRole('heading', { name: 'Ada' }).className).toContain('font-serif');
-    const close = screen.getByRole('button', { name: 'Close panel' });
-    expect(close.className).toContain('size-9');
-    expect(close.className).toContain('max-[639px]:hidden');
+    expect(screen.getByRole('heading', { name: 'Ada' }).className).toContain('font-extrabold');
+    const close = screen.getByRole('button', { name: 'Close Ada' });
+    expect(close).toHaveClass('wf-close');
+    expect(close.parentElement.className).toContain('max-[639px]:hidden');
   });
 
   it('draws the body and the footer, and no meta when there is none', () => {
@@ -96,8 +96,8 @@ describe('KvList', () => {
     />);
     expect(screen.getByText('Joined').tagName).toBe('DT');
     expect(screen.getByTestId('joined')).toHaveTextContent('2 Oct 2026');
-    expect(screen.getByTestId('joined').className).toContain('font-mono');
-    expect(screen.getByText('On').className).not.toContain('font-mono');
+    expect(screen.getByTestId('joined').className).toContain('tabular-nums');
+    expect(screen.getByText('On').className).not.toContain('tabular-nums');
   });
 
   it('shows an em dash for a null or empty value, never a blank', () => {
@@ -115,10 +115,10 @@ describe('KvList', () => {
 
 describe('StatusDot', () => {
   it.each([
-    ['go', 'bg-plex-ok'],
-    ['amber', 'bg-verdict-marginal'],
-    ['coral', 'bg-plex-coral'],
-    ['off', 'bg-plex-text-faint'],
+    ['go', 'bg-ok'],
+    ['amber', 'bg-caution'],
+    ['danger', 'bg-danger'],
+    ['off', 'bg-ink-4'],
   ])('draws the %s tone as %s, with the words beside it', (tone, dotClass) => {
     render(<StatusDot tone={tone} testId="s">Active</StatusDot>);
     const dot = screen.getByTestId('s').firstChild;
@@ -129,7 +129,7 @@ describe('StatusDot', () => {
 
   it('quietens the text of an off status', () => {
     render(<StatusDot tone="off" testId="s">Disabled</StatusDot>);
-    expect(screen.getByTestId('s').className).toContain('text-plex-text-muted');
+    expect(screen.getByTestId('s').className).toContain('text-ink-3');
   });
 });
 
@@ -225,7 +225,7 @@ describe('Chips', () => {
     expect(screen.getByTestId('sort').parentElement.className).toContain('hidden');
     expect(screen.getByTestId('sort').parentElement.className).toContain('@max-[540px]:inline-flex');
     expect(screen.getAllByRole('option', { hidden: true }).map((o) => o.textContent))
-      .toEqual(['Name ▲', 'Name ▼', 'Joined ▲', 'Joined ▼']);
+      .toEqual(['Name ↑', 'Name ↓', 'Joined ↑', 'Joined ↓']);
     fireEvent.change(screen.getByTestId('sort'), { target: { value: 'joined:desc' } });
     expect(onChange).toHaveBeenCalledWith('joined', 'desc');
   });

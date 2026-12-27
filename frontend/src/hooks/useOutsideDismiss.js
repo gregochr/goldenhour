@@ -51,8 +51,8 @@ import { foreignModalOverPaneOf } from '../utils/mapForeignModal.js';
  *
  * <p>⚠️ <b>This selector is NOT how the rest of the map finds its own frame</b>, and an earlier
  * draft of this comment claimed it was. `MapLabels.jsx` reaches the frame through
- * Leaflet — `map.getContainer().parentElement` — and their `OBSTACLE_SELECTOR` lists *chrome*
- * test-ids, never `map-container`. That route is unavailable here: these panels hold no map
+ * Leaflet — `map.getContainer().parentElement` — and their `obstacleSelector()` (`utils/mapLabelPlacement.js`)
+ * lists *chrome* test-ids, never `map-container`. That route is unavailable here: these panels hold no map
  * instance, and threading one through six components to answer "was this press on the map" would
  * be worse. So the test-id is a deliberate second handle on the same node, not an existing idiom.
  *
@@ -148,7 +148,7 @@ export function useOutsideDismiss({ open, rootRef, onDismiss, enabled = true }) 
       // ...and so is the guide's panel (G2), in whichever of its two non-sheet presentations.
       if (isInsideGuideSurface(e.target)) return;
       // ⚠️ The POINTER twin of `map-landing-plan.md` §4 #37, found by an accessibility lens on the
-      // Escape fix. A press inside a dialog from outside the pane — a row in the four-day sheet,
+      // Escape fix. A press inside a dialog from outside the pane — a row in a sheet,
       // its close button, its backdrop — is neither inside `rootRef` nor inside the map frame, so
       // it satisfied both tests above and dismissed this surface INVISIBLY behind that dialog.
       // Exactly what §4 #37 describes for `Escape`, on the other input device. Fixed here rather

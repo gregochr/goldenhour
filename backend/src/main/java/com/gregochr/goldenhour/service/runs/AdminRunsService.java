@@ -123,11 +123,51 @@ public class AdminRunsService {
      * @return the page and aggregates
      */
     public RunListResponse list(RunRange range, RunGroup kind, boolean attention, RunCursor before, int size) {
-        LocalDateTime nowUtc = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+        LocalDateTime nowUtc = nowUtc();
         LocalDateTime fromUtc = ForecastHorizon.ukDayStartUtc(
                 ForecastHorizon.today(clock).minusDays(range.daysBack()));
-        Instant fromInstant = fromUtc.toInstant(ZoneOffset.UTC);
 
+        CollectedRuns runs = collectRuns(fromUtc, nowUtc);
+        CollectedCycles cycles = collectCycles(fromUtc.toInstant(ZoneOffset.UTC), runs.topLevel().hiddenByNotes());
+
+        List<RunListItem> allItems = new ArrayList<>();
+        cycles.inRange().forEach(cycle -> allItems.add(cycleItem(cycle, cycles.facts())));
+        List<RunListItem> jobs = runs.topLevel().runs().stream()
+                .map(top -> jobItem(top.run(), top.batchType(), nowUtc))
+                .toList();
+        long runningJobs = jobs.stream().filter(i -> i.status() == RunListStatus.RUNNING).count();
+        jobs.stream().filter(i -> runs.inRangeIds().contains(i.id())).forEach(allItems::add);
+
+        List<RunListItem> kindItems = allItems.stream().filter(i -> kind == null || i.group() == kind).toList();
+        List<RunListItem> filtered = kindItems.stream()
+                .filter(i -> !attention || i.status().needsAttention())
+                .sorted(RunCursor.ORDER)
+                .toList();
+        Page page = pageOf(filtered, before, size);
+
+        return new RunListResponse(
+                withBatchSummaries(page.items(), runs.candidates()),
+                page.nextCursor(),
+                filtered.size(),
+                summarise(kindItems, cycles.inRange()),
+                kindCounts(allItems),
+                (int) allItems.stream().filter(i -> i.status().needsAttention()).count(),
+                (int) (cycles.running().size() + runningJobs),
+                cycles.running().isEmpty() ? null : cycles.running().get(0).getId(),
+                nextOvernightAt(),
+                runs.truncated());
+    }
+
+    /**
+     * The job runs one request works from: the top-level runs, the ids of those inside the range, every run
+     * considered (by id), and whether the scan cap was hit.
+     */
+    private record CollectedRuns(TopLevelResolver.TopLevel topLevel, Set<Long> inRangeIds,
+            Map<Long, JobRunEntity> candidates, boolean truncated) {
+    }
+
+    /** Scans the range, adds the still-open runs from before it, and drops what belongs to a cycle. */
+    private CollectedRuns collectRuns(LocalDateTime fromUtc, LocalDateTime nowUtc) {
         List<JobRunEntity> scanned = jobRuns.findByStartedAtGreaterThanEqualOrderByStartedAtDescIdDesc(
                 fromUtc, PageRequest.of(0, SCAN_CAP + 1));
         boolean truncated = scanned.size() > SCAN_CAP;
@@ -139,56 +179,38 @@ public class AdminRunsService {
         jobRuns.findByCompletedAtIsNullAndStartedAtGreaterThanEqual(
                 nowUtc.minus(RunClassifier.longestStaleCeiling()))
                 .forEach(r -> candidates.putIfAbsent(r.getId(), r));
-        TopLevelResolver.TopLevel topLevel = topLevelResolver.resolve(candidates.values());
+        return new CollectedRuns(topLevelResolver.resolve(candidates.values()), inRangeIds, candidates, truncated);
+    }
 
+    /** The cycles of one request: those in the range, those running now, and the facts of both. */
+    private record CollectedCycles(List<PipelineRunEntity> inRange, List<PipelineRunEntity> running,
+            CycleFacts facts) {
+    }
+
+    /** Loads the cycles in the range and the running ones, which may have started before it. */
+    private CollectedCycles collectCycles(Instant from, Map<String, JobRunEntity> hiddenByNotes) {
         List<PipelineRunEntity> cyclesInRange =
-                pipelineRuns.findByTriggerTimeGreaterThanEqualOrderByTriggerTimeDescIdDesc(fromInstant);
+                pipelineRuns.findByTriggerTimeGreaterThanEqualOrderByTriggerTimeDescIdDesc(from);
         List<PipelineRunEntity> runningCycles =
                 pipelineRuns.findByStatusOrderByTriggerTimeDesc(PipelineRunStatus.RUNNING);
 
         Map<Long, PipelineRunEntity> cycleSet = new LinkedHashMap<>();
         cyclesInRange.forEach(c -> cycleSet.put(c.getId(), c));
         runningCycles.forEach(c -> cycleSet.putIfAbsent(c.getId(), c));
-        CycleFacts cycleFacts = loadCycleFacts(cycleSet.values(), topLevel.hiddenByNotes());
+        return new CollectedCycles(cyclesInRange, runningCycles,
+                loadCycleFacts(cycleSet.values(), hiddenByNotes));
+    }
 
-        List<RunListItem> allItems = new ArrayList<>();
-        for (PipelineRunEntity cycle : cyclesInRange) {
-            allItems.add(cycleItem(cycle, cycleFacts));
-        }
-        long runningJobs = 0;
-        for (TopLevelResolver.TopLevelRun top : topLevel.runs()) {
-            RunListItem item = jobItem(top.run(), top.batchType(), nowUtc);
-            if (item.status() == RunListStatus.RUNNING) {
-                runningJobs++;
-            }
-            if (inRangeIds.contains(top.run().getId())) {
-                allItems.add(item);
-            }
-        }
+    /** One page of rows, and the cursor to the next page or null. */
+    private record Page(List<RunListItem> items, String nextCursor) {
+    }
 
-        List<RunListItem> kindItems = allItems.stream().filter(i -> kind == null || i.group() == kind).toList();
-        List<RunListItem> filtered = kindItems.stream()
-                .filter(i -> !attention || i.status().needsAttention())
-                .sorted(RunCursor.ORDER)
-                .toList();
-
+    private static Page pageOf(List<RunListItem> filtered, RunCursor before, int size) {
         List<RunListItem> afterCursor = before == null ? filtered
                 : filtered.stream().filter(before::isFollowedBy).toList();
         boolean hasMore = afterCursor.size() > size;
         List<RunListItem> page = hasMore ? afterCursor.subList(0, size) : afterCursor;
-        String nextCursor = hasMore ? RunCursor.of(page.get(page.size() - 1)).encode() : null;
-
-        return new RunListResponse(
-                withBatchSummaries(page, candidates),
-                nextCursor,
-                filtered.size(),
-                summarise(kindItems, cyclesInRange),
-                kindCounts(allItems),
-                (int) allItems.stream().filter(i -> i.status().needsAttention()).count(),
-                (int) (runningCycles.size() + runningJobs),
-                runningCycles.isEmpty() ? null : runningCycles.get(0).getId(),
-                nextOvernightAt(),
-                truncated);
+        return new Page(page, hasMore ? RunCursor.of(page.get(page.size() - 1)).encode() : null);
     }
 
     /**

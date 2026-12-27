@@ -17,6 +17,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +40,9 @@ public class LocationEnrichmentService {
 
     private static final String ELEVATION_URL =
             "https://api.open-meteo.com/v1/elevation?latitude={lat}&longitude={lon}";
+
+    /** Most points one elevation request may carry (the API allows 100). */
+    public static final int ELEVATION_CHUNK_SIZE = 100;
 
     /** Compass sectors sampled around the location. */
     private static final int SECTORS = 8;
@@ -69,10 +73,17 @@ public class LocationEnrichmentService {
 
     private static final double MAX_ELEVATION_M = 1500.0;
 
+    /** Hourly variables in the minimal grid-cell and valley-floor-cell forecast requests ({@code temperature_2m}). */
+    private static final int GRID_CELL_VARIABLES = 1;
+
+    /** Days Open-Meteo returns when {@code forecast_days} is not sent. */
+    private static final int DEFAULT_FORECAST_DAYS = 7;
+
     private final LightPollutionClient lightPollutionClient;
     private final AuroraProperties auroraProperties;
     private final RestClient restClient;
     private final OpenMeteoForecastApi openMeteoForecastApi;
+    private final OpenMeteoUsage usage;
     private final Executor forecastExecutor;
 
     /**
@@ -82,17 +93,20 @@ public class LocationEnrichmentService {
      * @param auroraProperties     aurora config containing the light pollution API key
      * @param restClient           shared REST client for the Open-Meteo elevation API
      * @param openMeteoForecastApi typed proxy for the Open-Meteo forecast API
+     * @param usage                the per-UTC-day weighted call counter
      * @param forecastExecutor     virtual-thread executor for the parallel enrichment fan-out
      */
     public LocationEnrichmentService(LightPollutionClient lightPollutionClient,
                                      AuroraProperties auroraProperties,
                                      RestClient restClient,
                                      OpenMeteoForecastApi openMeteoForecastApi,
+                                     OpenMeteoUsage usage,
                                      Executor forecastExecutor) {
         this.lightPollutionClient = lightPollutionClient;
         this.auroraProperties = auroraProperties;
         this.restClient = restClient;
         this.openMeteoForecastApi = openMeteoForecastApi;
+        this.usage = usage;
         this.forecastExecutor = forecastExecutor;
     }
 
@@ -119,8 +133,10 @@ public class LocationEnrichmentService {
      * @param latitude  latitude in decimal degrees
      * @param longitude longitude in decimal degrees
      * @return enrichment result with nullable fields for each data source
+     * @throws IllegalArgumentException if the coordinates are not finite numbers inside the ranges
      */
     public LocationEnrichmentResult enrich(double latitude, double longitude) {
+        requireCoordinates(latitude, longitude);
         CompletableFuture<LightPollutionClient.SkyBrightnessResult> bortleFuture =
                 CompletableFuture.supplyAsync(() -> fetchBortle(latitude, longitude), forecastExecutor);
 
@@ -174,6 +190,7 @@ public class LocationEnrichmentService {
      */
     @SuppressWarnings("unchecked")
     private Integer fetchElevation(double latitude, double longitude) {
+        usage.record(1, 0, 0);
         try {
             Map<String, Object> response = restClient.get()
                     .uri(ELEVATION_URL, latitude, longitude)
@@ -210,6 +227,7 @@ public class LocationEnrichmentService {
      * @return [gridLat, gridLng] array, or null on failure
      */
     public double[] fetchGridCell(double latitude, double longitude) {
+        usage.record(1, GRID_CELL_VARIABLES, DEFAULT_FORECAST_DAYS);
         try {
             OpenMeteoForecastResponse response = openMeteoForecastApi.getForecast(
                     latitude, longitude, "temperature_2m", "ms", "UTC");
@@ -292,6 +310,7 @@ public class LocationEnrichmentService {
             throw new IllegalArgumentException("Elevation must be between -50 and 1500 metres");
         }
         OpenMeteoForecastResponse response;
+        usage.record(1, GRID_CELL_VARIABLES, DEFAULT_FORECAST_DAYS);
         try {
             response = openMeteoForecastApi.getForecastAtElevation(
                     lat, lon, "temperature_2m", "ms", "UTC", elevation);
@@ -315,6 +334,31 @@ public class LocationEnrichmentService {
     }
 
     /**
+     * Looks up the surface height (Open-Meteo's 90 m DEM) of many points, in chunks of
+     * {@value #ELEVATION_CHUNK_SIZE} (the API's limit). Each chunk is its own call, and a failed chunk (any
+     * failure, a wrong-sized answer or a null entry) leaves {@code null} for its own points only. Never throws.
+     *
+     * @param points list of [lat, lon] pairs
+     * @return a list the size of {@code points}: the height in metres, or {@code null} where the lookup failed
+     */
+    public List<Double> lookupSurfaceHeights(List<double[]> points) {
+        List<Double> heights = new ArrayList<>(Collections.nCopies(points.size(), null));
+        for (int i = 0; i < points.size(); i += ELEVATION_CHUNK_SIZE) {
+            int end = Math.min(i + ELEVATION_CHUNK_SIZE, points.size());
+            try {
+                List<Double> chunk = fetchElevations(points.subList(i, end));
+                for (int j = 0; j < chunk.size(); j++) {
+                    heights.set(i + j, chunk.get(j));
+                }
+            } catch (UpstreamLookupException e) {
+                LOG.warn("Surface height lookup failed for {} point(s) from index {}: {}", end - i, i,
+                        e.getMessage());
+            }
+        }
+        return heights;
+    }
+
+    /**
      * One batched Open-Meteo elevation call for many points.
      *
      * @return one height per point, in order
@@ -324,6 +368,7 @@ public class LocationEnrichmentService {
     private List<Double> fetchElevations(List<double[]> points) {
         String lats = joinCoordinates(points, 0);
         String lons = joinCoordinates(points, 1);
+        usage.record(points.size(), 0, 0);
         try {
             Map<String, Object> response = restClient.get()
                     .uri(ELEVATION_URL, lats, lons)

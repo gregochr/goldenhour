@@ -85,7 +85,7 @@ describe('DayRunList branches', () => {
       note: 'Partial', noteTone: 'WARN', slow: true, costComplete: false, subline: '',
     });
     render(<DayRunList {...baseProps({ day: dayResponse([row]) })} />);
-    expect(screen.getByTestId('runs-day-cycle-tag-cycle-412')).toHaveTextContent('CYCLE');
+    expect(screen.getByTestId('runs-day-cycle-tag-cycle-412')).toHaveTextContent('Cycle');
     expect(screen.getByTestId('runs-day-note-cycle-412')).toHaveTextContent('Partial');
     expect(screen.queryByTestId('runs-day-subline-cycle-412')).toBeNull();
     expect(screen.getByTestId('runs-day-slow-cycle-412')).toHaveTextContent('slow · top 10%');

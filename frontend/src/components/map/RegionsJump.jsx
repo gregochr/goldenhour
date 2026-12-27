@@ -2,12 +2,230 @@ import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
-import { rampHex } from '../../utils/scoreRamp.js';
+import { rampFor } from '../../utils/scoreRamp.js';
+import { useTheme } from '../../hooks/useTheme.js';
 import { formatDriveDuration } from '../../utils/briefingDisplay.js';
 import BottomSheet from '../BottomSheet.jsx';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useFitToFrame } from '../../hooks/useFitToFrame.js';
+import { useFavourites } from '../../context/FavouritesContext.jsx';
+import BookmarkMark from '../shared/BookmarkMark.jsx';
+import { FavouriteUpsell, upsellEscape, useFavouriteUpsell } from '../shared/FavouriteToggle.jsx';
+import { pickerEntries } from '../../utils/favourites.js';
+import Caret from '../shared/Caret.jsx';
+
+/** The way back, above the rows it undoes. Drawn only while a jump stands — see the class doc. */
+function JumpReset({ activeRegion, resetLabel, onReset }) {
+  if (!activeRegion || !onReset) return null;
+  return (
+    <button
+      type="button"
+      data-testid="wf-jump-reset"
+      className="wf-jump-row wf-jump-reset"
+      onClick={onReset}
+    >
+      <span className="wf-jump-name">
+        <span aria-hidden="true">&#8634; </span>
+        Back to {resetLabel}
+      </span>
+    </button>
+  );
+}
+
+JumpReset.propTypes = {
+  activeRegion: PropTypes.string,
+  resetLabel: PropTypes.string,
+  onReset: PropTypes.func,
+};
+
+/**
+ * A Lite reader's one entry: the first of Your places, with the Pro pill, opening the worded upsell. A plain function, not
+ * a component, so the section's node is kept when the reader turns from Lite to ready or back.
+ */
+function lockedFavourites(upsell) {
+  // Named apart from the object, so that reading it for the ref is not a read of the upsell during render.
+  const { setTrigger } = upsell;
+  return (
+    <div className="wf-fav-section" role="group" aria-label="Your places" data-testid="wf-jump-favourites-locked">
+      <button
+        type="button"
+        ref={setTrigger}
+        data-testid="wf-jump-favourite-locked"
+        className="wf-jump-row"
+        aria-expanded={upsell.open}
+        aria-controls={upsell.open ? upsell.id : undefined}
+        onClick={upsell.toggle}
+        onKeyDown={upsellEscape(upsell)}
+      >
+        <span className="wf-jump-name"><BookmarkMark outline className="wf-yp-mark" />My places</span>
+        <span className="wf-jump-drive" />
+        <span className="wf-jump-score"><span className="wf-lens-pro">Pro</span></span>
+      </button>
+      <FavouriteUpsell upsell={upsell} testIdPrefix="wf-jump-favourite-upsell" />
+    </div>
+  );
+}
+
+/**
+ * Your places (F4): `My places` (the served merged set) and one entry per bookmarked area, above the regions. A Lite
+ * reader gets the same first entry with the Pro pill. Nothing for anyone else. The upsell's state is the parent's: it
+ * outlives the list closing.
+ */
+function JumpFavourites({
+  favourites, upsell, onSelectFavourite, activeFavourite,
+}) {
+  if (!onSelectFavourite) return null;
+  if (favourites.status === 'locked') return lockedFavourites(upsell);
+  if (favourites.status !== 'ready') return null;
+  const entries = pickerEntries(favourites, favourites.bookmarkedAreas);
+  if (entries.length === 0) return null;
+  return (
+    <div className="wf-fav-section" role="group" aria-label="Your places" data-testid="wf-jump-favourites">
+      {entries.map((entry) => (
+        <button
+          key={entry.key}
+          type="button"
+          data-testid="wf-jump-favourite"
+          className="wf-jump-row"
+          aria-current={entry.key === activeFavourite ? 'true' : undefined}
+          onClick={() => onSelectFavourite(entry)}
+        >
+          <span className="wf-jump-name">
+            {entry.mark && <BookmarkMark className="wf-yp-mark" />}
+            {entry.name}
+          </span>
+          <span className="wf-jump-drive">{`${entry.count} ${entry.count === 1 ? 'place' : 'places'}`}</span>
+          <span className="wf-jump-score" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+JumpFavourites.propTypes = {
+  favourites: PropTypes.shape({
+    status: PropTypes.string.isRequired,
+    locationIds: PropTypes.instanceOf(Set),
+    bookmarkedAreas: PropTypes.array,
+  }).isRequired,
+  upsell: PropTypes.shape({
+    open: PropTypes.bool.isRequired,
+    id: PropTypes.string.isRequired,
+    toggle: PropTypes.func.isRequired,
+    setTrigger: PropTypes.func.isRequired,
+  }).isRequired,
+  onSelectFavourite: PropTypes.func,
+  activeFavourite: PropTypes.string,
+};
+
+/** One region row, as {@code utils/regionsJump.buildJumpRows} builds it. */
+const ROW_SHAPE = PropTypes.shape({
+  name: PropTypes.string.isRequired,
+  driveMinutes: PropTypes.number,
+  beyondArea: PropTypes.bool.isRequired,
+  bestRating: PropTypes.number,
+  /** Best-first rows only: the served verdict word, its tier, and the drilldown's "k of m at 4★+" counts. */
+  verdictLabel: PropTypes.string,
+  tier: PropTypes.string,
+  atFourPlus: PropTypes.number,
+  placeCount: PropTypes.number,
+  showCounts: PropTypes.bool,
+  /** A shaped region with none of the reader's picks: a Pro pill for the ceiling, and the outside-count words. */
+  outside: PropTypes.bool,
+  outsideCount: PropTypes.number,
+});
+
+/** A row's drive words, with the "beyond your area" suffix; nothing when the drive was never measured. */
+function driveWords(row) {
+  if (row.driveMinutes == null) return '';
+  return `${formatDriveDuration(row.driveMinutes)}${row.beyondArea ? ' · beyond your area' : ''}`;
+}
+
+/** A row's score cell: the Pro pill, the best rating with its swatch, or a dash. */
+function scoreCell(row, ramp) {
+  if (row.outside) return <span className="wf-lens-pro" data-testid="wf-jump-pro">Pro</span>;
+  if (row.bestRating == null) return <span className="wf-jump-unscored">&mdash;</span>;
+  return (
+    <>
+      <i aria-hidden="true" style={{ background: ramp.hex(row.bestRating) }} />
+      {row.bestRating}&#9733;
+    </>
+  );
+}
+
+/** One region row. */
+function JumpRow({
+  row, ramp, current, onSelectRegion,
+}) {
+  return (
+    <button
+      type="button"
+      data-testid="wf-jump-row"
+      className="wf-jump-row"
+      // The jump in force, marked where it was chosen — nothing else on this tab names it. A CSS
+      // treatment rather than an extra glyph or a fourth grid column, both of which would move the
+      // marked row's own text out of line with every other row's.
+      aria-current={current ? 'true' : undefined}
+      onClick={() => onSelectRegion(row.name)}
+    >
+      <span className="wf-jump-name">{row.name}</span>
+      <span data-testid="wf-jump-drive" className="wf-jump-drive">{driveWords(row)}</span>
+      <span className="wf-jump-score">{scoreCell(row, ramp)}</span>
+      {/* The second line, only for a region the window's served verdict answers for (best-first order,
+          glance-to-map-plan.md G1). The Map's own wording "k of m at 4★+", never "in reach": this count is of the
+          places the window could rate in the scope, the drilldown's figure, and the reach words carry a different
+          claim (`reachWordHolds`). A shaped region with none of the reader's picks says what the drilldown says. */}
+      {row.verdictLabel && (
+        <span data-testid="wf-jump-sub" className="wf-jump-sub">
+          <span data-testid="wf-jump-word" className="wf-jump-word" data-tier={row.tier}>{row.verdictLabel}</span>
+          {row.showCounts && (
+            <span data-testid="wf-jump-count">{`${row.atFourPlus} of ${row.placeCount} at 4\u2605+`}</span>
+          )}
+          {row.outside && (
+            <span data-testid="wf-jump-outside">
+              {`Outside your sub-regions \u00b7 ${row.outsideCount} ${row.outsideCount === 1 ? 'place' : 'places'}`}
+            </span>
+          )}
+        </span>
+      )}
+    </button>
+  );
+}
+
+JumpRow.propTypes = {
+  row: ROW_SHAPE.isRequired,
+  ramp: PropTypes.shape({ hex: PropTypes.func.isRequired }).isRequired,
+  current: PropTypes.bool.isRequired,
+  onSelectRegion: PropTypes.func.isRequired,
+};
+
+/** The list's own trigger. */
+function JumpChip({ open, onOpenChange }) {
+  return (
+    <button
+      type="button"
+      data-testid="wf-jump-chip"
+      className="wf-jump-chip"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls="wf-jump-menu"
+      onClick={() => onOpenChange(!open)}
+    >
+      <span aria-hidden="true">&#9678; </span>
+      Regions
+      <Caret />
+    </button>
+  );
+}
+
+JumpChip.propTypes = {
+  open: PropTypes.bool.isRequired,
+  onOpenChange: PropTypes.func.isRequired,
+};
+
+/** The list's own chip, in its root. */
+const chipOf = (root) => root?.querySelector('[data-testid="wf-jump-chip"]') ?? null;
 
 /**
  * The Map tab's Regions jump list (map-tab-v2-plan.md §3 P11,
@@ -40,15 +258,15 @@ import { useFitToFrame } from '../../hooks/useFitToFrame.js';
  * (`heat.hasHome`). A phone reader with no saved postcode therefore had NO way back at all, and one
  * with a postcode had a way back filed under a different chip that never mentions regions. So
  * `resetLabel`/`onReset` render one more row at the top of the list, and `activeRegion` marks the
- * row whose jump is in force. ⚠️ Not the only thing on the tab that names it — `MapBreadcrumb`'s
- * region clause does too — but that strip mounts only on a Plan-door arrival carrying that same
+ * row whose jump is in force. ⚠️ Not the only thing on the tab that names it — the map's lens note
+ * carries the region clause too — but that note shows only on a Plan-door arrival carrying that same
  * region, so on every other route here this list is the only place the framed region is named.
  *
  * <p>The reset row is drawn ONLY while a jump stands (`activeRegion` non-null). With no jump there
  * is nothing to undo and the row would be the no-op control `FiltersPopover`'s own scope comment
  * bans outright. Its label names the scope the reader LANDS in rather than saying "all regions",
  * because a reader whose scope is My area lands back in My area — a subset — and the
- * caller is the only place that knows which (see `MapView.jumpResetLabel`).
+ * caller is the only place that knows which (see `useMapScope`'s `jumpResetLabel`).
  *
  * @param {object} props
  * @param {boolean} props.open
@@ -57,17 +275,25 @@ import { useFitToFrame } from '../../hooks/useFitToFrame.js';
  *        props.rows from {@code utils/regionsJump.buildJumpRows}
  * @param {(regionName: string) => void} props.onSelectRegion
  * @param {?string} [props.activeRegion] the region the map's jump-fit override is currently framing
- *        ({@code MapView}'s {@code jumpFitOverride.regionName}), or null when no jump stands
+ *        ({@code useMapScope}'s {@code jumpFitOverride.regionName}), or null when no jump stands
  * @param {?string} [props.resetLabel] the scope the reset row returns to, already resolved by the
  *        caller — "My area", "Everywhere", or an away origin's own "Around …"
- * @param {?Function} [props.onReset] clears the standing jump ({@code MapView.clearRegionJump})
+ * @param {?Function} [props.onReset] clears the standing jump ({@code useMapScope}'s {@code clearRegionJump})
+ * @param {?Function} [props.onSelectFavourite] Your places (F4): frames a bookmarked set ({@code My places}, or one
+ *        bookmarked area) the way a region is framed, given the entry from {@code pickerEntries}. Absent, the section is
+ *        not drawn. The entries are a separate labelled section, never a rank position among the regions
+ * @param {?string} [props.activeFavourite] the entry key whose frame is in force
  */
 export default function RegionsJump({
   open, onOpenChange, rows, onSelectRegion,
   activeRegion = null, resetLabel = null, onReset = null,
-  chipHidden = false, restoreFallback = null,
+  chipHidden = false, restoreFallback = null, onSelectFavourite = null, activeFavourite = null,
 }) {
+  // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
+  const ramp = rampFor(useTheme());
   const rootRef = useRef(null);
+  const favourites = useFavourites();
+  const favouriteUpsell = useFavouriteUpsell();
   const isMobile = useIsMobile();
   /**
    * Focus-in-and-restore for the DESKTOP popover — never containment (`useDialogFocus`'s own class
@@ -78,8 +304,11 @@ export default function RegionsJump({
    * row's whole job is recovery, so ending a press with the reader's place thrown away is the
    * opposite of what it is for. Passing `open && !isMobile` keeps it a no-op on the phone, where
    * `BottomSheet` already owns it — running both would restore focus twice.
+   *
+   * <p>The fallback is the chip: a popover reopened with the Lite upsell still open has that upsell take focus
+   * first, so the "opener" the hook records is a node inside the popover, which is gone when it closes.
    */
-  const popoverRef = useDialogFocus(open && !isMobile);
+  const popoverRef = useDialogFocus(open && !isMobile, { restoreFallback: () => chipOf(rootRef.current) });
   useFitToFrame(popoverRef, rootRef, { direction: 'down', open, disabled: isMobile });
 
   // Desktop/tablet only — `FiltersPopover`'s identical guard, for the identical reason.
@@ -113,55 +342,30 @@ export default function RegionsJump({
     }
   }
 
-  // The way back, above the rows it undoes. Drawn only while a jump stands — see the class doc.
-  const resetRow = activeRegion && onReset ? (
-    <button
-      type="button"
-      data-testid="wf-jump-reset"
-      className="wf-jump-row wf-jump-reset"
-      onClick={onReset}
-    >
-      <span className="wf-jump-name">
-        <span aria-hidden="true">&#8634; </span>
-        Back to {resetLabel}
-      </span>
-    </button>
-  ) : null;
-
   // The rows themselves — identical on every viewport. Only the wrapper differs (popover on
   // desktop/tablet, `BottomSheet` on the phone), `FiltersPopover`'s own pattern.
   const panelBody = rows.length === 0 ? (
     <div data-testid="wf-jump-empty" className="wf-jump-empty">No regions yet</div>
   ) : rows.map((row) => (
-    <button
+    <JumpRow
       key={row.name}
-      type="button"
-      data-testid="wf-jump-row"
-      className="wf-jump-row"
-      // The jump in force, marked where it was chosen — nothing else on this tab names it. A CSS
-      // treatment rather than an extra glyph or a fourth grid column, both of which would move the
-      // marked row's own text out of line with every other row's.
-      aria-current={row.name === activeRegion ? 'true' : undefined}
-      onClick={() => onSelectRegion(row.name)}
-    >
-      <span className="wf-jump-name">{row.name}</span>
-      <span data-testid="wf-jump-drive" className="wf-jump-drive">
-        {row.driveMinutes != null
-          ? `${formatDriveDuration(row.driveMinutes)}${row.beyondArea ? ' · beyond your area' : ''}`
-          : ''}
-      </span>
-      <span className="wf-jump-score">
-        {row.bestRating != null ? (
-          <>
-            <i aria-hidden="true" style={{ background: rampHex(row.bestRating) }} />
-            {row.bestRating}&#9733;
-          </>
-        ) : (
-          <span className="wf-jump-unscored">&mdash;</span>
-        )}
-      </span>
-    </button>
+      row={row}
+      ramp={ramp}
+      current={row.name === activeRegion}
+      onSelectRegion={onSelectRegion}
+    />
   ));
+
+  const listBody = (
+    <>
+      <JumpReset activeRegion={activeRegion} resetLabel={resetLabel} onReset={onReset} />
+      <JumpFavourites
+        favourites={favourites} upsell={favouriteUpsell}
+        onSelectFavourite={onSelectFavourite} activeFavourite={activeFavourite}
+      />
+      {panelBody}
+    </>
+  );
 
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
@@ -170,34 +374,20 @@ export default function RegionsJump({
           (map-mobile-sheet-plan.md §3 M2 task 6): the trigger there is a Layers row inside the
           peek sheet, not this chip — a second, invisible-but-present button would still take a tab
           stop and a hit-test no reader could see the reason for. */}
-      {!chipHidden && (
-        <button
-          type="button"
-          data-testid="wf-jump-chip"
-          className="wf-jump-chip"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-controls="wf-jump-menu"
-          onClick={() => onOpenChange(!open)}
-        >
-          <span aria-hidden="true">&#9678; </span>
-          Regions
-          <span aria-hidden="true" className="wf-win-caret">&#9662;</span>
-        </button>
-      )}
+      {!chipHidden && <JumpChip open={open} onOpenChange={onOpenChange} />}
 
       {isMobile ? (
         <BottomSheet
           open={open}
           onClose={() => onOpenChange(false)}
           label="Jump to a region"
+          back="close"
           modal={false}
           reserveCloseStrip
           restoreFallback={restoreFallback}
         >
           <div id="wf-jump-menu" data-testid="wf-jump-menu" className="wf-jump-sheet">
-            {resetRow}
-            {panelBody}
+            {listBody}
           </div>
         </BottomSheet>
       ) : (
@@ -211,8 +401,7 @@ export default function RegionsJump({
             role="dialog"
             aria-label="Jump to a region"
           >
-            {resetRow}
-            {panelBody}
+            {listBody}
           </div>
         )
       )}
@@ -223,16 +412,13 @@ export default function RegionsJump({
 RegionsJump.propTypes = {
   open: PropTypes.bool.isRequired,
   onOpenChange: PropTypes.func.isRequired,
-  rows: PropTypes.arrayOf(PropTypes.shape({
-    name: PropTypes.string.isRequired,
-    driveMinutes: PropTypes.number,
-    beyondArea: PropTypes.bool.isRequired,
-    bestRating: PropTypes.number,
-  })).isRequired,
+  rows: PropTypes.arrayOf(ROW_SHAPE).isRequired,
   onSelectRegion: PropTypes.func.isRequired,
   activeRegion: PropTypes.string,
   resetLabel: PropTypes.string,
   onReset: PropTypes.func,
+  onSelectFavourite: PropTypes.func,
+  activeFavourite: PropTypes.string,
   /**
    * Withholds the standalone trigger chip while still mounting the sheet/popover — the phone
    * Layers section provides its own trigger row instead (map-mobile-sheet-plan.md §3 M2 task 6).

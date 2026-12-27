@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PEEK_HEIGHT } from '../utils/askPeek.js';
+import { readCssNoComments, ruleBodies } from './cssTestKit.js';
 
 /**
  * The phone peek sheet's heights (three since C2: 74 at rest, 356 a section, 470 Ask) and the four-button
@@ -12,20 +13,10 @@ import { PEEK_HEIGHT } from '../utils/askPeek.js';
  * carries it. Whether a browser honours them is a browser claim.
  */
 
-const CSS = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
-  .replace(/\/\*[\s\S]*?\*\//g, '');
+const CSS = readCssNoComments();
 
 /** The body of every rule whose selector list has exactly `selector` as one entry, in source order. */
-function bodies(selector) {
-  const rule = /([^{}]+)\{([^{}]*)\}/g;
-  const out = [];
-  let m = rule.exec(CSS);
-  while (m !== null) {
-    if (m[1].split(',').some((entry) => entry.trim() === selector)) out.push(m[2]);
-    m = rule.exec(CSS);
-  }
-  return out;
-}
+const bodies = (selector) => ruleBodies(CSS, selector);
 
 /** The value of `prop` in the LAST rule for `selector` that declares it, or null. */
 function declared(selector, prop) {
@@ -107,16 +98,16 @@ describe('the four-button row (map-mobile-compact-plan.md C2, README §4)', () =
     expect(declared('.wf-map-peek-btn', 'flex')).toBe('1');
   });
 
-  it('keys are 8px mono at .08em; values 12px / 600; the Tide value 11px', () => {
-    expect(declared('.wf-map-peek-k', 'font-size')).toBe('8px');
-    expect(declared('.wf-map-peek-k', 'letter-spacing')).toBe('.08em');
-    expect(declared('.wf-map-peek-v', 'font-size')).toBe('12px');
+  it('keys are 10px, untracked; values 12px / 600; the Tide value 11px', () => {
+    expect(declared('.wf-map-peek-k', 'font-size')).toBe('var(--fs-kicker)');
+    expect(declared('.wf-map-peek-k', 'letter-spacing')).toBeNull();
+    expect(declared('.wf-map-peek-v', 'font-size')).toBe('var(--fs-row)');
     expect(declared('.wf-map-peek-v', 'font-weight')).toBe('600');
-    expect(declared('.wf-map-peek-btn-tide .wf-map-peek-v', 'font-size')).toBe('11px');
+    expect(declared('.wf-map-peek-btn-tide .wf-map-peek-v', 'font-size')).toBe('var(--fs-meta)');
   });
 
   it('the Other windows verdict is 9.5px, and the Tide value keeps its wave and state word whole (only "· N dim" may clip)', () => {
-    expect(declared('.wf-map-peek-v-verdict', 'font-size')).toBe('9.5px');
+    expect(declared('.wf-map-peek-v-verdict', 'font-size')).toBe('10px');
     expect(declared('.wf-map-peek-v-state', 'flex')).toBe('none');
     expect(bodies('.wf-map-peek-btn-tide .wf-map-peek-v svg')).toHaveLength(1);
     expect(declared('.wf-map-peek-btn-tide .wf-map-peek-v svg', 'flex')).toBe('none');
@@ -132,16 +123,16 @@ describe('the four-button row (map-mobile-compact-plan.md C2, README §4)', () =
     expect(declared('.wf-map-peek-v-day', 'min-width')).toBe('0');
   });
 
-  it('the Ask glyph is #EBD9A8 (the segment-active token) and a locked one is muted, a disabled one dimmed', () => {
-    expect(declared('.wf-map-peek-btn-ask .wf-map-peek-v', 'color')).toBe('var(--color-segment-active)');
-    expect(declared(".wf-map-peek-btn-ask[data-locked='true'] .wf-map-peek-v", 'color')).toBe('var(--color-plex-text-muted)');
+  it('the Ask glyph is ink and a locked one is muted, a disabled one dimmed', () => {
+    expect(declared('.wf-map-peek-btn-ask .wf-map-peek-v', 'color')).toBe('var(--color-ink)');
+    expect(declared(".wf-map-peek-btn-ask[data-locked='true'] .wf-map-peek-v", 'color')).toBe('var(--color-ink-3)');
     expect(declared('.wf-map-peek-btn-ask:disabled', 'opacity')).toBe('.5');
   });
 
-  it('S4: a refusal puts a small coral dot on the Ask button', () => {
+  it('S4: a refusal puts a small danger dot on the Ask button', () => {
     expect(declared('.wf-map-peek-btn-ask', 'position')).toBe('relative');
     expect(declared(".wf-map-peek-btn-ask[data-error='true']::after", 'border-radius')).toBe('50%');
-    expect(declared(".wf-map-peek-btn-ask[data-error='true']::after", 'background')).toBe('var(--color-badge-poor)');
+    expect(declared(".wf-map-peek-btn-ask[data-error='true']::after", 'background')).toBe('var(--color-danger)');
   });
 
   it('the resting sheet holds its handle, the buttons and the border at 74: 14 + 46 + 10 + 1', () => {
@@ -175,10 +166,9 @@ describe('the four-button row (map-mobile-compact-plan.md C2, README §4)', () =
     expect(declared('.wf-map-peek-ask-row', 'flex')).toBe('none');
   });
 
-  it('the Ask node is a programmatic focus target with no ring — and the ✕ and the line have one', () => {
+  it('the Ask node is a programmatic focus target with no ring — and the line has one (the ✕ is CloseButton, gold ring)', () => {
     expect(declared('.wf-map-peek-ask:focus', 'outline')).toBe('none');
-    expect(CSS).toMatch(/\.wf-map-peek-ask-x:focus-visible\s*\{[^}]*outline:\s*2px solid/);
-    expect(declared('.wf-map-peek-mini:focus-visible', 'outline')).toBe('2px solid var(--color-plex-gold)');
+    expect(declared('.wf-map-peek-mini:focus-visible', 'outline')).toBe('2px solid var(--color-focus)');
   });
 });
 
@@ -210,14 +200,13 @@ describe('the minimised row and the Layers door', () => {
     expect(px(declared('.wf-map-peek-mini-lay', 'height'))).toBeLessThanOrEqual(px(declared('.wf-map-peek-mini-row', 'min-height')));
   });
 
-  it('the door wears the Ask ✕\'s border and radius, so it reads as a button and not as part of the line', () => {
-    expect(declared('.wf-map-peek-mini-lay', 'border')).toBe(declared('.wf-map-peek-ask-x', 'border'));
-    expect(declared('.wf-map-peek-mini-lay', 'border')).toBe('1px solid var(--color-plex-border-light)');
-    expect(declared('.wf-map-peek-mini-lay', 'border-radius')).toBe(declared('.wf-map-peek-ask-x', 'border-radius'));
+  it('the door wears the Layers button\'s border, so it reads as a button and not as part of the line', () => {
+    expect(declared('.wf-map-peek-mini-lay', 'border')).toBe('1px solid var(--color-edge)');
+    expect(declared('.wf-map-peek-mini-lay', 'border-radius')).toBe('12px');
   });
 
   it('the door\'s focus ring is drawn INSIDE it and is an outline, which forced-colours keeps', () => {
-    expect(declared('.wf-map-peek-mini-lay:focus-visible', 'outline')).toBe('2px solid var(--color-plex-gold)');
+    expect(declared('.wf-map-peek-mini-lay:focus-visible', 'outline')).toBe('2px solid var(--color-focus)');
     expect(declared('.wf-map-peek-mini-lay:focus-visible', 'outline-offset')).toBe('-2px');
   });
 

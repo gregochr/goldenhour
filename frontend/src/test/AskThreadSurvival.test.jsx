@@ -1,3 +1,4 @@
+import { openMapView } from './shellMapDoor.js';
 /**
  * The Ask conversation SURVIVES every route between two questions except an explicit "New conversation"
  * (`docs/engineering/ask-thread-plan.md` §3 T4, "As built"; the 2026-10-11 production report that a second
@@ -6,7 +7,7 @@
  * <p>Each case is one route a reader (or the browser) can take between question 1 and question 2 on a
  * PHONE (390px), through the real shell, the real {@code AskProvider}, the real sheet and the real
  * conversation; the assertion is the same everywhere — question 2's POST carries a {@code thread} of exactly
- * one exchange, the chip says "follow-up · 1 so far", and question 1 is drawn collapsed above the live
+ * one exchange, the chip says "follow-up, 1 so far", and question 1 is drawn collapsed above the live
  * answer. The one route that MUST end the conversation (the button) is asserted to, so the contract is
  * pinned from both sides.
  *
@@ -46,13 +47,12 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
   getAskSettings: vi.fn(),
 }));
 import { ask, getAskSettings, getReady } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 const FIRST = 'Are there any locations where tide matches sunrise?';
 const SECOND = 'Are there any closer to home?';
 const SHEET = { name: 'Ask PhotoCast' };
 
-// jsdom applies no Tailwind, so BOTH GlanceLabel spans count: the tab's name is "At a GlanceGlance" here.
-const tab = (name) => screen.getByRole('tab', { name: name === 'At a Glance' ? /^At a Glance/ : name });
 const sheet = () => screen.queryByRole('dialog', SHEET);
 
 /** Answer 1: two picks, so a card exists to select, plan and show on the map. */
@@ -69,7 +69,7 @@ const answerOne = () => ownResponse({
 
 async function openSheet() {
   fireEvent.click(await screen.findByTestId('ask-bar'));
-  return screen.findByRole('dialog', SHEET);
+  return findAskSheet();
 }
 
 /** The phone shell (Plan, with a Map pane to go to), the sheet open, and question 1 answered. */
@@ -99,7 +99,7 @@ function expectThreadKept() {
   expect(sent.question).toBe(SECOND);
   expect(sent.thread).toHaveLength(1);
   expect(sent.thread[0]).toMatchObject({ question: FIRST, summary: 'Saltburn has the tide at sunrise.' });
-  expect(screen.getByTestId('ask-chip-followup')).toHaveTextContent('follow-up · 1 so far');
+  expect(screen.getByTestId('ask-chip-followup')).toHaveTextContent('follow-up, 1 so far');
   expect(screen.getByTestId('ask-thread-question')).toHaveTextContent(FIRST);
 }
 
@@ -146,10 +146,10 @@ describe('between two questions on the phone Plan sheet', () => {
 
   it('(c) Plan → Map → Plan (the shell closes the sheet on every tab change)', async () => {
     await phoneWithFirstAnswer();
-    fireEvent.click(tab('Map'));
-    expect(tab('Map')).toHaveAttribute('aria-selected', 'true');
+    openMapView();
+    expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
     expect(sheet()).toBeNull();
-    fireEvent.click(tab('At a Glance'));
+    fireEvent.click(screen.getByTestId('map-screen-close'));
     await screen.findByTestId('ask-bar');
 
     await askSecond();
@@ -189,8 +189,8 @@ describe('between two questions on the phone Plan sheet', () => {
     await phoneWithFirstAnswer();
     fireEvent.click(screen.getByTestId('ask-pick-select-1'));
     fireEvent.click(await screen.findByTestId('ask-show-on-map-1'));
-    await waitFor(() => expect(tab('Map')).toHaveAttribute('aria-selected', 'true'));
-    fireEvent.click(tab('At a Glance'));
+    await waitFor(() => expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden'));
+    fireEvent.click(screen.getByTestId('map-screen-close'));
     await screen.findByTestId('ask-bar');
 
     await askSecond();

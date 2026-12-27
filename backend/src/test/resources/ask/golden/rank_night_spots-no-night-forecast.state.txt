@@ -1,0 +1,11 @@
+personal=false
+uncacheable=true
+charsUsed=57
+hasWarningFacts=false
+trace=[ToolCall[tool=rank_night_spots, error=false, chars=57]]
+pairs=[]
+events=[]
+listedWindows=[]
+warningIds=[]
+nightsConsulted=[]
+lastCompanion=none

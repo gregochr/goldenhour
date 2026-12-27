@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  contourLines, coverageGrid, drawTiles, paintOutline, paintVeil, planOutsidePicks,
-} from '../utils/heatField.js';
+import { contourLines, coverageGrid, planOutsidePicks } from '../utils/heatField.js';
 import { installCanvasStub } from './heatFieldCanvasStub.js';
+import { drawTiles, paintOutline, paintVeil } from './heatHost.js';
 
 /**
  * The outside-your-sub-regions layers (sub-regions-plan S5a-1): the veil under the field, the dashed
@@ -12,7 +11,7 @@ import { installCanvasStub } from './heatFieldCanvasStub.js';
  */
 
 const VEIL_INK = 'rgba(156,158,160,.18)';
-const OUTLINE_INK = 'rgba(242,231,211,.85)';
+const OUTLINE_INK = 'rgba(237, 242, 247,.85)';
 
 const stub = installCanvasStub((c) => ({
   strokeStyle: c.strokeStyle, lineWidth: c.lineWidth, dash: c.dash, alpha: c.globalAlpha,

@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
+import Facts from '../shared/Facts.jsx';
 import {
-  nightKindWord, NightScore, PickScore, PickTide, pickWhen,
+  dayKindWord, nightKindWord, NightScore, PickScore, PickTide, pickWhen,
 } from './AskPickFacts.jsx';
 import { pickCardShape } from './askShapes.js';
 
@@ -79,9 +80,9 @@ export default function AskPickCard({
         </span>
         <span className="wf-ask-l2">
           <span className="wf-ask-evb" data-target={card.targetType}>
-            {card.night ? nightKindWord(card) : card.targetType}
+            {card.night ? nightKindWord(card) : dayKindWord(card)}
           </span>
-          <span data-testid={`ask-pick-when-${card.rank}`}>{pickWhen(card)}</span>
+          <span data-testid={`ask-pick-when-${card.rank}`}><Facts items={pickWhen(card)} /></span>
           {card.night && card.bortle != null && (
             <>
               <span className="wf-ask-sep" aria-hidden="true" />

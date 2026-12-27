@@ -26,7 +26,7 @@
  * in their place), a section opens it to 356px, and the Ask section to 470px (real answers carry pick
  * cards). The numbers live here AND in `index.css` (the sheet's own rules); {@code askPeekCss.test.js}
  * reads the stylesheet and asserts the two agree, so a change to one fails against the other. They are
- * published to the rest of the map through {@code --psh} (the callout's band) and the camera's inset.
+ * published to the rest of the map through {@code --psh} (the place sheet's floor) and the camera's inset.
  *
  * <p>"Settled" is {@code askModel}'s {@code SETTLED_PHASES} — the conversation's own list, not a
  * second one of the sheet's.
@@ -88,7 +88,7 @@ export function peekTargetHeight(mode, sectionOpen) {
 
 /**
  * The height the sheet RESTS at, which is what {@code --psh} publishes: what the map's own chrome and
- * the callout's band must clear. A callout can exist only while the sheet is at rest (every route that
+ * the place sheet stands on. A callout can exist only while the sheet is at rest (every route that
  * opens one collapses an open sheet first, and a sheet press clears the selection), so the open heights
  * never need publishing — and the destination of an open sheet is the right figure to hold while it is
  * open, since that is where it goes the moment the reader touches the map.

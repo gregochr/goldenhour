@@ -1,9 +1,11 @@
 import PropTypes from 'prop-types';
+import Caret from '../shared/Caret.jsx';
 
 /** The chip body. 44px tall (the touch-target rule) and never shrinking on a phone, where the row wraps instead. */
-const CHIP_BASE = 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11 max-[639px]:shrink-0';
-const CHIP_ON = 'border-plex-gold bg-plex-gold/10 text-plex-text';
-const CHIP_OFF = 'border-plex-border text-plex-text-secondary hover:border-plex-border-light hover:text-plex-text';
+const CHIP_BASE = 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 tabular-nums text-meta transition-colors cursor-pointer focus-visible:outline-2 max-[639px]:min-h-11 max-[639px]:shrink-0';
+// The focus ring is inset and `on-ink` on the pressed (light) fill, where `focus` would be 1.8:1.
+const CHIP_ON = 'border-on bg-on text-on-ink focus-visible:-outline-offset-2 focus-visible:outline-on-ink';
+const CHIP_OFF = 'border-edge text-ink-2 hover:border-ink-3 hover:text-ink focus-visible:outline-focus';
 
 /**
  * The chip row: chips and their groups on one line, wrapping onto further lines at every width, a phone (639px and
@@ -45,9 +47,11 @@ export function ChipGroup({ label, wrap = false, children }) {
 ChipGroup.propTypes = { label: PropTypes.string.isRequired, wrap: PropTypes.bool, children: PropTypes.node.isRequired };
 
 /** The 1px divider between chip groups. Hidden on a phone: wrapped, it would strand at a line edge, and the gap suffices. */
-export function ChipDivider() {
-  return <span className="h-5 w-px shrink-0 bg-plex-border max-[639px]:hidden" aria-hidden="true" />;
+export function ChipDivider({ testId = undefined }) {
+  return <span className="h-5 w-px shrink-0 bg-line max-[639px]:hidden" aria-hidden="true" data-testid={testId} />;
 }
+
+ChipDivider.propTypes = { testId: PropTypes.string };
 
 /**
  * A filter chip with an optional count. A toggle ({@code aria-pressed}).
@@ -72,7 +76,7 @@ export function Chip({ label, count = undefined, swatchClass = undefined, nowrap
     >
       {swatchClass && <i className={`size-2 shrink-0 rounded-xs ${swatchClass}`} aria-hidden="true" />}
       {label}
-      {count != null && <span className="text-plex-text-muted" data-testid={`${testId}-count`}>{count}</span>}
+      {count != null && <span className="text-ink-3" data-testid={`${testId}-count`}>{count}</span>}
     </button>
   );
 }
@@ -111,9 +115,7 @@ export function ChipSelect({ label, value, options, onChange, on = false, testId
       >
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] text-plex-text-muted" aria-hidden="true">
-        &#9662;
-      </span>
+      <Caret className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
     </span>
   );
 }
@@ -153,13 +155,11 @@ export function SortChip({ options, sortKey, sortDir, onChange, testId }) {
         data-testid={testId}
       >
         {options.flatMap((o) => [
-          <option key={`${o.key}:asc`} value={`${o.key}:asc`}>{`${o.label} ▲`}</option>,
-          <option key={`${o.key}:desc`} value={`${o.key}:desc`}>{`${o.label} ▼`}</option>,
+          <option key={`${o.key}:asc`} value={`${o.key}:asc`}>{`${o.label} ↑`}</option>,
+          <option key={`${o.key}:desc`} value={`${o.key}:desc`}>{`${o.label} ↓`}</option>,
         ])}
       </select>
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] text-plex-text-muted" aria-hidden="true">
-        &#9662;
-      </span>
+      <Caret className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
     </span>
   );
 }

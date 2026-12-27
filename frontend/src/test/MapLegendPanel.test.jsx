@@ -7,19 +7,19 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import MapLegendPanel, { handoverPhase } from '../components/map/MapLegendPanel.jsx';
-import { rampGradientCss, setMode } from '../utils/scoreRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
 import { AURORA_RAMP } from '../utils/auroraRamp.js';
 import { mockOpenGuide } from './guideContextMock.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
-const { rampGradientCss: realRampGradientCss } = await vi.importActual('../utils/scoreRamp.js');
+const { rampFor: realRampFor } = await vi.importActual('../utils/scoreRamp.js');
 
-// Both variants' bar colours are read through the module under test's own imports, so a mock of
-// `rampGradientCss` is observable only if the aurora branch (wrongly) reached it.
+// Both variants' bar colours are read through the module under test's own imports, so a sentinel gradient on
+// the theme's ramp shows up only if the aurora branch (wrongly) painted from it.
 vi.mock('../utils/scoreRamp.js', async (importOriginal) => {
   const actual = await importOriginal();
-  return { ...actual, rampGradientCss: vi.fn(actual.rampGradientCss) };
+  return { ...actual, rampFor: vi.fn(actual.rampFor) };
 });
 
 function baseProps(overrides = {}) {
@@ -66,6 +66,20 @@ describe('MapLegendPanel — the stand-down key (big-seas plan F3)', () => {
     expect(screen.queryByTestId('wf-legend-standdown')).toBeNull();
     rerender(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" stoodKey />);
     expect(screen.queryByTestId('wf-legend-standdown')).toBeNull();
+  });
+
+  it('says the hatch is not a weather warning, whenever the hatch is drawn (WG: with or without a warning on the window)', () => {
+    const { rerender } = render(<MapLegendPanel {...baseProps({ open: true })} stoodKey />);
+    const note = screen.getByTestId('wf-legend-standdown-note');
+    expect(note).toHaveTextContent('Hatched: a region stood down for this window. Not a weather warning.');
+    expect(screen.getByTestId('wf-legend-standdown')).toContainElement(note);
+    // Also on a whole-window stand-down (no ground key), and never without the hatch or on an aurora night.
+    rerender(<MapLegendPanel {...baseProps({ open: true })} groundKey={false} stoodKey />);
+    expect(screen.getByTestId('wf-legend-standdown-note')).toBeInTheDocument();
+    rerender(<MapLegendPanel {...baseProps({ open: true })} />);
+    expect(screen.queryByTestId('wf-legend-standdown-note')).toBeNull();
+    rerender(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" stoodKey />);
+    expect(screen.queryByTestId('wf-legend-standdown-note')).toBeNull();
   });
 
   it('opens on a whole-window stand-down: the stood key without the unrated ground key', () => {
@@ -173,21 +187,10 @@ describe('MapLegendPanel — the ramp bar (map-tab-v2-plan.md §4.5: never the b
     return probe.style.background;
   }
 
-  it('paints from rampGradientCss() itself — source equality, not a re-typed literal', () => {
+  it('paints from the ramp\'s gradientCss itself — source equality, not a re-typed literal', () => {
     render(<MapLegendPanel {...baseProps({ open: true })} />);
     const ramp = screen.getByTestId('wf-legend-ramp');
-    expect(ramp.style.background).toBe(probeBackground(rampGradientCss()));
-  });
-
-  it('tracks scoreRamp\'s live mode, exactly like the map\'s own heat-field key (the heatTokens cross-file idiom)', () => {
-    setMode('temp');
-    try {
-      const { unmount } = render(<MapLegendPanel {...baseProps({ open: true })} />);
-      expect(screen.getByTestId('wf-legend-ramp').style.background).toBe(probeBackground(rampGradientCss()));
-      unmount();
-    } finally {
-      setMode('verdict');
-    }
+    expect(ramp.style.background).toBe(probeBackground(realRampFor('dark').gradientCss));
   });
 
   it('states the whole-star labels: 1★ poor / 3★ / 5★ worth it', () => {
@@ -286,17 +289,17 @@ describe('MapLegendPanel — the confidence note', () => {
  * The default-variant rendered HTML, captured BEFORE the aurora variant existed (aurora-heat-plan.md
  * §3 A3) with the temperature scale, handover 0.5, rings on and a home. Any pixel the aurora work
  * moves in the solar legend breaks this literal. Thin-sample plan F4 added the ground key (the hatch and
- * plain-ground swatches) on purpose; nothing else moved.
+ * plain-ground swatches) on purpose; nothing else moved. The ramp's inline gradient is written the way
+ * jsdom 31 serialises it (`0%`, not `0.0%`): the markup is the same, only the serialiser trims the zero.
  */
-const SOLAR_BASELINE_HTML = '<div data-testid="wf-legend" class="wf-legend"><button type="button" data-testid="wf-legend-chip" class="wf-legend-chip" aria-haspopup="dialog" aria-expanded="true" aria-controls="wf-legend-panel"><span aria-hidden="true">▤ </span>Legend<span aria-hidden="true" class="wf-win-caret">▾</span></button><div id="wf-legend-panel" data-testid="wf-legend-panel" class="wf-legend-panel" role="dialog" aria-label="Map legend"><div data-testid="wf-legend-ramp" class="wf-legend-ramp" style="background: linear-gradient(90deg, rgb(58, 92, 112) 0.0%, rgb(80, 104, 120) 30.0%, rgb(146, 140, 128) 45.0%, rgb(196, 148, 64) 50.0%, rgb(201, 146, 48) 55.0%, rgb(223, 107, 42) 72.5%, rgb(222, 72, 38) 82.5%, rgb(200, 40, 32) 100.0%);"></div><div class="wf-legend-ramp-row"><span>1★ poor</span><span>3★</span><span>5★ worth it</span></div><div data-testid="wf-legend-ground" class="wf-legend-ground"><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch wf-legend-swatch-hatch"></i>not rated yet</span><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch"></i>no places</span></div><div data-testid="wf-legend-hand" class="wf-legend-hand"><span class="wf-legend-hand-bar"><i style="width: 60%;"></i></span><span class="wf-legend-hand-txt"><b>Zooming in</b>regions giving way to places</span></div><button type="button" data-testid="wf-legend-rings-toggle" aria-pressed="true" class="wf-legend-ring-toggle on"><span aria-hidden="true" class="wf-legend-ring-box"></span>Reach rings · 25 mi, 50 mi</button><div data-testid="wf-legend-note" class="wf-legend-note">Colour appears only near rated locations, and only over land. Later days look hazier — lower confidence.</div></div></div>';
+const SOLAR_BASELINE_HTML = '<div data-testid="wf-legend" class="wf-legend"><button type="button" data-testid="wf-legend-chip" class="wf-legend-bar" aria-haspopup="dialog" aria-expanded="true" aria-controls="wf-legend-panel">Legend<svg class="wf-caret wf-caret--up" aria-hidden="true" focusable="false" viewBox="0 0 8 8" width="8" height="8"><path d="M1 2.5h6L4 6z" fill="currentColor"></path></svg></button><div id="wf-legend-panel" data-testid="wf-legend-panel" class="wf-legend-panel" role="dialog" aria-label="Map legend"><div data-testid="wf-legend-ramp" class="wf-legend-ramp" style="background: linear-gradient(90deg, rgb(43, 58, 75) 0%, rgb(52, 73, 95) 30%, rgb(79, 97, 119) 45%, rgb(196, 136, 58) 50%, rgb(207, 140, 54) 55%, rgb(255, 159, 64) 72.5%, rgb(255, 182, 80) 82.5%, rgb(255, 210, 122) 100%);"></div><div class="wf-legend-ramp-row"><span>1★ poor</span><span>3★</span><span>5★ worth it</span></div><div data-testid="wf-legend-ground" class="wf-legend-ground"><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch wf-legend-swatch-hatch"></i><i aria-hidden="true" class="wf-legend-ring" data-testid="wf-legend-unrated-ring"></i>not rated yet</span><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch"></i>no places</span></div><div data-testid="wf-legend-hand" class="wf-legend-hand"><span class="wf-legend-hand-bar"><i style="width: 60%;"></i></span><span class="wf-legend-hand-txt"><b>Zooming in</b>regions giving way to places</span></div><button type="button" data-testid="wf-legend-rings-toggle" aria-pressed="true" class="wf-legend-ring-toggle on"><span aria-hidden="true" class="wf-legend-ring-box"></span>Reach rings · 25 mi, 50 mi</button><div data-testid="wf-legend-note" class="wf-legend-note">Colour appears only near rated locations, and only over land. Later days look hazier — lower confidence.</div></div></div>';
 
 describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
   afterEach(() => {
-    vi.mocked(rampGradientCss).mockReset().mockImplementation(realRampGradientCss);
+    vi.mocked(rampFor).mockReset().mockImplementation(realRampFor);
   });
 
-  it('renders the default variant byte-identically to the pre-A3 markup, with and without the explicit prop', () => {
-    setMode('temp');
+  it('renders the default variant byte-identically to the pre-A3 markup (bar chip since Fell F5f), with and without the explicit prop', () => {
     const props = baseProps({ open: true, handoverFraction: 0.5 });
     // G3 appended one footer (`.wf-legend-guide`, the guide door); everything before it must be the baseline.
     const withoutGuide = (container) => {
@@ -314,10 +317,10 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
   it('words the label, ends and note for an aurora night', () => {
     render(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" />);
     const panel = screen.getByTestId('wf-legend-panel');
-    expect(panel).toHaveTextContent('COLOUR = AURORA RATING');
+    expect(panel).toHaveTextContent('Colour = aurora rating');
     expect(panel).toHaveTextContent('1\u2605 dark sky, no show');
     expect(panel).toHaveTextContent('3\u2605');
-    expect(panel).toHaveTextContent('5\u2605 aurora green');
+    expect(panel).toHaveTextContent('5\u2605 bright aurora');
     expect(panel).not.toHaveTextContent('poor');
     expect(panel).not.toHaveTextContent('worth it');
     // No viewline, so no note at all (the old "Rating, not Kp." sentence is gone).
@@ -328,7 +331,12 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
   const SENTINEL = 'linear-gradient(90deg, red, blue)';
 
   it('paints the aurora bar from the aurora ramp with its glow class, never from the solar ramp', () => {
-    vi.mocked(rampGradientCss).mockReturnValue(SENTINEL);
+    // `gradientCss` is observable only if the aurora branch (wrongly) reads it (the old not-called assertion).
+    let gradientReads = 0;
+    vi.mocked(rampFor).mockReturnValue({
+      ...realRampFor('dark'),
+      get gradientCss() { gradientReads += 1; return SENTINEL; },
+    });
     const { rerender } = render(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" />);
     const bar = screen.getByTestId('wf-legend-ramp');
     const probe = document.createElement('div');
@@ -336,11 +344,11 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
     expect(bar.style.background).toBe(probe.style.background);
     expect(bar.style.background).not.toContain('blue');
     expect(bar).toHaveClass('wf-legend-ramp', 'wf-legend-ramp-aurora');
-    expect(rampGradientCss).not.toHaveBeenCalled();
+    expect(gradientReads).toBe(0);
 
     rerender(<MapLegendPanel {...baseProps({ open: true })} variant="solar" />);
     const solarBar = screen.getByTestId('wf-legend-ramp');
-    expect(rampGradientCss).toHaveBeenCalled();
+    expect(gradientReads).toBeGreaterThan(0);
     expect(solarBar.style.background).toContain('blue');
     expect(solarBar).not.toHaveClass('wf-legend-ramp-aurora');
   });
@@ -350,7 +358,7 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
     expect(screen.queryByTestId('wf-legend-note')).toBeNull();
     rerender(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" viewlineShown />);
     expect(screen.getByTestId('wf-legend-note').textContent).toBe(
-      'The line is where the aurora clears the northern horizon on camera; dashed amber is the forecast, pale is live.',
+      'The line is where the aurora clears the northern horizon on camera; a dashed line is the forecast, a solid one is live.',
     );
   });
 
@@ -372,7 +380,7 @@ describe('MapLegendPanel — the big-seas key (big-seas plan F2)', () => {
     render(<MapLegendPanel {...baseProps({ open: true })} seasKey />);
     const key = screen.getByTestId('wf-legend-bigseas');
     expect(key).toHaveTextContent(KEY_TEXT);
-    expect(key.querySelector('.wf-legend-swatch-seas [data-testid="wf-bolt"]')).not.toBeNull();
+    expect(key.querySelector('.wf-legend-swatch-seas [data-icon="BIG_SEAS"]')).not.toBeNull();
   });
 
   it('is withheld unless chips are drawn: no key, no chips', () => {
@@ -489,5 +497,117 @@ describe('MapLegendPanel — guide doors (G3)', () => {
     expect(mockOpenGuide).toHaveBeenCalledWith('settings', 'sub-regions', expect.any(Object));
     rerender(<MapLegendPanel {...baseProps({ open: true })} />);
     expect(screen.queryByTestId('guide-why-outside')).toBeNull();
+  });
+});
+
+const COLOUR_KEY = {
+  label: 'Rating', aurora: false, low: 'poor', high: 'worth it', gradient: 'linear-gradient(90deg, #000, #fff)',
+};
+const COUNTS_PROPS = {
+  activeMapEvent: { kind: 'SUNSET' },
+  bigSeasCount: 0,
+  filterActiveCount: 0,
+  counts: {
+    noPicks: false, scopedOwnCount: 4, scopeOwnCount: 9, scopedRatedCount: 4, standFooterCount: 0,
+  },
+  secondLine: null,
+};
+
+describe('MapLegendPanel — the legend bar and its one popover (Fell F5f)', () => {
+  it('draws the bar as the colour key: the ramp between its two words, a up-pointing caret, named by the key', () => {
+    render(<MapLegendPanel {...baseProps()} colourKey={COLOUR_KEY} countsProps={COUNTS_PROPS} />);
+    const bar = screen.getByTestId('wf-legend-chip');
+    expect(bar).toHaveClass('wf-legend-bar');
+    // WCAG 2.5.3: no aria-label; the name is the drawn words in order, then the hidden context.
+    expect(bar).not.toHaveAttribute('aria-label');
+    expect(bar).toHaveAccessibleName(/^poor\s+worth it, map legend: Rating$/);
+    expect(bar).toHaveAttribute('aria-expanded', 'false');
+    expect(bar).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(bar.querySelector('.wf-caret--up')).not.toBeNull();
+    expect(screen.queryByTestId('wf-legend-panel')).toBeNull();
+  });
+
+  it('says "not scored yet" in the bar in place of the ramp, and as a row in the popover', () => {
+    render(
+      <MapLegendPanel
+        {...baseProps({ open: true })}
+        colourKey={COLOUR_KEY}
+        windowUnscored
+        unscoredLineShown
+        unscoredLineText="This window is not scored yet"
+        countsProps={COUNTS_PROPS}
+      />,
+    );
+    expect(screen.queryByTestId('wf-map-heat-legend')).toBeNull();
+    expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('This window is not scored yet');
+    expect(screen.getByTestId('wf-legend-unscored')).toHaveTextContent('This window is not scored yet');
+  });
+
+  it('holds every key row, the rings toggle, the confidence note and the counts in the ONE popover', () => {
+    render(<MapLegendPanel {...baseProps({ open: true })} colourKey={COLOUR_KEY} countsProps={COUNTS_PROPS} />);
+    const panel = screen.getByTestId('wf-legend-panel');
+    expect(panel).toContainElement(screen.getByTestId('wf-legend-ramp'));
+    expect(panel).toContainElement(screen.getByTestId('wf-legend-ground'));
+    expect(panel).toContainElement(screen.getByTestId('wf-legend-rings-toggle'));
+    expect(panel).toContainElement(screen.getByTestId('wf-legend-note'));
+    expect(screen.getByTestId('wf-legend-note')).toHaveTextContent('lower confidence');
+    expect(panel).toContainElement(screen.getByTestId('wf-map-counts-footer'));
+    expect(screen.getByTestId('wf-map-counts-footer')).toHaveTextContent('4 of 9 shown');
+    expect(screen.getByTestId('wf-map-counts-footer')).not.toHaveClass('sr-only');
+  });
+
+  it('keeps exactly one counts element while closed, visually hidden', () => {
+    render(<MapLegendPanel {...baseProps()} colourKey={COLOUR_KEY} countsProps={COUNTS_PROPS} />);
+    expect(screen.getAllByTestId('wf-map-counts-footer')).toHaveLength(1);
+    expect(screen.getByTestId('wf-map-counts-footer')).toHaveClass('sr-only');
+  });
+
+  it('keeps the rings toggle a pressed-state chip that flips the layer', () => {
+    const props = baseProps({ open: true, ringsEnabled: false });
+    const { rerender } = render(<MapLegendPanel {...props} colourKey={COLOUR_KEY} />);
+    const toggle = screen.getByTestId('wf-legend-rings-toggle');
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(props.onToggleRings).toHaveBeenCalledTimes(1);
+    rerender(<MapLegendPanel {...props} ringsEnabled colourKey={COLOUR_KEY} />);
+    expect(screen.getByTestId('wf-legend-rings-toggle')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('opens and closes from the bar, and Escape inside it closes the popover', () => {
+    const props = baseProps({ open: true });
+    render(<MapLegendPanel {...props} colourKey={COLOUR_KEY} />);
+    fireEvent.click(screen.getByTestId('wf-legend-chip'));
+    expect(props.onOpenChange).toHaveBeenLastCalledWith(false);
+    fireEvent.keyDown(screen.getByTestId('wf-legend-chip'), { key: 'Escape' });
+    expect(props.onOpenChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('names itself plainly when no key is handed over', () => {
+    render(<MapLegendPanel {...baseProps()} />);
+    expect(screen.getByTestId('wf-legend-chip')).toHaveTextContent('Legend');
+  });
+});
+
+describe('MapLegendPanel — Escape from inside the popover', () => {
+  it('returns focus to the chip that opened it', () => {
+    const onOpenChange = vi.fn();
+    render(<MapLegendPanel {...baseProps({ open: true, onOpenChange })} />);
+    const toggle = screen.getByTestId('wf-legend-panel').querySelector('button, a, input');
+    toggle.focus();
+
+    fireEvent.keyDown(toggle, { key: 'Escape' });
+
+    expect(document.activeElement).toBe(screen.getByTestId('wf-legend-chip'));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('leaves focus alone when it was not inside the popover', () => {
+    render(<MapLegendPanel {...baseProps({ open: true })} />);
+    const chip = screen.getByTestId('wf-legend-chip');
+    chip.blur();
+
+    fireEvent.keyDown(chip, { key: 'Escape' });
+
+    expect(document.activeElement).toBe(document.body);
   });
 });

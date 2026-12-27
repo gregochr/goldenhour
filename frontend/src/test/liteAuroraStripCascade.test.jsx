@@ -88,3 +88,38 @@ describe('dismissing while the door is open', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+/**
+ * The aurora curtain stays inside the plate and under the words (Fell F4c review). The Lite roots are `overflow: visible`
+ * (their popover must escape), so the curtain's own box has to clip itself and shrink to a short root.
+ */
+const strongAlert = {
+  level: 'STRONG', active: true, triggerType: 'live', allOvercast: false, currentNightEndsAt: null,
+};
+
+describe.each([['the Lite strip', true], ['the Lite card', false]])('%s curtain', (_name, mobile) => {
+  it('is the root\'s first child, decorative, and clipped to a box no taller than the root', () => {
+    mockMobile = mobile;
+    const { getByTestId } = render(<LiteAuroraBanner liteAlert={strongAlert} />);
+    const root = getByTestId('aurora-banner');
+    const curtain = root.firstElementChild;
+    expect(curtain).toHaveClass('wf-aurora-curtain');
+    expect(curtain).toHaveAttribute('aria-hidden', 'true');
+    const cs = getComputedStyle(curtain);
+    expect(cs.position).toBe('absolute');
+    expect(cs.maxHeight).toBe('100%');
+    expect(cs.overflow).toBe('hidden');
+    expect(cs.pointerEvents).toBe('none');
+    // The root itself lets its popover out, so it is the curtain's own box, not the root's overflow, that holds it in.
+    expect(getComputedStyle(root).overflow).toBe('visible');
+    expect(getComputedStyle(root).zIndex).toBe('19');
+  });
+
+  it('leaves the door\'s popover positioning alone (the strip\'s door stays static, the popover absolute)', () => {
+    mockMobile = mobile;
+    const { getByTestId } = render(<LiteAuroraBanner liteAlert={strongAlert} />);
+    if (mobile) expect(getComputedStyle(getByTestId('aurora-banner-upsell-door')).position).toBe('static');
+    fireEvent.click(getByTestId('aurora-banner-upsell-trigger'));
+    expect(getComputedStyle(getByTestId('aurora-banner-upsell-popover')).position).toBe('absolute');
+  });
+});

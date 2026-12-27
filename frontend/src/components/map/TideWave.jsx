@@ -19,14 +19,22 @@ const LETTER_PATH = {
   L: 'M16.5 2.1V6.4H18.9',
 };
 
+/** What the slot draws: the arrow of a miss, else the matched state's letter, else nothing. */
+function tideMark(shortfall, state) {
+  let arrow = null;
+  if (shortfall === 'HIGHER') arrow = ARROW_UP;
+  if (shortfall === 'LOWER') arrow = ARROW_DOWN;
+  return { arrow, letter: !arrow && state ? STATE_LETTER[state] : null };
+}
+
 /**
  * The tide-alignment glyph — the served preference-axis tier for this window and this spot
  * (tide-window-plan.md §3 T4 item 2, superseding bundle rev 2's on-the-light-only glyph — §1 #6 /
  * §4 #11 record why the SAME wave now answers a different question).
  *
  * <p>The design bundle's own `TIDEGLYPH`/`missGlyph` paths verbatim (`map-tide-v5.js:152–161`),
- * extracted because three surfaces draw one or the other: the map label chip, the callout/sheet
- * block (`TideFitBlock.jsx`, T5) and the region panel's location rows. The tooltip's third line
+ * extracted because three surfaces draw one or the other: the map label chip, the card's tide
+ * row (T5) and the region panel's location rows. The tooltip's third line
  * states the same fact in words alone — no glyph, so it is not a fourth mount. Copied into the first two independently once already, and a further copy of a
  * bezier nobody can proof-read is how the map ends up with two subtly different waves.
  *
@@ -38,6 +46,9 @@ const LETTER_PATH = {
  * straddles the state has no served shortfall and draws the plain wave rather than guessing
  * (tide-window-plan.md §5 #4) — the SAME null-means-plain-wave contract a match already gave the
  * class one prop simpler than adding a fourth boolean would have.
+ *
+ * <p>A match that is good water but not timed to the light passes no state (`mapTideFit.matchState`), so it
+ * draws the plain wave.
  *
  * <p><b>{@code state}</b> is the match side's own counterpart of the arrow (tide-window-plan.md §4
  * #21): a miss spends the wide box's extra 7px on a direction, and a match now spends the same
@@ -63,10 +74,9 @@ const LETTER_PATH = {
  * decides the colour.
  */
 export default function TideWave({
-  className = undefined, testId = undefined, shortfall = null, state = null,
+  className = undefined, testId = undefined, shortfall = null, state = null, tier = undefined,
 }) {
-  const arrow = shortfall === 'HIGHER' ? ARROW_UP : shortfall === 'LOWER' ? ARROW_DOWN : null;
-  const letter = !arrow && state ? STATE_LETTER[state] : null;
+  const { arrow, letter } = tideMark(shortfall, state);
   const wide = Boolean(arrow || letter);
   return (
     // ⚠️ `width`/`height` attributes, not only a `viewBox`. Tailwind's preflight sets
@@ -83,6 +93,7 @@ export default function TideWave({
       className={className}
       data-testid={testId}
       data-wide={wide ? 'true' : undefined}
+      data-tier={tier}
       viewBox={wide ? '0 0 21 8' : '0 0 14 8'}
       width={wide ? '21' : '14'}
       height="8"
@@ -116,6 +127,8 @@ TideWave.propTypes = {
   className: PropTypes.string,
   testId: PropTypes.string,
   shortfall: PropTypes.oneOf(['HIGHER', 'LOWER']),
+  /** Where the mount mutes a miss by its own attribute (the region panel row), the served tier. */
+  tier: PropTypes.oneOf(['match', 'miss']),
   /** The matched state, read only when `shortfall` is null — an arrow always wins. */
   state: PropTypes.oneOf(['HIGH', 'MID', 'LOW']),
 };

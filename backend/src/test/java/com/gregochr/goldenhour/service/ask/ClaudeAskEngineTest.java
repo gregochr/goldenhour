@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.service.ask;
 import com.anthropic.core.JsonValue;
 import com.anthropic.core.RequestOptions;
 import com.anthropic.errors.AnthropicServiceException;
+import com.gregochr.goldenhour.AnthropicErrorFixtures;
 import com.anthropic.models.messages.ContentBlockParam;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
@@ -12,11 +13,14 @@ import com.anthropic.models.messages.ToolResultBlockParam;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.RunType;
+import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.CacheDiagnosticsFixtures;
+import com.gregochr.goldenhour.model.CoverageReason;
+import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.service.DriveTimeResolver;
 import com.gregochr.goldenhour.service.ModelSelectionService;
@@ -32,6 +36,7 @@ import org.mockito.ArgumentCaptor;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -90,7 +95,7 @@ class ClaudeAskEngineTest {
 
     /** One turn the engine handed to {@link AskJobRunService#recordTurn}. */
     private record Logged(long runId, boolean ready, Integer status, boolean succeeded, String error,
-            EvaluationModel model, TokenUsage usage) {
+            EvaluationModel model, TokenUsage usage, String errorType, String requestId) {
     }
 
     @BeforeEach
@@ -103,7 +108,7 @@ class ClaudeAskEngineTest {
         doAnswer(inv -> {
             AskJobRunService.Turn t = inv.getArgument(0);
             logged.add(new Logged(t.runId(), t.ready(), t.status(), t.succeeded(), t.error(), t.model(),
-                    t.usage()));
+                    t.usage(), t.errorType(), t.requestId()));
             return null;
         }).when(jobRuns).recordTurn(any());
     }
@@ -120,7 +125,7 @@ class ClaudeAskEngineTest {
 
     // -- fixtures ---------------------------------------------------------------------------
 
-    private static BriefingRegion northumberland() {
+    static BriefingRegion northumberland() {
         return AskFixtures.region("Northumberland", true,
                 AskFixtures.coastal(1L, "Bamburgh", 5, "HIGH", true),
                 AskFixtures.slot(2L, "Cheviot Edge", 4),
@@ -128,7 +133,7 @@ class ClaudeAskEngineTest {
                 AskFixtures.slot(4L, "Grey Moor", 2));
     }
 
-    private static BriefingRegion teesdale() {
+    static BriefingRegion teesdale() {
         return AskFixtures.region("Teesdale", true, AskFixtures.slot(10L, "Hamsterley", 4));
     }
 
@@ -563,8 +568,29 @@ class ClaudeAskEngineTest {
             assertThat(l.status()).isEqualTo(529);
             assertThat(l.succeeded()).isFalse();
             assertThat(l.usage()).isNull();
+            assertThat(l.errorType()).isEqualTo("anthropic_529");
+            assertThat(l.requestId()).isNull();
         });
         verify(jobRuns).recordQuestion(RUN_ID, false);
+    }
+
+    @Test
+    @DisplayName("a real 400 carrying an error code is logged with the code in its error type and its request ID")
+    void modelCallFailureWithErrorCode() {
+        when(client.createAskMessage(argThat(p -> isAskTo(p, "Best spot tonight?", EvaluationModel.HAIKU)),
+                argThat(o -> o != null && o.timeout().isPresent()
+                        && Duration.ofSeconds(properties.getCallTimeoutSeconds()).equals(o.timeout().get().request())),
+                argThat(g -> g != null && g.mayCall())))
+                .thenThrow(AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached"));
+
+        AskRun run = engine.run(question(), snapshot(null), USER, AskRunOptions.none());
+
+        assertThat(run.outcome().status()).isEqualTo(AskOutcome.Status.FAILED);
+        assertThat(logged).singleElement().satisfies(l -> {
+            assertThat(l.status()).isEqualTo(400);
+            assertThat(l.errorType()).isEqualTo("anthropic_400_contract_spend_limit_reached");
+            assertThat(l.requestId()).isEqualTo("req_test");
+        });
     }
 
     @Test
@@ -572,7 +598,7 @@ class ClaudeAskEngineTest {
             + "the question counted failed: nothing escapes the engine")
     void unexpectedErrorIsFailed() {
         AskAnswerValidator broken = mock(AskAnswerValidator.class);
-        when(broken.validate(any(), any(), any(), any(), any(), any(), anyBoolean(), any()))
+        when(broken.validate(any(), any(), any(), any(), anyBoolean(), any()))
                 .thenThrow(new IllegalStateException("boom"));
         engine = new ClaudeAskEngine(client, properties, modelSelection, jobRuns, driveTimes, broken,
                 new AskPromptBuilder(), new ObjectMapper(), clock, AskLocationNames.NONE);
@@ -1084,13 +1110,19 @@ class ClaudeAskEngineTest {
             You asked: "anything for sunset?"
             I answered: "Bamburgh looks best."
               Picks:
-                1. Bamburgh (Northumberland) · locationId 1 · windowId 2026-10-05_sunset · Today sunset · \
+                1. Bamburgh (Northumberland) · locationId 1 · windowId 2026-10-05_sunset · Today sunset at 19:00 · \
             5★ · WORTH_IT · 55 min from home · tide suits
             Now the reader asks: "Best spot tonight?\"""";
 
     private static AskRunOptions threadOf(ThreadExchange.PickRef... picks) {
         return AskRunOptions.typed(new AskThread(List.of(new ThreadExchange("anything for sunset?",
                 "Bamburgh looks best.", List.of(picks), List.of(), AskFixtures.GENERATED_AT, false))));
+    }
+
+    /** Stubs the model call, every argument pinned to a real value (a present request, options and gate). */
+    private org.mockito.stubbing.OngoingStubbing<Message> whenAsked() {
+        return when(client.createAskMessage(argThat(params -> params != null && params.system().isPresent()),
+                argThat(options -> options != null), argThat(gate -> gate != null)));
     }
 
     private static String systemText(MessageCreateParams params) {
@@ -1123,6 +1155,44 @@ class ClaudeAskEngineTest {
         MessageCreateParams fresh = sentParams().getFirst();
         assertThat(fresh.messages().getFirst().content().asString()).isEqualTo("Best spot tonight?");
         assertThat(systemText(fresh)).doesNotContain("Earlier picks").doesNotContain("emoji");
+    }
+
+    @Test
+    @DisplayName("a typed conversation's system prompt carries the warning rules in its tail only while a Met Office "
+            + "warning is in force, and the first tool result then carries the warning facts (W6)")
+    void warningRulesAndFactsReachTheModelOnlyWhileAWarningIsInForce() {
+        AskSnapshot withWarning = snapshot(null).withWarnings(
+                AskWarningFixtures.served(AskWarningFixtures.warning("W1", "AMBER", List.of("SNOW"), 1L)));
+        whenAsked().thenReturn(
+                toolTurn(tool("t1", "list_windows", Map.of())), submit(answer(pick(1, WINDOW))));
+
+        engine.run(question(), withWarning, USER, AskRunOptions.none());
+
+        List<MessageCreateParams> sent = sentParams();
+        assertThat(systemText(sent.getFirst())).endsWith(AskPromptBuilder.WARNING_RULES);
+        assertThat(toolResultsIn(sent.get(1)).getFirst().toString()).contains("Amber warning of snow");
+
+        org.mockito.Mockito.clearInvocations(client);
+        whenAsked().thenReturn(
+                toolTurn(tool("t1", "list_windows", Map.of())), submit(answer(pick(1, WINDOW))));
+        engine.run(question(), snapshot(null), USER, AskRunOptions.none());
+
+        List<MessageCreateParams> plain = sentParams();
+        assertThat(systemText(plain.getFirst())).doesNotContain("Met Office");
+        assertThat(toolResultsIn(plain.get(1)).getFirst().toString()).doesNotContain("warnings");
+
+        // A warning over a place the question is not about costs the prompt nothing.
+        org.mockito.Mockito.clearInvocations(client);
+        whenAsked().thenReturn(
+                toolTurn(tool("t1", "list_windows", Map.of())), submit(answer(pick(1, WINDOW))));
+        AskSnapshot elsewhere = snapshot(null).withWarnings(
+                AskWarningFixtures.served(AskWarningFixtures.warning("W9", "RED", List.of("WIND"), 1L)));
+        engine.run(new AskQuestion("Best in Teesdale?", "best in teesdale", null, TEESDALE, "plan"), elsewhere, USER,
+                AskRunOptions.none());
+
+        List<MessageCreateParams> other = sentParams();
+        assertThat(systemText(other.getFirst())).doesNotContain("Met Office");
+        assertThat(toolResultsIn(other.get(1)).getFirst().toString()).doesNotContain("warnings");
     }
 
     @Test
@@ -1643,5 +1713,323 @@ class ClaudeAskEngineTest {
                 ReadyQuestion.NIGHT_SKY, offer));
 
         assertThat(systemText(sentParams().getFirst())).doesNotContain("The question is about these windows");
+    }
+
+    /** True when the request goes to this model and its first user message is exactly this question. */
+    private static boolean isAskTo(MessageCreateParams p, String questionText, EvaluationModel model) {
+        return p != null && model.getModelId().equals(p.model().asString()) && asks(p, questionText);
+    }
+
+    /**
+     * Stubs the client for a request to the expected model whose first user message is exactly this question, so
+     * a wrong model or question yields no canned answer. RequestOptions and the CallGate are built inside the
+     * engine on every call, so only their types can be constrained.
+     */
+    private org.mockito.stubbing.OngoingStubbing<Message> stubAskFor(String questionText, EvaluationModel model) {
+        return when(client.createAskMessage(argThat(p -> isAskTo(p, questionText, model)),
+                any(RequestOptions.class), any(AnthropicApiClient.CallGate.class)));
+    }
+
+    /** Fails unless the engine sent at least one request to this model asking exactly this question. */
+    private void verifyAskedFor(String questionText, EvaluationModel model) {
+        verify(client, atLeastOnce()).createAskMessage(argThat(p -> isAskTo(p, questionText, model)),
+                any(RequestOptions.class), any(AnthropicApiClient.CallGate.class));
+    }
+
+    static AskSnapshot twoDaySnapshot(BriefingWindow.Pick todayPick) {
+        return AskFixtures.snapshotOf(AskFixtures.briefing(List.of(
+                AskFixtures.sunsetDay(TODAY, todayPick, northumberland(), teesdale()),
+                AskFixtures.sunsetDay(TODAY.plusDays(1), null, northumberland(), teesdale())), List.of()));
+    }
+
+    /** Today has game-on places; tomorrow holds the given regions. */
+    static AskSnapshot todayThenDay2(BriefingWindow.Pick todayPick, BriefingRegion... tomorrow) {
+        return AskFixtures.snapshotOf(AskFixtures.briefing(List.of(
+                AskFixtures.sunsetDay(TODAY, todayPick, northumberland(), teesdale()),
+                AskFixtures.sunsetDay(TODAY.plusDays(1), null, tomorrow)), List.of()));
+    }
+
+    static BriefingRegion weatherRuledOut(String name) {
+        return AskFixtures.blankedRegion(name, CoverageReason.STOOD_DOWN);
+    }
+
+    @Test
+    @DisplayName("a Ready conversation's prompt names a covered day the weather ruled out, by its weekday")
+    void readyPromptNamesACoveredDayWithNothing() {
+        ReadyQuestion.Offer offer = new ReadyQuestion.Offer("Best spot this weekend?", List.of(WINDOW), null,
+                List.of(WINDOW, "2026-10-06_sunset"));
+        stubAskFor("Best spot tonight?", EvaluationModel.HAIKU).thenReturn(submit(answer(pick(1, WINDOW))));
+
+        engine.run(question(), todayThenDay2(null, weatherRuledOut("Northumberland"), weatherRuledOut("Teesdale")),
+                AskUserContext.userLess(), AskRunOptions.ready(READY_RUN_ID, ReadyQuestion.BEST_WEEKEND, offer));
+
+        verifyAskedFor("Best spot tonight?", EvaluationModel.HAIKU);
+        assertThat(systemText(sentParams().getFirst())).contains(
+                "Tuesday 6 October has no place worth going to: say so in the summary, naming the day.");
+    }
+
+    @Test
+    @DisplayName("a typed question names no covered day with nothing, and neither does a night-bound Ready one")
+    void typedQuestionNamesNoEmptyDay() {
+        stubAskFor("Best spot tonight?", EvaluationModel.HAIKU).thenReturn(submit(answer(pick(1, WINDOW))));
+
+        engine.run(question(), twoDaySnapshot(null), USER, AskRunOptions.none());
+
+        verifyAskedFor("Best spot tonight?", EvaluationModel.HAIKU);
+        assertThat(systemText(sentParams().getFirst())).doesNotContain("has no place worth going to");
+    }
+
+    @Test
+    @DisplayName("a covered day is not empty when a game-on place sits in a window the offer's candidates omit "
+            + "(the coastal-high case): the spread, not the candidate ids, decides")
+    void gameOnPlaceNotInOfferCandidatesIsNotEmpty() {
+        AskSnapshot snapshot = todayThenDay2(null,
+                AskFixtures.region("Teesdale", true, AskFixtures.slot(10L, "Hamsterley", 4)));
+        ReadyQuestion.Offer offer = new ReadyQuestion.Offer("Best spot at high tide?", List.of(WINDOW), null,
+                List.of(WINDOW, "2026-10-06_sunset"));
+        stubAskFor("Best spot tonight?", EvaluationModel.HAIKU).thenReturn(submit(answer(pick(1, WINDOW))));
+
+        engine.run(question(), snapshot, AskUserContext.userLess(), AskRunOptions.ready(READY_RUN_ID,
+                ReadyQuestion.COASTAL_HIGH, offer));
+
+        verifyAskedFor("Best spot tonight?", EvaluationModel.HAIKU);
+        assertThat(systemText(sentParams().getFirst())).doesNotContain("has no place worth going to");
+    }
+
+    // -- B9: the stay-home line -----------------------------------------------------------------
+
+    private static final String STAY_HOME_LINE = "Every window this question covers is a stay-home one";
+
+    /** A region with 40 rated places and the given number of 4-star ones (the rest 2-star). */
+    private static BriefingRegion stayHomeRegion(String name, long firstId, int fourStars) {
+        return AskFixtures.bandedRegion(name, firstId, 0, 40 - fourStars, 0, fourStars);
+    }
+
+    private static AskSnapshot twoDays(BriefingWindow.Pick todayPick, BriefingRegion today,
+            BriefingRegion tomorrow, BriefingRegion... tomorrowMore) {
+        BriefingRegion[] tomorrowAll = new BriefingRegion[tomorrowMore.length + 1];
+        tomorrowAll[0] = tomorrow;
+        System.arraycopy(tomorrowMore, 0, tomorrowAll, 1, tomorrowMore.length);
+        return AskFixtures.snapshotOf(AskFixtures.briefing(List.of(
+                AskFixtures.sunsetDay(TODAY, todayPick, today),
+                AskFixtures.sunsetDay(TODAY.plusDays(1), null, tomorrowAll)), List.of()));
+    }
+
+    private static final String NO_PICK_LINE = "Every window this question covers is a stay-home one and the "
+            + "forecast has no pick among them: open the summary by saying so, then give the places worth going to "
+            + "as the picks, as exceptions. An answer with no pick is not shown.";
+
+    private static BriefingWindow.Pick bestPick() {
+        return AskFixtures.pick(BriefingWindow.PickKind.BEST, "Northumberland", "A", 1L);
+    }
+
+    /** Runs a Ready conversation over both windows and returns the system prompt it sent. */
+    private String readyPrompt(ReadyQuestion readyQuestion, AskSnapshot snapshot) {
+        ReadyQuestion.Offer offer = new ReadyQuestion.Offer("Best spot this weekend?", List.of(WINDOW), null,
+                List.of(WINDOW, "2026-10-06_sunset"));
+        stubAskFor("Best spot tonight?", EvaluationModel.HAIKU).thenReturn(submit(answer(pick(1, WINDOW))));
+
+        engine.run(question(), snapshot, AskUserContext.userLess(),
+                AskRunOptions.ready(READY_RUN_ID, readyQuestion, offer));
+
+        verifyAskedFor("Best spot tonight?", EvaluationModel.HAIKU);
+        return systemText(sentParams().getLast());
+    }
+
+    // -- "Sunrise or sunset?" must carry picks ------------------------------------------------------
+
+    private static final String COMPARISON_LINE = "This question compares a sunrise with a sunset.";
+
+    private static final String SUNRISE_WINDOW = AskWindowId.format(TODAY.plusDays(1), TargetType.SUNRISE);
+
+    private static final String SUNSET_WINDOW = AskWindowId.format(TODAY.plusDays(1), TargetType.SUNSET);
+
+    /** Tomorrow's sunrise and sunset, each holding one region. */
+    private static AskSnapshot sunriseAndSunset(BriefingRegion sunrise, BriefingRegion sunset) {
+        LocalDate date = TODAY.plusDays(1);
+        return AskFixtures.snapshotOf(AskFixtures.briefing(List.of(AskFixtures.day(date,
+                AskFixtures.summary(TargetType.SUNRISE,
+                        AskFixtures.window(date.atTime(5, 40), DisplayVerdict.WORTH_IT, 4, null), sunrise),
+                AskFixtures.summary(TargetType.SUNSET,
+                        AskFixtures.window(date.atTime(18, 0), DisplayVerdict.WORTH_IT, 4, null), sunset))),
+                List.of()));
+    }
+
+    /** A real "Sunrise or sunset?" offer: both windows of one date, which is what the question itself covers. */
+    private static ReadyQuestion.Offer amOrPmOffer() {
+        return new ReadyQuestion.Offer("Sunrise or sunset tomorrow?", List.of(SUNRISE_WINDOW, SUNSET_WINDOW), null);
+    }
+
+    private String readyPrompt(ReadyQuestion readyQuestion, ReadyQuestion.Offer offer, AskSnapshot snapshot) {
+        stubAskFor("Best spot tonight?", EvaluationModel.HAIKU).thenReturn(submit(answer(pick(1, SUNSET_WINDOW))));
+
+        engine.run(question(), snapshot, AskUserContext.userLess(),
+                AskRunOptions.ready(READY_RUN_ID, readyQuestion, offer));
+
+        verifyAskedFor("Best spot tonight?", EvaluationModel.HAIKU);
+        return systemText(sentParams().getLast());
+    }
+
+    @Test
+    @DisplayName("AM_OR_PM with a 4-star place on a covered window: the comparison-picks line is added, and "
+            + "never the stay-home one")
+    void amOrPmWithAFourStarPlaceAddsTheComparisonLine() {
+        AskSnapshot snapshot = sunriseAndSunset(AskFixtures.bandedRegion("Northumberland", 100, 0, 3, 0, 1),
+                AskFixtures.bandedRegion("Teesdale", 300, 0, 3));
+
+        String prompt = readyPrompt(ReadyQuestion.AM_OR_PM, amOrPmOffer(), snapshot);
+
+        assertThat(prompt).contains(COMPARISON_LINE + " Call rank_spots on both windows, say in the summary which "
+                + "is the better bet").doesNotContain(STAY_HOME_LINE);
+    }
+
+    @Test
+    @DisplayName("AM_OR_PM with no 4-star place on either window adds no line: a no-pick answer stands")
+    void amOrPmWithNoFourStarPlaceAddsNoLine() {
+        AskSnapshot snapshot = sunriseAndSunset(AskFixtures.bandedRegion("Northumberland", 100, 0, 3),
+                AskFixtures.bandedRegion("Teesdale", 300, 0, 3));
+
+        assertThat(readyPrompt(ReadyQuestion.AM_OR_PM, amOrPmOffer(), snapshot)).doesNotContain(COMPARISON_LINE);
+    }
+
+    @Test
+    @DisplayName("AM_OR_PM whose only 4-star place is held back by the sample gate adds no line")
+    void amOrPmWithTheOnlyFourStarPlaceHeldBackAddsNoLine() {
+        AskSnapshot snapshot = sunriseAndSunset(
+                AskFixtures.bandedRegion("Northumberland", false, 100, 0, 3, 0, 1),
+                AskFixtures.bandedRegion("Teesdale", 300, 0, 3));
+
+        assertThat(readyPrompt(ReadyQuestion.AM_OR_PM, amOrPmOffer(), snapshot)).doesNotContain(COMPARISON_LINE);
+    }
+
+    @Test
+    @DisplayName("a 4-star place on the windows adds the line to AM_OR_PM only, never to another Ready question")
+    void otherReadyQuestionsNeverCarryTheComparisonLine() {
+        AskSnapshot snapshot = sunriseAndSunset(AskFixtures.bandedRegion("Northumberland", 100, 0, 3, 0, 1),
+                AskFixtures.bandedRegion("Teesdale", 300, 0, 3, 0, 1));
+        ReadyQuestion.Offer offer = new ReadyQuestion.Offer("Best spot?", List.of(SUNRISE_WINDOW, SUNSET_WINDOW),
+                null);
+
+        for (ReadyQuestion other : List.of(ReadyQuestion.BEST_WEEKEND, ReadyQuestion.COASTAL_HIGH)) {
+            assertThat(readyPrompt(other, offer, snapshot)).doesNotContain(COMPARISON_LINE);
+        }
+    }
+
+    @Test
+    @DisplayName("a typed question never carries the comparison line")
+    void typedQuestionNeverCarriesTheComparisonLine() {
+        AskSnapshot snapshot = sunriseAndSunset(AskFixtures.bandedRegion("Northumberland", 100, 0, 3, 0, 1),
+                AskFixtures.bandedRegion("Teesdale", 300, 0, 3, 0, 1));
+        stubAskFor("Best spot tonight?", EvaluationModel.HAIKU).thenReturn(submit(answer(pick(1, SUNSET_WINDOW))));
+
+        engine.run(question(), snapshot, USER_NO_DRIVE, AskRunOptions.none());
+
+        verifyAskedFor("Best spot tonight?", EvaluationModel.HAIKU);
+        assertThat(systemText(sentParams().getLast())).doesNotContain(COMPARISON_LINE);
+    }
+
+    @Test
+    @DisplayName("B9: every covered window stay-home, a BEST pick and some game-on place: the line is added")
+    void allStayHomeAddsTheLine() {
+        AskSnapshot snapshot = twoDays(bestPick(), stayHomeRegion("Northumberland", 100, 1),
+                stayHomeRegion("Teesdale", 300, 1));
+
+        assertThat(readyPrompt(ReadyQuestion.BEST_WEEKEND, snapshot)).contains(STAY_HOME_LINE
+                + ": open the summary by saying so, then name the forecast's pick, and any places worth going to "
+                + "as exceptions.");
+    }
+
+    @Test
+    @DisplayName("B9: one window over 5 percent, or exactly 5 percent, adds no line")
+    void aWindowAtOrOverFivePercentAddsNoLine() {
+        // 3 of 40 is 7.5 percent.
+        assertThat(readyPrompt(ReadyQuestion.BEST_WEEKEND, twoDays(bestPick(),
+                stayHomeRegion("Northumberland", 100, 1), stayHomeRegion("Teesdale", 300, 3))))
+                .doesNotContain(STAY_HOME_LINE);
+        // 2 of 40 is exactly 5 percent: a strict less-than.
+        assertThat(readyPrompt(ReadyQuestion.BEST_WEEKEND, twoDays(bestPick(),
+                stayHomeRegion("Northumberland", 100, 1), stayHomeRegion("Teesdale", 300, 2))))
+                .doesNotContain(STAY_HOME_LINE);
+    }
+
+    @Test
+    @DisplayName("B9: a covered window with no spread, or mostly unlooked-at, adds no line")
+    void noSpreadOrMostlyUnlookedAddsNoLine() {
+        // No region in scope tomorrow: no spread.
+        assertThat(readyPrompt(ReadyQuestion.BEST_WEEKEND, AskFixtures.snapshotOf(AskFixtures.briefing(List.of(
+                AskFixtures.sunsetDay(TODAY, bestPick(), stayHomeRegion("Northumberland", 100, 1)),
+                AskFixtures.sunsetDay(TODAY.plusDays(1), null)), List.of())))).doesNotContain(STAY_HOME_LINE);
+        // Two of three regions tomorrow are not scored.
+        assertThat(readyPrompt(ReadyQuestion.BEST_WEEKEND, twoDays(bestPick(),
+                stayHomeRegion("Northumberland", 100, 1), stayHomeRegion("Teesdale", 300, 1),
+                AskFixtures.blankedRegion("Cumbria", CoverageReason.UNKNOWN),
+                AskFixtures.blankedRegion("Durham", CoverageReason.UNKNOWN)))).doesNotContain(STAY_HOME_LINE);
+    }
+
+    @Test
+    @DisplayName("B9: COASTAL_HIGH and AM_OR_PM never get the line, though the data would qualify")
+    void comparisonAndCoastalQuestionsAddNoLine() {
+        AskSnapshot snapshot = twoDays(bestPick(), stayHomeRegion("Northumberland", 100, 1),
+                stayHomeRegion("Teesdale", 300, 1));
+
+        assertThat(readyPrompt(ReadyQuestion.COASTAL_HIGH, snapshot)).doesNotContain(STAY_HOME_LINE);
+        assertThat(readyPrompt(ReadyQuestion.AM_OR_PM, snapshot)).doesNotContain(STAY_HOME_LINE);
+    }
+
+    @Test
+    @DisplayName("B9: no BEST pick in the covered set but a game-on place: the no-pick line, never the one that "
+            + "names the forecast's pick")
+    void noBestPickAddsTheNoPickLine() {
+        assertThat(readyPrompt(ReadyQuestion.BEST_WEEKEND, twoDays(null,
+                stayHomeRegion("Northumberland", 100, 1), stayHomeRegion("Teesdale", 300, 1))))
+                .contains(NO_PICK_LINE)
+                .doesNotContain("name the forecast's pick");
+    }
+
+    @Test
+    @DisplayName("B9: a BEST pick on a window the question does not cover still gives the no-pick line")
+    void bestOutsideTheCoveredWindowsAddsTheNoPickLine() {
+        AskSnapshot snapshot = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(
+                AskFixtures.sunsetDay(TODAY, null, stayHomeRegion("Northumberland", 100, 1)),
+                AskFixtures.sunsetDay(TODAY.plusDays(1), null, stayHomeRegion("Teesdale", 300, 1)),
+                AskFixtures.sunsetDay(TODAY.plusDays(2), bestPick(), stayHomeRegion("Cumbria", 500, 1))),
+                List.of()));
+
+        assertThat(readyPrompt(ReadyQuestion.BEST_WEEKEND, snapshot)).contains(NO_PICK_LINE);
+    }
+
+    @Test
+    @DisplayName("B9: no BEST pick and the only game-on place held back by the sample gate: a no-pick answer may "
+            + "stand, so no line")
+    void noBestPickAndNothingPickableAddsNoLine() {
+        AskSnapshot snapshot = twoDays(null,
+                AskFixtures.bandedRegion("Northumberland", false, 100, 0, 39, 0, 1),
+                stayHomeRegion("Teesdale", 300, 0));
+
+        assertThat(readyPrompt(ReadyQuestion.BEST_WEEKEND, snapshot)).doesNotContain(STAY_HOME_LINE);
+    }
+
+    @Test
+    @DisplayName("B9: every covered window with no game-on place adds no stay-home line, only B2's empty-day one")
+    void noGameOnAnywhereLeavesB2Only() {
+        String prompt = readyPrompt(ReadyQuestion.BEST_WEEKEND, twoDays(bestPick(),
+                stayHomeRegion("Northumberland", 100, 0), stayHomeRegion("Teesdale", 300, 0)));
+
+        assertThat(prompt).doesNotContain(STAY_HOME_LINE)
+                .contains("Tuesday 6 October has no place worth going to");
+    }
+
+    @Test
+    @DisplayName("B9: a typed question and a night-bound Ready one never get the line")
+    void typedAndNightBoundAddNoLine() {
+        AskSnapshot snapshot = twoDays(bestPick(), stayHomeRegion("Northumberland", 100, 1),
+                stayHomeRegion("Teesdale", 300, 1));
+        stubAskFor("Best spot tonight?", EvaluationModel.HAIKU).thenReturn(submit(answer(pick(1, WINDOW))));
+
+        engine.run(question(), snapshot, USER, AskRunOptions.none());
+
+        verifyAskedFor("Best spot tonight?", EvaluationModel.HAIKU);
+        assertThat(systemText(sentParams().getFirst())).doesNotContain(STAY_HOME_LINE);
+        assertThat(readyPrompt(ReadyQuestion.NIGHT_SKY, snapshot)).doesNotContain(STAY_HOME_LINE);
     }
 }

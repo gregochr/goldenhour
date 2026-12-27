@@ -46,25 +46,11 @@
  * stand-down lens and a drive-time filter both stand, and the admin "unknown" lens — the one thing
  * this change of event turns off that a reader can see — goes.
  */
+import './mapViewLeafletMocks.jsx';
+import { rosterHeat } from './rosterHeat.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({ eachLayer: () => {}, getContainer: () => ({ clientHeight: 500, clientWidth: 800 }) }),
-}));
 
 let mockRole = 'PRO_USER';
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
@@ -83,7 +69,7 @@ vi.mock('../api/astroApi.js', () => ({
   getAstroConditions: vi.fn().mockResolvedValue([]),
   getAstroAvailableDates: vi.fn().mockResolvedValue([]),
 }));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
+vi.mock('../api/settingsApi.js', () => ({}));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
@@ -175,21 +161,6 @@ async function endAlert() {
   await act(async () => { focusPastGap(); });
 }
 
-/** A roster join over the rendered locations, so the heat field is offered and the counts footer mounts. */
-function heatFor(locations) {
-  const spots = locations.map((l) => ({ id: l.id, name: l.name, lat: l.lat, lng: l.lon, rid: l.regionName ?? 'North East' }));
-  return {
-    enabled: true,
-    hasHome: false,
-    spots,
-    areaSpots: spots,
-    pointsByKey: new Map(),
-    windows: [],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [56.4, -1.3]],
-  };
-}
-
 /**
  * How many locations the map draws: the N of the counts footer's "N of M shown" (the filtered set).
  */
@@ -271,21 +242,49 @@ describe('the Map tab, when the alert ends while it is in aurora mode', () => {
     return panel;
   }
 
+  it('says that the alert has ended and what the map shows now', async () => {
+    await openInAurora('Filters');
+    expect(screen.getByTestId('map-status').textContent).toBe('');
+
+    await endAlert();
+
+    expect(screen.getByTestId('map-status').textContent).toBe('The aurora alert has ended: now showing sunset.');
+  });
+
+  it('says nothing where no alert was running: a stored night left by a door to tomorrow\'s sunrise', async () => {
+    serverStatus = ALL_CLEAR;
+    getAuroraForecastAvailableDates.mockResolvedValue([THE_NIGHT]);
+    const view = await openMap(tab());
+
+    await act(async () => {
+      view.rerender(
+        <AuroraStatusProvider>
+          {tab({
+            date: FORECAST_DATES[1],
+            planHandoff: { source: 'plan', nonce: 2, date: FORECAST_DATES[1], eventType: 'SUNRISE', locationName: null },
+          })}
+        </AuroraStatusProvider>,
+      );
+    });
+
+    expect(screen.getByTestId('map-status').textContent).toBe('');
+  });
+
   describe('on a saved 4★+ floor', () => {
     beforeEach(() => { localStorage.setItem('mapFilterMinStars', SAVED_FLOOR); });
 
     it('still counts the saved floor as a filter', async () => {
-      await openInAurora('Filters (1)');
+      await openInAurora('Filters 1');
 
       await endAlert();
 
       // Reset to the default instead, the chip would read "Filters" and Clear all would be gone.
-      const panel = openFilters(screen.getByRole('button', { name: 'Filters (1)' }));
+      const panel = openFilters(screen.getByRole('button', { name: 'Filters 1' }));
       expect(within(panel).getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
     });
 
     it('keeps 4★+ pressed in the popover', async () => {
-      await openInAurora('Filters (1)');
+      await openInAurora('Filters 1');
 
       await endAlert();
       // Opened by its test id, not its name: the count is the test above's to pin, so a floor reset to
@@ -308,7 +307,7 @@ describe('the Map tab, when the alert ends while it is in aurora mode', () => {
       await openMap(tab({ autoEventType: 'SUNSET' }));
 
       // Broken, the saved floor was cleared and this map opened on the 3★+ default (chip "Filters").
-      const panel = openFilters(screen.getByRole('button', { name: 'Filters (1)' }));
+      const panel = openFilters(screen.getByRole('button', { name: 'Filters 1' }));
       expectFloorPressed(within(panel).getByRole('group', { name: 'Minimum rating' }), 4);
     });
   });
@@ -374,7 +373,7 @@ describe('the Map tab, when the alert ends while it is in aurora mode', () => {
     };
     const WITH_UNSCORED = [...LOCATIONS, ROTHBURY];
     // Only this test needs a roster join: the counts footer's N is what counts the drawn places.
-    const HEAT_UNSCORED = heatFor(WITH_UNSCORED);
+    const HEAT_UNSCORED = rosterHeat(WITH_UNSCORED);
 
     beforeEach(() => { mockRole = 'ADMIN'; });
 

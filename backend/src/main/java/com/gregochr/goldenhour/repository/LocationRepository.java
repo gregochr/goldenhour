@@ -57,6 +57,25 @@ public interface LocationRepository extends JpaRepository<LocationEntity, Long> 
     List<LocationEntity> findAllByEnabledTrueOrderByNameAsc();
 
     /**
+     * Returns the id of every enabled location, in no particular order: one flat statement, for the readers
+     * that only need to know which members of an area are enabled.
+     *
+     * @return the enabled locations' ids
+     */
+    @Query("SELECT l.id FROM LocationEntity l WHERE l.enabled = true")
+    List<Long> findEnabledIds();
+
+    /**
+     * Returns which of the given ids are locations (enabled or not): one flat statement, for a write that
+     * must refuse an unknown id.
+     *
+     * @param ids the ids to look for
+     * @return the ids that exist, in no particular order
+     */
+    @Query("SELECT l.id FROM LocationEntity l WHERE l.id IN :ids")
+    List<Long> findExistingIds(@Param("ids") Collection<Long> ids);
+
+    /**
      * Returns every enabled location that has a region, with the region fetched.
      *
      * <p>Ask's later-window roster: the Ready precompute builds its snapshot outside any transaction, where a
@@ -191,7 +210,8 @@ public interface LocationRepository extends JpaRepository<LocationEntity, Long> 
     int updateDriveTargetChangedAt(@Param("id") Long id, @Param("changedAt") LocalDateTime changedAt);
 
     /**
-     * Sets or clears a location's drive point (reach-scoped-card-plan R1c), touching no other column. The three
+     * Sets or clears a location's drive point and the walk from it (reach-scoped-card-plan R1c, parking-spots-plan),
+     * touching no other column, in one statement so no statement leaves a walk without a drive point. The four
      * {@code LocationEntity.drivePoint*} fields are {@code updatable = false}, so this is their only writer after
      * the insert (the column-scoped writes invariant). Like {@link #updateDriveTargetChangedAt} it does not clear
      * the persistence context: {@code LocationService.update} calls it with the entity still managed and sets the
@@ -201,14 +221,15 @@ public interface LocationRepository extends JpaRepository<LocationEntity, Long> 
      * @param name the drive point name, or null to clear
      * @param lat  the drive point latitude, or null to clear
      * @param lon  the drive point longitude, or null to clear
+     * @param walk the walk from the drive point in minutes, or null when not recorded
      * @return rows updated (0 or 1)
      */
     @Transactional
     @Modifying(flushAutomatically = true)
-    @Query("UPDATE LocationEntity l SET l.drivePointName = :name, l.drivePointLat = :lat, l.drivePointLon = :lon "
-            + "WHERE l.id = :id")
+    @Query("UPDATE LocationEntity l SET l.drivePointName = :name, l.drivePointLat = :lat, l.drivePointLon = :lon, "
+            + "l.drivePointWalkMinutes = :walk WHERE l.id = :id")
     int updateDrivePoint(@Param("id") Long id, @Param("name") String name, @Param("lat") Double lat,
-            @Param("lon") Double lon);
+            @Param("lon") Double lon, @Param("walk") Integer walk);
 
     /**
      * Records one counted failed scheduled cycle against an enabled location: sets the consecutive

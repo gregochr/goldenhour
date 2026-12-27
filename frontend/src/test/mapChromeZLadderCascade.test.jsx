@@ -1,8 +1,9 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll,
 } from 'vitest';
+import { sliceRules } from './cssTestKit.js';
 
 /**
  * The Map tab's full-frame chrome z-ladder (map-tab-v2-plan.md §3 P7), asserted against the REAL
@@ -15,9 +16,8 @@ import {
  *
  * <p>The design bundle's full ladder is heat 410 / selection ring 415 / labels 420 / chrome 1100 /
  * callout 1350 / tooltip 1400 / menus 1500. Four tiers are built as of P12 — CHROME (the window
- * control's `.wf-map-chrome-tl`, the Heat/Pins + Filters cluster's `.wf-map-chrome-tr`, the counts
- * footer's `.wf-map-counts-footer`, and P10's own Legend chip wrapper `.wf-map-chrome-bl`), CALLOUT
- * (`.wf-selmk`/`.wf-callout`, map-tab-v2-plan.md §3 P9), TOOLTIP (`.wf-maplab-tip`, P8's desktop
+ * control's `.wf-map-chrome-tl`, (the toolbar rides inside it since Fell F5f), and P10's own Legend chip wrapper `.wf-map-chrome-bl`), CALLOUT
+ * (`.wf-selmk`/`.wf-psheet`, map-tab-v2-plan.md §3 P9), TOOLTIP (`.wf-maplab-tip`, P8's desktop
  * hover card, joined at P12) and MENUS (`.wf-win-menu`, `.wf-filters-panel`, and P10's
  * `.wf-legend-panel`) — so this file asserts every relation the plan states in one sentence: "menus
  * must beat the callout" and "menus > tooltip > callout > chrome" (P12's own restatement), the
@@ -52,48 +52,15 @@ import {
 
 const CSS_PATH = resolve(process.cwd(), 'src/index.css');
 
-/**
- * Every rule in `index.css` whose selector contains {@code needle}, in source order — the same
- * brace-depth-aware slicer as the sibling cascade files, so a rule inside an `@media` block cannot
- * be silently re-associated with the wrong selector.
- *
- * @param {string} needle substring the selector must contain
- * @returns {string} the concatenated rules, ready to inject
- */
-function sliceRules(needle) {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
-  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (selector.includes(needle)) rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules.join('\n');
-}
-
 // `wf-map-tide-strip` joined at T6 (tide-window-plan.md T6 #8) — the tide strip is a plain flex
 // child of `.wf-map-chrome-bl`, never separately `position: absolute` in the real DOM (it inherits
 // the wrapper's stacking context by flex order alone, §4 #6), but it declares the SAME chrome-tier
 // `z-index: 1100` directly on itself so this file's isolated-element probe reads it correctly too.
-// `wf-topic-strip` joined at hot-topics-by-day M2 - the four-day strip is the tide strip's sibling in the
-// same flex column and declares the same chrome-tier `z-index: 1100` on itself for the same reason.
 const CHROME_CLASSES = [
-  'wf-map-chrome-tl', 'wf-map-chrome-tr', 'wf-map-chrome-bl', 'wf-map-counts-footer',
-  'wf-map-tide-strip', 'wf-topic-strip',
+  'wf-map-chrome-tl', 'wf-map-chrome-bl', 'wf-map-tide-strip',
 ];
-const CALLOUT_CLASSES = ['wf-selmk', 'wf-callout'];
+// `wf-place-panel` joined with the docked place panel (map-place-panel-plan.md K1): the same 1350 rung as the card.
+const CALLOUT_CLASSES = ['wf-selmk', 'wf-psheet', 'wf-place-panel'];
 // `wf-legend-panel` joined at P10 (map-tab-v2-plan.md §3 P10) — the Legend popover must beat chrome
 // and the callout exactly like the window/filters menus do; it is the same popover-exclusivity
 // group (`openMapMenu`), just opening from the bottom-left chip rather than the top row.
@@ -190,7 +157,12 @@ describe('the Map tab\'s full-frame chrome z-ladder (map-tab-v2-plan.md §3 P7)'
   });
 
   it('the callout card sits above its own selection ring', () => {
-    expect(zIndexOf('wf-callout')).toBeGreaterThan(zIndexOf('wf-selmk'));
+    expect(zIndexOf('wf-psheet')).toBeGreaterThan(zIndexOf('wf-selmk'));
+  });
+
+  it('the docked place panel sits on the card\'s own rung, above its ring and the drilldown panels', () => {
+    expect(zIndexOf('wf-place-panel')).toBe(zIndexOf('wf-psheet'));
+    expect(zIndexOf('wf-place-panel')).toBeGreaterThan(zIndexOf('wf-selmk'));
   });
 
   // ── The tooltip tier, joined at P12 (map-tab-v2-plan.md §3 P12's "menus > tooltip > callout >
@@ -225,23 +197,14 @@ describe('the Map tab\'s full-frame chrome z-ladder (map-tab-v2-plan.md §3 P7)'
 /**
  * The bottom-CENTRE counts footer used to be lifted by a `--tsh` CSS rule whenever the tide strip
  * was on (tide-window-plan.md T6 #6). That rule is gone: `MapView` lifts it by measurement, only
- * where it overlaps the bottom-left stack (see `MapViewTopicStrip.test.jsx`). `css: false` means
+ * where it overlaps the bottom-left stack. `css: false` means
  * jsdom has no `var()` support, so this asserts the RAW rule text.
  */
-describe('the counts footer is a quiet caption that no CSS rule lifts (map-counts-footer-quieter)', () => {
+describe('the counts footer is part of the legend popover and carries no chrome rung of its own (Fell F5f)', () => {
   const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
-  it('no rule lifts the footer by `--tsh`: MapView moves it by measurement, only where it overlaps the stack', () => {
+  it('no rule lifts or positions the old footer', () => {
+    expect(css).not.toMatch(/\.wf-map-counts-footer\s*\{/);
     expect(css).not.toMatch(/wf-tide-strip-on\s+\.wf-map-counts-footer/);
-  });
-
-  it('the base rule carries no border and no panel background, only a halo from the page ground', () => {
-    const start = css.indexOf('\n.wf-map-counts-footer {');
-    const body = css.slice(start, css.indexOf('}', start));
-    expect(body).not.toMatch(/border/);
-    expect(body).not.toMatch(/background/);
-    expect(body).not.toMatch(/plex-panel/);
-    expect(body).toMatch(/text-shadow:[^;]*var\(--color-plex-bg\)/);
-    expect(body).toMatch(/[^-]color:\s*var\(--color-plex-text\);/);
   });
 });

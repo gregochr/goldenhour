@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.DispositionCategory;
 import com.gregochr.goldenhour.entity.TargetType;
-import com.gregochr.goldenhour.model.BestBet;
 import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.model.BriefingEventSummary;
 import com.gregochr.goldenhour.model.BriefingRegion;
@@ -96,8 +95,8 @@ class BriefingHonestyFilterTest {
         DailyBriefingResponse response = new DailyBriefingResponse(
                 LocalDateTime.now(), "headline",
                 List.of(new BriefingDay(TODAY, List.of(new BriefingEventSummary(
-                        TargetType.SUNRISE, List.of(zeroCov), List.of(), eventTime, null)))),
-                List.of(), null, null, false, null, List.of(), List.of());
+                        TargetType.SUNRISE, List.of(zeroCov), List.of(), eventTime, null)))), null, null, false,
+                        List.of(), List.of());
 
         DailyBriefingResponse out = BriefingHonestyFilter.apply(response);
 
@@ -153,8 +152,7 @@ class BriefingHonestyFilterTest {
                 LocalDateTime.now(), "headline",
                 List.of(new BriefingDay(TODAY, List.of(
                         new BriefingEventSummary(TargetType.SUNSET,
-                                List.of(zero, covered), List.of())))),
-                List.of(), null, null, false, null, List.of(), List.of());
+                                List.of(zero, covered), List.of())))), null, null, false, List.of(), List.of());
 
         DailyBriefingResponse out = BriefingHonestyFilter.apply(response);
         List<BriefingRegion> regions = out.days().get(0).eventSummaries().get(0).regions();
@@ -302,8 +300,7 @@ class BriefingHonestyFilterTest {
                         new BriefingDay(TODAY.plusDays(1), List.of(
                                 new BriefingEventSummary(TargetType.SUNSET, List.of(r), List.of())
                         ))
-                ),
-                List.of(), null, null, false, null, List.of(), List.of());
+                ), null, null, false, List.of(), List.of());
 
         DailyBriefingResponse out = BriefingHonestyFilter.apply(response);
 
@@ -319,208 +316,27 @@ class BriefingHonestyFilterTest {
     void topLevelFields_arePreserved() {
         LocalDateTime when = LocalDateTime.of(2026, 5, 23, 6, 0);
         DailyBriefingResponse response = new DailyBriefingResponse(
-                when, "best day this week", List.of(), List.of(), null, null,
-                true, "Opus", List.of(), List.of("BLUEBELL"));
+                when, "best day this week", List.of(), null, null,
+                true, List.of(), List.of("BLUEBELL"));
 
         DailyBriefingResponse out = BriefingHonestyFilter.apply(response);
 
         assertThat(out.generatedAt()).isEqualTo(when);
         assertThat(out.headline()).isEqualTo("best day this week");
         assertThat(out.stale()).isTrue();
-        assertThat(out.bestBetModel()).isEqualTo("Opus");
         assertThat(out.seasonalFeatures()).containsExactly("BLUEBELL");
-    }
-
-    // ── Best Bets naming a blanked region ─────────────────────────────────────
-
-    @Test
-    @DisplayName("A Best Bet recommending a blanked region is withdrawn")
-    void bestBetOnBlankedRegionWithdrawn() {
-        // Picks are chosen at briefing BUILD time and frozen; coverage is re-derived at SERVE
-        // time. When it drops to zero the rewrite says "No per-location forecast" — and the pick
-        // would still be crowning that exact region and event on the same screen.
-        DailyBriefingResponse out = BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"),
-                        List.of(bet(1, "Northumberland", "2026-05-23_sunset"))),
-                0.5);
-
-        assertThat(out.bestBets()).isEmpty();
-        assertThat(firstRegion(out).summary())
-                .isEqualTo(BriefingHonestyFilter.UNKNOWN_SUMMARY);
-    }
-
-    @Test
-    @DisplayName("A Best Bet on a well-covered region is left alone")
-    void bestBetOnCoveredRegionKept() {
-        DailyBriefingResponse out = BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET,
-                        regionWith("Northumberland", Verdict.GO, "Clear at 3 of 3",
-                                DisplayVerdict.WORTH_IT, 3, threeSampleSlots()),
-                        List.of(bet(1, "Northumberland", "2026-05-23_sunset"))),
-                0.5);
-
-        assertThat(out.bestBets()).hasSize(1);
-        assertThat(out.bestBets().get(0).region()).isEqualTo("Northumberland");
-    }
-
-    @Test
-    @DisplayName("Losing rank 1 withdraws rank 2 as well — it is defined relative to rank 1")
-    void losingRankOneWithdrawsRankTwo() {
-        // Rank 2 carries relationship/differsBy describing how it differs from rank 1, and prose
-        // written as the runner-up to it. The banner also reads picks[0] as the top pick, so a
-        // surviving rank 2 renders as a lone "② ALSO GOOD" compared against itself.
-        DailyBriefingResponse out = BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"),
-                        List.of(bet(1, "Northumberland", "2026-05-23_sunset"),
-                                bet(2, "The Lake District", "2026-05-23_sunset"))),
-                0.5);
-
-        assertThat(out.bestBets()).isEmpty();
-        // An empty list has four producers and the client explains three of them as "the week was
-        // flat". Only the flag distinguishes this one, where a standout existed and was pulled.
-        assertThat(out.bestBetsWithdrawn()).isTrue();
-    }
-
-    @Test
-    @DisplayName("Losing only rank 2 keeps rank 1 — nothing above it is left dangling")
-    void losingRankTwoKeepsRankOne() {
-        DailyBriefingResponse out = BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"),
-                        List.of(bet(1, "The Lake District", "2026-05-23_sunset"),
-                                bet(2, "Northumberland", "2026-05-23_sunset"))),
-                0.5);
-
-        assertThat(out.bestBets()).hasSize(1);
-        assertThat(out.bestBets().get(0).rank()).isEqualTo(1);
-        assertThat(out.bestBets().get(0).region()).isEqualTo("The Lake District");
-        // The surviving list is now indistinguishable from "the advisor only ever had one pick",
-        // and the banner explains that case in prose — "nothing else scored well enough to be
-        // worth a second trip. That's the forecast, not a missing recommendation" — which is
-        // false here. The flag is what lets the client tell the two apart.
-        assertThat(out.bestBetsWithdrawn()).isTrue();
-    }
-
-    @Test
-    @DisplayName("Withdrawing nothing leaves the flag null — the ordinary case stays quiet")
-    void noWithdrawalLeavesFlagNull() {
-        DailyBriefingResponse out = BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET,
-                        regionWith("Northumberland", Verdict.GO, "Clear at 3 of 3",
-                                DisplayVerdict.WORTH_IT, 3, threeSampleSlots()),
-                        List.of(bet(1, "Northumberland", "2026-05-23_sunset"))),
-                0.5);
-
-        assertThat(out.bestBetsWithdrawn()).isNull();
-    }
-
-    @Test
-    @DisplayName("The flag survives withDays — the projector rebuilds the response after this")
-    void flagSurvivesWithDays() {
-        // PlanWindowProjector is the OUTERMOST serve step and rebuilds via withDays. Dropping the
-        // flag there would silently restore the false note this whole mechanism suppresses.
-        DailyBriefingResponse out = BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"),
-                        List.of(bet(1, "The Lake District", "2026-05-23_sunset"),
-                                bet(2, "Northumberland", "2026-05-23_sunset"))),
-                0.5);
-
-        assertThat(out.withDays(out.days()).bestBetsWithdrawn()).isTrue();
-    }
-
-    @Test
-    @DisplayName("The same region at a DIFFERENT event is not withdrawn")
-    void sameRegionDifferentEventKept() {
-        // The key is region AND event. Blanking Northumberland's sunset says nothing about its
-        // sunrise, which is a separate cell with its own coverage.
-        DailyBriefingResponse out = BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"),
-                        List.of(bet(1, "Northumberland", "2026-05-23_sunrise"))),
-                0.5);
-
-        assertThat(out.bestBets()).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("Stay-home and aurora picks are never withdrawn")
-    void stayHomeAndAuroraPicksUntouched() {
-        // A stay-home pick names no region or event at all; an aurora pick's event is not a solar
-        // slot. Neither can be describing the region this filter blanked.
-        DailyBriefingResponse out = BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"),
-                        List.of(bet(1, null, null),
-                                bet(2, "Northumberland", "aurora_tonight"))),
-                0.5);
-
-        assertThat(out.bestBets()).hasSize(2);
-    }
-
-    @Test
-    @DisplayName("An empty Best Bet list beside a blanked region stays empty with no withdrawn flag")
-    void emptyBestBetList_noWithdrawnFlag() {
-        DailyBriefingResponse out = BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"), List.of()), 0.5);
-
-        assertThat(out.bestBets()).isEmpty();
-        assertThat(out.bestBetsWithdrawn()).isNull();
-    }
-
-    @Test
-    @DisplayName("A pick naming a region but no event cannot match a blanked slot and is kept")
-    void pickWithRegionButNoEvent_kept() {
-        DailyBriefingResponse out = BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"),
-                        List.of(bet(1, "Northumberland", null))),
-                0.5);
-
-        assertThat(out.bestBets()).hasSize(1);
-        assertThat(out.bestBetsWithdrawn()).isNull();
-    }
-
-    @Test
-    @DisplayName("A disposition lookup with no clock cannot fold a reason, so the blanked region reads 'Not scored'")
-    void lookupWithoutClock_readsNotScored() {
-        DailyBriefingResponse in = responseWith(TargetType.SUNSET,
-                zeroCoverageRegion("Northumberland"), List.of());
-
-        assertNotScoredWording(firstRegion(BriefingHonestyFilter.apply(in, 0.5, Map.of(), null)));
-    }
-
-    @Test
-    @DisplayName("A thinly covered (non-zero) region does not withdraw its Best Bet")
-    void thinlyCoveredRegionKeepsItsBet() {
-        // Only the zero-coverage rewrite contradicts a pick. A thinly covered region keeps its
-        // real slots, scores and gloss — it is scoped, not unevaluable.
-        DailyBriefingResponse out = BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET,
-                        regionWith("Northumberland", Verdict.GO, "Clear at 1 of 10",
-                                DisplayVerdict.WORTH_IT, 1, goSlots(10)),
-                        List.of(bet(1, "Northumberland", "2026-05-23_sunset"))),
-                0.5);
-
-        assertThat(out.bestBets()).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("Withdrawal does not touch bestBetStatus — the advisor did not fail")
-    void withdrawalLeavesStatusAlone() {
-        // Flipping it to FAILED would libel an advisor that succeeded, and would invite
-        // applyBestBetFallback to replace these picks with a stale set for no reason. (Since the
-        // reorder that set is now filtered too, so it would no longer smuggle in a phantom — but
-        // the claim about the advisor would still be false, which is reason enough.)
-        DailyBriefingResponse in = responseWith(TargetType.SUNSET,
-                zeroCoverageRegion("Northumberland"),
-                List.of(bet(1, "Northumberland", "2026-05-23_sunset")));
-
-        DailyBriefingResponse out = BriefingHonestyFilter.apply(in, 0.5);
-
-        assertThat(out.bestBets()).isEmpty();
-        assertThat(out.bestBetStatus()).isEqualTo(in.bestBetStatus());
     }
 
     // ── Wording by coverage reason ────────────────────────────────────────────
 
     private static final Clock T_PLUS_0 = Clock.fixed(
             Instant.parse("2026-05-23T12:00:00Z"), ZoneOffset.UTC);
+    private static final Clock T_PLUS_1 = Clock.fixed(
+            Instant.parse("2026-05-22T12:00:00Z"), ZoneOffset.UTC);
+    private static final Clock T_PLUS_2 = Clock.fixed(
+            Instant.parse("2026-05-21T12:00:00Z"), ZoneOffset.UTC);
+    private static final Clock T_PLUS_3 = Clock.fixed(
+            Instant.parse("2026-05-20T12:00:00Z"), ZoneOffset.UTC);
     private static final Clock T_PLUS_4 = Clock.fixed(
             Instant.parse("2026-05-19T12:00:00Z"), ZoneOffset.UTC);
 
@@ -538,8 +354,7 @@ class BriefingHonestyFilterTest {
     private static DailyBriefingResponse blanked(DispositionCategory category, boolean cycleEnded,
             Clock clock) {
         return BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"),
-                        List.of(bet(1, "Northumberland", "2026-05-23_sunset"))),
+                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland")),
                 0.5, latestForAll(category, cycleEnded), clock);
     }
 
@@ -581,7 +396,48 @@ class BriefingHonestyFilterTest {
         assertThat(r.verdictLabel()).isEqualTo("Not scored at this range");
         assertThat(r.summary())
                 .isEqualTo("Not scored this far ahead — forecasts firm up nearer the day");
-        assertThat(r.glossDetail()).startsWith("Forecasts this far ahead are only made when");
+        assertThat(r.glossDetail()).startsWith("Forecasts this far ahead are not made at all from four days out");
+        assertThat(r.changeable()).as("beyond the horizon is never 'changeable'").isNull();
+    }
+
+    @Test
+    @DisplayName("T+2 and T+3 stability-skipped read AWAITING 'Undecided, not rated yet' and are changeable")
+    void tPlusTwoAndThreeStabilitySkip_areChangeable() {
+        for (Clock clock : List.of(T_PLUS_2, T_PLUS_3)) {
+            BriefingRegion r = firstRegion(blanked(DispositionCategory.SKIPPED_STABILITY, false, clock));
+
+            assertThat(r.coverageReason()).isEqualTo(com.gregochr.goldenhour.model.CoverageReason.NOT_ATTEMPTED);
+            assertThat(r.changeable()).isTrue();
+            assertThat(r.displayVerdict()).isEqualTo(DisplayVerdict.AWAITING);
+            assertThat(r.verdictLabel()).isEqualTo("Undecided, not rated yet");
+            assertThat(r.summary())
+                    .isEqualTo("Not rated yet — the weather pattern is too changeable this far ahead");
+            assertThat(r.glossDetail()).isEqualTo("The weather pattern is too changeable to rate this far ahead. "
+                    + "PhotoCast looks again with every run, and always the day before.");
+            assertThat(r.glossDetail()).doesNotContainIgnoringCase("models disagree");
+        }
+    }
+
+    @Test
+    @DisplayName("a not-attempted record below T+2 is a stale one: plain wording, not changeable")
+    void notAttemptedBelowTPlusTwoIsNotChangeable() {
+        for (Clock clock : List.of(T_PLUS_0, T_PLUS_1)) {
+            BriefingRegion r = firstRegion(blanked(DispositionCategory.SKIPPED_STABILITY, false, clock));
+
+            assertThat(r.coverageReason()).isEqualTo(com.gregochr.goldenhour.model.CoverageReason.NOT_ATTEMPTED);
+            assertThat(r.changeable()).isNull();
+            assertThat(r.verdictLabel()).isEqualTo("Not scored at this range");
+        }
+    }
+
+    @Test
+    @DisplayName("every other reason carries no changeable flag, whatever the horizon")
+    void otherReasonsAreNeverChangeable() {
+        assertThat(firstRegion(blanked(DispositionCategory.SKIPPED_TRIAGED, false, T_PLUS_2)).changeable()).isNull();
+        assertThat(firstRegion(blanked(DispositionCategory.SUBMISSION_FAILED, false, T_PLUS_2)).changeable())
+                .isNull();
+        assertThat(firstRegion(blanked(DispositionCategory.SKIPPED_TRAVEL_DAY, false, T_PLUS_2)).changeable())
+                .isNull();
     }
 
     @Test
@@ -610,7 +466,7 @@ class BriefingHonestyFilterTest {
 
     private static BriefingRegion blankedWithVisibility(int lowVisibilityCount) {
         return firstRegion(BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"), List.of()),
+                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland")),
                 0.5, triagedWithVisibility(lowVisibilityCount), T_PLUS_0));
     }
 
@@ -655,7 +511,7 @@ class BriefingHonestyFilterTest {
                 DisplayVerdict.WORTH_IT, 0, four);
 
         BriefingRegion out = firstRegion(BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET, region, List.of()), 0.5, latest, T_PLUS_0));
+                responseWith(TargetType.SUNSET, region), 0.5, latest, T_PLUS_0));
 
         assertStandDownWording(out);
     }
@@ -681,7 +537,7 @@ class BriefingHonestyFilterTest {
                 DisplayVerdict.WORTH_IT, 0, five);
 
         BriefingRegion out = firstRegion(BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET, region, List.of()), 0.5, latest, T_PLUS_0));
+                responseWith(TargetType.SUNSET, region), 0.5, latest, T_PLUS_0));
 
         // Triage 3 beats stability 2, so the fold is STOOD_DOWN; 2 of 3 triaged are visibility.
         assertThat(out.verdictLabel()).isEqualTo("Fog forecast");
@@ -700,10 +556,95 @@ class BriefingHonestyFilterTest {
         }
 
         BriefingRegion r = firstRegion(BriefingHonestyFilter.apply(
-                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"), List.of()),
+                responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland")),
                 0.5, latest, T_PLUS_0));
 
         assertThat(r.verdictLabel()).isEqualTo("Not forecast");
+    }
+
+    private static BriefingSlot.WeatherConditions weather(int weatherCode) {
+        return new BriefingSlot.WeatherConditions(0, java.math.BigDecimal.ZERO, 20000, 60, 10.0, 8.0, weatherCode,
+                java.math.BigDecimal.ONE, 0, 0);
+    }
+
+    private static BriefingSlot skySlot(String name, int weatherCode) {
+        return new BriefingSlot(name, LocalDateTime.of(TODAY, java.time.LocalTime.of(18, 0)), Verdict.GO,
+                weather(weatherCode), BriefingSlot.TideInfo.NONE, List.of());
+    }
+
+    private static Map<String, EvaluationViewService.LatestDisposition> latestFor(
+            List<BriefingSlot> slots, DispositionCategory category, boolean lowVisibility) {
+        Map<String, EvaluationViewService.LatestDisposition> latest = new HashMap<>();
+        for (BriefingSlot s : slots) {
+            latest.put(EvaluationViewService.stabilitySkipKey(s.locationName(), TODAY, TargetType.SUNSET),
+                    new EvaluationViewService.LatestDisposition(category, false, lowVisibility));
+        }
+        return latest;
+    }
+
+    private static BriefingRegion filtered(List<BriefingSlot> slots, DispositionCategory category,
+            boolean lowVisibility, Clock clock) {
+        BriefingRegion region = regionWith("Northumberland", Verdict.GO, "Clear at 0 of " + slots.size(),
+                DisplayVerdict.WORTH_IT, 0, slots);
+        return firstRegion(BriefingHonestyFilter.apply(responseWith(TargetType.SUNSET, region), 0.5,
+                latestFor(slots, category, lowVisibility), clock));
+    }
+
+    @Test
+    @DisplayName("rest-line: a stood-down region carries the common sky of its scoreable slots")
+    void standDownCarriesTheCommonSky() {
+        List<BriefingSlot> slots = List.of(skySlot("A", 61), skySlot("B", 61), skySlot("C", 0));
+
+        BriefingRegion out = filtered(slots, DispositionCategory.SKIPPED_TRIAGED, false, T_PLUS_0);
+
+        assertThat(out.coverageReason()).isEqualTo(com.gregochr.goldenhour.model.CoverageReason.STOOD_DOWN);
+        assertThat(out.fog()).isNull();
+        assertThat(out.sky()).isEqualTo(com.gregochr.goldenhour.model.SkyCondition.RAIN);
+    }
+
+    @Test
+    @DisplayName("rest-line: a fog stand-down carries its sky too")
+    void fogStandDownCarriesTheSky() {
+        List<BriefingSlot> slots = List.of(skySlot("A", 45), skySlot("B", 45), skySlot("C", 45));
+
+        BriefingRegion out = filtered(slots, DispositionCategory.SKIPPED_TRIAGED, true, T_PLUS_0);
+
+        assertThat(out.fog()).isTrue();
+        assertThat(out.sky()).isEqualTo(com.gregochr.goldenhour.model.SkyCondition.FOG);
+    }
+
+    @Test
+    @DisplayName("rest-line: canopy slots that cannot carry a rating do not vote on the sky")
+    void canopySlotsDoNotVoteOnTheSky() {
+        LocalDateTime at = LocalDateTime.of(TODAY, java.time.LocalTime.of(18, 0));
+        List<BriefingSlot> sky = List.of(skySlot("A", 0), skySlot("B", 0));
+        List<BriefingSlot> slots = new java.util.ArrayList<>(sky);
+        for (String wood : List.of("Wood 1", "Wood 2", "Wood 3")) {
+            slots.add(BriefingSlot.canopySlot(wood, at, Verdict.GO, weather(61), List.of()));
+        }
+        BriefingRegion region = regionWith("Northumberland", Verdict.GO, "s", DisplayVerdict.WORTH_IT, 0, slots);
+
+        BriefingRegion out = firstRegion(BriefingHonestyFilter.apply(responseWith(TargetType.SUNSET, region), 0.5,
+                latestFor(sky, DispositionCategory.SKIPPED_TRIAGED, false), T_PLUS_0));
+
+        assertThat(out.coverageReason()).isEqualTo(com.gregochr.goldenhour.model.CoverageReason.STOOD_DOWN);
+        assertThat(out.sky()).isEqualTo(com.gregochr.goldenhour.model.SkyCondition.CLEAR);
+    }
+
+    @Test
+    @DisplayName("rest-line: every reason but a stand-down carries no sky")
+    void otherReasonsCarryNoSky() {
+        List<BriefingSlot> slots = List.of(skySlot("A", 61), skySlot("B", 61), skySlot("C", 61));
+
+        assertThat(filtered(slots, DispositionCategory.SKIPPED_STABILITY, false, T_PLUS_4).sky())
+                .as("NOT_ATTEMPTED").isNull();
+        assertThat(filtered(slots, DispositionCategory.SUBMISSION_FAILED, false, T_PLUS_0).sky())
+                .as("FAILED").isNull();
+        assertThat(filtered(slots, DispositionCategory.SKIPPED_TRAVEL_DAY, false, T_PLUS_0).sky())
+                .as("AWAY").isNull();
+        BriefingRegion unknown = firstRegion(BriefingHonestyFilter.apply(responseWith(TargetType.SUNSET,
+                regionWith("Northumberland", Verdict.GO, "s", DisplayVerdict.WORTH_IT, 0, slots)), 0.5));
+        assertThat(unknown.sky()).as("UNKNOWN").isNull();
     }
 
     @Test
@@ -734,7 +675,7 @@ class BriefingHonestyFilterTest {
             + "lookup or an unsettled record read AWAITING 'Not scored'")
     void aRegionWhoseRecordIsIncompleteNeverReadsStandDown() {
         DailyBriefingResponse in = responseWith(TargetType.SUNSET,
-                zeroCoverageRegion("Northumberland"), List.of());
+                zeroCoverageRegion("Northumberland"));
 
         assertNotScoredWording(firstRegion(BriefingHonestyFilter.apply(in, 0.5)));
         assertNotScoredWording(firstRegion(
@@ -744,8 +685,15 @@ class BriefingHonestyFilterTest {
     }
 
     @Test
-    @DisplayName("Whatever the reason the slots are emptied and a Best Bet on the region is "
-            + "withdrawn")
+    @DisplayName("A disposition lookup with no clock cannot fold a reason, so the blanked region reads 'Not scored'")
+    void lookupWithoutClock_readsNotScored() {
+        DailyBriefingResponse in = responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"));
+
+        assertNotScoredWording(firstRegion(BriefingHonestyFilter.apply(in, 0.5, Map.of(), null)));
+    }
+
+    @Test
+    @DisplayName("Whatever the reason the slots are emptied")
     void everyReasonStaysBlanked() {
         List<DailyBriefingResponse> outs = List.of(
                 blanked(DispositionCategory.SKIPPED_TRAVEL_DAY, false, T_PLUS_0),
@@ -756,7 +704,6 @@ class BriefingHonestyFilterTest {
 
         for (DailyBriefingResponse out : outs) {
             assertThat(firstRegion(out).slots()).isEmpty();
-            assertThat(out.bestBets()).isEmpty();
         }
     }
 
@@ -767,7 +714,7 @@ class BriefingHonestyFilterTest {
         // The shape a zero-coverage region now arrives in: weather GO, nothing rated -> UNRATED.
         BriefingRegion unratedIn = regionWith("Northumberland", Verdict.GO, "Clear at 0 of 3",
                 DisplayVerdict.UNRATED, 0, threeSampleSlots());
-        DailyBriefingResponse in = responseWith(TargetType.SUNSET, unratedIn, List.of());
+        DailyBriefingResponse in = responseWith(TargetType.SUNSET, unratedIn);
 
         Map<DispositionCategory, Clock> awaiting = new java.util.LinkedHashMap<>();
         awaiting.put(DispositionCategory.SKIPPED_TRAVEL_DAY, T_PLUS_0);
@@ -803,7 +750,7 @@ class BriefingHonestyFilterTest {
                 .isEqualTo(com.gregochr.goldenhour.model.CoverageReason.NOT_ATTEMPTED);
         assertThat(firstRegion(blanked(DispositionCategory.SUBMISSION_FAILED, false, T_PLUS_0)).coverageReason())
                 .isEqualTo(com.gregochr.goldenhour.model.CoverageReason.FAILED);
-        DailyBriefingResponse in = responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"), List.of());
+        DailyBriefingResponse in = responseWith(TargetType.SUNSET, zeroCoverageRegion("Northumberland"));
         assertThat(firstRegion(BriefingHonestyFilter.apply(in, 0.5)).coverageReason())
                 .as("no lookup is UNKNOWN, worded AWAITING and never mistaken for a stand-down")
                 .isEqualTo(com.gregochr.goldenhour.model.CoverageReason.UNKNOWN);
@@ -816,10 +763,10 @@ class BriefingHonestyFilterTest {
     void aRegionNotBlankedCarriesNoCoverageReason() {
         DailyBriefingResponse scored = responseWith(TargetType.SUNSET,
                 regionWith("Northumberland", Verdict.GO, "Clear at 10 of 10", DisplayVerdict.WORTH_IT, 10,
-                        goSlots(10)), List.of());
+                        goSlots(10)));
         DailyBriefingResponse light = responseWith(TargetType.SUNSET,
                 regionWith("Northumberland", Verdict.GO, "Clear at 1 of 10", DisplayVerdict.WORTH_IT, 1,
-                        goSlots(10)), List.of());
+                        goSlots(10)));
 
         assertThat(firstRegion(BriefingHonestyFilter.apply(scored, 0.5)).coverageReason()).isNull();
         BriefingRegion thin = firstRegion(BriefingHonestyFilter.apply(light, 0.5));
@@ -833,7 +780,7 @@ class BriefingHonestyFilterTest {
         BriefingRegion rich = zeroCoverageRegion("Northumberland")
                 .withConfidence(Confidence.HIGH).withMeanRating(4.0).withBestRating(5)
                 .withMeanRatingDelta(0.5).withSampleSufficient(true).withForcedSample(true);
-        DailyBriefingResponse in = responseWith(TargetType.SUNSET, rich, List.of());
+        DailyBriefingResponse in = responseWith(TargetType.SUNSET, rich);
 
         Map<DispositionCategory, Clock> scenarios = new java.util.LinkedHashMap<>();
         scenarios.put(DispositionCategory.SKIPPED_TRAVEL_DAY, T_PLUS_0);
@@ -871,7 +818,7 @@ class BriefingHonestyFilterTest {
         mixed.add(canopySlot("Delamere Wood", Verdict.GO));
         BriefingRegion region = regionWith("Northumberland", Verdict.GO, "Clear at 0 of 4",
                 DisplayVerdict.WORTH_IT, 0, mixed);
-        DailyBriefingResponse in = responseWith(TargetType.SUNSET, region, List.of());
+        DailyBriefingResponse in = responseWith(TargetType.SUNSET, region);
 
         BriefingRegion out = firstRegion(BriefingHonestyFilter.apply(in, 0.5,
                 latestForAll(DispositionCategory.SKIPPED_STABILITY, false), T_PLUS_0));
@@ -888,18 +835,12 @@ class BriefingHonestyFilterTest {
                 DisplayVerdict.WORTH_IT, 0, threeSampleSlots());
     }
 
-    private static BestBet bet(int rank, String region, String event) {
-        return new BestBet(rank, "Headline", "Detail", event, region,
-                Confidence.HIGH, 45, "Today", "sunset", "21:07");
-    }
-
-    private static DailyBriefingResponse responseWith(TargetType target, BriefingRegion region,
-            List<BestBet> bets) {
+    private static DailyBriefingResponse responseWith(TargetType target, BriefingRegion region) {
         return new DailyBriefingResponse(
                 LocalDateTime.now(), "headline",
                 List.of(new BriefingDay(TODAY, List.of(
-                        new BriefingEventSummary(target, List.of(region), List.of())))),
-                bets, null, null, false, null, List.of(), List.of());
+                        new BriefingEventSummary(target, List.of(region), List.of())))), null, null, false, List.of(),
+                        List.of());
     }
 
     private static BriefingRegion regionWith(String name, Verdict verdict, String summary,
@@ -917,8 +858,8 @@ class BriefingHonestyFilterTest {
         return new DailyBriefingResponse(
                 LocalDateTime.now(), "headline",
                 List.of(new BriefingDay(TODAY, List.of(
-                        new BriefingEventSummary(target, List.of(region), List.of())))),
-                List.of(), null, null, false, null, List.of(), List.of());
+                        new BriefingEventSummary(target, List.of(region), List.of())))), null, null, false, List.of(),
+                        List.of());
     }
 
     private static BriefingRegion firstRegion(DailyBriefingResponse r) {

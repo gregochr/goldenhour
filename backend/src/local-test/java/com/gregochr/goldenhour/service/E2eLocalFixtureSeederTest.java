@@ -13,7 +13,6 @@ import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideExtremeEntity;
-import com.gregochr.goldenhour.model.BestBetStatus;
 import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.BriefingEventSummary;
@@ -133,10 +132,12 @@ class E2eLocalFixtureSeederTest {
     private BriefingHeadlineGenerator headlineGenerator;
     private EvaluationViewService viewService;
     private AlmanacService almanac;
+    private TideService tideService;
     private SolarEventFreshness freshness;
     private TideExtremeSnapshot snapshot;
     private E2eFixtureHealthIndicator health;
     private E2eRoleUsers roleUsers;
+    private E2eWarningFixture warningFixture;
     private ListAppender<ILoggingEvent> logs;
     private final AtomicLong ids = new AtomicLong(100);
 
@@ -163,10 +164,14 @@ class E2eLocalFixtureSeederTest {
         headlineGenerator = mock(BriefingHeadlineGenerator.class);
         viewService = mock(EvaluationViewService.class);
         almanac = mock(AlmanacService.class);
+        tideService = mock(TideService.class);
         freshness = mock(SolarEventFreshness.class);
         snapshot = mock(TideExtremeSnapshot.class);
         health = new E2eFixtureHealthIndicator();
         roleUsers = mock(E2eRoleUsers.class);
+        warningFixture = mock(E2eWarningFixture.class);
+        when(warningFixture.seed(argThat(E2eLocalFixtureSeederTest::isTheSeededPlaces)))
+                .thenReturn("1 weather warning");
 
         // The database's id assignment (typed matchers: the entities are built by the seeder; they are captured
         // below and asserted field by field).
@@ -306,16 +311,16 @@ class E2eLocalFixtureSeederTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNSET, List.of(), List.of(), null,
                 window);
         return new DailyBriefingResponse(LocalDateTime.now(CLOCK), "h", List.of(new BriefingDay(TODAY,
-                List.of(summary))), List.of(), null, null, false, "m", List.of(), List.of(),
-                BestBetStatus.SUCCESS_NO_PICKS);
+                List.of(summary))), null, null, false, List.of(), List.of());
     }
 
     private E2eLocalFixtureSeeder seeder(DataSource ds, String... profiles) {
         StandardEnvironment env = new StandardEnvironment();
         env.setActiveProfiles(profiles);
-        return new E2eLocalFixtureSeeder(regionRepository, locationRepository, tideRepository, forecastRepository,
-                cacheRepository, evaluationService, briefingService, slotBuilder, hierarchyBuilder, rollup,
-                headlineGenerator, viewService, almanac, freshness, ds, env, CLOCK, MAPPER, health, roleUsers);
+        return new E2eLocalFixtureSeeder(regionRepository, locationRepository, tideRepository, tideService,
+                forecastRepository, cacheRepository, evaluationService, briefingService, slotBuilder, hierarchyBuilder,
+                rollup, headlineGenerator, viewService, almanac, freshness, ds, env, CLOCK, MAPPER, health, roleUsers,
+                warningFixture);
     }
 
     private static DataSource databaseCalled(String product) throws SQLException {
@@ -423,7 +428,8 @@ class E2eLocalFixtureSeederTest {
         assertThatThrownBy(seeder::onApplicationReady)
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("already holds locations");
         verifyNoInteractions(regionRepository, forecastRepository, evaluationService, cacheRepository,
-                tideRepository, slotBuilder, hierarchyBuilder, rollup, headlineGenerator, almanac, roleUsers);
+                tideRepository, slotBuilder, hierarchyBuilder, rollup, headlineGenerator, almanac, roleUsers,
+                warningFixture);
         verify(locationRepository, never()).save(any(LocationEntity.class));
         assertThat(health.health().getStatus()).isEqualTo(Status.DOWN);
     }
@@ -434,7 +440,7 @@ class E2eLocalFixtureSeederTest {
         assertThatThrownBy(() -> seeder(databaseCalled("PostgreSQL"), "local").onApplicationReady())
                 .isInstanceOf(IllegalStateException.class);
         assertThat(health.health().getStatus()).isEqualTo(Status.DOWN);
-        verifyNoInteractions(regionRepository, roleUsers);
+        verifyNoInteractions(regionRepository, roleUsers, warningFixture);
     }
 
     // -- the write order and what each collaborator is handed --------------------------------
@@ -471,11 +477,12 @@ class E2eLocalFixtureSeederTest {
 
         InOrder order = inOrder(regionRepository, locationRepository, tideRepository, forecastRepository,
                 evaluationService, slotBuilder, hierarchyBuilder, viewService, rollup, headlineGenerator,
-                cacheRepository, briefingService, almanac, roleUsers);
+                cacheRepository, briefingService, almanac, roleUsers, warningFixture);
         order.verify(regionRepository, times(3)).save(regions.capture());
         order.verify(locationRepository, times(PLACES)).save(places.capture());
         order.verify(tideRepository, times(3)).saveAll(tides.capture());
         order.verify(roleUsers).seed(roleUserPlaces.capture());
+        order.verify(warningFixture).seed(argThat(E2eLocalFixtureSeederTest::isTheSeededPlaces));
         order.verify(forecastRepository).saveAll(forecastRows.capture());
         order.verify(evaluationService, times(30)).mergeFromBatch(keys.capture(), results.capture());
         order.verify(slotBuilder).snapshotFor(snapshotPlaces.capture(), snapshotDates.capture());
@@ -491,6 +498,7 @@ class E2eLocalFixtureSeederTest {
         order.verify(almanac).refresh();
         order.verify(briefingService).getCachedBriefingForApi();
         order.verify(roleUsers).verify();
+        order.verify(warningFixture).verify(argThat(E2eLocalFixtureSeederTest::isTheSeededPlaces));
 
         // The role users are handed the very places that were saved, in the fixture's order, and nothing else.
         assertThat(roleUserPlaces.getValue()).containsExactlyElementsOf(places.getAllValues());
@@ -563,7 +571,7 @@ class E2eLocalFixtureSeederTest {
 
         assertThat(health.health().getStatus()).isEqualTo(Status.UP);
         assertThat(logs.list).anySatisfy(e -> assertThat(e.getFormattedMessage())
-                .startsWith(E2eLocalFixtureSeeder.SEEDED_MARKER).endsWith(ROLE_SUMMARY));
+                .startsWith(E2eLocalFixtureSeeder.SEEDED_MARKER).endsWith(ROLE_SUMMARY + ", 1 weather warning"));
     }
 
     @Test
@@ -697,6 +705,19 @@ class E2eLocalFixtureSeederTest {
     }
 
     @Test
+    @DisplayName("each coastal place's tide statistics are dropped once its tides are saved")
+    void tideStatisticsEvicted() throws SQLException {
+        seedOk();
+
+        InOrder order = inOrder(tideRepository, tideService);
+        for (LocationEntity place : savedLocations.stream().filter(p -> !p.getTideType().isEmpty()).toList()) {
+            order.verify(tideRepository).saveAll(argThat((Collection<TideExtremeEntity> rows) ->
+                    rows.iterator().next().getLocationId().equals(place.getId())));
+            order.verify(tideService).evictTideStats(place.getId());
+        }
+    }
+
+    @Test
     @DisplayName("the persisted payload is the Jackson 2 JSON of the briefing, row 1, stamped with the clock")
     void persistsJson() throws SQLException {
         seedOk();
@@ -753,6 +774,14 @@ class E2eLocalFixtureSeederTest {
         assertFailsLoudly("user 'lite' does not exist");
         verify(roleUsers).seed(argThat(E2eLocalFixtureSeederTest::isTheSeededPlaces));
         verify(roleUsers).verify();
+    }
+
+    @Test
+    @DisplayName("self-check: a warning that does not read back fails it")
+    void selfCheckNeedsTheWarning() throws SQLException {
+        doThrow(new IllegalStateException("Self-check: the fixture warning does not exist"))
+                .when(warningFixture).verify(argThat(E2eLocalFixtureSeederTest::isTheSeededPlaces));
+        assertFailsLoudly("fixture warning does not exist");
     }
 
     @Test

@@ -137,6 +137,9 @@ public class ForecastDispositionService {
                     .daysAhead(d.daysAhead())
                     .disposition(d.category().name())
                     .detail(truncate(d.detail(), 500))
+                    .solarLowCloud(d.solarLowCloud())
+                    .farSolarLowCloud(d.farSolarLowCloud())
+                    .lowCloud(d.lowCloud())
                     .build());
         }
         repository.saveAll(entities);

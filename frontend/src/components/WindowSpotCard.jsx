@@ -3,6 +3,56 @@ import PropTypes from 'prop-types';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
 import { leaveBy } from '../utils/leaveBy.js';
 import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
+import { rampFor } from '../utils/scoreRamp.js';
+import { useTheme } from '../hooks/useTheme.js';
+import { FavouriteMark, useIsStarredPlace } from './shared/FavouriteToggle.jsx';
+import Facts from './shared/Facts.jsx';
+
+/** The card's first line: the name, the bookmark mark, and the rating badge or where an outside place lies. */
+function SpotHead({
+  spot, bookmarked, outside, badge,
+}) {
+  return (
+    <span className="flex items-start justify-between gap-2">
+      <span className="text-row font-semibold leading-tight text-ink">
+        <FavouriteMark id={spot.locationId} />
+        {spot.locationName}
+        {bookmarked && <span className="sr-only">, bookmarked</span>}
+      </span>
+      {/* Omitted, never shown as a dash: an unrated spot is one nothing has looked at,
+          which is a different statement from a poor one. The window header omits its
+          own star for the same reason. */}
+      {outside && (
+        <span
+          data-testid="window-spot-outside"
+          className="min-w-0 text-right tabular-nums text-kicker text-ink-2"
+        >
+          outside your sub-regions
+        </span>
+      )}
+      {badge && (
+        <span
+          data-testid="window-spot-rating"
+          className="flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 tabular-nums text-kicker font-semibold"
+          style={badge}
+        >
+          {`${spot.rating}★`}
+        </span>
+      )}
+    </span>
+  );
+}
+
+SpotHead.propTypes = {
+  spot: PropTypes.shape({
+    locationId: PropTypes.number,
+    locationName: PropTypes.string.isRequired,
+    rating: PropTypes.number,
+  }).isRequired,
+  bookmarked: PropTypes.bool.isRequired,
+  outside: PropTypes.bool.isRequired,
+  badge: PropTypes.object,
+};
 
 /**
  * One spot, as a card — the film strip's unit and the drill-down grid's.
@@ -57,17 +107,20 @@ import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
  * @param {Function} [props.onBlur]
  */
 export default function WindowSpotCard({
-  spot, typeLabels, onOpen, openLabel = '◍ Open on map →',
+  spot, typeLabels, onOpen, openLabel = 'Open on map ›',
   onMouseEnter, onMouseLeave, onFocus, onBlur,
 }) {
+  const bookmarked = useIsStarredPlace(spot.locationId);
+  // The theme's ramp (F4a): a theme change re-renders this and re-colours the badge.
+  const ramp = rampFor(useTheme());
   // Outside the reader's sub-regions (S5b-1): no star, no badge, no unrated word — only where the place lies.
   const outside = spot.gated === true;
-  const badge = outside ? null : spotBadgeStyle(spot.rating);
+  const badge = outside ? null : spotBadgeStyle(spot.rating, ramp);
   const reach = reachLine(spot.driveMinutes, spot.distanceMiles);
   const leave = leaveBy(spot.solarEventTime, spot.driveMinutes);
   // The region and the types share one line and one separator, so a spot with no region still
-  // reads `Seascape` rather than ` · Seascape`. Both halves are independently absent.
-  const meta = [spot.regionName, ...(typeLabels || [])].filter(Boolean).join(' · ');
+  // reads `Seascape` rather than a leading gap. Both halves are independently absent.
+  const meta = [spot.regionName, ...(typeLabels || [])].filter(Boolean);
 
   return (
     <button
@@ -87,54 +140,18 @@ export default function WindowSpotCard({
       onBlur={onBlur}
       className={`wf-spot${spot.far ? ' far' : ''}`}
     >
-      <span className="flex items-start justify-between" style={{ gap: '8px' }}>
-        <span
-          className="text-plex-text"
-          style={{ fontSize: '12.5px', fontWeight: 600, lineHeight: 1.25 }}
-        >
-          {spot.locationName}
-        </span>
-        {/* Omitted, never shown as a dash: an unrated spot is one nothing has looked at,
-            which is a different statement from a poor one. The window header omits its
-            own star for the same reason. */}
-        {outside && (
-          <span
-            data-testid="window-spot-outside"
-            className="font-mono text-plex-text-secondary"
-            style={{ fontSize: '10px', textAlign: 'right', minWidth: 0 }}
-          >
-            outside your sub-regions
-          </span>
-        )}
-        {badge && (
-          <span
-            data-testid="window-spot-rating"
-            className="font-mono whitespace-nowrap"
-            style={{
-              fontSize: '10px',
-              fontWeight: 600,
-              padding: '2px 5px',
-              borderRadius: '5px',
-              flex: 'none',
-              ...badge,
-            }}
-          >
-            {`${spot.rating}★`}
-          </span>
-        )}
-      </span>
+      <SpotHead spot={spot} bookmarked={bookmarked} outside={outside} badge={badge} />
 
       {/* `window-spot-region` is the meta LINE, not the region alone — it carries the type words
           in the sheet, and can carry neither when a slot has no region and no join. The test-id
           keeps P6's name because renaming it would break the one proof that this extraction was
           pure, which is `WindowSpotStrip.test.jsx` passing unedited. */}
-      {meta && (
+      {meta.length > 0 && (
         <span
           data-testid="window-spot-region"
-          className="font-mono text-plex-text-secondary"
-          style={{ fontSize: '10px' }}
+          className="tabular-nums text-kicker text-ink-2"
         >
-          {meta}
+          <Facts items={meta} />
         </span>
       )}
 
@@ -145,10 +162,9 @@ export default function WindowSpotCard({
       {reach && (
         <span
           data-testid="window-spot-reach"
-          className={`wf-spot-reach font-mono${spot.far ? ' far' : ' text-plex-text-secondary'}`}
-          style={{ fontSize: '10px' }}
+          className={`wf-spot-reach tabular-nums text-kicker${spot.far ? ' far' : ' text-ink-2'}`}
         >
-          {reach}
+          <Facts items={reach} />
         </span>
       )}
 
@@ -157,9 +173,9 @@ export default function WindowSpotCard({
 
           The time takes the card's brightest ink at 600 while the words stay secondary: the
           design's own two-tone (`.lv` / `.lv b`), expressed in this app's tokens rather than in its
-          #EBD9A8. That hex is `--color-segment-active`, whose meaning on this screen is "this
+          #C8D6EA. That hex was the retired `--color-segment-active` (a pressed segment is now a solid `--color-on`), whose meaning on this screen was "this
           control is on", and it would be a third gold on a card already carrying the lead wash and
-          the badge — so the design's gold is REJECTED here and `--color-plex-text` carries the
+          the badge — so the design's gold is REJECTED here and `--color-ink` carries the
           emphasis instead. Measured over the card's own composited backdrop: 14.99:1 for the time
           and 7.03:1 for the words, 13.98 and 6.74 on the lead card's gold wash.
 
@@ -170,8 +186,7 @@ export default function WindowSpotCard({
       {leave && (
         <span
           data-testid="window-spot-leave"
-          className="font-mono text-plex-text-secondary"
-          style={{ fontSize: '10px' }}
+          className="tabular-nums text-kicker text-ink-2"
         >
           {/* Hidden from the accessible name: the card is a button named from its contents, and
               U+21B0 is announced by some screen readers as "upwards arrow with tip leftwards" —
@@ -179,19 +194,18 @@ export default function WindowSpotCard({
               The visible words are all still in the name, so 2.5.3 holds. */}
           <span aria-hidden="true">↰</span>
           {' leave '}
-          <b className="text-plex-text" style={{ fontWeight: 600 }}>{leave}</b>
+          <b className="font-semibold text-ink">{leave}</b>
         </span>
       )}
 
       {/* ⚠️ It names WHERE THE CLICK GOES, so it is the caller's word and not this card's. M4 (D-3)
-          retargeted the popup's copy of the ranked strip from the map to the location sheet, while
+          retargeted one copy of the ranked strip from the map to the (since-deleted) location sheet, while
           the drill-down sheet's copy still opens the map — one component, two destinations, and a
           card that promised a map and delivered a sheet would be lying in its own accessible name
           (the span is inside the button). Defaulted to the map so every caller written before M4 is
           byte-identical, which is plan §3 rule 10's caller-opt-in shape. */}
       <span
-        className="wf-spot-open font-mono text-plex-text-secondary"
-        style={{ fontSize: '10px', marginTop: 'auto' }}
+        className="wf-spot-open mt-auto tabular-nums text-kicker text-ink-2"
       >
         {openLabel}
       </span>
@@ -199,12 +213,12 @@ export default function WindowSpotCard({
   );
 }
 
-/** `🚗 45 min · 23 mi`, dropping whichever half this user has no data for. */
+/** `🚗 45 min` and `23 mi` as separate facts, dropping whichever this user has no data for. */
 function reachLine(driveMinutes, distanceMiles) {
   const drive = formatDriveDuration(driveMinutes);
   const distance = distanceMiles == null ? null : `${distanceMiles} mi`;
   const parts = [drive, distance].filter(Boolean);
-  return parts.length === 0 ? null : `🚗 ${parts.join(' · ')}`;
+  return parts.length === 0 ? null : [`🚗 ${parts[0]}`, ...parts.slice(1)];
 }
 
 /** The descriptor shape, shared with {@code WindowSpotStrip}'s own prop type. */

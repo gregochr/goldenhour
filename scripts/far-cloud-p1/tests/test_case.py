@@ -41,6 +41,21 @@ class HoursTest(unittest.TestCase):
         self.assertLess(azs[0], 250)
 
 
+class MeteosatWindowTest(unittest.TestCase):
+    def test_angel_sunset(self):
+        ev = case.event_time(54.914, -1.589, "2026-10-13", "SUNSET")
+        self.assertEqual(case.meteosat_window(ev, "SUNSET"), "15:30-17:20 UTC")
+
+    def test_bamburgh_sunrise(self):
+        ev = case.event_time(55.609, -1.710, "2026-12-05", "SUNRISE")
+        self.assertEqual(case.meteosat_window(ev, "SUNRISE"), "08:10-10:00 UTC")
+
+    def test_rounds_to_nearest_ten_minutes(self):
+        self.assertEqual(case.meteosat_window(datetime(2026, 6, 1, 20, 0, 0), "SUNSET"), "18:20-20:10 UTC")
+        self.assertEqual(case.meteosat_window(datetime(2026, 6, 1, 20, 4, 0), "SUNSET"), "18:20-20:10 UTC")
+        self.assertEqual(case.meteosat_window(datetime(2026, 6, 1, 20, 6, 0), "SUNSET"), "18:30-20:20 UTC")
+
+
 class SunLineTest(unittest.TestCase):
     def test_height_formula(self):
         self.assertAlmostEqual(case.sun_line_height_km(0, 5), 0.1)
@@ -112,6 +127,14 @@ class BuildCaseTest(unittest.TestCase):
         self.assertIn("15:30-17:20 UTC", md)
         self.assertIn("Meteosat", md)
         self.assertIn("17:00 UTC", md)
+
+    def test_sunrise_case_gets_a_morning_meteosat_window(self):
+        c = om.Client(tempfile.mkdtemp(), fetch=FakeOM(), pause_s=0)
+        cs = case.build_case(c, 55.609, -1.710, "2026-12-05", "SUNRISE", ["best_match"])
+        _, mp = case.write_outputs(cs, tempfile.mkdtemp())
+        md = open(mp).read()
+        self.assertIn("08:10-10:00 UTC", md)
+        self.assertNotIn("15:30-17:20", md)
 
     def test_dedupes_by_grid_cell_across_hours(self):
         fake = FakeOM()

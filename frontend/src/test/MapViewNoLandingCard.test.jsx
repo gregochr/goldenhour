@@ -16,54 +16,19 @@
  *   level from `landingHeader(landingRows(...))` instead of from the card's model.</li>
  * </ul>
  */
+import './mapViewQuietMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500, clientWidth: 800 }),
-  }),
-}));
-
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'ADMIN' }) }));
 
 let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 
 /** The probes: the callout is a bare marker (is a location selected?), and the label layer is a
@@ -71,6 +36,8 @@ vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 vi.mock('../components/map/MapCallout.jsx', () => ({
   default: () => <div data-testid="probe-callout" />,
 }));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 vi.mock('../components/map/MapLabels.jsx', () => ({
   default: (props) => (
     <button type="button" data-testid="probe-chip" onClick={() => props.onSelect('Bamburgh')}>
@@ -79,6 +46,7 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
   ),
 }));
 
+import './mapViewLeafletMocks.jsx';
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 
@@ -204,14 +172,15 @@ describe('the Map tab has no landing card (desktop)', () => {
 
     const menu = screen.getByTestId('wf-win-menu');
     expect(screen.queryByTestId('wf-win-landing')).toBeNull();
-    // No EARLIER group on this fixture, so the listbox of window rows is the menu's first child.
-    expect(menu.firstElementChild).toBe(screen.getByTestId('wf-win-listbox'));
+    // No EARLIER group on this fixture, so the listbox of window rows is the first child of the menu's scrolling body.
+    const body = screen.getByTestId('wf-win-menu-body');
+    expect(body.firstElementChild).toBe(screen.getByTestId('wf-win-listbox'));
     const rows = menu.querySelectorAll('[data-ev-id]');
     expect(rows.length).toBeGreaterThanOrEqual(2);
     expect(rows[0].getAttribute('data-ev-id')).toContain('SUNRISE');
     // G3 ends the menu with the guide's footer, so the drilldown row is the last before it (was: the last child).
-    expect(menu.lastElementChild).toBe(screen.getByTestId('wf-win-guide'));
-    expect(menu.lastElementChild.previousElementSibling).toBe(screen.getByTestId('wf-win-more'));
+    expect(body.lastElementChild).toBe(screen.getByTestId('wf-win-guide'));
+    expect(body.lastElementChild.previousElementSibling).toBe(screen.getByTestId('wf-win-more'));
   });
 
   it('Escape, fired at the focused element in the pane, still closes the window panel', async () => {

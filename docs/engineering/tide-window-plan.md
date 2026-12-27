@@ -8,6 +8,9 @@ any phase; **this document is the *port* plan**: what the codebase already has, 
 new, where the spec and the code disagree on purpose, and how the work cuts into single-session
 phases for **Sonnet** sessions.
 
+*2026-12-24 (owner):* the served fit phrase no longer prints a height, in either form; `tideHeight` is stored but
+not served. Height wording below is as planned at the time.
+
 **The one-sentence version.** A strong sunrise at mid water is the commonest coastal disappointment,
 and today the map answers it by making the coast *disappear*: a coastal slot whose tide misses is
 withheld from Claude, served with no rating, and hidden by the map's default "hide unknown" filter,

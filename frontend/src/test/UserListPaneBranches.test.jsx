@@ -43,7 +43,7 @@ describe('UserListPane — edge rows', () => {
     renderPane([makeUser({ role: 'GUEST' })]);
 
     const label = within(screen.getByTestId('users-row-1')).getByText('GUEST');
-    expect(label).toHaveClass('text-plex-text');
-    expect(label).not.toHaveClass('text-plex-gold');
+    expect(label).toHaveClass('text-ink');
+    expect(label).not.toHaveClass('text-on');
   });
 });

@@ -24,6 +24,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import WindowFirstHeatStrip from '../components/WindowFirstHeatStrip.jsx';
+import { REST_LINES } from '../utils/restLine.js';
 import { labelInNameResult } from './labelInNameCheck.js';
 
 vi.mock('../utils/heatField.js', async (importOriginal) => {
@@ -66,6 +67,15 @@ const spot = {
   id: 1, name: 'Whitby', lat: 54.49, lng: -0.61, regionName: 'North York Moors & Coast',
   rid: 'North York Moors & Coast', skySubject: true, bortleClass: 3, scores: [4],
 };
+const SKY_POOL = Array.from({ length: 10 }, (_, i) => ({
+  key: String(i + 1), locationId: i + 1, locationName: `Place ${i + 1}`, regionName: 'North York Moors & Coast',
+  rating: 2, sky: 'CLEAR', driveMinutes: 30, solarEventTime: `${TODAY}T17:41:00`,
+}));
+const BEST_SPOT = {
+  key: '1', locationId: 1, locationName: 'Whitby', regionName: 'North York Moors & Coast', rating: 4, driveMinutes: 30,
+  solarEventTime: `${TODAY}T17:41:00`,
+};
+const UNRATED_SPOT = { ...BEST_SPOT, rating: null };
 const SPOTS = [spot];
 const pointsFor = (cards) => new Map(cards.filter((c) => !c.away).map((c) => [c.key, [{
   id: 1, name: 'Whitby', lat: 54.49, lng: -0.61, rid: 'North York Moors & Coast', r: [4],
@@ -114,7 +124,7 @@ const VARIANTS = [
   ['an Ask-highlighted card', [card(TODAY, 'SUNSET', { pickKind: 'best' })], { highlightKeys: new Map([[SUNSET, 2]]) }],
   // The wording variants: each prints a DIFFERENT visible word than the rated card's ("unsettled", "Too few", "Poor").
   ['a blanked stand-down (visible "unsettled")', [card(TODAY, 'SUNSET', {
-    verdict: 'STAND_DOWN', verdictLabel: 'Poor', verdictBlanked: true, verdictMean: null,
+    verdict: 'STAND_DOWN', verdictLabel: 'Poor', blankedReason: 'STOOD_DOWN', verdictMean: null,
   })], {}],
   ['an UNRATED word (visible "Too few")', [card(TODAY, 'SUNSET', {
     verdict: 'UNRATED', verdictLabel: 'Too few rated', verdictMean: 3.6,
@@ -123,6 +133,38 @@ const VARIANTS = [
     verdict: 'STAND_DOWN', verdictLabel: 'Poor', verdictMean: 2.0,
   })], {}],
   ['an Ask-ranked card (visible rank circle)', [card(TODAY, 'SUNSET')], { highlightKeys: new Map([[SUNSET, 3]]) }],
+  // The sky words (sky-symbols-plan.md, SK2): the row's word and share, and the friendly line, are visible text.
+  ['a Poor card over clear places (sky row and clear line)', [card(TODAY, 'SUNSET', {
+    verdict: 'STAND_DOWN', verdictLabel: 'Poor', verdictMean: 2.0, pool: SKY_POOL,
+  })], {}],
+  ['a Maybe card over high cloud (sky row only)', [card(TODAY, 'SUNSET', {
+    verdict: 'MAYBE', verdictLabel: 'Maybe', pool: SKY_POOL.map((s) => ({ ...s, sky: 'HIGH_CLOUD' })),
+  })], {}],
+  // The place line (strip-back-plan.md SB1): the best place's name, and the nearest-region lines with their colon and comma.
+  ['a card naming its best place and the star mean', [card(TODAY, 'SUNSET', {
+    verdictMean: 3.5, pool: [BEST_SPOT], bestReach: BEST_SPOT,
+  })], {}],
+  ['a card whose places are beyond the tier (Nearest: …, beyond 45 min)', [card(TODAY, 'SUNSET', {
+    verdictMean: 3.5, reachLimitMinutes: 45, hotRegionName: 'Northumberland', pool: [UNRATED_SPOT],
+  })], {}],
+  ['a card whose places have no route (Nearest: …, no route from home)', [card(TODAY, 'SUNSET', {
+    verdictMean: 3.5, reachLimitMinutes: 45, hotRegionName: 'Northumberland', pool: [UNRATED_SPOT], reachUnroutableRemoved: 2,
+  })], {}],
+  // The undecided note and its Best line (changeable-plan.md): the note's word and "wait and see" are visible text.
+  // STAND_DOWN/Poor as the other blanked-note variants: jsdom applies no stylesheet, so an AWAITING card's hidden
+  // "Not scored" word would count as visible here though the name (rightly) drops it beside a note.
+  ['an undecided card (visible "undecided")', [card(TODAY, 'SUNSET', {
+    verdict: 'STAND_DOWN', verdictLabel: 'Poor', blankedReason: 'CHANGEABLE', verdictMean: null, bestRating: null,
+  })], {}],
+  ['an undecided card with an empty pool (Best "wait and see")', [card(TODAY, 'SUNSET', {
+    verdict: 'STAND_DOWN', verdictLabel: 'Poor', blankedReason: 'CHANGEABLE', verdictMean: null, pool: [],
+    reachMeasured: false, bestRating: null,
+  })], {}],
+  // The rest line (rest-line-plan.md): a mixed-case line in the Best row of a stood-down card with an empty pool.
+  ['a stood-down card with a rest line in its Best row', [card(TODAY, 'SUNSET', {
+    verdict: 'STAND_DOWN', verdictLabel: 'Poor', blankedReason: 'STOOD_DOWN', blankedSky: 'RAIN', verdictMean: null,
+    pool: [], bestRating: null,
+  })], {}],
 ];
 
 describe('WCAG 2.5.3, by axe\'s own rule (label-content-name-mismatch)', () => {
@@ -142,13 +184,18 @@ describe('WCAG 2.5.3, by the words (the rule is inapplicable in a browser, so th
     await renderStrip(cards, props);
     const control = screen.getByTestId('wf-heat-card-button');
     const name = nameOf(control);
-    const visible = ['wf-heat-time', 'wf-heat-verdict', 'wf-heat-sun', 'wf-heat-legend', 'wf-heat-blanked', 'wf-heat-ask-rank']
-      .map((id) => screen.queryByTestId(id))
-      .filter(Boolean)
-      .map((el) => el.textContent.trim().toLowerCase());
+    // The colon in "Nearest: X, beyond 45 min" is punctuation, not speech: the name says "nearest X, beyond 45 min".
+    const words = (el) => el.textContent.trim().toLowerCase().replace(/[.]$/, '').replace(/★/g, '').replace(/\s+/g, ' ').trim();
+    const visible = ['wf-heat-time', 'wf-heat-verdict', 'wf-heat-sun', 'wf-heat-legend', 'wf-heat-blanked', 'wf-heat-ask-rank',
+      'wf-heat-sky-word', 'wf-heat-sky-share', 'wf-heat-clear-line', 'wf-heat-mean', 'wf-heat-best']
+      .map((id) => [id, screen.queryByTestId(id)])
+      .filter(([, el]) => el)
+      // Trailing punctuation is not spoken (the friendly line's full stop).
+      .map(([id, el]) => (id === 'wf-heat-best' ? words(el).replace(/:/g, '') : words(el)));
+    const spoken = name;
     // The time, the verdict word and the sun word are on EVERY card; the pick word only on a pick.
     expect(visible.length).toBeGreaterThanOrEqual(3);
-    visible.forEach((text) => expect(name, `"${text}"`).toContain(text));
+    visible.forEach((text) => expect(spoken, `"${text}"`).toContain(text));
     // And the same through the accessibility tree, not only the IDREF's text: for EVERY visible entry.
     visible.forEach((text) => {
       expect(control).toHaveAccessibleName(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
@@ -163,6 +210,24 @@ describe('the wording variants really draw the words they are meant to check', (
   ])('%s draws its own visible element (or the guard above proves nothing)', async (_n, [, cards, props], testId) => {
     await renderStrip(cards, props);
     expect(screen.getByTestId(testId).textContent.trim()).not.toBe('');
+  });
+
+  it.each([
+    ['beyond the tier', 'a card whose places are beyond the tier', 'Nearest: Northumberland, beyond 45 min'],
+    ['no route', 'a card whose places have no route', 'Nearest: Northumberland, no route from home'],
+    ['the best place', 'a card naming its best place', 'Whitby'],
+  ])('the %s variant draws its own place line, so the guard checks the colon and the comma', async (_n, label, text) => {
+    const [, cards, props] = VARIANTS.find(([name]) => name.startsWith(label));
+    await renderStrip(cards, props);
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(text);
+  });
+
+  it('the rest-line variant draws a rest line from the wet sunset list in its Best row', async () => {
+    const [, cards, props] = VARIANTS.find(([name]) => name.startsWith('a stood-down card with a rest line'));
+    await renderStrip(cards, props);
+    const text = screen.getByTestId('wf-heat-best').textContent.trim();
+    expect(REST_LINES.WET.SUNSET).toContain(text);
+    expect(screen.getByTestId('wf-heat-best')).toHaveAttribute('title', 'Stood down by the weather');
   });
 
   it('the UNRATED variant prints the short form and the STAND_DOWN variant the word', async () => {
@@ -287,7 +352,7 @@ describe('the hit button\'s stylesheet (jsdom applies none, so it is read as tex
 
   it('draws the focus ring itself, in gold at 2px', () => {
     const rule = body('.wf-hc-hit:focus-visible');
-    expect(rule).toMatch(/outline:\s*2px solid var\(--color-plex-gold\)/);
+    expect(rule).toMatch(/outline:\s*2px solid var\(--color-focus\)/);
   });
 
   it('on a coarse pointer the button takes the touch and every other child of the card passes it through', () => {

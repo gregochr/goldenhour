@@ -31,8 +31,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * Ask's side of the neighbour guard (neighbour-guard plan G2): a slot the guard marked as rated far
- * above the places beside it keeps its star but is never offered, validated, re-offered by a thread,
+ * Ask's side of the neighbour guard (neighbour-guard plan G2): a slot the guard marked as
+ * out of line with the places beside it keeps its star but is never offered, validated, re-offered by a thread,
  * re-served from a Ready answer or counted in {@code list_windows}' best rating. Real snapshots built
  * through the real builder from a served tree that carries the mark.
  */
@@ -125,7 +125,7 @@ class AskNeighbourOutlierTest {
         AskThreadContext context = context(thread(1L), snapshotOf(wall(true)));
 
         assertThat(context.exchanges().getFirst().pickLines())
-                .containsExactly("1. Caw Gap · held back: rated well above the places beside it");
+                .containsExactly("1. Caw Gap · held back: out of line with the places beside it");
         assertThat(context.fact().picks()).isEmpty();
         assertThat(context.fact().droppedPicks()).containsExactly(pair(1L));
         assertThat(context.fact().heldBack()).containsExactly(pair(1L));
@@ -206,7 +206,7 @@ class AskNeighbourOutlierTest {
         AskToolResult<AskTools.RankSpotsResult> result = rank(tools(snapshotOf(wall(true))));
 
         assertThat(result.payload().note()).isEqualTo(
-                "1 place in these windows is rated well above the places beside it and is not offered.");
+                "1 place in these windows is out of line with the places beside it and is not offered.");
         assertThat(result.content()).doesNotContain("Caw Gap").doesNotContain("\"locationId\":1,");
     }
 
@@ -220,7 +220,7 @@ class AskNeighbourOutlierTest {
         BriefingRegion none = AskFixtures.region("Wall", true, AskFixtures.slot(4L, "Housesteads", 3));
 
         assertThat(rank(tools(snapshotOf(two))).payload().note()).isEqualTo(
-                "2 places in these windows are rated well above the places beside them and are not offered.");
+                "2 places in these windows are out of line with the places beside them and are not offered.");
         assertThat(rank(tools(snapshotOf(none))).payload().note()).isNull();
     }
 
@@ -234,7 +234,7 @@ class AskNeighbourOutlierTest {
         AskSnapshot snapshot = snapshotOf(onlyMarked, hills);
 
         assertThat(rank(tools(snapshotOf(onlyMarked))).payload().note()).isEqualTo(
-                "Nothing rated 3★ or better in scope. 1 place in these windows is rated well above the "
+                "Nothing rated 3★ or better in scope. 1 place in these windows is out of line with the "
                         + "places beside it and is not offered.");
         assertThat(rank(new AskTools(snapshot, AskUserContext.userLess(), TestScopes.of("Hills"), driveTimes,
                 mapper)).payload().note()).as("the marked place is outside the scope").isNull();
@@ -260,8 +260,8 @@ class AskNeighbourOutlierTest {
         assertThat(result.accepted()).isTrue();
         assertThat(result.answer().answerable()).isFalse();
         assertThat(result.answer().missing()).isEqualTo(HELD_BACK_MISSING);
-        assertThat(result.answer().summary()).isEqualTo("The places from your earlier answers are rated well "
-                + "above the places beside them, so PhotoCast is not suggesting them.");
+        assertThat(result.answer().summary()).isEqualTo("The places from your earlier answers are out of line "
+                + "with the places beside them, so PhotoCast is not suggesting them.");
     }
 
     @Test

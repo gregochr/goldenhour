@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service.notification;
 
 import java.util.Map;
+import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -25,6 +26,8 @@ class EmailTemplateRenderingTest {
     private static final String[] RETIRED = {
             "#E5A00D", "#181A1E", "#252830", "#3A3D45", "#A0A0A0", "#6B6B6B", "#EBEBEB", "Fiery Skies"
     };
+
+    private static final Pattern HTML_TAG = Pattern.compile("<html\\b[^>]*>");
 
     private static SpringTemplateEngine engine;
 
@@ -99,7 +102,7 @@ class EmailTemplateRenderingTest {
         assertThat(html).contains("<h2").contains(heading);
         assertThat(html).contains("alice");
         assertThat(html).contains(distinctValue);
-        assertThat(html).contains("background-color:#181210").contains("background-color:#221A15");
+        assertThat(html).contains("background-color:#0E141B").contains("background-color:#172029");
         assertThat(html).contains("name=\"color-scheme\"");
         assertThat(html).as("only the template's own head, not the fragment file's").containsOnlyOnce("<head>")
                 .doesNotContain("email brand fragments");
@@ -128,6 +131,18 @@ class EmailTemplateRenderingTest {
         for (String retired : RETIRED) {
             assertThat(html).as("%s must not contain %s", template, retired).doesNotContainIgnoringCase(retired);
         }
+    }
+
+    @ParameterizedTest(name = "{0} states its language on the one root element")
+    @MethodSource("templates")
+    @DisplayName("each rendered email has one <html> element, marked lang=\"en-GB\"")
+    void statesItsLanguage(String template, String heading, Map<String, Object> variables,
+                           String distinctValue) {
+        String html = render(template, variables);
+
+        assertThat(HTML_TAG.matcher(html).results().map(MatchResult::group))
+                .as("root elements: the fragment file's own <html> must never be pulled in")
+                .containsExactly("<html lang=\"en-GB\">");
     }
 
     @ParameterizedTest(name = "{0} keeps the lockup flush left")

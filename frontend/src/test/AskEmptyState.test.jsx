@@ -14,7 +14,7 @@ import {
   removeAskConversationMocks,
 } from './askConversationHarness.jsx';
 import {
-  briefing, ownResponse, readyResponse, settings,
+  briefing, ownResponse, settings,
 } from './askFixtures.js';
 
 vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
@@ -37,40 +37,34 @@ beforeEach(installAskConversationMocks);
 afterEach(removeAskConversationMocks);
 
 describe('AskConversation — the empty state', () => {
-  it('offers the Ready questions of this tab, each tagged Ready, and none of another tab’s', async () => {
+  it('offers the Ready questions of this view, each tagged Ready, and none of another view’s', async () => {
     await renderAsk();
 
     const list = await screen.findByTestId('ask-ready-list');
     expect(within(list).getByTestId('ask-ready-BEST_NEXT')).toHaveTextContent('Best spot tonight?');
     expect(within(list).getByTestId('ask-ready-AM_OR_PM')).toHaveTextContent('Sunrise or sunset tomorrow?');
     expect(within(list).queryByTestId('ask-ready-COASTAL_HIGH')).toBeNull();
-    expect(within(list).queryByTestId('ask-ready-RARE_EVENTS')).toBeNull();
-    expect(within(list).getAllByText('Ready')).toHaveLength(2);
+    // The rare-events question is the plan view's too: Further ahead is part of the screen (D8).
+    expect(within(list).getByTestId('ask-ready-RARE_EVENTS')).toHaveTextContent('Any rare events coming up?');
+    expect(within(list).getAllByText('Ready')).toHaveLength(3);
   });
 
-  it('changes the suggestions with the tab', async () => {
-    await renderAsk({ view: 'coming-up', viewLabel: 'Coming up · all' });
+  it('changes the suggestions with the view', async () => {
+    await renderAsk({ view: 'map', viewLabel: 'Map · all' });
 
     const list = await screen.findByTestId('ask-ready-list');
     expect(within(list).getAllByRole('button').map((b) => b.dataset.testid))
-      .toEqual(['ask-ready-RARE_EVENTS']);
+      .toEqual(['ask-ready-BEST_NEXT', 'ask-ready-COASTAL_HIGH', 'ask-ready-RARE_EVENTS']);
   });
 
-  it('names the run from the payload, never a hard-coded one', async () => {
-    const body = readyResponse();
-    body.questions.forEach((q) => { q.runLabel = '07:15'; q.generatedAt = '2026-10-05T06:15:00'; });
-    getReady.mockResolvedValue(body);
-
-    await renderAsk();
-
-    expect(await screen.findByText('Ready from the 07:15 run · free')).toBeInTheDocument();
-    expect(screen.queryByText(/06:00/)).toBeNull();
-  });
-
-  it('names the newest run among the questions offered', async () => {
+  it('heads the list "Ready questions, free" with no time, though the questions come from different runs', async () => {
+    // The map view lists questions built at 06:02 and at 18:03: no one time would be true of them.
     await renderAsk({ view: 'map', viewLabel: 'Map · My area' });
 
-    expect(await screen.findByText('Ready from the 18:03 run · free')).toBeInTheDocument();
+    const list = await screen.findByTestId('ask-ready-list');
+    expect(list).toHaveAccessibleName('Ready questions, free');
+    expect(within(list).getByText('Ready questions')).toBeInTheDocument();
+    expect(list).not.toHaveTextContent(/\d{2}:\d{2}/);
   });
 
   it('shows no Ready section, and keeps the allowance, when the server lists no questions', async () => {
@@ -114,24 +108,24 @@ describe('AskConversation — the empty state', () => {
   });
 
   describe('the allowance line', () => {
-    it.each(['PRO_USER', 'ADMIN'])('shows a %s only "N of M left today"', async (role) => {
+    it.each(['PRO_USER', 'ADMIN'])('shows a %s only "N of M questions left today"', async (role) => {
       auth.role = role;
       getAskSettings.mockResolvedValue(settings({ used: 4, limit: 30, left: 26 }));
 
       await renderAsk();
 
       const line = await screen.findByTestId('ask-allowance');
-      expect(line).toHaveTextContent(/^26 of 30 left today$/);
+      expect(line).toHaveTextContent(/^26 of 30 questions left today$/);
       expect(within(line).queryByTestId('pro-pill')).toBeNull();
     });
 
-    it('says "0 of 30 left today" to a Pro reader at zero', async () => {
+    it('says "0 of 30 questions left today" to a Pro reader at zero', async () => {
       auth.role = 'PRO_USER';
       getAskSettings.mockResolvedValue(settings({ used: 30, limit: 30, left: 0 }));
 
       await renderAsk();
 
-      expect(await screen.findByTestId('ask-allowance')).toHaveTextContent('0 of 30 left today');
+      expect(await screen.findByTestId('ask-allowance')).toHaveTextContent(/^0 of 30 questions left today$/);
     });
 
     it('claims nothing until the server has answered — no "0 left" while it loads', async () => {
@@ -158,7 +152,7 @@ describe('AskConversation — the empty state', () => {
       await renderAsk();
 
       expect(await screen.findByTestId('ask-typed-off')).toHaveTextContent(/unavailable right now/);
-      await waitFor(() => expect(ctx.typedDisabled).toBe(true));
+      await waitFor(() => expect(ctx.current.typedDisabled).toBe(true));
       expect(screen.getByTestId('ask-ready-BEST_NEXT')).toBeEnabled();
     });
   });
@@ -186,7 +180,7 @@ describe('AskConversation — the empty state', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Remove Mon sunset from the question' }));
 
       expect(screen.queryByTestId('ask-chip-window')).toBeNull();
-      expect(ctx.removedWindow).toBe('2026-10-05_sunset');
+      expect(ctx.current.removedWindow).toBe('2026-10-05_sunset');
       await askTyped('What about Sunday?', { windowId: '2026-10-05_sunset', regionIds: [3], view: 'map' });
       expect(ask).toHaveBeenCalledWith({ question: 'What about Sunday?', regionIds: [3], view: 'map' });
     });
@@ -198,12 +192,12 @@ describe('AskConversation — the empty state', () => {
         mapContext: mapCtx({ windowLabel: 'Mon sunset', windowId: '2026-10-05_sunset' }),
       });
       fireEvent.click(screen.getByTestId('ask-chip-window-remove'));
-      expect(ctx.removedWindow).toBe('2026-10-05_sunset');
+      expect(ctx.current.removedWindow).toBe('2026-10-05_sunset');
 
-      act(() => ctx.restoreContextWindow());
+      act(() => ctx.current.restoreContextWindow());
 
       expect(screen.getByTestId('ask-chip-window')).toBeInTheDocument();
-      expect(ctx.removedWindow).toBeNull();
+      expect(ctx.current.removedWindow).toBeNull();
     });
 
     it('brings the chip back by itself when a DIFFERENT window arrives — a removal is of that window only', async () => {

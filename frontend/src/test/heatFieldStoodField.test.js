@@ -1,8 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { drawGeo, drawTiles, bbox, load } from '../utils/heatField.js';
+import { bbox, load } from '../utils/heatField.js';
 import { installCanvasStub, PATH_METHODS } from './heatFieldCanvasStub.js';
-import { rampRgb } from '../utils/scoreRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
 import { STOOD_FIELD_SCORE } from '../utils/heatSpots.js';
+import { drawGeo, drawTiles } from './heatHost.js';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampRgb = rampFor('dark').rgb;
 
 /**
  * The stood-down field (stood-down-field-plan.md D2): {@code opts.stoodField} blends weather-stood
@@ -50,7 +54,7 @@ describe('the stood field colours the field (the Sunday 15 November case)', () =
   const THREES = [150, 160, 170, 180, 190].map((x) => at(x, 100, { r: [3] }));
   const RATED = [FOUR, ...THREES];
   const STOOD = Array.from({ length: 19 }, (_, i) => at(110 + (i % 10) * 13, 70 + Math.floor(i / 10) * 60));
-  const OPTS = { radius: 40, grid: 6 };
+  const OPTS = { radius: 40, grid: 6, localPeak: true };
 
   it('has the fixture the plan describes: 6 rated, 19 stood', () => {
     expect(RATED).toHaveLength(6);
@@ -63,7 +67,27 @@ describe('the stood field colours the field (the Sunday 15 November case)', () =
     const before = rgbAt(without, 170, 100);
     const after = rgbAt(withField, 170, 100);
     expect(distance(before, rampRgb(3))).toBeLessThan(distance(before, rampRgb(1)));
-    expect(distance(after, rampRgb(1))).toBeLessThan(distance(after, rampRgb(3)));
+    // The 3 star pins themselves keep their own colour (the local peak, map-tab.md), so this point is not the test.
+    expect(distance(after, rampRgb(3))).toBeLessThan(distance(after, rampRgb(1)));
+  });
+
+  it('keeps the stood field cooling the area: under 8% of painted cells (alpha 100 or more) score 2.9 stars or more, and far more without it', () => {
+    // A score-encoding ramp (red = score x 40) so a cell decodes straight back to its score.
+    const scoreOpts = { ...OPTS, ramp: (s) => [s * 40, 0, 0] };
+    const share = (extra) => {
+      const f = drawTiles(canvasWithContext().cv, fakeMap(300, 200), RATED, 0, { ...scoreOpts, ...extra });
+      let covered = 0;
+      let warm = 0;
+      for (let k = 0; k < f.img.data.length; k += 4) {
+        // Only cells the field paints firmly: the faint fringe is not what the plan's D2 is about.
+        if (f.img.data[k + 3] < 100) continue;
+        covered += 1;
+        if (f.img.data[k] >= 2.9 * 40) warm += 1;
+      }
+      return warm / covered;
+    };
+    expect(share({ stoodField: STOOD })).toBeLessThan(0.08);
+    expect(share({})).toBeGreaterThan(0.2);
   });
 
   it('leaves the ground beside the 4 star warm', () => {

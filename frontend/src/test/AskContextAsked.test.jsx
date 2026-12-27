@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -7,7 +7,6 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { WindowFirstBriefingProvider } from '../context/WindowFirstBriefingContext.jsx';
-import { AskProvider, useAsk } from '../context/AskContext.jsx';
 import AskConversation from '../components/ask/AskConversation.jsx';
 import AskInputRow from '../components/ask/AskInputRow.jsx';
 import useAskRequestContext from '../hooks/useAskRequestContext.js';
@@ -36,6 +35,9 @@ import { ask, getAskSettings, getReady } from '../api/askApi.js';
 
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
 
+import { AskProvider, useAsk } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk as ctx } from './askProbe.jsx';
+
 /**
  * What an answer remembers about the context it was ASKED in, and the channel the Map publishes its
  * scope and window through (F3, `docs/engineering/ask-photocast-plan.md` §2.6 and the F2 note's
@@ -45,13 +47,6 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER
  * through a capture of its value and the two components that read the context — the conversation's
  * chips and the input row — on the real briefing provider.
  */
-
-let ctx;
-function Capture() {
-  const value = useAsk();
-  useEffect(() => { ctx = value; });
-  return null;
-}
 
 const MAP_CONTEXT = {
   regionIds: [3],
@@ -109,7 +104,6 @@ beforeEach(() => {
   fetchRegionDriveTimes.mockResolvedValue({});
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
-  ctx = undefined;
 });
 
 afterEach(() => {
@@ -130,15 +124,15 @@ describe('an answer remembers the context it was asked in', () => {
     });
   });
 
-  it('⚠️ a tab switch does not relabel it: the chips keep saying what was SENT', async () => {
+  it('⚠️ a move to the screen does not relabel it: the chips keep saying what was SENT', async () => {
     ask.mockResolvedValue(ownResponse());
     const view = await renderAsk();
     await askTyped('Where is good?', SENT);
     expect(screen.getByTestId('ask-chip-view')).toHaveTextContent('Map · The Lake District');
     expect(screen.getByTestId('ask-chip-window')).toHaveTextContent('Saturday sunrise');
 
-    // The reader moves to Coming up: the surface now says something else...
-    view.rerender(tree({ view: 'coming-up', viewLabel: 'Coming up · all regions' }));
+    // The reader leaves the map for the screen: the surface now says something else...
+    view.rerender(tree({ view: 'plan', viewLabel: 'This week · all regions' }));
 
     // ...but the answer on screen was not asked there.
     expect(screen.getByTestId('ask-chip-view')).toHaveTextContent('Map · The Lake District');
@@ -395,6 +389,18 @@ describe('selectPick numbers every choice', () => {
     expect(ctx.selectionNonce).toBe(before);
   });
 
+  it('keeps the latest nonce readable while a follow-up is in flight, the answer and its picks gone', async () => {
+    await answered();
+    act(() => ctx.selectPick(1));
+    const chosen = ctx.selectionNonce;
+    ask.mockReturnValue(new Promise(() => {}));
+
+    act(() => { ctx.askTyped('And tomorrow?', { view: 'plan' }); });
+
+    expect(ctx.selectionNonce).toBe(0);
+    expect(ctx.latestSelectionNonce).toBe(chosen);
+  });
+
   it('never reuses a nonce across answers', async () => {
     await answered();
     act(() => ctx.selectPick(1));
@@ -411,7 +417,8 @@ describe('useAskRequestContext', () => {
   let seen;
   function Probe({ view, viewLabel }) {
     const value = useAskRequestContext(view, viewLabel);
-    useEffect(() => { seen = value; });
+    // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
+    useLayoutEffect(() => { seen = value; });
     return null;
   }
   const probed = (view, viewLabel) => (
@@ -435,6 +442,8 @@ describe('useAskRequestContext', () => {
       viewLabel: 'Map · The Lake District',
       windowId: '2026-10-10_sunrise',
       windowLabel: 'Saturday sunrise',
+      windowAway: false,
+      placeName: null,
     });
   });
 
@@ -458,6 +467,8 @@ describe('useAskRequestContext', () => {
 
     expect(seen).toEqual({
       view: 'plan', regionIds: [], scope: 'all', viewLabel: 'Plan · all regions', windowId: null, windowLabel: null,
+      windowAway: false,
+      placeName: null,
     });
   });
 
@@ -468,6 +479,69 @@ describe('useAskRequestContext', () => {
     expect(seen.regionIds).toEqual([]);
     expect(seen.viewLabel).toBe('Map · all regions');
     expect(seen.windowId).toBeNull();
+  });
+
+  describe('placeName (ask-question-buttons-plan.md B4)', () => {
+    const withPlace = (place, over = {}) => ({ ...MAP_CONTEXT, ...over, place: { name: 'Low Hauxley', ...place } });
+    const publish = async (context, view = 'map') => {
+      render(probed(view, 'Map · all regions'));
+      await waitFor(() => expect(ctx?.availability).toBe('on'));
+      act(() => ctx.registerMapContext(context));
+    };
+
+    it('is the place when it has a slot in the window carried', async () => {
+      await publish(withPlace({ inWindow: true, inAny: true }));
+
+      expect(seen.placeName).toBe('Low Hauxley');
+    });
+
+    it('is null when it has no slot in the window carried, though it has one elsewhere', async () => {
+      await publish(withPlace({ inWindow: false, inAny: true }));
+
+      expect(seen.placeName).toBeNull();
+    });
+
+    it('with no window, is the place for any slot at all', async () => {
+      await publish(withPlace({ inWindow: false, inAny: true }, { windowId: null, windowLabel: null }));
+
+      expect(seen.placeName).toBe('Low Hauxley');
+    });
+
+    it('takes a window the reader removed as no window', async () => {
+      await publish(withPlace({ inWindow: false, inAny: true }));
+
+      act(() => ctx.removeContextWindow(MAP_CONTEXT.windowId));
+
+      expect(seen.placeName).toBe('Low Hauxley');
+    });
+
+    it('is null off the map view', async () => {
+      await publish(withPlace({ inWindow: true, inAny: true }), 'plan');
+
+      expect(seen.placeName).toBeNull();
+    });
+
+    it('says a travel day\'s window is away, and not once the reader has removed it', async () => {
+      await publish(withPlace({ inWindow: false, inAny: true }, { windowAway: true }));
+      expect(seen.windowAway).toBe(true);
+
+      act(() => ctx.removeContextWindow(MAP_CONTEXT.windowId));
+
+      expect(seen.windowAway).toBe(false);
+      expect(seen.placeName).toBe('Low Hauxley');
+    });
+
+    it('⚠️ is never sent: the request body carries no such field', async () => {
+      ask.mockResolvedValue(ownResponse());
+      await publish(withPlace({ inWindow: true, inAny: true }, { windowAway: true }));
+
+      await askTyped('How is Low Hauxley?', { ...seen });
+
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(ask.mock.calls[0][0]).toEqual({
+        question: 'How is Low Hauxley?', regionIds: [3], view: 'map', windowId: MAP_CONTEXT.windowId,
+      });
+    });
   });
 });
 

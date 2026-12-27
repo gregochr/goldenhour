@@ -1,3 +1,5 @@
+import './appApiMocks.js';
+import { mapOffered, menuRow, openMapView, openMapWhenOffered, pressMenuRow } from './shellMapDoor.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
@@ -5,7 +7,6 @@ import {
 } from '@testing-library/react';
 import App from '../App.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
-import * as scoreRamp from '../utils/scoreRamp.js';
 import { ukDateStrOffset } from '../utils/mapDates.js';
 
 /**
@@ -26,30 +27,6 @@ import { ukDateStrOffset } from '../utils/mapDates.js';
  * the aurora banner makes no viewline read (it returns in the banner's B3, behind a flag).
  */
 
-vi.mock('../api/forecastApi.js', () => ({
-  fetchForecasts: vi.fn(),
-  fetchLocations: vi.fn(),
-  // AuthContext imports this for its logout sweep.
-  clearForecastDetailCache: vi.fn(),
-}));
-vi.mock('../api/briefingApi.js', () => ({
-  getDailyBriefing: vi.fn(),
-}));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({
-  getSettings: vi.fn(),
-  getReach: vi.fn(),
-  getDriveTimes: vi.fn(),
-  lookupPostcode: vi.fn(),
-  saveHome: vi.fn(),
-  refreshDriveTimes: vi.fn(),
-  saveMapColourPreferences: vi.fn(),
-  saveMapTideMode: vi.fn(),
-  markComingUpSeen: vi.fn(),
-  reverseLookupPostcode: vi.fn(),
-  markPostcodePromptDismissed: vi.fn(),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
 // The sub-region picker (S4). Enforcement is off by default here, which is the shipped state: the app
 // is then exactly what it was. The sign-in prompt's own block at the foot of this file turns it on.
 vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn(), saveSubRegions: vi.fn() }));
@@ -57,67 +34,30 @@ vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn(), saveSubRegion
 // file asserts only that the Map TAB exists, which is `WindowFirstShell`'s doing off a non-null
 // `mapPane` — so a stub pane leaves them all untouched.
 const mapPaneProps = { last: null };
+vi.mock('../components/WindowFirstShell.jsx', async (importOriginal) => (
+  (await import('./shellMapDoor.js')).withMapDoors(await importOriginal())
+));
 vi.mock('../components/WindowFirstMapPane.jsx', () => ({
   default: (props) => {
     mapPaneProps.last = props;
     return <div data-testid="map-pane-stub" />;
   },
 }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 // The banner's lazy field thumbnail pulls the heat kernel and a canvas jsdom does not have; this file
 // asks which sites the banner NAMES and which provider it reads, never what is painted.
 vi.mock('../components/AuroraFieldThumb.jsx', () => ({
   default: () => <div data-testid="aurora-field-stub" />,
 }));
-// This whole file assumes Plan-first — nearly every test below opens on Plan and clicks its own
-// way to Map. jsdom's `matchMedia` stub answers "no match" for everything (`test/setup.js`), so
-// the real `resolveInitialTab()` would resolve 'map' here, same as it does on an un-mocked
-// desktop-shaped test run — moving every one of those tests' starting point out from under it.
-// Pinned to 'plan' here rather than widening the stub, which would hide the feature from its own
-// tests (default-tab-by-device-plan.md §5). `AppInitialTab.test.jsx` is the file that exercises
-// the real resolution.
-vi.mock('../utils/initialTab.js', () => ({ resolveInitialTab: () => 'plan' }));
-// The banner asks for per-location scores whenever a real alert is up (aurora-banner-plan.md B2);
-// empty answers keep it on its pending slot, which is all this suite needs of it.
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraStatus: vi.fn(),
-  getAuroraAlert: vi.fn().mockResolvedValue(null),
-  getAuroraLocations: vi.fn(() => Promise.resolve([])),
-  getAuroraForecastResults: vi.fn(() => Promise.resolve([])),
-}));
-vi.mock('../api/nlcApi.js', () => ({ getNlcSighting: vi.fn() }));
-vi.mock('../api/astroApi.js', () => ({ getAstroConditions: vi.fn() }));
-vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(), ALMANAC_DAYS: 90 }));
-vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
-vi.mock('../api/authApi.js', () => ({
-  login: vi.fn(),
-  logout: vi.fn(),
-  changePassword: vi.fn(),
-  refreshAccessToken: vi.fn(),
-  register: vi.fn(),
-  resendVerification: vi.fn(),
-  verifyEmail: vi.fn(),
-  setPasswordForNewUser: vi.fn(),
-  submitWaitlist: vi.fn(),
-  requestPasswordReset: vi.fn(),
-  resetPassword: vi.fn(),
-}));
 
 import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
 import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
 import {
-  getSettings, getReach, getDriveTimes, lookupPostcode, saveHome, saveMapColourPreferences,
+  getSettings, getReach, lookupPostcode, saveHome,
   refreshDriveTimes, markComingUpSeen, markPostcodePromptDismissed,
 } from '../api/settingsApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { getSubRegions, saveSubRegions } from '../api/subRegionApi.js';
 import { FIRST_CHOICE, FLAG_OFF, FREE_WEEK } from './subRegionFixtures.js';
 import { getAuroraForecastResults, getAuroraLocations, getAuroraStatus } from '../api/auroraApi.js';
-import { getNlcSighting } from '../api/nlcApi.js';
-import { getAstroConditions } from '../api/astroApi.js';
-import { getAlmanac } from '../api/almanacApi.js';
 import { getTodaysLight } from '../api/lightApi.js';
 import {
   verifyEmail, requestPasswordReset, resetPassword, setPasswordForNewUser, register,
@@ -127,6 +67,9 @@ import { resetLinkTokenForTests } from '../utils/oneTimeLinkToken.js';
 import { resetInviteTokenForTests } from '../utils/inviteLinkToken.js';
 import userEvent from '@testing-library/user-event';
 import { expandBanner } from './auroraBannerHarness.js';
+import {
+  BAMBURGH, holdIdle, releaseIdle, seedAuth, solarRows, stubAppData,
+} from './appFixtures.js';
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -137,29 +80,14 @@ import { expandBanner } from './auroraBannerHarness.js';
 const TOMORROW = ukDateStrOffset(1);
 
 const LOCATION_META = [
-  {
-    id: 7, name: 'Bamburgh', lat: 55.608, lon: -1.719, enabled: true,
-    locationType: ['SEASCAPE'], tideType: ['HIGH'], solarEventType: ['SUNRISE', 'SUNSET'],
-    bortleClass: 4, region: { name: 'Northumberland' },
-  },
+  BAMBURGH,
   {
     id: 9, name: 'Whitby', lat: 54.486, lon: -0.615, enabled: true,
     locationType: ['SEASCAPE'], tideType: ['HIGH'], solarEventType: ['SUNRISE', 'SUNSET'],
     bortleClass: 5, region: { name: 'Yorkshire Coast' },
   },
 ];
-
-const forecastRow = (meta, targetType) => ({
-  locationName: meta.name,
-  locationLat: String(meta.lat),
-  locationLon: String(meta.lon),
-  targetDate: TOMORROW,
-  targetType,
-  forecastRunAt: '2026-01-01T06:00:00',
-  rating: 3,
-});
-
-const FORECASTS = LOCATION_META.flatMap((m) => [forecastRow(m, 'SUNRISE'), forecastRow(m, 'SUNSET')]);
+const FORECASTS = solarRows(LOCATION_META, [TOMORROW]);
 
 // ── Harness ──────────────────────────────────────────────────────────────────
 
@@ -168,50 +96,34 @@ const FORECASTS = LOCATION_META.flatMap((m) => [forecastRow(m, 'SUNRISE'), forec
  * renders App.
  */
 const renderApp = ({ role = 'PRO_USER' } = {}) => {
-  localStorage.setItem('goldenhour_token', 'test-token');
-  localStorage.setItem('goldenhour_role', role);
+  seedAuth(role);
   const providerSpy = vi.spyOn(briefingContext, 'WindowFirstBriefingProvider');
   render(<App />);
   return { providerSpy };
 };
 
 beforeEach(() => {
+  // Operations is open exactly while the address says `#manage`: no test starts on another's address.
+  window.history.replaceState(null, '', '/');
   resetLinkTokenForTests(); // the link token is read once per page load; tests are separate loads
   resetInviteTokenForTests();
   localStorage.clear();
   window.location.hash = '';
   // Implementations re-asserted per test, not inherited: `vi.clearAllMocks` clears calls, not
   // implementations, so a value resolved in one test would otherwise leak into the next.
-  fetchForecasts.mockReset().mockResolvedValue(FORECASTS);
-  fetchLocations.mockReset().mockResolvedValue(LOCATION_META);
-  getDailyBriefing.mockReset().mockResolvedValue(null); // 204 — the shell keeps its empty state
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  getSettings.mockReset().mockResolvedValue({}); // no home postcode saved
-  getReach.mockReset().mockResolvedValue([]);
-  getDriveTimes.mockReset().mockResolvedValue({});
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
+  stubAppData({ forecasts: FORECASTS, locations: LOCATION_META }); // settings `{}`: no home postcode saved
   getSubRegions.mockReset().mockResolvedValue(FLAG_OFF);
   saveSubRegions.mockReset();
   mapPaneProps.last = null;
-  getAuroraStatus.mockReset().mockResolvedValue(null);
   getAuroraLocations.mockReset().mockResolvedValue([]);
   getAuroraForecastResults.mockReset().mockResolvedValue([]);
-  getNlcSighting.mockReset().mockResolvedValue(null);
-  getAstroConditions.mockReset().mockResolvedValue(null);
-  getAlmanac.mockReset().mockResolvedValue({ entries: [] });
-  getTodaysLight.mockReset().mockResolvedValue(null); // 204 — no home postcode saved
-  // Hold `useAfterFirstPaint` at false for the whole test: an idle callback that never fires keeps
-  // the long-lived health-status SSE stream off, so no test ever opens a
-  // real stream. (`setup.js` makes an unmocked `fetch` throw, which is the net under this.) The
-  // 200ms setTimeout fallback would let a slow test open them mid-run.
-  window.requestIdleCallback = () => 1;
-  window.cancelIdleCallback = () => {};
+  holdIdle();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  delete window.requestIdleCallback;
-  delete window.cancelIdleCallback;
+  vi.unstubAllGlobals();
+  releaseIdle();
 });
 
 // ── The Plan shell ────────────────────────────────────────────────────────────
@@ -234,7 +146,7 @@ describe('App — the Plan shell', () => {
     providerSpy.mockImplementation(() => { throw new Error('boom'); });
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'At a Glance stopped working' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'This week stopped working' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
 
     // The boundary now sits OUTSIDE App's <main> (aurora-banner-plan.md §4 D1), so the fallback brings
@@ -267,7 +179,7 @@ describe('App — WindowFirstBriefingProvider wiring', () => {
     // The Map tab exists only once `allDates` is non-empty, which is derived from the same
     // `visibleLocations` render that re-hands the provider its roster — so once the tab is on
     // screen, the provider's latest props are the post-fetch ones.
-    await screen.findByRole('tab', { name: 'Map' });
+    await mapOffered();
 
     const lastProps = providerSpy.mock.calls.at(-1)[0];
     // The roster, with the fields the heat join is built on (id-first join, lat/lon geometry,
@@ -288,8 +200,8 @@ describe('App — WindowFirstBriefingProvider wiring', () => {
 // ── The reader's settings: one read on mount, then the dialog's answers ──────
 //
 // `useReaderSettings` reads `GET /api/user/settings` once, on mount, and after that takes the
-// settings dialog's own answers — its read on opening, a saved home's response, a recalculation, a
-// saved colour — never a read of its own. It hands one record to the Plan provider (the tick line's
+// settings dialog's own answers — its read on opening, a saved home's response, a recalculation —
+// never a read of its own. It hands one record to the Plan provider (the tick line's
 // home, the Coming up latch) and to the Map pane (the HOME marker, rings and ⌂), and moves the two
 // counters the provider's reach fetch and the masthead's light key on only when an answer changes
 // what they count. These drive the real dialog and the real provider — the provider's props read
@@ -315,16 +227,16 @@ async function land(settle) {
 const SETTINGS_MORPETH = {
   role: 'PRO_USER', homePostcode: 'NE61 1AA', homePlaceName: 'Morpeth',
   homeLatitude: 55.17, homeLongitude: -1.69, driveTimesCalculatedAt: '2026-09-01T10:00:00Z',
-  mapColourScale: 'temp', comingUpLastSeenDate: '2026-09-10',
+  comingUpLastSeenDate: '2026-09-10',
 };
 const SETTINGS_KESWICK = {
   role: 'PRO_USER', homePostcode: 'CA12 5JR', homePlaceName: 'Keswick',
   homeLatitude: 54.6, homeLongitude: -3.13, driveTimesCalculatedAt: null,
-  mapColourScale: 'temp', comingUpLastSeenDate: '2026-09-10',
+  comingUpLastSeenDate: '2026-09-10',
 };
 const SETTINGS_NO_HOME = {
   role: 'PRO_USER', homePostcode: null, homePlaceName: null, homeLatitude: null,
-  homeLongitude: null, driveTimesCalculatedAt: null, mapColourScale: 'temp',
+  homeLongitude: null, driveTimesCalculatedAt: null,
   comingUpLastSeenDate: '2026-09-10',
 };
 const LOOKUP_MORPETH = {
@@ -338,28 +250,29 @@ const SAVED_KESWICK = { ...SETTINGS_KESWICK, homePlaceName: null };
 
 /** Opens the settings dialog from the masthead cog and waits for its own settings fetch. */
 async function openSettings() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+  await screen.findByTestId('masthead-menu-button');
+  fireEvent.click(menuRow('window-first-settings'));
   await screen.findByTestId('settings-postcode-input');
   return screen.getByTestId('settings-modal');
 }
 
 /** Opens the settings dialog and returns it while its own read is still out — its form not yet drawn. */
 async function openSettingsStillLoading() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+  await screen.findByTestId('masthead-menu-button');
+  fireEvent.click(menuRow('window-first-settings'));
   const dialog = await screen.findByTestId('settings-modal');
   expect(within(dialog).queryByTestId('settings-postcode-input')).toBeNull();
   return dialog;
 }
 
-/** The × in the dialog's header — its only control named "Close". */
+/** The × in the dialog's header — its only control named "Close Settings". */
 function closeSettings(dialog) {
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close Settings' }));
 }
 
 /** The shell mounts a pane on first selection, so the Map tab is opened to read its props. */
 async function openMapPane() {
-  const tab = await screen.findByRole('tab', { name: 'Map' });
-  await act(async () => { fireEvent.click(tab); });
+  await openMapWhenOffered();
   await screen.findByTestId('map-pane-stub');
 }
 
@@ -690,37 +603,6 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
     expect(providerProps(providerSpy).homeSettingsVersion).toBe(1);
   });
 
-  it('drops the read of a dialog reopened while a colour save was out, once the save has landed', async () => {
-    // The colour's own route to the same harm: the reader picks a scale, closes the dialog and
-    // opens it again before the save lands, and the server answers the new read first.
-    const reopenedRead = deferred();
-    getSettings
-      .mockResolvedValueOnce(SETTINGS_MORPETH) // App's mount read
-      .mockResolvedValueOnce(SETTINGS_MORPETH) // the first opening's
-      .mockReturnValueOnce(reopenedRead.promise); // the reopened dialog's
-    const colourSave = deferred();
-    saveMapColourPreferences.mockReset().mockReturnValue(colourSave.promise);
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
-    renderApp();
-    await openMapPane();
-    await mountReadsSettled();
-
-    const dialog = await openSettings();
-    fireEvent.click(within(dialog).getByTestId('settings-map-colour-verdict'));
-    closeSettings(dialog);
-    await waitFor(() => expect(screen.queryByTestId('settings-modal')).toBeNull());
-    await openSettingsStillLoading();
-
-    await land(() => colourSave.resolve({ ...SETTINGS_MORPETH, mapColourScale: 'verdict' }));
-    expect(mapPaneProps.last.mapColourScale).toBe('verdict'); // control: the save landed
-    // Answered before the save committed, so it still carries the old scale.
-    await land(() => reopenedRead.resolve(SETTINGS_MORPETH));
-
-    // Broken, the older read put the old ramp back on every surface while the server held Verdict.
-    expect(setModeSpy).toHaveBeenLastCalledWith('verdict');
-    expect(mapPaneProps.last.mapColourScale).toBe('verdict');
-  });
-
   it('drops the older of two dialogs\' reads when the newer has already answered', async () => {
     // Between reads, the newest ASKED wins, whichever lands last: a remote change the newer read
     // found must not be put back by one that set out before it.
@@ -743,40 +625,13 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
     expect(providerProps(providerSpy).homePlace).toBe('Keswick');
   });
 
-  it('takes a saved colour from the save\'s own response, and reads nothing after it', async () => {
-    getSettings.mockResolvedValue({ ...SETTINGS_MORPETH, mapColourScale: null });
-    const colourSave = deferred();
-    saveMapColourPreferences.mockReset().mockReturnValue(colourSave.promise);
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
-    const { providerSpy } = renderApp();
-    await openMapPane();
-    await mountReadsSettled();
-
-    const dialog = await openSettings();
-    const readsBeforeTheSave = getSettings.mock.calls.length;
-    fireEvent.click(within(dialog).getByTestId('settings-map-colour-verdict'));
-    // Nothing reaches the ramp on the click: it follows the saved preference, not the radio.
-    expect(setModeSpy).not.toHaveBeenCalledWith('verdict');
-
-    await land(() => colourSave.resolve({ ...SETTINGS_MORPETH, mapColourScale: 'verdict' }));
-
-    expect(setModeSpy).toHaveBeenLastCalledWith('verdict');
-    expect(mapPaneProps.last.mapColourScale).toBe('verdict');
-    // No read after the save, so nothing that could fail and leave the ramp on the old scale ...
-    expect(getSettings).toHaveBeenCalledTimes(readsBeforeTheSave);
-    // ... and nothing asked of the home.
-    expect(providerProps(providerSpy).homeSettingsVersion).toBe(0);
-    expect(getReach).toHaveBeenCalledTimes(1);
-  });
-
   it('lets the mount read land after the dialog has answered without changing anything', async () => {
     const mountRead = deferred();
     getSettings
       .mockReturnValueOnce(mountRead.promise) // App's mount read, slow
       .mockResolvedValueOnce({ // the dialog's own, made later
-        ...SETTINGS_KESWICK, mapColourScale: 'verdict', comingUpLastSeenDate: '2026-09-12',
+        ...SETTINGS_KESWICK, comingUpLastSeenDate: '2026-09-12',
       });
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
     const { providerSpy } = renderApp();
     await openMapPane();
 
@@ -786,11 +641,10 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
 
     await land(() => mountRead.resolve(SETTINGS_MORPETH)); // older: made before the dialog opened
 
-    // Broken, the older read put Morpeth back on the tick line and the map, the old ramp back on
-    // every surface, and an older last-seen date back on the badge.
+    // Broken, the older read put Morpeth back on the tick line and the map, and an older last-seen
+    // date back on the badge.
     expect(providerProps(providerSpy).homePlace).toBe('Keswick');
     expect(mapPaneProps.last.homeCoords).toEqual({ lat: 54.6, lon: -3.13 });
-    expect(setModeSpy).toHaveBeenLastCalledWith('verdict');
     expect(providerProps(providerSpy).comingUpLastSeenDate).toBe('2026-09-12');
   });
 
@@ -799,7 +653,6 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
     getSettings
       .mockReturnValueOnce(mountRead.promise)
       .mockResolvedValueOnce(SETTINGS_MORPETH);
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
     const { providerSpy } = renderApp();
     await openMapPane();
     await mountReadsSettled();
@@ -809,8 +662,6 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
     // Not known — and not "no postcode": nothing on the page may tell this reader to set one.
     expect(providerProps(providerSpy).homePlace).toBeUndefined();
     expect(mapPaneProps.last.homeCoords).toBeUndefined();
-    // Nor a colour: the ramp keeps the default it started with.
-    expect(setModeSpy).not.toHaveBeenCalled();
 
     await openSettings();
 
@@ -852,9 +703,17 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
     expect(providerProps(providerSpy).comingUpLastSeenDate).toBe('2026-09-10');
   });
 
-  it('hands the Coming up tab\'s own write back to the record', async () => {
-    // The bootstrap write on a first visit: `null` is "never seen", and the write's echo is the
-    // date the provider must carry from then on.
+  it('hands the Further ahead bootstrap write back to the record', async () => {
+    // The bootstrap write on a first visit (the first time Further ahead's heading reaches the viewport): `null` is
+    // "never seen", and the write's echo is the date the provider must carry from then on.
+    const observers = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback) { this.callback = callback; this.nodes = []; observers.push(this); }
+
+      observe(node) { this.nodes.push(node); }
+
+      disconnect() { this.nodes = []; }
+    });
     getSettings.mockResolvedValue({ ...SETTINGS_MORPETH, comingUpLastSeenDate: null });
     // Not today's date: the shell falls back to today when the echo carries none, so a date that
     // could be today could not tell the echo from the fallback.
@@ -862,7 +721,11 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
     const { providerSpy } = renderApp();
     await waitFor(() => expect(providerProps(providerSpy).comingUpLastSeenDate).toBeNull());
 
-    await act(async () => { fireEvent.click(await screen.findByRole('tab', { name: 'Coming up' })); });
+    const heading = await screen.findByTestId('further-ahead-heading');
+    await act(async () => {
+      observers.filter((observer) => observer.nodes.includes(heading))
+        .forEach((observer) => observer.callback([{ isIntersecting: true }]));
+    });
 
     await waitFor(() => expect(providerProps(providerSpy).comingUpLastSeenDate).toBe('2026-09-02'));
     expect(markComingUpSeen).toHaveBeenCalledTimes(1);
@@ -873,8 +736,7 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
     const first = deferred();
     const second = deferred();
     getSettings.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    localStorage.setItem('goldenhour_token', 'test-token');
-    localStorage.setItem('goldenhour_role', 'PRO_USER');
+    seedAuth('PRO_USER');
     const providerSpy = vi.spyOn(briefingContext, 'WindowFirstBriefingProvider');
     render(<React.StrictMode><App /></React.StrictMode>);
     await screen.findByTestId('window-first-pane-empty');
@@ -898,7 +760,8 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
 describe('App — panes handed to WindowFirstShell', () => {
   it('hands over the Map pane once forecast dates exist', async () => {
     renderApp();
-    expect(await screen.findByRole('tab', { name: 'Map' })).toBeInTheDocument();
+    await openMapWhenOffered();
+    expect(screen.getByTestId('map-screen')).toBeInTheDocument();
   });
 
   it('withholds the Map pane while no forecast date exists', async () => {
@@ -915,9 +778,11 @@ describe('App — panes handed to WindowFirstShell', () => {
     // timing.
     await act(async () => {});
 
-    expect(screen.queryByRole('tab', { name: 'Map' })).toBeNull();
-    // The arm itself is intact — the missing tab is a withheld pane, not a broken shell.
-    expect(screen.getByRole('tab', { name: /^At a Glance/ })).toBeInTheDocument();
+    // No pane was handed over, so no door can open a view onto it.
+    openMapView();
+    expect(screen.queryByTestId('map-screen')).toBeNull();
+    // The arm itself is intact — the missing view is a withheld pane, not a broken shell.
+    expect(screen.getByTestId('this-week-heading')).toBeInTheDocument();
   });
 
   /**
@@ -941,6 +806,12 @@ describe('App — panes handed to WindowFirstShell', () => {
    * runs. The instant is `mapDates.js`'s own documented example (BST, the hour after UK midnight),
    * so it also keeps the UK and UTC calendars naming different days here — the exact case the
    * never-past clamp exists for.
+   *
+   * <p>⚠️ <b>Fake {@code Date} only, never {@code setTimeout}.</b> jsdom runs animation frames off
+   * the global {@code setTimeout}, and schedules one after a DOM change. A frame still pending on a
+   * fake clock when the real timers come back is dropped, and jsdom then never schedules another:
+   * {@code requestAnimationFrame} stays dead for the rest of this file, and the settings dialog's
+   * tests further down fail because their dialog never takes focus (CI, 2026-12-22).
    */
   describe('the date handed to the Map pane', () => {
     const NOW_ISO = '2026-08-13T23:30:00Z'; // 00:30 BST on the 14th
@@ -949,16 +820,14 @@ describe('App — panes handed to WindowFirstShell', () => {
     const LATER = '2026-08-21'; // Any today-forward date works; a week out avoids edge overlap.
 
     beforeEach(() => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date(NOW_ISO));
     });
     afterEach(() => {
       vi.useRealTimers();
     });
 
-    const forecastsOn = (date) => LOCATION_META.flatMap((m) => ['SUNRISE', 'SUNSET'].map((t) => ({
-      ...forecastRow(m, t), targetDate: date,
-    })));
+    const forecastsOn = (date) => solarRows(LOCATION_META, [date]);
 
     /**
      * Rows on YESTERDAY, so the night is inside the forecast domain, and on LATER, so a
@@ -971,8 +840,7 @@ describe('App — panes handed to WindowFirstShell', () => {
 
     /** The shell mounts a pane on first selection, so the tab has to be opened to read its props. */
     const openMapTab = async () => {
-      const tab = await screen.findByRole('tab', { name: 'Map' });
-      await act(async () => { fireEvent.click(tab); });
+      await openMapWhenOffered();
       return screen.findByTestId('map-pane-stub');
     };
 
@@ -986,6 +854,12 @@ describe('App — panes handed to WindowFirstShell', () => {
       const banner = await screen.findByTestId('aurora-banner');
       await act(async () => { fireEvent.click(banner); });
       await waitFor(() => expect(mapPaneProps.last.handoff?.night).toBeTruthy());
+    };
+
+    /** What the map does once the handed night's row is there: moves the date, as a night (`followWindowRow`). */
+    const followHandedNight = async () => {
+      const { night } = mapPaneProps.last.handoff;
+      await act(async () => { mapPaneProps.last.onSelectDate(night.date, { isNight: true }); });
     };
 
     it('defaults to a today-forward date, never a past one', async () => {
@@ -1010,8 +884,27 @@ describe('App — panes handed to WindowFirstShell', () => {
       expect(mapPaneProps.last.selectedDate).not.toBe(YESTERDAY);
 
       await pressAuroraBanner();
+      expect(mapPaneProps.last.selectedDate).not.toBe(YESTERDAY);
+      await followHandedNight();
 
       expect(mapPaneProps.last.selectedDate).toBe(YESTERDAY);
+    });
+
+    it('names the night current at the press when the page has not rendered since the last one ended', async () => {
+      getAuroraStatus.mockResolvedValue({
+        level: 'MODERATE', active: true, kpIndex: 6, currentNightDate: YESTERDAY, simulated: false,
+        currentNightEndsAt: `${TODAY}T07:00:00Z`,
+      });
+      vi.setSystemTime(new Date(`${TODAY}T01:00:00Z`));
+      fetchForecasts.mockResolvedValue(pastAndFutureForecasts());
+      renderApp();
+      await openMapTab();
+      await screen.findByTestId('aurora-banner');
+
+      vi.setSystemTime(new Date(`${TODAY}T20:00:00Z`));
+      await pressAuroraBanner();
+
+      expect(mapPaneProps.last.handoff.night.date).toBe(TODAY);
     });
 
     it('does NOT let a stale solar pick borrow the night licence (Codex, #803)', async () => {
@@ -1049,6 +942,7 @@ describe('App — panes handed to WindowFirstShell', () => {
 
       // 1. The banner's night selection is honoured.
       await pressAuroraBanner();
+      await followHandedNight();
       expect(mapPaneProps.last.selectedDate).toBe(YESTERDAY);
 
       // 2. A subsequent SOLAR pick of the same date must not inherit it.
@@ -1107,263 +1001,108 @@ describe('App — panes handed to WindowFirstShell', () => {
       await act(async () => { mapPaneProps.last.onSelectDate(YESTERDAY, { isNight: true }); });
       expect(mapPaneProps.last.selectedDate).not.toBe(YESTERDAY);
 
-      // From here the timing has to be exact, so the clock stops tracking real time — every later
-      // step moves only as far as an explicit `advanceTimersByTimeAsync` takes it. Vitest carries
-      // the frozen instant across the re-install (the new clock reads its start time from the
-      // `Date` the old one already faked), so this does not restart the night at NOW_ISO.
-      vi.useFakeTimers({ shouldAdvanceTime: false });
+      // `Date` is frozen (the block's `beforeEach`), so the end stays ahead until this test moves
+      // the clock, however slowly the machine gets here. The provider's own timer is real: while the
+      // end is ahead it only re-arms, and its first look after the clock has moved re-renders.
       await act(async () => {
         land({
           level: 'MODERATE', kpIndex: 6, currentNightDate: YESTERDAY, simulated: false,
-          currentNightEndsAt: new Date(Date.now() + 1500).toISOString(),
+          currentNightEndsAt: new Date(Date.now() + 200).toISOString(),
         });
-        await vi.advanceTimersByTimeAsync(0); // settles the resolved status without moving the clock
       });
-      // Control: while the end is ahead, the night is honoured — and this genuinely does not race
-      // the clock, since nothing from here on waits for real time to pass to prove it.
+      // Control: while the end is ahead, the night is honoured.
       expect(mapPaneProps.last.selectedDate).toBe(YESTERDAY);
 
-      // Deliberately past the end, in one jump, rather than a `waitFor` racing the same 1.5s
-      // against however loaded the machine happens to be.
-      await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
-      expect(mapPaneProps.last.selectedDate).not.toBe(YESTERDAY);
+      vi.setSystemTime(Date.now() + 1000); // past the end; no status, prop or press changes with it
+      await waitFor(() => expect(mapPaneProps.last.selectedDate).not.toBe(YESTERDAY));
       expect(mapPaneProps.last.selectedDate >= TODAY).toBe(true);
     });
   });
 
-  it('hands the Operations pane to an admin', async () => {
+  it('hands the Operations pane to an admin: the ☰ menu has the row, and pressing it opens the view', async () => {
     renderApp({ role: 'ADMIN' });
-    expect(await screen.findByRole('tab', { name: 'Operations' })).toBeInTheDocument();
+    await screen.findByTestId('masthead-menu-button');
+    pressMenuRow('masthead-menu-operations');
+    expect(await screen.findByTestId('operations-screen')).toBeInTheDocument();
+    expect(window.location.hash).toBe('#manage/runs');
   });
 
-  it('withholds the Operations pane from a pro user', async () => {
+  it('withholds the Operations pane from a pro user: no row in the menu, and a #manage address is cleared', async () => {
     renderApp();
-    // Settle on the Map tab so the absence claim is made against the fully-loaded tab bar.
-    await screen.findByRole('tab', { name: 'Map' });
-    expect(screen.queryByRole('tab', { name: 'Operations' })).toBeNull();
+    // Settle on the loaded screen so the absence claim is made against the fully-loaded masthead.
+    await mapOffered();
+    fireEvent.click(screen.getByTestId('masthead-menu-button'));
+    expect(screen.getByTestId('window-first-settings')).toBeInTheDocument();
+    expect(screen.queryByTestId('masthead-menu-operations')).toBeNull();
+    await act(async () => { window.location.hash = 'manage/runs'; });
+    await waitFor(() => expect(window.location.hash).toBe(''));
+    expect(screen.queryByTestId('operations-screen')).toBeNull();
   });
 });
 
-// ── The full-frame Map tab's owner outside the shell (map-tab-v2-plan.md §3 P7) ──
+// ── One layout on every screen (one-screen-plan.md D11) ──
 //
-// `<main>`'s own padding is one of the plan's four named full-frame owners, and it lives in
-// App.jsx — outside `WindowFirstShell` entirely — because the shell has no way to reach a sibling
-// element. `WindowFirstShellTabs.test.jsx` pins the shell's own half (the `onTabChange` callback
-// firing, the panel-region wrapper KEEPING its 1080px width constraint on the Map tab rather than
-// releasing it — O-17, bundle rev 2, 2026-09-03, reversing what this comment used to describe as a
-// release — and — since the flex recast, below — the shell root and panel-region wrapper's own
-// flex classes); this is the other end of that channel.
-//
-// ⚠️ Re-pinned onto a flex column (adversarial review): a `calc(100dvh - …)` height chain shipped
-// here first and leaked twice — most recently 16px of page scroll surviving with every banner
-// suppressed, because the panel's real top sat 16px below the sum of the measured terms, an
-// inter-element margin a `ResizeObserver` on element BOXES cannot see. `App`'s root and `<main>`
-// now recast as a flex column instead: no height is computed anywhere, so what this file can pin
-// is STRUCTURE (which classes land on which elements, and only on the Map tab) rather than a
-// number — the actual "does it fill the screen" claim is the orchestrator's browser verification,
-// per CLAUDE.md's UI cadence for any CSS claim.
+// The Map used to recast the page as a viewport-height flex column (`<main>`'s padding, the root's `h-[100dvh]` and the
+// suppressed footer were its owners outside the shell). It is a fixed VIEW over the shell now (`MapScreen`), so the page
+// never re-lays-out under it: what this file pins is that the layout is the same before, during and after the view is
+// open. (Whether the view fills the screen is a browser claim: `smoke/map-view.spec.js`.)
 
-describe('App — recasts the page as a flex column on the Map tab (map-tab-v2-plan.md §3 P7)', () => {
-  // Exact-token helper, not `className.toContain` — since O-17 (bundle rev 2) the Map tab's own
-  // horizontal-padding utility is `sm:px-4`, which itself CONTAINS the substring `'px-4'`. A plain
-  // `.toContain('px-4')` can no longer tell "unprefixed px-4" from "sm:px-4" apart, so it would
-  // pass whichever one was actually present — exactly the false-pass this suite exists to rule
-  // out. Comparing tokens is the fix.
+describe('App — the page keeps one layout whether or not the map view is open', () => {
   const classTokens = (el) => el.className.split(/\s+/).filter(Boolean);
 
-  it('keeps <main>\'s TOP padding on the Map tab so the masthead does not jump, drops only its bottom padding, keeps horizontal padding at sm+ (adversarial review), and gives it flex:1/min-height:0/flex-column — only on the Map tab', async () => {
-    renderApp();
-    // <main> has no accessible name of its own to query by name; its implicit ARIA role finds it.
-    const main = screen.getByRole('main');
-    expect(classTokens(main)).toContain('px-4');
-    expect(classTokens(main)).not.toContain('sm:px-4');
-    expect(classTokens(main)).toContain('py-6');
-    expect(classTokens(main)).not.toContain('pt-6');
-    expect(classTokens(main)).not.toContain('flex-1');
-
-    const mapTab = await screen.findByRole('tab', { name: 'Map' });
-    await act(async () => { mapTab.click(); });
-    await screen.findByTestId('window-first-panel-map');
-
-    // O-17 (bundle rev 2, 2026-09-03): the Map tab keeps a horizontal inset at `sm` and up — it
-    // is what makes the masthead's column line up with every other tab's in that range, since
-    // `WindowFirstShell`'s own panel-region wrapper caps the visible width to the SAME 1080px
-    // column from `sm` up too. Vertically, the Map tab keeps the SAME top padding as every other
-    // tab (`pt-6`, unconditional) so the masthead sits at the same height and does not jump 24px
-    // on a tab switch; the padding comes out of <main>'s own flex-distributed height (border-box),
-    // so the map pane shrinks and page scroll is not reopened. Only BOTTOM padding is dropped —
-    // the footer is suppressed on Map and the map bleeds to the bottom edge.
-    expect(classTokens(main)).not.toContain('px-4');
-    expect(classTokens(main)).toContain('sm:px-4');
-    expect(classTokens(main)).toContain('pt-6');
-    expect(classTokens(main)).not.toContain('py-6');
-    expect(classTokens(main)).not.toContain('pb-6');
-    expect(classTokens(main)).toContain('flex-1');
-    expect(classTokens(main)).toContain('min-h-0');
-    expect(classTokens(main)).toContain('flex-col');
-
-    // Back to Plan restores it — the recast is per-tab, not a one-way switch.
-    const planTab = screen.getByRole('tab', { name: /^At a Glance/ });
-    await act(async () => { planTab.click(); });
-    expect(classTokens(main)).toContain('px-4');
-    expect(classTokens(main)).not.toContain('sm:px-4');
-    expect(classTokens(main)).toContain('py-6');
-    expect(classTokens(main)).not.toContain('pt-6');
-    expect(classTokens(main)).not.toContain('flex-1');
-  });
-
-  // ⚠️ Below `sm` (640px) O-17 does NOT close the residue: `sm:px-4` is a RESPONSIVE utility, so
-  // the token itself is present in the markup unconditionally (Tailwind ships it as a static class
-  // string; a media query in the generated CSS decides whether it paints, not JS, and jsdom
-  // evaluates no media query at all — every `window.matchMedia` call in this suite is a dumb
-  // polyfill, per `test/setup.js`). So there is no class-token assertion that could distinguish
-  // "present but inert below 640px" from "present and active" — that is a rendered-CSS claim, and
-  // CLAUDE.md's UI cadence already puts rendered-CSS claims on the browser, not on this file. What
-  // is left to state in prose rather than pin in code: below `sm`, `<main>` still carries no
-  // horizontal padding class that actually PAINTS (`sm:px-4` needs `sm` to apply), so the masthead
-  // genuinely shifts by 32px on a Plan⇄Map switch on a phone — P12's full-bleed phone chrome
-  // (index.css's edge-hugging bar insets) was measured and tuned against that genuine edge, and
-  // `WindowFirstShell`'s own 1080px column cap does not bind at phone widths regardless (390px is
-  // nowhere near 1080px). See this describe block's own header comment and `App.jsx`'s comment on
-  // `<main>` for the full account.
-
-  it('recasts the page root from min-h-screen to a fixed-height, non-scrolling flex column, only on the Map tab', async () => {
-    renderApp();
-    const main = screen.getByRole('main');
-    // The root is <main>'s own parent — the outermost element App renders, with no accessible
-    // role or testid of its own to query by; reached the same way as the banner block was before
-    // it lost its own ref, through a DOM relationship that does not change across this recast.
-    const root = main.parentElement;
-    expect(root.className).toContain('min-h-screen');
-    expect(root.className).not.toContain('overflow-hidden');
-
-    const mapTab = await screen.findByRole('tab', { name: 'Map' });
-    await act(async () => { mapTab.click(); });
-    await screen.findByTestId('window-first-panel-map');
-
-    expect(root.className).not.toContain('min-h-screen');
-    expect(root.className).toContain('flex');
-    expect(root.className).toContain('flex-col');
-    expect(root.className).toContain('overflow-hidden');
-
-    const planTab = screen.getByRole('tab', { name: /^At a Glance/ });
-    await act(async () => { planTab.click(); });
-    expect(root.className).toContain('min-h-screen');
-    expect(root.className).not.toContain('overflow-hidden');
-  });
-
-  // aurora-banner-plan.md §4 D1: the error boundary and the briefing provider now wrap the banner
-  // block AND <main>. They render no DOM node, so the Map tab's flex column keeps the shape it was
-  // measured against — the `flex-shrink-0` banner block and the `flex-1` <main> as DIRECT children of
-  // the root, in that order. A wrapper element between them would silently end the column.
-  it('keeps the banner block and <main> as direct children of the root, in that order, although one boundary and provider now wrap both', async () => {
+  it('keeps <main> and the root exactly as they were, opened and closed', async () => {
     renderApp();
     const main = screen.getByRole('main');
     const root = main.parentElement;
-    // `app-safe` is the root's own class: a wrapper interposed above <main> would be its parent
-    // instead, and would not carry it.
+    const mainBefore = main.className;
+    const rootBefore = root.className;
+    expect(classTokens(main)).toEqual(expect.arrayContaining(['px-4', 'pt-0', 'pb-6', 'sm:pt-6']));
+    expect(classTokens(root)).toContain('app-safe');
+    expect(classTokens(root)).toContain('min-h-screen');
+
+    await openMapWhenOffered();
+    await screen.findByTestId('map-screen');
+
+    expect(main.className).toBe(mainBefore);
+    expect(root.className).toBe(rootBefore);
+    expect(root.className).not.toContain('overflow-hidden');
+    expect(root.className).not.toContain('h-[100dvh]');
+  });
+
+  // aurora-banner-plan.md §4 D1: the error boundary and the briefing provider wrap the banner block AND <main>
+  // and render no DOM node, so the banner block and <main> stay DIRECT children of the root, in that order.
+  it('keeps the banner block and <main> as direct children of the root, in that order', async () => {
+    renderApp();
+    const main = screen.getByRole('main');
+    const root = main.parentElement;
     expect(classTokens(root)).toContain('app-safe');
 
-    const mapTab = await screen.findByRole('tab', { name: 'Map' });
-    await act(async () => { mapTab.click(); });
-    await screen.findByTestId('window-first-panel-map');
-
     const kids = Array.from(root.children);
-    const block = kids[0];
-    expect(classTokens(block)).toContain('flex-shrink-0');
     expect(kids[1]).toBe(main);
-    // The banner block really is the one holding the banners (the session notice, the rewind pill and
-    // the NLC slot), not an empty sibling that happens to precede <main>.
-    expect(block.querySelector('.max-w-4xl')).not.toBeNull();
+    // The banner block really is the one holding the banners (the session notice, the rewind pill and the NLC slot),
+    // not an empty sibling that happens to precede <main>.
+    expect(kids[0].querySelector('.wf-banners')).not.toBeNull();
+    expect(classTokens(kids[0])).not.toContain('flex-shrink-0');
   });
-});
 
-// Adversarial review, real finding #2, upgraded by a live measurement: the app-wide footer ALONE
-// overflowed the full-frame page by 99px at 1280×800 — with zero banners showing. `<main>`'s own
-// padding was never the whole story; the footer sitting below it is a second owner outside the
-// shell's reach, and it is suppressed rather than measured, because a footer under a no-scroll
-// screen whose whole point is "fills the frame" is dead space no calc term should have to reserve.
-describe('App — suppresses the app-wide footer on the Map tab (adversarial review, real finding #2)', () => {
-  it('renders the footer on Plan, and removes it once the Map tab is selected', async () => {
+  it('renders the footer on Plan and keeps it while the map view is open (the page behind it never changes)', async () => {
     renderApp();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
 
-    const mapTab = await screen.findByRole('tab', { name: 'Map' });
-    await act(async () => { mapTab.click(); });
-    await screen.findByTestId('window-first-panel-map');
-    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
-
-    // Back to Plan restores it — suppression is per-tab, not a one-way switch.
-    const planTab = screen.getByRole('tab', { name: /^At a Glance/ });
-    await act(async () => { planTab.click(); });
+    await openMapWhenOffered();
+    await screen.findByTestId('map-screen');
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
-  });
-});
-
-// ── The map colour preference reaches scoreRamp ──────────────────────────────
-//
-// `useReaderSettings` is the one place App wires a settings answer into scoreRamp.setMode, so Plan
-// and Map can never disagree about what a colour means (heat-scale-unification-plan.md, rule 1).
-
-describe('App — wires the loaded map colour preference into scoreRamp', () => {
-  afterEach(() => {
-    // The spy is a passthrough on the real singleton module — restore its module-level MODE to
-    // its own raw bootstrap value ('verdict', deliberately NOT `DEFAULT_MODE` — see scoreRamp.js's
-    // own comment on `MODE`) so this test cannot leak a switched ramp into any other file running
-    // in the same process.
-    scoreRamp.setMode('verdict');
-  });
-
-  it('a loaded \'temp\' preference reaches setMode', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: 'temp' });
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
-    renderApp();
-
-    await screen.findByTestId('window-first-pane-empty');
-    await waitFor(() => expect(setModeSpy).toHaveBeenCalledWith('temp'));
-    expect(scoreRamp.getMode()).toBe('temp');
-  });
-
-  it('an explicit \'verdict\' preference reaches setMode and is not swept up in the flip', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: 'verdict' });
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
-    renderApp();
-
-    await screen.findByTestId('window-first-pane-empty');
-    await waitFor(() => expect(setModeSpy).toHaveBeenCalledWith('verdict'));
-    expect(scoreRamp.getMode()).toBe('verdict');
-  });
-
-  // Stage 7: flipped from Stage 6's 'a never-chosen preference resolves to verdict' now that the
-  // default has actually flipped — a reader who has never chosen gets the temperature scale.
-  it('a never-chosen preference resolves to temp, the new default', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: null });
-    renderApp();
-
-    await screen.findByTestId('window-first-pane-empty');
-    await waitFor(() => expect(getSettings).toHaveBeenCalled());
-    expect(scoreRamp.getMode()).toBe('temp');
-  });
-
-  it('an unrecognised stored value resolves to verdict, not silently to the new default', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: 'garbled' });
-    renderApp();
-
-    await screen.findByTestId('window-first-pane-empty');
-    await waitFor(() => expect(getSettings).toHaveBeenCalled());
-    expect(scoreRamp.getMode()).toBe('verdict');
   });
 });
 
 // ── The Map tab's tide mode reaches WindowFirstMapPane (map-mobile-sheet-plan.md M4) ────────
 //
-// Wired on the same route as `mapColourScale` above — App.jsx's `useReaderSettings` through to
-// `WindowFirstMapPane` — but with no settings UI in this phase; M5 is its first reader. These pin
+// Wired from App.jsx's `useReaderSettings` through to `WindowFirstMapPane`, but with no settings UI in this phase; M5 is its first reader. These pin
 // only that `App` passes the hook's own value and its save action through, unchanged.
 
 describe('App — wires the loaded map tide mode into the Map pane', () => {
   it('a loaded mode reaches the pane as mapTideMode', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: 'temp', mapTideMode: 'always' });
+    getSettings.mockResolvedValue({ mapTideMode: 'always' });
     renderApp();
     await openMapPane();
 
@@ -1371,20 +1110,19 @@ describe('App — wires the loaded map tide mode into the Map pane', () => {
   });
 
   it('a never-chosen (null) mode reaches the pane as auto', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: 'temp', mapTideMode: null });
+    getSettings.mockResolvedValue({ mapTideMode: null });
     renderApp();
     await openMapPane();
 
     // `getSettings` is called synchronously at mount, so waiting on it gates nothing — and
     // 'auto' is also the hook's pre-load default, so an assertion made before the read LANDS
-    // would pass with the null → 'auto' mapping deleted. Gate on a value the same read changes
-    // away from its bootstrap ('verdict' → 'temp'), which proves the answer has been applied.
-    await waitFor(() => expect(mapPaneProps.last.mapColourScale).toBe('temp'));
+    // would pass with the null → 'auto' mapping deleted. Wait for the read to settle first.
+    await mountReadsSettled();
     expect(mapPaneProps.last.mapTideMode).toBe('auto');
   });
 
   it('hands the pane the hook\'s own save action', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: 'temp', mapTideMode: 'auto' });
+    getSettings.mockResolvedValue({ mapTideMode: 'auto' });
     renderApp();
     await openMapPane();
 
@@ -1441,166 +1179,14 @@ describe('App — a wildlife hide\'s hourly rows add no window to the Map pane\'
   it('still withholds the Map tab when no visible location has any forecast row at all', async () => {
     fetchForecasts.mockResolvedValue([]);
     renderApp();
-    await screen.findByRole('tab', { name: /^At a Glance/ });
-    expect(screen.queryByRole('tab', { name: 'Map' })).toBeNull();
+    await screen.findByTestId('this-week-heading');
+    await act(async () => {});
+    openMapView();
+    expect(screen.queryByTestId('map-screen')).toBeNull();
   });
 });
 
-// ── One line of colour saves for the page, across the dialog's openings ────────────────────
-//
-// The colour radios stay live while a save is out — a radio in a fieldset disabled mid-save drops
-// the focus of a reader arrowing between the scales — so choices overlap, and a line sends them
-// one at a time and writes the newest last. The dialog unmounts on close and its saves do not stop,
-// so a line per opening let a closed dialog's waiting choice go out AFTER a newer one made in the
-// reopened dialog, leaving the server and the map on the older scale (found by review). `App` owns
-// one line and hands it to every opening; these drive the real dialog through `App`.
-
-describe('App — one line of colour saves for the page, across the dialog\'s openings', () => {
-  /** Every colour save the page sends, in the order sent, each held until the test lands it. */
-  function holdColourSaves() {
-    const sent = [];
-    saveMapColourPreferences.mockReset().mockImplementation((scale) => {
-      const request = deferred();
-      sent.push({ scale, ...request });
-      return request.promise;
-    });
-    return sent;
-  }
-
-  const scalesSent = (sent) => sent.map(({ scale }) => scale);
-
-  /** The server's settings, on `scale`. */
-  const savedOn = (scale) => ({ ...SETTINGS_MORPETH, mapColourScale: scale });
-
-  /** Chooses a scale in an open dialog, with a click on its radio. */
-  const choose = (dialog, scale) => fireEvent.click(within(dialog).getByTestId(`settings-map-colour-${scale}`));
-
-  async function closeAndWait(dialog) {
-    closeSettings(dialog);
-    await waitFor(() => expect(screen.queryByTestId('settings-modal')).toBeNull());
-  }
-
-  beforeEach(() => {
-    getSettings.mockResolvedValue(savedOn('verdict'));
-  });
-
-  it('⚠️ writes a reopened dialog\'s choice LAST, after the waiting choice of the dialog closed before it', async () => {
-    const sent = holdColourSaves();
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
-    renderApp();
-    await openMapPane();
-    await mountReadsSettled();
-
-    const first = await openSettings();
-    choose(first, 'temp'); // out at once
-    choose(first, 'verdict'); // waits behind it, and outlives the dialog
-    await closeAndWait(first);
-    const reopened = await openSettings();
-    expect(within(reopened).getByTestId('settings-map-colour-verdict'), 'it opens on the choice still in the line')
-      .toBeChecked();
-    expect(within(reopened).getByTestId('settings-colour-status')).toHaveTextContent('Saving…');
-    choose(reopened, 'temp'); // the reader's newest choice
-
-    expect(scalesSent(sent), 'nothing goes out beside the save in flight').toEqual(['temp']);
-
-    await land(() => sent[0].resolve(savedOn('temp')));
-    // verdict's turn came, overtaken by the reopened dialog's temp: skipped.
-    expect(scalesSent(sent)).toEqual(['temp', 'temp']);
-    await land(() => sent[1].resolve(savedOn('temp')));
-
-    expect(scalesSent(sent), 'no older choice written after the newest').toEqual(['temp', 'temp']);
-    expect(setModeSpy).toHaveBeenLastCalledWith('temp');
-    expect(mapPaneProps.last.mapColourScale).toBe('temp');
-    expect(within(reopened).getByTestId('settings-map-colour-temp')).toBeChecked();
-    expect(within(reopened).getByTestId('settings-colour-status')).toHaveTextContent('');
-  });
-
-  it('still writes a closed dialog\'s waiting choice when nothing newer comes after it', async () => {
-    const sent = holdColourSaves();
-    renderApp();
-    await openMapPane();
-    await mountReadsSettled();
-
-    const dialog = await openSettings();
-    choose(dialog, 'temp');
-    choose(dialog, 'verdict');
-    await closeAndWait(dialog);
-
-    await land(() => sent[0].resolve(savedOn('temp')));
-    expect(scalesSent(sent), 'the waiting choice goes out after the close').toEqual(['temp', 'verdict']);
-    await land(() => sent[1].resolve(savedOn('verdict')));
-
-    expect(mapPaneProps.last.mapColourScale).toBe('verdict');
-  });
-
-  it('⚠️ sends nothing a signed-out reader left waiting — the next account signed in must not get it', async () => {
-    // From review (Codex, on #859): the line outlives the dialog, and a choice waiting in it went out
-    // when its turn came even after the reader had signed out. The axios interceptor reads the token
-    // as each request starts, so with another account signed in by then, the old reader's choice
-    // was written to THAT account.
-    const sent = holdColourSaves();
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
-    renderApp();
-    await mountReadsSettled();
-
-    const dialog = await openSettings();
-    choose(dialog, 'temp'); // out at once
-    choose(dialog, 'verdict'); // waits behind it
-    await closeAndWait(dialog);
-    await act(async () => { fireEvent.click(screen.getByTestId('window-first-signout')); });
-    await screen.findByTestId('login-username'); // control: signed out
-    localStorage.setItem('goldenhour_token', 'the-next-account'); // whoever signs in next
-    const rampCallsAtSignOut = setModeSpy.mock.calls.length;
-
-    await land(() => sent[0].resolve(savedOn('temp')));
-
-    expect(scalesSent(sent), 'the waiting choice was never sent').toEqual(['temp']);
-    // And the save already out reports to no one: the page it belonged to has gone, and the ramp is
-    // module state the next page reads.
-    expect(setModeSpy.mock.calls.slice(rampCallsAtSignOut)).toEqual([]);
-  });
-
-  it('⚠️ reopens on a save that landed while the reopened dialog\'s read was out, not on the read\'s older answer', async () => {
-    // The likelier order: the server geocodes on every GET, so the save lands first, and a read
-    // taken before the save committed answers with the scale it replaced.
-    const reopenedRead = deferred();
-    getSettings
-      .mockResolvedValueOnce(savedOn('verdict')) // App's mount read
-      .mockResolvedValueOnce(savedOn('verdict')) // the first opening's
-      .mockReturnValueOnce(reopenedRead.promise); // the reopened dialog's, slow
-    const sent = holdColourSaves();
-    renderApp();
-    await openMapPane();
-    await mountReadsSettled();
-
-    const first = await openSettings();
-    choose(first, 'temp');
-    await closeAndWait(first);
-    const reopened = await openSettingsStillLoading();
-    await land(() => sent[0].resolve(savedOn('temp')));
-
-    await land(() => reopenedRead.resolve(savedOn('verdict')));
-
-    expect(await within(reopened).findByTestId('settings-map-colour-temp')).toBeChecked();
-    expect(within(reopened).getByTestId('settings-map-colour-verdict')).not.toBeChecked();
-    expect(mapPaneProps.last.mapColourScale, 'the map agrees with the dialog').toBe('temp');
-  });
-});
-
-// ── The settings dialog hands focus back to the tick line's origin slot, not to <body> ──────
-//
-// From an accessibility review of #842. On the Map tab the "set a postcode" nudge is REPLACED by
-// the statement ("Home · Keswick — drive times from here") once a home is known: a `<span>` for a
-// `<button>`, so the node the settings dialog recorded as its opener is destroyed. Two orders
-// reach that, each held by its own mechanism, so each gets a test through the real shell, tick
-// line and dialog:
-//   · the swap BEFORE the close — the ordinary save: `onHomeSaved` updates the reader's record while
-//     the dialog is still open. Its recorded opener is detached by the close, and `App`'s
-//     `restoreFocusFallback` asks the tick line what stands in the nudge's place;
-//   · the swap AFTER the close — the dialog's own settings read answering once it has closed: the
-//     dialog hands focus back to the nudge, and the tick line hands it on when the nudge is swapped.
-
-describe('App — the settings dialog hands focus back to the tick line\'s origin slot', () => {
+describe('App — the settings dialog hands focus back from the masthead\'s nudge', () => {
   beforeEach(() => {
     lookupPostcode.mockReset();
     saveHome.mockReset();
@@ -1609,7 +1195,7 @@ describe('App — the settings dialog hands focus back to the tick line\'s origi
   /** The Map tab's tick line, showing the "set a postcode" nudge. */
   async function mapTabNudge() {
     await openMapPane();
-    return screen.findByRole('button', { name: 'Set a postcode for light and drive times' });
+    return screen.findByRole('button', { name: 'Set a postcode to see sunrise and sunset' });
   }
 
   /** Presses the nudge as a keyboard reader does — focused first, which `fireEvent.click` never does. */
@@ -1618,7 +1204,9 @@ describe('App — the settings dialog hands focus back to the tick line\'s origi
     fireEvent.click(nudge);
   }
 
-  it('⚠️ lands the reader on the statement after a save replaced the nudge under the open dialog', async () => {
+  // ⚠️ Fell F5c: the nudge is the masthead's own button, and a saved home REPLACES it with the sunrise and sunset
+  // statement (not a control), so the node leaves the row. Focus goes to the ☰ button (the shell's fallback), never <body>.
+  it('⚠️ lands the reader on the ☰ button after a save took the nudge away under the open dialog', async () => {
     getSettings.mockResolvedValue(SETTINGS_NO_HOME);
     lookupPostcode.mockResolvedValue(LOOKUP_KESWICK);
     const save = deferred();
@@ -1633,18 +1221,15 @@ describe('App — the settings dialog hands focus back to the tick line\'s origi
 
     await land(() => save.resolve(SAVED_KESWICK));
 
-    expect(nudge.isConnected, 'precondition: the save replaced the nudge while the dialog was open')
-      .toBe(false);
-    const statement = screen.getByTestId('window-first-origin-statement');
-    expect(statement).toHaveTextContent('Home · Keswick');
-    expect(statement, 'precondition: the dialog still holds the reader').not.toHaveFocus();
+    expect(nudge.isConnected, 'precondition: the save took the nudge away').toBe(false);
+    expect(dialog.contains(document.activeElement), 'precondition: the dialog still holds the reader').toBe(true);
 
     closeSettings(dialog);
 
-    await waitFor(() => expect(statement).toHaveFocus());
+    await waitFor(() => expect(screen.getByTestId('masthead-menu-button')).toHaveFocus());
   });
 
-  it('⚠️ hands focus on to the statement when the dialog\'s own read replaces the nudge after the close', async () => {
+  it('⚠️ hands focus on from the nudge when the dialog\'s own read takes it away after the close', async () => {
     const dialogRead = deferred();
     getSettings
       .mockResolvedValueOnce(SETTINGS_NO_HOME) // App's mount read: no home, so the nudge shows
@@ -1663,13 +1248,14 @@ describe('App — the settings dialog hands focus back to the tick line\'s origi
     // A home saved elsewhere — another device — is what the late read brings back.
     await land(() => dialogRead.resolve(SETTINGS_KESWICK));
 
-    expect(nudge.isConnected, 'precondition: the read replaced the nudge after the close').toBe(false);
-    const statement = screen.getByTestId('window-first-origin-statement');
-    expect(statement).toHaveTextContent('Home · Keswick');
-    expect(statement).toHaveFocus();
+    expect(nudge.isConnected, 'precondition: the read took the nudge away after the close').toBe(false);
+    expect(screen.getByTestId('masthead-menu-button')).toHaveFocus();
   });
 
-  it('⚠️ forgets the nudge\'s return address on close, so a later opening from the cog cannot use it', async () => {
+  // The Map's ⌂ is the door that sets no return address of its own, so only the close can have cleared the nudge's. The
+  // fallback is asked only when the opener cannot take focus back, hence a press that leaves focus nowhere. Not the
+  // menu's Settings row: it focuses the ☰ button first, and the fallback is never consulted.
+  it('⚠️ forgets the nudge\'s return address on close, so a later opening from the Map\'s ⌂ cannot use it', async () => {
     getSettings.mockResolvedValue(SETTINGS_NO_HOME);
     renderApp();
     const nudge = await mapTabNudge();
@@ -1679,20 +1265,19 @@ describe('App — the settings dialog hands focus back to the tick line\'s origi
     closeSettings(nudgeDialog);
     await waitFor(() => expect(nudge, 'control: the close restored to the nudge').toHaveFocus());
 
-    // A pointer press on the cog — which macOS Safari does not focus — opens it with focus nowhere.
+    // A pointer press on the ⌂ — which macOS Safari does not focus — opens settings with focus nowhere.
     nudge.blur();
     expect(document.activeElement, 'precondition: focus is nowhere').toBe(document.body);
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    const cogDialog = await screen.findByTestId('settings-modal');
-    await within(cogDialog).findByTestId('settings-postcode-input');
-    await waitFor(() => expect(cogDialog).toHaveFocus()); // its own landing is spent
+    act(() => mapPaneProps.last.onOpenSettings());
+    const homeDialog = await screen.findByTestId('settings-modal');
+    await waitFor(() => expect(within(homeDialog).getByTestId('settings-postcode-input')).toHaveFocus());
 
-    closeSettings(cogDialog);
+    closeSettings(homeDialog);
     await waitFor(() => expect(screen.queryByTestId('settings-modal')).toBeNull());
 
     expect(nudge.isConnected, 'precondition: a stale return address would still have somewhere to send focus')
       .toBe(true);
-    expect(document.activeElement, 'the cog\'s opening had no return address — nothing moves focus')
+    expect(document.activeElement, 'the ⌂\'s opening has nowhere to return to, so focus is not sent to the nudge')
       .toBe(document.body);
   });
 });
@@ -1949,6 +1534,31 @@ describe('App — the auth gate', () => {
 
 // ── A waitlist invitation (`/register#invite=`) opens registration, signed out only ──────────────
 
+/** A Turnstile that passes at once. */
+function stubTurnstile() {
+  window.turnstile = {
+    render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
+    remove: vi.fn(),
+    reset: vi.fn(),
+  };
+}
+
+/** Fills the registration form and sends it. */
+async function sendRegistration(user) {
+  await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
+  await user.type(screen.getByTestId('reg-username'), 'newuser');
+  await user.click(screen.getByTestId('reg-terms-accepted'));
+  await user.click(screen.getByTestId('reg-submit'));
+}
+
+/** Opens an invitation, then fills the registration form it shows and sends it. */
+async function registerFromInvite(user) {
+  stubTurnstile();
+  openLink('/register#invite=inv-raw');
+  render(<App />);
+  await sendRegistration(user);
+}
+
 describe('App — waitlist invitation link', () => {
   beforeEach(() => {
     register.mockReset().mockResolvedValue({ message: 'Verification email sent', email: 'new@example.com' });
@@ -1973,38 +1583,18 @@ describe('App — waitlist invitation link', () => {
 
   it('signed out: the registration it submits carries the invitation token', async () => {
     const user = userEvent.setup();
-    window.turnstile = {
-      render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
-      remove: vi.fn(),
-      reset: vi.fn(),
-    };
-    openLink('/register#invite=inv-raw');
-    render(<App />);
+    await registerFromInvite(user);
 
-    await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
-
-    await waitFor(() => expect(register).toHaveBeenCalledWith(
-      'newuser', 'new@example.com', 'ts', false, true, 'inv-raw',
-    ));
+    await waitFor(() => expect(register).toHaveBeenCalledWith({
+      username: 'newuser', email: 'new@example.com', turnstileToken: 'ts', marketingEmailOptIn: false,
+      termsAccepted: true, inviteToken: 'inv-raw',
+    }));
   });
 
   it('signed out: Back to sign in leaves the form and does not bring it back', async () => {
     const user = userEvent.setup();
     register.mockRejectedValue({ response: { status: 403, data: { error: 'Early access is currently full' } } });
-    window.turnstile = {
-      render: vi.fn((_c, opts) => { opts.callback('ts'); return 'w'; }),
-      remove: vi.fn(),
-      reset: vi.fn(),
-    };
-    openLink('/register#invite=inv-raw');
-    render(<App />);
-    await user.type(await screen.findByTestId('reg-email'), 'new@example.com');
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await registerFromInvite(user);
     await screen.findByTestId('waitlist-step');
 
     await user.click(screen.getByText('Back to sign in'));
@@ -2580,5 +2170,213 @@ describe('App — the sub-region sign-in prompt', () => {
 
       expect(await screen.findByTestId('sub-region-prompt')).toBeInTheDocument();
     });
+  });
+});
+
+// ── The postcode prompt's Not now: its server answer is applied (plan A5 review) ───────────────────
+
+describe('App — the postcode prompt dismissal answer', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('applies the server answer to the settings record once Not now lands', async () => {
+    const user = userEvent.setup();
+    getSettings.mockResolvedValue({ ...SETTINGS_NO_HOME, postcodePromptDue: true });
+    markPostcodePromptDismissed.mockReset().mockResolvedValue({ ...SETTINGS_MORPETH, postcodePromptDue: false });
+    const { providerSpy } = renderApp();
+    await screen.findByTestId('postcode-prompt');
+
+    await user.click(screen.getByTestId('prompt-secondary'));
+
+    await waitFor(() => expect(providerProps(providerSpy).homePlace).toBe('Morpeth'));
+  });
+});
+
+// ── A link opened in a tab already on its path (only the fragment changes, so nothing reloads) ───
+
+describe('App — an emailed link opened over the same page', () => {
+  /** What the browser does then: a new entry and a hashchange, no load. */
+  function openOver(url) {
+    act(() => {
+      openLink(url);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+  }
+
+  beforeEach(() => {
+    resetPassword.mockReset().mockResolvedValue(RESET_SESSION);
+    register.mockReset().mockResolvedValue({ message: 'sent' });
+    verifyEmail.mockReset().mockReturnValue(new Promise(() => {}));
+    stubTurnstile();
+  });
+
+  afterEach(() => {
+    window.history.pushState({}, '', '/');
+    delete window.turnstile;
+  });
+
+  /** The signed-out pages a link can arrive over, each with how a reader gets to it. */
+  const SIGNED_OUT_PAGES = [
+    ['the sign-in page', async () => { await screen.findByTestId('login-submit'); }],
+    ['the forgot-password page', async (user) => {
+      await user.click(await screen.findByTestId('login-forgot-link'));
+      await screen.findByTestId('forgot-form');
+    }],
+  ];
+
+  /** Opens a reset link whose submit is refused with `message`, and waits for `testId` to say so. */
+  async function openRefusedReset(user, message, testId) {
+    resetPassword.mockRejectedValueOnce({ response: { data: { error: message } } });
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await submitReset(user);
+    await screen.findByTestId(testId);
+  }
+
+  it('/reset: the new token replaces the old one, and the form starts clean', async () => {
+    const user = userEvent.setup();
+    await openRefusedReset(user, 'Try again', 'reset-error');
+
+    openOver('/reset#token=fake-new');
+
+    expect(screen.queryByTestId('reset-error')).not.toBeInTheDocument();
+    expect(screen.getByTestId('reset-new-password')).toHaveValue('');
+    expect(screen.getByTestId('reset-confirm-password')).toHaveValue('');
+    expect(window.location.hash).toBe('');
+    await submitReset(user);
+    await waitFor(() => expect(resetPassword).toHaveBeenLastCalledWith('fake-new', 'Abcdef1!'));
+  });
+
+  it('/reset: a dead link is replaced by the new one', async () => {
+    const user = userEvent.setup();
+    await openRefusedReset(user, 'This reset link has expired', 'reset-new-link');
+
+    openOver('/reset#token=fake-new');
+
+    expect(screen.queryByTestId('reset-new-link')).not.toBeInTheDocument();
+    expect(screen.getByTestId('reset-new-password')).toHaveValue('');
+  });
+
+  it('/reset: the same link opened again leaves what has been typed', async () => {
+    const user = userEvent.setup();
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await user.type(await screen.findByTestId('reset-new-password'), 'half');
+
+    openOver('/reset#token=fake-old');
+
+    expect(screen.getByTestId('reset-new-password')).toHaveValue('half');
+    expect(window.location.hash).toBe('');
+    expect(resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('/reset: an answer for the old link does not clear the new one', async () => {
+    const user = userEvent.setup();
+    let answer;
+    resetPassword.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    openLink('/reset#token=fake-old');
+    render(<App />);
+    await submitReset(user);
+    openOver('/reset#token=fake-new');
+
+    await act(async () => { answer(RESET_SESSION); });
+
+    expect(localStorage.getItem('goldenhour_token')).toBe('reset-access');
+    expect(screen.getByTestId('reset-form')).toBeInTheDocument();
+  });
+
+  it.each([
+    ...SIGNED_OUT_PAGES,
+    ['the registration form', async (user) => {
+      await user.click(await screen.findByRole('button', { name: "Don't have an account? Create one" }));
+      await screen.findByTestId('register-form');
+    }],
+  ])('/reset: opens the reset form over %s, and the reader lands in the app afterwards', async (_, reach) => {
+    const user = userEvent.setup();
+    openLink('/reset');
+    render(<App />);
+    await reach(user);
+
+    openOver('/reset#token=fake-new');
+
+    expect(await screen.findByTestId('reset-form')).toBeInTheDocument();
+    await submitReset(user);
+    expect(await screen.findByTestId('window-first-shell')).toBeInTheDocument();
+    expect(screen.queryByTestId('forgot-form')).not.toBeInTheDocument();
+  });
+
+  it('/reset: signed in, the app gives way to the reset form', async () => {
+    seedAuth('PRO_USER');
+    openLink('/reset');
+    render(<App />);
+    await screen.findByTestId('window-first-shell');
+
+    openOver('/reset#token=fake-new');
+
+    expect(await screen.findByTestId('reset-form')).toBeInTheDocument();
+    expect(screen.queryByTestId('window-first-shell')).not.toBeInTheDocument();
+    expect(window.location.hash).toBe('');
+    expect(resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('/register: signed out, a new invitation starts again from the first step with its token', async () => {
+    const user = userEvent.setup();
+    openLink('/register#invite=fake-old');
+    render(<App />);
+    await sendRegistration(user);
+    await screen.findByTestId('check-email');
+
+    openOver('/register#invite=fake-new');
+
+    expect(screen.getByTestId('reg-email')).toHaveValue('');
+    expect(window.location.hash).toBe('');
+    await sendRegistration(user);
+    await waitFor(() => expect(register).toHaveBeenLastCalledWith(
+      expect.objectContaining({ inviteToken: 'fake-new' }),
+    ));
+  });
+
+  it.each([
+    ...SIGNED_OUT_PAGES,
+  ])('/register: signed out, opens registration over %s', async (_, reach) => {
+    const user = userEvent.setup();
+    openLink('/register');
+    render(<App />);
+    await reach(user);
+
+    openOver('/register#invite=fake-new');
+
+    expect(await screen.findByTestId('register-form')).toBeInTheDocument();
+  });
+
+  it('/register: signed in, the address is cleaned and the app stays', async () => {
+    seedAuth('PRO_USER');
+    openLink('/register');
+    render(<App />);
+    await screen.findByTestId('window-first-shell');
+
+    openOver('/register#invite=fake-new');
+
+    expect(window.location.hash).toBe('');
+    expect(screen.getByTestId('window-first-shell')).toBeInTheDocument();
+    expect(screen.queryByTestId('register-form')).not.toBeInTheDocument();
+  });
+
+  it('/register: a registration past account creation is not interrupted', async () => {
+    const user = userEvent.setup();
+    verifyEmail.mockResolvedValue({ userId: 7, verified: true, setupToken: 'fake-setup' });
+    setPasswordForNewUser.mockReset().mockResolvedValue(RESET_SESSION);
+    openLink('/register?token=fake-verify');
+    render(<App />);
+    await user.type(await screen.findByTestId('sp-password'), 'Abcdef1!');
+    await user.type(screen.getByTestId('sp-confirm'), 'Abcdef1!');
+    await user.click(screen.getByTestId('sp-submit'));
+    await screen.findByTestId('home-step');
+
+    openOver('/register#invite=fake-new');
+
+    expect(screen.getByTestId('home-step')).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
   });
 });

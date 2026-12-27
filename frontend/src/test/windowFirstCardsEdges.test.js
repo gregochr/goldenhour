@@ -132,12 +132,12 @@ describe('buildWindowCards edges', () => {
     };
 
     it('comes from the region with content, whichever order the regions are served in', () => {
-      expect(build([live, blank]).verdictBlanked).toBe(false);
-      expect(build([blank, live]).verdictBlanked).toBe(false);
+      expect(build([live, blank]).blankedReason).toBeNull();
+      expect(build([blank, live]).blankedReason).toBeNull();
     });
 
     it('is blanked when every region is', () => {
-      expect(build([blank, { ...blank, regionName: 'Other' }]).verdictBlanked).toBe(true);
+      expect(build([blank, { ...blank, regionName: 'Other' }]).blankedReason).toBe('STOOD_DOWN');
     });
   });
 
@@ -162,7 +162,6 @@ describe('buildWindowCards edges', () => {
         ev, days, TODAY, TOMORROW, new Set(), reachById, { limitMinutes: 45, defaultLimitMinutes: null },
       );
       expect(card.pool.map((s) => s.locationName)).toEqual(['Near']);
-      expect(card.reachUnroutableCount).toBe(1);
       expect(card.reachUnroutableRemoved).toBe(1);
       expect(card.reachFarRemoved).toBe(1);
     });

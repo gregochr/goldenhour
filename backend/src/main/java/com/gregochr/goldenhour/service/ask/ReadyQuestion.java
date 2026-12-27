@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.util.DayLabels;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -141,7 +142,7 @@ public enum ReadyQuestion {
      * Rare events coming up. Offered only while the snapshot holds a live event in scope
      * ({@link AskSnapshot#hasLiveEvent}); the answer is stored only when it finds something.
      */
-    RARE_EVENTS(false, false, Events.ANY, "coming-up", "map") {
+    RARE_EVENTS(false, false, Events.ANY, "plan", "map") {
         @Override
         Optional<Offer> offer(AskSnapshot snapshot, AskScope scope) {
             return snapshot.hasLiveEvent(type -> ReadyRelevance.admitsEvent(this, type), scope)
@@ -151,10 +152,10 @@ public enum ReadyQuestion {
     },
 
     /**
-     * Snow on the tops. Offered only while a live snow hot topic is in scope
+     * Snow on the tops. Offered only while a live SNOW_TOPS hot topic is in scope
      * ({@link AskSnapshot#hasLiveEvent}); the answer is stored only when it finds something.
      */
-    SNOW_TOPS(false, false, Events.SNOW, "coming-up") {
+    SNOW_TOPS(false, false, Events.SNOW, "plan") {
         @Override
         Optional<Offer> offer(AskSnapshot snapshot, AskScope scope) {
             return snapshot.hasLiveEvent(type -> ReadyRelevance.admitsEvent(this, type), scope)
@@ -179,12 +180,14 @@ public enum ReadyQuestion {
         static final Set<String> AURORA = Set.of("AURORA");
 
         /**
-         * The snow hot-topic types: {@code SnowTopsHotTopicStrategy}'s {@code SNOW_TOPS} and the two
-         * {@code SnowFreshHotTopicStrategy} raises, {@code SNOW_FRESH} and {@code SNOW_MIST}. No
-         * almanac (Coming up) entry type is about snow (its snow readings are conditions, not
-         * entries), so none is listed: a snow almanac type would have to be added here on purpose.
+         * The one snow hot-topic type "Is there snow on the tops?" is about: {@code SNOW_TOPS} (a white summit in
+         * view). {@code SNOW_FRESH}, {@code SNOW_MIST} and {@code SNOW_POSSIBLE} are snow underfoot, a different
+         * photograph, so they
+         * neither offer the question nor stay on its answer (snow-topics-truth-plan §3.6, owner Q5). No almanac
+         * (Coming up) entry type is about snow, so none is listed: a snow almanac type would have to be added
+         * here on purpose.
          */
-        static final Set<String> SNOW = Set.of("SNOW_TOPS", "SNOW_FRESH", "SNOW_MIST");
+        static final Set<String> SNOW = Set.of("SNOW_TOPS");
     }
 
     /**
@@ -273,9 +276,38 @@ public enum ReadyQuestion {
     }
 
     /**
+     * The question a stored name stands for.
+     *
+     * @param name a constant's name
+     * @return the question, or empty for any other text
+     */
+    public static Optional<ReadyQuestion> fromName(String name) {
+        return Arrays.stream(values()).filter(question -> question.name().equals(name)).findFirst();
+    }
+
+    /**
+     * The question in words that do not depend on the day, for figures that span many days. The text a
+     * reader is shown is {@link Offer#text}.
+     *
+     * @return the question's label
+     */
+    public String label() {
+        return switch (this) {
+            case BEST_WEEKEND -> "Best spot this weekend?";
+            case BEST_SOON -> "Best spot in the next few days?";
+            case BEST_NEXT -> "Best spot at the next window?";
+            case COASTAL_HIGH -> "Best coastal spot at high tide?";
+            case AM_OR_PM -> "Sunrise or sunset?";
+            case NIGHT_SKY -> NIGHT_SKY_TEXT;
+            case RARE_EVENTS -> "Any rare events coming up?";
+            case SNOW_TOPS -> "Is there snow on the tops?";
+        };
+    }
+
+    /**
      * The tabs this question is offered on.
      *
-     * @return {@code plan}, {@code map} and/or {@code coming-up}
+     * @return {@code plan} and/or {@code map}; the Coming up tab folded into the plan view, so no question names it
      */
     public List<String> tabs() {
         return tabs;

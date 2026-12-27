@@ -1,0 +1,7 @@
+personal=false
+uncacheable=false
+charsUsed=132
+trace=[ToolCall[tool=look_up_place, error=false, chars=132]]
+pairs=[]
+events=[]
+listedWindows=[]

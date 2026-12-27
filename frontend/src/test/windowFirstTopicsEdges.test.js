@@ -7,11 +7,13 @@ let filterCalloutTopics;
 let isWholeSkyTopic;
 let topicWindowKeys;
 let windowTopics;
+let WHOLE_SKY_TOPIC_TYPES;
 
 beforeEach(async () => {
   vi.resetModules();
   ({
     buildTopicIndex, chipClock, filterCalloutTopics, isWholeSkyTopic, topicWindowKeys, windowTopics,
+    WHOLE_SKY_TOPIC_TYPES,
   } = await import('../utils/windowFirstTopics.js'));
 });
 
@@ -120,9 +122,15 @@ describe('filterCalloutTopics', () => {
 });
 
 describe('the topic type sets', () => {
+  it('lists the seven whole-sky types, whose regions are visibility coverage and not an eligibility roster', () => {
+    expect([...WHOLE_SKY_TOPIC_TYPES].sort())
+      .toEqual(['AURORA', 'ECLIPSE', 'EQUINOX', 'LUNAR_ECLIPSE', 'METEOR', 'NLC', 'SUPERMOON']);
+  });
+
   it('treats every region-scoped type as not whole-sky, and everything else as whole-sky', () => {
-    const regional = ['KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'INVERSION', 'MIST', 'SEA_MIST', 'DUST',
-      'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'CLEARANCE', 'BLUEBELL'];
+    const regional = ['KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'INVERSION', 'MIST', 'SEA_MIST', 'FROST_MIST', 'DUST',
+      'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE',
+      'CLEARANCE', 'BLUEBELL'];
     regional.forEach((type) => expect(isWholeSkyTopic(type)).toBe(false));
     ['AURORA', 'NLC', 'METEOR', 'SUPERMOON', 'EQUINOX', 'ECLIPSE', 'LUNAR_ECLIPSE', 'UNKNOWN']
       .forEach((type) => expect(isWholeSkyTopic(type)).toBe(true));

@@ -7,6 +7,7 @@ import {
 import { render, screen, cleanup } from '@testing-library/react';
 import WindowComingUpEntry from '../components/WindowComingUpEntry.jsx';
 import { buildEntryView, rangeBarHeight } from '../utils/comingUpFeed.js';
+import { injectRealTokens, tokenColor } from './cssTestKit.js';
 
 afterEach(cleanup);
 
@@ -21,7 +22,6 @@ const entry = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'coastal',
   title: 'Spring tide run, on a supermoon',
-  kindTag: 'Almanac',
   facts: [],
   action: { label: 'Show coastal spots →', kind: 'coastal-spots', date: '2026-10-26' },
   dayMarks: [
@@ -40,7 +40,7 @@ const entry = (over = {}) => ({
 const withoutPercentiles = () => entry().dayRanges.map(({ date, rangeMetres, peak }) => ({ date, rangeMetres, peak }));
 
 const draw = (e, today = TODAY, dates = null) => render(
-  <WindowComingUpEntry entry={buildEntryView(e, today, null, dates)} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
+  <WindowComingUpEntry open entry={buildEntryView(e, today, null, dates)} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
 );
 const cols = (c) => [...c.querySelectorAll('.wf-cu-day-col')];
 const barHeights = (c) => cols(c).map((col) => {
@@ -177,7 +177,7 @@ describe('Coming up range bars', () => {
     const group = container.querySelector('[role="group"]');
     expect(group.firstElementChild).toBe(screen.getByTestId('coming-up-range-axis'));
     expect(group.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(group.firstElementChild.textContent).toBe('AVGrange');
+    expect(group.firstElementChild.textContent).toBe('avgrange');
     expect(screen.queryByTestId('coming-up-range-key')).toBeNull();
     expect(container).not.toHaveTextContent('Bars show each day');
     expect(container).not.toHaveTextContent('Dashed line is the average');
@@ -193,7 +193,7 @@ describe('Coming up range bars', () => {
         expect(col.querySelector(s)).toHaveAttribute('aria-hidden', 'true');
       });
     });
-    expect(screen.getAllByRole('button')).toHaveLength(6);
+    expect(screen.getAllByRole('button')).toHaveLength(7); // the row, then the six chips
     expect(screen.getByRole('button', {
       name: 'Show coastal spots for Tue 27, peak day, Oct, 5.0 metre range, top 2 percent of the year',
     })).toBeInTheDocument();
@@ -230,7 +230,7 @@ describe('Coming up range bars', () => {
   it('draws a ranged row’s dimmed note under the row; an unranged one stays inside', () => {
     const view = buildEntryView(entry(), '2026-10-26', null, ['2026-10-26', '2026-10-27', '2026-10-28']);
     const { container } = render(
-      <WindowComingUpEntry entry={view} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
+      <WindowComingUpEntry open entry={view} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
     );
     const row = container.querySelector('.wf-cu-days');
     const note = screen.getByTestId('coming-up-day-chips-note');
@@ -244,7 +244,7 @@ describe('Coming up range bars', () => {
       '2026-10-26', null, ['2026-10-26', '2026-10-27', '2026-10-28'],
     );
     const { container: c2 } = render(
-      <WindowComingUpEntry entry={plain} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
+      <WindowComingUpEntry open entry={plain} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
     );
     expect(c2.querySelector('.wf-cu-days').contains(screen.getByTestId('coming-up-day-chips-note'))).toBe(true);
   });
@@ -259,7 +259,7 @@ describe('Coming up range bars', () => {
   it('carries the range clause in the gone and no-forecast names; a gone peak is still a peak tier', () => {
     const view = buildEntryView(entry(), '2026-10-28', null, ['2026-10-28', '2026-10-29', '2026-10-30']);
     const { container } = render(
-      <WindowComingUpEntry entry={view} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
+      <WindowComingUpEntry open entry={view} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
     );
     expect(screen.getByRole('button', {
       name: 'Sun 25 Oct, 4.0 metre range, top 12 percent of the year — gone',
@@ -298,7 +298,6 @@ const shoulderEntry = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'coastal',
   title: 'Spring tide run',
-  kindTag: 'Almanac',
   facts: [],
   action: { label: 'Show coastal spots →', kind: 'coastal-spots', date: '2026-11-09' },
   dayRanges: [
@@ -463,7 +462,7 @@ describe('shoulder days beside a tide run', () => {
     });
     const view = buildEntryView(e, NOV, null, null);
     const { container } = render(
-      <WindowComingUpEntry entry={view} onGoToPlan={() => {}} onShowOnMap={onShowOnMap} />,
+      <WindowComingUpEntry open entry={view} onGoToPlan={() => {}} onShowOnMap={onShowOnMap} />,
     );
     const first = cols(container)[0];
     expect(first).toHaveAttribute('data-tier', 'shoulder');
@@ -496,7 +495,10 @@ describe('Coming up range bars — what the rules resolve to', () => {
   const rawCss = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
   const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
   let styleEl;
+  let tokenEl;
   beforeAll(() => {
+    // The colour tokens live in `@theme`; jsdom 31 resolves var(), so give them their real values.
+    tokenEl = injectRealTokens();
     const rules = [];
     let start = 0;
     let depth = 0;
@@ -518,7 +520,10 @@ describe('Coming up range bars — what the rules resolve to', () => {
     styleEl.textContent = rules.join('\n');
     document.head.appendChild(styleEl);
   });
-  afterAll(() => styleEl?.remove());
+  afterAll(() => {
+    styleEl?.remove();
+    tokenEl?.remove();
+  });
   const cs = (el) => window.getComputedStyle(el);
 
   it('stretches the chip button to the column height', () => {
@@ -542,7 +547,7 @@ describe('Coming up range bars — what the rules resolve to', () => {
 
   it('fixes the row heights and the track at 32px', () => {
     expect(css).toMatch(/--wf-cu-track-h: 34px;/);
-    expect(css).toMatch(/--wf-cu-label-h: 13px;/);
+    expect(css).toMatch(/--wf-cu-label-h: 14px;/);
     expect(css).toMatch(/\.wf-cu-day-range-label \{\s*height: var\(--wf-cu-label-h\);/);
     expect(css).toMatch(/\.wf-cu-day-range-metres \{\s*height: var\(--wf-cu-metres-h\);/);
   });
@@ -561,13 +566,16 @@ describe('Coming up range bars — what the rules resolve to', () => {
   it('resolves tier colours: peak solid and primary, big coastal label, rest secondary', () => {
     const { container } = draw(entry());
     const col = (tier) => container.querySelector(`.wf-cu-day-col[data-tier="${tier}"]`);
-    expect(cs(col('peak').querySelector('.wf-cu-day-range-metres')).color).toBe('var(--color-plex-text)');
-    expect(cs(col('peak').querySelector('.wf-cu-day-range-pill')).color).toBe('rgb(14, 11, 9)');
-    expect(cs(col('big').querySelector('.wf-cu-day-range-label')).color).toBe('var(--color-topic-coastal)');
+    // Each token resolves to its own real value (primary, secondary and coastal all differ), so a
+    // rule that picked the wrong one fails.
+    expect(cs(col('peak').querySelector('.wf-cu-day-range-metres')).color).toBe(tokenColor('--color-ink'));
+    expect(cs(col('peak').querySelector('.wf-cu-day-range-pill')).color).toBe('rgb(14, 20, 27)');
+    expect(cs(col('big').querySelector('.wf-cu-day-range-label')).color).toBe(tokenColor('--color-topic-coastal'));
     expect(cs(col('rest').querySelector('.wf-cu-day-range-label')).color)
-      .toBe('var(--color-plex-text-secondary)');
+      .toBe(tokenColor('--color-ink-2'));
     expect(cs(col('rest').querySelector('.wf-cu-day-range-metres')).color)
-      .toBe('var(--color-plex-text-secondary)');
+      .toBe(tokenColor('--color-ink-2'));
+    expect(tokenColor('--color-ink-2')).not.toBe(tokenColor('--color-ink'));
     expect(rawCss).toMatch(/\.wf-cu-day-range-bar \{[^}]*color-mix\(in oklch, var\(--color-topic-coastal\) 45%, transparent\)/);
     expect(rawCss).toMatch(/\[data-tier="big"\] \.wf-cu-day-range-bar \{\s*background: color-mix\(in oklch, var\(--color-topic-coastal\) 80%/);
     expect(rawCss).toMatch(/\[data-tier="peak"\] \.wf-cu-day-range-bar \{\s*width: 22px;[^}]*box-shadow: 0 0 10px color-mix\(in oklch, var\(--color-topic-coastal\) 55%/);
@@ -576,19 +584,20 @@ describe('Coming up range bars — what the rules resolve to', () => {
   it('turns a gone or no-forecast peak into an outline pill with secondary metres', () => {
     const view = buildEntryView(entry(), '2026-10-28', null, ['2026-10-28', '2026-10-29', '2026-10-30']);
     const { container } = render(
-      <WindowComingUpEntry entry={view} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
+      <WindowComingUpEntry open entry={view} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
     );
     const peak = container.querySelector('.wf-cu-day-col[data-tier="peak"]');
     const pill = cs(peak.querySelector('.wf-cu-day-range-pill'));
     expect(pill.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(pill.color).toBe('var(--color-plex-text-secondary)');
-    expect(pill.boxShadow).toMatch(/inset 0 0 0 1px/);
-    expect(cs(peak.querySelector('.wf-cu-day-range-metres')).color).toBe('var(--color-plex-text-secondary)');
+    expect(pill.color).toBe(tokenColor('--color-ink-2'));
+    // jsdom 31 serialises the shadow as a computed value: colour first, lengths in px, `inset` last.
+    expect(pill.boxShadow).toMatch(/0px 0px 0px 1px inset/);
+    expect(cs(peak.querySelector('.wf-cu-day-range-metres')).color).toBe(tokenColor('--color-ink-2'));
   });
 
   it('mutes a gone big label and stops a gone peak bar glowing', () => {
     expect(css).toMatch(
-      /\.wf-cu-day-col\[data-tier="big"\]\[data-live="false"\] \.wf-cu-day-range-label \{\s*color: var\(--color-plex-text-secondary\);/,
+      /\.wf-cu-day-col\[data-tier="big"\]\[data-live="false"\] \.wf-cu-day-range-label \{\s*color: var\(--color-ink-2\);/,
     );
     expect(css).toMatch(
       /\.wf-cu-day-col\[data-tier="peak"\]\[data-live="false"\] \.wf-cu-day-range-bar \{ box-shadow: none; \}/,
@@ -603,14 +612,16 @@ describe('Coming up range bars — what the rules resolve to', () => {
       '2026-10-27', null, ['2026-10-27'],
     );
     const { container } = render(
-      <WindowComingUpEntry entry={view} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
+      <WindowComingUpEntry open entry={view} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
     );
     const big = container.querySelector('.wf-cu-day-col[data-tier="big"]');
     expect(big).toHaveAttribute('data-live', 'false');
-    expect(cs(big.querySelector('.wf-cu-day-range-label')).color).toBe('var(--color-plex-text-secondary)');
+    expect(cs(big.querySelector('.wf-cu-day-range-label')).color).toBe(tokenColor('--color-ink-2'));
+    // Not the live big label's coastal colour: the dimmed rule won.
+    expect(cs(big.querySelector('.wf-cu-day-range-label')).color).not.toBe(tokenColor('--color-topic-coastal'));
     const peak = container.querySelector('.wf-cu-day-col[data-tier="peak"]');
     expect(peak).toHaveAttribute('data-live', 'true');
-    expect(cs(peak.querySelector('.wf-cu-day-range-bar')).boxShadow).toMatch(/0 0 10px/);
+    expect(cs(peak.querySelector('.wf-cu-day-range-bar')).boxShadow).toMatch(/0px 0px 10px/);
   });
 
   it('makes a ranged lead a full-width heading above the row from 640px; no centring rules remain', () => {

@@ -21,8 +21,8 @@ class TopicRarityTest {
      */
     private static final List<String> EMITTED_TYPES = List.of(
             "AURORA", "BLUEBELL", "CLEARANCE", "DUST", "ECLIPSE", "EQUINOX", "INVERSION",
-            "KING_TIDE", "LUNAR_ECLIPSE", "METEOR", "NLC", "SNOW_FRESH", "SNOW_MIST", "SNOW_TOPS",
-            "SPRING_TIDE", "STORM_SURGE", "SUPERMOON", "MIST", "SEA_MIST");
+            "KING_TIDE", "LUNAR_ECLIPSE", "METEOR", "NLC", "SNOW_FRESH", "SNOW_POSSIBLE", "SNOW_MIST", "SNOW_TOPS",
+            "SPRING_TIDE", "STORM_SURGE", "SUPERMOON", "MIST", "SEA_MIST", "FROST_MIST");
 
     @Test
     @DisplayName("every kind that can reach a window has an explicit rank")
@@ -52,6 +52,7 @@ class TopicRarityTest {
 
     @Test
     void rarerKindsOutrankCommonerOnes() {
+        assertThat(TopicRarity.rankOf("SNOW_POSSIBLE")).isEqualTo(TopicRarity.rankOf("SNOW_FRESH") + 1);
         // The whole point of the ordinal, stated as a comparison rather than as positions: a
         // supermoon is fixed by orbital mechanics and rare; spring tides run around every new and
         // full moon, so roughly a third of the calendar.

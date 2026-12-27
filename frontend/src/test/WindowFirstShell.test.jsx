@@ -1,17 +1,13 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { act, render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import React from 'react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { buildPaneItems } from '../utils/windowFirstAway.js';
-import { openMapDoor } from '../utils/mapDoors.js';
-
-// A passthrough spy over the door's close-then-move entry, so a test can neutralise it for ONE press
-// and prove the handler's OWN closes (not the door's) are what end the browsing.
-vi.mock('../utils/mapDoors.js', async (importOriginal) => {
-  const actual = await importOriginal();
-  return { ...actual, openMapDoor: vi.fn(actual.openMapDoor) };
-});
+import { pressMenuRow } from './shellMapDoor.js';
+import {
+  BAMBURGH_HEAT_SPOT, duskCard, ratingLensFixture, reachLensFixture, stripDescriptor,
+} from './shellContextFixtures.js';
 
 describe('WindowFirstShell', () => {
   const renderShell = (props = {}) => {
@@ -28,37 +24,32 @@ describe('WindowFirstShell', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'PhotoCast' })).toBeInTheDocument();
   });
 
-  it('carries the cog and Sign out — the masthead\'s route to either', () => {
+  it('carries Settings and Sign out in the ☰ menu — the masthead\'s route to either', () => {
     // Both are lifted handlers, not new state. Losing either would strand a user with no route to
     // settings or to signing out while the Plan is healthy — the crash fallback offers its own
     // Sign-out separately (PlanErrorBoundary).
     const { onOpenSettings, onSignOut } = renderShell();
 
     // By ROLE AND NAME, not test-id: a test-id keeps passing while the accessible name rots.
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    pressMenuRow('window-first-settings');
+    pressMenuRow('window-first-signout');
 
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
     expect(onSignOut).toHaveBeenCalledTimes(1);
   });
 
-  it('renders two tabs, Plan selected, and no tab whose pane does not exist', () => {
-    // The design draws four. Coming up landed at P13 WITH its pane; Map and Manage arrive when this
-    // subtree takes over view state. A tab that renders nothing is a demo control and §6 bans those
-    // from the shipped build — so this pins that each tab lands with its pane rather than ahead of
-    // it, and it is the count that does the pinning: an added tab has to be argued for here.
+  it('renders no tab at all: one screen, This week over Further ahead (one-screen-plan.md O3)', () => {
+    // The tab bar is gone, and so is the tab-count argument it carried: a view arrives with its pane (the map, Operations),
+    // and neither is a tab. This pins that nothing tab-shaped creeps back.
     renderShell();
 
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(2);
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-    expect(tabs[1]).toHaveAttribute('aria-selected', 'false');
-    // The pair of label spans and nothing else: the ◉ is decorative and must not leak into the name.
-    expect(tabs[0]).toHaveAccessibleName('At a GlanceGlance');
-    expect(tabs[1]).toHaveAccessibleName('Coming up');
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.getByTestId('this-week-heading')).toBeInTheDocument();
+    expect(screen.getByTestId('further-ahead')).toBeInTheDocument();
   });
 
-  it('carries exactly the five masthead controls, so no build/health pill creeps in', () => {
+  it('carries exactly the three masthead controls, so no build/health pill creeps in', () => {
     // The mock shows "● UP v2.17.7" unconditionally; §7 drops it, because build version and
     // service health are not a pilot user's business and HealthIndicator is admin-only. Asserting
     // the ABSENCE of that string would pass whether or not anything was ever built — this names
@@ -69,12 +60,11 @@ describe('WindowFirstShell', () => {
     // labels that vary with state (the origin's place name, the nudge's swap) and a text list would
     // then be a fixture detail rather than an inventory.
     //
-    // ⚠️ Five since the guide (user-guide-plan.md G2): the `?` between the cog and Sign out.
+    // ⚠️ Three since one-screen-plan.md D14: the cog, the `?` and Sign out folded into the ☰ menu button.
     renderShell();
     const masthead = screen.getByTestId('window-first-masthead');
     const ids = within(masthead).getAllByRole('button').map((b) => b.getAttribute('data-testid'));
-    expect(ids).toEqual(['window-first-settings', 'window-first-guide', 'window-first-signout',
-      'window-first-origin-chip', 'window-first-search']);
+    expect(ids).toEqual(['window-first-search', 'masthead-menu-button']);
   });
 
   it('renders the masthead + tab bar at the design\'s 1080px frame', () => {
@@ -108,17 +98,17 @@ describe('WindowFirstShell', () => {
     expect(screen.getByTestId('window-first-pane').className).toContain('pointer-events-none');
     expect(screen.getByTestId('window-first-masthead').className)
       .not.toContain('pointer-events-none');
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    pressMenuRow('window-first-signout');
   });
 
-  it('never greys the tab bar, which is navigation rather than forecast data', () => {
+  it('never greys the masthead, which is navigation rather than forecast data', () => {
     // The day rail used to need this treatment applied to it EXPLICITLY, because it sat outside the
     // pane. Its replacement — the heat strip — is inside the pane and inherits it (plan D1, §1.1),
     // so what is left to pin here is the boundary: the treatment stops at the chrome.
     renderShell({ contentDisabled: true });
 
-    expect(screen.getByTestId('window-first-tabs').className).not.toContain('pointer-events-none');
-    expect(screen.getByTestId('window-first-tickline').className)
+    expect(screen.getByTestId('window-first-masthead').className).not.toContain('pointer-events-none');
+    expect(screen.getByTestId('window-first-mast-row-wide').className)
       .not.toContain('pointer-events-none');
   });
 
@@ -153,42 +143,12 @@ function dimmedAncestorOf(el) {
   return null;
 }
 
-/** The reach lens exactly as `useReachLens` shapes it, sitting on a weekday default. */
-const LENS = {
-  tier: { id: '45', limitMinutes: 45, label: '45 min' },
-  tierId: '45',
-  defaultTier: { id: '45', limitMinutes: 45, label: '45 min' },
-  defaultTierId: '45',
-  weekend: false,
-  overridden: false,
-  locked: false,
-  selectTier: () => {},
-  resetToDefault: () => {},
-};
-
-/** The bar's second axis, on the same terms — frozen where the hook's own file exercises it. */
-const RATING_LENS = {
-  floor: { id: 'any', min: null, label: 'Any rating' },
-  floorId: 'any',
-  minRating: null,
-  selectFloor: () => {},
-};
+/** The frozen lenses (the hooks' own files exercise them). */
+const LENS = reachLensFixture();
+const RATING_LENS = ratingLensFixture();
 
 describe('WindowFirstShell — the strip it hosts', () => {
-  const CARD = {
-    key: '2026-08-04:SUNSET',
-    date: '2026-08-04',
-    targetType: 'SUNSET',
-    lead: true,
-    kicker: 'Tonight',
-    when: 'Sunset',
-    time: '21:11',
-    verdict: 'WORTH_IT',
-    verdictLabel: 'Worth it',
-    bestRating: 4,
-    confidence: 'high',
-    badges: [],
-    rows: [],
+  const CARD = duskCard({
     pick: {
       kind: 'best',
       regionName: 'Northumberland & Tyneside',
@@ -197,16 +157,7 @@ describe('WindowFirstShell — the strip it hosts', () => {
       locationName: 'Bamburgh Beach',
       locationId: 1,
     },
-    spots: [{
-      key: '1',
-      locationId: 1,
-      locationName: 'Bamburgh Beach',
-      regionName: 'Northumberland & Tyneside',
-      rating: 4,
-      driveMinutes: 66,
-      distanceMiles: 47,
-    }],
-  };
+  });
 
   const briefingWith = (generatedAt, evaluationScores = new Map(), windowCards = [CARD],
     paneItems = null) => ({
@@ -227,30 +178,12 @@ describe('WindowFirstShell — the strip it hosts', () => {
     // The heat strip's thumbnails, as the provider hands them over. They replaced the day rail's
     // tiles at P2 (plan D1) — see `WindowFirstHeatStrip.test.jsx` for the strip's own behaviour;
     // these files are about the shell's wiring.
-    heatStripCards: [{
-      key: '2026-08-04:SUNSET',
-      date: '2026-08-04',
-      targetType: 'SUNSET',
-      dow: 'Tue',
-      sunrise: false,
-      label: 'Tonight Sunset',
-      time: '21:11',
-      verdict: 'WORTH_IT',
-      verdictLabel: 'Worth it',
-      pickKind: null,
-      away: false,
-      confidence: 'high',
-      pool: [],
-      bestReach: null,
-      badges: [],
-    }],
+    heatStripCards: [stripDescriptor(CARD, { dow: 'Tue', bestReach: null })],
     // ⚠️ The matrix needs a catalogue to draw and withdraws entirely without one — and since M2 the
     // matrix IS the plan, so a fixture without it renders a pane with no windows in it at all. One
     // spot and one point set: enough for every cell and every popup below, and not enough to make
     // these tests about a canvas (jsdom paints none).
-    heatSpots: [
-      { id: 1, name: 'Bamburgh Beach', lat: 55.61, lng: -1.71, regionName: 'Northumberland & Tyneside', rid: 'Northumberland & Tyneside', skySubject: true, bortleClass: 3, scores: [4] },
-    ],
+    heatSpots: [BAMBURGH_HEAT_SPOT],
     heatPointSets: new Map([
       ['2026-08-04:SUNSET', [{ id: 1, name: 'Bamburgh Beach', lat: 55.61, lng: -1.71, rid: 'Northumberland & Tyneside', r: [4] }]],
     ]),
@@ -276,23 +209,6 @@ describe('WindowFirstShell — the strip it hosts', () => {
     ...extra,
   });
 
-  /**
-   * Opens the Nth `wf-heat-card` in DOCUMENT order, awaiting the matrix's own `lazy()` boundary
-   * first.
-   *
-   * <p>⚠️ `nth` is a DOM position, not a window's position in `heatStripCards`/the popup's own ring
-   * — the two agree only when every fixture card shares one row. Since matrix-axis plan §6 the
-   * desktop default is ROW-MAJOR: the whole sunrise row precedes the whole sunset row, so on the
-   * `twoWindows()` fixture below (today's SUNSET then tomorrow's SUNRISE) `nth: 0` opens tomorrow's
-   * sunrise and `nth: 1` opens today's sunset — the reverse of the array/ring order those two
-   * windows are still stepped in by `window-sheet-next`/`-prev`.
-   */
-  const openPopup = async (nth = 0) => {
-    await screen.findByTestId('wf-heat-strip');
-    await act(async () => { fireEvent.click(screen.getAllByTestId('wf-heat-card')[nth]); });
-    return screen.findByTestId('window-sheet');
-  };
-
   const renderWithBriefing = (ctx, props = {}) => {
     vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx);
     const handlers = {
@@ -304,7 +220,7 @@ describe('WindowFirstShell — the strip it hosts', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it('puts the heat strip INSIDE the Plan pane, below the tab bar — the recorded reversal', async () => {
+  it('puts the heat strip INSIDE the screen\'s pane, below the masthead — the recorded reversal', async () => {
     // Until P2 a day rail sat ABOVE the tab bar and this file pinned it there, on the reasoning
     // that the rail was the whole screen's date context rather than one pane's. Decision D1
     // (owner-confirmed 2026-08-18, plan §1.1) reverses that: the strip is a Plan-pane element,
@@ -320,9 +236,9 @@ describe('WindowFirstShell — the strip it hosts', () => {
     // why (a static import would put `d3-geo` in the entry chunk for every reader).
     const strip = await screen.findByTestId('wf-heat-strip');
     const pane = screen.getByTestId('window-first-pane');
-    const tabs = screen.getByTestId('window-first-tabs');
+    const masthead = screen.getByTestId('window-first-masthead');
     expect(pane).toContainElement(strip);
-    expect(tabs.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(masthead.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('wires picksLocked from the context to the strip: LITE gets the Best bets door in the key row, PRO none', async () => {
@@ -357,9 +273,10 @@ describe('WindowFirstShell — the strip it hosts', () => {
 
     const heat = await screen.findByTestId('wf-heat-strip');
     const status = screen.getByTestId('window-first-pane-status');
-    const pane = screen.getByTestId('window-first-pane');
+    // The first section's own children: Further ahead is a second section after it (one-screen-plan.md O2).
+    const pane = screen.getByTestId('this-week');
     const children = [...pane.children];
-    // Both must be the pane's OWN children for the adjacency to mean anything — an index of
+    // Both must be the section's OWN children for the adjacency to mean anything — an index of
     // -1 would make the assertion vacuously satisfiable from either end.
     expect(children).toContain(heat);
     expect(children).toContain(status);
@@ -386,40 +303,19 @@ describe('WindowFirstShell — the strip it hosts', () => {
     expect(screen.queryByTestId('window-first-conflict')).toBeNull();
     const status = screen.getByTestId('window-first-lens-verdict-status');
     expect(status).toBeEmptyDOMElement();
-    expect(screen.getByTestId('window-first-lens')).toContainElement(status);
-    expect(screen.getByTestId('window-first-lens-readout')).not.toHaveAttribute('data-variant', 'verdict');
+    // A sibling of the lens, outside its `inert` subtree (so a verdict arriving past This week is announced).
+    expect(screen.getByTestId('window-first-lens').nextElementSibling).toBe(status);
+    // No verdict, no readout: the count line is deleted (strip-back-plan.md SB2).
+    expect(screen.queryByTestId('window-first-lens-readout')).toBeNull();
   });
 
-  it('states the forecast\'s age, and never the model that produced it', () => {
-    // §7: the model name is admin-only today and is not a pilot user's business, so the design's
-    // "forecast 52m ago by Sonnet" ships as the age alone.
+  it('prints no bare forecast-age line any more: the age is the This week ? panel\'s note (strip-back-plan.md SB1)', () => {
     vi.setSystemTime(new Date('2026-08-04T12:34:00Z'));
     try {
       renderWithBriefing(briefingWith('2026-08-04T12:00:00'));
 
-      // M3: beside the change line rather than in the deleted rail footer. This fixture has no
-      // movement basis, so the plain run line is what renders — see the strip's own branch comment
-      // for why the two forms are mutually exclusive.
-      const line = screen.getByTestId('wf-heat-runage');
-      expect(line).toHaveTextContent('Last forecast run 34m ago');
-      expect(line.textContent).not.toMatch(/sonnet|haiku|opus/i);
-    } finally {
-      // Restored here, not on a bare last line: an assertion above that throws must still hand
-      // the real clock back before the next test. This file's `afterEach(() => vi.restoreAllMocks())`
-      // does not reach a clock `setSystemTime` installed — see frontend-test-standards.md,
-      // "What NOT to do".
-      vi.useRealTimers();
-    }
-  });
-
-  it('reads the age as UTC, which is how the backend writes it', () => {
-    // Parsing the zone-less instant as local time made a 34-minute-old forecast read "1h ago"
-    // through a British summer. The shared formatter appends the Z; a local copy did not.
-    vi.setSystemTime(new Date('2026-08-04T12:05:00Z'));
-    try {
-      renderWithBriefing(briefingWith('2026-08-04T12:00:00'));
-
-      expect(screen.getByTestId('wf-heat-runage')).toHaveTextContent('Last forecast run 5m ago');
+      expect(screen.queryByTestId('wf-heat-runage')).toBeNull();
+      expect(screen.queryAllByText(/forecast run/i)).toHaveLength(0);
     } finally {
       vi.useRealTimers();
     }
@@ -460,213 +356,6 @@ describe('WindowFirstShell — the strip it hosts', () => {
     await screen.findByTestId('wf-heat-strip');
     expect(screen.getAllByTestId('wf-heat-card')).toHaveLength(1);
     expect(screen.getByTestId('wf-heat-time')).toHaveTextContent('21:11');
-  });
-
-  describe('the window popup', () => {
-    const SECOND = { ...CARD, key: '2026-08-05:SUNRISE', date: '2026-08-05', targetType: 'SUNRISE', lead: false, kicker: null, when: 'Tomorrow sunrise' };
-    const STRIP_SECOND = {
-      key: '2026-08-05:SUNRISE', date: '2026-08-05', targetType: 'SUNRISE', dow: 'Wed', sunrise: true, label: 'Tomorrow sunrise', time: '05:20', verdict: 'WORTH_IT', verdictLabel: 'Worth it', pickKind: null, away: false, confidence: 'high', pool: [], bestReach: null, badges: [],
-    };
-    const twoWindows = () => {
-      const ctx = briefingWith('2026-08-04T12:00:00', new Map(), [CARD, SECOND]);
-      return { ...ctx, heatStripCards: [...ctx.heatStripCards, STRIP_SECOND] };
-    };
-
-    it('⚠️ opens nothing until a cell is pressed', async () => {
-      // The lead-open default went with the accordion. Six cards were open-one-collapse-five
-      // because they were all on the page at once; a dialog is not, and opening one on first paint
-      // would put a scrim over the plan a reader has just arrived at.
-      renderWithBriefing(twoWindows());
-      await screen.findByTestId('wf-heat-strip');
-      expect(screen.queryByTestId('window-sheet')).toBeNull();
-      expect(screen.getAllByTestId('wf-heat-card').map((c) => c.dataset.open))
-        .toEqual([undefined, undefined]);
-    });
-
-    it('opens on the window whose cell was pressed, and marks that cell', async () => {
-      // ⚠️ DOM index 0, not 1 (matrix-axis plan §6.4) — the desktop default is now ROW-MAJOR: the
-      // whole sunrise row precedes the whole sunset row, so `SECOND` (tomorrow's sunrise) is the
-      // FIRST `wf-heat-card` in document order even though it is the second window chronologically.
-      renderWithBriefing(twoWindows());
-      await openPopup(0);
-      expect(screen.getByTestId('window-sheet-title')).toHaveTextContent('Tomorrow sunrise');
-      expect(screen.getAllByTestId('wf-heat-card').map((c) => c.dataset.open))
-        .toEqual(['true', undefined]);
-    });
-
-    it('says which of the six it is, and steps to the next one', async () => {
-      renderWithBriefing(twoWindows());
-      await openPopup(1);
-      expect(screen.getByTestId('window-sheet-of')).toHaveTextContent('1/2');
-
-      await act(async () => { fireEvent.click(screen.getByTestId('window-sheet-next')); });
-      expect(screen.getByTestId('window-sheet-of')).toHaveTextContent('2/2');
-      expect(screen.getByTestId('window-sheet-title')).toHaveTextContent('Tomorrow sunrise');
-    });
-
-    it('⚠️ wraps at both ends, as its own control does', async () => {
-      // Six windows on a ring. A disabled arrow at each end would be two controls that do nothing
-      // on the two windows a reader is most often in.
-      renderWithBriefing(twoWindows());
-      await openPopup(1);
-      await act(async () => { fireEvent.click(screen.getByTestId('window-sheet-prev')); });
-      expect(screen.getByTestId('window-sheet-of')).toHaveTextContent('2/2');
-    });
-
-    it('closes on its own esc control, leaving the plan where it was', async () => {
-      renderWithBriefing(twoWindows());
-      await openPopup(1);
-      fireEvent.click(screen.getByTestId('window-sheet-close'));
-      expect(screen.queryByTestId('window-sheet')).toBeNull();
-      expect(screen.getAllByTestId('wf-heat-card')).toHaveLength(2);
-    });
-
-    describe('the arrow keys step it, and only while it is topmost', () => {
-      it('steps forward on ArrowRight and back on ArrowLeft', async () => {
-        renderWithBriefing(twoWindows());
-        await openPopup(1);
-        await act(async () => { fireEvent.keyDown(document, { key: 'ArrowRight' }); });
-        expect(screen.getByTestId('window-sheet-of')).toHaveTextContent('2/2');
-        await act(async () => { fireEvent.keyDown(document, { key: 'ArrowLeft' }); });
-        expect(screen.getByTestId('window-sheet-of')).toHaveTextContent('1/2');
-      });
-
-      it('wraps, exactly as the visible control does', async () => {
-        renderWithBriefing(twoWindows());
-        await openPopup(1);
-        await act(async () => { fireEvent.keyDown(document, { key: 'ArrowLeft' }); });
-        expect(screen.getByTestId('window-sheet-of')).toHaveTextContent('2/2');
-      });
-
-      it('⚠️ leaves a modified arrow alone, because Alt+Left is the browser\'s Back', async () => {
-        renderWithBriefing(twoWindows());
-        await openPopup(1);
-        await act(async () => { fireEvent.keyDown(document, { key: 'ArrowRight', altKey: true }); });
-        expect(screen.getByTestId('window-sheet-of')).toHaveTextContent('1/2');
-      });
-
-      it('⚠️ leaves a text field\'s caret keys alone', async () => {
-        renderWithBriefing(twoWindows());
-        await openPopup(1);
-        const input = document.createElement('input');
-        document.body.appendChild(input);
-        await act(async () => { fireEvent.keyDown(input, { key: 'ArrowRight' }); });
-        expect(screen.getByTestId('window-sheet-of')).toHaveTextContent('1/2');
-        input.remove();
-      });
-
-      it('⚠️ does not step the window under a dialog stacked over it', async () => {
-        // The stacked surface has its own arrow behaviour, and stepping the popup underneath it
-        // would move a page the reader cannot see.
-        renderWithBriefing(twoWindows());
-        await openPopup(1);
-        fireEvent.click(screen.getByTestId('window-sheet-pick'));
-        await act(async () => { fireEvent.keyDown(document, { key: 'ArrowRight' }); });
-        expect(screen.getByTestId('window-sheet-of')).toHaveTextContent('1/2');
-      });
-
-      it('does nothing at all while the popup is shut', async () => {
-        renderWithBriefing(twoWindows());
-        await screen.findByTestId('wf-heat-strip');
-        await act(async () => { fireEvent.keyDown(document, { key: 'ArrowRight' }); });
-        expect(screen.queryByTestId('window-sheet')).toBeNull();
-      });
-    });
-
-    describe('Escape closes one layer per press, topmost first', () => {
-      it('takes the stacked sheet first and leaves the popup standing', async () => {
-        // ⚠️ `Modal` installs a document-level Escape listener PER INSTANCE, so two open dialogs
-        // both close on one press unless the lower one declines the key. This is that guard.
-        renderWithBriefing(twoWindows());
-        await openPopup(1);
-        fireEvent.click(screen.getByTestId('window-sheet-pick'));
-        expect(screen.getByTestId('window-pick-dialog')).toBeInTheDocument();
-
-        await act(async () => { fireEvent.keyDown(document, { key: 'Escape' }); });
-        expect(screen.queryByTestId('window-pick-dialog')).toBeNull();
-        expect(screen.getByTestId('window-sheet')).toBeInTheDocument();
-
-        await act(async () => { fireEvent.keyDown(document, { key: 'Escape' }); });
-        expect(screen.queryByTestId('window-sheet')).toBeNull();
-      });
-
-      /**
-       * The whole walk, with SEARCH on top — the rung that was wired at M2 and dormant until M3.
-       *
-       * <p>M2 built `escapeEnabled` on all three lower layers and recorded that the ordering's
-       * first rung could not be reached: search was refused while any dialog was open, and
-       * `PlanSearch` closes itself on every pick, so search could never be open OVER anything. M3
-       * anchors search to the masthead — a surface the popup is drawn over rather than inside — so
-       * search is now permitted with the popup open, and this is the first test that can walk all
-       * three layers down. ⚠️ Since F2 it is opened by the masthead's ⌕ here: `/` belongs to Ask.
-       */
-      it('⚠️ walks search → sheet → popup, one layer per press', async () => {
-        renderWithBriefing(twoWindows());
-        await openPopup(1);
-        fireEvent.click(screen.getByTestId('window-sheet-pick'));
-        await act(async () => { fireEvent.click(screen.getByTestId('window-first-search')); });
-        // Search over a sheet over the popup would be three layers; the guard refuses it, so the
-        // stack under test is search over the popup. Close the sheet first, then open search.
-        expect(screen.queryByTestId('plan-search')).toBeNull();
-
-        await act(async () => { fireEvent.keyDown(document, { key: 'Escape' }); });
-        expect(screen.queryByTestId('window-pick-dialog')).toBeNull();
-
-        await act(async () => { fireEvent.click(screen.getByTestId('window-first-search')); });
-        expect(await screen.findByTestId('plan-search')).toBeInTheDocument();
-        expect(screen.getByTestId('window-sheet')).toBeInTheDocument();
-
-        // One press, one layer: search goes and the popup is still standing behind it.
-        await act(async () => { fireEvent.keyDown(document, { key: 'Escape' }); });
-        expect(screen.queryByTestId('plan-search')).toBeNull();
-        expect(screen.getByTestId('window-sheet')).toBeInTheDocument();
-
-        await act(async () => { fireEvent.keyDown(document, { key: 'Escape' }); });
-        expect(screen.queryByTestId('window-sheet')).toBeNull();
-      });
-
-      it('⚠️ refuses the arrow keys while search is over the popup', async () => {
-        // `← →` step windows, and a reader typing "wed" into the box must not also be walking the
-        // plan behind it. The guard existed before search could be open over the popup at all,
-        // which means nothing could exercise it until now.
-        renderWithBriefing(twoWindows());
-        await openPopup(1);
-        const before = screen.getByTestId('window-sheet-title').textContent;
-
-        await act(async () => { fireEvent.click(screen.getByTestId('window-first-search')); });
-        await screen.findByTestId('plan-search');
-        await act(async () => { fireEvent.keyDown(document, { key: 'ArrowRight' }); });
-
-        expect(screen.getByTestId('window-sheet-title').textContent).toBe(before);
-      });
-    });
-
-    describe('the search button against the popup', () => {
-      it('opens search over an open popup — the stack M3 exists to allow', async () => {
-        renderWithBriefing(twoWindows());
-        await openPopup(1);
-
-        await act(async () => { fireEvent.click(screen.getByTestId('window-first-search')); });
-
-        expect(await screen.findByTestId('plan-search')).toBeInTheDocument();
-        // The popup stays MOUNTED underneath, which is what makes the Escape order meaningful —
-        // a search that closed the popup on the way in would need no ordering at all.
-        expect(screen.getByTestId('window-sheet')).toBeInTheDocument();
-      });
-
-      it('⚠️ still refuses it over a layer stacked ON the popup', async () => {
-        // Those are already stacked; a third layer has nowhere to go, and the reader's place in
-        // the sheet would be lost behind a box they cannot see the list of.
-        renderWithBriefing(twoWindows());
-        await openPopup(1);
-        fireEvent.click(screen.getByTestId('window-sheet-pick'));
-
-        await act(async () => { fireEvent.click(screen.getByTestId('window-first-search')); });
-
-        expect(screen.queryByTestId('plan-search')).toBeNull();
-        expect(screen.getByTestId('window-pick-dialog')).toBeInTheDocument();
-      });
-    });
   });
 
   describe('away days', () => {
@@ -767,133 +456,6 @@ describe('WindowFirstShell — the strip it hosts', () => {
       .not.toMatch(/arrive in later phases|Window-first Plan/);
   });
 
-  it('lets a reader close the pick dialog without going anywhere', async () => {
-    // Every control left in that dialog navigates off the Plan screen, so a cancel-less dialog
-    // forces an unwanted map handoff. `onClose` was wired but nothing pinned it: replacing it with
-    // a no-op left the whole suite green.
-    const { onOpenMapTab } = renderWithBriefing(briefingWith('2026-08-04T12:00:00'));
-    await openPopup();
-    fireEvent.click(screen.getByTestId('window-sheet-pick'));
-
-    fireEvent.click(screen.getByTestId('window-pick-dialog-backdrop'));
-    // The pick goes; the popup it was opened from stays — closing one layer must not take the one
-    // underneath it, which is the same rule Escape follows.
-    expect(screen.queryByTestId('window-pick-dialog')).toBeNull();
-    expect(screen.getByTestId('window-sheet')).toBeInTheDocument();
-    expect(onOpenMapTab).not.toHaveBeenCalled();
-  });
-
-  it('hands the dialog the window it belongs to, in the right order', async () => {
-    // The header reads "<when> · <time>". Swapping the two props left the suite green and the
-    // header reading "21:11 · Sunset".
-    renderWithBriefing(briefingWith('2026-08-04T12:00:00'));
-    await openPopup();
-    fireEvent.click(screen.getByTestId('window-sheet-pick'));
-
-    expect(screen.getByTestId('window-pick-dialog')).toHaveTextContent('Sunset · 21:11');
-  });
-
-  it('opens the pick dialog from the popup and routes both of its destinations', async () => {
-    const { onOpenMapTab } = renderWithBriefing(briefingWith('2026-08-04T12:00:00'));
-    await openPopup();
-
-    fireEvent.click(screen.getByTestId('window-sheet-pick'));
-    expect(screen.getByTestId('window-pick-dialog')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('window-pick-dialog-region'));
-    // The structured door (overlay convergence C4): a normalised `region` trigger, carrying the
-    // Plan's live lens and `inPlace: false` (the pick dialog is a Plan dialog), not the overlay hatch.
-    expect(onOpenMapTab).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      kind: 'region', region: 'Northumberland & Tyneside', date: '2026-08-04', eventType: 'SUNSET',
-      inPlace: false, minRating: null, limitMinutes: 45,
-    }));
-    // Opening a destination closes the dialog — leaving it over the map it just opened would hide
-    // the thing the user asked to see.
-    expect(screen.queryByTestId('window-pick-dialog')).toBeNull();
-    // ⚠️ AND THE POPUP, which this comment used to call "the tab change's job". It is not: this
-    // route never goes through `selectTab`, so nothing else clears `openWindowKey`. the Plan-tab overlay
-    // this comment was written against (retired in overlay convergence C5) was itself an `aria-modal`
-    // dialog with an unconditional document Escape listener and NOT a `Modal`, so it took no `stacked` opt-in — and the instant the pick dialog goes,
-    // `stackedOverPopup` goes false and the popup re-arms its own listener and re-takes
-    // `aria-modal`. Two modals, the lower one fully tab-reachable under the overlay, one press
-    // closing both. M4 fixed this on the two sheet routes and missed the third; an adversarial
-    // review of M5 found it.
-    expect(screen.queryByTestId('window-sheet')).toBeNull();
-  });
-
-  it('routes the pick\'s location as a location, not as a region', async () => {
-    // The two calls take different shapes and open different things: a positional
-    // (date, eventType, locationName) focuses one spot, an object focuses a region.
-    const { onOpenMapTab } = renderWithBriefing(briefingWith('2026-08-04T12:00:00'));
-    await openPopup();
-
-    fireEvent.click(screen.getByTestId('window-sheet-pick'));
-    fireEvent.click(screen.getByTestId('window-pick-dialog-location-action'));
-
-    expect(onOpenMapTab).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      kind: 'location', locationName: 'Bamburgh Beach', date: '2026-08-04', eventType: 'SUNSET',
-      inPlace: false,
-    }));
-    // The same close-everything rule as the region route above — see its note for why the popup
-    // may not survive a handoff to the map.
-    expect(screen.queryByTestId('window-pick-dialog')).toBeNull();
-    expect(screen.queryByTestId('window-sheet')).toBeNull();
-  });
-
-  it('⚠️ withholds BOTH pick-dialog actions when the shell has no map door (a button that opens nothing is banned)', async () => {
-    renderWithBriefing(briefingWith('2026-08-04T12:00:00'), { onOpenMapTab: undefined });
-    await openPopup();
-    fireEvent.click(screen.getByTestId('window-sheet-pick'));
-
-    expect(screen.getByTestId('window-pick-dialog')).toBeInTheDocument();
-    expect(screen.queryByTestId('window-pick-dialog-region')).toBeNull();
-    expect(screen.queryByTestId('window-pick-dialog-location-action')).toBeNull();
-  });
-
-  it('⚠️ the region action closes the dialog AND the popup itself, even if the door did not (the explicit closes are load-bearing)', async () => {
-    const { onOpenMapTab } = renderWithBriefing(briefingWith('2026-08-04T12:00:00'));
-    await openPopup();
-    fireEvent.click(screen.getByTestId('window-sheet-pick'));
-    openMapDoor.mockImplementationOnce(() => {});
-
-    fireEvent.click(screen.getByTestId('window-pick-dialog-region'));
-
-    expect(onOpenMapTab).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('window-pick-dialog')).toBeNull();
-    expect(screen.queryByTestId('window-sheet')).toBeNull();
-  });
-
-  it('⚠️ the location action closes the dialog AND the popup itself, even if the door did not', async () => {
-    const { onOpenMapTab } = renderWithBriefing(briefingWith('2026-08-04T12:00:00'));
-    await openPopup();
-    fireEvent.click(screen.getByTestId('window-sheet-pick'));
-    openMapDoor.mockImplementationOnce(() => {});
-
-    fireEvent.click(screen.getByTestId('window-pick-dialog-location-action'));
-
-    expect(onOpenMapTab).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('window-pick-dialog')).toBeNull();
-    expect(screen.queryByTestId('window-sheet')).toBeNull();
-  });
-
-  it('⚠️ routes a spot card to that place\'s own sheet, OVER the popup — not to the map', async () => {
-    // M4 (D-3) retargeted this click. Until then it opened the map and closed the popup, and the
-    // rule at the seam was "arriving at a destination ends the browsing". A sheet is not a
-    // destination — it is one place's four days, opened from the window still being read — so the
-    // popup stays underneath and the map moves one tap further, into the sheet's own footer.
-    const { onOpenMapTab } = renderWithBriefing(briefingWith('2026-08-04T12:00:00'));
-    await openPopup();
-
-    fireEvent.click(screen.getByTestId('window-spot'));
-
-    const sheet = await screen.findByTestId('location-sheet');
-    expect(within(sheet).getByTestId('location-sheet-title')).toHaveTextContent('Bamburgh Beach');
-    // The window popup is STILL THERE. This is the whole point of the retarget and the reason the
-    // Escape order has three rungs.
-    expect(screen.getByTestId('window-sheet')).toBeInTheDocument();
-    expect(onOpenMapTab).not.toHaveBeenCalled();
-  });
-
   it('says so plainly when there are no windows', () => {
     renderWithBriefing(briefingWith('2026-08-04T12:00:00', new Map(), [], []));
     expect(screen.getByTestId('window-first-pane-empty')).toBeInTheDocument();
@@ -912,49 +474,17 @@ describe('WindowFirstShell — the strip it hosts', () => {
 
   // ── The shell's own wiring into the strip ──
   describe('what the shell hands the matrix', () => {
-    it('opens the popup for the window a cell names', async () => {
-      // The cell's only job beyond the picture. Deleting `onOpenWindow={openWindow}` leaves six
-      // inert buttons, and every other test in this file passes — which is exactly what the retired
-      // rail's own "hands a day to the map" test used to catch one level up.
-      const second = {
-        ...CARD, key: '2026-08-05:SUNRISE', date: '2026-08-05', targetType: 'SUNRISE', lead: false, kicker: null, when: 'Tomorrow sunrise',
-      };
-      const base = briefingWith('2026-08-04T12:00:00', new Map(), [CARD, second]);
-      renderWithBriefing({
-        ...base,
-        heatStripCards: [...base.heatStripCards, {
-          key: '2026-08-05:SUNRISE', date: '2026-08-05', targetType: 'SUNRISE', dow: 'Wed', sunrise: true, label: 'Tomorrow sunrise', time: '05:20', verdict: 'WORTH_IT', verdictLabel: 'Worth it', pickKind: null, away: false, confidence: 'high', pool: [], bestReach: null, badges: [],
-        }],
-      });
-      const strip = await screen.findByTestId('wf-heat-strip');
-
-      await act(async () => {
-        fireEvent.click(within(strip).getByRole('button', { name: /Tomorrow sunrise/ }));
-      });
-
-      expect(screen.getByTestId('window-sheet-title')).toHaveTextContent('Tomorrow sunrise');
-      // And the cell says so in the accessibility tree, not only in the stylesheet.
-      // ⚠️ Index 0, not 1 (matrix-axis plan §6.4) — row-major DOM puts the sunrise row (this
-      // fixture's tomorrow-sunrise card) before the sunset row (today's own card).
-      expect(within(within(strip).getAllByTestId('wf-heat-card')[0]).getByTestId('wf-heat-card-button'))
-        .toHaveAttribute('aria-expanded', 'true');
-    });
-
-    it('⚠️ announces itself as a dialog trigger rather than an in-place disclosure', async () => {
-      // M1 gave the cell `aria-expanded` + `aria-controls` pointing at the row it revealed. The row
-      // is gone, and an `aria-controls` naming an id no longer in the document is announced as
-      // nothing — so both had to change rather than be re-pointed.
+    it('⚠️ is a plain button since G2a: it opens the Map, so it is neither a dialog trigger nor a disclosure', async () => {
       renderWithBriefing(briefingWith('2026-08-04T12:00:00'));
       await screen.findByTestId('wf-heat-strip');
-      // The control is the card's inner button, so the dialog trigger semantics live there.
       const cell = screen.getByTestId('wf-heat-card-button');
-      expect(cell).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(cell).not.toHaveAttribute('aria-haspopup');
       expect(cell).not.toHaveAttribute('aria-controls');
-      expect(cell).toHaveAttribute('aria-expanded', 'false');
+      expect(cell).not.toHaveAttribute('aria-expanded');
     });
   });
 
-  describe('the pick dialog, after the rail chip went', () => {
+  describe('the strip’s wiring, after the rail chip went', () => {
     it('⚠️ hands the matrix the served hot topics, or the scope filter never runs in the app', () => {
     // The one wiring the A8 filter depends on, and its failure is SILENT: with `hotTopics`
     // undefined the index is empty, every badge joins to nothing, and a badge with no topic is
@@ -1010,16 +540,6 @@ describe('WindowFirstShell — the strip it hosts', () => {
     expect(screen.queryByTestId('wf-heat-topic')).toBeNull();
   });
 
-  it('opens the pick prose from the popup header badge', async () => {
-      renderWithBriefing(briefingWithSpots('2026-08-04T12:00:00'));
-      await openPopup();
-      fireEvent.click(screen.getByTestId('window-sheet-pick'));
-
-      const dialog = screen.getByTestId('window-pick-dialog').textContent;
-      expect(dialog).toContain('Breaking clear');
-      expect(dialog).toContain('Low cloud clears.');
-    });
-
     it('offers no second trigger on the matrix — the pick legend is passive', async () => {
       // The rule the plan states and the exit criterion the review checks: no nested interactive
       // control inside the card button. `within(button).queryAllByRole('button')` would find the
@@ -1054,7 +574,7 @@ describe('WindowFirstShell — the strip it hosts', () => {
       expect(legend.tagName).toBe('SPAN');
       expect(legend).toHaveTextContent('Best bet');
       fireEvent.click(legend);
-      expect(screen.queryByTestId('window-pick-dialog')).toBeNull();
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
   });
 
@@ -1082,10 +602,10 @@ describe('WindowFirstShell — the strip it hosts', () => {
   });
 
   describe('the reach lens bar', () => {
-    it('sits between the tab rule and the pane, where the design puts it', () => {
+    it('sits between the masthead and the pane, where the design puts it', () => {
       renderWithBriefing(briefingWith('2026-08-04T12:00:00'));
 
-      const rule = screen.getByTestId('window-first-tabrule');
+      const rule = screen.getByTestId('window-first-masthead');
       const lens = screen.getByTestId('window-first-lens');
       const pane = screen.getByTestId('window-first-pane');
       expect(rule.compareDocumentPosition(lens) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1104,71 +624,6 @@ describe('WindowFirstShell — the strip it hosts', () => {
 
       expect(screen.getByTestId('window-first-pane').className).toContain('pointer-events-none');
       expect(dimmedAncestorOf(screen.getByTestId('window-first-lens'))).toBeNull();
-    });
-
-    it('counts the spots the cards actually drew, never the set the lens chose from', () => {
-      // §6: "no count describes a set that was never filtered", and its mirror — no count
-      // describes a set the page is not showing. `reachTotal` is deliberately much larger than
-      // what each card drew here, so summing the wrong field gives 30 rather than 3; without
-      // that gap the two readings are numerically identical and the test cannot fail.
-      const first = { ...CARD, reachTotal: 12 };
-      const second = {
-        ...CARD, key: '2026-08-05:SUNRISE', spots: [CARD.spots[0], CARD.spots[0]], reachTotal: 18,
-      };
-      renderWithBriefing(briefingWith('2026-08-04T12:00:00', new Map(), [first, second]));
-
-      expect(screen.getByTestId('window-first-lens-readout'))
-        .toHaveTextContent('45 min · weekday default · any rating · 3 spots across 2 windows');
-    });
-
-    it('states the rating floor as well, so the summary names both controls', () => {
-      // A summary that names one of two lenses reads as though the page had only one — which was
-      // true until the floor arrived, and is exactly the misreading worth the twelve characters.
-      renderWithBriefing({
-        ...briefingWith('2026-08-04T12:00:00'),
-        ratingLens: { ...RATING_LENS, floorId: '4', minRating: 4, floor: { id: '4', min: 4, label: '4★+' } },
-      });
-
-      expect(screen.getByTestId('window-first-lens-readout')).toHaveTextContent('4★+');
-    });
-
-    it('⚠️ drops "within reach" from the page’s ONE count when nothing measured a drive', () => {
-      // §4 A7 names this readout as the one count statement on the page, which makes it the most
-      // load-bearing place the reach claim could have been wrong. Same two numbers, no claim about
-      // which set they count. Found by an adversarial review of M5 after the popup was fixed.
-      const first = {
-        ...CARD, reachTotal: 12, reachedTotal: 5, reachMeasured: false,
-      };
-      const second = {
-        ...CARD, key: '2026-08-05:SUNRISE', spots: [CARD.spots[0], CARD.spots[0]],
-        reachTotal: 18, reachedTotal: 4, reachMeasured: false,
-      };
-      renderWithBriefing(briefingWith('2026-08-04T12:00:00', new Map(), [first, second]));
-
-      const readout = screen.getByTestId('window-first-lens-readout');
-      expect(readout).toHaveTextContent('3 of 9 spots across 2 windows');
-      expect(readout).not.toHaveTextContent('within reach');
-    });
-
-    it('states what the floor cost, and only once it has cost something', () => {
-      // The handoff's rule — "whenever a filter is on, the strip must state what it cost" — with
-      // this project's own qualifier from `browseCountLine`: with nothing trimmed, `3 of 3` is a
-      // count dressed as a comparison. `reachedTotal` is the denominator, so the two cards below
-      // drew 3 of the 9 that reach left.
-      // `reachMeasured` is what licenses the words "within reach" on the readout — the reader has a
-      // postcode and drive times, so the tier really did gate. Without it the count is the same and
-      // the clause is not, which is the §6 clause 7 fix M5 made across six surfaces.
-      const first = {
-        ...CARD, reachTotal: 12, reachedTotal: 5, reachMeasured: true,
-      };
-      const second = {
-        ...CARD, key: '2026-08-05:SUNRISE', spots: [CARD.spots[0], CARD.spots[0]],
-        reachTotal: 18, reachedTotal: 4, reachMeasured: true,
-      };
-      renderWithBriefing(briefingWith('2026-08-04T12:00:00', new Map(), [first, second]));
-
-      expect(screen.getByTestId('window-first-lens-readout'))
-        .toHaveTextContent('3 of 9 spots within reach across 2 windows');
     });
 
     it('renders the plan\'s own conflict message, built where both thresholds are known', async () => {
@@ -1224,28 +679,27 @@ describe('WindowFirstShell — the strip it hosts', () => {
       expect(selectTier).toHaveBeenCalledWith('90');
     });
 
-    it('moves the RATING floor when that is the axis the message named', async () => {
-      // The other arm of the same handler, and it needs its own test: with the `kind === 'rating'`
-      // branch deleted, "Drop to 3★+" renders, takes focus, and does nothing when
-      // pressed — the inert control §6 bans. The reach test above cannot see it.
-      const selectFloor = vi.fn();
+    /** Draws a 4★+ floor over one card whose only place rates 3★, so the lens verdict offers to loosen it. */
+    async function renderBelowTheFloor(selectFloor) {
+      const wastwater = {
+        key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
+      };
       const gated = {
-        ...CARD,
-        spots: [],
-        pool: [{
-          key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
-        }],
-        allSpots: [{
-          key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
-        }],
-        reachTotal: 1,
-        reachedTotal: 1,
+        ...CARD, spots: [], pool: [wastwater], allSpots: [wastwater], reachTotal: 1, reachedTotal: 1,
       };
       renderWithBriefing({
         ...briefingWith('2026-08-04T12:00:00', new Map(), [gated]),
         ratingLens: { ...RATING_LENS, floorId: '4', minRating: 4, floor: { id: '4', min: 4, label: '4★+' }, selectFloor },
       });
       await screen.findByTestId('wf-heat-strip');
+    }
+
+    it('moves the RATING floor when that is the axis the message named', async () => {
+      // The other arm of the same handler, and it needs its own test: with the `kind === 'rating'`
+      // branch deleted, "Drop to 3★+" renders, takes focus, and does nothing when
+      // pressed — the inert control §6 bans. The reach test above cannot see it.
+      const selectFloor = vi.fn();
+      await renderBelowTheFloor(selectFloor);
       expect(screen.getByTestId('window-first-lens-verdict-act')).toHaveTextContent('Drop to 3');
       fireEvent.click(screen.getByTestId('window-first-lens-verdict-act'));
 
@@ -1257,23 +711,7 @@ describe('WindowFirstShell — the strip it hosts', () => {
       // focus `document.activeElement` becomes `<body>` — the reader asked to be shown something
       // and was dropped at the document root. Focus goes to the matrix's first card, which is what
       // they have just been shown.
-      const gated = {
-        ...CARD,
-        spots: [],
-        pool: [{
-          key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
-        }],
-        allSpots: [{
-          key: '9', locationId: 9, locationName: 'Wastwater', regionName: 'Lakes', rating: 3, driveMinutes: 20,
-        }],
-        reachTotal: 1,
-        reachedTotal: 1,
-      };
-      renderWithBriefing({
-        ...briefingWith('2026-08-04T12:00:00', new Map(), [gated]),
-        ratingLens: { ...RATING_LENS, floorId: '4', minRating: 4, floor: { id: '4', min: 4, label: '4★+' }, selectFloor: vi.fn() },
-      });
-      await screen.findByTestId('wf-heat-strip');
+      await renderBelowTheFloor(vi.fn());
 
       const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(); return 0; });
       try {
@@ -1325,15 +763,15 @@ describe('WindowFirstShell — the strip it hosts', () => {
     });
   });
 
-  describe('the tick line\'s home prompt', () => {
+  describe('the masthead\'s home prompt', () => {
     // ⚠️ P7 moved the `Home · <place>` LINE onto the origin chip, which states the same fact and
     // can be acted on (plan §4.8); M3 moved the chip into the masthead's tick line and folded the
     // separate "Home not set" prompt into its empty state. The three-state rule is unchanged
     // through both moves and is what is pinned here: a place is named only when one is known, and
     // the prompt still fires only on an answered-with-no-home response.
-    it('names the home the reach figures are measured from', () => {
+    it('draws no nudge once a home is known (the lens caption names the place)', () => {
       renderWithBriefing({ ...briefingWith('2026-08-04T12:00:00'), homePlace: 'Morpeth' });
-      expect(screen.getByTestId('window-first-origin-chip')).toHaveTextContent('Home · Morpeth');
+      expect(screen.queryByTestId('masthead-set-postcode')).toBeNull();
     });
 
     it('says so when the settings response came back with no home', () => {
@@ -1353,10 +791,8 @@ describe('WindowFirstShell — the strip it hosts', () => {
       // saved. What must not appear is a place name, or the "not set" prompt.
       renderWithBriefing({ ...briefingWith('2026-08-04T12:00:00'), homePlace: undefined });
       expect(screen.queryByTestId('masthead-set-postcode')).toBeNull();
-      // The pin is an SVG rather than a glyph since M3, so the button's text is the label alone.
-      expect(screen.getByTestId('window-first-origin-chip').textContent).toBe('Home');
-      expect(screen.getByTestId('window-first-tickline').textContent)
-        .not.toMatch(/not set|·/i);
+      expect(screen.getByTestId('window-first-mast-row-wide').textContent)
+        .not.toMatch(/not set|set a postcode/i);
     });
 
     it('offers exactly ONE route to the settings that set it, and the nudge shares it', () => {
@@ -1369,7 +805,7 @@ describe('WindowFirstShell — the strip it hosts', () => {
       });
       expect(screen.queryByText('Edit reach')).toBeNull();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+      pressMenuRow('window-first-settings');
       fireEvent.click(screen.getByTestId('masthead-set-postcode'));
       expect(onOpenSettings).toHaveBeenCalledTimes(2);
     });
@@ -1387,28 +823,9 @@ describe('WindowFirstShell — the strip it hosts', () => {
       expect(screen.getByTestId('window-first-pane').className)
         .toContain('pointer-events-none');
       // Both survivors, so this cannot pass on a masthead the tick line has fallen out of.
-      expect(dimmedAncestorOf(screen.getByRole('button', { name: 'Settings' }))).toBeNull();
-      expect(dimmedAncestorOf(screen.getByTestId('window-first-tickline'))).toBeNull();
+      expect(dimmedAncestorOf(screen.getByTestId('masthead-menu-button'))).toBeNull();
+      expect(dimmedAncestorOf(screen.getByTestId('window-first-mast-row-wide'))).toBeNull();
     });
 
-    it('⚠️ M3 TRADE: the forecast age is now inside the DOWN greying, and there is only one of it', () => {
-      // The deleted rail footer's own comment argued the opposite — "the forecast's AGE is the one
-      // fact that becomes more useful when the backend is down, not less" — and it was right about
-      // the fact. What it could not see is that the SAME age was already printed a second time, on
-      // the strip's change line, so the page carried two of them and §6's copy rule forbids that.
-      //
-      // M3 resolves it the way the plan directs (M3.5: "forecast age → beside the change line, one
-      // age, Rule 7"), and the cost is that the age now inherits the pane's `opacity-50`. It is
-      // still drawn and still readable — the treatment is not removal — and it is pinned here as a
-      // deliberate trade rather than left to be rediscovered as a defect. Reversing it means moving
-      // the age into the tick line AND stripping `runAge` from the change line, never adding a
-      // second copy back.
-      renderWithBriefing(briefingWith('2026-08-04T12:00:00'), { contentDisabled: true });
-
-      const age = screen.getByTestId('wf-heat-runage');
-      expect(dimmedAncestorOf(age)).not.toBeNull();
-      // The half that makes the trade worth it: exactly one age on the page.
-      expect(screen.queryAllByText(/forecast run/i)).toHaveLength(1);
-    });
   });
 });

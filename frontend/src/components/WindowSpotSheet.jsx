@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import Modal from './shared/Modal.jsx';
+import BottomSheet from './BottomSheet.jsx';
 import WindowSpotCard, { SPOT_SHAPE } from './WindowSpotCard.jsx';
 import { locationTypeLabel } from '../utils/locationTypes.js';
 import { REACH_TIERS, tierById } from '../utils/reachLens.js';
@@ -12,39 +13,28 @@ import {
   browseEmptyLine,
   browseSpots,
   hasRatings,
+  isWidened,
   ratingFloorById,
   spotTypes,
   typeOptionsFor,
 } from '../utils/windowSpotBrowse.js';
+import CloseButton from './shared/CloseButton.jsx';
+import Facts from './shared/Facts.jsx';
+import SegmentButtons from './shared/SegmentButtons.jsx';
 
 /** One segmented control. The bar's own markup, so a chip reads the same wherever it sits. */
 function Segment({ id, label, options, value, disabled, onSelect, segClassName = '' }) {
   return (
-    <div className="wf-sheet-seg">
+    <div className="wf-lens-controls">
       <span className="wf-lens-k" id={`${id}-label`}>{label}</span>
-      <div
-        className={`wf-seg${segClassName ? ` ${segClassName}` : ''}`}
-        role="group"
-        aria-labelledby={`${id}-label`}
-        data-testid={id}
-      >
-        {options.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            data-testid={`${id}-option`}
-            data-option={option.id}
-            // `aria-pressed` rather than a radiogroup, matching the lens bar: these are toggle
-            // buttons in a labelled group, not form inputs.
-            aria-pressed={option.id === value}
-            disabled={disabled}
-            onClick={() => onSelect(option.id)}
-            className={`wf-seg-btn${option.id === value ? ' on' : ''}`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <SegmentButtons
+        id={id}
+        options={options}
+        value={value}
+        disabled={disabled}
+        onSelect={onSelect}
+        segClassName={segClassName}
+      />
     </div>
   );
 }
@@ -99,6 +89,241 @@ function persistenceNote({ rating, type, reach }) {
 }
 
 /**
+ * The footer's sort claim. Under the warning lens the list is two sections, so the claim says so: the order inside
+ * each is still {@link spotOrderStatement}'s.
+ *
+ * @param {Array<object>} spots the spots as rendered
+ * @param {boolean} split whether the list is split into "In this warning" and "Others"
+ * @returns {string}
+ */
+function orderClaim(spots, split) {
+  const base = spotOrderStatement(spots);
+  if (!split) return base;
+  return `In this warning first, then the others, each ${base.charAt(0).toLowerCase()}${base.slice(1)}`;
+}
+
+/** The dialog's heading: kicker, window and time, the "widened" mark, and (outside a bottom sheet) its ✕. */
+function SheetHead({
+  card, label, widened, presentation, onClose,
+}) {
+  return (
+    <div className="wf-sheet-head">
+      {/* The KICKER as well as the title, and it is not decoration. On a lead card `when` is
+          the bare event — "Sunset" — because the day has moved into the kicker; without it the
+          header of a dialog opened from a six-window page reads "Sunset · 22:41" and names no
+          day at all. Found in the browser, not by a test. It takes the card's own accent so the
+          two headings read as the same heading. */}
+      {card.kicker && (
+        <span data-testid="window-spot-sheet-kicker" className="wf-sheet-k">
+          {card.kicker}
+        </span>
+      )}
+      <span data-testid="window-spot-sheet-title" className="wf-sheet-t">
+        <Facts items={[card.when, card.time]} />
+      </span>
+      {/* c6's own remedy, and only while it is true. */}
+      {widened && (
+        <span data-testid="window-spot-sheet-widened" className="wf-sheet-w">
+          widened for browsing
+        </span>
+      )}
+      {/* In a bottom sheet the sheet's own ✕ closes it; a second one here would be two. */}
+      {presentation !== 'sheet' && (
+        <CloseButton label={`Close ${label}`} testId="window-spot-sheet-close" onClick={onClose} />
+      )}
+    </div>
+  );
+}
+
+SheetHead.propTypes = {
+  card: PropTypes.shape({ when: PropTypes.string.isRequired, kicker: PropTypes.string, time: PropTypes.string }).isRequired,
+  label: PropTypes.string.isRequired,
+  widened: PropTypes.bool.isRequired,
+  presentation: PropTypes.oneOf(['modal', 'sheet']).isRequired,
+  onClose: PropTypes.func.isRequired,
+};
+
+/**
+ * The three browsing controls. Each group is one object: {@code rating} and {@code type} are null when their control
+ * is not offered. The values and setters are the sheet's.
+ */
+function SheetFilters({ reach, rating, type }) {
+  // The greying stops at the controls, exactly as the lens bar's does: WCAG 1.4.3 exempts an
+  // inactive component, which is what licenses a greyed tier — it does not license the
+  // upsell that explains it, which sits outside.
+  return (
+    <div className="wf-sheet-fbar">
+      <div
+        data-testid="window-spot-sheet-reach-wrap"
+        className={`wf-sheet-seg-wrap${reach.locked ? ' wf-lens-locked' : ''}`}
+      >
+        <Segment
+          id="window-spot-sheet-reach"
+          // The bar's own phone shortening of this same control, and deliberately origin-free:
+          // the sheet inherits whatever origin the bar is on and takes no `originBase`, so
+          // `Drive` is true under home and away alike. It read `How far` until 2026-09-05,
+          // which shared a stem with the bar's then-`How far tonight` — when that caption
+          // became `Drive from home`, this one was the only reach control on the tab still
+          // speaking the old vocabulary, and c6's "one source" reads as one source only while
+          // the two ends sound like one control.
+          label="Drive"
+          options={REACH_TIERS}
+          value={reach.value}
+          // `disabled` as well as the wrapper's `pointer-events: none`, because pointer-events
+          // does not stop a keyboard.
+          disabled={reach.locked}
+          onSelect={reach.onSelect}
+        />
+      </div>
+      {reach.locked && (
+        <span data-testid="window-spot-sheet-upsell" className="wf-lens-pro">Pro</span>
+      )}
+
+      {/* Offered only where there is something to floor — see `windowSpotBrowse.js`. The gate
+          keys on the same predicate, so a floor can never run without its control on screen. */}
+      {rating && (
+        <Segment
+          id="window-spot-sheet-rating"
+          segClassName="wf-seg-rating"
+          label="At least"
+          options={RATING_FLOORS}
+          value={rating.value}
+          onSelect={rating.onSelect}
+        />
+      )}
+
+      {/* Empty whenever the window's spots offer fewer than two distinct types, which is when a
+          type control would be a label wearing a control's clothes. */}
+      {type && (
+        <Segment
+          id="window-spot-sheet-type"
+          label="Type"
+          options={type.options}
+          value={type.value}
+          onSelect={type.onSelect}
+        />
+      )}
+    </div>
+  );
+}
+
+SheetFilters.propTypes = {
+  reach: PropTypes.shape({
+    value: PropTypes.string.isRequired, locked: PropTypes.bool.isRequired, onSelect: PropTypes.func.isRequired,
+  }).isRequired,
+  rating: PropTypes.shape({ value: PropTypes.string.isRequired, onSelect: PropTypes.func.isRequired }),
+  type: PropTypes.shape({
+    options: PropTypes.arrayOf(PropTypes.object).isRequired,
+    value: PropTypes.string.isRequired,
+    onSelect: PropTypes.func.isRequired,
+  }),
+};
+
+/** The scroll list: the cards, in two headed sections under the warning lens, or the empty sentence. */
+function SheetSpotList({
+  visible, warnIds, browseArgs, showTypes, typesByName, onOpenSpot,
+}) {
+  const renderSpot = (spot) => (
+    <WindowSpotCard
+      key={spot.key}
+      spot={spot}
+      // Words rather than icons, and only where the control that uses them is on screen:
+      // the chip says "Seascape" and so does the card, which is the whole reason the type
+      // is stated here at all.
+      typeLabels={showTypes
+        ? spotTypes(spot, typesByName).map(locationTypeLabel)
+        : undefined}
+      onOpen={() => onOpenSpot?.(spot)}
+    />
+  );
+  let cards;
+  if (warnIds) {
+    // The warning lens (plan section 16.6): the same list in the same order, split in two under headings. A partition of
+    // `visible`, so the count below and the order within each section are the ones the sheet has always had.
+    const inWarning = visible.filter((spot) => warnIds.has(Number(spot.locationId)));
+    const others = visible.filter((spot) => !warnIds.has(Number(spot.locationId)));
+    cards = (
+      <>
+        {inWarning.length > 0 && (
+          <h3 data-testid="window-spot-sheet-in-warning" className="wf-sheet-sec">In this warning</h3>
+        )}
+        {inWarning.map(renderSpot)}
+        {others.length > 0 && (
+          <h3 data-testid="window-spot-sheet-others" className="wf-sheet-sec">Others</h3>
+        )}
+        {others.map(renderSpot)}
+      </>
+    );
+  } else {
+    cards = visible.map(renderSpot);
+  }
+  // Always mounted, and the empty message lives INSIDE it — which is what the mock does
+  // and what the retired pick dialog does with its own prose. This is the card's only scroll
+  // container: swapping it for a sibling paragraph when nothing matches leaves a short
+  // viewport (a landscape phone, a 400% zoom) with a header, three rows of controls and a
+  // footer inside `overflow: hidden` and nothing able to scroll.
+  return (
+    <div data-testid="window-spot-sheet-list" className="wf-sheet-list">
+      {visible.length > 0 ? cards : (
+        <p data-testid="window-spot-sheet-empty" className="wf-sheet-none tabular-nums">
+          {/* The same arguments the list was built from, so the sentence is derived from the
+              very call that produced nothing rather than from a parallel reading of the state. */}
+          {browseEmptyLine(browseArgs)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+SheetSpotList.propTypes = {
+  visible: PropTypes.arrayOf(PropTypes.shape(SPOT_SHAPE)).isRequired,
+  warnIds: PropTypes.instanceOf(Set),
+  /** The arguments {@code visible} was built from, so the empty sentence reads the same call. */
+  browseArgs: PropTypes.object.isRequired,
+  showTypes: PropTypes.bool.isRequired,
+  typesByName: PropTypes.instanceOf(Map),
+  onOpenSpot: PropTypes.func,
+};
+
+/** The footer: the live count with what it is sorted by, and how long the choices last. */
+function SheetFoot({
+  spots, visible, split, note,
+}) {
+  const visibleMine = placesOf(visible);
+  return (
+    <div className="wf-sheet-foot tabular-nums">
+      {/* The sort claim is dropped when nothing is drawn. `spotOrderStatement` derives its
+          sentence from the spots, and over an empty list every key is absent — so it falls
+          through to "Listed alphabetically", which is vacuously true and reads as a claim about
+          an ordering that never happened. §6 asks that a footer's claimed sort match what is
+          rendered; with nothing rendered the honest answer is to say nothing. */}
+      {/* `role="status"` on the ALWAYS-mounted count, not on the conditional empty paragraph:
+          a live region inserted into the DOM in the same commit as its content is unreliably
+          announced, so the one element that survives every filter press is the one that can
+          carry it. Pressing a chip otherwise rewrites the list in silence. */}
+      <span data-testid="window-spot-sheet-count" role="status">
+        <Facts
+          items={[
+            browseCountLine(visibleMine.length, placesOf(spots).length),
+            // The places outside the reader's sub-regions (S5b-1) are in neither half of the count: named after it.
+            visible.length > visibleMine.length ? `${visible.length - visibleMine.length} outside` : null,
+            visibleMine.length > 0 ? orderClaim(visibleMine, split) : null,
+          ]}
+        />
+      </span>
+      {note && <span data-testid="window-spot-sheet-note">{note}</span>}
+    </div>
+  );
+}
+
+SheetFoot.propTypes = {
+  spots: PropTypes.arrayOf(PropTypes.shape(SPOT_SHAPE)).isRequired,
+  visible: PropTypes.arrayOf(PropTypes.shape(SPOT_SHAPE)).isRequired,
+  split: PropTypes.bool.isRequired,
+  note: PropTypes.string,
+};
+
+/**
  * The drill-down — one window's whole spot list, with the filters that only matter while browsing.
  *
  * <h2>⚠️ The rating floor moved to the bar; this one inherits it</h2>
@@ -145,30 +370,28 @@ function persistenceNote({ rating, type, reach }) {
  *
  * @param {object}   props
  * @param {object}   props.card         the window card descriptor, carrying {@code allSpots}
- * @param {string}   props.barTierId    the lens bar's active tier — the comparand for "widened for
- *        browsing", and the tier the sheet inherits unless {@code openTierId} overrides it
+ * @param {string}   props.barTierId    the Map's active drive tier — the comparand for "widened for
+ *        browsing", and the tier the sheet inherits
  * @param {string}   props.barFloorId   the lens bar's active rating floor, on the same terms: the
  *        value the sheet opens on and the comparand for "widened for browsing"
- * @param {string}   [props.openTierId] the tier to OPEN on, where that differs from the bar's. The
- *        shell passes "any" for a window the lens emptied, which is the one case where inheriting
- *        would open a dialog with nothing in it
  * @param {boolean}  [props.reachLocked] true when reach is inert for this user (LITE)
  * @param {?Map<string, string[]>} [props.typesByName] location name → {@code locationType} array
  * @param {Function} props.onClose      dismisses the sheet
  * @param {Function} [props.onOpenSpot] opens the map centred on a spot
+ * @param {'modal'|'sheet'} [props.presentation] {@code 'sheet'} hosts the card in a bottom sheet (the Map's phone list)
+ * @param {?Set<number>} [props.warnIds] the places inside the warning the Map has picked out (the warning lens, plan
+ *        section 16.6): the list then shows "In this warning" first and "Others" after, each in the usual order
  */
 export default function WindowSpotSheet({
-  card, barTierId, barFloorId, openTierId, reachLocked = false, typesByName, onClose, onOpenSpot, escapeEnabled = true,
+  card, barTierId, barFloorId, reachLocked = false, typesByName, onClose, onOpenSpot, escapeEnabled = true,
+  presentation = 'modal', warnIds = null,
 }) {
   const spots = card.allSpots || [];
   // Inherited from the bar, exactly as the tier below is, and local from there on. Type is the one
   // that starts loose rather than inheriting, because the bar has no type control to inherit from.
   const [ratingFloorId, setRatingFloorId] = useState(barFloorId);
-  // Usually the bar's tier — the sheet inherits, which is charge c6's own remedy. The exception is
-  // a window the lens emptied: opening THAT one on the tier that emptied it puts the reader in a
-  // dialog whose whole content is "nothing matches", which is a door onto a wall. It opens widened
-  // instead, says so in the header, and the widening still dies with the sheet.
-  const [tierId, setTierId] = useState(openTierId ?? barTierId);
+  // The bar's tier — the sheet inherits, which is charge c6's own remedy; a widening is local and dies with the sheet.
+  const [tierId, setTierId] = useState(barTierId);
   const [typeId, setTypeId] = useState(ANY_TYPE_ID);
 
   const ratingOffered = hasRatings(spots);
@@ -176,41 +399,63 @@ export default function WindowSpotSheet({
   const limitMinutes = tierById(tierId)?.limitMinutes ?? null;
   // `measured` is the card's own reader-level answer (reach-scoped-card-plan D2): the sheet browses the gate the
   // card ran, so a place with no route is dropped here under a finite tier exactly as it was on the card. The
-  // sheet that opens on "Any" (`openTierId`) still lists those places, with no drive shown, which is consistent:
+  // sheet widened to "Any" still lists those places, with no drive shown, which is consistent:
   // under "Any" nothing is dropped.
   const browseArgs = {
     spots, limitMinutes, ratingFloorId, typeId, typesByName, measured: Boolean(card.reachMeasured),
   };
   const visible = browseSpots(browseArgs);
-  const visibleMine = placesOf(visible);
 
   const chooseRating = (id) => {
     if (!ratingFloorById(id)) return;
     setRatingFloorId(id);
   };
 
-  // Keyed on DIRECTION, not on difference. `tierId !== barTierId` fires just as readily when the
-  // reader has tightened the sheet below the bar's tier — and "widened for browsing" over a list
-  // that is shorter than the strip behind it is simply false. A null limit is the loosest of all,
-  // so it compares as +∞ rather than as absent.
-  //
-  // Both axes, since P15c: the floor is inherited too, and loosening it shows the reader spots the
-  // page behind the dialog is hiding. That is the same statement about the same dialog, and marking
-  // only one of the two ways to reach it would leave the other silent.
-  const barLimit = tierById(barTierId)?.limitMinutes ?? null;
-  const barFloor = ratingFloorById(barFloorId)?.min ?? null;
-  const floorMin = ratingFloorById(ratingFloorId)?.min ?? null;
-  const widened = (limitMinutes ?? Infinity) > (barLimit ?? Infinity)
-    || (floorMin ?? 0) < (barFloor ?? 0);
+  const widened = isWidened({
+    tierId, barTierId, ratingFloorId, barFloorId,
+  });
   const note = persistenceNote({
     rating: ratingOffered,
     type: typeOptions.length > 0,
     reach: !reachLocked,
   });
 
+  const label = `All spots — ${[card.kicker, card.when].filter(Boolean).join(' ')}`;
+  // Opened from the Map (glance-to-map-plan.md G1): the card in a bottom sheet on a phone, which is that tab's dialog
+  // shape, and in the centred Modal on desktop and tablet. The shell registers the Back layer for both presentations,
+  // so the sheet takes none of its own.
+  const sheetBody = (
+      <div className={`wf-sheet-card${presentation === 'sheet' ? ' wf-sheet-card--in-sheet' : ''}`} data-testid={presentation === 'sheet' ? 'window-spot-sheet' : undefined}>
+        <SheetHead card={card} label={label} widened={widened} presentation={presentation} onClose={onClose} />
+
+        <SheetFilters
+          reach={{ value: tierId, locked: reachLocked, onSelect: setTierId }}
+          rating={ratingOffered ? { value: ratingFloorId, onSelect: chooseRating } : null}
+          type={typeOptions.length > 0 ? { options: typeOptions, value: typeId, onSelect: setTypeId } : null}
+        />
+
+        <SheetSpotList
+          visible={visible}
+          warnIds={warnIds}
+          browseArgs={browseArgs}
+          showTypes={typeOptions.length > 0}
+          typesByName={typesByName}
+          onOpenSpot={onOpenSpot}
+        />
+
+        <SheetFoot spots={spots} visible={visible} split={warnIds != null} note={note} />
+      </div>
+  );
+  if (presentation === 'sheet') {
+    return (
+      <BottomSheet open onClose={onClose} label={label} closeOnEscape={escapeEnabled} reserveCloseStrip>
+        {sheetBody}
+      </BottomSheet>
+    );
+  }
   return (
     <Modal
-      label={`All spots — ${[card.kicker, card.when].filter(Boolean).join(' ')}`}
+      label={label}
       onClose={onClose}
       bare
       // Nothing here is lost by dismissing: three filters over data already in memory, none of
@@ -224,7 +469,7 @@ export default function WindowSpotSheet({
       closeOnEscape={escapeEnabled}
       /* ⚠️ ONE predicate, two consequences, and they must never come apart: the layer that
          answers Escape is the layer that is not `inert`. M5 measured the alternative in a browser —
-         three `aria-modal` dialogs at once and a Tab out of the top one landing inside the popup
+         three `aria-modal` dialogs at once and a Tab out of the top one landing inside the dialog
          underneath — so a stacked layer holds no tab stops and leaves the accessibility tree, while
          the top one keeps both. Derived from `escapeEnabled` rather than taking a second prop
          precisely so a future caller cannot set one and forget the other. See `Modal`'s own note
@@ -232,139 +477,7 @@ export default function WindowSpotSheet({
       stacked={!escapeEnabled}
       data-testid="window-spot-sheet"
     >
-      <div className="wf-sheet-card">
-        <div className="wf-sheet-head">
-          {/* The KICKER as well as the title, and it is not decoration. On a lead card `when` is
-              the bare event — "Sunset" — because the day has moved into the kicker; without it the
-              header of a dialog opened from a six-window page reads "Sunset · 22:41" and names no
-              day at all. Found in the browser, not by a test. It takes the card's own accent so the
-              two headings read as the same heading. */}
-          {card.kicker && (
-            <span data-testid="window-spot-sheet-kicker" className="wf-sheet-k">
-              {card.kicker}
-            </span>
-          )}
-          <span data-testid="window-spot-sheet-title" className="wf-sheet-t">
-            {[card.when, card.time].filter(Boolean).join(' · ')}
-          </span>
-          {/* c6's own remedy, and only while it is true. */}
-          {widened && (
-            <span data-testid="window-spot-sheet-widened" className="wf-sheet-w">
-              widened for browsing
-            </span>
-          )}
-          <button
-            type="button"
-            data-testid="window-spot-sheet-close"
-            className="wf-sheet-x font-mono"
-            onClick={onClose}
-          >
-            Close · Esc
-          </button>
-        </div>
-
-        {/* The greying stops at the controls, exactly as the lens bar's does: WCAG 1.4.3 exempts an
-            inactive component, which is what licenses a greyed tier — it does not license the
-            upsell that explains it, which sits outside. */}
-        <div className="wf-sheet-fbar">
-          <div
-            data-testid="window-spot-sheet-reach-wrap"
-            className={`wf-sheet-seg-wrap${reachLocked ? ' wf-lens-locked' : ''}`}
-          >
-            <Segment
-              id="window-spot-sheet-reach"
-              // The bar's own phone shortening of this same control, and deliberately origin-free:
-              // the sheet inherits whatever origin the bar is on and takes no `originBase`, so
-              // `Drive` is true under home and away alike. It read `How far` until 2026-09-05,
-              // which shared a stem with the bar's then-`How far tonight` — when that caption
-              // became `Drive from home`, this one was the only reach control on the tab still
-              // speaking the old vocabulary, and c6's "one source" reads as one source only while
-              // the two ends sound like one control.
-              label="Drive"
-              options={REACH_TIERS}
-              value={tierId}
-              // `disabled` as well as the wrapper's `pointer-events: none`, because pointer-events
-              // does not stop a keyboard.
-              disabled={reachLocked}
-              onSelect={setTierId}
-            />
-          </div>
-          {reachLocked && (
-            <span data-testid="window-spot-sheet-upsell" className="wf-lens-pro">Pro</span>
-          )}
-
-          {/* Offered only where there is something to floor — see `windowSpotBrowse.js`. The gate
-              keys on the same predicate, so a floor can never run without its control on screen. */}
-          {ratingOffered && (
-            <Segment
-              id="window-spot-sheet-rating"
-              segClassName="wf-seg-rating"
-              label="At least"
-              options={RATING_FLOORS}
-              value={ratingFloorId}
-              onSelect={chooseRating}
-            />
-          )}
-
-          {/* Empty whenever the window's spots offer fewer than two distinct types, which is when a
-              type control would be a label wearing a control's clothes. */}
-          {typeOptions.length > 0 && (
-            <Segment
-              id="window-spot-sheet-type"
-              label="Type"
-              options={typeOptions}
-              value={typeId}
-              onSelect={setTypeId}
-            />
-          )}
-        </div>
-
-        {/* Always mounted, and the empty message lives INSIDE it — which is what the mock does
-            and what `WindowPickDialog` does with its own prose. This is the card's only scroll
-            container: swapping it for a sibling paragraph when nothing matches leaves a short
-            viewport (a landscape phone, a 400% zoom) with a header, three rows of controls and a
-            footer inside `overflow: hidden` and nothing able to scroll. */}
-        <div data-testid="window-spot-sheet-list" className="wf-sheet-list">
-          {visible.length > 0 ? visible.map((spot) => (
-            <WindowSpotCard
-              key={spot.key}
-              spot={spot}
-              // Words rather than icons, and only where the control that uses them is on screen:
-              // the chip says "Seascape" and so does the card, which is the whole reason the type
-              // is stated here at all.
-              typeLabels={typeOptions.length > 0
-                ? spotTypes(spot, typesByName).map(locationTypeLabel)
-                : undefined}
-              onOpen={() => onOpenSpot?.(spot)}
-            />
-          )) : (
-            <p data-testid="window-spot-sheet-empty" className="wf-sheet-none font-mono">
-              {/* The same arguments the list was built from, so the sentence is derived from the
-                  very call that produced nothing rather than from a parallel reading of the state. */}
-              {browseEmptyLine(browseArgs)}
-            </p>
-          )}
-        </div>
-
-        <div className="wf-sheet-foot font-mono">
-          {/* The sort claim is dropped when nothing is drawn. `spotOrderStatement` derives its
-              sentence from the spots, and over an empty list every key is absent — so it falls
-              through to "Listed alphabetically", which is vacuously true and reads as a claim about
-              an ordering that never happened. §6 asks that a footer's claimed sort match what is
-              rendered; with nothing rendered the honest answer is to say nothing. */}
-          {/* `role="status"` on the ALWAYS-mounted count, not on the conditional empty paragraph:
-              a live region inserted into the DOM in the same commit as its content is unreliably
-              announced, so the one element that survives every filter press is the one that can
-              carry it. Pressing a chip otherwise rewrites the list in silence. */}
-          <span data-testid="window-spot-sheet-count" role="status">
-            {[browseCountLine(visibleMine.length, placesOf(spots).length)
-              // The places outside the reader's sub-regions (S5b-1) are in neither half of the count: named after it.
-              + (visible.length > visibleMine.length ? ` · ${visible.length - visibleMine.length} outside` : ''),
-            visibleMine.length > 0 ? spotOrderStatement(visibleMine) : null].filter(Boolean).join(' · ')}
-          </span>
-          {note && <span data-testid="window-spot-sheet-note">{note}</span>}
-        </div>
-      </div>
+      {sheetBody}
     </Modal>
   );
 }
@@ -385,9 +498,11 @@ WindowSpotSheet.propTypes = {
   }).isRequired,
   barTierId: PropTypes.string.isRequired,
   barFloorId: PropTypes.string.isRequired,
-  openTierId: PropTypes.string,
   reachLocked: PropTypes.bool,
   typesByName: PropTypes.instanceOf(Map),
   onClose: PropTypes.func.isRequired,
   onOpenSpot: PropTypes.func,
+  /** {@code 'sheet'}: hosted in a bottom sheet (the Map's phone list); the default is the centred dialog. */
+  presentation: PropTypes.oneOf(['modal', 'sheet']),
+  warnIds: PropTypes.instanceOf(Set),
 };

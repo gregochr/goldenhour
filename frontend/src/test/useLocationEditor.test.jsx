@@ -11,48 +11,14 @@ vi.mock('../api/areaApi.js', () => ({ setLocationAliases: vi.fn() }));
 import { updateLocation, fetchValleyFloorCandidates, fetchValleyFloorCell } from '../api/forecastApi.js';
 import { setLocationAliases } from '../api/areaApi.js';
 import useLocationEditor from '../hooks/useLocationEditor.js';
-
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
-const LOC = {
-  id: 1,
-  name: 'Bamburgh',
-  lat: 55.6,
-  lon: -1.7,
-  locationType: ['LANDSCAPE'],
-  solarEventType: ['SUNRISE', 'SUNSET'],
-  tideType: [],
-  region: { id: 2 },
-};
-
-const SUB_REGIONS = [
-  { id: 30, kind: 'SUB_REGION', name: 'Coast', locationIds: [1] },
-  { id: 31, kind: 'SUB_REGION', name: 'Hills', locationIds: [9] },
-];
+import { LOC, SUB_REGIONS, deferred, editorProps } from './locationHookKit.js';
 
 let props;
 let setAliasesByLocation;
 
 function setup(overrides = {}) {
-  props = {
-    areas: SUB_REGIONS,
-    subRegions: SUB_REGIONS,
-    aliasesByLocation: { 1: ['Castle', 'Bamburgh Castle'] },
-    refreshLocations: vi.fn().mockResolvedValue(undefined),
-    refreshAreas: vi.fn().mockResolvedValue(undefined),
-    onLocationsChanged: vi.fn(),
-    ...overrides,
-  };
   setAliasesByLocation = vi.fn();
-  props.setAliasesByLocation = setAliasesByLocation;
+  props = editorProps({ ...overrides, setAliasesByLocation });
   return renderHook((p) => useLocationEditor(p), { initialProps: props });
 }
 

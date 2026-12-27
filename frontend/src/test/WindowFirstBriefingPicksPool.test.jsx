@@ -1,14 +1,15 @@
+import { auth } from './briefingProviderMocks.js';
+import {
+  resetProviderApi,
+} from './briefingProviderFixtures.jsx';
+import { getDailyBriefing } from '../api/briefingApi.js';
+import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getReach, getSettings } from '../api/settingsApi.js';
-import { fetchRegions, fetchRegionDriveTimes } from '../api/regionApi.js';
 import { getSubRegions } from '../api/subRegionApi.js';
 import { OPEN } from './subRegionFixtures.js';
 
@@ -22,15 +23,7 @@ import { OPEN } from './subRegionFixtures.js';
  * list into the cards, the spots and the grounds) lives only there.
  */
 
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
 vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn(), saveSubRegions: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn(), getSettings: vi.fn() }));
-vi.mock('../api/regionApi.js', () => ({ fetchRegions: vi.fn(), fetchRegionDriveTimes: vi.fn() }));
-
-let mockRole = 'LITE_USER';
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
 
 const NOON = new Date('2026-08-04T09:00:00Z');
 const TODAY = '2026-08-04';
@@ -122,14 +115,8 @@ beforeEach(() => {
   localStorage.clear();
   onValue.mockClear();
   getSubRegions.mockReset().mockResolvedValue(OPEN);
-  mockRole = 'LITE_USER';
-  getDailyBriefing.mockReset();
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  getReach.mockReset().mockResolvedValue([]);
-  getSettings.mockReset().mockResolvedValue({ homePostcode: null, homePlaceName: null });
-  fetchRegions.mockReset().mockResolvedValue([]);
-  fetchRegionDriveTimes.mockReset().mockResolvedValue({});
+  auth.role = 'LITE_USER';
+  resetProviderApi();
 });
 
 afterEach(() => {
@@ -177,14 +164,6 @@ describe('WindowFirstBriefingProvider: a shaped body on the Plan', () => {
     expect(ground.outside).toHaveLength(2);
   });
 
-  it('publishes the picks across each region for the rail', async () => {
-    await mountWith(shapedBody());
-
-    const { regionPicks } = last();
-    expect(regionPicks.get('North East')).toMatchObject({ allowedPlaces: 1, places: 2 });
-    expect(regionPicks.get('Dales')).toMatchObject({ allowedPlaces: 0, places: 1 });
-  });
-
   it('gates a place the served list leaves out even when its row carries no marker', async () => {
     const body = shapedBody();
     delete body.days[0].eventSummaries[0].regions[0].slots[1].gated;
@@ -207,13 +186,26 @@ describe('WindowFirstBriefingProvider: a shaped body on the Plan', () => {
   });
 });
 
+describe('WindowFirstBriefingProvider: whether an emptied pool may be spoken for (ux-findings-plan.md F3)', () => {
+  it('follows the origin: true at home and in the pick\'s region, false in a region holding none', async () => {
+    await mountWith(shapedBody());
+    expect(last().windowCards[0].emptyPicksRow).toBe(true);
+
+    await act(async () => { last().setOrigin({ id: 2, name: 'Dales', baseName: 'Settle', baseLat: 54.07, baseLon: -2.28 }); });
+    expect(last().windowCards[0].emptyPicksRow).toBe(false);
+    expect(last().heatStripCards[0].emptyPicksRow).toBe(false);
+
+    await act(async () => { last().setOrigin({ id: 1, name: 'North East', baseName: 'Alnwick', baseLat: 55.41, baseLon: -1.71 }); });
+    expect(last().windowCards[0].emptyPicksRow).toBe(true);
+  });
+});
+
 describe('WindowFirstBriefingProvider: every other body is untouched', () => {
-  it.each(['PRO_USER', 'ADMIN'])('%s: no grounds, no region picks, and cards without the shaped fields', async (role) => {
-    mockRole = role;
+  it.each(['PRO_USER', 'ADMIN'])('%s: no grounds, and cards without the shaped fields', async (role) => {
+    auth.role = role;
     await mountWith(openBody(), SCORES.map((s) => ({ ...s, rating: 3, gated: undefined })));
 
     expect(last().heatGroundSets.size).toBe(0);
-    expect(last().regionPicks).toBeNull();
     const [card] = last().windowCards;
     expect(card).not.toHaveProperty('outsideCount');
     expect(card).not.toHaveProperty('picksScoped');

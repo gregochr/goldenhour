@@ -1,19 +1,18 @@
 /**
  * The pure helpers behind the daylight High-water row (hot-topics-by-day-plan §3 M3): the big-seas line's
- * action and copy, the chips' rings, the strip model's tick and whole-day shade, the peek list helpers.
+ * action and copy, the chips' marks, the strip model's tick and whole-day shade, the peek list helpers.
  * The row itself is `mapEventsHighWater.test.js`'s; the component seams are the `.jsx` tests'.
  */
 import { describe, it, expect } from 'vitest';
 import { bigSeasFor, bigSeasCopy } from '../utils/bigSeas.js';
 import { bigSeasChipItems, bigSeasChipAriaLabel, bigSeasChipTipLines } from '../utils/bigSeasChips.js';
-import {
-  fourDayGrid, barTarget, hwTickPercent, topicsOnRow, BIG_SEAS_TYPE,
-} from '../utils/mapTopics.js';
+import { barTarget, hwTickPercent, BIG_SEAS_TYPE } from '../utils/mapTopics.js';
 import { isNightRow, otherWindow } from '../utils/mapPeek.js';
 import { askWindowOf } from '../utils/askMapContext.js';
 import { buildMapEvents } from '../utils/mapEvents.js';
 import { formatEventTimeUk } from '../utils/conversions.js';
 import { FRIDAY_HW, SATURDAY, solarRow } from './bigSeasFixtures.js';
+import { fourDayGrid, topicsOnRow } from './topicHost.js';
 
 const TODAY = '2026-10-22';
 const FRI = '2026-10-23';
@@ -110,7 +109,7 @@ describe('bigSeasFor / bigSeasCopy on a High-water day', () => {
 describe('bigSeasChipItems on the High-water row', () => {
   const hw = eventsWith().find((e) => e.kind === 'hw');
 
-  it('draws a chip per structure and rings EVERY one (high water is the event)', () => {
+  it('draws a chip per structure and marks EVERY one (high water is the event)', () => {
     const items = bigSeasChipItems(FRIDAY_HW, ROSTER, 9, hw);
     expect(items).toHaveLength(3);
     expect(items.every((i) => i.ringed)).toBe(true);
@@ -121,7 +120,7 @@ describe('bigSeasChipItems on the High-water row', () => {
     expect(bigSeasChipItems(FRIDAY_HW, ROSTER, 13, hw)).toHaveLength(0);
   });
 
-  it('names the ring in words: "at high water", the tooltip carries each structure\'s own high water', () => {
+  it('names the mark in words: "at high water", the tooltip carries each structure\'s own high water', () => {
     const [first] = bigSeasChipItems(FRIDAY_HW, ROSTER, 9, hw);
     expect(bigSeasChipAriaLabel(first)).toMatch(/, at high water$/);
     expect(bigSeasChipTipLines(first).some((l) => l.startsWith('High water '))).toBe(true);

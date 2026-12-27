@@ -2,6 +2,8 @@ import PropTypes from 'prop-types';
 import DataGrid from '../data/DataGrid.jsx';
 import ErrorBanner from '../shared/ErrorBanner.jsx';
 import TravelDaysCalendar from './TravelDaysCalendar.jsx';
+import TravelNotices from './TravelNotices.jsx';
+import { noticeShape } from '../shared/Notices.jsx';
 import {
   groupRanges, isPastRange, lengthText, rangeText, whenText,
 } from '../../utils/travelDays.js';
@@ -18,7 +20,7 @@ function columns(now) {
         <>
           <span className="block font-medium" data-testid={`travel-range-${range.id}`}>{rangeText(range, now)}</span>
           {range.note && (
-            <span className="block truncate text-xs text-plex-text-secondary" title={range.note}>{range.note}</span>
+            <span className="block truncate text-xs text-ink-2" title={range.note}>{range.note}</span>
           )}
         </>
       ),
@@ -29,7 +31,7 @@ function columns(now) {
       width: '.7fr',
       card: 'status',
       cell: (range) => (
-        <span className="font-mono text-[12.5px]" data-testid={`travel-length-${range.id}`}>
+        <span className="tabular-nums text-row" data-testid={`travel-length-${range.id}`}>
           {lengthText(range.startDate, range.endDate)}
         </span>
       ),
@@ -40,7 +42,7 @@ function columns(now) {
       width: '.8fr',
       secondary: true,
       cell: (range) => (
-        <span className="text-xs text-plex-text-secondary" data-testid={`travel-when-${range.id}`}>
+        <span className="text-xs text-ink-2" data-testid={`travel-when-${range.id}`}>
           {whenText(range, now)}
         </span>
       ),
@@ -50,7 +52,7 @@ function columns(now) {
       card: 'summary',
       cardOnly: true,
       cell: (range) => (
-        <span className="block truncate text-xs text-plex-text-secondary">{whenText(range, now)}</span>
+        <span className="block truncate text-xs text-ink-2">{whenText(range, now)}</span>
       ),
     },
   ];
@@ -63,27 +65,14 @@ function rowLabel(range, now) {
 }
 
 /**
- * The Travel days list pane (runs-redesign-plan.md §5.6): the header ("Travel days", "{n} upcoming", Add range), the
- * intro, the month calendar and the ranges as a grid with a group row "Upcoming · {n}" (open) and "Past · {n}"
- * (collapsed until pressed). Rows hold no controls; a row opens its range panel.
+ * The grid's rows: each non-empty group's head, then its ranges when the group is open.
  *
- * @param {object} props
- * @param {Array<object>} props.ranges every served range, past included
- * @param {boolean} props.loading true until the first answer
- * @param {string|null} props.error the load error, if any
- * @param {Date} props.now the real clock
- * @param {number|null} props.selectedId the open range's id
- * @param {{upcoming: boolean, past: boolean}} props.groupOpen which groups are expanded (Past starts collapsed)
- * @param {(id: 'upcoming'|'past') => void} props.onToggleGroup expands or collapses a group
- * @param {(range: object) => void} props.onSelect called when a row (or an away day) is activated
- * @param {() => void} props.onAdd opens the Add panel
- * @param {object} props.calendar the calendar's own props (see {@link TravelDaysCalendar}), less the ranges, the
- *   clock and the selection this pane already holds
+ * @param {{upcoming: Array<object>, past: Array<object>}} groups the ranges, split and ordered
+ * @param {{upcoming: boolean, past: boolean}} groupOpen which groups are expanded
+ * @param {(id: 'upcoming'|'past') => void} onToggleGroup expands or collapses a group
+ * @returns {Array<object>} the rows
  */
-export default function TravelDaysListPane({
-  ranges, loading, error = null, now, selectedId = null, groupOpen, onToggleGroup, onSelect, onAdd, calendar,
-}) {
-  const { upcoming, past } = groupRanges(ranges, now);
+function groupedRows({ upcoming, past }, groupOpen, onToggleGroup) {
   const rows = [];
   if (upcoming.length > 0) {
     rows.push({
@@ -105,6 +94,33 @@ export default function TravelDaysListPane({
     });
     if (groupOpen.past) rows.push(...past);
   }
+  return rows;
+}
+
+/**
+ * The Travel days list pane (runs-redesign-plan.md §5.6): the header ("Travel days", "{n} upcoming", Add range), the
+ * intro, the month calendar and the ranges as a grid with a group row "Upcoming · {n}" (open) and "Past · {n}"
+ * (collapsed until pressed). Rows hold no controls; a row opens its range panel.
+ *
+ * @param {object} props
+ * @param {Array<object>} props.ranges every served range, past included
+ * @param {boolean} props.loading true until the first answer
+ * @param {string|null} props.error the load error, if any
+ * @param {Array<{key: string, about: string, message: string, onDismiss: Function}>} [props.notices] refusals that no panel or draft bar is left to show
+ * @param {Date} props.now the real clock
+ * @param {number|null} props.selectedId the open range's id
+ * @param {{upcoming: boolean, past: boolean}} props.groupOpen which groups are expanded (Past starts collapsed)
+ * @param {(id: 'upcoming'|'past') => void} props.onToggleGroup expands or collapses a group
+ * @param {(range: object) => void} props.onSelect called when a row (or an away day) is activated
+ * @param {() => void} props.onAdd opens the Add panel
+ * @param {object} props.calendar the calendar's own props (see {@link TravelDaysCalendar}), less the ranges, the
+ *   clock and the selection this pane already holds
+ */
+export default function TravelDaysListPane({
+  ranges, loading, error = null, notices = [], now, selectedId = null, groupOpen, onToggleGroup, onSelect, onAdd, calendar,
+}) {
+  const { upcoming, past } = groupRanges(ranges, now);
+  const rows = groupedRows({ upcoming, past }, groupOpen, onToggleGroup);
 
   // A failed first load says so in the banner and claims nothing else: no count, no calendar of "free" days.
   const showFacts = !loading && !(ranges.length === 0 && error);
@@ -112,7 +128,7 @@ export default function TravelDaysListPane({
   let body;
   if (loading) {
     body = (
-      <p className="animate-pulse text-sm text-plex-text-muted motion-reduce:animate-none" data-testid="travel-loading">
+      <p className="animate-pulse text-sm text-ink-3 motion-reduce:animate-none" data-testid="travel-loading">
         Loading travel days{'…'}
       </p>
     );
@@ -121,7 +137,7 @@ export default function TravelDaysListPane({
     body = null;
   } else if (ranges.length === 0) {
     body = (
-      <p className="py-6 text-center text-sm text-plex-text-secondary" data-testid="travel-day-empty">
+      <p className="py-6 text-center text-sm text-ink-2" data-testid="travel-day-empty">
         No travel days set. Every date is forecast.
       </p>
     );
@@ -145,13 +161,13 @@ export default function TravelDaysListPane({
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2
-            className="text-sm font-semibold text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
+            className="text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-focus"
             data-testid="travel-heading"
           >
             Travel days
           </h2>
           {showFacts && (
-            <span className="font-mono text-[11px] text-plex-text-muted" data-testid="travel-meta">
+            <span className="tabular-nums text-meta text-ink-3" data-testid="travel-meta">
               {upcoming.length} upcoming
             </span>
           )}
@@ -166,11 +182,13 @@ export default function TravelDaysListPane({
         </button>
       </div>
 
-      <p className="text-xs text-plex-text-secondary" data-testid="travel-intro">
+      <p className="text-xs text-ink-2" data-testid="travel-intro">
         The overnight batch skips forecasts for days you&apos;re away. Start and end dates are both included.
       </p>
 
       <ErrorBanner message={error} data-testid="travel-error" />
+
+      <TravelNotices notices={notices} />
 
       {showFacts && (
         <TravelDaysCalendar ranges={ranges} now={now} selectedId={selectedId} {...calendar} />
@@ -185,6 +203,7 @@ TravelDaysListPane.propTypes = {
   ranges: PropTypes.arrayOf(PropTypes.object).isRequired,
   loading: PropTypes.bool.isRequired,
   error: PropTypes.string,
+  notices: PropTypes.arrayOf(noticeShape),
   now: PropTypes.instanceOf(Date).isRequired,
   selectedId: PropTypes.number,
   groupOpen: PropTypes.shape({ upcoming: PropTypes.bool, past: PropTypes.bool }).isRequired,
@@ -200,6 +219,7 @@ TravelDaysListPane.propTypes = {
     onSelectRange: PropTypes.func.isRequired,
     onAddDraft: PropTypes.func.isRequired,
     draftSaving: PropTypes.bool,
+    addHeld: PropTypes.bool,
     draftError: PropTypes.string,
     focusRequest: PropTypes.shape({ iso: PropTypes.string, seq: PropTypes.number }),
   }).isRequired,

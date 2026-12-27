@@ -17,7 +17,8 @@ const read = (path) => readFileSync(resolve(process.cwd(), 'src', path), 'utf8')
 const CONSUMERS = [
   'components/ask/AskClearAnswer.jsx',
   'utils/askPeek.js',
-  'components/map/MapPeekAsk.jsx',
+  // `components/map/MapPeekAsk.jsx` is not here since UI controls U2: its ✕ only closes, and the peek's "New conversation"
+  // is `AskClearAnswer` itself, so it no longer decides what is settled.
 ];
 
 const PHASES = ['answer', 'plan', 'cant', 'error'];

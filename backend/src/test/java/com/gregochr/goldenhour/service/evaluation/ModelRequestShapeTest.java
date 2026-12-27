@@ -1,22 +1,28 @@
 package com.gregochr.goldenhour.service.evaluation;
 
+import com.anthropic.models.messages.CacheControlEphemeral;
 import com.anthropic.models.messages.CacheCreation;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
+import com.anthropic.models.messages.MessageParam;
 import com.anthropic.models.messages.Model;
 import com.anthropic.models.messages.OutputConfig;
 import com.anthropic.models.messages.OutputTokensDetails;
 import com.anthropic.models.messages.ServerToolUsage;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.TextBlock;
+import com.anthropic.models.messages.TextBlockParam;
 import com.anthropic.models.messages.ThinkingBlock;
+import com.anthropic.models.messages.ThinkingConfigDisabled;
 import com.anthropic.models.messages.Usage;
 import com.anthropic.models.messages.batches.BatchCreateParams;
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.EvaluationModel;
+import com.gregochr.goldenhour.service.EvaluationFailure;
 import com.gregochr.goldenhour.model.BluebellConditionScore;
+import com.gregochr.goldenhour.exception.ClaudeEvaluationFailedException;
 import com.gregochr.goldenhour.exception.ClaudeRefusalException;
 import com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException;
 import com.gregochr.goldenhour.model.AtmosphericData;
@@ -31,7 +37,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -200,6 +208,51 @@ class ModelRequestShapeTest {
         }
     }
 
+    /**
+     * What each model's sky request must look like, written out as literals.
+     *
+     * @param effort           the effort sent, or null for none
+     * @param thinkingDisabled {@code thinking: disabled} is sent
+     * @param maxTokens        the sky ceiling
+     * @param askCeiling       the ceiling sent when the answer budget is 256
+     */
+    private record Shape(OutputConfig.Effort effort, boolean thinkingDisabled, long maxTokens, int askCeiling) {
+    }
+
+    private static final Map<EvaluationModel, Shape> SHAPES = Map.of(
+            EvaluationModel.HAIKU, new Shape(null, false, 512, 256),
+            EvaluationModel.HAIKU_55, new Shape(OutputConfig.Effort.LOW, true, 512, 256),
+            EvaluationModel.HAIKU_55_T, new Shape(OutputConfig.Effort.MEDIUM, false, 4096, 4352),
+            EvaluationModel.SONNET, new Shape(null, false, 1024, 256),
+            EvaluationModel.SONNET_ET, new Shape(null, false, 1024, 256),
+            EvaluationModel.SONNET_55, new Shape(OutputConfig.Effort.LOW, false, 4096, 4352),
+            EvaluationModel.SONNET_56, new Shape(OutputConfig.Effort.LOW, false, 4096, 4352),
+            EvaluationModel.OPUS, new Shape(null, false, 512, 256),
+            EvaluationModel.OPUS_ET, new Shape(null, false, 512, 256));
+
+    @Test
+    @DisplayName("every Claude model sends exactly the request shape listed for it, batch and Ask ceiling")
+    void shapeTable_everyClaudeModel() {
+        assertThat(SHAPES).containsOnlyKeys(Arrays.stream(EvaluationModel.values())
+                .filter(m -> m != EvaluationModel.WILDLIFE).toList());
+        AtmosphericData data = TestAtmosphericData.builder()
+                .bluebellConditionScore(woodlandConditions()).build();
+
+        SHAPES.forEach((model, shape) -> {
+            BatchCreateParams.Request.Params params = factory.buildForecastRequest(
+                    "fc-1-2026-04-16-SUNRISE", model, data, model.getMaxTokens()).params();
+
+            assertThat(params.outputConfig().orElseThrow().effort())
+                    .as("%s effort", model).isEqualTo(Optional.ofNullable(shape.effort()));
+            assertThat(params.thinking().isPresent()).as("%s thinking", model)
+                    .isEqualTo(shape.thinkingDisabled());
+            params.thinking().ifPresent(thinking -> assertThat(thinking.isDisabled()).isTrue());
+            assertThat(params.maxTokens()).as("%s max_tokens", model).isEqualTo(shape.maxTokens());
+            assertThat(ModelRequestSupport.maxTokens(model, 256)).as("%s ceiling", model)
+                    .isEqualTo(shape.askCeiling());
+        });
+    }
+
     // ── Synchronous strategy ──
 
     @Test
@@ -263,6 +316,73 @@ class ModelRequestShapeTest {
         }
     }
 
+    // ── Haiku 5.5 (thinking) ──
+
+    @Test
+    @DisplayName("every batch lane and the primer send Haiku 5.5 (thinking) effort medium, no thinking field")
+    void batch_haiku55Thinking() {
+        AtmosphericData data = TestAtmosphericData.builder()
+                .bluebellConditionScore(woodlandConditions()).build();
+        EvaluationModel model = EvaluationModel.HAIKU_55_T;
+
+        BatchCreateParams.Request.Params sky = factory.buildForecastRequest(
+                "fc-1-2026-04-16-SUNRISE", model, data, model.getMaxTokens()).params();
+        BatchCreateParams.Request.Params bluebell = factory.buildBluebellRequest(
+                "bb-1-2026-04-16-SUNRISE", model, data, 4096).params();
+        BatchCreateParams.Request.Params woodland = factory.buildWoodlandRequest(
+                "wd-1-2026-11-16-SUNRISE", model, data, 4096).params();
+        BatchCreateParams.Request.Params primer = factory.buildCachePrimerRequest(
+                "primer-0", model, data, model.getMaxTokens()).params();
+
+        for (BatchCreateParams.Request.Params params : List.of(sky, bluebell, woodland, primer)) {
+            assertThat(params.model().asString()).isEqualTo("claude-haiku-5-5");
+            assertThat(params.maxTokens()).isEqualTo(4096L);
+            assertThat(params.thinking()).isEmpty();
+            assertThat(params.outputConfig().orElseThrow().effort()).contains(OutputConfig.Effort.MEDIUM);
+        }
+        assertThat(primer.outputConfig()).isEqualTo(sky.outputConfig());
+        assertPrompt(sky, inlandBuilder.getSystemPrompt(), inlandBuilder.buildUserMessage(data));
+        assertPrompt(primer, inlandBuilder.getSystemPrompt(), inlandBuilder.buildUserMessage(data));
+        assertPrompt(bluebell, bluebellBuilder.getSystemPrompt(), bluebellBuilder.buildUserMessage(data));
+        assertPrompt(woodland, woodlandBuilder.getSystemPrompt(), woodlandBuilder.buildUserMessage(data));
+    }
+
+    @Test
+    @DisplayName("strategy request for Haiku 5.5 (thinking): effort medium, 4096 tokens, no thinking field")
+    void strategy_haiku55Thinking_requestShape() {
+        AtmosphericData data = TestAtmosphericData.defaults();
+        // Stubbed on the whole request: any other model, setting, system or user text fails the call.
+        when(anthropicApiClient.createMessage(
+                expectedSkyRequest("claude-haiku-5-5", 4096L, OutputConfig.Effort.MEDIUM, data)))
+                .thenReturn(message(List.of(text(JSON)), StopReason.END_TURN));
+
+        assertThat(strategy(EvaluationModel.HAIKU_55_T).evaluate(data).rating()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("tune sends an effort-only config at medium, and no thinking, for Haiku 5.5 (thinking)")
+    void support_tune_haiku55Thinking() {
+        MessageCreateParams params = ModelRequestSupport.tune(base(EvaluationModel.HAIKU_55_T),
+                EvaluationModel.HAIKU_55_T).build();
+
+        assertThat(params.outputConfig().orElseThrow().effort()).contains(OutputConfig.Effort.MEDIUM);
+        assertThat(params.outputConfig().orElseThrow().format()).isEmpty();
+        assertThat(params.thinking()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the two Haiku 5.5 constants share an id but not a cache prefix; other keys are unchanged")
+    void cachePrefixKey_separatesTheTwoHaiku55Settings() {
+        AtmosphericData data = TestAtmosphericData.defaults();
+
+        assertThat(factory.cachePrefixKey(EvaluationModel.HAIKU_55, data))
+                .isEqualTo("claude-haiku-5-5|inland");
+        assertThat(factory.cachePrefixKey(EvaluationModel.HAIKU_55_T, data))
+                .isEqualTo("claude-haiku-5-5+medium|inland");
+        assertThat(factory.cachePrefixKey(EvaluationModel.SONNET_55, data))
+                .isEqualTo("claude-sonnet-5-5|inland");
+    }
+
     // ── Response handling ──
 
     @Test
@@ -286,34 +406,102 @@ class ModelRequestShapeTest {
     @Test
     @DisplayName("a refusal fails the evaluation with ClaudeRefusalException")
     void response_refusal_throwsRefusal() {
-        when(anthropicApiClient.createMessage(any(MessageCreateParams.class)))
+        AtmosphericData data = TestAtmosphericData.defaults();
+        when(anthropicApiClient.createMessage(expectedSkyRequest("claude-sonnet-5-5",
+                (long) EvaluationModel.SONNET_55.getMaxTokens(), OutputConfig.Effort.LOW, data)))
                 .thenReturn(message(List.of(), StopReason.REFUSAL));
 
         assertThatThrownBy(() -> strategy(EvaluationModel.SONNET_55)
-                .evaluate(TestAtmosphericData.defaults()))
-                .isInstanceOf(ClaudeRefusalException.class);
+                .evaluate(data))
+                .isInstanceOf(ClaudeEvaluationFailedException.class)
+                .hasCauseInstanceOf(ClaudeRefusalException.class);
     }
 
     @Test
     @DisplayName("a thinking-only reply with no text block fails as unreadable, not as an empty success")
     void response_noTextBlock_throwsUnreadable() {
         ThinkingBlock thinking = ThinkingBlock.builder().thinking("hmm").signature("sig").build();
-        when(anthropicApiClient.createMessage(any(MessageCreateParams.class)))
+        AtmosphericData data = TestAtmosphericData.defaults();
+        when(anthropicApiClient.createMessage(expectedSkyRequest("claude-sonnet-5-5",
+                (long) EvaluationModel.SONNET_55.getMaxTokens(), OutputConfig.Effort.LOW, data)))
                 .thenReturn(message(List.of(ContentBlock.ofThinking(thinking)), StopReason.END_TURN));
 
         assertThatThrownBy(() -> strategy(EvaluationModel.SONNET_55)
-                .evaluate(TestAtmosphericData.defaults()))
-                .isInstanceOf(ClaudeReplyUnreadableException.class);
+                .evaluate(data))
+                .isInstanceOf(ClaudeEvaluationFailedException.class)
+                .hasCauseInstanceOf(ClaudeReplyUnreadableException.class);
+    }
+
+    // ── Sonnet 5.6 ──
+
+    @Test
+    @DisplayName("strategy request for Sonnet 5.6: effort low, 4096 tokens, no thinking or tool choice")
+    void strategy_sonnet56_requestShape() {
+        AtmosphericData data = TestAtmosphericData.defaults();
+        // Stubbed on the whole request: any other model, setting, system or user text fails the call.
+        when(anthropicApiClient.createMessage(
+                expectedSkyRequest("claude-sonnet-5-6", 4096L, OutputConfig.Effort.LOW, data)))
+                .thenReturn(message(List.of(text(JSON)), StopReason.END_TURN));
+
+        assertThat(strategy(EvaluationModel.SONNET_56).evaluate(data).rating()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("every batch lane and the primer send Sonnet 5.6 effort low, no thinking field")
+    void batch_sonnet56() {
+        AtmosphericData data = TestAtmosphericData.builder()
+                .bluebellConditionScore(woodlandConditions()).build();
+        EvaluationModel model = EvaluationModel.SONNET_56;
+
+        BatchCreateParams.Request.Params sky = factory.buildForecastRequest(
+                "fc-1-2026-04-16-SUNRISE", model, data, model.getMaxTokens()).params();
+        BatchCreateParams.Request.Params bluebell = factory.buildBluebellRequest(
+                "bb-1-2026-04-16-SUNRISE", model, data, 4096).params();
+        BatchCreateParams.Request.Params woodland = factory.buildWoodlandRequest(
+                "wd-1-2026-11-16-SUNRISE", model, data, 4096).params();
+        BatchCreateParams.Request.Params primer = factory.buildCachePrimerRequest(
+                "primer-0", model, data, model.getMaxTokens()).params();
+
+        for (BatchCreateParams.Request.Params params : List.of(sky, bluebell, woodland, primer)) {
+            assertThat(params.model().asString()).isEqualTo("claude-sonnet-5-6");
+            assertThat(params.maxTokens()).isEqualTo(4096L);
+            assertThat(params.thinking()).isEmpty();
+            assertThat(params.outputConfig().orElseThrow().effort()).contains(OutputConfig.Effort.LOW);
+        }
+        assertThat(primer.outputConfig()).isEqualTo(sky.outputConfig());
+        assertPrompt(sky, inlandBuilder.getSystemPrompt(), inlandBuilder.buildUserMessage(data));
+        assertPrompt(primer, inlandBuilder.getSystemPrompt(), inlandBuilder.buildUserMessage(data));
+        assertPrompt(bluebell, bluebellBuilder.getSystemPrompt(), bluebellBuilder.buildUserMessage(data));
+        assertPrompt(woodland, woodlandBuilder.getSystemPrompt(), woodlandBuilder.buildUserMessage(data));
+    }
+
+    @Test
+    @DisplayName("a schema_enforcement_failed reply is unreadable and never parsed, though its text would parse")
+    void response_schemaEnforcementFailed_throwsUnreadable() {
+        AtmosphericData data = TestAtmosphericData.defaults();
+        when(anthropicApiClient.createMessage(
+                expectedSkyRequest("claude-sonnet-5-6", 4096L, OutputConfig.Effort.LOW, data)))
+                .thenReturn(message(List.of(text(JSON)), StopReason.SCHEMA_ENFORCEMENT_FAILED));
+
+        assertThatThrownBy(() -> strategy(EvaluationModel.SONNET_56).evaluate(data))
+                .isInstanceOf(ClaudeEvaluationFailedException.class)
+                .hasCauseInstanceOf(ClaudeReplyUnreadableException.class)
+                .hasMessage("Claude's response did not match the requested output schema "
+                        + "(stop_reason=schema_enforcement_failed)")
+                .satisfies(e -> assertThat(EvaluationFailure.errorTypeOf(e))
+                        .isEqualTo(EvaluationFailure.TYPE_REPLY_UNREADABLE));
     }
 
     // ── ModelRequestSupport ──
 
     @Test
-    @DisplayName("withEffort returns the same instance for every model but the 5.5 pair")
+    @DisplayName("withEffort returns the same instance for every model but the 5.5 and 5.6 ones")
     void support_withEffort_sameInstanceForOthers() {
         OutputConfig base = inlandBuilder.buildOutputConfig();
         for (EvaluationModel model : EvaluationModel.values()) {
-            if (model == EvaluationModel.SONNET_55 || model == EvaluationModel.HAIKU_55) {
+            if (model == EvaluationModel.SONNET_55 || model == EvaluationModel.SONNET_56
+                    || model == EvaluationModel.HAIKU_55
+                    || model == EvaluationModel.HAIKU_55_T) {
                 assertThat(ModelRequestSupport.withEffort(base, model)).isNotSameAs(base);
             } else {
                 assertThat(ModelRequestSupport.withEffort(base, model)).isSameAs(base);
@@ -363,15 +551,20 @@ class ModelRequestShapeTest {
     @Test
     @DisplayName("a reply with no thinking block parses, and a refusal fails, for Haiku 5.5")
     void haiku55_responseHandling() {
-        when(anthropicApiClient.createMessage(any(MessageCreateParams.class)))
+        AtmosphericData data = TestAtmosphericData.defaults();
+        when(anthropicApiClient.createMessage(expectedSkyRequest("claude-haiku-5-5",
+                (long) EvaluationModel.HAIKU_55.getMaxTokens(), OutputConfig.Effort.LOW, data).toBuilder()
+                .thinking(ThinkingConfigDisabled.builder().build())
+                .build()))
                 .thenReturn(message(List.of(text(JSON)), StopReason.END_TURN))
                 .thenReturn(message(List.of(), StopReason.REFUSAL));
 
-        assertThat(strategy(EvaluationModel.HAIKU_55).evaluate(TestAtmosphericData.defaults())
+        assertThat(strategy(EvaluationModel.HAIKU_55).evaluate(data)
                 .rating()).isEqualTo(4);
         assertThatThrownBy(() -> strategy(EvaluationModel.HAIKU_55)
-                .evaluate(TestAtmosphericData.defaults()))
-                .isInstanceOf(ClaudeRefusalException.class);
+                .evaluate(data))
+                .isInstanceOf(ClaudeEvaluationFailedException.class)
+                .hasCauseInstanceOf(ClaudeRefusalException.class);
     }
 
     @Test
@@ -389,6 +582,36 @@ class ModelRequestShapeTest {
         return new ClaudeEvaluationStrategy(anthropicApiClient, inlandBuilder,
                 new CoastalPromptBuilder(), new ObjectMapper(), model,
                 new SunsetEvaluationParser());
+    }
+
+    /**
+     * The whole synchronous inland sky request for this data, with no {@code thinking} field: the
+     * cached system prompt, the output format at this effort and the one user message.
+     */
+    private MessageCreateParams expectedSkyRequest(String modelId, long maxTokens,
+            OutputConfig.Effort effort, AtmosphericData data) {
+        return MessageCreateParams.builder()
+                .model(modelId)
+                .maxTokens(maxTokens)
+                .systemOfTextBlockParams(List.of(systemBlock(inlandBuilder.getSystemPrompt())))
+                .outputConfig(inlandBuilder.buildOutputConfig().toBuilder().effort(effort).build())
+                .addUserMessage(inlandBuilder.buildUserMessage(data))
+                .build();
+    }
+
+    private static TextBlockParam systemBlock(String text) {
+        return TextBlockParam.builder()
+                .text(text)
+                .cacheControl(CacheControlEphemeral.builder().build())
+                .build();
+    }
+
+    /** Asserts a batch request's system text and its one user message; cache lifetime aside. */
+    private static void assertPrompt(BatchCreateParams.Request.Params params, String system, String user) {
+        assertThat(params.system().orElseThrow().asTextBlockParams())
+                .extracting(TextBlockParam::text).containsExactly(system);
+        assertThat(params.messages()).containsExactly(
+                MessageParam.ofUser(user));
     }
 
     private MessageCreateParams captured() {

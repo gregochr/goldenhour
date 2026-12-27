@@ -28,9 +28,9 @@ import java.util.Optional;
 /**
  * Lists what the scheduler will still run before the UK day ends, for the Day view's "still to run today".
  *
- * <p>Only the scheduler jobs whose runs the Day view can show are listed: the three cycle jobs, the tide, wildlife
- * and astro refreshes, the aurora batch and the weekly sky eval. Fixed-delay pollers are left out (they would flood
- * the list and most write no run). Fires are stepped by the scheduler's own arithmetic
+ * <p>Only the scheduler jobs whose runs the Day view can show are listed: the three cycle jobs, the tide, wildlife,
+ * astro and snow state refreshes, the aurora batch and the weekly sky eval. Fixed-delay pollers are left out (they
+ * would flood the list and most write no run). Fires are stepped by the scheduler's own arithmetic
  * ({@link DynamicSchedulerService#firesBetween}). Each cycle fire chains a briefing run at its end and an ask-ready
  * run after it, and the astro job chains an ask-ready run; their times are estimates from the medians of the last 30
  * runs and are listed only when those medians exist.
@@ -43,6 +43,9 @@ class ScheduledFiresLister {
 
     /** The astro conditions refresh job's key. */
     static final String ASTRO_JOB = "astro_conditions_refresh";
+
+    /** The snow state refresh job's key. */
+    static final String SNOW_JOB = "snow_state_refresh";
 
     /** Fewer earlier runs than this and no estimate is made from them. */
     static final int MIN_ESTIMATE = 3;
@@ -76,6 +79,7 @@ class ScheduledFiresLister {
             WILDLIFE_JOB, new Def("Wildlife comfort", StatKey.ofJob(RunType.WEATHER, EvaluationModel.WILDLIFE),
                     Role.PLAIN, null),
             ASTRO_JOB, new Def("Astro conditions", StatKey.ofJob(RunType.WEATHER, null), Role.ASTRO, null),
+            SNOW_JOB, new Def("Snow state", StatKey.ofJob(RunType.SNOW_STATE, null), Role.PLAIN, null),
             // Aurora batches share a run type with the cycles' batch runs, so there is no population to estimate from.
             SchedulerRunsService.AURORA_BATCH_JOB, new Def("Aurora batch", null, Role.PLAIN, null),
             SkyRatingEvalService.JOB_KEY, new Def(RunDeepType.SKY_EVAL.label(), StatKey.SKY_EVAL, Role.PLAIN, null));
@@ -187,23 +191,35 @@ class ScheduledFiresLister {
     List<Upcoming> rows(List<Fire> fires, RunStats stats, Long gap, Instant now, Instant before) {
         List<Upcoming> out = new ArrayList<>();
         for (Fire fire : fires) {
-            RunStats.Window own = fire.key() == null ? RunStats.Window.EMPTY : stats.window(fire.key(), now);
-            boolean estimate = own.size() >= MIN_ESTIMATE;
-            Long duration = estimate ? own.medianSeconds() : null;
-            Long cost = estimate ? own.medianCost() : null;
-            String id = "sched-" + fire.jobKey() + "-" + fire.at().getEpochSecond();
-            out.add(new Upcoming(id, typeOf(fire), fire.name(), fire.subline(), fire.at(), false, duration, cost,
-                    duration == null ? null : fire.at().plusSeconds(duration)));
-            if (fire.role() == Role.CYCLE && duration != null) {
-                briefingChild(fire, id, duration, stats, now).ifPresent(out::add);
-            }
-            if (fire.role() != Role.PLAIN && (fire.role() == Role.ASTRO || duration != null)) {
-                askChild(fire, id, duration == null ? 0 : duration, gap, stats, now).ifPresent(out::add);
-            }
+            addFire(out, fire, stats, gap, now);
         }
         out.removeIf(u -> u.estimated() && !u.start().isBefore(before));
         out.sort(java.util.Comparator.comparing(Upcoming::start).thenComparing(Upcoming::id));
         return out;
+    }
+
+    /** Adds one fire's row and then the rows of the children it chains. */
+    private void addFire(List<Upcoming> out, Fire fire, RunStats stats, Long gap, Instant now) {
+        Upcoming own = ownRow(fire, stats, now);
+        out.add(own);
+        Long duration = own.durationSeconds();
+        if (fire.role() == Role.CYCLE && duration != null) {
+            briefingChild(fire, own.id(), duration, stats, now).ifPresent(out::add);
+        }
+        if (fire.role() != Role.PLAIN && (fire.role() == Role.ASTRO || duration != null)) {
+            askChild(fire, own.id(), duration == null ? 0 : duration, gap, stats, now).ifPresent(out::add);
+        }
+    }
+
+    /** The row for the fire itself, estimated when its population has enough earlier runs. */
+    private static Upcoming ownRow(Fire fire, RunStats stats, Instant now) {
+        RunStats.Window own = fire.key() == null ? RunStats.Window.EMPTY : stats.window(fire.key(), now);
+        boolean estimate = own.size() >= MIN_ESTIMATE;
+        Long duration = estimate ? own.medianSeconds() : null;
+        Long cost = estimate ? own.medianCost() : null;
+        String id = "sched-" + fire.jobKey() + "-" + fire.at().getEpochSecond();
+        return new Upcoming(id, typeOf(fire), fire.name(), fire.subline(), fire.at(), false, duration, cost,
+                duration == null ? null : fire.at().plusSeconds(duration));
     }
 
     private static RunDeepType typeOf(Fire fire) {

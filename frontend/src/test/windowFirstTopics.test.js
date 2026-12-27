@@ -165,8 +165,9 @@ describe('isWholeSkyTopic — the exemption is by TYPE', () => {
    */
   const SHIPPED_TOPIC_TYPES = [
     'ECLIPSE', 'LUNAR_ECLIPSE', 'SUPERMOON', 'EQUINOX', 'KING_TIDE', 'AURORA', 'METEOR',
-    'STORM_SURGE', 'INVERSION', 'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'DUST', 'CLEARANCE',
+    'STORM_SURGE', 'INVERSION', 'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE', 'DUST', 'CLEARANCE',
     'BLUEBELL', 'NLC', 'SPRING_TIDE', 'MIST', 'SEA_MIST',
+    'FROST_MIST',
   ];
 
   it.each([...WHOLE_SKY_TOPIC_TYPES])('exempts %s', (type) => {
@@ -264,9 +265,8 @@ describe('windowTopics — the join', () => {
   it('⚠️ leaves a rarity TIE in the payload\'s own order, as the two sibling rankers do', () => {
     // The fixture is deliberately REVERSE-alphabetical. An earlier cut added a label tiebreak here
     // and pinned it with an already-sorted pair, so the assertion passed on `Array.prototype.sort`'s
-    // stability alone and could not tell the two orderings apart. The tiebreak is now gone —
-    // `windowFirstRows` ranks the same badges on rank alone — so this fixture proves the card and
-    // the window row agree rather than proving a sort ran.
+    // stability alone and could not tell the two orderings apart. The tiebreak is now gone, so this
+    // fixture proves the payload's order holds rather than proving a sort ran.
     const rows = windowTopics(
       '2026-08-05:SUNRISE',
       [
@@ -454,7 +454,7 @@ describe('DAY_SCOPED_TOPIC_TYPES — the backend mirror', () => {
   it('names only types the backend actually ships', () => {
     // Transitive, and deliberately so. `REGION_SCOPED_TOPIC_TYPES` is already pinned to the shipped
     // roster by the union test above, so asserting membership there pins these names to it too —
-    // without a second hand-maintained copy of the nineteen, which would rot independently.
+    // without a second hand-maintained copy of the twenty-one, which would rot independently.
     //
     // The invariant is real, not a convenience: a day-scoped topic is one whose CONDITIONS are
     // geographic (a tide happens at a coastline) but whose TIMING is not (it happens all day). A

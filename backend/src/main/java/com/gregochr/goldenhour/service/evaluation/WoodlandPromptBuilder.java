@@ -8,6 +8,7 @@ import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.service.WoodlandVerdictEvaluator;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -188,7 +189,7 @@ public class WoodlandPromptBuilder {
         Verdict verdict = woodlandVerdictEvaluator.determineVerdict(metrics);
         List<String> flags = woodlandVerdictEvaluator.buildFlags(metrics);
 
-        double windKmh = w.windSpeedMs() != null ? w.windSpeedMs().doubleValue() * MS_TO_KMH : 0.0;
+        double windMs = windMs(w.windSpeedMs());
 
         StringBuilder sb = new StringBuilder();
         sb.append(String.format("Location: %s. %s: %s UTC.%n",
@@ -196,8 +197,7 @@ public class WoodlandPromptBuilder {
         sb.append(String.format("Date: %s (month: %s)%n",
                 data.solarEventTime().toLocalDate(),
                 data.solarEventTime().getMonth()));
-        sb.append(String.format("Wind: %.1f km/h (%.2f m/s)%n", windKmh,
-                w.windSpeedMs() != null ? w.windSpeedMs().doubleValue() : 0.0));
+        sb.append(String.format("Wind: %.1f km/h (%.2f m/s)%n", windMs * MS_TO_KMH, windMs));
         sb.append(String.format("Cloud cover: low %d%%, mid %d%% (combined diffuse cover %d%%), "
                         + "high %d%%%n",
                 cloud.lowCloudPercent(), cloud.midCloudPercent(),
@@ -205,27 +205,50 @@ public class WoodlandPromptBuilder {
                 cloud.highCloudPercent()));
         sb.append(String.format("Visibility: %,dm%n", w.visibilityMetres()));
         sb.append(String.format("Temperature: %s, Dew point: %s, Humidity: %d%%%n",
-                comfort.temperatureCelsius() != null
-                        ? String.format("%.1f°C", comfort.temperatureCelsius()) : "N/A",
-                w.dewPointCelsius() != null
-                        ? String.format("%.1f°C", w.dewPointCelsius()) : "N/A",
+                celsiusOrNa(comfort.temperatureCelsius()), celsiusOrNa(w.dewPointCelsius()),
                 w.humidityPercent()));
-        sb.append(String.format("Precipitation at the slot: %s mm%n",
-                w.precipitationMm() != null
-                        ? String.format("%.2f", w.precipitationMm().doubleValue()) : "0.00"));
+        sb.append(String.format("Precipitation at the slot: %s mm%n", mmOrZero(w.precipitationMm())));
         sb.append(String.format("Rain in the preceding hours: %s%n",
-                w.precedingPrecipitationMm() != null
-                        ? String.format("%.2f mm", w.precedingPrecipitationMm())
-                        : "not available"));
-        if (w.snowDepthMetres() != null && w.snowDepthMetres() > 0) {
-            sb.append(String.format("Snow depth: %.2f m%n", w.snowDepthMetres()));
-        }
-        sb.append(String.format("WOODLAND CONDITIONS (deterministic hint, season-blind):%n"
-                        + "Verdict: %s%n"
-                        + "Flags: %s%n",
-                verdict.name(), flags.isEmpty() ? "(none notable)" : String.join(", ", flags)));
+                precedingRain(w.precedingPrecipitationMm())));
+        appendSnowDepth(sb, w.snowDepthMetres());
+        sb.append(hintBlock(verdict, flags));
         sb.append(getPromptSuffix());
         return sb.toString();
+    }
+
+    /** Wind speed in m/s, 0.0 when the reading is missing. */
+    private static double windMs(BigDecimal windSpeedMs) {
+        return windSpeedMs != null ? windSpeedMs.doubleValue() : 0.0;
+    }
+
+    /** A temperature as "%.1f°C", or "N/A" when missing. */
+    private static String celsiusOrNa(Double celsius) {
+        return celsius != null ? String.format("%.1f°C", celsius) : "N/A";
+    }
+
+    /** A precipitation reading as "%.2f", or "0.00" when missing. */
+    private static String mmOrZero(BigDecimal mm) {
+        return mm != null ? String.format("%.2f", mm.doubleValue()) : "0.00";
+    }
+
+    /** Preceding-hours rain as "%.2f mm", or "not available" (never 0.00) when missing. */
+    private static String precedingRain(Double mm) {
+        return mm != null ? String.format("%.2f mm", mm) : "not available";
+    }
+
+    /** Appends the snow-depth line only when there is snow on the ground. */
+    private static void appendSnowDepth(StringBuilder sb, Double snowDepthMetres) {
+        if (snowDepthMetres != null && snowDepthMetres > 0) {
+            sb.append(String.format("Snow depth: %.2f m%n", snowDepthMetres));
+        }
+    }
+
+    /** The deterministic hint block: header, verdict and flags. */
+    private static String hintBlock(Verdict verdict, List<String> flags) {
+        return String.format("WOODLAND CONDITIONS (deterministic hint, season-blind):%n"
+                        + "Verdict: %s%n"
+                        + "Flags: %s%n",
+                verdict.name(), flags.isEmpty() ? "(none notable)" : String.join(", ", flags));
     }
 
     /**

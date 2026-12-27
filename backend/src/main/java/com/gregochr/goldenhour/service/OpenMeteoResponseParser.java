@@ -335,16 +335,7 @@ public final class OpenMeteoResponseParser {
             return List.of();
         }
         OpenMeteoForecastResponse.Hourly h = forecast.getHourly();
-        Map<LocalDateTime, Integer> indexByHour = new HashMap<>();
-        List<String> times = h.getTime();
-        for (int i = 0; i < times.size(); i++) {
-            try {
-                indexByHour.put(LocalDateTime.parse(times.get(i)), i);
-            } catch (RuntimeException e) {
-                // An unparseable timestamp is simply an hour that cannot be matched.
-                continue;
-            }
-        }
+        Map<LocalDateTime, Integer> indexByHour = indexByHour(h.getTime());
 
         List<HourlyComfort> readings = new ArrayList<>();
         LocalDateTime end = to.truncatedTo(ChronoUnit.HOURS);
@@ -358,20 +349,36 @@ public final class OpenMeteoResponseParser {
             if (temperature == null) {
                 continue;
             }
-            Double windSpeed = getDoubleValue(h.getWindSpeed10m(), idx);
-            Double precipitation = getDoubleValue(h.getPrecipitation(), idx);
-            readings.add(new HourlyComfort(
-                    hour,
-                    temperature,
-                    getDoubleValue(h.getApparentTemperature(), idx),
-                    getIntegerValue(h.getPrecipitationProbability(), idx),
-                    windSpeed == null ? null : BigDecimal.valueOf(windSpeed)
-                            .setScale(WIND_SPEED_SCALE, RoundingMode.HALF_UP),
-                    getIntegerValue(h.getWindDirection10m(), idx),
-                    precipitation == null ? null : BigDecimal.valueOf(precipitation)
-                            .setScale(PRECIP_SCALE, RoundingMode.HALF_UP)));
+            readings.add(comfortAt(h, hour, idx, temperature));
         }
         return readings;
+    }
+
+    /** Position of each timestamp the response holds; a repeated one keeps its last position. */
+    private static Map<LocalDateTime, Integer> indexByHour(List<String> times) {
+        Map<LocalDateTime, Integer> indexByHour = new HashMap<>();
+        for (int i = 0; i < times.size(); i++) {
+            try {
+                indexByHour.put(LocalDateTime.parse(times.get(i)), i);
+            } catch (RuntimeException e) {
+                // An unparseable timestamp is simply an hour that cannot be matched.
+                continue;
+            }
+        }
+        return indexByHour;
+    }
+
+    /** The comfort readings at one matched hour; every reading but the temperature may be absent. */
+    private static HourlyComfort comfortAt(OpenMeteoForecastResponse.Hourly h, LocalDateTime hour, int idx,
+            Double temperature) {
+        return new HourlyComfort(
+                hour,
+                temperature,
+                getDoubleValue(h.getApparentTemperature(), idx),
+                getIntegerValue(h.getPrecipitationProbability(), idx),
+                toDecimal(getDoubleValue(h.getWindSpeed10m(), idx), WIND_SPEED_SCALE),
+                getIntegerValue(h.getWindDirection10m(), idx),
+                toDecimal(getDoubleValue(h.getPrecipitation(), idx), PRECIP_SCALE));
     }
 
     private static Double getAirQualityValue(List<Double> values, int idx) {

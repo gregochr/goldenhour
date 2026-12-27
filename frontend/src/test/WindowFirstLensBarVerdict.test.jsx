@@ -72,7 +72,7 @@ describe('WindowFirstLensBar — the verdict line', () => {
     expect(span).toHaveAttribute('title', '0 at 4★+ this week · best is 3★, Angel of the North');
   });
 
-  it('phone: the verdict and its button live in the count line, before the ?', () => {
+  it('phone: the verdict and its button live in the readout row, and the ? ends the Rated row', () => {
     asPhone();
     render(<Lens verdict={VERDICT} />);
     const readout = screen.getByTestId('window-first-lens-readout');
@@ -81,8 +81,8 @@ describe('WindowFirstLensBar — the verdict line', () => {
     expect(readout).toHaveTextContent('0 at 4★ stars+ this week · best is 3★ stars, Angel of the North');
     const button = within(readout).getByTestId('window-first-lens-verdict-act');
     expect(button).toHaveTextContent('Drop to 3★ stars+');
-    const guide = within(readout).getByTestId('guide-link');
-    expect(button.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(readout).queryByTestId('guide-link')).toBeNull();
+    expect(within(screen.getByTestId('window-first-lens-rating')).getByTestId('guide-link')).toBeInTheDocument();
     expect(screen.getAllByTestId('guide-link')).toHaveLength(1);
   });
 
@@ -93,10 +93,8 @@ describe('WindowFirstLensBar — the verdict line', () => {
 
   it('carries the amber modifier ONLY in the verdict state', () => {
     const { rerender } = render(<Lens verdict={null} />);
-    const readout = screen.getByTestId('window-first-lens-readout');
-    expect(readout).not.toHaveClass('wf-lens-res--verdict');
-    expect(readout).toHaveAttribute('data-variant', 'summary');
-    expect(readout).not.toHaveAttribute('tabindex');
+    // No verdict, no readout at all (the count line is deleted).
+    expect(screen.queryByTestId('window-first-lens-readout')).toBeNull();
     expect(screen.queryByTestId('window-first-lens-verdict-act')).toBeNull();
     rerender(<Lens verdict={VERDICT} />);
     expect(screen.getByTestId('window-first-lens-readout')).toHaveClass('wf-lens-res--verdict');
@@ -161,14 +159,14 @@ describe('WindowFirstLensBar — the verdict line for assistive tech', () => {
     expect(sr).toEqual([' stars', ' star']);
   });
 
-  it('keeps an always-mounted status span, a direct child of the bar, empty without a verdict', () => {
+  it('keeps an always-mounted status span, a sibling of the bar (outside its inert subtree), empty without a verdict', () => {
     render(<Lens verdict={null} />);
     const status = screen.getByTestId('window-first-lens-verdict-status');
     expect(status).toHaveAttribute('role', 'status');
     expect(status).toHaveAttribute('aria-live', 'polite');
     expect(status).toHaveClass('sr-only');
     expect(status).toBeEmptyDOMElement();
-    expect(status.parentElement).toBe(screen.getByTestId('window-first-lens'));
+    expect(status.previousElementSibling).toBe(screen.getByTestId('window-first-lens'));
   });
 
   it('fills the SAME status node with the announce sentence, so the change is announced', () => {
@@ -185,12 +183,12 @@ describe('WindowFirstLensBar — the verdict line for assistive tech', () => {
   it('does not remount the status span when the viewport flips between phone and desktop', () => {
     const { unmount } = render(<Lens verdict={VERDICT} />);
     const desktop = screen.getByTestId('window-first-lens-verdict-status');
-    expect(desktop.parentElement).toBe(screen.getByTestId('window-first-lens'));
+    expect(desktop.previousElementSibling).toBe(screen.getByTestId('window-first-lens'));
     unmount();
     asPhone();
     render(<Lens verdict={VERDICT} />);
     const phone = screen.getByTestId('window-first-lens-verdict-status');
-    expect(phone.parentElement).toBe(screen.getByTestId('window-first-lens'));
+    expect(phone.previousElementSibling).toBe(screen.getByTestId('window-first-lens'));
     expect(phone).toHaveTextContent(VERDICT.announce);
   });
 });

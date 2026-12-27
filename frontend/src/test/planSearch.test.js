@@ -35,7 +35,7 @@ describe('planSearch', () => {
       date: '2026-08-06',
       targetType: 'SUNRISE',
       dow: 'Thu',
-      label: 'Thursday Sunrise',
+      label: 'Thu 6 sunrise',
       time: '05:22',
       verdictLabel: 'Maybe',
       away: false,
@@ -175,6 +175,28 @@ describe('planSearch', () => {
     it('matches the full weekday the reader types, not just the strip\'s abbreviation', () => {
       const rows = buildSearchGroups('thursday', sources)[0].rows;
       expect(rows.map((r) => r.windowKey)).toEqual(['2026-08-06:SUNRISE']);
+    });
+
+    it('F5a: the caption says "Tomorrow sunrise" and "Thu 6 sunrise", and the full weekday still finds the window', () => {
+      const wednesday = {
+        key: '2026-08-05:SUNRISE',
+        date: '2026-08-05',
+        targetType: 'SUNRISE',
+        dow: 'Wed',
+        label: 'Tomorrow sunrise',
+        time: '05:20',
+        verdictLabel: 'Maybe',
+        away: false,
+      };
+      const withWednesday = { ...sources, windows: [...sources.windows, wednesday] };
+      // The caption never prints the full weekday ...
+      expect(withWednesday.windows.map((w) => w.label).join(' ')).not.toMatch(/Wednesday|Thursday/);
+      // ... and the query still does: "Wednesday" is a match term for Wednesday's window, and only that one.
+      expect(buildSearchGroups('wednesday', withWednesday)[0].rows.map((r) => r.windowKey))
+        .toEqual(['2026-08-05:SUNRISE']);
+      expect(buildSearchGroups('wednesday sunrise', withWednesday)[0].rows.map((r) => r.label))
+        .toEqual(['Tomorrow sunrise']);
+      expect(buildSearchGroups('thursday', withWednesday)[0].rows.map((r) => r.label)).toEqual(['Thu 6 sunrise']);
     });
 
     it('matches "thursday sunset" against nothing when Thursday is a sunrise window', () => {

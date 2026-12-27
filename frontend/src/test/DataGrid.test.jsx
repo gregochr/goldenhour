@@ -79,8 +79,8 @@ describe('DataGrid', () => {
 
   it('draws an off row in the quiet ink', () => {
     renderGrid({ isOff: (r) => r.status === 'Off' });
-    expect(screen.getByTestId('grid-row-2').className).toContain('text-plex-text-muted');
-    expect(screen.getByTestId('grid-row-1').className).not.toContain('text-plex-text-muted');
+    expect(screen.getByTestId('grid-row-2').className).toContain('text-ink-3');
+    expect(screen.getByTestId('grid-row-1').className).not.toContain('text-ink-3');
   });
 
   describe('container-query layout (jsdom has no container queries; the classes are the contract)', () => {
@@ -150,7 +150,7 @@ describe('DataGrid', () => {
       const onSort = vi.fn();
       renderGrid({ sort: { key: 'name', dir: 'asc' }, onSort });
       const button = screen.getByTestId('grid-sort-name');
-      expect(button).toHaveTextContent('Name ▲');
+      expect(button).toHaveTextContent('Name ↑');
       expect(screen.getByRole('button', { name: 'Name, sorted ascending' })).toBe(button);
       expect(button.parentElement).not.toHaveAttribute('aria-sort');
       expect(screen.getByRole('button', { name: 'Status' })).toBe(screen.getByTestId('grid-sort-status'));
@@ -158,9 +158,9 @@ describe('DataGrid', () => {
       expect(onSort).toHaveBeenCalledWith('status');
     });
 
-    it('shows ▼ and "sorted descending" when the sort runs the other way', () => {
+    it('shows ↓ and "sorted descending" when the sort runs the other way', () => {
       renderGrid({ sort: { key: 'status', dir: 'desc' }, onSort: vi.fn() });
-      expect(screen.getByTestId('grid-sort-status')).toHaveTextContent('Status ▼');
+      expect(screen.getByTestId('grid-sort-status')).toHaveTextContent('Status ↓');
       expect(screen.getByRole('button', { name: 'Status, sorted descending' })).toBeInTheDocument();
     });
 

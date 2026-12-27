@@ -7,7 +7,7 @@ import { formatFireLabel } from '../../utils/schedulerView.js';
 import { runsTimingHref } from '../../utils/runsQuery.js';
 
 const INPUT_CLASSES =
-  'bg-plex-bg border border-plex-border rounded px-2 py-1 text-xs text-plex-text max-[639px]:min-h-11';
+  'bg-bg border border-edge rounded px-2 py-1 text-xs text-ink max-[639px]:min-h-11';
 
 /** The sentence under the slider, from the served preview. */
 function previewLine(status, preview) {
@@ -54,18 +54,18 @@ export default function SunOffsetField({
   const line = previewLine(status, preview);
   const checking = status === 'pending';
   const words = describeSolarRuleCompact(event, offset);
-  const lineClass = { muted: 'text-plex-text-secondary', warn: 'text-verdict-marginal', error: 'text-red-400' };
+  const lineClass = { muted: 'text-ink-2', warn: 'text-caution', error: 'text-danger' };
 
   return (
     <div className="flex flex-col gap-2" data-testid={`${idPrefix}-rule`}>
       <div className="flex flex-col gap-1">
         <div className="flex items-baseline justify-between gap-3">
-          <label htmlFor={`${idPrefix}-offset`} className="text-xs text-plex-text-secondary">
+          <label htmlFor={`${idPrefix}-offset`} className="text-xs text-ink-2">
             Fire this long before the event
           </label>
           <output
             htmlFor={`${idPrefix}-offset`}
-            className="font-mono text-[13px] text-plex-text"
+            className="tabular-nums text-ctl text-ink"
             aria-live="off"
             data-testid={`${idPrefix}-offset-readout`}
           >
@@ -85,12 +85,12 @@ export default function SunOffsetField({
           aria-describedby={offsetError ? `${idPrefix}-offset-error` : undefined}
           onChange={(e) => onOffset(Number(e.target.value))}
           aria-valuetext={words}
-          className="h-6 w-full cursor-pointer accent-plex-gold max-[639px]:h-11"
+          className="h-6 w-full cursor-pointer accent-on max-[639px]:h-11"
           data-testid={`${idPrefix}-offset`}
         />
       </div>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-xs text-plex-text-secondary" htmlFor={`${idPrefix}-event`}>
+        <label className="flex flex-col gap-1 text-xs text-ink-2" htmlFor={`${idPrefix}-event`}>
           Solar event
           <select
             id={`${idPrefix}-event`}
@@ -106,14 +106,14 @@ export default function SunOffsetField({
         </label>
       </div>
       {storedOffset == null && (
-        <p className="text-xs text-plex-text-secondary" data-testid={`${idPrefix}-no-stored`}>
+        <p className="text-xs text-ink-2" data-testid={`${idPrefix}-no-stored`}>
           No offset is stored for this rule, so the slider starts at {formatOffsetSpan(offset)}.
         </p>
       )}
       {offsetError && (
         <p
           id={`${idPrefix}-offset-error`}
-          className="text-xs text-red-400"
+          className="text-xs text-danger"
           role="alert"
           data-testid={`${idPrefix}-offset-error`}
         >
@@ -121,7 +121,7 @@ export default function SunOffsetField({
         </p>
       )}
       {checking && (
-        <p className="text-xs text-plex-text-secondary" aria-hidden="true" data-testid={`${idPrefix}-checking`}>
+        <p className="text-xs text-ink-2" aria-hidden="true" data-testid={`${idPrefix}-checking`}>
           Checking&hellip;
         </p>
       )}
@@ -135,10 +135,10 @@ export default function SunOffsetField({
       {jobKey === INTRADAY_JOB && (
         <a
           href={runsTimingHref()}
-          className="flex items-center text-[13px] text-tide hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+          className="flex items-center text-ctl text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
           data-testid={`${idPrefix}-timing-link`}
         >
-          Choose the offset from real run times (Runs &rarr; Timing) <span aria-hidden="true">&rarr;</span>
+          Choose the offset from real run times (Runs, Timing) <span aria-hidden="true">›</span>
         </a>
       )}
     </div>

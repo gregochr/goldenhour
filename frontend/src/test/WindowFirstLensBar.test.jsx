@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import WindowFirstLensBar from '../components/WindowFirstLensBar.jsx';
@@ -24,25 +24,29 @@ const SATURDAY = '2026-08-08';
  * <p><b>What no test in this file can see is the phone layout.</b> `vite.config.js` sets
  * `css: false` and `setup.js`'s `matchMedia` stub answers a fixed `{ matches: false }` — so
  * `useIsMobile` is always false here, the captions are always the desktop ones, and no `@media`
- * rule is evaluated at all. The stacking, the 40px touch targets and the count line's own row are
+ * rule is evaluated at all. The stacking, the 40px touch targets and the verdict line's own row are
  * browser-measured. What IS asserted below is the hook the phone branch hangs off, by mocking that
  * stub — the class or attribute, per `frontend-test-standards.md:189-191`.
  */
 function Lens({
-  todayStr = TUESDAY, locked = false, spotCount = 34, reachedCount, windowCount = 6,
-  originBase = null,
+  todayStr = TUESDAY, locked = false, originBase = null, verdict = null,
 }) {
   const lens = useReachLens(todayStr, locked);
   const ratingLens = useRatingLens();
+  // The shell owns the phone's popover state; the test holds it the same way.
+  const [popover, setPopover] = useState(null);
   return (
-    <WindowFirstLensBar
-      lens={lens}
-      ratingLens={ratingLens}
-      spotCount={spotCount}
-      reachedCount={reachedCount}
-      windowCount={windowCount}
-      originBase={originBase}
-    />
+    <>
+      <button type="button" data-testid="outside">outside</button>
+      <WindowFirstLensBar
+        lens={lens}
+        ratingLens={ratingLens}
+        originBase={originBase}
+        verdict={verdict}
+        popover={popover}
+        onPopoverChange={setPopover}
+      />
+    </>
   );
 }
 
@@ -54,7 +58,7 @@ const pressed = () => tiers().filter((b) => b.getAttribute('aria-pressed') === '
  *
  * <p>`setup.js:40` names this as the sanctioned route — "a test needing the mobile branch mocks the
  * hook itself, as the MapView suites already do". It buys exactly the JS half: which caption string
- * is rendered and which readout variant. The CSS half — the stacking, the 40px targets, the count
+ * is rendered and which readout variant. The CSS half — the stacking, the 40px targets, the verdict
  * line's own row — is evaluated by no test in this repository and is browser-measured instead.
  */
 const asPhone = () => vi.stubGlobal('matchMedia', (query) => ({
@@ -132,10 +136,10 @@ describe('WindowFirstLensBar — the control', () => {
     expect(screen.queryByRole('group', { name: 'Drive from home' })).toBeNull();
   });
 
-  it('states the tier, the day that derived it, and the count it left', () => {
-    render(<Lens todayStr={TUESDAY} spotCount={34} windowCount={6} />);
-    expect(screen.getByTestId('window-first-lens-readout'))
-      .toHaveTextContent('45 min · weekday default · any rating · 34 spots across 6 windows');
+  it('draws no readout at all without a plan-level verdict: the count line is deleted (strip-back-plan.md SB2)', () => {
+    render(<Lens todayStr={TUESDAY} />);
+    expect(screen.queryByTestId('window-first-lens-readout')).toBeNull();
+    expect(screen.getByTestId('window-first-lens')).not.toHaveTextContent(/spots|windows/);
   });
 });
 
@@ -176,15 +180,6 @@ describe('WindowFirstLensBar — marking a temporary override', () => {
     expect(screen.queryByTestId('window-first-lens-reset')).toBeNull();
   });
 
-  it('drops the "default" clause from the readout once a tier is chosen', () => {
-    render(<Lens todayStr={TUESDAY} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Any' }));
-
-    const readout = screen.getByTestId('window-first-lens-readout');
-    expect(readout).toHaveTextContent('Any · any rating · 34 spots across 6 windows');
-    expect(readout).not.toHaveTextContent('default');
-  });
-
   it('renders no reset at all rather than an inert hidden one', () => {
     // The mock hides it with `display: none`, which leaves a button in the tab order that goes
     // nowhere — a control whose only visible effect is nothing, which §6 bans.
@@ -201,8 +196,7 @@ describe('WindowFirstLensBar — the LITE treatment', () => {
     // wrapper's pointer-events, because pointer-events does not stop a keyboard.
     render(<Lens locked />);
 
-    expect(screen.getByTestId('window-first-lens-controls').className)
-      .toContain('wf-lens-locked');
+    expect(screen.getByTestId('window-first-lens-tiers').className).toContain('wf-lens-locked');
     for (const button of tiers()) expect(button).toBeDisabled();
   });
 
@@ -210,8 +204,17 @@ describe('WindowFirstLensBar — the LITE treatment', () => {
     // The negative half. Without it the assertion above passes on a bar that greys every role,
     // which is a strictly worse product than one that greys none.
     render(<Lens />);
-    expect(screen.getByTestId('window-first-lens-controls').className)
-      .not.toContain('wf-lens-locked');
+    expect(screen.getByTestId('window-first-lens-tiers').className).not.toContain('wf-lens-locked');
+  });
+
+  it('⚠️ dims the tier buttons only: the caption is never inside the locked element (it failed color-contrast)', () => {
+    render(<Lens locked />);
+
+    const caption = document.getElementById('window-first-lens-tiers-label');
+    expect(caption).not.toBeNull();
+    expect(caption.closest('.wf-lens-locked')).toBeNull();
+    expect(screen.getByTestId('window-first-lens-controls').className).not.toContain('wf-lens-locked');
+    expect(screen.getByTestId('window-first-lens-upsell').closest('.wf-lens-locked')).toBeNull();
   });
 
   it('offers the upsell rather than a control that silently does nothing', () => {
@@ -242,15 +245,6 @@ describe('WindowFirstLensBar — the LITE treatment', () => {
     render(<Lens locked todayStr={TUESDAY} />);
     expect(screen.queryByTestId('window-first-lens-temporary')).toBeNull();
     expect(screen.queryByTestId('window-first-lens-reset')).toBeNull();
-  });
-
-  it('claims no default either, because Any is not the day\'s', () => {
-    // The readout's clause is a claim about where the value came from. "Any · weekday default" on
-    // a Tuesday would be plainly false.
-    render(<Lens locked todayStr={TUESDAY} />);
-    const readout = screen.getByTestId('window-first-lens-readout');
-    expect(readout).toHaveTextContent('Any · any rating · 34 spots across 6 windows');
-    expect(readout).not.toHaveTextContent('default');
   });
 
   it('closes the DOM route to the tiers, and stores nothing on the attempt', () => {
@@ -356,51 +350,30 @@ describe('WindowFirstLensBar — the rating floor', () => {
     expect(screen.getByTestId('window-first-lens-tiers').className).not.toContain('wf-seg-rating');
   });
 
-  it('states the floor in the readout, so the summary names both controls', () => {
+  it('does not restate the floor anywhere: the pressed chip says it', () => {
     render(<Lens />);
     fireEvent.click(screen.getByRole('button', { name: '4★+' }));
-    expect(screen.getByTestId('window-first-lens-readout')).toHaveTextContent('45 min · weekday default · 4★+ · 34 spots across 6 windows');
+    expect(screen.queryByTestId('window-first-lens-readout')).toBeNull();
+    expect(flooredOn()).toEqual(['4★+']);
   });
 });
 
-describe('WindowFirstLensBar — what the count costs', () => {
+describe('WindowFirstLensBar — the readout is the verdict only', () => {
   beforeEach(() => localStorage.clear());
+  const VERDICT = {
+    lead: '0', text: 'spots at within 45 min', action: null, announce: 'Nothing matches',
+  };
 
-  it('says what a filter cost as soon as it has cost something', () => {
-    // The handoff's whole reason for the line: a short list has to read as "I asked for this"
-    // rather than "tonight is bad".
-    render(<Lens spotCount={42} reachedCount={138} windowCount={6} />);
-    expect(screen.getByTestId('window-first-lens-readout')).toHaveTextContent('42 of 138 spots within reach across 6 windows');
+  it('renders nothing for the readout without a verdict, on a desktop', () => {
+    render(<Lens />);
+    expect(screen.queryByTestId('window-first-lens-readout')).toBeNull();
   });
 
-  it('names WHICH set the denominator counts, because a window card counts a different one', () => {
-    // The phrase "within reach" is load-bearing, not filler, so it is pinned by a test that says
-    // why rather than left to the assertion above.
-    //
-    // This line's denominator is the spots that cleared the DRIVE limit. A window card's footer
-    // says "3 of 12", where 12 is every spot at that window — no gate at all. Two counts, one
-    // shape, different sets: unqualified, this one invites "138 spots exist" and "96 were hidden by
-    // my rating floor", when some of the 96 are simply further out than the tier allows.
-    //
-    // If a future trim drops the phrase for length, this fails and says what it was for.
-    render(<Lens spotCount={42} reachedCount={138} windowCount={6} />);
-
-    expect(screen.getByTestId('window-first-lens-readout')).toHaveTextContent('within reach');
-  });
-
-  it('does not compare a set with itself when nothing was trimmed', () => {
-    // `browseCountLine`'s rule one surface down: with nothing removed, "138 of 138" is a count
-    // dressed as a comparison.
-    render(<Lens spotCount={138} reachedCount={138} windowCount={6} />);
-
+  it('draws the verdict, and only the verdict, when there is one', () => {
+    render(<Lens verdict={VERDICT} />);
     const readout = screen.getByTestId('window-first-lens-readout');
-    expect(readout).toHaveTextContent('138 spots across 6 windows');
-    expect(readout).not.toHaveTextContent('of 138');
-  });
-
-  it('says nothing about counts when there are no windows to count across', () => {
-    const { container } = render(<Lens spotCount={0} reachedCount={0} windowCount={0} />);
-    expect(container.textContent).not.toContain('spots across');
+    expect(readout).toHaveAttribute('data-variant', 'verdict');
+    expect(readout).toHaveTextContent('0 spots at within 45 min');
   });
 });
 
@@ -410,70 +383,176 @@ describe('WindowFirstLensBar — the phone branch', () => {
   // leave every later file in this run believing it is on a phone.
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shortens the caption, which is the whole of what buys the room', () => {
-    // `DRIVE FROM HOME` inline costs about a third of a 390px viewport — very close to what the
-    // four chips were short by. Both halves are asserted: a rule that shortened every caption would
-    // pass the first alone.
+  it('draws Drive and Rating as two disclosure buttons carrying their values, and no segmented group until opened', () => {
+    // The phone's two chip rows became one row (Fell F5d): a one-of-N that does not fit is a disclosure button.
     asPhone();
     render(<Lens />);
 
-    expect(screen.getByRole('group', { name: 'Drive' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Drive from home' })).toBeNull();
-    // The rating caption does NOT change — it is already two syllables at either size.
-    expect(screen.getByRole('group', { name: 'Rated' })).toBeInTheDocument();
+    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
+    const rating = screen.getByTestId('window-first-lens-floors-trigger');
+    expect(drive).toHaveTextContent('Drive');
+    expect(drive).toHaveAttribute('aria-expanded', 'false');
+    expect(rating).toHaveTextContent('Any rating');
+    expect(rating).toHaveAttribute('aria-expanded', 'false');
+    // "Rated" stays beside its button; at home the Drive caption is inside its button.
+    expect(screen.getByText('Rated')).toBeInTheDocument();
+    expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+    expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
   });
 
-  it('keeps the base name on the phone, where the home caption gives its words up', () => {
-    // The asymmetry is deliberate and was untested until 2026-09-05: the phone shortens the HOME
-    // caption to `Drive` because that caption is the whole of what buys the four tiers their own
-    // row, but the away caption keeps its base — a phone reading `Drive` over figures measured
-    // from a town the reader has just picked is the one width where moving the origin would be
-    // invisible. `Drive` must be ABSENT here, or the shortening rule would have eaten the base too.
+  it('names the origin beside the Drive button when away, and keeps the phone base name', () => {
     asPhone();
     render(<Lens originBase="Keswick" />);
 
+    expect(screen.getByText('From Keswick')).toBeInTheDocument();
+    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
+    // Visible words are in the name (WCAG 2.5.3): the caption, then the button's own text.
+    expect(drive).toHaveAccessibleName(/^From Keswick .+/);
+    fireEvent.click(drive);
     expect(screen.getByRole('group', { name: 'From Keswick' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Drive' })).toBeNull();
   });
 
-  it('keeps the caption and the group name one string, so label-in-name holds at both sizes', () => {
-    // The reason the text switches in JS rather than by rendering both and hiding one:
-    // `aria-labelledby` resolves THROUGH `display: none`, so two captions would put both strings in
-    // one accessible name. WCAG 2.5.3 needs the visible words to be in the accessible name, and
-    // pointing at the visible caption makes them the same string by construction.
+  it('opens the group in a non-modal popover, and a pick sets the value, closes it and returns focus to the button', () => {
     asPhone();
     render(<Lens />);
+    const rating = screen.getByTestId('window-first-lens-floors-trigger');
 
-    const group = screen.getByTestId('window-first-lens-tiers');
-    const caption = document.getElementById(group.getAttribute('aria-labelledby'));
-    expect(caption).toHaveTextContent('Drive');
-    expect(group).toHaveAccessibleName('Drive');
+    fireEvent.click(rating);
+    expect(rating).toHaveAttribute('aria-expanded', 'true');
+    const group = screen.getByTestId('window-first-lens-floors');
+    expect(group).toHaveAttribute('role', 'group');
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Any rating', '3★+', '4★+']);
+    expect(flooredOn()).toEqual(['Any rating']);
+
+    fireEvent.click(within(group).getByRole('button', { name: '3★+' }));
+    expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
+    expect(rating).toHaveAttribute('aria-expanded', 'false');
+    expect(rating).toHaveTextContent('3★+');
+    expect(rating).toHaveFocus();
+    expect(localStorage.getItem(PLAN_RATING_KEY)).toContain('3');
   });
 
-  it('drops the summary for the count alone, and marks which variant it drew', () => {
-    // The pressed chips already say what the lens is set to; what they cannot say is what it cost.
-    // `data-variant` is the hook the stylesheet keys its own row off, so it is pinned as well as
-    // the text — deleting either arm of the ternary must fail something.
+  it('picks a drive tier the same way, through the same state', () => {
     asPhone();
-    render(<Lens spotCount={42} reachedCount={138} windowCount={6} />);
-
-    const readout = screen.getByTestId('window-first-lens-readout');
-    expect(readout).toHaveAttribute('data-variant', 'count');
-    expect(readout).toHaveClass('wf-lens-count');
-    expect(readout).toHaveTextContent('42 of 138 spots within reach across 6 windows');
-    // The desktop summary's own clauses are absent — this is not the same string trimmed.
-    expect(readout).not.toHaveTextContent('weekday default');
+    render(<Lens />);
+    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
+    fireEvent.click(drive);
+    fireEvent.click(screen.getByRole('button', { name: '2h 30min' }));
+    expect(drive).toHaveTextContent('Drive 2h 30min');
+    expect(drive).toHaveFocus();
+    expect(screen.getByTestId('window-first-lens-temporary')).toBeInTheDocument();
   });
 
-  it('draws the desktop summary when the viewport is not a phone', () => {
+  it('closes on Escape and on an outside press, each returning focus to its button, and never both open', () => {
+    asPhone();
+    render(<Lens />);
+    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
+    const rating = screen.getByTestId('window-first-lens-floors-trigger');
+
+    fireEvent.click(drive);
+    expect(screen.getByTestId('window-first-lens-tiers')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByTestId('window-first-lens-tiers'), { key: 'Escape' });
+    expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+    expect(drive).toHaveFocus();
+
+    fireEvent.click(rating);
+    fireEvent.click(drive);
+    expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
+    expect(screen.getByTestId('window-first-lens-tiers')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('window-first-lens-tiers-catcher'));
+    expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+    // An outside press returns focus to the button too (the MastheadToday precedent).
+    expect(drive).toHaveFocus();
+  });
+
+  it('names each group once: the segmented group carries the name, its popover wrapper none', () => {
+    asPhone();
+    render(<Lens originBase="Keswick" />);
+    fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
+    expect(screen.getAllByRole('group', { name: 'From Keswick' })).toHaveLength(1);
+    expect(screen.getByTestId('window-first-lens-tiers-pop')).not.toHaveAttribute('role');
+  });
+
+  it('closes when focus leaves it (Tab out), without stealing focus back', () => {
+    asPhone();
+    render(<Lens />);
+    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
+    fireEvent.click(drive);
+    const outside = screen.getByTestId('outside');
+    outside.focus();
+    fireEvent.blur(drive, { relatedTarget: outside });
+    expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+    expect(outside).toHaveFocus();
+  });
+
+  it('on a Lite phone the Drive button carries the Pro pill and opens the worded upsell, never a link or a greyed group', () => {
+    asPhone();
+    render(<Lens locked />);
+    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
+    expect(within(drive).getByTestId('window-first-lens-upsell')).toHaveTextContent('Pro');
+    expect(drive).toBeEnabled();
+    // The pill is inside the button, not a second one beside the row.
+    expect(screen.getAllByTestId('window-first-lens-upsell')).toHaveLength(1);
+    fireEvent.click(drive);
+    expect(screen.getByTestId('window-first-lens-upsell-body')).toHaveTextContent('Pro filters every window');
+    expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+    expect(screen.getByTestId('window-first-lens-tiers-pop').querySelector('a')).toBeNull();
+    fireEvent.click(screen.getByTestId('guide-why'));
+    expect(mockOpenGuide).toHaveBeenCalledWith('planning', 'lens', expect.any(Object));
+    // The popover closes on focus-out, so the guide hands focus back to the button, which outlives it.
+    const { returnFocus } = mockOpenGuide.mock.calls.at(-1)[2];
+    expect(returnFocus()).toBe(drive);
+    // The Rating control is never gated.
+    expect(screen.getByTestId('window-first-lens-floors-trigger')).toBeEnabled();
+  });
+
+  it('keeps the desktop and tablet segmented controls when the viewport is not a phone', () => {
+    // The negative half: nothing of the disclosure is drawn at 640px and up.
+    render(<Lens />);
+    expect(screen.queryByTestId('window-first-lens-tiers-trigger')).toBeNull();
+    expect(screen.queryByTestId('window-first-lens-floors-trigger')).toBeNull();
+    expect(tiers()).toHaveLength(4);
+    expect(floors()).toHaveLength(3);
+  });
+
+  it('draws no readout on a phone without a verdict, and the verdict in its own row with one', () => {
+    asPhone();
+    const { unmount } = render(<Lens />);
+    expect(screen.queryByTestId('window-first-lens-readout')).toBeNull();
+    unmount();
+    render(<Lens verdict={{ lead: '0', text: 'spots', action: null, announce: 'none' }} />);
+    const readout = screen.getByTestId('window-first-lens-readout');
+    expect(readout).toHaveAttribute('data-variant', 'verdict');
+    expect(readout).toHaveClass('wf-lens-count');
+  });
+
+  it('puts the override marks after the two chip rows on a phone, and between the two controls on a desktop', () => {
+    asPhone();
+    const { unmount } = render(<Lens />);
+    fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
+    fireEvent.click(screen.getByRole('button', { name: 'Any' }));
+    const floorsGroup = screen.getByTestId('window-first-lens-rating');
+    const pill = screen.getByTestId('window-first-lens-temporary');
+    expect(floorsGroup.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+    vi.unstubAllGlobals();
+
+    render(<Lens />);
+    fireEvent.click(screen.getByRole('button', { name: 'Any' }));
+    const desktopFloors = screen.getByTestId('window-first-lens-rating');
+    const desktopPill = screen.getByTestId('window-first-lens-temporary');
+    expect(desktopFloors.compareDocumentPosition(desktopPill) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
+  it('draws the verdict in the desktop readout box when the viewport is not a phone', () => {
     // The negative half. Without it every assertion above passes on a bar that renders the phone
     // arm unconditionally, which is a strictly worse product than one that never does.
-    render(<Lens spotCount={42} reachedCount={138} windowCount={6} />);
+    render(<Lens verdict={{ lead: '0', text: 'spots', action: null, announce: 'none' }} />);
 
     const readout = screen.getByTestId('window-first-lens-readout');
-    expect(readout).toHaveAttribute('data-variant', 'summary');
+    expect(readout).toHaveAttribute('data-variant', 'verdict');
     expect(readout).toHaveClass('wf-lens-res');
-    expect(readout).toHaveTextContent('45 min · weekday default · any rating · 42 of 138 spots within reach across 6 windows');
   });
 });
 
@@ -493,19 +572,19 @@ describe('WindowFirstLensBar — what it no longer offers', () => {
 describe('WindowFirstLensBar — guide doors (G3)', () => {
   beforeEach(() => mockOpenGuide.mockClear());
 
-  it('draws a ? after the readout that opens at-a-glance#lens', () => {
+  it('draws a ? at the end of the bar that opens planning#lens', () => {
     render(<Lens />);
     const link = within(screen.getByTestId('window-first-lens')).getByTestId('guide-link');
     expect(link).toHaveAccessibleName('How the drive and rating bar works');
     fireEvent.click(link);
-    expect(mockOpenGuide).toHaveBeenCalledWith('at-a-glance', 'lens', expect.any(Object));
+    expect(mockOpenGuide).toHaveBeenCalledWith('planning', 'lens', expect.any(Object));
   });
 
-  it('on a phone the ? is inside the count readout, so it ends that line instead of starting another', () => {
+  it('on a phone the ? ends the Rated row, inside its group, with no readout to carry it', () => {
     asPhone();
     render(<Lens />);
-    const readout = screen.getByTestId('window-first-lens-readout');
-    expect(within(readout).getByTestId('guide-link')).toBeInTheDocument();
+    expect(screen.queryByTestId('window-first-lens-readout')).toBeNull();
+    expect(within(screen.getByTestId('window-first-lens-rating')).getByTestId('guide-link')).toBeInTheDocument();
     expect(screen.getAllByTestId('guide-link')).toHaveLength(1);
     vi.unstubAllGlobals();
   });
@@ -517,7 +596,7 @@ describe('WindowFirstLensBar — guide doors (G3)', () => {
     // Outside the greyed segment, with the pill: pointer-events:none would make it unpressable inside.
     expect(screen.getByTestId('window-first-lens-controls')).not.toContainElement(why);
     fireEvent.click(why);
-    expect(mockOpenGuide).toHaveBeenCalledWith('at-a-glance', 'lens', expect.any(Object));
+    expect(mockOpenGuide).toHaveBeenCalledWith('planning', 'lens', expect.any(Object));
     unmount();
     render(<Lens />);
     expect(screen.queryByTestId('guide-why')).toBeNull();

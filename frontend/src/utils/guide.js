@@ -2,7 +2,7 @@
  * The in-app guide's addressing: where the pages live, what they are called, and which sections the
  * app opens (docs/engineering/user-guide-plan.md, G2).
  *
- * <p>The guide is nine static pages on the landing site (`landing/guide/`), shown in an iframe with
+ * <p>The guide is fourteen static pages on the landing site (`landing/guide/`), shown in an iframe with
  * `?embed=1`. A copy change is a landing deploy, not an app release; an id rename is a frontend test
  * failure (`guideSections.test.js` reads `landing/guide/*.html`).
  */
@@ -40,18 +40,21 @@ export const GUIDE_PAGES = Object.freeze({
   index: 'Guide',
   'getting-started': 'Getting started',
   'reading-the-forecast': 'Reading the forecast',
-  'at-a-glance': 'At a Glance',
-  'coming-up': 'Coming up',
+  planning: 'Planning a shoot',
+  'this-week': 'This week',
+  'further-ahead': 'Further ahead',
   map: 'Map',
+  'weather-warnings': 'Weather warnings',
   'night-sky': 'Aurora and night sky',
   'ask-photocast': 'Ask PhotoCast',
+  'finding-places': 'Finding places',
+  'your-places': 'Your places',
   settings: 'Settings',
 });
 
-/** The tab id (as `WindowFirstShell` names it) to the guide page that explains it. No Operations entry. */
-export const TAB_GUIDE = Object.freeze({
-  plan: 'at-a-glance',
-  'coming-up': 'coming-up',
+/** The screen in force (as `WindowFirstShell` names it: the forecast screen `plan`, or the `map` view) to the guide page that explains it. No Operations entry. */
+export const SCREEN_GUIDE = Object.freeze({
+  plan: 'planning',
   map: 'map',
 });
 
@@ -60,18 +63,20 @@ export const TAB_GUIDE = Object.freeze({
  * each id exists in `landing/guide/`. Rename one in the guide and it must change here too.
  */
 export const GUIDE_SECTIONS = Object.freeze({
-  lens: Object.freeze({ page: 'at-a-glance', section: 'lens' }),
-  bestBet: Object.freeze({ page: 'at-a-glance', section: 'bestbet' }),
+  lens: Object.freeze({ page: 'planning', section: 'lens' }),
+  bestBet: Object.freeze({ page: 'this-week', section: 'bestbet' }),
   fixed: Object.freeze({ page: 'reading-the-forecast', section: 'fixed' }),
   colour: Object.freeze({ page: 'reading-the-forecast', section: 'colour' }),
   fiery: Object.freeze({ page: 'reading-the-forecast', section: 'fiery' }),
-  comingUpNew: Object.freeze({ page: 'coming-up', section: 'new' }),
-  comingUpTopics: Object.freeze({ page: 'coming-up', section: 'topics' }),
-  comingUpTides: Object.freeze({ page: 'coming-up', section: 'tides' }),
+  furtherAheadNew: Object.freeze({ page: 'further-ahead', section: 'new' }),
+  furtherAheadTopics: Object.freeze({ page: 'further-ahead', section: 'topics' }),
+  furtherAheadTides: Object.freeze({ page: 'further-ahead', section: 'tides' }),
   mapWindow: Object.freeze({ page: 'map', section: 'window' }),
   mapFilters: Object.freeze({ page: 'map', section: 'filters' }),
   mapHotTopics: Object.freeze({ page: 'map', section: 'hot-topics' }),
   mapTide: Object.freeze({ page: 'map', section: 'tide' }),
+  warnings: Object.freeze({ page: 'weather-warnings', section: 'what' }),
+  warningsFresh: Object.freeze({ page: 'weather-warnings', section: 'fresh' }),
   auroraAlerts: Object.freeze({ page: 'night-sky', section: 'alerts' }),
   auroraMap: Object.freeze({ page: 'night-sky', section: 'aurora-map' }),
   askTyped: Object.freeze({ page: 'ask-photocast', section: 'typed' }),

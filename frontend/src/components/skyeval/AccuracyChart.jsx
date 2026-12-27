@@ -1,146 +1,151 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
-import { modelLabel } from '../../utils/modelLabels.js';
+import Segmented from '../data/Segmented.jsx';
+import useRovingSlots from '../../hooks/useRovingSlots.js';
+import { useIsMobile } from '../../hooks/useIsMobile.js';
 import {
-  CHART, Y_TICKS, buildAccuracySeries, chartWindow, chartY, modelColour, pointTitle, timeTicks, versionMarkers,
-} from '../../utils/skyEval.js';
-import { CARD_CLASS, Swatch } from './parts.jsx';
+  CHART, SKY_EVAL_RANGES, accuracyScale, chartModels, chartWindow, collectSeries, drawnPcts, emptyMessage,
+  plotSeries, skyEvalRangeOptions, timeTicks, versionMarkers,
+} from '../../utils/skyEvalChart.js';
+import AccuracyChips from './AccuracyChips.jsx';
+import { AccuracyAxis, AccuracyGrid, AccuracyLines } from './AccuracyPlot.jsx';
+import AccuracyVersions from './AccuracyVersions.jsx';
+import { CARD_CLASS } from './parts.jsx';
 
-const NEUTRAL_STROKE = 'rgba(242,231,211,0.3)';
-const POINT_HOLLOW_FILL = '#221A15';
+/** The series, scale, lines, ticks and empty sentence for one period and choice of models. */
+function useAccuracyGeometry({ sessions, models, versions, production, shown, selection, range, now }) {
+  return useMemo(() => {
+    const time = chartWindow(now, range, sessions);
+    const { startMs, endMs } = time;
+    const collected = collectSeries(sessions, shown, startMs, endMs);
+    const scale = accuracyScale(drawnPcts(collected));
+    const inRange = collectSeries(sessions, [...new Set([...chartModels(sessions, models), ...shown])], startMs, endMs)
+      .map((s) => s.model);
+    return {
+      scale,
+      series: plotSeries(collected, production, time, scale),
+      markers: versionMarkers(versions, startMs, endMs),
+      ticks: timeTicks(startMs, endMs),
+      message: emptyMessage({ selection, shown, range, inRange }),
+    };
+  }, [sessions, models, versions, production, shown, selection, range, now]);
+}
 
-const CHIP_BASE =
-  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 font-mono text-[11px] focus-visible:outline-2 focus-visible:outline-plex-gold';
-const CHIP_ON = `${CHIP_BASE} border-[rgba(201,162,75,0.5)] bg-[rgba(201,162,75,0.12)] text-skyeval-version`;
-const CHIP_OFF = `${CHIP_BASE} border-plex-border bg-plex-panel text-plex-text-secondary hover:border-plex-border-light hover:text-plex-text`;
+/** Which version line is pointed at, else chosen (by focus or click); forgets one that has left the period. */
+function useActiveVersion(markers) {
+  const [hover, setHover] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const inRange = (sha) => markers.some((m) => m.sha === sha);
+  if (selected != null && !inRange(selected)) setSelected(null);
+  if (hover != null && !inRange(hover)) setHover(null);
+  const sha = hover ?? selected;
+  // Choosing a line (focus or click) drops the hover, so a resting pointer cannot hide what the keyboard chose.
+  const select = (next) => {
+    setSelected(next);
+    setHover(null);
+  };
+  return { active: markers.find((m) => m.sha === sha) ?? null, setHover, select };
+}
+
+/** The chosen version's commit, message and date at normal text size, two lines held so the card does not jump. */
+function VersionReadout({ active, hasVersions }) {
+  let text = '';
+  if (active) text = active.detail;
+  else if (hasVersions) text = 'Point at or tap a dashed line for its version';
+  return (
+    <p className="line-clamp-2 h-10 text-row leading-5 text-ink-2" data-testid="sky-eval-chart-version">
+      {text}
+    </p>
+  );
+}
+
+VersionReadout.propTypes = { active: PropTypes.shape({ detail: PropTypes.string }), hasVersions: PropTypes.bool.isRequired };
+
+/** The heading, what the chart draws, and the period control. */
+function ChartHeader({ range, onRangeChange }) {
+  const isMobile = useIsMobile();
+  return (
+    <div className="flex flex-wrap items-baseline gap-2.5">
+      <h3 className="text-sm font-semibold">Ratings within expected ranges</h3>
+      <span className="tabular-nums text-meta text-ink-3">
+        % of fixture ratings within their expected range {'·'} thicker lines are what production runs now {'·'} dashed lines are new versions
+      </span>
+      <span className="ml-auto">
+        <Segmented
+          label="Period"
+          options={skyEvalRangeOptions(isMobile)}
+          value={String(range)}
+          onChange={(value) => onRangeChange(value === 'all' ? 'all' : Number(value))}
+          testId="sky-eval-chart-range"
+        />
+      </span>
+    </div>
+  );
+}
+
+const RANGE_TYPE = PropTypes.oneOf(SKY_EVAL_RANGES);
+
+ChartHeader.propTypes = { range: RANGE_TYPE.isRequired, onRangeChange: PropTypes.func.isRequired };
 
 /**
- * Accuracy over time: one line per model, one point per session, gold dashed version lines. Hand-rolled SVG on a
- * fixed viewBox that scales with the card; the scales live in utils/skyEval.js. Production models are drawn in
- * colour at 2px, others grey at 1px and 60%; the chips are a multi-select, and the chosen models replace that
- * emphasis (several can be chosen to compare them, each in its own colour; Clear restores the default). Hollow points are manual
- * runs. Tooltips are SVG titles; the same facts are in the Runs tab and the version comparison.
+ * Ratings within expected ranges over time: one line per shown model, one point per session, pale blue dashed
+ * version lines. Hand-rolled SVG on a fixed viewBox that scales with the card; the scales live in utils/skyEvalChart.js. The
+ * vertical scale is fitted to what is shown and says so in words. Hollow points are manual runs. Point tooltips are
+ * SVG titles; a version line's detail is printed under the chart when it is pointed at, focused or tapped.
  *
  * @param {object} props
  * @param {Array<object>} props.sessions the served sessions
  * @param {Array<object>} props.models the served model rows
  * @param {Array<object>} props.versions the served versions
- * @param {string[]} props.highlighted the chosen models
- * @param {(model: string) => void} props.onToggle adds the model to the selection, or removes it
- * @param {() => void} props.onClear empties the selection
+ * @param {string[]} props.production the models production runs now (drawn thicker, on top)
+ * @param {string[]} props.available the models with ratings, one chip each
+ * @param {string[]} props.shown the models drawn
+ * @param {{kind: string}} props.selection the reader's choice of models
+ * @param {(kind: string) => void} props.onQuick picks "In use" or "All"
+ * @param {(model: string) => void} props.onToggle shows or hides a model
+ * @param {number|'all'} props.range the period in days, or 'all'
+ * @param {(range: number|'all') => void} props.onRangeChange picks a period
  * @param {Date} props.now the right edge of the time axis
  */
-export default function AccuracyChart({ sessions, models, versions, highlighted, onToggle, onClear, now }) {
-  const { startMs, endMs } = useMemo(() => chartWindow(now), [now]);
-  const series = useMemo(
-    () => buildAccuracySeries(sessions, models, highlighted, startMs, endMs),
-    [sessions, models, highlighted, startMs, endMs],
-  );
-  const markers = useMemo(() => versionMarkers(versions, startMs, endMs), [versions, startMs, endMs]);
-  const ticks = useMemo(() => timeTicks(startMs, endMs), [startMs, endMs]);
-  const groupRef = useRef(null);
-  // The Clear chip unmounts when pressed, so hand keyboard focus to the first chip rather than letting it drop.
-  const clearAndRefocus = () => {
-    onClear();
-    groupRef.current?.querySelector('button')?.focus();
-  };
-  const plotRight = CHART.width - CHART.right;
-  const plotBottom = CHART.height - CHART.bottom;
-  const chipModels = models.filter((m) => sessions.some((s) => (s.byModel ?? []).some((b) => b.model === m.model)));
+export default function AccuracyChart({
+  sessions, models, versions, production, available, shown, selection, onQuick, onToggle, range, onRangeChange, now,
+}) {
+  const { scale, series, markers, ticks, message } = useAccuracyGeometry({
+    sessions, models, versions, production, shown, selection, range, now,
+  });
+  const { containerRef, slotProps } = useRovingSlots(markers.length);
+  const { active, setHover, select } = useActiveVersion(markers);
+  const span = `from ${scale.bottom}% to 100%`;
+  const period = range === 'all' ? 'all time' : `last ${range} days`;
 
   return (
     <section className={CARD_CLASS} data-testid="sky-eval-accuracy">
-      <div className="flex flex-wrap items-baseline gap-2.5">
-        <h3 className="text-sm font-semibold">Accuracy over time</h3>
-        <span className="font-mono text-[11px] text-plex-text-muted">
-          % of fixture ratings in band {'·'} production models in colour {'·'} gold lines are versions
-        </span>
-      </div>
-      <div ref={groupRef} className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Compare models">
-        {chipModels.map((m) => (
-          <button
-            key={m.model}
-            type="button"
-            aria-pressed={highlighted.includes(m.model)}
-            onClick={() => onToggle(m.model)}
-            className={highlighted.includes(m.model) ? CHIP_ON : CHIP_OFF}
-            data-testid={`sky-eval-chart-chip-${m.model}`}
-          >
-            <Swatch model={m.model} />
-            {modelLabel(m.model)}
-          </button>
-        ))}
-        {highlighted.length > 0 && (
-          <button
-            type="button"
-            onClick={clearAndRefocus}
-            className={CHIP_OFF}
-            aria-label="Clear model selection"
-            data-testid="sky-eval-chart-clear"
-          >
-            Clear
-          </button>
-        )}
-      </div>
+      <ChartHeader range={range} onRangeChange={onRangeChange} />
+      <AccuracyChips available={available} shown={shown} kind={selection.kind} onQuick={onQuick} onToggle={onToggle} />
+      {message && <p className="text-row text-ink-2" data-testid="sky-eval-chart-empty">{message}</p>}
       <svg
+        ref={containerRef}
         viewBox={`0 0 ${CHART.width} ${CHART.height}`}
         className="block h-auto w-full overflow-visible"
-        role="img"
-        aria-label="Accuracy over time, percent of fixture ratings in band per model"
+        role="group"
+        aria-label={`Ratings within expected ranges over time, percent per model, ${period}, scale ${span}`}
         data-testid="sky-eval-accuracy-svg"
       >
-        {Y_TICKS.map((v) => (
-          <g key={v}>
-            <line x1={CHART.left} y1={chartY(v)} x2={plotRight} y2={chartY(v)} stroke="rgba(242,231,211,0.07)" />
-            <text x={CHART.left - 6} y={chartY(v) + 3} textAnchor="end" className="fill-plex-text-muted font-mono text-[10px]">{v}%</text>
-          </g>
-        ))}
-        {markers.map((mk) => (
-          <g key={mk.sha} data-testid="sky-eval-version-line">
-            <line
-              x1={mk.x} y1={CHART.top - 14} x2={mk.x} y2={plotBottom}
-              stroke="rgba(235,217,168,0.35)" strokeDasharray="2 3"
-            />
-            <text x={mk.x} y={mk.labelY} textAnchor="middle" className="fill-skyeval-version font-mono text-[10px]">
-              <title>{mk.title}</title>
-              {mk.label}
-            </text>
-          </g>
-        ))}
-        {series.map((s) => (
-          <g key={s.model} data-testid={`sky-eval-series-${s.model}`} data-emphasised={s.emphasised}>
-            <polyline
-              fill="none"
-              stroke={s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE}
-              strokeWidth={s.emphasised ? 2 : 1}
-              opacity={s.emphasised ? 1 : 0.6}
-              points={s.polyline}
-            />
-            {s.points.map((p) => (
-              <circle
-                key={`${p.startedAt}`}
-                cx={p.x}
-                cy={p.y}
-                r={s.emphasised ? 3.5 : 2.5}
-                fill={p.manual ? POINT_HOLLOW_FILL : (s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE)}
-                stroke={s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE}
-                strokeWidth="1.5"
-                data-manual={p.manual}
-              >
-                <title>{pointTitle(s.model, p)}</title>
-              </circle>
-            ))}
-          </g>
-        ))}
-        {ticks.map((t) => (
-          <text key={t.x} x={t.x} y={CHART.height - 5} textAnchor={t.anchor} className="fill-plex-text-muted font-mono text-[10px]">
-            {t.label}
-          </text>
-        ))}
-        <text x={plotRight} y={plotBottom - 6} textAnchor="end" className="fill-plex-text-muted font-mono text-[10px]">
-          hollow = manual
-        </text>
+        <AccuracyGrid scale={scale} />
+        <AccuracyVersions
+          markers={markers}
+          active={active?.sha}
+          slotProps={slotProps}
+          onHover={setHover}
+          onSelect={select}
+        />
+        <AccuracyLines series={series} />
+        <AccuracyAxis ticks={ticks} />
       </svg>
+      <p className="tabular-nums text-meta text-ink-3" data-testid="sky-eval-chart-scale">
+        {scale.bottom > 0 && `Scale runs ${span}, not from 0%. `}Hollow points are manual runs.
+      </p>
+      <VersionReadout active={active} hasVersions={markers.length > 0} />
     </section>
   );
 }
@@ -149,8 +154,13 @@ AccuracyChart.propTypes = {
   sessions: PropTypes.array.isRequired,
   models: PropTypes.array.isRequired,
   versions: PropTypes.array.isRequired,
-  highlighted: PropTypes.arrayOf(PropTypes.string).isRequired,
+  production: PropTypes.arrayOf(PropTypes.string).isRequired,
+  available: PropTypes.arrayOf(PropTypes.string).isRequired,
+  shown: PropTypes.arrayOf(PropTypes.string).isRequired,
+  selection: PropTypes.shape({ kind: PropTypes.oneOf(['all', 'inUse', 'custom']).isRequired }).isRequired,
+  onQuick: PropTypes.func.isRequired,
   onToggle: PropTypes.func.isRequired,
-  onClear: PropTypes.func.isRequired,
+  range: RANGE_TYPE.isRequired,
+  onRangeChange: PropTypes.func.isRequired,
   now: PropTypes.instanceOf(Date).isRequired,
 };

@@ -1,0 +1,162 @@
+{
+  "src/components/MapView.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/SchedulerView.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/TravelDaysView.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/UserSettingsModal.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/WindowFirstHeatStrip.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/WindowFirstMapPane.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/WindowFirstShell.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/map/AskCameraController.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/RunsView.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/day/DayDateBar.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/scheduler/SunOffsetField.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/users/UserChangePicks.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/hooks/useSchedulerDay.js": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/test/AskWarningsStates.test.jsx": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/test/MapCallout.test.jsx": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/test/MapViewAsk.test.jsx": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/test/WindowFirstBriefingContext.test.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/test/e2e/smoke/deploy-smoke-stub.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/test/e2e/smoke/map-phone-overflow.spec.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/test/formFieldFocusRules.test.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/test/hourlyComfort.test.js": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/test/mapPeek.test.js": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "src/test/travelDays.test.js": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "src/utils/comingUpFeed.js": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/utils/createEventSource.js": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/utils/heatField.js": {
+    "max-params": {
+      "count": 4
+    }
+  },
+  "src/utils/labelPlacement.js": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/utils/mapTideFit.js": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/utils/windowFirstCards.js": {
+    "max-params": {
+      "count": 1
+    }
+  }
+}

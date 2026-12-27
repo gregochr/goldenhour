@@ -1,6 +1,5 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { flattenRules, readCssNoComments, rulesInMedia } from './cssTestKit.js';
 
 /**
  * The window panel's placement, asserted against the real `index.css`
@@ -17,9 +16,10 @@ import { describe, it, expect } from 'vitest';
  * reach them; and the bottom chrome (counts footer, scored-legend chip, Legend chip, phone bar — all
  * 1100 and later in DOM order) painted over the last rows.
  *
- * <p>Separately, the close ✕ borrowed `.wf-land-x`, whose `grid-column: 2` is written for the
- * landing card's TWO-column head. This head has three, so the ✕ auto-placed into the MIDDLE and the
- * verdict word took the right-hand track where the dismiss control belongs.
+ * <p>Separately, the close ✕ had no column of its own: the removed landing card's close rule carried
+ * `grid-column: 2` for a TWO-column head. This head has three, so the ✕ auto-placed into the MIDDLE and the
+ * verdict word took the right-hand track where the dismiss control belongs. The ✕ is now `CloseButton` and
+ * `.wf-win-panel-x` / `.wf-reg-panel-x` carry its placement alone (ui-controls-plan.md U2).
  *
  * <h2>What this file can and cannot prove</h2>
  *
@@ -29,56 +29,16 @@ import { describe, it, expect } from 'vitest';
  * stylesheet at all.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
-/** `index.css` with comments stripped — they carry both braces and the class names. */
-function readCss() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
-  return readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-}
-
-/**
- * Every top-level `{selector, bodyInner}` block in source order, an at-rule carrying its nested
- * rules verbatim. The same brace-depth scanner the sibling cascade files each carry — duplicated
- * rather than shared, as they already are, because each file's needles and media split differ.
- */
-function sliceTopLevelBlocks(css) {
-  const blocks = [];
-  let depth = 0;
-  let selectorStart = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        blocks.push({
-          selector: css.slice(selectorStart, blockStart).trim(),
-          bodyInner: css.slice(blockStart + 1, i),
-        });
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return blocks;
-}
+const readCss = () => readCssNoComments();
 
 /** The declarations of the LAST top-level rule whose selector list contains `selector` exactly. */
 function ruleFor(selector, { inQuery = null } = {}) {
-  const blocks = sliceTopLevelBlocks(readCss());
-  const scope = inQuery
-    ? sliceTopLevelBlocks(
-      blocks.filter((b) => b.selector.startsWith('@media') && b.selector.includes(inQuery))
-        .map((b) => b.bodyInner).join('\n'),
-    )
-    : blocks.filter((b) => !b.selector.startsWith('@'));
+  const scope = inQuery ? rulesInMedia(readCss(), inQuery) : flattenRules(readCss());
   const hit = scope.filter(
     (b) => b.selector.split(',').map((s) => s.trim()).includes(selector),
   );
   expect(hit.length, `no rule for \`${selector}\`${inQuery ? ` inside ${inQuery}` : ''}`).toBeGreaterThan(0);
-  return hit[hit.length - 1].bodyInner;
+  return hit[hit.length - 1].body;
 }
 
 /** One declaration's value, or null. */
@@ -95,12 +55,12 @@ function decl(body, prop) {
  * cost.** Every override the region panel makes is a single class against another single class, so
  * the two have EQUAL specificity and the cascade is decided by position alone. Asserting each
  * rule's own value proves nothing about which one wins: moving `.wf-reg-panel-x` above
- * `.wf-land-x` — one line, the kind of move an alphabetise or a merge makes — left all fifteen
- * assertions green while the ✕ auto-placed back into the middle of the head, which is verbatim the
+ * `.wf-win-panel-x` — one line, the kind of move an alphabetise or a merge makes — left every
+ * assertion green while the ✕ auto-placed back into the wrong column, which is verbatim the
  * L5 blocking defect this file exists to prevent.
  */
 function orderOf(selector) {
-  const blocks = sliceTopLevelBlocks(readCss()).filter((b) => !b.selector.startsWith('@'));
+  const blocks = flattenRules(readCss());
   const at = blocks.map((b, i) => [b, i])
     .filter(([b]) => b.selector.split(',').map((x) => x.trim()).includes(selector))
     .map(([, i]) => i);
@@ -125,8 +85,7 @@ describe('the window panel sits in the frame, not in the chrome box', () => {
 
     expect(z('.wf-win-panel')).toBe(1150);
     expect(z('.wf-win-panel')).toBeGreaterThan(z('.wf-map-chrome-tl'));
-    expect(z('.wf-win-panel')).toBeGreaterThan(z('.wf-map-chrome-tr'));
-    expect(z('.wf-win-panel')).toBeLessThan(z('.wf-callout'));
+    expect(z('.wf-win-panel')).toBeLessThan(z('.wf-psheet'));
   });
 
   it('measures its height against the FRAME, and clears the bottom chrome band', () => {
@@ -142,7 +101,12 @@ describe('the window panel sits in the frame, not in the chrome box', () => {
     const body = ruleFor('.wf-win-panel');
 
     expect(decl(body, 'width')).toBe('504px');
-    expect(decl(body, 'max-width')).toBe(decl(ruleFor('.wf-map-tab .wf-map-chrome-tl'), 'max-width'));
+    // The same bound as the control, which subtracts the docked place panel while it is open. The only difference is
+    // the floor: the control never narrows under 240px, the panel under 280px (below which the place panel, z 1350,
+    // overlaps the drilldown: accepted, map-place-panel-plan.md section 6 #10).
+    expect(decl(body, 'max-width')).toBe(
+      decl(ruleFor('.wf-map-tab .wf-map-chrome-tl'), 'max-width').replace('240px', '280px'),
+    );
     // 36px fallback + 14px = the old 50px; `bigSeasCascade.test.js` evaluates it both ways.
     expect(decl(body, 'top')).toBe('calc(var(--wf-chrome-tl-h, 36px) + 14px)');
     expect(decl(body, 'left')).toBe(decl(ruleFor('.wf-map-chrome-tl'), 'left'));
@@ -162,10 +126,10 @@ describe('the window panel sits in the frame, not in the chrome box', () => {
 });
 
 describe('the window panel\'s own rows and controls', () => {
-  it('gives the close control its own column, because it borrows a two-column rule', () => {
-    // `.wf-land-x` is `grid-column: 2`, written for the card's two-column head; this head has three.
+  it('gives the close control its own column, row and alignment: this head has three columns', () => {
     expect(decl(ruleFor('.wf-win-panel-x'), 'grid-column')).toBe('3');
-    expect(decl(ruleFor('.wf-land-x'), 'grid-column')).toBe('2');
+    expect(decl(ruleFor('.wf-win-panel-x'), 'grid-row')).toBe('1');
+    expect(decl(ruleFor('.wf-win-panel-x'), 'align-self')).toBe('start');
     expect(decl(ruleFor('.wf-win-panel-head'), 'grid-template-columns')).toBe('1fr auto auto');
   });
 
@@ -182,15 +146,16 @@ describe('the window panel\'s own rows and controls', () => {
   });
 
   it('marks "no answer" with an explicit literal, never the muted token', () => {
-    // ⚠️ §6 sets `--color-plex-text-muted` == secondary inside `.wf-body--map`, so reading the token
+    // ⚠️ §6 sets `--color-ink-3` == secondary inside `.wf-body--map`, so reading the token
     // made the no-answer marker the same ink as a real score. `.wf-win-row-unscored` and
     // `.wf-jump-unscored` each record the same flattening and cure it the same way.
-    const literal = 'rgba(242, 231, 211, 0.52)';
+    // A literal alpha mix of `ink`, not `ink-3`: the muted token is flattened to `ink-2` inside `.wf-body--map`.
+    const literal = 'var(--color-ink-a52)';
 
     expect(decl(ruleFor('.wf-win-panel-unscored'), 'color')).toBe(literal);
     expect(decl(ruleFor('.wf-win-panel-word'), 'color')).toBe(literal);
     expect(decl(ruleFor('.wf-win-panel-verdict[data-tier="AWAITING"]'), 'color')).toBe(literal);
-    expect(decl(ruleFor('.wf-win-panel-unscored'), 'color')).not.toMatch(/var\(/);
+    expect(decl(ruleFor('.wf-win-panel-unscored'), 'color')).not.toMatch(/var\(--color-ink-3\)/);
   });
 
   it('flips the borrowed row rule, because the drilldown entry is BELOW the list', () => {
@@ -199,7 +164,7 @@ describe('the window panel\'s own rows and controls', () => {
     // it, and nothing separating it from the listbox above.
     const body = ruleFor('.wf-win-more');
 
-    expect(decl(body, 'border-top')).toBe('1px solid var(--color-plex-border-light)');
+    expect(decl(body, 'border-top')).toBe('1px solid var(--color-line)');
     expect(decl(body, 'border-bottom')).toBe('none');
     expect(decl(body, 'margin-top')).toBe('4px');
     expect(decl(body, 'margin-bottom')).toBe('0');
@@ -215,26 +180,19 @@ describe('the window panel\'s own rows and controls', () => {
  * whose split is a browser measurement this file can only record the mechanism of.
  */
 describe('the region panel differs from the level above only where its tracks do', () => {
-  it('⚠️ gives the ✕ a FOURTH column, because this head has four and the two it borrows do not', () => {
-    // `.wf-land-x` is `grid-column: 2` (the card's two-column head) and `.wf-win-panel-x` is 3 (the
-    // window panel's three). This head is back / title / verdict / ✕. Inheriting either seats the
-    // dismiss control in the middle of the row, which is what L5 shipped and measured.
+  it('⚠️ gives the ✕ a FOURTH column, because this head has four and the level above has three', () => {
+    // `.wf-win-panel-x` is `grid-column: 3` (the window panel's three). This head is back / title / verdict / ✕.
+    // Inheriting it seats the dismiss control in the middle of the row, which is what L5 shipped and measured.
     expect(decl(ruleFor('.wf-reg-panel-head'), 'grid-template-columns')).toBe('auto 1fr auto auto');
     expect(decl(ruleFor('.wf-reg-panel-x'), 'grid-column')).toBe('4');
-    expect(decl(ruleFor('.wf-land-x'), 'grid-column')).toBe('2');
     expect(decl(ruleFor('.wf-win-panel-x'), 'grid-column')).toBe('3');
   });
 
   /**
-   * ⚠️ **Borrowing a rule borrows ALL of its assumptions.** `.wf-land-x` carries THREE placement
-   * declarations, and the first cut of `.wf-reg-panel-x` overrode one — leaving the ✕ start-aligned
-   * across a phantom second row while the back arrow was centred in the first, measured 7.9px apart
-   * at desktop and 25.1px at 320. Same defect class as the column one above, on the axis nobody
-   * re-checked after fixing that one.
+   * ⚠️ **Placement is three declarations, not one.** The first cut set only the column, leaving the ✕ on an
+   * auto row while the back arrow was centred in the first, measured 7.9px apart at desktop and 25.1px at 320.
    */
-  it('...and overrides the row span and the alignment it borrows with the column', () => {
-    expect(decl(ruleFor('.wf-land-x'), 'grid-row')).toBe('1 / span 2');
-    expect(decl(ruleFor('.wf-land-x'), 'align-self')).toBe('start');
+  it('...and sets the row and the alignment with the column', () => {
     expect(decl(ruleFor('.wf-reg-panel-x'), 'grid-row')).toBe('1');
     // The head's two outer controls sit on one line as the title wraps beneath them.
     expect(decl(ruleFor('.wf-reg-panel-x'), 'align-self')).toBe('start');
@@ -258,13 +216,12 @@ describe('the region panel differs from the level above only where its tracks do
   /**
    * ⚠️ **The cascade itself, which asserting values cannot reach.** Each pair below lands on ONE
    * element carrying both classes, at equal specificity — so the winner is decided by source order
-   * and nothing else. Measured: with these four assertions absent, moving `.wf-reg-panel-x` one line
-   * above `.wf-land-x` kept every other test in this file green and put the ✕ back in the middle of
-   * the head.
+   * and nothing else. Measured: with these assertions absent, moving `.wf-reg-panel-x` one line
+   * above `.wf-win-panel-x` kept every other test in this file green and put the ✕ back in the wrong
+   * column of the head.
    */
   it('⚠️ every borrowed rule it overrides comes AFTER the rule it overrides', () => {
     beats('.wf-reg-panel-head', '.wf-win-panel-head');
-    beats('.wf-reg-panel-x', '.wf-land-x');
     beats('.wf-reg-panel-x', '.wf-win-panel-x');
     beats('.wf-reg-row', '.wf-win-panel-row');
     beats('.wf-reg-stars', '.wf-win-panel-best');
@@ -283,7 +240,7 @@ describe('the region panel differs from the level above only where its tracks do
     expect(decl(body, 'bottom')).toBe('0');
     // A translucent sticky footer would show its own scrolling rows through it, so the plate is
     // composited over the panel's own background rather than left as a bare alpha.
-    expect(decl(body, 'background')).toContain('var(--color-plex-panel)');
+    expect(decl(body, 'background')).toContain('var(--color-surface)');
   });
 
   it('...including the last-row hairline, which cancels a border the rows rule sets', () => {
@@ -299,23 +256,24 @@ describe('the region panel differs from the level above only where its tracks do
     // `Four days at <full name>` label clipped at 768/700/430/390/375/320 — and printing that name
     // in full is the one thing this phase's spec says twice.
     expect(decl(ruleFor('.wf-reg-actions'), 'flex-wrap')).toBe('wrap');
-    expect(decl(ruleFor('.wf-reg-action'), 'flex')).toBe('1 1 150px');
-    expect(decl(ruleFor('.wf-reg-action-wide'), 'flex')).toBe('2 1 240px');
+    expect(decl(ruleFor('.wf-reg-actions .wf-btn'), 'flex')).toBe('1 1 150px');
+    expect(decl(ruleFor('.wf-reg-actions .wf-reg-action-wide'), 'flex')).toBe('2 1 240px');
     // The ellipsis is the backstop, not the plan — a location name has no upper bound.
-    expect(decl(ruleFor('.wf-reg-action'), 'text-overflow')).toBe('ellipsis');
+    const label = ruleFor('.wf-btn-label');
+    expect(decl(label, 'text-overflow')).toBe('ellipsis');
+    expect(decl(label, 'overflow')).toBe('hidden');
+    expect(decl(label, 'white-space')).toBe('nowrap');
+    expect(decl(label, 'min-width')).toBe('0');
   });
 
   it('takes the app\'s own action treatment, not the bundle\'s coloured fills', () => {
     // §4 #31: this bundle shipped a 1.24:1 CTA once, and `.wf-callout-actions button` is twenty
     // pixels away on the same map. The primary is weight and ink, no fill.
-    expect(decl(ruleFor('.wf-reg-action'), 'background')).toBe(
-      decl(ruleFor('.wf-callout-actions button'), 'background'),
-    );
-    expect(decl(ruleFor('.wf-reg-action'), 'color')).toBe(
-      decl(ruleFor('.wf-callout-actions button'), 'color'),
-    );
-    expect(decl(ruleFor('.wf-reg-action-primary'), 'background')).toBeNull();
-    expect(decl(ruleFor('.wf-reg-action-primary'), 'font-weight')).toBe('600');
+    // U4: the region panel's actions ARE the shared secondary button, so the treatment is one rule for both cards.
+    expect(decl(ruleFor('.wf-btn--secondary'), 'background')).toBe('var(--color-surface)');
+    expect(decl(ruleFor('.wf-btn'), 'color')).toBe('var(--color-ink)');
+    expect(decl(ruleFor('.wf-reg-actions .wf-reg-action-primary'), 'background')).toBeNull();
+    expect(decl(ruleFor('.wf-reg-actions .wf-reg-action-primary'), 'font-weight')).toBe('600');
   });
 
   it('sets the tide glyph on the app\'s objective-tide token, the one the map chip already uses', () => {
@@ -323,8 +281,8 @@ describe('the region panel differs from the level above only where its tracks do
     expect(decl(ruleFor('.wf-maplab-chip-tw'), 'color')).toBe('var(--color-tide)');
   });
 
-  it('sets the narrative in the map\'s prose voice rather than the figures\' mono', () => {
-    expect(decl(ruleFor('.wf-reg-gloss'), 'font-family')).toBe('var(--font-serif)');
-    expect(decl(ruleFor('.wf-reg-gloss'), 'font-style')).toBe('italic');
+  it('sets the narrative in the map\'s prose voice rather than the figures\' tabular type', () => {
+    expect(decl(ruleFor('.wf-reg-gloss'), 'font-family')).toBeNull();
+    expect(decl(ruleFor('.wf-reg-gloss'), 'font-style')).toBeNull();
   });
 });

@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  bbox, drawGeo, drawTiles, load, paintStandDown, paintUnknown,
-} from '../utils/heatField.js';
+import { bbox, load } from '../utils/heatField.js';
 import { installCanvasStub, PATH_METHODS } from './heatFieldCanvasStub.js';
+import { drawGeo, drawTiles, paintStandDown, paintUnknown } from './heatHost.js';
 
 /**
  * The stand-down layer (big-seas-plan.md F3; docs/design/big-seas/README.md "Stand-down hatch"):
@@ -13,7 +12,7 @@ import { installCanvasStub, PATH_METHODS } from './heatFieldCanvasStub.js';
 
 const STAND_FILL = 'rgba(16,15,19,.66)';
 const STAND_INK = 'rgba(184,197,220,.5)';
-const UNKNOWN_INK = 'rgba(242,231,211,.18)';
+const UNKNOWN_INK = 'rgba(237, 242, 247,.18)';
 
 const stub = installCanvasStub((c) => ({
   fillStyle: c.fillStyle,

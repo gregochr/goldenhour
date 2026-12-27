@@ -31,10 +31,10 @@ new_case() {
 echo "docker $*" >> "$CALL_LOG"
 case "$*" in
     *State.Running*) echo true ;;
-    *"{{.Image}}"*) echo "sha256:image-id" ;;
+    *"{{.Image}}"*) echo "sha256:${IMAGE_ID:-image-id}" ;;
     *RepoDigests*) echo "ghcr.io/gregochr/goldenhour-${IMAGE_FLAVOUR:-old}@sha256:$(printf '%s' "${IMAGE_FLAVOUR:-old}" | sha256sum | cut -c1-64)" ;;
     *psql*) echo "195" ;;
-    *pg_dump*) echo "-- a fake dump taken at ${DUMP_STAMP:-first}" ;;
+    *pg_dump*) printf '%s\n' "-- a fake dump taken at ${DUMP_STAMP:-first}" "${DUMP_END--- PostgreSQL database dump complete}" ;;
 esac
 exit 0
 EOF
@@ -45,6 +45,7 @@ EOF
     export CALL_LOG="$CASE/calls.log" BACKUP_DIR="$CASE/backups" COMPOSE_DIR="$CASE/compose"
     export DEPLOYED_IMAGES_LEDGER="$CASE/no-ledger.json"
     export PATH="$CASE/bin:$ORIGINAL_PATH"
+    unset DUMP_END IMAGE_ID
     export IMAGE_FLAVOUR=old DUMP_STAMP=first
     R="$BACKUP_DIR/pre-release"
 }
@@ -88,7 +89,7 @@ run_backup v9
 assert_eq "exit 0 (a legitimate re-run is not an abort)" 0 "$RC"
 assert_contains "says it kept the first" "$OUT" "keeping the first"
 assert_eq "manifest byte-for-byte unchanged" "$(cat "$CASE/manifest.first")" "$(cat "$R/v9.json")"
-assert_eq "dump byte-for-byte unchanged" "$(md5sum < "$CASE/dump.first")" "$(md5sum < "$R/goldenhour_pre-v9.sql.gz")"
+assert_eq "dump byte-for-byte unchanged" 0 "$(cmp -s "$CASE/dump.first" "$R/goldenhour_pre-v9.sql.gz"; echo $?)"
 assert_eq "saved nginx.conf still the OUTGOING one" "OUTGOING nginx" "$(cat "$R/v9.nginx.conf")"
 assert_eq "saved compose file still the OUTGOING one" "OUTGOING compose" "$(cat "$R/v9.docker-compose.yml")"
 assert_eq "docker was not even asked" "" "$(cat "$CALL_LOG")"
@@ -209,7 +210,7 @@ seed_point() {
     mkdir -p "$R"
     printf '{"releasing":"%s","taken_at":"x","rollback_to":{"backend":"x","frontend":"y","schema_version":"1"},"dump":"goldenhour_pre-%s.sql.gz","nginx_conf":"%s.nginx.conf","compose_file":"%s.docker-compose.yml"}\n' \
         "$v" "$v" "$v" "$v" > "$R/$v.json"
-    echo "dump $v" | gzip > "$R/goldenhour_pre-$v.sql.gz"
+    printf '%s\n' "dump $v" "-- PostgreSQL database dump complete" | gzip > "$R/goldenhour_pre-$v.sql.gz"
     echo "nginx $v" > "$R/$v.nginx.conf"
     echo "compose $v" > "$R/$v.docker-compose.yml"
     touch -t "$t" "$R/$v.json" "$R/goldenhour_pre-$v.sql.gz" "$R/$v.nginx.conf" "$R/$v.docker-compose.yml"
@@ -408,5 +409,200 @@ assert_file_exists "the new manifest is in place" "$R/v8.json"
 assert_file_exists "the file that could not be removed is still there" "$R/goldenhour_pre-v1.sql.gz"
 assert_file_missing "other files of the set were still pruned" "$R/v1.json"
 
-finish_tests
+echo "-- retention: exactly which points survive for each shape of PRE_RELEASE_KEEP"
+# 12 older points v1..v12 (v12 newest) plus the new v13. PRE_RELEASE_KEEP comes from outside the script, so it must be
+# read as DECIMAL: inside [[ ]] a number is arithmetic, where 08 is an error and 010 is 8.
+seed_twelve() {
+    local i
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        seed_point "v$i" "$(printf '202601%02d0000' "$i")"
+    done
+}
+# survivors: the versions whose whole set is still there, oldest first (a partly deleted set is flagged).
+survivors() {
+    local i c out=""
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
+        c="$(set_count "v$i")"
+        case "$c" in
+            4) out="$out v$i" ;;
+            0) ;;
+            *) out="$out v$i(partial:$c)" ;;
+        esac
+    done
+    printf '%s' "${out# }"
+}
+ALL="v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13"
+EIGHT="v6 v7 v8 v9 v10 v11 v12 v13"
+FIVE="v9 v10 v11 v12 v13"
+# keep_case LABEL VALUE|unset EXPECTED_SURVIVORS
+keep_case() {
+    new_case
+    seed_twelve
+    if [[ "$2" = unset ]]; then
+        unset PRE_RELEASE_KEEP
+        run_backup v13
+    else
+        PRE_RELEASE_KEEP="$2" run_backup v13
+    fi
+    assert_eq "keep $1: exit 0" 0 "$RC"
+    assert_eq "keep $1: survivors" "$3" "$(survivors)"
+    assert_not_contains "keep $1: no arithmetic error" "$OUT" "value too great"
+}
+keep_case "8" 8 "$EIGHT"
+keep_case "08" 08 "$EIGHT"
+keep_case "010" 010 "v4 v5 $EIGHT"
+keep_case "000008" 000008 "$EIGHT"
+keep_case "unset (default 5)" unset "$FIVE"
+keep_case "empty (default 5)" "" "$FIVE"
+keep_case "a word" keep "$ALL"
+assert_contains "keep a word: warns" "$OUT" "WARNING: PRE_RELEASE_KEEP='keep'"
+keep_case "a variable name" RELEASE_VERSION "$ALL"
+keep_case "a very long number" 99999999999999999999999999 "$ALL"
+keep_case "seven digits with a leading zero" 0000008 "$ALL"
+keep_case "00" 00 "$ALL"
+assert_contains "keep 00: warns" "$OUT" "pruning nothing"
 
+# Crafted text must never be evaluated.
+new_case
+seed_twelve
+PRE_RELEASE_KEEP="a[\$(touch $CASE/pwned)]" run_backup v13
+assert_eq "crafted keep: exit 0" 0 "$RC"
+assert_eq "crafted keep: survivors" "$ALL" "$(survivors)"
+assert_file_missing "crafted keep: nothing ran" "$CASE/pwned"
+
+echo "-- retention: this release's set survives even when it is the OLDEST by time"
+# The other points are dated after the new one, so only the current-version guard can save it.
+new_case
+seed_point v1 209901010000; seed_point v2 209901020000
+PRE_RELEASE_KEEP=1 run_backup v8
+assert_eq "exit 0" 0 "$RC"
+assert_eq "older seed pruned" 0 "$(set_count v1)"
+assert_eq "newest seed kept" 4 "$(set_count v2)"
+assert_eq "this release's set is whole" 4 "$(set_count v8)"
+
+echo "-- retention: a complete manifest with no dump is not a usable point"
+new_case
+seed_point v1 202601010000; seed_point v2 202601020000; seed_point v3 202601030000
+rm "$R/goldenhour_pre-v3.sql.gz"
+PRE_RELEASE_KEEP=3 run_backup v8
+assert_eq "exit 0" 0 "$RC"
+assert_eq "the oldest good point is not pushed out" 4 "$(set_count v1)"
+assert_not_contains "nothing pruned" "$OUT" "pruned old"
+
+echo "-- the database container must answer exactly true"
+new_case
+printf '#!/bin/bash\ncase "$*" in *State.Running*) echo untrue ;; esac\nexit 0\n' > "$CASE/bin/docker"
+run_backup v8
+assert_eq "exit 1" 1 "$RC"
+assert_contains "says it is not running" "$OUT" "is not running here"
+
+echo "-- retention: a corrupt dump takes no place among the N, and its set is never deleted"
+# corrupt VERSION: the dump is there but fails gzip -t; the set keeps its age.
+corrupt() {
+    echo "not gzip" > "$R/goldenhour_pre-$1.sql.gz"
+    touch -r "$R/$1.json" "$R/goldenhour_pre-$1.sql.gz"
+}
+new_case
+seed_point v1 202601010000; seed_point v2 202601020000; seed_point v3 202601030000
+corrupt v3
+PRE_RELEASE_KEEP=3 run_backup v8
+assert_eq "exit 0" 0 "$RC"
+assert_eq "the oldest good point is not pushed out" 4 "$(set_count v1)"
+assert_eq "the corrupt set is left" 4 "$(set_count v3)"
+assert_contains "warns" "$OUT" "WARNING: the dump of v3 is damaged or incomplete"
+
+echo "-- retention: a corrupt set OLDER than every kept point is not deleted either"
+new_case
+seed_point v0 202512010000; seed_point v1 202601010000; seed_point v2 202601020000
+corrupt v0
+PRE_RELEASE_KEEP=2 run_backup v8
+assert_eq "exit 0" 0 "$RC"
+assert_eq "good point beyond N pruned" 0 "$(set_count v1)"
+assert_eq "corrupt set untouched" 4 "$(set_count v0)"
+assert_contains "counts only intact points" "$OUT" "2 usable rollback point(s) remain"
+
+echo "-- retention: an incomplete set with a corrupt dump still ages out, as before"
+new_case
+seed_point v0 202512010000; seed_point v1 202601010000; seed_point v2 202601020000
+corrupt v0
+echo '{}' > "$R/v0.json"
+touch -t 202512010000 "$R/v0.json"
+PRE_RELEASE_KEEP=2 run_backup v8
+assert_eq "incomplete old set gone" 0 "$(set_count v0)"
+
+echo "-- a re-run of a release that DEPLOYED SUCCESSFULLY keeps its point; a later release makes it stale"
+# rerun LEDGER_JSON: a point for v9, then the ledger written after it, then the v9 tag deployed again.
+# The ledger records the release deployed and the image IDs it was then running.
+ledger_of() {
+    printf '{"release": "%s", "containers": {"goldenhour-backend": {"imageId": "sha256:%s"}, "goldenhour-frontend": {"imageId": "sha256:%s"}}}' \
+        "$1" "$2" "${3:-$2}"
+}
+rerun() {
+    new_case
+    run_backup v9
+    touch -t 202601010000 "$R/v9.json" "$R/goldenhour_pre-v9.sql.gz"
+    echo "$1" > "$DEPLOYED_IMAGES_LEDGER"
+    export IMAGE_FLAVOUR=newer IMAGE_ID=new
+    run_backup v9
+}
+rerun "$(ledger_of v9 new)"
+assert_contains "same release, still running it: kept" "$OUT" "keeping the first"
+assert_contains "the outgoing build is still the old one" "$(cat "$R/v9.json")" "goldenhour-old@sha256"
+rerun "$(ledger_of v9 older)"
+assert_contains "v9 is not what is running (a later release failed its checks): stale" "$OUT" "stale"
+rerun "$(ledger_of v9 new older)"
+assert_contains "one container differs: stale" "$OUT" "stale"
+rerun "$(ledger_of v10 new)"
+assert_contains "another release: stale" "$OUT" "stale"
+rerun '{"containers": {}}'
+assert_contains "a ledger naming no release: stale, as before" "$OUT" "stale"
+
+echo "-- a corrupt dump is also a GitHub warning on the deploy run"
+new_case
+seed_point v1 202601010000
+echo "not gzip" > "$R/goldenhour_pre-v1.sql.gz"
+GITHUB_ACTIONS=true run_backup v8
+assert_contains "annotation" "$OUT" "::warning::The pre-release dump of v1"
+new_case
+seed_point v1 202601010000
+echo "not gzip" > "$R/goldenhour_pre-v1.sql.gz"
+GITHUB_ACTIONS="" run_backup v8
+assert_not_contains "no annotation outside Actions" "$OUT" "::warning::"
+
+echo "-- deployed, rolled back by hand, deployed again: the old dump is stale, a fresh one is taken"
+new_case
+run_backup v9
+touch -t 202601010000 "$R/v9.json" "$R/goldenhour_pre-v9.sql.gz"
+ledger_of v9 new > "$DEPLOYED_IMAGES_LEDGER"
+export DUMP_STAMP=second IMAGE_ID=old
+run_backup v9
+assert_contains "stale" "$OUT" "stale"
+assert_contains "a fresh dump" "$(gunzip -c "$R/goldenhour_pre-v9.sql.gz")" "taken at second"
+
+echo "-- an automatic rollback (no ledger written) keeps the dump from before the migrations"
+new_case
+run_backup v9
+export DUMP_STAMP=second
+run_backup v9
+assert_contains "kept" "$OUT" "keeping the first"
+
+echo "-- a dump cut short inside a valid gzip is not a dump: at writing, at keep-first, and in retention"
+new_case
+export DUMP_END="-- cut short"
+run_backup v9
+assert_eq "written incomplete: exit 1" 1 "$RC"
+assert_file_missing "no manifest" "$R/v9.json"
+unset DUMP_END
+run_backup v9
+echo "-- cut short" | gzip > "$R/goldenhour_pre-v9.sql.gz"
+run_backup v9
+assert_contains "not kept" "$OUT" "moved an unusable earlier file aside"
+new_case
+seed_point v1 202601010000; seed_point v2 202601020000
+echo "" | gzip > "$R/goldenhour_pre-v2.sql.gz"
+touch -t 202601020000 "$R/goldenhour_pre-v2.sql.gz"
+PRE_RELEASE_KEEP=2 run_backup v8
+assert_eq "the good point stays" 4 "$(set_count v1)"
+assert_contains "warns" "$OUT" "WARNING: the dump of v2 is damaged or incomplete"
+
+finish_tests

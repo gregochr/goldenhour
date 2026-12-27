@@ -1,5 +1,5 @@
 import { SKY_SUBJECT_TYPES, locationTypeLabel } from './locationTypes.js';
-import { gateSpotsByReach } from './reachLens.js';
+import { gateSpotsByReach, tierById } from './reachLens.js';
 import { ANY_RATING_ID, RATING_FLOORS, gateSpotsByRating, ratingFloorById } from './ratingLens.js';
 import { compareSpots } from './windowFirstSpots.js';
 
@@ -43,6 +43,23 @@ import { compareSpots } from './windowFirstSpots.js';
 
 /** Re-exported so the sheet and its tests keep one import for the axis they filter on. */
 export { ANY_RATING_ID, RATING_FLOORS, ratingFloorById };
+
+/**
+ * The floor for an id as this sheet browses it: the vocabulary's own, plus the Map's two loosest stars.
+ *
+ * <p>The Map keeps a minimum of 1 to 5 stars (glance-to-map-plan.md G1) and opens this sheet on it, but the sheet's
+ * vocabulary has no 1★ or 2★ step, so an id of {@code '1'} or {@code '2'} would read as "no floor" and list spots the
+ * Map hides. Those two resolve here to exactly that floor; the sheet offers no chip for them, so none shows pressed,
+ * and choosing any chip replaces it. Anything else is {@link ratingFloorById}'s.
+ *
+ * @param {?string} id
+ * @returns {?{id: string, min: ?number, label: string}}
+ */
+export function browseFloorById(id) {
+  const own = ratingFloorById(id);
+  if (own) return own;
+  return id === '1' || id === '2' ? { id, min: Number(id), label: `${id}★+` } : null;
+}
 
 /** The type option that filters nothing. */
 export const ANY_TYPE_ID = 'any';
@@ -145,7 +162,7 @@ export function browseSpots({
 
   // Paired with the control's own render condition on purpose — a floor that runs while its chip is
   // absent is a filter the reader cannot see, cannot explain and cannot take back.
-  const floor = hasRatings(spots) ? ratingFloorById(ratingFloorId)?.min ?? null : null;
+  const floor = hasRatings(spots) ? browseFloorById(ratingFloorId)?.min ?? null : null;
   kept = gateSpotsByRating(kept, floor);
 
   // Same pairing: `typeOptionsFor` returns nothing when there is no choice, and then nothing gates.
@@ -154,50 +171,6 @@ export function browseSpots({
   if (typeOffered) kept = kept.filter((spot) => spotTypes(spot, typesByName).includes(typeId));
 
   return kept.slice().sort(compareSpots);
-}
-
-/**
- * How many spot cards the film strip shows without scrolling.
- *
- * <p>{@code .wf-spots > .wf-spot} is {@code flex: 0 0 calc((100% - 24px) / 3.5)}, so the fourth
- * card is the first one partly off-screen. Phone sizes at 72%, which is fewer still — so three is
- * the ceiling on what a reader can already see, on every breakpoint.
- */
-const SPOTS_VISIBLE_AT_ONCE = 3;
-
-/**
- * Whether the drill-down could show this window's reader anything the strip does not.
- *
- * <p>The trigger is drawn only where this is true, which is the rule the {@code ‹ ›} arrows already
- * hold on the same footer and for the same stated reason: a control that is present but cannot
- * change anything "reads as broken, where their absence reads as 'that is all of them'". A dialog
- * that opens onto the identical three cards the reader is already looking at is the demo control
- * §6 bans, arriving by a slightly longer route.
- *
- * <p>Four ways it can be true, and each is a real thing the sheet does:
- *
- * <ul>
- *   <li>the reach lens withheld some — the sheet's own tier can bring them back;</li>
- *   <li>more spots than fit the strip at once — the grid shows them together and ranked;</li>
- *   <li>something is rated — the floor can act;</li>
- *   <li>two or more types are present — the type control can act.</li>
- * </ul>
- *
- * <p>All four are computed from data rather than from layout, deliberately: {@code overflows} is
- * measured from {@code scrollWidth}, which jsdom cannot produce, so a rule keyed on it would be one
- * no test could reach.
- *
- * @param {object} card the window card descriptor
- * @param {?Map<string, string[]>} typesByName location name → its {@code locationType} array
- * @returns {boolean} true when the sheet is worth offering
- */
-export function sheetOffersMore(card, typesByName) {
-  const all = card?.allSpots || [];
-  if (all.length === 0) return false;
-  return all.length > (card.spots?.length ?? 0)
-    || all.length > SPOTS_VISIBLE_AT_ONCE
-    || hasRatings(all)
-    || typeOptionsFor(all, typesByName).length > 0;
 }
 
 /**
@@ -256,4 +229,34 @@ export function browseEmptyLine(args) {
 export function browseCountLine(visible, total) {
   if (visible >= total) return `${visible} spot${visible === 1 ? '' : 's'}`;
   return `${visible} of ${total}`;
+}
+
+/**
+ * Whether the dialog is now showing more than the page behind it: either of its two inherited lenses is LOOSER than the
+ * bar's.
+ *
+ * <p>Keyed on DIRECTION, not on difference. {@code tierId !== barTierId} fires just as readily when the reader has
+ * tightened the sheet below the bar's tier, and "widened for browsing" over a list that is shorter than the strip behind
+ * it is simply false. A null limit is the loosest of all, so it compares as +∞ rather than as absent.
+ *
+ * <p>Both axes, since P15c: the floor is inherited too, and loosening it shows the reader spots the page behind the
+ * dialog is hiding. That is the same statement about the same dialog, and marking only one of the two ways to reach it
+ * would leave the other silent.
+ *
+ * @param {object} choices
+ * @param {string} choices.tierId the sheet's drive tier
+ * @param {string} choices.barTierId the bar's
+ * @param {string} choices.ratingFloorId the sheet's rating floor
+ * @param {string} choices.barFloorId the bar's
+ * @returns {boolean}
+ */
+export function isWidened({
+  tierId, barTierId, ratingFloorId, barFloorId,
+}) {
+  const limitMinutes = tierById(tierId)?.limitMinutes ?? null;
+  const barLimit = tierById(barTierId)?.limitMinutes ?? null;
+  const barFloor = browseFloorById(barFloorId)?.min ?? null;
+  const floorMin = browseFloorById(ratingFloorId)?.min ?? null;
+  return (limitMinutes ?? Infinity) > (barLimit ?? Infinity)
+    || (floorMin ?? 0) < (barFloor ?? 0);
 }

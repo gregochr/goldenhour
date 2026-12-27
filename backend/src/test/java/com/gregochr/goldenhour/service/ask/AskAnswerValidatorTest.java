@@ -225,8 +225,8 @@ class AskAnswerValidatorTest {
         String served = servedSummary(sixty);
 
         assertThat(served.codePointCount(0, served.length())).isLessThanOrEqualTo(500);
-        assertThat(served).isEqualTo(String.join(" ", java.util.Collections.nCopies(23, word)));
-        assertThat(served.split(" ")).allMatch(word::equals);
+        assertThat(served).isEqualTo(String.join(" ", java.util.Collections.nCopies(23, word)) + "\u2026");
+        assertThat(served.split(" ")).allMatch(w -> w.startsWith(word));
         ThreadExchange echoed = new ThreadExchange("Best spot?", served, null, null,
                 java.time.LocalDateTime.of(2026, 10, 5, 12, 0), false);
         assertThat(AskThreadValidation.validate(List.of(echoed), 8).exchanges().get(0).summary()).isEqualTo(served);
@@ -269,7 +269,7 @@ class AskAnswerValidatorTest {
     }
 
     @Test
-    @DisplayName("a summary within the bound is served byte for byte, and one long word is cut at the bound")
+    @DisplayName("a summary within the bound is served byte for byte, and one long word is cut with an ellipsis")
     void summary_boundIsOnlyAppliedWhenNeeded() {
         String normal = "Bamburgh has high water on the light on Saturday, so go early.";
         String hugeWord = "a".repeat(800);
@@ -277,7 +277,7 @@ class AskAnswerValidatorTest {
         assertThat(servedSummary(normal))
                 .isEqualTo(normal);
         assertThat(servedSummary(hugeWord))
-                .isEqualTo("a".repeat(500));
+                .isEqualTo("a".repeat(499) + "\u2026");
     }
 
     @Test
@@ -404,6 +404,25 @@ class AskAnswerValidatorTest {
         });
     }
 
+    @Test
+    @DisplayName("a later day of a per-day snow spell is still accepted: the validator matches type and date")
+    void event_laterSnowDay_accepted() {
+        AskSnapshot snapshot = snapshot(null, AskFixtures.slot(1L, "A", 4));
+        AskEvidence evidence = new AskEvidence(Set.of(), Set.of(
+                new AskEvidence.EventFact("SNOW_FRESH", "Fresh snow", TODAY),
+                new AskEvidence.EventFact("SNOW_FRESH", "Fresh snow", TODAY.plusDays(1)),
+                new AskEvidence.EventFact("SNOW_FRESH", "Fresh snow", TODAY.plusDays(2))), 1);
+        Raw raw = new Raw(true, "Snow on the third day.", null, List.of(
+                new RawEvent("SNOW_FRESH", TODAY.plusDays(2), "Still lying")), null);
+
+        Result result = validate(raw, snapshot, evidence);
+
+        assertThat(result.answer().events()).singleElement().satisfies(e -> {
+            assertThat(e.type()).isEqualTo("SNOW_FRESH");
+            assertThat(e.date()).isEqualTo(TODAY.plusDays(2));
+        });
+    }
+
     private static final String WARNING = "Certified solar filter on the lens — not only over your eye";
 
     @Test
@@ -515,6 +534,24 @@ class AskAnswerValidatorTest {
                 List.of(new RawEvent("ECLIPSE", null, "x")), null), snapshot, evidence);
 
         assertThat(result.answer().events().getFirst().safetyNote()).isEqualTo(WARNING);
+    }
+
+    @Test
+    @DisplayName("facts that tie on date and note resolve to the first returned, whichever way round they came")
+    void event_aTieResolvesToTheFirstReturned() {
+        AskSnapshot snapshot = snapshot(null, AskFixtures.slot(1L, "A", 4));
+        List<AskEvidence.EventFact> returned = java.util.stream.IntStream.range(0, 12)
+                .mapToObj(i -> new AskEvidence.EventFact("KING_TIDE", "Label " + i, TOMORROW))
+                .toList();
+        Raw raw = new Raw(true, "Tides.", null, List.of(new RawEvent("KING_TIDE", null, "Big")), null);
+
+        for (List<AskEvidence.EventFact> order : List.of(returned, returned.reversed())) {
+            AskEvidence evidence = new AskEvidence(Set.of(), new java.util.LinkedHashSet<>(order), 2);
+
+            assertThat(evidence.events()).containsExactlyElementsOf(order);
+            assertThat(validate(raw, snapshot, evidence).answer().events().getFirst().label())
+                    .isEqualTo(order.getFirst().label());
+        }
     }
 
     @Test
@@ -1515,5 +1552,20 @@ class AskAnswerValidatorTest {
 
         assertThat(result.accepted()).isFalse();
         assertThat(result.reason()).contains("events question answered \"none\"");
+    }
+
+    @Test
+    @DisplayName("ReadyContext.NONE reads as the seven-argument form with a null anchor and events question")
+    void readyContextNone_behavesAsTypedQuestion() {
+        AskSnapshot snapshot = snapshot(null, AskFixtures.slot(1L, "Whitby", 4));
+        Raw raw = answer("Whitby tonight.", rawPick(1L, "Clear west"));
+        AskEvidence evidence = evidenceOf(pair(1L));
+
+        Result viaNone = validator.validate(raw, snapshot, evidence, AskScope.ALL, false,
+                AskAnswerValidator.ReadyContext.NONE);
+        Result viaSeven = validator.validate(raw, snapshot, evidence, AskScope.ALL, null, null, false);
+
+        assertThat(viaNone.accepted()).isTrue();
+        assertThat(viaNone.answer().picks()).isEqualTo(viaSeven.answer().picks());
     }
 }

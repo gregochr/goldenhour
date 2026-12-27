@@ -89,33 +89,31 @@ class TideWordingTest {
     private static final LocalDateTime SOLAR_EVENT = LocalDateTime.of(2026, 1, 27, 18, 16);
 
     @Test
-    @DisplayName("match: state, direction, the nearest-extreme phrase, then the height — the "
-            + "spec's own worked example")
-    void matchStatesStateDirectionOffsetThenHeight() {
+    @DisplayName("match: state, direction, the nearest-extreme phrase, with no height after it")
+    void matchStatesStateDirectionThenOffset() {
         assertThat(TideWording.tideFitPhrase(true, Set.of(TideType.HIGH), "HIGH", "FALLING",
-                "HW 19:52 · 36m before sunset", SOLAR_EVENT, "3.9 m", "4.3 m"))
-                .isEqualTo("high water, falling · HW 19:52 · 36m before sunset · 3.9 m");
+                "HW 19:52 · 36m before sunset", SOLAR_EVENT))
+                .isEqualTo("high water, falling · HW 19:52 · 36m before sunset");
     }
 
     @Test
-    @DisplayName("miss: wants clause, state and direction at the light's own clock, then the "
-            + "height against the day's high — the spec's own worked example")
-    void missStatesWantsStateDirectionClockThenHeightOfDayHigh() {
+    @DisplayName("miss: wants clause, state and direction at the light's own clock, "
+            + "with no height after it")
+    void missStatesWantsStateDirectionThenClock() {
         assertThat(TideWording.tideFitPhrase(false, Set.of(TideType.LOW), "MID", "RISING",
-                "HW 09:19 · 2h35 after sunrise", LocalDateTime.of(2026, 1, 27, 5, 42),
-                "2.6 m", "4.3 m"))
-                .isEqualTo("wants low water · mid tide, rising at 05:42 · 2.6 m of 4.3 m");
+                "HW 09:19 · 2h35 after sunrise", LocalDateTime.of(2026, 1, 27, 5, 42)))
+                .isEqualTo("wants low water · mid tide, rising at 05:42");
     }
 
     @Test
     @DisplayName("a match with no nearest-extreme phrase drops that clause rather than a blank one")
     void matchWithNoNearestPhraseDropsThatClause() {
         assertThat(TideWording.tideFitPhrase(true, Set.of(TideType.HIGH), "HIGH", "FALLING",
-                null, SOLAR_EVENT, "3.9 m", "4.3 m"))
-                .isEqualTo("high water, falling · 3.9 m");
+                null, SOLAR_EVENT))
+                .isEqualTo("high water, falling");
         assertThat(TideWording.tideFitPhrase(true, Set.of(TideType.HIGH), "HIGH", "FALLING",
-                "  ", SOLAR_EVENT, "3.9 m", "4.3 m"))
-                .isEqualTo("high water, falling · 3.9 m");
+                "  ", SOLAR_EVENT))
+                .isEqualTo("high water, falling");
     }
 
     @Test
@@ -123,8 +121,8 @@ class TideWordingTest {
             + "inventing one")
     void missWithNoPreferenceDropsTheWantsClause() {
         assertThat(TideWording.tideFitPhrase(false, Set.of(), "MID", "RISING", null,
-                SOLAR_EVENT, "2.6 m", "4.3 m"))
-                .isEqualTo("mid tide, rising at 18:16 · 2.6 m of 4.3 m");
+                SOLAR_EVENT))
+                .isEqualTo("mid tide, rising at 18:16");
     }
 
     @Test
@@ -132,9 +130,8 @@ class TideWordingTest {
             + "as the gate phrase")
     void missWantsReadInFixedOrder() {
         assertThat(TideWording.tideFitPhrase(false, Set.of(TideType.LOW, TideType.HIGH), "MID",
-                "FALLING", null, SOLAR_EVENT, "2.6 m", "4.3 m"))
-                .isEqualTo("wants high water or low water · mid tide, falling at 18:16 · "
-                        + "2.6 m of 4.3 m");
+                "FALLING", null, SOLAR_EVENT))
+                .isEqualTo("wants high water or low water · mid tide, falling at 18:16");
     }
 
     @Test
@@ -144,7 +141,7 @@ class TideWordingTest {
         // form (CLAUDE.md's "no fact twice" rule) — the miss states the light's own clock time
         // instead.
         String phrase = TideWording.tideFitPhrase(false, Set.of(TideType.LOW), "MID", "RISING",
-                "HW 09:19 · 2h35 after sunrise", SOLAR_EVENT, "2.6 m", "4.3 m");
+                "HW 09:19 · 2h35 after sunrise", SOLAR_EVENT);
         assertThat(phrase).doesNotContain("HW 09:19").doesNotContain("2h35");
     }
 
@@ -153,11 +150,11 @@ class TideWordingTest {
             + "thrown on")
     void unknownDirectionIsNamedAsMoving() {
         assertThat(TideWording.tideFitPhrase(true, Set.of(TideType.HIGH), "HIGH", "SLACK", null,
-                SOLAR_EVENT, "3.9 m", "4.3 m"))
-                .isEqualTo("high water, moving · 3.9 m");
+                SOLAR_EVENT))
+                .isEqualTo("high water, moving");
         assertThat(TideWording.tideFitPhrase(true, Set.of(TideType.HIGH), "HIGH", null, null,
-                SOLAR_EVENT, "3.9 m", "4.3 m"))
-                .isEqualTo("high water, moving · 3.9 m");
+                SOLAR_EVENT))
+                .isEqualTo("high water, moving");
     }
 
     @Test
@@ -171,11 +168,11 @@ class TideWordingTest {
         // tide gate lift's test deletions, the same asymmetry unknownDirectionIsNamedAsMoving
         // above already guards for directionWord).
         assertThat(TideWording.tideFitPhrase(true, Set.of(TideType.HIGH), "SLACK", "FALLING", null,
-                SOLAR_EVENT, "3.9 m", "4.3 m"))
-                .isEqualTo("an unknown tide, falling · 3.9 m");
+                SOLAR_EVENT))
+                .isEqualTo("an unknown tide, falling");
         assertThat(TideWording.tideFitPhrase(true, Set.of(TideType.HIGH), null, "FALLING", null,
-                SOLAR_EVENT, "3.9 m", "4.3 m"))
-                .isEqualTo("an unknown tide, falling · 3.9 m");
+                SOLAR_EVENT))
+                .isEqualTo("an unknown tide, falling");
     }
 
     @Test

@@ -97,7 +97,7 @@ function meanFinite(values) {
 
 /**
  * The region with the highest mean rating over {@code spots} — README §6: "the highest-average
- * region gets `#F9F1E2`". Ties resolve to whichever region {@code Set} iteration meets first
+ * region gets `#EDF2F7`". Ties resolve to whichever region {@code Set} iteration meets first
  * (insertion order), matching the bundle's own {@code reduce} — not specified further because two
  * regions averaging EXACTLY the same score is not a case the design distinguishes.
  *
@@ -208,7 +208,7 @@ export function homeLabelItems(homePoint, zoom) {
 
 // ── Ring labels ──────────────────────────────────────────────────────────────────────────────────
 
-/** "25 mi" — deliberately a tiny LOCAL formatter, the same call `WindowRowFieldMap.jsx` makes for
+/** "25 mi" — deliberately a tiny LOCAL formatter, the same call the since-deleted `WindowRowFieldMap.jsx` makes for
  * the identical reason (its own comment): there is no shared distance-formatting vocabulary to
  * reuse, and a plain distance is answerable from the authored mile constant alone. */
 function formatMiles(mi) {
@@ -222,7 +222,7 @@ function formatMiles(mi) {
  * bottom does not plant a label off-screen for the placer to reject anyway).
  *
  * <p>Text is a DISTANCE by default and a DURATION only when {@code reachMeasured} — the same rule
- * {@code WindowRowFieldMap}'s own ring labels apply, using the app's real
+ * the since-deleted {@code WindowRowFieldMap}'s own ring labels apply, using the app's real
  * {@code formatDriveDuration} (not the bundle's bare {@code "1h 30"} string) so the two surfaces'
  * duration text can never drift apart.
  *
@@ -275,16 +275,16 @@ export function ringLabelItems({
  * is also the one that keeps its label when space runs out (bundle rev 2's tide-chip tweak,
  * mirroring {@code map-tab-v2.js}'s own {@code tideFit(b,e)?1:0)-(tideFit(a,e)?1:0)} rule) — moved
  * from the on-the-light axis onto the served PREFERENCE axis by the tide-window increment (T4,
- * tide-window-plan.md §3): {@code tideTier === 'match'}, not {@code onTheLight}, is the fact worth
+ * tide-window-plan.md §3): {@code tideTier === 'match'} (good water, timed or not), not {@code onTheLight}, is the fact worth
  * a label now (§1 #6/§5 #3 — the two axes disagree exactly where this tiebreak matters). ⚠️ A
  * {@code 'miss'} does NOT sort below a spot with no tide fact at all — this key only ever PROMOTES
  * a match; a miss falls through to the drive-time tiebreak like every other tier, never demoted
  * below the rest (plan §3 T4 item 3, "dimmed, not dropped" applied to the label budget itself). The
  * best-in-region candidate for EVERY region is always included, from the FULL {@code spots} list,
  * not the in-view subset — "a named region always contains a named destination." The in-view
- * subset is then capped at {@link chipBudget}. In-view spots carrying {@code topicRing} (the places a
- * selected hot topic rings) come after the region guarantee and before that cap, all of them, outside
- * the budget; the order overall is Ask picks, the selected location, region bests, ringed spots, then
+ * subset is then capped at {@link chipBudget}. In-view spots carrying {@code topicMarks} (the places a
+ * selected hot topic marks) come after the region guarantee and before that cap, all of them, outside
+ * the budget; the order overall is Ask picks, the selected location, region bests, marked spots, then
  * the budgeted rest. Identity is the location NAME (this catalogue's
  * stable join key — {@code utils/heatSpots.js}'s own convention), so a duplicate spot object can
  * never appear twice.
@@ -335,25 +335,38 @@ export function chipCandidates({
     shown.push(spot);
   };
   for (const spot of bestPerRegion.values()) addUnique(spot);
-  // ⚠️ The places a selected hot topic rings (topic-ring-names-plan.md §5 A1): every one IN VIEW is
+  // ⚠️ The places the selected hot topics mark (topic-ring-names-plan.md §5 A1): every one IN VIEW is
   // offered, after the region guarantee above and ahead of the ordinary budget, and does not spend that
-  // budget (the ordinary slice below skips them). An out-of-view ringed place is not offered; the
+  // budget (the ordinary slice below skips them). An out-of-view marked place is not offered; the
   // placer's collision pass still arbitrates, so a crowd names what fits and zooming in names the rest.
-  for (const spot of inView) if (spot.topicRing) addUnique(spot);
-  for (const spot of inView.filter((s) => !s.topicRing).slice(0, budget)) addUnique(spot);
+  for (const spot of inView) if (spot.topicMarks) addUnique(spot);
+  // ⚠️ The places inside a picked-out warning (`warnIn`, weather-warnings-plan.md section 16.6) are offered exactly as
+  // the marked ones are: every one in view, outside the budget, which the ordinary slice below does not spend on them.
+  // Without this a low-rated covered place would have no chip to stand out and the budget would go to faded ones.
+  for (const spot of inView) if (spot.warnIn) addUnique(spot);
+  for (const spot of inView.filter((s) => !s.topicMarks && !s.warnIn).slice(0, budget)) addUnique(spot);
 
-  if (selectedName != null) {
-    const idx = shown.findIndex((s) => s.name === selectedName);
-    if (idx >= 0) shown.splice(idx, 1);
-    const selectedSpot = sorted.find((s) => s.name === selectedName);
-    if (selectedSpot) shown.unshift(selectedSpot);
-  }
+  if (selectedName != null) moveSelectedFirst(shown, sorted, selectedName);
+  return withPicksFirst(sorted, shown);
+}
 
-  // ⚠️ Ask PhotoCast's picks (F3, plan §2.7) go FIRST — ahead of the selected location too, which is
-  // the one thing this function otherwise promises about order — and are all offered, in view or not
-  // and whatever the budget says: the answer named them, and the greedy pass that follows gives an
-  // earlier item its space regardless of what a later one would have preferred. The chosen pick leads
-  // the others, then rank order. A spot is a pick by carrying `askPick`; identity is still the name.
+/** Puts the selected spot at the front of {@code shown}, in place, whether or not it was offered. */
+function moveSelectedFirst(shown, sorted, selectedName) {
+  const idx = shown.findIndex((s) => s.name === selectedName);
+  if (idx >= 0) shown.splice(idx, 1);
+  const selectedSpot = sorted.find((s) => s.name === selectedName);
+  if (selectedSpot) shown.unshift(selectedSpot);
+}
+
+/**
+ * ⚠️ Ask PhotoCast's picks (F3, plan §2.7) go FIRST — ahead of the selected location too, which is
+ * the one thing {@link chipCandidates} otherwise promises about order — and are all offered, in view or not
+ * and whatever the budget says: the answer named them, and the greedy pass that follows gives an
+ * earlier item its space regardless of what a later one would have preferred. The chosen pick leads
+ * the others, then rank order. A spot is a pick by carrying `askPick`; identity is still the name.
+ * With no pick, {@code shown} itself comes back.
+ */
+function withPicksFirst(sorted, shown) {
   const picks = sorted.filter((s) => s.askPick);
   if (picks.length === 0) return shown;
   picks.sort((a, b) => (Number(b.askPick.selected === true) - Number(a.askPick.selected === true))
@@ -402,10 +415,12 @@ export const STOOD_PLACE_LABEL_MIN_ZOOM = REGION_LABEL_MAX_ZOOM;
  * @param {?Set<string>} [args.takenKeys] {@code heatSpotKey}s of places that already carry a chip
  * @param {number} args.budgetLeft how many more labels the density budget allows
  * @param {?string} [args.selectedName] the selected place's name
+ * @param {?Set<string>} [args.warnNames] the places inside a picked-out warning: the ones in view are offered outside
+ *        the budget (still behind the zoom gate), as {@link chipCandidates} offers a covered ordinary chip
  * @returns {Array<object>} the stood places to measure and place, in priority order
  */
 export function stoodPlaceCandidates({
-  stoodPlaces, zoom, bounds = null, takenKeys = null, budgetLeft, selectedName = null,
+  stoodPlaces, zoom, bounds = null, takenKeys = null, budgetLeft, selectedName = null, warnNames = null,
 }) {
   if (!Array.isArray(stoodPlaces) || stoodPlaces.length === 0) return [];
   const free = stoodPlaces.filter((p) => !takenKeys || !takenKeys.has(p.key));
@@ -415,7 +430,10 @@ export function stoodPlaceCandidates({
   if (zoom < STOOD_PLACE_LABEL_MIN_ZOOM) return selected;
   const rest = free.filter((p) => (selectedName == null || p.name !== selectedName)
     && (!bounds || bounds.contains([p.lat, p.lng])));
-  return [...selected, ...rest.slice(0, Math.max(0, budgetLeft))];
+  const covered = warnNames ? rest.filter((p) => warnNames.has(p.name)) : [];
+  const budgeted = (warnNames ? rest.filter((p) => !warnNames.has(p.name)) : rest)
+    .slice(0, Math.max(0, budgetLeft));
+  return [...selected, ...covered, ...budgeted];
 }
 
 // ── The placement pass ───────────────────────────────────────────────────────────────────────────
@@ -435,11 +453,16 @@ export function stoodPlaceCandidates({
  * @param {Array<{x: number, y: number, w: number, h: number}>} [obstacles] pre-seeded boxes (the
  *        live chrome rects, {@code utils/labelPlacement.js}'s {@code seedObstacles}) — never
  *        mutated
+ * @param {object} [options]
+ * @param {number[]} [options.dy] the vertical ladder to walk; defaults to {@link MAP_NUDGES}. {@code dx} is always
+ *        {@link mapDxOffsets} unless {@code options.dx} says otherwise (badges alone pass a ladder and no dx)
+ * @param {Function} [options.dx] {@code (w) => number[]}; defaults to {@link mapDxOffsets}
  * @returns {Map<string, {x: number, y: number, w: number, h: number}>} placed boxes, keyed by each
  *          item's own {@code key}. An item with no entry here was dropped — never stacked, never
  *          shrunk (README: "an unreadable name is worse than a missing one").
  */
-export function placeLabelPass(items, frameWidth, frameHeight, obstacles = []) {
+export function placeLabelPass(items, frameWidth, frameHeight, obstacles = [], options = {}) {
+  const { dy = MAP_NUDGES, dx = mapDxOffsets } = options;
   // P4c (performance review F18): one copy per pass, pushed into, instead of a spread per placement.
   // The caller's `obstacles` is reused after the pass (MapLabels' compact-dot fallback) and never mutated.
   const boxes = [...obstacles];
@@ -451,7 +474,7 @@ export function placeLabelPass(items, frameWidth, frameHeight, obstacles = []) {
       boxes,
       frameWidth,
       frameHeight,
-      { dy: MAP_NUDGES, dx: mapDxOffsets },
+      { dy, dx },
     );
     if (box) {
       boxes.push(box);

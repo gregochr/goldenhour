@@ -6,7 +6,7 @@
  * {@code App}, the map overlay is another, and Ask's own sheet is portalled to {@code <body>}. But
  * {@code Modal} renders IN PLACE rather than through a portal, so every dialog the shell does own is
  * a DESCENDANT of its root and every one it does not is not. Containment therefore answers "is this
- * mine" without naming any of them — which is what lets the window popup be treated differently from
+ * mine" without naming any of them — which is what lets a dialog the shell owns be treated differently from
  * the settings modal by callers that care to.
  *
  * <p>Read at press time, from the DOM, by three callers that must never disagree: the {@code /}
@@ -17,7 +17,7 @@
  * foreign: not locating your own root is not evidence that nothing is over you.
  *
  * <p>{@code ignore} names the one dialog a caller is about to close itself: Ask's own sheet is outside the
- * root, and "Open in Plan ›" pressed inside it closes it first, so it is not a second modal for that press
+ * root, and "Show on map" pressed inside it closes it first, so it is not a second modal for that press
  * to refuse (F5). Nothing else is ever ignored.
  *
  * @param {?Element} root the shell's root node

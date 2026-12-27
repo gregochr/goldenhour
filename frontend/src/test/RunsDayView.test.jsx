@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import './runsViewMocks.js';
 import RunsView from '../components/runs/RunsView.jsx';
 import { cycleDetail, jobDetail, runsPage } from './runsFixtures.js';
 import {
@@ -12,22 +13,6 @@ import {
 // the summary, the date bar and its keys, the calendar disclosure, the strip, the filter chips, the expanded row and
 // its external calls, and every state. The network is mocked at the API modules.
 
-vi.mock('../api/runsApi.js', () => ({
-  fetchRuns: vi.fn(), fetchJobRun: vi.fn(), fetchRunDay: vi.fn(), fetchRunCalendar: vi.fn(), fetchRunCalls: vi.fn(),
-  fetchRunCost: vi.fn(), fetchRunTiming: vi.fn(),
-}));
-vi.mock('../api/pipelineRunApi.js', () => ({ fetchPipelineRunDetail: vi.fn() }));
-vi.mock('../api/metricsApi', () => ({
-  getApiCalls: vi.fn(), getBatchSummary: vi.fn(), getDispositionBreakdown: vi.fn(),
-}));
-vi.mock('../api/batchApi', () => ({ getRegions: vi.fn(), submitScheduledBatch: vi.fn(), submitJfdiBatch: vi.fn() }));
-vi.mock('../api/forecastApi', () => ({ refreshTideData: vi.fn(), backfillTideData: vi.fn(), fetchLocations: vi.fn() }));
-vi.mock('../api/auroraApi', () => ({ enrichBortle: vi.fn() }));
-vi.mock('../api/briefingApi.js', () => ({ runBriefing: vi.fn() }));
-vi.mock('../api/runProgressApi', () => ({ subscribeToRunProgress: vi.fn(() => () => {}) }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ isAdmin: true, role: 'ADMIN' }) }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null, loading: false }) }));
-vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
 
 import {
@@ -160,7 +145,7 @@ describe('Day view: today\'s rows', () => {
   it('shows a cycle with its CYCLE tag, subline, duration, cost and Done', async () => {
     renderView();
     await loaded();
-    expect(screen.getByTestId('runs-day-cycle-tag-cycle-568')).toHaveTextContent('CYCLE');
+    expect(screen.getByTestId('runs-day-cycle-tag-cycle-568')).toHaveTextContent('Cycle');
     expect(screen.getByTestId('runs-day-name-cycle-568')).toHaveTextContent('Overnight cycle');
     expect(screen.getByTestId('runs-day-subline-cycle-568')).toHaveTextContent('Cycle #568 · nightly · 5 batches');
     expect(screen.getByTestId('runs-day-start-cycle-568')).toHaveTextContent('02:56');
@@ -193,23 +178,23 @@ describe('Day view: today\'s rows', () => {
     const hollow = screen.getByTestId('runs-day-status-sched-afternoon-1').firstChild;
     expect(hollow.className).toContain('border-dashed');
     const filled = screen.getByTestId('runs-day-status-job-1').firstChild;
-    expect(filled.className).toContain('bg-plex-ok');
+    expect(filled.className).toContain('bg-ok');
   });
 
-  it('colours Partial amber, Failed coral and Running tide; the words always show', async () => {
+  it('colours Partial amber, Failed danger and Running tide; the words always show', async () => {
     serveDays([
       dayRow({ id: 'job-1', jobRunId: 1, status: 'PARTIAL', note: 'Some regions errored', noteTone: 'WARN' }),
       dayRow({ id: 'job-2', jobRunId: 2, status: 'FAILED', note: 'Did not finish', noteTone: 'ERROR' }),
       dayRow({ id: 'job-3', jobRunId: 3, status: 'RUNNING', endedAt: null, durationSeconds: null, startedAt: '2026-11-02T09:00:00Z' }),
     ]);
     renderView();
-    expect((await screen.findByTestId('runs-day-status-job-1')).className).toContain('text-verdict-marginal');
+    expect((await screen.findByTestId('runs-day-status-job-1')).className).toContain('text-caution');
     expect(screen.getByTestId('runs-day-status-job-1')).toHaveTextContent('Partial');
-    expect(screen.getByTestId('runs-day-status-job-2').className).toContain('text-plex-coral');
+    expect(screen.getByTestId('runs-day-status-job-2').className).toContain('text-danger');
     expect(screen.getByTestId('runs-day-status-job-2')).toHaveTextContent('Failed');
     expect(screen.getByTestId('runs-day-status-job-3').className).toContain('text-tide');
-    expect(screen.getByTestId('runs-day-note-job-1').className).toContain('text-verdict-marginal');
-    expect(screen.getByTestId('runs-day-note-job-2').className).toContain('text-plex-coral');
+    expect(screen.getByTestId('runs-day-note-job-1').className).toContain('text-caution');
+    expect(screen.getByTestId('runs-day-note-job-2').className).toContain('text-danger');
     expect(screen.queryByTestId('runs-day-note-job-3')).toBeNull();
   });
 
@@ -264,11 +249,11 @@ describe('Day view: a past day', () => {
     expect(screen.getByTestId('runs-summary-runs-value')).toHaveTextContent('14');
     expect(screen.getByTestId('runs-summary-runs-sub')).toHaveTextContent('3 cycles · 11 jobs');
     expect(screen.getByTestId('runs-summary-attention-value')).toHaveTextContent('2');
-    expect(screen.getByTestId('runs-summary-attention-value').className).toContain('text-verdict-marginal');
+    expect(screen.getByTestId('runs-summary-attention-value').className).toContain('text-caution');
     expect(screen.getByTestId('runs-summary-attention-sub')).toHaveTextContent('1 partial · 1 failed');
     expect(screen.getByTestId('runs-summary-spend-value')).toHaveTextContent('£7.43');
     expect(screen.getByTestId('runs-summary-spend-sub')).toHaveTextContent('+71% vs 30-day avg £4.36');
-    expect(screen.getByTestId('runs-summary-spend-sub').className).toContain('text-verdict-marginal');
+    expect(screen.getByTestId('runs-summary-spend-sub').className).toContain('text-caution');
     expect(screen.getByTestId('runs-summary-slowest-value')).toHaveTextContent('28m 41s');
     expect(screen.getByTestId('runs-summary-slowest-sub')).toHaveTextContent('Afternoon refresh · median 15m 30s');
   });
@@ -278,7 +263,7 @@ describe('Day view: a past day', () => {
     renderView();
     await screen.findByTestId('runs-day-row-job-9001');
     expect(screen.getByTestId('runs-summary-spend-sub')).toHaveTextContent('-22% vs 30-day avg');
-    expect(screen.getByTestId('runs-summary-spend-sub').className).toContain('text-plex-ok');
+    expect(screen.getByTestId('runs-summary-spend-sub').className).toContain('text-ok');
   });
 
   it('reads "No 30-day average yet" and "No cycles ran" when the server has neither', async () => {
@@ -293,7 +278,7 @@ describe('Day view: a past day', () => {
     expect(screen.getByTestId('runs-summary-slowest-value')).toHaveTextContent('—');
     expect(screen.getByTestId('runs-summary-slowest-sub')).toHaveTextContent('No cycles ran');
     expect(screen.getByTestId('runs-summary-attention-sub')).toHaveTextContent('Nothing needed attention');
-    expect(screen.getByTestId('runs-summary-attention-value').className).not.toContain('text-verdict-marginal');
+    expect(screen.getByTestId('runs-summary-attention-value').className).not.toContain('text-caution');
   });
 
   it('says a spend with an unknown cost in it is not final', async () => {
@@ -326,7 +311,7 @@ describe('Day view: today\'s summary', () => {
     renderView();
     await loaded();
     expect(screen.getByTestId('runs-summary-attention-sub')).toHaveTextContent('Tide data, Briefing');
-    expect(screen.getByTestId('runs-summary-attention-value').className).toContain('text-verdict-marginal');
+    expect(screen.getByTestId('runs-summary-attention-value').className).toContain('text-caution');
   });
 
   it('has an em dash and "Nothing else today" when nothing is left to run, and "~" on an estimated next', async () => {
@@ -568,7 +553,7 @@ describe('Day view: the calendar disclosure (F2)', () => {
     const today = screen.getByTestId('runs-cal-cell-2026-11-02');
     expect(today).toHaveAttribute('aria-current', 'date');
     expect(today).toHaveAttribute('aria-selected', 'true');
-    expect(today.className).toContain('bg-plex-text');
+    expect(today.className).toContain('bg-ink');
     const future = screen.getByTestId('runs-cal-cell-2026-11-03');
     expect(future).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(future);
@@ -1027,7 +1012,7 @@ describe('Day view: the external calls table', () => {
     expect(anthropic).toHaveTextContent('£1.38');
   });
 
-  it('shows error detail under the purpose, amber for some errors and coral for all, with the status words', async () => {
+  it('shows error detail under the purpose, amber for some errors and danger for all, with the status words', async () => {
     fetchRunCalls.mockResolvedValue(callsResponse([
       callService({
         service: 'anthropic', label: 'Anthropic', purpose: 'Messages · ready answers', errors: 3, status: 'ERRORS',
@@ -1041,10 +1026,10 @@ describe('Day view: the external calls table', () => {
     await expand();
     const ok = await screen.findByTestId('runs-calls-row-anthropic');
     expect(ok).toHaveTextContent('Errors');
-    expect(within(ok).getByTestId('runs-calls-error-summary').className).toContain('text-verdict-marginal');
+    expect(within(ok).getByTestId('runs-calls-error-summary').className).toContain('text-caution');
     const failed = screen.getByTestId('runs-calls-row-light-pollution');
     expect(failed).toHaveTextContent('Failed');
-    expect(within(failed).getByTestId('runs-calls-error-summary').className).toContain('text-plex-coral');
+    expect(within(failed).getByTestId('runs-calls-error-summary').className).toContain('text-danger');
   });
 
   it('says a failed fetch is a failed fetch, distinct from a run whose calls errored, and retries', async () => {
@@ -1173,7 +1158,7 @@ describe('Day view: the strip', () => {
     expect(screen.getByTestId('runs-strip-title')).toHaveTextContent('The day at a glance');
   });
 
-  it('draws a scheduled block dashed and unfilled, a partial one with an amber ring, a failed one coral', async () => {
+  it('draws a scheduled block dashed and unfilled, a partial one with an amber ring, a failed one danger', async () => {
     serveDays([
       scheduledRow({ id: 'sched-1' }),
       dayRow({ id: 'job-2', jobRunId: 2, status: 'PARTIAL' }),
@@ -1183,8 +1168,8 @@ describe('Day view: the strip', () => {
     const scheduled = (await screen.findByTestId('runs-strip-block-sched-1')).querySelector('rect');
     expect(scheduled).toHaveAttribute('stroke-dasharray', '3 2');
     expect(scheduled.getAttribute('class')).toContain('fill-transparent');
-    expect(screen.getByTestId('runs-strip-block-job-2').querySelector('rect').getAttribute('class')).toContain('stroke-verdict-marginal');
-    expect(screen.getByTestId('runs-strip-block-job-3').querySelector('rect').getAttribute('class')).toContain('stroke-plex-coral');
+    expect(screen.getByTestId('runs-strip-block-job-2').querySelector('rect').getAttribute('class')).toContain('stroke-caution');
+    expect(screen.getByTestId('runs-strip-block-job-3').querySelector('rect').getAttribute('class')).toContain('stroke-danger');
   });
 
   it('colours a block by its type, from the --color-run-* tokens', async () => {
@@ -1268,7 +1253,7 @@ describe('Day view: the strip', () => {
     expect(strip).toHaveAttribute('tabindex', '0');
     expect(strip).toHaveAttribute('role', 'region');
     expect(strip).toHaveAttribute('aria-label', 'Runs timeline, scrolls sideways');
-    expect(strip.className).toContain('focus-visible:outline-plex-gold');
+    expect(strip.className).toContain('focus-visible:outline-focus');
   });
 
   it('does not scroll on a wide screen', async () => {

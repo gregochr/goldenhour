@@ -18,11 +18,11 @@ const MISS = { tier: 'miss', state: 'MID', shortfall: 'DOWN', clause: 'wants the
 
 describe('pickWhen', () => {
   it('is the weekday and the served time', () => {
-    expect(pickWhen(card())).toBe('Mon 18:41');
+    expect(pickWhen(card())).toEqual(['Mon 18:41']);
   });
 
   it('is the weekday alone when the slot carries no time', () => {
-    expect(pickWhen(card({ eventTime: null }))).toBe('Mon');
+    expect(pickWhen(card({ eventTime: null }))).toEqual(['Mon']);
   });
 });
 
@@ -39,8 +39,8 @@ describe('PickScore', () => {
     const score = screen.getByTestId('score');
     expect(score).toHaveAttribute('data-tier', 'WORTH_IT');
     expect(score).toHaveClass('wf-ask-sc');
-    expect(within(score).getByText('· 5★')).toHaveAttribute('aria-hidden', 'true');
-    expect(score).toHaveTextContent('Worth it · 5★, 5 stars');
+    expect(within(score).getByText('5★')).toHaveAttribute('aria-hidden', 'true');
+    expect(score).toHaveTextContent('Worth it 5★, 5 stars');
     // The glyph lives only in the aria-hidden span; the spoken sentence says "stars" once and no ★.
     const spoken = score.querySelector('.sr-only');
     expect(spoken).toHaveTextContent(/^, 5 stars$/);

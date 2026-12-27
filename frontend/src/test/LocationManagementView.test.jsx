@@ -2,30 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import LocationManagementView from '../components/LocationManagementView.jsx';
 
-vi.mock('../api/forecastApi', () => ({
-  fetchLocations: vi.fn(),
-  addLocation: vi.fn(),
-  updateLocation: vi.fn(),
-  setLocationEnabled: vi.fn(),
-  geocodePlace: vi.fn(),
-  enrichLocation: vi.fn(),
-  resetLocationFailures: vi.fn(),
-  fetchValleyFloorCandidates: vi.fn(),
-  fetchValleyFloorCell: vi.fn(),
-}));
-vi.mock('../api/regionApi', () => ({ fetchRegions: vi.fn() }));
-vi.mock('../api/areaApi', () => ({
-  fetchAreas: vi.fn(),
-  fetchUncoveredLocations: vi.fn(),
-  createArea: vi.fn(),
-  updateArea: vi.fn(),
-  setAreaLocations: vi.fn(),
-  deleteArea: vi.fn(),
-  fetchLocationAliases: vi.fn(),
-  setLocationAliases: vi.fn(),
-}));
-vi.mock('../api/tideApi', () => ({ fetchTideStats: vi.fn(), fetchAllTideStats: vi.fn() }));
-vi.mock('../api/driveTimesAdminApi', () => ({ fetchUnroutableLocations: vi.fn(() => Promise.resolve([])) }));
+vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
+vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
+vi.mock('../api/regionApi', async () => (await import('./locationManagementMocks.js')).regionApiMock());
+vi.mock('../api/areaApi', async () => (await import('./locationManagementMocks.js')).areaApiMock());
+vi.mock('../api/tideApi', async () => (await import('./locationManagementMocks.js')).tideApiMock());
+vi.mock('../api/driveTimesAdminApi', async () => (await import('./locationManagementMocks.js')).driveTimesAdminApiMock());
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn(() => false) }));
 
 import { fetchLocations, resetLocationFailures } from '../api/forecastApi';
@@ -122,12 +104,12 @@ describe('LocationManagementView — the list', () => {
     fetchLocations.mockResolvedValue([{ ...AMBLE, solarEventType: ['SUNSET'] }, DURHAM]);
     await renderLoaded();
 
-    expect(screen.getByTestId('location-tides-3-HIGH')).toHaveClass('text-plex-text');
-    expect(screen.getByTestId('location-tides-3-MID')).toHaveClass('text-plex-text-faint');
-    expect(screen.getByTestId('location-tides-3-LOW')).toHaveClass('text-plex-text-faint');
-    expect(screen.getByTestId('location-light-3-SUNSET')).toHaveClass('text-plex-text');
-    expect(screen.getByTestId('location-light-3-SUNRISE')).toHaveClass('text-plex-text-faint');
-    expect(screen.getByTestId('location-light-3-ALLDAY')).toHaveClass('text-plex-text-faint');
+    expect(screen.getByTestId('location-tides-3-HIGH')).toHaveClass('text-ink');
+    expect(screen.getByTestId('location-tides-3-MID')).toHaveClass('text-ink-3');
+    expect(screen.getByTestId('location-tides-3-LOW')).toHaveClass('text-ink-3');
+    expect(screen.getByTestId('location-light-3-SUNSET')).toHaveClass('text-ink');
+    expect(screen.getByTestId('location-light-3-SUNRISE')).toHaveClass('text-ink-3');
+    expect(screen.getByTestId('location-light-3-ALLDAY')).toHaveClass('text-ink-3');
     expect(screen.getByTestId('location-tides-none-6')).toHaveTextContent('—');
   });
 

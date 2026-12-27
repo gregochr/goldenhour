@@ -2,8 +2,8 @@ import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
 import KvList from '../data/KvList.jsx';
 import CycleBatches from './CycleBatches.jsx';
-import CycleComparison from './CycleComparison.jsx';
 import CyclePhases from './CyclePhases.jsx';
+import PanelStateText from './PanelStateText.jsx';
 import { formatRelativeTimeUk, formatTimestampUk } from '../../utils/conversions.js';
 import { cycleMetaLine, cycleName, waitingBatches } from '../../utils/cycleView.js';
 import { cycleStatusView } from '../../utils/runStatus.js';
@@ -29,11 +29,11 @@ function WaitingBox({ detail, fetchedAt }) {
   if (run.status !== 'RUNNING' || !run.waitingOn) return null;
   const heading = waiting.length > 0 ? `Waiting on ${waiting.length} of ${total} batches` : run.waitingOn;
   return (
-    <div className="border-b border-plex-border px-[18px] py-3 max-[639px]:px-4">
+    <div className="border-b border-line px-[18px] py-3 max-[639px]:px-4">
       <div className="rounded-lg border border-tide/40 bg-tide/10 px-3 py-2.5" data-testid="pipeline-run-detail-waiting">
-        <p className="break-words text-[13px] font-semibold text-plex-text">{heading}</p>
+        <p className="break-words text-ctl font-semibold text-ink">{heading}</p>
         {waiting.length > 0 && (
-          <p className="mt-0.5 break-words text-[12.5px] text-plex-text-secondary [overflow-wrap:anywhere]">
+          <p className="mt-0.5 break-words text-row text-ink-2 [overflow-wrap:anywhere]">
             {waitingDetail(waiting, submittedAt, fetchedAt)}
           </p>
         )}
@@ -49,15 +49,15 @@ function FailureBox({ run }) {
   if (!run.failureReason || (run.status !== 'DEGRADED' && run.status !== 'FAILED')) return null;
   const failed = run.status === 'FAILED';
   return (
-    <div className="border-b border-plex-border px-[18px] py-3 max-[639px]:px-4">
+    <div className="border-b border-line px-[18px] py-3 max-[639px]:px-4">
       <div
-        className={`rounded-lg border px-3 py-2.5 ${failed ? 'border-plex-coral/50 bg-plex-coral/10' : 'border-verdict-marginal/50 bg-verdict-marginal/10'}`}
+        className={`rounded-lg border px-3 py-2.5 ${failed ? 'border-danger/50 bg-danger/10' : 'border-caution/50 bg-caution/10'}`}
         data-testid={failed ? 'pipeline-run-detail-failure' : 'pipeline-run-detail-degraded'}
       >
-        <p className={`text-[11px] font-semibold uppercase tracking-wider ${failed ? 'text-plex-coral' : 'text-verdict-marginal'}`}>
+        <p className={`text-meta font-semibold ${failed ? 'text-danger' : 'text-caution'}`}>
           {failed ? 'Failed' : 'Degraded'}
         </p>
-        <p className="mt-0.5 break-words text-[13px] text-plex-text [overflow-wrap:anywhere]">{run.failureReason}</p>
+        <p className="mt-0.5 break-words text-ctl text-ink [overflow-wrap:anywhere]">{run.failureReason}</p>
       </div>
     </div>
   );
@@ -81,17 +81,37 @@ function RefreshAction({ onRefresh }) {
 
 RefreshAction.propTypes = { onRefresh: PropTypes.func.isRequired };
 
+/** The footer's rows: the batch cost (so far, while running) and when the cycle completed. */
+function cycleFooterItems(detail) {
+  const { run } = detail;
+  const usd = formatSpendUsd(detail.costMicroDollars);
+  const cost = runCostText({ costMicroDollars: detail.costMicroDollars, costGbpRate: detail.costGbpRate });
+  return [
+    {
+      label: run.status === 'RUNNING' ? 'Batch cost so far' : 'Batch cost',
+      testId: 'cycle-cost',
+      value: (
+        <span className="tabular-nums">
+          {cost}
+          {cost !== '—' && usd && <span className="ml-2 text-ink-3">{usd}</span>}
+        </span>
+      ),
+    },
+    { label: 'Completed', testId: 'cycle-completed', value: run.completedAt ? formatTimestampUk(run.completedAt) : null },
+  ];
+}
+
 /**
  * The cycle panel (plan §5.2, R2b): everything the old Pipeline Runs detail showed, in sections that appear only when
  * they have data. Title is the cycle's name, then the meta, a waiting box (running) or a failure box (degraded or
- * failed), the comparison (only with one), the phases, the batches, and a footer with the batch cost and the
+ * failed), the phases, the batches, and a footer with the batch cost and the
  * completed time. A batch row opens that batch's job-run panel.
  *
  * <p>The footer's cost is the detail's own ({@code costMicroDollars}, {@code costGbpRate}: the batch cost by the list
  * row's rule); zero or absent reads as an em dash, never as a zero amount.
  *
  * @param {object} props
- * @param {object|null} props.detail the cycle detail ({@code run}, {@code phases}, {@code batches}, {@code comparison})
+ * @param {object|null} props.detail the cycle detail ({@code run}, {@code phases}, {@code batches})
  * @param {object|null} [props.item] the cycle's list row, when it is on the loaded page (its served name)
  * @param {boolean} props.loading true until the cycle arrives
  * @param {string|null} [props.error] why it could not load
@@ -107,9 +127,6 @@ export default function CyclePanel({
   onOpenBatch,
 }) {
   if (!detail) {
-    let message = 'Loading...';
-    if (notFound) message = 'This cycle no longer exists.';
-    else if (error) message = error;
     return (
       <PanelShell
         title={`Cycle #${id}`}
@@ -117,34 +134,19 @@ export default function CyclePanel({
         testIdPrefix="cycle-panel"
         headerAction={error && !loading ? <RefreshAction onRefresh={onRefresh} /> : null}
       >
-        <p
-          className={`px-[18px] py-4 text-sm ${error && !loading ? 'text-plex-coral' : 'text-plex-text-muted'}`}
-          data-testid="cycle-panel-state"
-        >
-          {message}
-        </p>
+        <PanelStateText
+          testId="cycle-panel-state"
+          loading={loading}
+          error={error}
+          notFound={notFound}
+          goneText="This cycle no longer exists."
+        />
       </PanelShell>
     );
   }
 
   const { run } = detail;
   const status = cycleStatusView(run.status);
-  const running = run.status === 'RUNNING';
-  const usd = formatSpendUsd(detail.costMicroDollars);
-  const cost = runCostText({ costMicroDollars: detail.costMicroDollars, costGbpRate: detail.costGbpRate });
-  const footerItems = [
-    {
-      label: running ? 'Batch cost so far' : 'Batch cost',
-      testId: 'cycle-cost',
-      value: (
-        <span className="font-mono">
-          {cost}
-          {cost !== '—' && usd && <span className="ml-2 text-plex-text-muted">{usd}</span>}
-        </span>
-      ),
-    },
-    { label: 'Completed', testId: 'cycle-completed', value: run.completedAt ? formatTimestampUk(run.completedAt) : null },
-  ];
 
   return (
     <PanelShell
@@ -155,18 +157,17 @@ export default function CyclePanel({
       headerAction={<RefreshAction onRefresh={onRefresh} />}
       footer={(
         <div className="px-[18px] py-3 max-[639px]:px-4" data-testid="cycle-footer">
-          <KvList items={footerItems} />
+          <KvList items={cycleFooterItems(detail)} />
         </div>
       )}
     >
       {error && (
-        <p className="border-b border-plex-border px-[18px] py-2 text-[12.5px] text-plex-coral max-[639px]:px-4" data-testid="cycle-panel-error">
+        <p className="border-b border-line px-[18px] py-2 text-row text-danger max-[639px]:px-4" data-testid="cycle-panel-error">
           {error}
         </p>
       )}
       <WaitingBox detail={detail} fetchedAt={fetchedAt} />
       <FailureBox run={run} />
-      {detail.comparison && <CycleComparison comparison={detail.comparison} />}
       <CyclePhases detail={detail} />
       <CycleBatches batches={detail.batches ?? []} onOpen={onOpenBatch} />
     </PanelShell>
@@ -178,7 +179,6 @@ CyclePanel.propTypes = {
     run: PropTypes.object.isRequired,
     phases: PropTypes.arrayOf(PropTypes.object),
     batches: PropTypes.arrayOf(PropTypes.object),
-    comparison: PropTypes.object,
     costMicroDollars: PropTypes.number,
     costGbpRate: PropTypes.number,
   }),

@@ -3,11 +3,11 @@ import { formatClockUk } from '../../../utils/runsView.js';
 import { SCHEDULER_HREF, formatMinutes } from '../../../utils/runsTiming.js';
 import { isCycleType } from '../../../utils/runsDay.js';
 
-const CARD = 'rounded-xl border border-plex-border bg-plex-surface p-4 max-[639px]:px-3';
+const CARD = 'rounded-xl border border-line bg-surface p-4 max-[639px]:px-3';
 
 /** The card's note: small, quiet. */
 function Note({ children, testId }) {
-  return <p className="mt-3 text-[12px] leading-relaxed text-plex-text-secondary" data-testid={testId}>{children}</p>;
+  return <p className="mt-3 text-row leading-relaxed text-ink-2" data-testid={testId}>{children}</p>;
 }
 
 Note.propTypes = { children: PropTypes.node.isRequired, testId: PropTypes.string.isRequired };
@@ -21,6 +21,52 @@ function sunriseText(timing) {
     ? `${clock} today · ${formatMinutes(slack)} of slack at the 9-in-10 line`
     : `${clock} today · ${formatMinutes(-slack)} short at the 9-in-10 line`;
 }
+
+/** The Afternoon refresh without a sunset trigger: there is nothing to replay, so it links to the Scheduler. */
+function AfternoonCard({ timing }) {
+  const { typeLabel } = timing;
+  const sunrise = timing.trigger?.solarEvent === 'SUNRISE';
+  return (
+    <section className={CARD} data-testid="runs-ready-card">
+      <h3 className="text-ctl font-semibold text-ink">Plan around sunset</h3>
+      <Note testId="runs-ready-fixed">
+        {sunrise
+          ? `${typeLabel} starts relative to sunrise, not sunset, so there is no sunset start to plan.`
+          : `${typeLabel} has no sun-relative trigger, so there is nothing to plan around.`}{' '}
+        Switch it to a sunset trigger in the Scheduler to use the planner.
+      </Note>
+      <a href={SCHEDULER_HREF} className="btn-secondary mt-3 inline-flex items-center text-xs max-[639px]:min-h-11" data-testid="runs-ready-scheduler">
+        Open in Scheduler
+      </a>
+    </section>
+  );
+}
+
+AfternoonCard.propTypes = {
+  timing: PropTypes.shape({ typeLabel: PropTypes.string.isRequired, trigger: PropTypes.object }).isRequired,
+};
+
+/** A type that is not a cycle: where it sits after one, or why it has no ready-by time. */
+function ChainCard({ type, typeLabel }) {
+  const chained = type === 'ASK_READY' || type === 'BRIEFING';
+  return (
+    <section className={CARD} data-testid="runs-ready-card">
+      <h3 className="text-ctl font-semibold text-ink">Where it sits in the chain</h3>
+      <p className="mt-3 text-ctl leading-relaxed text-ink-2" data-testid="runs-ready-explainer">
+        {chained ? (
+          <>
+            {typeLabel} runs after each cycle finishes, so its finish time depends on the cycle before it. Pick a cycle
+            above and use <strong className="font-semibold text-ink">Until answers ready</strong> to see the whole chain.
+          </>
+        ) : (
+          `${typeLabel} is the test harness: it runs on its own and is not part of any cycle, so there is no ready-by time to show.`
+        )}
+      </p>
+    </section>
+  );
+}
+
+ChainCard.propTypes = { type: PropTypes.string.isRequired, typeLabel: PropTypes.string.isRequired };
 
 /**
  * The left-hand card of the Timing view's lower row when there is no sunset planner. Four cases, all from the served
@@ -41,76 +87,42 @@ function sunriseText(timing) {
 export default function ReadyByCard({ timing }) {
   const { type, typeLabel } = timing;
 
-  if (type === 'AFTERNOON') {
-    const sunrise = timing.trigger?.solarEvent === 'SUNRISE';
-    return (
-      <section className={CARD} data-testid="runs-ready-card">
-        <h3 className="text-[13px] font-semibold text-plex-text">Plan around sunset</h3>
-        <Note testId="runs-ready-fixed">
-          {sunrise
-            ? `${typeLabel} starts relative to sunrise, not sunset, so there is no sunset start to plan.`
-            : `${typeLabel} has no sun-relative trigger, so there is nothing to plan around.`}{' '}
-          Switch it to a sunset trigger in the Scheduler to use the planner.
-        </Note>
-        <a href={SCHEDULER_HREF} className="btn-secondary mt-3 inline-flex items-center text-xs max-[639px]:min-h-11" data-testid="runs-ready-scheduler">
-          Open in Scheduler
-        </a>
-      </section>
-    );
-  }
-
-  if (!isCycleType(type)) {
-    const chained = type === 'ASK_READY' || type === 'BRIEFING';
-    return (
-      <section className={CARD} data-testid="runs-ready-card">
-        <h3 className="text-[13px] font-semibold text-plex-text">Where it sits in the chain</h3>
-        <p className="mt-3 text-[13px] leading-relaxed text-plex-text-secondary" data-testid="runs-ready-explainer">
-          {chained ? (
-            <>
-              {typeLabel} runs after each cycle finishes, so its finish time depends on the cycle before it. Pick a cycle
-              above and use <strong className="font-semibold text-plex-text">Until answers ready</strong> to see the whole chain.
-            </>
-          ) : (
-            `${typeLabel} is the test harness: it runs on its own and is not part of any cycle, so there is no ready-by time to show.`
-          )}
-        </p>
-      </section>
-    );
-  }
+  if (type === 'AFTERNOON') return <AfternoonCard timing={timing} />;
+  if (!isCycleType(type)) return <ChainCard type={type} typeLabel={typeLabel} />;
 
   const fixed = timing.startsAt != null;
   return (
     <section className={CARD} data-testid="runs-ready-card">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="text-[13px] font-semibold text-plex-text">When results are ready</h3>
-        {fixed && <span className="font-mono text-[11px] text-plex-text-secondary" data-testid="runs-ready-trigger">Fixed time {'·'} {formatClockUk(timing.startsAt)}</span>}
+        <h3 className="text-ctl font-semibold text-ink">When results are ready</h3>
+        {fixed && <span className="tabular-nums text-meta text-ink-2" data-testid="runs-ready-trigger">Fixed time {'·'} {formatClockUk(timing.startsAt)}</span>}
       </div>
       {fixed ? (
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[12.5px]" data-testid="runs-ready-facts">
-          <dt className="text-plex-text-secondary">Starts</dt>
-          <dd className="font-mono text-plex-text">{formatClockUk(timing.startsAt)}</dd>
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-row" data-testid="runs-ready-facts">
+          <dt className="text-ink-2">Starts</dt>
+          <dd className="tabular-nums text-ink">{formatClockUk(timing.startsAt)}</dd>
           {timing.typicalReadyAt && (
             <>
-              <dt className="text-plex-text-secondary">Typical</dt>
-              <dd className="font-mono text-plex-text">ready {formatClockUk(timing.typicalReadyAt)}</dd>
+              <dt className="text-ink-2">Typical</dt>
+              <dd className="tabular-nums text-ink">ready {formatClockUk(timing.typicalReadyAt)}</dd>
             </>
           )}
           {timing.p90ReadyAt && (
             <>
-              <dt className="text-plex-text-secondary">9 in 10 nights</dt>
-              <dd className="font-mono text-plex-text">ready by {formatClockUk(timing.p90ReadyAt)}</dd>
+              <dt className="text-ink-2">9 in 10 nights</dt>
+              <dd className="tabular-nums text-ink">ready by {formatClockUk(timing.p90ReadyAt)}</dd>
             </>
           )}
           {timing.worstReadyAt && (
             <>
-              <dt className="text-plex-text-secondary">Worst</dt>
-              <dd className="font-mono text-plex-text">ready {formatClockUk(timing.worstReadyAt)}</dd>
+              <dt className="text-ink-2">Worst</dt>
+              <dd className="tabular-nums text-ink">ready {formatClockUk(timing.worstReadyAt)}</dd>
             </>
           )}
           {timing.sunriseToday && (
             <>
-              <dt className="text-plex-text-secondary">Sunrise</dt>
-              <dd className="font-mono text-plex-text" data-testid="runs-ready-sunrise">{sunriseText(timing)}</dd>
+              <dt className="text-ink-2">Sunrise</dt>
+              <dd className="tabular-nums text-ink" data-testid="runs-ready-sunrise">{sunriseText(timing)}</dd>
             </>
           )}
         </dl>

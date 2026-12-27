@@ -1,59 +1,20 @@
 import PropTypes from 'prop-types';
-import { GLANCE_LABEL } from '../utils/tabLabels.js';
+import {
+  activeFooter, laneLayout, shownTopicLanes, shownWarningLanes, shownWatchedLanes,
+} from './windowGlanceLanesModel.js';
+import {
+  TopicLane, WarningFooterItem, WarningLane, WatchedLane,
+} from './WindowGlanceLanesParts.jsx';
 
-/** `Friday` — long weekday for a spoken form, noon UTC so no zone moves the date. */
-function longWeekday(dateStr) {
-  return new Date(`${dateStr}T12:00:00Z`)
-    .toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
-}
+/** Every lane is tappable unless the strip says otherwise. */
+const ALWAYS = () => true;
 
-/**
- * Where the tap goes, in words — the four routes of {@code tapTopic} in {@code WindowFirstHeatStrip}, first match wins. The route and its
- * wording read the same lane fields, so what a reader is told and what a press does cannot disagree.
- */
-function destination(lane) {
-  if (lane.jump) return 'shown in Coming up';
-  if (lane.mapDoor) {
-    return `opens the Map that ${lane.mapDoor.eventType === 'SUNSET' ? 'evening' : 'morning'}`;
-  }
-  if (lane.target) return `opens the ${GLANCE_LABEL} window`;
-  return 'opens Coming up';
-}
+/** No watched lanes: the default, so a strip with none costs no allocation per render. */
+const NO_WATCHED = [];
 
 /**
- * The `sr-only` tail of a lane's name, opening with ", " so it reads on from the visible detail and joined with
- * ", ": the peak day, the day the detail describes (only when the lane spans more than one), the span, the edges
- * (the dotted and faded borders are otherwise the only signal, WCAG 1.3.1) and the destination.
- *
- * <p>Desktop ({@code date} null) speaks the whole lane: "Sunday to Tuesday, began earlier, continues after
- * Tuesday". The phone's per-day copy speaks relative to its own day: "Monday, continues from Sunday, continues to
- * Tuesday".
- */
-function spokenTail(lane, date) {
-  const first = lane.dates[0];
-  const last = lane.dates[lane.dates.length - 1];
-  const multi = lane.dates.length > 1;
-  const parts = [];
-  if (lane.peak) parts.push(`peak ${longWeekday(lane.peak)}`);
-  if (lane.detail && multi) parts.push(`on ${longWeekday(lane.detailDate)}`);
-  if (date === null) {
-    parts.push(multi ? `${longWeekday(first)} to ${longWeekday(last)}` : longWeekday(first));
-    if (lane.startsBefore) parts.push('began earlier');
-    if (lane.endsAfter) parts.push(`continues after ${longWeekday(last)}`);
-  } else {
-    parts.push(longWeekday(date));
-    if (date !== first) parts.push(`continues from ${longWeekday(first)}`);
-    else if (lane.startsBefore) parts.push('began earlier');
-    if (date !== last) parts.push(`continues to ${longWeekday(last)}`);
-    else if (lane.endsAfter) parts.push(`continues after ${longWeekday(last)}`);
-  }
-  parts.push(destination(lane));
-  return `, ${parts.join(', ')}`;
-}
-
-/**
- * The At a Glance "The days ahead" lanes (days-ahead-lanes-plan.md; design handoff "At a Glance — The days ahead
- * as lanes") — one compact row per RUN of a topic, placed under its day and spanning the columns it covers. It
+ * The This week day lanes (days-ahead-lanes-plan.md; design handoff "This week as
+ * lanes") — one compact row per RUN of a topic, placed under its day and spanning the columns it covers. It
  * replaced the stacked per-day pills (glance-topic-strip-plan.md) and keeps their accessible-name construction
  * and tap routes.
  *
@@ -71,11 +32,12 @@ function spokenTail(lane, date) {
  * {@code sr-only} text carrying what the swatch, the PEAK tag and the dotted / faded edges show only visually.
  * The swatch and the PEAK tag are {@code aria-hidden}.
  *
- * <p><b>What a tap does</b>, first match wins: a lane with a {@code jump} opens Coming up at that entry
- * ({@code onOpenComingUp(entryId)}); one with a {@code mapDoor} (a weather topic, for a date the reader holds a
- * forecast for) calls {@code onShowOnMap({kind:'event', date, eventType, topicType})}; otherwise
- * {@code onGoToPlanWindow(target, type)} when a window card exists for it; else plain
- * {@code onOpenComingUp(null)}. The destination in the lane's name says which.
+ * <p><b>What a tap does</b>, first match wins: a lane with a {@code mapDoor} (a weather topic, for a date the reader
+ * holds a forecast for) calls {@code onShowOnMap({kind:'event', date, eventType, topicType})}; otherwise
+ * {@code onOpenLaneOnMap(target, type)} when a window card exists for it; else nothing. A lane's {@code jump} no
+ * longer goes anywhere: the entry it names is drawn as this lane and not listed in Further ahead (D5), so
+ * {@code canTap} (the strip's route test) is what tells a lane with a route, drawn as a button, from one without,
+ * drawn as text. The destination in the lane's name says which.
  *
  * <p>The phone rules live in {@code @media (max-width: 639px)} only.
  *
@@ -97,7 +59,7 @@ function spokenTail(lane, date) {
  * Firefox's own layout and computed styles, and by Chromium's NATIVE accessibility tree — which
  * agreed with Playwright on every one of the 4,167. (The 2026-09-11 figures were Playwright's
  * algorithm alone, and that pass could not isolate a separator followed directly by text; the
- * rebuilt one can, and it confirmed the rule's prediction for `MapBreadcrumb`'s window label.) Not
+ * rebuilt one can, and it confirmed the rule's prediction for the retired map breadcrumb's window label.) Not
  * measured: separators only in states the capture never saw — it snapshots each test's end and
  * every `fireEvent`, not every render. Native readings exist for Chromium alone. Those runs
  * removed separators and read names, so they bear on the first two items below — except the
@@ -143,52 +105,67 @@ function spokenTail(lane, date) {
  * @param {object}   props
  * @param {Array}    props.lanes   the lanes from `buildGlanceLanes`, in DOM order
  * @param {?string}  [props.date]  the phone's day, `YYYY-MM-DD`: render that day's cell instead of the whole grid
- * @param {function} props.onTap   called with the pressed lane; the strip owns the four routes
+ * @param {function} props.onTap   called with the pressed lane and its element; the strip owns the routes
+ * @param {function} [props.canTap] `(lane, cellDate)` truthy when the lane has a route (the strip's answer is the route's
+ *                   name, and the cell's own day on a phone, so a decorated cell names what it really opens); a lane without one is plain text, never
+ *                   a button that opens nothing. Absent: every lane is a button
+ * @param {Array}    [props.warningLanes] Met Office warning lanes from {@code buildWarningLanes}, each with a
+ *                   {@code tappable} flag the strip decided; drawn FIRST in the stack (weather-warnings-plan.md W3)
+ * @param {function} [props.onWarningTap] called with the pressed warning lane (opens its first window's popup)
+ * @param {?object}  [props.warningFooter] the source line under the warning lanes ({@code showAttribution},
+ *                   {@code stale}, {@code lastCheckedAt}, {@code attribution}, {@code href}); null draws none
+ * @param {Array}    [props.watchedLanes] the reader's watched dates that reached the forecast and that no topic lane
+ *                   already carries (screen-spec.md D2), each with its own {@code startCol}, {@code endCol} and
+ *                   {@code row}; drawn AFTER the warnings and BEFORE the topic lanes, in their own date column,
+ *                   wrapping to two lines there. A topic lane that carries the watched entry is not here: it is
+ *                   decorated instead (its {@code watched} field) and never removed (the two-question rule)
+ * @param {function} [props.onWatchedTap] {@code (lane, element)} a watched lane was pressed; the strip opens the map
  */
-export default function WindowGlanceLanes({ lanes, date = null, onTap }) {
+export default function WindowGlanceLanes({
+  lanes, date = null, onTap, canTap = ALWAYS, warningLanes = [], onWarningTap = null, warningFooter = null,
+  watchedLanes = NO_WATCHED, onWatchedTap = null,
+}) {
   const phone = date !== null;
-  const shown = phone ? lanes.filter((lane) => lane.dates.includes(date)) : lanes;
-  if (shown.length === 0) return null;
+  const shown = shownTopicLanes(lanes, date);
+  const shownWarnings = shownWarningLanes(warningLanes, date);
+  const footer = activeFooter(warningFooter);
+  const shownWatched = shownWatchedLanes(watchedLanes, date);
+  if (shown.length === 0 && shownWarnings.length === 0 && shownWatched.length === 0 && footer === null) return null;
+  const {
+    warningRows, watchedOffset, rowOffset, footerStart, footerEnd,
+  } = laneLayout(shownWarnings, shownWatched, footer);
   const list = (
     <ul className="wf-lanes" data-testid={phone ? undefined : 'wf-glance-lanes'}>
-      {shown.map((lane) => {
-        const first = lane.dates[0];
-        const last = lane.dates[lane.dates.length - 1];
-        const startsBefore = phone ? (date !== first || lane.startsBefore) : lane.startsBefore;
-        const endsAfter = phone ? (date === last && lane.endsAfter) : lane.endsAfter;
-        return (
-          <li
-            key={lane.key}
-            className="wf-lane-item"
-            style={phone ? undefined : { '--ls': lane.startCol, '--le': lane.endCol + 1, '--lr': lane.row }}
-          >
-            <button
-              type="button"
-              className="wf-lane"
-              style={{ '--c': lane.colour }}
-              data-topic={lane.type}
-              data-span={lane.dates.length > 1 ? 'multi' : undefined}
-              data-starts-before={startsBefore ? 'true' : undefined}
-              data-ends-after={endsAfter ? 'true' : undefined}
-              data-testid="wf-glance-lane"
-              onClick={() => onTap(lane)}
-            >
-              <span className="wf-lane-sw" aria-hidden="true" />
-              <span className="wf-lane-name">{lane.name}</span>
-              {lane.peak && (!phone || lane.peak === date) && (
-                <span className="wf-lane-peak" aria-hidden="true">PEAK</span>
-              )}
-              {lane.detail && (
-                <>
-                  {' '}
-                  <span className="wf-lane-val">{lane.detail}</span>
-                </>
-              )}
-              <span className="sr-only">{spokenTail(lane, phone ? date : null)}</span>
-            </button>
-          </li>
-        );
-      })}
+      {shownWarnings.map((lane) => (
+        <WarningLane
+          key={lane.key}
+          lane={lane}
+          phone={phone}
+          date={date}
+          onTap={onWarningTap}
+        />
+      ))}
+      {footer && (
+        <WarningFooterItem
+          footer={footer}
+          phone={phone}
+          start={footerStart}
+          end={footerEnd}
+          row={warningRows + 1}
+        />
+      )}
+      {shownWatched.map((lane) => (
+        <WatchedLane
+          key={lane.key}
+          lane={lane}
+          phone={phone}
+          row={lane.row + watchedOffset}
+          onTap={onWatchedTap}
+        />
+      ))}
+      {shown.map((lane) => (
+        <TopicLane key={lane.key} lane={lane} date={date} rowOffset={rowOffset} canTap={canTap} onTap={onTap} />
+      ))}
     </ul>
   );
   return phone ? <div className="wf-lanecell" data-testid="wf-glance-lanes-day">{list}</div> : list;
@@ -211,10 +188,23 @@ const laneShape = PropTypes.shape({
   jump: PropTypes.shape({ entryId: PropTypes.string.isRequired }),
   mapDoor: PropTypes.shape({ date: PropTypes.string.isRequired, eventType: PropTypes.string.isRequired }),
   target: PropTypes.string,
+  watched: PropTypes.shape({ date: PropTypes.string, plan: PropTypes.object }),
 });
 
 WindowGlanceLanes.propTypes = {
   lanes: PropTypes.arrayOf(laneShape).isRequired,
   date: PropTypes.string,
   onTap: PropTypes.func.isRequired,
+  canTap: PropTypes.func,
+  warningLanes: PropTypes.arrayOf(PropTypes.object),
+  onWarningTap: PropTypes.func,
+  watchedLanes: PropTypes.arrayOf(PropTypes.object),
+  onWatchedTap: PropTypes.func,
+  warningFooter: PropTypes.shape({
+    showAttribution: PropTypes.bool.isRequired,
+    stale: PropTypes.bool.isRequired,
+    lastCheckedAt: PropTypes.string,
+    attribution: PropTypes.string.isRequired,
+    href: PropTypes.string.isRequired,
+  }),
 };

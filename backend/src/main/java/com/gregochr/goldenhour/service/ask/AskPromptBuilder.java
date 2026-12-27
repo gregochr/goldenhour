@@ -29,6 +29,40 @@ public class AskPromptBuilder {
      */
     private static final DateTimeFormatter DAY_MONTH = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH);
 
+    /** Told to an anchored Ready question whose every covered window is a stay-home one, one with a pick (B9). */
+    static final String STAY_HOME_LINE = "Every window this question covers is a stay-home one: open the summary "
+            + "by saying so, then name the forecast's pick, and any places worth going to as exceptions.";
+
+    /** The B9 line for a stay-home question the forecast has no pick among, though a game-on place exists. */
+    static final String STAY_HOME_NO_PICK_LINE = "Every window this question covers is a stay-home one and the "
+            + "forecast has no pick among them: open the summary by saying so, then give the places worth going to "
+            + "as the picks, as exceptions. An answer with no pick is not shown.";
+
+    /** Which stay-home line, if any, an anchored Ready question is told (B9). */
+    public enum StayHome {
+        /** No line. */
+        NONE,
+        /** {@link #STAY_HOME_LINE}: the covered windows are stay-home ones and one carries the Best Bet. */
+        WITH_PICK,
+        /** {@link #STAY_HOME_NO_PICK_LINE}: they are stay-home ones and none carries the Best Bet. */
+        WITHOUT_PICK
+    }
+
+    /**
+     * Told to a "Sunrise or sunset?" Ready question that must carry picks: a pick question with no pick is
+     * discarded, so the model is asked for the 4★-or-better places of both windows.
+     */
+    static final String COMPARISON_PICKS_LINE = "This question compares a sunrise with a sunset. Call rank_spots on "
+            + "both windows, say in the summary which is the better bet, then give as picks the places rated 4★ or "
+            + "better that rank_spots returned, on either window, highest rated first: an answer with no picks is "
+            + "not shown.";
+
+    /** Up to this many covered days with no place worth going to each get their own line in a Ready prompt. */
+    private static final int MAX_EMPTY_DAY_LINES = 2;
+
+    /** More than {@link #MAX_EMPTY_DAY_LINES} such days share one line that lists at most this many. */
+    private static final int MAX_EMPTY_DAYS_LISTED = 3;
+
     /** The sentence of {@link #RULES} that a typed question's prompt rewords for {@code look_up_place}. */
     static final String PLACE_FIT_BEFORE =
             "Questions this does not fit (one place, one tide, one event, the night) need none of it.\n";
@@ -49,23 +83,27 @@ public class AskPromptBuilder {
             words, without its distances or figures. When detail.skyRating is above the rating, the \
             sky looks better than the star: say the tide pulled it down, using the tide fit. Mention \
             detail.fierySky and detail.goldenHour only when the reader asks what kind of light to \
-            expect: call them Fiery Sky and Golden Hour, out of 100, and never say one is stronger \
+            expect: call them Red Sky and Golden Hour, out of 100, and never say one is stronger \
             than the other. Never add a reason the result does not give. Order: the rating and its \
             reason, then why PhotoCast is or is not suggesting it, then the rest. The summary is cut \
             at 60 words, so keep within that. If its status is not PICK, explain the rating and say \
             in one clause why PhotoCast is not suggesting the place, using the reason given for its \
-            status. Never give it as a pick. If the reader also wants somewhere to go, call \
-            rank_spots. \
+            status. Never give it as a pick. A rated row with no detail is still answerable true: give its \
+            rating, then the reason given for its status as the explanation. If the reader also wants \
+            somewhere to go, call rank_spots. \
             If look_up_place returns no places, no laterTides, no named area, no closestTo and no suggestions, read \
             its note and answer answerable false: when the \
             note says the place is outside the regions this question is about, say exactly that, never \
             that it is not in the forecast; otherwise the place is not in the forecast. The name may be \
             a named area, a group of places such as a landmark ("Hadrian's Wall"): look_up_place then \
-            returns how its places rate in each window; answer from those stars, never as picks. To \
+            returns how its places rate in each window; answer from those stars, never as picks. \
+            For a question about how a named area looks, call look_up_place even when you also call \
+            rank_spots. To \
             suggest places in a named area, call rank_spots with areaName. Each call covers one named \
             area: when the question names several ("Swaledale or Wensleydale"), call once per area; \
             a result's "Also matched areas" note lists the ones it did not answer. A place may also be found by \
             another name ("the Heugh"); call it by its listed name, adding the name the reader used. \
+            Name it in the summary by its listed name too. \
             If the result has closestTo, the reader's spelling matched no place and the result is for \
             the closest name: start the answer "Assuming you mean <name>,". If it has suggestions, call \
             look_up_place again with the one the reader plainly meant and start the answer the same way. \
@@ -73,11 +111,11 @@ public class AskPromptBuilder {
             - When the reader asks what the light or colour will be like and names no place ("is tomorrow a \
             fiery morning?", "fiery or soft tonight?"), give the spread first as for any window, then \
             rank_spots. Describe each place's light in its headline's words and add its fierySky and \
-            goldenHour as Fiery Sky N and Golden Hour N, out of 100, for at most two places. Never answer \
+            goldenHour as Red Sky N and Golden Hour N, out of 100, for at most two places. Never answer \
             yes or no from a figure alone, never call a figure strong, high, low, fiery or soft, and never \
             say one is stronger than the other: if the headlines do not say which, say the forecast does \
             not rank them. The figures are for the places returned only: never call one the fieriest, or \
-            the whole window fiery or soft. A pick's why may quote Fiery Sky N as its sky fact. Leave the \
+            the whole window fiery or soft. A pick's why may quote Red Sky N as its sky fact. Leave the \
             figures out of a where-question ("best place for golden hour?"). To compare earlier picks' \
             light in a follow-up, call rank_spots again.
             - For a tide question about a named place (is the tide right, aligned, correct, good, does it \
@@ -86,7 +124,7 @@ public class AskPromptBuilder {
             true. Then give the rating in one clause, for a rated window. In tideFitPhrase and \
             nearestTide, HW and LW are high and low water, 40m and 1h43 are minutes and hours, and \
             times are UK clock times: say "high \
-            water 06:42, 40 minutes after sunrise". In "2.6 m of 4.3 m", 4.3 m is that day's high water. \
+            water 06:42, 40 minutes after sunrise". \
             nearestTide is the nearest high or low of either kind: never say the tide would suit then. \
             Quote times and heights as given, never work out another, and call a tide big only from a \
             king or spring topic whose date is that day and whose regions include the place's region or \
@@ -109,8 +147,8 @@ public class AskPromptBuilder {
             knowledge about places, weather, tides or light.
             - When you are done, call submit_answer exactly once. That call is your whole reply; \
             do not write the answer as plain text.
-            - summary: one or two plain sentences that answer the question directly, in plain \
-            British English with no hype and no exclamation marks. No web addresses.
+            - summary: one or two plain sentences, under 60 words in all, that answer the question \
+            directly, in plain British English with no hype and no exclamation marks. No web addresses.
             - For where or when questions give up to 3 picks at different spots, best first. Fewer is \
             fine and none is fine when nothing is worth going for; never fill the list with marginal \
             places. Every pick must be a locationId and windowId that rank_spots returned or, for a \
@@ -125,8 +163,11 @@ public class AskPromptBuilder {
             its field stoodDown counts the regions or places the weather ruled out; those are field \
             names, not words for the reader. Read the spread before the best rating. A window whose \
             rated places are nearly all 3★ or below, with a handful at 4★, is a stay-home window with \
-            a few exceptions, not a good window: say so plainly, quoting the figures as returned ("of \
-            180 rated places, 2 are 4★"), and name the exceptions as exceptions, with their region. A \
+            a few exceptions, not a good window: say so plainly, never calling the window marginal \
+            (marginal is one place's 3★), quoting the figures as returned ("of 180 rated places, 2 are \
+            4★"), and name the exceptions as exceptions, with their region. \
+            When every window the question is about is a stay-home one, the summary's first sentence says so, \
+            and the forecast's pick, if it has one, follows as the first exception. A \
             window that is broadly worth going is one to get excited about: say so and give picks. A \
             window whose regions were all ruled out by the weather is poor everywhere: say so. A \
             window whose regions are mostly not scored or thin is mostly unlooked-at: say that, never \
@@ -134,9 +175,10 @@ public class AskPromptBuilder {
             spread says otherwise. Picks are the places worth going to, best first, up to three at \
             different spots: on a stay-home window only the exceptions worth going to (one is fine, \
             none is fine), each named as an exception.
-            - Never write "game on", "game-on", "stand down", "standing down" or "stood down" in the \
-            summary or a pick's why. Say instead that places are worth going to, or that most places \
-            are not worth going out for, or that the weather rules most places out.
+            - Never write "game on", "game-on", "stand down", "standing down", "stood down" or "marginal" in \
+            the summary or a pick's why. Say instead that places are worth going to, that a window is a \
+            stay-home one, or that most places are not worth going out for, or that the weather rules \
+            most places out.
             - A good investigation usually runs: list_windows; if none of the windows the question \
             is about holds a place worth going to, say so and stop; if one of them is broadly worth \
             going, rank_spots there; if they have pockets, even a couple of exceptions on a stay-home \
@@ -167,6 +209,10 @@ public class AskPromptBuilder {
             the event; tideAligned is whether it is the water that spot wants.
             - Never give advice about access, parking, walking, crowds, opening times or safety, \
             and never state a score, time or drive time that a tool did not return.
+            - Sunrise and sunset times differ from place to place. For a named place, quote only the \
+            time on that place's own row. A sunrise or sunset window's time is the earliest across all \
+            places: with no named place, give it only as "from HH:mm". If a named place's row has no \
+            time, give none.
             - If the tools cannot answer the question, do not guess: submit answerable false with \
             one plain sentence in summary and a short "missing" phrase (under 8 words) naming what \
             PhotoCast does not have.
@@ -192,11 +238,21 @@ public class AskPromptBuilder {
             'Closer' in a follow-up: pass a maxDriveMinutes smaller than the earlier \
             picks' drive, or nearHome true if it was not used. When nearHome was used, say in the \
             summary that the places are within N miles of home, with N the radius the result returned, and \
-            never say within reach. Quote a drive time for a spot only when a tool returned it. A 3★ \
+            never say within reach. For a named area or a stretch of coast, pass it to \
+            rank_night_spots as areaName. Quote a drive time for a spot only when a tool returned it. A 3★ \
             place is worth considering only close to the reader's home; say so when you offer one. \
             When you quote the spread, say which area it counts, as the result's over says. The \
             spread counts the whole area, not the places within the reader's drive; a drive filter \
-            is rank_spots' alone.
+            is rank_spots' alone. A rank_spots result may name the reader's favourite places without being asked: \
+            pass favourites true only when the question limits itself to their own places ("which of my places..."); a \
+            question asking where is best and also how their favourite looks leaves it unset, because the result \
+            already names their favourite. A result with a lead: the lead is the answer. When rank_spots returns a \
+            companion, the summary names it by name with its stars: \
+            A companion whose companionKind is TIED also scores the same as the lead: say so. \
+            A companion whose companionKind is YOUR_FAVOURITE is the reader's favourite and ranks lower: \
+            say your <name> is <n>★. A companion whose companionKind is HIGHER_ELSEWHERE scores higher than \
+            the lead: say <name> scores higher elsewhere. Never call a favourite the best unless it is the \
+            lead, and never describe a companion as a bonus or a surprise.
             """;
 
     /**
@@ -224,6 +280,27 @@ public class AskPromptBuilder {
             place the message lists as held back is not offered: if it bears on the question, say only \
             that a held-back place is not being suggested because its rating is out of line with the \
             places beside it; never call it low, poor or unreliable, and do not quote its star.
+            """;
+
+    /**
+     * Added to the per-question tail of a typed conversation while a Met Office weather warning is in force
+     * (weather-warnings-plan.md section 14, W6): the warning is a read-only fact, quoted never paraphrased, never
+     * implied, never an all-clear, and it changes no rating. The attribution and link are attached by the server.
+     */
+    static final String WARNING_RULES = """
+            Met Office weather warnings are in force. The first tool result may carry a "warnings" \
+            block: it is the only source of anything you say about a warning. Mention a warning only \
+            when the question bears on it (its place or day, or snow, ice, wind, rain, fog, thunder or \
+            heat), in the Met Office's own words: its phrase ("Amber warning of snow"), its times as \
+            given and its headline as given, and say it is from the Met Office. Never soften, upgrade, \
+            shorten or paraphrase a level, never add detail the block does not give, and never say a \
+            warning changes a rating or makes a place better or worse. Never say or imply a warning is \
+            in force, is coming or has been lifted unless the block lists it, and never treat a missing \
+            warning as an all-clear: when the block lists none for the place, say nothing about \
+            warnings. If the block says the feed may be out of date, say the warnings may be out of \
+            date. A warning in an earlier answer may have changed: mention one only if this \
+            conversation's tool result lists it. The summary carries no web address: the attribution \
+            and link are added for you.
             """;
 
     /**
@@ -261,12 +338,133 @@ public class AskPromptBuilder {
      */
     public String systemPrompt(LocalDate today, AskScope scope,
             AskSnapshot.Window contextWindow, boolean hasUser, boolean hasThread) {
-        return systemPrompt(today, scope, contextWindow, null, null, hasUser, hasThread);
+        return systemPrompt(SystemPromptRequest.of(today, scope, hasUser)
+                .withContextWindow(contextWindow).withThread(hasThread));
     }
 
     /**
-     * Builds the system prompt, naming the night the reader is looking at when the Map is on a night row.
-     * With no night it is byte for byte the prompt of the overload above.
+     * Builds the system prompt of the request: the two parts of {@link #systemPromptBlocks(SystemPromptRequest)}
+     * joined.
+     *
+     * @param request what the prompt is built for
+     * @return the prompt
+     */
+    public String systemPrompt(SystemPromptRequest request) {
+        return systemPromptBlocks(request).text();
+    }
+
+    /**
+     * The system prompt in two parts, so the static part can carry a prompt-cache breakpoint: the part that
+     * depends only on {@code hasUser} (the rules and the with-user or user-less text), then the per-question
+     * tail (date, scope, covered windows, empty days, stay-home line, context window and night, warning rules,
+     * thread rules). The two parts joined are byte for byte the single prompt, and a request that leaves an
+     * optional component at its default adds nothing to the tail, so the prompt is the one without it; the
+     * cached static part never changes.
+     *
+     * @param request what the prompt is built for
+     * @return the two parts
+     */
+    public SystemPrompt systemPromptBlocks(SystemPromptRequest request) {
+        // A typed question (a user behind it) is given look_up_place; the Ready precompute is not, so its rules
+        // are RULES byte for byte (AskToolSchemas.tools' withPlaceLookup is the same split).
+        String rules = request.hasUser() ? RULES.replace(PLACE_FIT_BEFORE, PLACE_FIT_AFTER) : RULES;
+        StringBuilder sb = new StringBuilder(rules).append('\n');
+        sb.append(request.hasUser() ? WITH_USER : USER_LESS).append('\n');
+        int staticLength = sb.length();
+        sb.append("Today is ").append(LONG_DATE.format(request.today())).append(" in the UK.\n");
+        appendScope(sb, request.scope());
+        appendCoveredWindows(sb, request.coveredWindowIds());
+        appendEmptyDays(sb, request.emptyDates());
+        if (request.stayHome() == StayHome.WITH_PICK) {
+            sb.append(STAY_HOME_LINE).append('\n');
+        } else if (request.stayHome() == StayHome.WITHOUT_PICK) {
+            sb.append(STAY_HOME_NO_PICK_LINE).append('\n');
+        }
+        if (request.comparisonPicks()) {
+            sb.append(COMPARISON_PICKS_LINE).append('\n');
+        }
+        appendContextWindow(sb, request.contextWindow());
+        appendContextNight(sb, request.contextNight(), request.tonight());
+        appendRules(sb, request);
+        String whole = sb.toString();
+        return new SystemPrompt(whole.substring(0, staticLength), whole.substring(staticLength));
+    }
+
+    /** Names the regions the question is about. */
+    private static void appendScope(StringBuilder sb, AskScope scope) {
+        if (scope.isEverywhere()) {
+            sb.append("The question is about every region.\n");
+        } else {
+            sb.append("The question is about these regions only: ")
+                    .append(String.join(", ", scope.names())).append(".\n");
+        }
+    }
+
+    /** Names the windows a Ready question covers, when it has any. */
+    private static void appendCoveredWindows(StringBuilder sb, List<String> coveredWindowIds) {
+        if (!coveredWindowIds.isEmpty()) {
+            sb.append("The question is about these windows: ")
+                    .append(String.join(", ", coveredWindowIds))
+                    .append(". Every pick must be on one of these windows.\n");
+        }
+    }
+
+    /** Names the solar window the reader is looking at, when there is one. */
+    private static void appendContextWindow(StringBuilder sb, AskSnapshot.Window contextWindow) {
+        if (contextWindow != null) {
+            sb.append("The reader is looking at ")
+                    .append(DAY_MONTH.format(contextWindow.date()))
+                    .append(' ').append(contextWindow.targetType().name().toLowerCase(Locale.ROOT))
+                    .append(" (windowId ").append(contextWindow.id()).append("). Read \"it\", \"then\" and "
+                            + "\"that day\" as that window unless the question says otherwise.\n");
+        }
+    }
+
+    /** Names the night the reader is looking at, when there is one. */
+    private static void appendContextNight(StringBuilder sb, AskSnapshot.Night contextNight, LocalDate tonight) {
+        if (contextNight != null) {
+            sb.append("The reader is looking at ")
+                    .append(contextNight.date().equals(tonight) ? "tonight" : "tomorrow night")
+                    .append("'s ").append(contextNight.kind().name().toLowerCase(Locale.ROOT))
+                    .append(" night (windowId ").append(contextNight.id()).append("). Read \"it\", \"then\" and "
+                            + "\"that night\" as that night unless the question says otherwise.\n");
+        }
+    }
+
+    /** Adds, last, the warning rules of a typed conversation in force and the rules for reading a thread. */
+    private static void appendRules(StringBuilder sb, SystemPromptRequest request) {
+        if (request.warningsInForce() && request.hasUser()) {
+            sb.append('\n').append(WARNING_RULES);
+        }
+        if (request.hasThread()) {
+            sb.append('\n').append(THREAD_RULES);
+        }
+    }
+
+    /**
+     * Names the covered days that have no place worth going to: one line for each of one or two days, or one
+     * line listing the first three when there are more.
+     */
+    private static void appendEmptyDays(StringBuilder sb, List<LocalDate> emptyDates) {
+        if (emptyDates.isEmpty()) {
+            return;
+        }
+        if (emptyDates.size() <= MAX_EMPTY_DAY_LINES) {
+            for (LocalDate date : emptyDates) {
+                sb.append(DAY_MONTH.format(date))
+                        .append(" has no place worth going to: say so in the summary, naming the day.\n");
+            }
+            return;
+        }
+        List<String> days = emptyDates.stream().limit(MAX_EMPTY_DAYS_LISTED).map(DAY_MONTH::format).toList();
+        sb.append(String.join(", ", days.subList(0, days.size() - 1))).append(" and ")
+                .append(days.get(days.size() - 1))
+                .append(" have no place worth going to: say so in the summary, naming each day.\n");
+    }
+
+    /**
+     * Everything the system prompt of a conversation depends on. Build one with {@link #of} and the {@code with}
+     * methods, each of which returns a copy; a component left at its default adds nothing to the prompt.
      *
      * @param today         today on the UK civil calendar
      * @param scope         the regions asked about; {@link AskScope#ALL} means every region
@@ -275,94 +473,137 @@ public class AskPromptBuilder {
      * @param tonight       the date of the night in progress (the poller's), which words the night as
      *                      "tonight" or "tomorrow night"; may be null when there is no night
      * @param hasUser       whether a user (and so their drive times) is behind the conversation
-     * @param hasThread     whether the question follows earlier exchanges
-     * @return the prompt
-     */
-    public String systemPrompt(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
-            AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread) {
-        return systemPrompt(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread, List.of());
-    }
-
-    /**
-     * Builds the system prompt of a Ready conversation, which also names the windows its question covers.
-     * With none it is byte for byte the prompt of the overload above.
-     *
-     * @param today         today on the UK civil calendar
-     * @param scope         the regions asked about; {@link AskScope#ALL} means every region
-     * @param contextWindow the solar window the reader is looking at, or null
-     * @param contextNight  the night the reader is looking at, or null
-     * @param tonight       the date of the night in progress, or null
-     * @param hasUser       whether a user is behind the conversation
-     * @param hasThread     whether the question follows earlier exchanges
+     * @param hasThread     whether the question follows earlier exchanges, which adds the rules for reading them
      * @param coveredWindowIds the windows a Ready question is ABOUT (its offer's temporal set, never the
      *                      candidate-bearing subset: an all-blue Saturday is still part of "this
-     *                      weekend"); empty for a typed question
-     * @return the prompt
+     *                      weekend"); empty for a typed question; null reads as empty
+     * @param warningsInForce whether a Met Office warning covers a place the question is about and the conversation
+     *                      is a typed one ({@link AskTools#hasWarningFacts()}; a user-less Ready conversation never
+     *                      sees warnings); adds the warning rules to the tail (weather-warnings-plan.md section 14,
+     *                      W6)
+     * @param emptyDates    the covered dates with no place rated 4★ or better in scope, and mostly scored, the
+     *                      BEST BET's date left out, so a Ready answer says so for each (ask regression triage,
+     *                      B2); empty for a typed question; null reads as empty
+     * @param stayHome      which stay-home line an anchored Ready question whose every covered window is a
+     *                      stay-home one is told, which opens its summary by saying so (ask regression triage, B9);
+     *                      null reads as {@link StayHome#NONE}
+     * @param comparisonPicks whether this is a "Sunrise or sunset?" Ready question that must carry picks (a
+     *                      4★-or-better place stands on the two windows), which asks the model for them
      */
-    public String systemPrompt(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
+    public record SystemPromptRequest(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
             AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread,
-            List<String> coveredWindowIds) {
-        return systemPromptBlocks(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                coveredWindowIds).text();
-    }
+            List<String> coveredWindowIds, boolean warningsInForce, List<LocalDate> emptyDates,
+            StayHome stayHome, boolean comparisonPicks) {
 
-    /**
-     * The system prompt of {@link #systemPrompt(LocalDate, AskScope, AskSnapshot.Window, AskSnapshot.Night,
-     * LocalDate, boolean, boolean, List)} in two parts, so the static part can carry a prompt-cache breakpoint:
-     * the part that depends only on {@code hasUser} (the rules and the with-user or user-less text), then the
-     * per-question tail (date, scope, covered windows, context window, thread rules). The two parts joined are
-     * byte for byte the single prompt.
-     *
-     * @param today         today on the UK civil calendar
-     * @param scope         the regions asked about; {@link AskScope#ALL} means every region
-     * @param contextWindow the solar window the reader is looking at, or null
-     * @param contextNight  the night the reader is looking at, or null
-     * @param tonight       the date of the night in progress, or null
-     * @param hasUser       whether a user is behind the conversation
-     * @param hasThread     whether the question follows earlier exchanges
-     * @param coveredWindowIds the windows a Ready question is about; empty for a typed question
-     * @return the two parts
-     */
-    public SystemPrompt systemPromptBlocks(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
-            AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread,
-            List<String> coveredWindowIds) {
-        // A typed question (a user behind it) is given look_up_place; the Ready precompute is not, so its rules
-        // are RULES byte for byte (AskToolSchemas.tools' withPlaceLookup is the same split).
-        String rules = hasUser ? RULES.replace(PLACE_FIT_BEFORE, PLACE_FIT_AFTER) : RULES;
-        StringBuilder sb = new StringBuilder(rules).append('\n');
-        sb.append(hasUser ? WITH_USER : USER_LESS).append('\n');
-        int staticLength = sb.length();
-        sb.append("Today is ").append(LONG_DATE.format(today)).append(" in the UK.\n");
-        if (scope.isEverywhere()) {
-            sb.append("The question is about every region.\n");
-        } else {
-            sb.append("The question is about these regions only: ")
-                    .append(String.join(", ", scope.names())).append(".\n");
+        /** Reads a null list as an empty one, as the prompt always has. */
+        public SystemPromptRequest {
+            coveredWindowIds = coveredWindowIds == null ? List.of() : coveredWindowIds;
+            emptyDates = emptyDates == null ? List.of() : emptyDates;
+            stayHome = stayHome == null ? StayHome.NONE : stayHome;
         }
-        if (coveredWindowIds != null && !coveredWindowIds.isEmpty()) {
-            sb.append("The question is about these windows: ")
-                    .append(String.join(", ", coveredWindowIds))
-                    .append(". Every pick must be on one of these windows.\n");
+
+        /**
+         * A fresh typed or user-less question: no window, night, thread, covered windows, warnings, empty days or
+         * stay-home line.
+         *
+         * @param today   today on the UK civil calendar
+         * @param scope   the regions asked about
+         * @param hasUser whether a user is behind the conversation
+         * @return the request
+         */
+        public static SystemPromptRequest of(LocalDate today, AskScope scope, boolean hasUser) {
+            return new SystemPromptRequest(today, scope, null, null, null, hasUser, false, List.of(), false,
+                    List.of(), StayHome.NONE, false);
         }
-        if (contextWindow != null) {
-            sb.append("The reader is looking at ")
-                    .append(DAY_MONTH.format(contextWindow.date()))
-                    .append(' ').append(contextWindow.targetType().name().toLowerCase(Locale.ROOT))
-                    .append(" (windowId ").append(contextWindow.id()).append("). Read \"it\", \"then\" and "
-                            + "\"that day\" as that window unless the question says otherwise.\n");
+
+        /**
+         * This request looking at a solar window.
+         *
+         * @param window the solar window the reader is looking at, or null
+         * @return the copy
+         */
+        public SystemPromptRequest withContextWindow(AskSnapshot.Window window) {
+            return new SystemPromptRequest(today, scope, window, contextNight, tonight, hasUser, hasThread,
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
         }
-        if (contextNight != null) {
-            sb.append("The reader is looking at ")
-                    .append(contextNight.date().equals(tonight) ? "tonight" : "tomorrow night")
-                    .append("'s ").append(contextNight.kind().name().toLowerCase(Locale.ROOT))
-                    .append(" night (windowId ").append(contextNight.id()).append("). Read \"it\", \"then\" and "
-                            + "\"that night\" as that night unless the question says otherwise.\n");
+
+        /**
+         * This request naming the night the reader is looking at (the Map is on a night row).
+         *
+         * @param night       the night the reader is looking at, or null
+         * @param tonightDate the date of the night in progress, or null
+         * @return the copy
+         */
+        public SystemPromptRequest withContextNight(AskSnapshot.Night night, LocalDate tonightDate) {
+            return new SystemPromptRequest(today, scope, contextWindow, night, tonightDate, hasUser, hasThread,
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
         }
-        if (hasThread) {
-            sb.append('\n').append(THREAD_RULES);
+
+        /**
+         * This request with or without the thread rules.
+         *
+         * @param thread whether the question follows earlier exchanges
+         * @return the copy
+         */
+        public SystemPromptRequest withThread(boolean thread) {
+            return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, thread,
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
         }
-        String whole = sb.toString();
-        return new SystemPrompt(whole.substring(0, staticLength), whole.substring(staticLength));
+
+        /**
+         * This request naming the windows a Ready question covers.
+         *
+         * @param windowIds the windows the question is about; null or empty for a typed question
+         * @return the copy
+         */
+        public SystemPromptRequest covering(List<String> windowIds) {
+            return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
+                    windowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
+        }
+
+        /**
+         * This request with or without the Met Office warning rules.
+         *
+         * @param inForce whether a warning covers a place the question is about
+         * @return the copy
+         */
+        public SystemPromptRequest withWarningsInForce(boolean inForce) {
+            return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
+                    coveredWindowIds, inForce, emptyDates, stayHome, comparisonPicks);
+        }
+
+        /**
+         * This request naming the covered days that hold no place worth going to.
+         *
+         * @param dates the covered dates with no place rated 4★ or better in scope; null or empty for none
+         * @return the copy
+         */
+        public SystemPromptRequest withEmptyDates(List<LocalDate> dates) {
+            return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
+                    coveredWindowIds, warningsInForce, dates, stayHome, comparisonPicks);
+        }
+
+        /**
+         * This request with the given stay-home line, or none.
+         *
+         * @param line which stay-home line to add
+         * @return the copy
+         */
+        public SystemPromptRequest withStayHome(StayHome line) {
+            return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
+                    coveredWindowIds, warningsInForce, emptyDates, line, comparisonPicks);
+        }
+
+        /**
+         * This request with or without the comparison-picks line.
+         *
+         * @param picks whether a "Sunrise or sunset?" Ready question must carry picks
+         * @return the copy
+         */
+        public SystemPromptRequest withComparisonPicks(boolean picks) {
+            return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, picks);
+        }
     }
 
     /**

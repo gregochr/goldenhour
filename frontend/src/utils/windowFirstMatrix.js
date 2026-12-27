@@ -1,3 +1,5 @@
+import { dayName } from './dayNames.js';
+
 /**
  * The Plan pane's day × event grid — the shape of the week, derived from the rendered windows.
  *
@@ -66,16 +68,6 @@ export const EMPTY_CELL_COPY = {
 };
 
 /**
- * Day-of-month for an ISO date, read at noon UTC so no timezone can move the day.
- *
- * <p>Exported since M2 for the window popup's date tile — see {@code calDow}'s note for why the
- * dialog reads the grid's own functions rather than spelling the tile a second time.
- */
-export function dayNumber(dateStr) {
-  return new Date(`${dateStr}T12:00:00Z`).getUTCDate();
-}
-
-/**
  * Groups the rendered windows into day columns.
  *
  * <p>The input is {@code buildHeatStripCards}' output — chronological, travel days included — so
@@ -86,7 +78,7 @@ export function dayNumber(dateStr) {
  *        the thumbnail descriptors, chronological
  * @param {?string} todayStr today's ISO date in Europe/London, for the today column and for the
  *        one empty-cell claim that depends on it
- * @returns {{columns: number, days: Array<{date: string, dow: string, dn: number, today: boolean,
+ * @returns {{columns: number, days: Array<{date: string, name: object, today: boolean,
  *          away: boolean, solo: boolean, am: ?object, pm: ?object, amEmpty: ?string,
  *          pmEmpty: ?string}>}} the grid
  */
@@ -105,8 +97,7 @@ export function buildWindowMatrix(cards, todayStr) {
     if (!day) {
       day = {
         date: card.date,
-        dow: card.dow || '',
-        dn: dayNumber(card.date),
+        name: dayName(card.date, todayStr),
         today: card.date === todayStr,
         away: true,
         solo: false,

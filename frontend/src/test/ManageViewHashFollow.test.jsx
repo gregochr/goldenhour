@@ -57,7 +57,7 @@ describe('ManageView — following the hash while mounted', () => {
     expect(screen.getByTestId('stub-view')).toHaveTextContent('Tides selected: 12');
     // The listener set state directly: setActiveTab would have rewritten the hash to manage/tides.
     expect(window.location.hash).toBe('#manage/tides/12');
-    expect(screen.getByTestId('manage-group-places').className).toContain('text-plex-gold');
+    expect(screen.getByTestId('manage-group-places').className).toContain('text-on');
     expect(screen.getByTestId('manage-tab-tides')).toBeInTheDocument();
   });
 
@@ -65,7 +65,7 @@ describe('ManageView — following the hash while mounted', () => {
     window.location.hash = '#manage/areas';
     render(<ManageView onComplete={vi.fn()} />);
     expect(screen.getByTestId('stub-view')).toHaveTextContent('Areas');
-    expect(screen.getByTestId('manage-group-places').className).toContain('text-plex-gold');
+    expect(screen.getByTestId('manage-group-places').className).toContain('text-on');
 
     goTo('#manage/regions');
     expect(screen.getByTestId('stub-view')).toHaveTextContent('Regions');
@@ -77,7 +77,7 @@ describe('ManageView — following the hash while mounted', () => {
     render(<ManageView onComplete={vi.fn()} />);
     goTo('#manage/waitlist');
     expect(screen.getByTestId('stub-view')).toHaveTextContent('Waitlist');
-    expect(screen.getByTestId('manage-group-people').className).toContain('text-plex-gold');
+    expect(screen.getByTestId('manage-group-people').className).toContain('text-on');
   });
 
   it('follows a cross-tab link that carries a query (Regions → Show them), and keeps the query in the hash', () => {

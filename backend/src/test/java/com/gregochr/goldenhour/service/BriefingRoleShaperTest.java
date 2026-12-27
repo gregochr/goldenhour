@@ -5,15 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.gregochr.goldenhour.entity.LunarTideType;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideState;
-import com.gregochr.goldenhour.model.BestBet;
-import com.gregochr.goldenhour.model.BestBetStatus;
 import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.model.BriefingEventSummary;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.BriefingWindowTide;
-import com.gregochr.goldenhour.model.Confidence;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.LocationTideFact;
@@ -38,10 +35,10 @@ class BriefingRoleShaperTest {
     private static final LocalDateTime AT = LocalDateTime.of(2026, 10, 11, 6, 0);
 
     private static final Set<String> SLOT_STRIPPED = Set.of("fierySkyPotential", "goldenHourPotential",
-            "claudeSummary", "claudeHeadline");
+            "claudeSummary", "claudeHeadline", "skyRating");
     private static final Set<String> SLOT_KEPT = Set.of("locationId", "locationName", "solarEventTime",
-            "verdict", "weather", "tide", "flags", "claudeRating", "skyRating",
-            "displayVerdict", "canopy", "eclipse", "neighbourOutlier", "gated", "forced", "triaged");
+            "verdict", "weather", "tide", "flags", "claudeRating",
+            "displayVerdict", "canopy", "eclipse", "neighbourOutlier", "gated", "forced", "triaged", "disposition");
 
     private final BriefingRoleShaper shaper = new BriefingRoleShaper();
 
@@ -57,7 +54,36 @@ class BriefingRoleShaperTest {
     private static LocationTideFact fullFact() {
         return new LocationTideFact(7L, "Bamburgh", "HIGH", true, 0.61, true,
                 "HW 06:12 · 25m after sunrise", 0.83, "RISING", "4.9 m", "wants higher",
-                "Tide suits this spot");
+                "Tide suits this spot", 87, true);
+    }
+
+    @Test
+    @DisplayName("LITE keeps a region's early promise: it qualifies the free verdict")
+    void liteKeepsEarlyPromise() {
+        BriefingSlot rated = new BriefingSlot(7L, "Bamburgh", AT, Verdict.GO, null, null, List.of(), 5, null, 80,
+                null, null, DisplayVerdict.WORTH_IT, null, false, null);
+        BriefingSlot unrated = slot("Whitby", List.of(), null);
+        BriefingRegion region = new BriefingRegion("North East", Verdict.GO, "s", List.of(),
+                List.of(rated, unrated), null, null, null, null, null, null, DisplayVerdict.WORTH_IT, 1, null,
+                null, 5.0, 5, null, false, true, null, null, null, null);
+        BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(region), List.of(), AT,
+                null);
+        DailyBriefingResponse full = new DailyBriefingResponse(AT, "h",
+                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of(),
+                List.of());
+
+        BriefingRegion lite = shaper.forLite(full).days().get(0).eventSummaries().get(0).regions().get(0);
+
+        assertThat(lite.earlyPromise()).isTrue();
+    }
+
+    @Test
+    @DisplayName("LITE keeps the window's early promise through every wither")
+    void liteKeepsWindowEarlyPromise() {
+        BriefingWindow window = new BriefingWindow(AT, DisplayVerdict.WORTH_IT, 4, null, pick(), List.of(), null,
+                null, null, null, null, null, null, null, Boolean.TRUE);
+
+        assertThat(summaryOf(shaper.forLite(response(window))).window().earlyPromise()).isTrue();
     }
 
     private static BriefingSlot slot(String name, List<String> flags, String standdownReason) {
@@ -74,8 +100,8 @@ class BriefingRoleShaperTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE,
                 List.of(region), List.of(unregioned), AT, window);
         return new DailyBriefingResponse(AT, "h",
-                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))),
-                List.of(), null, null, false, null, List.of(), List.of());
+                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of(),
+                List.of());
     }
 
     private static BriefingWindow fullWindow() {
@@ -157,8 +183,8 @@ class BriefingRoleShaperTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(),
                 List.of(standdown), AT, null);
         DailyBriefingResponse in = new DailyBriefingResponse(AT, "h",
-                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))),
-                List.of(), null, null, false, null, List.of(), List.of());
+                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of(),
+                List.of());
 
         BriefingSlot lite = summaryOf(shaper.forLite(in)).unregioned().get(0);
 
@@ -214,8 +240,8 @@ class BriefingRoleShaperTest {
     @Test
     @DisplayName("A null briefing and a briefing with no days pass through")
     void forLite_nullAndEmptyDays() {
-        DailyBriefingResponse empty = new DailyBriefingResponse(AT, "h", List.of(), List.of(), null,
-                null, false, null, List.of(), List.of());
+        DailyBriefingResponse empty = new DailyBriefingResponse(AT, "h", List.of(), null,
+                null, false, List.of(), List.of());
 
         assertThat(shaper.forLite(null)).isNull();
         assertThat(shaper.forLite(empty).days()).isEmpty();
@@ -224,13 +250,6 @@ class BriefingRoleShaperTest {
     private static BriefingWindow.Pick pick() {
         return new BriefingWindow.Pick(BriefingWindow.PickKind.BEST, "North East", "Go east", null,
                 4.25, "Bamburgh", 7L);
-    }
-
-    private static DailyBriefingResponse withPicks(DailyBriefingResponse base) {
-        BestBet bet = new BestBet(1, "Go east", "Clear", "Sunrise", "North East", Confidence.HIGH,
-                null, "Friday", "SUNRISE", "06:00", null, null);
-        return base.withBestBets(List.of(bet), true).withBestBetModel("Opus")
-                .withBestBetStatus(BestBetStatus.SUCCESS_WITH_PICKS);
     }
 
     @Test
@@ -247,30 +266,28 @@ class BriefingRoleShaperTest {
     }
 
     @Test
-    @DisplayName("LITE: bestBets is empty (not absent), and the model, status and withdrawn flag are null")
-    void forLite_stripsBestBetsModelStatusAndWithdrawn() {
-        DailyBriefingResponse full = withPicks(response(fullWindow().withPick(pick())));
+    @DisplayName("LITE: the window's coverage reason and fog survive (a reason is not a rating)")
+    void forLite_keepsWindowCoverageReason() {
+        BriefingWindow reasoned = fullWindow().withCoverage(
+                com.gregochr.goldenhour.model.CoverageReason.STOOD_DOWN, Boolean.TRUE,
+                com.gregochr.goldenhour.model.SkyCondition.RAIN, Boolean.TRUE);
 
-        DailyBriefingResponse lite = shaper.forLite(full);
+        BriefingWindow lite = summaryOf(shaper.forLite(response(reasoned))).window();
 
-        assertThat(lite.bestBets()).isNotNull().isEmpty();
-        assertThat(lite.bestBetModel()).isNull();
-        assertThat(lite.bestBetStatus()).isNull();
-        assertThat(lite.bestBetsWithdrawn()).isNull();
-        assertThat(lite.headline()).isEqualTo("h");
+        assertThat(lite.sky()).isEqualTo(com.gregochr.goldenhour.model.SkyCondition.RAIN);
+        assertThat(lite.changeable()).isTrue();
+
+        assertThat(lite.coverageReason()).isEqualTo(com.gregochr.goldenhour.model.CoverageReason.STOOD_DOWN);
+        assertThat(lite.fog()).isTrue();
     }
 
     @Test
     @DisplayName("PRO is unchanged: the input keeps its picks, and forLite never mutates it")
     void forLite_doesNotMutateInput() {
-        DailyBriefingResponse full = withPicks(response(fullWindow().withPick(pick())));
+        DailyBriefingResponse full = response(fullWindow().withPick(pick()));
 
         shaper.forLite(full);
 
-        assertThat(full.bestBets()).hasSize(1);
-        assertThat(full.bestBetModel()).isEqualTo("Opus");
-        assertThat(full.bestBetStatus()).isEqualTo(BestBetStatus.SUCCESS_WITH_PICKS);
-        assertThat(full.bestBetsWithdrawn()).isTrue();
         assertThat(summaryOf(full).window().pick()).isEqualTo(pick());
     }
 
@@ -279,7 +296,8 @@ class BriefingRoleShaperTest {
     void everyBriefingWindowComponentIsClassified() {
         Set<String> stripped = Set.of("pick");
         Set<String> handledAsTide = Set.of("tide", "tideFacts", "badges");
-        Set<String> kept = Set.of("eventTime", "verdict", "bestRating", "confidence");
+        Set<String> kept = Set.of("eventTime", "verdict", "bestRating", "confidence", "warningIds",
+                "warningPlaceCounts", "coverageReason", "fog", "sky", "changeable", "earlyPromise");
 
         assertThat(componentNames(BriefingWindow.class))
                 .as("a new component must be classified here and handled in forLite()")
@@ -289,7 +307,6 @@ class BriefingRoleShaperTest {
     @Test
     @DisplayName("Every DailyBriefingResponse component is classified kept or stripped")
     void everyDailyBriefingResponseComponentIsClassified() {
-        Set<String> stripped = Set.of("bestBets", "bestBetModel", "bestBetStatus", "bestBetsWithdrawn");
         Set<String> rebuiltViaDays = Set.of("days", "hotTopics", "bigSeas");
         Set<String> kept = Set.of("generatedAt", "headline", "auroraTonight", "auroraTomorrow",
                 "stale", "seasonalFeatures",
@@ -297,7 +314,7 @@ class BriefingRoleShaperTest {
 
         assertThat(componentNames(DailyBriefingResponse.class))
                 .as("a new component must be classified here and handled in forLite()")
-                .containsExactlyInAnyOrderElementsOf(union(union(stripped, rebuiltViaDays), kept));
+                .containsExactlyInAnyOrderElementsOf(union(rebuiltViaDays, kept));
     }
 
     @Test
@@ -318,7 +335,8 @@ class BriefingRoleShaperTest {
     @DisplayName("Every LocationTideFact component is classified kept or stripped")
     void everyLocationTideFactComponentIsClassified() {
         Set<String> stripped = Set.of("tideAligned", "tideAlignmentQuality", "tideShortfall",
-                "tideFitPhrase", "tideHeight", "tideLevel", "tideOnTheLight", "nearestSolarOffsetPhrase");
+                "tideFitPhrase", "tideHeight", "tideLevel", "tideOnTheLight", "nearestSolarOffsetPhrase",
+                "tideMatch", "tideGood");
         Set<String> kept = Set.of("locationId", "locationName", "tideState", "tideDirection");
 
         assertThat(componentNames(LocationTideFact.class))
@@ -341,7 +359,8 @@ class BriefingRoleShaperTest {
             }
         }
         Set<String> strippedFact = Set.of("tideAligned", "tideAlignmentQuality", "tideShortfall",
-                "tideFitPhrase", "tideHeight", "tideLevel", "tideOnTheLight", "nearestSolarOffsetPhrase");
+                "tideFitPhrase", "tideHeight", "tideLevel", "tideOnTheLight", "nearestSolarOffsetPhrase",
+                "tideMatch", "tideGood");
         for (RecordComponent c : LocationTideFact.class.getRecordComponents()) {
             Object value = c.getAccessor().invoke(fullFact().forLite());
             assertThat(value == null).as(c.getName()).isEqualTo(strippedFact.contains(c.getName()));
@@ -366,8 +385,8 @@ class BriefingRoleShaperTest {
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE,
                 List.of(region), List.of(unregioned), AT, null);
         return new DailyBriefingResponse(AT, "h",
-                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))),
-                List.of(), null, null, false, null, List.of(), List.of());
+                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of(),
+                List.of());
     }
 
     @Test
@@ -384,7 +403,7 @@ class BriefingRoleShaperTest {
             assertThat(s.claudeSummary()).isNull();
             assertThat(s.claudeHeadline()).isNull();
             assertThat(s.claudeRating()).isEqualTo(4);
-            assertThat(s.skyRating()).isEqualTo(3);
+            assertThat(s.skyRating()).isNull();
             assertThat(s.displayVerdict()).isEqualTo(DisplayVerdict.WORTH_IT);
         }
         assertThat(summaryOf(lite).regions().get(0).slots().get(0).flags())
@@ -458,7 +477,8 @@ class BriefingRoleShaperTest {
 
     private static final Set<String> TIDE_INFO_STRIPPED = Set.of("tideAligned", "tideAlignmentQuality",
             "tideShortfall", "tideFitPhrase", "tideHeight", "tideLevel", "nearestHighTideHeight",
-            "nearestSolarOffsetMinutes", "nearestExtremeKind", "tideOnTheLight", "nearestSolarOffsetPhrase");
+            "nearestSolarOffsetMinutes", "nearestExtremeKind", "tideOnTheLight", "nearestSolarOffsetPhrase",
+            "tideMatch", "tideGood");
     private static final Set<String> TIDE_INFO_KEPT = Set.of("tideState", "nearestHighTideTime",
             "heightAboveP95", "heightAboveSpringThreshold", "lunarTideType", "lunarPhase", "moonAtPerigee",
             "tideDirection");
@@ -467,7 +487,7 @@ class BriefingRoleShaperTest {
     private static BriefingSlot.TideInfo fullSlotTide() {
         return new BriefingSlot.TideInfo("HIGH", true, AT, new BigDecimal("4.9"), true, true,
                 LunarTideType.KING_TIDE, "Full moon", true, 30, "HW", true, "HW 06:30 · 30m after sunrise",
-                0.83, "RISING", "4.9 m", "HIGHER", "Tide suits this spot", 0.61);
+                0.83, "RISING", "4.9 m", "HIGHER", "Tide suits this spot", 0.61, 87, true);
     }
 
     private static BriefingSlot slotWithFullTide(List<String> flags) {
@@ -512,6 +532,8 @@ class BriefingRoleShaperTest {
             BriefingSlot.TideInfo t = s.tide();
             assertThat(t.tideAligned()).isNull();
             assertThat(t.tideAlignmentQuality()).isNull();
+            assertThat(t.tideMatch()).isNull();
+            assertThat(t.tideGood()).isNull();
             assertThat(t.tideShortfall()).isNull();
             assertThat(t.tideFitPhrase()).isNull();
             assertThat(t.tideHeight()).isNull();

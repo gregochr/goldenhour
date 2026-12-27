@@ -138,7 +138,7 @@ class EvaluationServiceImplBatchShareTest {
             expected.add(stubBuild(t, t == sea ? coastal : inland));
         }
         when(batchSubmissionService.submit(eq(expected), eq(BatchType.FORECAST),
-                eq(BatchTriggerSource.SCHEDULED), eq(SUBMIT_DESCRIPTION), isNull(), eq(false)))
+                eq(BatchTriggerSource.SCHEDULED), eq(SUBMIT_DESCRIPTION), isNull(), eq(false), eq(List.of(MODEL))))
                 .thenReturn(new BatchSubmitResult(9L, "msgbatch_x", 7));
 
         EvaluationHandle handle = service.submit(tasks, BatchTriggerSource.SCHEDULED);
@@ -170,7 +170,7 @@ class EvaluationServiceImplBatchShareTest {
         when(batchRequestFactory.cachePrefixKey(MODEL, a.data()))
                 .thenThrow(new IllegalStateException("boom"));
         when(batchSubmissionService.submit(eq(List.of(request)), eq(BatchType.FORECAST),
-                eq(BatchTriggerSource.SCHEDULED), eq(SUBMIT_DESCRIPTION), isNull(), eq(false)))
+                eq(BatchTriggerSource.SCHEDULED), eq(SUBMIT_DESCRIPTION), isNull(), eq(false), eq(List.of(MODEL))))
                 .thenReturn(new BatchSubmitResult(9L, "msgbatch_x", 1));
 
         EvaluationHandle handle = service.submit(List.of(a), BatchTriggerSource.SCHEDULED);
@@ -202,7 +202,7 @@ class EvaluationServiceImplBatchShareTest {
             EvaluationTask.Forecast a = task(1L, "Bamburgh", TODAY, TIME, 101L, false);
             BatchCreateParams.Request request = stubBuild(a, MODEL.getModelId() + "|inland");
             when(batchSubmissionService.submit(eq(List.of(request)), eq(BatchType.FORECAST),
-                    eq(BatchTriggerSource.SCHEDULED), eq(SUBMIT_DESCRIPTION), isNull(), eq(false)))
+                    eq(BatchTriggerSource.SCHEDULED), eq(SUBMIT_DESCRIPTION), isNull(), eq(false), eq(List.of(MODEL))))
                     .thenReturn(new BatchSubmitResult(9L, "msgbatch_x", 1));
 
             EvaluationHandle handle = service.submit(List.of(a), BatchTriggerSource.SCHEDULED);

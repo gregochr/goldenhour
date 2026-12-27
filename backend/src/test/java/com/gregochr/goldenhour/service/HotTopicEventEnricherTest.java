@@ -141,6 +141,15 @@ class HotTopicEventEnricherTest {
     }
 
     @Test
+    @DisplayName("SNOW_FRESH stamped SUNSET keeps it and gains the sunset clock time")
+    void snowFresh_stampedSunset_gainsSunsetTime() {
+        HotTopic result = enrichOne(topic("SNOW_FRESH", null).withEvent("SUNSET", null));
+
+        assertThat(result.eventType()).isEqualTo("SUNSET");
+        assertThat(result.eventTime()).isEqualTo("21:41");
+    }
+
+    @Test
     @DisplayName("MIST with no stamped event (the admin simulation) falls back to SUNRISE")
     void mist_noStampedEvent_fallsBackToSunrise() {
         HotTopic result = enrichOne(topic("MIST", null));
@@ -150,10 +159,34 @@ class HotTopicEventEnricherTest {
     }
 
     @Test
+    @DisplayName("SNOW_POSSIBLE keeps its stamped SUNSET and gains the clock time; unstamped falls back to sunrise")
+    void snowPossible_stampedEvent_gainsItsTime() {
+        HotTopic stamped = enrichOne(topic("SNOW_POSSIBLE", null).withEvent("SUNSET", null));
+        HotTopic unstamped = enrichOne(topic("SNOW_POSSIBLE", null));
+
+        assertThat(stamped.eventType()).isEqualTo("SUNSET");
+        assertThat(stamped.eventTime()).isEqualTo("21:41");
+        assertThat(unstamped.eventType()).isEqualTo("SUNRISE");
+        assertThat(HotTopicEventEnricher.isStampedByDetector("SNOW_POSSIBLE")).isTrue();
+    }
+
+    @Test
     @DisplayName("SEA_MIST keeps the SUNRISE its detector stamped and gains the sunrise clock time")
     void seaMist_detectorStampedEvent_gainsItsTime() {
         HotTopic stamped = enrichOne(topic("SEA_MIST", null).withEvent("SUNRISE", null));
         HotTopic unstamped = enrichOne(topic("SEA_MIST", null));
+
+        assertThat(stamped.eventType()).isEqualTo("SUNRISE");
+        assertThat(stamped.eventTime()).isEqualTo("04:43");
+        assertThat(unstamped.eventType()).isEqualTo("SUNRISE");
+        assertThat(unstamped.eventTime()).isEqualTo("04:43");
+    }
+
+    @Test
+    @DisplayName("FROST_MIST keeps the SUNRISE its detector stamped and gains the sunrise clock time")
+    void frostMist_detectorStampedEvent_gainsItsTime() {
+        HotTopic stamped = enrichOne(topic("FROST_MIST", null).withEvent("SUNRISE", null));
+        HotTopic unstamped = enrichOne(topic("FROST_MIST", null));
 
         assertThat(stamped.eventType()).isEqualTo("SUNRISE");
         assertThat(stamped.eventTime()).isEqualTo("04:43");
@@ -297,6 +330,32 @@ class HotTopicEventEnricherTest {
         HotTopic pre = topic("INVERSION", null).withLocations(List.of("Malham"));
         HotTopic result = enrichOne(pre);
         assertThat(result.locationNames()).containsExactly("Malham");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0} carrying its snowy places is never widened to the region")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"SNOW_FRESH", "SNOW_POSSIBLE", "SNOW_MIST"})
+    @DisplayName("a snow topic that names its places keeps exactly them, whatever else the region holds")
+    void snowTopics_withLocations_neverWidenedByRegionFillIn(String type) {
+        LocationEntity snowy = inRegion(1L, "Malham", 54.06, -2.15, "Yorkshire Dales");
+        LocationEntity bare = inRegion(2L, "Gordale", 54.07, -2.13, "Yorkshire Dales");
+        when(locationRepository.findAllByEnabledTrueOrderByNameAsc()).thenReturn(List.of(snowy, bare));
+
+        HotTopic result = enrichOne(topic(type, null).withLocations(List.of("Malham")));
+
+        assertThat(result.locationNames()).containsExactly("Malham");
+    }
+
+    @Test
+    @DisplayName("a BLUEBELL topic that names its woods keeps exactly them, whatever else the region holds")
+    void bluebellTopic_withLocations_neverWidenedByRegionFillIn() {
+        LocationEntity qualifying = inRegion(1L, "Rannerdale Knotts", 54.55, -3.29, "Lake District");
+        LocationEntity belowThreshold = inRegion(2L, "Gowbarrow", 54.60, -2.93, "Lake District");
+        when(locationRepository.findAllByEnabledTrueOrderByNameAsc())
+                .thenReturn(List.of(qualifying, belowThreshold));
+
+        HotTopic result = enrichOne(topic("BLUEBELL", null).withLocations(List.of("Rannerdale Knotts")));
+
+        assertThat(result.locationNames()).containsExactly("Rannerdale Knotts");
     }
 
     @Test

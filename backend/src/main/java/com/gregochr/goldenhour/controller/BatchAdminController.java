@@ -1,12 +1,13 @@
 package com.gregochr.goldenhour.controller;
 
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
-import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchStatus;
 import com.gregochr.goldenhour.entity.LocationEntity;
+import com.gregochr.goldenhour.exception.RunInProgressException;
 import com.gregochr.goldenhour.model.BatchSubmitRequest;
 import com.gregochr.goldenhour.model.RegionSummaryDto;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.service.LocationService;
+import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.service.batch.ForceSubmitBatchService;
 import com.gregochr.goldenhour.service.batch.BatchSubmitResult;
 import com.gregochr.goldenhour.service.batch.ScheduledBatchEvaluationService;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -36,6 +38,7 @@ public class BatchAdminController {
     private final ScheduledBatchEvaluationService batchEvaluationService;
     private final ForceSubmitBatchService forceSubmitBatchService;
     private final LocationService locationService;
+    private final PaidWork paidWork;
 
     /**
      * Constructs the batch admin controller.
@@ -44,15 +47,18 @@ public class BatchAdminController {
      * @param batchEvaluationService  service exposing the batch guard reset operation
      * @param forceSubmitBatchService service for submitting JFDI batches
      * @param locationService         service for retrieving enabled locations
+     * @param paidWork                refuses a submit while a forecast run is unfinished
      */
     public BatchAdminController(ForecastBatchRepository batchRepository,
             ScheduledBatchEvaluationService batchEvaluationService,
             ForceSubmitBatchService forceSubmitBatchService,
-            LocationService locationService) {
+            LocationService locationService,
+            PaidWork paidWork) {
         this.batchRepository = batchRepository;
         this.batchEvaluationService = batchEvaluationService;
         this.forceSubmitBatchService = forceSubmitBatchService;
         this.locationService = locationService;
+        this.paidWork = paidWork;
     }
 
     /**
@@ -87,7 +93,8 @@ public class BatchAdminController {
      * <p>This is an emergency escape hatch. Under normal operation the guards are always
      * cleared by the {@code finally} block in each submit method, so this endpoint should
      * never be needed. Call it when a guard appears stuck and new batch submissions are being
-     * silently rejected.
+     * silently rejected. It also forgets the claims of {@link PaidWork}, so a press is no longer refused
+     * because of a submission that hangs; a stored unfinished run or batch still refuses.
      *
      * @return 200 with {@code {"forecastReset": true, "auroraReset": true}}
      */
@@ -95,6 +102,7 @@ public class BatchAdminController {
     @PreAuthorize("hasRole('ADMIN')")
     public Map<String, Boolean> resetBatchGuards() {
         batchEvaluationService.resetBatchGuards();
+        paidWork.reset();
         return Map.of("forecastReset", true, "auroraReset", true);
     }
 
@@ -127,7 +135,7 @@ public class BatchAdminController {
      * Submits a scheduled batch filtered to the given region IDs. Uses the same triage
      * and stability gates as the overnight scheduled job.
      *
-     * <p>Returns 409 if a batch is already in SUBMITTED status.
+     * <p>Returns 409, with a sentence, while a forecast run is unfinished (see {@link PaidWork}).
      *
      * @param request optional region IDs — null or empty means all regions
      * @return submission result with batch ID and request count
@@ -136,24 +144,14 @@ public class BatchAdminController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BatchSubmitResult> submitScheduledBatch(
             @RequestBody(required = false) BatchSubmitRequest request) {
-        if (hasActiveBatch()) {
-            return ResponseEntity.status(409).build();
-        }
-
-        List<Long> regionIds = request != null ? request.regionIds() : null;
-        BatchSubmitResult result =
-                batchEvaluationService.submitScheduledBatchForRegions(regionIds);
-        if (result == null) {
-            return ResponseEntity.unprocessableContent().build();
-        }
-        return ResponseEntity.ok(result);
+        return submitUnlessRunning(request, batchEvaluationService::submitScheduledBatchForRegions);
     }
 
     /**
      * Submits a JFDI batch — bypasses all triage gates, evaluates all dates T+0 to T+3
      * with both SUNRISE and SUNSET for every location in the selected regions.
      *
-     * <p>Returns 409 if a batch is already in SUBMITTED status.
+     * <p>Returns 409, with a sentence, while a forecast run is unfinished (see {@link PaidWork}).
      *
      * @param request optional region IDs — null or empty means all regions
      * @return submission result with batch ID and request count
@@ -162,23 +160,26 @@ public class BatchAdminController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BatchSubmitResult> submitJfdiBatch(
             @RequestBody(required = false) BatchSubmitRequest request) {
-        if (hasActiveBatch()) {
-            return ResponseEntity.status(409).build();
-        }
-
-        List<Long> regionIds = request != null ? request.regionIds() : null;
-        BatchSubmitResult result = forceSubmitBatchService.submitJfdiBatch(regionIds);
-        if (result == null) {
-            return ResponseEntity.unprocessableContent().build();
-        }
-        return ResponseEntity.ok(result);
+        return submitUnlessRunning(request, forceSubmitBatchService::submitJfdiBatch);
     }
 
     /**
-     * Checks whether any batch is currently in SUBMITTED status (still processing).
+     * Submits under the forecast claim: see {@link PaidWork}.
+     *
+     * @return 422 when nothing was submitted, else the result
+     * @throws RunInProgressException (409, with a sentence) while a forecast run is unfinished
      */
-    private boolean hasActiveBatch() {
-        return !batchRepository.findByStatusOrderBySubmittedAtDesc(BatchStatus.SUBMITTED)
-                .isEmpty();
+    private ResponseEntity<BatchSubmitResult> submitUnlessRunning(BatchSubmitRequest request,
+            Function<List<Long>, BatchSubmitResult> submit) {
+        PaidWork.Claim claim = paidWork.begin(PaidWork.Kind.FORECAST);
+        try {
+            BatchSubmitResult result = submit.apply(request != null ? request.regionIds() : null);
+            if (result == null) {
+                return ResponseEntity.unprocessableContent().build();
+            }
+            return ResponseEntity.ok(result);
+        } finally {
+            claim.close();
+        }
     }
 }

@@ -39,7 +39,20 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: maven
+
+      # Restore-only Maven cache, prefix-matched to the cache ci.yml's Backend job saves under setup-java's
+      # key shape (`setup-java-<OS>-<arch>-maven-<pom hash>`). This job never runs the full verify build, so
+      # a cache it saved would be partial and, under the exact key, an exact hit for every later job on that
+      # pom; never save from here.
+      - name: Restore Maven cache (restore-only)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-restore-only
+          restore-keys: setup-java-${{ runner.os }}-
+
+      - name: Prepare Maven wrapper
+        uses: ./.github/actions/maven-wrapper
 
       - name: Set up Node 22
         uses: actions/setup-node@v4
@@ -49,31 +62,36 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install frontend dependencies
-        run: cd frontend && npm ci
+        run: cd frontend && npm ci --ignore-scripts
 
       # The seeder's unit tests and checkstyle run in the smoke job (ci.yml), not here.
       - name: Build the backend jar (local-dev profile)
         run: |
           chmod +x backend/mvnw
-          cd backend && ./mvnw -Plocal-dev -Dmaven.test.skip=true package --batch-mode --no-transfer-progress
+          cd backend && ../scripts/mvn-retry.sh ./mvnw -Plocal-dev -Dmaven.test.skip=true package --batch-mode --no-transfer-progress
 
       - name: Build the frontend
         run: cd frontend && npm run build
 
-      # Keyed on the exact pinned version, as in the smoke job. The cache holds the browser only.
+      # Keyed on the installed playwright-core version (read after npm ci), as in the smoke job. The cache holds the
+      # browser only.
+      - name: Read the installed Playwright version
+        id: pw-version
+        run: echo "version=$(node -p "require('./frontend/node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+
       - name: Cache Playwright browsers
         id: playwright-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-1.64.1
+          key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.version }}
 
       - name: Install Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: cd frontend && npx playwright install chromium
+        run: cd frontend && ./node_modules/.bin/playwright install chromium
 
       - name: Install Chromium system dependencies
-        run: cd frontend && npx playwright install-deps chromium
+        uses: ./.github/actions/chromium-deps
 
       - name: Pull the nginx image
         run: docker pull nginx:alpine

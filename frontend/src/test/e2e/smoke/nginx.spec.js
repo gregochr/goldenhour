@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { test, expect, loginAndWaitForForecast, openTab, openMapTab, tokenOf } from './fixture.js';
+import {
+  test, expect, loginAndWaitForForecast, openOperations, openFurtherAhead, openMapView, closeMapView, tokenOf,
+} from './fixture.js';
 
 /**
  * The production nginx config under a real browser (docs/engineering/engineering-gaps-plan.md, Phase 3b).
@@ -140,6 +142,16 @@ test.describe('The production nginx config', () => {
     expect(csp).toContain(`'sha256-${hash}'`);
   });
 
+  test('the theme boot script is allowed by its own CSP hash in nginx.conf (Fell F4b)', async () => {
+    // Extracted by its own marker, beside the nomodule block above. A stale hash makes the browser block the script
+    // under the production CSP only: the page paints dark first and the store corrects it once the bundle runs.
+    const { csp } = readConfig();
+    const body = /<script id="theme-boot">([\s\S]*?)<\/script>/.exec(INDEX_HTML);
+    expect(body, 'a <script id="theme-boot"> block in dist/index.html').not.toBeNull();
+    const hash = crypto.createHash('sha256').update(body[1]).digest('base64');
+    expect(csp).toContain(`'sha256-${hash}'`);
+  });
+
   test('the status stream delivers its first event through the proxy promptly (no buffering)', async ({ page }) => {
     await loginAndWaitForForecast(page);
     const token = await tokenOf(page);
@@ -176,23 +188,40 @@ test.describe('The production nginx config', () => {
     expect(result.ms).toBeLessThan(STATUS_STREAM_FIRST_EVENT_MS);
   });
 
-  test('no inline <style> element appears on any main tab or in the window sheet (style-src is self only)', async ({ page }) => {
+  test('an API reply is compressed for a request that came through a proxy, and its weak ETag revalidates', async ({ page }) => {
+    await loginAndWaitForForecast(page);
+    // `Via` is what Cloudflare adds, and nginx's default (`gzip_proxied off`) then compresses nothing.
+    const headers = {
+      Authorization: `Bearer ${await tokenOf(page)}`,
+      Via: '2.0 e2e-proxy',
+      'Accept-Encoding': 'gzip',
+    };
+    const first = await page.request.get('/api/forecast', { headers });
+    expect(first.status()).toBe(200);
+    expect(await valuesOf(first, 'Content-Encoding')).toEqual(['gzip']);
+    expect((await valuesOf(first, 'Vary')).join(', ')).toContain('Accept-Encoding');
+    const [etag] = await valuesOf(first, 'ETag');
+    expect(etag, 'nginx weakens the ETag of a reply it compresses').toMatch(/^W\//);
+    const again = await page.request.get('/api/forecast', { headers: { ...headers, 'If-None-Match': etag } });
+    expect(again.status()).toBe(304);
+  });
+
+  test('no inline <style> element appears on any screen (style-src is self only)', async ({ page }) => {
     const styleCount = () => page.evaluate(() => document.querySelectorAll('style').length);
     await loginAndWaitForForecast(page);
     expect(await styleCount(), 'on sign-in').toBe(0);
-    await openTab(page, 'plan');
     await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
     expect(await styleCount(), 'on the Plan').toBe(0);
     await page.getByTestId('wf-heat-card').nth(2).click();
-    await expect(page.getByTestId('window-sheet')).toBeVisible();
-    expect(await styleCount(), 'with the window sheet open').toBe(0);
-    await page.getByTestId('window-sheet-close').click();
-    await expect(page.getByTestId('window-sheet')).toHaveCount(0);
-    await openTab(page, 'coming-up');
-    expect(await styleCount(), 'on Coming up').toBe(0);
-    await openMapTab(page);
+    await expect(page.getByTestId('map-screen')).toBeVisible();
+    expect(await styleCount(), 'after a card opens the Map').toBe(0);
+    await closeMapView(page);
+    await openFurtherAhead(page);
+    expect(await styleCount(), 'on Further ahead').toBe(0);
+    await openMapView(page);
     expect(await styleCount(), 'on the Map').toBe(0);
-    await openTab(page, 'operations');
+    await closeMapView(page);
+    await openOperations(page);
     expect(await styleCount(), 'on Operations').toBe(0);
   });
 });

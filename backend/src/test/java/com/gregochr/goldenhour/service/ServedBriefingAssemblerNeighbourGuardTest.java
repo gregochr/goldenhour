@@ -6,7 +6,6 @@ import com.gregochr.goldenhour.model.BriefingEventSummary;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
-import com.gregochr.goldenhour.service.pipeline.BestBetFallbackService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,8 +50,6 @@ class ServedBriefingAssemblerNeighbourGuardTest {
     private static final LocalDateTime BUILT = LocalDateTime.of(2026, 10, 17, 6, 0);
 
     @Mock
-    private BestBetFallbackService bestBetFallbackService;
-    @Mock
     private BriefingRegionSnapshotService regionSnapshotService;
     @Mock
     private WindowTideRollupBuilder windowTideRollupBuilder;
@@ -75,7 +72,7 @@ class ServedBriefingAssemblerNeighbourGuardTest {
         lenient().when(evaluationViewService.loadServeTriage(any(), any(), any()))
                 .thenReturn(EvaluationViewService.ServeTriage.EMPTY);
         properties.setEnabled(true);
-        assembler = new ServedBriefingAssembler(bestBetFallbackService, regionSnapshotService,
+        assembler = new ServedBriefingAssembler(regionSnapshotService,
                 windowTideRollupBuilder, evaluationViewService, CLOCK,
                 (days, resolver, triaged) -> days, locationPointProvider, properties,
                 new NeighbourGuardLog(logLines::add), bigSeasBuilder);
@@ -88,13 +85,16 @@ class ServedBriefingAssemblerNeighbourGuardTest {
     }
 
     private static DailyBriefingResponse snapshot(BriefingDay... days) {
-        return new DailyBriefingResponse(BUILT, "headline", List.of(days), List.of(), null, null,
-                false, null, List.of(), List.of());
+        return new DailyBriefingResponse(BUILT, "headline", List.of(days), null, null,
+                false, List.of(), List.of());
     }
 
-    /** Sunrise on the fixture day: a 4-star slot (id 1), two 2-star neighbours, a 3-star place 8 km away. */
+    /**
+     * Sunrise on the fixture day: a 5-star slot (id 1), two 2-star neighbours, a 3-star place 8 km away. The
+     * region averages 3.0, the least a pick needs.
+     */
     private static DailyBriefingResponse caw() {
-        return snapshot(day(D, TargetType.SUNRISE, region("North", sky(1L, "Caw Gap", 4),
+        return snapshot(day(D, TargetType.SUNRISE, region("North", sky(1L, "Caw Gap", 5),
                 sky(2L, "Cawfields", 2), sky(3L, "Steel Rigg", 2), sky(4L, "Housesteads", 3))));
     }
 
@@ -116,18 +116,18 @@ class ServedBriefingAssemblerNeighbourGuardTest {
         assertThat(slotsOf(served)).filteredOn(s -> Boolean.TRUE.equals(s.neighbourOutlier()))
                 .extracting(BriefingSlot::locationName).containsExactly("Caw Gap");
         assertThat(slotsOf(served)).as("the star stays").filteredOn(s -> s.locationId() == 1L)
-                .extracting(BriefingSlot::claudeRating).containsExactly(4);
+                .extracting(BriefingSlot::claudeRating).containsExactly(5);
         BriefingWindow.Pick pick = windowOf(served).pick();
         assertThat(pick.locationName()).isEqualTo("Housesteads");
         assertThat(pick.locationId()).isEqualTo(4L);
-        assertThat(windowOf(served).bestRating()).as("the window's served best is unchanged").isEqualTo(4);
+        assertThat(windowOf(served).bestRating()).as("the window's served best is unchanged").isEqualTo(5);
     }
 
     @Test
     @DisplayName("with DEFAULT-constructed properties (no setEnabled call) the Caw Gap fixture is flagged")
     void defaultPropertiesFlagTheCawGapFixture() {
         stubPoints();
-        ServedBriefingAssembler defaulted = new ServedBriefingAssembler(bestBetFallbackService,
+        ServedBriefingAssembler defaulted = new ServedBriefingAssembler(
                 regionSnapshotService, windowTideRollupBuilder, evaluationViewService, CLOCK,
                 (days, resolver, triaged) -> days, locationPointProvider, new NeighbourGuardProperties(),
                 new NeighbourGuardLog(logLines::add), bigSeasBuilder);
@@ -167,7 +167,7 @@ class ServedBriefingAssemblerNeighbourGuardTest {
     void nextBelowTheNamedFloorGivesNoDestination() {
         stubPoints();
         DailyBriefingResponse served = assembler.assembleForPlan(snapshot(day(D, TargetType.SUNRISE,
-                region("North", sky(1L, "Caw Gap", 4), sky(2L, "Cawfields", 2), sky(3L, "Steel Rigg", 2)))),
+                region("North", sky(1L, "Caw Gap", 5), sky(2L, "Cawfields", 2), sky(3L, "Steel Rigg", 2)))),
                 0.5);
 
         BriefingWindow.Pick pick = windowOf(served).pick();

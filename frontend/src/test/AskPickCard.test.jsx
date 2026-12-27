@@ -19,7 +19,7 @@ describe('AskPickCard — the three lines', () => {
     const score = screen.getByTestId('ask-pick-score-1');
     expect(score).toHaveAttribute('data-tier', 'WORTH_IT');
     // The VISIBLE star: the text a sighted reader sees, apart from the screen-reader-only ", 5 stars".
-    expect(within(score).getByText('· 5★')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(score).getByText('5★')).toHaveAttribute('aria-hidden', 'true');
     expect(score).toHaveTextContent(/^Worth it/);
   });
 
@@ -27,7 +27,7 @@ describe('AskPickCard — the three lines', () => {
     renderCard(cardFor());
 
     const card = screen.getByTestId('ask-pick-1');
-    expect(within(card).getByText('SUNSET')).toHaveAttribute('data-target', 'SUNSET');
+    expect(within(card).getByText('Sunset')).toHaveAttribute('data-target', 'SUNSET');
     expect(screen.getByTestId('ask-pick-when-1')).toHaveTextContent('Mon 18:41');
     expect(screen.getByTestId('ask-pick-drive-1')).toHaveTextContent('1h 35min');
     expect(screen.getByTestId('ask-pick-drive-1')).toHaveTextContent('Drive from home');

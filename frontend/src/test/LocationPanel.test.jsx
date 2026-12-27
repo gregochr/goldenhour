@@ -2,30 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import LocationManagementView from '../components/LocationManagementView.jsx';
 
-vi.mock('../api/forecastApi', () => ({
-  fetchLocations: vi.fn(),
-  addLocation: vi.fn(),
-  updateLocation: vi.fn(),
-  setLocationEnabled: vi.fn(),
-  geocodePlace: vi.fn(),
-  enrichLocation: vi.fn(),
-  resetLocationFailures: vi.fn(),
-  fetchValleyFloorCandidates: vi.fn(),
-  fetchValleyFloorCell: vi.fn(),
-}));
-vi.mock('../api/regionApi', () => ({ fetchRegions: vi.fn() }));
-vi.mock('../api/areaApi', () => ({
-  fetchAreas: vi.fn(),
-  fetchUncoveredLocations: vi.fn(),
-  createArea: vi.fn(),
-  updateArea: vi.fn(),
-  setAreaLocations: vi.fn(),
-  deleteArea: vi.fn(),
-  fetchLocationAliases: vi.fn(),
-  setLocationAliases: vi.fn(),
-}));
-vi.mock('../api/tideApi', () => ({ fetchTideStats: vi.fn(), fetchAllTideStats: vi.fn() }));
-vi.mock('../api/driveTimesAdminApi', () => ({ fetchUnroutableLocations: vi.fn(() => Promise.resolve([])) }));
+vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
+vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
+vi.mock('../api/regionApi', async () => (await import('./locationManagementMocks.js')).regionApiMock());
+vi.mock('../api/areaApi', async () => (await import('./locationManagementMocks.js')).areaApiMock());
+vi.mock('../api/tideApi', async () => (await import('./locationManagementMocks.js')).tideApiMock());
+vi.mock('../api/driveTimesAdminApi', async () => (await import('./locationManagementMocks.js')).driveTimesAdminApiMock());
 
 import {
   fetchLocations, setLocationEnabled, resetLocationFailures,
@@ -86,12 +68,12 @@ describe('LocationManagementView — the view panel', () => {
   });
 
   describe('its sections', () => {
-    it('draws Shooting, Place, Sky, Tides and Location actions, in that order, for a seascape', async () => {
+    it('draws Shooting, Place, Getting there, Sky, Tides and Location actions, in that order, for a seascape', async () => {
       renderView();
       const panel = await openPanel(1);
 
       const labels = within(panel).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-      expect(labels).toEqual(['Shooting', 'Place', 'Sky', 'Tides', 'Location actions']);
+      expect(labels).toEqual(['Shooting', 'Place', 'Getting there', 'Sky', 'Tides', 'Location actions']);
     });
 
     it('has no Tides section for a landscape, and does not fetch tide statistics for it', async () => {
@@ -99,7 +81,7 @@ describe('LocationManagementView — the view panel', () => {
       const panel = await openPanel(2);
 
       const labels = within(panel).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-      expect(labels).toEqual(['Shooting', 'Place', 'Sky', 'Location actions']);
+      expect(labels).toEqual(['Shooting', 'Place', 'Getting there', 'Sky', 'Location actions']);
       expect(fetchTideStats).not.toHaveBeenCalled();
     });
 
@@ -191,7 +173,7 @@ describe('LocationManagementView — the view panel', () => {
       expect(screen.getByTestId('location-tide-bar-labels')).toHaveTextContent('+2.62 m');
       expect(screen.getByTestId('location-tide-avg-range')).toHaveTextContent('3.11 m');
       expect(screen.getByTestId('location-tide-p95')).toHaveTextContent('2.27 m');
-      expect(screen.getByTestId('location-tide-p95')).toHaveClass('text-verdict-marginal');
+      expect(screen.getByTestId('location-tide-p95')).toHaveClass('text-topic-marker');
       expect(screen.getByTestId('location-tide-spring')).toHaveTextContent('22.3%');
       expect(fetchTideStats).toHaveBeenCalledWith('Alnmouth');
     });
@@ -571,13 +553,19 @@ describe('LocationManagementView — the view panel', () => {
       consoleError.mockRestore();
     });
 
-    it('does not show a refusal again when the location is reopened', async () => {
+    /** Presses Blea Tarn's toggle against a server that refuses it, and waits for the refusal to show. */
+    async function showToggleRefusal() {
       setLocationEnabled.mockRejectedValue({ response: { status: 409, data: { error: 'Turn Northumberland on first.' } } });
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
       renderView();
       await openPanel(5);
       fireEvent.click(screen.getByTestId('toggle-enabled-5'));
       await screen.findByTestId('location-toggle-error');
+      return consoleError;
+    }
+
+    it('does not show a refusal again when the location is reopened', async () => {
+      const consoleError = await showToggleRefusal();
 
       fireEvent.click(screen.getByTestId('locations-row-2'));
       await waitFor(() => expect(screen.getByTestId('location-panel-title')).toHaveTextContent('Durham Cathedral'));
@@ -589,12 +577,7 @@ describe('LocationManagementView — the view panel', () => {
     });
 
     it('does not show one location\'s refusal under another', async () => {
-      setLocationEnabled.mockRejectedValue({ response: { status: 409, data: { error: 'Turn Northumberland on first.' } } });
-      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-      renderView();
-      await openPanel(5);
-      fireEvent.click(screen.getByTestId('toggle-enabled-5'));
-      await screen.findByTestId('location-toggle-error');
+      const consoleError = await showToggleRefusal();
 
       fireEvent.click(screen.getByTestId('locations-row-2'));
 

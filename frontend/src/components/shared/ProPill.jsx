@@ -2,7 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 
 /**
- * Small "Pro" pill badge used to indicate features requiring a PRO subscription.
+ * Small filled "Pro" pill (`.wf-lens-pro`, the one pill every Pro surface draws; Fell F5i §D) used to indicate features requiring a PRO subscription.
  *
  * @param {object} props
  * @param {string} [props.className] - Additional CSS classes (e.g. margin adjustments).
@@ -10,8 +10,7 @@ import PropTypes from 'prop-types';
 export default function ProPill({ className = '' }) {
   return (
     <span
-      className={`bg-plex-surface-light text-plex-text-secondary px-2 py-0.5 rounded-md ${className}`.trim()}
-      style={{ fontSize: '11px' }}
+      className={`wf-lens-pro ${className}`.trim()}
       data-testid="pro-pill"
     >
       Pro

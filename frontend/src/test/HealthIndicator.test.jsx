@@ -216,7 +216,7 @@ describe('HealthIndicator', () => {
  * component now wears this palette unconditionally and there is nothing left to opt into.
  *
  * <p>Colours are asserted as the literal token or rgba the component sets, not as a computed value:
- * jsdom resolves no custom properties, so {@code var(--color-badge-go)} is exactly what a style
+ * jsdom resolves no custom properties, so {@code var(--color-ok)} is exactly what a style
  * read returns. That is enough to catch the failure this palette exists to prevent — a Tailwind
  * green creeping back onto a Kodachrome masthead — and the contrast ratios behind the choice are
  * recorded where the values are, since jsdom cannot compute one.
@@ -226,9 +226,9 @@ describe('HealthIndicator — status palette', () => {
     render(<HealthIndicator status="UP" degraded={[]} appVersion="v2.18.4" />);
     const pill = screen.getByTestId('health-indicator');
 
-    expect(pill.style.color).toBe('var(--color-badge-go)');
-    expect(pill.style.backgroundColor).toBe('rgba(138, 174, 114, 0.14)');
-    expect(pill.style.borderColor).toBe('rgba(138, 174, 114, 0.5)');
+    expect(pill.style.color).toBe('var(--color-ok)');
+    expect(pill.style.backgroundColor).toBe('color-mix(in srgb, var(--color-ok) 14%, transparent)');
+    expect(pill.style.borderColor).toBe('color-mix(in srgb, var(--color-ok) 50%, transparent)');
     // The old Tailwind tones must be gone rather than merely overridden — an inline style hides a
     // class without removing it, and the next refactor that drops the inline style would restore it.
     expect(pill).not.toHaveClass('bg-green-900/30');
@@ -238,16 +238,16 @@ describe('HealthIndicator — status palette', () => {
   it('wears the palette amber for DEGRADED', () => {
     render(<HealthIndicator status="DEGRADED" degraded={['mail']} />);
     const pill = screen.getByTestId('health-indicator');
-    expect(pill.style.color).toBe('var(--color-badge-maybe)');
-    expect(pill.style.backgroundColor).toBe('rgba(224, 165, 66, 0.14)');
+    expect(pill.style.color).toBe('var(--color-caution)');
+    expect(pill.style.backgroundColor).toBe('color-mix(in srgb, var(--color-caution) 14%, transparent)');
     expect(pill).not.toHaveClass('bg-amber-900/30');
   });
 
   it('wears the palette red for DOWN', () => {
     render(<HealthIndicator status="DOWN" degraded={[]} />);
     const pill = screen.getByTestId('health-indicator');
-    expect(pill.style.color).toBe('var(--color-badge-poor)');
-    expect(pill.style.backgroundColor).toBe('rgba(200, 69, 47, 0.12)');
+    expect(pill.style.color).toBe('var(--color-danger)');
+    expect(pill.style.backgroundColor).toBe('color-mix(in srgb, var(--color-danger) 12%, transparent)');
     expect(pill).not.toHaveClass('bg-red-900/30');
   });
 
@@ -257,19 +257,21 @@ describe('HealthIndicator — status palette', () => {
     render(<HealthIndicator status="SOMETHING_NEW" degraded={[]} />);
     const pill = screen.getByTestId('health-indicator');
     expect(pill).toHaveTextContent('DOWN');
-    expect(pill.style.color).toBe('var(--color-badge-poor)');
+    expect(pill.style.color).toBe('var(--color-danger)');
   });
 
-  // The masthead's cog and Sign out are 10.5px mono; a third control in that row setting its own
-  // type is what makes a masthead look assembled rather than designed.
-  it('takes the type and geometry of the two buttons it sits beside', () => {
+  // The controls standard (screen-spec.md §3 Controls, C7): the pill's type and corner come from the scale by
+  // name (`text-meta` 11px, `rounded-ctl` 9px) and its padding from classes, so no size is set inline. Only the
+  // status tone (a dynamic colour) stays in the style attribute.
+  it('takes its type, radius and padding from the scale, with only the tone inline', () => {
     render(<HealthIndicator status="UP" degraded={[]} />);
     const pill = screen.getByTestId('health-indicator');
-    expect(pill).toHaveClass('font-mono');
-    expect(pill.style.fontSize).toBe('10.5px');
-    expect(pill.style.borderRadius).toBe('7px');
-    expect(pill.style.padding).toBe('5px 10px');
+    expect(pill).toHaveClass('tabular-nums', 'text-meta', 'rounded-ctl', 'px-2.5', 'py-[5px]');
     expect(pill).not.toHaveClass('text-sm');
+    expect(pill.style.fontSize).toBe('');
+    expect(pill.style.borderRadius).toBe('');
+    expect(pill.style.padding).toBe('');
+    expect(pill.style.color).not.toBe('');
   });
 
   it('keeps the disclosure contract', () => {
@@ -286,13 +288,13 @@ describe('HealthIndicator — status palette', () => {
     render(<HealthIndicator status="UP" degraded={[]} checkedAt={new Date('2026-03-01T12:30:45')} />);
     fireEvent.click(screen.getByTestId('health-indicator'));
     const panel = screen.getByTestId('health-panel');
-    expect(panel).toHaveClass('bg-plex-surface-light');
-    expect(panel).toHaveClass('font-mono');
-    expect(panel).not.toHaveClass('bg-plex-surface');
+    expect(panel).toHaveClass('bg-chip');
+    expect(panel).toHaveClass('tabular-nums');
+    expect(panel).not.toHaveClass('bg-surface');
   });
 
   // Muted measures 3.55:1 at this size and fails AA — a correction this project has now made six
-  // times. The panel is 10.5px, so it must not also go quieter.
+  // times. The panel is 11px, so it must not also go quieter.
   it('inks the panel with secondary rather than the muted grey that fails AA', () => {
     render(
       <HealthIndicator
@@ -301,8 +303,8 @@ describe('HealthIndicator — status palette', () => {
       />,
     );
     fireEvent.click(screen.getByTestId('health-indicator'));
-    expect(screen.getByTestId('health-started-at')).toHaveClass('text-plex-text-secondary');
-    expect(screen.getByTestId('health-started-at')).not.toHaveClass('text-plex-text-muted');
+    expect(screen.getByTestId('health-started-at')).toHaveClass('text-ink-2');
+    expect(screen.getByTestId('health-started-at')).not.toHaveClass('text-ink-3');
   });
 
   it('inks each service badge from the palette, per service and not per pill', () => {
@@ -319,11 +321,11 @@ describe('HealthIndicator — status palette', () => {
 
     const down = screen.getByText('DOWN');
     const up = screen.getByText('UP');
-    expect(down.style.color).toBe('var(--color-badge-poor)');
-    expect(up.style.color).toBe('var(--color-badge-go)');
+    expect(down.style.color).toBe('var(--color-danger)');
+    expect(up.style.color).toBe('var(--color-ok)');
     // The pill above them reads DEGRADED; a badge that inherited the pill's tone would make every
     // row on a degraded backend look amber.
-    expect(down.style.color).not.toBe('var(--color-badge-maybe)');
+    expect(down.style.color).not.toBe('var(--color-caution)');
   });
 
   /**
@@ -400,6 +402,29 @@ describe('HealthIndicator — status palette', () => {
       />,
     );
     fireEvent.click(screen.getByTestId('health-indicator'));
-    expect(screen.getByText('PENDING').style.color).toBe('var(--color-plex-text-secondary)');
+    expect(screen.getByText('PENDING').style.color).toBe('var(--color-ink-2)');
+  });
+});
+
+describe('HealthIndicator, the pill a narrow masthead row shrinks to its dot', () => {
+  it.each([
+    ['UP', 'UP'],
+    ['DOWN', 'DOWN'],
+    ['DEGRADED', 'DEGRADED'],
+  ])('carries the %s status as data, its words marked for hiding, its name unchanged', (status, label) => {
+    render(<HealthIndicator status={status} degraded={[]} checkedAt={new Date('2026-03-01T12:30:45')} appVersion="v2.45.10" />);
+    const pill = screen.getByTestId('health-indicator');
+    expect(pill).toHaveClass('wf-mast-pill');
+    expect(pill).toHaveAttribute('data-status', label);
+    expect(pill).toHaveAttribute('title', `${label} v2.45.10`);
+    expect(pill).toHaveAccessibleName(`System status: ${label}`);
+    expect(screen.getByText(label)).toHaveClass('wf-mast-pill-word');
+    expect(pill.querySelector('.wf-mast-pill-disc')).not.toBeNull();
+    expect(screen.getByText('v2.45.10')).toHaveClass('wf-mast-pill-word');
+  });
+
+  it('titles the pill with the status alone on a build with no release version', () => {
+    render(<HealthIndicator status="UP" degraded={[]} checkedAt={new Date('2026-03-01T12:30:45')} appVersion="dev" />);
+    expect(screen.getByTestId('health-indicator')).toHaveAttribute('title', 'UP');
   });
 });

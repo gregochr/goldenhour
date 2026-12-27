@@ -2,10 +2,11 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import WindowGlanceLanes from '../components/WindowGlanceLanes.jsx';
-import { buildFourDayTiles, buildGlanceLanes } from '../utils/fourDayTiles.js';
+import { buildGlanceLanes } from '../utils/fourDayTiles.js';
+import { buildFourDayTiles } from './topicHost.js';
 
 /**
- * "The days ahead" lanes (days-ahead-lanes-plan.md). The model has its own suite ({@code fourDayTiles.test.js}), the
+ * The day lanes (days-ahead-lanes-plan.md). The model has its own suite ({@code fourDayTiles.test.js}), the
  * strip's wiring is in {@code WindowFirstHeatStrip.test.jsx}, and the stylesheet's own text is pinned in
  * {@code glanceLanesCss.test.js}; what only the markup can be wrong about is the lanes' structure, their accessible
  * names, the tap hand-off and the phone's per-day copies. jsdom loads no stylesheet, so nothing here asserts a colour
@@ -69,7 +70,7 @@ describe('WindowGlanceLanes — the grid (desktop and tablet)', () => {
 
   it('leaves --c to the colour: the lane carries it, the item does not', () => {
     renderLanes([run(SUN, 1, 2), run(MON, 2, 2)]);
-    expect(lane('SPRING_TIDE').style.getPropertyValue('--c')).toBe('#6FA8B0');
+    expect(lane('SPRING_TIDE').style.getPropertyValue('--c')).toBe('#6CC3E0');
     expect(lane('SPRING_TIDE').closest('li').style.getPropertyValue('--c')).toBe('');
   });
 
@@ -79,7 +80,7 @@ describe('WindowGlanceLanes — the grid (desktop and tablet)', () => {
     expect(el.querySelector('.wf-lane-name')).toHaveTextContent(/^Spring tide$/);
     expect(el.querySelector('.wf-lane-val')).toHaveTextContent(/^4\.6 m · HW 16:02 · a very long served detail$/);
     expect(el.querySelectorAll('.wf-lane-peak')).toHaveLength(1);
-    expect(el.querySelector('.wf-lane-peak')).toHaveTextContent('PEAK');
+    expect(el.querySelector('.wf-lane-peak')).toHaveTextContent('Peak');
   });
 
   it('draws no PEAK tag and no detail when the topic serves neither', () => {
@@ -106,11 +107,57 @@ describe('WindowGlanceLanes — the grid (desktop and tablet)', () => {
     expect(lane('DUST')).not.toHaveAttribute('data-ends-after');
   });
 
-  it('hides the swatch and the PEAK tag from assistive technology', () => {
+  it('hides the topic icon and the PEAK tag from assistive technology', () => {
     renderLanes([run(SUN, 1, 2, { badge: 'PEAK' }), run(MON, 2, 2)]);
     const el = lane('SPRING_TIDE');
-    expect(el.querySelector('.wf-lane-sw')).toHaveAttribute('aria-hidden', 'true');
+    expect(el.querySelector('[data-icon]')).toHaveAttribute('aria-hidden', 'true');
+    expect(el.querySelector('.wf-lane-sw')).toBeNull();
     expect(el.querySelector('.wf-lane-peak')).toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
+describe('WindowGlanceLanes — a lane with no route is text, not a control that opens nothing (D5)', () => {
+  const entry = { id: 'spring-tide:run', type: 'spring-tide', startDate: SUN, endDate: MON, coincidence: [], dayRanges: [] };
+  const RUN2 = [run(SUN, 1, 2), run(MON, 2, 2)];
+
+  it('draws every lane as a button when the strip does not say otherwise', () => {
+    renderLanes(RUN2);
+    expect(lane('SPRING_TIDE').tagName).toBe('BUTTON');
+  });
+
+  it('draws a lane the strip says has no route as plain text: no button, no click target, same class and text', () => {
+    const onTap = vi.fn();
+    render(
+      <WindowGlanceLanes
+        lanes={lanesFor(RUN2, { builderArgs: { entries: [entry], renderedEntryIds: new Set([entry.id]) } })}
+        onTap={onTap}
+        canTap={() => false}
+      />,
+    );
+    const el = lane('SPRING_TIDE');
+    expect(el.tagName).toBe('DIV');
+    expect(el).toHaveClass('wf-lane');
+    expect(el).not.toHaveAttribute('type');
+    expect(screen.queryByRole('button')).toBeNull();
+    fireEvent.click(el);
+    expect(onTap).not.toHaveBeenCalled();
+    // The lane carries the entry's jump, but nothing is said about a destination that is not there. A plain
+    // element has no name of its own; its text is what browse mode reads.
+    expect(el.textContent).toBe('Spring tide day 1, on Sunday, Sunday to Monday');
+  });
+
+  it('asks canTap per lane, and still taps the ones it admits', () => {
+    const onTap = vi.fn();
+    render(
+      <WindowGlanceLanes
+        lanes={lanesFor([run(SUN, 1, 2), run(MON, 2, 2), dust])}
+        onTap={onTap}
+        canTap={(l) => l.type === 'DUST'}
+      />,
+    );
+    expect(lane('SPRING_TIDE').tagName).toBe('DIV');
+    fireEvent.click(lane('DUST'));
+    expect(onTap).toHaveBeenCalledWith(expect.objectContaining({ type: 'DUST' }), expect.any(HTMLElement), null);
   });
 });
 
@@ -122,14 +169,14 @@ describe('WindowGlanceLanes — the accessible name is built from content', () =
       { away: [TODAY], builderArgs: { entries: [entry], renderedEntryIds: new Set([entry.id]) } },
     );
     expect(lane('SPRING_TIDE')).toHaveAccessibleName(
-      'Spring tide 4.6 m, peak Monday, on Monday, Sunday to Tuesday, began earlier, shown in Coming up',
+      'Spring tide 4.6 m, peak Monday, on Monday, Sunday to Tuesday, began earlier',
     );
   });
 
   it('says where a lane that runs on past the last day goes on', () => {
     renderLanes([run(MON, 2, 4), run(TUE, 3, 4), run(WED, 4, 4)]);
     expect(lane('SPRING_TIDE')).toHaveAccessibleName(
-      'Spring tide day 2, on Monday, Monday to Tuesday, continues after Tuesday, opens Coming up',
+      'Spring tide day 2, on Monday, Monday to Tuesday, continues after Tuesday',
     );
   });
 
@@ -140,7 +187,7 @@ describe('WindowGlanceLanes — the accessible name is built from content', () =
     });
     renderLanes([ext(MON, 1), ext(TUE, 2)]);
     expect(lane('SPRING_TIDE')).toHaveAccessibleName(
-      'Spring tide day 1, on Monday, Monday to Tuesday, continues after Tuesday, opens Coming up',
+      'Spring tide day 1, on Monday, Monday to Tuesday, continues after Tuesday',
     );
     expect(lane('SPRING_TIDE')).toHaveAttribute('data-ends-after', 'true');
     expect(lane('SPRING_TIDE')).not.toHaveAttribute('data-starts-before');
@@ -148,12 +195,12 @@ describe('WindowGlanceLanes — the accessible name is built from content', () =
 
   it('reads a single-day lane without a day for its detail', () => {
     renderLanes([dust, { ...dust, type: 'MIST', glance: { value: 'dawn · 8/10', weather: true } }]);
-    expect(lane('DUST')).toHaveAccessibleName('Dust, Monday, opens Coming up');
+    expect(lane('DUST')).toHaveAccessibleName('Dust, Monday');
   });
 
-  it('names the At a Glance window for a lane that opens one', () => {
+  it('names the This week window for a lane that opens one', () => {
     renderLanes([dust], { builderArgs: { openableKeys: new Set([`${MON}:SUNSET`]) } });
-    expect(lane('DUST')).toHaveAccessibleName('Dust, Monday, opens the At a Glance window');
+    expect(lane('DUST')).toHaveAccessibleName('Dust, Monday, opens that window on the map');
   });
 
   it('names the Map door for a weather lane, morning or evening', () => {
@@ -184,7 +231,7 @@ describe('WindowGlanceLanes — a press hands the lane to onTap', () => {
     expect(onTap).toHaveBeenCalledTimes(1);
     expect(onTap).toHaveBeenCalledWith(expect.objectContaining({
       type: 'DUST', key: `DUST:${MON}@${MON}`, startCol: 3, endCol: 3,
-    }));
+    }), expect.any(HTMLElement), null);
   });
 });
 
@@ -232,21 +279,21 @@ describe('WindowGlanceLanes — the phone\'s per-day cells', () => {
     cell(SUN);
     expect(lane('SPRING_TIDE').querySelector('.wf-lane-peak')).toBeNull();
     cell(MON);
-    expect(lane('SPRING_TIDE').querySelector('.wf-lane-peak')).toHaveTextContent('PEAK');
+    expect(lane('SPRING_TIDE').querySelector('.wf-lane-peak')).toHaveTextContent('Peak');
   });
 
   it('speaks each copy relative to its own day', () => {
     cell(SUN);
     expect(lane('SPRING_TIDE')).toHaveAccessibleName(
-      'Spring tide 4.6 m, peak Monday, on Monday, Sunday, began earlier, continues to Tuesday, opens Coming up',
+      'Spring tide 4.6 m, peak Monday, on Monday, Sunday, began earlier, continues to Tuesday',
     );
     cell(MON);
     expect(lane('SPRING_TIDE')).toHaveAccessibleName(
-      'Spring tide 4.6 m, peak Monday, on Monday, Monday, continues from Sunday, continues to Tuesday, opens Coming up',
+      'Spring tide 4.6 m, peak Monday, on Monday, Monday, continues from Sunday, continues to Tuesday',
     );
     cell(TUE);
     expect(lane('SPRING_TIDE')).toHaveAccessibleName(
-      'Spring tide 4.6 m, peak Monday, on Monday, Tuesday, continues from Sunday, continues after Tuesday, opens Coming up',
+      'Spring tide 4.6 m, peak Monday, on Monday, Tuesday, continues from Sunday, continues after Tuesday',
     );
   });
 
@@ -254,6 +301,28 @@ describe('WindowGlanceLanes — the phone\'s per-day cells', () => {
     const onTap = vi.fn();
     renderLanes(RUN, { date: TUE, away: [TODAY], onTap });
     fireEvent.click(lane('SPRING_TIDE'));
-    expect(onTap).toHaveBeenCalledWith(expect.objectContaining({ type: 'SPRING_TIDE', startCol: 2, endCol: 4 }));
+    expect(onTap).toHaveBeenCalledWith(expect.objectContaining({ type: 'SPRING_TIDE', startCol: 2, endCol: 4 }), expect.any(HTMLElement), TUE);
+  });
+});
+
+describe('WindowGlanceLanes — each lane draws its topic line icon (Fell F5k2)', () => {
+  it('draws [data-icon=<type>] in the lane, from the served uppercase type, and no colour square', () => {
+    renderLanes([dust, inversion, run(SUN, 1, 2), run(MON, 2, 2)]);
+    for (const type of ['DUST', 'INVERSION', 'SPRING_TIDE']) {
+      const icon = lane(type).querySelector(`[data-icon="${type}"]`);
+      expect(icon).not.toBeNull();
+      expect(icon).toHaveClass('wf-lane-ico');
+    }
+    expect(document.querySelector('.wf-lane-sw')).toBeNull();
+  });
+
+  it('keeps the lane accessible name to its content (the icon adds nothing to it)', () => {
+    renderLanes([dust]);
+    const el = lane('DUST');
+    const withoutIcon = el.cloneNode(true);
+    withoutIcon.querySelector('svg').remove();
+    expect(el.textContent).toBe(withoutIcon.textContent);
+    expect(el.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(el).not.toHaveAttribute('aria-label');
   });
 });

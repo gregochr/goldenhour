@@ -495,6 +495,8 @@ class ComingUpAssemblerEdgeCasesTest {
                 event(a, a.plusDays(3), "spring-tide", "Run", Map.of()),
                 event(b, b.plusDays(3), "spring-tide", "Run", Map.of())));
 
+        assertThat(response.entries().get(0).superlative()).isEqualTo("biggest until " + fmt(b));
+        assertThat(response.entries().get(1).superlative()).isNull();
         assertThat(response.entries().get(0).threshold())
                 .isEqualTo("The other 1 run in this window ranged 6.0–6.0 m.");
         assertThat(response.entries().get(1).threshold())

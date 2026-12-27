@@ -110,6 +110,22 @@ class SolarCatchUpPolicyTest {
     }
 
     @Test
+    @DisplayName("a DEGRADED run whose weather pre-fetch aborted still counts as past submission: no catch-up, "
+            + "the cycle's own retry (not a restart) owns the re-run")
+    void degradedPrefetchAbortedRun_stillCountsAsPastSubmission() {
+        SchedulerJobConfigEntity job = solarJob(ForecastCycleJobs.INTRADAY_JOB, SolarEvent.SUNSET, 240);
+        Instant fire = fireOf(job).fire();
+        // PipelineRunRepository.countRunsPastSubmission counts DEGRADED runs (PipelineRunRepositoryTest pins the
+        // query against a real database); an aborted cycle ends DEGRADED with no current phase.
+        when(runs.countRunsPastSubmission(CycleType.INTRADAY, fire, PipelinePhase.PRE_SUBMISSION))
+                .thenReturn(1L);
+
+        assertThat(policyAt(fire.plus(Duration.ofMinutes(30))).reasonToRun(job)).isEmpty();
+
+        verify(runs).countRunsPastSubmission(CycleType.INTRADAY, fire, PipelinePhase.PRE_SUBMISSION);
+    }
+
+    @Test
     @DisplayName("afternoon job: catches up while at least 90 minutes remain before sunset, not after")
     void afternoon_windowClosesNinetyMinutesBeforeSunset() {
         SchedulerJobConfigEntity job = solarJob(ForecastCycleJobs.INTRADAY_JOB, SolarEvent.SUNSET, 240);

@@ -19,41 +19,10 @@ vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import { openFullView } from './sheetKit.js';
+import { makeCalloutMap } from './calloutMapKit.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
-
-function withMeasuredCard(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
-
-function makeMap() {
-  // The card portals into the container's PARENT (`chromeRoot`), so the container needs one that is
-  // not `<body>` itself — the same wrap `MapCallout.test.jsx`'s own `makeMap` builds.
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  Object.defineProperty(container, 'offsetWidth', { value: 800, configurable: true });
-  return {
-    zoom: 9,
-    getZoom() { return this.zoom; },
-    getSize: () => ({ x: 800, y: 500 }),
-    getContainer: () => container,
-    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 100, y: (56 - lat) * 100 }),
-    panInside() {},
-    flyTo() {},
-    on() {},
-    off() {},
-  };
-}
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 
 const YESTERDAY = '2026-06-14';
 
@@ -107,8 +76,8 @@ beforeEach(() => {
   originalCancel = global.cancelAnimationFrame;
   global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
   global.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
-  currentMap = makeMap();
-  restore = withMeasuredCard(286, 260);
+  currentMap = makeCalloutMap();
+  restore = withMeasuredLayout(286, 260);
 });
 afterEach(() => {
   restore();
@@ -126,6 +95,7 @@ async function mount(props = {}) {
       <MapCallout location={LOCATION} event={PAST_EVENT} rating={4} {...props} />,
     );
   });
+  openFullView();
   return result;
 }
 
@@ -133,49 +103,34 @@ describe('MapCallout — a past window', () => {
   it('keeps the forecast star in the verdict strip', async () => {
     await mount({ rating: 2 });
     expect(screen.getByTestId('map-callout-score')).toHaveTextContent('2★ Poor');
-    expect(screen.getByTestId('map-callout-verdict')).toHaveTextContent('Yesterday · 21:10');
+    expect(screen.getByTestId('map-callout-verdict')).toHaveTextContent(/sunset \w{3} 21:10/);
   });
 
-  it('hides Drive and Leave by even when the drive is measured, and keeps Dark sky', async () => {
+  it('drops the drive from the head even when it is measured, keeps Dark sky, and offers no go link', async () => {
     await mount({ driveMinutes: 65, distanceMiles: 12, scoreIndex: SCORE_INDEX });
-    const facts = screen.getByTestId('map-callout-facts');
-    expect(facts).toHaveTextContent('Dark sky');
-    expect(facts.textContent).not.toMatch(/Drive/);
-    expect(facts.textContent).not.toMatch(/Leave by/);
+    const head = screen.getByTestId('map-callout-head');
+    expect(head).toHaveTextContent('Dark sky');
+    expect(head.textContent).not.toMatch(/\b65\b|\d+ min|Drive|Leave by/);
+    // Nor does the go link: a past window has no trip to make, so "Zoom to it" stands alone (Fell F5g).
+    expect(screen.queryByTestId('map-callout-go')).not.toBeInTheDocument();
   });
 
-  it('control: the same card on a LIVE window shows BOTH Drive and Leave by (so the absences above are the flag)', async () => {
+  it('control: the same card on a LIVE window offers Leave by, with the drive under it (so the absences above are the flag)', async () => {
     await mount({
       event: FILLER_EVENT, driveMinutes: 65, distanceMiles: 12, scoreIndex: SCORE_INDEX,
     });
-    expect(screen.getByTestId('map-callout-facts')).toHaveTextContent('Drive');
-    expect(screen.getByTestId('map-callout-facts')).toHaveTextContent('Leave by');
+    expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent(/^Leave by \d{2}:\d{2}/);
+    expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 5min drive');
   });
 
-  it('withholds "Open in Plan" and keeps "Zoom to it"', async () => {
-    await mount({ onOpenInPlan: vi.fn() });
-    expect(screen.queryByTestId('map-callout-open-in-plan')).not.toBeInTheDocument();
+  it('keeps "Zoom to it" on a past window and offers it on no live one', async () => {
+    await mount();
     expect(screen.getByTestId('map-callout-zoom')).toBeInTheDocument();
   });
 
-  it('control: a live window keeps "Open in Plan"', async () => {
-    await mount({ event: FILLER_EVENT, onOpenInPlan: vi.fn() });
-    expect(screen.getByTestId('map-callout-open-in-plan')).toBeInTheDocument();
+  it('control: a live window has no "Zoom to it"', async () => {
+    await mount({ event: FILLER_EVENT });
+    expect(screen.queryByTestId('map-callout-zoom')).not.toBeInTheDocument();
   });
 
-  it('re-measures the anchor when the window GOES past with its row id unchanged', async () => {
-    // The same id before and after: only `event.past` moved, so only it can trigger the repaint
-    // that re-anchors a card whose Drive / Leave by facts have just gone. Counted on the one
-    // `map.*` read `paint()` always makes (the shape MapCallout.test.jsx's event-id test uses).
-    const { rerender } = await mount({ event: FILLER_EVENT, driveMinutes: 65 });
-    const paintSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const before = paintSpy.mock.calls.length;
-
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={PAST_EVENT} rating={4} driveMinutes={65} />);
-    });
-
-    expect(PAST_EVENT.id).toBe(FILLER_EVENT.id);
-    expect(paintSpy.mock.calls.length).toBeGreaterThan(before);
-  });
 });

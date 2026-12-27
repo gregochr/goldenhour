@@ -27,11 +27,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Admin-only REST endpoints for managing dynamically scheduled jobs.
@@ -206,17 +208,12 @@ public class SchedulerController {
     public ResponseEntity<Map<String, Object>> updateSchedule(
             @PathVariable String jobKey,
             @RequestBody Map<String, Object> body) {
-        String cronExpression = (String) body.get("cronExpression");
-        Long fixedDelayMs = body.get("fixedDelayMs") != null
-                ? ((Number) body.get("fixedDelayMs")).longValue() : null;
+        String cronExpression = stringOrNull(body.get("cronExpression"), "cronExpression");
+        Long fixedDelayMs = wholeDelayOrNull(body.get("fixedDelayMs"));
 
         DynamicSchedulerService.ZoneChange zoneChange = null;
         if (body.containsKey("timeZone")) {
-            Object rawZone = body.get("timeZone");
-            if (rawZone != null && !(rawZone instanceof String)) {
-                throw new IllegalArgumentException("timeZone must be a string");
-            }
-            zoneChange = new DynamicSchedulerService.ZoneChange((String) rawZone);
+            zoneChange = new DynamicSchedulerService.ZoneChange(stringOrNull(body.get("timeZone"), "timeZone"));
         }
         SchedulerJobConfigEntity updated = schedulerService.updateSchedule(
                 jobKey, cronExpression, fixedDelayMs, zoneChange);
@@ -264,6 +261,29 @@ public class SchedulerController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<SolarSchedulePreviewService.Preview> solarPreview() {
         return ResponseEntity.ok(solarPreviewService.preview());
+    }
+
+    private static String stringOrNull(Object raw, String field) {
+        if (raw != null && !(raw instanceof String)) {
+            throw new IllegalArgumentException(field + " must be a string");
+        }
+        return (String) raw;
+    }
+
+    /** A JSON number holding a whole value that fits a {@code long}, or null when absent. */
+    private static Long wholeDelayOrNull(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof Number number) {
+            try {
+                return new BigDecimal(number.toString()).longValueExact();
+            } catch (NumberFormatException | ArithmeticException e) {
+                // Infinite, fractional or too large: refused below like any other non-number.
+                throw new IllegalArgumentException("Fixed delay must be a whole number of milliseconds", e);
+            }
+        }
+        throw new IllegalArgumentException("Fixed delay must be a whole number of milliseconds");
     }
 
     private static <E extends Enum<E>> E parseEnum(Class<E> type, Object raw, String field) {
@@ -335,17 +355,13 @@ public class SchedulerController {
                 Map.entry("id", config.getId()),
                 Map.entry("jobKey", config.getJobKey()),
                 Map.entry("displayName", config.getDisplayName()),
-                Map.entry("description",
-                        config.getDescription() != null ? config.getDescription() : ""),
-                Map.entry("scheduleType",
-                        config.getScheduleTypeRaw() != null ? config.getScheduleTypeRaw() : ""),
+                Map.entry("description", orEmpty(config.getDescription())),
+                Map.entry("scheduleType", orEmpty(config.getScheduleTypeRaw())),
                 Map.entry("timeZone",
                         config.getTimeZone() != null && !config.getTimeZone().isBlank()
                                 ? config.getTimeZone() : "UTC"),
-                Map.entry("cronExpression",
-                        config.getCronExpression() != null ? config.getCronExpression() : ""),
-                Map.entry("solarEvent",
-                        config.getSolarEventRaw() != null ? config.getSolarEventRaw() : ""),
+                Map.entry("cronExpression", orEmpty(config.getCronExpression())),
+                Map.entry("solarEvent", orEmpty(config.getSolarEventRaw())),
                 Map.entry("solarOffsetMinutes",
                         config.getSolarOffsetMinutes() != null
                                 ? config.getSolarOffsetMinutes() : 0),
@@ -354,17 +370,16 @@ public class SchedulerController {
                 Map.entry("initialDelayMs",
                         config.getInitialDelayMs() != null ? config.getInitialDelayMs() : 0),
                 Map.entry("status", config.getStatus().name()),
-                Map.entry("lastFireTime",
-                        config.getLastFireTime() != null
-                                ? config.getLastFireTime().toString() : ""),
-                Map.entry("lastCompletionTime",
-                        config.getLastCompletionTime() != null
-                                ? config.getLastCompletionTime().toString() : ""),
-                Map.entry("nextFireTime",
-                        nextFireTime != null ? nextFireTime.toString() : ""),
-                Map.entry("configSource",
-                        config.getConfigSource() != null ? config.getConfigSource() : ""),
+                Map.entry("lastFireTime", orEmpty(config.getLastFireTime())),
+                Map.entry("lastCompletionTime", orEmpty(config.getLastCompletionTime())),
+                Map.entry("nextFireTime", orEmpty(nextFireTime)),
+                Map.entry("configSource", orEmpty(config.getConfigSource())),
                 Map.entry("updatedAt", config.getUpdatedAt().toString())
         );
+    }
+
+    /** The value as text, or an empty string where there is none. */
+    private static String orEmpty(Object value) {
+        return Objects.toString(value, "");
     }
 }

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import './runsViewMocks.js';
 import RunsView from '../components/runs/RunsView.jsx';
 import { cycleDetail, jobDetail, runsPage } from './runsFixtures.js';
 import { dayResponse, pastDayResponse } from './runsDayFixtures.js';
@@ -11,22 +12,6 @@ import {
 // chart's isolate and click-through, the table, the timing controls, stat strip, histogram, planner, ready-by card and
 // scatter, every F13 state, and the address (DD-9). The network is mocked at the API modules.
 
-vi.mock('../api/runsApi.js', () => ({
-  fetchRuns: vi.fn(), fetchJobRun: vi.fn(), fetchRunDay: vi.fn(), fetchRunCalendar: vi.fn(), fetchRunCalls: vi.fn(),
-  fetchRunCost: vi.fn(), fetchRunTiming: vi.fn(),
-}));
-vi.mock('../api/pipelineRunApi.js', () => ({ fetchPipelineRunDetail: vi.fn() }));
-vi.mock('../api/metricsApi', () => ({
-  getApiCalls: vi.fn(), getBatchSummary: vi.fn(), getDispositionBreakdown: vi.fn(),
-}));
-vi.mock('../api/batchApi', () => ({ getRegions: vi.fn(), submitScheduledBatch: vi.fn(), submitJfdiBatch: vi.fn() }));
-vi.mock('../api/forecastApi', () => ({ refreshTideData: vi.fn(), backfillTideData: vi.fn(), fetchLocations: vi.fn() }));
-vi.mock('../api/auroraApi', () => ({ enrichBortle: vi.fn() }));
-vi.mock('../api/briefingApi.js', () => ({ runBriefing: vi.fn() }));
-vi.mock('../api/runProgressApi', () => ({ subscribeToRunProgress: vi.fn(() => () => {}) }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ isAdmin: true, role: 'ADMIN' }) }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null, loading: false }) }));
-vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
 
 import {
@@ -546,7 +531,7 @@ describe('Timing', () => {
         '10 of 10 runs (100%) would have had answers ready 30 min before sunset. '
         + 'Today that means starting at 12:39 (sunset 16:49), with answers around 12:58 typically and by 13:16 9 times in 10.',
       );
-      expect(screen.getByTestId('runs-planner-result')).toHaveAttribute('data-tone', 'border-verdict-go');
+      expect(screen.getByTestId('runs-planner-result')).toHaveAttribute('data-tone', 'border-ok');
     });
 
     it('words the planner from the cycle measure when it is the cycle alone', async () => {
@@ -597,7 +582,7 @@ describe('Timing', () => {
       expect(screen.getByTestId('runs-planner-offset')).toHaveValue('300');
     });
 
-    it('re-counts when the slider moves, and goes coral when under 75% would be in time', async () => {
+    it('re-counts when the slider moves, and goes danger when under 75% would be in time', async () => {
       await openTiming();
       await screen.findByTestId('runs-planner');
       fireEvent.change(screen.getByTestId('runs-planner-offset'), { target: { value: '55' } });
@@ -605,7 +590,7 @@ describe('Timing', () => {
       // Ready at -55 + minutes: in time (<= -30) for runs up to 25 minutes (1500s): 8 of the 10.
       expect(textOf('runs-planner-result')).toContain('8 of 10 runs (80%)');
       fireEvent.change(screen.getByTestId('runs-planner-offset'), { target: { value: '35' } });
-      expect(screen.getByTestId('runs-planner-result')).toHaveAttribute('data-tone', 'border-plex-coral');
+      expect(screen.getByTestId('runs-planner-result')).toHaveAttribute('data-tone', 'border-danger');
       expect(screen.getAllByTestId('runs-planner-dot').filter((d) => d.dataset.inTime === 'false').length).toBeGreaterThan(0);
     });
 

@@ -1,11 +1,12 @@
 import { windowKey } from './windowKeys.js';
+import { compareText } from './compareText.js';
 
 /**
  * The window ↔ hot-topic join, and the one filter the client is allowed to apply to it.
  *
  * <h2>Two rules, one util (plan-matrix §4 A8)</h2>
  *
- * <p>The v3 card names every topic landing on its night, and the M2 popup adds each topic's
+ * <p>The v3 card names every topic landing on its night, and the topic rows add each topic's
  * science note and scope line. Both need the same two things, so both read this module — a second
  * copy of either rule is how one surface silently disagrees with the other.
  *
@@ -61,8 +62,8 @@ import { windowKey } from './windowKeys.js';
  * real and accepted: an account with drive times can see one topic fewer than an account without
  * them, because an unmeasured region is kept (that is {@code areaRegions}' documented degrade).
  *
- * <p><b>A dropped topic is silent this phase.</b> A8's scope note — "<n> region(s) in scope" — is a
- * popup element and arrives with M2, and the Hot Topics door below the matrix renders
+ * <p><b>A dropped topic is silent this phase.</b> A8's scope note — "<n> region(s) in scope" — arrives
+ * with M2, and the Hot Topics door below the matrix renders
  * {@code briefing.hotTopics} unfiltered, so a topic the card dropped is still listed there. That
  * divergence is the design's own ("Topics re-filter, so the topic list changes without any
  * per-region table") — the door answers "what is happening" and the card answers "what is happening
@@ -95,7 +96,7 @@ export const WHOLE_SKY_TOPIC_TYPES = new Set([
  * instead of to a colour.
  *
  * <p>⚠️ <b>Fail-open makes an INCOMPLETE list silent, so the two sets must together cover the
- * backend's whole roster</b> ({@code TopicRarity.RANK_BY_TYPE}, nineteen types). An earlier cut
+ * backend's whole roster</b> ({@code TopicRarity.RANK_BY_TYPE}, twenty-one types). An earlier cut
  * listed eight and omitted {@code SNOW_TOPS} — a live strategy whose {@code regions} is a genuine
  * eligibility roster ({@code PerDateHotTopicBuilder} dates each day's topic "carrying only its
  * regions") — so "Snow on the tops" was exempt from the intersection while its sibling
@@ -103,12 +104,12 @@ export const WHOLE_SKY_TOPIC_TYPES = new Set([
  * phenomenon treated oppositely, from a set that had lost a name.
  *
  * <p>The mirror is checked by {@code windowFirstTopics.test.js}, which holds its own literal copy of
- * the nineteen and asserts the union — so adding a name to one of these sets cannot satisfy the test
+ * the twenty-one and asserts the union — so adding a name to one of these sets cannot satisfy the test
  * on its own, and neither can adding it to the test's list.
  */
 export const REGION_SCOPED_TOPIC_TYPES = new Set([
-  'KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'INVERSION', 'MIST', 'SEA_MIST', 'DUST',
-  'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'CLEARANCE', 'BLUEBELL',
+  'KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE', 'INVERSION', 'MIST', 'SEA_MIST', 'FROST_MIST', 'DUST',
+  'SNOW_TOPS', 'SNOW_MIST', 'SNOW_FRESH', 'SNOW_POSSIBLE', 'CLEARANCE', 'BLUEBELL',
 ]);
 
 /** The three event anchors a topic can carry, as the backend spells them. */
@@ -213,7 +214,7 @@ export function topicWindowKeys(topic) {
 export function topicCoveredDates(topic) {
   if (!topic?.date) return [];
   const dates = [...new Set(topicWindowKeys(topic).map((key) => key.slice(0, key.indexOf(':'))))];
-  return dates.length > 0 ? dates.sort() : [topic.date];
+  return dates.length > 0 ? dates.sort(compareText) : [topic.date];
 }
 
 /**
@@ -262,15 +263,15 @@ function topicForBadge(badge, candidates) {
  * The scope rule, once (Rule 2 above): whether a topic survives the region intersection, and the
  * count and names that survived it.
  *
- * <p>⚠️ <b>The NAMES as well as the count, and they are the same array.</b> The popup's scope note
+ * <p>⚠️ <b>The NAMES as well as the count, and they are the same array.</b> The scope note
  * states the count and offers the list as its tooltip; publishing the un-intersected
  * {@code topic.regions} there put a nine-region list under a label reading "1 region in scope" —
  * the intersection stated in the text and the roster stated in the tooltip, from one element. One
  * filter, one answer, and the caller cannot re-derive it differently because it is handed both.
  *
  * @param {?object} topic the joined {@code HotTopic}, or null when the join found none (kept)
- * @param {?string} type  the type to test for the whole-sky exemption — the badge's own for the
- *                        popup, the topic's for a direct caller
+ * @param {?string} type  the type to test for the whole-sky exemption — the badge's own for a
+ *                        badge row, the topic's for a direct caller
  * @param {Set<string>} scope the scope names; empty means "not known yet" and nothing is filtered
  * @returns {{keep: boolean, regionsInScope: ?number, scopedRegions: string[]}} the verdict
  */
@@ -295,7 +296,7 @@ function scopeVerdict(topic, type, scope) {
  *
  * <p>⚠️ <b>Its first DIRECT caller arrives with the Map chips (phase M1).</b> Nothing in C1 calls it
  * outside this module's own tests: the shell's tap-through check ("is the tapped topic in the
- * popup?") goes through {@link windowTopics}, which shares the one {@code scopeVerdict} underneath,
+ * window's topics?") goes through {@link windowTopics}, which shares the one {@code scopeVerdict} underneath,
  * so both routes still answer from one rule.
  *
  * <p>Exempt by type through {@link isWholeSkyTopic} (fail-open); an empty {@code regions} is kept;
@@ -315,7 +316,7 @@ export function topicInScope(topic, scopeNames) {
  *
  * <p>A badge with no matching topic is <b>kept</b> and carries {@code topic: null}: the backend put
  * it on this window, and the client has no scope information to judge it by, so dropping it would
- * be a filter applied on the strength of a missing join. The M2 popup renders such a row from the
+ * be a filter applied on the strength of a missing join. A topic row renders such a badge from the
  * badge's own fields with no science note.
  *
  * <p>An empty {@code scopeNames} means the scope is not known yet — the locations payload has not
@@ -347,37 +348,57 @@ export function windowTopics(key, badges, topicIndex, scopeNames) {
   }
   // Rarest first — the payload's own `rarityRank` (1 = rarest), an absent rank sorting last.
   //
-  // ⚠️ NO further tiebreak, and that is deliberate: `windowFirstRows.buildWindowRows` ranks the SAME
-  // badges with the same one key and lets `Array.prototype.sort`'s stability (spec-guaranteed since
-  // ES2019) hold the payload's order for a tie. A label tiebreak here was written first and removed
-  // — it is a better ordering in the abstract, and it would have ordered two equal-rarity snow
-  // topics one way on the card and the other way in the window row eight pixels below it. (The
-  // promoted strip's `rankOfBadge` was the third surface under this rule and went at M5; the rule
-  // binds the two that are left, and binds anything that joins them.)
+  // ⚠️ NO further tiebreak, and that is deliberate: `Array.prototype.sort`'s stability (spec-guaranteed since ES2019)
+  // holds the payload's order for a tie, and a label tiebreak would order two equal-rarity topics differently from
+  // every other surface that ranks the same badges on the same one key.
   return rows.sort((a, b) => (a.badge.rarityRank ?? Number.MAX_SAFE_INTEGER)
     - (b.badge.rarityRank ?? Number.MAX_SAFE_INTEGER));
 }
 
 /**
- * Topic tags filtered to a LOCATION (plan §3 P9: "tide topics only where {@code coastalTidal}").
+ * Topic tags filtered to a LOCATION: the place card's "hot topics here" (plan §3 P9, extended by place).
+ *
+ * <p>Per badge, in order:
+ * <ol>
+ *   <li>A tide type ({@link DAY_SCOPED_TOPIC_TYPES}) shows only at a coastal-tidal place.</li>
+ *   <li>A whole-sky type ({@link isWholeSkyTopic}, fail-open for unknown types) is always kept.</li>
+ *   <li>Any other type is joined to the window's served topics by exact type and label, over ALL matches (two topics
+ *       of one type and label can share a window). It is kept when some match names this place byte-identically in
+ *       {@code locationNames}, and also when there is no match or a match states no places (null, non-array or
+ *       empty): no information never hides a badge.</li>
+ * </ol>
+ *
+ * <p>By place, not region: Cheviot shares Low Hauxley's region, and only Cheviot has the snow. The backend narrows
+ * inversion (the strongest tier of the day) and bluebell (the top two regions) lists, so a lesser qualifying place
+ * loses that topic on its card, as it does in the map's topic marks.
  *
  * <p>Reads {@link DAY_SCOPED_TOPIC_TYPES} rather than authoring a second "which types are tide
  * types" list — this module's own warning against a fork applies here as much as it does to the
  * window-scoped filter it was written for.
  *
- * <p>Lives here rather than in `mapCallout.js`, where it was written: the map callout and the
- * location sheet's meta row both apply it (increment §2), and `locationSheet.js` importing
+ * <p>Lives here rather than in `mapCallout.js`, where it was written: the card applies it, and `locationSheet.js` importing
  * `mapCallout.js` would close a cycle. `mapCallout` re-exports it under its original name.
  *
- * @param {Array<{type: ?string}>} badges the window's served badges
+ * @param {Array<{type: ?string, label: ?string}>} badges the window's served badges
  * @param {boolean} coastalTidal whether the location is coastal-and-tidal
  *        ({@code mapCallout.isCoastalTidalLocation}, or the sheet's own local copy)
+ * @param {?Array<object>} [topics] the window's served topics ({@link buildTopicIndex}'s entry)
+ * @param {?string} [placeName] the place's name; without it, or without topics, nothing is filtered by place
  * @returns {Array<object>} the badges to show
  */
-export function filterCalloutTopics(badges, coastalTidal) {
+export function filterCalloutTopics(badges, coastalTidal, topics, placeName) {
   return (Array.isArray(badges) ? badges : []).filter((badge) => {
     const type = String(badge?.type || '').toUpperCase();
-    if (!DAY_SCOPED_TOPIC_TYPES.has(type)) return true;
-    return coastalTidal;
+    if (DAY_SCOPED_TOPIC_TYPES.has(type)) return coastalTidal;
+    if (isWholeSkyTopic(type) || !placeName) return true;
+    return badgeNamesPlace(badge, topics, placeName);
   });
+}
+
+/** Whether a badge's topics leave room for this place: one names it, one names nobody, or none was found. */
+function badgeNamesPlace(badge, topics, placeName) {
+  const matches = (topics ?? []).filter((t) => t?.type === badge.type && t?.label === badge.label);
+  if (matches.length === 0) return true;
+  return matches.some((t) => !Array.isArray(t.locationNames) || t.locationNames.length === 0
+    || t.locationNames.includes(placeName));
 }

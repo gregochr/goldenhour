@@ -41,13 +41,13 @@ describe('CallsSection branches', () => {
   it('uses the severe tone for a failure rate of 5% or more', () => {
     const calls = [call({ id: 1, succeeded: false }), call({ id: 2 })];
     render(<CallsSection apiCalls={calls} loading={false} rate={1} />);
-    expect(screen.getByText('1 errors (50.00%)')).toHaveClass('text-plex-coral');
+    expect(screen.getByText('1 errors (50.00%)')).toHaveClass('text-danger');
   });
 
   it('uses the marginal tone under 5% and says all ok for a clean unknown service', () => {
     const many = Array.from({ length: 40 }, (_, i) => call({ id: i, succeeded: i !== 0 }));
     render(<CallsSection apiCalls={[...many, { id: 900, service: 'MYSTERY', succeeded: true }]} loading={false} />);
-    expect(screen.getByText('1 errors (2.50%)')).toHaveClass('text-verdict-marginal');
+    expect(screen.getByText('1 errors (2.50%)')).toHaveClass('text-caution');
     const row = screen.getByTestId('job-run-service-MYSTERY');
     expect(within(row).getByText('MYSTERY')).toBeInTheDocument();
     expect(within(row).getByText('all ok')).toBeInTheDocument();
@@ -141,6 +141,19 @@ describe('DiagnosticsSection branches', () => {
     expect(headings).toEqual(['ANTHROPIC · timeout', 'WORLD_TIDES · 503', 'ANTHROPIC']);
     fireEvent.click(toggle);
     expect(screen.queryByTestId('failed-call-heading')).toBeNull();
+  });
+
+  it('shows Anthropic\'s request ID under a failed call that has one, and nothing for one that has none', () => {
+    const calls = [
+      call({ id: 1, succeeded: false, errorType: 'anthropic_400', errorMessage: 'bad', requestId: 'req_011CXabc' }),
+      call({ id: 2, succeeded: false, errorType: 'timeout', errorMessage: 'slow' }),
+    ];
+    render(<DiagnosticsSection apiCalls={calls} />);
+    fireEvent.click(screen.getByTestId('diagnostics-failed-toggle'));
+    const ids = screen.getAllByTestId('failed-call-request-id');
+    expect(ids).toHaveLength(1);
+    expect(ids[0].textContent).toBe('Request req_011CXabc');
+    expect(ids[0]).toHaveClass('tabular-nums');
   });
 
   it('shows cache diagnostics: tally, rows with ids, fallbacks to date/type, and the more counter', () => {

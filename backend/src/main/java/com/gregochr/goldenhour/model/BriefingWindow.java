@@ -51,8 +51,9 @@ import java.util.List;
  *   <li>{@code confidence} — unknown. Deliberately nullable: an unknown signal must read
  *       provisional rather than falsely confident.</li>
  *   <li>{@code pick} — this window is neither of the forecast's two picks, which is the normal
- *       case: exactly two windows in the whole forecast carry one. It is <em>not</em> a statement
- *       that the window has no good region.</li>
+ *       case: at most two windows in the whole forecast carry one (none when no
+ *       window's region averages at least 3.0). It is <em>not</em> a statement that the window has no good
+ *       region.</li>
  *   <li>{@code tide} — no coastal location could be resolved, or the one that was has no day with
  *       both a high and a low water on this date. The row falls back to {@link #tideFacts}'s
  *       per-location fact line. It is <em>not</em> a statement that the tide is unremarkable, and
@@ -75,6 +76,33 @@ import java.util.List;
  *                      null when the window has none (never an empty list); sits outside the slots
  *                      because the honesty filter empties those on any window Claude did not score,
  *                      see {@link LocationTideFact}
+ * @param warningIds    the ids of the Met Office weather warnings in force at this window's event time that cover
+ *                      at least one enabled place (docs/engineering/weather-warnings-plan.md). A serve-time overlay
+ *                      attached last by {@code ServedBriefingAssembler}, null on every stored payload and omitted
+ *                      from JSON when null. A warning is not a rating: it rides stood-down, unrated and
+ *                      verdict-blanked windows alike and is never read by the verdict, pick or count logic
+ * @param warningPlaceCounts per warning and region, how many of that region's enabled places the warning covers
+ *                      ("N of M places in this area"); null when {@code warningIds} is. Non-personal: it counts the
+ *                      places, never the reader's reach
+ * @param coverageReason why the window has no forecast, when its word is a blanked region's: the
+ *                      {@link BriefingRegion#coverageReason} of the blanked region whose word the window wears (the
+ *                      projector's top region), so the card can say why it is not scored in the words the region
+ *                      rail already speaks. Serve-time, free for every role, never persisted; null on a window whose
+ *                      top region was not blanked and on a legacy payload, which reads as "no reason known"
+ *                      (unscored-reason-card-plan 3.2). Chosen by rule, never by region name: among blanked regions
+ *                      a stand-down outranks an AWAITING one, and among AWAITING ones {@code NOT_ATTEMPTED} and
+ *                      {@code AWAY} outrank {@code FAILED}, which outranks {@code UNKNOWN}
+ * @param fog           {@code TRUE} when {@code coverageReason} is a {@code STOOD_DOWN} that was mostly weather
+ *                      triage's visibility rule ("Fog forecast"); null otherwise. Same source region as
+ *                      {@code coverageReason}
+ * @param sky           the common sky of the blanked top region when {@code coverageReason} is a
+ *                      {@code STOOD_DOWN} ({@link BriefingRegion#sky}), for the card's weather-aware Best row;
+ *                      null otherwise. Same source region as {@code coverageReason}
+ * @param changeable    {@code TRUE} when {@code coverageReason} is a {@code NOT_ATTEMPTED} inside the rated horizon
+ *                      (T+2, T+3: Gate 4 is waiting for the weather pattern to settle) so the card says
+ *                      "undecided" rather than "too far out" ({@link BriefingRegion#changeable}); null otherwise.
+ *                      Same source region as {@code coverageReason}
+ * @param earlyPromise  the top region's {@link BriefingRegion#earlyPromise}, taken before role or picks shaping
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BriefingWindow(
@@ -85,7 +113,25 @@ public record BriefingWindow(
         @JsonInclude(JsonInclude.Include.NON_NULL) Pick pick,
         List<Badge> badges,
         @JsonInclude(JsonInclude.Include.NON_NULL) BriefingWindowTide tide,
-        @JsonInclude(JsonInclude.Include.NON_NULL) List<LocationTideFact> tideFacts) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) List<LocationTideFact> tideFacts,
+        @JsonInclude(JsonInclude.Include.NON_NULL) List<String> warningIds,
+        @JsonInclude(JsonInclude.Include.NON_NULL) List<WarningPlaceCount> warningPlaceCounts,
+        @JsonInclude(JsonInclude.Include.NON_NULL) CoverageReason coverageReason,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean fog,
+        @JsonInclude(JsonInclude.Include.NON_NULL) SkyCondition sky,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean changeable,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean earlyPromise) {
+
+    /**
+     * How many of a region's enabled places one warning covers.
+     *
+     * @param warningId  the warning
+     * @param regionName the region, as the briefing names it
+     * @param covered    enabled places in the region inside the warning's area
+     * @param total      all enabled places in the region
+     */
+    public record WarningPlaceCount(String warningId, String regionName, int covered, int total) {
+    }
 
     /**
      * Canonical constructor: takes an immutable copy of {@code badges}, and reads a null list as
@@ -95,6 +141,116 @@ public record BriefingWindow(
     public BriefingWindow {
         badges = badges == null ? List.of() : List.copyOf(badges);
         tideFacts = tideFacts == null ? null : List.copyOf(tideFacts);
+        warningIds = warningIds == null ? null : List.copyOf(warningIds);
+        warningPlaceCounts = warningPlaceCounts == null ? null : List.copyOf(warningPlaceCounts);
+    }
+
+    /**
+     * Thirteen-component form, carrying no changeable flag: the shape every construction site had before
+     * {@code changeable} existed.
+     *
+     * @param eventTime          the window's single header time, or null
+     * @param verdict            the window's verdict
+     * @param bestRating         the highest rating in the window, or null
+     * @param confidence         the top region's confidence, or null
+     * @param pick               this window's forecast-wide pick, or null
+     * @param badges             hot topics landing on this window
+     * @param tide               the window's tide rollup, or null
+     * @param tideFacts          per-location tide facts, or null
+     * @param warningIds         the weather warning ids, or null
+     * @param warningPlaceCounts the per-region place counts, or null
+     * @param coverageReason     why the window has no forecast, or null
+     * @param fog                TRUE for a visibility stand-down, or null
+     * @param sky                the blanked region's common sky for a stand-down, or null
+     */
+    public BriefingWindow(LocalDateTime eventTime, DisplayVerdict verdict, Integer bestRating,
+            Confidence confidence, Pick pick, List<Badge> badges, BriefingWindowTide tide,
+            List<LocationTideFact> tideFacts, List<String> warningIds,
+            List<WarningPlaceCount> warningPlaceCounts, CoverageReason coverageReason, Boolean fog,
+            SkyCondition sky) {
+        this(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts, warningIds,
+                warningPlaceCounts, coverageReason, fog, sky, null, null);
+    }
+
+    /**
+     * Twelve-component form, carrying no sky: the shape every construction site had before {@code sky} existed.
+     *
+     * @param eventTime          the window's single header time, or null
+     * @param verdict            the window's verdict
+     * @param bestRating         the highest rating in the window, or null
+     * @param confidence         the top region's confidence, or null
+     * @param pick               this window's forecast-wide pick, or null
+     * @param badges             hot topics landing on this window
+     * @param tide               the window's tide rollup, or null
+     * @param tideFacts          per-location tide facts, or null
+     * @param warningIds         the weather warning ids, or null
+     * @param warningPlaceCounts the per-region place counts, or null
+     * @param coverageReason     why the window has no forecast, or null
+     * @param fog                TRUE for a visibility stand-down, or null
+     */
+    public BriefingWindow(LocalDateTime eventTime, DisplayVerdict verdict, Integer bestRating,
+            Confidence confidence, Pick pick, List<Badge> badges, BriefingWindowTide tide,
+            List<LocationTideFact> tideFacts, List<String> warningIds,
+            List<WarningPlaceCount> warningPlaceCounts, CoverageReason coverageReason, Boolean fog) {
+        this(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts, warningIds,
+                warningPlaceCounts, coverageReason, fog, null);
+    }
+
+    /**
+     * Ten-component form, carrying no coverage reason: the shape every construction site had before
+     * {@code coverageReason} existed.
+     *
+     * @param eventTime          the window's single header time, or null
+     * @param verdict            the window's verdict
+     * @param bestRating         the highest rating in the window, or null
+     * @param confidence         the top region's confidence, or null
+     * @param pick               this window's forecast-wide pick, or null
+     * @param badges             hot topics landing on this window
+     * @param tide               the window's tide rollup, or null
+     * @param tideFacts          per-location tide facts, or null
+     * @param warningIds         the weather warning ids, or null
+     * @param warningPlaceCounts the per-region place counts, or null
+     */
+    public BriefingWindow(LocalDateTime eventTime, DisplayVerdict verdict, Integer bestRating,
+            Confidence confidence, Pick pick, List<Badge> badges, BriefingWindowTide tide,
+            List<LocationTideFact> tideFacts, List<String> warningIds,
+            List<WarningPlaceCount> warningPlaceCounts) {
+        this(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts, warningIds,
+                warningPlaceCounts, null, null, null);
+    }
+
+    /**
+     * Returns a copy carrying why the window has no forecast, every other component unchanged.
+     *
+     * @param newCoverageReason the blanked top region's reason, or null
+     * @param newFog            TRUE when that reason is a visibility stand-down, or null
+     * @param newSky            the blanked region's common sky for a stand-down, or null
+     * @param newChangeable     TRUE when that reason is a not-attempted window still inside the rated horizon, or null
+     * @return the copy
+     */
+    public BriefingWindow withCoverage(CoverageReason newCoverageReason, Boolean newFog, SkyCondition newSky,
+            Boolean newChangeable) {
+        return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts,
+                warningIds, warningPlaceCounts, newCoverageReason, newFog, newSky, newChangeable, earlyPromise);
+    }
+
+    /**
+     * Eight-component form, carrying no warning overlay: the shape every construction site had before
+     * {@code warningIds} existed.
+     *
+     * @param eventTime     the window's single header time, or null
+     * @param verdict       the window's verdict
+     * @param bestRating    the highest rating in the window, or null
+     * @param confidence    the top region's confidence, or null
+     * @param pick          this window's forecast-wide pick, or null
+     * @param badges        hot topics landing on this window
+     * @param tide          the window's tide rollup, or null
+     * @param tideFacts     per-location tide facts, or null
+     */
+    public BriefingWindow(LocalDateTime eventTime, DisplayVerdict verdict, Integer bestRating,
+            Confidence confidence, Pick pick, List<Badge> badges, BriefingWindowTide tide,
+            List<LocationTideFact> tideFacts) {
+        this(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts, null, null);
     }
 
     /**
@@ -123,7 +279,7 @@ public record BriefingWindow(
      */
     public BriefingWindow withTide(BriefingWindowTide newTide) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges,
-                newTide, tideFacts);
+                newTide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise);
     }
 
     /**
@@ -134,7 +290,7 @@ public record BriefingWindow(
      */
     public BriefingWindow withTideFacts(List<LocationTideFact> newTideFacts) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges,
-                tide, newTideFacts);
+                tide, newTideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise);
     }
 
     /**
@@ -145,7 +301,7 @@ public record BriefingWindow(
      */
     public BriefingWindow withBadges(List<Badge> newBadges) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, newBadges,
-                tide, tideFacts);
+                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise);
     }
 
     /**
@@ -157,7 +313,7 @@ public record BriefingWindow(
      */
     public BriefingWindow withBestRating(Integer newBestRating) {
         return new BriefingWindow(eventTime, verdict, newBestRating, confidence, pick, badges,
-                tide, tideFacts);
+                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise);
     }
 
     /**
@@ -168,20 +324,32 @@ public record BriefingWindow(
      */
     public BriefingWindow withPick(Pick newPick) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, newPick, badges,
-                tide, tideFacts);
+                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise);
+    }
+
+    /**
+     * Returns a copy carrying the weather-warning overlay, every other component unchanged.
+     *
+     * @param newWarningIds         the warning ids, or null for none
+     * @param newWarningPlaceCounts the per-region place counts, or null for none
+     * @return the copy
+     */
+    public BriefingWindow withWarnings(List<String> newWarningIds, List<WarningPlaceCount> newWarningPlaceCounts) {
+        return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts,
+                newWarningIds, newWarningPlaceCounts, coverageReason, fog, sky, changeable, earlyPromise);
     }
 
     /** Which of the forecast's two picks this is. */
     public enum PickKind {
-        /** The single window worth planning for across the whole forecast. */
+        /** The single window worth planning for across the whole forecast; its region averages at least 3.0. */
         BEST,
         /** The runner-up, which may fall on a different day entirely. */
         ALSO
     }
 
     /**
-     * A forecast-wide pick — one of exactly two across the whole briefing, carried on the window it
-     * falls on.
+     * A forecast-wide pick — one of at most two across the whole briefing, carried on the window it
+     * falls on. A pick's region averages at least 3.0; with none clearing that there is no pick.
      *
      * <p><b>Authored once.</b> The rail's pick chip and the window card's header badge both read
      * this same object; nothing duplicates the prose. The two picks may land on the same day or on

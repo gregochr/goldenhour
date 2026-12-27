@@ -126,6 +126,19 @@ describe('LiteAuroraBanner — the card (640px and up)', () => {
     expect(screen.getByTestId('aurora-banner')).toBeInTheDocument();
   });
 
+  it('dismissing sends focus to <main>, never <body>', async () => {
+    const main = document.createElement('main');
+    document.body.appendChild(main);
+    await mount();
+    screen.getByTestId('aurora-banner-dismiss').focus();
+
+    fireEvent.click(screen.getByTestId('aurora-banner-dismiss'));
+
+    expect(screen.queryByTestId('aurora-banner')).toBeNull();
+    expect(document.activeElement).toBe(main);
+    main.remove();
+  });
+
   it('dismisses at this level for the session and comes back on escalation', async () => {
     await mount();
 

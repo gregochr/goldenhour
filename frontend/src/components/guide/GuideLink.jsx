@@ -22,39 +22,54 @@ function resolveTarget(section, page) {
  * clickable rows and cards) and names the button as the focus-return target, since Safari does not focus a
  * clicked button and the default (the element focused at press time) would be {@code <body>}.
  */
-function useGuideDoor(section, page, returnFocus) {
+function useGuideDoor(section, page, returnFocus, note = undefined) {
   const { openGuide } = useGuide();
   const ref = useRef(null);
   const target = resolveTarget(section, page);
   function onClick(e) {
     e.stopPropagation();
     if (!target) return;
-    openGuide(target.page, target.section, { returnFocus: returnFocus ?? (() => ref.current) });
+    openGuide(target.page, target.section, { returnFocus: returnFocus ?? (() => ref.current), note });
   }
   return { ref, onClick };
 }
 
 /**
- * The in-context guide door: a 24px round {@code ?} with a 44px hit area (docs/engineering/user-guide-plan.md,
- * G3). It opens the guide at {@code GUIDE_SECTIONS[section]}. The click stops propagating because the door
- * lives inside clickable rows and cards, and inside Map panels whose own outside-press rules must not see it
- * as a press on the map.
+ * PropTypes validator: a door needs something to open, a {@code section} or a {@code page}.
+ */
+export function targetValidator(props, propName, componentName) {
+  if (props.section || props.page) return null;
+  return new Error(`\`${componentName}\` needs a \`section\` or a \`page\` (\`${propName}\` checked): there is nothing for the door to open.`);
+}
+
+/**
+ * The in-context guide door: a 24px round {@code ?} (or, {@code size="compact"}, 16px drawn) with a larger hit
+ * area (docs/engineering/user-guide-plan.md, G3; docs/engineering/ui-controls-plan.md, C6). It opens the guide at
+ * {@code GUIDE_SECTIONS[section]}, or at {@code page} where there is no section. The click stops propagating
+ * because the door lives inside clickable rows and cards, and inside Map panels whose own outside-press rules
+ * must not see it as a press on the map.
  *
  * @param {object} props
- * @param {string} props.section a GUIDE_SECTIONS key
+ * @param {string} [props.section] a GUIDE_SECTIONS key
+ * @param {string} [props.page] a GUIDE_PAGES id, for a target with no section (Ask)
  * @param {string} props.label the accessible name and tooltip (what the door explains)
+ * @param {'default'|'compact'} [props.size] the 24px door or the 16px compact one
  * @param {string} [props.className] extra classes for placement
  * @param {string} [props.testId] overrides the default {@code guide-link} test id
+ * @param {string} [props.note] a short line the panel shows under its title (and names with `aria-describedby`)
  */
 export default function GuideLink({
-  section, label, className = '', testId = 'guide-link',
+  section = undefined, page = undefined, label, size = 'default', className = '', testId = 'guide-link',
+  note = undefined,
 }) {
-  const { ref, onClick } = useGuideDoor(section, null, null);
+  const { ref, onClick } = useGuideDoor(section, page, null, note);
+  const classes = ['wf-guide-link', size === 'compact' ? 'wf-guide-link--compact' : '', className]
+    .filter(Boolean).join(' ');
   return (
     <button
       ref={ref}
       type="button"
-      className={`wf-guide-link ${className}`.trim()}
+      className={classes}
       aria-label={label}
       title={label}
       data-testid={testId}
@@ -66,10 +81,13 @@ export default function GuideLink({
 }
 
 GuideLink.propTypes = {
-  section: PropTypes.string.isRequired,
+  section: targetValidator,
+  page: PropTypes.string,
   label: PropTypes.string.isRequired,
+  size: PropTypes.oneOf(['default', 'compact']),
   className: PropTypes.string,
   testId: PropTypes.string,
+  note: PropTypes.string,
 };
 
 /**

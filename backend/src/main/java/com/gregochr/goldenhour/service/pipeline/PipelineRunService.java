@@ -66,6 +66,26 @@ public class PipelineRunService {
     }
 
     /**
+     * Records a cycle that will not run at all, as one row saved already {@code FAILED}: a row left
+     * {@code RUNNING} by a failed second write would count as paid work in progress.
+     *
+     * @param cycleType the cycle type
+     * @param reason    failure reason
+     * @return the persisted run entity (with id assigned)
+     */
+    @Transactional
+    public PipelineRunEntity recordFailedRun(CycleType cycleType, String reason) {
+        Instant now = clock.instant();
+        PipelineRunEntity run = new PipelineRunEntity(cycleType, now);
+        run.setStatus(PipelineRunStatus.FAILED);
+        run.setFailureReason(reason);
+        run.setCompletedAt(now);
+        PipelineRunEntity saved = pipelineRunRepository.save(run);
+        LOG.warn("Pipeline run {}: FAILED — {}", saved.getId(), reason);
+        return saved;
+    }
+
+    /**
      * Marks the given phase as RUNNING on this run, persists a new phase row,
      * and updates {@code currentPhase} on the parent run.
      *
@@ -201,24 +221,14 @@ public class PipelineRunService {
     }
 
     /**
-     * Records the best-bet advisor's outcome for this run.
+     * Whether any pipeline run (of any cycle type) started after an instant.
      *
-     * <p>Distinct from the run's lifecycle {@code status}: a COMPLETED run can carry any of
-     * the three best-bet outcomes. A no-op on a null status (nothing to record). Never throws
-     * into the caller's path beyond a missing-run lookup, which is a programmer error.
-     *
-     * @param runId  pipeline run id
-     * @param status the best-bet outcome (ignored if null)
+     * @param threshold the instant to compare run trigger times against
+     * @return {@code true} when a run's trigger time is strictly after {@code threshold}
      */
-    @Transactional
-    public void recordBestBetStatus(Long runId, com.gregochr.goldenhour.model.BestBetStatus status) {
-        if (status == null) {
-            return;
-        }
-        PipelineRunEntity run = pipelineRunRepository.findById(runId).orElseThrow();
-        run.setBestBetStatus(status);
-        pipelineRunRepository.save(run);
-        LOG.info("Pipeline run {}: best-bet status {}", runId, status);
+    @Transactional(readOnly = true)
+    public boolean anyRunStartedAfter(Instant threshold) {
+        return !pipelineRunRepository.findTriggerTimesAfter(threshold).isEmpty();
     }
 
     /**

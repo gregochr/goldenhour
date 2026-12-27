@@ -1,80 +1,65 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import PropTypes from 'prop-types';
 
-/** Card-variant styles for the accent-bordered mechanism tooltip (mono heading + serif body). */
-const CARD_STYLE = {
-  width: 'min(272px, calc(100vw - 2rem))',
-  background: 'var(--color-plex-surface-light)',
-  border: '1px solid var(--color-plex-border-light)',
-  borderRadius: '9px',
-  boxShadow: '0 16px 40px rgba(0,0,0,0.6)',
-  padding: '11px 13px',
-};
-const CARD_HEADING_STYLE = {
-  display: 'block',
-  fontFamily: 'var(--font-mono)',
-  fontSize: '10px',
-  fontWeight: 600,
-  letterSpacing: '0.04em',
-  textTransform: 'uppercase',
-  marginBottom: '6px',
-};
-const CARD_BODY_STYLE = {
-  display: 'block',
-  fontFamily: 'var(--font-serif)',
-  fontSize: '12.5px',
-  fontStyle: 'italic',
-  lineHeight: 1.52,
-  color: 'var(--color-plex-text-secondary)',
-  whiteSpace: 'normal',
-};
+/** Card-variant classes for the accent-bordered mechanism tooltip (sentence-case heading + body). */
+const CARD_CLASS = 'w-[min(272px,calc(100vw-2rem))] rounded-ctl border border-l-[3px] border-line '
+  + 'bg-chip px-[13px] py-[11px] shadow-[0_16px_40px_color-mix(in_srgb,var(--color-shade)_60%,transparent)]';
+const CARD_HEADING_CLASS = 'mb-1.5 block text-kicker font-semibold';
+const CARD_BODY_CLASS = 'block whitespace-normal text-row leading-[1.52] text-ink-2';
+
+/** The gap between the trigger and the popover, and the room left at a screen edge. */
+const GAP = 6;
+const EDGE = 8;
+/** The popover's width before it has been drawn and measured. */
+const ESTIMATED_WIDTH = 320;
+
+/** The side asked for, or the other one when only that has room for a popover of this height. */
+function sideFor(position, rect, height) {
+  const fitsAbove = rect.top - GAP - height >= EDGE;
+  const fitsBelow = rect.bottom + GAP + height <= globalThis.innerHeight - EDGE;
+  if (position === 'below') return !fitsBelow && fitsAbove ? 'above' : 'below';
+  return !fitsAbove && fitsBelow ? 'below' : 'above';
+}
+
+/** Where a popover of this size stands beside its trigger: on the screen, left edges aligned where they can be. */
+function placeBeside(position, rect, width, height) {
+  return {
+    left: Math.max(EDGE, Math.min(rect.left, globalThis.innerWidth - width - EDGE)),
+    above: sideFor(position, rect, height) === 'above',
+    triggerBottom: rect.bottom,
+    triggerTop: rect.top,
+  };
+}
 
 /**
- * Tap/click-to-reveal info popover. Replaces hover-only title attributes
- * so the help text is accessible on touch devices.
+ * Whether the popover is open, and where it stands: beside its trigger, re-measured on every scroll and resize
+ * while open, and closed by a press outside both.
  *
- * The popover uses `position: fixed` so it escapes any `overflow: hidden`
- * ancestor (e.g. collapsible filter panels).
- *
- * @param {object} props
- * @param {string} props.text - The help text to display.
- * @param {string} [props.className] - Optional extra classes on the wrapper.
- * @param {'above'|'below'} [props.position='above'] - Preferred placement.
- * @param {string} [props.heading] - Optional card heading; when set, renders the accent-card variant
- *   (mono uppercase heading + serif italic body) instead of the plain popover.
- * @param {string} [props.accentColor] - Accent colour for the card heading, left border, and trigger.
+ * @param {'above'|'below'} position - preferred placement
+ * @returns {{open: boolean, toggle: Function, triggerRef: object, popoverRef: object, popoverStyle: object}}
  */
-export default function InfoTip({
-  text, className = '', position = 'above', heading = null, accentColor = null,
-}) {
+function useTipPopover(position) {
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState({ top: 0, left: 0 });
+  const [coords, setCoords] = useState(null);
   const triggerRef = useRef(null);
   const popoverRef = useRef(null);
 
   const computePosition = useCallback(() => {
     if (!triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    const GAP = 6;
-    const popoverWidth = 320; // max-w-xs equivalent estimate; clamped below
-
-    // Horizontal: align left edge of trigger, then clamp to viewport
-    const rawLeft = rect.left;
-    const clampedLeft = Math.min(
-      Math.max(rawLeft, 8),
-      window.innerWidth - popoverWidth - 8,
-    );
-
-    const top = position === 'below'
-      ? rect.bottom + GAP
-      : rect.top - GAP; // bottom edge; subtract popover height after paint
-
-    setCoords({ top, left: clampedLeft, above: position !== 'below', triggerBottom: rect.bottom, triggerTop: rect.top });
+    const popover = popoverRef.current;
+    setCoords(placeBeside(
+      position, triggerRef.current.getBoundingClientRect(),
+      popover?.offsetWidth || ESTIMATED_WIDTH, popover?.offsetHeight || 0,
+    ));
   }, [position]);
+
+  // The popover's own size is known once it is drawn, and it is placed again before anything is painted.
+  useLayoutEffect(() => {
+    if (open) computePosition();
+  }, [open, computePosition]);
 
   useEffect(() => {
     if (!open) return;
-    computePosition();
 
     function handleClickOutside(e) {
       if (
@@ -88,28 +73,63 @@ export default function InfoTip({
 
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('touchstart', handleClickOutside);
-    window.addEventListener('scroll', handleScroll, true);
-    window.addEventListener('resize', computePosition);
+    globalThis.addEventListener('scroll', handleScroll, true);
+    globalThis.addEventListener('resize', computePosition);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('touchstart', handleClickOutside);
-      window.removeEventListener('scroll', handleScroll, true);
-      window.removeEventListener('resize', computePosition);
+      globalThis.removeEventListener('scroll', handleScroll, true);
+      globalThis.removeEventListener('resize', computePosition);
     };
   }, [open, computePosition]);
 
-  // After paint, shift 'above' popover up by its own height
-  const popoverStyle = coords.above
-    ? { position: 'fixed', top: 'auto', bottom: window.innerHeight - coords.triggerTop + 6, left: coords.left, zIndex: 9999 }
-    : { position: 'fixed', top: coords.triggerBottom + 6, left: coords.left, zIndex: 9999 };
+  // An 'above' popover hangs from its bottom edge, so it needs no height of its own to stand there.
+  let popoverStyle = null;
+  if (open) {
+    const edge = coords.above
+      ? { top: 'auto', bottom: globalThis.innerHeight - coords.triggerTop + GAP }
+      : { top: coords.triggerBottom + GAP };
+    popoverStyle = { position: 'fixed', ...edge, left: coords.left, zIndex: 9999 };
+  }
+
+  // Placed here, before the first open draw: the layout effect runs after that draw, which would otherwise write no
+  // numbers (React warns of a NaN style). So `coords` is there whenever `open` is.
+  const toggle = () => {
+    if (!open) computePosition();
+    setOpen((prev) => !prev);
+  };
+  return { open, toggle, triggerRef, popoverRef, popoverStyle };
+}
+
+/**
+ * Tap/click-to-reveal info popover. Replaces hover-only title attributes
+ * so the help text is accessible on touch devices.
+ *
+ * The popover uses `position: fixed` so it escapes any `overflow: hidden`
+ * ancestor (e.g. collapsible filter panels).
+ *
+ * @param {object} props
+ * @param {string} props.text - The help text to display.
+ * @param {string} [props.className] - Optional extra classes on the wrapper.
+ * @param {'above'|'below'} [props.position='above'] - Preferred placement.
+ * @param {string} [props.heading] - Optional card heading; when set, renders the accent-card variant
+ *   (sentence-case heading + body) instead of the plain popover.
+ * @param {string} [props.accentColor] - Accent colour for the card heading, left border, and trigger.
+ */
+export default function InfoTip({
+  text, className = '', position = 'above', heading = null, accentColor = null,
+}) {
+  const {
+    open, toggle, triggerRef, popoverRef, popoverStyle,
+  } = useTipPopover(position);
 
   return (
     <span ref={triggerRef} className={`relative inline-flex items-center ${className}`}>
       <button
         type="button"
-        onClick={(e) => { e.stopPropagation(); setOpen((prev) => !prev); }}
+        onClick={(e) => { e.stopPropagation(); toggle(); }}
         style={accentColor ? { color: accentColor } : undefined}
-        className={`relative inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] leading-none font-bold border border-current transition-opacity cursor-pointer before:content-[''] before:absolute before:-inset-1 max-[639px]:before:-inset-y-[15px] ${accentColor ? 'opacity-80 hover:opacity-100' : 'opacity-50 hover:opacity-80'}`}
+        className={`relative inline-flex items-center justify-center w-4 h-4 rounded-full text-kicker leading-none font-bold border border-current transition-opacity cursor-pointer before:content-[''] before:absolute before:-inset-1 max-[639px]:before:-inset-y-[15px] ${accentColor ? 'opacity-80 hover:opacity-100' : 'opacity-50 hover:opacity-80'}`}
         aria-label="More info"
         data-testid="infotip-trigger"
       >
@@ -119,19 +139,19 @@ export default function InfoTip({
         <span
           ref={popoverRef}
           role="presentation"
+          className={CARD_CLASS}
           style={{
             ...popoverStyle,
-            ...CARD_STYLE,
-            borderLeft: `3px solid ${accentColor || 'var(--color-plex-border-light)'}`,
+            borderLeftColor: accentColor || 'var(--color-line)',
           }}
           data-testid="infotip-popover"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
-          <span style={{ ...CARD_HEADING_STYLE, color: accentColor || 'var(--color-plex-text)' }}>
+          <span className={CARD_HEADING_CLASS} style={{ color: accentColor || 'var(--color-ink)' }}>
             {heading}
           </span>
-          <span style={CARD_BODY_STYLE}>{text}</span>
+          <span className={CARD_BODY_CLASS}>{text}</span>
         </span>
       )}
       {open && !heading && (
@@ -139,7 +159,7 @@ export default function InfoTip({
           ref={popoverRef}
           role="presentation"
           style={popoverStyle}
-          className="w-max max-w-[min(24rem,calc(100vw-2rem))] px-2.5 py-1.5 text-xs rounded shadow-lg whitespace-pre-line bg-plex-surface text-plex-text border border-plex-border"
+          className="w-max max-w-[min(24rem,calc(100vw-2rem))] px-2.5 py-1.5 text-xs rounded shadow-lg whitespace-pre-line bg-surface text-ink border border-line"
           data-testid="infotip-popover"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}

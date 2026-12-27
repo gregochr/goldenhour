@@ -165,16 +165,15 @@ describe('.wf-win-past — the design\'s .wpast on existing tokens', () => {
     expect(match).not.toBeNull();
   });
 
-  it('is mono 9.5px, uppercase, .08em tracking', () => {
-    expect(decl('font-family')).toBe('var(--font-mono)');
-    expect(decl('font-size')).toBe('9.5px');
-    expect(decl('letter-spacing')).toBe('0.08em');
-    expect(decl('text-transform')).toBe('uppercase');
+  it('is a 10px sentence-case label, untracked', () => {
+    expect(decl('font-size')).toBe('var(--fs-kicker)');
+    expect(decl('letter-spacing')).toBeNull();
+    expect(decl('text-transform')).toBeNull();
   });
 
   it('is ink-3 with a 1px border-light, radius 4, padding 1px 5px — each a token where one exists', () => {
-    expect(decl('color')).toBe('var(--color-plex-text-muted)');
-    expect(decl('border')).toBe('1px solid var(--color-plex-border-light)');
+    expect(decl('color')).toBe('var(--color-ink-3)');
+    expect(decl('border')).toBe('1px solid var(--color-edge)');
     expect(decl('border-radius')).toBe('4px');
     expect(decl('padding')).toBe('1px 5px');
   });

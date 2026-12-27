@@ -5,8 +5,8 @@ vi.mock('../api/axiosClient.js', () => ({ default: { get: vi.fn(), post: vi.fn()
 import apiClient from '../api/axiosClient.js';
 import {
   getSettings, lookupPostcode, reverseLookupPostcode, saveHome, refreshDriveTimes,
-  saveMapColourPreferences, saveMapTideMode, markComingUpSeen, getReach, markPostcodePromptDismissed,
-  getReachVerdicts,
+  saveMapTideMode, markComingUpSeen, getReach, markPostcodePromptDismissed,
+  getReachVerdicts, markPlacesHintDismissed,
 } from '../api/settingsApi.js';
 
 const BASE = '/api/user/settings';
@@ -28,11 +28,8 @@ describe('settingsApi', () => {
   });
 
   it.each([
-    ['lookupPostcode', () => lookupPostcode('NE1 1AA'), 'post', `${BASE}/home/lookup`, { postcode: 'NE1 1AA' }],
     ['reverseLookupPostcode', () => reverseLookupPostcode(54.9, -1.6), 'post', `${BASE}/home/reverse`,
       { latitude: 54.9, longitude: -1.6 }],
-    ['saveMapColourPreferences', () => saveMapColourPreferences('VIVID'), 'put', `${BASE}/map-colours`,
-      { mapColourScale: 'VIVID' }],
     ['saveMapTideMode', () => saveMapTideMode('PREFERENCE'), 'put', `${BASE}/map-tide-mode`,
       { mapTideMode: 'PREFERENCE' }],
   ])('%s sends the wrapped body and returns the data', async (_n, call, verb, url, body) => {
@@ -40,12 +37,19 @@ describe('settingsApi', () => {
     expect(apiClient[verb]).toHaveBeenCalledWith(url, body);
   });
 
+  describe('lookupPostcode', () => {
+    it('sends the wrapped postcode, gives up only after 45 s and returns the data', async () => {
+      expect(await lookupPostcode('NE1 1AA')).toBe('body');
+      expect(apiClient.post).toHaveBeenCalledWith(`${BASE}/home/lookup`, { postcode: 'NE1 1AA' }, { timeout: 45000 });
+    });
+  });
+
   describe('saveHome', () => {
     it('defaults the local radius to null', async () => {
       expect(await saveHome('NE1 1AA', 54.9, -1.6)).toBe('body');
       expect(apiClient.put).toHaveBeenCalledWith(`${BASE}/home`, {
         postcode: 'NE1 1AA', latitude: 54.9, longitude: -1.6, localRadiusMiles: null,
-      });
+      }, { timeout: 10000 });
     });
 
     it('sends a given radius', async () => {
@@ -73,8 +77,14 @@ describe('settingsApi', () => {
     expect(apiClient.put).toHaveBeenCalledWith(`${BASE}/postcode-prompt-dismissed`, undefined, { timeout: 10000 });
   });
 
+  it('markPlacesHintDismissed PUTs with no body and a 10 s timeout', async () => {
+    expect(await markPlacesHintDismissed()).toBe('body');
+    expect(apiClient.put).toHaveBeenCalledWith(`${BASE}/places-hint-dismissed`, undefined, { timeout: 10000 });
+  });
+
   it('propagates a failure', async () => {
     apiClient.put.mockRejectedValue(new Error('500'));
     await expect(markPostcodePromptDismissed()).rejects.toThrow('500');
+    await expect(markPlacesHintDismissed()).rejects.toThrow('500');
   });
 });

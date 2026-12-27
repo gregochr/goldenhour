@@ -171,7 +171,7 @@ describe('useNlcSighting — answers are applied in the order they were asked fo
     await land(() => focusAnswer.resolve({ ...NEWER_REPORT }));
     // Control: the newer report is applied, and it is that one the reader dismisses.
     expect(banner()).toHaveTextContent('Noctilucent cloud reported over Northumberland');
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss noctilucent sighting banner' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss NLC sighting' }));
     expect(banner()).not.toBeInTheDocument();
 
     await land(() => pollAnswer.resolve({ ...REPORT }));

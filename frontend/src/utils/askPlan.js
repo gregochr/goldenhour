@@ -3,15 +3,14 @@ import { departureWithDay, lightWindows, lookupForWindow } from './locationSheet
 /**
  * The four figures of Ask PhotoCast's "Plan this" (design README, State 4) — pure, no React, no clock.
  *
- * <p><b>Nothing here is derived; every figure is a function the location sheet already runs.</b>
+ * <p><b>Nothing here is derived; every figure is a function the app already runs.</b>
  * CLAUDE.md's Backend-heavy rule applies and this is inside its already-licensed filter/map/select
- * class: "Leave home" is {@link departureWithDay} (the sheet's own departure, which is
+ * class: "Leave home" is {@link departureWithDay} (the departure, which is
  * {@code leaveByParts} plus the day word) over the card's served event instant and the reader's HOME
- * drive; "Best light" is {@link lightWindows} over the same score row the sheet reads; "Drive" and
+ * drive; "Best light" is {@link lightWindows} over the same score row the place card reads; "Drive" and
  * "Tide" are the card's own joined fields (`utils/askModel.js` built them from the briefing's slot and
- * the tide-alignment index). {@code askPlan.test.js} compares the first two against
- * {@code buildLocationSheet}'s own row for the same fixture, which is the strongest pin there is that
- * the two surfaces cannot disagree about one window.
+ * the tide-alignment index). {@code askPlan.test.js} pins the first two against
+ * the shared builders for the same fixture.
  *
  * <p>The home drive, never the Plan origin's (plan §1 #24): the card's {@code driveMinutes} was joined
  * from {@code reachById}, so under an away origin this still says how far the spot is from the reader's
@@ -29,16 +28,22 @@ import { departureWithDay, lightWindows, lookupForWindow } from './locationSheet
  *           card's served tide fact, or null for an inland spot or a slot with no served tide state
  *           (always null for a night pick)
  * @property {?string} window a NIGHT pick's served dark window, "21:40–05:10" (null for a solar pick)
- * @property {?string} sky a NIGHT pick's served sky facts, "Bortle 4 · Waxing Crescent · 23%" (null for a
+ * @property {?string[]} sky a NIGHT pick's served sky facts, ["Bortle 4", "Waxing Crescent, 23%"] as separate facts (null for a
  *           solar pick, or a night with neither)
  */
+
+/** A night's served sky facts as separate items, or null with neither. */
+function nightSkyFacts(card) {
+  const facts = [card.bortle != null ? `Bortle ${card.bortle}` : null, card.moon].filter(Boolean);
+  return facts.length > 0 ? facts : null;
+}
 
 /**
  * The four figures for a pick card.
  *
  * @param {object} card one element of {@code buildPickCards}' result
  * @param {?{byId: Map, byName: Map}} scoreIndex {@code buildScoreIndex(scoreRows)} — the same index
- *        {@code LocationFourDaySheet} reads its light line from
+ *        the light line is read from
  * @returns {PlanFigures}
  */
 export function planFigures(card, scoreIndex) {
@@ -52,7 +57,7 @@ export function planFigures(card, scoreIndex) {
       light: null,
       tide: null,
       window: card.nightWindow ?? null,
-      sky: [card.bortle != null ? `Bortle ${card.bortle}` : null, card.moon].filter(Boolean).join(' · ') || null,
+      sky: nightSkyFacts(card),
     };
   }
   const score = lookupForWindow(scoreIndex, card.locationId, card.name, card.date, card.targetType);

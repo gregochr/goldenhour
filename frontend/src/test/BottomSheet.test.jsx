@@ -45,6 +45,39 @@ describe('BottomSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('names its ✕ for the sheet, and the scrim is a pointer-only surface: hidden from assistive tech, not a button', () => {
+    render(
+      <BottomSheet open label="Ask PhotoCast" onClose={() => {}}>
+        <p>Content</p>
+      </BottomSheet>,
+    );
+    expect(screen.getByRole('button', { name: 'Close Ask PhotoCast' })).toBe(screen.getByTestId('bottom-sheet-close'));
+    expect(screen.getByTestId('bottom-sheet-close')).toHaveClass('wf-close', 'wf-sheet-close');
+    const scrim = screen.getByTestId('bottom-sheet-overlay');
+    expect(scrim).toHaveAttribute('aria-hidden', 'true');
+    expect(scrim).not.toHaveAttribute('role');
+    expect(scrim).not.toHaveAttribute('tabindex');
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('announces Escape on its ✕ only when the sheet closes on Escape', () => {
+    const { rerender } = render(<BottomSheet open onClose={() => {}}><p>x</p></BottomSheet>);
+    expect(screen.getByTestId('bottom-sheet-close')).not.toHaveAttribute('aria-keyshortcuts');
+    expect(screen.getByTestId('bottom-sheet-close')).not.toHaveAttribute('title');
+    rerender(<BottomSheet open closeOnEscape onClose={() => {}}><p>x</p></BottomSheet>);
+    expect(screen.getByTestId('bottom-sheet-close')).toHaveAttribute('aria-keyshortcuts', 'Escape');
+    expect(screen.getByTestId('bottom-sheet-close')).toHaveAttribute('title', 'Close (Esc)');
+  });
+
+  it('names its ✕ from the default label when none is given', () => {
+    render(
+      <BottomSheet open onClose={() => {}}>
+        <p>Content</p>
+      </BottomSheet>,
+    );
+    expect(screen.getByRole('button', { name: 'Close Details' })).toBe(screen.getByTestId('bottom-sheet-close'));
+  });
+
   it('has dialog role and aria-modal on the sheet', () => {
     render(
       <BottomSheet open onClose={() => {}}>

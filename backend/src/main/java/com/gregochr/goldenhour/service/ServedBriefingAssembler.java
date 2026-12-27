@@ -1,8 +1,6 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.TargetType;
-import com.gregochr.goldenhour.model.BestBet;
-import com.gregochr.goldenhour.model.BestBetStatus;
 import com.gregochr.goldenhour.model.BigSeasDay;
 import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.model.BriefingEvaluationResult;
@@ -12,10 +10,11 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.LocationTideFact;
 import com.gregochr.goldenhour.repository.LocationPoint;
-import com.gregochr.goldenhour.service.pipeline.BestBetFallbackService;
+import com.gregochr.goldenhour.service.warnings.WarningOverlay;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
@@ -31,7 +30,7 @@ import java.util.Set;
 
 /**
  * Owns the ordered, serve-time composition that turns a stored briefing snapshot into what a
- * client is served: re-enrichment, the best-bet fallback, the honesty filter, movement, the tide
+ * client is served: re-enrichment, the honesty filter, movement, the tide
  * rollup, and the window projection.
  *
  * <p>{@link BriefingService} keeps cache access and refresh (build-path) orchestration; this class
@@ -40,20 +39,15 @@ import java.util.Set;
  * for the extraction's rationale and the two wiring failure modes this class's construction is
  * shaped to avoid.
  *
- * <p><b>Not wired via a {@link BriefingScoreEnricher} bean satisfied by a
- * {@code BriefingService::enrichWithCachedScores} method reference.</b> That factory method would
- * need a fully-constructed {@code BriefingService} bean, and {@code BriefingService} needs this
- * class — a startup cycle that the ordinary local test gate does not catch, because it excludes the
- * context-booting tests. Instead, this bean is built with no reference to {@code BriefingService} at
- * all, and {@code BriefingService}'s own constructor binds the enricher afterwards via {@link
- * #bindScoreEnricher}, once both beans exist.
+ * <p>The {@link BriefingScoreEnricher} is injected through the constructor:
+ * {@link BriefingRegionEvaluationRollup} implements it and has no reference to {@link BriefingService}, so the two
+ * beans do not depend on each other.
  */
 @Service
 class ServedBriefingAssembler {
 
     private static final Logger LOG = LoggerFactory.getLogger(ServedBriefingAssembler.class);
 
-    private final BestBetFallbackService bestBetFallbackService;
     private final BriefingRegionSnapshotService regionSnapshotService;
     private final WindowTideRollupBuilder windowTideRollupBuilder;
     private final EvaluationViewService evaluationViewService;
@@ -74,9 +68,10 @@ class ServedBriefingAssembler {
     private final NeighbourGuardProperties neighbourGuardProperties;
     private final NeighbourGuardLog neighbourGuardLog;
     private final BigSeasBuilder bigSeasBuilder;
+    private final WarningOverlay warningOverlay;
 
-    ServedBriefingAssembler(BestBetFallbackService bestBetFallbackService,
-            BriefingRegionSnapshotService regionSnapshotService,
+    @Autowired
+    ServedBriefingAssembler(BriefingRegionSnapshotService regionSnapshotService,
             WindowTideRollupBuilder windowTideRollupBuilder,
             @Lazy EvaluationViewService evaluationViewService,
             Clock clock,
@@ -84,8 +79,8 @@ class ServedBriefingAssembler {
             LocationPointProvider locationPointProvider,
             NeighbourGuardProperties neighbourGuardProperties,
             NeighbourGuardLog neighbourGuardLog,
-            BigSeasBuilder bigSeasBuilder) {
-        this.bestBetFallbackService = bestBetFallbackService;
+            BigSeasBuilder bigSeasBuilder,
+            WarningOverlay warningOverlay) {
         this.regionSnapshotService = regionSnapshotService;
         this.windowTideRollupBuilder = windowTideRollupBuilder;
         this.evaluationViewService = evaluationViewService;
@@ -95,25 +90,57 @@ class ServedBriefingAssembler {
         this.neighbourGuardProperties = neighbourGuardProperties;
         this.neighbourGuardLog = neighbourGuardLog;
         this.bigSeasBuilder = bigSeasBuilder;
+        this.warningOverlay = warningOverlay;
     }
 
     /**
-     * Assembles the served briefing <b>without</b> the Plan-tab window projection: re-enrichment,
-     * the serve-time best-bet fallback, and the honesty filter, in that order. The first stage of
+     * The constructor every caller used before the weather-warning overlay existed: the overlay is off, so the served
+     * briefing carries no {@code warningIds}.
+     *
+     * @param regionSnapshotService    the region snapshot reader
+     * @param windowTideRollupBuilder  the window tide rollup
+     * @param evaluationViewService    the evaluation view (lazy)
+     * @param clock                    the injected clock
+     * @param scoreEnricher            the enrichment socket
+     * @param locationPointProvider    the neighbour guard's coordinates
+     * @param neighbourGuardProperties the neighbour guard configuration
+     * @param neighbourGuardLog        the neighbour guard log
+     * @param bigSeasBuilder           the big-seas builder
+     */
+    ServedBriefingAssembler(BriefingRegionSnapshotService regionSnapshotService,
+            WindowTideRollupBuilder windowTideRollupBuilder,
+            EvaluationViewService evaluationViewService,
+            Clock clock,
+            BriefingScoreEnricher scoreEnricher,
+            LocationPointProvider locationPointProvider,
+            NeighbourGuardProperties neighbourGuardProperties,
+            NeighbourGuardLog neighbourGuardLog,
+            BigSeasBuilder bigSeasBuilder) {
+        this(regionSnapshotService, windowTideRollupBuilder, evaluationViewService, clock,
+                scoreEnricher, locationPointProvider, neighbourGuardProperties, neighbourGuardLog, bigSeasBuilder,
+                WarningOverlay.disabled());
+    }
+
+    /**
+     * Assembles the served briefing <b>without</b> the Plan-tab window projection: re-enrichment
+     * and the honesty filter, in that order. The first stage of
      * {@link #assembleForPlan}; package-private so a test can use it as the unstripped oracle for
      * the slot-tide strip. Nothing serves it on its own.
      *
      * @param snapshot         the cached briefing, or {@code null} if none has been built yet
      * @param minCoverageRatio the coverage threshold threaded to the honesty filter, where it no longer
      *                         has any effect; see {@link BriefingHonestyFilter#apply(DailyBriefingResponse, double)}
-     * @return the enriched, fallback-applied, honesty-filtered response, or {@code null} if
+     * @return the enriched, honesty-filtered response, or {@code null} if
      *         {@code snapshot} was {@code null}
      */
     DailyBriefingResponse assembleWithoutPlan(DailyBriefingResponse snapshot,
             double minCoverageRatio) {
-        Reenriched reenriched = reEnrichVerdicts(snapshot);
+        return filterHonestly(reEnrichVerdicts(snapshot), minCoverageRatio);
+    }
+
+    private DailyBriefingResponse filterHonestly(Reenriched reenriched, double minCoverageRatio) {
         return BriefingHonestyFilter.apply(
-                applyBestBetFallback(reenriched.response()),
+                reenriched.response(),
                 minCoverageRatio,
                 reenriched.latestBySlot(),
                 clock);
@@ -135,16 +162,6 @@ class ServedBriefingAssembler {
         // past. Projected any earlier, a window would confidently describe a region the same
         // response reports as unevaluable. See PlanWindowProjector.
         //
-        // The honesty filter wraps the fallback rather than sitting inside it, so that EVERY pick
-        // on the way out has been checked against the regions blanked on this serve. With the
-        // order reversed, a fallback swapped in afterwards was the one list never checked — and it
-        // is the most likely to fail the check, being picks from an earlier forecast offered
-        // precisely because this one's advisor failed. The stale chip tells a reader the picks are
-        // old; it does not tell them the region behind one has no forecast at all.
-        //
-        // The fallback still runs on the ENRICHED response, so its FAILED test and the filter's
-        // coverage test both read current state. Nothing else about it is order-sensitive: it
-        // reads only bestBetStatus and passes the day hierarchy through untouched.
         // Movement is attached HERE and not inside assembleWithoutPlan: nothing renders a delta
         // except the Plan tab, and this is the Plan tab's payload.
         //
@@ -154,8 +171,8 @@ class ServedBriefingAssembler {
         // Per-location tide facts are projected from the RAW snapshot, before the honesty filter:
         // the filter empties a zero-coverage region's slots (the designed state of every window
         // Gate 4 does not score and of every travel day), and the tide facts come from stored
-        // tide tables, not from Claude. Slot tide is never touched by re-enrichment or the
-        // fallback, so the snapshot's tide is the served tide. Read-only on the snapshot.
+        // tide tables, not from Claude. Slot tide is never touched by re-enrichment,
+        // so the snapshot's tide is the served tide. Read-only on the snapshot.
         Map<PlanWindowProjector.WindowKey, List<LocationTideFact>> tideFacts = snapshot == null
                 ? Map.of() : WindowTideFactProjector.project(snapshot.days());
         // The neighbour guard marks a slot rated far above its neighbours so the projector's topSlot
@@ -163,8 +180,17 @@ class ServedBriefingAssembler {
         // not neighbours and the guard judges the ratings actually served; before the projector,
         // which reads the flag. Serve-time only: never on the build path, so daily_briefing_cache
         // never carries it.
+        //
+        // The carried-forward rule's low-cloud stand-downs are taken from the re-enriched response
+        // BEFORE the honesty filter, which empties every region with no rated place: exactly the
+        // regions that stood down entirely (skipped-slot-drift-plan.md section 3).
+        Reenriched reenriched = reEnrichVerdicts(snapshot);
+        List<NeighbourOutlierGuard.StoodDown> stoodDown = reenriched.response() == null
+                || !neighbourGuardProperties.isEnabled()
+                || !neighbourGuardProperties.getCarriedForward().isEnabled()
+                ? List.of() : NeighbourOutlierGuard.lowCloudStandDowns(reenriched.response().days());
         DailyBriefingResponse filtered = markNeighbourOutliers(
-                attachMovement(assembleWithoutPlan(snapshot, minCoverageRatio)));
+                attachMovement(filterHonestly(reenriched, minCoverageRatio)), stoodDown);
         // The tide rollup is derived here rather than inside the projector so the projector stays a
         // pure function of the response: it needs three repositories, and the projector has none.
         // It is fed the FILTERED days for one reason only — the same day list the windows are
@@ -202,7 +228,9 @@ class ServedBriefingAssembler {
         // The version is stamped on the finished response, once per assembly (and so once per memoised served
         // briefing): a content hash of the ratings and dispositions it carries, which the reach-verdicts endpoint
         // echoes so a client can tell both were computed from one briefing (reach-scoped-card-plan R2 step 5).
-        return stripped.withBigSeas(bigSeas == null || bigSeas.isEmpty() ? null : bigSeas)
+        // The weather-warning overlay is attached after everything that reads or rewrites a window (projector, honesty
+        // filter, sample gate, tide strip), so stood-down, unrated and verdict-blanked windows keep their ids.
+        return warningOverlay.overlay(stripped.withBigSeas(bigSeas == null || bigSeas.isEmpty() ? null : bigSeas))
                 .withBriefingVersion(BriefingVersion.of(stripped.days(), stripped.renderedEvents(),
                         today));
     }
@@ -215,10 +243,12 @@ class ServedBriefingAssembler {
      * region are touched; every other slot, and every field of every slot, is carried by the
      * withers.
      *
-     * @param response the honesty-filtered response with movement (may be {@code null})
+     * @param response  the honesty-filtered response with movement (may be {@code null})
+     * @param stoodDown the pre-filter low-cloud stand-downs for the carried-forward rule
      * @return the response, with {@code neighbourOutlier} set on each flagged slot
      */
-    private DailyBriefingResponse markNeighbourOutliers(DailyBriefingResponse response) {
+    private DailyBriefingResponse markNeighbourOutliers(DailyBriefingResponse response,
+            List<NeighbourOutlierGuard.StoodDown> stoodDown) {
         if (!neighbourGuardProperties.isEnabled() || response == null || response.days().isEmpty()) {
             return response;
         }
@@ -231,7 +261,8 @@ class ServedBriefingAssembler {
                 // guard had judged the briefing.
                 return response;
             }
-            result = NeighbourOutlierGuard.flag(response.days(), points, neighbourGuardProperties);
+            result = NeighbourOutlierGuard.flag(response.days(), points, neighbourGuardProperties,
+                    stoodDown);
         } catch (Exception e) {
             LOG.warn("Neighbour guard failed — this serve carries no outlier marks: {}", e.getMessage());
             return response;
@@ -417,49 +448,45 @@ class ServedBriefingAssembler {
         Map<String, Set<String>> triagedIndex = serveTriage.triagedByKey();
         TriagedByBatchResolver triagedResolver = (regionName, date, targetType) ->
                 triagedIndex.getOrDefault(regionName + "|" + date + "|" + targetType, Set.of());
+        List<BriefingDay> enriched = scoreEnricher.enrich(response.days(), resolver, triagedResolver);
         return new Reenriched(
-                response.withDays(scoreEnricher.enrich(response.days(), resolver, triagedResolver)),
+                response.withDays(stampDispositions(enriched, serveTriage.latestBySlot())),
                 serveTriage.latestBySlot());
+    }
+
+    /**
+     * Stamps each slot with its latest disposition from the serve's one disposition read, so a drive-tier
+     * recomputation can run the honesty filter's own {@link CoverageReasons} fold over the in-reach slots without
+     * re-reading the stores (unscored-reason-card-plan 3.1; reach-scoped-card-plan D5). A slot the record cannot
+     * settle has no entry and keeps a null stamp, which the fold reads as "no record".
+     */
+    private static List<BriefingDay> stampDispositions(List<BriefingDay> days,
+            Map<String, EvaluationViewService.LatestDisposition> latestBySlot) {
+        if (latestBySlot.isEmpty()) {
+            return days;
+        }
+        List<BriefingDay> stamped = new ArrayList<>(days.size());
+        for (BriefingDay day : days) {
+            List<BriefingEventSummary> events = new ArrayList<>(day.eventSummaries().size());
+            for (BriefingEventSummary es : day.eventSummaries()) {
+                List<BriefingRegion> regions = new ArrayList<>(es.regions().size());
+                for (BriefingRegion region : es.regions()) {
+                    List<BriefingSlot> slots = region.slots().stream()
+                            .map(slot -> slot.withDisposition(latestBySlot.get(
+                                    EvaluationViewService.stabilitySkipKey(
+                                            slot.locationName(), day.date(), es.targetType()))))
+                            .toList();
+                    regions.add(region.withSlots(slots));
+                }
+                events.add(es.withRegions(regions));
+            }
+            stamped.add(day.withEventSummaries(events));
+        }
+        return stamped;
     }
 
     /** A re-enriched response with the latest disposition per slot the filter words blanks by. */
     private record Reenriched(DailyBriefingResponse response,
             Map<String, EvaluationViewService.LatestDisposition> latestBySlot) {
-    }
-
-    /**
-     * Fail-safe best-bet fallback applied at serve time: when the served response's best-bet
-     * outcome is {@link BestBetStatus#FAILED} and a fresh-enough prior successful pick exists,
-     * substitute those picks (the frontend renders them with a stale chip, since the status
-     * stays {@code FAILED}). Re-evaluated on every request so freshness (event-not-passed, within
-     * the age ceiling) is always current — the fallback is never baked into the persisted cache.
-     *
-     * <p>No-op unless the status is {@code FAILED}: an honest {@code SUCCESS_NO_PICKS} keeps its
-     * empty state, and a {@code FAILED} with no fresh-enough prior pick falls through to the
-     * honest empty state rather than resurrecting a stale or passed pick.
-     *
-     * <p><b>Runs BEFORE {@link BriefingHonestyFilter}, and must stay there.</b> Picks substituted
-     * here are therefore still subject to withdrawal, which is the whole reason the filter wraps
-     * this method rather than sitting inside it: a stale list is the one most likely to name a
-     * region this serve cannot evaluate, being picks from an earlier forecast offered precisely
-     * because this cycle's advisor failed. Hoist the filter back inside and this list becomes the
-     * only one never coverage-checked — which is how a stale pick came to crown a blanked region.
-     * One test guards the ordering: {@code fallbackPickOnBlankedRegion_isWithdrawn}.
-     *
-     * @param response the re-enriched response, not yet honesty-filtered (may be null)
-     * @return the response, possibly decorated with fallback picks
-     */
-    private DailyBriefingResponse applyBestBetFallback(DailyBriefingResponse response) {
-        if (response == null || response.bestBetStatus() != BestBetStatus.FAILED) {
-            return response;
-        }
-        List<BestBet> fallback = bestBetFallbackService.findFreshFallback(response.days());
-        if (fallback.isEmpty()) {
-            return response;
-        }
-        // The withdrawal flag is carried, not cleared: this now runs BEFORE the honesty filter, so
-        // there is no withdrawal yet to describe — the filter sets the flag afterwards, against
-        // whichever list it ends up seeing, including this one.
-        return response.withBestBets(fallback, response.bestBetsWithdrawn());
     }
 }

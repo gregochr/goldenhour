@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -57,9 +58,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <p>The class runs with no surrounding transaction ({@code NOT_SUPPORTED}) so that a concurrent change
  * committed through {@link JdbcTemplate} is visible to the next read, and so that the two-thread cases can
  * hold a row lock in one thread while another waits.
+ *
+ * <p>The class has its own in-memory database with a 20 s {@code LOCK_TIMEOUT}. H2's default is 2 s, and the
+ * two-thread cases hold a row lock while another thread waits for it: on a starved machine (a second Maven
+ * run, a busy CI core) the holder's commit alone can take longer than 2 s, and the waiter then fails with
+ * {@code CannotAcquireLockException} although nothing is wrong. Each case also waits for its worker threads to
+ * finish before the cleanup runs, so a slow holder cannot leave a lock that fails the next test's setup.
  */
-@DataJpaTest
-@Import({TokenIssuer.class, CredentialChangeWriter.class, TokenIssuerTest.Config.class})
+@DataJpaTest(properties = "spring.datasource.url=jdbc:h2:mem:token-issuer-test;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=20000")
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({TokenIssuer.class, RenewalAllowance.class, CredentialChangeWriter.class, TokenIssuerTest.Config.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class TokenIssuerTest {
 
@@ -167,7 +175,7 @@ class TokenIssuerTest {
                     .orElseThrow();
             assertThat(stored.getUserId()).isEqualTo(userId);
             assertThat(stored.isRevoked()).isFalse();
-            assertThat(tokens.refreshTokenExpiresAt()).isAfter(Instant.now().plusSeconds(29L * 24 * 3600));
+            assertThat(tokens.refreshTokenExpiresAt()).isAfter(NOW.plusSeconds(29L * 24 * 3600));
         }
 
         @Test
@@ -251,7 +259,7 @@ class TokenIssuerTest {
                 assertThat(tokens.accessToken()).isNotBlank();
                 holder.get(10, TimeUnit.SECONDS);
             } finally {
-                executor.shutdownNow();
+                stop(executor);
             }
         }
     }
@@ -263,7 +271,7 @@ class TokenIssuerTest {
         @DisplayName("consumes the presented token (revoked), inserts the replacement and returns ROTATED "
                 + "with a pair bound to the row's role and credential version")
         void rotates() {
-            String hash = storeRefreshToken("old-raw", false, LocalDateTime.now().plusDays(10));
+            String hash = storeRefreshToken("old-raw", false, RenewalTestSupport.local(NOW).plusDays(10));
             jdbc.update("UPDATE app_user SET credentials_version = 2 WHERE id = ?", userId);
 
             Rotation rotation = issuer.rotate(hash);
@@ -280,8 +288,8 @@ class TokenIssuerTest {
         @DisplayName("an already-revoked token returns REVOKED_SEEN as an OUTCOME (no exception, so the "
                 + "caller's family revocation can commit) and writes nothing")
         void revokedTokenIsAnOutcome() {
-            String hash = storeRefreshToken("old-raw", true, LocalDateTime.now().plusDays(10));
-            storeRefreshToken("sibling", false, LocalDateTime.now().plusDays(10));
+            String hash = storeRefreshToken("old-raw", true, RenewalTestSupport.local(NOW).plusDays(10));
+            storeRefreshToken("sibling", false, RenewalTestSupport.local(NOW).plusDays(10));
 
             Rotation rotation = issuer.rotate(hash);
 
@@ -297,9 +305,9 @@ class TokenIssuerTest {
                 + "the change must keep its fresh tokens")
         void tokenRevokedByACredentialChange_isNotTheft() {
             // Issued 5 days ago (expires in 25 of its 30 days); the credentials changed 1 day ago.
-            String stale = storeRefreshToken("stale-device", true, LocalDateTime.now().plusDays(25));
+            String stale = storeRefreshToken("stale-device", true, RenewalTestSupport.local(NOW).plusDays(25));
             jdbc.update("UPDATE app_user SET credentials_changed_at = ? WHERE id = ?",
-                    java.sql.Timestamp.from(Instant.now().minusSeconds(24 * 3600)), userId);
+                    java.sql.Timestamp.from(NOW.minusSeconds(24 * 3600)), userId);
 
             Rotation rotation = issuer.rotate(stale);
 
@@ -314,19 +322,19 @@ class TokenIssuerTest {
         void tokenIssuedAfterTheChange_isStillTheftEvidence() {
             // Issued 1 hour ago; the credentials changed 1 day ago.
             String fresh = storeRefreshToken("same-family", true,
-                    LocalDateTime.now().plusDays(30).minusHours(1));
+                    RenewalTestSupport.local(NOW).plusDays(30).minusHours(1));
             jdbc.update("UPDATE app_user SET credentials_changed_at = ? WHERE id = ?",
-                    java.sql.Timestamp.from(Instant.now().minusSeconds(24 * 3600)), userId);
+                    java.sql.Timestamp.from(NOW.minusSeconds(24 * 3600)), userId);
 
             assertThat(issuer.rotate(fresh).status()).isEqualTo(RotationStatus.REVOKED_SEEN);
         }
 
         @Test
-        @DisplayName("a token revoked by a LOGOUT (bumpCredentialsVersion, which stamps nothing) is still "
-                + "REVOKED_SEEN: logout raises the version, not credentials_changed_at")
-        void tokenRevokedByLogout_isStillTheftEvidence() {
-            String hash = storeRefreshToken("logged-out", false, LocalDateTime.now().plusDays(10));
-            refreshTokens.revokeIfActive(hash);
+        @DisplayName("a token revoked by a LOGOUT (bumpCredentialsVersion, which stamps nothing) is "
+                + "REVOKED_BY_LOGOUT: refused, and nothing else happens")
+        void tokenRevokedByLogout_isNotTheft() {
+            String hash = storeRefreshToken("logged-out", false, RenewalTestSupport.local(NOW).plusDays(10));
+            refreshTokens.revokeIfActive(hash, "LOGGED_OUT");
 
             assertThat(users.bumpCredentialsVersion(userId)).isEqualTo(1);
 
@@ -334,7 +342,7 @@ class TokenIssuerTest {
                     Long.class, userId)).isEqualTo(1L);
             assertThat(jdbc.queryForObject("SELECT credentials_changed_at FROM app_user WHERE id = ?",
                     java.sql.Timestamp.class, userId)).isNull();
-            assertThat(issuer.rotate(hash).status()).isEqualTo(RotationStatus.REVOKED_SEEN);
+            assertThat(issuer.rotate(hash).status()).isEqualTo(RotationStatus.REVOKED_BY_LOGOUT);
         }
 
         @Test
@@ -342,9 +350,9 @@ class TokenIssuerTest {
                 + "with the same old hash changes nothing")
         void rotateOnVerify_isACompareAndSet() {
             Long id = verificationTokens.save(com.gregochr.goldenhour.entity.EmailVerificationTokenEntity.builder()
-                    .tokenHash("old-hash").userId(userId).expiresAt(LocalDateTime.now().plusHours(5))
-                    .verified(false).createdAt(LocalDateTime.now()).build()).getId();
-            LocalDateTime expiry = LocalDateTime.now().plusMinutes(30);
+                    .tokenHash("old-hash").userId(userId).expiresAt(RenewalTestSupport.local(NOW).plusHours(5))
+                    .verified(false).createdAt(RenewalTestSupport.local(NOW)).build()).getId();
+            LocalDateTime expiry = RenewalTestSupport.local(NOW).plusMinutes(30);
 
             assertThat(verificationTokens.rotateOnVerify(id, "old-hash", "new-hash", expiry)).isEqualTo(1);
             assertThat(verificationTokens.rotateOnVerify(id, "old-hash", "other-hash", expiry)).isZero();
@@ -357,7 +365,7 @@ class TokenIssuerTest {
         @Test
         @DisplayName("an account whose credentials never changed has no stamp to compare: REVOKED_SEEN")
         void neverChangedAccount_isTheftEvidence() {
-            String revoked = storeRefreshToken("rotated-away", true, LocalDateTime.now().plusDays(10));
+            String revoked = storeRefreshToken("rotated-away", true, RenewalTestSupport.local(NOW).plusDays(10));
 
             assertThat(issuer.rotate(revoked).status()).isEqualTo(RotationStatus.REVOKED_SEEN);
         }
@@ -366,7 +374,7 @@ class TokenIssuerTest {
         @DisplayName("losing the compare-and-set to a concurrent refresh returns LOST_RACE and issues "
                 + "nothing — the request read the token as unrevoked, the row says otherwise")
         void lostRaceIsAnOutcome() {
-            String hash = storeRefreshToken("old-raw", false, LocalDateTime.now().plusDays(10));
+            String hash = storeRefreshToken("old-raw", false, RenewalTestSupport.local(NOW).plusDays(10));
             refreshTokens.findByTokenHash(hash).orElseThrow();
             jdbc.update("UPDATE refresh_token SET revoked = TRUE WHERE token_hash = ?", hash);
 
@@ -381,11 +389,11 @@ class TokenIssuerTest {
         @DisplayName("a token read as LIVE that a credential change revoked while this refresh waited for the "
                 + "row lock is REVOKED_BY_CREDENTIAL_CHANGE, not LOST_RACE: the change's doing is not theft")
         void lostToACredentialChange_isNotTheft() {
-            String hash = storeRefreshToken("old-raw", false, LocalDateTime.now().plusDays(10));
+            String hash = storeRefreshToken("old-raw", false, RenewalTestSupport.local(NOW).plusDays(10));
             refreshTokens.findByTokenHash(hash).orElseThrow();
             jdbc.update("UPDATE refresh_token SET revoked = TRUE WHERE token_hash = ?", hash);
             jdbc.update("UPDATE app_user SET credentials_changed_at = ? WHERE id = ?",
-                    java.sql.Timestamp.from(Instant.now().plusSeconds(3600)), userId);
+                    java.sql.Timestamp.from(NOW.plusSeconds(3600)), userId);
 
             assertThat(issuer.rotate(hash).status()).isEqualTo(RotationStatus.REVOKED_BY_CREDENTIAL_CHANGE);
         }
@@ -395,7 +403,7 @@ class TokenIssuerTest {
                 + "transaction holds the account row and then revokes this user's refresh rows, the rotation "
                 + "waits, completes without deadlock after that commit, and loses the compare-and-set")
         void rotateLocksTheAccountFirst() throws Exception {
-            String hash = storeRefreshToken("old-raw", false, LocalDateTime.now().plusDays(10));
+            String hash = storeRefreshToken("old-raw", false, RenewalTestSupport.local(NOW).plusDays(10));
             CountDownLatch holding = new CountDownLatch(1);
             ExecutorService executor = Executors.newSingleThreadExecutor();
             try {
@@ -404,7 +412,7 @@ class TokenIssuerTest {
                             users.lockAccount(userId);
                             holding.countDown();
                             sleep(700);
-                            refreshTokens.revokeAllActiveByUserId(userId);
+                            refreshTokens.revokeAllActiveByUserId(userId, "CREDENTIAL_CHANGE");
                         }));
                 assertThat(holding.await(10, TimeUnit.SECONDS)).isTrue();
 
@@ -418,7 +426,7 @@ class TokenIssuerTest {
                 assertThat(activeRefreshTokens()).isZero();
                 holder.get(10, TimeUnit.SECONDS);
             } finally {
-                executor.shutdownNow();
+                stop(executor);
             }
         }
 
@@ -429,7 +437,7 @@ class TokenIssuerTest {
                     .isInstanceOf(InvalidCredentialsException.class)
                     .hasMessage("Refresh token is invalid or expired");
 
-            String expired = storeRefreshToken("old-raw", false, LocalDateTime.now().minusMinutes(1));
+            String expired = storeRefreshToken("old-raw", false, RenewalTestSupport.local(NOW).minusMinutes(1));
             assertThatThrownBy(() -> issuer.rotate(expired))
                     .isInstanceOf(InvalidCredentialsException.class)
                     .hasMessage("Refresh token is invalid or expired");
@@ -440,7 +448,7 @@ class TokenIssuerTest {
         @DisplayName("a disabled or missing account is refused 'User not found or disabled' and the token "
                 + "is NOT consumed")
         void disabledAccountIsRefusedWithoutConsuming() {
-            String hash = storeRefreshToken("old-raw", false, LocalDateTime.now().plusDays(10));
+            String hash = storeRefreshToken("old-raw", false, RenewalTestSupport.local(NOW).plusDays(10));
             jdbc.update("UPDATE app_user SET enabled = FALSE WHERE id = ?", userId);
 
             assertThatThrownBy(() -> issuer.rotate(hash))
@@ -479,7 +487,7 @@ class TokenIssuerTest {
                 assertThat(waitedMillis).isGreaterThanOrEqualTo(300);
                 holder.get(10, TimeUnit.SECONDS);
             } finally {
-                executor.shutdownNow();
+                stop(executor);
             }
         }
 
@@ -527,8 +535,20 @@ class TokenIssuerTest {
                     }
                 }
             } finally {
-                executor.shutdownNow();
+                stop(executor);
             }
+        }
+    }
+
+    /**
+     * Stops the workers and waits for them, so no transaction is still holding a lock when cleanup runs. It never
+     * asserts: this runs in a {@code finally}, and an assertion here would replace the failure that got us there.
+     * A worker still stuck after the wait is reported on stderr instead.
+     */
+    private static void stop(ExecutorService executor) throws InterruptedException {
+        executor.shutdownNow();
+        if (!executor.awaitTermination(30, TimeUnit.SECONDS)) {
+            System.err.println("TokenIssuerTest: a worker thread did not finish; its lock may leak into cleanup");
         }
     }
 

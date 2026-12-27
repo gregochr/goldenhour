@@ -69,6 +69,8 @@ class HttpCachingConfigTest {
         // Role-free alert level for the Lite banner: the same body for every reader.
         "/api/aurora/alert",
         "/api/nlc/sighting",
+        // Met Office warnings in force: the same body for every signed-in reader, simulated rows excluded.
+        "/api/warnings",
         "/api/almanac",
         // The shared region-base drive-time matrix. User-independent geography, which is the whole
         // reason it may be here at all — its per-user twin, /api/user/settings/reach, is pinned to
@@ -98,6 +100,10 @@ class HttpCachingConfigTest {
         "/api/outcome/ratings",
         "/api/outcome/ratings/all",
         "/api/travel-days",
+        // A reader's plans (plan-a-shoot-plan section 3): the caller's own places and dates, and the update
+        // built from them.
+        "/api/user/plans",
+        "/api/user/plans/2026-12-28/SUNRISE/update",
         "/api/user/settings",
         // The window-first reach lens. Home-derived per-user data, and the reason it lives under
         // /api/user/settings rather than beside the briefing it is joined to on the client.
@@ -105,8 +111,8 @@ class HttpCachingConfigTest {
         // Today's light for the masthead. Names the caller's home postcode, so it belongs to this
         // family and not beside the almanac it superficially resembles.
         "/api/user/settings/light",
-        // Map colour preferences (Stage 6). Write-only (PUT) today, so already excluded by the
-        // GET-only filter — pinned anyway so a future GET added under this path cannot be missed.
+        // Map colour preferences (Stage 6). The endpoint was removed in Fell F3a, but a removed personal
+        // path must still never be cached if a handler for it ever returns, so it stays pinned.
         "/api/user/settings/map-colours",
         // The Map tab's phone tide mode (map-mobile-sheet-plan.md M4). Same shape and same reason
         // as map-colours, immediately above: write-only (PUT) today, pinned so a future GET cannot
@@ -122,11 +128,24 @@ class HttpCachingConfigTest {
         // write and the reverse lookup. Both POST/PUT today, pinned so a future GET under either
         // path cannot be missed — the reverse body is derived from the caller's own location.
         "/api/user/settings/postcode-prompt-dismissed",
+        // The one-time Bookmark-places hint dismissal (screen-spec D8): a PUT, but pinned with its sibling.
+        "/api/user/settings/places-hint-dismissed",
         "/api/user/settings/home/reverse",
         // The caller's sub-region picks (sub-regions-plan S2). A GET, so it is the one that WOULD be
         // filtered if the whitelist ever matched by prefix; the body is the reader's own picks.
         "/api/user/settings/sub-regions",
         "/api/user/settings/reach-verdicts",
+        // The caller's favourites (find-and-favourites-plan F3): a GET of the reader's own starred places
+        // and areas, merged. It would be filtered if the whitelist ever matched by prefix. Its per-item
+        // write paths sit under it and are pinned below.
+        "/api/user/settings/favourites",
+        "/api/user/settings/favourites/places/7",
+        "/api/user/settings/favourites/areas/7",
+        // A watched almanac date (one-screen-plan D16): the key is the reader's own, so it is never filtered either.
+        "/api/user/settings/favourites/dates/king-tide:2026-12-03",
+        // Each area's figure for THIS reader (find-and-favourites-plan D3): gated members counted, a Lite
+        // reader's picks implied by the counts. Shaped per reader, so it must never be ETag-shared.
+        "/api/areas/outlook",
     })
     @DisplayName("Personal-data reads are never ETag-filtered")
     void personalDataPathsAreNeverFiltered(String path) {
@@ -136,10 +155,26 @@ class HttpCachingConfigTest {
     }
 
     @Test
+    @DisplayName("Today's light at an away origin (query form) is never ETag-filtered")
+    void awayLightQueryFormIsNeverFiltered() {
+        MockHttpServletRequest request = get("/api/user/settings/light");
+        request.setQueryString("origin=3");
+        request.setParameter("origin", "3");
+        assertThat(filter.shouldNotFilter(request)).isTrue();
+    }
+
+    @Test
     @DisplayName("The admin unroutable-places read is never ETag-filtered (admin data stays no-store)")
     void adminUnroutableDriveTimesAreNeverFiltered() {
         assertThat(filter.shouldNotFilter(get("/api/admin/drive-times/unroutable"))).isTrue();
         assertThat(filter.shouldNotFilter(get("/api/admin/drive-times"))).isTrue();
+    }
+
+    @Test
+    @DisplayName("The admin access notes are never ETag-filtered (admin only, no-store)")
+    void adminLocationNotesAreNeverFiltered() {
+        assertThat(filter.shouldNotFilter(get("/api/admin/location-notes/7"))).isTrue();
+        assertThat(filter.shouldNotFilter(get("/api/admin/location-notes"))).isTrue();
     }
 
     @Test
@@ -153,6 +188,17 @@ class HttpCachingConfigTest {
         assertThat(filter.shouldNotFilter(get("/api/regions/7"))).isTrue();
         assertThat(filter.shouldNotFilter(get("/api/regions/7/base"))).isTrue();
         assertThat(filter.shouldNotFilter(get("/api/regions/drive-times/7"))).isTrue();
+    }
+
+    @Test
+    @DisplayName("Only the role-free area directory is revalidatable under /api/areas")
+    void areaWhitelistIsTheDirectoryAlone() {
+        assertThat(filter.shouldNotFilter(get("/api/areas/directory"))).isFalse();
+        assertThat(filter.shouldNotFilter(get("/api/areas/outlook"))).isTrue();
+        assertThat(filter.shouldNotFilter(get("/api/areas"))).isTrue();
+        assertThat(filter.shouldNotFilter(get("/api/areas/uncovered-locations"))).isTrue();
+        assertThat(filter.shouldNotFilter(get("/api/areas/directory/7"))).isTrue();
+        assertThat(filter.shouldNotFilter(new MockHttpServletRequest("POST", "/api/areas/directory"))).isTrue();
     }
 
     @Test
@@ -269,6 +315,48 @@ class HttpCachingConfigTest {
         assertThat(response.getHeader("Cache-Control")).isEqualTo("private, no-cache");
         assertThat(response.getHeader("ETag")).isNotBlank();
         assertThat(response.getContentAsString()).isEqualTo("{\"ok\":true}");
+    }
+
+    @Test
+    @DisplayName("The almanac is revalidated on every request (private, no-cache, no max-age), so a warning entry "
+            + "can never be held longer than one revalidation (the licence's ten minutes)")
+    void almanacIsAlwaysRevalidatedNeverMaxAged() throws Exception {
+        org.springframework.mock.web.MockHttpServletResponse response =
+                new org.springframework.mock.web.MockHttpServletResponse();
+
+        filter.doFilter(get("/api/almanac"), response, (req, res) -> {
+            res.setContentType("application/json");
+            res.getWriter().write("{\"entries\":[]}");
+        });
+
+        assertThat(response.getHeader("Cache-Control")).isEqualTo("private, no-cache")
+                .doesNotContain("max-age").doesNotContain("stale-while-revalidate");
+    }
+
+    @Test
+    @DisplayName("The almanac ETag follows the body: a warning entry added, changed or cancelled changes the "
+            + "validator, and an identical body keeps it")
+    void almanacEtagMovesWithTheWarningSet() throws Exception {
+        String without = "{\"entries\":[{\"id\":\"spring-tide:1\"}]}";
+        String withWarning = "{\"entries\":[{\"id\":\"spring-tide:1\"},{\"id\":\"weather-warning:W1\","
+                + "\"meta\":{\"level\":\"AMBER\"}}]}";
+        String raised = withWarning.replace("AMBER", "RED");
+
+        String etagWithout = etagOf("/api/almanac", without);
+
+        assertThat(etagOf("/api/almanac", without)).isEqualTo(etagWithout);
+        assertThat(etagOf("/api/almanac", withWarning)).isNotEqualTo(etagWithout);
+        assertThat(etagOf("/api/almanac", raised)).isNotEqualTo(etagOf("/api/almanac", withWarning));
+    }
+
+    private String etagOf(String path, String body) throws Exception {
+        org.springframework.mock.web.MockHttpServletResponse response =
+                new org.springframework.mock.web.MockHttpServletResponse();
+        filter.doFilter(get(path), response, (req, res) -> {
+            res.setContentType("application/json");
+            res.getWriter().write(body);
+        });
+        return response.getHeader("ETag");
     }
 
     private static MockHttpServletRequest get(String path) {

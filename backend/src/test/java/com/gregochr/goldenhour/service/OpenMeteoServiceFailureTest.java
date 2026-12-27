@@ -3,7 +3,6 @@ package com.gregochr.goldenhour.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -13,8 +12,10 @@ import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.ForecastRequest;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.InversionProfile;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.PrefetchCall;
@@ -65,15 +66,27 @@ class OpenMeteoServiceFailureTest {
     }
 
     private void verifyBothCallsLogged(Integer status, String error) {
-        ArgumentCaptor<Long> forecastDuration = ArgumentCaptor.forClass(Long.class);
-        ArgumentCaptor<Long> airDuration = ArgumentCaptor.forClass(Long.class);
-        verify(jobRunService).logApiCall(eq(9L), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"), eq(FORECAST_URL),
-                isNull(), forecastDuration.capture(), status == null ? isNull() : eq(status), isNull(), eq(false),
-                eq(error));
-        verify(jobRunService).logApiCall(eq(9L), eq(ServiceName.OPEN_METEO_AIR_QUALITY), eq("GET"),
-                eq(AIR_QUALITY_URL), isNull(), airDuration.capture(), status == null ? isNull() : eq(status),
-                isNull(), eq(false), eq(error));
-        assertThat(forecastDuration.getValue()).isGreaterThanOrEqualTo(0L);
+        ArgumentCaptor<HttpExchange> forecastExchange = ArgumentCaptor.forClass(HttpExchange.class);
+        ArgumentCaptor<HttpExchange> airExchange = ArgumentCaptor.forClass(HttpExchange.class);
+        verify(jobRunService).logApiCall(eq(9L), eq(ServiceName.OPEN_METEO_FORECAST),
+                forecastExchange.capture(), eq(CallOutcome.failed(error)));
+        verify(jobRunService).logApiCall(eq(9L), eq(ServiceName.OPEN_METEO_AIR_QUALITY),
+                airExchange.capture(), eq(CallOutcome.failed(error)));
+        assertThat(forecastExchange.getValue()).satisfies(e -> {
+            assertThat(e.requestMethod()).isEqualTo("GET");
+            assertThat(e.requestUrl()).isEqualTo(FORECAST_URL);
+            assertThat(e.requestBody()).isNull();
+            assertThat(e.statusCode()).isEqualTo(status);
+            assertThat(e.responseBody()).isNull();
+        });
+        assertThat(airExchange.getValue()).satisfies(e -> {
+            assertThat(e.requestMethod()).isEqualTo("GET");
+            assertThat(e.requestUrl()).isEqualTo(AIR_QUALITY_URL);
+            assertThat(e.requestBody()).isNull();
+            assertThat(e.statusCode()).isEqualTo(status);
+            assertThat(e.responseBody()).isNull();
+        });
+        assertThat(forecastExchange.getValue().durationMs()).isGreaterThanOrEqualTo(0L);
     }
 
     @Test

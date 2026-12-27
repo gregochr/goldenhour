@@ -55,34 +55,34 @@ describe('StatusDot tone and halo', () => {
 
   it('keeps the other tones as they were', () => {
     render(<StatusDot tone="go" testId="dot">Done</StatusDot>);
-    expect(screen.getByTestId('dot').querySelector('span').className).toContain('bg-plex-ok');
-    expect(screen.getByTestId('dot').className).toContain('text-plex-text');
+    expect(screen.getByTestId('dot').querySelector('span').className).toContain('bg-ok');
+    expect(screen.getByTestId('dot').className).toContain('text-ink');
   });
 
   it('always carries the words, with the dot hidden from assistive tech', () => {
-    render(<StatusDot tone="coral" testId="dot">Failed</StatusDot>);
+    render(<StatusDot tone="danger" testId="dot">Failed</StatusDot>);
     expect(screen.getByTestId('dot')).toHaveTextContent('Failed');
     expect(screen.getByTestId('dot').querySelector('span')).toHaveAttribute('aria-hidden', 'true');
   });
 });
 
 describe('StatusDot tintText', () => {
-  it('tints amber and coral words with the dot when asked', () => {
+  it('tints amber and danger words with the dot when asked', () => {
     const { rerender } = render(<StatusDot tone="amber" tintText testId="dot">Partial</StatusDot>);
-    expect(screen.getByTestId('dot').className).toContain('text-verdict-marginal');
-    rerender(<StatusDot tone="coral" tintText testId="dot">Failed</StatusDot>);
-    expect(screen.getByTestId('dot').className).toContain('text-plex-coral');
+    expect(screen.getByTestId('dot').className).toContain('text-caution');
+    rerender(<StatusDot tone="danger" tintText testId="dot">Failed</StatusDot>);
+    expect(screen.getByTestId('dot').className).toContain('text-danger');
   });
 
   it('leaves the words plain without it, so the Data tabs are unchanged', () => {
     render(<StatusDot tone="amber" testId="dot">Partial</StatusDot>);
-    expect(screen.getByTestId('dot').className).toContain('text-plex-text');
-    expect(screen.getByTestId('dot').className).not.toContain('text-verdict-marginal');
+    expect(screen.getByTestId('dot').className).toContain('text-ink');
+    expect(screen.getByTestId('dot').className).not.toContain('text-caution');
   });
 
   it('keeps go plain even when tinting is on', () => {
     render(<StatusDot tone="go" tintText testId="dot">Done</StatusDot>);
-    expect(screen.getByTestId('dot').className).toContain('text-plex-text');
+    expect(screen.getByTestId('dot').className).toContain('text-ink');
   });
 });
 
@@ -94,16 +94,16 @@ describe('Segmented on a phone', () => {
 });
 
 describe('PanelShell title look', () => {
-  it('defaults to the serif title', () => {
+  it('defaults to the heading title', () => {
     render(<PanelShell title="Start a run" onClose={vi.fn()} testIdPrefix="p" />);
-    expect(screen.getByTestId('p-title').className).toContain('font-serif');
+    expect(screen.getByTestId('p-title').className).toContain('font-extrabold');
   });
 
   it('takes a replacement look (a batch id in mono) and keeps it focusable and unfocused-ringed', () => {
-    render(<PanelShell title="msgbatch_01" titleClassName="font-mono text-[18px]" onClose={vi.fn()} testIdPrefix="p" />);
+    render(<PanelShell title="msgbatch_01" titleClassName="tabular-nums text-[18px]" onClose={vi.fn()} testIdPrefix="p" />);
     const title = screen.getByTestId('p-title');
-    expect(title.className).toContain('font-mono');
-    expect(title.className).not.toContain('font-serif');
+    expect(title.className).toContain('tabular-nums');
+    expect(title.className).not.toContain('font-extrabold');
     expect(title).toHaveAttribute('tabindex', '-1');
   });
 });

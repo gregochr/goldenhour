@@ -1,28 +1,138 @@
-import { clamp } from './heatGeometry.js';
-import { leaveByParts } from './leaveBy.js';
+import { SETUP_MINUTES, arrivalTime, leaveByParts } from './leaveBy.js';
 import { shortDow } from './locationSheet.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { DARK_SKY_THRESHOLD } from './darkSky.js';
 
 /**
  * The Map tab's selection callout — pure logic only (map-tab-v2-plan.md §3 P9,
- * `docs/design/map-tab-v2/README.md` §7 "Selection — on the map, not in a popup",
- * `docs/design/map-tab-v2/map-tab-v2.js`'s {@code calBand}/{@code anchorCal}).
+ * `docs/design/map-tab-v2/README.md` §7 "Selection — on the map, not in a popup").
  *
- * <p>Everything here is DOM-free: the anchoring maths take already-measured pixel rects and a
- * card's own already-measured size, exactly the split {@code utils/mapLabels.js} draws for the same
- * reason — a caller ({@code components/map/MapCallout.jsx}) does the Leaflet projection and the DOM
- * measurement, and hands this module the numbers.
+ * <p>Everything here is DOM-free: the maths take already-measured pixel rects, exactly the split
+ * {@code utils/mapLabels.js} draws for the same reason — a caller ({@code components/map/MapPlacePanel.jsx}, or
+ * {@code MapCallout.jsx} for the phone card) does the Leaflet projection and the DOM measurement, and hands this
+ * module the numbers. The phone's place sheet has its own, in `placeSheet.js`.
  */
 
-/** The gap between the marker and the card, below the marker (bundle's own constant). */
-export const CALLOUT_GAP = 22;
+/** The docked place panel's widest width, px (K1 of `docs/engineering/map-place-panel-plan.md`). */
+export const PLACE_PANEL_MAX_WIDTH = 384;
 
-/** How close the card may sit to the frame's own edges, horizontally. */
-export const CALLOUT_MARGIN = 8;
+/** How close to a map edge a selected place may sit before the map pans it clear, px. */
+export const PLACE_PANEL_EDGE = 60;
 
-/** The band's own floor — never narrower than this (bundle: {@code Math.max(bot, top + 90)}). */
-export const CALLOUT_MIN_BAND = 90;
+/** How far an obstacle is inflated before the "is the place under it" test: the ring's radius plus a gap, px. */
+export const PLACE_PANEL_OBSTACLE_MARGIN = 24;
+
+/**
+ * The docked panel's width on a map pane of the given width: 384px, never more than half the pane, so a 640px tablet
+ * keeps half its map. The same figure the stylesheet's {@code min(384px, 50%)} resolves to.
+ *
+ * @param {number} containerWidth the map container's width, px
+ * @returns {number}
+ */
+export function placePanelWidth(containerWidth) {
+  return Math.min(PLACE_PANEL_MAX_WIDTH, containerWidth / 2);
+}
+
+/** The clear map width the bottom-left legend bar (about 270px) and the scored toast (about 215px, 54px in) need side by side. */
+export const PLACE_CLEAR_MIN = 548;
+
+/**
+ * Whether the docked panel leaves too little clear map for the bottom-left legend bar and the scored-locations toast to
+ * sit side by side, so the toast stands down while the panel is open (it is a passing note; the bar is the control).
+ *
+ * @param {number} containerWidth the map container's width, px
+ * @returns {boolean}
+ */
+export function placePanelNarrow(containerWidth) {
+  return containerWidth - placePanelWidth(containerWidth) < PLACE_CLEAR_MIN;
+}
+
+/** The Ask dock's width on each docked band, px (the stylesheet's {@code --wf-dock-w}). */
+export const ASK_DOCK_WIDTHS = { desktop: 360, wide: 380 };
+
+/** The map width both columns must still leave for the panel to sit BESIDE Ask rather than over it, px. */
+export const PLACE_BESIDE_MIN_MAP = 900;
+
+/** How far under the threshold a side-by-side layout is kept before it stacks again, px (no flicker at the edge). */
+export const PLACE_BESIDE_HYSTERESIS = 24;
+
+/**
+ * Whether the place panel docks BESIDE Ask (at the map's edge, Ask visible to its right) instead of stacking over it
+ * (map-place-panel-plan.md section 3 and section 6 #22): when the viewport, less Ask's column and the panel's own 384px,
+ * still leaves the map at least 900px. Decided from the document's measured width (not a breakpoint, not the animating
+ * map pane), so zoom and window resizes behave. Once beside, it stays beside until the map would drop 24px below the
+ * threshold.
+ *
+ * @param {object} args
+ * @param {number} args.viewportWidth {@code document.documentElement.clientWidth}, px
+ * @param {?string} args.band {@code 'desktop'} or {@code 'wide'}; anything else (no dock) is never beside
+ * @param {boolean} [args.wasBeside] the answer the last decision gave, for the hysteresis
+ * @param {number} [args.mapWidth] the map pane's measured, settled width, px; 0 while unknown (the viewport estimate is used)
+ * @returns {boolean}
+ */
+export function placePanelBesideAsk({
+  viewportWidth, band, wasBeside = false, mapWidth = 0,
+}) {
+  const dock = ASK_DOCK_WIDTHS[band];
+  if (!dock) return false;
+  // The map pane's real, settled width wins when it is known (it already has the dock and the shell's gutters taken
+  // out); until it is, the viewport less the dock is the estimate.
+  const frame = mapWidth > 0 ? mapWidth : viewportWidth - dock;
+  const clear = frame - PLACE_PANEL_MAX_WIDTH;
+  return clear >= PLACE_BESIDE_MIN_MAP - (wasBeside ? PLACE_BESIDE_HYSTERESIS : 0);
+}
+
+/**
+ * A camera fit's padding with the docked place panel's width added to the right: {@code fitBounds} then frames its
+ * box in the part of the map the panel leaves clear (map-place-panel-plan.md section 6 #8). With no panel open it is
+ * the plain symmetric {@code padding} the fit always used.
+ *
+ * @param {[number, number]} padding the fit's usual {@code [x, y]} padding
+ * @param {number} panelPx the panel's width, or 0 with none open
+ * @returns {{padding: [number, number]}|{paddingTopLeft: number[], paddingBottomRight: number[]}}
+ */
+export function panelFitPadding(padding, panelPx) {
+  if (!(panelPx > 0)) return { padding };
+  return {
+    paddingTopLeft: [padding[0], padding[1]],
+    paddingBottomRight: [padding[0] + panelPx, padding[1]],
+  };
+}
+
+/**
+ * The pan that brings a newly selected place clear of the docked panel, or none (K1 "keep the view; pan only if
+ * needed"). The clear area is the map container less {@code edge} on every side and less the panel on the right.
+ * A point already inside it, and not under any obstacle, leaves the map where it is; otherwise the result is the offset
+ * to pass to {@code map.panBy}, after which the point sits at the centre of the clear area.
+ *
+ * @param {object} args
+ * @param {{x: number, y: number}} args.point the place's container-relative pixel position
+ * @param {{x: number, y: number}} args.size the map container's size, px
+ * @param {number} args.panelWidth the panel's width, px
+ * @param {Array<{left: number, top: number, right: number, bottom: number}>} [args.obstacles] rects (container
+ *        pixels, in their FINAL positions) the point must not sit under: the right-hand controls
+ * @param {number} [args.edge] the margin kept clear on every side, px
+ * @param {number} [args.obstacleMargin] how far each obstacle is inflated before the test (the ring's radius and a gap,
+ *        so a ring never sits against a control), px
+ * @returns {?[number, number]} the offset to pass to {@code map.panBy} (the view moves by it, so the content moves by
+ *          its negative), or null when the map should not move
+ */
+export function placePanelPan({
+  point, size, panelWidth, obstacles = [], edge = PLACE_PANEL_EDGE, obstacleMargin = PLACE_PANEL_OBSTACLE_MARGIN,
+}) {
+  const left = edge;
+  const top = edge;
+  const right = size.x - panelWidth - edge;
+  const bottom = size.y - edge;
+  const inClear = point.x >= left && point.x <= right && point.y >= top && point.y <= bottom;
+  const underObstacle = (Array.isArray(obstacles) ? obstacles : []).some((o) => o
+    && point.x >= o.left - obstacleMargin && point.x <= o.right + obstacleMargin
+    && point.y >= o.top - obstacleMargin && point.y <= o.bottom + obstacleMargin);
+  if (inClear && !underObstacle) return null;
+  // Leaflet's `panBy(offset)` moves the VIEW by `offset`, so the content moves by the opposite: the offset that brings
+  // `point` to the centre is `point - centre`.
+  return [point.x - (left + right) / 2, point.y - (top + bottom) / 2];
+}
 
 /**
  * What the Map tab says of a night whose own scores request has failed and is being asked again
@@ -33,145 +143,58 @@ export const CALLOUT_MIN_BAND = 90;
  */
 export const NIGHT_RETRY_LINE = 'Couldn’t load — trying again';
 
-/** How close the card's edges may sit to the top/bottom band boundary before flipping/clamping. */
-const BAND_EDGE_PAD = 8;
-
-/**
- * The vertical band the callout is free to occupy — the strip left clear by chrome bars, NOT the
- * whole map box (README §7's own {@code calBand}: clamping to the map box let the card land under a
- * phone's bottom bar). Only a bar spanning at least half the frame's width counts as a floor or
- * ceiling — a narrow chip beside the callout must never squeeze the band meant for actual bars like
- * the window control or the bottom sheet-rail.
- *
- * <h2>⚠️ A bar may opt OUT of the width test, and one does</h2>
- *
- * <p>The width rule is a proxy for "is this real chrome or an incidental box", and it gets the
- * counts footer wrong. <b>Measured on the running app at 375×633</b> (increment §1's own phone
- * check): the footer measured <b>184px — 48.9% of the frame</b>, just under the threshold, so it
- * was skipped, the band ran straight through it, and the callout painted over the counts line both
- * collapsed and expanded. The increment's check 1 and the bundle's check 4 both say the callout
- * never covers a control, and this is the control it covered.
- *
- * <p>⚠️ That 48.9% is a measurement of the string the footer printed at the time
- * ({@code "16 named · 16 rated of 18"}, since shortened to {@code "16 of 18 shown"} by the
- * plain-English copy pass, #748). The exact figure has therefore already moved — which is the
- * strongest argument for the opt-out over a lower threshold: a rule tuned to a percentage is a rule
- * that COPY can break, and this one cannot.
- *
- * <p>Lowering the threshold is the wrong fix — it would start counting Leaflet's own zoom+home
- * corner, which is small chrome in a corner the card rarely reaches and which SHOULD be skipped, and
- * the number would then be tuned against two opposing cases at once. So the footer opts out by name
- * instead ({@code always: true}, set at its one call site in `MapCallout`), which states the fact
- * the width test was standing in for: bottom-centred chrome the card must clear at any width. Every
- * other bar keeps the width rule unchanged.
- *
- * <h2>A bar with a real-but-degenerate rect never counts either</h2>
- *
- * <p>⚠️ The zero-size skip below reads {@code > 1}, not the more obvious {@code > 0} (tide-window-
- * plan.md §6 Q8, decided 2026-09-18): the counts footer's own {@code getBoundingClientRect()} used
- * to return a genuine {@code 0×0} while it was `display: none` on the phone with the tide strip
- * showing, which this skip already excluded. The Q8 fix replaced that `display: none` with a
- * visually-hidden `sr-only`-style clip (`position: absolute; width: 1px; height: 1px; overflow:
- * hidden`, kept in the accessibility tree on purpose) — so the footer's rect became a genuine,
- * non-zero {@code 1×1}, which would otherwise clear a bare {@code > 0} test and let a chip nobody
- * can see bind the callout's floor/ceiling (it already opts OUT of the width test via
- * {@code always: true}, below). {@code > 1} treats "1px or smaller in either dimension" as the same
- * kind of nothing a {@code 0×0} rect already was — real chrome is always many pixels in both
- * dimensions, so this only ever changes behaviour for a clipped, invisible element.
- *
- * @param {object} args
- * @param {number} args.frameWidth  the map container's width, px
- * @param {number} args.frameHeight the map container's height, px
- * @param {Array<{top: number, bottom: number, width: number, height: number, always: ?boolean}>}
- *        args.bars live chrome rects, already relative to the container's own top-left corner.
- *        {@code always} skips the width test for that bar alone
- * @param {?{left: number, right: number}} [args.cardSpan] the card's own horizontal span (container-
- *        relative): lets a bar flagged {@code overlapOnly} (with {@code left}/{@code right}) count even
- *        when narrower than half the frame, but only where the card would actually sit over it
- * @returns {{top: number, bot: number}} the band, in the same container-relative px space
- */
-export function calloutBand({
-  frameWidth, frameHeight, bars, cardSpan = null,
-}) {
-  let top = BAND_EDGE_PAD;
-  let bot = frameHeight - BAND_EDGE_PAD;
-  for (const bar of Array.isArray(bars) ? bars : []) {
-    if (!bar || !(bar.width > 1) || !(bar.height > 1)) continue;
-    if (!bar.always && bar.width < frameWidth * 0.5) {
-      // A narrow bar flagged `overlapOnly` (the four-day topic strip, hot-topics-by-day M2) is a floor
-      // exactly when the card's own horizontal span meets it: the width test would otherwise let a
-      // 440px strip on a 1280px frame sit under a card that is placed right over it.
-      const meets = bar.overlapOnly === true && cardSpan != null
-        && Number.isFinite(bar.left) && Number.isFinite(bar.right)
-        && bar.left < cardSpan.right && bar.right > cardSpan.left;
-      if (!meets) continue;
-    }
-    if (bar.bottom < frameHeight * 0.5) {
-      top = Math.max(top, bar.bottom + BAND_EDGE_PAD);
-    } else {
-      bot = Math.min(bot, bar.top - BAND_EDGE_PAD);
-    }
-  }
-  return { top, bot: Math.max(bot, top + CALLOUT_MIN_BAND) };
-}
-
-/**
- * Where the card lands, recomputed every paint so the callout travels with its point through pan
- * and zoom (README §7). Prefers below the marker; flips above when it would overflow the band;
- * clamps horizontally to {@link CALLOUT_MARGIN}.
- *
- * <p>⚠️ It no longer places a tail: the card's 11px pointer was removed on 2026-09-05 at the
- * owner's request (map-tab-v2-plan.md §4.30), and the {@code tailLeft} this returned went with it —
- * a coordinate with no renderer is the write-only shape this codebase deletes on sight.
- *
- * <p>{@code below} is deliberately NOT treated the same way, though the tail span was its only
- * production reader and {@code MapCallout} now takes {@code left}/{@code top} alone. It is not a
- * derived coordinate for a deleted element: it is this function's own flip DECISION, which it makes
- * regardless in order to choose {@code top}, and returning it is what lets a test say "it flipped"
- * rather than compare two pixel values that can coincide. Kept as the readable expression of that
- * branch, not as a value anything paints.
- *
- * @param {object} args
- * @param {{x: number, y: number}} args.point   the marker's own container-relative pixel position
- * @param {number} args.cardWidth   the card's own measured width, px
- * @param {number} args.cardHeight  the card's own measured height, px
- * @param {number} args.frameWidth  the map container's width, px
- * @param {{top: number, bot: number}} args.band from {@link calloutBand}
- * @param {number} [args.gap]    vertical gap between the marker and the card
- * @param {number} [args.margin] horizontal clamp margin
- * @returns {{left: number, top: number, below: boolean}}
- */
-export function anchorCallout({
-  point, cardWidth, cardHeight, frameWidth, band, gap = CALLOUT_GAP, margin = CALLOUT_MARGIN,
-}) {
-  let below = point.y + gap + cardHeight <= band.bot;
-  let top = below ? point.y + gap : point.y - gap - cardHeight;
-  if (!below && top < band.top) {
-    below = true;
-    top = point.y + gap;
-  }
-  top = clamp(top, band.top, Math.max(band.top, band.bot - cardHeight));
-  const left = clamp(point.x - cardWidth / 2, margin, Math.max(margin, frameWidth - cardWidth - margin));
-  return { left, top, below };
-}
-
 /**
  * The leave-by fact, with the midnight-crossing guard §3 P9 requires — "a leave-by that crosses
  * midnight is either marked or suppressed" (the prototype's {@code m2hm} silently wraps and is NOT
- * ported, plan §4.12). This MARKS rather than suppresses, the same choice {@code LocationFourDaySheet}
- * already made for the identical rule (plan-matrix superset P2) — a departure the reader is meant to
+ * ported, plan §4.12). This MARKS rather than suppresses, the choice the since-deleted four-day sheet
+ * made for the identical rule (plan-matrix superset P2) — a departure the reader is meant to
  * act on should not vanish just because it lands the evening before.
  *
  * @param {?string} eventTimeIso  the window's event instant, UTC as served
  * @param {?number} driveMinutes  this user's drive to the spot; null/unmeasured yields no fact at all
- * @returns {?{time: string, dayWord: ?string}} the clock time, plus a short weekday word ONLY when
- *          the departure falls on a different UK day than the event — null when the drive or the
- *          event time is unknown
+ * @returns {?{time: string, dayWord: ?string, arrive: ?string}} the clock time, plus a short weekday
+ *          word ONLY when the departure falls on a different UK day than the event, plus the UK
+ *          arrival time ({@code SETUP_MINUTES} before the event) — null when the drive or the event
+ *          time is unknown
  */
 export function calloutLeaveBy(eventTimeIso, driveMinutes) {
   const parts = leaveByParts(eventTimeIso, driveMinutes);
   if (!parts) return null;
-  return { time: parts.time, dayWord: parts.sameDay ? null : shortDow(parts.date) };
+  return {
+    time: parts.time,
+    dayWord: parts.sameDay ? null : shortDow(parts.date),
+    arrive: arrivalTime(eventTimeIso),
+  };
+}
+
+/** The word the leave-by detail uses for each solar event type. */
+const EVENT_WORDS = { SUNRISE: 'sunrise', SUNSET: 'sunset' };
+
+/**
+ * The Drive fact's words. With a drive point, "1h 20min to Glenridding": the minutes are to the drive point, not the
+ * pin, so say where, and drop the miles, which are measured to the pin (a summit) and would sit beside minutes to a
+ * village (reach-scoped-card-plan R1c).
+ */
+function driveText(driveMinutes, distanceMiles, driveTo) {
+  if (driveTo) return `${formatDriveDuration(driveMinutes)} to ${driveTo}`;
+  if (Number.isFinite(distanceMiles)) return `${formatDriveDuration(driveMinutes)} · ${distanceMiles} mi`;
+  return formatDriveDuration(driveMinutes);
+}
+
+/** The Leave by fact, with its arrival's parts when the event has a word; null when it cannot be timed. */
+function leaveFact(eventTimeIso, driveMinutes, eventType) {
+  const leave = calloutLeaveBy(eventTimeIso, driveMinutes);
+  if (!leave) return null;
+  const eventWord = EVENT_WORDS[eventType];
+  const fact = {
+    key: 'leave',
+    label: 'Leave by',
+    value: leave.dayWord ? `${leave.time} (${leave.dayWord})` : leave.time,
+  };
+  if (eventWord && leave.arrive) {
+    Object.assign(fact, { arrive: leave.arrive, setupMinutes: SETUP_MINUTES, eventWord });
+  }
+  return fact;
 }
 
 /**
@@ -192,33 +215,20 @@ export function calloutLeaveBy(eventTimeIso, driveMinutes) {
  * @param {boolean} [args.past] whether the window has gone (outcome-rating-plan.md §2 #2) — Drive
  *        and Leave by are about a trip still to make, so a past window hides both (the design: "Past
  *        windows hide Drive / Leave by"); Dark sky is a fact of the place and stays
- * @returns {Array<{key: string, label: string, value: string}>} the facts to render, in order
+ * @param {?string} [args.eventType] {@code 'SUNRISE'} or {@code 'SUNSET'} for a solar window; names the
+ *        event in the leave-by fact's arrival (anything else yields none)
+ * @returns {Array<{key: string, label: string, value: string}>} the facts to render, in
+ *          order; the leave fact alone may carry {@code arrive}, {@code setupMinutes} and {@code eventWord}
  */
 export function calloutFacts({
   driveMinutes, distanceMiles = null, driveTo = null, eventTimeIso = null, bortleClass = null, past = false,
+  eventType = null,
 }) {
   const facts = [];
   if (!past && Number.isFinite(driveMinutes)) {
-    let driveValue;
-    if (driveTo) {
-      // "1h 20min to Glenridding": the minutes are to the drive point, not the pin, so say where. Miles are
-      // dropped here because they are measured to the pin (a summit), which would sit beside minutes to a village
-      // (reach-scoped-card-plan R1c).
-      driveValue = `${formatDriveDuration(driveMinutes)} to ${driveTo}`;
-    } else if (Number.isFinite(distanceMiles)) {
-      driveValue = `${formatDriveDuration(driveMinutes)} · ${distanceMiles} mi`;
-    } else {
-      driveValue = formatDriveDuration(driveMinutes);
-    }
-    facts.push({ key: 'drive', label: 'Drive', value: driveValue });
-    const leave = calloutLeaveBy(eventTimeIso, driveMinutes);
-    if (leave) {
-      facts.push({
-        key: 'leave',
-        label: 'Leave by',
-        value: leave.dayWord ? `${leave.time} (${leave.dayWord})` : leave.time,
-      });
-    }
+    facts.push({ key: 'drive', label: 'Drive', value: driveText(driveMinutes, distanceMiles, driveTo) });
+    const leave = leaveFact(eventTimeIso, driveMinutes, eventType);
+    if (leave) facts.push(leave);
   }
   if (bortleClass != null) {
     facts.push({
@@ -245,22 +255,17 @@ export function isCoastalTidalLocation(location) {
 /**
  * Topic tags filtered to the location.
  *
- * <p>⚠️ <b>Moved, not copied.</b> The location sheet's meta row needs the identical rule (increment
- * §2), and `locationSheet.js` importing THIS module would close a cycle — `mapCallout` already
- * imports `shortDow` from it. The implementation moved to `windowFirstTopics.js`, beside the
- * {@code DAY_SCOPED_TOPIC_TYPES} set it has always read, which is where it belonged anyway. This
- * re-export keeps the callout arm's own vocabulary and its existing importers intact.
+ * <p>⚠️ <b>Moved, not copied.</b> The implementation lives in `windowFirstTopics.js`, beside the
+ * {@code DAY_SCOPED_TOPIC_TYPES} set it reads. This module imports `shortDow` from `locationSheet.js`, so the latter
+ * could not import it back from here. The re-export keeps the callout's own name for it and its importers intact.
  */
 export { filterCalloutTopics } from './windowFirstTopics.js';
 
 /**
  * The briefing's per-window region glosses.
  *
- * <p>⚠️ <b>Moved, not copied</b> — the third such move in this file, and for the third time the same
- * reason: the location sheet needs this index too (it is the callout's prose FALLBACK, and without
- * it the sheet can show less prose than the callout that routes into it), and `locationSheet.js`
- * importing THIS module would close a cycle. The implementation lives in `utils/regionGloss.js`;
- * these re-exports keep the callout arm's own vocabulary and its existing importers intact.
+ * <p>⚠️ <b>Moved, not copied.</b> The implementation lives in `utils/regionGloss.js`, below both this module and
+ * `locationSheet.js` (which must not import from here). The re-exports keep the callout's importers intact.
  */
 // ⚠️ `regionGlossEntry` is deliberately NOT re-exported here, and L6 added it before L7's sweep took
 // it out. This line's own doc says the re-exports exist to keep "existing importers" intact —

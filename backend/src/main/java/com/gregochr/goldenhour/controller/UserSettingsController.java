@@ -1,7 +1,6 @@
 package com.gregochr.goldenhour.controller;
 
 import com.gregochr.goldenhour.model.DriveTimeRefreshResponse;
-import com.gregochr.goldenhour.model.MapColourPreferencesRequest;
 import com.gregochr.goldenhour.model.MapTideModeRequest;
 import com.gregochr.goldenhour.model.PostcodeLookupRequest;
 import com.gregochr.goldenhour.model.PostcodeLookupResult;
@@ -134,20 +133,6 @@ public class UserSettingsController {
     }
 
     /**
-     * Saves the caller's map colour preferences — which ramp paints the map, and whether markers
-     * follow it.
-     *
-     * @param request the chosen scale and whether markers follow it
-     * @param auth    the current authentication context
-     * @return the updated user settings
-     */
-    @PutMapping("/map-colours")
-    public UserSettingsResponse saveMapColourPreferences(
-            @RequestBody MapColourPreferencesRequest request, Authentication auth) {
-        return settingsService.saveMapColourPreferences(auth, request);
-    }
-
-    /**
      * Saves the caller's Map tab tide mode — Auto, Always or Off (map-mobile-sheet-plan.md M4).
      *
      * @param request the chosen mode
@@ -163,10 +148,9 @@ public class UserSettingsController {
     /**
      * Records that the caller has just looked at the "Coming up" tab — the badge's only write.
      *
-     * <p>Its own endpoint rather than fields on {@code saveHome}, matching {@code map-colours}'
-     * recorded reasoning: the last-seen instant is not home-derived, and a partial {@code /home}
-     * body would deserialise the home fields to null and wipe a saved postcode. No request body:
-     * "now" is taken from the server's clock.
+     * <p>Its own endpoint rather than fields on {@code saveHome}: the last-seen instant is not
+     * home-derived, and a partial {@code /home} body would deserialise the home fields to null and wipe
+     * a saved postcode. No request body: "now" is taken from the server's clock.
      *
      * @param auth the current authentication context
      * @return the updated user settings
@@ -191,6 +175,22 @@ public class UserSettingsController {
     @PutMapping("/postcode-prompt-dismissed")
     public UserSettingsResponse markPostcodePromptDismissed(Authentication auth) {
         return settingsService.markPostcodePromptDismissed(auth);
+    }
+
+    /**
+     * Records that the caller dismissed the one-time "Bookmark places and watch dates" hint (screen-spec
+     * D8) and answers the settings, whose {@code placesHintDue} is then false.
+     *
+     * <p>The {@code /postcode-prompt-dismissed} shape: no request body, idempotent, any authenticated
+     * role (a Lite reader sees the hint too). Personal state, so under the prefix
+     * {@code HttpCachingConfig} never filters.
+     *
+     * @param auth the current authentication context
+     * @return the updated user settings
+     */
+    @PutMapping("/places-hint-dismissed")
+    public UserSettingsResponse markPlacesHintDismissed(Authentication auth) {
+        return settingsService.markPlacesHintDismissed(auth);
     }
 
     /**
@@ -261,12 +261,20 @@ public class UserSettingsController {
      * <p>{@code 204 No Content} when no postcode is saved. That is the masthead's empty state, not
      * an error: it renders a dim rule and the nudge.
      *
-     * @param auth the current authentication context
-     * @return today's light, or 204 when the caller has saved no home postcode
+     * <p>{@code days} lists sunrise and sunset at the same place for each UK civil date the map can show.
+     *
+     * <p>The optional {@code origin} is the same region id the reach-verdicts call takes: the times are
+     * then the region base's, labelled with the base's name, and an unknown or disabled region is 404
+     * (never home's times under another name). An origin with no saved postcode is still 200.
+     *
+     * @param origin the away origin's region id, or null for home
+     * @param auth   the current authentication context
+     * @return today's light, or 204 when home is wanted and the caller has saved no postcode
      */
     @GetMapping("/light")
-    public ResponseEntity<TodaysLightResponse> getTodaysLight(Authentication auth) {
-        TodaysLightResponse light = todaysLightService.getTodaysLight(auth);
+    public ResponseEntity<TodaysLightResponse> getTodaysLight(
+            @RequestParam(name = "origin", required = false) Long origin, Authentication auth) {
+        TodaysLightResponse light = todaysLightService.getTodaysLight(auth, origin);
         return light == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(light);
     }
 }

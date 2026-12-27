@@ -409,6 +409,47 @@ python3 lowdeck.py p1_forecasts.csv --out out/
 Writes `out/lowdeck.md` and `out/lowdeck_phantom.csv` (every T+0/T+1 slot that is a phantom deck on either variable,
 with its ERA5 values and outcome). Tests: `python3 -m unittest tests.test_lowdeck` from this directory.
 
+## 8a. Late low-cloud downgrades against ERA5 (offline, no network)
+
+Measures the pre-registered question of `docs/engineering/late-downgrade-plan.md`: among slots where the T+0 run rated
+lower than the T+1 run and read at least 20 points more horizon low cloud (the cone or the far reading, whichever rose
+more), how often does ERA5 side with the T+1 run's low cloud, and is that more than ERA5's general disagreement with the
+forecast would produce on its own (the mirror set, where the T+0 run rated higher, level-matched in three cloud bands)?
+It prints the plan's ordered verdict first, with date-block bootstrap intervals (5-day blocks, 3 and 7 as sensitivity;
+D and U resampled on the same days) and Wilson beside them, the sensitivities, the two trigger slots (Copt Hill 30 Nov and
+Bamburgh Castle 5 Dec sunrise) with their values and whether each qualifies as a late downgrade, the slots with a T+1 run and
+no T+0 run, and the descriptive splits. A T+0 stand-down on low cloud counts as rating 1. If the T+0 and T+1 ERA5 rows
+disagree by more than 5 points on the driver in over 1% of eligible pairs it stops, prints those pairs instead of a verdict
+and exits 3. Measurement only: it changes nothing in production. ERA5 is a reanalysis, not an observation. Needs a fresh
+`export_forecasts.sql` run so November and December are in it (ERA5 lags about six days; the newest slots drop out and are
+counted). About a minute on the full export.
+
+```
+python3 latedown.py p1_forecasts.csv --out out/ [--draws 2000] [--seed 20261014]
+```
+
+Writes `out/latedown.md` and `out/latedown_slots.csv` (every D and U slot, for case-by-case reading). Tests:
+`python3 -m unittest tests.test_latedown` from this directory.
+
+### Same-day mode (`--same-day`)
+
+Plan: [docs/engineering/same-day-downgrade-plan.md](../../docs/engineering/same-day-downgrade-plan.md). Same definitions and
+statistics, a different pair: L is the latest eligible `days_ahead = 0` run (the one served at the event) and E the latest
+eligible `days_ahead = 0` run at least `--min-gap-hours` (default 2) before L's `forecast_run_at`. Output says "earlier T+0" and
+"served T+0". Run it only once 16 Dec is verified (`GET /api/admin/cloud-verification`), after a fresh `export_forecasts.sql`.
+
+```
+python3 latedown.py p1_forecasts.csv --out out/ --same-day [--min-gap-hours 2] [--draws 2000] [--seed 20261014]
+```
+
+Writes `out/sameday.md` and `out/sameday_slots.csv` (every D and U slot, with a `subset` column: `O`, `O'` or empty). The report adds
+the overwrite subset O (D slots where E was rated 3 or more and L was stood down on low cloud), its mirror O' and `S_O`
+(level-matched, bootstrapped jointly; gates O 30 slots on 10 dates, O' 20 on 8; no verdict of its own), the same-day
+sensitivities (gap of 4 hours or more, first eligible T+0 run as E, no stand-down, without 2026-12-16), splits (E and L run time,
+L's lead to the event, a cone swing of 40 points or more), a selection report (paired against single-T+0 slots, and whether the
+verdict covers sunsets only) and the Copt Hill 2026-12-16 sunset printout. Measurement only. `--min-gap-hours` needs `--same-day`;
+the default mode's output is unchanged.
+
 ## 8b. Phantom deck under a forecast canopy (offline sizing, no network)
 
 Sizes the candidate rule "do not stand down on low cloud alone when the forecast also shows a mid/high canopy >= 60"
@@ -444,7 +485,96 @@ python3 canopyreplay.py report --manifest ~/goldenhour-p1/canopy-replay/manifest
 
 Add the JDK flags from section 0 on a Mac with JDK 23. Writes `out/canopyreplay.md`. Tests: `python3 -m unittest tests.test_canopyreplay`.
 
+## 8d. Broken low cloud, Phase A (no network, no spend)
+
+Plan: [docs/engineering/broken-low-canvas-plan.md](../../docs/engineering/broken-low-canvas-plan.md) section 2. It asks
+whether a gappy low deck (solar cone low 20-39% with no mid or high cloud anywhere) is forecast as a clear sky
+often enough, and wrongly enough, to be worth a prompt rule. Phase A only reads exports.
+
+**Export first.** Stored prompts are pruned after 30 days; the 31 Oct 2026 ones go about 30 Nov to 1 Dec, so run
+section 1's three prompt, forecast and summary exports before then, and keep a durable copy. The new ratings
+export adds a non-personal `by_admin` flag (the rating's account has the ADMIN role) and never exports a user id,
+username or email:
+
+```
+ssh gregochr@<host> 'docker exec -i goldenhour-db psql -X -U goldenhour -d goldenhour -v ON_ERROR_STOP=1 -f -' < bl_export_ratings.sql > bl_ratings.csv
+```
+
+**Size it.** Run on `p1_forecasts.csv` alone for the frequency, E1 and E2 numbers, or add the ratings and the
+protocol start date:
+
+```
+python3 bl_size.py p1_forecasts.csv --out out/
+python3 bl_size.py p1_forecasts.csv --ratings bl_ratings.csv --protocol-start 2026-11-20 --out out/
+```
+
+It writes `out/bl.md` and `out/bl_slots.csv`, prints which run it chose for the 31 Oct Angel of the North sunset
+(expected evaluation 137844 or a later one) and prints the A5 gate as a decision block. The outcome is `proceed`,
+`stop` (naming the criterion) or `waiting for protocol ratings`. The 31 Oct case and the `far-cloud-lid-plan.md`
+section 1 training cases are excluded from every count. Only ratings on or after `--protocol-start` are protocol
+evidence; without it nothing is, so with criteria 1 and 2 met the outcome is "waiting". The decision uses your own
+(`by_admin`) ratings; other readers are reported beside them. An optional `--locations 1,2,3` restricts the
+population to those location ids (criterion 2 is then "at your usual locations"; without it, it is all sky
+locations, a looser test). Every path (the inputs and `--out`) must be inside the directory you run the script from, after symlinks and `..` are resolved, and the inputs must be existing `.csv` files; anything else is refused with exit code 2 before anything is read or written. Check the 20 example summaries in `out/bl.md` section 3 by eye: they show whether the E2
+phrase matcher is reading the summaries the way you would.
+
+**The protocol (A4).** Historic ratings are descriptive only: broken low cloud is mostly noticed when it lights up.
+The one habit: **whenever you watch a sunrise or sunset at a protocol location (Copt Hill, Penshaw Monument, Angel
+of the North), rate it in "How was it?", whatever happened, including dull evenings and "nothing".** The class of
+each rated slot is assigned afterwards from the stored forecast, so you never see it and do not need the list
+below. Most evenings fall in no class and are simply not counted.
+
+**Optional reminder list.** If you want to know which of today's events are in a class, list them blind. Replace
+the ids in `locs` with your location ids (comma-separated, no spaces); the variable is required:
+
+```
+ssh gregochr@<host> "docker exec -i goldenhour-db psql -X -U goldenhour -d goldenhour -v ON_ERROR_STOP=1 -v locs='1,2,3' -f -" < bl_today.sql
+```
+
+It lists, from the latest T+0 batch run for today's UK date, the slots that fall in one of five classes, but the
+list is **deliberately blind**: it prints only the location, the event, the UK local event time and the sky_rating
+stars, never the class or any cloud value. That is so you rate each evening without knowing which hypothesis it
+tests. The classes are BL and CL as above, plus the far-shut canvas classes
+([far-shut-canvas-plan.md](../../docs/engineering/far-shut-canvas-plan.md) section 5 A2): **FS** (a mid or high
+canvas of at least 50%, cone low under 20%, far 226 km low at 80% or more) and **FO** (the same with far low under
+50%, the control), plus **OL** (an overhead low deck: cone low under 20%, far low under 50%, overhead low 60% or
+more, canvas or not; [overhead-low-deck-plan.md](../../docs/engineering/overhead-low-deck-plan.md) section 3 A2),
+checked after BL and CL and before FS and FO. They are assigned afterwards from the stored forecast values by
+`bl_size.py` (BL, CL) and a future `fs_size.py` (FS, FO, OL), never by you. Rate **every evening you watch, listed or not, whatever happened, including
+"nothing"**: dull evenings matter as much as bright ones, because the comparisons need the controls. Rate in "How was
+it?" on the Map tab; a "didn't see it" is dropped from the counts. Pick the date you start doing this, pass it as
+`--protocol-start`, and re-export the ratings as you go. The BL gate needs at least 8 BL and 8 CL evenings and a
+matched-forecast-star BL minus CL difference whose lower bound is above 0. `bl_size.py` reads the forecast export,
+not this list, and files canvas slots under OTHER, so FS, FO and OL do not affect it. Tests:
+`python3 -m unittest tests.test_bl_size`.
+
+## 8e. Skipped-slot drift (offline, no network)
+
+Part C of `docs/engineering/skipped-slot-drift-plan.md` (section 5, pre-registered): among rated slots left alone by a skip
+(`SKIPPED_NO_REFRESH_NEEDED`, SETTLED or the evening deferral) whose fresh solar cone rose 20 points or more above the served
+row's, is the next run more often a downgrade than for steady slots at the same cloud level? Needs Part B live (the three
+`forecast_run_disposition` columns are null before it). **Earliest run: the 10th distinct date of B data** (day 1 is the first
+date with a non-null cone), and before day 28 only when every count gate is met (population, steady and drifted); from day 28
+it runs whatever the counts are, so an unmet gate gives INCONCLUSIVE (counts), RARE or INCONCLUSIVE (drifted). Disposition rows are pruned after 30 days, so export on the day you run, and keep the CSVs: the one allowed rerun
+(day 42) joins the earlier export. Take both exports the same day, the same way as section 1:
+
+```
+cd scripts/far-cloud-p1
+ssh gregochr@<host> 'docker exec -i goldenhour-db psql -X -U goldenhour -d goldenhour -v ON_ERROR_STOP=1 -f -' < export_forecasts.sql     > p1_forecasts.csv
+ssh gregochr@<host> 'docker exec -i goldenhour-db psql -X -U goldenhour -d goldenhour -v ON_ERROR_STOP=1 -f -' < export_dispositions.sql > p1_dispositions.csv
+python3 drift.py --forecasts p1_forecasts.csv --dispositions p1_dispositions.csv --out out/
+```
+
+The exports (and `--out`) must sit inside the folder you run from: `drift.py` refuses (exit 2) any input or output path that
+resolves outside it. The commands above put them there.
+
+`head -1 p1_dispositions.csv` starts `disposition_id,job_run_id,location_id,...` and ends `region_name`. Writes `out/drift.md` (counts,
+gates, numbers 1 to 6, the verdict row, sensitivities and splits) and `out/drift_slots.csv` (one row per slot). Exit 3 means "no
+verdict allowed yet" (before the 10th date, or a count gate unmet before day 28); the counts are still written. Pass several files to
+`--forecasts` / `--dispositions` to join an earlier export (de-duplicated by id). Seed 20261217 and 2000 draws are fixed by the
+plan. Measurement only: it changes nothing in production. Tests: `python3 -m unittest tests.test_drift` from this directory.
+
 ## 9. Send back to Claude
 
 `out/part_b.md`, `out/part_d.md`, `out/case_2026-10-13.md` (plus what you saw on Meteosat), `out/pilot.md`,
-`out/part_c.md`, `out/canvas.md`, `out/lowdeck.md`, `out/canopydeck.md`, and `p1_summary.csv`. Not the prompt or forecast CSVs, and never the API key.
+`out/part_c.md`, `out/canvas.md`, `out/lowdeck.md`, `out/canopydeck.md`, `out/latedown.md`, and `p1_summary.csv`. Not the prompt or forecast CSVs, and never the API key.

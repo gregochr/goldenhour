@@ -37,6 +37,7 @@ import java.time.LocalDate;
  *                                 compact JSON stored in {@code api_call_log.cache_diagnostics}
  *                                 ({@code {"status":"MISS","reason":"messages_changed",
  *                                 "missedInputTokens":1234}}), or null when it carried none
+ * @param requestId                Anthropic's {@code request-id} for a failed call, or null
  */
 public record ApiCallLogDto(
         Long id,
@@ -57,7 +58,8 @@ public record ApiCallLogDto(
         String customId,
         String errorType,
         Integer statusCode,
-        String cacheDiagnostics
+        String cacheDiagnostics,
+        String requestId
 ) {
 
     /**
@@ -86,7 +88,8 @@ public record ApiCallLogDto(
                 e.getCustomId(),
                 e.getErrorType(),
                 e.getStatusCode(),
-                e.getCacheDiagnostics()
+                e.getCacheDiagnostics(),
+                e.getRequestId()
         );
     }
 }

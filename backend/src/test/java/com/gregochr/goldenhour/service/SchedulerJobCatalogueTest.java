@@ -111,9 +111,10 @@ class SchedulerJobCatalogueTest {
     }
 
     @Test
-    @DisplayName("the catalogue describes the 29 jobs, every one with copy and none naming an editable schedule")
+    @DisplayName("the catalogue describes the 32 jobs, every one with copy and none naming an editable schedule")
     void realCatalogue_everyEntryHasCopyAndNoEditableSchedule() {
-        assertThat(SchedulerJobCatalogue.keys()).hasSize(29).contains("scheduler_fire_log_cleanup");
+        assertThat(SchedulerJobCatalogue.keys()).hasSize(32)
+                .contains("scheduler_fire_log_cleanup", "weather_warning_poll", "snow_state_refresh");
         for (String key : SchedulerJobCatalogue.keys()) {
             Entry entry = SchedulerJobCatalogue.find(key).orElseThrow();
             assertThat(entry.alias()).as(key).isNotBlank();
@@ -145,6 +146,20 @@ class SchedulerJobCatalogueTest {
                         "evening_sunrise_refresh");
         assertThat(SchedulerJobCatalogue.find("near_term_batch_evaluation").orElseThrow().watchedBy())
                 .containsExactly("forecast_cycle_watchdog");
+    }
+
+    @Test
+    @DisplayName("the snow state refresh runs half an hour after the afternoon refresh, Open-Meteo only, no Claude")
+    void realCatalogue_snowStateStagger() {
+        Entry snow = SchedulerJobCatalogue.find("snow_state_refresh").orElseThrow();
+
+        assertThat(snow.staggeredAfter()).containsExactly("intraday_forecast_refresh");
+        assertThat(SchedulerJobCatalogue.find("intraday_forecast_refresh").orElseThrow().staggeredBefore())
+                .containsExactly("snow_state_refresh");
+        assertThat(snow.services()).containsExactly("Open-Meteo");
+        assertThat(snow.usesClaude()).isFalse();
+        assertThat(snow.what()).contains("The snow topics read these figures.")
+                .doesNotContain("nothing shows them yet");
     }
 
     @Test
@@ -206,5 +221,43 @@ class SchedulerJobCatalogueTest {
         assertThat(Purpose.BATCH_PLUMBING.label()).isEqualTo("Batch plumbing");
         assertThat(Purpose.values()).extracting(Purpose::label).containsExactly("Forecast", "Night sky",
                 "Batch plumbing", "Housekeeping", "Accounts", "Travel", "Places", "Testing");
+    }
+
+    @Test
+    @DisplayName("the catalogue's 32 keys keep their declaration order")
+    void keys_declarationOrderIsPinned() {
+        assertThat(SchedulerJobCatalogue.keys()).containsExactly(
+                "near_term_batch_evaluation",
+                "intraday_forecast_refresh",
+                "evening_sunrise_refresh",
+                "aurora_batch_evaluation",
+                "sky_rating_eval",
+                "batch_result_polling",
+                "sky_rating_eval_batch_poll",
+                "evaluation_abandonment_sweep",
+                "forecast_cycle_watchdog",
+                "run_progress_cleanup",
+                "aurora_polling",
+                "weather_warning_poll",
+                "ci_spend_poll",
+                "nlc_sighting_scrape",
+                "astro_conditions_refresh",
+                "wildlife_comfort_refresh",
+                "snow_state_refresh",
+                "tide_refresh",
+                "imo_calendar_refresh",
+                "cloud_verification_backfill",
+                "pending_registration_sweep",
+                "dormant_account_sweep",
+                "drive_time_refresh",
+                "region_drive_time_refresh",
+                "grid_cell_backfill",
+                "topic_daily_log",
+                "refresh_token_cleanup",
+                "disposition_cleanup",
+                "slot_atmosphere_cleanup",
+                "forecast_prompt_cleanup",
+                "ask_log_cleanup",
+                "scheduler_fire_log_cleanup");
     }
 }

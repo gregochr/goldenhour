@@ -119,6 +119,25 @@ class RunClassifierTest {
     }
 
     @Test
+    @DisplayName("an ASK_READY run says answers not stored, partial or failed; other types keep requests errored")
+    void askReadyNoteSaysAnswersNotStored() {
+        RunClassifier.Outcome partial = RunClassifier.classifyJob(
+                closed(8, 2).runType(RunType.ASK_READY).build(), NOW);
+        assertThat(partial.status()).isEqualTo(RunListStatus.PARTIAL);
+        assertThat(partial.note()).isEqualTo("2 answers not stored");
+        assertThat(partial.tone()).isEqualTo(NoteTone.WARN);
+
+        RunClassifier.Outcome failed = RunClassifier.classifyJob(
+                closed(1, 3).runType(RunType.ASK_READY).build(), NOW);
+        assertThat(failed.status()).isEqualTo(RunListStatus.FAILED);
+        assertThat(failed.note()).isEqualTo("3 answers not stored");
+        assertThat(failed.tone()).isEqualTo(NoteTone.ERROR);
+
+        assertThat(RunClassifier.classifyJob(closed(8, 2).runType(RunType.ASK).build(), NOW).note())
+                .isEqualTo("2 requests errored");
+    }
+
+    @Test
     @DisplayName("null counts read as zero")
     void nullCounts() {
         JobRunEntity run = JobRunEntity.builder().runType(RunType.TIDE).startedAt(NOW.minusHours(1))

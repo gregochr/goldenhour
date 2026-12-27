@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, renderHook, screen, fireEvent, act, waitFor, within } from '@testing-library/react';
+import './runsViewMocks.js';
 import RunsView from '../components/runs/RunsView.jsx';
 import useCycleDetail from '../hooks/useCycleDetail.js';
 import { setRewind } from '../utils/rewind.js';
@@ -11,21 +12,6 @@ import { cycleDayRow, dayResponse, dayRow, pastDayResponse } from './runsDayFixt
 // The R2b cycle surfaces end to end: the live strip, the cycle panel and its sections, drilling into a batch and back,
 // the shared cycle fetch and its poll, and the live count the view reports. The network is mocked at the API modules.
 
-vi.mock('../api/runsApi.js', () => ({
-  fetchRuns: vi.fn(), fetchJobRun: vi.fn(), fetchRunDay: vi.fn(), fetchRunCalendar: vi.fn(), fetchRunCalls: vi.fn(),
-}));
-vi.mock('../api/pipelineRunApi.js', () => ({ fetchPipelineRunDetail: vi.fn() }));
-vi.mock('../api/metricsApi', () => ({
-  getApiCalls: vi.fn(), getBatchSummary: vi.fn(), getDispositionBreakdown: vi.fn(),
-}));
-vi.mock('../api/batchApi', () => ({ getRegions: vi.fn(), submitScheduledBatch: vi.fn(), submitJfdiBatch: vi.fn() }));
-vi.mock('../api/forecastApi', () => ({ refreshTideData: vi.fn(), backfillTideData: vi.fn(), fetchLocations: vi.fn() }));
-vi.mock('../api/auroraApi', () => ({ enrichBortle: vi.fn() }));
-vi.mock('../api/briefingApi.js', () => ({ runBriefing: vi.fn() }));
-vi.mock('../api/runProgressApi', () => ({ subscribeToRunProgress: vi.fn(() => () => {}) }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ isAdmin: true, role: 'ADMIN' }) }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null, loading: false }) }));
-vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
 
 import { fetchRuns, fetchJobRun, fetchRunDay, fetchRunCalls } from '../api/runsApi.js';
@@ -115,12 +101,12 @@ describe('Runs: the live strip', () => {
     renderView();
     const bar = await screen.findByTestId('runs-live-bar');
     expect(bar).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByTestId('runs-live-seg-STABILITY_RECLASSIFY').className).toContain('bg-plex-ok');
+    expect(screen.getByTestId('runs-live-seg-STABILITY_RECLASSIFY').className).toContain('bg-ok');
     expect(screen.getByTestId('runs-live-seg-FORECAST_BATCH_WAIT').className).toContain('bg-linear-to-r');
     expect(screen.getByTestId('runs-live-seg-FORECAST_BATCH_WAIT').className).toContain('from-tide');
     expect(screen.getByTestId('runs-live-seg-FORECAST_BATCH_WAIT').className).toContain('h-1');
-    expect(screen.getByTestId('runs-live-seg-RETRY_FAILED').className).toContain('bg-plex-border');
-    expect(screen.getByTestId('runs-live-seg-BRIEFING').className).toContain('bg-plex-border');
+    expect(screen.getByTestId('runs-live-seg-RETRY_FAILED').className).toContain('bg-line');
+    expect(screen.getByTestId('runs-live-seg-BRIEFING').className).toContain('bg-line');
     expect(bar.children).toHaveLength(5);
   });
 
@@ -254,7 +240,7 @@ describe('Runs: the cycle panel', () => {
         'cycle-phase-RETRY_FAILED', 'cycle-phase-BRIEFING',
       ]);
       expect(screen.getByTestId('cycle-phase-STABILITY_RECLASSIFY')).toHaveTextContent('Re-classify (cost-gate)');
-      expect(screen.getByTestId('cycle-phase-BRIEFING')).toHaveTextContent('Briefing (gloss + best-bet)');
+      expect(screen.getByTestId('cycle-phase-BRIEFING')).toHaveTextContent('Briefing (gloss)');
     });
 
     it('reads an unknown phase as its own key', async () => {
@@ -361,122 +347,6 @@ describe('Runs: the cycle panel', () => {
     });
   });
 
-  describe('the comparison', () => {
-    const PICK_A = {
-      headline: 'Coast tonight', region: 'North Yorkshire Coast', eventDate: '2026-10-31', eventType: 'sunset',
-      claudeAverageRating: 4.2,
-    };
-    const NIGHTLY_A = {
-      headline: 'Hills tonight', region: 'Northumberland', eventDate: '2026-10-31', eventType: 'sunset',
-      claudeAverageRating: 3.1,
-    };
-
-    it('is absent without a comparison', async () => {
-      await openCycle();
-      expect(screen.queryByTestId('cross-run-comparison')).toBeNull();
-    });
-
-    it('says Plan changed, shows the intraday headline, Was {nightly} struck through and the dimensions capitalised', async () => {
-      await openCycle(cycleDetail({
-        comparison: {
-          baselineRunId: 408,
-          baselineTriggerTime: '2026-10-31T01:08:00Z',
-          diffs: [
-            { rank: 1, changed: true, changedDimensions: ['REGION', 'RATING'], intraday: PICK_A, nightly: NIGHTLY_A },
-            {
-              rank: 2, changed: false, changedDimensions: [],
-              intraday: { region: 'Lake District', eventDate: '2026-11-01', eventType: 'sunrise', claudeAverageRating: 3.8 },
-              nightly: { region: 'Lake District', eventDate: '2026-11-01', eventType: 'sunrise', claudeAverageRating: 3.8 },
-            },
-          ],
-        },
-      }));
-      expect(screen.getByTestId('cross-run-verdict')).toHaveTextContent('Plan changed');
-      expect(screen.getByTestId('cross-run-pick-1')).toHaveTextContent('Coast tonight');
-      const was = screen.getByTestId('cross-run-was-1');
-      expect(was).toHaveTextContent('Was Hills tonight');
-      expect(was.className).toContain('line-through');
-      expect(screen.getByTestId('cross-run-changed-1')).toHaveTextContent('Region, rating');
-      expect(screen.getByTestId('cross-run-diff-1')).toHaveTextContent('Plan A');
-      expect(screen.getByTestId('cross-run-diff-2')).toHaveTextContent('Plan B');
-      expect(screen.getByTestId('cross-run-pick-2')).toHaveTextContent('Lake District · Sunrise · Sun 1 Nov · ★3.8');
-      expect(screen.queryByTestId('cross-run-was-2')).toBeNull();
-      expect(screen.getByTestId('cross-run-baseline')).toHaveTextContent('Baseline: nightly cycle #408 · 01:08');
-    });
-
-    it('says No change when no rank changed', async () => {
-      await openCycle(cycleDetail({
-        comparison: {
-          baselineRunId: 408, baselineTriggerTime: '2026-10-31T01:08:00Z',
-          diffs: [{ rank: 1, changed: false, changedDimensions: [], intraday: PICK_A, nightly: PICK_A }],
-        },
-      }));
-      expect(screen.getByTestId('cross-run-verdict')).toHaveTextContent('No change');
-    });
-
-    it('reads a pick with no region as "Stay home", and a rank on one side only as "No pick"', async () => {
-      await openCycle(cycleDetail({
-        comparison: {
-          baselineRunId: 408, baselineTriggerTime: '2026-10-31T01:08:00Z',
-          diffs: [
-            { rank: 1, changed: true, changedDimensions: ['REGION'], intraday: { region: null }, nightly: NIGHTLY_A },
-            { rank: 3, changed: true, changedDimensions: ['PRESENCE'], intraday: null, nightly: NIGHTLY_A },
-          ],
-        },
-      }));
-      expect(screen.getByTestId('cross-run-pick-1')).toHaveTextContent('Stay home');
-      expect(screen.getByTestId('cross-run-pick-3')).toHaveTextContent('No pick');
-    });
-
-    it('a changed card keeps the old values visible: Was {headline} and the nightly pick\'s region and rating', async () => {
-      await openCycle(cycleDetail({
-        comparison: {
-          baselineRunId: 408, baselineTriggerTime: '2026-10-31T01:08:00Z',
-          diffs: [{ rank: 1, changed: true, changedDimensions: ['REGION'], intraday: PICK_A, nightly: NIGHTLY_A }],
-        },
-      }));
-      expect(screen.getByTestId('cross-run-was-1')).toHaveTextContent('Was Hills tonight');
-      expect(screen.getByTestId('cross-run-was-line-1')).toHaveTextContent('Northumberland');
-      expect(screen.getByTestId('cross-run-was-line-1')).toHaveTextContent('∅3.1'.replace('∅', '★'));
-      // The current pick shows its headline only: no second line repeating the region.
-      expect(screen.getByTestId('cross-run-diff-1')).not.toHaveTextContent('North Yorkshire Coast');
-    });
-
-    it('leaves the baseline\'s time out when it has none', async () => {
-      await openCycle(cycleDetail({
-        comparison: {
-          baselineRunId: 408, baselineTriggerTime: null,
-          diffs: [{ rank: 1, changed: false, changedDimensions: [], intraday: PICK_A, nightly: PICK_A }],
-        },
-      }));
-      expect(screen.getByTestId('cross-run-baseline').textContent).toBe('Baseline: nightly cycle #408');
-    });
-
-    it('draws a rank beyond 2 as "Plan 3" and a missing pick in words', async () => {
-      await openCycle(cycleDetail({
-        comparison: {
-          baselineRunId: 408, baselineTriggerTime: '2026-10-31T01:08:00Z',
-          diffs: [
-            { rank: 3, changed: true, changedDimensions: ['PRESENCE'], intraday: null, nightly: NIGHTLY_A },
-          ],
-        },
-      }));
-      expect(screen.getByTestId('cross-run-diff-3')).toHaveTextContent('Plan 3');
-      expect(screen.getByTestId('cross-run-pick-3')).toHaveTextContent('No pick');
-      expect(screen.getByTestId('cross-run-changed-3')).toHaveTextContent('Added/dropped');
-    });
-
-    it('draws a changed pick with no named dimension as "Changed"', async () => {
-      await openCycle(cycleDetail({
-        comparison: {
-          baselineRunId: 408, baselineTriggerTime: '2026-10-31T01:08:00Z',
-          diffs: [{ rank: 1, changed: true, changedDimensions: [], intraday: PICK_A, nightly: NIGHTLY_A }],
-        },
-      }));
-      expect(screen.getByTestId('cross-run-changed-1')).toHaveTextContent('Changed');
-    });
-  });
-
   describe('batches', () => {
     it('lists the batches with the meta, the figures, the status vocabulary and a retry tag', async () => {
       await openCycle(cycleDetail({
@@ -497,7 +367,7 @@ describe('Runs: the cycle panel', () => {
       expect(screen.getByTestId('cycle-batch-status-9')).toHaveTextContent('Expired');
       expect(screen.getByTestId('cycle-batch-status-10')).toHaveTextContent('Cancelled');
       expect(screen.getByTestId('cycle-batch-status-11')).toHaveTextContent('Submitted');
-      expect(screen.getByTestId('pipeline-batch-retry-badge-8')).toHaveTextContent('RETRY');
+      expect(screen.getByTestId('pipeline-batch-retry-badge-8')).toHaveTextContent('Retry');
       expect(screen.queryByTestId('pipeline-batch-retry-badge-7')).toBeNull();
     });
 
@@ -596,7 +466,7 @@ describe('Runs: the cycle panel', () => {
 
     it('draws Refresh beside the x in the header', async () => {
       await openCycle();
-      const header = screen.getByTestId('cycle-panel-close').parentElement;
+      const header = screen.getByTestId('cycle-panel-close').closest('header');
       expect(within(header).getByTestId('cycle-panel-refresh')).toBeInTheDocument();
     });
 

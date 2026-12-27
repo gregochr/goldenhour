@@ -1,10 +1,15 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
+import {
+  render, screen, fireEvent, within, cleanup, waitFor,
+} from '@testing-library/react';
 import { unratedRulesFor, setsVerdictHue } from './unratedStylesheet.js';
-import { rampHex } from '../utils/scoreRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
 import { auroraRampHex } from '../utils/auroraRamp.js';
 import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampHex = rampFor('dark').hex;
 
 /**
  * `components/map/MapPeekSheet.jsx` — map-mobile-sheet-plan.md §3 M2.
@@ -266,22 +271,26 @@ describe('MapPeekSheet — one body at a time', () => {
   });
 });
 
-describe('MapPeekSheet — the peek row: presses, aria-expanded, the CLOSE key swap', () => {
-  it('the "Other windows" button reads "OTHER WINDOWS" when collapsed and calls onPressWindows on press', () => {
+describe('MapPeekSheet — the peek row: presses, aria-expanded, the fixed key and its chevron', () => {
+  it('the "Other windows" button reads "Other windows" when collapsed and calls onPressWindows on press', () => {
     const onPressWindows = vi.fn();
     render(<MapPeekSheet section={null} onPressWindows={onPressWindows} onPressLayers={() => {}} />);
     const btn = screen.getByTestId('wf-map-peek-btn-win');
-    expect(btn.textContent).toContain('OTHER WINDOWS');
+    expect(btn.textContent).toContain('Other windows');
     expect(btn).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(btn);
     expect(onPressWindows).toHaveBeenCalledTimes(1);
   });
 
-  it('⚠️ the key swaps to "CLOSE" while the Windows section is the one open — the reader\'s only cue a second tap collapses it', () => {
-    render(<MapPeekSheet section="win" onPressWindows={() => {}} onPressLayers={() => {}} />);
+  it('⚠️ the key never swaps to a close word: it stays "Other windows" and the docked chevron turns while the section is open', () => {
+    const { rerender } = render(<MapPeekSheet section={null} onPressWindows={() => {}} onPressLayers={() => {}} />);
+    expect(screen.getByTestId('wf-map-peek-btn-win').querySelector('svg.wf-chev')).toHaveClass('wf-chev--up');
+    expect(screen.getByTestId('wf-map-peek-btn-win').querySelector('svg.wf-chev')).not.toHaveClass('wf-chev--open');
+    rerender(<MapPeekSheet section="win" onPressWindows={() => {}} onPressLayers={() => {}} />);
     const btn = screen.getByTestId('wf-map-peek-btn-win');
-    expect(btn.textContent).toContain('CLOSE');
-    expect(btn.textContent).not.toContain('OTHER WINDOWS');
+    expect(btn.querySelector('svg.wf-chev')).toHaveClass('wf-chev--open');
+    expect(btn.textContent).not.toContain('CLOSE');
+    expect(btn.textContent).toContain('Other windows');
     expect(btn).toHaveAttribute('aria-expanded', 'true');
     expect(btn.className).toContain('wf-map-peek-btn-on');
   });
@@ -290,7 +299,7 @@ describe('MapPeekSheet — the peek row: presses, aria-expanded, the CLOSE key s
     const onPressLayers = vi.fn();
     render(<MapPeekSheet section="win" onPressWindows={() => {}} onPressLayers={onPressLayers} />);
     const btn = screen.getByTestId('wf-map-peek-btn-lay');
-    expect(btn.textContent).toContain('LAYERS');
+    expect(btn.textContent).toContain('Layers');
     expect(btn).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(btn);
     expect(onPressLayers).toHaveBeenCalledTimes(1);
@@ -365,7 +374,7 @@ describe('MapPeekSheet — the Tide button (map-mobile-sheet-plan.md §3 M3 task
       />,
     );
     const btn = screen.getByTestId('wf-map-peek-btn-tide');
-    expect(btn.textContent).toContain('TIDE');
+    expect(btn.textContent).toContain('Tide');
     expect(btn.textContent).not.toContain('AT THIS LIGHT');
     expect(btn).toHaveAttribute('aria-expanded', 'false');
     expect(btn).toHaveAttribute('aria-controls', 'wf-map-peek-body');
@@ -380,7 +389,7 @@ describe('MapPeekSheet — the Tide button (map-mobile-sheet-plan.md §3 M3 task
       />,
     );
     const openBtn = screen.getByTestId('wf-map-peek-btn-tide');
-    expect(openBtn.textContent).toContain('TIDE');
+    expect(openBtn.textContent).toContain('Tide');
     expect(openBtn.textContent).not.toContain('CLOSE');
     expect(openBtn).toHaveAttribute('aria-expanded', 'true');
     expect(openBtn.className).toContain('wf-map-peek-btn-on');
@@ -515,7 +524,7 @@ describe('OtherWindowValue', () => {
       const rules = unratedRulesFor(cls);
       expect(rules, cls).toHaveLength(1);
       expect(rules[0].selector).toBe(`${cls}[data-tier="UNRATED"]`);
-      expect(rules[0].body).toBe('color: var(--color-plex-text-secondary);');
+      expect(rules[0].body).toBe('color: var(--color-ink-2);');
       expect(setsVerdictHue(rules[0].body)).toBe(false);
     });
   });
@@ -674,7 +683,7 @@ describe('MapPeekWindowsSection — the EARLIER group', () => {
   it('draws the EARLIER header with its hint, then the Load row, above the list', () => {
     renderSection();
     const header = screen.getByTestId('wf-map-peek-earlier');
-    expect(header).toHaveTextContent('EARLIER');
+    expect(header).toHaveTextContent('Earlier');
     expect(header).toHaveTextContent('rate how it went');
     const load = screen.getByTestId('wf-map-peek-load');
     expect(header.compareDocumentPosition(load) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -750,6 +759,12 @@ describe('MapPeekWindowsSection — the EARLIER group', () => {
     expect(screen.queryByTestId('wf-map-peek-sub')).not.toBeInTheDocument();
   });
 
+  it('holds the time\'s space on a waiting row, past or ahead, hidden from its name', () => {
+    renderSection({ rows: ROWS.map((r) => ({ ...r, time: '', timePending: true })) });
+    expect(screen.getAllByTestId('wf-clock-held')).toHaveLength(ROWS.length);
+    screen.getAllByTestId('wf-clock-held').forEach((held) => expect(held).toHaveAttribute('aria-hidden', 'true'));
+  });
+
   it('sub-heads each past day and puts PAST where a verdict would be, sunrise first', () => {
     renderSection();
     expect(screen.getAllByTestId('wf-map-peek-sub').map((el) => el.textContent)).toEqual(['Yesterday', 'Today']);
@@ -811,5 +826,43 @@ describe('MapPeekWindowsSection — the EARLIER group', () => {
       expect(within(live).queryByTestId('wf-win-rated')).not.toBeInTheDocument();
       expect(live).toHaveTextContent('Worth it');
     });
+  });
+});
+
+describe('MapPeekSheet — Ask switched off while focus is on it', () => {
+  const sheet = (askMode, windowsRef) => (
+    <MapPeekSheet
+      section={null}
+      onPressWindows={() => {}}
+      onPressLayers={() => {}}
+      windowsButtonRef={windowsRef}
+      fallbackFocusRef={windowsRef}
+      askMode={askMode}
+      askButton={askMode === 'off' ? null : <button type="button" className="wf-map-peek-btn-ask">ask</button>}
+      ask={askMode === 'off' ? null : <div className="wf-map-peek-ask"><input data-testid="ask-input" /></div>}
+    />
+  );
+
+  it.each([
+    ['the field', () => screen.getByTestId('ask-input')],
+    ['the Ask button', () => screen.getByText('ask')],
+  ])('with focus on %s, hands it to the Other windows button', async (_, target) => {
+    const windowsRef = { current: null };
+    const { rerender } = render(sheet('expanded', windowsRef));
+    target().focus();
+
+    rerender(sheet('off', windowsRef));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-btn-win')));
+  });
+
+  it('takes nothing from a reader whose focus is elsewhere', () => {
+    const windowsRef = { current: null };
+    const { rerender } = render(<><button type="button">other</button>{sheet('expanded', windowsRef)}</>);
+    screen.getByText('other').focus();
+
+    rerender(<><button type="button">other</button>{sheet('off', windowsRef)}</>);
+
+    expect(document.activeElement).toBe(screen.getByText('other'));
   });
 });

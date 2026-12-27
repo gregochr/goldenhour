@@ -8,7 +8,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  comfortRows, detailBadges, generatedFooter, isDustEnhanced, mistBadgeOf, risingTideOf,
+  detailBadges, generatedFooter, isDustEnhanced, mistBadgeOf, risingTideOf,
 } from '../utils/forecastDetailFacts.js';
 
 const PRO = { eventType: 'SUNSET', isPro: true };
@@ -90,6 +90,42 @@ describe('detailBadges', () => {
     expect(detailBadges({ mistPotential: 'LIKELY' }, LITE)).toEqual([]);
   });
 
+  it('gives every topic badge a TopicIcon type and no emoji; only the rising-tide hazard keeps a glyph', () => {
+    const detail = {
+      aerosolOpticalDepth: 0.5,
+      inversionPotential: 'STRONG',
+      mistPotential: 'LIKELY',
+      bluebellScore: 4,
+      solarEventTime: '2026-08-14T19:41:00',
+      nextHighTideTime: '2026-08-14T20:30:00',
+      seaState: 'Slight',
+      significantWaveHeightMetres: 0.6,
+      surgeTotalMetres: 0.7,
+      surgeRiskLevel: 'HIGH',
+    };
+    const byKey = Object.fromEntries(detailBadges(detail, PRO).map((b) => [b.key, b]));
+    expect(Object.keys(byKey)).toEqual(['dust', 'inversion', 'mist', 'bluebell', 'rising-tide', 'sea-state', 'surge']);
+    expect(byKey.dust.icon).toBe('DUST');
+    expect(byKey.inversion.icon).toBe('INVERSION');
+    expect(byKey.mist.icon).toBe('MIST');
+    expect(byKey.bluebell.icon).toBe('BLUEBELL');
+    expect(byKey['sea-state'].icon).toBe('BIG_SEAS');
+    expect(byKey.surge.icon).toBe('STORM_SURGE');
+    expect(byKey['rising-tide']).toMatchObject({ glyph: '⚠️' });
+    expect(byKey['rising-tide'].icon).toBeUndefined();
+    for (const key of Object.keys(byKey).filter((k) => k !== 'rising-tide')) {
+      expect(byKey[key].glyph, key).toBeUndefined();
+    }
+  });
+
+  it('draws dust as DUST for a LITE reader too, and the locked bluebell as BLUEBELL', () => {
+    const byKey = Object.fromEntries(
+      detailBadges({ aerosolOpticalDepth: 0.5, bluebellScore: 3 }, LITE).map((b) => [b.key, b]),
+    );
+    expect(byKey.dust.icon).toBe('DUST');
+    expect(byKey.bluebell).toMatchObject({ icon: 'BLUEBELL', locked: true });
+  });
+
   it('mistBadgeOf is null for a missing detail', () => {
     expect(mistBadgeOf(null)).toBeNull();
     expect(mistBadgeOf(undefined)).toBeNull();
@@ -149,37 +185,7 @@ describe('detailBadges', () => {
   });
 });
 
-describe('comfortRows', () => {
-  it('is empty without a temperature', () => {
-    expect(comfortRows(null)).toEqual([]);
-    expect(comfortRows({})).toEqual([]);
-  });
-
-  it('reads temperature, wind and rain chance off the slim row', () => {
-    const rows = comfortRows({
-      temperatureCelsius: 12.4,
-      apparentTemperatureCelsius: 9.6,
-      windSpeed: 5,
-      windDirection: 270,
-      precipitationProbabilityPercent: 30,
-    });
-    expect(rows.map((r) => `${r.strong}${r.rest}`)).toEqual([
-      '12°C · feels like 10°C', '11.2 mph W', '30% rain chance',
-    ]);
-  });
-
-  it('falls feels-like back to the air temperature, rain chance to 0 and adds precipitation when wet', () => {
-    const rows = comfortRows({
-      temperatureCelsius: 8, windSpeed: 2, precipitation: '1.25',
-    });
-    expect(rows[0].rest).toBe(' · feels like 8°C');
-    expect(rows[1].rest).toBe('');
-    expect(rows[2].strong).toBe('0%');
-    expect(rows[3]).toMatchObject({ key: 'precip', strong: '1.3 mm' });
-    expect(comfortRows({ temperatureCelsius: 8, windSpeed: 2, precipitation: 0 })).toHaveLength(3);
-  });
-});
-
+/** The rows the sheet draws from a forecast row and, when given, a briefing slot, as printed lines. */
 describe('tide-light-pro: the rising-tide badge and the tide triage reason', () => {
   const RISING = { nextHighTideTime: '2026-08-14T20:30:00', solarEventTime: '2026-08-14T20:10:00' };
   // ADMIN reaches these functions with the same isPro flag as PRO (Admin includes Pro).
@@ -231,6 +237,23 @@ describe('generatedFooter', () => {
       .toBe('Forecast generated: 14 Aug 2026 06:00 by Haiku 4.5');
     expect(generatedFooter(forecast, { evaluationModel: 'WILDLIFE' }))
       .toBe('Forecast generated: 14 Aug 2026 06:00');
+  });
+
+  it('dates nothing when the figures above it are the briefing slot\'s', () => {
+    expect(generatedFooter(forecast, { evaluationModel: 'HAIKU' }, false, true, true)).toBeNull();
+    expect(generatedFooter(forecast, null, true, true, true)).toBeNull();
+  });
+
+  it('names the run that stood the row down, with no model, over the slot\'s figures', () => {
+    const triaged = { ...forecast, triageReason: 'PRECIPITATION' };
+    expect(generatedFooter(triaged, { evaluationModel: 'HAIKU' }, false, true, true)).toBe(
+      'Not evaluated by Claude in the 14 Aug 2026 06:00 forecast run, due to '
+      + 'active precipitation forecast at event time',
+    );
+    expect(generatedFooter(triaged, null, true, true, true)).toBeNull();
+    expect(generatedFooter({ ...forecast, triageReason: 'TIDE_MISALIGNED' }, null, false, false, true)).toBe(
+      'Not evaluated by Claude in the 14 Aug 2026 06:00 forecast run, due to regional conditions predicted poor',
+    );
   });
 
   it('says a triaged row was not evaluated by Claude, unless a live rating outranks it', () => {

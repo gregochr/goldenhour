@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import com.gregochr.goldenhour.entity.RegionEntity;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.Authentication;
@@ -12,23 +13,25 @@ import org.springframework.security.core.Authentication;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.NoSuchElementException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * The masthead's light rule.
+ * The masthead's sunrise and sunset.
  *
  * <p>The claims worth pinning are the ones a green render would not catch: the row's clock times
  * are on the <em>UK civil</em> clock rather than the UTC one {@link SolarService} returns, "today"
- * is the UK civil date rather than the UTC one, the gradient's positions are real enough that the
- * lit part genuinely narrows in winter, and the stop list is ascending — a descending one draws a
- * plausible picture from wrong numbers, because the browser silently repairs it.
+ * is the UK civil date rather than the UTC one, and a civil boundary the solar library cannot compute is
+ * replaced, never printed as midnight.
  *
  * <p>{@link SolarService} is used for real, not mocked. It is a deterministic wrapper over
  * solar-utils, and the alternative — stubbing every solar time — would let the arithmetic under
@@ -51,11 +54,14 @@ class TodaysLightServiceTest {
     private UserSettingsService settingsService;
 
     @Mock
+    private RegionService regionService;
+
+    @Mock
     private Authentication auth;
 
     /** A service whose "now" is fixed, so no test's expectations depend on the day it runs. */
     private TodaysLightService serviceAt(String instant) {
-        return new TodaysLightService(solarService, settingsService,
+        return new TodaysLightService(solarService, settingsService, regionService,
                 Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
     }
 
@@ -67,14 +73,6 @@ class TodaysLightServiceTest {
     private static String clockAt(LocalDateTime utc) {
         return utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(java.time.ZoneId.of("Europe/London"))
                 .toLocalDateTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
-    }
-
-    private static double positionOf(TodaysLightResponse light, String key) {
-        return light.stops().stream()
-                .filter(s -> s.key().equals(key))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("no stop named " + key))
-                .position();
     }
 
     @Nested
@@ -98,7 +96,7 @@ class TodaysLightServiceTest {
         }
 
         @Test
-        @DisplayName("The row is labelled with the stored postcode — never an unlabelled gradient")
+        @DisplayName("The row is labelled with the stored postcode, never unlabelled")
         void labelNamesTheStoredPostcode() {
             when(settingsService.getHomeLocation(auth)).thenReturn(home(LAT, LON, POSTCODE));
 
@@ -122,7 +120,7 @@ class TodaysLightServiceTest {
     }
 
     @Nested
-    @DisplayName("The time row")
+    @DisplayName("The times")
     class TimeRow {
 
         @Test
@@ -163,67 +161,6 @@ class TodaysLightServiceTest {
     }
 
     @Nested
-    @DisplayName("The gradient")
-    class Gradient {
-
-        @Test
-        @DisplayName("Every stop is named, in event order, and spans the whole rule")
-        void stopsAreNamedAndSpanTheRule() {
-            TodaysLightResponse light = serviceAt("2026-06-21T09:00:00Z")
-                    .buildFor(LAT, LON, POSTCODE, MIDSUMMER);
-
-            assertThat(light.stops()).extracting(TodaysLightResponse.Stop::key).containsExactly(
-                    "NIGHT_START", "NAUTICAL_DAWN", "CIVIL_DAWN", "SUNRISE", "GOLDEN_MORNING_END",
-                    "SOLAR_NOON", "GOLDEN_EVENING_START", "SUNSET", "CIVIL_DUSK", "NAUTICAL_DUSK",
-                    "NIGHT_END");
-            assertThat(light.stops()).first()
-                    .extracting(TodaysLightResponse.Stop::position).isEqualTo(0.0);
-            assertThat(light.stops()).last()
-                    .extracting(TodaysLightResponse.Stop::position).isEqualTo(100.0);
-        }
-
-        @Test
-        @DisplayName("Positions never run backwards — the browser would hide it if they did")
-        void positionsAreAscending() {
-            for (LocalDate date : List.of(MIDSUMMER, MIDWINTER,
-                    LocalDate.of(2026, 3, 29), LocalDate.of(2026, 10, 25))) {
-                List<Double> positions = serviceAt("2026-06-21T09:00:00Z")
-                        .buildFor(LAT, LON, POSTCODE, date).stops().stream()
-                        .map(TodaysLightResponse.Stop::position).toList();
-
-                assertThat(positions).as("stops on %s", date).isSorted();
-                assertThat(positions).as("stops on %s", date).allMatch(p -> p >= 0 && p <= 100);
-            }
-        }
-
-        @Test
-        @DisplayName("The lit span is data: it narrows in winter and widens in summer")
-        void thelitSpanFollowsTheSeason() {
-            TodaysLightService service = serviceAt("2026-06-21T09:00:00Z");
-            TodaysLightResponse summer = service.buildFor(LAT, LON, POSTCODE, MIDSUMMER);
-            TodaysLightResponse winter = service.buildFor(LAT, LON, POSTCODE, MIDWINTER);
-
-            double summerDay = positionOf(summer, "SUNSET") - positionOf(summer, "SUNRISE");
-            double winterDay = positionOf(winter, "SUNSET") - positionOf(winter, "SUNRISE");
-
-            // Northumberland midsummer is ~17h and midwinter ~7h, so this is a wide margin, not a
-            // knife edge — the assertion fails only if the positions have stopped being computed.
-            assertThat(summerDay).isGreaterThan(winterDay + 30);
-        }
-
-        @Test
-        @DisplayName("Solar noon sits between the two golden hours")
-        void solarNoonSitsBetweenTheGoldenHours() {
-            TodaysLightResponse light = serviceAt("2026-06-21T09:00:00Z")
-                    .buildFor(LAT, LON, POSTCODE, MIDSUMMER);
-
-            assertThat(positionOf(light, "SOLAR_NOON"))
-                    .isGreaterThan(positionOf(light, "GOLDEN_MORNING_END"))
-                    .isLessThan(positionOf(light, "GOLDEN_EVENING_START"));
-        }
-    }
-
-    @Nested
     @DisplayName("The far north, where the day does not fit inside the date")
     class FarNorth {
 
@@ -241,26 +178,9 @@ class TodaysLightServiceTest {
         private static final double UNST_LON = -0.85;
 
         @Test
-        @DisplayName("Midsummer dusk past midnight ends the rule, rather than restarting it")
-        void duskAfterMidnightPinsToTheEndOfTheAxis() {
-            // Lerwick's civil dusk on 21 June is 00:27 on the 22nd. As minutes-of-day that reads
-            // 0.2% — the far LEFT of the rule — and `ascending` would then drag it up to sunset's
-            // own position, deleting the evening blue hour from the gradient silently.
-            TodaysLightResponse light = serviceAt("2026-06-21T09:00:00Z")
-                    .buildFor(LERWICK_LAT, LERWICK_LON, POSTCODE, MIDSUMMER);
-
-            assertThat(positionOf(light, "CIVIL_DUSK")).isEqualTo(100);
-            assertThat(positionOf(light, "NAUTICAL_DUSK")).isEqualTo(100);
-            // And the reason it is 100 rather than merely >= sunset: it must be strictly beyond
-            // the sunset stop, which is still an ordinary in-day position.
-            assertThat(positionOf(light, "SUNSET")).isLessThan(100).isGreaterThan(90);
-        }
-
-        @Test
-        @DisplayName("The clock time still names the small hour it really is")
-        void theClockTimeIsNotPinnedWithThePosition() {
-            // Pinning is about the AXIS, not about the fact. A dusk at 00:1x is a true statement
-            // and the row says so; only its place on a one-day rule is forced to the end.
+        @DisplayName("Midsummer dusk past midnight is still the small hour it really is")
+        void duskAfterMidnightKeepsItsClockTime() {
+            // A dusk at 00:1x is a true statement and the header says so.
             TodaysLightResponse light = serviceAt("2026-06-21T09:00:00Z")
                     .buildFor(LERWICK_LAT, LERWICK_LON, POSTCODE, MIDSUMMER);
 
@@ -292,68 +212,172 @@ class TodaysLightServiceTest {
                     .isSorted();
         }
 
-        @Test
-        @DisplayName("A golden hour that never happens does not collapse onto the stop beside it")
-        void midwinterGoldenSentinelFallsBackToo() {
-            // The same sentinel, on the other pair and in the other season: at Unst on 21 December
-            // the sun never reaches +6°, so BOTH golden boundaries come back as 00:00. Passed
-            // through, each computes position 0.0 and the ascending guard then lifts them onto
-            // sunrise and solar noon — golden renders as two over-wide ramps with hard seams
-            // instead of two bands, and the written ±60-minute fallbacks are unreachable in exactly
-            // the case they exist for.
-            //
-            // Lerwick cannot reach this: its 21 December golden hours are real times. The latitude
-            // is the fixture, and it has to be the higher one.
-            TodaysLightResponse light = serviceAt("2026-12-21T09:00:00Z")
-                    .buildFor(UNST_LAT, UNST_LON, POSTCODE, MIDWINTER);
-
-            assertThat(positionOf(light, "GOLDEN_MORNING_END"))
-                    .isGreaterThan(positionOf(light, "SUNRISE"));
-            assertThat(positionOf(light, "GOLDEN_EVENING_START"))
-                    .isLessThan(positionOf(light, "SUNSET"))
-                    .isGreaterThan(positionOf(light, "SOLAR_NOON"));
-        }
-
-        @Test
-        @DisplayName("Midsummer golden hours are real there, so the guard is not blanket-rejecting")
-        void theGuardBelievesARealBoundary() {
-            // The other half of the pair above, and the reason it is here: a guard that rejected
-            // everything would make both assertions above pass. Unst's midsummer golden hours ARE
-            // computed times, and they must survive rather than be replaced by ±60 minutes.
-            TodaysLightResponse light = serviceAt("2026-06-21T09:00:00Z")
-                    .buildFor(UNST_LAT, UNST_LON, POSTCODE, MIDSUMMER);
-
-            assertThat(positionOf(light, "GOLDEN_MORNING_END"))
-                    .isNotEqualTo(positionOf(light, "SUNRISE") + 60.0 / 1440 * 100);
-            assertThat(positionOf(light, "GOLDEN_MORNING_END"))
-                    .isGreaterThan(positionOf(light, "SUNRISE"))
-                    .isLessThan(positionOf(light, "SOLAR_NOON"));
-        }
-
-        @Test
-        @DisplayName("Midwinter still draws, with the lit band squeezed into the middle")
-        void midwinterFarNorthStillDraws() {
-            TodaysLightResponse light = serviceAt("2026-12-21T09:00:00Z")
-                    .buildFor(LERWICK_LAT, LERWICK_LON, POSTCODE, MIDWINTER);
-
-            double day = positionOf(light, "SUNSET") - positionOf(light, "SUNRISE");
-            // Shetland gets under 6 hours of sun at the solstice — a quarter of the axis, and both
-            // ends of the rule stay dark rather than one of them being pinned flat.
-            assertThat(day).isBetween(20.0, 30.0);
-            assertThat(positionOf(light, "CIVIL_DAWN")).isGreaterThan(0);
-            assertThat(positionOf(light, "CIVIL_DUSK")).isLessThan(100);
-        }
     }
 
     @Test
-    @DisplayName("A day with no sunrise has no rule to draw")
+    @DisplayName("A day with no sunrise has nothing to state")
     void polarDayReturnsNull() {
         SolarService polar = mock(SolarService.class);
         when(polar.sunriseUtc(eq(LAT), eq(LON), eq(MIDSUMMER))).thenReturn(null);
 
-        TodaysLightService service = new TodaysLightService(polar, settingsService,
+        TodaysLightService service = new TodaysLightService(polar, settingsService, mock(RegionService.class),
                 Clock.fixed(Instant.parse("2026-06-21T09:00:00Z"), ZoneOffset.UTC));
 
         assertThat(service.buildFor(LAT, LON, POSTCODE, MIDSUMMER)).isNull();
+    }
+
+    @Nested
+    @DisplayName("The light for the forecast days")
+    class ForecastDays {
+
+        @Test
+        @DisplayName("Runs from four days back to five ahead of the UK date, not the UTC one")
+        void datesAroundTheUkDateAtABstMidnight() {
+            when(settingsService.getHomeLocation(auth)).thenReturn(home(LAT, LON, POSTCODE));
+
+            // 23:30 UTC on 20 June is 00:30 BST on the 21st.
+            TodaysLightResponse light = serviceAt("2027-06-20T23:30:00Z").getTodaysLight(auth);
+
+            assertThat(light.days()).extracting(TodaysLightResponse.Day::date).containsExactly(
+                    LocalDate.of(2027, 6, 17), LocalDate.of(2027, 6, 18), LocalDate.of(2027, 6, 19),
+                    LocalDate.of(2027, 6, 20), LocalDate.of(2027, 6, 21), LocalDate.of(2027, 6, 22),
+                    LocalDate.of(2027, 6, 23), LocalDate.of(2027, 6, 24), LocalDate.of(2027, 6, 25),
+                    LocalDate.of(2027, 6, 26));
+        }
+
+        @Test
+        @DisplayName("Each date carries its own UK offset across the March clock change")
+        void timesAcrossTheSpringClockChange() {
+            TodaysLightResponse light = serviceAt("2027-03-27T09:00:00Z")
+                    .buildFor(LAT, LON, POSTCODE, LocalDate.of(2027, 3, 27));
+
+            // The clocks go forward on 28 March 2027.
+            assertThat(light.days()).contains(
+                    new TodaysLightResponse.Day(LocalDate.of(2027, 3, 27), "05:52", "18:32"),
+                    new TodaysLightResponse.Day(LocalDate.of(2027, 3, 28), "06:49", "19:34"));
+        }
+
+        @Test
+        @DisplayName("Each date carries its own UK offset across the October clock change")
+        void timesAcrossTheAutumnClockChange() {
+            TodaysLightResponse light = serviceAt("2027-10-30T09:00:00Z")
+                    .buildFor(LAT, LON, POSTCODE, LocalDate.of(2027, 10, 30));
+
+            // The clocks go back on 31 October 2027.
+            assertThat(light.days()).contains(
+                    new TodaysLightResponse.Day(LocalDate.of(2027, 10, 30), "08:06", "17:34"),
+                    new TodaysLightResponse.Day(LocalDate.of(2027, 10, 31), "07:08", "16:32"));
+        }
+
+        @Test
+        @DisplayName("Today's entry is the pair the top level states")
+        void todaysEntryEqualsTheTopLevelPair() {
+            when(settingsService.getHomeLocation(auth)).thenReturn(home(LAT, LON, POSTCODE));
+
+            TodaysLightResponse light = serviceAt("2027-06-21T09:00:00Z").getTodaysLight(auth);
+
+            assertThat(light.days()).filteredOn(d -> d.date().equals(LocalDate.of(2027, 6, 21)))
+                    .containsExactly(new TodaysLightResponse.Day(
+                            LocalDate.of(2027, 6, 21), light.sunrise(), light.sunset()));
+        }
+
+        @Test
+        @DisplayName("An away origin's days are for the base's coordinates, not home's")
+        void originDaysUseTheBase() {
+            // Lerwick, far enough from Alnwick that every time differs by many minutes.
+            when(regionService.findById(3L)).thenReturn(region(true, "Lerwick", 60.15, -1.15));
+            LocalDate tomorrow = LocalDate.of(2027, 6, 22);
+
+            TodaysLightResponse light = serviceAt("2027-06-21T09:00:00Z").getTodaysLight(auth, 3L);
+
+            TodaysLightResponse.Day served = light.days().stream()
+                    .filter(d -> d.date().equals(tomorrow)).findFirst().orElseThrow();
+            assertThat(served.sunrise()).isEqualTo(clockAt(solarService.sunriseUtc(60.15, -1.15, tomorrow)))
+                    .isNotEqualTo(clockAt(solarService.sunriseUtc(LAT, LON, tomorrow)));
+            assertThat(served.sunset()).isEqualTo(clockAt(solarService.sunsetUtc(60.15, -1.15, tomorrow)));
+            verifyNoInteractions(settingsService);
+        }
+
+        @Test
+        @DisplayName("A date with no sunrise or no sunset is left out, whether null or the midnight sentinel")
+        void datesWithoutBothEventsAreOmitted() {
+            LocalDate today = LocalDate.of(2027, 6, 21);
+            SolarService patchy = mock(SolarService.class);
+            TodaysLightService service = new TodaysLightService(patchy, settingsService, regionService,
+                    Clock.fixed(Instant.parse("2027-06-21T09:00:00Z"), ZoneOffset.UTC));
+            // Strict stubs, one per call: a wrong coordinate or date fails the test instead of returning null.
+            // Four dates each lack one event: a null sunrise or sunset, or the library's midnight sentinel.
+            for (int offset = -4; offset <= 5; offset++) {
+                LocalDate date = today.plusDays(offset);
+                LocalDateTime sunrise = switch (offset) {
+                    case -4 -> null;
+                    case 2 -> date.atStartOfDay();
+                    default -> date.atTime(4, 0);
+                };
+                LocalDateTime sunset = switch (offset) {
+                    case -1 -> null;
+                    case 5 -> date.atStartOfDay();
+                    default -> date.atTime(20, 0);
+                };
+                when(patchy.sunriseUtc(LAT, LON, date)).thenReturn(sunrise);
+                when(patchy.sunsetUtc(LAT, LON, date)).thenReturn(sunset);
+            }
+
+            TodaysLightResponse light = service.buildFor(LAT, LON, POSTCODE, today);
+
+            assertThat(light.days()).extracting(TodaysLightResponse.Day::date).containsExactly(
+                    today.minusDays(3), today.minusDays(2), today, today.plusDays(1), today.plusDays(3),
+                    today.plusDays(4));
+        }
+    }
+
+    private static RegionEntity region(boolean enabled, String baseName, Double lat, Double lon) {
+        RegionEntity r = new RegionEntity();
+        r.setName("Lake District");
+        r.setEnabled(enabled);
+        r.setBaseName(baseName);
+        r.setBaseLat(lat);
+        r.setBaseLon(lon);
+        return r;
+    }
+
+    @Test
+    @DisplayName("An away origin builds the base's times, labelled with the base, never consulting home")
+    void awayOrigin_usesTheBaseAndItsName() {
+        when(regionService.findById(3L)).thenReturn(region(true, "Keswick", 54.6013, -3.1347));
+
+        TodaysLightResponse light = serviceAt("2026-06-21T09:00:00Z").getTodaysLight(auth, 3L);
+
+        assertThat(light.label()).isEqualTo("Keswick");
+        assertThat(light.shortLabel()).isEqualTo("Keswick");
+        assertThat(light.sunrise()).isEqualTo(clockAt(solarService.sunriseUtc(54.6013, -3.1347, MIDSUMMER)));
+        verifyNoInteractions(settingsService);
+    }
+
+    @Test
+    @DisplayName("A disabled region is a 404, not home's times under another name")
+    void disabledOrigin_isNotFound() {
+        when(regionService.findById(3L)).thenReturn(region(false, "Keswick", 54.6, -3.1));
+
+        assertThatThrownBy(() -> serviceAt("2026-06-21T09:00:00Z").getTodaysLight(auth, 3L))
+                .isInstanceOf(NoSuchElementException.class);
+    }
+
+    @Test
+    @DisplayName("A region with no base cannot be an origin")
+    void originWithoutBase_isRejected() {
+        when(regionService.findById(3L)).thenReturn(region(true, null, null, null));
+
+        assertThatThrownBy(() -> serviceAt("2026-06-21T09:00:00Z").getTodaysLight(auth, 3L))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("An unknown region propagates the 404 from the region service")
+    void unknownOrigin_isNotFound() {
+        when(regionService.findById(9L)).thenThrow(new NoSuchElementException("No region with id 9"));
+
+        assertThatThrownBy(() -> serviceAt("2026-06-21T09:00:00Z").getTodaysLight(auth, 9L))
+                .isInstanceOf(NoSuchElementException.class);
     }
 }

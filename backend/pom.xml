@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -20,7 +20,7 @@
     <properties>
         <java.version>25</java.version>
         <!-- built with the SDK's own client since 2026-10-06; see AppConfig#anthropicClient -->
-        <anthropic-sdk.version>3.6.0</anthropic-sdk.version>
+        <anthropic-sdk.version>3.26.0</anthropic-sdk.version>
         <surefire.excludedGroups>prompt-regression</surefire.excludedGroups>
         <!-- PIT target classes, comma-separated; pitest.yml overrides this per shard (-Dpit.targetClasses=...) -->
         <pit.targetClasses>com.gregochr.goldenhour.service.*,com.gregochr.goldenhour.service.evaluation.*,com.gregochr.goldenhour.service.notification.*,com.gregochr.goldenhour.service.aurora.*,com.gregochr.goldenhour.service.batch.*,com.gregochr.goldenhour.util.*</pit.targetClasses>
@@ -129,7 +129,7 @@
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>build-helper-maven-plugin</artifactId>
-                        <version>3.8.0</version>
+                        <version>3.9.0</version>
                         <executions>
                             <execution>
                                 <id>add-local-source</id>
@@ -245,12 +245,27 @@
         </dependency>
 
         <!-- OkHttp — the transport under the SDK's own client (no application code touches okhttp3
-             any more). Pinned to the 4.x line the SDK declares: Spring Boot's BOM manages a 5.x
-             that would otherwise replace it. -->
+             any more). The SDK declares 4.12.0; this pin lifts it to 4.12.1. Spring Boot 4.2.0's BOM
+             manages no com.squareup.* artifact, so this stays the one place the okhttp line is chosen. -->
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>
             <version>4.12.1</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Okio — pinned beside okhttp for the Dependency-Check gate. okhttp 4.12.1 declares okio
+             3.6.0, whose okio-jvm drags kotlin-stdlib-common 1.9.10, the one Kotlin jar inside
+             CVE-2026-53914's range (every other Kotlin jar is 2.4.21 from the Boot BOM). okio 3.18.2
+             depends on kotlin-stdlib alone, which the BOM manages at 2.4.21, so the flagged jar leaves
+             the tree. The Anthropic SDK (anthropic-java-client-okhttp) declares no okio version, so
+             nothing fights this pin. Remove it when okhttp moves to a release declaring an okio whose
+             tree has no kotlin-stdlib-common; check with
+             ./mvnw dependency:tree -Dincludes=org.jetbrains.kotlin:* -->
+        <dependency>
+            <groupId>com.squareup.okio</groupId>
+            <artifactId>okio</artifactId>
+            <version>3.18.2</version>
             <scope>runtime</scope>
         </dependency>
 
@@ -290,7 +305,18 @@
                 ⚠️ Do not re-add the -ui starter: it brings the swagger-ui webjar, and its JS,
                 back into the jar.
             -->
-            <version>3.2.0</version>
+            <version>3.3.0</version>
+        </dependency>
+
+        <!--
+            Jackson 2 (com.fasterxml), used internally by AppConfig.objectMapper() and many classes;
+            the HTTP layer uses Jackson 3 (tools.jackson). springdoc 3.2.0 brought jsr310 in
+            transitively at compile scope; 3.2.1 does not (anthropic-java only supplies it at
+            runtime), so it is declared directly. Versions are managed by Spring Boot.
+        -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
 
         <!-- ==================== Security ==================== -->
@@ -411,7 +437,7 @@
         <dependency>
             <groupId>org.wiremock</groupId>
             <artifactId>wiremock-standalone</artifactId>
-            <version>3.13.2</version>
+            <version>3.13.3</version>
             <scope>test</scope>
         </dependency>
 
@@ -503,6 +529,49 @@
                             <goal>check</goal>
                         </goals>
                     </execution>
+                    <!-- The code-metrics gate (docs/engineering/code-quality-plan.md, section 2.2): a second
+                         Checkstyle run with checkstyle-metrics.xml whose findings are WARNINGS, written to
+                         target/checkstyle-metrics.xml and counted against checkstyle-metrics-budget.json by
+                         scripts/quality/checkstyle_budget.py (a CI step), never failing the build here.
+                         Maven merges the plugin-level <configuration> above into every execution, so each
+                         value below overrides something that would otherwise leak in:
+                         - configLocation: the metrics rules, not the hard gate's;
+                         - suppressionsLocation: an EMPTY suppressions file (Maven cannot blank a value), so the
+                           hard gate's test-source javadoc exemption does not apply;
+                         - failsOnError=false: plugin-level true would fail the build on any warning before
+                           failOnViolation is even read;
+                         - failOnViolation=false, consoleOutput=false, logViolationsToConsole=false: hundreds of
+                           counted findings must not flood or fail the build log;
+                         - outputFile / outputFileFormat: the XML the budget script reads;
+                         - cacheFile: must differ from the hard gate's, or the two runs poison each other;
+                         - includeTestSourceDirectory=false: the budget covers src/main only.
+                         -Dcheckstyle.* properties do NOT override explicit pom values, so a local run is
+                         `./mvnw checkstyle:check@metrics`.
+                         backend/Dockerfile must COPY both checkstyle-metrics.xml and
+                         checkstyle-metrics-suppressions.xml, as CLAUDE.md's Code Standards says for the hard
+                         gate's suppressions, or `mvn package` inside the image fails on this execution.
+                         Both executions also write target/checkstyle-checker.xml and
+                         target/checkstyle-suppressions.xml, so after `validate` those two files hold the
+                         METRICS config, not the hard gate's. -->
+                    <execution>
+                        <id>metrics</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <configLocation>checkstyle-metrics.xml</configLocation>
+                            <suppressionsLocation>checkstyle-metrics-suppressions.xml</suppressionsLocation>
+                            <failsOnError>false</failsOnError>
+                            <failOnViolation>false</failOnViolation>
+                            <consoleOutput>false</consoleOutput>
+                            <logViolationsToConsole>false</logViolationsToConsole>
+                            <outputFile>${project.build.directory}/checkstyle-metrics.xml</outputFile>
+                            <outputFileFormat>xml</outputFileFormat>
+                            <cacheFile>${project.build.directory}/checkstyle-metrics-cache</cacheFile>
+                            <includeTestSourceDirectory>false</includeTestSourceDirectory>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
 
@@ -544,6 +613,7 @@
                     <reuseForks>true</reuseForks>
                     <argLine>
                         @{argLine}
+                        -XX:+UseCompactObjectHeaders
                         -Dnet.bytebuddy.experimental=true
                         --add-opens java.base/java.lang=ALL-UNNAMED
                         --add-opens java.base/java.lang.reflect=ALL-UNNAMED
@@ -587,7 +657,6 @@
                                         <exclude>com.gregochr.goldenhour.util.DayScopedMemo</exclude>
                                         <exclude>com.gregochr.goldenhour.config.OpenMeteoHealthIndicator</exclude>
                                         <exclude>com.gregochr.goldenhour.controller.AuroraForecastController</exclude>
-                                        <exclude>com.gregochr.goldenhour.service.SpringTideHotTopicStrategy</exclude>
                                         <exclude>com.gregochr.goldenhour.service.JwtService</exclude>
                                         <exclude>com.gregochr.goldenhour.service.SnowTopsHotTopicStrategy</exclude>
                                         <exclude>com.gregochr.goldenhour.service.InversionHotTopicStrategy</exclude>
@@ -659,25 +728,6 @@
                                             <counter>BRANCH</counter>
                                             <value>COVEREDRATIO</value>
                                             <minimum>0.50</minimum>
-                                        </limit>
-                                    </limits>
-                                </rule>
-                                <!-- everything missed is in isSpringNotKing, a private method nothing calls -->
-                                <rule>
-                                    <element>CLASS</element>
-                                    <includes>
-                                        <include>com.gregochr.goldenhour.service.SpringTideHotTopicStrategy</include>
-                                    </includes>
-                                    <limits>
-                                        <limit>
-                                            <counter>LINE</counter>
-                                            <value>COVEREDRATIO</value>
-                                            <minimum>0.94</minimum>
-                                        </limit>
-                                        <limit>
-                                            <counter>BRANCH</counter>
-                                            <value>COVEREDRATIO</value>
-                                            <minimum>0.76</minimum>
                                         </limit>
                                     </limits>
                                 </rule>
@@ -765,7 +815,7 @@
             <plugin>
                 <groupId>org.owasp</groupId>
                 <artifactId>dependency-check-maven</artifactId>
-                <version>13.0.0</version>
+                <version>13.1.0</version>
                 <configuration>
                     <failBuildOnCVSS>7</failBuildOnCVSS>
                     <suppressionFile>dependency-check-suppressions.xml</suppressionFile>
@@ -783,7 +833,7 @@
             <plugin>
                 <groupId>io.github.git-commit-id</groupId>
                 <artifactId>git-commit-id-maven-plugin</artifactId>
-                <version>10.0.1</version>
+                <version>10.1.1</version>
                 <executions>
                     <execution>
                         <id>get-the-git-infos</id>
@@ -814,7 +864,7 @@
             <plugin>
                 <groupId>org.pitest</groupId>
                 <artifactId>pitest-maven</artifactId>
-                <version>1.30.2</version>
+                <version>1.31.1</version>
                 <dependencies>
                     <dependency>
                         <groupId>org.pitest</groupId>
@@ -872,7 +922,6 @@
                         <param>com.gregochr.goldenhour.service.PasswordResetFlowTest</param>
                         <param>com.gregochr.goldenhour.service.CredentialInvalidationFlowTest</param>
                         <param>com.gregochr.goldenhour.service.ask.AskCreateMessageResilienceTest</param>
-                        <param>com.gregochr.goldenhour.service.evaluation.BestBetAuroraPromptRegressionTest</param>
                         <param>com.gregochr.goldenhour.service.evaluation.ValleyMistPromptRegressionTest</param>
                         <param>com.gregochr.goldenhour.service.ask.AskPromptRegressionTest</param>
                         <param>com.gregochr.goldenhour.service.ask.AskThreadRegressionTest</param>
@@ -880,6 +929,7 @@
                         <param>com.gregochr.goldenhour.service.ask.AskWindowContextRegressionTest</param>
                         <param>com.gregochr.goldenhour.service.ask.AskPlaceLookupRegressionTest</param>
                         <param>com.gregochr.goldenhour.service.ask.AskNamedAreaRegressionTest</param>
+                        <param>com.gregochr.goldenhour.service.ask.AskFavouritesRegressionTest</param>
                         <param>com.gregochr.goldenhour.eval.SkyRatingRegressionTest</param>
                         <param>com.gregochr.goldenhour.service.evaluation.SystemPromptTokenCountTest</param>
                         <param>com.gregochr.goldenhour.service.evaluation.PromptReplayHarnessTest</param>
@@ -902,6 +952,7 @@
                         <outputFormat>XML</outputFormat>
                     </outputFormats>
                     <jvmArgs>
+                        <jvmArg>-XX:+UseCompactObjectHeaders</jvmArg>
                         <jvmArg>-Dnet.bytebuddy.experimental=true</jvmArg>
                         <jvmArg>--add-opens</jvmArg>
                         <jvmArg>java.base/java.lang=ALL-UNNAMED</jvmArg>

@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
+import com.gregochr.goldenhour.entity.SchedulerFireTrigger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,6 +47,16 @@ public final class SchedulerFireOutcome {
         Carrier carrier = CURRENT.get();
         carrier.status = status;
         carrier.summary = summary;
+    }
+
+    /**
+     * What caused the fire running on this thread.
+     *
+     * @return the trigger the wrapper bound, or {@link SchedulerFireTrigger#SCHEDULED} when no fire is bound
+     *         (a job body called directly, a thread the scheduler did not start, tests)
+     */
+    public static SchedulerFireTrigger currentTrigger() {
+        return CURRENT.isBound() ? CURRENT.get().trigger() : SchedulerFireTrigger.SCHEDULED;
     }
 
     /**
@@ -106,7 +117,19 @@ public final class SchedulerFireOutcome {
      * @return the status, summary and pipeline run the body reported (each null when it reported none)
      */
     public static Report capture(Runnable body) {
-        Carrier carrier = new Carrier();
+        return capture(SchedulerFireTrigger.SCHEDULED, body);
+    }
+
+    /**
+     * Like {@link #capture(Runnable)} but as a fire with the given trigger, for tests of code that reads
+     * {@link #currentTrigger()}.
+     *
+     * @param trigger what caused the simulated fire
+     * @param body    the code to run as if it were a scheduler fire
+     * @return the status, summary and pipeline run the body reported (each null when it reported none)
+     */
+    public static Report capture(SchedulerFireTrigger trigger, Runnable body) {
+        Carrier carrier = new Carrier(trigger);
         runBound(carrier, body);
         return new Report(carrier.status(), carrier.summary(), carrier.pipelineRunId());
     }
@@ -124,9 +147,33 @@ public final class SchedulerFireOutcome {
     /** What one fire has reported so far. Mutable, one per fire, confined to the fire's thread. */
     static final class Carrier {
 
+        private final SchedulerFireTrigger trigger;
         private SchedulerFireStatus status;
         private String summary;
         private Long pipelineRunId;
+
+        /** A carrier for a scheduled fire. */
+        Carrier() {
+            this(SchedulerFireTrigger.SCHEDULED);
+        }
+
+        /**
+         * A carrier for a fire with the given trigger.
+         *
+         * @param trigger what caused the fire
+         */
+        Carrier(SchedulerFireTrigger trigger) {
+            this.trigger = trigger;
+        }
+
+        /**
+         * What caused the fire.
+         *
+         * @return the trigger
+         */
+        SchedulerFireTrigger trigger() {
+            return trigger;
+        }
 
         /**
          * The reported status.

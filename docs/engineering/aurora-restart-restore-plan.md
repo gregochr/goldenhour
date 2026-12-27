@@ -91,7 +91,7 @@ today's behaviour.
 
 | Event | Where | Store call |
 |---|---|---|
-| NOTIFY (new or escalation) | **in a `finally` around `scoreAndCache` at both NOTIFY call sites**, so the no-candidates path, the errored-Claude path and a *thrown* exception (location query, triage, `evaluateNow`) all save. Memory is ACTIVE either way, and an escalation that throws must not leave the older level's row behind | `realAlertView()` → `save(view, night)` (which nulls any hold); skip if empty (a simulation or reset landed meanwhile) |
+| NOTIFY (new or escalation) | **in a `finally` around `scoreAndCache` (now `AuroraNotifyScorer.scoreAndCache`, called from `AuroraOrchestrator`) at both NOTIFY call sites**, so the no-candidates path, the errored-Claude path and a *thrown* exception (location query, triage, `evaluateNow`) all save. Memory is ACTIVE either way, and an escalation that throws must not leave the older level's row behind | `realAlertView()` → `save(view, night)` (which nulls any hold); skip if empty (a simulation or reset landed meanwhile) |
 | NOTIFY whose post-evaluate NOAA fetch failed (alert left ACTIVE, unscored) | `runForecastLookahead` catch branch | `save` the view (ACTIVE, no scores) so a restart does not re-buy it either |
 | SUPPRESS | both poll methods | `confirm(view, night)` |
 | Night poll **holds** the alert for a reading | `runNightPoll`, where it sets `pendingHold` | `hold(level, trigger)` |

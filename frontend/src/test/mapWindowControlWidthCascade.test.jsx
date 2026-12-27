@@ -1,8 +1,7 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, afterEach,
 } from 'vitest';
+import { blocksText, flattenRules, readCssNoComments, topLevelBlocks } from './cssTestKit.js';
 
 /**
  * The Map tab window control holds ONE width, so the `‹ ›` steppers do not move as the reader
@@ -51,8 +50,6 @@ import {
  * reduced to `pill === 262` a second time, while its comment claimed it guarded the total.
  */
 
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
 /** The classes the control's geometry lives on — the chrome box included, since L2 the bound that
  *  makes "the pill fills" mean "the pill is constant" lives there. */
 const NEEDLES = ['.wf-win-pill', '.wf-win-label', '.wf-win-control', '.wf-win-step', '.wf-map-chrome-tl'];
@@ -71,42 +68,7 @@ const QUERIES = ['max-width: 811px', 'max-width: 639px', 'max-width: 389px'];
 /** Widths at which each viewport name resolves — only queries at or above the width apply. */
 const VIEWPORT_WIDTH = { desktop: 1280, tablet: 700, phone: 390, tiny: 320 };
 
-/** `index.css` with comments stripped — they carry both braces and the class names. */
-function readCss() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
-  return readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-}
-
-/**
- * Every top-level block in `css` — `{selector, bodyInner}` pairs in source order, an at-rule block
- * carrying its nested rules verbatim and unparsed. The brace-depth scanner the sibling cascade
- * files share, factored so it can be re-applied to a nested block's own inner text.
- *
- * @param {string} css
- * @returns {Array<{selector: string, bodyInner: string}>}
- */
-function sliceTopLevelBlocks(css) {
-  const blocks = [];
-  let depth = 0;
-  let selectorStart = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        blocks.push({
-          selector: css.slice(selectorStart, blockStart).trim(),
-          bodyInner: css.slice(blockStart + 1, i),
-        });
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return blocks;
-}
+const readCss = () => readCssNoComments();
 
 /**
  * The rules matching `needles`, for ONE viewport.
@@ -141,18 +103,7 @@ function extractRules(needles, viewport) {
   /** Which of `QUERIES` a viewport of `width` actually matches. */
   const applies = (selector) => QUERIES.some((q) => selector.includes(q)
     && width <= Number(q.match(/(\d+)/)[1]));
-  const rules = [];
-  for (const block of sliceTopLevelBlocks(readCss())) {
-    if (block.selector.startsWith('@')) {
-      if (!applies(block.selector)) continue;
-      for (const nested of sliceTopLevelBlocks(block.bodyInner)) {
-        if (matches(nested.selector)) rules.push(`${nested.selector} {${nested.bodyInner}}`);
-      }
-    } else if (matches(block.selector)) {
-      rules.push(`${block.selector} {${block.bodyInner}}`);
-    }
-  }
-  return rules.join('\n');
+  return blocksText(flattenRules(readCss(), applies).filter((b) => matches(b.selector)));
 }
 
 let cleanupFns = [];
@@ -199,9 +150,9 @@ describe('the slicer sees every rule there is', () => {
   // describing a stylesheet the browser no longer resolves that way.
   it('no rule for these classes hides anywhere the desktop/phone split does not look', () => {
     const stray = [];
-    for (const block of sliceTopLevelBlocks(readCss())) {
+    for (const block of topLevelBlocks(readCss())) {
       if (!block.selector.startsWith('@')) continue;
-      const nested = sliceTopLevelBlocks(block.bodyInner)
+      const nested = topLevelBlocks(block.body)
         .filter((r) => NEEDLES.some((needle) => r.selector.includes(needle)));
       if (nested.length && !QUERIES.some((q) => block.selector.includes(q))) {
         stray.push(`${block.selector} → ${nested.map((r) => r.selector).join(', ')}`);
@@ -271,13 +222,16 @@ describe('the window control is one width per frame, whatever the event says', (
 
   it('the box is BOUNDED but not STRETCHED — the difference is a dead strip over the map', () => {
     // ⚠️ `right` beside the existing `left` stretches this absolutely-positioned block to
-    // `100% − 308px`: a transparent div at z-index 1100 across the top of the map that swallows
+    // `100% − 76px`: a transparent div at z-index 1100 across the top of the map that swallows
     // every drag begun in it, and a label-placement obstacle (`MapLabels.jsx`) three times its
     // licensed size. `max-width` bounds it while leaving it shrink-to-fit.
     const style = computedStyleFor(
       extractRules(['.wf-map-chrome-tl'], 'desktop'), 'wf-map-chrome-tl', TAB,
     );
-    expect(style.maxWidth).toBe('calc(100% - 308px)');
+    // Less the docked place panel's width while it is open, never under 240px. jsdom resolves the custom property's
+    // 0px fallback (no panel is open here), so the computed form is the plain bound; `mapPlacePanelCascade.test.jsx`
+    // pins the written `var(--wf-place-w, 0px)`.
+    expect(style.maxWidth).toBe('max(100% - 76px, 240px)');
     expect(style.right).toBe('auto');
   });
 
@@ -359,5 +313,133 @@ describe('the phone rule hands the width back (map-tab-v2-plan.md §3 P12)', () 
     // the moment a child absorbs the free space, and the phone pill silently takes the desktop
     // treatment — content pushed to both edges — on a bar that asked to be centred.
     expect(computedStyleFor(extractRules(LABEL, 'phone'), 'wf-win-label').flexGrow).toBe('0');
+  });
+});
+
+/**
+ * The thin-sample count on a phone. Beside the word it overflowed the squeezed cell and painted over the caret
+ * (seen at 393px): the cell is now a two-row grid that never shrinks below its text. jsdom lays nothing out, so this
+ * pins the resolved declarations; the pixel claims were measured in Chromium.
+ */
+describe('the thin-sample count takes the verdict cell\'s second line on a phone', () => {
+  const TAB_CELL = ['wf-map-tab'];
+  const CELL = ['.wf-win-verdict'];
+  const inCell = (viewport, className, cell = 'wf-win-verdict') => computedStyleFor(
+    extractRules(CELL, viewport), className, [...TAB_CELL, cell],
+  );
+
+  it('the cell is a grid that never shrinks below its text, and the line box is dissolved', () => {
+    const rules = extractRules(CELL, 'phone');
+    const cell = computedStyleFor(rules, 'wf-win-verdict', TAB_CELL);
+    expect(cell.display).toBe('inline-grid');
+    expect(cell.minWidth).toBe('max-content');
+    expect(inCell('phone', 'wf-win-verdict-line').display).toBe('contents');
+  });
+
+  it('puts the count on row two without its separator, and beside the scope with it when scoped', () => {
+    expect(inCell('phone', 'wf-win-verdict-count').gridArea).toBe('2 / 1');
+    expect(inCell('phone', 'wf-win-verdict-count-sep').display).toBe('none');
+    const scoped = 'wf-win-verdict wf-win-verdict--scoped';
+    expect(inCell('phone', 'wf-win-verdict-count', scoped).gridColumn).toBe('2');
+    expect(inCell('phone', 'wf-win-verdict-count-sep', scoped).display).not.toBe('none');
+    expect(inCell('phone', 'wf-win-verdict-sub').gridArea).toBe('2 / 1');
+  });
+
+  it('keeps desktop and tablet on the one-line form', () => {
+    for (const viewport of ['desktop', 'tablet']) {
+      expect(inCell(viewport, 'wf-win-verdict-line').display).not.toBe('contents');
+      expect(inCell(viewport, 'wf-win-verdict-count-sep').display).not.toBe('none');
+      expect(computedStyleFor(extractRules(CELL, viewport), 'wf-win-verdict', TAB_CELL).minWidth).toBe('0px');
+    }
+  });
+});
+
+/**
+ * A counted pill keeps its medallion wherever it fits: hiding it on every counted pill would drop a sighted reader's
+ * Best bet mark. Only the scoped count (the widest cell) hides it above 389px.
+ */
+describe('the medallion on a counted pill', () => {
+  /** A pill holding a medallion and a verdict cell, as `WindowControl` nests them; returns the medallion's style. */
+  function medallionStyle(viewport, { scoped }) {
+    const style = document.createElement('style');
+    style.textContent = extractRules(['.wf-win-pick'], viewport);
+    document.head.appendChild(style);
+    const root = document.createElement('div');
+    root.className = 'wf-map-tab';
+    root.innerHTML = `<div class="wf-win-pill"><span class="wf-win-pick"></span>
+      <span class="wf-win-verdict${scoped ? ' wf-win-verdict--scoped' : ''}"><span class="wf-win-verdict-count"></span>
+      </span></div>`;
+    document.body.appendChild(root);
+    cleanupFns.push(() => { style.remove(); root.remove(); });
+    return getComputedStyle(root.querySelector('.wf-win-pick'));
+  }
+
+  it('stays visible beside an unscoped count on a 390px phone', () => {
+    const style = medallionStyle('phone', { scoped: false });
+    expect(style.display).not.toBe('none');
+    expect(style.position).not.toBe('absolute');
+  });
+
+  it('is hidden visually, not removed, beside a scoped count', () => {
+    const style = medallionStyle('phone', { scoped: true });
+    expect(style.display).not.toBe('none');
+    expect(style.position).toBe('absolute');
+    expect(style.clipPath).toBe('inset(50%)');
+  });
+
+  it('leaves the layout below 390px, counted or not', () => {
+    expect(medallionStyle('tiny', { scoped: false }).display).toBe('none');
+  });
+
+  it('is untouched on tablet, scoped or not', () => {
+    expect(medallionStyle('tablet', { scoped: true }).position).not.toBe('absolute');
+  });
+});
+
+/**
+ * The verdict cell never shrinks, so the pill gives up spare spacing to pay for it, and the word spans both grid
+ * columns. Without any of these the day label loses width again, or the word is squeezed into the count's column.
+ */
+describe('a phone pill with a verdict gives up its spare spacing', () => {
+  /** A counted, scoped pill as `WindowControl` nests it; returns the computed style of the queried element. */
+  function inPill(viewport, selector, { scoped = true } = {}) {
+    const style = document.createElement('style');
+    style.textContent = extractRules(['.wf-win-pill', '.wf-win-verdict', '.wf-win-label', '.wf-hc-sun'], viewport);
+    document.head.appendChild(style);
+    const root = document.createElement('div');
+    root.className = 'wf-map-tab';
+    root.innerHTML = `<div class="wf-win-pill"><span class="wf-hc-sun"></span><span class="wf-win-label"></span>
+      <span class="wf-win-verdict${scoped ? ' wf-win-verdict--scoped' : ''}"><b class="wf-win-verdict-word"></b>
+      <span class="wf-win-verdict-count"></span></span></div>`;
+    document.body.appendChild(root);
+    cleanupFns.push(() => { style.remove(); root.remove(); });
+    return getComputedStyle(root.querySelector(selector));
+  }
+
+  it('tightens the gap, the padding, the chip and the cell divider at 390px', () => {
+    const pill = inPill('phone', '.wf-win-pill', { scoped: false });
+    expect(pill.gap).toBe('4px');
+    expect(pill.paddingLeft).toBe('8px');
+    expect(inPill('phone', '.wf-hc-sun').paddingLeft).toBe('3px');
+    const cell = inPill('phone', '.wf-win-verdict', { scoped: false });
+    expect(cell.paddingLeft).toBe('0px');
+    expect(cell.borderLeftStyle).toBe('none');
+  });
+
+  it('tightens further below 390px', () => {
+    const pill = inPill('tiny', '.wf-win-pill', { scoped: false });
+    expect(pill.gap).toBe('3px');
+    expect(pill.paddingLeft).toBe('6px');
+  });
+
+  it('spans the word over both columns', () => {
+    expect(inPill('phone', '.wf-win-verdict-word').gridArea).toBe('1 / 1 / auto / -1');
+  });
+
+  it('lets the chip clip only after the label below 390px, on a scoped counted pill', () => {
+    // Phone first: an injected sheet stays in the document until the test ends.
+    expect(inPill('phone', '.wf-win-label').flexShrink).not.toBe('999');
+    expect(inPill('tiny', '.wf-hc-sun').flexShrink).toBe('1');
+    expect(inPill('tiny', '.wf-win-label').flexShrink).toBe('999');
   });
 });

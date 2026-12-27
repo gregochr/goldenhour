@@ -39,12 +39,12 @@ const CHIP = '.wf-maplab-chip.wf-bsc';
 describe('the big-seas chip stylesheet', () => {
   const chipStart = CSS.indexOf(`${CHIP} {`);
 
-  it('is the handoff\'s plate: IBM Plex Mono 9.5px, the dark teal plate, a 1px ring from the tide token', () => {
+  it('is the handoff\'s plate: Figtree 10px, the dark teal plate, a 1px ring from the tide token', () => {
     const body = ruleBody(CHIP);
-    expect(body).toContain('font-family: var(--font-mono)');
-    expect(body).toContain('font-size: 9.5px');
+    expect(body).toContain('font-variant-numeric: tabular-nums');
+    expect(body).toContain('font-size: 10px');
     expect(body).toContain('padding: 2px 6px 2px 4px');
-    expect(body).toContain('background: rgba(14, 22, 24, 0.92)');
+    expect(body).toContain('background: color-mix(in srgb, var(--color-plate) 92%, transparent)');
     expect(body).toMatch(/inset 0 0 0 1px color-mix\(in srgb, var\(--color-tide\) 70%, transparent\)/);
   });
 

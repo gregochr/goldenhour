@@ -94,6 +94,14 @@ final class AskFixtures {
         return slotWith(id, name, rating, false, tide, null);
     }
 
+    /** A coastal slot whose water is good by its level only: not aligned. */
+    static BriefingSlot coastalGoodByLevel(Long id, String name, Integer rating) {
+        BriefingSlot.TideInfo tide = new BriefingSlot.TideInfo("MID", false, null, null,
+                false, false, null, null, null, null, null, null, "HW 05:56", null, null, null, null,
+                "mid tide, falling · HW 05:56", null, 80, true);
+        return slotWith(id, name, rating, false, tide, null);
+    }
+
     /** A coastal slot whose tide also serves the nearest high or low water phrase. */
     static BriefingSlot coastalNearest(Long id, String name, Integer rating, String tideState,
             boolean tideAligned, String fitPhrase, String nearestTide) {
@@ -145,7 +153,7 @@ final class AskFixtures {
                 headline, base.canopy(), null);
     }
 
-    /** The slot with the served Fiery Sky and Golden Hour potentials set, everything else as it was. */
+    /** The slot with the served Red Sky and Golden Hour potentials set, everything else as it was. */
     static BriefingSlot withPotentials(BriefingSlot base, Integer fiery, Integer golden) {
         return new BriefingSlot(base.locationId(), base.locationName(), base.solarEventTime(),
                 base.verdict(), base.weather(), base.tide(), base.flags(), base.claudeRating(), base.skyRating(),
@@ -262,8 +270,8 @@ final class AskFixtures {
     /** A served briefing with an explicit {@code renderedEvents}, which may be null or empty. */
     static DailyBriefingResponse briefing(List<BriefingDay> days, List<HotTopic> topics,
             List<PlanRenderedEvent> rendered) {
-        return new DailyBriefingResponse(GENERATED_AT, "headline", days, List.of(), null, null,
-                false, "Haiku", topics, List.of(), null, null, rendered);
+        return new DailyBriefingResponse(GENERATED_AT, "headline", days, null, null,
+                false, topics, List.of(), rendered);
     }
 
     static HotTopic topic(String type, String label, String detail, LocalDate date,
@@ -301,7 +309,7 @@ final class AskFixtures {
         when(briefingService.getCachedBriefingForApi()).thenReturn(briefing);
         when(freshness.now()).thenReturn(now);
         when(almanacService.getFeed(AlmanacService.DEFAULT_DAYS))
-                .thenReturn(new ComingUpResponse(TODAY, null, null, new ArrayList<>(almanac)));
+                .thenReturn(new ComingUpResponse(TODAY, null, null, new ArrayList<>(almanac), false));
         return new AskSnapshotBuilder(briefingService, travelDays, almanacService, freshness,
                 clockAt(now), Mockito.mock(AstroConditionsRepository.class),
                 Mockito.mock(AuroraForecastResultRepository.class), Mockito.mock(AstroConditionsService.class),

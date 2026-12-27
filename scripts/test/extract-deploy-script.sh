@@ -10,7 +10,7 @@ set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # --lintable: prefix a shebang and the one variable the action injects (RELEASE_VERSION), so ShellCheck
 # can read the block as a script. The ShellCheck job pipes this into a file and lints it.
-if [ "${1:-}" = "--lintable" ]; then
+if [[ "${1:-}" = "--lintable" ]]; then
     printf '#!/bin/bash\nRELEASE_VERSION=v0.0.0\n'
     shift
 fi

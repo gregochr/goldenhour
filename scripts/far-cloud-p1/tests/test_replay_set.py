@@ -911,6 +911,30 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class ParseArmTest(unittest.TestCase):
+    """'<run label>/<model> [<system prompt>]' -> its three parts; anything else is all run label."""
+
+    def test_arm_labels_split_into_their_parts(self):
+        cases = {
+            "r1/SONNET_55 [production]": ("r1", "SONNET_55", "production"),
+            "stored/SONNET [production]": ("stored", "SONNET", "production"),
+            "a/b/HAIKU [x]": ("a/b", "HAIKU", "x"),
+            "r1/OPUS [/tmp/sp/system-r1.txt]": ("r1", "OPUS", "/tmp/sp/system-r1.txt"),
+            "r1/OPUS [a [b] c]": ("r1", "OPUS", "a [b] c"),
+            "r1/OPUS [x]/HAIKU [y]": ("r1/OPUS [x]", "HAIKU", "y"),
+            "r1/OPUS [x/HAIKU [y]": ("r1/OPUS [x", "HAIKU", "y"),
+            "r1/OPUS [sp /low] z]": ("r1", "OPUS", "sp /low] z"),
+            "/SONNET []": ("", "SONNET", ""),
+        }
+        for arm, want in cases.items():
+            self.assertEqual(replay_set.parse_arm(arm), want, arm)
+
+    def test_anything_else_is_returned_whole_as_the_run_label(self):
+        for arm in ("", "r1", "SONNET [x]", "r1/SONNET", "r1/SONNET[x]", "r1/sonnet [x]", "r1/ [x]",
+                    "r1/SONNET [x] ", "r1/SONNET  [x]", "r1/SON NET [x]", "r1/SONNET ]"):
+            self.assertEqual(replay_set.parse_arm(arm), (arm, "", ""), arm)
+
+
 class HardStopTest(unittest.TestCase):
     def test_every_attempt_must_stay_at_four(self):
         self.assertIn("FAILS", replay_set._hard_stop("low-hauxley-1004", [4, 4, 3]))

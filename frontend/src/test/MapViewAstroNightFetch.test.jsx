@@ -23,22 +23,6 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({ eachLayer: () => {}, getContainer: () => ({ clientHeight: 500, clientWidth: 800 }) }),
-}));
-
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'ADMIN' }) }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
@@ -53,20 +37,15 @@ vi.mock('../api/astroApi.js', () => ({
   getAstroConditions: vi.fn(),
   getAstroAvailableDates: vi.fn(),
 }));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
+vi.mock('../api/settingsApi.js', () => ({}));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
-// `MapLabels` needs a real Leaflet pane to place a chip (its own test's job). What THIS file reads is
-// the `spots` array `MapView` hands it: one spot per place drawn on the map.
-const labelSpotsSeen = { last: null };
-vi.mock('../components/map/MapLabels.jsx', () => ({
-  default: ({ spots }) => {
-    labelSpotsSeen.last = spots;
-    return <div data-testid="map-labels-stub" />;
-  },
-}));
 
+import './mapViewLeafletMocks.jsx';
+import { rosterHeat } from './rosterHeat.js';
+import { deferred } from './askFixtures.js';
+import { labelSpotsSeen } from './labelSpotsMocks.jsx';
 import MapView from '../components/MapView.jsx';
 import { getAstroConditions, getAstroAvailableDates } from '../api/astroApi.js';
 
@@ -86,17 +65,7 @@ const LOCATIONS = [
 ];
 
 /** A roster join, so the heat field is offered and `MapLabels` (the drawn places) is mounted. */
-const HEAT_SPOTS = LOCATIONS.map((l) => ({ id: l.id, name: l.name, lat: l.lat, lng: l.lon, rid: l.regionName }));
-const HEAT = {
-  enabled: true,
-  hasHome: false,
-  spots: HEAT_SPOTS,
-  areaSpots: HEAT_SPOTS,
-  pointsByKey: new Map(),
-  windows: [],
-  areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-  catalogueBounds: [[54.3, -3.4], [56.4, -1.3]],
-};
+const HEAT = rosterHeat(LOCATIONS);
 
 /** How many places the map is drawing right now. */
 const drawn = () => (labelSpotsSeen.last ?? []).length;
@@ -107,14 +76,6 @@ const drawn = () => (labelSpotsSeen.last ?? []).length;
  */
 const A_SCORES = [{ locationName: 'Kielder', stars: 4 }, { locationName: 'Cheviot', stars: 4 }];
 const B_SCORES = [{ locationName: 'Kielder', stars: 4 }];
-
-/** A request this test settles by hand, so it — not the scheduler — decides which lands first. */
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
-}
 
 /**
  * Settles a hand-held request inside an AWAITED `act` — which is what makes a negative safe to assert.

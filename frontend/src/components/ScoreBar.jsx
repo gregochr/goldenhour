@@ -1,22 +1,36 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { rampHex, starFromScore } from '../utils/scoreRamp.js';
-
+import { rampFor, starFromScore } from '../utils/scoreRamp.js';
+import { useTheme } from '../hooks/useTheme.js';
 
 /**
- * The Fiery Sky / Golden Hour score bar — a label, a number, and a filled track — used on both the
+ * The track's fill: the ramp's colour for the score, the tide token on the tide bar, or null while unscored.
+ *
+ * <p>The tide match is the one bar off the ramp (one-place-card-plan.md §5): it is not a sky score, so it takes the
+ * tide token whatever its value. For every other metric {@code starFromScore} is called even for a null score: it
+ * throws on an unrecognised metric (5a's own guard), so a typo'd one fails at the call site that introduced it rather
+ * than staying silent until that slot happens to receive a score.
+ */
+function barFill(pct, metric, ramp) {
+  if (metric === 'tide') return pct == null ? null : 'var(--color-tide)';
+  const star = starFromScore(pct ?? 0, metric);
+  return pct == null ? null : ramp.hex(star);
+}
+
+/**
+ * The Red Sky / Golden Hour score bar — a label, a number, and a filled track — used on both the
  * Plan pane and the map popup.
  *
  * <p>Merges what were two components (heat-scale-unification-plan.md, Stage 5b): the Plan pane's
- * {@code PlanScoreBar} (itself extracted from {@code WindowSpotPeek}'s module-private
- * {@code PeekScoreBar}, location-sheet superset plan Phase 1) and the map popup's module-private
+ * {@code PlanScoreBar} (itself extracted from the since-deleted {@code WindowSpotPeek}'s module-private
+ * the since-deleted {@code PeekScoreBar}, location-sheet superset plan Phase 1) and the map popup's module-private
  * {@code PopupScoreRow} in the since-deleted {@code MarkerPopupContent.jsx}. Both drew the same two measurements from
  * quoted copies of the same two gradient strings; once the fill is derived from the ramp instead of
  * hard-coded, the reason to keep them apart (importing the since-deleted MarkerPopupContent's ~1,300-line module graph
  * to fetch two strings) evaporates.
  *
  * <p><b>The fill is a continuous solid colour</b>, not a gradient —
- * {@code rampHex(starFromScore(score, metric))}. A bar has one value; a gradient across a ramp that
+ * {@code ramp.hex(starFromScore(score, metric))}. A bar has one value; a gradient across a ramp that
  * starts cold would paint a five-hue rainbow for one number.
  *
  * <p>⚠️ <b>The number is NOT tinted, and that is a decision rather than an omission.</b> Stage 5b
@@ -47,7 +61,7 @@ import { rampHex, starFromScore } from '../utils/scoreRamp.js';
  *
  * <p>The two surfaces' markup stays genuinely different rather than being forced into one shape:
  * {@code dense} selects the Plan pane's Tailwind-classed, `.wf-peek-bar`-based markup at a 10px type
- * scale; the default renders the popup's inline-style markup at 11px, carried across unedited.
+ * scale; the default renders the deleted popup's inline-style markup at 11px, carried across unedited.
  * CLAUDE.md's "Tailwind only (no inline styles)" rule was already violated by both predecessors
  * before this merge — converting either markup style wholesale is pre-existing debt, not this stage's
  * job.
@@ -55,25 +69,20 @@ import { rampHex, starFromScore } from '../utils/scoreRamp.js';
 export default function ScoreBar({
   label, score, metric, testId, tooltip = null, dense = false, labelClassName = '',
 }) {
+  const ramp = rampFor(useTheme());
   const pct = score != null ? Math.min(100, Math.max(0, score)) : null;
-  // starFromScore validates `metric` by throwing on an unrecognised one (5a's own guard) — called
-  // unconditionally, even for a null score, so a typo'd metric fails immediately at the call site
-  // that introduced it rather than staying silent until that same slot happens to receive a score.
-  const rawStar = starFromScore(pct ?? 0, metric);
-  const rampScore = pct != null ? rawStar : null;
-  const fill = rampScore != null ? rampHex(rampScore) : null;
+  const fill = barFill(pct, metric, ramp);
 
   if (dense) {
     return (
-      <div data-testid={testId} data-score={score} style={{ marginTop: '6px' }}>
+      <div data-testid={testId} data-score={score} className="mt-1.5">
         <div
-          className={`flex items-center justify-between font-mono${labelClassName ? ` ${labelClassName}` : ''}`}
-          style={{ fontSize: '10px', marginBottom: '3px' }}
+          className={`mb-[3px] flex items-center justify-between tabular-nums text-kicker${labelClassName ? ` ${labelClassName}` : ''}`}
         >
-          <span className="text-plex-text-secondary">{label}</span>
-          <span className="text-plex-text" style={{ fontWeight: 600 }}>{pct}</span>
+          <span className="text-ink-2">{label}</span>
+          <span className="font-semibold text-ink">{pct}</span>
         </div>
-        <div className="wf-peek-bar" style={{ background: fill ?? 'var(--color-plex-surface-light)' }}>
+        <div className="wf-peek-bar" style={{ background: fill ?? 'var(--color-chip)' }}>
           <span className="wf-peek-bar-rest" style={{ width: pct != null ? `${100 - pct}%` : '100%' }} />
         </div>
       </div>
@@ -81,21 +90,18 @@ export default function ScoreBar({
   }
 
   return (
-    <div data-testid={testId} style={{ marginBottom: '4px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--color-plex-text-secondary)', marginBottom: '2px' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', borderBottom: '1px dotted var(--color-plex-text-muted)' }}>
+    <div data-testid={testId} className="mb-1">
+      <div className="mb-0.5 flex justify-between text-meta text-ink-2">
+        <span className="inline-flex items-center gap-1 border-b border-dotted border-ink-3">
           {label}
           {tooltip}
         </span>
-        <span style={{ fontWeight: '600', fontFamily: "'IBM Plex Mono', monospace", color: pct != null ? 'var(--color-plex-text)' : 'var(--color-plex-text-muted)' }}>{pct != null ? pct : '\u2014'}</span>
+        <span className={`tabular-nums font-semibold ${pct != null ? 'text-ink' : 'text-ink-3'}`}>{pct != null ? pct : '\u2014'}</span>
       </div>
-      <div style={{ position: 'relative', height: '6px', background: fill ?? 'var(--color-plex-surface-light)', borderRadius: '999px', overflow: 'hidden' }}>
+      <div className="relative h-1.5 overflow-hidden rounded-full" style={{ background: fill ?? 'var(--color-chip)' }}>
         <div
-          style={{
-            position: 'absolute', top: 0, right: 0, height: '100%',
-            width: pct != null ? `${100 - pct}%` : '100%',
-            background: 'var(--color-plex-surface-light)',
-          }}
+          className="absolute right-0 top-0 h-full bg-chip"
+          style={{ width: pct != null ? `${100 - pct}%` : '100%' }}
         />
       </div>
     </div>
@@ -109,7 +115,7 @@ ScoreBar.propTypes = {
   // unscored slot) and PropTypes' `.isRequired` has no clean way to say "present but nullable" — it
   // would warn on every legitimate null.
   score: PropTypes.number,
-  metric: PropTypes.oneOf(['fiery', 'golden']).isRequired,
+  metric: PropTypes.oneOf(['fiery', 'golden', 'tide']).isRequired,
   testId: PropTypes.string.isRequired,
   tooltip: PropTypes.node,
   dense: PropTypes.bool,

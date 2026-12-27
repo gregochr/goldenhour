@@ -80,7 +80,7 @@ second cause is a location added after the reader's last measurement, which the 
 - **D5. One source for the pruned ratings.** The computation starts from the memoised served briefing
   (`getCachedBriefingForApi()`), whose slots already carry the enriched ratings. It never re-reads
   `getScoresForEnrichmentBulk` / `loadServeTriage`.
-- **D6. The scope is always said.** Every surface that prints a tier-scoped word also prints the scope,
+- **D6. The scope is always said.** **Superseded 2026-12-02, `strip-back-plan.md` SB1: the card no longer prints or speaks `within 45m`; the lens bar shows the tier, and the map view keeps the scope (window pill, header best fact). Find rows keep their own.** Every surface that prints a tier-scoped word also prints the scope,
   visibly and in speech, spelled as printed.
 - **D7. Pro and Admin only.** Lite's tier is locked to Any (`useReachLens.js:88`), so D1 is inert for it.
   The endpoint returns 403 to Lite and is never called for a shaped body (`picksScoped`).
@@ -448,6 +448,9 @@ Tests:
   zero-coverage region (`BriefingHonestyFilter.blankedForReach`): STAND_DOWN only when a surviving place carries the
   `triaged` stamp (the weather really stood it down), AWAITING otherwise. The served filter reads the latest dispositions;
   D5 forbids re-reading them, so the stamp (from the same evidence) stands in.
+  **Superseded 2026-11-25 (`unscored-reason-card-plan.md` C1):** "any triaged" is gone. `blankedForReach` runs the served
+  `CoverageReasons.of` and `fogMajority` over each in-reach slot's `disposition` stamp (set from `latestBySlot`, still no
+  store re-read), and a window carries `coverageReason`/`fog`.
 - **`briefingVersion` also hashes the rendered events** (they bound where a pick may land), and each window carries
   `topRegionName` (the in-reach top region; away, the origin region).
 - **Fetch key.** `useReachVerdicts` keys on `briefingVersion | origin | homeSettingsVersion | driveTimesVersion | user`

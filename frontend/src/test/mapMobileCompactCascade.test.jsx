@@ -1,8 +1,9 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, afterEach,
 } from 'vitest';
+import { blocksText, flattenRules, readCssNoComments } from './cssTestKit.js';
 
 /**
  * The phone masthead chrome (map-mobile-compact-plan.md C1, README §1–§3 and §6), asserted against the
@@ -12,34 +13,10 @@ import {
  * rules only) are injected separately: what the phone changes is the difference, and what desktop
  * keeps is the base alone.
  *
- * <p>Pseudo-element rules (`.wf-tab::before`) are not resolvable by jsdom's `getComputedStyle`, so the
- * hit-area arithmetic parses the declaration text instead.
+ * <p>(The phone tab bar's hit-area tests lived here until the tabs went, one-screen-plan.md O3.)
  */
 
 const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
-function sliceTopLevelBlocks(css) {
-  const blocks = [];
-  let depth = 0;
-  let selectorStart = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        blocks.push({
-          selector: css.slice(selectorStart, blockStart).trim(),
-          bodyInner: css.slice(blockStart + 1, i),
-        });
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return blocks;
-}
 
 /**
  * Rules whose selector contains any needle, in source order.
@@ -49,22 +26,9 @@ function sliceTopLevelBlocks(css) {
  *        `@media (max-width: 639px)` block (wrapper stripped), at their source position
  */
 function rules(needles, arm) {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH}`).toBe(true);
-  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const out = [];
-  const pick = (selector, body) => {
-    if (needles.some((n) => selector.includes(n))) out.push(`${selector} {${body}}`);
-  };
-  for (const block of sliceTopLevelBlocks(css)) {
-    if (block.selector.startsWith('@media')) {
-      if (arm === 'phone' && block.selector.includes('(max-width: 639px)')) {
-        sliceTopLevelBlocks(block.bodyInner).forEach((n) => pick(n.selector, n.bodyInner));
-      }
-    } else {
-      pick(block.selector, block.bodyInner);
-    }
-  }
-  return out.join('\n');
+  const phone = (header) => arm === 'phone' && header.startsWith('@media') && header.includes('(max-width: 639px)');
+  return blocksText(flattenRules(readCssNoComments(), phone)
+    .filter((b) => needles.some((n) => b.selector.includes(n))));
 }
 
 const cleanups = [];
@@ -79,83 +43,22 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const TAB_NEEDLES = ['.wf-tab'];
-
-function tabs() {
-  document.body.innerHTML = `
-    <div class="wf-tabs" id="bar">
-      <button class="wf-tab" id="tab" role="tab" aria-selected="false">Map</button>
-    </div>`;
-  return { bar: document.getElementById('bar'), tab: document.getElementById('tab') };
-}
-
-describe('phone tabs (README §3, plan R9)', () => {
-  it('are 13px with 7px vertical padding and a 34px body, on a bar with 6px above them', () => {
-    inject(rules(TAB_NEEDLES, 'phone'));
-    const { bar, tab } = tabs();
-    const t = getComputedStyle(tab);
-    const b = getComputedStyle(bar);
-    expect(t.fontSize).toBe('13px');
-    expect(t.paddingTop).toBe('7px');
-    expect(t.paddingBottom).toBe('7px');
-    expect(t.minHeight).toBe('34px');
-    // The bar's padding is `<top> var(--wf-gutter) 4px` — jsdom cannot resolve the var, so it is read
-    // as text. The 4px the extender spends below, and the bar's `margin-bottom: -4px`, are unchanged.
-    expect(rules(['.wf-tabs'], 'phone')).toMatch(/\.wf-tabs \{ padding: 6px var\(--wf-gutter\) 4px; \}/);
-    expect(b.marginBottom).toBe('-4px');
-  });
-
-  it('⚠️ extend the target to 44px of geometry (≥ 40px, ~41px on Map): 6px above, 4px below', () => {
-    // On the Map tab the bottom 4px lies under the map container, which paints over `.wf-tabrow`, so
-    // the REAL target there is about 41px; this pins the geometry, not a 44px claim on every tab.
-    const css = rules(['.wf-tab::before'], 'phone');
-    const inset = /inset:\s*(-?\d+)px 0 (-?\d+)px/.exec(css);
-    expect(inset, '.wf-tab::before declares `inset: <top>px 0 <bottom>px`').not.toBeNull();
-    const above = -Number(inset[1]);
-    const below = -Number(inset[2]);
-    expect(34 + above + below).toBe(44);
-    expect(34 + above + below - 4, 'minus the 4px under the map on the Map tab').toBeGreaterThanOrEqual(40);
-    // The extension must stay inside the bar's padding box, or `overflow-x: auto` clips the target.
-    const bar = rules(['.wf-tabs'], 'phone');
-    expect(above).toBeLessThanOrEqual(Number(/padding:\s*(\d+)px/.exec(bar)[1]));
-    expect(below).toBeLessThanOrEqual(4);
-  });
-
-  it('are unchanged off the phone: 12.5px, 8px 14px, no min-height, 12px bar padding', () => {
-    inject(rules(TAB_NEEDLES, 'base'));
-    const { bar, tab } = tabs();
-    const t = getComputedStyle(tab);
-    expect(t.fontSize).toBe('12.5px');
-    expect(t.paddingTop).toBe('8px');
-    expect(t.paddingLeft).toBe('14px');
-    expect(t.minHeight).not.toBe('34px');
-    expect(rules(['.wf-tabs'], 'base')).toMatch(/padding: 12px var\(--wf-gutter\) 4px/);
-    expect(getComputedStyle(bar).marginBottom).toBe('-4px');
-  });
-
-  it('keep the admin tab\'s dashed border and its push to the right', () => {
-    const css = rules(['.wf-tab-gated'], 'phone');
-    expect(css).toMatch(/border-style:\s*dashed/);
-    expect(css).toMatch(/margin-left:\s*auto/);
-  });
-});
-
 describe('the masthead line (README §1)', () => {
-  it('is one 34px row with an 8px top inset, on the phone only', () => {
+  it('is one 51px row (52px with the band\'s 1px border) and no vertical inset, on the phone only', () => {
     inject(rules(['.wf-mast'], 'phone'));
     document.body.innerHTML = '<div class="wf-mast-row" id="r"></div>';
-    expect(getComputedStyle(document.getElementById('r')).height).toBe('34px');
-    // `padding: 8px var(--wf-gutter) 0`, read as text for the same reason as the tab bar's.
-    expect(rules(['.wf-mast'], 'phone')).toMatch(/\.wf-mast \{ padding: 8px var\(--wf-gutter\) 0; \}/);
+    expect(getComputedStyle(document.getElementById('r')).height).toBe('51px');
+    // `padding: 0 var(--wf-gutter)`, read as text for the same reason as the tab bar's.
+    expect(rules(['.wf-mast'], 'phone')).toMatch(/\.wf-mast \{ padding: 0 var\(--wf-gutter\); \}/);
   });
 
   it('draws the ⋯ box at 30px with a 40px hit area, rows at 44px, a 210px popover', () => {
     const css = rules(['.wf-mast-menu'], 'phone');
-    expect(css).toMatch(/\.wf-mast-menu-btn \{[^}]*width: 30px;[^}]*height: 30px;[^}]*border: 1px solid #3A2C23;[^}]*border-radius: 8px/);
+    expect(css).toMatch(/\.wf-mast-menu-btn \{[^}]*width: 30px;[^}]*height: 30px;[^}]*border: 1px solid var\(--color-edge\);[^}]*border-radius: var\(--r-ctl\)/);
     // 30 + 5 on each side = 40.
     expect(css).toMatch(/\.wf-mast-menu-btn::before \{[^}]*inset: -5px/);
     expect(css).toMatch(/\.wf-mast-menu-row,\s*\.wf-mast-menu-status \{[^}]*min-height: 44px/);
-    expect(css).toMatch(/\.wf-mast-menu-pop \{[^}]*width: 210px[^}]*background: #1E1712/);
+    expect(css).toMatch(/\.wf-mast-menu-pop \{[^}]*width: 210px[^}]*background: var\(--color-surface\)/);
   });
 
   it('hides the menu\'s status strip when the app\'s node renders nothing, and tones by data-status', () => {
@@ -167,76 +70,96 @@ describe('the masthead line (README §1)', () => {
     }
   });
 
-  it('draws the golden times in 10.5px mono #E0A542 with 9px arrows at 85%', () => {
-    const css = rules(['.wf-mast-times', '.wf-mast-arrow', '.wf-mast-time'], 'phone');
-    expect(css).toMatch(/\.wf-mast-times \{[^}]*font-size: 10\.5px;[^}]*color: #E0A542/);
-    expect(css).toMatch(/\.wf-mast-arrow \{[^}]*font-size: 9px;[^}]*opacity: 0\.85/);
+  it('has no light-time rules at all: the phone masthead draws no times (screen-spec.md P4)', () => {
+    const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).not.toContain('.wf-mast-times');
+    expect(css).not.toContain('.wf-mast-time ');
+    expect(css).not.toContain('.wf-mast-arrow');
   });
 
-  it('draws the compact origin row at 36px with a 28px group and a 32×28 ⌂', () => {
-    const css = rules(['.wf-tick[data-compact'], 'phone');
-    expect(css).toMatch(/\.wf-tick\[data-compact='true'\] \{[^}]*height: 36px/);
-    expect(css).toMatch(/\.wf-tick-group \{[^}]*height: 28px/);
-    expect(css).toMatch(/\.wf-tick-home \{[^}]*min-width: 32px[^}]*height: 28px/);
+  it('does not draw the empty banner block above the masthead on a phone, and leaves it alone elsewhere', () => {
+    expect(rules(['.wf-banners'], 'phone')).toMatch(/\.wf-banners:not\(:has\(:not\(:empty\)\)\) \{ display: none; \}/);
+    expect(rules(['.wf-banners'], 'base')).toBe('');
+  });
+
+  it('draws ⌕ Find as a 30px box in the brand row, and the light as a 44px stacked 13px 700 button', () => {
+    const css = rules(['.wf-mast-find', '.wf-today-btn'], 'phone');
+    expect(css).toMatch(/\.wf-mast-find \{[^}]*height: 30px[^}]*border: 1px solid var\(--color-edge\)/);
+    expect(css).toMatch(/\.wf-mast-find:focus-visible \{[^}]*box-shadow: inset/);
+    expect(css).toMatch(/\.wf-today-btn \{[^}]*flex-direction: column[^}]*min-height: 44px[^}]*font-size: 13px[^}]*font-weight: 700/);
+  });
+
+  it('draws the light popover under the row, non-modal, above a transparent catcher', () => {
+    const css = rules(['.wf-today-pop', '.wf-today-catcher', '.wf-today-wrap'], 'phone');
+    expect(css).toMatch(/\.wf-today-catcher \{[^}]*position: fixed[^}]*inset: 0/);
+    // Bleeds above and below the screen, for a browser that confines a fixed box to the size container around it.
+    expect(css).toMatch(/\.wf-today-catcher::before \{[^}]*position: absolute; inset: -100vh 0/);
+    // Placed against the row (the wrap is not positioned): 2.5px under the 51px row, and never past the screen's edge.
+    expect(css).toMatch(/\.wf-today-wrap \{[^}]*position: static/);
+    expect(css).toMatch(/\.wf-today-pop \{[^}]*position: absolute[^}]*top: calc\(100% \+ 2\.5px\)[^}]*width: 250px/);
+    expect(css).toMatch(/\.wf-today-pop \{[^}]*left: min\(95\.6px, calc\(100% \+ 16px - 250px\)\);[^}]*max-width: 100%/);
+  });
+
+  it('hides the lens past This week with visibility, at EVERY width, keeping its sticky slot (no display, no spacer)', () => {
+    const base = rules(['.wf-lens-away'], 'base');
+    expect(base).toMatch(/\.wf-lens-away \{\s*visibility: hidden;\s*\}/);
+    expect(base).not.toMatch(/display/);
+    // The one-line state is gone entirely: no summary, no collapsed lens, no spacer, no body wrapper, in any arm.
+    expect(rules(['.wf-lens-summary', '.wf-lens-spacer', '.wf-lens-collapsed', '.wf-lens-body'], 'phone')).toBe('');
+  });
+
+  it('gives Further ahead its own top and reserve, and leaves This week on the shared full-lens variables', () => {
+    const css = rules(['.wf-further-ahead', '.wf-sec-bar-ahead', '.wf-sec', '.wf-yp :is'], 'base');
+    expect(css).toMatch(/\.wf-sec-bar-ahead \{[^}]*top: calc\(var\(--safe-t\) \+ max\(0px, var\(--wf-ahead-top, 0px\) - 1px\)\)/);
+    expect(css).toMatch(/\.wf-sec\.wf-further-ahead \{[^}]*scroll-margin-top: calc\(var\(--safe-t\) \+ var\(--wf-ahead-top, 0px\)\)/);
+    expect(css).toMatch(/\.wf-sec-bar-ahead > \.wf-sec-h \{[^}]*scroll-margin-top: calc\(var\(--safe-t\) \+ var\(--wf-ahead-top, 0px\) \+ 2px\)/);
+    expect(css).toMatch(/\.wf-further-ahead :is\(button, a, \[tabindex\]\):not\(\.wf-sec-h\) \{[^}]*var\(--wf-ahead-reserve, 44px\)/);
+    // This week's targets keep reading the full lens: zeroing these would scroll a This week target under a lens that returns.
+    expect(css).toMatch(/\.wf-sec \{[^}]*scroll-margin-top: calc\(var\(--safe-t\) \+ var\(--wf-bar-h, 54px\)\)/);
+    expect(css).toMatch(/\.wf-sec-h \{[^}]*scroll-margin-top: calc\(var\(--safe-t\) \+ var\(--wf-bar-h, 54px\) \+ 2px\)/);
+    // Your places sits above This week's section: only the lens bar is stuck over it, so it reserves against that alone.
+    expect(css).toMatch(/\.wf-yp :is\(button, a, \[tabindex\]\) \{[^}]*var\(--wf-bar-h, 54px\) \+ 2px/);
   });
 
   it('⚠️ keeps every phone-only rule out of the base stylesheet, so desktop and tablet cannot see it', () => {
-    const base = rules(['.wf-mast-row', '.wf-mast-menu', '.wf-mast-times', '.wf-mast-dot', '.wf-tick[data-compact'], 'base');
+    const base = rules(['.wf-mast-row', '.wf-mast-find', '.wf-today-btn', '.wf-today-pop', '.wf-today-catcher', '.wf-mast-dot'], 'base');
     expect(base).toBe('');
     // …and the desktop masthead padding is still the base 14px.
-    expect(rules(['.wf-mast'], 'base')).toMatch(/\.wf-mast \{\s*padding: 14px var\(--wf-gutter\) 0;/);
+    expect(rules(['.wf-mast'], 'base')).toMatch(/\.wf-mast \{[^}]*padding: 14px var\(--wf-gutter\);/);
   });
 });
 
-describe('the unset nudge is red on EVERY width (README §6)', () => {
-  const NEEDLES = ['.wf-tick-group', '.wf-tick-nudge'];
+describe('the ☰ menu is drawn at EVERY width (one-screen-plan.md D14)', () => {
+  it('lives in the base stylesheet, not the phone media block: the button, the popover, the catcher and the rows', () => {
+    const base = rules(['.wf-mast-menu'], 'base');
+    ['.wf-mast-menu {', '.wf-mast-menu-btn {', '.wf-mast-menu-pop {', '.wf-mast-menu-catcher {', '.wf-mast-menu-row'].forEach((needle) => {
+      expect(base).toContain(needle);
+    });
+  });
+});
+
+describe('the unset nudge is calm slate on EVERY width (README §6)', () => {
+  const NEEDLES = ['.wf-today-nudge'];
 
   it('lives in the base stylesheet, not a media block, so it applies at every width', () => {
     const base = rules(NEEDLES, 'base');
-    expect(base).toMatch(/\.wf-tick-group\[data-unset='true'\]/);
-    expect(base).toMatch(/\.wf-tick-group\[data-unset='true'\] \.wf-tick-nudge \{ color: #EE8064; \}/);
+    expect(base).toMatch(/\.wf-today-nudge \{[^}]*color: var\(--color-nudge\)/);
   });
 
-  function unsetGroup() {
-    document.body.innerHTML = `
-      <span class="wf-tick-group" id="g" data-away="false" data-unset="true">
-        <button class="wf-tick-origin wf-tick-nudge" id="n"><span class="wf-tick-place" id="p">Set</span></button>
-      </span>`;
-    return {
-      group: document.getElementById('g'),
-      nudge: document.getElementById('n'),
-      place: document.getElementById('p'),
-    };
-  }
-
-  it.each(['base', 'phone'])('paints the group border and fill, and the label and pin ink (%s)', (arm) => {
-    inject(rules(NEEDLES, arm));
-    const { group, nudge, place } = unsetGroup();
-    const g = getComputedStyle(group);
-    expect(g.borderTopColor).toBe('rgba(200, 69, 47, 0.75)');
-    expect(g.backgroundColor).toBe('rgba(200, 69, 47, 0.12)');
-    expect(getComputedStyle(nudge).color).toBe('rgb(238, 128, 100)');
-    // The place text inherits it rather than keeping its own primary ink.
-    expect(getComputedStyle(place).color).toBe(getComputedStyle(nudge).color);
+  // jsdom resolves neither `var()` nor `color-mix()`, so the colours are read as the declarations the rules carry.
+  it.each(['base', 'phone'])('paints the border and fill, and the label and pin ink (%s)', (arm) => {
+    const css = rules(NEEDLES, arm);
+    expect(css).toMatch(/\.wf-today-nudge \{[^}]*border: 1px solid color-mix\(in srgb, var\(--color-nudge\) 75%, transparent\)/);
+    expect(css).toMatch(/\.wf-today-nudge \{[^}]*background: color-mix\(in srgb, var\(--color-nudge\) 12%, transparent\)/);
+    expect(css).toMatch(/\.wf-today-nudge \{[^}]*color: var\(--color-nudge\)/);
   });
 
-  it('brightens on hover: border .95, text #F49A84, fill unchanged', () => {
+  it('brightens on hover: border .95, text nudge-2', () => {
     const css = rules(NEEDLES, 'base');
-    expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\]:hover \{[^}]*border-color: rgba\(200, 69, 47, 0\.95\)[^}]*background: rgba\(200, 69, 47, 0\.12\)/,
-    );
-    expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\]:hover \.wf-tick-nudge \{ color: #F49A84; \}/);
+    expect(css).toMatch(/\.wf-today-nudge:hover \{[^}]*border-color: color-mix\(in srgb, var\(--color-nudge\) 95%, transparent\)[^}]*color: var\(--color-nudge-2\)/);
   });
 
-  it('does not touch a group that is not unset', () => {
-    inject(rules(NEEDLES, 'base'));
-    document.body.innerHTML = '<span class="wf-tick-group" id="g" data-away="false"></span>';
-    const g = getComputedStyle(document.getElementById('g'));
-    expect(g.borderTopColor).not.toBe('rgba(200, 69, 47, 0.75)');
-    expect(g.backgroundColor).not.toBe('rgba(200, 69, 47, 0.12)');
-  });
-
-  it('has dropped the coral-only label rule', () => {
-    expect(rules(['.wf-tick-nudge'], 'base')).not.toMatch(/var\(--color-plex-coral\)/);
+  it('has no coral rule', () => {
+    expect(rules(NEEDLES, 'base')).not.toMatch(/var\(--color-coral\)/);
   });
 });

@@ -4,7 +4,7 @@ import StatusDot from '../../data/StatusDot.jsx';
 import { runsDayHref } from '../../../utils/runsQuery.js';
 import { dayDateLabel, dayWord, runsLinkLabel } from '../../../utils/schedulerDay.js';
 
-const NAV_BUTTON = 'flex size-8 cursor-pointer items-center justify-center rounded-lg border border-plex-border text-plex-text hover:bg-plex-surface-light disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:size-11';
+const NAV_BUTTON = 'flex size-8 cursor-pointer items-center justify-center rounded-lg border border-edge text-ink hover:bg-chip disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-focus max-[639px]:size-11';
 
 /**
  * The day navigation: previous, the viewed day ("Today Mon 2 Nov"), next, and a Today button. Bounded by the served
@@ -46,7 +46,7 @@ export function DayNav({ date, today, canPrev, canNext, onPrev, onNext, onToday 
         {'‹'}
       </button>
       <div
-        className="flex min-w-[140px] items-baseline focus-visible:outline-2 focus-visible:outline-plex-gold justify-center gap-2 rounded-lg border border-plex-border px-3 py-1 text-sm max-[639px]:min-h-11 max-[639px]:items-center"
+        className="flex min-w-[140px] items-baseline focus-visible:outline-2 focus-visible:outline-focus justify-center gap-2 rounded-lg border border-edge px-3 py-1 text-sm max-[639px]:min-h-11 max-[639px]:items-center"
         ref={labelRef}
         tabIndex={-1}
         aria-live="polite"
@@ -55,18 +55,18 @@ export function DayNav({ date, today, canPrev, canNext, onPrev, onNext, onToday 
         {word === 'Today' || word === 'Tomorrow' || word === 'Yesterday'
           ? (
             <>
-              <b className="font-semibold text-plex-text">{word}</b>
-              <span className="font-mono text-xs text-plex-text-muted">{dayDateLabel(date)}</span>
+              <b className="font-semibold text-ink">{word}</b>
+              <span className="tabular-nums text-xs text-ink-3">{dayDateLabel(date)}</span>
             </>
           )
-          : <b className="font-semibold text-plex-text">{word}</b>}
+          : <b className="font-semibold text-ink">{word}</b>}
       </div>
       <button type="button" className={NAV_BUTTON} {...track} onClick={onNext} disabled={!canNext} aria-label="Next day" data-testid="scheduler-day-next">
         {'›'}
       </button>
       <button
         type="button"
-        className="cursor-pointer rounded-lg border border-plex-border px-3 py-1 text-sm text-plex-text hover:bg-plex-surface-light disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+        className="cursor-pointer rounded-lg border border-edge px-3 py-1 text-sm text-ink hover:bg-chip disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
         {...track}
         onClick={onToday}
         disabled={date === today}
@@ -125,22 +125,22 @@ export function DaySummaryBar({ counts, tally, date, today }) {
   const linkLabel = runsLinkLabel(date, today);
   return (
     <div
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-plex-border px-3 py-2 text-[13px]"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line px-3 py-2 text-ctl"
       data-testid="scheduler-day-summary"
     >
       <Count n={counts.succeeded} tone="go" testId="scheduler-day-count-succeeded">succeeded</Count>
       <Count n={counts.partial} tone="amber" testId="scheduler-day-count-partial">partial</Count>
-      <Count n={counts.failed} tone="coral" testId="scheduler-day-count-failed">failed</Count>
-      <Count n={counts.missed} tone="coral" hollow testId="scheduler-day-count-missed">missed</Count>
+      <Count n={counts.failed} tone="danger" testId="scheduler-day-count-failed">failed</Count>
+      <Count n={counts.missed} tone="danger" hollow testId="scheduler-day-count-missed">missed</Count>
       <Count n={counts.running} tone="tide" testId="scheduler-day-count-running">running</Count>
       <Count n={counts.skipped} tone="off" testId="scheduler-day-count-skipped">skipped</Count>
       <Count n={counts.toRun} tone="off" hollow testId="scheduler-day-count-to-run">still to run</Count>
-      <span className="text-plex-text-secondary" data-testid="scheduler-day-repeating-tally">
+      <span className="text-ink-2" data-testid="scheduler-day-repeating-tally">
         {'Repeating jobs: '}
         {failedRuns > 0
           ? (
             <>
-              <span className="text-plex-coral">{`${failedRuns} failed ${failedRuns === 1 ? 'run' : 'runs'}`}</span>
+              <span className="text-danger">{`${failedRuns} failed ${failedRuns === 1 ? 'run' : 'runs'}`}</span>
               {` across ${jobsWithFailures} ${jobsWithFailures === 1 ? 'job' : 'jobs'}`}
             </>
           )
@@ -149,10 +149,10 @@ export function DaySummaryBar({ counts, tally, date, today }) {
       {linkLabel != null && (
         <a
           href={runsDayHref(date)}
-          className="flex items-center text-tide hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold sm:ml-auto max-[639px]:min-h-11"
+          className="flex items-center text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus sm:ml-auto max-[639px]:min-h-11"
           data-testid="scheduler-day-runs-link"
         >
-          {`Open ${linkLabel} in Runs →`}
+          {`Open ${linkLabel} in Runs ›`}
         </a>
       )}
     </div>
@@ -174,17 +174,17 @@ const LEGEND = [
   { key: 'sun', drawn: true, swatch: 'bg-scheduler-sun', label: 'sun-relative' },
   { key: 'cron', drawn: true, swatch: 'bg-tide', label: 'cron' },
   { key: 'repeating', drawn: true, swatch: 'bg-scheduler-repeating', label: 'repeating' },
-  { key: 'paused', drawn: true, swatch: 'border border-dashed border-plex-text-muted', label: 'paused' },
-  { key: 'watchdog', drawn: true, swatch: 'bg-plex-coral', label: 'watchdog deadline' },
+  { key: 'paused', drawn: true, swatch: 'border border-dashed border-ink-3', label: 'paused' },
+  { key: 'watchdog', drawn: true, swatch: 'bg-danger', label: 'watchdog deadline' },
 ];
 
 /** The status dots, in the design's order. */
 const LEGEND_DOTS = [
-  { key: 'ok', dot: 'bg-plex-ok', label: 'ok' },
-  { key: 'partial', dot: 'bg-verdict-marginal', label: 'partial' },
-  { key: 'failed', dot: 'bg-plex-coral', label: 'failed' },
-  { key: 'missed', dot: 'border border-plex-coral', label: 'missed' },
-  { key: 'to-run', dot: 'border border-plex-text-muted', label: 'to run' },
+  { key: 'ok', dot: 'bg-ok', label: 'ok' },
+  { key: 'partial', dot: 'bg-caution', label: 'partial' },
+  { key: 'failed', dot: 'bg-danger', label: 'failed' },
+  { key: 'missed', dot: 'border border-danger', label: 'missed' },
+  { key: 'to-run', dot: 'border border-ink-3', label: 'to run' },
 ];
 
 /**
@@ -197,7 +197,7 @@ const LEGEND_DOTS = [
  */
 export function DayLegend({ arrows, onToggleArrows }) {
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[11px] text-plex-text-secondary" data-testid="scheduler-day-legend">
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 tabular-nums text-meta text-ink-2" data-testid="scheduler-day-legend">
       {LEGEND.filter((item) => item.drawn).map((item) => (
         <li key={item.key} className="flex items-center gap-1.5" data-testid={`scheduler-legend-${item.key}`}>
           <i className={`inline-block h-2.5 w-3.5 rounded-[2px] ${item.swatch}`} aria-hidden="true" />
@@ -216,10 +216,10 @@ export function DayLegend({ arrows, onToggleArrows }) {
           type="button"
           aria-pressed={arrows}
           onClick={onToggleArrows}
-          className={`cursor-pointer rounded-full border px-3 py-1 font-mono text-[11px] focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11 ${
+          className={`cursor-pointer rounded-full border px-3 py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11 ${
             arrows
               ? 'border-skyeval-version/50 bg-skyeval-version/10 text-skyeval-version'
-              : 'border-plex-border text-plex-text-secondary hover:text-plex-text'
+              : 'border-edge text-ink-2 hover:text-ink'
           }`}
           data-testid="scheduler-arrows-chip"
         >

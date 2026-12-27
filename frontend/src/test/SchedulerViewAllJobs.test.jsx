@@ -7,22 +7,8 @@ import {
 } from './schedulerFixtures.js';
 import { dayData } from './schedulerDayFixtures.js';
 
-vi.mock('../api/schedulerApi', () => ({
-  fetchSchedulerDay: vi.fn(),
-  fetchSchedulerJobs: vi.fn(),
-  fetchSchedulerSummary: vi.fn(),
-  fetchJobDetail: vi.fn(),
-  updateJobSchedule: vi.fn(),
-  pauseJob: vi.fn(),
-  resumeJob: vi.fn(),
-  triggerJob: vi.fn(),
-  fetchSolarPreview: vi.fn(),
-  switchScheduleType: vi.fn(),
-}));
-vi.mock('../api/skyRatingEvalApi', () => ({
-  getSkyRatingEvalSchedule: vi.fn(),
-  setSkyRatingEvalScheduled: vi.fn(),
-}));
+vi.mock('../api/schedulerApi', async () => (await import('./schedulerApiMocks.js')).schedulerApiMock());
+vi.mock('../api/skyRatingEvalApi', async () => (await import('./schedulerApiMocks.js')).skyEvalScheduleMock());
 vi.mock('../api/modelsApi', () => ({ getAvailableModels: vi.fn() }));
 // jsdom has no layout: the split breakpoint (1000px) is decided here.
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
@@ -35,28 +21,10 @@ import {
   fetchSolarPreview,
 } from '../api/schedulerApi';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
+import { POLLING, TIDE, mount, openPanel, rowOrder } from './schedulerViewKit.jsx';
 
 // The Scheduler's All jobs tab, its tabs and address, and the panel's read-only sections (scheduler-redesign-plan.md
 // S4a), end to end below ManageView. The network is mocked at the API module.
-
-const TIDE = tideJob({
-  lastFireTime: new Date(Date.now() - 180_000).toISOString(),
-  nextFireTime: new Date(Date.now() + 86_400_000).toISOString(),
-});
-const POLLING = pollingJob({ status: 'PAUSED' });
-
-function mount(jobs = [TIDE, POLLING], summary = undefined) {
-  fetchSchedulerJobs.mockResolvedValue(jobs);
-  fetchSchedulerSummary.mockResolvedValue(summary === undefined ? summaryFor(jobs) : summary);
-  return render(<SchedulerView />);
-}
-
-async function openPanel(jobKey) {
-  fireEvent.click(await screen.findByTestId(`scheduler-row-${jobKey}`));
-  return screen.findByTestId('scheduler-panel');
-}
-
-const rowOrder = () => screen.getAllByTestId(/^scheduler-row-/).map((row) => row.dataset.testid.replace('scheduler-row-', ''));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -488,7 +456,13 @@ describe('SchedulerView: the panel\'s read-only sections', () => {
   it('marks a manual fire', async () => {
     mount([tideJob({ catalogue: catalogue(), lastFire: lastFire({ trigger: 'MANUAL' }) })]);
     await openPanel('tide_refresh');
-    expect(screen.getByTestId('scheduler-panel-trigger')).toHaveTextContent('manual');
+    expect(screen.getByTestId('scheduler-panel-trigger')).toHaveTextContent('Manual');
+  });
+
+  it('marks a retry fire (a cycle re-run after a short Open-Meteo pause)', async () => {
+    mount([tideJob({ catalogue: catalogue(), lastFire: lastFire({ trigger: 'RETRY' }) })]);
+    await openPanel('tide_refresh');
+    expect(screen.getByTestId('scheduler-panel-trigger')).toHaveTextContent('Retry');
   });
 
   it('shows no trigger marker for a scheduled fire', async () => {

@@ -1,0 +1,138 @@
+import { test, expect, tokenOf, loginAndWaitForForecast } from './fixture.js';
+
+/**
+ * Your places as one line of text above This week (docs/engineering/your-places-line-plan.md), read-only: the bookmarks
+ * are intercepted on `GET /api/user/settings/favourites` (as `edge-states.spec.js` does for its hint), so nothing is
+ * written to the server.
+ */
+const FIVE = ['Craster Rocks', 'Druridge Bay', 'Bamburgh Beach', 'Coniston Old Man', 'Ingleborough'];
+
+/** The place left without a score row, so it reads "not rated yet" (a quiet status) whatever the fixture rates. */
+const UNRATED = 'Ingleborough';
+
+/** Stubs the reader's favourites with these place ids (the shape of `api/favouritesApi.js`'s `FavouritesBody`). */
+async function bookmark(page, ids) {
+  await page.route(/\/api\/user\/settings\/favourites$/, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const res = await route.fetch();
+    const json = await res.json();
+    return route.fulfill({
+      response: res,
+      json: {
+        ...json,
+        places: ids.map((locationId) => ({ locationId, createdAt: '2026-12-01T00:00:00Z' })),
+        areas: [],
+        locationIds: ids,
+        dates: [],
+      },
+    });
+  });
+}
+
+/** Drops one place's score rows, so the strip prints "not rated yet" for it: one quiet place for certain. */
+async function leaveUnrated(page, id) {
+  await page.route(/\/api\/briefing\/evaluate\/scores/, async (route) => {
+    const res = await route.fetch();
+    const json = await res.json();
+    return route.fulfill({ response: res, json: Array.isArray(json) ? json.filter((row) => row.locationId !== id) : json });
+  });
+}
+
+/** The ids of the five named fixture places, in order; fails clearly when the fixture does not hold one. */
+async function seededIds(page) {
+  const headers = { Authorization: `Bearer ${await tokenOf(page)}` };
+  const locations = await (await page.request.get('/api/locations', { headers })).json();
+  return FIVE.map((name) => {
+    const id = locations.find((l) => l.name === name)?.id;
+    expect(id, `the seeded fixture holds a place named "${name}"`).toBeDefined();
+    return id;
+  });
+}
+
+/** Logs in, then stubs five bookmarks (one of them unrated) from the real fixture's ids and reloads. */
+async function openWithFive(page) {
+  await loginAndWaitForForecast(page, 'pro');
+  const ids = await seededIds(page);
+  await bookmark(page, ids);
+  await leaveUnrated(page, ids[FIVE.indexOf(UNRATED)]);
+  await page.reload();
+  await expect(page.getByTestId('your-places-chip')).toHaveCount(5);
+}
+
+test.describe('Your places line, 700px, five bookmarks', () => {
+  test.use({ viewport: { width: 700, height: 900 } });
+
+  test('a wrapped line hangs under the first place, never under the label; no targets overlap', async ({ page }) => {
+    test.setTimeout(60_000);
+    await openWithFive(page);
+    const items = await page.getByTestId('your-places-row').locator('li').evaluateAll((nodes) => nodes.map((n) => {
+      const r = n.getBoundingClientRect();
+      return { left: r.left, top: r.top, bottom: r.bottom, right: r.right };
+    }));
+    const tops = [...new Set(items.map((i) => Math.round(i.top)))];
+    expect(tops.length, 'five places wrap onto at least two lines in 700px').toBeGreaterThanOrEqual(2);
+    const secondLine = items.find((i) => Math.round(i.top) === tops[1]);
+    expect(Math.abs(secondLine.left - items[0].left), 'the second line hangs under the first place').toBeLessThanOrEqual(1);
+    const label = await page.locator('#your-places-h').evaluate((el) => el.getBoundingClientRect().left);
+    expect(secondLine.left, 'and not under the label').toBeGreaterThan(label + 20);
+
+    const rects = await page.getByTestId('your-places-chip').evaluateAll((nodes) => nodes.map((n) => {
+      const r = n.getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, height: r.height };
+    }));
+    for (const r of rects) expect(r.height, 'each target is at least 24px tall').toBeGreaterThanOrEqual(24);
+    for (let i = 0; i < rects.length; i += 1) {
+      for (let j = i + 1; j < rects.length; j += 1) {
+        const a = rects[i];
+        const b = rects[j];
+        const overlap = a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+        expect(overlap, `places ${i} and ${j} do not overlap`).toBe(false);
+      }
+    }
+  });
+
+  test('every name has one weight, and a quiet status is ink-3 where a rated one is ink-2', async ({ page }) => {
+    test.setTimeout(60_000);
+    await openWithFive(page);
+    const read = await page.evaluate(() => {
+      const resolve = (token) => {
+        const probe = document.createElement('span');
+        probe.style.color = `var(${token})`;
+        document.body.append(probe);
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+      };
+      const chips = [...document.querySelectorAll('[data-testid="your-places-chip"]')];
+      return {
+        ink2: resolve('--color-ink-2'),
+        ink3: resolve('--color-ink-3'),
+        places: chips.map((chip) => ({
+          quiet: chip.dataset.quiet === 'true',
+          weight: getComputedStyle(chip.querySelector('.wf-yp-name')).fontWeight,
+          status: getComputedStyle(chip.querySelector('[data-testid="your-places-detail"]')).color,
+        })),
+      };
+    });
+    expect(read.places.some((p) => p.quiet), 'at least one place is quiet, so the ink-3 branch is exercised').toBe(true);
+    expect(read.places.some((p) => !p.quiet), 'at least one place is rated, so the ink-2 branch is exercised').toBe(true);
+    expect(new Set(read.places.map((p) => p.weight)).size, 'one weight for every name').toBe(1);
+    for (const p of read.places) expect(p.status).toBe(p.quiet ? read.ink3 : read.ink2);
+  });
+});
+
+test.describe('Your places line, 640px, a long name', () => {
+  test.use({ viewport: { width: 640, height: 900 } });
+
+  test('a long name wraps within its place and the page does not scroll sideways', async ({ page }) => {
+    test.setTimeout(60_000);
+    await openWithFive(page);
+    // Layout only: swap the first name for a very long one (the served names are short).
+    await page.locator('.wf-yp-name').first().evaluate((el) => {
+      el.textContent = 'An Extraordinarily Long Place Name Beach And Dunes And Headland With A Lighthouse And More';
+    });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no horizontal scroll').toBeLessThanOrEqual(640);
+    const list = page.getByTestId('your-places-row');
+    expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth), 'the list does not overflow').toBeLessThanOrEqual(0);
+  });
+});

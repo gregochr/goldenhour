@@ -1,46 +1,45 @@
 /**
- * The aurora ramp — night slate through teal to aurora green, for an aurora night painted through
+ * The aurora ramp — night slate through teal and aqua to a near-white mint, for an aurora night painted through
  * the shared heat kernel (`docs/engineering/aurora-heat-plan.md`, A1; spec
  * `docs/design/aurora-heat/README.md`, "Aurora ramp — port exactly"; stop 3 deviates, see {@link AURORA_STOPS}).
  *
- * <p>Why this is its own module and NOT a third {@link setMode} mode in `scoreRamp.js` (plan §4
- * #1): `scoreRamp.js`'s mode is module state backing a persisted user preference
- * (`map_colour_scale`), and every score colour on the app reads it. An aurora window is an
- * <em>event-type</em> override of that preference, not a choice the reader makes, so it must never
- * persist, and it must not leak into the Plan-tab overlay (which shares the module state and has
- * no aurora field). The consumer — `MapView` — picks {@link AURORA_RAMP} when the window is an
+ * <p>Why this is its own module and NOT a second list in `scoreRamp.js` (plan §4
+ * #1): every score colour on the app reads `scoreRamp.js`, and an aurora window is an
+ * <em>event-type</em> override of it, not a choice the reader makes, so it must not leak into the
+ * Plan-tab overlay (which has no aurora field). The consumer — `MapView` — picks {@link AURORA_RAMP} when the window is an
  * aurora night and hands it down as props whose defaults are today's `scoreRamp` imports, so
  * nothing outside aurora mode can change.
  *
  * <p>Luminance rises monotonically with score, so on a dark basemap brightness alone ranks the
- * field — the opposite of the temperature ramp, whose hot end is its darkest colour and needs the
- * bloom pass to read. 1★ stays a visible slate so "poor" is distinguishable from "no data".
+ * field, as the score ramp's now does (Fell F3a). 1★ stays a visible slate so "poor" is distinguishable from "no data".
  * ⚠️ Never use a ramp colour as TEXT; pick ink per fill for contrast
  * (`windowFirstSpots.readableInkOn(fillHex)` is the repo's helper for that).
  */
 
-/**
- * The five stops, lowest score first, ported from the bundle's `ASTOPS`
- * (`docs/design/aurora-heat/aurora-map.js`) with ONE deliberate deviation: stop 3 is [31, 127, 120]
- * (`#1F7F78`), not the spec's [34, 134, 126] (`#22867E`). White ink on the spec's teal is 4.39:1,
- * just under WCAG AA 4.5:1 for the 11px bold pin numeral; this one clears it (4.81:1) and is the
- * same teal to the eye (plan §4 #9, §5 Q3, decided 2026-10-11). Luminance stays monotonic. Each
- * entry is `[score, [r, g, b]]`.
- */
-export const AURORA_STOPS = [
-  [1, [56, 66, 98]],
-  [2, [44, 84, 112]],
-  [3, [31, 127, 120]],
-  [4, [58, 200, 132]],
-  [5, [118, 255, 160]],
-];
+import { AURORA_BLOOM_RGB, AURORA_RAMP_GRADIENT, AURORA_RAMP_STOPS } from './palette.js';
 
 /**
- * The bloom the aurora field asks the kernel for: the glow colour, and the gate and strength.
- * The 3.4 gate is aurora's own — the shared kernel gate stays 3 (plan §4 #4): this ramp rises
- * monotonically, so a higher gate leaves no dead band.
+ * The five stops, lowest score first (`#3A4670 #245E80 #14968A #23E3B2 #C2FFEC`, Fell F4c, both themes). Luminance rises
+ * strictly with score. Stop 3 (`#14968A`) takes DARK ink, 4.9:1 in the badge's `#0F172A` (5.08:1 in `#0E141B`), which `readableInkOn` picks; the older note about white ink
+ * on a teal just under AA (the F3-era `#1F7F78` deviation from the design bundle) no longer applies. Stops 4 and 5 lean
+ * aqua on purpose: the old greens sat 8.5 delta-E76 from the score ramp's peach under colour-blind vision, below the
+ * repo's floor of 10; these are at least 16. Each entry is `[score, [r, g, b]]`.
  */
-export const AURORA_BLOOM = { rgb: [120, 255, 170], from: 3.4, a: 150 };
+export const AURORA_STOPS = AURORA_RAMP_STOPS;
+
+/**
+ * The bloom the aurora field asks the kernel for: the glow colour, the gate, the strength and the two passes.
+ * The 4 gate is aurora's own (Fell F4c; was 3.4) and the shared kernel gate stays 3 (plan §4 #4): this ramp rises
+ * monotonically, so a higher gate leaves no dead band. `a` 153 is the 60% layer. `passes` is the kernel's
+ * `opts.bloomPasses`: a wide 30px blur at full layer strength, then a 6px core at 35%, tuned so a 5-star core stays
+ * mint and does not clip to white.
+ */
+export const AURORA_BLOOM = {
+  rgb: AURORA_BLOOM_RGB,
+  from: 4,
+  a: 153,
+  passes: [{ blur: 30, alpha: 1 }, { blur: 6, alpha: 0.35 }],
+};
 
 /**
  * A 1–5 aurora rating to an [r, g, b] triple, linearly interpolated between {@link AURORA_STOPS}
@@ -82,7 +81,7 @@ export function auroraRampHex(score) {
  * @returns {string} the spec's exact `linear-gradient(90deg,…)` value
  */
 export function auroraRampGradientCss() {
-  return 'linear-gradient(90deg,#384262,#2C5470 25%,#1F7F78 50%,#3AC884 75%,#76FFA0)';
+  return AURORA_RAMP_GRADIENT;
 }
 
 /**

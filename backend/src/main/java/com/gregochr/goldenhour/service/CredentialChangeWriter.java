@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.entity.RefreshRevocationReason;
 import com.gregochr.goldenhour.exception.StaleCredentialsException;
 import com.gregochr.goldenhour.repository.AppUserRepository;
 import com.gregochr.goldenhour.repository.AppUserRepository.LockedAccount;
@@ -384,7 +385,8 @@ public class CredentialChangeWriter {
             throw new IllegalStateException("Credential change matched no row for user id " + userId);
         }
 
-        int revoked = refreshTokenRepository.revokeAllActiveByUserId(userId);
+        int revoked = refreshTokenRepository.revokeAllActiveByUserId(userId,
+                RefreshRevocationReason.CREDENTIAL_CHANGE.name());
         resetTokenRepository.deleteByUserIdAndUsedAtIsNull(userId);
         if (change.enabledState() != EnabledState.LEAVE) {
             verificationTokenRepository.deleteAllByUserIdInBulk(userId);

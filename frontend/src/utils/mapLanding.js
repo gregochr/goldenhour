@@ -33,10 +33,10 @@ export const LANDING_ROW_COUNT = 2;
 /**
  * The day words that are NOT proper nouns, and so may be lower-cased inside a sentence.
  *
- * <p>The app's day vocabulary is a closed set: {@code dayLabelFor} returns `Today`, `Tomorrow` or a
- * full weekday name, and {@code buildWindowCards} adds `Tonight` as the lead sunset's kicker. The
- * design's header lower-cases the second day ("Tonight, or tomorrow?"), which is right for those
- * three and a grammar error for the fourth — "Thursday, or friday?". So the lowering is by
+ * <p>The app's day vocabulary is a closed set: {@code dayNames.js} returns `Today`, `Tomorrow` or a short
+ * weekday and date ("Thu 17"), and {@code buildWindowCards} adds `Tonight` as the lead sunset's kicker. The
+ * design's header lower-cases the second day ("Tonight, or tomorrow?"), which is right for the relative words
+ * (this is a sentence, not a label) and wrong for the date — "Thu 17, or fri 18?". So the lowering is by
  * membership of this set rather than by position.
  */
 const RELATIVE_DAY_WORDS = new Set(['today', 'tonight', 'tomorrow']);
@@ -109,7 +109,7 @@ export function landingRows({ events, verdicts = null, count = LANDING_ROW_COUNT
  * <p>⚠️ <b>A header naming windows that are not on screen was a real defect</b> (README §4), which
  * is why this takes the rows rather than the clock.
  *
- * <p>The day words are the app's own ("Today"/"Tonight"/"Tomorrow"/a weekday), not the bundle's
+ * <p>The day words are the app's own ("Today"/"Tonight"/"Tomorrow"/"Thu 17"), not the bundle's
  * separate vocabulary — the pill six pixels away already names the same date, and two words for
  * one day is the defect this rule exists to avoid (map-landing-plan.md §4 #14).
  *

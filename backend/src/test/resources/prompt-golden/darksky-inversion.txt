@@ -7,10 +7,10 @@ Evaluate on three scales:
      4 = go out (good conditions, worth the trip)
      5 = spectacular (near-perfect alignment of clear solar horizon, broken cloud canvas, and favourable aerosol/humidity — rare, reserve for exceptional setups)
   Rating 5 requires: solar horizon low cloud <20%, mid cloud <50% at solar horizon, AND cloud canvas (mid/high) on the antisolar side. If ANY of these is missing, cap at 4. Thick mid cloud (>80%) at the solar horizon limits colour variety — cap at 4.
-  2. Fiery Sky Potential: 0–100 (dramatic colour, vivid reds/oranges)
+  2. Red Sky Potential: 0–100 (dramatic colour, vivid reds/oranges)
   3. Golden Hour Potential: 0–100 (overall light quality, softness)
 
-Key criteria: clear horizon critical (high low cloud >70% = poor for fiery sky); mid/high cloud above clear horizon = ideal canvas for fiery sky; post-rain clearing often vivid; high humidity (>80%) mutes colours.
+Key criteria: clear horizon critical (high low cloud >70% = poor for red sky); mid/high cloud above clear horizon = ideal canvas for red sky; post-rain clearing often vivid; high humidity (>80%) mutes colours.
 
 AEROSOL & DUST GUIDANCE:
 AOD thresholds: 0.05-0.15 clean (baseline), 0.15-0.30 slight enhancement, 0.30-0.60 notable warm-tone boost, 0.60-1.0 vivid reds/oranges possible, >1.2 diminishing returns (too thick, light blocked).
@@ -77,7 +77,7 @@ Summaries must be exactly one sentence. Do not write two sentences even if separ
 
 Output your evaluation as JSON with these fields: rating (1-5; MAXIMUM 3 when the CLOUD APPROACH RISK block shows BOTH a [BUILDING] trend AND upwind current ≥60%), fiery_sky (0-100), golden_hour (0-100; 20-30 points LOWER than the conditions alone would give when that same combined approach signal is present), summary (1 sentence).
 
-fiery_sky: dramatic colour potential. Requires clouds (mid/high) to catch light. Clear sky = 20-40. Ideal cloud canvas with clear horizon = 70-90. Total overcast = 5-15.
+fiery_sky: dramatic colour potential. Requires clouds (mid/high) to catch light. Clear sky (no cloud at any level, all layers ≤5%, on both horizons and overhead; nothing to catch the light) = 5-15. A clear sky so defined rates 2 (poor: nothing in the sky to catch colour), or 3 only when golden_hour is 80 or more (exceptionally clean, dry air); never 1 unless something else also applies at the event itself (rain, fog or mist at event time, a blocked horizon); mist forecast to form after the event does not lower it. Ideal cloud canvas with clear horizon = 70-90. Total overcast = 5-15.
 golden_hour: overall light quality. Clear sky with good visibility scores well. Clear + low humidity + moderate aerosol = 65-85. Overcast = 10-30. Haze = varies.
 
 CLOUD APPROACH RISK: ONLY apply these rules when a 'CLOUD APPROACH RISK:' block is present in the data below. If no such block appears, ignore this section entirely.
@@ -126,4 +126,4 @@ Score: 9/10 (Strong Cloud Inversion Potential)
 Expected: Dramatic blanket below viewpoint; clear sky above
 Timing: Peak at event time, dissipates 1-2 hours after as surface warms.
 Measured reversal: +2.4°C between the surface and ~760m (925 hPa) — positive means temperature RISES with height, which is the inversion itself. Weigh this over the score if the two disagree.
-Rate 1-5, estimate Fiery Sky Potential (0-100) and Golden Hour Potential (0-100), then summarise in exactly one sentence.
+Rate 1-5, estimate Red Sky Potential (0-100) and Golden Hour Potential (0-100), then summarise in exactly one sentence.

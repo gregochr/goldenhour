@@ -1,9 +1,9 @@
 /**
  * The Map tab's foreign-modal predicate — "is a dialog from OUTSIDE this pane currently over it":
- * the four-day sheet the callout opens, `UserSettingsModal`, a search overlay.
+ * the area sheet, `UserSettingsModal`, a search overlay.
  *
  * <p>⚠️ **One predicate, because the dismissal rules on this tab must never disagree.** There are
- * **seven** Escape rules across seven components — `MapView`'s pane-level `handleMapPaneKeyDown`,
+ * **seven** Escape rules across seven components — the map pane's `handleMapPaneKeyDown` (`mapEscapeLadder.js`),
  * the drilldown's two panels, and `WindowControl`, `FiltersPopover`, `RegionsJump` and
  * `MapLegendPanel` — plus the POINTER channel in `useOutsideDismiss`. All of them read this.
  *
@@ -23,6 +23,14 @@
  * its own wrapper, since it already holds a ref to its own root and has no need of
  * {@link foreignModalOverPaneOf}'s `closest` lookup.
  *
+ * <p>⚠️ **The Map's ranked spot list is a foreign modal by construction** (glance-to-map-plan.md G1). "List" opens
+ * `WindowSpotSheet`, which the SHELL owns (`sheetKey`/`sheetCard`) and renders as a `Modal` outside `.wf-map-tab`, so
+ * every rule above stands down for it with no code of its own, and `MapView`'s List press checks this predicate before
+ * it fires. It must stay outside the pane: mounting it inside `MapView` would make it "inline" by the containment rule
+ * below and every Escape rule would answer a press the dialog also answers. On a phone the same list is a
+ * `BottomSheet`, portalled to `document.body` (outside the pane too, and `aria-modal`). `mapForeignModal.test.js` pins
+ * that the predicate is true while it is open.
+ *
  * <p>It lives here rather than in `MapView`'s module scope, where it began: the components that
  * need it cannot import from `MapView` without a cycle.
  *
@@ -38,6 +46,12 @@
 
 /** The map TAB's own root — the node `MapView`'s `mapPaneRef` points at. Never the overlay. */
 export const MAP_PANE_SELECTOR = '.wf-map-tab';
+
+/**
+ * The map VIEW's root (`components/MapScreen.jsx`): a region around the pane, deliberately not an `aria-modal` dialog
+ * (one-screen-plan.md D1), so neither predicate below ever counts it as foreign.
+ */
+export const MAP_SCREEN_SELECTOR = '[data-map-screen]';
 
 /**
  * @param {?Element} paneRoot the map pane's root node
@@ -60,13 +74,19 @@ export function foreignModalOver(paneRoot) {
  * component that resolves its own pane has no such mode.
  *
  * <p>Falls back to standing down when the pane cannot be found: not locating your own container is
- * not evidence that nothing is over you.
+ * not evidence that nothing is over you. A node in the map view's header (outside the pane) finds the pane through
+ * the view's root.
  *
  * @param {?Element} node any node inside the map pane
  * @returns {boolean} true when a modal dialog outside the pane is open
  */
 export function foreignModalOverPaneOf(node) {
-  return foreignModalOver(node?.closest?.(MAP_PANE_SELECTOR) ?? null);
+  // The map view's header sits OUTSIDE `.wf-map-tab` (the window control is portalled into it), so a node there
+  // resolves the pane through the view's own root (`[data-map-screen]`, one-screen-plan.md D12).
+  const pane = node?.closest?.(MAP_PANE_SELECTOR)
+    ?? node?.closest?.(MAP_SCREEN_SELECTOR)?.querySelector?.(MAP_PANE_SELECTOR)
+    ?? null;
+  return foreignModalOver(pane);
 }
 
 /** Subtrees whose churn (tiles, markers, panning) can never carry a dialog. */

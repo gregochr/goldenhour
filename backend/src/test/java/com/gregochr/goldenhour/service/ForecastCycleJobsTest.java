@@ -25,6 +25,14 @@ class ForecastCycleJobsTest {
     }
 
     @Test
+    @DisplayName("jobKeyOf maps each cycle type to its scheduler job")
+    void jobKeyOf_mapsEachCycleType() {
+        assertThat(ForecastCycleJobs.jobKeyOf(CycleType.NIGHTLY)).isEqualTo(ForecastCycleJobs.NIGHTLY_JOB);
+        assertThat(ForecastCycleJobs.jobKeyOf(CycleType.INTRADAY)).isEqualTo(ForecastCycleJobs.INTRADAY_JOB);
+        assertThat(ForecastCycleJobs.jobKeyOf(CycleType.EVENING)).isEqualTo(ForecastCycleJobs.EVENING_JOB);
+    }
+
+    @Test
     @DisplayName("the evening has no solar rule, is not allowed to become solar, and has no cycleOf")
     void eveningIsNotSolar() {
         ForecastCycleJobs.Job evening = ForecastCycleJobs.allCycleJobs().get(2);

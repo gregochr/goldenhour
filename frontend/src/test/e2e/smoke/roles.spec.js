@@ -1,6 +1,6 @@
 import {
-  test, expect, loginAndWaitForForecast, openMapTab, openTab, visibleChips, fetchForecast, starsOf, activeWindowId,
-  stepIntoPast, clickMiddleChip, apiGet, USERS, CHIP_NAME, OUTSIDE_CHIP,
+  test, expect, loginAndWaitForForecast, openMapView, visibleChips, fetchForecast, starsOf, activeWindowId,
+  stepIntoPastDay, clickMiddleChip, apiGet, USERS, CHIP_NAME, OUTSIDE_CHIP,
 } from './fixture.js';
 
 /**
@@ -13,11 +13,6 @@ import {
  * Read-only: these specs write nothing, and they use the role accounts, so signing out elsewhere cannot touch
  * them. The one role spec that writes (the Pro reader rating a past window) is `roles-write.spec.js`.
  */
-
-// A taller viewport than the default 1280x720: a Map callout opens beside its chip and is not scrollable, so with a
-// chip low on a 720px map the rating block's stars can fall below the fold ("Element is outside of the viewport",
-// found by --repeat-each). At 1000px every callout fits whichever chip the spec clicks.
-test.use({ viewport: { width: 1280, height: 1000 } });
 
 /** The Pro door's popover, opened: a worded upsell, with a Pro pill and no link and no "upgrade" wording. */
 async function expectWordedUpsell(page, popoverId) {
@@ -55,10 +50,9 @@ function windowsOf(briefing) {
 
 test.describe('Every non-admin reader', () => {
   for (const role of ['lite', 'pro']) {
-    test(`${role}: no Operations tab, and an admin endpoint is refused with 403`, async ({ page }) => {
+    test(`${role}: an admin endpoint is refused with 403 (the menu has no Operations row: screen.spec.js)`, async ({ page }) => {
       await loginAndWaitForForecast(page, role);
-      await expect(page.getByTestId('window-first-tab-plan')).toBeVisible();
-      await expect(page.getByTestId('window-first-tab-operations')).toHaveCount(0);
+      await expect(page.getByTestId('window-first-pane')).toBeVisible();
 
       // Through page.request, so the 403 is the assertion and never a hygiene finding.
       const refused = await apiGet(page, '/api/admin/scheduler/jobs');
@@ -72,12 +66,11 @@ test.describe('Every non-admin reader', () => {
 });
 
 test.describe('LITE reader', () => {
-  test('Pro doors open a worded upsell, on the Plan tab and in the location sheet, and never a link', async ({ page }) => {
+  test('Pro doors open a worded upsell, on the Plan tab and on the place card, and never a link', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page, 'lite');
 
     // The Plan tab's "Best bets" door, in the heat strip's key row.
-    await openTab(page, 'plan');
     const bestBets = page.getByTestId('wf-heat-bestbets-upsell-trigger');
     await expect(bestBets).toBeVisible();
     await expect(bestBets.locator('.wf-lens-pro')).toBeVisible();
@@ -86,11 +79,9 @@ test.describe('LITE reader', () => {
     await page.getByTestId('wf-heat-bestbets-upsell-dismiss').click();
     await expect(page.getByTestId('wf-heat-bestbets-upsell-popover')).toHaveCount(0);
 
-    // The location sheet of a place INSIDE the picks: "Scores and the why".
-    await openMapTab(page);
+    // The card of a place INSIDE the picks: "Scores and the why".
+    await openMapView(page);
     await visibleChips(page).first().click();
-    await page.getByTestId('map-callout-reason').click();
-    await expect(page.getByTestId('location-sheet')).toBeVisible();
     const scores = page.getByTestId('wf-scores-upsell-trigger');
     await expect(scores).toBeVisible();
     await expect(scores.locator('.wf-lens-pro')).toBeVisible();
@@ -98,8 +89,20 @@ test.describe('LITE reader', () => {
     await expectWordedUpsell(page, 'wf-scores-upsell-popover');
     await page.getByTestId('wf-scores-upsell-dismiss').click();
     await expect(page.getByTestId('wf-scores-upsell-popover')).toHaveCount(0);
-    // The sheet itself stays open under a dismissed door.
-    await expect(page.getByTestId('location-sheet')).toBeVisible();
+    // The card itself stays open under a dismissed door.
+    await expect(page.getByTestId('map-callout')).toBeVisible();
+  });
+
+  test('a real press on the tide upsell’s own words leaves it open', async ({ page }) => {
+    await loginAndWaitForForecast(page, 'lite');
+    await openMapView(page, 0);
+    await page.locator('[data-tide-door]').first().click();
+    const upsell = page.getByTestId('wf-tide-upsell');
+    await expect(upsell).toBeVisible();
+    // Only a browser moves focus on a press: the popover keeps it, rather than the Map pane taking it.
+    await page.getByTestId('wf-tide-upsell-body').click();
+    await expect(upsell).toBeFocused();
+    await expect(upsell).toBeVisible();
   });
 
   test('Ask shows the Pro lens, opens the upsell, and no /api/ask request is ever made', async ({ page }) => {
@@ -126,7 +129,7 @@ test.describe('LITE reader', () => {
     await expect(page.getByTestId('wf-ask-upsell')).toHaveCount(0);
     await page.locator('body').press('/');
     await expect(page.getByTestId('ask-dock')).toHaveCount(0);
-    await openMapTab(page);
+    await openMapView(page);
 
     expect(askRequests, 'a LITE reader makes no /api/ask* request').toEqual([]);
   });
@@ -140,8 +143,8 @@ test.describe('LITE reader', () => {
       }
     });
     await loginAndWaitForForecast(page, 'lite');
-    await openMapTab(page);
-    await stepIntoPast(page);
+    await openMapView(page);
+    await stepIntoPastDay(page);
     await clickMiddleChip(page);
 
     const block = page.getByTestId('outcome-rating-block');
@@ -155,6 +158,9 @@ test.describe('LITE reader', () => {
     // `force`: Playwright reads aria-disabled as "not enabled" and would wait forever, but the tap is accepted by
     // design (the control is aria-disabled, never `disabled`, so a press answers in words).
     const star = block.getByTestId('outcome-rating-star').nth(3);
+    // The docked place panel scrolls its own body (the floating card it replaced did not, which is why this spec once
+    // ran at 1000px tall), so a star below the panel's fold is scrolled to rather than assumed visible.
+    await star.scrollIntoViewIfNeeded();
     const box = await star.boundingBox();
     const view = page.viewportSize();
     expect(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height,
@@ -165,10 +171,15 @@ test.describe('LITE reader', () => {
     expect(writes, 'a LITE tap calls nothing').toEqual([]);
   });
 
-  test('chips outside the picks are gated, and the callout and the location sheet say so', async ({ page }) => {
+  test('chips outside the picks are gated, and the callout says so', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page, 'lite');
-    await openMapTab(page);
+    await openMapView(page, 0);
+    // A card opens the map on its own lens (the reach tier and the area it names); the plain Map this spec was written
+    // against showed the whole roster, so widen the scope to everywhere through Filters.
+    await page.getByRole('button', { name: /^Filters/ }).first().click();
+    await page.getByTestId('wf-filters-scope-everywhere').click();
+    await page.keyboard.press('Escape');
 
     // The oracle: what the server served this reader. Exactly one region's six places are gated.
     const forecast = await fetchForecast(page);
@@ -199,17 +210,14 @@ test.describe('LITE reader', () => {
       expect(Number(star), `${name} carries its served star`).toBe(stars.get(name));
     }
 
-    // Callout, then the sheet, on an outside place.
+    // The card of an outside place says why, with a Pro door.
     await page.getByRole('button', { name: OUTSIDE_CHIP }).first().click();
     await expect(page.getByTestId('map-callout-score')).toHaveText('Outside your sub-regions');
-    await page.getByTestId('map-callout-reason').click();
-    const sheet = page.getByTestId('location-sheet');
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByTestId('location-sheet-outside')).toHaveText('Outside your sub-regions');
-    await expect(sheet.getByTestId('location-sheet-outside-block')).toBeVisible();
-    await expect(sheet.getByTestId('location-sheet-outside-text')).toContainText('has no ratings for you');
+    const block = page.getByTestId('map-callout-outside');
+    await expect(block.getByTestId('map-callout-outside-text')).toContainText('has no ratings for you');
+    await expect(page.getByTestId('map-callout-scores-door')).toHaveCount(0);
     // The door is a Pro door: a worded upsell, never a link.
-    await sheet.getByTestId('wf-subregions-place-upsell-trigger').click();
+    await block.getByTestId('wf-subregions-place-upsell-trigger').click();
     await expectWordedUpsell(page, 'wf-subregions-place-upsell-popover');
   });
 
@@ -226,7 +234,7 @@ test.describe('LITE reader', () => {
       briefing: await servedAs(page, 'pro', '/api/briefing'),
     };
 
-    // The Fiery Sky and Golden Hour scores and the written why: absent for LITE on every path, present for PRO.
+    // The Red Sky and Golden Hour scores and the written why: absent for LITE on every path, present for PRO.
     for (const [path, rows] of [['/api/forecast', lite.forecast], ['/api/briefing/evaluate/scores', lite.scores]]) {
       expect(rows.length, path).toBeGreaterThan(0);
       expect(rows.filter((r) => r.fierySkyPotential != null || r.goldenHourPotential != null), path).toEqual([]);
@@ -257,7 +265,6 @@ test.describe('LITE reader', () => {
     expect(liteSlots.filter((s) => s.fierySkyPotential != null || s.goldenHourPotential != null || s.claudeSummary),
       'no scores or summaries on a LITE slot').toEqual([]);
     expect(windowsOf(lite.briefing).filter((w) => w.pick), 'no window pick for LITE').toEqual([]);
-    expect(lite.briefing.bestBets, 'no best bets for LITE').toEqual([]);
     expect(windowsOf(pro.briefing).filter((w) => w.pick).length, 'PRO has window picks').toBeGreaterThan(0);
     expect(slotsOf(pro.briefing).every((s) => !s.gated && s.fierySkyPotential != null && s.claudeSummary)).toBe(true);
     expect(pro.briefing.allowedLocationIds, 'PRO is not shaped by picks').toBeUndefined();
@@ -265,7 +272,7 @@ test.describe('LITE reader', () => {
 });
 
 test.describe('PRO reader', () => {
-  test('none of the LITE locks appear, on the Plan, the Map, the callout and the location sheet', async ({ page }) => {
+  test('none of the LITE locks appear, on the Plan, the Map and the callout', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page, 'pro');
 
@@ -277,34 +284,27 @@ test.describe('PRO reader', () => {
     await expect(page.getByTestId('ask-field-upsell')).toHaveCount(0);
 
     // The Plan tab first: no Best bets door.
-    await openTab(page, 'plan');
     await expect(page.getByTestId('wf-heat-bestbets-upsell-door')).toHaveCount(0);
 
     // The Map: no gated chip, and every visible chip is rated.
-    await openMapTab(page);
+    await openMapView(page);
     await expect(page.getByTestId('map-label-chip-outside')).toHaveCount(0);
     await expect(page.locator('[data-testid="map-label-chip"][data-gated="true"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: OUTSIDE_CHIP })).toHaveCount(0);
 
-    // The callout and the location sheet: no outside wording, no scores door.
+    // The card: no outside wording, no Lite door, and the two scores are there.
     await visibleChips(page).first().click();
     await expect(page.getByTestId('map-callout')).toBeVisible();
     await expect(page.getByTestId('map-callout-score')).not.toContainText('Outside your sub-regions');
-    await page.getByTestId('map-callout-reason').click();
-    const sheet = page.getByTestId('location-sheet');
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByTestId('location-sheet-outside')).toHaveCount(0);
-    await expect(sheet.getByTestId('location-sheet-outside-block')).toHaveCount(0);
-    await expect(sheet.getByTestId('wf-scores-upsell-door')).toHaveCount(0);
-    await expect(sheet.getByTestId('location-sheet-rating').first()).toBeVisible();
-    await page.getByTestId('location-sheet-close').click();
-    await expect(sheet).toHaveCount(0);
+    await expect(page.getByTestId('map-callout-outside')).toHaveCount(0);
+    await expect(page.getByTestId('map-callout-scores-door')).toHaveCount(0);
+    await expect(page.getByTestId('map-callout-scores')).toBeVisible();
     // The open callout would sit over the chip the next step clicks.
     await page.getByTestId('map-callout-close').click();
     await expect(page.getByTestId('map-callout')).toHaveCount(0);
 
     // "How was it?" on a past window: live, with no Pro pill (the rating itself is written in roles-write.spec.js).
-    await stepIntoPast(page);
+    await stepIntoPastDay(page);
     await clickMiddleChip(page);
     const block = page.getByTestId('outcome-rating-block');
     await expect(block).toBeVisible();

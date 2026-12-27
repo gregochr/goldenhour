@@ -7,7 +7,6 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import UserSettingsModal from '../components/UserSettingsModal.jsx';
-import { createColourSaveQueue, saveColourInTurn } from '../utils/colourSaveQueue.js';
 import { mockOpenGuide } from './guideContextMock.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
@@ -17,7 +16,6 @@ vi.mock('../api/settingsApi', () => ({
   lookupPostcode: vi.fn(),
   saveHome: vi.fn(),
   refreshDriveTimes: vi.fn(),
-  saveMapColourPreferences: vi.fn(),
   reverseLookupPostcode: vi.fn(),
 }));
 
@@ -26,7 +24,7 @@ vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn().mockResolvedVa
 
 import { deleteAccount } from '../api/accountApi';
 import {
-  getSettings, lookupPostcode, saveHome, refreshDriveTimes, saveMapColourPreferences,
+  getSettings, lookupPostcode, saveHome, refreshDriveTimes,
   reverseLookupPostcode,
 } from '../api/settingsApi';
 
@@ -430,7 +428,7 @@ describe('UserSettingsModal', () => {
 
   it('shows lookup error on failure', async () => {
     getSettings.mockResolvedValue({ ...PRO_SETTINGS, homePostcode: null });
-    lookupPostcode.mockRejectedValue(new Error('fail'));
+    lookupPostcode.mockRejectedValue({ response: { status: 400 } });
     renderModal();
     await waitFor(() => expect(screen.getByTestId('settings-postcode-input')).toBeInTheDocument());
     fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'INVALID' } });
@@ -517,8 +515,8 @@ describe('UserSettingsModal', () => {
   it('calls onClose when close button clicked', async () => {
     getSettings.mockResolvedValue(PRO_SETTINGS);
     const { onClose } = renderModal();
-    await waitFor(() => expect(screen.getByLabelText('Close')).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText('Close'));
+    await waitFor(() => expect(screen.getByLabelText('Close Settings')).toBeInTheDocument());
+    fireEvent.click(screen.getByLabelText('Close Settings'));
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -604,101 +602,17 @@ describe('UserSettingsModal', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Map Colours (Stage 6) — ungated, new toggle/checkbox pattern
+  // Map colours (Fell F3a): the verdict scale and its setting are gone
   // ---------------------------------------------------------------------------
 
-  it('renders the Map colours section for a LITE user — reading the map is not a Pro feature', async () => {
+  it('has no Map colours section: there is one score ramp, so nothing to choose', async () => {
     getSettings.mockResolvedValue(LITE_SETTINGS);
     renderModal();
-    await waitFor(() => expect(screen.getByText('Map colours')).toBeInTheDocument());
-    expect(screen.getByTestId('settings-map-colour-verdict')).not.toBeDisabled();
-    expect(screen.getByTestId('settings-map-colour-temp')).not.toBeDisabled();
-    // Not inside any greyed-out wrapper — this section has no Pro gate at all.
-    expect(screen.getByText('Map colours').closest('.opacity-45')).toBeNull();
-  });
-
-  // Stage 7 flipped the default: was 'defaults to the verdict scale when never chosen'.
-  it('defaults to the temp scale when never chosen', async () => {
-    getSettings.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: null });
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-temp')).toBeChecked());
-    expect(screen.getByTestId('settings-map-colour-verdict')).not.toBeChecked();
-  });
-
-  it('an explicitly saved verdict scale is not swept up in the flip', async () => {
-    getSettings.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'verdict' });
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-verdict')).toBeChecked());
-    expect(screen.getByTestId('settings-map-colour-temp')).not.toBeChecked();
-  });
-
-  it('an unrecognised stored value resolves to verdict, not silently to the new default', async () => {
-    getSettings.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'garbled' });
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-verdict')).toBeChecked());
-    expect(screen.getByTestId('settings-map-colour-temp')).not.toBeChecked();
-  });
-
-  // Trap 2, as far as this component's own loading gate lets it be observed in the DOM: the
-  // section holding the radios is gated on `loading`/`settings` and simply does not render before
-  // `fetchSettings` resolves (`getSettings` unresolved shows only "Loading…"), so the initial
-  // `useState` value it seeds from is never independently visible — only its post-fetch value is.
-  // What IS observable, and is the actual risk Trap 2 names, is that the seed and the fetch-driven
-  // value come from the SAME call (`resolveMode`) rather than two literals that could drift apart:
-  // the never-chosen and unrecognised-value cases above already exercise `resolveMode` end to end,
-  // and a `grep` for a bare `'verdict'` default elsewhere in this file is the rest of the guard.
-  it('loading gates the colour scale section — no radio renders before settings resolve', async () => {
-    getSettings.mockReturnValue(new Promise(() => {})); // never resolves
-    renderModal();
-    expect(await screen.findByText('Loading…')).toBeInTheDocument();
-    expect(screen.queryByTestId('settings-map-colour-temp')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('settings-refresh-drive-btn')).toBeInTheDocument());
+    expect(screen.queryByText('Map colours')).toBeNull();
     expect(screen.queryByTestId('settings-map-colour-verdict')).toBeNull();
-  });
-
-  it('reflects an explicitly saved temp scale', async () => {
-    getSettings.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'temp' });
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-temp')).toBeChecked());
-    expect(screen.getByTestId('settings-map-colour-verdict')).not.toBeChecked();
-  });
-
-  it('the colour scale control is native, labelled radio inputs — keyboard-operable by construction', async () => {
-    getSettings.mockResolvedValue(PRO_SETTINGS);
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-verdict')).toBeInTheDocument());
-    const verdictRadio = screen.getByTestId('settings-map-colour-verdict');
-    const tempRadio = screen.getByTestId('settings-map-colour-temp');
-    expect(verdictRadio.tagName).toBe('INPUT');
-    expect(verdictRadio.type).toBe('radio');
-    expect(tempRadio.type).toBe('radio');
-    // Each control has an accessible label reachable via getByLabelText — proof it is labelled,
-    // not just present. A bare `<div onClick>` would fail this.
-    expect(screen.getByLabelText(/Verdict — red means/)).toBe(verdictRadio);
-    expect(screen.getByLabelText(/Temperature — cold blue/)).toBe(tempRadio);
-  });
-
-  it('round-trips the colour scale choice through settingsApi', async () => {
-    getSettings.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'verdict' });
-    saveMapColourPreferences.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'temp' });
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-temp')).toBeInTheDocument());
-
-    fireEvent.click(screen.getByTestId('settings-map-colour-temp'));
-
-    await waitFor(() => expect(saveMapColourPreferences).toHaveBeenCalledWith('temp'));
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-temp')).toBeChecked());
-  });
-
-
-  it('shows an error and keeps the section usable when the save fails', async () => {
-    getSettings.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'verdict' });
-    saveMapColourPreferences.mockRejectedValue(new Error('fail'));
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-temp')).toBeInTheDocument());
-
-    fireEvent.click(screen.getByTestId('settings-map-colour-temp'));
-
-    await waitFor(() => expect(screen.getByTestId('settings-colour-error')).toBeInTheDocument());
+    expect(screen.queryByTestId('settings-map-colour-temp')).toBeNull();
+    expect(screen.queryByTestId('settings-colour-status')).toBeNull();
   });
 
   // ---------------------------------------------------------------------------
@@ -707,7 +621,7 @@ describe('UserSettingsModal', () => {
   // `App`'s `useReaderSettings` reads the settings once, on mount, and after that takes what this
   // dialog reports: its own read on opening (`startSettingsRead`, which numbers the read as it is
   // asked and returns what its answer is reported through), a saved postcode (`onHomeSaved`), a
-  // recalculation's new stamp (`onDriveTimesRecalculated`) and a saved colour (`onColourSaved`). It
+  // recalculation's new stamp (`onDriveTimesRecalculated`) It
   // compares each with its record and moves a counter only on a real change. So each report must
   // carry the server's answer, arrive when that answer lands rather than when a button is pressed,
   // and not arrive at all for a close or a failed save.
@@ -727,16 +641,14 @@ describe('UserSettingsModal', () => {
     const startSettingsRead = vi.fn(() => reportRead);
     const onHomeSaved = vi.fn();
     const onDriveTimesRecalculated = vi.fn();
-    const onColourSaved = vi.fn();
     return {
       ...renderModal({
-        startSettingsRead, onHomeSaved, onDriveTimesRecalculated, onColourSaved,
+        startSettingsRead, onHomeSaved, onDriveTimesRecalculated,
       }),
       startSettingsRead,
       reportRead,
       onHomeSaved,
       onDriveTimesRecalculated,
-      onColourSaved,
     };
   }
 
@@ -809,7 +721,6 @@ describe('UserSettingsModal', () => {
       lookupPostcode.mockReset().mockResolvedValue(LOOKUP_MORPETH);
       saveHome.mockReset();
       refreshDriveTimes.mockReset();
-      saveMapColourPreferences.mockReset();
     });
 
     it('reports a saved postcode once — when the save lands, not when Save is pressed', async () => {
@@ -865,7 +776,7 @@ describe('UserSettingsModal', () => {
       const { onClose, onHomeSaved } = renderReporting();
       await screen.findByTestId('settings-postcode-input');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close Settings' }));
 
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(onHomeSaved).not.toHaveBeenCalled();
@@ -886,18 +797,6 @@ describe('UserSettingsModal', () => {
 
       // Control: the save landed — its "Saving…" is gone.
       expect(screen.getByTestId('settings-radius-status').textContent).toBe('');
-      expect(onHomeSaved).not.toHaveBeenCalled();
-    });
-
-    it('does not report a colour save — that reaches the page as a colour alone', async () => {
-      const save = deferred();
-      saveMapColourPreferences.mockReturnValue(save.promise);
-      const { onHomeSaved, onColourSaved } = renderReporting();
-
-      fireEvent.click(await screen.findByTestId('settings-map-colour-verdict'));
-      await land(() => save.resolve({ ...PRO_SETTINGS, mapColourScale: 'verdict' }));
-
-      expect(onColourSaved).toHaveBeenCalledTimes(1); // control: it landed and reported
       expect(onHomeSaved).not.toHaveBeenCalled();
     });
 
@@ -985,88 +884,13 @@ describe('UserSettingsModal', () => {
     });
   });
 
-  describe('onColourSaved — the saved scale, from the save\'s own response', () => {
-    beforeEach(() => {
-      getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'temp' });
-      saveMapColourPreferences.mockReset();
-      saveHome.mockReset();
-      lookupPostcode.mockReset().mockResolvedValue(LOOKUP_MORPETH);
-    });
-
-    it('reports the saved scale once — when the save lands, not on the click', async () => {
-      const save = deferred();
-      saveMapColourPreferences.mockReturnValue(save.promise);
-      const { onColourSaved } = renderReporting();
-
-      fireEvent.click(await screen.findByTestId('settings-map-colour-verdict'));
-      expect(onColourSaved).not.toHaveBeenCalled();
-
-      await land(() => save.resolve({ ...PRO_SETTINGS, mapColourScale: 'verdict' }));
-
-      expect(onColourSaved).toHaveBeenCalledTimes(1);
-      expect(onColourSaved).toHaveBeenCalledWith('verdict');
-    });
-
-    it('does not report a colour save that failed — nothing changed', async () => {
-      const save = deferred();
-      saveMapColourPreferences.mockReturnValue(save.promise);
-      const { onColourSaved } = renderReporting();
-
-      fireEvent.click(await screen.findByTestId('settings-map-colour-verdict'));
-      await land(() => save.reject(new Error('502')));
-
-      // The failure landed: the dialog says so.
-      expect(screen.getByTestId('settings-colour-error')).toBeInTheDocument();
-      expect(onColourSaved).not.toHaveBeenCalled();
-    });
-
-    it('does not report a close', async () => {
-      const { onClose, onColourSaved } = renderReporting();
-      await screen.findByTestId('settings-map-colour-verdict');
-
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-
-      expect(onClose).toHaveBeenCalledTimes(1);
-      expect(onColourSaved).not.toHaveBeenCalled();
-    });
-
-    it('does not report a postcode save — a home is not a colour answer', async () => {
-      const save = deferred();
-      saveHome.mockReturnValue(save.promise);
-      const { onColourSaved, onHomeSaved } = renderReporting();
-
-      await saveNewPostcode();
-      await land(() => save.resolve({
-        ...PRO_SETTINGS, homePostcode: 'NE61 1AA', homeLatitude: 55.17, homeLongitude: -1.69,
-        mapColourScale: 'verdict',
-      }));
-
-      expect(onHomeSaved).toHaveBeenCalledTimes(1); // control: the save landed and reported
-      expect(onColourSaved).not.toHaveBeenCalled();
-    });
-
-    it('still reports a colour save that lands after the dialog has closed', async () => {
-      const save = deferred();
-      saveMapColourPreferences.mockReturnValue(save.promise);
-      const { onColourSaved, unmount } = renderReporting();
-
-      fireEvent.click(await screen.findByTestId('settings-map-colour-verdict'));
-      unmount();
-      expect(onColourSaved).not.toHaveBeenCalled();
-
-      await land(() => save.resolve({ ...PRO_SETTINGS, mapColourScale: 'verdict' }));
-
-      expect(onColourSaved).toHaveBeenCalledTimes(1);
-    });
-  });
 });
 
 /**
  * Where focus goes when a step of the dialog takes away the control the reader pressed.
  *
  * <p>From an accessibility review of #842: a save removed its own Save button, the drive-time
- * refresh swapped the whole body for a spinner and back, and the colour radios sat in a fieldset
- * disabled while saving — each dropped the reader on `<body>` inside an open dialog, so the next
+ * refresh swapped the whole body for a spinner and back, and a radio fieldset disabled while saving — each dropped the reader on `<body>` inside an open dialog, so the next
  * Tab walked the page behind the backdrop.
  *
  * <p>⚠️ <b>Two assertions per busy control, and the second is the one that bites.</b> Measured:
@@ -1107,7 +931,7 @@ describe('UserSettingsModal — where focus goes when a step removes what the re
   beforeEach(() => {
     // Reset, not cleared: `mockClear` keeps implementations — `…Once` queues included — so a
     // queue one test left unconsumed would answer the next test's first request.
-    [getSettings, lookupPostcode, saveHome, refreshDriveTimes, saveMapColourPreferences]
+    [getSettings, lookupPostcode, saveHome, refreshDriveTimes]
       .forEach((fn) => fn.mockReset());
     open = [];
   });
@@ -1157,7 +981,7 @@ describe('UserSettingsModal — where focus goes when a step removes what the re
       // The indicator is an OUTLINE, which forced-colours mode keeps and a box-shadow ring loses.
       // jsdom paints nothing (`css: false`), so the classes are what can be pinned here; how they
       // render — in forced colours too — was measured in a browser.
-      expect(home).toHaveClass('focus-visible:outline-2', 'focus-visible:outline-plex-gold');
+      expect(home).toHaveClass('focus-visible:outline-2', 'focus-visible:outline-focus');
       expect(home).not.toHaveClass('focus-visible:ring-2');
     });
 
@@ -1252,6 +1076,92 @@ describe('UserSettingsModal — where focus goes when a step removes what the re
 
       expect(screen.queryByTestId('settings-home-current')).toBeNull();
       expect(screen.getByTestId('settings-postcode-input')).toHaveFocus();
+    });
+  });
+
+  describe('a result that replaces the home line', () => {
+    const HOME = { ...PRO_SETTINGS };
+    const installFix = () => {
+      const getCurrentPosition = vi.fn((ok) => ok({ coords: { latitude: 54.97, longitude: -1.61 } }));
+      Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } });
+    };
+    afterEach(() => { delete navigator.geolocation; });
+
+    /** The two ways a result arrives: each presses its control and leaves the request held. */
+    const ways = [
+      ['a typed lookup', () => {
+        const request = hold();
+        lookupPostcode.mockReturnValue(request.promise);
+        press(screen.getByRole('button', { name: 'Look up' }));
+        return request;
+      }],
+      ['"Use my location"', () => {
+        const request = hold();
+        reverseLookupPostcode.mockReset().mockReturnValue(request.promise);
+        press(screen.getByTestId('settings-use-location'));
+        return request;
+      }],
+    ];
+
+    const toRequestOut = async (ask) => {
+      installFix();
+      await openDialog(HOME);
+      await screen.findByTestId('settings-home-current');
+      return ask();
+    };
+
+    it.each(ways)('⚠️ %s lands a reader on that line on the new Save button', async (_way, ask) => {
+      const request = await toRequestOut(ask);
+      const home = screen.getByTestId('settings-home-current');
+      home.focus();
+      expect(home).toHaveFocus();
+
+      await land(() => request.resolve(LOOKUP));
+
+      expect(home.isConnected, 'precondition: the line went').toBe(false);
+      expect(screen.getByTestId('settings-save-home-btn')).toHaveFocus();
+    });
+
+    it.each(ways)('%s leaves a reader in the field where they are', async (_way, ask) => {
+      const request = await toRequestOut(ask);
+      const field = screen.getByTestId('settings-postcode-input');
+      field.focus();
+
+      await land(() => request.resolve(LOOKUP));
+
+      expect(screen.getByTestId('settings-save-home-btn')).toBeInTheDocument();
+      expect(field).toHaveFocus();
+    });
+
+    it.each(ways)('%s leaves a reader on another control where they are', async (_way, ask) => {
+      const request = await toRequestOut(ask);
+      const slider = screen.getByTestId('settings-radius-slider');
+      slider.focus();
+
+      await land(() => request.resolve(LOOKUP));
+
+      expect(slider).toHaveFocus();
+    });
+
+    it.each(ways)('%s does not take a reader from <body> to Save', async (_way, ask) => {
+      const request = await toRequestOut(ask);
+      document.activeElement.blur();
+
+      await land(() => request.resolve(LOOKUP));
+
+      expect(screen.getByTestId('settings-save-home-btn')).not.toHaveFocus();
+      expect(document.body).toHaveFocus();
+    });
+
+    it.each(ways)('%s that fails leaves the reader on the line', async (_way, ask) => {
+      const request = await toRequestOut(ask);
+      const home = screen.getByTestId('settings-home-current');
+      home.focus();
+
+      await land(() => request.reject(new Error('down')));
+
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(home).toHaveFocus();
     });
   });
 
@@ -1404,301 +1314,6 @@ describe('UserSettingsModal — where focus goes when a step removes what the re
       expect(elsewhere).toHaveFocus();
     });
   });
-
-  describe('choosing a map colour', () => {
-    /** The two radios, on an account whose saved scale is verdict. */
-    const openOnVerdict = async () => {
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' });
-      return {
-        verdict: await screen.findByRole('radio', { name: /Verdict/ }),
-        temp: screen.getByRole('radio', { name: /Temperature/ }),
-      };
-    };
-
-    it('⚠️ keeps both radios live while a save is out, so the one being arrowed keeps focus', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      saveMapColourPreferences.mockReturnValue(hold().promise);
-
-      press(temp);
-
-      expect(screen.getByTestId('settings-colour-status')).toHaveTextContent('Saving…');
-      expect(temp).toBeEnabled();
-      expect(verdict).toBeEnabled();
-      expect(temp).toHaveFocus();
-    });
-
-    it('⚠️ sends a choice made mid-save AFTER the save in flight, never beside it', async () => {
-      // Two requests out at once can commit in either order, and the server could end on the scale
-      // the reader moved AWAY from.
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-
-      press(temp);
-      press(verdict);
-
-      expect(saveMapColourPreferences).toHaveBeenCalledTimes(1);
-      expect(verdict, 'the newest choice shows at once, whatever is still saving').toBeChecked();
-
-      await land(() => first.resolve({ mapColourScale: 'temp' }));
-
-      expect(saveMapColourPreferences).toHaveBeenCalledTimes(2);
-      expect(saveMapColourPreferences).toHaveBeenLastCalledWith('verdict');
-    });
-
-    it('reports every save that lands to the page, one at a time, in the order the choices were made', async () => {
-      // `onColourSaved` is how the map's ramp learns the scale. Each landed save names what the
-      // server holds from that moment, and the queue is what keeps two reports from crossing.
-      const onColourSaved = vi.fn();
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { onColourSaved });
-      const verdict = await screen.findByRole('radio', { name: /Verdict/ });
-      const temp = screen.getByRole('radio', { name: /Temperature/ });
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      press(temp);
-      press(verdict);
-
-      await land(() => first.resolve({ mapColourScale: 'temp' }));
-      expect(onColourSaved.mock.calls).toEqual([['temp']]);
-
-      await land(() => second.resolve({ mapColourScale: 'verdict' }));
-      expect(onColourSaved.mock.calls).toEqual([['temp'], ['verdict']]);
-    });
-
-    it('collapses every choice made during one save into the newest', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      saveMapColourPreferences.mockReturnValueOnce(first.promise).mockResolvedValue({});
-
-      press(temp);
-      press(verdict);
-      press(temp);
-      press(verdict);
-      await land(() => first.resolve({}));
-
-      expect(saveMapColourPreferences.mock.calls.map(([scale]) => scale)).toEqual(['temp', 'verdict']);
-    });
-
-    it('⚠️ writes the NEWEST of several mid-save choices last, not the first one queued', async () => {
-      // temp is out; verdict, then temp again, arrive behind it. The first queued (verdict) is not
-      // what the reader wants any more — with it written last, the server ends on the wrong scale.
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      saveMapColourPreferences.mockReturnValueOnce(first.promise).mockResolvedValue({});
-
-      press(temp);
-      press(verdict);
-      press(temp);
-      await land(() => first.resolve({}));
-
-      expect(saveMapColourPreferences.mock.calls.map(([scale]) => scale)).toEqual(['temp', 'temp']);
-      expect(temp).toBeChecked();
-    });
-
-    it('⚠️ sends a new choice once the save before it has landed — the line is free again', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      press(temp);
-      await land(() => first.resolve({}));
-      expect(screen.getByTestId('settings-colour-status'), 'control: the first save landed')
-        .toHaveTextContent('');
-
-      press(verdict);
-
-      expect(saveMapColourPreferences).toHaveBeenCalledTimes(2);
-      expect(saveMapColourPreferences).toHaveBeenLastCalledWith('verdict');
-      expect(screen.getByTestId('settings-colour-status')).toHaveTextContent('Saving…');
-    });
-
-    it('sends a retry after a failed save', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      saveMapColourPreferences.mockReturnValueOnce(first.promise).mockResolvedValue({});
-      press(temp);
-      await land(() => first.reject(new Error('502')));
-      expect(screen.getByTestId('settings-colour-error'), 'control: the failure landed').toBeInTheDocument();
-
-      press(verdict);
-      await land(() => {});
-
-      expect(saveMapColourPreferences).toHaveBeenCalledTimes(2);
-      expect(screen.queryByTestId('settings-colour-error')).toBeNull();
-    });
-
-    it('reports a waiting save\'s OWN scale when its response names none', async () => {
-      const onColourSaved = vi.fn();
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { onColourSaved });
-      const verdict = await screen.findByRole('radio', { name: /Verdict/ });
-      const temp = screen.getByRole('radio', { name: /Temperature/ });
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      press(temp);
-      press(verdict);
-
-      await land(() => first.resolve({}));
-      await land(() => second.resolve({}));
-
-      expect(onColourSaved.mock.calls).toEqual([['temp'], ['verdict']]);
-    });
-
-    it('opens on a choice still in the page\'s line, not on the server\'s older answer', async () => {
-      // A dialog closed with a choice still waiting, then reopened: the server has not been told yet
-      // and answers with the old scale, which the line is about to overwrite.
-      const colourSaveQueue = createColourSaveQueue();
-      const earlier = hold();
-      saveColourInTurn(colourSaveQueue, 'temp', { save: () => earlier.promise });
-
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { colourSaveQueue });
-
-      expect(await screen.findByRole('radio', { name: /Temperature/ })).toBeChecked();
-      expect(screen.getByRole('radio', { name: /Verdict/ })).not.toBeChecked();
-    });
-
-    /** A line holding a choice an earlier opening made — temp, still saving. */
-    const lineWithCarriedTemp = () => {
-      const colourSaveQueue = createColourSaveQueue();
-      const earlier = hold();
-      saveColourInTurn(colourSaveQueue, 'temp', { save: () => earlier.promise });
-      return { colourSaveQueue, earlier };
-    };
-
-    it('⚠️ says "Saving…" for a choice an earlier opening left in the line, until it lands', async () => {
-      // This opening shows that choice, so it says how the choice is going, as the opening it was
-      // made in would have.
-      const { colourSaveQueue, earlier } = lineWithCarriedTemp();
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { colourSaveQueue });
-      const status = await screen.findByTestId('settings-colour-status');
-      expect(status).toHaveTextContent('Saving…');
-
-      await land(() => earlier.resolve({}));
-
-      expect(status).toHaveTextContent('');
-      expect(screen.queryByTestId('settings-colour-error')).toBeNull();
-    });
-
-    it('shows the error when a choice an earlier opening left in the line fails', async () => {
-      const { colourSaveQueue, earlier } = lineWithCarriedTemp();
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { colourSaveQueue });
-      const status = await screen.findByTestId('settings-colour-status');
-      expect(status, 'control: the carried choice is followed').toHaveTextContent('Saving…');
-
-      await land(() => earlier.reject(new Error('502')));
-
-      expect(status).toHaveTextContent('');
-      expect(screen.getByTestId('settings-colour-error')).toBeInTheDocument();
-    });
-
-    it('⚠️ hands the status to a choice made here, whatever the carried one does after', async () => {
-      const { colourSaveQueue, earlier } = lineWithCarriedTemp();
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { colourSaveQueue });
-      const verdict = await screen.findByRole('radio', { name: /Verdict/ });
-      const mine = hold();
-      saveMapColourPreferences.mockReturnValueOnce(mine.promise);
-      press(verdict);
-
-      await land(() => earlier.reject(new Error('502')));
-
-      expect(saveMapColourPreferences, 'control: the choice made here went out behind it')
-        .toHaveBeenCalledWith('verdict');
-      expect(screen.getByTestId('settings-colour-status'), 'this opening\'s own save is still out')
-        .toHaveTextContent('Saving…');
-      expect(screen.queryByTestId('settings-colour-error'), 'the carried failure is not this opening\'s to show')
-        .toBeNull();
-
-      await land(() => mine.resolve({}));
-
-      expect(screen.getByTestId('settings-colour-status')).toHaveTextContent('');
-    });
-
-    it('⚠️ shows a save that landed while its read was out, not the read\'s older answer', async () => {
-      // The likelier order on a reopen: the server geocodes on every GET, so the save lands first,
-      // and a read taken before the save committed answers with the scale it replaced.
-      const { colourSaveQueue, earlier } = lineWithCarriedTemp();
-      const read = hold();
-      getSettings.mockReturnValue(read.promise);
-      renderModal({ colourSaveQueue });
-      await land(() => earlier.resolve({}));
-      expect(colourSaveQueue.pending, 'precondition: nothing is left in the line').toBeNull();
-
-      await land(() => read.resolve({ ...PRO_SETTINGS, mapColourScale: 'verdict' }));
-
-      expect(await screen.findByRole('radio', { name: /Temperature/ })).toBeChecked();
-      expect(screen.getByRole('radio', { name: /Verdict/ })).not.toBeChecked();
-      expect(screen.getByTestId('settings-colour-status'), 'nothing left to follow').toHaveTextContent('');
-    });
-
-    it('but lets a read asked after the save landed answer for itself — it is the newer word', async () => {
-      const { colourSaveQueue, earlier } = lineWithCarriedTemp();
-      await land(() => earlier.resolve({}));
-
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { colourSaveQueue });
-
-      expect(await screen.findByRole('radio', { name: /Verdict/ })).toBeChecked();
-    });
-
-    it('says "Saving…" until the queued save has landed, not just the first', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      const status = screen.getByTestId('settings-colour-status');
-      press(temp);
-      press(verdict);
-
-      await land(() => first.resolve({}));
-      expect(status).toHaveTextContent('Saving…');
-
-      await land(() => second.resolve({}));
-      expect(status).toHaveTextContent('');
-    });
-
-    it('shows no error when a failed save is superseded by one that lands', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      press(temp);
-      press(verdict);
-
-      await land(() => first.reject(new Error('fail')));
-      await land(() => second.resolve({}));
-
-      expect(screen.queryByTestId('settings-colour-error')).toBeNull();
-    });
-
-    it('shows the error when the newest save is the one that fails', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      press(temp);
-      press(verdict);
-
-      await land(() => first.resolve({}));
-      await land(() => second.reject(new Error('fail')));
-
-      expect(screen.getByTestId('settings-colour-error')).toBeInTheDocument();
-    });
-  });
 });
 
 describe('UserSettingsModal — the postcode field: the shared style, the mobile attributes, "Use my location"', () => {
@@ -1739,7 +1354,7 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
   };
 
   beforeEach(() => {
-    [getSettings, lookupPostcode, saveHome, refreshDriveTimes, saveMapColourPreferences,
+    [getSettings, lookupPostcode, saveHome, refreshDriveTimes,
       reverseLookupPostcode].forEach((fn) => fn.mockReset());
   });
 
@@ -1755,7 +1370,7 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
       expect(classes).toContain('field');
       // `text-sm` would beat `text-base sm:text-sm` and put the iOS focus-zoom back.
       expect(classes).not.toContain('text-sm');
-      expect(classes).not.toContain('bg-plex-surface-light');
+      expect(classes).not.toContain('bg-chip');
       expect(classes).not.toContain('rounded');
       classes.forEach((c) => expect(['field', 'field-error', 'flex-1', 'min-w-0']).toContain(c));
       expect(classes).not.toContain('field-error');
@@ -1774,13 +1389,13 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
 
     it('wears field-error, aria-invalid and the error token after a failed lookup, and sheds all three on the next', async () => {
       const input = await open();
-      lookupPostcode.mockRejectedValueOnce(new Error('bad'));
+      lookupPostcode.mockRejectedValueOnce({ response: { status: 400 } });
       fireEvent.change(input, { target: { value: 'XX1' } });
       fireEvent.click(screen.getByTestId('settings-lookup-btn'));
 
       const error = await screen.findByTestId('settings-lookup-error');
       expect(error).toHaveTextContent('Invalid postcode');
-      expect(error).toHaveClass('text-plex-error');
+      expect(error).toHaveClass('text-danger');
       expect(error).toHaveAttribute('role', 'alert');
       expect(input.className.split(/\s+/)).toContain('field-error');
       expect(input).toHaveAttribute('aria-invalid', 'true');
@@ -1812,14 +1427,14 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
     it('draws the saved-home dot and the lookup result dot in the ok token, not a raw green', async () => {
       await open({ ...PRO_SETTINGS });
       const dot = screen.getByTestId('settings-home-current').querySelector('span');
-      expect(dot).toHaveClass('bg-plex-ok');
+      expect(dot).toHaveClass('bg-ok');
       expect(dot.className).not.toMatch(/green/);
 
       lookupPostcode.mockResolvedValue(NEWCASTLE);
       fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE1 7RU' } });
       fireEvent.click(screen.getByTestId('settings-lookup-btn'));
       const result = await screen.findByTestId('settings-lookup-result');
-      expect(result.querySelector('span')).toHaveClass('bg-plex-ok');
+      expect(result.querySelector('span')).toHaveClass('bg-ok');
     });
 
     it('draws the drive-time refresh error in the error token', async () => {
@@ -1829,14 +1444,14 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
       fireEvent.click(await screen.findByTestId('settings-refresh-drive-btn'));
 
       const error = await screen.findByTestId('settings-refresh-error');
-      expect(error).toHaveClass('text-plex-error');
+      expect(error).toHaveClass('text-danger');
       expect(error.className).not.toMatch(/red/);
     });
 
     it('draws the load failure in the error token', async () => {
       getSettings.mockRejectedValue(new Error('fail'));
       renderModal();
-      expect(await screen.findByText('Failed to load settings.')).toHaveClass('text-plex-error');
+      expect(await screen.findByText('Failed to load settings.')).toHaveClass('text-danger');
     });
   });
 
@@ -1928,7 +1543,7 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
 
       const error = await screen.findByTestId('settings-lookup-error');
       expect(error).toHaveTextContent(sentence);
-      expect(error).toHaveClass('text-plex-error');
+      expect(error).toHaveClass('text-danger');
       expect(input).toHaveAttribute('aria-describedby', error.id);
       // The error is the LOCATION's, not a typed postcode's: the field is not marked invalid.
       expect(input.className.split(/\s+/)).not.toContain('field-error');
@@ -2091,7 +1706,7 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
     it('a successful location result clears a typed "Invalid postcode" beside it, field-error included', async () => {
       installGeolocation(fix(54.776, -1.575));
       reverseLookupPostcode.mockResolvedValue(DURHAM);
-      lookupPostcode.mockRejectedValue(new Error('bad'));
+      lookupPostcode.mockRejectedValue({ response: { status: 400 } });
       const input = await open();
       fireEvent.change(input, { target: { value: 'XX1' } });
       fireEvent.click(screen.getByTestId('settings-lookup-btn'));
@@ -2369,12 +1984,12 @@ describe('UserSettingsModal — danger zone', () => {
     await user.type(passwordField(), 'pw');
     await user.click(confirmButton());
 
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Close Settings' }));
     await user.click(screen.getByTestId('settings-modal-backdrop'));
     expect(onClose).not.toHaveBeenCalled();
 
     await land(() => out.reject(refusal(403, 'Password is incorrect')));
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Close Settings' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -2520,5 +2135,879 @@ describe('UserSettingsModal — guide doors for the Pro locks (G3)', () => {
     await screen.findByTestId('settings-local-radius');
     expect(screen.queryByTestId('guide-why-radius')).toBeNull();
     expect(screen.queryByTestId('guide-why-drive')).toBeNull();
+  });
+});
+
+const HOMED = { ...PRO_SETTINGS, homeLatitude: 55.95, homeLongitude: -3.19 };
+const MORPETH = {
+  postcode: 'NE61 1AA', latitude: 55.17, longitude: -1.69, placeName: 'Morpeth',
+};
+const EDINBURGH = {
+  postcode: 'EH1 1BB', latitude: 55.95, longitude: -3.19, placeName: 'Edinburgh',
+};
+
+/** Looks Morpeth's postcode up and saves it as home. */
+async function saveMorpeth() {
+  fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+  await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+  await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+}
+
+describe('UserSettingsModal — the radius is saved only when the reader chooses one', () => {
+  const slider = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    saveHome.mockReset().mockResolvedValue(HOMED);
+    renderModal();
+    return screen.findByTestId('settings-radius-slider');
+  };
+
+  /** The slider after the reader chose 30 miles and the save of it failed. */
+  const sliderWhoseNextSaveFails = async () => {
+    const el = await slider();
+    saveHome.mockRejectedValueOnce(new Error('down'));
+    fireEvent.change(el, { target: { value: '30' } });
+    await land(() => fireEvent.mouseUp(el));
+    return el;
+  };
+
+  it.each(['Tab', 'Shift', 'Escape', 'Control', 'Alt', 'Meta'])('saves nothing when %s is released on it', async (key) => {
+    const el = await slider();
+
+    await land(() => fireEvent.keyUp(el, { key }));
+
+    expect(saveHome).not.toHaveBeenCalled();
+  });
+
+  it.each(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])(
+    'saves the value %s chose', async (key) => {
+      const el = await slider();
+      fireEvent.change(el, { target: { value: '30' } });
+
+      await land(() => fireEvent.keyUp(el, { key }));
+
+      expect(saveHome).toHaveBeenCalledExactlyOnceWith('EH1 1BB', 55.95, -3.19, 30);
+    },
+  );
+
+  it('sends one save for a tap, which ends in touchend and then mouseup', async () => {
+    const el = await slider();
+    fireEvent.change(el, { target: { value: '30' } });
+
+    await land(() => fireEvent.touchEnd(el));
+    await land(() => fireEvent.mouseUp(el));
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry a failed save just because Tab is released on the slider', async () => {
+    const el = await sliderWhoseNextSaveFails();
+    await land(() => fireEvent.keyUp(el, { key: 'Tab' }));
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the same value again after a save of it failed', async () => {
+    const el = await sliderWhoseNextSaveFails();
+
+    await land(() => fireEvent.mouseUp(el));
+
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('UserSettingsModal — home and radius are written one at a time', () => {
+  const open = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    lookupPostcode.mockReset().mockResolvedValue(MORPETH);
+    saveHome.mockReset();
+    renderModal();
+    await screen.findByTestId('settings-radius-slider');
+  };
+  const stored = (postcode, latitude, longitude, localRadiusMiles) => ({
+    ...HOMED, homePostcode: postcode, homeLatitude: latitude, homeLongitude: longitude, localRadiusMiles,
+  });
+  const choose = (value) => land(() => {
+    fireEvent.change(screen.getByTestId('settings-radius-slider'), { target: { value } });
+    fireEvent.mouseUp(screen.getByTestId('settings-radius-slider'));
+  });
+
+  it('holds a radius chosen during a home save, then sends it with the new home', async () => {
+    await open();
+    const home = deferred();
+    saveHome.mockReturnValueOnce(home.promise).mockResolvedValue(stored('NE61 1AA', 55.17, -1.69, 30));
+
+    await saveMorpeth();
+    await choose('30');
+    expect(saveHome).toHaveBeenCalledTimes(1);
+    await land(() => home.resolve(stored('NE61 1AA', 55.17, -1.69, null)));
+
+    expect(saveHome).toHaveBeenLastCalledWith('NE61 1AA', 55.17, -1.69, 30);
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds a home saved during a radius save, then sends it with that radius', async () => {
+    await open();
+    const radius = deferred();
+    saveHome.mockReturnValueOnce(radius.promise).mockResolvedValue(stored('NE61 1AA', 55.17, -1.69, 30));
+
+    await choose('30');
+    await saveMorpeth();
+    expect(saveHome).toHaveBeenCalledTimes(1);
+    await land(() => radius.resolve(stored('EH1 1BB', 55.95, -3.19, 30)));
+
+    expect(saveHome).toHaveBeenLastCalledWith('NE61 1AA', 55.17, -1.69, 30);
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends a waiting radius with the home the server still holds when the home save fails', async () => {
+    await open();
+    const home = deferred();
+    saveHome.mockReturnValueOnce(home.promise).mockResolvedValue(stored('EH1 1BB', 55.95, -3.19, 30));
+
+    await saveMorpeth();
+    await choose('30');
+    await land(() => home.reject(new Error('down')));
+
+    expect(saveHome).toHaveBeenLastCalledWith('EH1 1BB', 55.95, -3.19, 30);
+  });
+
+  it('keeps the slider on the newer value, still saving, while an older radius save answers', async () => {
+    await open();
+    const first = deferred();
+    saveHome.mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => {}));
+
+    await choose('30');
+    await choose('40');
+    await land(() => first.resolve(stored('EH1 1BB', 55.95, -3.19, 30)));
+
+    expect(screen.getByTestId('settings-radius-value')).toHaveTextContent('40 miles');
+    expect(screen.getByTestId('settings-radius-status')).toHaveTextContent('Saving…');
+    expect(saveHome).toHaveBeenLastCalledWith('EH1 1BB', 55.95, -3.19, 40);
+  });
+});
+
+describe('UserSettingsModal — Refresh after the home moves away and back', () => {
+  it('is offered again when a home returns to the postcode the old drive times were measured from', async () => {
+    const measured = { ...HOMED, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' };
+    const moved = { ...measured, driveTimesCalculatedAt: null };
+    getSettings.mockReset().mockResolvedValue(measured);
+    lookupPostcode.mockReset().mockResolvedValueOnce(MORPETH).mockResolvedValue(EDINBURGH);
+    saveHome.mockReset().mockResolvedValueOnce({ ...moved, homePostcode: 'NE61 1AA' }).mockResolvedValue(moved);
+    renderModal();
+    const refresh = await screen.findByTestId('settings-refresh-drive-btn');
+    expect(refresh).toBeDisabled();
+
+    for (const postcode of ['NE61 1AA', 'EH1 1BB']) {
+      fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: postcode } });
+      await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+      await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+    }
+
+    expect(refresh).toBeEnabled();
+  });
+});
+
+describe('UserSettingsModal — a home save that fails says so', () => {
+  it('announces the failure, and clears it when Save is pressed again', async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    lookupPostcode.mockReset().mockResolvedValue(MORPETH);
+    saveHome.mockReset().mockRejectedValueOnce(new Error('down')).mockReturnValue(new Promise(() => {}));
+    renderModal();
+    fireEvent.change(await screen.findByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+
+    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
+
+    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('UserSettingsModal — the Drive times door sits with Drive times', () => {
+  it('draws a LITE reader\'s "What does this do?" in the Drive times section, not under Emails', async () => {
+    getSettings.mockReset().mockResolvedValue(LITE_SETTINGS);
+    renderModal();
+
+    const door = await screen.findByTestId('guide-why-drive');
+
+    expect(door.closest('section')).toContainElement(screen.getByTestId('settings-refresh-drive-btn'));
+    expect(screen.getByTestId('settings-marketing-section')).not.toContainElement(door);
+  });
+});
+
+describe('UserSettingsModal — a radius save that finds the drive times gone', () => {
+  it('offers Refresh again, and drops the time they were last calculated', async () => {
+    const measured = { ...HOMED, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' };
+    getSettings.mockReset().mockResolvedValue(measured);
+    saveHome.mockReset().mockResolvedValue({ ...measured, driveTimesCalculatedAt: null, localRadiusMiles: 30 });
+    renderModal();
+    const refresh = await screen.findByTestId('settings-refresh-drive-btn');
+    const slider = screen.getByTestId('settings-radius-slider');
+    fireEvent.change(slider, { target: { value: '30' } });
+
+    await land(() => fireEvent.mouseUp(slider));
+
+    expect(refresh).toBeEnabled();
+    expect(screen.queryByTestId('settings-drive-calc-time')).toBeNull();
+  });
+});
+
+describe('UserSettingsModal — a radius left without releasing the key', () => {
+  const movedSlider = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    saveHome.mockReset().mockResolvedValue({ ...HOMED, localRadiusMiles: 30 });
+    renderModal();
+    const slider = await screen.findByTestId('settings-radius-slider');
+    fireEvent.change(slider, { target: { value: '30' } });
+    return slider;
+  };
+
+  it('is saved when the slider loses focus', async () => {
+    const slider = await movedSlider();
+
+    await land(() => fireEvent.blur(slider));
+
+    expect(saveHome).toHaveBeenCalledExactlyOnceWith('EH1 1BB', 55.95, -3.19, 30);
+  });
+
+  it('is not sent again on leaving after its save failed', async () => {
+    const slider = await movedSlider();
+    saveHome.mockRejectedValueOnce(new Error('down'));
+    await land(() => fireEvent.mouseUp(slider));
+
+    await land(() => fireEvent.blur(slider));
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves nothing when an untouched slider is left', async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    saveHome.mockReset();
+    renderModal();
+
+    const slider = await screen.findByTestId('settings-radius-slider');
+    await land(() => fireEvent.blur(slider));
+
+    expect(saveHome).not.toHaveBeenCalled();
+  });
+});
+
+describe('UserSettingsModal — radius choices that overtake one another', () => {
+  const choose = (value) => land(() => {
+    fireEvent.change(screen.getByTestId('settings-radius-slider'), { target: { value } });
+    fireEvent.mouseUp(screen.getByTestId('settings-radius-slider'));
+  });
+  /** 30 sent and unanswered, with 40 waiting behind it. */
+  const thirtyOutFortyWaiting = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    lookupPostcode.mockReset().mockResolvedValue(MORPETH);
+    const first = deferred();
+    const second = deferred();
+    saveHome.mockReset().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+      .mockResolvedValue({ ...HOMED, localRadiusMiles: 40 });
+    renderModal();
+    await screen.findByTestId('settings-radius-slider');
+    await choose('30');
+    await choose('40');
+    return { first, second };
+  };
+  const thirty = { ...HOMED, localRadiusMiles: 30 };
+
+  it('sends only the newest of the radii that waited', async () => {
+    const { first } = await thirtyOutFortyWaiting();
+    await choose('44');
+    await choose('46');
+
+    await land(() => first.resolve(thirty));
+
+    expect(saveHome.mock.calls.map((c) => c[3])).toEqual([30, 46]);
+  });
+
+  it('says nothing of an older save that failed while a newer one is still to go, and does not send that twice', async () => {
+    const { first, second } = await thirtyOutFortyWaiting();
+
+    await land(() => first.reject(new Error('down')));
+    expect(screen.queryByTestId('settings-radius-error')).toBeNull();
+    await choose('40');
+    await land(() => second.resolve({ ...HOMED, localRadiusMiles: 40 }));
+
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not send the newer radius twice when the older save answers first', async () => {
+    const { first, second } = await thirtyOutFortyWaiting();
+
+    await land(() => first.resolve(thirty));
+    await choose('40');
+    await land(() => second.resolve({ ...HOMED, localRadiusMiles: 40 }));
+
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the newer choice for the next home save when an older save answers', async () => {
+    const { first, second } = await thirtyOutFortyWaiting();
+    await land(() => first.resolve(thirty));
+    await saveMorpeth();
+
+    await land(() => second.reject(new Error('down')));
+
+    expect(saveHome).toHaveBeenLastCalledWith('NE61 1AA', 55.17, -1.69, 40);
+  });
+});
+
+describe('UserSettingsModal — the save error stays with the postcode it was about', () => {
+  const lookUp = async (postcode) => {
+    fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: postcode } });
+    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+  };
+  const save = () => land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+  const open = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    // A fresh object per lookup, as the API answers.
+    lookupPostcode.mockReset().mockImplementation(async (pc) => ({ ...MORPETH, postcode: pc }));
+    saveHome.mockReset();
+    renderModal();
+    await screen.findByTestId('settings-radius-slider');
+    await lookUp('NE61 1AA');
+  };
+
+  it('is not shown under a postcode looked up while the failing save was out', async () => {
+    await open();
+    const out = deferred();
+    saveHome.mockReturnValue(out.promise);
+    await save();
+    await lookUp('NE1 7RU');
+
+    await land(() => out.reject(new Error('down')));
+
+    expect(screen.queryByTestId('settings-save-home-error')).toBeNull();
+  });
+
+  it('goes when another postcode is looked up', async () => {
+    await open();
+    saveHome.mockRejectedValue(new Error('down'));
+    await save();
+    expect(screen.getByTestId('settings-save-home-error')).toBeInTheDocument();
+
+    await lookUp('NE1 7RU');
+
+    expect(screen.queryByTestId('settings-save-home-error')).toBeNull();
+  });
+});
+
+describe('UserSettingsModal — what counts as already saved', () => {
+  const open = async (settings) => {
+    getSettings.mockReset().mockResolvedValue(settings);
+    lookupPostcode.mockReset().mockResolvedValue(MORPETH);
+    saveHome.mockReset().mockResolvedValue(settings);
+    renderModal();
+    return screen.findByTestId('settings-radius-slider');
+  };
+
+  it.each([['never chosen', null], ['stored', 30]])(
+    'saves nothing on a click that does not move a slider whose radius was %s', async (_, localRadiusMiles) => {
+      const slider = await open({ ...HOMED, localRadiusMiles });
+
+      await land(() => fireEvent.mouseUp(slider));
+
+      expect(saveHome).not.toHaveBeenCalled();
+    },
+  );
+
+  it('counts the radius a home save carried, and clears the error it had left', async () => {
+    const slider = await open(HOMED);
+    saveHome.mockRejectedValueOnce(new Error('down'));
+    fireEvent.change(slider, { target: { value: '30' } });
+    await land(() => fireEvent.mouseUp(slider));
+    expect(screen.getByTestId('settings-radius-error')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+
+    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+    await land(() => fireEvent.mouseUp(slider));
+
+    expect(screen.queryByTestId('settings-radius-error')).toBeNull();
+    expect(saveHome).toHaveBeenCalledTimes(2);
+    expect(saveHome).toHaveBeenLastCalledWith('NE61 1AA', 55.17, -1.69, 30);
+  });
+});
+
+describe('UserSettingsModal — one dialog node across the drive-time refresh', () => {
+  beforeEach(() => {
+    [getSettings, refreshDriveTimes].forEach((fn) => fn.mockReset());
+  });
+
+  const node = () => screen.getByRole('dialog');
+
+  it('keeps the same node through the settings body, the spinner, the result and back', async () => {
+    getSettings.mockResolvedValue(PRO_SETTINGS);
+    const request = deferred();
+    refreshDriveTimes.mockReturnValue(request.promise);
+    renderModal();
+    const refresh = await screen.findByRole('button', { name: 'Refresh drive times' });
+    const dialog = node();
+
+    fireEvent.click(refresh);
+    expect(screen.getByTestId('settings-refresh-status')).toBeInTheDocument();
+    expect(node()).toBe(dialog);
+
+    await land(() => request.resolve({ locationsUpdated: 3, calculatedAt: '2026-04-02T10:00:00Z' }));
+    expect(screen.getByRole('button', { name: 'Back to settings' })).toBeInTheDocument();
+    expect(node()).toBe(dialog);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to settings' }));
+    expect(screen.getByTestId('settings-body')).toBeInTheDocument();
+    expect(node()).toBe(dialog);
+  });
+
+  it('keeps the same node when the refresh fails and the body returns', async () => {
+    getSettings.mockResolvedValue(PRO_SETTINGS);
+    const request = deferred();
+    refreshDriveTimes.mockReturnValue(request.promise);
+    renderModal();
+    const refresh = await screen.findByRole('button', { name: 'Refresh drive times' });
+    const dialog = node();
+
+    fireEvent.click(refresh);
+    expect(node()).toBe(dialog);
+
+    await land(() => request.reject(new Error('down')));
+    expect(screen.getByText('Something went wrong — please try again.')).toBeInTheDocument();
+    expect(node()).toBe(dialog);
+  });
+
+  it('still lands on Back to settings when the reader is resting on the dialog itself', async () => {
+    getSettings.mockResolvedValue(PRO_SETTINGS);
+    const request = deferred();
+    refreshDriveTimes.mockReturnValue(request.promise);
+    renderModal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh drive times' }));
+    // A press on blank space during the wait leaves focus on the root, which only the result view's
+    // own ref can tell apart from a control the reader chose.
+    node().focus();
+
+    await land(() => request.resolve({ locationsUpdated: 3, calculatedAt: '2026-04-02T10:00:00Z' }));
+    expect(screen.getByRole('button', { name: 'Back to settings' })).toHaveFocus();
+  });
+});
+
+describe('UserSettingsModal — an open delete region outlives a drive-time refresh', () => {
+  beforeEach(() => {
+    [getSettings, refreshDriveTimes].forEach((fn) => fn.mockReset());
+  });
+
+  /** Opens the region, types a password, then presses Refresh with its request held. */
+  const typeThenRefresh = async () => {
+    getSettings.mockResolvedValue(PRO_SETTINGS);
+    const request = deferred();
+    refreshDriveTimes.mockReturnValue(request.promise);
+    renderModal();
+    fireEvent.click(await screen.findByTestId('settings-delete-open'));
+    fireEvent.change(screen.getByTestId('settings-delete-password'), { target: { value: 'hunter2!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh drive times' }));
+    expect(screen.queryByTestId('settings-delete-region')).not.toBeInTheDocument();
+    return request;
+  };
+
+  const expectRegionAsLeft = () => {
+    expect(screen.getByTestId('settings-delete-region')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-delete-password')).toHaveValue('hunter2!');
+    expect(screen.queryByTestId('settings-delete-open')).not.toBeInTheDocument();
+  };
+
+  it('is still open, with the password, after the result is dismissed', async () => {
+    const request = await typeThenRefresh();
+    await land(() => request.resolve({ locationsUpdated: 3, calculatedAt: '2026-04-02T10:00:00Z' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to settings' }));
+
+    expectRegionAsLeft();
+  });
+
+  it('is still open, with the password, when the refresh fails', async () => {
+    const request = await typeThenRefresh();
+
+    await land(() => request.reject(new Error('down')));
+
+    expectRegionAsLeft();
+  });
+});
+
+describe('UserSettingsModal — what a radius save does with the home it gets back', () => {
+  const MEASURED = { ...HOMED, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' };
+
+  const commitRadius = async (settings, answer) => {
+    getSettings.mockReset().mockResolvedValue(settings);
+    saveHome.mockReset().mockResolvedValue(answer);
+    renderModal();
+    const slider = await screen.findByTestId('settings-radius-slider');
+    fireEvent.change(slider, { target: { value: '30' } });
+    await land(() => fireEvent.mouseUp(slider));
+    return slider;
+  };
+
+  it('sends nothing for a home with a postcode but no coordinates', async () => {
+    await commitRadius({ ...HOMED, homeLatitude: null }, HOMED);
+
+    expect(saveHome).not.toHaveBeenCalled();
+    expect(screen.getByTestId('settings-radius-status')).toHaveTextContent('');
+  });
+
+  it('keeps the place name when the answer carries none', async () => {
+    const { homePlaceName, ...unnamed } = { ...HOMED, homePlaceName: 'Edinburgh' };
+    await commitRadius({ ...unnamed, homePlaceName }, { ...unnamed, localRadiusMiles: 30 });
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('settings-home-current')).toHaveTextContent('Edinburgh');
+  });
+
+  it('keeps the drive times, and leaves Refresh off, when the answer still carries their stamp', async () => {
+    await commitRadius(MEASURED, { ...MEASURED, localRadiusMiles: 30 });
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('settings-drive-calc-time')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-refresh-drive-btn')).toBeDisabled();
+  });
+});
+
+describe('UserSettingsModal — the radius of a Pro reader with no home', () => {
+  it('is disabled, and says to set a postcode first', async () => {
+    getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, homePostcode: null });
+    renderModal();
+
+    const slider = await screen.findByTestId('settings-radius-slider');
+
+    expect(slider).toBeDisabled();
+    expect(screen.getByText('Set a home postcode first — the radius is measured from it.')).toBeInTheDocument();
+  });
+});
+
+describe('UserSettingsModal — what a refused refresh says', () => {
+  it.each([
+    [400, undefined, 'Set a home location first.'],
+    [429, undefined, 'Drive times were refreshed recently. Please wait before trying again.'],
+  ])('on a %s shows its own sentence', async (status, data, sentence) => {
+    getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, driveTimesCalculatedAt: null });
+    refreshDriveTimes.mockReset().mockRejectedValue({ response: { status, data } });
+    renderModal();
+
+    fireEvent.click(await screen.findByTestId('settings-refresh-drive-btn'));
+
+    expect(await screen.findByTestId('settings-refresh-error')).toHaveTextContent(sentence);
+  });
+});
+
+describe('UserSettingsModal — the "last calculated" label moves on while the dialog is open', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('counts the minutes without being reopened', async () => {
+    // Only the clock and the interval. jsdom drives animation frames off the global `setTimeout`: one it asks for
+    // while that is faked is thrown away by `useRealTimers`, and no frame fires again in this file, so every later
+    // test waiting for a dialog to take focus fails (seen on shuffled orders).
+    vi.useFakeTimers({
+      now: Date.parse('2026-04-01T10:00:10Z'), toFake: ['Date', 'setInterval', 'clearInterval'],
+    });
+    getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' });
+    renderModal();
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    const line = screen.getByTestId('settings-drive-calc-time');
+    expect(line).toHaveTextContent('Last calculated: Just now');
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+
+    expect(line).toHaveTextContent('Last calculated: 5 min ago');
+  });
+});
+
+describe('UserSettingsModal — the home location', () => {
+  const NO_HOME = {
+    ...PRO_SETTINGS, homePostcode: null, homeLatitude: null, homeLongitude: null, homePlaceName: null,
+  };
+  const HOME = { ...PRO_SETTINGS, homeLatitude: 55.95, homeLongitude: -3.19 };
+  const MOVED = {
+    ...HOME, homePostcode: 'NE61 1AA', homeLatitude: 55.17, homeLongitude: -1.69, homePlaceName: null,
+  };
+
+  beforeEach(() => {
+    [getSettings, lookupPostcode, saveHome, refreshDriveTimes].forEach((fn) => fn.mockReset());
+    lookupPostcode.mockResolvedValue(MORPETH);
+  });
+
+  const open = async (settings = HOME, props = {}) => {
+    getSettings.mockResolvedValue(settings);
+    renderModal(props);
+    return screen.findByTestId('settings-postcode-input');
+  };
+  const type = (value) => fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value } });
+  const lookUp = () => land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+  const save = () => land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+  const refreshButton = () => screen.getByTestId('settings-refresh-drive-btn');
+
+  it('saves the postcode found, not one typed over it since', async () => {
+    saveHome.mockReturnValue(new Promise(() => {}));
+    await open();
+    type('NE61 1AA');
+    await lookUp();
+    type('EH1');
+
+    await save();
+
+    expect(saveHome.mock.lastCall.slice(0, 3)).toEqual(['NE61 1AA', MORPETH.latitude, MORPETH.longitude]);
+    expect(screen.getByTestId('settings-postcode-input')).toHaveValue('EH1');
+  });
+
+  it('names a home by its postcode when neither the save nor the lookup gave a place', async () => {
+    const onHomeSaved = vi.fn();
+    const unnamed = { ...MORPETH, placeName: undefined };
+    lookupPostcode.mockResolvedValue(unnamed);
+    const answer = { ...MOVED, homePlaceName: undefined };
+    saveHome.mockResolvedValue(answer);
+    await open(HOME, { onHomeSaved });
+    type('NE61 1AA');
+    await lookUp();
+    await save();
+
+    expect(screen.getByTestId('settings-home-current')).toHaveTextContent('NE61 1AA');
+    expect(onHomeSaved).toHaveBeenCalledExactlyOnceWith({ ...answer, homePlaceName: null });
+  });
+
+  it.each(['a', 'Tab', 'Escape', ' '])('starts no lookup for the %j key in the field', async (key) => {
+    const input = await open();
+    type('NE61 1AA');
+
+    await land(() => fireEvent.keyDown(input, { key }));
+
+    expect(lookupPostcode).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['refused', { response: { status: 400 } }, 'Invalid postcode'],
+    ['out of reach', new Error('Network Error'), "Couldn't look that up. Try again."],
+    ['not answered by the postcode service', { response: { status: 502 } }, "Couldn't look that up. Try again."],
+  ])('drops the earlier result and says why when a lookup is %s', async (_name, failure, words) => {
+    await open();
+    type('NE61 1AA');
+    await lookUp();
+    expect(screen.getByTestId('settings-lookup-result')).toBeInTheDocument();
+    lookupPostcode.mockRejectedValue(failure);
+
+    await lookUp();
+
+    expect(screen.getByTestId('settings-lookup-error')).toHaveTextContent(words);
+    expect(screen.getByTestId('settings-postcode-input').classList.contains('field-error'))
+      .toBe(words === 'Invalid postcode');
+    expect(screen.queryByTestId('settings-lookup-result')).toBeNull();
+    expect(screen.getByTestId('settings-lookup-btn')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('sends the postcode trimmed, and looks up nothing for a field of spaces', async () => {
+    const input = await open();
+    type('   ');
+    await land(() => fireEvent.keyDown(input, { key: 'Enter' }));
+    expect(lookupPostcode).not.toHaveBeenCalled();
+
+    type('  NE61 1AA  ');
+    await lookUp();
+    expect(lookupPostcode).toHaveBeenCalledExactlyOnceWith('NE61 1AA');
+  });
+
+  it('keeps one postcode field, and the reader in it, through a lookup, a failed save and a save', async () => {
+    const input = await open();
+    input.focus();
+    type('NE61 1AA');
+    await land(() => fireEvent.keyDown(input, { key: 'Enter' }));
+    expect(screen.getByTestId('settings-postcode-input')).toBe(input);
+    expect(input).toHaveFocus();
+
+    saveHome.mockRejectedValueOnce(new Error('down')).mockResolvedValue(MOVED);
+    await save();
+    expect(screen.getByTestId('settings-postcode-input')).toBe(input);
+    expect(input).toHaveFocus();
+
+    await save();
+    expect(screen.getByTestId('settings-postcode-input')).toBe(input);
+    expect(input).toHaveValue('NE61 1AA');
+  });
+
+  it('sends a second press of Save nowhere, even once the first is answered', async () => {
+    const out = deferred();
+    saveHome.mockReturnValue(out.promise);
+    await open();
+    type('NE61 1AA');
+    await lookUp();
+    // The second write would only queue behind the first, so the first must answer for it to show.
+    await save();
+    await save();
+
+    await land(() => out.resolve(MOVED));
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws a first home: the line, the slider and Refresh all follow the save', async () => {
+    saveHome.mockResolvedValue(MOVED);
+    await open(NO_HOME);
+    expect(screen.queryByTestId('settings-home-current')).toBeNull();
+    expect(screen.getByTestId('settings-radius-slider')).toBeDisabled();
+    expect(refreshButton()).toBeDisabled();
+
+    type('NE61 1AA');
+    await lookUp();
+    await save();
+
+    expect(screen.getByTestId('settings-home-current')).toHaveTextContent('Morpeth');
+    expect(screen.getByTestId('settings-radius-slider')).toBeEnabled();
+    expect(refreshButton()).toBeEnabled();
+    expect(screen.queryByTestId('settings-lookup-result')).toBeNull();
+  });
+
+  /** A save still out, then Refresh pressed: the two answers land in the order asked for. */
+  const overlap = async (first) => {
+    const saved = deferred();
+    const measured = deferred();
+    saveHome.mockReturnValue(saved.promise);
+    refreshDriveTimes.mockReturnValue(measured.promise);
+    await open();
+    type('NE61 1AA');
+    await lookUp();
+    await save();
+    await land(() => fireEvent.click(refreshButton()));
+    const answerSave = () => land(() => saved.resolve(MOVED));
+    const answerRefresh = () => land(() => measured.resolve({
+      locationsUpdated: 3, calculatedAt: new Date().toISOString(),
+    }));
+    await (first === 'save' ? answerSave() : answerRefresh());
+    await (first === 'save' ? answerRefresh() : answerSave());
+    await land(() => fireEvent.click(screen.getByTestId('settings-refresh-dismiss')));
+  };
+
+  it('after a save lands under the spinner: the new home, the new stamp, and Refresh still offered', async () => {
+    await overlap('save');
+
+    expect(screen.getByTestId('settings-home-current')).toHaveTextContent('Morpeth');
+    expect(screen.getByTestId('settings-drive-calc-time')).toBeInTheDocument();
+    expect(refreshButton()).toBeEnabled();
+    expect(screen.queryByTestId('settings-lookup-result')).toBeNull();
+  });
+
+  it('after a save lands behind the refresh: the new home, no stamp, and Refresh offered', async () => {
+    await overlap('refresh');
+
+    expect(screen.getByTestId('settings-home-current')).toHaveTextContent('Morpeth');
+    expect(screen.queryByTestId('settings-drive-calc-time')).toBeNull();
+    expect(refreshButton()).toBeEnabled();
+  });
+});
+
+describe('UserSettingsModal — what the one read on opening seeds', () => {
+  const SERVED = {
+    ...PRO_SETTINGS,
+    homeLatitude: 55.95,
+    homeLongitude: -3.19,
+    localRadiusMiles: 36,
+    marketingEmailOptIn: true,
+    driveTimesCalculatedAt: '2026-04-01T10:00:00Z',
+  };
+
+  beforeEach(() => {
+    [getSettings, lookupPostcode, saveHome, refreshDriveTimes].forEach((fn) => fn.mockReset());
+    getSettings.mockResolvedValue(SERVED);
+  });
+
+  it('seeds the field, the radius, the consent box and which home the drive times are for', async () => {
+    renderModal();
+    expect(await screen.findByTestId('settings-postcode-input')).toHaveValue('EH1 1BB');
+    expect(screen.getByTestId('settings-radius-slider')).toHaveValue('36');
+    expect(screen.getByRole('checkbox', { name: /occasional emails/i })).toBeChecked();
+    expect(screen.getByTestId('settings-refresh-drive-btn')).toBeDisabled();
+  });
+
+  it('gives the write queue the served radius, which the next home save carries', async () => {
+    lookupPostcode.mockResolvedValue(MORPETH);
+    saveHome.mockReturnValue(new Promise(() => {}));
+    renderModal();
+    await screen.findByTestId('settings-postcode-input');
+
+    await saveMorpeth();
+
+    expect(saveHome).toHaveBeenCalledExactlyOnceWith('NE61 1AA', 55.17, -1.69, 36);
+  });
+
+  it('leaves the reader on the new home line after a save, though the dialog was opened for the field', async () => {
+    lookupPostcode.mockResolvedValue(MORPETH);
+    saveHome.mockResolvedValue({ ...SERVED, homePostcode: 'NE61 1AA', driveTimesCalculatedAt: null });
+    renderModal({ focusField: 'postcode' });
+    await waitFor(() => expect(screen.getByTestId('settings-postcode-input')).toHaveFocus());
+    fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+    screen.getByTestId('settings-save-home-btn').focus();
+
+    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+
+    expect(screen.getByTestId('settings-home-current')).toHaveFocus();
+  });
+
+  it.each([
+    ['a Lite reader with a home', 'LITE_USER', 'EH1 1BB', true],
+    ['a Pro reader with no home', 'PRO_USER', null, false],
+  ])('tells %s what a postcode sets only if their plan lacks drive times', async (_who, role, homePostcode, told) => {
+    getSettings.mockResolvedValue({ ...SERVED, role, homePostcode });
+    renderModal();
+    await screen.findByTestId('settings-postcode-input');
+
+    expect(screen.queryByText(/Your postcode sets your light times/) !== null).toBe(told);
+  });
+
+  it('reads once per opening, through a refresh and back, and does not take the field again', async () => {
+    getSettings.mockResolvedValue({ ...SERVED, driveTimesCalculatedAt: null });
+    refreshDriveTimes.mockResolvedValue({ locationsUpdated: 1, calculatedAt: new Date().toISOString() });
+    renderModal({ focusField: 'postcode' });
+    await waitFor(() => expect(screen.getByTestId('settings-postcode-input')).toHaveFocus());
+
+    await land(() => fireEvent.click(screen.getByTestId('settings-refresh-drive-btn')));
+    await land(() => fireEvent.click(screen.getByTestId('settings-refresh-dismiss')));
+
+    expect(screen.getByTestId('settings-drive-calc-time')).toHaveFocus();
+    expect(getSettings).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('UserSettingsModal — a home save that lands leaves a newer lookup alone', () => {
+  const NEWER = {
+    postcode: 'EH1 1AA', placeName: 'Old Town', latitude: 55.95, longitude: -3.19,
+  };
+  const MOVED = {
+    ...PRO_SETTINGS, homePostcode: 'NE61 1AA', homeLatitude: 55.17, homeLongitude: -1.69, homePlaceName: null,
+  };
+
+  beforeEach(() => {
+    [getSettings, lookupPostcode, saveHome, refreshDriveTimes].forEach((fn) => fn.mockReset());
+    getSettings.mockResolvedValue(PRO_SETTINGS);
+    lookupPostcode.mockResolvedValueOnce(MORPETH).mockResolvedValueOnce(NEWER);
+  });
+
+  const type = (value) => fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value } });
+  const lookUp = () => land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+  const pressSave = () => land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+
+  it('keeps the newer result and its Save, and leaves focus where the reader is', async () => {
+    const first = deferred();
+    saveHome.mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => {}));
+    renderModal();
+    await screen.findByTestId('settings-postcode-input');
+    type('NE61 1AA');
+    await lookUp();
+    await pressSave();
+    type('EH1 1AA');
+    await lookUp();
+    screen.getByTestId('settings-lookup-btn').focus();
+
+    await land(() => first.resolve(MOVED));
+
+    expect(screen.getByTestId('settings-lookup-result')).toHaveTextContent('Old Town');
+    expect(screen.getByTestId('settings-lookup-btn')).toHaveFocus();
+    await pressSave();
+    expect(saveHome.mock.lastCall.slice(0, 3)).toEqual(['EH1 1AA', NEWER.latitude, NEWER.longitude]);
   });
 });

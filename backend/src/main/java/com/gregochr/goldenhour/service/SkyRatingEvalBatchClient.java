@@ -128,6 +128,12 @@ public class SkyRatingEvalBatchClient {
             return ClaudeBatchOutcome.failure(customId, "REFUSAL", EvaluationFailure.TYPE_REFUSAL,
                     "Claude refused to evaluate this fixture (stop_reason=refusal)", billed);
         }
+        if (StopReason.SCHEMA_ENFORCEMENT_FAILED.equals(stopReason)) {
+            return ClaudeBatchOutcome.failure(customId, "SCHEMA_ENFORCEMENT_FAILED",
+                    EvaluationFailure.TYPE_REPLY_UNREADABLE,
+                    "Claude's response did not match the requested output schema "
+                            + "(stop_reason=schema_enforcement_failed)", billed);
+        }
         if (StopReason.MAX_TOKENS.equals(stopReason)) {
             return ClaudeBatchOutcome.failure(customId, "MAX_TOKENS", "truncation_error",
                     "Claude's response was truncated at the max_tokens limit "

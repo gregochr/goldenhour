@@ -4,6 +4,8 @@ import com.gregochr.goldenhour.client.LightPollutionClient;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.ServiceName;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.LocationTaskEvent;
 import com.gregochr.goldenhour.model.LocationTaskState;
 import com.gregochr.goldenhour.model.RunPhase;
@@ -130,7 +132,8 @@ public class BortleEnrichmentService {
 
             if (brightness != null) {
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.LIGHT_POLLUTION,
-                        "GET", callUrl, null, callDurationMs, 200, null, true, null);
+                        HttpExchange.get(callUrl, callDurationMs, 200),
+                        CallOutcome.ok());
                 location.setSkyBrightnessSqm(brightness.sqm());
                 location.setBortleClass(brightness.bortle());
                 // Scoped: this snapshot was loaded before a run of remote calls and may be stale,
@@ -144,7 +147,8 @@ public class BortleEnrichmentService {
                         location.getName(), brightness.sqm(), brightness.bortle());
             } else {
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.LIGHT_POLLUTION,
-                        "GET", callUrl, null, callDurationMs, null, null, false, "API returned no data");
+                        HttpExchange.get(callUrl, callDurationMs, null),
+                        CallOutcome.failed("API returned no data"));
                 failed.add(location.getName());
                 publishEvent(jobRun.getId(), location, LocationTaskState.FAILED, "API returned no data");
                 LOG.warn("Failed to enrich '{}' — will remain null", location.getName());

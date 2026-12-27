@@ -20,8 +20,15 @@ not pruned by that job.
 | `forecast_score` (V108) | **no** — `uq_forecast_score_component` is UNIQUE on (forecast_type, location, date, event); latest evaluation wins, deliberately matching `cached_evaluation` semantics — ⚠️ since round 13's "gap 2", "latest" means latest by `pipeline_run_id` ordering, never by arrival order: `ForecastScoreWriter#upsert` rejects an incoming write whose `pipelineRunId` is strictly smaller than the stored row's, see the round-13 bullet below | the Pass-2 dual write in `ForecastResultHandler` | **`ForecastDtoMapper`** (the API DTO's Claude BLUEBELL rating) and **`SlotSignalReader`** (hot-topic components INVERSION, BLUEBELL and, since V186, MIST — Claude's valley mist band on the row's `summary`, read only through `SlotSignals.effectiveMistPotential()` as the stand-in for a slot whose calculator reading was never written; read by all seven slot-signal strategies and by the "Coming up" panel's dust, inversion and mist conditions) — ⚠️ *not* a proving surface any more, whatever the older comments said. ⚠️ **The two readers now apply DIFFERENT rules, on purpose (owner decision, 2026-09-29 — the two-question rule; see the "Hot topics are recomputed LIVE" bullet above).** `ForecastDtoMapper` serves this component as a RATING (the DTO's bluebell score), so it keeps the retraction rule: a component here is evidence exactly like a rating, and a nightly Gate 4 stability skip retracts it the same way, dropping (never serving) a component whose own `evaluated_at` predates the slot's most recent stability skip, via `EvaluationViewService.isRetractedByStabilitySkip` against a `loadStabilitySkips` map it loads once per `toDtoList` call and once per single-row `toDto`. `SlotSignalReader` applies **no retraction of any kind** — it briefly did, for one day (commit c6e14cc8, reverted the next day by the owner decision above), and now returns every INVERSION/BLUEBELL component exactly as stored, whatever a later stability skip or triage stand-down has since decided about the RATING for the same slot. `slot_atmosphere` readings (dust, surge, snow, since V158 cloud inversion likelihood and since V185 valley mist likelihood, `mist_score`/`mist_scored`) were never retracted on either path — measured/forecast atmospheric INPUT, never Claude's opinion. A stale `forecast_score` row hidden behind a newer TRIAGE row is therefore not a gap on the hot-topic path — nothing there is retracted by design — and remains, as before, unaddressed on the `ForecastDtoMapper`/rating side (no fresh row is ever written for a triage stand-down the way `forecast_evaluation` always gets one) |
 | `forecast_evaluation` | **yes**, insert-only and never pruned — ⚠️ **one exception: `HOURLY` rows** (the wildlife comfort table) are *replaced* per place and date by `WildlifeComfortRefreshJob` twice a day, never accumulated; no scored `SUNRISE`/`SUNSET` row is ever deleted | the batch path (`ForecastService.persistPendingEvaluation` inserts the `PENDING` row, `ForecastResultHandler` scores it in place) and the triage stand-down rows `ForecastService.fetchWeatherAndTriage` writes, and (HOURLY comfort rows only) `WildlifeComfortRefreshJob`; the synchronous engine that used to add rows on admin runs was deleted in 2026-10 | `GET /api/forecast` (the map's primary endpoint), `EvaluationViewService`, `ForecastCalibrationService`; since V186 the row also carries Claude's `mist_potential` echo (a flagged site only), served as `ForecastEvaluationDto.mistPotential` for the map badge and nothing else |
 
+⚠️ **A second reader of the stored runs: the forecast history** (`ForecastHistoryService`, `GET /api/forecast/history`,
+`forecast-moved-plan.md`). It shows each scored row of one slot (at `scored_at`) with the slot's `SKIPPED_STABILITY`
+dispositions as gaps, and adds **no precedence rule**: what the card shows comes from `EvaluationViewService.forLocation`
+(a slot still ahead) or `AsOfEventResolver` (a passed one), and ends the list. A rating that reached only
+`cached_evaluation` is therefore the last point, dated by its cache write; earlier cache-only values are not recoverable
+(the cache is overwritten). It gives no history for canopy places, whose star no table keeps.
+
 ⚠️ **Two diagnostic additions to `forecast_evaluation` (V164).** `forecast_evaluation.sky_rating` is Claude's own sky
-component before the tide score is averaged in (`rating` stays the combined star); ⚠️ the tide may lift that combined star at most ONE star above the sky score (`RatingCombiner`, 2026-10-30: sky 2 + tide 5 is 3★, not 4★; a tide dragging the rating down is unchanged, and the cap applies only to a sky + tide pair, never to bluebell peers); it is written only by the batch result
+component before the tide score is averaged in (`rating` stays the combined star); ⚠️ a good sky is needed always: the tide only lifts the combined star when the sky is already 4★ and the tide is good on a spring or king date (score 5; good is `TideContext.tideGood`: aligned, or a water level at the event in the best 25% of the past year for what the place wants, `tide-water-level-plan.md`), giving 5★ (sky 3 + tide 5 stays 3★, sky 2 + tide 5 stays 2★), and a tide that is not good drags it down by at most one star below the sky (sky 5 + tide 1 is 4★; `RatingCombiner.clampTideEffect`, 2026-11-27, `docs/engineering/tide-lift-plan.md`, replacing the 2026-10-30 one-star lift cap; the clamp applies only to a sky + tide pair, never to bluebell peers); it is written only by the batch result
 handler, and is null for the sky-not-forecast substitution, triage rows, rows scored earlier, and
 is never served on a DTO. `forecast_evaluation_prompt` (side table, keyed by `evaluation_id`, `ON DELETE CASCADE`) holds the
 exact user message each batch SKY request sent, stored by `ForecastPromptStore` from the one build in
@@ -131,7 +138,7 @@ above was built for.
 ⚠️ **Round 13's fix joined `forecast_batch` and allowed every disposition except `SKIPPED_CACHED` to
 supersede — both wrong, proven against production on 2026-09-29.** Pipeline run 249 (INTRADAY,
 trigger 14:00:00 UTC): all three Anthropic batch submissions failed with HTTP 500, so
-`ScheduledBatchEvaluationService#persistCycleDispositions` anchored the cycle's 589 dispositions —
+`SubmissionDispositions#persistCycleDispositions` anchored the cycle's 589 dispositions —
 510 `EVALUATED`, 76 `SKIPPED_TRIAGED`, 3 `SKIPPED_UNKNOWN_LOCATION` — to a disposition-only "anchor
 run" job_run with **no `forecast_batch` row at all** (`forecast_batch` holds zero rows for that
 job_run_id; over five days, 589 of 13,120 disposition rows join to no batch at all). Round 13's
@@ -180,7 +187,7 @@ MAX comparison regardless of when an older cycle's Claude result happens to arri
 ⚠️ **Correction 3: `forecast_score` was still reachable by a superseded response until round 14,
 because it writes per-response, before the merge-level check ever runs.** `ForecastResultHandler`
 writes `forecast_score` inside `buildResult`/`buildWoodlandResult`/`buildBluebellResult`, which run
-once PER ANTHROPIC RESPONSE as `BatchResultProcessor` consumes the Batch API's streaming result
+once PER ANTHROPIC RESPONSE as `BatchResultProcessor`'s `ForecastBatchPass` consumes the Batch API's streaming result
 reader — and that reader only learns a batch's location set as it streams, so there is no point
 "before any result of the batch is parsed" at which every location it will touch is already known.
 A true batch-wide hoist is therefore not possible without buffering an entire batch before writing
@@ -299,38 +306,25 @@ Two consequences worth stating plainly:
 - ⚠️ **The raw `BriefingEvaluationService` cache is a store, never a read surface — every reader that
   produces something a person or admin sees goes through `EvaluationViewService`'s retraction-aware
   read instead.** Two callers read `briefingEvaluationService.getCachedScores` directly until a Codex
-  review of #940 caught it: `BriefingRollupBuilder.computeRegionStats` (the best-bet advisor's
-  region-level rollup — its `claudeAverageRating`/coverage figures) and
-  `PipelineRunPickService.lookupAverageRating` (the `pipeline_run_pick.claude_average_rating`
-  cross-run comparison snapshot, read by `PipelineRunsView`'s picks). Both read the cache **before**
-  retraction is applied, so a rating a nightly stability skip had already withdrawn from the Plan
-  card and the map still counted toward the advisor's pick and the run-to-run comparison — the exact
-  "every surface must agree" requirement this whole feature exists for, broken one layer further in.
-  The same gap is older than the stability-skip feature: a rating superseded by a newer **triage**
-  row was equally still in the raw cache, uncounted nowhere else in the product. Both close the same
-  way — `EvaluationViewService.getLiveScoresForEnrichment(regionName, date, targetType)`, a sibling of
+  review of #940 caught it (the best-bet advisor's region rollup and the pick snapshot of
+  `PipelineRunPickService`, both deleted 2026-11-21 with the advisor). Both read the cache **before**
+  retraction is applied, so a rating a nightly stability skip had already withdrawn from the Plan card
+  and the map still counted — the exact "every surface must agree" requirement this whole feature
+  exists for, broken one layer further in. The same gap is older than the stability-skip feature: a
+  rating superseded by a newer **triage** row was equally still in the raw cache. The fix is
+  `EvaluationViewService.getLiveScoresForEnrichment(regionName, date, targetType)`, a sibling of
   `getScoresForEnrichment` that applies the identical cached-vs-forecast-row precedence and
   stability-skip retraction and then, unlike its sibling, **filters out every `retracted()` marker**
   before returning: `getScoresForEnrichment` has to be able to say "this was here and a skip is why it
   is not any more" for `BriefingRegionEvaluationRollup.enrichSlot` to clear an embedded rating rather
   than leave it (above), but a caller with no such branch has no use for a marker whose every numeric
-  field is null — it would either NPE on the rating or silently count the marker as "no opinion",
-  neither a decision anyone made. `getLiveScoresForEnrichment` removes that whole class of mistake by
-  construction: what comes back contains no retracted entries and no superseded ratings, exactly as
-  if the affected location had never been evaluated at all. `BriefingRollupBuilder` and
-  `PipelineRunPickService` now depend on `EvaluationViewService` instead of `BriefingEvaluationService`
-  directly (the latter dependency is gone from both, and from `BriefingBestBetAdvisor`, which only
-  ever held it to construct the rollup builder) — no circular dependency resulted, so neither needed
-  `@Lazy` beyond the one already on `BriefingBestBetAdvisor`'s own `EvaluationViewService` param,
-  matching `BriefingService`'s existing `@Lazy EvaluationViewService`. ⚠️ **A second, deliberate
-  widening rides along, not just retraction.** Before this fix `computeRegionStats` only ever saw a
-  location with a `cached_evaluation` entry; `getScoresForEnrichment` also resolves a location whose
-  *only* evidence is a scored or triaged `forecast_evaluation` row, so such a location is now counted
-  in the advisor's rollup and the pick snapshot too — narrowing the divergence between what the
-  advisor is shown and what the Plan tab and map already serve, not merely retracting stale ratings.
-  ⚠️ **The pre-existing fail-open roster-hygiene residual is unchanged, not fixed, by this move** — a
-  location renamed, disabled or moved to another region since the batch wrote its cache entry still
-  answers under a name no slot claims (`computeRegionStats`'s own javadoc), because
+  field is null. `getLiveScoresForEnrichment` removes that whole class of mistake by construction:
+  what comes back contains no retracted entries and no superseded ratings, exactly as if the affected
+  location had never been evaluated at all. ⚠️ **A second, deliberate widening rides along, not just
+  retraction:** `getScoresForEnrichment` also resolves a location whose *only* evidence is a scored or
+  triaged `forecast_evaluation` row. ⚠️ **The pre-existing fail-open roster-hygiene residual is
+  unchanged, not fixed, by this move** — a location renamed, disabled or moved to another region since
+  the batch wrote its cache entry still answers under a name no slot claims, because
   `getScoresForEnrichment` carries that same cache-outlives-the-roster entry forward for the identical
   reason (dropping it would be an unrelated behaviour change). Two write-path readers of the raw cache
   were checked and correctly left alone: `ForecastResultHandler.hasSkyScoredEntry` asks "did *this same
@@ -339,29 +333,17 @@ Two consequences worth stating plainly:
   across cycles) cannot answer and must not be asked to; and `EvaluationViewService`'s own
   `loadCachedEvaluations` (the DB-fallback half of `forDateRange`) feeds `mergeToView` per location,
   which is already retraction-aware, so it was never a naked reader in the first place.
-- ⚠️ **A reader that covers a whole window loads it ONCE — the rule the paragraph above got wrong the
-  first time.** `BriefingRollupBuilder.computeRegionStats` and `logCacheCoverage` originally called
-  `EvaluationViewService.getLiveScoresForEnrichment` per region **and** event — up to
-  `PlanRenderLimits.MAX_VISIBLE_EVENTS` (6 then; up to 8 since the whole-day horizon) events × the region count × 2 call sites, each call
-  costing three queries (the enabled roster, the latest forecast rows, the stability dispositions):
-  roughly 216 queries per best-bet rollup against production's ~6 regions, where the direct in-memory
-  cache read this whole feature replaced cost none. A second Codex re-review of #940 caught it.
+- ⚠️ **A reader that covers a whole window loads it ONCE.** A rollup that called
+  `EvaluationViewService.getLiveScoresForEnrichment` per region **and** event (the retired best-bet
+  rollup did, up to 8 events × the region count × 2 call sites at three queries each, roughly 216
+  queries per rollup) was caught by a second Codex re-review of #940.
   `EvaluationViewService.getLiveScoresForEnrichmentBulk(start, end, types)` is the fix — the
   `getLiveScoresForEnrichment` sibling of `getScoresForEnrichmentBulk`, filtering out retraction
-  markers the identical way — and `BriefingRollupBuilder.loadLiveScores` calls it exactly ONCE per
-  `buildRollupJson`, over the whole rollup's date range and every target type its days carry;
-  `computeRegionStats` and `logCacheCoverage` both read the one pre-loaded map by
-  `"regionName|date|targetType"` key, never calling `EvaluationViewService` themselves. Single-key
-  `getLiveScoresForEnrichment` keeps exactly one caller, `PipelineRunPickService.lookupAverageRating`
-  — at most a handful of calls per pipeline run (`persist` documents "normally 1 or 2" picks), so the
-  single-key cost is the right shape there and a bulk load would trade a small, bounded cost for the
-  same fixed per-call cost the bulk accessor itself carries, for no benefit. The **build path** for
-  the Plan payload itself had the identical shape of bug, one query narrower: `BriefingService`'s
-  `enrichWithCachedScores` call used to hand `BriefingRegionEvaluationRollup.enrich` the single-key
-  `evaluationViewService::getScoresForEnrichment` as its resolver, one call per region/event — 2
-  queries each before the stability-skip retraction feature added a third
-  (`loadStabilitySkips`), which is what turned a pre-existing, tolerated pattern into a fix worth
-  making in the same pass. `BriefingService.bulkScoreResolver` now loads
+  markers the identical way; `AsOfEventResolver` and the force-evaluation collector read it. The
+  **build path** for the Plan payload itself had the identical shape of bug, one query narrower:
+  `BriefingService`'s `enrichWithCachedScores` call used to hand
+  `BriefingRegionEvaluationRollup.enrich` the single-key `evaluationViewService::getScoresForEnrichment`
+  as its resolver, one call per region/event. `BriefingBulkResolvers.scores` now loads
   `getScoresForEnrichmentBulk` once per build (the marker-preserving sibling, since
   `BriefingRegionEvaluationRollup.enrichSlot` still needs to see a retraction marker to clear an
   embedded rating — see above) and hands `rollup.enrich` a closure over it, the identical shape
@@ -379,9 +361,9 @@ Two consequences worth stating plainly:
   and their query counts are back to what they were before the exemption existed. Measured now: one
   `GET /api/briefing` serve issues exactly **3** queries for scores+stability together
   (`findAllEnabled`, `loadStabilitySkips`, `findLatestRunPerSlotByLocationIds`) via the single
-  `reEnrichVerdicts` call; one briefing BUILD issues **6** — the same 3 from `BriefingService
-  .bulkScoreResolver`'s own call plus another 3 from `BriefingRollupBuilder.loadLiveScores`'s
-  independent call for the best-bet advisor's rollup.
+  `reEnrichVerdicts` call; one briefing BUILD issued **6** while the best-bet advisor's rollup ran: the same 3 from
+  `BriefingBulkResolvers.scores`'s own call plus another 3 from the rollup's independent call
+  (the advisor was retired 2026-11-21, so a build is now back to the one call's 3).
 - ⚠️ **The verdict-minimum-sample rule's "examined" evidence (P1-A) is loaded by a SEPARATE pair of
   methods, never folded into the counts just above** — a second Codex review of #943 (P1-A, round
   2) found the first cut's own fold (stamping a synthetic `BriefingEvaluationResult.triagedByBatch`
@@ -414,17 +396,16 @@ Two consequences worth stating plainly:
   a `forecast_run_disposition` row at all, so the disposition channel alone would miss it.
   `VerdictSampleGate.examinedCount`'s own `claudeRating() == null` guard (unchanged) still prevents
   double-counting a slot that is both rated and named by either channel. Only the two production
-  sites that call `BriefingRegionEvaluationRollup.enrich` — `BriefingService.bulkTriagedResolver`
+  sites that call `BriefingRegionEvaluationRollup.enrich` — `BriefingBulkResolvers.triaged`
   and `ServedBriefingAssembler#reEnrichVerdicts`'s own triaged index — pay for this pair of queries;
-  `BriefingRollupBuilder.loadLiveScores` (the best-bet advisor's separate rollup, which never calls
-  `enrich`) has no use for triaged names and no longer pays for them either, a genuine reduction
-  from what the first cut cost it. One `GET /api/briefing` serve now issues **5** queries in total
+  the retired best-bet advisor's separate rollup never called `enrich` and so never paid for them. One `GET /api/briefing` serve now issues **5** queries in total
   for scores+stability+triaged (the 3 above plus the triaged pair), or **6** when any latest
   disposition is `EVALUATED`/`FORCE_EVALUATED` (the honesty filter's cycle-ended query,
   `PipelineRunRepository.findEndedDispositionJobRunIds`; the triaged pair is now `loadServeTriage`'s one
   disposition read plus the roster); one briefing BUILD issues
-  **8** — the 6 above (3 + 3 from the two independent score-resolver bulk loads) plus the triaged
-  pair, paid ONCE, only by `BriefingService.bulkTriagedResolver` (the build path never runs the
+  **5** now (it was 8 while the best-bet advisor's rollup made its own 3-query load) — the one
+  score-resolver bulk load's 3 plus the triaged
+  pair, paid ONCE, only by `BriefingBulkResolvers.triaged` (the build path never runs the
   cycle query: `getTriagedByBatchLocationNamesBulk` reads without it).
 
 ---

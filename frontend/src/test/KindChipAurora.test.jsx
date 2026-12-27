@@ -75,18 +75,18 @@ describe('aurora chip tokens', () => {
   const hex = (name) => css.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6});`))?.[1]?.toLowerCase();
 
   it('pin the four token hexes to the banner SEVERITY rows so they cannot drift', () => {
-    expect(hex('--color-plex-aurora')).toBe(SEVERITY.MODERATE.acc.toLowerCase());
-    expect(hex('--color-plex-aurora-bright')).toBe(SEVERITY.MODERATE.ink.toLowerCase());
-    expect(hex('--color-plex-aurora-strong')).toBe(SEVERITY.STRONG.acc.toLowerCase());
-    expect(hex('--color-plex-aurora-strong-bright')).toBe(SEVERITY.STRONG.ink.toLowerCase());
+    expect(hex('--color-aurora')).toBe(SEVERITY.MODERATE.acc.toLowerCase());
+    expect(hex('--color-aurora-bright')).toBe(SEVERITY.MODERATE.ink.toLowerCase());
+    expect(hex('--color-aurora-strong')).toBe(SEVERITY.STRONG.acc.toLowerCase());
+    expect(hex('--color-aurora-strong-bright')).toBe(SEVERITY.STRONG.ink.toLowerCase());
   });
 
   it('style the moderate chip and the strong variant from them', () => {
     const base = css.match(/\.wf-hc-sun\.aurora \{[^}]*\}/)?.[0] ?? '';
-    expect(base).toMatch(/var\(--color-plex-aurora-bright\)/);
-    expect(base).toMatch(/var\(--color-plex-aurora\)/);
+    expect(base).toMatch(/var\(--color-aurora-bright\)/);
+    expect(base).toMatch(/var\(--color-aurora\)/);
     const strong = css.match(/\.wf-hc-sun\.aurora\[data-aurora-level="strong"\] \{[^}]*\}/)?.[0] ?? '';
-    expect(strong).toMatch(/var\(--color-plex-aurora-strong-bright\)/);
-    expect(strong).toMatch(/var\(--color-plex-aurora-strong\)/);
+    expect(strong).toMatch(/var\(--color-aurora-strong-bright\)/);
+    expect(strong).toMatch(/var\(--color-aurora-strong\)/);
   });
 });

@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import static com.gregochr.goldenhour.service.OpenMeteoUsageTestSupport.usage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.atLeast;
@@ -73,7 +74,7 @@ class OpenMeteoClientTest {
 
     @BeforeEach
     void setUp() {
-        openMeteoClient = new OpenMeteoClient(forecastApi, airQualityApi, new ObjectMapper());
+        openMeteoClient = new OpenMeteoClient(forecastApi, airQualityApi, new ObjectMapper(), usage());
     }
 
     @Test
@@ -134,7 +135,7 @@ class OpenMeteoClientTest {
     void batchParsing_singleObject_returnsSingleElement() {
         RestClient mockForecastClient = mock(RestClient.class);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 mockForecastClient, null);
 
         String singleJson = "{\"latitude\":55.0,\"longitude\":-1.5}";
@@ -152,7 +153,7 @@ class OpenMeteoClientTest {
     void batchParsing_array_returnsMultipleElements() {
         RestClient mockForecastClient = mock(RestClient.class);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 mockForecastClient, null);
 
         String arrayJson = "[{\"latitude\":55.0,\"longitude\":-1.5},"
@@ -174,7 +175,7 @@ class OpenMeteoClientTest {
     void fetchForecastBatch_oversizeInput_combinesTwoChunks() {
         RestClient mockForecastClient = mock(RestClient.class);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 mockForecastClient, null);
         client.interChunkDelayMs = 0;
 
@@ -197,7 +198,7 @@ class OpenMeteoClientTest {
     void fetchAirQualityBatch_oversizeInput_combinesTwoChunks() {
         RestClient mockAirQualityClient = mock(RestClient.class);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 null, mockAirQualityClient);
         client.interChunkDelayMs = 0;
 
@@ -215,7 +216,7 @@ class OpenMeteoClientTest {
     void fetchForecastBatch_exactLimit_returnsAll() {
         RestClient mockForecastClient = mock(RestClient.class);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 mockForecastClient, null);
 
         List<double[]> coords = buildCoords(OpenMeteoClient.BATCH_COORD_LIMIT);
@@ -234,7 +235,7 @@ class OpenMeteoClientTest {
     void fetchForecastBriefingBatch_middleChunkFails_preservesOtherChunks() {
         RestClient mockForecastClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 mockForecastClient, null);
         client.interChunkDelayMs = 0;
         client.rateLimitBackoffMs = 0;
@@ -261,7 +262,7 @@ class OpenMeteoClientTest {
     void fetchForecastBriefingBatch_allChunksFail_returnsAllNullsWithoutThrowing() {
         RestClient mockForecastClient = mock(RestClient.class);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 mockForecastClient, null);
         client.interChunkDelayMs = 0;
         client.rateLimitBackoffMs = 0;
@@ -282,7 +283,7 @@ class OpenMeteoClientTest {
     void fetchForecastBriefingBatch_allChunksSucceed_noNullEntries() {
         RestClient mockForecastClient = mock(RestClient.class);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 mockForecastClient, null);
         client.interChunkDelayMs = 0;
 
@@ -304,7 +305,7 @@ class OpenMeteoClientTest {
     void fetchForecastBriefingBatch_transientTimeout_succeedsOnRetry() {
         RestClient mockForecastClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 mockForecastClient, null);
         client.interChunkDelayMs = 0;
         client.chunkRetryBackoffMs = 0;
@@ -330,7 +331,7 @@ class OpenMeteoClientTest {
     void fetchForecastBriefingBatch_transientExhausted_otherChunksPreserved() {
         RestClient mockForecastClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 mockForecastClient, null);
         client.interChunkDelayMs = 0;
         client.chunkRetryBackoffMs = 0;
@@ -362,7 +363,7 @@ class OpenMeteoClientTest {
     void fetchForecastBriefingBatch_rateLimitNotRetried() {
         RestClient mockForecastClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 mockForecastClient, null);
         client.interChunkDelayMs = 0;
         client.rateLimitBackoffMs = 0;
@@ -393,7 +394,7 @@ class OpenMeteoClientTest {
     void fetchForecastBriefingBatch_nonTransientNotRetried() {
         RestClient mockForecastClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 mockForecastClient, null);
         client.interChunkDelayMs = 0;
         client.chunkRetryBackoffMs = 0;
@@ -422,7 +423,7 @@ class OpenMeteoClientTest {
     void fetchForecastBriefingBatch_connectionReset_succeedsOnSecondAttempt() {
         RestClient mockForecastClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 mockForecastClient, null);
         client.interChunkDelayMs = 0;
         client.chunkRetryBackoffMs = 0;
@@ -457,7 +458,7 @@ class OpenMeteoClientTest {
 
     private OpenMeteoClient clientWithNoDelays(RestClient forecastClient, RestClient airQualityClient) {
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(), forecastClient, airQualityClient);
+                forecastApi, airQualityApi, new ObjectMapper(), usage(), forecastClient, airQualityClient);
         client.interChunkDelayMs = 0;
         client.rateLimitBackoffMs = 0;
         client.chunkRetryBackoffMs = 0;
@@ -716,7 +717,7 @@ class OpenMeteoClientTest {
     private OpenMeteoClient pressureClient(MockRestServiceServer[] serverOut) {
         RestClient.Builder builder = RestClient.builder().baseUrl("http://open-meteo.test");
         serverOut[0] = MockRestServiceServer.bindTo(builder).build();
-        OpenMeteoClient client = new OpenMeteoClient(forecastApi, airQualityApi, new ObjectMapper(),
+        OpenMeteoClient client = new OpenMeteoClient(forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 builder.build(), null);
         client.interChunkDelayMs = 0;
         return client;
@@ -800,7 +801,7 @@ class OpenMeteoClientTest {
     private String hourlyParamSentBy(Function<OpenMeteoClient, List<OpenMeteoForecastResponse>> call) {
         RestClient.Builder builder = RestClient.builder().baseUrl("http://open-meteo.test");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        OpenMeteoClient client = new OpenMeteoClient(forecastApi, airQualityApi, new ObjectMapper(),
+        OpenMeteoClient client = new OpenMeteoClient(forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 builder.build(), null);
         AtomicReference<String> hourly = new AtomicReference<>();
         server.expect(request -> hourly.set(URLDecoder.decode(
@@ -844,7 +845,7 @@ class OpenMeteoClientTest {
     void batchParsing_malformedJson_throwsRuntimeException() {
         RestClient mockForecastClient = mock(RestClient.class);
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(),
+                forecastApi, airQualityApi, new ObjectMapper(), usage(),
                 mockForecastClient, null);
 
         RestClientMocks.stubGet(mockForecastClient, String.class, "not json at all");
@@ -869,7 +870,7 @@ class OpenMeteoClientTest {
     private OpenMeteoClient coolOffClient(RestClient forecastClient, RestClient airQualityClient,
             List<Long> sleeps, long[] now) {
         OpenMeteoClient client = new OpenMeteoClient(
-                forecastApi, airQualityApi, new ObjectMapper(), forecastClient, airQualityClient);
+                forecastApi, airQualityApi, new ObjectMapper(), usage(), forecastClient, airQualityClient);
         client.interChunkDelayMs = 0;
         client.sleeper = sleeps::add;
         client.elapsedClockMs = () -> now[0];
@@ -1208,6 +1209,86 @@ class OpenMeteoClientTest {
                 .hasMessageContaining("repeated timeouts")
                 .hasMessageContaining("until 13:57 UTC");
         verifyRequests(mockClient, FORECAST_PATH, List.of(coords, coords, coords));
+    }
+
+    @Test
+    @DisplayName("currentCoolOff is empty when nothing has started a cool-off")
+    void currentCoolOff_emptyWhenNoneStarted() {
+        OpenMeteoClient client = coolOffClient(null, null, new ArrayList<>(), new long[]{COOL_OFF_T0});
+
+        assertThat(client.currentCoolOff()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("currentCoolOff types a concurrent-requests refusal with its end ten minutes on")
+    void currentCoolOff_concurrent() {
+        RestClient airClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
+        long[] now = {COOL_OFF_T0};
+        OpenMeteoClient client = coolOffClient(null, airClient, new ArrayList<>(), now);
+        List<double[]> coords = buildCoords(5);
+        stubChunk(airClient, AIR_QUALITY_PATH, coords, tooManyRequests(CONCURRENT_BODY));
+        assertThatThrownBy(() -> client.fetchAirQualityBatchResilient(coords)).isInstanceOf(RuntimeException.class);
+
+        assertThat(client.currentCoolOff()).contains(new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.CONCURRENT, Instant.ofEpochMilli(COOL_OFF_T0 + TEN_MINUTES_MS)));
+        assertThat(client.coolOffSummary()).contains("until 13:57 UTC (too many concurrent requests)");
+    }
+
+    @Test
+    @DisplayName("currentCoolOff types an hourly refusal with its end at the next whole UTC hour")
+    void currentCoolOff_hourly() {
+        RestClient airClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
+        long[] now = {COOL_OFF_T0};
+        OpenMeteoClient client = coolOffClient(null, airClient, new ArrayList<>(), now);
+        List<double[]> coords = buildCoords(5);
+        stubChunk(airClient, AIR_QUALITY_PATH, coords,
+                tooManyRequests("{\"reason\":\"Hourly API request limit exceeded.\"}"));
+        assertThatThrownBy(() -> client.fetchAirQualityBatchResilient(coords)).isInstanceOf(RuntimeException.class);
+
+        assertThat(client.currentCoolOff()).contains(new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.HOURLY_LIMIT, Instant.parse("2026-11-02T14:00:00Z")));
+        assertThat(client.coolOffSummary()).contains("until 14:00 UTC (hourly limit)");
+    }
+
+    @Test
+    @DisplayName("currentCoolOff types a daily refusal with its end at the next UTC midnight")
+    void currentCoolOff_daily() {
+        RestClient airClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
+        long[] now = {COOL_OFF_T0};
+        OpenMeteoClient client = coolOffClient(null, airClient, new ArrayList<>(), now);
+        List<double[]> coords = buildCoords(5);
+        stubChunk(airClient, AIR_QUALITY_PATH, coords, tooManyRequests(
+                "{\"error\":true,\"reason\":\"Daily API request limit exceeded. Please try again tomorrow.\"}"));
+        assertThatThrownBy(() -> client.fetchAirQualityBatchResilient(coords)).isInstanceOf(RuntimeException.class);
+
+        assertThat(client.currentCoolOff()).contains(new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.DAILY_LIMIT, Instant.parse("2026-11-03T00:00:00Z")));
+    }
+
+    @Test
+    @DisplayName("currentCoolOff types exhausted timeouts, and is empty again once the cool-off has ended")
+    void currentCoolOff_timeoutsThenExpiry() {
+        RestClient mockClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
+        long[] now = {COOL_OFF_T0};
+        OpenMeteoClient client = coolOffClient(mockClient, null, new ArrayList<>(), now);
+        List<double[]> coords = buildCoords(15);
+        stubChunk(mockClient, FORECAST_PATH, coords, readTimeout(), readTimeout(), readTimeout());
+        assertThatThrownBy(() -> client.fetchForecastBriefingBatch(coords)).isInstanceOf(RuntimeException.class);
+
+        assertThat(client.currentCoolOff()).contains(new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.TIMEOUTS, Instant.ofEpochMilli(COOL_OFF_T0 + TEN_MINUTES_MS)));
+
+        now[0] = COOL_OFF_T0 + TEN_MINUTES_MS;
+        assertThat(client.currentCoolOff()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("each cool-off reason keeps its fixed label")
+    void coolOffReason_labels() {
+        assertThat(OpenMeteoClient.CoolOffReason.CONCURRENT.label()).isEqualTo("too many concurrent requests");
+        assertThat(OpenMeteoClient.CoolOffReason.HOURLY_LIMIT.label()).isEqualTo("hourly limit");
+        assertThat(OpenMeteoClient.CoolOffReason.DAILY_LIMIT.label()).isEqualTo("daily limit");
+        assertThat(OpenMeteoClient.CoolOffReason.TIMEOUTS.label()).isEqualTo("repeated timeouts");
     }
 
     @Test

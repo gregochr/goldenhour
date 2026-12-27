@@ -10,145 +10,15 @@ import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
 import { __inspectForTests } from '../utils/dialogHistory.js';
+import {
+  POLICY, PICKS, makeUser, makeState, fixtureUsers, rowFor, allRows, renderList, openReader,
+} from './userViewKit.jsx';
 
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 
-vi.mock('../api/userApi.js', () => ({
-  getUsers: vi.fn(),
-  createUser: vi.fn(),
-  resetUserPassword: vi.fn(),
-  updateUserEmail: vi.fn(),
-  updateUserRole: vi.fn(),
-  updateUserEnabled: vi.fn(),
-  deleteUser: vi.fn(),
-  resendVerification: vi.fn(),
-  getUserSubRegions: vi.fn(),
-  saveUserSubRegions: vi.fn(),
-  clearUserSubRegionLock: vi.fn(),
-}));
-
-vi.mock('../api/subRegionPolicyApi.js', () => ({
-  getSubRegionPolicy: vi.fn(),
-  saveSubRegionPolicy: vi.fn(),
-}));
-
-const POLICY = {
-  liteLimit: 3, maxLimit: 24, liteUsersOverLimit: 0, candidateLimit: 3, updatedAt: null, updatedBy: null,
-};
-
-const OPTIONS = [
-  {
-    regionId: 1,
-    regionName: 'Northumberland & Tyneside',
-    subRegions: [
-      { areaId: 10, name: 'Berwick & Holy Island', locationCount: 12, exampleLocations: ['Holy Island Castle', 'Lindisfarne Point'] },
-      { areaId: 11, name: 'Bamburgh to Howick', locationCount: 13, exampleLocations: ['Bamburgh Castle'] },
-      { areaId: 12, name: 'Alnwick & the Coquet Coast', locationCount: 7, exampleLocations: ['Alnmouth'] },
-    ],
-  },
-  {
-    regionId: 2,
-    regionName: 'The Lake District',
-    subRegions: [
-      { areaId: 20, name: 'Keswick & Borrowdale', locationCount: 10, exampleLocations: ['Castlerigg'] },
-    ],
-  },
-];
-
-const PICKS = [
-  { areaId: 10, name: 'Berwick & Holy Island', regionName: 'Northumberland & Tyneside' },
-  { areaId: 20, name: 'Keswick & Borrowdale', regionName: 'The Lake District' },
-];
-
-function makeUser(overrides = {}) {
-  return {
-    id: 1,
-    username: 'tom_h',
-    email: 'tom@example.com',
-    role: 'LITE_USER',
-    enabled: true,
-    createdAt: '2026-10-19T09:00:00',
-    lastActiveAt: '',
-    termsAcceptedAt: '2026-10-19T09:00:00Z',
-    termsVersion: 'April 2026',
-    homePostcode: 'NE61 1AA',
-    marketingEmailOptIn: false,
-    subRegions: ['Berwick & Holy Island', 'Keswick & Borrowdale'],
-    subRegionStatus: 'OPEN',
-    freeUntil: null,
-    nextChangeOn: null,
-    overLimit: false,
-    awaitingVerification: false,
-    verificationSentAt: null,
-    ...overrides,
-  };
-}
-
-function makeState(overrides = {}) {
-  return {
-    enforced: true,
-    limit: 3,
-    picks: PICKS,
-    options: OPTIONS,
-    suggested: [],
-    status: 'OPEN',
-    ...overrides,
-  };
-}
-
-/** The seven readers most tests need, each a different standing. */
-function fixtureUsers() {
-  return [
-    makeUser({ id: 1, username: 'anna_r', email: 'anna.r@example.com', subRegionStatus: 'OPEN' }),
-    makeUser({
-      id: 2, username: 'bea.holy', email: 'bea@example.com', subRegionStatus: 'LOCKED', nextChangeOn: '2026-11-14',
-      subRegions: ['Berwick & Holy Island', 'Bamburgh to Howick'],
-    }),
-    makeUser({
-      id: 3, username: 'fellwalker', email: 'j.bird@example.co.uk', subRegionStatus: 'FREE_UNTIL', freeUntil: '2026-11-02',
-      subRegions: ['The Langdales'],
-    }),
-    makeUser({
-      id: 4, username: 'hollie.w', email: 'hollie@example.com', enabled: false, awaitingVerification: true,
-      subRegions: [], subRegionStatus: 'FIRST_CHOICE', verificationSentAt: '2026-10-27T08:02:00Z',
-    }),
-    makeUser({
-      id: 5, username: 'mkphoto', email: 'mk@example.com', role: 'PRO_USER', subRegionStatus: 'NOT_APPLICABLE',
-      subRegions: ['Berwick & Holy Island'],
-    }),
-    makeUser({
-      id: 6, username: 'ops_claire', email: 'claire@photocast.online', role: 'ADMIN', subRegionStatus: 'NOT_APPLICABLE',
-      subRegions: [],
-    }),
-    makeUser({
-      id: 7, username: 'stormchaser', email: 'k.lee@example.com', enabled: false, subRegionStatus: 'OPEN',
-      subRegions: ['Sunderland & the Durham Coast'],
-    }),
-  ];
-}
-
-function rowFor(username) {
-  // A row is named "{username}, {role}, {status}, {n} sub-regions, ..." (no address, no sub-region names).
-  return screen.getByRole('button', { name: new RegExp(`^${username.replace('.', '\\.')}, `) });
-}
-
-/** Every list row (a grid button), whatever it is named. */
-function allRows() {
-  return screen.getAllByTestId(/^users-row-\d+$/);
-}
-
-async function renderList(users = fixtureUsers()) {
-  getUsers.mockResolvedValue(users);
-  render(<UserManagementView />);
-  await screen.findByTestId('users');
-}
-
-async function openReader(username, state = makeState()) {
-  getUserSubRegions.mockResolvedValue(state);
-  fireEvent.click(rowFor(username));
-  return screen.findByTestId('user-reader-panel');
-}
+vi.mock('../api/userApi.js', async () => (await import('./userApiMock.js')).userApiMock());
+vi.mock('../api/subRegionPolicyApi.js', async () => (await import('./userApiMock.js')).policyApiMock());
 
 describe('UserManagementView', () => {
   beforeEach(() => {
@@ -381,7 +251,7 @@ describe('UserManagementView', () => {
       await renderList();
       await openReader('anna_r');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Close / }));
       expect(screen.queryByTestId('user-panel')).not.toBeInTheDocument();
       expect(window.location.hash).toBe('#manage/users');
 
@@ -494,7 +364,7 @@ describe('UserManagementView', () => {
         "Filtering is off. Picks are saved but don't limit this reader's ratings yet.",
       );
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Close / }));
       await openReader('bea.holy', makeState({ enforced: true }));
       await screen.findByTestId('panel-standing');
       expect(screen.queryByTestId('filtering-off-note')).not.toBeInTheDocument();
@@ -527,7 +397,7 @@ describe('UserManagementView', () => {
       await screen.findByRole('button', { name: 'Change picks' });
       expect(screen.queryByRole('button', { name: 'Clear lock' })).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Close / }));
       await openReader('bea.holy', makeState({ status: 'LOCKED', nextChangeOn: '2026-11-25' }));
       expect(await screen.findByRole('button', { name: 'Clear lock' })).toBeInTheDocument();
     });
@@ -636,7 +506,7 @@ describe('UserManagementView', () => {
       fireEvent.click(screen.getByTestId('temp-password-modal-backdrop'));
       expect(screen.getByRole('dialog', { name: 'Temporary password' })).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
       expect(screen.queryByRole('dialog', { name: 'Temporary password' })).not.toBeInTheDocument();
     });
 
@@ -1091,7 +961,7 @@ describe('UserManagementView', () => {
       expect(screen.queryByTestId('chip-locked')).not.toBeInTheDocument();
       expect(screen.getByRole('searchbox', { name: 'Search username or email' })).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Close / }));
       expect(screen.getByTestId('chip-role-ALL')).toBeInTheDocument();
     });
 
@@ -1280,7 +1150,7 @@ describe('UserManagementView', () => {
       await openReader('anna_r');
       expect(screen.getByTestId('user-panel-title')).toHaveFocus();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Close / }));
 
       expect(screen.getByTestId('users-row-1')).toHaveFocus();
     });
@@ -1290,8 +1160,8 @@ describe('UserManagementView', () => {
 
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
       expect(screen.queryAllByRole('columnheader')).toHaveLength(0);
-      expect(screen.getByTestId('users-row-7').className).toContain('text-plex-text-muted');
-      expect(screen.getByTestId('users-row-1').className).not.toContain('text-plex-text-muted');
+      expect(screen.getByTestId('users-row-7').className).toContain('text-ink-3');
+      expect(screen.getByTestId('users-row-1').className).not.toContain('text-ink-3');
     });
 
     it('reads a card row: title, role and sub-regions cells carry the card placements', async () => {
@@ -1326,7 +1196,7 @@ describe('UserManagementView', () => {
         // One Edit, in the bar: the Account section's is hidden on the phone page.
         expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1);
         expect(within(bar).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
-        expect(screen.getByTestId('user-panel-close').className).toContain('max-[639px]:hidden');
+        expect(screen.getByTestId('user-panel-close').parentElement.className).toContain('max-[639px]:hidden');
 
         fireEvent.click(within(bar).getByRole('button', { name: 'Edit' }));
         expect(await screen.findByTestId('user-edit-account')).toBeInTheDocument();

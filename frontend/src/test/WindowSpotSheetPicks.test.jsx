@@ -44,13 +44,13 @@ describe('WindowSpotSheet for a shaped body', () => {
     renderSheet([MINE, MINE_UNRATED, OUT_A, OUT_B]);
 
     expect(screen.getByTestId('window-spot-sheet-count').textContent)
-      .toBe('2 spots · 2 outside · Ranked by rating.');
+      .toBe('2 spots, 2 outside, Ranked by rating.');
   });
 
   it('is singular at one place and one outside', () => {
     renderSheet([MINE, OUT_A]);
 
-    expect(screen.getByTestId('window-spot-sheet-count').textContent).toBe('1 spot · 1 outside · Ranked by rating.');
+    expect(screen.getByTestId('window-spot-sheet-count').textContent).toBe('1 spot, 1 outside, Ranked by rating.');
   });
 
   it('keeps the outside places out of "N of M" when a filter hides some of the reader\'s own', () => {
@@ -65,7 +65,7 @@ describe('WindowSpotSheet for a shaped body', () => {
   it('is exactly what it was for a body that is not shaped', () => {
     renderSheet([MINE, MINE_UNRATED]);
 
-    expect(screen.getByTestId('window-spot-sheet-count').textContent).toBe('2 spots · Ranked by rating.');
+    expect(screen.getByTestId('window-spot-sheet-count').textContent).toBe('2 spots, Ranked by rating.');
     expect(screen.queryByTestId('window-spot-outside')).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.entity.DispositionCategory;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.model.BriefingEventSummary;
@@ -41,6 +42,14 @@ import java.util.Set;
  * neither a candidate nor a neighbour (fail open), and neither is a {@code skyRating} outside Claude's
  * 1 to 5 scale (a bad row, read as absent). Pure: no clock, no I/O, no logging.
  *
+ * <p>A second rule, the <b>carried-forward</b> rule, marks a slot whose rating the latest cycle did
+ * not look at again (served disposition {@code SKIPPED_NO_REFRESH_NEEDED}) when another place in the
+ * same window within {@code radius-km} was stood down by that cycle for low cloud
+ * ({@code SKIPPED_TRIAGED} on rule 1). It has no height condition and needs only that one witness;
+ * the stood-down places are handed in separately, taken before the honesty filter. See
+ * docs/engineering/skipped-slot-drift-plan.md §3. Both rules reuse the one mark, so every consumer
+ * follows, and the mark clears when the evening cycle rates the slot afresh.
+ *
  * <p>A neighbour rated <em>above</em> the candidate also clears it. The plan's wording ("within
  * {@code margin - 1} of it") is silent on direction, but the guard exists for a rating far ABOVE the
  * places beside it; read literally, a 3-star slot with two 5-star neighbours would be flagged.
@@ -81,14 +90,38 @@ public final class NeighbourOutlierGuard {
     /**
      * What one pass found.
      *
-     * @param flagged          the slots marked as outliers
+     * @param flagged          the slots marked as outliers by either rule
      * @param ratedSkySlots    regioned sky slots in SUNRISE or SUNSET windows carrying a Claude rating
      * @param withSkyRating    how many of those also carry a {@code skyRating}
      * @param windows          the windows holding at least one such slot
      * @param flaggedRatings   each flagged slot's sky rating, for the log
+     * @param carriedForward   the slots the carried-forward rule marked (a slot may be in both rules' sets)
      */
     public record Result(Set<Key> flagged, int ratedSkySlots, int withSkyRating, int windows,
-            Map<Key, Integer> flaggedRatings) {
+            Map<Key, Integer> flaggedRatings, Set<Key> carriedForward) {
+
+        /**
+         * A result with no carried-forward marks (the first rule only).
+         *
+         * @param flagged        the slots marked as outliers
+         * @param ratedSkySlots  regioned sky slots carrying a Claude rating
+         * @param withSkyRating  how many of those also carry a {@code skyRating}
+         * @param windows        the windows holding at least one such slot
+         * @param flaggedRatings each flagged slot's sky rating, for the log
+         */
+        public Result(Set<Key> flagged, int ratedSkySlots, int withSkyRating, int windows,
+                Map<Key, Integer> flaggedRatings) {
+            this(flagged, ratedSkySlots, withSkyRating, windows, flaggedRatings, Set.of());
+        }
+
+        /**
+         * How many slots the first rule (the lone high star) marked.
+         *
+         * @return the flagged count outside the carried-forward set
+         */
+        public int neighbourCount() {
+            return (int) flagged.stream().filter(key -> !carriedForward.contains(key)).count();
+        }
 
         /**
          * The share of rated sky slots that carry a sky rating, as a whole percent.
@@ -100,8 +133,53 @@ public final class NeighbourOutlierGuard {
         }
     }
 
-    /** A sky slot that can take part: id, sky rating and point. */
-    private record Entry(long id, int rating, double lat, double lon, Integer elevation) {
+    /**
+     * A low-cloud stand-down: a place the latest cycle stood down for low cloud in a window.
+     *
+     * @param locationId the stood-down location
+     * @param date       the window's date
+     * @param targetType the window's event, SUNRISE or SUNSET
+     */
+    public record StoodDown(long locationId, LocalDate date, TargetType targetType) {
+    }
+
+    /** A sky slot that can take part: id, sky rating, point and whether its rating was carried forward. */
+    private record Entry(long id, int rating, double lat, double lon, Integer elevation,
+            boolean carriedForward) {
+    }
+
+    /**
+     * The low-cloud stand-downs of a response, to be taken BEFORE the honesty filter (which empties
+     * every region with no rated place, exactly the regions that stood down entirely).
+     *
+     * @param days the stamped, pre-filter days
+     * @return each regioned, non-canopy SUNRISE/SUNSET slot with a location id whose latest
+     *         disposition is a low-cloud {@code SKIPPED_TRIAGED}
+     */
+    public static List<StoodDown> lowCloudStandDowns(List<BriefingDay> days) {
+        List<StoodDown> stoodDown = new ArrayList<>();
+        for (BriefingDay day : days) {
+            for (BriefingEventSummary summary : day.eventSummaries()) {
+                if (summary.targetType() != TargetType.SUNRISE
+                        && summary.targetType() != TargetType.SUNSET) {
+                    continue;
+                }
+                for (BriefingRegion region : summary.regions()) {
+                    for (BriefingSlot slot : region.slots()) {
+                        if (!slot.canopy() && slot.locationId() != null && isLowCloudStandDown(slot)) {
+                            stoodDown.add(new StoodDown(slot.locationId(), day.date(), summary.targetType()));
+                        }
+                    }
+                }
+            }
+        }
+        return stoodDown;
+    }
+
+    private static boolean isLowCloudStandDown(BriefingSlot slot) {
+        return slot.disposition() != null
+                && slot.disposition().category() == DispositionCategory.SKIPPED_TRIAGED
+                && slot.disposition().lowCloud();
     }
 
     /**
@@ -114,12 +192,28 @@ public final class NeighbourOutlierGuard {
      */
     public static Result flag(List<BriefingDay> days, Map<Long, LocationPoint> points,
             NeighbourGuardProperties config) {
+        return flag(days, points, config, List.of());
+    }
+
+    /**
+     * Applies both rules to every window of a response.
+     *
+     * @param days      the served days (after the honesty filter, so zero-coverage regions are empty)
+     * @param points    the enabled locations' points by id
+     * @param config    the rules' thresholds and the carried-forward switch
+     * @param stoodDown the low-cloud stand-downs taken before the honesty filter; ignored when the
+     *                  carried-forward rule is off
+     * @return the flagged slots and the counts the log reports
+     */
+    public static Result flag(List<BriefingDay> days, Map<Long, LocationPoint> points,
+            NeighbourGuardProperties config, List<StoodDown> stoodDown) {
+        Map<Key, List<Entry>> standDownsByWindow = standDownEntries(stoodDown, points);
+        Set<Key> carried = new HashSet<>();
         Set<Key> flagged = new HashSet<>();
         Map<Key, Integer> ratings = new HashMap<>();
         int rated = 0;
         int withSky = 0;
         int windows = 0;
-        double radiusMiles = config.getRadiusKm() * MILES_PER_KM;
         for (BriefingDay day : days) {
             for (BriefingEventSummary summary : day.eventSummaries()) {
                 if (summary.targetType() != TargetType.SUNRISE
@@ -149,14 +243,68 @@ public final class NeighbourOutlierGuard {
                 if (any) {
                     windows++;
                 }
-                for (Entry outlier : outliersIn(entries, config, radiusMiles)) {
-                    Key key = new Key(outlier.id(), day.date(), summary.targetType());
-                    flagged.add(key);
-                    ratings.put(key, outlier.rating());
-                }
+                Key window = new Key(0, day.date(), summary.targetType());
+                markWindow(entries, standDownsByWindow.getOrDefault(window, List.of()), config, window,
+                        flagged, carried, ratings);
             }
         }
-        return new Result(Set.copyOf(flagged), rated, withSky, windows, Map.copyOf(ratings));
+        flagged.addAll(carried);
+        return new Result(Set.copyOf(flagged), rated, withSky, windows, Map.copyOf(ratings),
+                Set.copyOf(carried));
+    }
+
+    /** Applies both rules to one window's entries, recording the marks (keyed by the window's date and type). */
+    private static void markWindow(List<Entry> entries, List<Entry> standDowns,
+            NeighbourGuardProperties config, Key window, Set<Key> flagged, Set<Key> carried,
+            Map<Key, Integer> ratings) {
+        double radiusMiles = config.getRadiusKm() * MILES_PER_KM;
+        for (Entry outlier : outliersIn(entries, config, radiusMiles)) {
+            Key key = new Key(outlier.id(), window.date(), window.targetType());
+            flagged.add(key);
+            ratings.put(key, outlier.rating());
+        }
+        for (Entry held : carriedForwardIn(entries, standDowns, config)) {
+            Key key = new Key(held.id(), window.date(), window.targetType());
+            carried.add(key);
+            ratings.put(key, held.rating());
+        }
+    }
+
+    /** The stood-down places with a known point, grouped by window (keyed with a zero location id). */
+    private static Map<Key, List<Entry>> standDownEntries(List<StoodDown> stoodDown,
+            Map<Long, LocationPoint> points) {
+        Map<Key, List<Entry>> byWindow = new HashMap<>();
+        for (StoodDown down : stoodDown) {
+            LocationPoint point = points.get(down.locationId());
+            if (point != null) {
+                byWindow.computeIfAbsent(new Key(0, down.date(), down.targetType()), k -> new ArrayList<>())
+                        .add(new Entry(down.locationId(), 0, point.lat(), point.lon(),
+                                point.elevationMetres(), false));
+            }
+        }
+        return byWindow;
+    }
+
+    /** Candidates whose rating was carried forward and that have a stood-down place within the radius. */
+    private static List<Entry> carriedForwardIn(List<Entry> entries, List<Entry> standDowns,
+            NeighbourGuardProperties config) {
+        List<Entry> held = new ArrayList<>();
+        if (standDowns.isEmpty() || !config.getCarriedForward().isEnabled()) {
+            return held;
+        }
+        double radiusKm = config.getRadiusKm();
+        double radiusMiles = radiusKm * MILES_PER_KM;
+        double latBox = radiusKm / KM_PER_DEGREE_LATITUDE;
+        for (Entry candidate : entries) {
+            if (candidate.carriedForward() && candidate.rating() >= config.getMinRating()
+                    && standDowns.stream().anyMatch(down -> down.id() != candidate.id()
+                            && withinBox(candidate, down, radiusKm, latBox)
+                            && GeoUtils.distanceMiles(candidate.lat(), candidate.lon(), down.lat(),
+                                    down.lon()) <= radiusMiles)) {
+                held.add(candidate);
+            }
+        }
+        return held;
     }
 
     private static Entry entryOf(BriefingSlot slot, Map<Long, LocationPoint> points) {
@@ -167,8 +315,10 @@ public final class NeighbourOutlierGuard {
         if (point == null) {
             return null;
         }
+        boolean carriedForward = slot.disposition() != null
+                && slot.disposition().category() == DispositionCategory.SKIPPED_NO_REFRESH_NEEDED;
         return new Entry(slot.locationId(), slot.skyRating(), point.lat(), point.lon(),
-                point.elevationMetres());
+                point.elevationMetres(), carriedForward);
     }
 
     private static List<Entry> outliersIn(List<Entry> entries, NeighbourGuardProperties config,

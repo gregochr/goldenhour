@@ -30,11 +30,11 @@ export function TideUpsellPreview() {
     >
       <line
         x1="132" y1="0" x2="132" y2="70"
-        stroke="var(--color-verdict-marginal)" strokeOpacity="0.6" strokeWidth="1" strokeDasharray="3 3"
+        stroke="var(--color-sun)" strokeOpacity="0.6" strokeWidth="1" strokeDasharray="3 3"
       />
       <line
         x1="308" y1="0" x2="308" y2="70"
-        stroke="var(--color-verdict-marginal)" strokeOpacity="0.6" strokeWidth="1" strokeDasharray="3 3"
+        stroke="var(--color-sun)" strokeOpacity="0.6" strokeWidth="1" strokeDasharray="3 3"
       />
       <path
         d="M0 38 C 55 -6, 110 -6, 165 38 S 275 82, 330 38 S 400 -2, 440 24"
@@ -66,11 +66,11 @@ export function TideLightLockedSketch() {
     >
       <line
         x1="31" y1="0" x2="31" y2="24"
-        stroke="var(--color-verdict-marginal)" strokeOpacity="0.6" strokeWidth="1" strokeDasharray="2 2"
+        stroke="var(--color-sun)" strokeOpacity="0.6" strokeWidth="1" strokeDasharray="2 2"
       />
       <line
         x1="73" y1="0" x2="73" y2="24"
-        stroke="var(--color-verdict-marginal)" strokeOpacity="0.6" strokeWidth="1" strokeDasharray="2 2"
+        stroke="var(--color-sun)" strokeOpacity="0.6" strokeWidth="1" strokeDasharray="2 2"
       />
       <path
         d="M0 13 C 13 -2, 27 -2, 39 13 S 65 28, 78 13 S 94 1, 104 8"
@@ -127,9 +127,9 @@ TideUpsellContent.propTypes = {
  * read as a foreign modal to `foreignModalOver` and stand every Map Escape rule down.
  *
  * <p>Focus moves to the heading on open. Escape is handled here, guarded by
- * {@code foreignModalOverPaneOf} (the `FiltersPopover` pattern); {@code MapView} restores focus to the
- * opener through {@code onClose}. Every other close path (outside press, map click, hand pan or zoom,
- * teaser unmount) is wired in `MapView`.
+ * {@code foreignModalOverPaneOf} (the `FiltersPopover` pattern); {@code onClose} returns focus to the opener.
+ * That focus return, the outside press and the teaser's going are in {@code hooks/useTideUpsell.js}; the map
+ * click and the hand pan or zoom are wired in `MapView`.
  */
 export default function TideUpsellPopover({
   id, onClose, onFocusAway, rootRef, doorSelector, returnFocus = undefined,
@@ -151,8 +151,10 @@ export default function TideUpsellPopover({
 
   // Focus left the popover for something that is not a tide door (Shift+Tab onto the four-day strip it
   // overlays, say: WCAG 2.4.11, those stops are hidden): close WITHOUT moving focus, which is already
-  // where the reader put it. A null `relatedTarget` (a click on bare ground, the window losing focus) is
-  // left to the outside-press and map-click routes.
+  // where the reader put it. A null `relatedTarget` (focus going to nothing focusable, the window losing
+  // focus) is left to the outside-press and map-click routes. A press on the popover's own text or picture
+  // is not "focus left": the root's `tabIndex` keeps it inside. Without it the press focused the Map pane,
+  // the nearest focusable ancestor, and closed the popover under the reader's pointer.
   function onBlur(e) {
     const next = e.relatedTarget;
     if (!next || rootRef.current?.contains(next)) return;
@@ -168,6 +170,7 @@ export default function TideUpsellPopover({
         id={id}
         ref={rootRef}
         role="dialog"
+        tabIndex={-1}
         aria-labelledby={headingId}
         aria-describedby={bodyId}
         className="wf-tide-upsell"

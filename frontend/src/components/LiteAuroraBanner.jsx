@@ -3,8 +3,11 @@ import PropTypes from 'prop-types';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from './shared/ProUpsell.jsx';
 import { SEVERITY, rootVars } from './AuroraBanner.jsx';
 import GuideLink from './guide/GuideLink.jsx';
+import { focusMain } from '../utils/focusReturn.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { isLiteAlertShown } from '../utils/auroraLiteAlert.js';
+import CloseButton from './shared/CloseButton.jsx';
+import { AuroraCurtain } from './AuroraBannerParts.jsx';
 
 const LEVEL_WORDS = { MODERATE: 'Moderate', STRONG: 'Strong' };
 const DOOR_LABEL = 'Aurora forecast';
@@ -17,12 +20,12 @@ const STRIP_DETAIL = 'Look north, low';
 function AuroraGlyph() {
   return (
     <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
-      <g stroke="#fff" strokeWidth="1.5" strokeLinecap="round" opacity="0.92">
+      <g stroke="var(--color-wash)" strokeWidth="1.5" strokeLinecap="round" opacity="0.92">
         <path d="M6 23c0-9 2-15 4-15" />
         <path d="M12 23c0-11 2-17 4-17" />
         <path d="M18 23c0-9 2-14 4-14" />
       </g>
-      <circle cx="22" cy="5" r="1.6" fill="#fff" />
+      <circle cx="22" cy="5" r="1.6" fill="var(--color-wash)" />
     </svg>
   );
 }
@@ -44,15 +47,14 @@ function Door() {
 /** The dismiss button, shared by both layouts. */
 function Dismiss({ onDismiss, strip = false }) {
   return (
-    <button
-      type="button"
+    <CloseButton
+      size="s"
+      target="44"
+      label="Dismiss aurora alert"
       onClick={onDismiss}
-      aria-label="Dismiss aurora banner"
-      data-testid="aurora-banner-dismiss"
-      className={strip ? 'wf-aurora-x wf-aurora-x-strip' : 'wf-aurora-x'}
-    >
-      ✕
-    </button>
+      testId="aurora-banner-dismiss"
+      className={strip ? 'wf-aurora-dismiss wf-aurora-dismiss-strip' : 'wf-aurora-dismiss'}
+    />
   );
 }
 
@@ -84,7 +86,8 @@ export default function LiteAuroraBanner({ liteAlert }) {
   const levelWord = LEVEL_WORDS[liteAlert.level] ?? 'Alert';
   const forecast = liteAlert.triggerType === 'forecast';
   const vars = rootVars({ sev });
-  const onDismiss = () => setDismissedLevel(liteAlert.level);
+  // The ✕ unmounts with the banner: focus goes to <main> first, never <body>.
+  const onDismiss = () => { focusMain(); setDismissedLevel(liteAlert.level); };
 
   if (isMobile) {
     return (
@@ -95,6 +98,7 @@ export default function LiteAuroraBanner({ liteAlert }) {
         style={vars}
         className="wf-aurora-strip wf-aurora-strip--lite"
       >
+        <AuroraCurtain />
         <span className="wf-aurora-glyph" aria-hidden="true"><AuroraGlyph /></span>
         <div role="alert" className="wf-aurora-strip-text" data-testid="aurora-banner-alert">
           <p className="wf-aurora-strip-l1" data-testid="aurora-banner-strip-headline">
@@ -118,6 +122,7 @@ export default function LiteAuroraBanner({ liteAlert }) {
       style={vars}
       className="wf-aurora-card wf-aurora-card--lite"
     >
+      <AuroraCurtain />
       <div className="wf-aurora-body">
         <div role="alert" className="wf-aurora-lite-alert" data-testid="aurora-banner-alert">
           <span className="wf-aurora-pill" data-testid="aurora-banner-pill">

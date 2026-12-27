@@ -7,19 +7,19 @@ import com.anthropic.models.messages.OutputConfig;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.ThinkingConfigDisabled;
 import com.gregochr.goldenhour.entity.EvaluationModel;
+import com.gregochr.goldenhour.entity.EvaluationModel.RequestStyle;
 import com.gregochr.goldenhour.exception.ClaudeRefusalException;
+
+import java.util.Optional;
 
 /**
  * Per-model request tuning shared by every path that sends an evaluation request to Claude.
  *
- * <p>The two 5.5 models differ on one rule, and the difference is deliberate. Sonnet 5.5 thinks
- * by default and rejects {@code thinking: disabled}, so it is sent {@code output_config.effort =
- * low} alongside any existing output format, and a max-token ceiling large enough for the
- * thinking tokens that count against it. Haiku 5.5 also thinks by default but accepts
- * {@code thinking: disabled} (at effort low, medium or high), so it is sent thinking disabled plus
- * effort low, which makes it behave like Haiku 4.5: no thinking tokens, so its ceiling is
- * unchanged. Neither accepts a non-default temperature, top-p, top-k, a {@code budget_tokens}
- * thinking config or an assistant prefill, and none of these paths sends one. Every other model
+ * <p>Which rules apply comes from the model's {@link EvaluationModel.RequestStyle}, where the
+ * difference between the styles is described. A model whose style names an effort is sent that
+ * {@code output_config.effort} alongside any existing output format; one that disables
+ * thinking is also sent {@code thinking: disabled}; one that thinks adaptively gets a max-token
+ * ceiling large enough for the thinking tokens that count against it. Every plain model
  * gets exactly the request it always got: each method here returns its input unchanged for them.
  * Routing all request building through this one class is what keeps the batch primer's request
  * and the real request for a model identical in their output config.
@@ -33,24 +33,27 @@ public final class ModelRequestSupport {
     }
 
     /**
-     * Whether requests for this model carry an explicit low effort.
+     * The explicit effort requests for this model carry.
      *
      * @param model the evaluation model
-     * @return true for Sonnet 5.5 and Haiku 5.5
+     * @return the style's effort, or empty for a plain model, which sends none
      */
-    public static boolean usesLowEffort(EvaluationModel model) {
-        return model == EvaluationModel.SONNET_55 || model == EvaluationModel.HAIKU_55;
+    public static Optional<OutputConfig.Effort> effort(EvaluationModel model) {
+        return switch (model.requestStyle()) {
+            case PLAIN -> Optional.empty();
+            case LOW_EFFORT_NO_THINKING, LOW_EFFORT_ADAPTIVE -> Optional.of(OutputConfig.Effort.LOW);
+            case MEDIUM_EFFORT_ADAPTIVE -> Optional.of(OutputConfig.Effort.MEDIUM);
+        };
     }
 
     /**
-     * Whether requests for this model carry {@code thinking: disabled}. Sonnet 5.5 rejects it, so
-     * only Haiku 5.5 does.
+     * Whether requests for this model carry {@code thinking: disabled}.
      *
      * @param model the evaluation model
-     * @return true only for Haiku 5.5
+     * @return true only for {@link EvaluationModel.RequestStyle#LOW_EFFORT_NO_THINKING}
      */
     public static boolean disablesThinking(EvaluationModel model) {
-        return model == EvaluationModel.HAIKU_55;
+        return model.requestStyle() == RequestStyle.LOW_EFFORT_NO_THINKING;
     }
 
     /**
@@ -58,24 +61,23 @@ public final class ModelRequestSupport {
      * {@code max_tokens} and the ceiling must leave room for them.
      *
      * @param model the evaluation model
-     * @return true only for Sonnet 5.5
+     * @return true for either adaptive request style
      */
     public static boolean thinksAdaptively(EvaluationModel model) {
-        return model == EvaluationModel.SONNET_55;
+        return model.requestStyle().thinksAdaptively();
     }
 
     /**
-     * Adds low effort to an existing output config for models that need it.
+     * Adds the model's effort to an existing output config for models that need one.
      *
      * @param base  the output config (format) built by a prompt builder
      * @param model the evaluation model
-     * @return {@code base} itself for every model but the 5.5 pair, else a copy with effort low
+     * @return {@code base} itself for every plain model, else a copy with the style's effort
      */
     public static OutputConfig withEffort(OutputConfig base, EvaluationModel model) {
-        if (!usesLowEffort(model)) {
-            return base;
-        }
-        return base.toBuilder().effort(OutputConfig.Effort.LOW).build();
+        return effort(model)
+                .map(effort -> base.toBuilder().effort(effort).build())
+                .orElse(base);
     }
 
     /**
@@ -121,9 +123,8 @@ public final class ModelRequestSupport {
      */
     public static MessageCreateParams.Builder tune(MessageCreateParams.Builder builder,
             EvaluationModel model) {
-        if (usesLowEffort(model)) {
-            builder.outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.LOW).build());
-        }
+        effort(model).ifPresent(effort ->
+                builder.outputConfig(OutputConfig.builder().effort(effort).build()));
         return withThinkingSetting(builder, model);
     }
 
@@ -136,15 +137,14 @@ public final class ModelRequestSupport {
      */
     public static BatchCreateParams.Request.Params.Builder tune(
             BatchCreateParams.Request.Params.Builder builder, EvaluationModel model) {
-        if (usesLowEffort(model)) {
-            builder.outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.LOW).build());
-        }
+        effort(model).ifPresent(effort ->
+                builder.outputConfig(OutputConfig.builder().effort(effort).build()));
         return withThinkingSetting(builder, model);
     }
 
     /**
-     * Returns the max-token ceiling to send: the answer's own budget plus, for Sonnet 5.5, a
-     * thinking allowance (its thinking tokens count against the ceiling, so a budget sized for
+     * Returns the max-token ceiling to send: the answer's own budget plus, for an adaptively
+     * thinking model, a thinking allowance (its thinking tokens count against the ceiling, so a budget sized for
      * the answer alone would truncate it). Unchanged for every other model.
      *
      * @param model     the evaluation model

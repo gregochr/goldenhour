@@ -1,3 +1,4 @@
+import { openMapView } from './shellMapDoor.js';
 /**
  * The Ask upsell and the tide upsell are never open together (docs/engineering/ask-upsell-plan.md §3.2 step 6).
  *
@@ -67,7 +68,6 @@ vi.mock('../api/auroraApi.js', () => ({
   getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../api/settingsApi.js', () => ({
-  getDriveTimes: vi.fn().mockResolvedValue({}),
   markComingUpSeen: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('../api/astroApi.js', () => ({
@@ -92,6 +92,8 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null 
 vi.mock('../components/BottomSheet.jsx', () => ({ default: () => null }));
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 vi.mock('../components/map/MapCallout.jsx', () => ({ default: () => null }));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
@@ -190,7 +192,7 @@ const mapPane = (
 );
 
 const askField = () => screen.getByTestId('ask-field');
-const tideRow = () => screen.getByTestId('wf-tide-strip-locked');
+const tideRow = () => screen.getByTestId('map-tide-button');
 const askPopover = () => screen.queryByTestId('wf-ask-upsell');
 const tidePopover = () => screen.queryByTestId('wf-tide-upsell');
 const click = (node) => act(async () => { fireEvent.click(node); });
@@ -219,8 +221,9 @@ afterEach(() => {
 describe.each([[800, 'the tablet'], [1280, 'the desktop']])('on %i px (%s), a LITE reader\'s Map tab', (width) => {
   async function openMapTab() {
     renderAskShell({ width, ctx: LITE, props: { mapPane } });
-    await act(async () => { fireEvent.click(await screen.findByRole('tab', { name: 'Map' })); });
-    await screen.findByTestId('wf-tide-strip-locked');
+    await screen.findByTestId('ask-field');
+    openMapView();
+    await screen.findByTestId('map-tide-button');
   }
 
   it('draws both doors', async () => {

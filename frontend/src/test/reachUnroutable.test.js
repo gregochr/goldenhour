@@ -9,10 +9,8 @@ import { buildWindowCards } from '../utils/windowFirstCards.js';
 import { buildWindowSpots } from '../utils/windowFirstSpots.js';
 import { buildHeatStripCards } from '../utils/windowFirstStrip.js';
 import { bestReachLine } from '../components/WindowFirstHeatStrip.jsx';
-import { buildRegionRows } from '../utils/windowFirstRegions.js';
 import { browseEmptyLine, browseSpots } from '../utils/windowSpotBrowse.js';
 import { buildPlanConflict } from '../utils/planConflicts.js';
-import { noRouteClause, spreadTitle } from '../utils/windowFirstSpread.js';
 
 /**
  * Reach-scoped-card-plan R1: a place OpenRouteService cannot route to fails a finite tier, a place not yet
@@ -205,17 +203,14 @@ describe('the card — a Helvellyn-shaped place with no route', () => {
     const limited = cardFor(REACH(UNROUTABLE_ENTRY), 45);
     expect(limited.bestReach.locationName).toBe('Near Wood');
     expect(limited.pool.map((s) => s.locationName)).toEqual(['Near Wood']);
-    expect(limited.reachUnroutableCount).toBe(1);
 
     const any = cardFor(REACH(UNROUTABLE_ENTRY), null);
     expect(any.bestReach.locationName).toBe('Helvellyn');
-    expect(any.reachUnroutableCount).toBe(0);
   });
 
   it('is still the best place while only PENDING (nothing has measured it yet)', () => {
     const card = cardFor(REACH(PENDING_ENTRY), 45);
     expect(card.bestReach.locationName).toBe('Helvellyn');
-    expect(card.reachUnroutableCount).toBe(0);
   });
 
   it('computes reachMeasured once from the whole reach map, not from this window\'s spots', () => {
@@ -228,7 +223,6 @@ describe('the card — a Helvellyn-shaped place with no route', () => {
     const card = cardFor(reach, 45, {}, days(only));
     expect(card.reachMeasured).toBe(true);
     expect(card.pool).toEqual([]);
-    expect(card.reachUnroutableCount).toBe(1);
   });
 
   it('honours a reachMeasured handed in by the provider over the map', () => {
@@ -244,7 +238,6 @@ describe('the card — a Helvellyn-shaped place with no route', () => {
     expect(card.reachMeasured).toBe(false);
     expect(card.pool).toHaveLength(3);
     expect(card.bestReach.locationName).toBe('Helvellyn');
-    expect(card.reachUnroutableCount).toBe(0);
   });
 
   it('carries the base town when planning away, and null at home', () => {
@@ -274,8 +267,8 @@ describe('the card — a Helvellyn-shaped place with no route', () => {
       const { card, line } = lineFor(reach);
       expect(card.reachUnroutableRemoved).toBe(0);
       expect(card.reachFarRemoved).toBe(2);
-      expect(line.value).toBe(`${REGION} · beyond 45 min`);
-      expect(line.spoken).toBe(`region ${REGION}, beyond 45 min`);
+      expect(line.value).toBe(`Nearest: ${REGION}, beyond 45 min`);
+      expect(line.spoken).toBe(`nearest ${REGION}, beyond 45 min`);
     });
 
     it('says "no route from home" when every removed rated place is unroutable, and never "beyond"', () => {
@@ -287,10 +280,10 @@ describe('the card — a Helvellyn-shaped place with no route', () => {
       const { card, line } = lineFor(reach);
       expect(card.reachUnroutableRemoved).toBe(2);
       expect(card.reachFarRemoved).toBe(0);
-      expect(line.value).toBe(`${REGION} · no route`);
+      expect(line.value).toBe(`Nearest: ${REGION}, no route from home`);
       expect(line.title).toContain('have no route from home');
       expect(line.title).not.toContain('further than');
-      expect(line.spoken).toBe(`region ${REGION}, no route from home`);
+      expect(line.spoken).toBe(`nearest ${REGION}, no route from home`);
       expect(line.beyond).toBe(true);
     });
 
@@ -301,8 +294,8 @@ describe('the card — a Helvellyn-shaped place with no route', () => {
         [3, UNROUTABLE_ENTRY],
       ]);
       const { line } = lineFor(reach, { origin: { id: 7, name: REGION, baseName: 'Keswick' } });
-      expect(line.value).toBe(`${REGION} · no route`);
-      expect(line.spoken).toBe(`region ${REGION}, no route from Keswick`);
+      expect(line.value).toBe(`Nearest: ${REGION}, no route from Keswick`);
+      expect(line.spoken).toBe(`nearest ${REGION}, no route from Keswick`);
       expect(line.title).toContain('no route from Keswick');
     });
 
@@ -315,9 +308,9 @@ describe('the card — a Helvellyn-shaped place with no route', () => {
       const { card, line } = lineFor(reach);
       expect(card.reachUnroutableRemoved).toBe(1);
       expect(card.reachFarRemoved).toBe(1);
-      expect(line.value).toBe(`${REGION} · beyond 45 min / no route`);
+      expect(line.value).toBe(`Nearest: ${REGION}, beyond 45 min / no route from home`);
       expect(line.title).toContain('further than 45 min away or have no route from home');
-      expect(line.spoken).toBe(`region ${REGION}, beyond 45 min / no route from home`);
+      expect(line.spoken).toBe(`nearest ${REGION}, beyond 45 min / no route from home`);
     });
 
     it('keeps the unrated verdict wording on the no-route line', () => {
@@ -339,23 +332,11 @@ describe('the card — a Helvellyn-shaped place with no route', () => {
       ]);
       // Near Wood is unrated: dropping it as unroutable is counted, but not as a rated place.
       const card = cardFor(reach, 45, {}, days(unratedNear));
-      expect(card.reachUnroutableCount).toBe(1);
       expect(card.reachUnroutableRemoved).toBe(0);
     });
   });
 
-  it('says how many places have no route in the spread tooltip, and nothing when none', () => {
-    const card = cardFor(REACH(UNROUTABLE_ENTRY), 45);
-    const tip = `${spreadTitle({ total: 1, rated: 1, counts: [0, 1, 0, 0, 0], unrated: 0 }, true)}`
-      + `${noRouteClause(strip(card).reachUnroutableCount, strip(card).reachOriginName)}`;
-    expect(tip).toContain('1 place has no route from home');
-    expect(noRouteClause(0)).toBe('');
-    expect(noRouteClause(undefined)).toBe('');
-    expect(noRouteClause(3, 'Keswick')).toBe(' · 3 places have no route from Keswick');
-  });
-
-  it('agrees between the card and the region rail on the same location across two windows', () => {
-    // Two windows, one location: the gate must drop it in both the card and the rail row built from it.
+  it('drops the same location from the card in every window', () => {
     const reach = REACH(UNROUTABLE_ENTRY);
     const twoDays = [
       { date: TODAY, eventSummaries: days()[0].eventSummaries },
@@ -365,32 +346,10 @@ describe('the card — a Helvellyn-shaped place with no route', () => {
       [{ date: TODAY, targetType: 'SUNSET' }, { date: TOMORROW, targetType: 'SUNSET' }],
       twoDays, TODAY, TOMORROW, new Set(), reach, { limitMinutes: 45, defaultLimitMinutes: 45 },
     );
-    cards.forEach((card, index) => {
-      const es = twoDays[index].eventSummaries[0];
-      const rows = buildRegionRows(es, card.spots, card.allSpots, {
-        limitMinutes: 45, minRating: null, measured: card.reachMeasured,
-      });
+    cards.forEach((card) => {
       expect(card.spots.map((s) => s.locationName)).toEqual(['Near Wood']);
-      // The rail counted the same survivors: Helvellyn is out of both.
-      expect(rows[0].drawnCount).toBe(card.spots.length);
-      expect(rows[0].totalCount).toBe(3);
+      expect(card.allSpots).toHaveLength(3);
     });
-  });
-
-  it('the rail says a region emptied by reach is "away", counting an unroutable place as removed by reach', () => {
-    // Near Wood is 90 min and Helvellyn has no route: at 45 min both are out, so reach emptied the region and
-    // its row states the nearest measured drive. If the rail ran the gate without the card's `measured`, the
-    // unroutable place would "survive" reach and the row would stay silent about why it is empty.
-    const es = days()[0].eventSummaries[0];
-    const reach = REACH(UNROUTABLE_ENTRY);
-    reach.set(1, { driveMinutes: 90, distanceMiles: 40, driveStatus: 'MEASURED' });
-    const card = cardFor(reach, 45);
-    expect(card.spots).toEqual([]);
-    const lens = { limitMinutes: 45, minRating: null };
-    const measured = buildRegionRows(es, card.spots, card.allSpots, { ...lens, measured: card.reachMeasured });
-    const unthreaded = buildRegionRows(es, card.spots, card.allSpots, lens);
-    expect(measured[0].awayLabel).toBe('1h 10min away');
-    expect(unthreaded[0].awayLabel).toBeNull();
   });
 });
 

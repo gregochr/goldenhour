@@ -11,7 +11,7 @@
  * drop, a correct answer.
  *
  * <p>These rules live in a pure reducer, so they are tested as one, directly. How the hook applies
- * them — the mount read, its supersession by the dialog, the colour, the last-seen date — is tested
+ * them — the mount read, its supersession by the dialog, the last-seen date — is tested
  * through its one consumer, `App`, with the real settings dialog and the real provider
  * (`App.test.jsx`), as the frontend test standards prefer to a harness.
  *
@@ -28,22 +28,26 @@ import useReaderSettings, { recordReducer, INITIAL_RECORD } from '../hooks/useRe
 vi.mock('../api/settingsApi.js', () => ({
   getSettings: vi.fn(),
   saveMapTideMode: vi.fn(),
+  markPlacesHintDismissed: vi.fn(),
 }));
 
-import { getSettings, saveMapTideMode } from '../api/settingsApi.js';
+import { getSettings, markPlacesHintDismissed, saveMapTideMode } from '../api/settingsApi.js';
 
 /** `GET /api/user/settings` for one reader, before and after moving from Morpeth to Keswick. */
 const MORPETH = {
   homePostcode: 'NE61 1AA', homeLatitude: 55.17, homeLongitude: -1.69,
   homePlaceName: 'Morpeth', driveTimesCalculatedAt: '2026-09-01T10:00:00Z', postcodePromptDue: false,
+  placesHintDue: false,
 };
 const KESWICK = {
   homePostcode: 'CA12 5JR', homeLatitude: 54.6, homeLongitude: -3.13,
   homePlaceName: 'Keswick', driveTimesCalculatedAt: null, postcodePromptDue: false,
+  placesHintDue: false,
 };
 const NO_HOME = {
   homePostcode: null, homeLatitude: null, homeLongitude: null,
   homePlaceName: null, driveTimesCalculatedAt: null, postcodePromptDue: false,
+  placesHintDue: false,
 };
 
 const read = (settings) => ({ type: 'read', settings });
@@ -213,7 +217,7 @@ describe('useReaderSettings — a dialog answer moves a counter only where it di
 
   it('keeps the answer\'s own fields only, whatever else a response carries', () => {
     const after = recordReducer(readOf(MORPETH), answer({
-      ...KESWICK, role: 'PRO_USER', mapColourScale: 'verdict', comingUpLastSeenDate: '2026-09-10',
+      ...KESWICK, role: 'PRO_USER', comingUpLastSeenDate: '2026-09-10',
     }));
 
     expect(after.settings).toEqual(KESWICK);
@@ -364,6 +368,88 @@ describe('useReaderSettings — postcodePromptDue (login-registration-plan.md §
   });
 });
 
+describe('useReaderSettings — placesHintDue (screen-spec.md D8)', () => {
+  const DUE = { ...NO_HOME, placesHintDue: true };
+  const WITHOUT_FLAG = {
+    homePostcode: null, homeLatitude: null, homeLongitude: null,
+    homePlaceName: null, driveTimesCalculatedAt: null, postcodePromptDue: false,
+  };
+
+  it('is read STRICTLY: only a literal true is due', () => {
+    expect(readOf(DUE).settings.placesHintDue).toBe(true);
+    [false, undefined, null, 'true', 1, {}].forEach((value) => {
+      expect(readOf({ ...NO_HOME, placesHintDue: value }).settings.placesHintDue).toBe(false);
+    });
+    expect(readOf(WITHOUT_FLAG).settings.placesHintDue).toBe(false);
+  });
+
+  it('a dismissal or first-save answer lowers the flag and moves NO counter, and is never dropped as "unchanged"', () => {
+    const record = readOf(DUE);
+
+    const after = recordReducer(record, answer(NO_HOME));
+
+    expect(after.settings.placesHintDue).toBe(false);
+    expect(after).not.toBe(record);
+    expect(after.homeSettingsVersion).toBe(0);
+    expect(after.driveTimesVersion).toBe(0);
+  });
+
+  describe('through the hook', () => {
+    beforeEach(() => { vi.resetAllMocks(); });
+
+    it('is false while unknown and after a failed read, true once the read answers due', async () => {
+      getSettings.mockReturnValue(new Promise(() => {}));
+      expect(renderHook(() => useReaderSettings()).result.current.placesHintDue).toBe(false);
+
+      getSettings.mockRejectedValue(new Error('offline'));
+      const failed = renderHook(() => useReaderSettings());
+      await act(async () => { await Promise.resolve(); });
+      expect(failed.result.current.placesHintDue).toBe(false);
+
+      getSettings.mockResolvedValue(DUE);
+      const due = renderHook(() => useReaderSettings());
+      await act(async () => { await Promise.resolve(); });
+      expect(due.result.current.placesHintDue).toBe(true);
+    });
+
+    it('dismissPlacesHint hides it at once and writes the flag once', async () => {
+      getSettings.mockResolvedValue(DUE);
+      markPlacesHintDismissed.mockResolvedValue({ ...NO_HOME, placesHintDue: false });
+      const { result } = renderHook(() => useReaderSettings());
+      await act(async () => { await Promise.resolve(); });
+      expect(result.current.placesHintDue).toBe(true);
+
+      act(() => { result.current.dismissPlacesHint(); });
+
+      expect(result.current.placesHintDue).toBe(false);
+      expect(markPlacesHintDismissed).toHaveBeenCalledTimes(1);
+    });
+
+    it('settlePlacesHint (a first favourite saved) hides it with NO write, so a remount cannot bring it back', async () => {
+      getSettings.mockResolvedValue(DUE);
+      const { result } = renderHook(() => useReaderSettings());
+      await act(async () => { await Promise.resolve(); });
+      expect(result.current.placesHintDue).toBe(true);
+
+      act(() => { result.current.settlePlacesHint(); });
+
+      expect(result.current.placesHintDue).toBe(false);
+      expect(markPlacesHintDismissed).not.toHaveBeenCalled();
+    });
+
+    it('a failed write leaves it hidden for this session', async () => {
+      getSettings.mockResolvedValue(DUE);
+      markPlacesHintDismissed.mockRejectedValue(new Error('offline'));
+      const { result } = renderHook(() => useReaderSettings());
+      await act(async () => { await Promise.resolve(); });
+
+      await act(async () => { result.current.dismissPlacesHint(); await Promise.resolve(); });
+
+      expect(result.current.placesHintDue).toBe(false);
+    });
+  });
+});
+
 describe('useReaderSettings — mapTideMode / saveTideMode (map-mobile-sheet-plan.md M4)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -371,7 +457,7 @@ describe('useReaderSettings — mapTideMode / saveTideMode (map-mobile-sheet-pla
 
   /**
    * Flushes the mount read's effect and any queued save's continuations — the line is a few
-   * `then`s deep per turn, so twenty microtask ticks (`colourSaveQueue.test.js`'s own margin) is
+   * `then`s deep per turn, so twenty microtask ticks (`settingSaveQueue.test.js`'s own margin) is
    * ample. Wrapped in one `act()` so every state update the flush produces is captured.
    */
   async function drain() {
@@ -390,7 +476,7 @@ describe('useReaderSettings — mapTideMode / saveTideMode (map-mobile-sheet-pla
     return view;
   }
 
-  /** A tide-mode save the test settles by hand — the same shape `colourSaveQueue.test.js` uses. */
+  /** A tide-mode save the test settles by hand — the same shape `settingSaveQueue.test.js` uses. */
   function heldSave() {
     const calls = [];
     saveMapTideMode.mockImplementation((mode) => new Promise((resolve, reject) => {
@@ -421,7 +507,7 @@ describe('useReaderSettings — mapTideMode / saveTideMode (map-mobile-sheet-pla
   it('a press BEFORE the mount read lands does not drop that read, and the press stays on screen', async () => {
     // Found by M4's review (and again by Codex on #925): a tide save that took part in the shared
     // answers' order — at press time or at landing — dropped a slow getSettings() WHOLE, home,
-    // colour and last-seen date with it. The tide now has an order of its own.
+    // last-seen date with it. The tide now has an order of its own.
     let landRead;
     getSettings.mockReturnValue(new Promise((resolve) => { landRead = resolve; }));
     const { result } = renderHook(() => useReaderSettings());
@@ -431,12 +517,11 @@ describe('useReaderSettings — mapTideMode / saveTideMode (map-mobile-sheet-pla
     expect(result.current.mapTideMode, 'optimistic while the save is out').toBe('off');
 
     await act(async () => {
-      landRead({ mapColourScale: 'temp', mapTideMode: 'always', comingUpLastSeenDate: '2026-09-10' });
+      landRead({ mapTideMode: 'always', comingUpLastSeenDate: '2026-09-10' });
       await drain();
     });
     expect(result.current.comingUpLastSeenDate, 'the read landed — it was not dropped')
         .toBe('2026-09-10');
-    expect(result.current.mapColourScale).toBe('temp');
     expect(result.current.mapTideMode, 'the press is newer than the read, so it stays').toBe('off');
 
     calls[0].resolve({ mapTideMode: 'off' });
@@ -463,11 +548,10 @@ describe('useReaderSettings — mapTideMode / saveTideMode (map-mobile-sheet-pla
     expect(result.current.mapTideMode).toBe('off');
 
     await act(async () => {
-      landRead({ mapColourScale: 'temp', mapTideMode: 'always', comingUpLastSeenDate: '2026-09-10' });
+      landRead({ mapTideMode: 'always', comingUpLastSeenDate: '2026-09-10' });
       await drain();
     });
-    expect(result.current.comingUpLastSeenDate, 'home/colour/date applied from the read').toBe('2026-09-10');
-    expect(result.current.mapColourScale).toBe('temp');
+    expect(result.current.comingUpLastSeenDate, 'home/date applied from the read').toBe('2026-09-10');
     expect(result.current.mapTideMode, "the read's older tide mode does not overwrite the landed save")
         .toBe('off');
 

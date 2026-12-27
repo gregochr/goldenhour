@@ -1,25 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import {
-  BBOX,
-  aspect,
-  bbox,
-  centroid,
-  clamp,
-  drawGeo,
-  drawTiles,
-  field,
-  fit,
-  kmPerPx,
-  land,
-  latLngBounds,
-  load,
-  paint,
-  proj,
-  radiusFor,
-  rgb,
-} from '../utils/heatField.js';
-import { rampRgb, rgb as scoreRampRgb } from '../utils/scoreRamp.js';
+import { BBOX, aspect, bbox, centroid, clamp, fit, land, latLngBounds, load, proj, radiusFor, rgb } from '../utils/heatField.js';
+import { rgb as scoreRampRgb, rampFor } from '../utils/scoreRamp.js';
 import { auroraRampRgb } from '../utils/auroraRamp.js';
+import { GEO_FIELD_ALPHA, GEO_FIELD_ALPHA_FOCUSED } from '../utils/heatFieldDraw.js';
+import { drawGeo, drawTiles, field, paint } from './heatHost.js';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampRgb = rampFor('dark').rgb;
 
 /**
  * The heat kernel, tested through a stubbed 2d context.
@@ -86,11 +73,14 @@ function makeContext() {
 }
 
 let contexts;
+/** Whether the stub contexts carry `filter`, as Chromium and Firefox do and Safari does not. */
+let filterSupported;
 let originalGetContext;
 let originalDpr;
 
 beforeEach(() => {
   contexts = new WeakMap();
+  filterSupported = true;
   originalGetContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function getContextStub() {
     if (!contexts.has(this)) {
@@ -100,6 +90,7 @@ beforeEach(() => {
       // to size its temp surface, exactly as the design bundle does — without this the stub
       // context has no `.canvas` at all and that read throws before the mask is ever built.
       ctx.canvas = this;
+      if (!filterSupported) delete ctx.filter;
       contexts.set(this, ctx);
     }
     return contexts.get(this);
@@ -150,6 +141,19 @@ function mulberry32(seed) {
   };
 }
 
+/** The local peak, restated from the rule: the mean lifted toward each higher-scoring place by exp(-d²/Rp²), Rp = R/2. */
+function bruteLocalPeak(pts, cell, mean, R2, focus) {
+  const rp2 = R2 / 4;
+  let score = mean;
+  for (const p of pts) {
+    if (!(p.sc > mean) || (focus && p.rid !== focus)) continue;
+    const d2 = (cell[0] - p.x) ** 2 + (cell[1] - p.y) ** 2;
+    if (d2 > rp2 * 6) continue;
+    score = Math.max(score, mean + Math.max(0, (Math.exp(-d2 / rp2) - Math.exp(-6)) / (1 - Math.exp(-6))) * (p.sc - mean));
+  }
+  return score;
+}
+
 /**
  * The comparand for the bucketing optimisation: the same field with no cull and no buckets, every
  * cell summing every point. Written from the algorithm as stated rather than copied from the
@@ -183,7 +187,8 @@ function bruteForceField(pts, w, h, opts = {}) {
       }
       const k = (j * cols + i) * 4;
       if (sw < 0.02) continue;
-      let c = rampRgb(sws / sw);
+      const score = opts.localPeak ? bruteLocalPeak(pts, [px, py], sws / sw, R2, opts.focus) : sws / sw;
+      let c = rampRgb(score);
       const cov = 1 - Math.exp(-sw / 1.15);
       if (unc > 0) {
         const g = (c[0] + c[1] + c[2]) / 3;
@@ -241,25 +246,31 @@ describe('heatField — the kernel', () => {
 
     it('matches on a mixed in-frame / out-of-frame point set', () => {
       const pts = seededPoints(20260818, 240, 160);
-      const opts = { radius: 26, grid: 4 };
+      const opts = { radius: 26, grid: 4, localPeak: true };
       compare(field(pts, 240, 160, opts), bruteForceField(pts, 240, 160, opts));
     });
 
     it('matches under focus, where most points carry a near-zero weight', () => {
       const pts = seededPoints(77, 240, 160);
-      const opts = { radius: 26, grid: 4, focus: 'north' };
+      const opts = { radius: 26, grid: 4, focus: 'north', localPeak: true };
       compare(field(pts, 240, 160, opts), bruteForceField(pts, 240, 160, opts));
     });
 
     it('matches under reduced confidence, where the haze rewrites every channel', () => {
       const pts = seededPoints(1234, 200, 200);
-      const opts = { radius: 30, grid: 6, conf: 0.4 };
+      const opts = { radius: 30, grid: 6, conf: 0.4, localPeak: true };
       compare(field(pts, 200, 200, opts), bruteForceField(pts, 200, 200, opts));
+    });
+
+    it('matches with the local peak off (the default: the plain blended mean)', () => {
+      const pts = seededPoints(20260818, 240, 160);
+      const opts = { radius: 26, grid: 4 };
+      compare(field(pts, 240, 160, opts), bruteForceField(pts, 240, 160, opts));
     });
 
     it('matches at a dense small radius, where buckets hold few points each', () => {
       const pts = seededPoints(5, 180, 120, 60);
-      const opts = { radius: 14, grid: 3 };
+      const opts = { radius: 14, grid: 3, localPeak: true };
       compare(field(pts, 180, 120, opts), bruteForceField(pts, 180, 120, opts));
     });
   });
@@ -409,7 +420,7 @@ describe('heatField — the kernel', () => {
     it('blends both regions when nothing is focused', () => {
       const c = cell(field(SPOTS, 100, 40, OPTS), 60, 20);
       expect(c.slice(0, 3)).not.toEqual(rampRgb(5));
-      expect(c[0]).toBeGreaterThan(c[1]); // warm: red channel above green
+      expect(c[2]).toBeGreaterThan(c[0]); // cool: a blend near 2 sits on the blue-grey stops
     });
 
     it('flips the same cell to the focused region\'s colour', () => {
@@ -445,17 +456,17 @@ describe('heatField — the kernel', () => {
 
     it('desaturates toward grey and thins alpha at conf 0.5', () => {
       const c = cell(field(POINT, 100, 40, { ...OPTS, conf: 0.5 }), 50, 20);
-      // rampRgb(5) is [138, 174, 114], grey = 142; d = 0.6 × 0.5 = 0.3 →
-      // [139.2, 164.4, 122.4], and the typed array rounds.
-      expect(c.slice(0, 3)).toEqual([139, 164, 122]);
+      // rampRgb(5) is [255, 210, 122], pulled d = 0.6 × 0.5 = 0.3 of the way to its grey →
+      // about [237, 206, 144], and the typed array rounds.
+      expect(c.slice(0, 3)).toEqual([237, 206, 144]);
       // α cap = 206 × (1 − 0.34 × 0.5) = 170.98; cov = 0.5808663 → round(99.33).
       expect(c[3]).toBe(99);
     });
 
     it('desaturates fully toward grey at conf 0 — 60% of the way, not all of it', () => {
       const c = cell(field(POINT, 100, 40, { ...OPTS, conf: 0 }), 50, 20);
-      // d = 0.6 → [140.4, 154.8, 130.8]. Still tinted: a conf-0 field is hazy, not monochrome.
-      expect(c.slice(0, 3)).toEqual([140, 155, 131]);
+      // d = 0.6 → about [219, 201, 166]. Still tinted: a conf-0 field is hazy, not monochrome.
+      expect(c.slice(0, 3)).toEqual([219, 201, 166]);
       expect(c[3]).toBe(Math.round(0.5808663 * 206 * 0.66));
     });
 
@@ -786,7 +797,7 @@ describe('heatField — paint (soft mask: clipPath + clipSoft)', () => {
     expect(fillCall.filter).toBe('blur(4px)');
   });
 
-  it('sizes off the DEVICE-PIXEL backing store, not the CSS w/h — the DPR>1 case fit() produces', () => {
+  it('where ctx.filter is unsupported, sizes off the DEVICE-PIXEL backing store: nothing blurs, so nothing shrinks', () => {
     // Every other soft-mask test in this file runs at the degenerate scale sx=1 (backing store
     // === CSS size, via `targetContext`'s cv.width = w). At that scale, deleting the temp/mask
     // surfaces' device-px sizing, either setTransform(sx,...) call, the identity reset before the
@@ -798,6 +809,7 @@ describe('heatField — paint (soft mask: clipPath + clipSoft)', () => {
     cv.width = 200; // 2× the CSS width below
     cv.height = 80; // 2× the CSS height below
     const ctx = cv.getContext('2d');
+    filterSupported = false; // every context made from here on: the temp surface and its mask
     const w = 100;
     const h = 40;
     paint(ctx, w, h, [{ x: 50, y: 20, sc: 5 }], {
@@ -838,6 +850,69 @@ describe('heatField — paint (soft mask: clipPath + clipSoft)', () => {
     // back to CSS px — dropping this is invisible at sx=1 but would double the field's size on
     // any real DPR>1 display.
     expect(finalDraw.args).toEqual([tempCanvas, 0, 0, w, h]);
+  });
+
+  /** Paints the soft route on a `dpr`× backing store and hands back the pieces the blur and size tests read. */
+  function softPaint(dpr, extra = {}) {
+    const cv = document.createElement('canvas');
+    cv.width = 100 * dpr;
+    cv.height = 40 * dpr;
+    const ctx = cv.getContext('2d');
+    paint(ctx, 100, 40, [{ x: 50, y: 20, sc: 5 }], {
+      radius: 20, grid: 4, clipPath: CLIP_PATH, clipSoft: 4, ...extra,
+    });
+    const temp = ctx.calls.find((c) => c.name === 'drawImage').args[0];
+    const tc = contextOf(temp);
+    const blits = tc.calls.filter((c) => c.name === 'drawImage' && c.globalCompositeOperation !== 'destination-in');
+    const mask = tc.calls.find((c) => c.globalCompositeOperation === 'destination-in' && c.name === 'drawImage').args[0];
+    const mc = contextOf(mask);
+    return { ctx, temp, tc, blits, mask, mc };
+  }
+
+  it('on a DPR-2 target, paints at ONE px per CSS px and scales back up with smoothing on', () => {
+    const { ctx, temp, tc, mask, mc } = softPaint(2);
+    expect([temp.width, temp.height]).toEqual([100, 40]);
+    expect([mask.width, mask.height]).toEqual([100, 40]);
+    expect(tc.calls.find((c) => c.name === 'setTransform').args).toEqual([1, 0, 0, 1, 0, 0]);
+    expect(mc.calls.find((c) => c.name === 'setTransform').args).toEqual([1, 0, 0, 1, 0, 0]);
+    expect(ctx.calls.find((c) => c.name === 'drawImage').args).toEqual([temp, 0, 0, 100, 40]);
+    expect(ctx.imageSmoothingEnabled).toBe(true);
+  });
+
+  it('halves every blur length on a DPR-2 target, so each is the same size on screen: field, bloom and mask', () => {
+    const { blits, mc } = softPaint(2, { bloom: 1, conf: 0.5 });
+    // unc 0.5: field (3 + 0.5×2.6) = 4.3, bloom (3×2.4 + 0.5×3) = 8.7, mask 4, each × 0.5.
+    expect(blits.map((c) => c.filter)).toEqual(['blur(2.15px)', 'blur(4.35px)']);
+    expect(mc.calls.find((c) => c.name === 'fill').filter).toBe('blur(2px)');
+  });
+
+  it('scales each explicit bloom pass too', () => {
+    const { blits } = softPaint(2, { bloom: 1, bloomPasses: [{ blur: 10, alpha: 0.5 }, { blur: 4, alpha: 1 }] });
+    expect(blits.map((c) => c.filter)).toEqual(['blur(1.5px)', 'blur(5px)', 'blur(2px)']);
+  });
+
+  it('on a DPR-1 target, keeps the surface and every blur as they were', () => {
+    const { temp, blits, mc } = softPaint(1, { bloom: 1 });
+    expect([temp.width, temp.height]).toEqual([100, 40]);
+    expect(blits.map((c) => c.filter)).toEqual(['blur(3px)', `blur(${3 * 2.4}px)`]);
+    expect(mc.calls.find((c) => c.name === 'fill').filter).toBe('blur(4px)');
+  });
+
+  it('where ctx.filter is unsupported, keeps the full-size surface and unscaled lengths', () => {
+    filterSupported = false;
+    const { temp, blits, mc } = softPaint(2, { bloom: 1 });
+    expect([temp.width, temp.height]).toEqual([200, 80]);
+    expect(blits.map((c) => c.filter)).toEqual(['blur(3px)', `blur(${3 * 2.4}px)`]);
+    expect(mc.calls.find((c) => c.name === 'fill').filter).toBe('blur(4px)');
+  });
+
+  it('the HARD clip route on a DPR-2 target keeps its blur: only the reduced surface scales', () => {
+    const cv = document.createElement('canvas');
+    cv.width = 200;
+    cv.height = 80;
+    const ctx = cv.getContext('2d');
+    paint(ctx, 100, 40, [{ x: 50, y: 20, sc: 5 }], { radius: 20, grid: 4, clipPath: CLIP_PATH });
+    expect(ctx.calls.find((c) => c.name === 'drawImage').filter).toBe('blur(3px)');
   });
 
   it('skips the dilation stroke when clipGrow is absent — fill-only mask, still a single destination-in', () => {
@@ -1074,35 +1149,6 @@ describe('heatField — geometry helpers', () => {
     });
   });
 
-  describe('kmPerPx', () => {
-    it('measures px-per-km off a linear stub projection', () => {
-      // One degree of latitude is 10px under this stub, so kmPerPx = 10 / 111.2.
-      const linear = ([lng, lat]) => [lng * 10, lat * 10];
-      expect(kmPerPx(linear, [-1.573, 54.855])).toBeCloseTo(10 / 111.2, 9);
-    });
-
-    it('reads the scale AT refPoint — a linear stub cannot tell this apart from ignoring it', () => {
-      // A latitude-dependent projection kills the mutant that drops the refPoint parameter and
-      // hard-codes a fixed reference point instead (the prototype's own HOMEPT literal).
-      const latDependent = ([lng, lat]) => [lng * 10, lat * lat];
-      const north = kmPerPx(latDependent, [-1.573, 10]);
-      const south = kmPerPx(latDependent, [-1.573, 50]);
-      expect(north).not.toBeCloseTo(south, 3);
-      // |b[1]-a[1]| = (lat+1)^2 - lat^2 = 2*lat + 1
-      expect(north).toBeCloseTo(21 / 111.2, 9);
-      expect(south).toBeCloseTo(101 / 111.2, 9);
-    });
-
-    it('takes the absolute value — a real projection puts north above south (y falls as lat rises)', () => {
-      // Both stubs above have y RISE with latitude, so a dropped Math.abs would still pass them —
-      // a north-up screen projection (d3's geoMercator included) does the opposite: going further
-      // north moves a point UP the canvas, i.e. to a SMALLER y. Without Math.abs this returns a
-      // negative scale on exactly the projection shape the function exists to be used with.
-      const northUp = ([lng, lat]) => [lng * 10, -lat * 10];
-      expect(kmPerPx(northUp, [-1.573, 54.855])).toBeCloseTo(10 / 111.2, 9);
-    });
-  });
-
   describe('radiusFor', () => {
     const mapAt = (zoom) => ({ getCenter: () => ({ lat: 54.84 }), getZoom: () => zoom });
 
@@ -1257,7 +1303,7 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
       return [img.data[best], img.data[best + 1], img.data[best + 2]];
     };
     expect(brightest(zero)[1]).toBeGreaterThan(brightest(one)[1]); // greener
-    expect(brightest(one)[0]).toBeGreaterThan(brightest(one)[1]); // window 1 is warm/red
+    expect(brightest(one)[2]).toBeGreaterThan(brightest(one)[0]); // window 1 is cool/blue
   });
 
   it('forwards its dials to the kernel instead of painting a default field', () => {
@@ -1295,11 +1341,21 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
     const peak = (img) => Math.max(...Array.from(img.data).filter((_, i) => i % 4 === 3));
     const plainPeak = peak(paintedBy(plain.ctx));
     const focusedPeak = peak(paintedBy(focused.ctx));
-    // Same geometry, same scores, same region — only the cap differs, in the ratio 238 : 206. The
+    // Same geometry, same scores, same region — only the cap differs, in the ratio GEO_FIELD_ALPHA_FOCUSED : GEO_FIELD_ALPHA. The
     // peaks are already-rounded bytes, so the derived expectation can be a whole unit out; ±1 is
     // rounding headroom, not slack. Dropping the lift makes the two peaks EQUAL, ~15% apart.
-    expect(Math.abs(focusedPeak - Math.round((plainPeak / 206) * 238))).toBeLessThanOrEqual(1);
+    expect(Math.abs(focusedPeak - Math.round((plainPeak / GEO_FIELD_ALPHA) * GEO_FIELD_ALPHA_FOCUSED))).toBeLessThanOrEqual(1);
     expect(focusedPeak).toBeGreaterThan(plainPeak);
+  });
+
+  it('ignores a passed alpha: the geo host fixes the field alpha in both themes', () => {
+    // `palette.fieldAlpha` is the live map's; were drawGeoOn to honour `opts.alpha`, 255 would paint a denser field.
+    const fit = bbox(SPOTS);
+    const plain = canvasWithContext();
+    const passed = canvasWithContext();
+    drawGeo(plain.cv, 200, 140, SPOTS, 0, { fit });
+    drawGeo(passed.cv, 200, 140, SPOTS, 0, { fit, alpha: 255 });
+    expect(Array.from(paintedBy(passed.ctx).data)).toEqual(Array.from(paintedBy(plain.ctx).data));
   });
 
   it('paints the sea, then the land plate, in those colours and not the reverse', () => {
@@ -1307,10 +1363,10 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
     // call-ORDER assertion cannot see, because the order is unchanged.
     const { cv, ctx } = canvasWithContext();
     drawGeo(cv, 200, 140, SPOTS, 0, { fit: bbox(SPOTS) });
-    expect(ctx.calls.find((c) => c.name === 'fillRect').fillStyle).toBe('#13100e');
-    expect(ctx.calls.find((c) => c.name === 'fill').fillStyle).toBe('#241d18');
+    expect(ctx.calls.find((c) => c.name === 'fillRect').fillStyle).toBe('#0B1016');
+    expect(ctx.calls.find((c) => c.name === 'fill').fillStyle).toBe('#1C2631');
     const stroke = ctx.calls.find((c) => c.name === 'stroke');
-    expect(stroke.strokeStyle).toBe('rgba(242,231,211,.30)');
+    expect(stroke.strokeStyle).toBe('#3A4A5C');
     expect(stroke.lineWidth).toBe(0.7);
   });
 
@@ -1333,7 +1389,7 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
   describe('the unscored hatch', () => {
     /** The stroke calls that are the hatch, i.e. everything but the coastline's own. */
     const hatchStrokes = (ctx) => ctx.calls
-      .filter((c) => c.name === 'stroke' && c.strokeStyle !== 'rgba(242,231,211,.30)');
+      .filter((c) => c.name === 'stroke' && c.strokeStyle !== '#3A4A5C');
 
     it('draws nothing extra when the option is absent — every existing host is untouched', () => {
       const { cv, ctx } = canvasWithContext();
@@ -1346,7 +1402,7 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
       drawGeo(cv, 200, 140, [], 0, { fit: bbox(SPOTS), hatch: true });
       const strokes = hatchStrokes(ctx);
       expect(strokes).toHaveLength(1);
-      expect(strokes[0].strokeStyle).toBe('rgba(242,231,211,.18)');
+      expect(strokes[0].strokeStyle).toBe('rgba(237, 242, 247,.18)');
       expect(strokes[0].lineWidth).toBe(0.6);
     });
 
@@ -1391,7 +1447,7 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
       const strokes = hatchStrokes(ctx);
       expect(strokes[0].strokeStyle).toBe('#abcdef');
       expect(strokes[0].lineWidth).toBe(2);
-      expect(ctx.calls.find((c) => c.name === 'stroke' && c.strokeStyle === 'rgba(242,231,211,.30)'))
+      expect(ctx.calls.find((c) => c.name === 'stroke' && c.strokeStyle === '#3A4A5C'))
         .toBeTruthy();
     });
 
@@ -1615,7 +1671,7 @@ describe('heatField — ramp and bloom colour injection (aurora heat, A1)', () =
 
   it('hands the ramp the blended score unrounded — a fractional score interpolates', () => {
     const f = field([{ x: 50, y: 20, sc: 2.5 }], 100, 40, { radius: 20, grid: 1, ramp: auroraRampRgb });
-    expect(cell(f, 50, 20).slice(0, 3)).toEqual([38, 106, 116]);
+    expect(cell(f, 50, 20).slice(0, 3)).toEqual([28, 122, 133]);
   });
 
   it('reaches the kernel through drawTiles unchanged — opts are passed whole', () => {

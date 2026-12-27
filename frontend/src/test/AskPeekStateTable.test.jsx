@@ -14,6 +14,8 @@
  * nothing mocked to a probe), with the phone on and `useMapEvents` collecting what the sheet's map-touch
  * listener registers — the only way to fire a Leaflet event without a map.
  */
+import { mountCorner, removeCorner } from './mapViewCornerMocks.js';
+import { camera } from './mapViewCameraMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -22,62 +24,13 @@ import {
   act, fireEvent, render, screen,
 } from '@testing-library/react';
 
-let cornerEl;
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  class Control {
-    constructor(options = {}) { this.options = options; }
-
-    addTo(map) {
-      this._container = this.onAdd(map);
-      this._container.classList.add('leaflet-control');
-      map._corner.appendChild(this._container);
-      return this;
-    }
-
-    remove() {
-      this._container?.remove();
-      return this;
-    }
-  }
-  const DomEvent = { disableClickPropagation: () => {}, disableScrollPropagation: () => {} };
-  const svg = (options) => ({ options });
-  const L = {
-    icon, divIcon, point, Control, DomEvent, svg,
-  };
-  return { default: L, ...L };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
 /** Every handlers object a `useMapEvents` caller registered — see `touchHandlers`. */
-let mapEventHandlers = [];
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: (handlers) => { mapEventHandlers.push(handlers); return null; },
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    addControl: () => {},
-    _corner: cornerEl,
-  }),
-}));
-
+const mapEventHandlers = camera.eventHandlers;
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div data-testid="map-heat-layer" /> }));
 const mapLabelsCalls = [];
 vi.mock('../components/map/MapLabels.jsx', () => ({
   default: (props) => { mapLabelsCalls.push(props); return null; },
 }));
-vi.mock('../components/map/MapTopicRings.jsx', () => ({ default: () => null }));
 const cameraCalls = [];
 vi.mock('../components/map/AskCameraController.jsx', () => ({
   default: (props) => { cameraCalls.push(props); return null; },
@@ -95,6 +48,8 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
     return <div data-testid="mock-callout">{props.location?.name ?? ''}</div>;
   },
 }));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 // Only its return address is read here (the real one is the Regions list; its own tests are its own).
 const regionsJumpCalls = [];
 vi.mock('../components/map/RegionsJump.jsx', () => ({
@@ -124,7 +79,6 @@ vi.mock('../api/auroraApi.js', () => ({
   getAuroraForecastResults: vi.fn().mockResolvedValue([]),
   getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
 }));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn(() => Promise.resolve({})) }));
 vi.mock('../api/astroApi.js', () => ({
   getAstroConditions: vi.fn().mockResolvedValue([]),
   getAstroAvailableDates: vi.fn().mockResolvedValue([]),
@@ -267,7 +221,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(`${TODAY}T10:00:00Z`));
   localStorage.clear();
   mockIsMobile = true;
-  mapEventHandlers = [];
+  mapEventHandlers.length = 0;
   mapLabelsCalls.length = 0;
   cameraCalls.length = 0;
   calloutCalls.length = 0;
@@ -276,14 +230,12 @@ beforeEach(() => {
   askNonce = 0;
   filtersPopoverCalls.length = 0;
   regionsJumpCalls.length = 0;
-  cornerEl = document.createElement('div');
-  cornerEl.className = 'leaflet-bottom leaflet-right';
-  document.body.appendChild(cornerEl);
+  mountCorner();
 });
 afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
-  cornerEl.remove();
+  removeCorner();
   vi.clearAllMocks();
 });
 
@@ -494,12 +446,12 @@ describe('the sheet at rest', () => {
     expect(screen.queryByTestId('wf-map-peek-ask')).not.toBeInTheDocument();
     expect(screen.getByTestId('wf-map-pane').style.getPropertyValue('--psh')).toBe('');
     // The desktop chrome the sheet replaces on the phone is still there.
-    expect(screen.getByTestId('wf-map-chrome-tr')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-map-toolbar')).toBeInTheDocument();
   });
 
   // The same fixture with picks ON the map, so the phone-only props have something to be wrong about:
   // a sheet that is not there must never be an obstacle, an inset or a band.
-  it('desktop and tablet with picks on the map: no camera inset, no label obstacle, no callout band — the same fixture', async () => {
+  it('desktop and tablet with picks on the map: no camera inset, no label obstacle — the same fixture', async () => {
     mockIsMobile = false;
 
     await mount('answer', withPicks);
@@ -509,7 +461,6 @@ describe('the sheet at rest', () => {
       top: 0, right: 0, bottom: 0, left: 0,
     });
     expect(lastLabels().bottomInset).toBe(0);
-    expect(calloutCalls.at(-1).bandKey).toBeNull();
   });
 });
 
@@ -621,27 +572,15 @@ describe('§2.7 table — row: ordinary chip press', () => {
     expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
   });
 
-  it('with the answer minimised: the callout opens over the minimised line, and its band is told the height', async () => {
+  it('with the answer minimised: the callout opens over the minimised line', async () => {
     await mount('answer');
 
     await pressOrdinaryChip();
 
     expect(mode()).toBe('minimised');
     expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
-    // D-7 is broken in exactly this state, so the card's band must be measured against 74 — and
-    // repaint when that changes (`bandKey`, which is what a stale band is repainted on).
-    expect(calloutCalls.at(-1).bandKey).toBe(74);
-    expect(psh()).toBe('74px');
-  });
-
-  it('the callout\'s band follows the sheet when it changes height under a placed card', async () => {
-    await mount('answer');
-    await pressOrdinaryChip();
-    expect(calloutCalls.at(-1).bandKey).toBe(74);
-
-    await setPhase('empty'); // the answer is cleared elsewhere: the sheet comes down to the four buttons
-
-    expect(calloutCalls.at(-1).bandKey).toBe(74);
+    // D-7 is broken in exactly this state: the place sheet stands on the 74px line, which CSS reads off `--psh`
+    // (`.wf-psheet`, pinned in mapCalloutClampCascade).
     expect(psh()).toBe('74px');
   });
 });
@@ -707,7 +646,6 @@ describe('§2.7 table — row: pick chip press (phone, P1)', () => {
 
     expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
     expect(mode()).toBe('minimised');
-    expect(calloutCalls.at(-1).bandKey).toBe(74);
   });
 
   it('with the answer minimised: stays minimised, and the callout opens over the line', async () => {
@@ -782,9 +720,7 @@ describe('§2.7 table — row: pick chip press (phone, P1)', () => {
     expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
   });
 
-  // Panels about the map persist under a press on it (map-landing L3), and an ordinary chip's callout
-  // already opens over an open drilldown: a pick chip does the same.
-  it('with a drilldown open: it stays, the sheet stays at its line, and the callout opens over it', async () => {
+  it('with a drilldown open: the full-width place sheet would cover it, so it closes and the sheet stays at its line', async () => {
     await mountPicks('answer');
     pressPill();
     fireEvent.click(screen.getByTestId('wf-map-peek-drilldown'));
@@ -792,7 +728,8 @@ describe('§2.7 table — row: pick chip press (phone, P1)', () => {
 
     await chipChosen(2);
 
-    expect(screen.getByTestId('wf-win-panel')).toBeInTheDocument();
+    // one-place-card-plan.md section 4 supersedes map-landing L3 on the phone: the sheet is the frame's full width.
+    expect(screen.queryByTestId('wf-win-panel')).not.toBeInTheDocument();
     expect(mode()).toBe('minimised');
     expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
   });
@@ -918,6 +855,17 @@ describe('§2.7 table — row: pick chip press (phone, P1)', () => {
       expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
       expect(screen.queryByTestId('mock-callout')).not.toBeInTheDocument();
       expect(mode()).toBe('expanded');
+    });
+
+    it('still opens with the Windows section up: only Ask\'s own section holds it back', async () => {
+      await mountPicks('answer', { cards: NIGHT_CARDS });
+      await chipChosen(1, { cards: NIGHT_CARDS });
+      pressPill();
+      expect(mode()).toBe('section');
+
+      await rowArrives();
+
+      expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
     });
 
     it('does NOT displace a place the reader has selected meanwhile', async () => {
@@ -1112,18 +1060,31 @@ describe('§2.7 table — row: ✕ in the ask row', () => {
     expect(mockAsk.clear).not.toHaveBeenCalled();
   });
 
-  it('with an answer expanded: clears the answer, and the three buttons are restored', async () => {
+  it('with an answer expanded: minimises it (the answer is kept, nothing is cleared)', async () => {
     await mount('answer');
     expandMinimised();
-    expect(screen.getByTestId('wf-map-peek-ask-x')).toHaveAccessibleName('New conversation');
+    expect(screen.getByTestId('wf-map-peek-ask-x')).toHaveAccessibleName('Close Ask');
 
     fireEvent.click(screen.getByTestId('wf-map-peek-ask-x'));
+
+    expect(mockAsk.clear).not.toHaveBeenCalled();
+    expect(mode()).toBe('minimised');
+    expect(screen.getByTestId('wf-map-peek-mini')).toBeInTheDocument();
+    expect(psh()).toBe('74px');
+  });
+
+  it('"New conversation" under an expanded answer clears it, keeps the section open and leaves the ✕ to close', async () => {
+    await mount('answer');
+    expandMinimised();
+
+    fireEvent.click(screen.getByTestId('ask-clear'));
     expect(mockAsk.clear).toHaveBeenCalledTimes(1);
+    expect(mode()).toBe('expanded');
     await setPhase('empty'); // what the provider does on `clear()`
 
-    expect(mode()).toBe('collapsed');
-    expect(buttonsShown()).toBe(true);
-    expect(psh()).toBe('74px');
+    expect(mode()).toBe('expanded');
+    expect(screen.queryByTestId('ask-clear')).not.toBeInTheDocument();
+    expect(screen.getByTestId('wf-map-peek-ask-x')).toHaveAccessibleName('Close Ask');
   });
 
   it('while an answer is being fetched: closes the section and clears nothing (a charged answer is not binned)', async () => {
@@ -1269,7 +1230,7 @@ describe('answers arriving, and focus, around the buttons', () => {
     windows.focus();
     expect(document.activeElement).toBe(windows);
 
-    fireEvent.click(windows); // "CLOSE"
+    fireEvent.click(windows); // the same button, chevron turned
 
     expect(mode()).toBe('minimised');
     expect(screen.queryByTestId('wf-map-peek-btn-win')).not.toBeInTheDocument();
@@ -1282,18 +1243,6 @@ describe('answers arriving, and focus, around the buttons', () => {
 
     await setPhase('answer');
 
-    expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-mini-lay'));
-  });
-
-  it('a hot-topics bar press folds the sheet over a settled answer: focus lands on the Layers door, not <body>', async () => {
-    const dust = {
-      type: 'DUST', label: 'Dust', date: TODAY, eventType: 'SUNSET', regions: [], locationNames: ['Near'],
-    };
-    await mount('answer', { hotTopics: [dust] });
-    pressPill();
-    fireEvent.click(screen.getByTestId('wf-topic-strip-toggle'));
-    fireEvent.click(screen.getByTestId('wf-topic-bar-DUST-1'));
-    expect(mode()).toBe('minimised');
     expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-mini-lay'));
   });
 
@@ -1498,5 +1447,32 @@ describe('the camera is told what the sheet covers (F4)', () => {
     expect(lastLabels().bottomInset).toBe(74);
     expandMinimised();
     expect(lastLabels().bottomInset).toBe(470);
+  });
+});
+
+describe('the place sheet\'s cover, which Ask\'s camera pads by', () => {
+  const cover = () => cameraCalls.at(-1).placeCover;
+  const measure = async (height) => { await act(async () => { calloutCalls.at(-1).onSheetHeight(height); }); };
+  const openPlace = async () => {
+    await mount('answer', withPicks);
+    await act(async () => { mapLabelsCalls.at(-1).onSelect('Near'); });
+  };
+
+  it('is nothing until the sheet has measured itself, then the resting bar and the sheet together', async () => {
+    await openPlace();
+    expect(cover()).toBe(0);
+
+    await measure(200);
+
+    expect(cover()).toBe(274);
+  });
+
+  it('is nothing once the place is closed, whatever height the sheet last reported', async () => {
+    await openPlace();
+    await measure(200);
+
+    await act(async () => { calloutCalls.at(-1).onClose(); });
+
+    expect(cover()).toBe(0);
   });
 });

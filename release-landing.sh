@@ -161,6 +161,7 @@ confirm() {
 }
 
 # Remote smoke test, shared by deploy and rollback. smoke <expected-css-sha256 or ""> <path>...
+# shellcheck disable=SC2016 # single quotes on purpose: this is shell text that expands where it runs, on the host
 REMOTE_SMOKE='
 smoke() {
     local want="$1"; shift
@@ -192,6 +193,7 @@ smoke() {
 # page frameable by the app and by nobody else: guide_check <base-url>. Run on the host after a deploy
 # (REMOTE_SMOKE carries it) and, by eval, against the public URL (the only check that sees Cloudflare
 # adding or stripping a header).
+# shellcheck disable=SC2016 # as above; also eval'd here for the public check
 GUIDE_CHECK='
 guide_check() {
     local base="$1" h code fail=0
@@ -323,6 +325,7 @@ LOG="${TMPDIR:-/tmp}/release-landing.$$.log"
 echo
 echo "4. Deploying"
 set +e
+# shellcheck disable=SC2086 # $SMOKE_LIST is split on purpose: each path is one argument to the remote script
 {
     echo "set -euo pipefail"
     echo "$REMOTE_SMOKE"

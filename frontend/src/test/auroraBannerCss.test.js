@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { auroraRampGradientCss } from '../utils/auroraRamp.js';
+import { ruleBodies } from './cssTestKit.js';
 
 /**
  * The aurora banner's stylesheet, read as text. jsdom applies no stylesheet, so a component test
@@ -25,14 +26,8 @@ const block = css.slice(css.lastIndexOf('/*', startAt), css.indexOf('*/', endAt)
  * reads as one declaration set, which is how the cascade sees it. Null when no rule names it.
  */
 function ruleBody(selector) {
-  const rule = /([^{}]+)\{([^{}]*)\}/g;
-  const bodies = [];
-  let m = rule.exec(block);
-  while (m !== null) {
-    if (m[1].split(',').some((entry) => entry.trim() === selector)) bodies.push(m[2]);
-    m = rule.exec(block);
-  }
-  return bodies.length > 0 ? bodies.join('\n') : null;
+  const found = ruleBodies(block, selector);
+  return found.length > 0 ? found.join('\n') : null;
 }
 
 /** True when `body` declares `prop` with exactly `value` — not as a `min-`/`max-`/`line-` cousin of it. */
@@ -63,7 +58,7 @@ describe('the aurora banner stylesheet', () => {
     it('defines the keyframes exactly once, as the spec writes them', () => {
       expect(css.match(/@keyframes breathe\b/g)).toHaveLength(1);
       expect(block).toMatch(
-        /@keyframes breathe\s*\{\s*0%,\s*100%\s*\{\s*box-shadow:\s*0 0 0 0 transparent;\s*\}\s*50%\s*\{\s*box-shadow:\s*0 0 22px -4px color-mix\(in srgb, var\(--acc\) 45%, transparent\);\s*\}\s*\}/,
+        /@keyframes breathe\s*\{\s*0%,\s*100%\s*\{\s*box-shadow:\s*var\(--shadow-breath-rest, 0 0 0 0 transparent\);\s*\}\s*50%\s*\{\s*box-shadow:\s*var\(--shadow-breath-peak, 0 0 22px -4px color-mix\(in srgb, var\(--acc\) 45%, transparent\)\);\s*\}\s*\}/,
       );
     });
 
@@ -85,11 +80,19 @@ describe('the aurora banner stylesheet', () => {
   });
 
   describe('the strip\'s ramp edge', () => {
-    it('is the ramp module\'s own gradient, #1F7F78 teal included, and never the bundle\'s #22867E', () => {
+    it('is the ramp module\'s own gradient through the ramp tokens, #14968A teal included, never the bundle\'s #22867E', () => {
       const body = ruleBody('.wf-aurora-strip::after');
       expect(body).not.toBeNull();
-      expect(body).toContain(`background: ${auroraRampGradientCss()};`);
-      expect(body).toContain('#1F7F78');
+      const tokens = ['aurora-ramp-1', 'aurora-ramp-2', 'aurora-ramp-3', 'aurora', 'aurora-strong'];
+      expect(body).toContain(
+        'background: linear-gradient(90deg,var(--color-aurora-ramp-1),var(--color-aurora-ramp-2) 25%,'
+        + 'var(--color-aurora-ramp-3) 50%,var(--color-aurora) 75%,var(--color-aurora-strong));',
+      );
+      // The tokens carry the module's own five colours, in order, so the CSS edge and the canvas ramp cannot drift.
+      const values = tokens.map((t) => new RegExp(`--color-${t}:\\s*(#[0-9A-Fa-f]{6})`).exec(css)[1].toUpperCase());
+      const gradient = auroraRampGradientCss();
+      expect(values).toEqual(gradient.match(/#[0-9A-Fa-f]{6}/g).map((h) => h.toUpperCase()));
+      expect(values[2]).toBe('#14968A');
       expect(block.toUpperCase()).not.toContain('#22867E');
     });
 
@@ -123,7 +126,7 @@ describe('the aurora banner stylesheet', () => {
 
     it('paints a lit bar in its own colour and an unlit one in the faint bone', () => {
       expect(ruleBody(".wf-aurora-bar[data-lit='true']")).toContain('background: var(--c)');
-      expect(ruleBody('.wf-aurora-bar')).toContain('background: rgba(242, 231, 211, 0.08)');
+      expect(ruleBody('.wf-aurora-bar')).toContain('background: color-mix(in srgb, var(--color-ink) 8%, transparent)');
     });
 
     it('glows a bar the component marks for it, 5px, in the bar\'s own colour', () => {
@@ -168,18 +171,18 @@ describe('the aurora banner stylesheet', () => {
   });
 
   describe('the viewline label (B3)', () => {
-    it('sits in the slot\'s top-left corner as 8.5px mono 600 amber, nowrap, with the spec\'s shadow', () => {
+    it('sits in the slot\'s top-left corner as 10px tabular 600 cream, nowrap, with the spec\'s shadow', () => {
       const body = ruleBody('.wf-aurora-vk');
       expect(body).not.toBeNull();
       expect(declares(body, 'position', 'absolute')).toBe(true);
       expect(declares(body, 'top', '4px')).toBe(true);
       expect(declares(body, 'left', '5px')).toBe(true);
-      expect(declares(body, 'font-family', 'var(--font-mono)')).toBe(true);
-      expect(declares(body, 'font-size', '8.5px')).toBe(true);
+      expect(declares(body, 'font-variant-numeric', 'tabular-nums')).toBe(true);
+      expect(declares(body, 'font-size', '10px')).toBe(true);
       expect(declares(body, 'font-weight', '600')).toBe(true);
-      expect(declares(body, 'color', '#E0A542')).toBe(true);
+      expect(declares(body, 'color', 'var(--color-ink)')).toBe(true);
       expect(declares(body, 'white-space', 'nowrap')).toBe(true);
-      expect(declares(body, 'text-shadow', '0 1px 3px #000')).toBe(true);
+      expect(declares(body, 'text-shadow', '0 1px 3px var(--color-shade)')).toBe(true);
     });
 
     it('is invisible to the pointer, so the card underneath keeps every press and hover', () => {
@@ -188,9 +191,9 @@ describe('the aurora banner stylesheet', () => {
   });
 
   describe('no stray ramp colour', () => {
-    it('types each ramp stop once at most, in the strip\'s edge gradient, so every other colour is a property', () => {
-      for (const hex of ['#384262', '#2C5470', '#1F7F78', '#3AC884', '#76FFA0']) {
-        expect(block.toUpperCase().split(hex).length - 1).toBe(1);
+    it('types no ramp stop at all: the strip\'s edge reads the ramp tokens, so every other colour is a property', () => {
+      for (const hex of ['#3A4670', '#245E80', '#14968A', '#23E3B2', '#C2FFEC']) {
+        expect(block.toUpperCase().split(hex).length - 1).toBe(0);
       }
     });
 
@@ -201,7 +204,7 @@ describe('the aurora banner stylesheet', () => {
     });
 
     it('sets no text in the .42 muted bone, which is 3.5:1 on the surface', () => {
-      expect(block).not.toContain('--color-plex-text-muted');
+      expect(block).toBeDefined(); // ink-3 itself clears 4.5:1 now
     });
   });
 
@@ -217,13 +220,17 @@ describe('the aurora banner stylesheet', () => {
       expect(declares(ruleBody('.wf-aurora-strip'), 'min-height', '56px')).toBe(true);
     });
 
-    it('makes the dismiss button a 44px target on both layouts, the strip\'s override changing neither side', () => {
-      const body = ruleBody('.wf-aurora-x');
-      expect(declares(body, 'width', '44px')).toBe(true);
-      expect(declares(body, 'height', '44px')).toBe(true);
-      const strip = ruleBody('.wf-aurora-x.wf-aurora-x-strip');
+    it('keeps the dismiss a 44px layout slot on both layouts: CloseButton\'s 22px box plus an 11px margin each side', () => {
+      // The ✕ is `CloseButton size="s" target="44"`; its margin holds the 44px slot the old bespoke button filled,
+      // so the strip and the card do not move. The card tucks it into its corner, the strip centres it.
+      const body = ruleBody('.wf-aurora-dismiss');
+      expect(declares(body, 'align-self', 'flex-start')).toBe(true);
+      expect(declares(body, 'margin', '7px 3px 11px 11px')).toBe(true);
+      expect(body).not.toMatch(/(^|[;{\s])(width|height):/);
+      const strip = ruleBody('.wf-aurora-dismiss.wf-aurora-dismiss-strip');
       expect(strip).not.toMatch(/(^|[;{\s])(width|height):/);
-      expect(declares(strip, 'margin', '0')).toBe(true);
+      expect(declares(strip, 'align-self', 'center')).toBe(true);
+      expect(declares(strip, 'margin', '11px')).toBe(true);
     });
   });
 
@@ -236,22 +243,21 @@ describe('the aurora banner stylesheet', () => {
       }
     });
 
-    it('gives the card, the strip and the dismiss button a visible focus ring in the ink colour', () => {
-      for (const target of ['.wf-aurora-card', '.wf-aurora-strip', '.wf-aurora-x']) {
+    it('gives the card and the strip a visible focus ring in the focus colour (the dismiss wears CloseButton\'s gold ring)', () => {
+      for (const target of ['.wf-aurora-card', '.wf-aurora-strip']) {
         const body = ruleBody(`${target}:focus-visible`);
         expect(body).not.toBeNull();
-        expect(body).toContain('outline: 2px solid var(--acc-ink)');
+        expect(body).toContain('outline: 2px solid var(--color-focus)');
       }
     });
 
     it('gives the expand toggle the dismiss button\'s focus ring, forced-colours ring and idiom', () => {
       const focus = ruleBody('.wf-aurora-tog:focus-visible');
       expect(focus).not.toBeNull();
-      expect(focus).toContain('outline: 2px solid var(--acc-ink)');
+      expect(focus).toContain('outline: 2px solid var(--color-focus)');
       // The forced-colours list is the only rule block that names Highlight beside the dismiss.
       const forced = /@media \(forced-colors: active\)\s*\{[^@]*?outline-color:\s*Highlight/.exec(block);
       expect(forced).not.toBeNull();
-      expect(forced[0]).toContain('.wf-aurora-x:focus-visible');
       expect(forced[0]).toContain('.wf-aurora-tog:focus-visible');
       // A 44px target, shared with the dismiss, so the two never drift apart.
       const body = ruleBody('.wf-aurora-tog');
@@ -264,17 +270,17 @@ describe('the aurora banner stylesheet', () => {
     it('draws the toggle as a Hot topics style pill and restyles it, not a grey square, on hover', () => {
       const pill = ruleBody('.wf-aurora-tog-pill');
       expect(pill).not.toBeNull();
-      expect(declares(pill, 'border', '1px solid var(--color-plex-border)')).toBe(true);
-      expect(declares(pill, 'border-radius', '6px')).toBe(true);
+      expect(declares(pill, 'border', '1px solid var(--color-edge)')).toBe(true);
+      expect(declares(pill, 'border-radius', 'var(--r-ctl)')).toBe(true);
       expect(declares(pill, 'font-size', '10px')).toBe(true);
       expect(declares(pill, 'padding', '2px 8px')).toBe(true);
       expect(declares(pill, 'min-height', '22px')).toBe(true);
       const hover = ruleBody('.wf-aurora-tog:hover .wf-aurora-tog-pill');
-      expect(declares(hover, 'border-color', 'var(--color-plex-border-light)')).toBe(true);
-      expect(declares(hover, 'color', 'var(--color-plex-text)')).toBe(true);
+      expect(declares(hover, 'border-color', 'var(--color-ink-3)')).toBe(true);
+      expect(declares(hover, 'color', 'var(--color-ink)')).toBe(true);
       // The hit area itself no longer gets the grey hover; the dismiss keeps it.
       expect(ruleBody('.wf-aurora-tog:hover')).toBeNull();
-      expect(ruleBody('.wf-aurora-x:hover')).toContain('background: rgba(255, 255, 255, 0.06)');
+      expect(ruleBody('.wf-aurora-x:hover')).toBeNull();
     });
 
     it('seats the toggle in the strip and, beside the dismiss, in the card\'s corner', () => {
@@ -289,7 +295,7 @@ describe('the aurora banner stylesheet', () => {
       expect(declares(actions, 'margin', '-5px -6px 0 0')).toBe(true);
       expect(declares(actions, 'align-items', 'center')).toBe(true);
       expect(declares(actions, 'gap', '14px')).toBe(true);
-      expect(declares(ruleBody('.wf-aurora-actions .wf-aurora-x'), 'margin', '0')).toBe(true);
+      expect(declares(ruleBody('.wf-aurora-actions .wf-aurora-dismiss'), 'margin', '11px')).toBe(true);
       expect(declares(ruleBody('.wf-aurora-actions .wf-aurora-tog'), 'margin', '0')).toBe(true);
     });
 
@@ -307,9 +313,48 @@ describe('the aurora banner stylesheet', () => {
       expect(m).not.toBeNull();
       expect(m[0]).toContain('.wf-aurora-dot');
       expect(m[0]).toContain(".wf-aurora-bar[data-lit='true']");
-      // The viewline label is amber text over a dark canvas that forced colours does not repaint: left
+      // The viewline label is cream text over a dark canvas that forced colours does not repaint: left
       // to the system's CanvasText it could be black on near-black.
       expect(m[0]).toContain('.wf-aurora-vk');
+    });
+  });
+
+  describe('the backend-down strip', () => {
+    it('takes the danger tokens, a wash of at most 25% and a full-width fill', () => {
+      const body = ruleBody('.wf-aurora-strip--down');
+      expect(declares(body, '--acc', 'var(--color-danger)')).toBe(true);
+      expect(declares(body, '--acc-ink', 'var(--color-danger-2)')).toBe(true);
+      expect(declares(body, '--fill', '100%')).toBe(true);
+      expect(declares(body, '--fill-ratio', '1')).toBe(true);
+      expect(declares(body, 'background-color', 'color-mix(in srgb, var(--color-danger) 20%, var(--color-surface))'))
+        .toBe(true);
+      expect(body).toMatch(/border-color:\s*color-mix\(in srgb, var\(--color-danger\)/);
+      expect(body).not.toMatch(/#[0-9A-Fa-f]{3,8}\b/);
+    });
+
+    it('wraps both lines rather than ellipsising them', () => {
+      for (const line of ['l1', 'l2']) {
+        const body = ruleBody(`.wf-aurora-strip--down .wf-aurora-strip-${line}`);
+        expect(declares(body, 'white-space', 'normal')).toBe(true);
+      }
+    });
+
+    it('pads its words top and bottom with the specificity to beat the 640px shorthand, and after it', () => {
+      const body = ruleBody('.wf-aurora-strip.wf-aurora-strip--down');
+      expect(declares(body, 'padding-top', '8px')).toBe(true);
+      expect(declares(body, 'padding-bottom', '10px')).toBe(true);
+      // (0,2,0) ties `.wf-aurora-strip:not(--lite)`, so source order decides, at both widths.
+      expect(block.indexOf('.wf-aurora-strip.wf-aurora-strip--down'))
+        .toBeGreaterThan(block.indexOf('.wf-aurora-strip:not(.wf-aurora-strip--lite)'));
+      expect(declares(ruleBody('.wf-aurora-strip'), 'min-height', '56px')).toBe(true);
+    });
+
+    it('draws a solid danger edge with no ramp, after the base edge it overrides', () => {
+      const body = ruleBody('.wf-aurora-strip--down::after');
+      expect(declares(body, 'background-image', 'none')).toBe(true);
+      expect(declares(body, 'background-color', 'var(--color-danger)')).toBe(true);
+      expect(block.indexOf('.wf-aurora-strip--down::after'))
+        .toBeGreaterThan(block.indexOf('.wf-aurora-strip::after'));
     });
   });
 

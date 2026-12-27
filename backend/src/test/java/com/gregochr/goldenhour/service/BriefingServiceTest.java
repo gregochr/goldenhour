@@ -12,7 +12,6 @@ import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.AuroraTonightSummary;
 import com.gregochr.goldenhour.model.BigSeasDay;
 import com.gregochr.goldenhour.model.BriefingDay;
-import com.gregochr.goldenhour.model.BestBet;
 import com.gregochr.goldenhour.model.Confidence;
 import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.BriefingEventSummary;
@@ -30,7 +29,6 @@ import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.repository.DailyBriefingCacheRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
-import com.gregochr.goldenhour.service.evaluation.BriefingBestBetAdvisor;
 import com.gregochr.goldenhour.service.evaluation.BluebellGlossService;
 import com.gregochr.solarutils.LunarCalculator;
 import com.gregochr.goldenhour.service.evaluation.BriefingGlossService;
@@ -132,8 +130,6 @@ class BriefingServiceTest {
     /** The guard's switch, shared with the assembler built in {@code setUp}; off unless a test sets it. */
     private final NeighbourGuardProperties guardProperties = new NeighbourGuardProperties();
     @Mock
-    private BriefingBestBetAdvisor bestBetAdvisor;
-    @Mock
     private BriefingGlossService glossService;
     @Mock
     private BluebellGlossService bluebellGlossService;
@@ -145,8 +141,6 @@ class BriefingServiceTest {
     private HotTopicAggregator hotTopicAggregator;
     @Mock
     private EvaluationViewService evaluationViewService;
-    @Mock
-    private com.gregochr.goldenhour.service.pipeline.BestBetFallbackService bestBetFallbackService;
     /**
      * The tide-fit curve's own extremes fetch. Left unstubbed throughout: Mockito answers an
      * empty list, which degrades every slot's tide-fit fields to null — this suite's own
@@ -172,11 +166,6 @@ class BriefingServiceTest {
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any()))
                 .thenReturn(EvaluationViewService.ServeTriage.EMPTY);
-        org.mockito.Mockito.lenient().when(bestBetAdvisor.advise(
-                org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any()))
-                .thenReturn(com.gregochr.goldenhour.model.BestBetResult.noPicks());
         // Gloss service: pass-through by default (return input days unchanged)
         org.mockito.Mockito.lenient().when(glossService.generateGlosses(
                 org.mockito.ArgumentMatchers.anyList(),
@@ -198,13 +187,14 @@ class BriefingServiceTest {
         LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
         BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                 solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                        mock(TideLevelIndex.class)), verdictEvaluator,
                         new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
         briefingService = new BriefingService(
                 locationService, weatherLoader(),
                 jobRunService, briefingCacheRepository,
                 new ObjectMapper().findAndRegisterModules(),
-                new BriefingHeadlineGenerator(CLOCK), bestBetAdvisor, glossService,
+                new BriefingHeadlineGenerator(CLOCK), glossService,
                 bluebellGlossService, auroraSummaryBuilder,
                 new BriefingHierarchyBuilder(verdictEvaluator),
                 slotBuilder, eventPublisher, hotTopicAggregator,
@@ -231,7 +221,7 @@ class BriefingServiceTest {
 
     /**
      * A real {@link ServedBriefingAssembler} over the mocked serve-only collaborators
-     * ({@code bestBetFallbackService}, {@code windowTideRollupBuilder}) plus the shared
+     * ({@code windowTideRollupBuilder}) plus the shared
      * {@code evaluationViewService} mock, a real {@link #snapshots()} and a real
      * {@link #rollup(java.time.Clock)}.
      *
@@ -245,7 +235,7 @@ class BriefingServiceTest {
      * @return an assembler ready to use
      */
     private ServedBriefingAssembler assembler(java.time.Clock clock) {
-        return new ServedBriefingAssembler(bestBetFallbackService, snapshots(),
+        return new ServedBriefingAssembler(snapshots(),
                 windowTideRollupBuilder, evaluationViewService, clock, rollup(clock),
                 locationPointProvider, guardProperties, new NeighbourGuardLog(line -> { }),
                 bigSeasBuilder);
@@ -289,7 +279,7 @@ class BriefingServiceTest {
      */
     private BriefingWeatherLoader weatherLoader() {
         return new BriefingWeatherLoader(openMeteoClient, locationRepository, jobRunService,
-                loaderEpoch, new SolarService());
+                loaderEpoch, new SolarService(), new RecentForecastCache());
     }
 
     /** NLC clarity service wired with a real transect sampler over the mocked Open-Meteo client. */
@@ -616,8 +606,8 @@ class BriefingServiceTest {
             DailyBriefingResponse persisted = new DailyBriefingResponse(
                     LocalDateTime.of(BST_DAY, LocalTime.NOON), "headline",
                     List.of(new BriefingDay(BST_DAY, List.of(
-                            new BriefingEventSummary(TargetType.SUNSET, List.of(region), List.of())))),
-                    List.of(), null, null, false, null, List.of(), List.of());
+                            new BriefingEventSummary(TargetType.SUNSET, List.of(region), List.of())))), null, null,
+                            false, List.of(), List.of());
             ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
             DailyBriefingCacheEntity entity = new DailyBriefingCacheEntity();
             entity.setId(1);
@@ -629,12 +619,13 @@ class BriefingServiceTest {
             LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                    new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                            mock(TideLevelIndex.class)), verdictEvaluator,
                             new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             BriefingService freshService = new BriefingService(
                     locationService, weatherLoader(),
                     jobRunService, briefingCacheRepository, mapper,
-                    new BriefingHeadlineGenerator(BST_CLOCK), bestBetAdvisor, glossService,
+                    new BriefingHeadlineGenerator(BST_CLOCK), glossService,
                     bluebellGlossService, auroraSummaryBuilder,
                     new BriefingHierarchyBuilder(verdictEvaluator),
                     slotBuilder, eventPublisher, hotTopicAggregator,
@@ -655,133 +646,90 @@ class BriefingServiceTest {
     }
 
     @Nested
-    @DisplayName("Serve-time best-bet fallback (getCachedBriefingForApi)")
-    class ServeTimeFallback {
+    @DisplayName("A briefing persisted before the Best bet advisor was retired (its keys are ignored)")
+    class LegacyBestBetPayload {
 
-        /** Drives a refresh whose advisor returns the given outcome, leaving it in the cache. */
-        private void refreshWithAdvisorResult(com.gregochr.goldenhour.model.BestBetResult result) {
-            refreshWithAdvisorResult(result, location("Durham", null));
+        private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+
+        /** A payload as the pre-retirement build wrote it: the four retired keys, a populated pick list. */
+        private String legacyPayload(String status) throws Exception {
+            DailyBriefingResponse current = new DailyBriefingResponse(
+                    LocalDateTime.now(ZoneOffset.UTC), "Stored headline", List.of(),
+                    null, null, false, List.of(), List.of());
+            com.fasterxml.jackson.databind.node.ObjectNode root =
+                    (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(
+                            mapper.writeValueAsString(current));
+            root.putArray("bestBets").addObject().put("rank", 1).put("headline", "Old pick")
+                    .put("region", "Northumberland");
+            root.put("bestBetModel", "Opus");
+            root.put("bestBetStatus", status);
+            root.put("bestBetsWithdrawn", true);
+            return root.toString();
         }
 
-        /** As above, with the location supplied — so a test can put it in a nameable region. */
-        private void refreshWithAdvisorResult(com.gregochr.goldenhour.model.BestBetResult result,
-                LocationEntity loc) {
+        /** A service whose startup restore reads the given payload from the cache table. */
+        private BriefingService restoredFrom(String payload) throws Exception {
+            DailyBriefingCacheEntity entity = new DailyBriefingCacheEntity();
+            entity.setId(1);
+            entity.setGeneratedAt(LocalDateTime.now(ZoneOffset.UTC));
+            entity.setPayload(payload);
+            when(briefingCacheRepository.findById(1)).thenReturn(Optional.of(entity));
+            BriefingVerdictEvaluator verdictEvaluator = new BriefingVerdictEvaluator();
+            BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
+                    solarService, locationService,
+                    new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService,
+                            mock(TideLevelIndex.class)),
+                    verdictEvaluator, new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
+            BriefingService restored = new BriefingService(
+                    locationService, weatherLoader(), jobRunService, briefingCacheRepository, mapper,
+                    new BriefingHeadlineGenerator(CLOCK), glossService, bluebellGlossService,
+                    auroraSummaryBuilder, new BriefingHierarchyBuilder(verdictEvaluator), slotBuilder,
+                    eventPublisher, hotTopicAggregator, evaluationViewService, BLUEBELL_WINDOW, nlc(), meteor(),
+                    surgeCurve(), CLOCK, marineWaveRefreshService, snapshots(), assembler(CLOCK), rollup(CLOCK),
+                    eclipseSightAssembler, new ServedBriefingEpoch());
+            restored.loadPersistedBriefing();
+            return restored;
+        }
+
+        private void assertServed(DailyBriefingResponse response, boolean expectedStale) {
+            assertThat(response).isNotNull();
+            assertThat(response.headline()).isEqualTo("Stored headline");
+            assertThat(response.stale()).isEqualTo(expectedStale);
+        }
+
+        @Test
+        @DisplayName("a stored SUCCESS_WITH_PICKS payload restored at startup is served")
+        void storedSuccessWithPicks_isServed() throws Exception {
+            BriefingService restored = restoredFrom(legacyPayload("SUCCESS_WITH_PICKS"));
+
+            assertServed(restored.getCachedBriefing(), false);
+            assertServed(restored.getCachedBriefingForApi(), false);
+        }
+
+        @Test
+        @DisplayName("a stored FAILED payload restored at startup is served")
+        void storedFailed_isServed() throws Exception {
+            BriefingService restored = restoredFrom(legacyPayload("FAILED"));
+
+            assertServed(restored.getCachedBriefing(), false);
+            assertServed(restored.getCachedBriefingForApi(), false);
+        }
+
+        @Test
+        @DisplayName("last-known-good restored from a legacy payload is served stale")
+        void lastKnownGoodRestoredFromLegacyPayload_isServedStale() throws Exception {
+            BriefingService restored = restoredFrom(legacyPayload("SUCCESS_WITH_PICKS"));
+            LocationEntity loc = location("Durham", null);
             when(locationService.findAllEnabled()).thenReturn(List.of(loc));
-            when(jobRunService.startRun(eq(RunType.BRIEFING), anyBoolean(), any()))
+            when(jobRunService.startRun(RunType.BRIEFING, false, null))
                     .thenReturn(JobRunEntity.builder().id(1L).runType(RunType.BRIEFING).build());
-            when(solarService.sunriseUtc(eq(loc.getLat()), eq(loc.getLon()), any(LocalDate.class)))
-                    .thenReturn(FIXED_NOW.withHour(6).withMinute(0));
-            when(solarService.sunsetUtc(eq(loc.getLat()), eq(loc.getLon()), any(LocalDate.class)))
-                    .thenReturn(FIXED_NOW.withHour(18).withMinute(0));
             when(openMeteoClient.fetchForecastBriefingBatch(anyList()))
-                    .thenAnswer(inv -> ((List<?>) inv.getArgument(0)).stream()
-                            .map(c -> buildForecastResponse()).toList());
-            when(bestBetAdvisor.advise(anyList(), any(), any())).thenReturn(result);
-            briefingService.refreshBriefing();
-        }
+                    .thenThrow(new RuntimeException("API down"));
 
-        private BestBet fallbackPick() {
-            return new BestBet(1, "Last good pick", "From earlier.", "2026-06-14_sunset",
-                    "Northumberland", Confidence.HIGH, null, "Tomorrow", "sunset", null);
-        }
+            restored.refreshBriefing();
 
-        @Test
-        @DisplayName("FAILED status + fresh fallback → API substitutes the stale picks")
-        void failedWithFallback_substitutesStalePicks() {
-            refreshWithAdvisorResult(com.gregochr.goldenhour.model.BestBetResult.failed());
-            when(bestBetFallbackService.findFreshFallback(any())).thenReturn(List.of(fallbackPick()));
-
-            DailyBriefingResponse api = briefingService.getCachedBriefingForApi();
-
-            assertThat(api.bestBetStatus())
-                    .isEqualTo(com.gregochr.goldenhour.model.BestBetStatus.FAILED);
-            assertThat(api.bestBets()).hasSize(1);
-            assertThat(api.bestBets().get(0).headline()).isEqualTo("Last good pick");
-        }
-
-        @Test
-        @DisplayName("A stale FALLBACK pick naming a blanked region is withdrawn too")
-        void fallbackPickOnBlankedRegion_isWithdrawn() {
-            // The fallback is the list MOST likely to name a region this serve cannot evaluate:
-            // it is picks from an earlier forecast, offered precisely because this one's advisor
-            // failed. While the honesty filter ran inside the fallback rather than around it,
-            // this was the one list that never passed the coverage check — so a stale pick could
-            // still crown a region the same response reports as unevaluable. The stale chip tells
-            // a reader the picks are old; it does not tell them the region has no forecast.
-            //
-            // Nothing stubs the evaluation scores, so the region's only slot is unrated and the
-            // filter blanks it — the same state the withdrawal exists for.
-            refreshWithAdvisorResult(com.gregochr.goldenhour.model.BestBetResult.failed(),
-                    location("Bamburgh", "Northumberland"));
-            when(bestBetFallbackService.findFreshFallback(any())).thenReturn(List.of(
-                    new BestBet(1, "Last good pick", "From earlier.",
-                            FIXED_TODAY + "_sunset", "Northumberland",
-                            Confidence.HIGH, null, "Today", "sunset", null)));
-
-            DailyBriefingResponse api = briefingService.getCachedBriefingForApi();
-
-            assertThat(api.bestBets()).isEmpty();
-            assertThat(api.bestBetsWithdrawn()).isTrue();
-        }
-
-        @Test
-        @DisplayName("FAILED status + no fresh fallback → honest empty state preserved")
-        void failedWithoutFallback_keepsEmpty() {
-            refreshWithAdvisorResult(com.gregochr.goldenhour.model.BestBetResult.failed());
-            when(bestBetFallbackService.findFreshFallback(any())).thenReturn(List.of());
-
-            DailyBriefingResponse api = briefingService.getCachedBriefingForApi();
-
-            assertThat(api.bestBetStatus())
-                    .isEqualTo(com.gregochr.goldenhour.model.BestBetStatus.FAILED);
-            assertThat(api.bestBets()).isEmpty();
-        }
-
-        /**
-         * Regression guard. The aurora/hot-topic overlay in {@code getCachedBriefing} rebuilds the
-         * response, and it used to do so through the 12-arg convenience constructor, which defaults
-         * {@code bestBetStatus} to null. Nothing threw: the fallback below simply stopped firing
-         * (it returns early unless the status is FAILED) and the frontend's "from an earlier
-         * forecast" chip stopped rendering — on precisely the requests that reach this branch, i.e.
-         * whenever aurora is live or a hot-topic simulation is toggled.
-         *
-         * <p>The other tests in this class miss it because their live aurora/topics equal the
-         * cached ones, so the overlay short-circuits before rebuilding. This one forces the rebuild
-         * by returning a live aurora summary that differs from the cached (null) one.
-         */
-        @Test
-        @DisplayName("Aurora overlay rebuild preserves bestBetStatus → fallback still fires")
-        void auroraOverlayRebuild_preservesBestBetStatus() {
-            refreshWithAdvisorResult(com.gregochr.goldenhour.model.BestBetResult.failed());
-            // Differs from the cached (null) summary, so the overlay takes the rebuild branch
-            // rather than the Objects.equals early return.
-            when(auroraSummaryBuilder.buildAuroraTonightCached()).thenReturn(
-                    new AuroraTonightSummary(null, 5.0, 3, 7, List.of(),
-                            420.0, "Waxing Gibbous", 62.0, true, "GOOD", "21:10", "04:55"));
-            when(bestBetFallbackService.findFreshFallback(any())).thenReturn(List.of(fallbackPick()));
-
-            DailyBriefingResponse api = briefingService.getCachedBriefingForApi();
-
-            assertThat(api.auroraTonight()).as("overlay must have rebuilt").isNotNull();
-            assertThat(api.bestBetStatus())
-                    .as("status must survive the overlay rebuild")
-                    .isEqualTo(com.gregochr.goldenhour.model.BestBetStatus.FAILED);
-            assertThat(api.bestBets())
-                    .as("fallback fires only if the status survived")
-                    .hasSize(1);
-        }
-
-        @Test
-        @DisplayName("SUCCESS_NO_PICKS (honest decline) → fallback NOT consulted, empty preserved")
-        void honestDecline_doesNotConsultFallback() {
-            refreshWithAdvisorResult(com.gregochr.goldenhour.model.BestBetResult.noPicks());
-
-            DailyBriefingResponse api = briefingService.getCachedBriefingForApi();
-
-            assertThat(api.bestBetStatus())
-                    .isEqualTo(com.gregochr.goldenhour.model.BestBetStatus.SUCCESS_NO_PICKS);
-            assertThat(api.bestBets()).isEmpty();
-            verify(bestBetFallbackService, never()).findFreshFallback(any());
+            DailyBriefingResponse stale = restored.getCachedBriefing();
+            assertServed(stale, true);
         }
     }
 
@@ -991,8 +939,8 @@ class BriefingServiceTest {
     void loadPersistedBriefing_restoresCache() throws Exception {
         ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
         DailyBriefingResponse persisted = new DailyBriefingResponse(
-                LocalDateTime.now(ZoneOffset.UTC), "Test headline", List.of(), List.of(),
-                null, null, false, "Opus", List.of(), List.of());
+                LocalDateTime.now(ZoneOffset.UTC), "Test headline", List.of(),
+                null, null, false, List.of(), List.of());
         DailyBriefingCacheEntity entity = new DailyBriefingCacheEntity();
         entity.setId(1);
         entity.setGeneratedAt(persisted.generatedAt());
@@ -1005,12 +953,13 @@ class BriefingServiceTest {
         LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
         BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                 solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                        mock(TideLevelIndex.class)), verdictEvaluator,
                         new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
         BriefingService freshService = new BriefingService(
                 locationService, weatherLoader(),
                 jobRunService, briefingCacheRepository, mapper,
-                new BriefingHeadlineGenerator(CLOCK), bestBetAdvisor, glossService,
+                new BriefingHeadlineGenerator(CLOCK), glossService,
                 bluebellGlossService, auroraSummaryBuilder,
                 new BriefingHierarchyBuilder(verdictEvaluator),
                 slotBuilder, eventPublisher, hotTopicAggregator,
@@ -1038,13 +987,14 @@ class BriefingServiceTest {
         LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
         BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                 solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                        mock(TideLevelIndex.class)), verdictEvaluator,
                         new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
         BriefingService freshService = new BriefingService(
                 locationService, weatherLoader(),
                 jobRunService, briefingCacheRepository,
                 new ObjectMapper().findAndRegisterModules(),
-                new BriefingHeadlineGenerator(CLOCK), bestBetAdvisor, glossService,
+                new BriefingHeadlineGenerator(CLOCK), glossService,
                 bluebellGlossService, auroraSummaryBuilder,
                 new BriefingHierarchyBuilder(verdictEvaluator),
                 slotBuilder, eventPublisher, hotTopicAggregator,
@@ -1065,13 +1015,14 @@ class BriefingServiceTest {
         LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
         BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                 solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                        mock(TideLevelIndex.class)), verdictEvaluator,
                         new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
         BriefingService freshService = new BriefingService(
                 locationService, weatherLoader(),
                 jobRunService, briefingCacheRepository,
                 new ObjectMapper().findAndRegisterModules(),
-                new BriefingHeadlineGenerator(CLOCK), bestBetAdvisor, glossService,
+                new BriefingHeadlineGenerator(CLOCK), glossService,
                 bluebellGlossService, auroraSummaryBuilder,
                 new BriefingHierarchyBuilder(verdictEvaluator),
                 slotBuilder, eventPublisher, hotTopicAggregator,
@@ -1593,8 +1544,8 @@ class BriefingServiceTest {
         void loadPersistedBriefing_setsLastKnownGood_usedOnBelowThresholdRefresh() throws Exception {
             ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
             DailyBriefingResponse persisted = new DailyBriefingResponse(
-                    LocalDateTime.now(ZoneOffset.UTC), "Loaded headline", List.of(), List.of(),
-                    null, null, false, "Haiku", List.of(), List.of());
+                    LocalDateTime.now(ZoneOffset.UTC), "Loaded headline", List.of(),
+                    null, null, false, List.of(), List.of());
             DailyBriefingCacheEntity entity = new DailyBriefingCacheEntity();
             entity.setId(1);
             entity.setGeneratedAt(persisted.generatedAt());
@@ -1606,12 +1557,13 @@ class BriefingServiceTest {
             LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                    new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                            mock(TideLevelIndex.class)), verdictEvaluator,
                             new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             BriefingService freshService = new BriefingService(
                     locationService, weatherLoader(),
                     jobRunService, briefingCacheRepository, mapper,
-                    new BriefingHeadlineGenerator(CLOCK), bestBetAdvisor, glossService,
+                    new BriefingHeadlineGenerator(CLOCK), glossService,
                     bluebellGlossService, auroraSummaryBuilder,
                     new BriefingHierarchyBuilder(verdictEvaluator),
                     slotBuilder, eventPublisher, hotTopicAggregator,
@@ -1779,18 +1731,20 @@ class BriefingServiceTest {
                     new HotTopicSimulationService(), mock(TravelDayService.class), passthrough,
                     new HotTopicGlanceDecorator(),
                     mock(SlotSignalReader.class),
-                    mock(com.gregochr.goldenhour.repository.LocationRepository.class));
+                    mock(com.gregochr.goldenhour.repository.LocationRepository.class),
+                    mock(SnowStateReader.class));
             BriefingVerdictEvaluator verdictEvaluator = new BriefingVerdictEvaluator();
             LunarPhaseService lunarPhaseService = new LunarPhaseService(new LunarCalculator());
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, lunarPhaseService, solarService), verdictEvaluator,
+                    new TideFactDeriver(tideService, lunarPhaseService, solarService,
+                            mock(TideLevelIndex.class)), verdictEvaluator,
                     new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             briefingService = new BriefingService(
                     locationService, weatherLoader(),
                     jobRunService, briefingCacheRepository,
                     new ObjectMapper().findAndRegisterModules(),
-                    new BriefingHeadlineGenerator(CLOCK), bestBetAdvisor, glossService,
+                    new BriefingHeadlineGenerator(CLOCK), glossService,
                     bluebellGlossService, auroraSummaryBuilder,
                     new BriefingHierarchyBuilder(verdictEvaluator),
                     slotBuilder, eventPublisher, realAggregator,
@@ -1858,7 +1812,7 @@ class BriefingServiceTest {
         }
 
         /**
-         * Non-hot-topic fields (headline, days, bestBets etc.) must be preserved
+         * Non-hot-topic fields (headline, days etc.) must be preserved
          * when the hot topic overlay creates a new response.
          */
         @Test
@@ -1882,9 +1836,7 @@ class BriefingServiceTest {
             assertThat(overlaid.generatedAt()).isEqualTo(original.generatedAt());
             assertThat(overlaid.headline()).isEqualTo(original.headline());
             assertThat(overlaid.days()).isEqualTo(original.days());
-            assertThat(overlaid.bestBets()).isEqualTo(original.bestBets());
             assertThat(overlaid.stale()).isEqualTo(original.stale());
-            assertThat(overlaid.bestBetModel()).isEqualTo(original.bestBetModel());
             assertThat(overlaid.seasonalFeatures()).isEqualTo(original.seasonalFeatures());
         }
 
@@ -2070,25 +2022,6 @@ class BriefingServiceTest {
         }
 
         /**
-         * Kills RemoveConditionalMutator at L250 (bestBet gate: succeeded > 0 always true).
-         * When all locations fail, bestBetAdvisor must not be called.
-         */
-        @Test
-        @DisplayName("all locations fail — bestBetAdvisor not called")
-        void allLocationsFail_bestBetAdvisorNotCalled() {
-            LocationEntity loc = location("Durham", null);
-            when(locationService.findAllEnabled()).thenReturn(List.of(loc));
-            when(jobRunService.startRun(eq(RunType.BRIEFING), anyBoolean(), any()))
-                    .thenReturn(JobRunEntity.builder().id(1L).runType(RunType.BRIEFING).build());
-            when(openMeteoClient.fetchForecastBriefingBatch(anyList()))
-                    .thenThrow(new RuntimeException("API down"));
-
-            briefingService.refreshBriefing();
-
-            verify(bestBetAdvisor, never()).advise(any(), any(), any());
-        }
-
-        /**
          * Kills MathMutator at L258 (division replaced by multiplication).
          * 1 succeed + 2 fail (total=3): real=(1*100/3)=33 &lt; 50 → below threshold.
          * Mutant=(1*100*3)=300 &ge; 50 → above threshold. With LKG present, real serves stale.
@@ -2184,24 +2117,6 @@ class BriefingServiceTest {
             briefingService.refreshBriefing();
 
             verify(glossService).generateGlosses(anyList(), any());
-        }
-
-        /**
-         * Kills RemoveConditionalMutator at L250 that replaces "succeeded > 0" with false.
-         * When at least one location succeeds, bestBetAdvisor must be called.
-         */
-        @Test
-        @DisplayName("successful refresh — bestBetAdvisor called")
-        void singleSuccess_bestBetAdvisorCalled() {
-            LocationEntity loc = location("Durham", null);
-            when(locationService.findAllEnabled()).thenReturn(List.of(loc));
-            when(jobRunService.startRun(eq(RunType.BRIEFING), anyBoolean(), any()))
-                    .thenReturn(JobRunEntity.builder().id(1L).runType(RunType.BRIEFING).build());
-            stubSolarTimes(loc);
-
-            briefingService.refreshBriefing();
-
-            verify(bestBetAdvisor).advise(anyList(), any(), any());
         }
 
         /**
@@ -2425,7 +2340,7 @@ class BriefingServiceTest {
         /**
          * Accumulates {@link #stubBulkScores} calls across a test into one shared answer for
          * {@code EvaluationViewService#getScoresForEnrichmentBulk} — the build path's ONE bulk
-         * load (see {@code BriefingService#bulkScoreResolver}), which replaced the old
+         * load (see {@code BriefingBulkResolvers#scores}), which replaced the old
          * per-region-per-event {@code getScoresForEnrichment} calls these tests used to stub with
          * {@code eq(regionName), any(LocalDate.class), any(TargetType.class)}. Keyed by region
          * name so two regions stubbed in the same test (bulk has no region argument to
@@ -2687,7 +2602,7 @@ class BriefingServiceTest {
             // Until a Codex review of #940 caught it, the build path called
             // getScoresForEnrichment once per region/event — this test used to prove exact
             // arguments on that per-call lookup, including that a SUNRISE-only location's build
-            // never queries SUNSET. Under the bulk load, BriefingService#bulkScoreResolver's
+            // never queries SUNSET. Under the bulk load, BriefingBulkResolvers#scores's
             // window carries the UNION of every event summary's targetType, including SUNSET
             // event summaries with no regions in them — the old per-call assertion has no
             // equivalent to make. What still matters, and what this now pins instead: exactly
@@ -3210,7 +3125,7 @@ class BriefingServiceTest {
         }
 
         /**
-         * Both the build path ({@code BriefingService#bulkScoreResolver}) and the serve path
+         * Both the build path ({@code BriefingBulkResolvers#scores}) and the serve path
          * ({@code ServedBriefingAssembler#reEnrichVerdicts}) now read the SAME
          * {@code getScoresForEnrichmentBulk} method — the build path used to read a different,
          * single-key method, so the two could be stubbed independently. They cannot any more:
@@ -3722,7 +3637,7 @@ class BriefingServiceTest {
 
         /**
          * Stubs the bulk score load with the given results for every date in the requested
-         * window. The build path ({@code BriefingService#bulkScoreResolver}) and the serve path
+         * window. The build path ({@code BriefingBulkResolvers#scores}) and the serve path
          * ({@code ServedBriefingAssembler#reEnrichVerdicts}) now read the SAME
          * {@code getScoresForEnrichmentBulk} method — this class's tests never stub the two paths
          * with DIFFERENT ratings, so one unconditional stub correctly answers whichever call
@@ -4081,9 +3996,8 @@ class BriefingServiceTest {
         }
 
         /**
-         * ⚠️ The pipeline's entry point must WAIT, not refuse. Refusing would leave its cycle's
-         * picks unpersisted — or worse, {@code persistPicksForCycle} would read the other build's
-         * briefing and record its picks against this run. So this pins both halves: the waiter
+         * ⚠️ The pipeline's entry point must WAIT, not refuse. Refusing would leave the cycle
+         * without its briefing. So this pins both halves: the waiter
          * does not start while the holder runs, and it does run once the holder is done.
          */
         @Test
@@ -4188,12 +4102,13 @@ class BriefingServiceTest {
             BriefingVerdictEvaluator verdictEvaluator = new BriefingVerdictEvaluator();
             BriefingSlotBuilder slotBuilder = new BriefingSlotBuilder(
                     solarService, locationService,
-                    new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService),
+                    new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService,
+                            mock(TideLevelIndex.class)),
                     verdictEvaluator, new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
             return new BriefingService(
                     locationService, weatherLoader(), jobRunService, briefingCacheRepository,
                     new ObjectMapper().findAndRegisterModules(), new BriefingHeadlineGenerator(CLOCK),
-                    bestBetAdvisor, glossService, bluebellGlossService, auroraSummaryBuilder,
+                    glossService, bluebellGlossService, auroraSummaryBuilder,
                     new BriefingHierarchyBuilder(verdictEvaluator), slotBuilder, eventPublisher,
                     hotTopicAggregator, evaluationViewService, BLUEBELL_WINDOW, nlcService, meteorService,
                     surgeService, CLOCK, marineWaveRefreshService, snapshots(), assembler(CLOCK),

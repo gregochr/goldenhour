@@ -309,7 +309,8 @@ class AskToolsLookUpPlaceTest {
         assertThat(info.status()).isEqualTo("NEIGHBOUR_OUTLIER");
         assertThat(info.rating()).isEqualTo(4);
         assertThat(reason(info))
-                .isEqualTo("Rated well above the places beside it, so PhotoCast is not suggesting it.");
+                .isEqualTo("Its rating is out of line with the places beside it, so PhotoCast doubts that star and "
+                        + "is not suggesting it.");
     }
 
     @Test
@@ -819,7 +820,7 @@ class AskToolsLookUpPlaceTest {
 
     @Test
     @DisplayName("rank_spots differs for a slot with and without the forecast's reason fields only by the served "
-            + "Fiery Sky and Golden Hour")
+            + "Red Sky and Golden Hour")
     void rankSpotsIgnoresTheReasonFields() {
         BriefingSlot plain = AskFixtures.coastal(1L, "Bamburgh", 4, "HIGH", true);
         BriefingSlot rich = explained(plain, 5, 60, 70, "Clear east.");
@@ -828,7 +829,7 @@ class AskToolsLookUpPlaceTest {
         String without = tools(snapshotOf(AskFixtures.region("Coast", true, plain))).rankSpots(args).content();
         String with = tools(snapshotOf(AskFixtures.region("Coast", true, rich))).rankSpots(args).content();
 
-        // The typed result also carries the served Fiery Sky and Golden Hour (F1); nothing else differs.
+        // The typed result also carries the served Red Sky and Golden Hour (F1); nothing else differs.
         assertThat(with.replace(",\"fierySky\":60,\"goldenHour\":70", "")).isEqualTo(without);
         assertThat(with).contains("\"fierySky\":60").contains("\"goldenHour\":70")
                 .doesNotContain("detail").doesNotContain("Clear east");
@@ -1212,6 +1213,18 @@ class AskToolsLookUpPlaceTest {
         assertThat(only(ok(result)).nearestTide()).isNull();
         assertThat(result.content()).doesNotContain("nearestTide");
         assertThat(result.content().split(Pattern.quote("HW 06:42"), -1)).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("a row good by level only reads as suiting the tide and carries no separate nearestTide")
+    void goodByLevelRowCarriesNoNearestTide() {
+        BriefingRegion coast = AskFixtures.region("Coast", true,
+                AskFixtures.coastalGoodByLevel(1L, "Bamburgh", 4));
+
+        AskToolResult<LookUpPlaceResult> result = tools(snapshotOf(coast)).lookUpPlace(name("bamburgh"));
+
+        assertThat(only(ok(result)).tideAligned()).isTrue();
+        assertThat(only(ok(result)).nearestTide()).isNull();
     }
 
     @Test

@@ -4,7 +4,7 @@ import {
   ANY_TYPE_ID,
   browseEmptyLine,
   browseSpots,
-  sheetOffersMore,
+  isWidened,
   spotTypes,
 } from '../utils/windowSpotBrowse.js';
 
@@ -87,18 +87,6 @@ describe('browseSpots — the input list', () => {
   });
 });
 
-describe('sheetOffersMore', () => {
-  it('offers more when the card holds a spot but shows none, even with no spots list at all', () => {
-    expect(sheetOffersMore({ allSpots: [spot({ rating: null })] }, new Map())).toBe(true);
-  });
-
-  it('offers nothing for a card with no spots or no card', () => {
-    expect(sheetOffersMore({ allSpots: [] }, new Map())).toBe(false);
-    expect(sheetOffersMore(null, new Map())).toBe(false);
-    expect(sheetOffersMore({}, new Map())).toBe(false);
-  });
-});
-
 describe('browseEmptyLine — only suggests a way out of a filter that is actually set', () => {
   const base = () => {
     const { spots, typesByName } = roster();
@@ -153,5 +141,13 @@ describe('browseEmptyLine — only suggests a way out of a filter that is actual
     ];
     expect(browseEmptyLine({ ...args, limitMinutes: 45, ratingFloorId: '5', typeId: 'LANDSCAPE' }))
       .toBe('Nothing matches — widen the reach, drop the rating floor or clear the type.');
+  });
+});
+
+describe('isWidened with ids the bar does not offer', () => {
+  it('reads them as no limit and no floor, so nothing is widened', () => {
+    expect(isWidened({
+      tierId: 'no-such', barTierId: 'no-such', ratingFloorId: 'no-such', barFloorId: 'no-such',
+    })).toBe(false);
   });
 });

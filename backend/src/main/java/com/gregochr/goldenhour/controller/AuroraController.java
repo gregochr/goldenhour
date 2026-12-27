@@ -9,6 +9,7 @@ import com.gregochr.goldenhour.model.CurrentNight;
 import com.gregochr.goldenhour.model.KpForecast;
 import com.gregochr.goldenhour.model.KpReading;
 import com.gregochr.goldenhour.model.OvationReading;
+import com.gregochr.goldenhour.model.SolarWindReading;
 import com.gregochr.goldenhour.service.aurora.AuroraForecastRunService;
 import com.gregochr.goldenhour.service.aurora.AuroraStateCache;
 import com.gregochr.goldenhour.service.aurora.TriggerType;
@@ -76,8 +77,8 @@ public class AuroraController {
      * that status's night stopped being the current one.
      *
      * <p>Every state-machine field is read once, up front, before the live NOAA calls. Those calls
-     * can wait on NOAA for as long as a cache refresh takes, and the polling job can move the state
-     * machine meanwhile. The level used to be read before them and {@code active}, the counts and
+     * never wait on NOAA, but the polling job can still move the state
+     * machine between two reads. The level used to be read before them and {@code active}, the counts and
      * {@code detectedAt} after, so a transition landing in between answered for two states at once:
      * {@code MODERATE} and not active across a CLEAR, {@code QUIET} and active across a NOTIFY.
      *
@@ -110,8 +111,22 @@ public class AuroraController {
      */
     @GetMapping("/status")
     public ResponseEntity<AuroraStatusResponse> getStatus() {
+        StateSnapshot state = readState();
+        AuroraStateCache.SimulatedNoaaData simData = state.simData();
+        NoaaSignal signal = simData != null ? simulatedSignal(simData) : readLiveSignal();
+        String gScale = simData != null ? simData.gScale()
+                : gScaleFor(state.lastTriggerKp(), signal.kp());
+        return ResponseEntity.ok(buildResponse(state, signal, gScale));
+    }
+
+    /**
+     * The state machine and the night, read once and in this order, before any NOAA call. The
+     * simulation is the first read and its presence is the one answer to "is this simulated". The
+     * night comes from one call, so its date and end come from one read of the clock and name the
+     * same night. Null only from a stubbed service.
+     */
+    private StateSnapshot readState() {
         AuroraStateCache.SimulatedNoaaData simData = stateCache.getSimulatedData();
-        boolean simulated = simData != null;
         AlertLevel cachedLevel = stateCache.getCurrentLevel();
         boolean active = stateCache.isActive();
         int eligibleLocations = stateCache.getCachedScores().size();
@@ -120,85 +135,107 @@ public class AuroraController {
         TriggerType lastTrigger = stateCache.getLastTriggerType();
         Double lastTriggerKp = stateCache.getLastTriggerKp();
         Instant activeSince = stateCache.getActiveSince();
-        // The night too, and from one call, so its date and end come from one read of the clock and
-        // name the same night. Null only from a stubbed service; relayed as-is, never replaced with a
-        // calendar date — and checked once, since a second check of the same value is one SpotBugs
-        // rejects as redundant.
         CurrentNight night = forecastRunService.currentNight();
+        // Relayed as-is, never replaced with a calendar date — and checked once, since a second
+        // check of the same value is one SpotBugs rejects as redundant.
         LocalDate nightDate = null;
         Instant nightEndsAt = null;
         if (night != null) {
             nightDate = night.date();
             nightEndsAt = night.endsAt();
         }
+        return new StateSnapshot(simData, cachedLevel, active, eligibleLocations, darkSkyLocationCount,
+                clearLocationCount, lastTrigger, lastTriggerKp, activeSince, nightDate, nightEndsAt);
+    }
 
-        AlertLevel level = cachedLevel == null ? AlertLevel.QUIET : cachedLevel;
+    /** The simulated NOAA values: no live API call needed, stamped with the current instant. */
+    private static NoaaSignal simulatedSignal(AuroraStateCache.SimulatedNoaaData simData) {
+        return new NoaaSignal(simData.kp(), ZonedDateTime.now(ZoneOffset.UTC),
+                simData.ovationProbability(), simData.bzNanoTesla());
+    }
 
+    /**
+     * The live NOAA signal, best-effort: the three cached reads run in order (Kp, OVATION, solar
+     * wind) and a failure part-way keeps what was read before it and skips the rest.
+     */
+    private NoaaSignal readLiveSignal() {
         Double kp = null;
         Double ovation = null;
         Double bz = null;
-        String gScale = null;
         ZonedDateTime updatedAt = null;
-
-        if (simData != null) {
-            // Return simulated NOAA values — no live API call needed
-            kp = simData.kp();
-            ovation = simData.ovationProbability();
-            bz = simData.bzNanoTesla();
-            gScale = simData.gScale();
-            updatedAt = ZonedDateTime.now(ZoneOffset.UTC);
-        } else {
-            try {
-                List<KpReading> recentKp = noaaClient.getOrRefreshAsyncKp();
-                if (!recentKp.isEmpty()) {
-                    KpReading latest = recentKp.get(recentKp.size() - 1);
-                    kp = latest.kp();
-                    updatedAt = latest.timestamp();
-                }
-                OvationReading ovationReading = noaaClient.getOrRefreshAsyncOvation();
-                if (ovationReading != null) {
-                    ovation = ovationReading.probabilityAtLatitude();
-                }
-                List<com.gregochr.goldenhour.model.SolarWindReading> solarWind =
-                        noaaClient.getOrRefreshAsyncSolarWind();
-                if (!solarWind.isEmpty()) {
-                    bz = solarWind.get(solarWind.size() - 1).bzNanoTesla();
-                }
-            } catch (Exception ignored) {
-                // Best-effort enrichment — don't fail the status endpoint over cached data
+        try {
+            List<KpReading> recentKp = noaaClient.getOrRefreshAsyncKp();
+            if (!recentKp.isEmpty()) {
+                KpReading latest = recentKp.get(recentKp.size() - 1);
+                kp = latest.kp();
+                updatedAt = latest.timestamp();
             }
+            OvationReading ovationReading = noaaClient.getOrRefreshAsyncOvation();
+            if (ovationReading != null) {
+                ovation = ovationReading.probabilityAtLatitude();
+            }
+            List<SolarWindReading> solarWind = noaaClient.getOrRefreshAsyncSolarWind();
+            if (!solarWind.isEmpty()) {
+                bz = solarWind.get(solarWind.size() - 1).bzNanoTesla();
+            }
+        } catch (Exception ignored) {
+            // Best-effort enrichment — don't fail the status endpoint over cached data
         }
+        return new NoaaSignal(kp, updatedAt, ovation, bz);
+    }
 
-        String triggerTypeStr = lastTrigger == null ? null
-                : (lastTrigger == TriggerType.FORECAST_LOOKAHEAD ? "forecast" : "realtime");
-
-        if (!simulated) {
-            // Derive the storm scale from the Kp that drove the alert (the forecast trigger Kp
-            // where present, else the latest live Kp), so the banner's severity index tracks
-            // amber-vs-red escalation. Null below the G1 storm threshold.
-            Double severityKp = lastTriggerKp != null ? lastTriggerKp : kp;
-            gScale = AlertLevel.gScaleFromKp(severityKp);
+    /** The wire name of the trigger: {@code forecast} for the look-ahead, else {@code realtime}. */
+    private static String triggerTypeName(TriggerType lastTrigger) {
+        if (lastTrigger == null) {
+            return null;
         }
+        return lastTrigger == TriggerType.FORECAST_LOOKAHEAD ? "forecast" : "realtime";
+    }
 
-        return ResponseEntity.ok(new AuroraStatusResponse(
+    /**
+     * The storm scale of a real (not simulated) alert, derived from the Kp that drove it (the
+     * forecast trigger Kp where present, else the latest live Kp), so the banner's severity index
+     * tracks amber-vs-red escalation. Null below the G1 storm threshold.
+     */
+    private static String gScaleFor(Double lastTriggerKp, Double liveKp) {
+        Double severityKp = lastTriggerKp != null ? lastTriggerKp : liveKp;
+        return AlertLevel.gScaleFromKp(severityKp);
+    }
+
+    /** Assembles the response; a missing level reads as QUIET and a missing timestamp as now. */
+    private static AuroraStatusResponse buildResponse(StateSnapshot state, NoaaSignal signal,
+            String gScale) {
+        AlertLevel level = state.level() == null ? AlertLevel.QUIET : state.level();
+        return new AuroraStatusResponse(
                 level,
                 level.hexColour(),
                 level.description(),
-                active,
-                eligibleLocations,
-                darkSkyLocationCount,
-                clearLocationCount,
-                kp,
-                lastTriggerKp,
-                triggerTypeStr,
-                ovation,
-                bz,
-                updatedAt != null ? updatedAt : ZonedDateTime.now(ZoneOffset.UTC),
-                simulated,
-                activeSince,
+                state.active(),
+                state.eligibleLocations(),
+                state.darkSkyLocationCount(),
+                state.clearLocationCount(),
+                signal.kp(),
+                state.lastTriggerKp(),
+                triggerTypeName(state.lastTrigger()),
+                signal.ovation(),
+                signal.bz(),
+                signal.updatedAt() != null ? signal.updatedAt() : ZonedDateTime.now(ZoneOffset.UTC),
+                state.simData() != null,
+                state.activeSince(),
                 gScale,
-                nightDate,
-                nightEndsAt));
+                state.nightDate(),
+                state.nightEndsAt());
+    }
+
+    /** Every state-machine field the status answers from, read up front (see {@link #readState}). */
+    private record StateSnapshot(AuroraStateCache.SimulatedNoaaData simData, AlertLevel level,
+            boolean active, int eligibleLocations, int darkSkyLocationCount,
+            Integer clearLocationCount, TriggerType lastTrigger, Double lastTriggerKp,
+            Instant activeSince, LocalDate nightDate, Instant nightEndsAt) {
+    }
+
+    /** The NOAA values on the status: simulated, or live and best-effort (any may be null). */
+    private record NoaaSignal(Double kp, ZonedDateTime updatedAt, Double ovation, Double bz) {
     }
 
     /**
@@ -212,7 +249,7 @@ public class AuroraController {
      */
     @GetMapping("/viewline")
     public AuroraViewlineResponse getViewline() {
-        AuroraViewlineResponse live = noaaClient.fetchViewline();
+        AuroraViewlineResponse live = noaaClient.getOrRefreshAsyncViewline();
         LOG.info("Aurora viewline served: source=live southernmost={} points={}",
                 live.southernmostLatitude(), live.points().size());
         return live;
@@ -220,7 +257,8 @@ public class AuroraController {
 
     /**
      * Returns the forecast viewline: {@code AuroraViewlineRule} drawn for the highest Kp NOAA
-     * forecasts for the rest of tonight, read live on every request.
+     * forecasts for the rest of tonight, from the forecast the client keeps
+     * (refreshed in the background; the request never waits on NOAA).
      *
      * <p>The Kp is the poller's own figure ({@code AuroraForecastRunService.maxKpRestOfCurrentNight},
      * the orchestrator's method over the same night), so the line follows NOAA's revisions without
@@ -246,7 +284,7 @@ public class AuroraController {
     }
 
     /**
-     * The Kp the forecast line is drawn for: the highest Kp of the rest of tonight from a live read
+     * The Kp the forecast line is drawn for: the highest Kp of the rest of tonight in the kept copy
      * of NOAA's forecast, else the Kp the current alert was raised on, else {@code null}. A running
      * simulation answers with its own Kp (the state cache stores it as the trigger Kp).
      */
@@ -255,7 +293,7 @@ public class AuroraController {
             return stateCache.getLastTriggerKp();
         }
         try {
-            List<KpForecast> forecast = noaaClient.fetchKpForecast();
+            List<KpForecast> forecast = noaaClient.getOrRefreshAsyncKpForecast();
             if (!forecast.isEmpty()) {
                 double restOfTonight = forecastRunService.maxKpRestOfCurrentNight(forecast);
                 if (restOfTonight > 0.0) {

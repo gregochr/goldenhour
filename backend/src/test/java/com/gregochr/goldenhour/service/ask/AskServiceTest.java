@@ -10,7 +10,9 @@ import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.repository.AppUserRepository;
 import com.gregochr.goldenhour.repository.AskUsageRepository;
 import com.gregochr.goldenhour.repository.RegionRepository;
+import com.gregochr.goldenhour.model.FavouriteLocations;
 import com.gregochr.goldenhour.service.DriveTimeResolver;
+import com.gregochr.goldenhour.service.UserFavouritesService;
 import com.gregochr.goldenhour.service.notification.AdminAlertService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +36,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -42,6 +45,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -79,6 +83,7 @@ class AskServiceTest {
     private final AdminAlertService alerts = mock(AdminAlertService.class);
     private final AskReadyServing readyServing = mock(AskReadyServing.class);
     private final DriveTimeResolver driveTimes = mock(DriveTimeResolver.class);
+    private final UserFavouritesService favouritesService = mock(UserFavouritesService.class);
     private final AskPreFilter preFilter = mock(AskPreFilter.class);
     private final AskIntentMatcher matcher = mock(AskIntentMatcher.class);
     private final AskAnswerCache cache = mock(AskAnswerCache.class);
@@ -127,7 +132,7 @@ class AskServiceTest {
         AskSpendGuard guard = new AskSpendGuard(properties, jobRuns, alerts, clock);
         service = new AskService(properties, new AskRateLimiter(properties, clock), users, regions,
                 snapshotBuilder, engine, usageStore, guard, readyServing, driveTimes, preFilter, matcher,
-                cache, askLog, denials, clock, 22);
+                cache, askLog, denials, favouritesService, clock, 22);
     }
 
     private static Authentication reader() {
@@ -309,6 +314,38 @@ class AskServiceTest {
         assertThat(contextSent().hasHome()).isFalse();
     }
 
+    @Test
+    @DisplayName("a Pro asker's favourites ride the context to both the typed cache and the engine")
+    void contextCarriesTheAskersFavourites() {
+        FavouriteLocations stars = new FavouriteLocations(Set.of(1L, 3L), Map.of(3L, "Hadrian's Wall"));
+        when(favouritesService.forAsk(41L)).thenReturn(stars);
+
+        ask("Best spot tonight?");
+
+        ArgumentCaptor<AskQuestion> askedOfCache = ArgumentCaptor.forClass(AskQuestion.class);
+        ArgumentCaptor<AskUserContext> looked = ArgumentCaptor.forClass(AskUserContext.class);
+        verify(cache).lookup(askedOfCache.capture(), eq(snapshot), looked.capture());
+        assertThat(askedOfCache.getValue().sanitised()).isEqualTo("Best spot tonight?");
+        assertThat(looked.getValue().favourites()).isEqualTo(stars);
+        ArgumentCaptor<AskQuestion> askedOfEngine = ArgumentCaptor.forClass(AskQuestion.class);
+        ArgumentCaptor<AskUserContext> sent = ArgumentCaptor.forClass(AskUserContext.class);
+        ArgumentCaptor<AskRunOptions> options = ArgumentCaptor.forClass(AskRunOptions.class);
+        verify(engine).run(askedOfEngine.capture(), eq(snapshot), sent.capture(), options.capture());
+        assertThat(askedOfEngine.getValue().sanitised()).isEqualTo("Best spot tonight?");
+        assertThat(sent.getValue().favourites()).isEqualTo(stars);
+        assertThat(sent.getValue().isFavourite(3L)).isTrue();
+        assertThat(options.getValue()).isEqualTo(AskRunOptions.none());
+    }
+
+    @Test
+    @DisplayName("an asker with no stars, and a service that reads nothing, gives a context with no favourites")
+    void contextHasNoFavouritesByDefault() {
+        ask("Best spot tonight?");
+
+        assertThat(contextSent().favourites()).isEqualTo(FavouriteLocations.NONE);
+        assertThat(contextSent().hasFavourites()).isFalse();
+    }
+
     // -- 1. rate limit ------------------------------------------------------------------------
 
     @Test
@@ -414,10 +451,33 @@ class AskServiceTest {
 
     @ParameterizedTest
     @CsvSource({"map", "plan", "coming-up"})
-    @DisplayName("the three views are accepted")
+    @DisplayName("map, plan and the retired coming-up view (kept for one release) are accepted")
     void viewsAccepted(String view) {
         assertThat(submit(new AskRequest("Best spot tonight?", null, null, view)).kind())
                 .isEqualTo("own");
+    }
+
+    @Test
+    @DisplayName("an old client's coming-up view is read as plan before the engine and the log see it")
+    void comingUpViewIsReadAsPlan() {
+        submit(new AskRequest("Best spot tonight?", null, null, "coming-up"));
+
+        ArgumentCaptor<AskQuestion> question = ArgumentCaptor.forClass(AskQuestion.class);
+        ArgumentCaptor<AskUserContext> context = ArgumentCaptor.forClass(AskUserContext.class);
+        ArgumentCaptor<AskRunOptions> options = ArgumentCaptor.forClass(AskRunOptions.class);
+        verify(engine).run(question.capture(), eq(snapshot), context.capture(), options.capture());
+        assertThat(question.getValue().view()).isEqualTo("plan");
+        ArgumentCaptor<AskLog.Entry> entry = ArgumentCaptor.forClass(AskLog.Entry.class);
+        verify(askLog).record(entry.capture());
+        assertThat(entry.getValue().view()).isEqualTo("plan");
+    }
+
+    @Test
+    @DisplayName("canonicalView leaves map and plan alone")
+    void canonicalViewKeepsOtherViews() {
+        assertThat(AskRequest.canonicalView("map")).isEqualTo("map");
+        assertThat(AskRequest.canonicalView("plan")).isEqualTo("plan");
+        assertThat(AskRequest.canonicalView("coming-up")).isEqualTo("plan");
     }
 
     @Test
@@ -1633,6 +1693,58 @@ class AskServiceTest {
         assertThat(contexts.getAllValues()).extracting(AskUserContext::role).containsOnly(UserRole.PRO_USER);
         assertThat(captured.getAllValues()).extracting(AskQuestion::windowId)
                 .containsExactly("2026-10-05_astro", "2026-10-05_aurora");
+    }
+
+    private static AskAnswer.WarningsCard warningCard() {
+        return new AskAnswer.WarningsCard(false, AskWarningFixtures.ATTRIBUTION, AskWarningFixtures.URL,
+                List.of(new AskAnswer.WarningCard("W1", "2.0", "AMBER", List.of("SNOW"), "Amber warning of snow",
+                        "2026-10-05T06:00:00Z", "2026-10-06T18:00:00Z", "Snow, heavy at times", false)));
+    }
+
+    @Test
+    @DisplayName("an answer carrying warning facts is served with them and the attribution, and an outcome flagged "
+            + "uncacheable is not offered to the cache (the tools set that flag: AskWarningGuardTest)")
+    void warningAnswerCarriesTheFactsAndAnUncacheableOutcomeIsNotStored() {
+        AskAnswer answer = ok().outcome().answer().withWarnings(warningCard());
+        when(engine.run(argThat(q -> q.sanitised().startsWith("Is there a warning")), eq(snapshot),
+                argThat(AskUserContext::hasUser), eq(AskRunOptions.none()))).thenAnswer(inv ->
+                new AskRun(new AskOutcome(AskOutcome.Status.OK, answer, false, 2, true, Set.of()), List.of(), null));
+
+        AskResponse response = ask("Is there a warning for Hadrian's Wall?");
+
+        assertThat(response.kind()).isEqualTo("own");
+        assertThat(response.warnings()).isEqualTo(warningCard());
+        verify(cache, never()).store(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("a can't-answer that quotes a shown warning is served with the warning facts and attribution too")
+    void cantAnswerCarriesTheWarnings() {
+        AskAnswer cant = new AskAnswer(false, "An Amber warning of snow is in force, but no snow depth.", List.of(),
+                List.of(), "snow depth").withWarnings(warningCard());
+        when(engine.run(argThat(q -> q.sanitised().startsWith("How deep")), eq(snapshot),
+                argThat(AskUserContext::hasUser), eq(AskRunOptions.none()))).thenAnswer(inv ->
+                new AskRun(new AskOutcome(AskOutcome.Status.CANT, cant, false, 1, true, Set.of()), List.of(), null));
+
+        AskResponse response = ask("How deep will the snow be?");
+
+        assertThat(response.kind()).isEqualTo("cant");
+        assertThat(response.warnings()).isEqualTo(warningCard());
+    }
+
+    @Test
+    @DisplayName("an answer with no warning serves no warnings field at all and is cached as before")
+    void plainAnswerCarriesNoWarnings() throws Exception {
+        AskResponse response = ask("Best spot tonight?");
+
+        assertThat(response.warnings()).isNull();
+        assertThat(new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules()
+                .writeValueAsString(response)).doesNotContain("warnings");
+        verify(cache).store(argThat(q -> q.sanitised().equals("Best spot tonight?")), eq(snapshot),
+                argThat(AskUserContext::hasUser),
+                argThat(o -> o.status() == AskOutcome.Status.OK && o.answer().warnings() == null
+                        && o.answer().summary().equals("A good one.") && o.answer().picks().size() == 1
+                        && !o.uncacheable()));
     }
 
     @Test

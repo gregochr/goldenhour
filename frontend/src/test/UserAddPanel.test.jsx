@@ -9,7 +9,7 @@ import { createUser } from '../api/userApi.js';
 function setup() {
   const onClose = vi.fn();
   const onCreated = vi.fn();
-  render(<UserAddPanel onClose={onClose} onCreated={onCreated} />);
+  render(<UserAddPanel onClose={onClose} onCreated={onCreated} onToast={vi.fn()} />);
   return { onClose, onCreated };
 }
 
@@ -72,17 +72,17 @@ describe('UserAddPanel validation', () => {
 
   it('flags an invalid username and email inline only once something is typed', () => {
     setup();
-    expect(screen.getByLabelText('Username').className).not.toContain('!border-red-700');
+    expect(screen.getByLabelText('Username').className).not.toContain('!border-danger');
     expect(screen.queryByText('Please enter a valid email address')).toBeNull();
     type('Username', 'a');
     type('Email', 'nope');
-    expect(screen.getByLabelText('Username').className).toContain('!border-red-700');
-    expect(screen.getByLabelText('Email').className).toContain('!border-red-700');
+    expect(screen.getByLabelText('Username').className).toContain('!border-danger');
+    expect(screen.getByLabelText('Email').className).toContain('!border-danger');
     expect(screen.getByText('Please enter a valid email address')).toBeInTheDocument();
     type('Username', 'janesmith');
     type('Email', 'jane@example.com');
-    expect(screen.getByLabelText('Username').className).not.toContain('!border-red-700');
-    expect(screen.getByLabelText('Email').className).not.toContain('!border-red-700');
+    expect(screen.getByLabelText('Username').className).not.toContain('!border-danger');
+    expect(screen.getByLabelText('Email').className).not.toContain('!border-danger');
     expect(screen.queryByText('Please enter a valid email address')).toBeNull();
   });
 });

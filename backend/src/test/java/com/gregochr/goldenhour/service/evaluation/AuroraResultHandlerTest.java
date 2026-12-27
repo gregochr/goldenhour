@@ -1,15 +1,21 @@
 package com.gregochr.goldenhour.service.evaluation;
 
+import static org.mockito.Mockito.doThrow;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.gregochr.goldenhour.AnthropicErrorFixtures;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.model.AuroraForecastScore;
+import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.CacheDiagnosticsFixtures;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.SpaceWeatherData;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.JobRunService;
@@ -24,6 +30,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -35,7 +42,9 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -100,9 +109,9 @@ class AuroraResultHandlerTest {
         assertThat(result.failureReason()).isEqualTo("overloaded_error");
         verify(jobRunService).logBatchResult(
                 eq(99L), eq("msgbatch_x"), eq("au-MODERATE-2026-04-16"),
-                eq(false),
-                eq("overloaded_error"), eq("busy"),
-                eq(null), eq(null), eq(null), eq(null), eq(null), eq(null));
+                eq(new CallOutcome(false, "busy", "overloaded_error")),
+                eq(ModelUsage.batch(null, null, null)),
+                eq(TargetEvent.NONE), eq(null));
         verifyNoInteractions(weatherTriageService, claudeAuroraInterpreter, auroraStateCache);
     }
 
@@ -257,11 +266,9 @@ class AuroraResultHandlerTest {
 
         verify(jobRunService).logBatchResult(
                 eq(99L), eq("msgbatch_x"), eq("au-MODERATE-2026-04-16"),
-                eq(false),
-                eq("refusal"), eq("refused"),
-                eq(EvaluationModel.HAIKU), any(TokenUsage.class),
-                eq(null), eq(null), eq(null),
-                eq(CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ));
+                eq(new CallOutcome(false, "refused", "refusal")),
+                batchUsage(EvaluationModel.HAIKU, CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ),
+                eq(TargetEvent.NONE), eq(null));
     }
 
     // ── Sync path ────────────────────────────────────────────────────────────
@@ -288,11 +295,9 @@ class AuroraResultHandlerTest {
 
         verify(jobRunService).logAnthropicApiCall(
                 eq(99L), eq(8500L), eq(200),
-                eq(null), eq(true), eq(null),
-                eq(EvaluationModel.HAIKU), any(TokenUsage.class),
-                eq(false),
-                eq(null), eq(null), eq(null),
-                eq(CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ));
+                eq(null), eq(CallOutcome.ok()),
+                liveUsage(EvaluationModel.HAIKU, CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ),
+                eq(TargetEvent.NONE));
     }
 
     @Test
@@ -325,10 +330,9 @@ class AuroraResultHandlerTest {
         verify(auroraStateCache, never()).updateScores(any());
         verify(jobRunService).logAnthropicApiCall(
                 eq(99L), eq(8500L), eq(200),
-                eq(null), eq(true), eq(null),
-                eq(EvaluationModel.HAIKU), any(TokenUsage.class),
-                eq(false),
-                eq(null), eq(null), eq(null), eq(null));
+                eq(null), eq(CallOutcome.ok()),
+                liveUsage(EvaluationModel.HAIKU, CacheDiagnostics.EMPTY),
+                eq(TargetEvent.NONE));
     }
 
     @Test
@@ -350,10 +354,31 @@ class AuroraResultHandlerTest {
         verify(auroraStateCache, never()).updateScores(any());
         verify(jobRunService).logAnthropicApiCall(
                 eq(99L), eq(1500L), eq(null),
-                eq("busy"), eq(false), eq("busy"),
-                eq(EvaluationModel.HAIKU), any(TokenUsage.class),
-                eq(false),
-                eq(null), eq(null), eq("overloaded_error"), eq(null));
+                eq("busy"), eq(new CallOutcome(false, "busy", "overloaded_error")),
+                liveUsage(EvaluationModel.HAIKU, CacheDiagnostics.EMPTY),
+                eq(TargetEvent.NONE));
+    }
+
+    @Test
+    @DisplayName("handleSyncResult: a failure from a real Anthropic error writes its request ID to the row")
+    void handleSyncResult_anthropicFailure_logsRequestId() {
+        LocationEntity viable = loc(1L, "X");
+        EvaluationTask.Aurora task = new EvaluationTask.Aurora(
+                AlertLevel.MODERATE, DATE, EvaluationModel.HAIKU,
+                List.of(viable), Map.of(viable, 30),
+                SPACE_WEATHER, TriggerType.REALTIME, null);
+        var rejection = AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached");
+        ClaudeSyncOutcome outcome = ClaudeSyncOutcome.failure(rejection, EvaluationModel.HAIKU, 1500);
+
+        handler.handleSyncResult(task, outcome, ResultContext.forSync(99L, BatchTriggerSource.SCHEDULED));
+
+        verify(jobRunService).logAnthropicApiCall(
+                eq(99L), eq(1500L), eq(400),
+                eq("Spend limit"),
+                eq(new CallOutcome(false, "Spend limit", "anthropic_400_contract_spend_limit_reached",
+                        "req_test")),
+                liveUsage(EvaluationModel.HAIKU, CacheDiagnostics.EMPTY),
+                eq(TargetEvent.NONE));
     }
 
     @Test
@@ -442,9 +467,10 @@ class AuroraResultHandlerTest {
         ClaudeBatchOutcome outcome = ClaudeBatchOutcome.failure(
                 "au-MODERATE-2026-04-16", "EXPIRED", "expired", "expired");
         org.mockito.Mockito.doThrow(new RuntimeException("DB down")).when(jobRunService).logBatchResult(
-                eq(99L), eq("msgbatch_x"), eq("au-MODERATE-2026-04-16"), eq(false),
-                eq("expired"), eq("expired"), eq(null), eq(null),
-                eq(null), eq(null), eq(null), eq(null));
+                eq(99L), eq("msgbatch_x"), eq("au-MODERATE-2026-04-16"),
+                eq(new CallOutcome(false, "expired", "expired")),
+                eq(ModelUsage.batch(null, null, null)),
+                eq(TargetEvent.NONE), eq(null));
 
         AuroraBatchOutcome result = handler.processBatchResponse(AlertLevel.MODERATE, outcome,
                 ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
@@ -452,9 +478,10 @@ class AuroraResultHandlerTest {
         assertThat(result.success()).isFalse();
         assertThat(result.failureReason()).isEqualTo("expired");
         verify(jobRunService).logBatchResult(
-                eq(99L), eq("msgbatch_x"), eq("au-MODERATE-2026-04-16"), eq(false),
-                eq("expired"), eq("expired"), eq(null), eq(null),
-                eq(null), eq(null), eq(null), eq(null));
+                eq(99L), eq("msgbatch_x"), eq("au-MODERATE-2026-04-16"),
+                eq(new CallOutcome(false, "expired", "expired")),
+                eq(ModelUsage.batch(null, null, null)),
+                eq(TargetEvent.NONE), eq(null));
     }
 
     @Test
@@ -556,9 +583,9 @@ class AuroraResultHandlerTest {
                 "overloaded_error", "busy", EvaluationModel.HAIKU, 1500);
         org.mockito.Mockito.doThrow(new RuntimeException("DB down")).when(jobRunService)
                 .logAnthropicApiCall(eq(99L), eq(1500L), eq(null),
-                        eq("busy"), eq(false), eq("busy"), eq(EvaluationModel.HAIKU),
-                        eq(TokenUsage.EMPTY), eq(false), eq(null), eq(null),
-                        eq("overloaded_error"), eq(null));
+                        eq("busy"), eq(new CallOutcome(false, "busy", "overloaded_error")),
+                        eq(ModelUsage.live(EvaluationModel.HAIKU, TokenUsage.EMPTY)),
+                        eq(TargetEvent.NONE));
 
         EvaluationResult result = handler.handleSyncResult(task, outcome,
                 ResultContext.forSync(99L, BatchTriggerSource.SCHEDULED));
@@ -589,5 +616,85 @@ class AuroraResultHandlerTest {
                 LoggerFactory.getLogger(AuroraResultHandler.class);
         logger.detachAppender(appender);
         logger.setLevel(null);
+    }
+
+    /** Matches batch-priced usage for the model with some token counts and the given diagnostics. */
+    private static ModelUsage batchUsage(EvaluationModel model, CacheDiagnostics diagnostics) {
+        return argThat(u -> u != null && u.model() == model && u.tokenUsage() != null && u.batch()
+                && diagnostics.equals(u.cacheDiagnostics()));
+    }
+
+    /** Matches live-priced usage for the model with some token counts and the given diagnostics. */
+    private static ModelUsage liveUsage(EvaluationModel model, CacheDiagnostics diagnostics) {
+        return argThat(u -> u != null && u.model() == model && u.tokenUsage() != null && !u.batch()
+                && diagnostics.equals(u.cacheDiagnostics()));
+    }
+
+    @Test
+    @DisplayName("processBatchResponse: the call is logged before the candidates are looked up")
+    void processBatchResponse_logsBeforeCandidateLookup() {
+        when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(List.of());
+
+        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
+                "au-MODERATE-2026-04-16", "[]", TokenUsage.EMPTY, EvaluationModel.HAIKU);
+        handler.processBatchResponse(AlertLevel.MODERATE, outcome,
+                ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
+
+        InOrder order = inOrder(jobRunService, locationRepository);
+        order.verify(jobRunService).logBatchResult(eq(99L), eq("msgbatch_x"), eq("au-MODERATE-2026-04-16"),
+                eq(new CallOutcome(true, null, null)),
+                eq(ModelUsage.batch(EvaluationModel.HAIKU, TokenUsage.EMPTY, outcome.cacheDiagnostics())),
+                eq(TargetEvent.NONE), eq(null));
+        order.verify(locationRepository).findByBortleClassLessThanEqualAndEnabledTrue(4);
+    }
+
+    @Test
+    @DisplayName("processBatchResponse: scored places come first, then each rejected place as 1★, "
+            + "with 100% cloud when triage gave none")
+    void processBatchResponse_rejectedFallbackShapeAndOrder() {
+        LocationEntity viable = loc(1L, "X");
+        LocationEntity known = loc(2L, "Y");
+        LocationEntity unknown = loc(3L, "Z");
+        when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(5))
+                .thenReturn(List.of(viable, known, unknown));
+        when(weatherTriageService.triage(List.of(viable, known, unknown))).thenReturn(
+                new WeatherTriageService.TriageResult(List.of(viable), List.of(known, unknown),
+                        Map.of(viable, 30, known, 88)));
+        AuroraForecastScore scored = new AuroraForecastScore(viable, 4, AlertLevel.STRONG, 30, "good", "");
+        when(claudeAuroraInterpreter.parseBatchResponse("raw", AlertLevel.STRONG, List.of(viable),
+                Map.of(viable, 30, known, 88))).thenReturn(List.of(scored));
+
+        AuroraBatchOutcome result = handler.processBatchResponse(AlertLevel.STRONG,
+                ClaudeBatchOutcome.success("au-STRONG-2026-04-16", "raw", TokenUsage.EMPTY,
+                        EvaluationModel.HAIKU),
+                ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
+
+        assertThat(result).isEqualTo(AuroraBatchOutcome.ok(3));
+        verify(auroraStateCache).updateScores(List.of(scored,
+                new AuroraForecastScore(known, 1, AlertLevel.STRONG, 88,
+                        "Overcast at time of evaluation", "✗ Cloud cover: Overcast"),
+                new AuroraForecastScore(unknown, 1, AlertLevel.STRONG, 100,
+                        "Overcast at time of evaluation", "✗ Cloud cover: Overcast")));
+    }
+
+    @Test
+    @DisplayName("processBatchResponse: a failing cache write is reported as a failure, not thrown")
+    void processBatchResponse_cacheWriteThrows_returnsFailure() {
+        LocationEntity viable = loc(1L, "X");
+        when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
+                .thenReturn(List.of(viable));
+        when(weatherTriageService.triage(List.of(viable))).thenReturn(
+                new WeatherTriageService.TriageResult(List.of(viable), List.of(), Map.of(viable, 30)));
+        when(claudeAuroraInterpreter.parseBatchResponse("[]", AlertLevel.MODERATE, List.of(viable),
+                Map.of(viable, 30)))
+                .thenReturn(List.of());
+        doThrow(new RuntimeException("cache down")).when(auroraStateCache).updateScores(List.of());
+
+        AuroraBatchOutcome result = handler.processBatchResponse(AlertLevel.MODERATE,
+                ClaudeBatchOutcome.success("au-MODERATE-2026-04-16", "[]", TokenUsage.EMPTY,
+                        EvaluationModel.HAIKU),
+                ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
+
+        assertThat(result).isEqualTo(AuroraBatchOutcome.failure("Score parsing failed: cache down"));
     }
 }

@@ -40,6 +40,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -67,6 +68,9 @@ public class AuthController {
 
     /** The sentence every attempt bound answers with (login-registration plan §2 #12). */
     static final String TOO_MANY_ATTEMPTS = "Too many attempts. Please wait a few minutes and try again.";
+
+    /** The 400 for a sign-in with no password, or only spaces. */
+    static final String PASSWORD_REQUIRED = "Password is required";
 
     /** The name Spring Security gives the anonymous principal; no account may be called this. */
     private static final String ANONYMOUS_PRINCIPAL = "anonymousUser";
@@ -107,22 +111,26 @@ public class AuthController {
     /**
      * Authenticates the user and returns a JWT access token plus a refresh token.
      *
+     * <p>A missing or blank password is a 400 before anything is counted or compared
+     * (no account's
+     * password can be blank: every path that sets one refuses it).
+     *
      * <p>The Turnstile token goes through {@link TurnstileGate}: a verified token proceeds as it always
      * has, and a request with no token at all (the script could not load) proceeds only inside the
-     * gate's bounds and the account's own five-attempt budget. On either path an account that has had ten
-     * failed sign-ins in a quarter hour is refused with 429 before its password is checked.
+     * gate's bounds and a five-attempt budget. On either path an account (or a name with none) that has
+     * had ten failed sign-ins in a quarter hour is refused with 429 before any password is checked.
      *
      * @param body    map containing {@code username} (the username OR the account's email address — the
      *                field keeps its wire name so existing clients work) and {@code password}
      * @param request the request, for the caller's address
-     * @return 200 with tokens, 400 for a failed CAPTCHA, 401 if credentials are invalid, or 429 when an
-     *         attempt bound is reached
+     * @return 200 with tokens, 400 for a blank password or a failed CAPTCHA, 401 if credentials are invalid, or 429
+     *         when an attempt bound is reached
      */
     @PostMapping("/login")
     public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> body,
             HttpServletRequest request) {
         String identifier = body.get("username");
-        String password = body.get("password");
+        String password = requiredPassword(body);
 
         Outcome outcome = turnstileGate.admit(body.get("turnstileToken"), identifier,
                 ClientAddress.of(request), Endpoint.LOGIN);
@@ -213,7 +221,9 @@ public class AuthController {
      * Issues a new access token and rotates the refresh token.
      *
      * <p>The supplied refresh token is revoked and a fresh one is issued, extending
-     * the session by another {@code jwt.refresh-token-expiry-days} days.
+     * the session by another {@code jwt.refresh-token-expiry-days} days. A used token sent again within
+     * the renewal allowance ({@code jwt.refresh-renewal-allowance-seconds}), its replacement's refresh
+     * token not used, is renewed once more and the account's earlier access tokens stop.
      *
      * @param body map containing {@code refreshToken}
      * @return 200 with new access and refresh tokens, or 401 if the token is invalid
@@ -264,6 +274,43 @@ public class AuthController {
         String username = body.get("username");
         String email = body.get("email");
 
+        ResponseEntity<Map<String, Object>> refusal = registrationInputRefusal(username, email);
+        if (refusal != null) {
+            return refusal;
+        }
+        refusal = registrationConsentRefusal(body);
+        if (refusal != null) {
+            return refusal;
+        }
+
+        // Opt-in is consent: an absent or unrecognised value is NOT consent (plan §1 #15).
+        boolean marketingEmailOptIn = "true".equalsIgnoreCase(body.get("marketingEmailOptIn"));
+
+        try {
+            registrationService.register(username, email.trim(), marketingEmailOptIn, body.get("inviteToken"));
+            LOG.info("Registration: user='{}' email='{}'",
+                    LogSanitizer.sanitize(username), LogSanitizer.sanitize(email.trim()));
+            return ResponseEntity.ok(Map.of(
+                    "message", "Verification email sent",
+                    "email", email.trim()));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", ex.getMessage()));
+        } catch (DataIntegrityViolationException ex) {
+            String conflict = UniqueViolation.conflictMessage(ex).orElseThrow(() -> ex);
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", conflict));
+        }
+    }
+
+    /**
+     * Checks the shape of a registration's username and email, in the order the endpoint has always
+     * refused them: both present, username pattern, the reserved anonymous name, email syntax, ASCII email.
+     *
+     * @param username the supplied username, possibly null
+     * @param email    the supplied email, possibly null
+     * @return the 400 or 409 to return, or null when the shape is acceptable
+     */
+    private static ResponseEntity<Map<String, Object>> registrationInputRefusal(String username, String email) {
         if (username == null || username.isBlank() || email == null || email.isBlank()) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "Username and email are required"));
@@ -286,7 +333,17 @@ public class AuthController {
         if (!EmailIdentifier.isAscii(email.trim())) {
             return ResponseEntity.badRequest().body(Map.of("error", NON_ASCII_EMAIL));
         }
+        return null;
+    }
 
+    /**
+     * Checks a registration's CAPTCHA and then its terms acceptance, in that order (the CAPTCHA
+     * verification call is made before the terms are looked at).
+     *
+     * @param body the registration request body
+     * @return the 400 to return, or null when both pass
+     */
+    private ResponseEntity<Map<String, Object>> registrationConsentRefusal(Map<String, String> body) {
         String turnstileToken = body.get("turnstileToken");
         if (!turnstileService.verify(turnstileToken)) {
             return ResponseEntity.badRequest()
@@ -298,24 +355,7 @@ public class AuthController {
                     .body(Map.of("error",
                             "You must accept the Terms & Conditions and Privacy Policy to register."));
         }
-
-        // Opt-in is consent: an absent or unrecognised value is NOT consent (plan §1 #15).
-        boolean marketingEmailOptIn = "true".equalsIgnoreCase(body.get("marketingEmailOptIn"));
-
-        try {
-            registrationService.register(username, email.trim(), marketingEmailOptIn, body.get("inviteToken"));
-            LOG.info("Registration: user='{}' email='{}'",
-                    LogSanitizer.sanitize(username), LogSanitizer.sanitize(email.trim()));
-            return ResponseEntity.ok(Map.of(
-                    "message", "Verification email sent",
-                    "email", email.trim()));
-        } catch (IllegalArgumentException ex) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("error", ex.getMessage()));
-        } catch (DataIntegrityViolationException ex) {
-            String conflict = UniqueViolation.conflictMessage(ex).orElseThrow(() -> ex);
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", conflict));
-        }
+        return null;
     }
 
     /**
@@ -349,7 +389,8 @@ public class AuthController {
      * Verifies an email address using the token from the verification link.
      *
      * @param body map containing {@code token}
-     * @return 200 with userId, verified flag and the rotated {@code setupToken}, or 400 if the token is bad
+     * @return 200 with userId, verified flag, the rotated {@code setupToken} and the {@code username}, or 400 (with
+     *     none of them) if the token is unknown, expired or already used
      */
     @PostMapping("/verify-email")
     public ResponseEntity<Map<String, Object>> verifyEmail(@RequestBody Map<String, String> body) {
@@ -361,8 +402,12 @@ public class AuthController {
 
         try {
             RegistrationService.VerifiedEmail verified = registrationService.verifyEmail(token);
-            return ResponseEntity.ok(Map.of("userId", verified.userId(), "verified", true,
+            Map<String, Object> answer = new HashMap<>(Map.of("userId", verified.userId(), "verified", true,
                     "setupToken", verified.setupToken()));
+            if (verified.username() != null) {
+                answer.put("username", verified.username());
+            }
+            return ResponseEntity.ok(answer);
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", ex.getMessage()));
@@ -557,6 +602,21 @@ public class AuthController {
     public ResponseEntity<Map<String, Object>> logout(@RequestBody Map<String, String> body) {
         authenticationService.logout(body.get("refreshToken"), authenticatedUsername());
         return ResponseEntity.ok(Map.of("message", "Logged out"));
+    }
+
+    /**
+     * Returns a sign-in body's password, requiring one.
+     *
+     * @param body the sign-in request body
+     * @return the password
+     * @throws IllegalArgumentException when it is missing or blank
+     */
+    private static String requiredPassword(Map<String, String> body) {
+        String password = body.get("password");
+        if (password == null || password.isBlank()) {
+            throw new IllegalArgumentException(PASSWORD_REQUIRED);
+        }
+        return password;
     }
 
     /**

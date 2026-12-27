@@ -2,13 +2,12 @@
  * The map doors' shared close-then-move-and-merge entry (doors D2, D3, D4 —
  * `plan-to-map-doors-plan.md` §3). Extracted as a PURE function, separate from
  * `WindowFirstShell.jsx`'s own `openMapTab` wrapper, for one reason: no door UI ships in D2 (plan
- * §3 D2 task 1's own text — D3 wires the sheet footer, D4 the popup field), so the wrapper itself
+ * §3 D2 task 1's own text — D3 wires the sheet footer), so the wrapper itself
  * has no caller yet and cannot be exercised through a rendered button. This function is the "test-
  * only caller" plan §3 D2 task 1 promises D2 delivers — a plain function taking its collaborators
  * as arguments, callable directly from a test with no component render at all.
  *
- * <p><b>Ordering.</b> Closes the popup and the window sheet FIRST, mirroring every other existing
- * map route in `WindowFirstShell.jsx` (the location sheet's own `onShowOnMap` wrapper) — a door
+ * <p><b>Ordering.</b> Closes the sheet layers FIRST, mirroring every other existing map route in `WindowFirstShell.jsx`  — a door
  * onto the map must never leave a Plan dialog mounted underneath the Map tab.
  *
  * <p><b>The lens merge is read-through, not copied.</b> `door` itself may carry stale or absent
@@ -19,8 +18,7 @@
  * `undefined`, which `onOpenMapTab`'s own consumers (`App.jsx`'s `openMapTabFromPlan`) branch on.
  *
  * @param {object} params
- * @param {Function} params.openOverPopup closes the popup/pick/sheet-by-key layer (`(null) => void`)
- * @param {Function} params.openWindow closes the window sheet (`(null) => void`)
+ * @param {Function} params.openSheetLayer closes the Map list or area sheet layer (`(null) => void`)
  * @param {?Function} params.onOpenMapTab `App.jsx`'s `openMapTabFromPlan`, or undefined when there
  *        is nothing to map (`allDates.length === 0`) — optional-chained, so this function still
  *        performs the close even with nothing to hand the payload to
@@ -31,13 +29,13 @@
  *        supplies
  */
 export function openMapDoor({
-  openOverPopup, openWindow, onOpenMapTab, ratingLens, reachLens, door,
+  openSheetLayer, onOpenMapTab, ratingLens, reachLens, door,
 }) {
-  openOverPopup(null);
-  openWindow(null);
+  openSheetLayer(null);
   onOpenMapTab?.({
     ...door,
-    minRating: ratingLens?.minRating ?? null,
-    limitMinutes: reachLens?.tier?.limitMinutes ?? null,
+    // A door whose places must all be seen ({@code showAll}) carries no lens: a floor or a drive tier could hide one.
+    minRating: door?.showAll ? null : ratingLens?.minRating ?? null,
+    limitMinutes: door?.showAll ? null : reachLens?.tier?.limitMinutes ?? null,
   });
 }

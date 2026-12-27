@@ -235,8 +235,8 @@ class SkyRatingRegressionJudgementTest {
 
     @Test
     void fixtures_withNoFilterReturnsAllTen() {
-        assertThat(SkyRatingRegressionTest.fixtures(null)).hasSize(10).isEqualTo(SkyRatingEvalFixtures.ALL);
-        assertThat(SkyRatingRegressionTest.fixtures("  ")).hasSize(10);
+        assertThat(SkyRatingRegressionTest.fixtures(null)).hasSize(11).isEqualTo(SkyRatingEvalFixtures.ALL);
+        assertThat(SkyRatingRegressionTest.fixtures("  ")).hasSize(11);
     }
 
     @Test

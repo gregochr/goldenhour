@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
-  render, screen, fireEvent, within,
+  render, screen, fireEvent,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AuroraBanner from '../components/AuroraBanner.jsx';
@@ -74,30 +74,29 @@ describe('AuroraBanner collapse (640px and up)', () => {
       mountBanner(MODERATE);
       expect(layout()).toBe('strip');
       expect(toggle()).toHaveAttribute('aria-expanded', 'false');
-      expect(toggle()).toHaveAccessibleName('Show aurora details');
+      expect(toggle()).toHaveAccessibleName('Aurora alert');
 
       fireEvent.click(toggle());
       expect(layout()).toBe('card');
       expect(toggle()).toHaveAttribute('aria-expanded', 'true');
-      expect(toggle()).toHaveAccessibleName('Hide aurora details');
+      expect(toggle()).toHaveAccessibleName('Aurora alert');
 
       fireEvent.click(toggle());
       expect(layout()).toBe('strip');
       expect(toggle()).toHaveAttribute('aria-expanded', 'false');
     });
 
-    it('reads "Open ▾" when collapsed and "Close ▴" when expanded, each arrow aria-hidden', () => {
+    it('is a decorative chevron with no Open or Close word, turned by aria-expanded state', () => {
       mountBanner(MODERATE);
-      expect(toggle()).toHaveTextContent('Open ▾');
-      expect(within(toggle()).getByText('Open')).toBeInTheDocument();
-      expect(within(toggle()).getByText('▾')).toHaveAttribute('aria-hidden', 'true');
-      expect(toggle()).toHaveAccessibleName('Show aurora details');
+      expect(toggle()).toHaveTextContent('');
+      expect(toggle().querySelector('svg.wf-chev')).toHaveAttribute('aria-hidden', 'true');
+      expect(toggle().querySelector('.wf-chev--open')).toBeNull();
+      expect(toggle()).toHaveAccessibleName('Aurora alert');
 
       fireEvent.click(toggle());
-      expect(toggle()).toHaveTextContent('Close ▴');
-      expect(within(toggle()).getByText('▴')).toHaveAttribute('aria-hidden', 'true');
-      expect(within(toggle()).queryByText('Open')).not.toBeInTheDocument();
-      expect(toggle()).toHaveAccessibleName('Hide aurora details');
+      expect(toggle()).toHaveTextContent('');
+      expect(toggle().querySelector('.wf-chev--open')).not.toBeNull();
+      expect(toggle()).toHaveAccessibleName('Aurora alert');
     });
 
     it('is not the door: neither click calls onViewOnMap', () => {

@@ -6,6 +6,9 @@ import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.ApiCallLogRepository;
 import com.gregochr.goldenhour.repository.JobRunRepository;
@@ -248,9 +251,30 @@ public class AskJobRunService {
      * @param error      why not, or null
      * @param usage      the tokens the API reported, or null when it reported none
      * @param cacheDiagnostics the prompt-cache diagnostics the response carried, or null
+     * @param errorType  the failure's short classification (see {@code EvaluationFailure#errorTypeOf}), or null
+     * @param requestId  Anthropic's {@code request-id} for a failed call, or null
      */
     public record Turn(long runId, boolean ready, EvaluationModel model, long durationMs, Integer status,
-            boolean succeeded, String error, TokenUsage usage, CacheDiagnostics cacheDiagnostics) {
+            boolean succeeded, String error, TokenUsage usage, CacheDiagnostics cacheDiagnostics,
+            String errorType, String requestId) {
+
+        /**
+         * A turn with no failure classification.
+         *
+         * @param runId      the job run it is billed to
+         * @param ready      true for a Ready (user-less) conversation
+         * @param model      the model that answered
+         * @param durationMs how long the call took
+         * @param status     the HTTP status, or null when none was received
+         * @param succeeded  whether the turn was a usable one
+         * @param error      why not, or null
+         * @param usage      the tokens the API reported, or null
+         * @param cacheDiagnostics the prompt-cache diagnostics the response carried, or null
+         */
+        public Turn(long runId, boolean ready, EvaluationModel model, long durationMs, Integer status,
+                boolean succeeded, String error, TokenUsage usage, CacheDiagnostics cacheDiagnostics) {
+            this(runId, ready, model, durationMs, status, succeeded, error, usage, cacheDiagnostics, null, null);
+        }
 
         /**
          * A turn whose response carried no cache diagnostics.
@@ -292,9 +316,10 @@ public class AskJobRunService {
     }
 
     private ApiCallLogEntity writeRow(Turn t) {
-        return jobRunService.logApiCall(t.runId(), ServiceName.ANTHROPIC, "POST",
-                t.ready() ? URL_READY : URL_TYPED, null, t.durationMs(), t.status(), null, t.succeeded(),
-                t.error(), t.model(), t.usage(), t.cacheDiagnostics());
+        return jobRunService.logApiCall(t.runId(), ServiceName.ANTHROPIC,
+                HttpExchange.post(t.ready() ? URL_READY : URL_TYPED, null, t.durationMs(), t.status(), null),
+                new CallOutcome(t.succeeded(), t.error(), t.errorType(), t.requestId()),
+                ModelUsage.live(t.model(), t.usage(), t.cacheDiagnostics()));
     }
 
     /** The holder's window onto this service: the retried writes, and the memo drop on settle. */

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { ensurePinnedClock } from './src/test/e2e/smoke/pinned-clock.js';
 
 /**
  * The E2E smoke gate (docs/engineering/engineering-gaps-plan.md, Phases 2 and 3a.1): a small Playwright
@@ -14,7 +15,7 @@ import { defineConfig, devices } from '@playwright/test';
  *   3. cd frontend && npm run test:e2e:smoke
  *
  * Reliability rules (the plan's list): chromium only, pinned; workers fixed at 2; retries 0; the
- * service worker blocked; traces kept on failure; no clock freezing in this phase.
+ * service worker blocked; traces kept on failure; ONE pinned clock for the backend and every browser (below).
  */
 
 // The ports are fixed in CI. Two checkouts running the suite on one machine would otherwise collide (and, with
@@ -57,6 +58,11 @@ if (NGINX_MODE) {
   }
 }
 
+// The run's one pinned instant (src/test/e2e/smoke/pinned-clock.js): set on this process so the workers inherit it,
+// and handed to the backend below, so the seeded fixture and the browser never disagree about "today", whatever
+// time CI starts.
+const PINNED = ensurePinnedClock();
+
 // LOCAL ONLY: lets a machine whose preinstalled Chromium does not match the pinned Playwright run the
 // suite. CI never sets it; it installs its own browser with `npx playwright install chromium`.
 const localChromium = process.env.E2E_CHROMIUM_PATH
@@ -81,11 +87,16 @@ export default defineConfig({
     baseURL: WEB_ORIGIN,
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
+    // Fell F4a: pinned dark so the light theme (F4b) cannot silently change an existing assertion or baseline; Playwright's
+    // own default is light. A project that wants light says so itself.
+    colorScheme: 'dark',
   },
   projects: [
     {
       name: 'smoke',
-      testIgnore: ['**/logout.spec.js', '**/roles-write.spec.js', '**/deploy-smoke.spec.js'],
+      testIgnore: [
+        '**/logout.spec.js', '**/roles-write.spec.js', '**/your-places-phone-width.spec.js', '**/deploy-smoke.spec.js',
+      ],
       use: { ...devices['Desktop Chrome'], ...localChromium },
     },
     // Why roles-write is its own project: it is the only spec that WRITES shared server state (the Pro reader rates
@@ -95,7 +106,7 @@ export default defineConfig({
     // that "sign-out runs last" stays one rule. (The read-only role specs, roles.spec.js, run in `smoke`.)
     {
       name: 'roles-write',
-      testMatch: '**/roles-write.spec.js',
+      testMatch: ['**/roles-write.spec.js', '**/your-places-phone-width.spec.js'],
       dependencies: ['smoke'],
       workers: 1,
       use: { ...devices['Desktop Chrome'], ...localChromium },
@@ -138,7 +149,13 @@ export default defineConfig({
       // Never reuse a backend in CI. Locally it is the developer's choice, but a reused backend
       // is not a fresh database, and the seeder refuses any database that already holds locations.
       reuseExistingServer: !process.env.CI,
-      env: { E2E_LOG_DIR: LOG_DIR, E2E_API_PORT: String(API_PORT), E2E_WEB_PORT: String(WEB_PORT) },
+      env: {
+        E2E_LOG_DIR: LOG_DIR,
+        E2E_API_PORT: String(API_PORT),
+        E2E_WEB_PORT: String(WEB_PORT),
+        E2E_FIXED_INSTANT: PINNED.fixedInstant,
+        E2E_PIN_REAL_START_MS: String(PINNED.realStartMs),
+      },
     },
     NGINX_MODE
       ? {

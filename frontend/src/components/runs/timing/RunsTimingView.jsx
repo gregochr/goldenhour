@@ -19,12 +19,12 @@ const MEASURES = [
 ];
 
 /** One cell of the stat strip: a label, a mono value and a sub-line. */
-function Cell({ label, value, sub = '', valueClass = 'text-plex-text', className = '', testId }) {
+function Cell({ label, value, sub = '', valueClass = 'text-ink', className = '', testId }) {
   return (
-    <div className={`min-w-0 bg-plex-surface px-4 py-3 max-[639px]:px-3 ${className}`} data-testid={testId}>
-      <p className="text-[11.5px] text-plex-text-secondary">{label}</p>
-      <p className={`mt-0.5 font-mono text-[20px] leading-tight ${valueClass}`} data-testid={`${testId}-value`}>{value}</p>
-      <p className="mt-0.5 min-h-4 text-[11.5px] text-plex-text-secondary" data-testid={`${testId}-sub`}>{sub}</p>
+    <div className={`min-w-0 bg-surface px-4 py-3 max-[639px]:px-3 ${className}`} data-testid={testId}>
+      <p className="text-row text-ink-2">{label}</p>
+      <p className={`mt-0.5 tabular-nums text-[20px] leading-tight ${valueClass}`} data-testid={`${testId}-value`}>{value}</p>
+      <p className="mt-0.5 min-h-4 text-row text-ink-2" data-testid={`${testId}-sub`}>{sub}</p>
     </div>
   );
 }
@@ -46,11 +46,11 @@ function StatStrip({ timing }) {
   return (
     <div className="@container">
       <div
-        className="grid grid-cols-5 gap-px overflow-hidden rounded-[10px] border border-plex-border bg-plex-border @max-[700px]:grid-cols-2"
+        className="grid grid-cols-5 gap-px overflow-hidden rounded-ctl border border-line bg-line @max-[700px]:grid-cols-2"
         data-testid="runs-timing-stats"
       >
         <Cell testId="runs-timing-median" label="Median" value={dash(stats.medianSeconds)} sub={stats.count > 0 ? 'half of runs are faster' : ''} />
-        <Cell testId="runs-timing-p90" label="9 in 10 within" value={dash(stats.p90Seconds)} valueClass="text-verdict-marginal" sub={stats.p90Seconds != null ? '90th percentile' : ''} />
+        <Cell testId="runs-timing-p90" label="9 in 10 within" value={dash(stats.p90Seconds)} valueClass="text-caution" sub={stats.p90Seconds != null ? '90th percentile' : ''} />
         <Cell testId="runs-timing-slowest" label="Slowest" value={dash(stats.slowest?.seconds)} sub={stats.slowest ? formatDay(stats.slowest.date) : ''} />
         <Cell testId="runs-timing-fastest" label="Fastest" value={dash(stats.fastest?.seconds)} sub={stats.fastest ? formatDay(stats.fastest.date) : ''} />
         <Cell testId="runs-timing-count" className="@max-[700px]:col-span-2" label="Runs measured" value={String(stats.count)} sub={`last ${rangeDays} days · ${measured}`} />
@@ -60,6 +60,20 @@ function StatStrip({ timing }) {
 }
 
 StatStrip.propTypes = { timing: PropTypes.object.isRequired };
+
+/** On the "until answers ready" measure only: how many cycles are left out for want of a linked answers run. */
+function UnlinkedNote({ measure, count = 0 }) {
+  if (measure === 'ready' && count > 0) {
+    return (
+      <p className="tabular-nums text-meta text-ink-2" data-testid="runs-timing-unlinked">
+        {count} {count === 1 ? 'cycle has' : 'cycles have'} no linked answers run and {count === 1 ? 'is' : 'are'} left out of this measure.
+      </p>
+    );
+  }
+  return null;
+}
+
+UnlinkedNote.propTypes = { measure: PropTypes.string.isRequired, count: PropTypes.number };
 
 /**
  * Operations → Runs → Timing (runs-deep-dive-plan.md §4 D4): how long one run type takes. Type chips (each with its
@@ -127,11 +141,7 @@ export default function RunsTimingView({
       <>
         {timing.error && <ViewStaleNote message={timing.error} onRetry={timing.refresh} testId="runs-timing-stale" />}
         <StatStrip timing={data} />
-        {measure === 'ready' && data.withoutAnswersLink > 0 && (
-          <p className="font-mono text-[11px] text-plex-text-secondary" data-testid="runs-timing-unlinked">
-            {data.withoutAnswersLink} {data.withoutAnswersLink === 1 ? 'cycle has' : 'cycles have'} no linked answers run and {data.withoutAnswersLink === 1 ? 'is' : 'are'} left out of this measure.
-          </p>
-        )}
+        <UnlinkedNote measure={measure} count={data.withoutAnswersLink} />
         <DurationHistogram timing={data} />
         <div className="grid grid-cols-2 gap-4 @max-[1000px]:grid-cols-1" data-testid="runs-timing-lower">
           {planner ? <SunsetPlanner key={`${data.trigger.offsetMinutes}`} timing={data} /> : <ReadyByCard timing={data} />}

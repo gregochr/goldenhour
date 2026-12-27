@@ -34,8 +34,8 @@ class PlanWindowProjectorNeighbourGuardTest {
 
     private static BriefingWindow.Pick pickOf(BriefingSlot... slots) {
         DailyBriefingResponse in = new DailyBriefingResponse(LocalDateTime.of(2026, 10, 17, 3, 0),
-                "headline", List.of(day(D, TargetType.SUNRISE, region("North", slots))), List.of(), null,
-                null, false, null, List.of(), List.of());
+                "headline", List.of(day(D, TargetType.SUNRISE, region("North", slots))), null,
+                null, false, List.of(), List.of());
         return PlanWindowProjector.apply(in, NOW, TODAY, Map.of(), Map.of())
                 .days().get(0).eventSummaries().get(0)
                 .window().pick();
@@ -48,12 +48,9 @@ class PlanWindowProjectorNeighbourGuardTest {
     }
 
     @Test
-    @DisplayName("with no outlier the highest-rated slot is named, however low")
-    void noOutlierNamesTheTopSlotEvenAtTwo() {
-        BriefingWindow.Pick pick = pickOf(sky(1L, "Low", 2), sky(2L, "Lower", 1));
-
-        assertThat(pick.locationName()).isEqualTo("Low");
-        assertThat(pick.locationId()).isEqualTo(1L);
+    @DisplayName("a region averaging below 3.0 is no pick, so no slot is named")
+    void regionBelowTheMinimumNamesNothing() {
+        assertThat(pickOf(sky(1L, "Low", 2), sky(2L, "Lower", 1))).isNull();
     }
 
     @Test
@@ -98,8 +95,8 @@ class PlanWindowProjectorNeighbourGuardTest {
     void starsAreUntouched() {
         DailyBriefingResponse in = new DailyBriefingResponse(LocalDateTime.of(2026, 10, 17, 3, 0),
                 "headline", List.of(day(D, TargetType.SUNRISE, region("North",
-                        flagged(sky(1L, "A", 4)), sky(2L, "B", 3), sky(3L, "C", 3)))), List.of(), null,
-                null, false, null, List.of(), List.of());
+                        flagged(sky(1L, "A", 4)), sky(2L, "B", 3), sky(3L, "C", 3)))), null,
+                null, false, List.of(), List.of());
 
         BriefingWindow window = PlanWindowProjector.apply(in, NOW, TODAY, Map.of(), Map.of())
                 .days().get(0)

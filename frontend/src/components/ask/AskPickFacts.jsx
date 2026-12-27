@@ -1,6 +1,8 @@
 import PropTypes from 'prop-types';
 import TideWave from '../map/TideWave.jsx';
 import { starsWord } from '../../utils/askModel.js';
+import { sentenceStart } from '../../utils/sentenceStart.js';
+import { matchState } from '../../utils/mapTideFit.js';
 import { STATE_WORD } from '../../utils/windowFirstRows.js';
 
 /**
@@ -18,16 +20,16 @@ import { STATE_WORD } from '../../utils/windowFirstRows.js';
 
 /**
  * "Sat 06:12" — the weekday and the served event time, or the weekday alone with no time. A NIGHT pick
- * reads "Tonight · 21:40–05:10": the night's own word (the Map pill's) and its served dark window, or the
+ * reads "Tonight" then "21:40–05:10" as separate facts: the night's own word (the Map pill's) and its served dark window, or the
  * word alone when the window is not served.
  *
  * @param {{dayWord: string, eventTime: ?string, night: ?boolean, nightWord: ?string,
  *        nightWindow: ?string}} card
- * @returns {string}
+ * @returns {string[]} the facts, for {@code Facts}
  */
 export function pickWhen(card) {
-  if (card.night) return card.nightWindow ? `${card.nightWord} · ${card.nightWindow}` : card.nightWord;
-  return card.eventTime ? `${card.dayWord} ${card.eventTime}` : card.dayWord;
+  if (card.night) return [card.nightWord, card.nightWindow].filter(Boolean);
+  return [card.eventTime ? `${card.dayWord} ${card.eventTime}` : card.dayWord];
 }
 
 /** The two figures a night card can carry, primary first: the pick's own kind, then the other if held. */
@@ -79,13 +81,18 @@ NightScore.propTypes = {
   testId: PropTypes.string.isRequired,
 };
 
-/** The kind badge's word for a night card: "ASTRO" or "AURORA" — the Map's own night kind chips. */
+/** The kind badge's word for a day card: the served SUNRISE / SUNSET type read as a word (the `data-target` keeps the enum). */
+export function dayKindWord(card) {
+  return sentenceStart(String(card.targetType ?? '').toLowerCase());
+}
+
+/** The kind badge's word for a night card: "Astro" or "Aurora" — the Map's own night kind chips. */
 export function nightKindWord(card) {
-  return card.kind === 'aurora' ? 'AURORA' : 'ASTRO';
+  return card.kind === 'aurora' ? 'Aurora' : 'Astro';
 }
 
 /**
- * The verdict word and star, in the score pill. The star is drawn in the visible ("· 4★") and spoken
+ * The verdict word and star, in the score pill. The star is drawn in the visible ("4★") and spoken
  * (", 4 stars") forms side by side, the glyph appears only in the visible form, so the spoken one says "stars" once.
  *
  * @param {object} props
@@ -103,7 +110,8 @@ export function PickScore({ card, testId, className = undefined }) {
       {card.verdictLabel}
       {card.rating != null && (
         <>
-          <span aria-hidden="true">{` · ${card.rating}★`}</span>
+          {' '}
+          <span aria-hidden="true">{`${card.rating}★`}</span>
           <span className="sr-only">{`, ${card.rating} ${starsWord(card.rating)}`}</span>
         </>
       )}
@@ -123,7 +131,7 @@ PickScore.propTypes = {
 
 /**
  * The tide fact's contents: the wave glyph (a letter for a match, an arrow for a miss — the map
- * chip's own), the served state word, and the accessible clause. The visible words are
+ * chip's own), the served state word ("good water" for a match not timed to the light), and the accessible clause. The visible words are
  * {@code aria-hidden} and the clause stands in for them, so the one fact is said once.
  *
  * <p>A fragment, not a wrapper: the card puts it in its {@code wf-ask-tide} span, the plan view in the
@@ -135,15 +143,18 @@ PickScore.propTypes = {
  *        label (the plan view's {@code <dt>}) already says it
  */
 export function PickTide({ tide, labelled = true }) {
+  // A match not timed to the light says so in words: the bare state ("mid tide") would read as no fit.
+  const untimed = tide.tier === 'match' && tide.timed === false;
+  const words = untimed ? 'good water' : STATE_WORD[tide.state];
   return (
     <>
       <TideWave
         className="wf-ask-tide-wave"
         shortfall={tide.tier === 'miss' ? tide.shortfall : null}
-        state={tide.tier === 'match' ? tide.state : null}
+        state={matchState(tide.tier, tide.state, tide.timed)}
       />
-      {STATE_WORD[tide.state] && (
-        <span aria-hidden="true">{` ${STATE_WORD[tide.state]}`}</span>
+      {words && (
+        <span aria-hidden="true">{` ${words}`}</span>
       )}
       {tide.clause && (
         <span className="sr-only">{labelled ? `Tide: ${tide.clause}` : tide.clause}</span>
@@ -156,6 +167,7 @@ PickTide.propTypes = {
   tide: PropTypes.shape({
     tier: PropTypes.oneOf(['match', 'miss']).isRequired,
     state: PropTypes.string,
+    timed: PropTypes.bool,
     shortfall: PropTypes.string,
     clause: PropTypes.string,
   }).isRequired,

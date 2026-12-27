@@ -18,61 +18,12 @@ import {
   act, fireEvent, render, screen, within,
 } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-const VIEWPORT = { pad: () => ({ contains: () => true }) };
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div>{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    getBounds: () => VIEWPORT,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-  }),
-}));
-
-vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
-vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => <div /> }));
-
-let mockRole = 'PRO_USER';
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
-let mockIsMobile = false;
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
+import { mapViewState } from './mapViewMocks.jsx';
+import { openPulldown } from './mapPulldownHelpers.js';
 
 import MapView from '../components/MapView.jsx';
 import { windowKey } from '../utils/windowKeys.js';
-import { SATURDAY } from './bigSeasFixtures.js';
+import { FRIDAY_HW, SATURDAY } from './bigSeasFixtures.js';
 
 const TODAY = '2026-10-22';
 const SAT = '2026-10-24';
@@ -147,8 +98,8 @@ async function renderMap(props = {}) {
 
 beforeEach(() => {
   localStorage.clear();
-  mockRole = 'PRO_USER';
-  mockIsMobile = false;
+  mapViewState.role = 'PRO_USER';
+  mapViewState.isMobile = false;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${TODAY}T09:40:00Z`));
 });
@@ -158,48 +109,64 @@ afterEach(() => {
 });
 
 describe('MapView — the big-seas line', () => {
-  it('shows the compact line in the chrome group, under the window control', async () => {
+  it('shows the compact line in the pull-down under "Tide this window", not in the chrome group', async () => {
     await renderMap();
-    const chrome = screen.getByTestId('wf-map-chrome-tl');
-    const line = within(chrome).getByTestId('wf-big-seas');
+    expect(screen.queryByTestId('wf-big-seas')).toBeNull();
+    await openPulldown();
+    const line = within(screen.getByTestId('wf-pulldown-also')).getByTestId('wf-big-seas');
     expect(line.dataset.form).toBe('compact');
     expect(within(line).getByTestId('wf-big-seas-l1').textContent)
       .toBe('Saturday 15:30–18:15 · high water near sunset');
-    // DOM order: the control first, the line after it, in the one group.
-    const kids = Array.from(chrome.children).map((el) => el.getAttribute('data-testid') ?? el.className);
-    expect(kids.indexOf('wf-big-seas')).toBeGreaterThan(0);
-    expect(chrome.contains(screen.getByTestId('wf-win-pill'))).toBe(true);
+    // The menu holds it, outside the listbox.
+    const menu = screen.getByTestId('wf-win-menu');
+    expect(menu.contains(line)).toBe(true);
+    expect(screen.getByTestId('wf-win-listbox').contains(line)).toBe(false);
   });
 
   it('draws nothing when the briefing serves no big-seas day', async () => {
     await renderMap({ bigSeas: undefined });
+    await openPulldown();
     expect(screen.queryByTestId('wf-big-seas')).toBeNull();
   });
 
   it('names no day the Map has no row for (the Map ends at T+3; the backend serves big seas a day further)', async () => {
     await renderMap({ forecastDates: [TODAY] });
+    await openPulldown();
     expect(screen.queryByTestId('wf-big-seas')).toBeNull();
   });
 
   it('shows to a LITE reader too (owner Q8: all roles)', async () => {
-    mockRole = 'LITE_USER';
+    mapViewState.role = 'LITE_USER';
     await renderMap();
+    await openPulldown();
     expect(screen.getByTestId('wf-big-seas')).toBeInTheDocument();
   });
 
   it('"See Saturday" jumps to the Saturday sunset, where the line turns full, aligned, with no action', async () => {
     const onDate = vi.fn();
     await renderMap({ onDate });
+    await openPulldown();
     await act(async () => { fireEvent.click(screen.getByTestId('wf-big-seas-go')); });
 
+    // The jump closes the pull-down and parks focus on the window pill, as a menu row does.
     expect(onDate).toHaveBeenCalledWith(SAT, expect.anything());
+    expect(screen.queryByTestId('wf-pulldown')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('wf-win-pill'));
+    await openPulldown();
     const line = screen.getByTestId('wf-big-seas');
     expect(line.dataset.form).toBe('full');
     expect(screen.getByTestId('wf-big-seas-l1').textContent)
       .toBe('15:30–18:15 · high water 16:58, 49 min before sunset');
     expect(screen.queryByTestId('wf-big-seas-go')).toBeNull();
-    // Focus was parked on the line's root before the jump and stayed there.
-    expect(document.activeElement).toBe(line);
+  });
+});
+
+describe('MapView — the line’s High water times come from the four-day grid', () => {
+  it('lists a daylight High water as a button, because the grid has a Big seas row to hang it on', async () => {
+    await renderMap({ bigSeas: [FRIDAY_HW, SATURDAY], forecastDates: [TODAY, FRIDAY_HW.date, SAT] });
+    await openPulldown();
+
+    expect(screen.getByTestId(`wf-big-seas-hw-${FRIDAY_HW.date}`)).toBeInTheDocument();
   });
 });
 
@@ -242,22 +209,22 @@ describe('MapView — the week menu\'s bolt', () => {
   });
 });
 
-describe('MapView — on a phone (owner Q11: the line shows, the menu bolt stays out)', () => {
-  it('draws no line for a served day with no row, so nothing there can suppress the topic chips', async () => {
-    mockIsMobile = true;
+describe('MapView — on a phone (owner Q11: the line shows in the pull-down, the menu bolt stays out)', () => {
+  it('draws no line for a served day with no row', async () => {
+    mapViewState.isMobile = true;
     await renderMap({ forecastDates: [TODAY] });
-    // `topicsSuppressed` is `isMobile && bigSeasSelection.form != null`; with no line, no form.
     expect(screen.queryByTestId('wf-big-seas')).toBeNull();
   });
 
   it('shows the line, but the peek sheet\'s window rows carry no bolt and no ", big seas" clause', async () => {
-    mockIsMobile = true;
+    mapViewState.isMobile = true;
     await renderMap();
+    await openPulldown({ phone: true });
     expect(screen.getByTestId('wf-big-seas')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('wf-win-pill'));
     const rows = screen.getAllByTestId('wf-map-peek-win-row');
     expect(rows.some((r) => r.getAttribute('data-ev-id') === `solar:${SAT}:SUNSET`)).toBe(true);
     expect(screen.queryByTestId('wf-win-row-bigseas')).toBeNull();
-    expect(rows.every((r) => !r.querySelector('.wf-bolt') && !/big seas/i.test(r.textContent))).toBe(true);
+    expect(rows.every((r) => !r.querySelector('[data-icon="BIG_SEAS"]') && !/big seas/i.test(r.textContent))).toBe(true);
   });
 });

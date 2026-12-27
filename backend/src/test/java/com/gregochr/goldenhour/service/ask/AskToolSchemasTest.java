@@ -101,12 +101,12 @@ class AskToolSchemasTest {
     }
 
     @Test
-    @DisplayName("rank_spots' description names Fiery Sky and Golden Hour for a typed conversation; the user-less "
+    @DisplayName("rank_spots' description names Red Sky and Golden Hour for a typed conversation; the user-less "
             + "text is the unchanged original")
     void rankSpotsDescriptionNamesTheLightFiguresOnlyWithAUser() {
         String base = "The spots worth going to, best first: only places rated 3 stars or better, never a wood. "
                 + "Every pick in your answer must be a locationId and windowId this tool returned.";
-        String typedText = base + " Each spot also has its Fiery Sky and Golden Hour (0-100).";
+        String typedText = base + " Each spot also has its Red Sky and Golden Hour (0-100).";
 
         assertThat(tool(AskToolSchemas.tools(true), AskToolSchemas.RANK_SPOTS).description().orElseThrow())
                 .isEqualTo(typedText);
@@ -151,7 +151,10 @@ class AskToolSchemasTest {
         assertThat(properties(tool(tools, AskToolSchemas.RANK_SPOTS))).isEqualTo(withoutArea);
         assertThat(properties(tool(AskToolSchemas.tools(true, false, true), AskToolSchemas.RANK_SPOTS)))
                 .isEqualTo(components(AskTools.RankSpotsArgs.class));
-        assertThat(properties(tool(tools, AskToolSchemas.RANK_NIGHT_SPOTS)))
+        Set<String> nightWithoutArea = components(AskTools.RankNightSpotsArgs.class);
+        nightWithoutArea.remove("areaName");
+        assertThat(properties(tool(tools, AskToolSchemas.RANK_NIGHT_SPOTS))).isEqualTo(nightWithoutArea);
+        assertThat(properties(tool(AskToolSchemas.tools(true, false, true), AskToolSchemas.RANK_NIGHT_SPOTS)))
                 .isEqualTo(components(AskTools.RankNightSpotsArgs.class));
         assertThat(properties(tool(tools, AskToolSchemas.GET_HOT_TOPICS)))
                 .isEqualTo(components(AskTools.HotTopicsArgs.class));
@@ -161,15 +164,16 @@ class AskToolSchemasTest {
     }
 
     @Test
-    @DisplayName("a user-less conversation is not even told about maxDriveMinutes or nearHome")
+    @DisplayName("a user-less conversation is not even told about maxDriveMinutes, nearHome or favourites")
     void driveLimitIsAdvertisedOnlyWithAUser() {
         Set<String> withUser = properties(tool(AskToolSchemas.tools(true), AskToolSchemas.RANK_SPOTS));
         Set<String> userLess = properties(tool(AskToolSchemas.tools(false), AskToolSchemas.RANK_SPOTS));
 
-        assertThat(withUser).contains("maxDriveMinutes", "nearHome");
-        assertThat(userLess).doesNotContain("maxDriveMinutes", "nearHome")
+        assertThat(withUser).contains("maxDriveMinutes", "nearHome", "favourites");
+        assertThat(userLess).doesNotContain("maxDriveMinutes", "nearHome", "favourites")
                 .containsExactlyInAnyOrderElementsOf(withUser.stream()
-                        .filter(p -> !p.equals("maxDriveMinutes") && !p.equals("nearHome")).toList());
+                        .filter(p -> !p.equals("maxDriveMinutes") && !p.equals("nearHome")
+                                && !p.equals("favourites")).toList());
     }
 
     @Test
@@ -184,6 +188,36 @@ class AskToolSchemasTest {
         assertThat(withUser.description().orElseThrow()).contains("astroWindowId").contains("auroraWindowId")
                 .contains("clear skies tonight");
         assertThat(property(withUser, "kind").get("enum")).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("areaName is on the typed night tool, never the Ready list's, and shares rank_spots' description")
+    void nightAreaNameIsATypedQuestionArgument() {
+        Tool typed = tool(AskToolSchemas.tools(true, false, true), AskToolSchemas.RANK_NIGHT_SPOTS);
+
+        assertThat(properties(typed)).contains("areaName");
+        assertThat(property(typed, "areaName").get("type").asText()).isEqualTo("string");
+        assertThat(property(typed, "areaName").get("description").asText())
+                .isEqualTo(property(tool(AskToolSchemas.tools(true, false, true), AskToolSchemas.RANK_SPOTS),
+                        "areaName").get("description").asText());
+        assertThat(properties(tool(AskToolSchemas.tools(true, true, true), AskToolSchemas.RANK_NIGHT_SPOTS)))
+                .contains("areaName");
+        assertThat(properties(tool(AskToolSchemas.tools(true, false, false), AskToolSchemas.RANK_NIGHT_SPOTS)))
+                .doesNotContain("areaName");
+        assertThat(properties(tool(AskToolSchemas.tools(false, false, false), AskToolSchemas.RANK_NIGHT_SPOTS)))
+                .doesNotContain("areaName");
+    }
+
+    @Test
+    @DisplayName("the favourites description limits itself to the reader's own places and leaves a where-is-best "
+            + "question unset")
+    void favouritesIsLimitedToOwnPlaceQuestions() {
+        String description = property(tool(AskToolSchemas.tools(true, false, true), AskToolSchemas.RANK_SPOTS),
+                "favourites").get("description").asText();
+
+        assertThat(description).contains("True only when the question limits itself to the reader's own bookmarked")
+                .contains("(\"which of my places...\")")
+                .contains("A question asking where is best and also how their favourite looks leaves it unset");
     }
 
     @Test

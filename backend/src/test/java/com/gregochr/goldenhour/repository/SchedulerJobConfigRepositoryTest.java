@@ -101,9 +101,9 @@ class SchedulerJobConfigRepositoryTest {
         repository.saveAndFlush(unknown);
         entityManager.clear();
 
-        // Positive control: this save did write (status and fire time moved).
+        // Positive control: this save did write (status moved). A save never writes the fire time.
         assertThat(row("unknown_b").get("status")).isEqualTo("PAUSED");
-        assertThat(row("unknown_b").get("last_fire_time")).isNotNull();
+        assertThat(row("unknown_b").get("last_fire_time")).isNull();
         assertThat(storedType("unknown_b")).isEqualTo(UNKNOWN);
     }
 

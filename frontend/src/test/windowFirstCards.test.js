@@ -5,8 +5,6 @@ import {
 } from '../utils/windowFirstCards.js';
 import { bestReachLine } from '../components/WindowFirstHeatStrip.jsx';
 import { buildHeatStripCards } from '../utils/windowFirstStrip.js';
-import { buildRegionRows } from '../utils/windowFirstRegions.js';
-import { factsOf } from './tideFactsFixture.js';
 
 const TODAY = '2026-08-04';
 const TOMORROW = '2026-08-05';
@@ -98,12 +96,12 @@ describe('buildWindowCards', () => {
       expect(cards[1].when).toBe('Tomorrow sunset');
     });
 
-    it('names the weekday beyond tomorrow', () => {
+    it('names the short weekday and date beyond tomorrow, never the full weekday', () => {
       const later = '2026-08-07';
       const days = [day(later, [summary('SUNRISE')])];
       const [card] = build({ events: events([later, 'SUNRISE']), days });
 
-      expect(card.when).toBe('Friday sunrise');
+      expect(card.when).toBe('Fri 7 sunrise');
     });
   });
 
@@ -261,6 +259,7 @@ describe('buildWindowCards', () => {
         detail: 'Low cloud clears.',
         locationName: 'Malham Cove',
         locationId: 7,
+        rating: null,
       });
     });
 
@@ -289,6 +288,67 @@ describe('buildWindowCards', () => {
       expect(card.pick.detail).toBeNull();
       expect(card.pick.locationName).toBeNull();
       expect(card.pick.locationId).toBeNull();
+    });
+
+    describe('the pick place\'s own rating (screen-spec.md D3)', () => {
+      const slot = (id, name, claudeRating) => ({
+        locationId: id, locationName: name, ...(claudeRating === undefined ? {} : { claudeRating }),
+      });
+      const withSlots = (pick, regions) => {
+        const es = summary('SUNSET', { pick });
+        es.regions = regions;
+        return build({ events: events([TODAY, 'SUNSET']), days: [day(TODAY, [es])] })[0].pick;
+      };
+      const PICK = {
+        kind: 'BEST', regionName: 'North East', headline: 'H', locationName: 'Crimdon Beach', locationId: 7,
+      };
+
+      it('is the claudeRating of the slot in the pick\'s own region with the pick\'s location id', () => {
+        const pick = withSlots(PICK, [
+          { regionName: 'Other', slots: [slot(7, 'Crimdon Beach', 5)] },
+          { regionName: 'North East', slots: [slot(3, 'Elsewhere', 5), slot(7, 'Crimdon Beach', 3)] },
+        ]);
+
+        // Read, never ranked: the region holds a 5 and the pick's own place is the 3.
+        expect(pick.rating).toBe(3);
+      });
+
+      it('falls back to the location name when the pick carries no id', () => {
+        const pick = withSlots({ ...PICK, locationId: undefined }, [
+          { regionName: 'North East', slots: [slot(3, 'Elsewhere', 5), slot(7, 'Crimdon Beach', 4)] },
+        ]);
+
+        expect(pick.rating).toBe(4);
+      });
+
+      it('is null with no slot for the place, no rating on it (a gated slot), or no place named', () => {
+        expect(withSlots(PICK, [{ regionName: 'North East', slots: [slot(3, 'Elsewhere', 5)] }]).rating).toBeNull();
+        expect(withSlots(PICK, [{ regionName: 'North East', slots: [slot(7, 'Crimdon Beach')] }]).rating).toBeNull();
+        expect(withSlots(PICK, [{ regionName: 'Other', slots: [slot(7, 'Crimdon Beach', 4)] }]).rating).toBeNull();
+        expect(withSlots(PICK, undefined).rating).toBeNull();
+        expect(withSlots({ ...PICK, locationName: undefined, locationId: undefined }, [
+          { regionName: 'North East', slots: [slot(7, 'Crimdon Beach', 4)] },
+        ]).rating).toBeNull();
+      });
+
+      it('rides the strip descriptor with the place, never the card\'s own best rating', () => {
+        const es = summary('SUNSET', { pick: PICK, bestRating: 5 });
+        es.regions = [{ regionName: 'North East', slots: [slot(7, 'Crimdon Beach', 3)] }];
+        const cards = build({ events: events([TODAY, 'SUNSET']), days: [day(TODAY, [es])] });
+        const [strip] = buildHeatStripCards(events([TODAY, 'SUNSET']), cards, new Set(), [day(TODAY, [es])], TODAY, TOMORROW);
+
+        expect(strip).toMatchObject({
+          pickKind: 'best', pickRegion: 'North East', pickLocationId: 7, pickLocationName: 'Crimdon Beach',
+          pickRating: 3,
+        });
+      });
+
+      it('is null on the strip descriptor of a window with no pick', () => {
+        const cards = build(oneWindow());
+        const [strip] = buildHeatStripCards(events([TODAY, 'SUNSET']), cards, new Set(), [], TODAY, TOMORROW);
+
+        expect(strip).toMatchObject({ pickLocationId: null, pickLocationName: null, pickRating: null });
+      });
     });
 
     it('is null on the windows that are neither pick, which is most of them', () => {
@@ -426,13 +486,9 @@ describe('buildWindowCards', () => {
       expect(build({ events: events([TODAY, 'SUNSET']), days })[0].allBadges).toEqual([]);
     });
 
-    it('gives every card a rows array, so the renderer never guards', () => {
-      const days = [day(TODAY, [{ targetType: 'SUNSET', regions: [], unregioned: [], window: { verdict: 'MAYBE' } }])];
-      expect(build({ events: events([TODAY, 'SUNSET']), days })[0].rows).toEqual([]);
-    });
   });
 
-  describe('the attribute row, and the badge list beside it', () => {
+  describe('the window tide, and the one badge list beside it', () => {
     /** A snow topic as the backend serialises one, with the facts its strategy emits. */
     const snowBadge = (overrides = {}) => ({
       type: 'SNOW_TOPS',
@@ -459,21 +515,17 @@ describe('buildWindowCards', () => {
       windowLevel: 0.5,
     };
 
-    it('turns the window tide rollup into the card\'s first row', () => {
+    it('carries the served window tide through whole, for the Map\'s tide strip', () => {
       const [card] = build(oneWindow({ tide: TIDE }));
 
-      expect(card.rows.map((r) => r.channel)).toEqual(['tide']);
+      expect(card.tide).toEqual(TIDE);
+      expect(card).not.toHaveProperty('rows');
     });
 
-    it('⚠️ promotes NOTHING into a row any more, and keeps every badge on one list', () => {
-      // The duplication rule this used to encode — "a topic is a row or a badge, never both" — was
-      // about a card with a header of chips above a row band. The popup has one list: its topic
-      // rows carry the label, the detail, the science note AND the measured facts, so a snow
-      // attribute row would print one topic twice. `badges` (the post-promotion remainder) went
-      // with the promotion; `allBadges` is the whole population and the only list.
+    it('⚠️ keeps every badge on one list', () => {
+      // `allBadges` is the whole population and the only list: a topic is never promoted out of it.
       const [card] = build(oneWindow({ badges: [snowBadge()] }));
 
-      expect(card.rows).toEqual([]);
       expect(card.allBadges.map((b) => b.label)).toEqual(['Snow on the fells']);
       expect(card).not.toHaveProperty('badges');
     });
@@ -495,11 +547,11 @@ describe('buildWindowCards', () => {
       expect(card.allBadges[0].rarityRank).toBeDefined();
     });
 
-    it('keeps the tide row beside a snow topic, rather than one displacing the other', () => {
+    it('keeps the tide beside a snow topic, rather than one displacing the other', () => {
       const fresh = snowBadge({ type: 'SNOW_FRESH', label: 'Fresh snow', rarityRank: 10 });
       const [card] = build(oneWindow({ tide: TIDE, badges: [fresh, snowBadge()] }));
 
-      expect(card.rows.map((r) => r.channel)).toEqual(['tide']);
+      expect(card.tide).toEqual(TIDE);
       expect(card.allBadges.map((b) => b.label)).toEqual(['Fresh snow', 'Snow on the fells']);
     });
   });
@@ -579,59 +631,6 @@ describe('buildWindowCards', () => {
       expect(card.spots.filter((s) => s.far).map((s) => s.locationName)).toEqual(['Sycamore Gap']);
     });
 
-    describe('what the header may claim', () => {
-      it('counts what is within reach once the tier gated a fully measured set', () => {
-        const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: 45, defaultLimitMinutes: 45 });
-        expect(card.withinReachCount).toBe(2);
-      });
-
-      it('claims nothing under Any, where the word describes no act', () => {
-        const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: null, defaultLimitMinutes: 45 });
-        expect(card.withinReachCount).toBeNull();
-      });
-
-      it('claims nothing when one drawn spot\'s drive time is unknown', () => {
-        // Rule 1 lets an unknown through every tier, so a drawn set can be part measured and part
-        // unknown. Calling the whole of it "within reach" is the same over-claim as counting a set
-        // nothing filtered — the one thing P5 and P6 both refused to do.
-        const partial = new Map([[1, { driveMinutes: 19, distanceMiles: 10 }]]);
-        const [card] = buildWithLens(THREE_SPOTS, partial, {
-          limitMinutes: 45, defaultLimitMinutes: 45,
-        });
-
-        expect(card.spots).toHaveLength(3);
-        expect(card.withinReachCount).toBeNull();
-      });
-
-      it('claims nothing when this user has no drive times at all', () => {
-        const [card] = buildWithLens(THREE_SPOTS, new Map(), {
-          limitMinutes: 45, defaultLimitMinutes: 45,
-        });
-        expect(card.withinReachCount).toBeNull();
-      });
-
-      it('claims nothing when the tier emptied the window', () => {
-        // Zero would render "0 within reach" beside a card that already says so at greater length,
-        // and `[].every()` is vacuously true, so the guard is load-bearing rather than cosmetic.
-        const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: 5, defaultLimitMinutes: 45,
-        });
-        expect(card.spots).toHaveLength(0);
-        expect(card.withinReachCount).toBeNull();
-      });
-
-      it('claims nothing while a rating floor is also gating', () => {
-        // The clause names ONE axis and the drawn set was gated on two: "2 within reach" over a
-        // strip a 4★ floor trimmed to one counts neither what the reader can drive to nor what is
-        // on screen. Withholding it is the answer the other three conditions already give.
-        const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: 45, defaultLimitMinutes: 45, tierId: '45', floorId: '4', minRating: 4,
-        });
-        expect(card.spots.map((s) => s.locationName)).toEqual(['Blyth Beach']);
-        expect(card.withinReachCount).toBeNull();
-      });
-    });
-
     describe('the pool the matrix measures, and its head', () => {
       /**
        * The reach-gated, pre-floor set the spread histogram and the best-reachable line read
@@ -659,13 +658,6 @@ describe('buildWindowCards', () => {
           limitMinutes: 45, defaultLimitMinutes: 45, tierId: '45', floorId: 'any', minRating: null,
         });
         expect(card.pool.map((s) => s.locationName)).toEqual(['Blyth Beach', 'Simonside']);
-      });
-
-      it('counts the same array the bar\'s denominator counts', () => {
-        const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: 45, defaultLimitMinutes: 45, tierId: '45', floorId: '4', minRating: 4,
-        });
-        expect(card.pool).toHaveLength(card.reachedTotal);
       });
 
       it('excludes a canopy slot, so a rated wood never reaches the histogram', () => {
@@ -765,159 +757,6 @@ describe('buildWindowCards', () => {
       });
     });
 
-    describe('the tide fit summary (tide-plan-card-plan.md C1)', () => {
-      /** A slot with the served tide facts C0 adds, over `tideFit`'s own pool. */
-      function tideSlot(id, {
-        tideState = 'HIGH', tideAligned = false, tideAlignmentQuality = null,
-      } = {}) {
-        return {
-          locationId: id,
-          locationName: `Spot ${id}`,
-          claudeRating: 3,
-          canopy: false,
-          tideState,
-          tideAligned,
-          tideAlignmentQuality,
-        };
-      }
-
-      /** `coastalCount` coastal slots, the first `matchedCount` of them aligned. */
-      function coastalSlots(coastalCount, matchedCount, quality = null) {
-        return Array.from({ length: coastalCount }, (_, i) => {
-          const aligned = i < matchedCount;
-          return tideSlot(i + 1, {
-            tideAligned: aligned,
-            tideAlignmentQuality: aligned ? quality : null,
-          });
-        });
-      }
-
-      const inlandSlot = (id) => ({
-        locationId: id,
-        locationName: `Inland ${id}`,
-        claudeRating: 3,
-        canopy: false,
-        tideState: null,
-        tideAligned: false,
-        tideAlignmentQuality: null,
-      });
-
-      function buildWithSlots(slots, window = {}) {
-        const days = [day(TODAY, [{
-          targetType: 'SUNSET',
-          regions: [{ regionName: 'Northumberland & Tyneside', slots }],
-          unregioned: [],
-          window: {
-            verdict: 'WORTH_IT', badges: [], tideFacts: factsOf(slots), ...window,
-          },
-        }])];
-        return buildWindowCards(events([TODAY, 'SUNSET']), days, TODAY, TOMORROW, new Set());
-      }
-
-      describe('the gate — coastal >= 4 && matched >= max(3, ceil(coastal * 0.5))', () => {
-        it('is never live below four coastal spots, however many match', () => {
-          const [card] = buildWithSlots(coastalSlots(3, 3));
-          expect(card.tideFit).toMatchObject({ coastal: 3, matched: 3, live: false });
-        });
-
-        it('is not live at four coastal with only two matched — below the floor of three', () => {
-          const [card] = buildWithSlots(coastalSlots(4, 2));
-          expect(card.tideFit).toMatchObject({ coastal: 4, matched: 2, live: false });
-        });
-
-        it('is live at four coastal with three matched — the floor, not the share, governs', () => {
-          // ceil(4 * 0.5) = 2, so the flat floor of three is what fires here — the spec's own
-          // reason for a floor at all (a pure share put a chip on all six cards in the first build).
-          const [card] = buildWithSlots(coastalSlots(4, 3));
-          expect(card.tideFit).toMatchObject({ coastal: 4, matched: 3, live: true });
-        });
-
-        it('is not live at eight coastal with only three matched — the share now governs', () => {
-          // ceil(8 * 0.5) = 4, so three clears the floor but not the share.
-          const [card] = buildWithSlots(coastalSlots(8, 3));
-          expect(card.tideFit).toMatchObject({ coastal: 8, matched: 3, live: false });
-        });
-
-        it('is live at eight coastal with four matched — exactly half', () => {
-          const [card] = buildWithSlots(coastalSlots(8, 4));
-          expect(card.tideFit).toMatchObject({ coastal: 8, matched: 4, live: true });
-        });
-      });
-
-      describe('a pool whose per-location match is absent (F0)', () => {
-        it('counts no coastal spot, so no "0 of N" fit is ever stated', () => {
-          const slots = coastalSlots(7, 0).map((slot) => {
-            const stripped = { ...slot };
-            delete stripped.tideAligned;
-            return stripped;
-          });
-          const [card] = buildWithSlots(slots);
-          expect(card.pool.every((s) => s.tideState === 'HIGH' && s.tideAligned === null)).toBe(true);
-          expect(card.tideFit).toMatchObject({
-            coastal: 0, matched: 0, live: false, meanQuality: null,
-          });
-        });
-      });
-
-      describe('meanQuality', () => {
-        it('averages only the MATCHED spots\' quality, never the whole coastal pool', () => {
-          const slots = [
-            tideSlot(1, { tideAligned: true, tideAlignmentQuality: 0.4 }),
-            tideSlot(2, { tideAligned: true, tideAlignmentQuality: 0.8 }),
-            tideSlot(3, { tideAligned: false, tideAlignmentQuality: null }),
-          ];
-          const [card] = buildWithSlots(slots);
-          expect(card.tideFit.meanQuality).toBeCloseTo(0.6);
-        });
-
-        it('is null when no matched spot carries a quality at all', () => {
-          const slots = [
-            tideSlot(1, { tideAligned: true, tideAlignmentQuality: null }),
-            tideSlot(2, { tideAligned: true, tideAlignmentQuality: null }),
-          ];
-          const [card] = buildWithSlots(slots);
-          expect(card.tideFit.meanQuality).toBeNull();
-        });
-
-        it('tolerates a mix — C0\'s own documented cache-staleness case', () => {
-          // C0's phase log: a payload written before C0's build reads `tideAligned: true` with a
-          // null `tideAlignmentQuality` until the next briefing build. `meanQuality` must average
-          // over the matched spots that carry a figure, not fail or zero out the missing one.
-          const slots = [
-            tideSlot(1, { tideAligned: true, tideAlignmentQuality: 0.9 }),
-            tideSlot(2, { tideAligned: true, tideAlignmentQuality: null }),
-          ];
-          const [card] = buildWithSlots(slots);
-          expect(card.tideFit.meanQuality).toBeCloseTo(0.9);
-        });
-      });
-
-      it('counts an inland spot in neither coastal nor matched', () => {
-        const slots = coastalSlots(4, 4).concat([inlandSlot(99)]);
-        const [card] = buildWithSlots(slots);
-        expect(card.tideFit.coastal).toBe(4);
-        expect(card.tideFit.matched).toBe(4);
-      });
-
-      it('§7 #9 — coastal plus inland accounts for every spot in the pool', () => {
-        const slots = coastalSlots(4, 3).concat([inlandSlot(99), inlandSlot(100)]);
-        const [card] = buildWithSlots(slots);
-        const inland = card.pool.length - card.tideFit.coastal;
-        expect(inland).toBe(2);
-        expect(card.tideFit.coastal + inland).toBe(card.pool.length);
-      });
-
-      it('§7 #9 — leaves the served window tide (`card.tide`) untouched by this series', () => {
-        // `tideFit` is a new, separate field — `tide` (T6's served `BriefingWindowTide`, forwarded
-        // to the Map tab's strip) must still carry exactly what the window served.
-        const TIDE = { locationName: 'Bamburgh Beach', state: 'MID', curve: [0, 1] };
-        const [card] = buildWithSlots(coastalSlots(4, 3), { tide: TIDE });
-        expect(card.tide).toBe(TIDE);
-        expect(card.tideFit).not.toBe(card.tide);
-        expect(card.tideFit).toMatchObject({ coastal: 4, matched: 3, live: true });
-      });
-    });
-
     describe('the rating floor beside it', () => {
       it('drops a spot below the floor and keeps the one exactly on it', () => {
         const [card] = buildWithLens(THREE_SPOTS, REACH, {
@@ -926,16 +765,14 @@ describe('buildWindowCards', () => {
         expect(card.spots.map((s) => s.locationName)).toEqual(['Sycamore Gap', 'Blyth Beach']);
       });
 
-      it('runs AFTER reach, and reports the pool it chose from', () => {
-        // The order is what makes the bar's "42 of 138" mean something: `reachedTotal` is what
-        // reach left, and `spots` is what the floor kept of it. Reversing them would give the bar a
-        // denominator no control on screen produced.
+      it('runs AFTER reach, and keeps the pool it chose from', () => {
+        // `pool` is what reach left, and `spots` is what the floor kept of it: the floor runs second.
         const [card] = buildWithLens(THREE_SPOTS, REACH, {
           limitMinutes: 45, defaultLimitMinutes: 45, tierId: '45', floorId: '4', minRating: 4,
         });
 
         expect(card.reachTotal).toBe(3);
-        expect(card.reachedTotal).toBe(2);
+        expect(card.pool).toHaveLength(2);
         expect(card.spots).toHaveLength(1);
       });
 
@@ -946,7 +783,7 @@ describe('buildWindowCards', () => {
           limitMinutes: null, defaultLimitMinutes: 45,
         });
         expect(card.spots).toHaveLength(3);
-        expect(card.reachedTotal).toBe(3);
+        expect(card.pool).toHaveLength(3);
       });
 
       it('drops an unrated spot, which the reach gate would have passed', () => {
@@ -983,7 +820,7 @@ describe('buildWindowCards', () => {
 
       it('⚠️ carries no empty-state descriptor of its own any more', () => {
         // M2 deleted `lensEmpty`. The card's per-window sentence is now composed by the POPUP from
-        // the same two thresholds (`WindowSheetDialog`'s quiet line) and the plan-wide one by
+        // the same two thresholds (the retired window popup's quiet line) and the plan-wide one by
         // `planConflicts.js` — both from the lenses directly, so the descriptor had two readers and
         // then none. Pinned as an absence because a field nothing renders is the kind of thing that
         // comes back by accident.
@@ -1013,6 +850,7 @@ describe('badgeChannel', () => {
     ['SNOW_FRESH', 'snow'],
     ['SNOW_TOPS', 'snow'],
     ['FROST', 'snow'],
+    ['FROST_MIST', 'snow'],
     ['SEA_MIST', 'plain'],
     ['MIST', 'plain'],
   ])('routes %s to the %s channel', (type, channel) => {
@@ -1093,14 +931,12 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
       ]))[0].movement).toBeNull();
     });
 
-    it('breaks a tie on the NAME, exactly as the region rail does', () => {
-      // ⚠️ A cross-module invariant, and one P6 made observable. `buildRegionRows` ranks the open
-      // row's rail with `a.name.localeCompare(b.name)` on a tie; before P6 this function published
-      // only a NUMBER, so a payload-order tiebreak here was invisible — equal means are equal.
-      // Publishing the region's name and its delta means a divergent tiebreak puts one region on
-      // the thumbnail's chip and a different one at rank 1 of the rail eight pixels below, each
-      // with its own movement figure. Payload order here is Northumberland first; the rail would
-      // pick Cumbria.
+    it('breaks a tie on the NAME, as the Map\'s region rows do', () => {
+      // ⚠️ A cross-module invariant. `byMeanThenName` ranks the Map's region rows with
+      // `a.name.localeCompare(b.name)` on a tie. Publishing the region's name and its delta means a divergent
+      // tiebreak here puts one region on the Glance card's chip and a different one at rank 1 of the Map's
+      // region list, each with its own movement figure. Payload order here is Northumberland first; the Map
+      // would pick Cumbria.
       const [card] = build(withRegions([
         { regionName: 'Northumberland', meanRating: 3.4, meanRatingDelta: 0.6 },
         { regionName: 'Cumbria', meanRating: 3.4, meanRatingDelta: -0.2 },
@@ -1278,7 +1114,104 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
     });
   });
 
-  describe('verdictBlanked — a STAND_DOWN word over a blanked region (verdict-honesty H4)', () => {
+  describe('blankedReason read from the served window (unscored-reason-card C2)', () => {
+    const served = (window, regions = [], verdict = 'AWAITING') => ({
+      events: events([TODAY, 'SUNSET']),
+      days: [day(TODAY, [{
+        targetType: 'SUNSET', regions, unregioned: [], window: { verdict, badges: [], ...window },
+      }])],
+    });
+
+    it.each([
+      ['STOOD_DOWN', undefined, 'STOOD_DOWN'],
+      ['STOOD_DOWN', true, 'FOG'],
+      ['STOOD_DOWN', false, 'STOOD_DOWN'],
+      ['NOT_ATTEMPTED', undefined, 'NOT_ATTEMPTED'],
+      ['FAILED', undefined, 'FAILED'],
+      ['AWAY', undefined, null],
+      ['UNKNOWN', undefined, null],
+      ['SOMETHING_NEW', undefined, null],
+    ])('%s (fog %s) on the window gives %s', (coverageReason, fog, expected) => {
+      const [card] = build(served({ coverageReason, ...(fog === undefined ? {} : { fog }) }));
+      expect(card.blankedReason).toBe(expected);
+    });
+
+    it.each([
+      ['NOT_ATTEMPTED', true, 'CHANGEABLE'],
+      ['NOT_ATTEMPTED', false, 'NOT_ATTEMPTED'],
+      ['NOT_ATTEMPTED', undefined, 'NOT_ATTEMPTED'],
+      ['STOOD_DOWN', true, 'STOOD_DOWN'],
+      ['FAILED', true, 'FAILED'],
+      ['AWAY', true, null],
+    ])('%s with changeable %s on the window gives %s (changeable-plan)', (coverageReason, changeable, expected) => {
+      const [card] = build(served({ coverageReason, ...(changeable === undefined ? {} : { changeable }) }));
+      expect(card.blankedReason).toBe(expected);
+    });
+
+    it.each([
+      ['STOOD_DOWN', undefined, 'RAIN', 'RAIN'],
+      ['STOOD_DOWN', true, 'FOG', 'FOG'],
+      ['STOOD_DOWN', undefined, undefined, null],
+      ['NOT_ATTEMPTED', undefined, 'RAIN', null],
+      ['FAILED', undefined, 'RAIN', null],
+    ])('%s (fog %s) with a served sky %s gives blankedSky %s (rest-line-plan)', (coverageReason, fog, sky, expected) => {
+      const [card] = build(served({
+        coverageReason, ...(fog === undefined ? {} : { fog }), ...(sky === undefined ? {} : { sky }),
+      }));
+      expect(card.blankedSky).toBe(expected);
+    });
+
+    it('is null when the window carries no reason and the word is AWAITING (legacy payload)', () => {
+      const [card] = build(served({}, [{ regionName: 'North', displayVerdict: 'AWAITING', slots: [] }]));
+      expect(card.blankedReason).toBeNull();
+    });
+
+    it('prefers the served reason over the legacy slots rule', () => {
+      const [card] = build(served(
+        { coverageReason: 'NOT_ATTEMPTED' },
+        [{ regionName: 'North', displayVerdict: 'STAND_DOWN', slots: [] }],
+        'STAND_DOWN',
+      ));
+      expect(card.blankedReason).toBe('NOT_ATTEMPTED');
+    });
+
+    it('an origin-scoped RATED region with no reason never borrows the served window\'s reason', () => {
+      const [card] = buildWindowCards(
+        events([TODAY, 'SUNSET']),
+        [day(TODAY, [{
+          targetType: 'SUNSET',
+          regions: [{
+            regionName: 'Rated', displayVerdict: 'WORTH_IT', slots: [{ locationName: 'X', canopy: false }], meanRating: 4,
+          }],
+          unregioned: [],
+          window: { verdict: 'AWAITING', badges: [], coverageReason: 'NOT_ATTEMPTED' },
+        }])],
+        TODAY, TOMORROW, new Set(), undefined,
+        { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 3, name: 'Rated' } },
+      );
+      expect(card.blankedReason).toBeNull();
+    });
+
+    it('reads the origin region\'s own reason when the page is scoped to a region', () => {
+      const [card] = buildWindowCards(
+        events([TODAY, 'SUNSET']),
+        [day(TODAY, [{
+          targetType: 'SUNSET',
+          regions: [
+            { regionName: 'Blank', displayVerdict: 'AWAITING', slots: [], coverageReason: 'FAILED' },
+            { regionName: 'Other', displayVerdict: 'AWAITING', slots: [], coverageReason: 'NOT_ATTEMPTED' },
+          ],
+          unregioned: [],
+          window: { verdict: 'AWAITING', badges: [], coverageReason: 'NOT_ATTEMPTED' },
+        }])],
+        TODAY, TOMORROW, new Set(), undefined,
+        { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 3, name: 'Blank' } },
+      );
+      expect(card.blankedReason).toBe('FAILED');
+    });
+  });
+
+  describe('blankedReason — a STAND_DOWN word over a blanked region (verdict-honesty H4, legacy fallback)', () => {
     // The honesty filter empties a blanked region's `slots`, and since it words an unknown reason
     // AWAITING a blanked STAND_DOWN can only be weather triage. The card then qualifies "Poor".
     const windowOf = (regions, verdict = 'STAND_DOWN') => ({
@@ -1294,7 +1227,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         { regionName: 'North', displayVerdict: 'STAND_DOWN', slots: [] },
       ]));
       expect(card.verdict).toBe('STAND_DOWN');
-      expect(card.verdictBlanked).toBe(true);
+      expect(card.blankedReason).toBe('STOOD_DOWN');
     });
 
     it('is false for a STAND_DOWN region that still carries slots (a triage stand-down below the gate)', () => {
@@ -1302,7 +1235,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         { regionName: 'North', displayVerdict: 'STAND_DOWN', slots: [slot], meanRating: 2, sampleSufficient: false },
       ]));
       expect(card.verdict).toBe('STAND_DOWN');
-      expect(card.verdictBlanked).toBe(false);
+      expect(card.blankedReason).toBeNull();
     });
 
     it('is false for a blanked AWAITING region, whose word is not Poor', () => {
@@ -1310,12 +1243,12 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         { regionName: 'North', displayVerdict: 'AWAITING', slots: [] },
       ], 'AWAITING'));
       expect(card.verdict).toBe('AWAITING');
-      expect(card.verdictBlanked).toBe(false);
+      expect(card.blankedReason).toBeNull();
     });
 
     it('is false for a region payload that carries no slots field at all (legacy)', () => {
       const [card] = build(windowOf([{ regionName: 'North', displayVerdict: 'STAND_DOWN' }]));
-      expect(card.verdictBlanked).toBe(false);
+      expect(card.blankedReason).toBeNull();
     });
 
     it('reads the region the word came from: a blanked stand-down beside a region WITH slots is false', () => {
@@ -1325,7 +1258,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         { regionName: 'A-blank', displayVerdict: 'STAND_DOWN', slots: [] },
         { regionName: 'B-live', displayVerdict: 'STAND_DOWN', slots: [slot] },
       ]));
-      expect(card.verdictBlanked).toBe(false);
+      expect(card.blankedReason).toBeNull();
     });
 
     it('a real blanked stand-down outranks a blanked AWAITING region, whatever the names', () => {
@@ -1333,7 +1266,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         { regionName: 'A-awaiting', displayVerdict: 'AWAITING', slots: [] },
         { regionName: 'Z-stood-down', displayVerdict: 'STAND_DOWN', slots: [] },
       ]));
-      expect(card.verdictBlanked).toBe(true);
+      expect(card.blankedReason).toBe('STOOD_DOWN');
     });
 
     it('at home scope a RATED top region speaks for the window, whatever blanked sibling it has', () => {
@@ -1344,7 +1277,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         { regionName: 'Z-rated', displayVerdict: 'STAND_DOWN', slots: [slot], meanRating: 2.4 },
       ]));
       expect(card.verdict).toBe('STAND_DOWN');
-      expect(card.verdictBlanked).toBe(false);
+      expect(card.blankedReason).toBeNull();
     });
 
     it('under an origin the SCOPED region decides, not the roster', () => {
@@ -1363,8 +1296,8 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
         { limitMinutes: null, defaultLimitMinutes: null, origin: { id: 3, name: originName } },
       )[0];
 
-      expect(away('Blank').verdictBlanked).toBe(true);
-      expect(away('Live').verdictBlanked).toBe(false);
+      expect(away('Blank').blankedReason).toBe('STOOD_DOWN');
+      expect(away('Live').blankedReason).toBeNull();
     });
   });
 
@@ -1623,7 +1556,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
  * The origin's scope (plan §4.8, P7) — the frame of reference applied BEFORE either lens gate.
  *
  * <p><b>What breaks if these fail.</b> The scope decides what the page is about, so every count the
- * card prints — {@code reachTotal}, {@code reachedTotal}, the empty state's "N spots are further
+ * card prints — {@code reachTotal}, the empty state's "N spots are further
  * out" — is a count OF the scope. A scope applied after the gates, or not at all, would leave a
  * card in the Lake District counting Northumberland's spots in its own explanation.
  */
@@ -1695,7 +1628,7 @@ describe('buildWindowCards — the origin\'s scope', () => {
   it('⚠️ makes the card\'s own counts counts of the SCOPE, not of the roster', () => {
     const [card] = buildScoped({ limitMinutes: null, defaultLimitMinutes: 90, origin: ORIGIN });
     expect(card.reachTotal).toBe(1);
-    expect(card.reachedTotal).toBe(1);
+    expect(card.pool).toHaveLength(1);
     expect(card.allSpots.map((s) => s.locationName)).toEqual(['Derwentwater']);
   });
 
@@ -1842,15 +1775,11 @@ describe('buildWindowCards — the origin\'s scope', () => {
 
 
 /**
- * ⚠️ **The card's verdict and the region rail's must not disagree, and the half-done convergence at
- * L5 made them.** `map-landing-plan.md` §3 L5 step 6b asked for BOTH raw `displayVerdict` readers to
- * move onto `resolveRegionDisplay`; only `windowFirstRegions` did. Before that they at least agreed
- * by both being raw — so the partial fix is what created the pair. Both render inside one
- * `WindowSheetDialog`: the card's word at its head, the rail beneath it.
+ * The card reads its verdict through `resolveRegionDisplay`, the same resolver the Map's region rows use.
  *
  * <p>The fixture carries the LEGACY shape — a triage `verdict` and no `displayVerdict`, which is
  * what a `daily_briefing_cache` payload written before the field existed deserialises to. That is
- * the only input on which the two can differ, so it is the only one that can pin the fix.
+ * the only input on which a raw reader and the resolver differ, so it is the only one that can pin the fix.
  */
 describe('the scoped card reads its verdict through the shared resolver', () => {
   const LEGACY = { regionName: 'The Lakes', verdict: 'GO', meanRating: 4.2, slots: [{ canopy: false }] };
@@ -1865,15 +1794,6 @@ describe('the scoped card reads its verdict through the shared resolver', () => 
     );
 
     expect(cards[0].verdict).toBe('WORTH_IT');
-  });
-
-  it('...the same answer the region rail gives for that payload', () => {
-    const DATE = '2026-09-06';
-    const rows = buildRegionRows(
-      { targetType: 'SUNSET', regions: [LEGACY] }, DATE,
-    );
-
-    expect(rows[0].verdict).toBe('WORTH_IT');
   });
 });
 
@@ -1925,7 +1845,7 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
     expect(card.reachMeasured).toBe(true);
 
     expect(lineOf(card)).toMatchObject({
-      label: 'Region', value: `${REGION} · beyond 45 min`, muted: false, beyond: true,
+      label: null, value: `Nearest: ${REGION}, beyond 45 min`, muted: false, beyond: true,
     });
   });
 
@@ -1937,9 +1857,9 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
       [3, { driveMinutes: rated + 10, distanceMiles: 55 }],
     ]);
     expect(lineOf(buildWith(reachPast(100), { limitMinutes: 90, defaultLimitMinutes: 90 })).value)
-      .toBe(`${REGION} · beyond 1h 30min`);
+      .toBe(`Nearest: ${REGION}, beyond 1h 30min`);
     expect(lineOf(buildWith(reachPast(170), { limitMinutes: 150, defaultLimitMinutes: 150 })).value)
-      .toBe(`${REGION} · beyond 2h 30min`);
+      .toBe(`Nearest: ${REGION}, beyond 2h 30min`);
   });
 
   it('cannot arise with no measured drive: nothing is gated, so every rated spot is in the pool', () => {
@@ -2006,6 +1926,6 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
     expect(card.hotRegionName).toBe(REGION);
     expect(card.topMeanRating).toBe(3.5);
     expect(card.pool.every((s) => s.rating == null)).toBe(true);
-    expect(lineOf(card).value).toBe(`${REGION} · beyond 45 min`);
+    expect(lineOf(card).value).toBe(`Nearest: ${REGION}, beyond 45 min`);
   });
 });

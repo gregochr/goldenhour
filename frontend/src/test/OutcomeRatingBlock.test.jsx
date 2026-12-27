@@ -338,12 +338,11 @@ describe('OutcomeRatingBlock — Save failed', () => {
     expect(onClearError).toHaveBeenCalledTimes(1);
   });
 
-  it('unmounting (a new selection, a closed callout) tells the owner to clear it', () => {
+  it('unmounting (a new selection, a closed callout) leaves the line for the next time it is shown', () => {
     const onClearError = vi.fn();
     const { unmount } = mount({ initialSaveError: true, onClearError });
-    expect(onClearError).not.toHaveBeenCalled();
     unmount();
-    expect(onClearError).toHaveBeenCalledTimes(1);
+    expect(onClearError).not.toHaveBeenCalled();
   });
 });
 
@@ -599,23 +598,23 @@ describe('OutcomeRatingBlock — the Admin list', () => {
   const panel = () => screen.getByTestId('outcome-admin-panel');
   const rowEls = () => screen.queryAllByTestId('outcome-admin-row');
 
-  it('is collapsed by default: a header with the count and a ▾, the panel hidden, aria-expanded false', () => {
+  it('is collapsed by default: a header with the count and a chevron, the panel hidden, aria-expanded false', () => {
     render(<AdminHarness />);
     expect(toggle()).toHaveTextContent('All ratings · 3');
-    expect(toggle()).toHaveTextContent('▾');
+    expect(toggle().querySelector('svg.wf-chev')).not.toHaveClass('wf-chev--open');
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
     expect(panel()).toHaveAttribute('hidden');
     expect(toggle().getAttribute('aria-controls')).toBe(panel().id);
     expect(panel().id).not.toBe('');
   });
 
-  it('opens on the toggle: ▴, aria-expanded true, the panel visible, and closes again', () => {
+  it('opens on the toggle: the chevron turns, aria-expanded true, the panel visible, and closes again', () => {
     const onToggle = vi.fn();
     render(<AdminHarness onToggle={onToggle} />);
     fireEvent.click(toggle());
     expect(onToggle).toHaveBeenCalledTimes(1);
     expect(toggle()).toHaveAttribute('aria-expanded', 'true');
-    expect(toggle()).toHaveTextContent('▴');
+    expect(toggle().querySelector('svg.wf-chev')).toHaveClass('wf-chev--open');
     expect(panel()).not.toHaveAttribute('hidden');
     expect(list()).toHaveAttribute('data-open');
     fireEvent.click(toggle());
@@ -695,7 +694,7 @@ describe('OutcomeRatingBlock — the Admin list', () => {
 
   it('before the list has arrived: the bare header, no rows, no footer, and a Loading line while the fetch is out', () => {
     render(<AdminHarness initialOpen rows={null} loading eventTime={null} forecastRunAt={null} />);
-    expect(toggle()).toHaveTextContent(/^All ratings\s*▴$/);
+    expect(toggle()).toHaveTextContent(/^All ratings$/);
     expect(panel()).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByTestId('outcome-admin-state')).toHaveTextContent('Loading …');
     expect(screen.getByTestId('outcome-admin-state')).toHaveAttribute('role', 'status');

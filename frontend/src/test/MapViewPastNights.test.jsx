@@ -28,34 +28,12 @@
  * `src/test/setup.js`) name different days for an hour after UK midnight — the hour this change is
  * most exposed to.
  */
+import './mapViewLeafletMocks.jsx';
 import React, { useCallback, useState } from 'react';
 import PropTypes from 'prop-types';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div>{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500, clientWidth: 800 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-  }),
-}));
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 
 /** A chip that selects the fixture's one location, so the callout — and its strip — can mount. */
@@ -78,6 +56,8 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
     </ul>
   ),
 }));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
 const mockUseAuth = vi.fn();
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: (...args) => mockUseAuth(...args) }));
@@ -104,7 +84,7 @@ vi.mock('../api/astroApi.js', () => ({
   getAstroConditions: vi.fn((date) => Promise.resolve(served.astro.get(date) ?? [])),
   getAstroAvailableDates: vi.fn(() => Promise.resolve(stored.astro)),
 }));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
+vi.mock('../api/settingsApi.js', () => ({}));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
@@ -368,7 +348,7 @@ describe('MapView — D-14: the window list offers no night that is over', () =>
 describe('MapView — D-14: how a night ends while the reader is on it', () => {
   it.each([
     ['at 23:30 on Thursday, as "Tonight"', THURSDAY_LATE, /Tonight/],
-    ['at 02:00 on Friday, as "Thursday night"', FRIDAY_SMALL_HOURS, /Thursday night/],
+    ['at 02:00 on Friday, as "Thu 13 night"', FRIDAY_SMALL_HOURS, /Thu 13 night/],
   ])('a night picked %s is handed to App, and App moves the map on at dawn', async (_, pickedAt, pillBefore) => {
     // One ending, whichever side of midnight the night was picked. Until D-14's forwarding change
     // the 02:00 pick was kept local and stayed on screen, ended, while the 23:30 pick moved on.
@@ -406,7 +386,7 @@ describe('MapView — D-14: how a night ends while the reader is on it', () => {
     await pick(await openWindowList(), `aur:${THURSDAY}:AURORA`);
 
     expect(onSelectDate).toHaveBeenCalledWith(THURSDAY, { isNight: true });
-    expectPillNaming(/Thursday night/);
+    expectPillNaming(/Thu 13 night/);
 
     vi.setSystemTime(new Date(FRIDAY_AFTER_DAWN));
     await rerenderMap(result, props, 1, MapUnderAppClamp);
@@ -463,7 +443,7 @@ describe('MapView — D-14: how a night ends while the reader is on it', () => {
 
     // Not "No forecast": the pill still names the night the map is painting, now by its weekday.
     expect(screen.queryByTestId('wf-win-no-match')).toBeNull();
-    expectPillNaming(/Thursday night/);
+    expectPillNaming(/Thu 13 night/);
   });
 
   it('keeps that ended night in the preview, so its row keeps its best', async () => {

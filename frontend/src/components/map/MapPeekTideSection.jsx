@@ -3,6 +3,7 @@ import {
   TIDE_KICKER_TEXT, TideDayChart, TideStripFooter, hasTideCurve, statePhrase,
 } from './MapTideStrip.jsx';
 import { TideUpsellContent } from './TideUpsell.jsx';
+import { sentenceStart } from '../../utils/sentenceStart.js';
 
 /**
  * The Map tab's phone peek sheet — Tide section (map-mobile-sheet-plan.md §3 M3 task 3,
@@ -18,12 +19,12 @@ import { TideUpsellContent } from './TideUpsell.jsx';
  * sentence" is exactly what `footerModel`'s own doc comment already warns against).
  *
  * <p>⚠️ <b>The phase line is the strip's own `statePhrase`, not a fresh composition of
- * `STATE_WORD`/`DIRECTION_WORD`.</b> The design's own copy — `{PHASE} TIDE, {FALLING|RISING}` — is
+ * `STATE_WORD`/`DIRECTION_WORD`.</b> The design's own copy (an uppercase `{PHASE} TIDE, {FALLING|RISING}`) is
  * illustrative rather than literal: `STATE_WORD`'s values already read as full phrases ("high
- * water", "mid tide"), so appending a bare "TIDE" to them would print "high water TIDE". Reusing
+ * water", "mid tide"), so appending a bare "tide" to them would print "high water tide". Reusing
  * `statePhrase` keeps this section's phase line and the desktop strip's own state/direction fact
- * (`docs/engineering/tide-window-plan.md` T6 #2) the same sentence, uppercased only by CSS
- * (`text-transform: uppercase` on `.wf-map-peek-tide-phase`) rather than by a second word list.
+ * (`docs/engineering/tide-window-plan.md` T6 #2) the same sentence, capitalised at the render site by `sentenceStart`
+ * rather than by a second word list or a CSS `text-transform`.
  *
  * <p>The height/time clause joins two ALREADY-formatted served strings with a middle dot — the
  * same shape the strip's own collapsed row already prints (`[tide.heightAtWindow, activeRow?.time
@@ -69,7 +70,7 @@ export default function MapPeekTideSection({
       <div data-testid="wf-map-peek-tide" className="wf-map-peek-pane">
         <h3 className="wf-map-peek-tide-key" data-testid="wf-map-peek-tide-key">{TIDE_KICKER_TEXT}</h3>
         <p className="wf-map-peek-tide-phase" data-testid="wf-map-peek-tide-phase">
-          {statePhrase(tide)}
+          {sentenceStart(statePhrase(tide))}
         </p>
         <div className="wf-tide-upsell-inline" data-testid="wf-map-peek-tide-locked">
           <TideUpsellContent headingId="wf-map-peek-tide-upsell-heading" testIdPrefix="wf-map-peek-tide-upsell" />
@@ -84,7 +85,7 @@ export default function MapPeekTideSection({
     <div data-testid="wf-map-peek-tide" className="wf-map-peek-pane">
       <h3 className="wf-map-peek-tide-key" data-testid="wf-map-peek-tide-key">{TIDE_KICKER_TEXT}</h3>
       <p className="wf-map-peek-tide-phase" data-testid="wf-map-peek-tide-phase">
-        {statePhrase(tide)}
+        {sentenceStart(statePhrase(tide))}
       </p>
       {heightTimeLine && (
         <p className="wf-map-peek-tide-meta" data-testid="wf-map-peek-tide-meta">{heightTimeLine}</p>

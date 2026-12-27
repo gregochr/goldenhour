@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  bbox, drawGeo, drawTiles, load, paintUnknown, unknownMask,
-} from '../utils/heatField.js';
+import { bbox, load, unknownMask } from '../utils/heatField.js';
 import { installCanvasStub, PATH_METHODS } from './heatFieldCanvasStub.js';
+import { drawGeo, drawTiles, paintUnknown } from './heatHost.js';
 
 /**
  * The unknown-ground layer (thin-sample-plan.md F1; docs/design/thin-sample/README.md): a hatch

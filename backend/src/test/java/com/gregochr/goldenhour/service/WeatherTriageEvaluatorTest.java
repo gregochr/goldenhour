@@ -120,6 +120,30 @@ class WeatherTriageEvaluatorTest {
     }
 
     @Test
+    @DisplayName("skipped-slot drift: both rule-1 texts are recognised as low cloud; visibility, rain and null are not")
+    void lowCloudReason_roundTripsBothTexts() {
+        String solar = evaluator.evaluate(buildData(10, 0, 30000, BigDecimal.ZERO,
+                new DirectionalCloudData(90, 10, 5, 20, 10, 5, null)), FAR_DAYS_AHEAD).orElseThrow().reason();
+        String observer = evaluator.evaluate(buildData(95, 0, 30000, BigDecimal.ZERO, null), FAR_DAYS_AHEAD)
+                .orElseThrow().reason();
+        String visibility = evaluator.evaluate(buildData(20, 0, 4000, BigDecimal.ZERO, null), FAR_DAYS_AHEAD)
+                .orElseThrow().reason();
+        String rain = evaluator.evaluate(buildData(20, 0, 30000, new BigDecimal("5.0"), null), FAR_DAYS_AHEAD)
+                .orElseThrow().reason();
+
+        assertThat(solar).startsWith("Solar horizon low cloud ");
+        assertThat(observer).startsWith("Low cloud cover ");
+        assertThat(WeatherTriageEvaluator.isLowCloudReason(solar)).isTrue();
+        assertThat(WeatherTriageEvaluator.isLowCloudReason(observer)).isTrue();
+        assertThat(WeatherTriageEvaluator.isLowCloudReason("Solar horizon low cloud 71% — sun blocked")).isTrue();
+        assertThat(WeatherTriageEvaluator.isLowCloudReason(visibility)).isFalse();
+        assertThat(WeatherTriageEvaluator.isLowCloudReason(rain)).isFalse();
+        assertThat(WeatherTriageEvaluator.isLowCloudReason("Low cloud cover 71%")).isFalse();
+        assertThat(WeatherTriageEvaluator.isLowCloudReason("71% — sun blocked")).isFalse();
+        assertThat(WeatherTriageEvaluator.isLowCloudReason(null)).isFalse();
+    }
+
+    @Test
     @DisplayName("Visibility exactly 5000m passes triage (threshold is <5000)")
     void visibilityAtBoundary_passes() {
         AtmosphericData data = buildData(20, 0, 5000, BigDecimal.ZERO, null);

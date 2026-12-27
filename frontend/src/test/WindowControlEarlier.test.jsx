@@ -11,7 +11,7 @@
  */
 import React from 'react';
 import {
-  describe, it, expect, vi, afterEach,
+  describe, it, expect, vi, afterEach, beforeEach,
 } from 'vitest';
 import {
   render, screen, fireEvent, within, cleanup,
@@ -19,8 +19,14 @@ import {
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import WindowControl from '../components/map/WindowControl.jsx';
+import { setRewind } from '../utils/rewind.js';
 
-afterEach(() => cleanup());
+// The menu names each day against the app clock (`dayNames.js`); pin it to the fixtures' own "today", Fri 16 Oct.
+beforeEach(() => setRewind('2026-10-16T09:00:00Z'));
+afterEach(() => {
+  cleanup();
+  setRewind(null);
+});
 
 function row(overrides = {}) {
   return {
@@ -81,11 +87,11 @@ function renderControl(overrides = {}) {
 const openMenu = () => fireEvent.click(screen.getByTestId('wf-win-pill'));
 
 describe('the EARLIER header', () => {
-  it('reads EARLIER on the left and "rate how it went" on the right, above the windows', () => {
+  it('reads Earlier on the left and "rate how it went" on the right, above the windows', () => {
     renderControl();
     openMenu();
     const header = screen.getByTestId('wf-win-earlier');
-    expect(header).toHaveTextContent('EARLIER');
+    expect(header).toHaveTextContent('Earlier');
     expect(within(header).getByText('rate how it went')).toHaveClass('wf-win-earlier-hint');
   });
 
@@ -131,8 +137,9 @@ describe('the Load row', () => {
   it('sits first under the header, before the listbox, and outside it (it chooses no window)', () => {
     renderControl();
     openMenu();
-    const menu = screen.getByTestId('wf-win-menu');
-    const order = [...menu.children].map((el) => el.getAttribute('data-testid'));
+    // The head and the body are the menu's two children; the Load row and the listbox are the body's (`WindowMenu`).
+    const body = screen.getByTestId('wf-win-menu-body');
+    const order = [...body.children].map((el) => el.getAttribute('data-testid'));
     expect(order.indexOf('wf-win-earlier')).toBeLessThan(order.indexOf('wf-win-load'));
     expect(order.indexOf('wf-win-load')).toBeLessThan(order.indexOf('wf-win-listbox'));
     expect(screen.getByTestId('wf-win-listbox')).not.toContainElement(screen.getByTestId('wf-win-load'));
@@ -180,7 +187,7 @@ describe('the past days under EARLIER', () => {
     renderControl();
     openMenu();
     const subs = screen.getAllByTestId('wf-win-sub').map((el) => el.textContent);
-    expect(subs).toEqual(['Yesterday', 'Today']);
+    expect(subs).toEqual(['Yesterday, Thu 15', 'Today, Fri 16']);
     const ids = screen.getAllByTestId('wf-win-row').map((r) => r.getAttribute('data-ev-id'));
     expect(ids).toEqual([Y_RISE.id, Y_SET.id, T_RISE.id, T_SET.id, TM_RISE.id]);
   });
@@ -263,23 +270,23 @@ describe('the past days under EARLIER', () => {
 });
 
 describe('today in BOTH groups (no dedupe)', () => {
-  it('shows today\'s elapsed sunrise under the EARLIER sub-header and its sunset under "THU 16 · today"', () => {
+  it('shows today\'s elapsed sunrise under the EARLIER sub-header and its sunset under its own Today heading', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     renderControl();
     openMenu();
-    expect(screen.getAllByTestId('wf-win-sub').map((el) => el.textContent)).toContain('Today');
+    expect(screen.getAllByTestId('wf-win-sub').map((el) => el.textContent)).toContain('Today, Fri 16');
     const days = screen.getAllByTestId('wf-win-day').map((el) => el.textContent);
-    expect(days).toEqual(['FRI 16 · today', 'SAT 17']);
+    expect(days).toEqual(['Today, Fri 16', 'Tomorrow, Sat 17']);
     // Two groups with one date must not collide on a React key.
     const keyWarnings = errors.mock.calls.filter((call) => /same key/.test(String(call[0])));
     expect(keyWarnings).toEqual([]);
     errors.mockRestore();
   });
 
-  it('adds "· today" only where the date also heads an EARLIER sub-header', () => {
+  it('draws the same Today heading whether or not the date also heads an EARLIER sub-header (no "· today" tail)', () => {
     renderControl({ events: [T_SET, TM_RISE], activeIndex: 0, canLoadOlder: false });
     openMenu();
-    expect(screen.getAllByTestId('wf-win-day').map((el) => el.textContent)).toEqual(['FRI 16', 'SAT 17']);
+    expect(screen.getAllByTestId('wf-win-day').map((el) => el.textContent)).toEqual(['Today, Fri 16', 'Tomorrow, Sat 17']);
   });
 
   it('puts back the rule that separates the past from the future', () => {
@@ -288,6 +295,26 @@ describe('today in BOTH groups (no dedupe)', () => {
     const [first, second] = screen.getAllByTestId('wf-win-day');
     expect(first).toHaveClass('wf-win-day-after-earlier');
     expect(second).not.toHaveClass('wf-win-day-after-earlier');
+  });
+});
+
+describe('day headings (F5a)', () => {
+  const NIGHT = row({
+    id: 'astro:2026-10-15:ASTRO', kind: 'night', eventType: 'ASTRO', date: '2026-10-15', dayLabel: 'Thu 15 night',
+    label: 'Thu 15 night', time: '23:10', served: false, scored: false, bestRating: null,
+  });
+
+  it('heads the night still running before dawn (dated yesterday, not past) by its date, never "Yesterday"', () => {
+    renderControl({ events: [NIGHT, T_SET], activeIndex: 1, canLoadOlder: false });
+    openMenu();
+    expect(screen.getAllByTestId('wf-win-day').map((el) => el.textContent)).toEqual(['Thu 15', 'Today, Fri 16']);
+  });
+
+  it('names the days against the map\'s own todayStr prop, not the app clock', () => {
+    setRewind('2026-01-01T09:00:00Z'); // the app clock is elsewhere
+    renderControl({ events: [T_SET, TM_RISE], activeIndex: 0, canLoadOlder: false, todayStr: '2026-10-16' });
+    openMenu();
+    expect(screen.getAllByTestId('wf-win-day').map((el) => el.textContent)).toEqual(['Today, Fri 16', 'Tomorrow, Sat 17']);
   });
 });
 
@@ -442,12 +469,12 @@ describe('an older day that loaded with no rows (§4 #15, amended 2026-10-17)', 
     expect(screen.queryByTestId('wf-win-none')).not.toBeInTheDocument();
   });
 
-  it('the stylesheet gives it the Load row\'s sub-line voice (mono 9.5px, muted ink)', () => {
+  it('the stylesheet gives it the Load row\'s sub-line voice (tabular 10px, muted ink)', () => {
     const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
     const rule = css.match(/\.wf-win-none\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(rule).toMatch(/font-family:\s*var\(--font-mono\)/);
-    expect(rule).toMatch(/font-size:\s*9\.5px/);
-    expect(rule).toMatch(/color:\s*var\(--color-plex-text-muted\)/);
+    expect(rule).toMatch(/font-variant-numeric:\s*tabular-nums/);
+    expect(rule).toMatch(/font-size:\s*10px/);
+    expect(rule).toMatch(/color:\s*var\(--color-ink-3\)/);
     expect(rule).not.toMatch(/cursor:\s*pointer/);
   });
 });
@@ -543,7 +570,9 @@ describe('opening the menu keeps the window on screen in view', () => {
     originals[prop] = Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop);
     Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, get: getter, set: setter });
   };
-  const isMenu = (el) => el.getAttribute('data-testid') === 'wf-win-menu';
+  // The BODY is the scroll box (`WindowMenu`: the pull-down is a non-scrolling head over it).
+  const isBody = (el) => el.getAttribute('data-testid') === 'wf-win-menu-body';
+  const rectOf = Element.prototype.getBoundingClientRect;
 
   afterEach(() => {
     for (const prop of Object.keys(originals)) {
@@ -551,15 +580,22 @@ describe('opening the menu keeps the window on screen in view', () => {
       else delete HTMLElement.prototype[prop];
       delete originals[prop];
     }
+    Element.prototype.getBoundingClientRect = rectOf;
     scrollTop = 0;
   });
 
   function layout({ rowTop, rowHeight = 47, menuScrollTop = 0 }) {
     scrollTop = menuScrollTop;
-    define('offsetTop', function offsetTop() { return this.getAttribute('aria-selected') === 'true' ? rowTop : 0; });
+    // The row's offset inside the body's content is `rowTop`; on screen it is that less how far the body has scrolled.
+    Element.prototype.getBoundingClientRect = function rect() {
+      const top = this.getAttribute('aria-selected') === 'true' ? rowTop - scrollTop : 0;
+      return {
+        top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top,
+      };
+    };
     define('offsetHeight', function offsetHeight() { return this.getAttribute('aria-selected') === 'true' ? rowHeight : 0; });
-    define('clientHeight', function clientHeight() { return isMenu(this) ? 420 : 0; });
-    define('scrollTop', function get() { return isMenu(this) ? scrollTop : 0; }, function set(v) { if (isMenu(this)) scrollTop = v; });
+    define('clientHeight', function clientHeight() { return isBody(this) ? 420 : 0; });
+    define('scrollTop', function get() { return isBody(this) ? scrollTop : 0; }, function set(v) { if (isBody(this)) scrollTop = v; });
   }
 
   it('scrolls the menu just far enough to show an active row below its fold', () => {
@@ -597,34 +633,34 @@ describe('the stylesheet (jsdom applies none, so the real rules are read)', () =
     return m ? m[1].trim() : null;
   };
 
-  it('.wf-win-earlier is the prototype\'s .wday.ear: mono 8.5px / 600, .13em, uppercase, space-between', () => {
+  it('.wf-win-earlier is the prototype\'s .wday.ear: 10px / 600, sentence case, space-between', () => {
     const body = bodyOf('.wf-win-earlier');
     expect(body).not.toBeNull();
-    expect(decl(body, 'font-size')).toBe('8.5px');
+    expect(decl(body, 'font-size')).toBe('var(--fs-kicker)');
     expect(decl(body, 'font-weight')).toBe('600');
-    expect(decl(body, 'letter-spacing')).toBe('0.13em');
-    expect(decl(body, 'text-transform')).toBe('uppercase');
+    expect(decl(body, 'letter-spacing')).toBeNull();
+    expect(decl(body, 'text-transform')).toBeNull();
     expect(decl(body, 'justify-content')).toBe('space-between');
   });
 
-  it('the hint is not uppercase, not tracked, weight 400', () => {
+  it('the hint is not tracked, weight 400', () => {
     const body = bodyOf('.wf-win-earlier-hint');
-    expect(decl(body, 'text-transform')).toBe('none');
+    expect(decl(body, 'text-transform')).toBeNull();
     expect(decl(body, 'letter-spacing')).toBe('0');
     expect(decl(body, 'font-weight')).toBe('400');
   });
 
-  it('.wf-win-sub is mono 9.5px / 600 in ink-2', () => {
+  it('.wf-win-sub is 10px / 600 in ink-2', () => {
     const body = bodyOf('.wf-win-sub');
-    expect(decl(body, 'font-size')).toBe('9.5px');
+    expect(decl(body, 'font-size')).toBe('10px');
     expect(decl(body, 'font-weight')).toBe('600');
-    expect(decl(body, 'color')).toBe('var(--color-plex-text-secondary)');
+    expect(decl(body, 'color')).toBe('var(--color-ink-2)');
   });
 
-  it('the Load row\'s chip is teal on a 1px rgba(111,168,176,.35) border, its title teal', () => {
+  it('the Load row\'s chip is teal on a 1px tide-at-35% border, its title teal', () => {
     const chip = bodyOf('.wf-win-load-chip');
     expect(decl(chip, 'color')).toBe('var(--color-tide)');
-    expect(decl(chip, 'border')).toBe('1px solid rgba(111, 168, 176, 0.35)');
+    expect(decl(chip, 'border')).toBe('1px solid color-mix(in srgb, var(--color-tide) 35%, transparent)');
     expect(decl(bodyOf('.wf-win-load-title'), 'color')).toBe('var(--color-tide)');
   });
 
@@ -655,7 +691,7 @@ describe('the stylesheet (jsdom applies none, so the real rules are read)', () =
   });
 
   it('a past row\'s time is ink-2 and "Not rated" is quieter than a real score', () => {
-    expect(decl(bodyOf('.wf-win-row-pasttime'), 'color')).toBe('var(--color-plex-text-secondary)');
-    expect(decl(bodyOf('.wf-win-notrated'), 'color')).toBe('rgba(242, 231, 211, 0.6)');
+    expect(decl(bodyOf('.wf-win-row-pasttime'), 'color')).toBe('var(--color-ink-2)');
+    expect(decl(bodyOf('.wf-win-notrated'), 'color')).toBe('var(--color-ink-a60)');
   });
 });

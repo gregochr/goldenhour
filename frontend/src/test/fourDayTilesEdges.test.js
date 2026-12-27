@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { DARK_PALETTE } from './topicHost.js';
 
 /**
  * Edge behaviour of the four-day topic tiles' jump rule and its lookup tables: the topic-type to
@@ -52,6 +53,7 @@ describe('the tables', () => {
     };
     for (const [type, id] of Object.entries(expected)) {
       const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
         todayStr: TODAY, hotTopics: [topic(type, SUN, 'SUNSET')], entries, renderedEntryIds: entries.map((e) => e.id),
       });
       expect(jumpOf(result, SUN), type).toEqual({ entryId: id });
@@ -60,6 +62,7 @@ describe('the tables', () => {
     const spring = entries.filter((e) => e.type !== 'king-tide');
     for (const type of ['KING_TIDE', 'SPRING_TIDE']) {
       const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
         todayStr: TODAY, hotTopics: [topic(type, SUN, 'SUNSET')], entries: spring,
         renderedEntryIds: spring.map((e) => e.id),
       });
@@ -75,6 +78,7 @@ describe('the tables', () => {
     });
     for (const type of ['KING_TIDE', 'SPRING_TIDE']) {
       const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
         todayStr: TODAY, hotTopics: [topic(type, SUN, null), topic(type, TUE, null)], entries: [merged],
         renderedEntryIds: ['m'],
       });
@@ -89,6 +93,7 @@ describe('the tables', () => {
       id: 'm', type: 'supermoon', coincidence: [{ type: 'spring-tide' }], dayRanges: [], endDate: TUE,
     });
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [topic('SUPERMOON', TUE, 'SUNSET')], entries: [merged], renderedEntryIds: ['m'],
     });
     expect(jumpOf(result, TUE)).toEqual({ entryId: 'm' });
@@ -96,7 +101,8 @@ describe('the tables', () => {
 
   it('labels the four days, long and short', async () => {
     const { buildFourDayTiles } = await load();
-    const { days } = buildFourDayTiles({ todayStr: TODAY, hotTopics: [] });
+    const { days } = buildFourDayTiles({
+        palette: DARK_PALETTE, todayStr: TODAY, hotTopics: [] });
     expect(days.map((d) => d.relative)).toEqual(['today', 'tomorrow', 'in 2 days', 'in 3 days']);
     expect(days.map((d) => d.relativeShort)).toEqual(['today', 'tmrw', '+2', '+3']);
   });
@@ -107,6 +113,7 @@ describe('which entries can be jumped to', () => {
     const { buildFourDayTiles } = await load();
     const other = entry({ id: 'other', type: 'meteor' });
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [topic('SUPERMOON', SUN, 'SUNSET')], entries: [other], renderedEntryIds: ['other'],
     });
     expect(jumpOf(result, SUN)).toBeNull();
@@ -118,6 +125,7 @@ describe('which entries can be jumped to', () => {
       id: 'host', type: 'meteor', coincidence: [null, { type: 'other' }, { type: 'supermoon' }],
     });
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [topic('SUPERMOON', SUN, 'SUNSET')], entries: [host], renderedEntryIds: ['host'],
     });
     expect(jumpOf(result, SUN)).toEqual({ entryId: 'host' });
@@ -127,6 +135,7 @@ describe('which entries can be jumped to', () => {
     const { buildFourDayTiles } = await load();
     const host = entry({ id: 'host', type: 'meteor', coincidence: [{ type: 'supermoon' }, { type: 'other' }] });
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [topic('SUPERMOON', SUN, 'SUNSET')], entries: [host], renderedEntryIds: ['host'],
     });
     expect(jumpOf(result, SUN)).toEqual({ entryId: 'host' });
@@ -136,6 +145,7 @@ describe('which entries can be jumped to', () => {
     const { buildFourDayTiles } = await load();
     const bare = { id: 'bare', type: 'meteor', startDate: TODAY, endDate: TUE };
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [topic('SUPERMOON', SUN, 'SUNSET')], entries: [bare], renderedEntryIds: ['bare'],
     });
     expect(jumpOf(result, SUN)).toBeNull();
@@ -147,12 +157,14 @@ describe('which entries can be jumped to', () => {
     const nullId = entry({ id: null, type: 'supermoon' });
     const real = entry({ id: 'real', type: 'supermoon' });
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [topic('SUPERMOON', SUN, 'SUNSET')],
       entries: [null, undefined, idless, nullId, real],
       renderedEntryIds: [undefined, null, 'real'],
     });
     expect(jumpOf(result, SUN)).toEqual({ entryId: 'real' });
     const none = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [topic('SUPERMOON', SUN, 'SUNSET')], entries: [null, idless, nullId],
       renderedEntryIds: [undefined, null],
     });
@@ -164,6 +176,7 @@ describe('which entries can be jumped to', () => {
     const sneaky = entry({ id: 'Stryker was here', type: 'supermoon' });
     for (const renderedEntryIds of [undefined, null]) {
       const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
         todayStr: TODAY, hotTopics: [topic('SUPERMOON', SUN, 'SUNSET')], entries: [sneaky], renderedEntryIds,
       });
       expect(jumpOf(result, SUN)).toBeNull();
@@ -173,6 +186,7 @@ describe('which entries can be jumped to', () => {
   it('gives no jump when entries is not an array', async () => {
     const { buildFourDayTiles } = await load();
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [topic('SUPERMOON', SUN, 'SUNSET')], entries: 'x', renderedEntryIds: ['x'],
     });
     expect(jumpOf(result, SUN)).toBeNull();
@@ -184,6 +198,7 @@ describe('a non-tide entry\'s span', () => {
     const { buildFourDayTiles } = await load();
     const moon = entry({ id: 'moon', type: 'supermoon', startDate: SUN, endDate: MON });
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY,
       hotTopics: [SUN, MON, TUE].map((d) => topic('SUPERMOON', d, 'SUNSET')),
       entries: [moon], renderedEntryIds: ['moon'],
@@ -197,6 +212,7 @@ describe('a non-tide entry\'s span', () => {
     const { buildFourDayTiles } = await load();
     const oneDay = entry({ id: 'one', type: 'supermoon', startDate: SUN, endDate: undefined });
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [SUN, MON].map((d) => topic('SUPERMOON', d, 'SUNSET')),
       entries: [oneDay], renderedEntryIds: ['one'],
     });
@@ -208,6 +224,7 @@ describe('a non-tide entry\'s span', () => {
     const { buildFourDayTiles } = await load();
     const undated = entry({ id: 'u', type: 'supermoon', startDate: undefined, endDate: TUE });
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [topic('SUPERMOON', SUN, 'SUNSET')], entries: [undated], renderedEntryIds: ['u'],
     });
     expect(jumpOf(result, SUN)).toBeNull();
@@ -218,6 +235,7 @@ describe('a tide entry\'s span', () => {
   it('uses an unmerged entry\'s own start and end dates, and none without both', async () => {
     const { buildFourDayTiles } = await load();
     const run = (over) => buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [topic('SPRING_TIDE', SUN, null)], entries: [entry({ id: 't', ...over })],
       renderedEntryIds: ['t'],
     });
@@ -233,6 +251,7 @@ describe('a tide entry\'s span', () => {
       dayRanges: [{ date: MON }, null, {}, { date: SUN }, { date: TUE, shoulder: true }, undefined],
     });
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [TODAY, SUN, MON, TUE].map((d) => topic('SPRING_TIDE', d, null)),
       entries: [merged], renderedEntryIds: ['m'],
     });
@@ -249,6 +268,7 @@ describe('a tide entry\'s span', () => {
       dayRanges: [{ date: SUN, shoulder: true }, {}],
     });
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [topic('SPRING_TIDE', SUN, null)], entries: [merged], renderedEntryIds: ['m'],
     });
     expect(jumpOf(result, SUN)).toBeNull();
@@ -265,6 +285,7 @@ describe('the earliest-starting entry wins', () => {
     ).map((rest) => [item, ...rest])));
     for (const order of permute(pool)) {
       const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
         todayStr: TODAY, hotTopics: [topic('SUPERMOON', MON, 'SUNSET')], entries: order,
         renderedEntryIds: order.map((e) => e.id),
       });
@@ -283,6 +304,7 @@ describe('the earliest-starting entry wins', () => {
       [mk('z', TODAY), mk('y', SUN), mk('x', MON)],
     ]) {
       const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
         todayStr: TODAY, hotTopics: [topic('SUPERMOON', MON, 'SUNSET')], entries: order,
         renderedEntryIds: ['x', 'y', 'z'],
       });
@@ -296,6 +318,7 @@ describe('a tide entry with no coincidence or dayRanges field at all', () => {
     const { buildFourDayTiles } = await load();
     const bare = { id: 'bare', type: 'spring-tide', startDate: SUN, endDate: MON };
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [TODAY, SUN, MON, TUE].map((d) => topic('SPRING_TIDE', d, null)),
       entries: [bare], renderedEntryIds: ['bare'],
     });
@@ -311,6 +334,7 @@ describe('a tide entry with no coincidence or dayRanges field at all', () => {
       id: 'm', type: 'supermoon', coincidence: [{ type: 'spring-tide' }], startDate: TODAY, endDate: TUE,
     };
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [topic('SPRING_TIDE', SUN, null)], entries: [merged], renderedEntryIds: ['m'],
     });
     expect(jumpOf(result, SUN)).toBeNull();
@@ -321,6 +345,7 @@ describe('topics that cannot be placed', () => {
   it('skips a topic with no type, a topic with no date, and a null member, counting none of them', async () => {
     const { buildFourDayTiles } = await load();
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY,
       hotTopics: [
         { date: SUN, eventType: 'SUNSET', label: 'typeless' },
@@ -337,6 +362,7 @@ describe('the identity of a tide event (eventId)', () => {
   const idOf = async (tideRun) => {
     const { buildFourDayTiles } = await load();
     const result = buildFourDayTiles({
+        palette: DARK_PALETTE,
       todayStr: TODAY, hotTopics: [topic('SPRING_TIDE', MON, null, { tideRun })],
     });
     return result.days.find((d) => d.date === MON).chips[0].eventId;
@@ -374,7 +400,8 @@ describe('a night topic read on its next morning (the began fallback)', () => {
   const glance = (value) => ({ weather: false, value });
   const monChip = async (hotTopics) => {
     const { buildFourDayTiles } = await load();
-    const result = buildFourDayTiles({ todayStr: TODAY, hotTopics });
+    const result = buildFourDayTiles({
+        palette: DARK_PALETTE, todayStr: TODAY, hotTopics });
     return result.days.find((d) => d.date === MON).chips[0];
   };
 
@@ -443,7 +470,8 @@ describe('buildGlanceLanes — row assignment and output order', () => {
   it('reads a daytime topic\'s served extent as its own date only, whatever endDate it carries', async () => {
     const { buildFourDayTiles, buildGlanceLanes } = await load();
     const hotTopics = [topic('DUST', SUN, 'SUNSET', { endDate: TUE })];
-    const { days } = buildFourDayTiles({ todayStr: TODAY, hotTopics });
+    const { days } = buildFourDayTiles({
+        palette: DARK_PALETTE, todayStr: TODAY, hotTopics });
     const columns = days.map((d) => ({ date: d.date, live: true }));
     const [lane] = buildGlanceLanes(days, columns, hotTopics);
     expect(lane).toMatchObject({ dates: [SUN], startsBefore: false, endsAfter: false });

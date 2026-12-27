@@ -63,7 +63,7 @@ public class CostProperties {
     private double sonnet55CacheWrite1hUsdPerMtok = 4.00;
 
     /** Sonnet 5.5 cache read rate (USD per million tokens). */
-    private double sonnet55CacheReadUsdPerMtok = 0.20;
+    private double sonnet55CacheReadUsdPerMtok = 0.10;
 
     /**
      * Haiku 5.5 input rate (USD per million tokens), for prompts up to 100K tokens; above that the

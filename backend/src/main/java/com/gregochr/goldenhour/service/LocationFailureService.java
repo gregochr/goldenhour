@@ -7,7 +7,6 @@ import com.gregochr.goldenhour.entity.PipelineRunStatus;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.model.CyclePlaceEvidence;
 import com.gregochr.goldenhour.model.CyclePlaceEvidence.FailureKind;
-import com.gregochr.goldenhour.model.CyclePlaceEvidence.Lane;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.repository.PipelineRunRepository;
@@ -27,6 +26,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
@@ -252,7 +252,7 @@ public class LocationFailureService {
         List<Runnable> alerts;
         settleLock.lock();
         try {
-            Sweep sweep = sweepLocked(run.getId(), run.getTriggerTime());
+            FailureSweep sweep = sweepLocked(run.getId(), run.getTriggerTime());
             String blockedBy = sweep.blockedReason();
             alerts = transactionTemplate.execute(status -> {
                 List<Runnable> pending = new ArrayList<>();
@@ -295,38 +295,13 @@ public class LocationFailureService {
     }
 
     /**
-     * What a sweep did: how many runs it settled, and the older-than-the-tail runs it left
-     * unresolved, which stop that tail counting failures.
-     *
-     * @param settled         runs claimed and settled
-     * @param unresolvedOlder "id (STATUS)" of every run triggered before the tail's own that is
-     *                        still unsettled: deferred, failed to settle, or still RUNNING
-     * @param listingFailed   whether the unsettled runs could not be listed at all
-     */
-    private record Sweep(int settled, List<String> unresolvedOlder, boolean listingFailed) {
-        /** The reason the tail may not count failures, or {@code null} when it may. */
-        String blockedReason() {
-            if (listingFailed) {
-                return "the unsettled runs could not be listed, so no older unresolved cycle can "
-                        + "be ruled out";
-            }
-            if (unresolvedOlder.isEmpty()) {
-                return null;
-            }
-            return "older cycle " + String.join(", ", unresolvedOlder) + " still unresolved, "
-                    + "and counting this cycle first could disable a place that cycle's success "
-                    + "would have reset";
-        }
-    }
-
-    /**
      * Sweeps with the settle lock already held.
      *
      * @param exceptRunId a run to leave out (the one being settled at its own tail), or null
      * @param tailTrigger the tail's own trigger time: unresolved runs triggered before it are
      *                    reported as blocking it (all of them when null)
      */
-    private Sweep sweepLocked(Long exceptRunId, Instant tailTrigger) {
+    private FailureSweep sweepLocked(Long exceptRunId, Instant tailTrigger) {
         Instant since = clock.instant().minus(SWEEP_WINDOW);
         List<PipelineRunEntity> unsettled;
         try {
@@ -334,50 +309,88 @@ public class LocationFailureService {
         } catch (RuntimeException e) {
             LOG.error("Location failure sweep: could not list unsettled pipeline runs, will retry "
                     + "at the next sweep: {}", LogSanitizer.sanitize(e.getMessage()), e);
-            return new Sweep(0, List.of(), true);
+            return new FailureSweep(0, List.of(), true);
         }
-        int settled = 0;
         List<String> unresolvedOlder = new ArrayList<>();
+        int settled = settleUnsettled(unsettled, exceptRunId, tailTrigger, unresolvedOlder);
+        boolean runningListed = tailTrigger == null
+                || addRunningBlockers(since, exceptRunId, tailTrigger, unresolvedOlder);
+        return new FailureSweep(settled, unresolvedOlder, !runningListed);
+    }
+
+    /**
+     * Settles each listed unsettled run in its own transaction (RESETS_ONLY), collecting the ones
+     * that block the tail.
+     *
+     * @return how many runs were settled
+     */
+    private int settleUnsettled(List<PipelineRunEntity> unsettled, Long exceptRunId,
+            Instant tailTrigger, List<String> unresolvedOlder) {
+        int settled = 0;
         for (PipelineRunEntity unsettledRun : unsettled) {
-            if (exceptRunId != null && exceptRunId.equals(unsettledRun.getId())) {
+            if (isExcepted(exceptRunId, unsettledRun)) {
                 continue;
             }
-            try {
-                Claim claim = transactionTemplate.execute(
-                        status -> settleClaimed(unsettledRun, false, null, new ArrayList<>()));
-                if (claim == Claim.SETTLED) {
-                    settled++;
-                } else if (claim == Claim.DEFERRED && countsAsBlocker(unsettledRun, tailTrigger)) {
-                    unresolvedOlder.add(label(unsettledRun));
-                }
-            } catch (RuntimeException e) {
-                LOG.error("Location failure sweep: pipeline run {} could not be settled, left "
-                        + "unclaimed for the next sweep: {}", unsettledRun.getId(),
-                        LogSanitizer.sanitize(e.getMessage()), e);
-                if (countsAsBlocker(unsettledRun, tailTrigger)) {
-                    unresolvedOlder.add(label(unsettledRun));
-                }
+            if (settleOneInSweep(unsettledRun, tailTrigger, unresolvedOlder)) {
+                settled++;
             }
         }
-        if (tailTrigger != null) {
-            // A RUNNING run is never settled by the sweep (its own tail does that), but an older one
-            // still blocks this tail: it will settle later, RESETS_ONLY, and its success could not
-            // undo a disable made now.
-            try {
-                for (PipelineRunEntity running : pipelineRunRepository
-                        .findUnsettledSinceWithStatus(since, PipelineRunStatus.RUNNING)) {
-                    if (!(exceptRunId != null && exceptRunId.equals(running.getId()))
-                            && countsAsBlocker(running, tailTrigger)) {
-                        unresolvedOlder.add(label(running));
-                    }
-                }
-            } catch (RuntimeException e) {
-                LOG.error("Location failure sweep: could not list RUNNING pipeline runs: {}",
-                        LogSanitizer.sanitize(e.getMessage()), e);
-                return new Sweep(settled, unresolvedOlder, true);
+        return settled;
+    }
+
+    /**
+     * Settles one run for the sweep; a run that fails is logged at ERROR and left unclaimed.
+     *
+     * @return whether the run was claimed and settled
+     */
+    private boolean settleOneInSweep(PipelineRunEntity unsettledRun, Instant tailTrigger,
+            List<String> unresolvedOlder) {
+        try {
+            Claim claim = transactionTemplate.execute(
+                    status -> settleClaimed(unsettledRun, false, null, new ArrayList<>()));
+            if (claim == Claim.SETTLED) {
+                return true;
+            }
+            if (claim == Claim.DEFERRED && countsAsBlocker(unsettledRun, tailTrigger)) {
+                unresolvedOlder.add(label(unsettledRun));
+            }
+        } catch (RuntimeException e) {
+            LOG.error("Location failure sweep: pipeline run {} could not be settled, left "
+                    + "unclaimed for the next sweep: {}", unsettledRun.getId(),
+                    LogSanitizer.sanitize(e.getMessage()), e);
+            if (countsAsBlocker(unsettledRun, tailTrigger)) {
+                unresolvedOlder.add(label(unsettledRun));
             }
         }
-        return new Sweep(settled, unresolvedOlder, false);
+        return false;
+    }
+
+    /**
+     * A RUNNING run is never settled by the sweep (its own tail does that), but an older one still
+     * blocks this tail: it will settle later, RESETS_ONLY, and its success could not undo a
+     * disable made now.
+     *
+     * @return {@code false} when the RUNNING runs could not be listed
+     */
+    private boolean addRunningBlockers(Instant since, Long exceptRunId, Instant tailTrigger,
+            List<String> unresolvedOlder) {
+        try {
+            for (PipelineRunEntity running : pipelineRunRepository
+                    .findUnsettledSinceWithStatus(since, PipelineRunStatus.RUNNING)) {
+                if (!isExcepted(exceptRunId, running) && countsAsBlocker(running, tailTrigger)) {
+                    unresolvedOlder.add(label(running));
+                }
+            }
+        } catch (RuntimeException e) {
+            LOG.error("Location failure sweep: could not list RUNNING pipeline runs: {}",
+                    LogSanitizer.sanitize(e.getMessage()), e);
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean isExcepted(Long exceptRunId, PipelineRunEntity run) {
+        return exceptRunId != null && exceptRunId.equals(run.getId());
     }
 
     /**
@@ -507,20 +520,42 @@ public class LocationFailureService {
         List<Long> failed = evidence.entrySet().stream()
                 .filter(e -> e.getValue().failed()).map(Map.Entry::getKey).toList();
 
-        if (!gotThrough.isEmpty()) {
-            int reset = locationRepository.resetFailureCounts(gotThrough);
-            servedEpoch.bump();
-            if (reset > 0) {
-                LOG.info("Pipeline run {}: {} place(s) got through, consecutive failure counter "
-                        + "reset to 0", runId, reset);
-            }
-        }
+        resetPlacesThatGotThrough(runId, gotThrough);
         if (mode == SettleMode.RESETS_ONLY || failed.isEmpty()) {
             return;
         }
 
+        Map<Long, FailureKind> counting = countableFailures(runId, evidence, failed);
+        if (counting.isEmpty()) {
+            return;
+        }
+
+        LocalDateTime failedAt = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+        List<CountedFailure> counted = recordFailures(runId, counting, failedAt);
+        disableQualifying(runId, cycleType, triggerTime, counted, failedAt, alerts);
+    }
+
+    /** Zeroes the counter of every place that got through this cycle. */
+    private void resetPlacesThatGotThrough(Long runId, List<Long> gotThrough) {
+        if (gotThrough.isEmpty()) {
+            return;
+        }
+        int reset = locationRepository.resetFailureCounts(gotThrough);
+        servedEpoch.bump();
+        if (reset > 0) {
+            LOG.info("Pipeline run {}: {} place(s) got through, consecutive failure counter "
+                    + "reset to 0", runId, reset);
+        }
+    }
+
+    /**
+     * The failed places whose failure is backed by enough like places that got through, each with
+     * the kind of failure that counts; warns when some failed places are left out.
+     */
+    private static Map<Long, FailureKind> countableFailures(Long runId,
+            Map<Long, CyclePlaceEvidence> evidence, List<Long> failed) {
         LikeEvidence like = LikeEvidence.of(evidence.values());
-        Map<Long, FailureKind> counting = new java.util.LinkedHashMap<>();
+        Map<Long, FailureKind> counting = new LinkedHashMap<>();
         for (Long id : failed) {
             FailureKind kind = like.countableKind(evidence.get(id));
             if (kind != null) {
@@ -533,15 +568,19 @@ public class LocationFailureService {
                     + "step for a collection error), treated as systemic",
                     runId, failed.size() - counting.size(), failed.size());
         }
-        if (counting.isEmpty()) {
-            return;
-        }
+        return counting;
+    }
 
-        LocalDateTime failedAt = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+    /**
+     * Records one failure for each counting place that still exists and is enabled, reading back
+     * the count the database produced.
+     */
+    private List<CountedFailure> recordFailures(Long runId, Map<Long, FailureKind> counting,
+            LocalDateTime failedAt) {
         List<Long> countingIds = List.copyOf(counting.keySet());
         Map<Long, LocationEntity> byId = locationRepository.findAllById(countingIds).stream()
                 .collect(Collectors.toMap(LocationEntity::getId, l -> l));
-        List<Counted> counted = new ArrayList<>();
+        List<CountedFailure> counted = new ArrayList<>();
         for (Long id : countingIds) {
             LocationEntity location = byId.get(id);
             if (location == null || !location.isEnabled()) {
@@ -557,10 +596,18 @@ public class LocationFailureService {
             LOG.info("Pipeline run {}: location '{}' failed this cycle ({}), consecutive failures "
                             + "now {}", runId, LogSanitizer.sanitize(location.getName()),
                     counting.get(id), count);
-            counted.add(new Counted(location, count, counting.get(id)));
+            counted.add(new CountedFailure(location, count, counting.get(id)));
         }
+        return counted;
+    }
 
-        List<Counted> qualifying = counted.stream()
+    /**
+     * Disables the places that reached the threshold, or reports the cap exceeded when more than
+     * {@link #MAX_DISABLED_PER_CYCLE} qualify together.
+     */
+    private void disableQualifying(Long runId, CycleType cycleType, Instant triggerTime,
+            List<CountedFailure> counted, LocalDateTime failedAt, List<Runnable> alerts) {
+        List<CountedFailure> qualifying = counted.stream()
                 .filter(c -> c.count() >= AUTO_DISABLE_THRESHOLD)
                 .sorted(Comparator.comparing(c -> c.location().getName()))
                 .toList();
@@ -575,10 +622,10 @@ public class LocationFailureService {
     }
 
     private void disable(Long runId, CycleType cycleType, Instant triggerTime,
-            List<Counted> qualifying, LocalDateTime failedAt, List<Runnable> alerts) {
+            List<CountedFailure> qualifying, LocalDateTime failedAt, List<Runnable> alerts) {
         List<DisabledLocation> disabled = new ArrayList<>();
-        for (Counted c : qualifying) {
-            String reason = disabledReason(c.count(), failedAt, c.kind());
+        for (CountedFailure c : qualifying) {
+            String reason = c.disabledReason(failedAt);
             int autoDisabled = locationRepository.autoDisable(c.location().getId(), c.count(), failedAt,
                     reason);
             servedEpoch.bump();
@@ -604,7 +651,7 @@ public class LocationFailureService {
     }
 
     private void reportCapExceeded(Long runId, CycleType cycleType, Instant triggerTime,
-            List<Counted> qualifying, List<Runnable> alerts) {
+            List<CountedFailure> qualifying, List<Runnable> alerts) {
         List<String> names = qualifying.stream().map(c -> c.location().getName()).toList();
         LOG.error("Pipeline run {}: {} places reached {} consecutive failed cycles in one cycle, "
                 + "more than the cap of {}, something systemic is wrong, NO place disabled: {}",
@@ -619,88 +666,5 @@ public class LocationFailureService {
                         + "logged and ignored: {}", runId, LogSanitizer.sanitize(e.getMessage()));
             }
         });
-    }
-
-    /**
-     * Builds the fixed-shape reason stored on a disabled place, e.g. {@code "Auto-disabled after 3
-     * consecutive failed scheduled runs (last 2026-10-02: data could not be collected)."}. Built
-     * only from a count, a date and a {@link FailureKind} phrase, never from an exception message.
-     */
-    private static String disabledReason(int count, LocalDateTime failedAt, FailureKind kind) {
-        return "Auto-disabled after " + count + " consecutive failed scheduled runs (last "
-                + failedAt.toLocalDate() + ": " + kind.phrase() + ").";
-    }
-
-    private record Counted(LocationEntity location, int count, FailureKind kind) {
-    }
-
-    /**
-     * Per-population tallies of one cycle's evidence, against which a failed place is compared
-     * (see the class javadoc for the populations).
-     */
-    private static final class LikeEvidence {
-        private final int collectionAttempted;
-        private final int collectionOk;
-        private final Map<Lane, int[]> lanes;
-
-        private LikeEvidence(int collectionAttempted, int collectionOk, Map<Lane, int[]> lanes) {
-            this.collectionAttempted = collectionAttempted;
-            this.collectionOk = collectionOk;
-            this.lanes = lanes;
-        }
-
-        static LikeEvidence of(Iterable<CyclePlaceEvidence> all) {
-            int attempted = 0;
-            int ok = 0;
-            Map<Lane, int[]> lanes = new java.util.EnumMap<>(Lane.class);
-            for (Lane lane : Lane.values()) {
-                lanes.put(lane, new int[2]);
-            }
-            for (CyclePlaceEvidence e : all) {
-                if (e.attempted()) {
-                    attempted++;
-                    if (!e.collectionFailed()) {
-                        ok++;
-                    }
-                }
-                for (Lane lane : Lane.values()) {
-                    if (e.hasResultIn(lane)) {
-                        lanes.get(lane)[0]++;
-                    }
-                    if (e.succeededIn(lane)) {
-                        lanes.get(lane)[1]++;
-                    }
-                }
-            }
-            return new LikeEvidence(attempted, ok, lanes);
-        }
-
-        /**
-         * The kind of failure that may be counted for a failed place, or {@code null} if no kind of
-         * failure it has is backed by enough like places that got through. A collection error is
-         * preferred when it qualifies.
-         */
-        FailureKind countableKind(CyclePlaceEvidence place) {
-            if (place.collectionFailed()
-                    && mostlyThrough(collectionAttempted - 1, collectionOk)) {
-                return FailureKind.COLLECTION;
-            }
-            for (Lane lane : place.failedLanes()) {
-                int[] tally = lanes.get(lane);
-                if (mostlyThrough(tally[0] - 1, tally[1])) {
-                    return FailureKind.EVALUATION;
-                }
-            }
-            return null;
-        }
-
-        /**
-         * At least half (inclusive) of the other like places got through, and there is at least one.
-         * The failed place is never itself in the through count, so the caller has already taken it
-         * out of the attempted count.
-         */
-        private static boolean mostlyThrough(int othersAttempted, int throughCount) {
-            return othersAttempted > 0 && throughCount * 2 >= othersAttempted;
-        }
     }
 }

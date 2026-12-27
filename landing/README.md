@@ -1,19 +1,32 @@
 # landing — the marketing site at photocast.online
 
-Plain static HTML, one stylesheet and two small scripts. **No build step, no bundler, no tests.** Open
+Plain static HTML, one stylesheet and three small scripts. **No build step and no bundler.** Open
 `index.html` in a browser and what you see is what ships.
+
+The site has no test suite of its own, but the repository checks it: Vitest tests under
+`frontend/src/test/` (`landing*.test.js`, `guide*.test.js`) read these pages from disk and pin the
+pricing against the guide's Lite/Pro table, links and anchors, the typography rule (Figtree only), the site's contrast and the guide's colour keys, the guide's
+section ids and screenshots, and the engineering page's contents, figure, script and published gate
+numbers. Run them with `cd frontend && npx vitest run src/test/landing*.test.js src/test/guide*.test.js`.
+They run in CI's frontend job whenever a change counts as code (see below); a change only to the
+pages at this directory's top level skips that job, so run them locally first.
 
 ```
 index.html              the marketing page
+field.html              "From the field": real mornings, newest first (see the editorial guide, rule 4)
 faq.html                privacy.html   terms.html   acknowledgements.html
-guide/                  the user guide: nine pages, guide.css, guide.js, guide-search.js, shots/*.webp
+guide/                  the user guide: twelve pages (plus two redirect stubs), guide.css, guide.js, guide-search.js, shots/*.webp
 photocast.css           the shared skin for all five pages
-home.css                rules for index.html only (kept apart: they style bare elements like section)
-viewer.js               the screenshot viewer (index.html only; plain JS, no dependencies)
-home.js                 phone-only enhancements for index.html (plain JS, no dependencies)
-favicon.svg  favicon.png  apple-touch-icon.png   screenshot*.png
+home.css                rules for index.html and field.html (kept apart: they style bare elements like section)
+viewer.js               the image viewer (any page with an a.zoom link; plain JS, no dependencies)
+home.js                 index.html: the story rotator, and phone-only enhancements (plain JS, no dependencies)
+engineering.js          marks the current section in engineering.html's contents list (plain JS, no dependencies)
+favicon.svg  favicon.png  apple-touch-icon.png   shot-*.webp  field-*.webp (the page screenshots and photographs)
 Dockerfile              docker-compose.yml   nginx.conf
 ```
+
+**Before changing any copy here, read `docs/engineering/website-editorial-guide.md`.** Screenshots awaiting
+production captures are listed in `docs/engineering/landing-screenshots-to-replace.md`.
 
 `app.photocast.online` (the React app) is a **different** site, in `frontend/`, deployed a
 completely different way. Nothing here is involved in that.
@@ -47,7 +60,8 @@ the image, not the host's `landing/` files.
 which does.** Verified on the host 2026-09-05: `~/goldenhour` sits on `main` roughly **1,235
 commits behind** `origin/main`, and carries four *hand-edited, uncommitted* production config
 files — `docker-compose.yml`, `nginx.conf`, `backend/src/main/resources/application-prod.yml`
-and `scripts/backup-postgres.sh`. A `git pull origin main` would try to merge 1,235 commits
+and `scripts/backup-postgres.sh` (which no deploy updates: the steps are in the root `README.md`, under the backups
+paragraph). A `git pull origin main` would try to merge 1,235 commits
 across exactly those paths, and `deploy-landing.sh` runs under `set -e`, so a conflict aborts
 it part-way. Production config is the last thing that should be in a half-finished merge. This
 is the same staleness `.github/workflows/deploy.yml` works around by reading files out of the
@@ -95,7 +109,9 @@ Add the `COPY` line in the same commit as the file (not needed under `guide/`).
 
 **Asset URLs are fingerprinted at image build.** nginx and Cloudflare cache css/js/images for 30
 days under fixed URLs, so a changed file would be masked. A `RUN` step in `Dockerfile` hashes each
-`*.css *.js *.webp *.png` and rewrites its exact quoted reference in the pages to `"file?v=<hash>"`.
+`*.css *.js *.webp *.png *.svg` (and `guide/shots/*.webp`, which the home page also shows) and rewrites its
+exact quoted reference in the pages to `"file?v=<hash>"`. A root page that references an asset in any other
+subfolder needs that folder added to the loop.
 The source HTML keeps plain URLs (local previews are unchanged), and plain paths are still served.
 
 **Caching split.** HTML is served `Cache-Control: no-cache` (revalidated on every visit, a cheap 304), so a
@@ -111,6 +127,14 @@ There is deliberately no `Strict-Transport-Security`: that is a long-lived commi
 The live `photocast.css` still needs a one-off Cloudflare purge to clear the copy cached under the
 old plain URL. That only matters for the plain URL: once fingerprinted URLs ship, nothing requests it.
 
+## From the field
+
+`field.html` holds one `<section class="field-entry" id="...">` per morning, newest first. It loads `home.css` and
+`viewer.js` but not `home.js`, so every picture shows at every width. The Hadrian's Wall story lives there, word for
+word. The home page's `#field` section rotates one slide per story (`home.js`, styles in `home.css`): a new story is
+one more `<article class="slide">`, newest first, plus its images' `COPY` lines. The photo frame is 4:3; a portrait
+photograph may need an `object-position` class of its own (see `.pos-hauxley`). Without script the slides stack.
+
 ## Guide pages
 
 `guide/` holds the user guide, served at `https://photocast.online/guide/`. The app's help panel (a
@@ -123,32 +147,69 @@ to the app. `nginx.conf` maps `/guide/` documents to `frame-ancestors https://ap
 Deploy the landing site before any app release that opens the guide panel; until then /guide/ refuses to be framed.
 
 **Section-id contract.** The app opens exactly these `page#section` ids, and a frontend test checks
-each exists in `guide/`. Rename one here and it must change in the app too: `at-a-glance#lens`,
-`at-a-glance#bestbet`, `reading-the-forecast#fixed`, `reading-the-forecast#colour`,
-`reading-the-forecast#fiery`, `coming-up#new`, `coming-up#topics`, `coming-up#tides`, `map#window`,
+each exists in `guide/`. Rename one here and it must change in the app too: `planning#lens`,
+`this-week#bestbet`, `reading-the-forecast#fixed`, `reading-the-forecast#colour`,
+`reading-the-forecast#fiery`, `further-ahead#new`, `further-ahead#topics`, `further-ahead#tides`, `map#window`,
 `map#filters`, `map#hot-topics`, `map#tide`, `night-sky#alerts`, `night-sky#aurora-map`,
 `ask-photocast#typed`, `settings#sub-regions`, `settings#drive`, `settings#radius`, plus the pages
-`at-a-glance`, `coming-up`, `map`, `ask-photocast`, `settings`.
+`planning`, `this-week`, `further-ahead`, `map`, `ask-photocast`, `settings`.
 
-**Filling a placeholder screenshot.** Placeholders (`map#shot-tide-match`, `at-a-glance#shot-days`,
-`at-a-glance#shot-open`, `night-sky#shot-banner`, `night-sky#shot-aurora-map`) are `<figure id="shot-…">`
+**Retired pages (one screen, O4a).** `at-a-glance.html` and `coming-up.html` are now redirect stubs
+(a meta refresh plus `moved.js`, which keeps the old `#section`, mapping `coming-up#list` and `#watchlist`
+to `#further-ahead` and `#your-places`, and the `?embed=1`). Both became `planning.html` ("Planning a shoot"),
+which carries every id the two pages had. They are not in `GUIDE_PAGES` or the search index. **Deploy the landing
+site (`release-landing.sh`) before any app build that links `planning.html`**, or those in-app links 404.
+
+**The planning split (landing-guide-plan G1).** `planning.html` keeps the overview; the This week and Further
+ahead sections moved to `this-week.html` and `further-ahead.html`. `moved.js` (loaded early by `planning.html`)
+holds the one map of moved ids and redirects `planning.html#<id>` (also on `hashchange`), keeping the query
+string, and the two retired stubs go straight to the page that holds the id. Deploy the landing site before any
+app build that links `this-week` or `further-ahead`.
+
+**Filling a placeholder screenshot.** Placeholders (`further-ahead#shot-warn-coming-up`,
+`weather-warnings#shot-warn-ask`, `weather-warnings#shot-warn-stale`) are `<figure id="shot-…">`
 blocks holding a `<div class="ph">`. Add the WebP to `guide/shots/`, replace the `ph` div with an
 `<img src="shots/name.webp" width height alt>` like its neighbours, and deploy; no `COPY` line is needed.
+
+**Retaking the guide's screenshots.** `frontend/scripts/guide-shots/capture.mjs` retakes the local-build
+`guide/shots/*.webp` (never the `field-*.webp` photographs) from a local build at 2× and writes them in place, so the
+pages and their `width`/`height` attributes stay as they are unless a shot's size changes. It signs in as the seeded
+`pro` reader on the E2E-safe stack (`bash scripts/e2e-smoke-backend.sh` on :8083 and `vite preview` on :4173; the header
+comment has the exact commands) and intercepts the API to add what the seed lacks (hot topics, a tide curve, an
+aurora alert, a quiet day, a watched date), so every rating in the shots is illustrative. The mock content lives
+beside it in `mock-data.mjs` and `mock-topics.mjs`. No date in it is fixed: day 0 is today's UK civil date (the
+backend's first served day), the browser clock is set to 06:30 or 11:00 UK on it, and every mock and every card label
+is a day offset from it (`dayIso(n)`, `dayShort(n)`, `cardLabel` in `shots.mjs`), so a shot opens the same window
+whatever day it is retaken. Alt text for a retaken shot should therefore name no date or weekday that would drift
+("Today", "Tomorrow"). It needs `cwebp` (libwebp), found at `$CWEBP` (an absolute path) or `/opt/homebrew/bin`, `/usr/local/bin` or `/usr/bin`; run `node scripts/guide-shots/capture.mjs
+name` for one shot. An annotated figure (`.anno`) is cropped by the script but pinned in `guide.css`: after a retake,
+check each numbered pin still sits on the element its key names and move it by its `xy-` class. The script is not
+part of any CI job or test run. It runs full Chromium in new headless (`channel: 'chromium'`; `npx playwright install chromium`), because Playwright's default headless shell draws bright 1px lines along the basemap's tile edges.
+
+**Production captures.** `landing/map-phone.webp` (the home page's map phone), `shot-ahead.webp`, and
+`guide/shots/this-week-phone.webp`, `map-place-panel.webp`, `tide-match.webp`, `find-open.webp`, `bookmark-undo.webp`
+and `aurora-banner.webp` were taken from production (2026-12-23). The script never takes `map-phone.webp`, `tide-match`,
+`find-open`, `bookmark-undo` or `aurora-banner`. It does know `this-week-phone`, `shot-ahead` and `map-place-panel`, so a
+run with no names skips those three; naming one retakes it and overwrites the production capture with a local one.
 
 ## A note on the skin
 
 `photocast.css` is deliberately written as one-line rules; do not reformat or minify it.
-Its tokens are the app's own `@theme` (`frontend/src/index.css`), re-synced from there rather than
-re-tuned here: Newsreader for headings and the wordmark, IBM Plex Sans for body text, IBM Plex
-Mono for labels (all from Google Fonts; Bricolage Grotesque and DM Mono are gone). The
-interactive accent is bone (`--brand` = `--color-plex-gold` = `#F2E7D3`, hover `#FBF4E6`);
-coral appears only in the brand lockup's kicker. The only other colour is the verdict
-vocabulary, which carries meaning: `--go` `#8AAE72` for *Worth it*, `--maybe` `#E0A542` for
-*Maybe*, `--poor` `#C8452F` for *Stand down*. `--ink-dim` is decoration only (bullets, dots),
-never text. No shadows, no gradients.
+Its tokens are the app's Fell tokens (`frontend/src/index.css`, `palette.js`), named by role (`--bg`, `--panel`,
+`--surface`, `--chip`, `--ink`, `--ink-2`, `--ink-3`, `--line`, `--on`, `--focus`) and re-synced from there rather
+than re-tuned here. Dark is the default; the light values apply under `prefers-color-scheme: light`, with no
+toggle. Figtree is the only typeface (Google Fonts, `ital,wght@0,400..800;1,400..600`): headings 800, labels 600
+in sentence case, no monospace, no uppercase, no letter-spaced caps. The interactive accent is the app's `on`
+control (`--on` = `--color-on`, hover `--on-hover`), not amber. Warm colour means "worth going" and nothing
+else: the guide's example verdicts follow the app (*Worth it* `--verdict-5` on a `--heat-5` wash, *Maybe*
+`--verdict-4` on a `--heat-4` wash, *Poor* `--ink-3` on the stand-down hatch). The guide's colour keys (`.ramp`,
+`.ramp-night`, `.sw-tide`) switch with the theme and are pinned to `palette.js` by
+`frontend/src/test/landingGuideKeys.test.js`. Site text and focus contrast is pinned by
+`landingSiteContrast.test.js`, which reads the tokens from `photocast.css` itself. Screenshots sit on a surface
+plate with a hairline and a `#0E141B` backing (they are dark captures), with no device frame. Shadows appear in
+light only, on plates.
 
 The masthead nav rules are scoped `.mast nav a:not(.btn)` rather than `.mast nav a`.
 That `:not(.btn)` is load-bearing: without it the descendant selector (specificity 0,1,2)
 out-specifies `.btn` (0,1,0) and repaints the sticky "Start free" call to action in
-`--ink-soft` (bone at 66% alpha) on its bone fill, which is effectively bone on bone, about
-1:1 and unreadable. Keep the exclusion on any rule under `.mast nav a` that sets colour.
+`--ink-2` on its `--on` fill, which is ink on ink and unreadable. Keep the exclusion on any rule under `.mast nav a` that sets colour.

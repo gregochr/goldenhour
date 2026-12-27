@@ -303,11 +303,11 @@ describe('mapLabels — chipCandidates', () => {
 });
 
 describe('mapLabels — chipCandidates: the places a selected topic rings (topic-ring-names-plan.md §5 A1)', () => {
-  const ringedSpot = (name, rid, rating) => ({ ...spot(name, rid, rating), topicRing: true });
+  const ringedSpot = (name, rid, rating) => ({ ...spot(name, rid, rating), topicMarks: [{ type: 'MIST', name: 'Mist' }] });
 
   it('offers in-view ringed spots after the region bests and before the ordinary budget, outside it', () => {
     const crowd = Array.from({ length: 30 }, (_, i) => spot(`Crowd ${i}`, `R${i}`, 5));
-    const ringed = Array.from({ length: 60 }, (_, i) => ringedSpot(`Ring ${i}`, 'Ringed region', 1));
+    const ringed = Array.from({ length: 60 }, (_, i) => ringedSpot(`Ring ${i}`, 'Marked region', 1));
     const spots = [...crowd, ...ringed];
     const inViewNames = new Set(spots.map((s) => s.name));
     const names = chipCandidates({ spots, inViewNames, zoom: 8 }).map((s) => s.name);
@@ -349,7 +349,7 @@ describe('mapLabels — chipCandidates: the places a selected topic rings (topic
     expect(names.slice(0, 3)).toEqual(['Pick', 'Sel', 'Ring']);
   });
 
-  it('without topicRing the output is the same as before', () => {
+  it('without topicMarks the output is the same as before', () => {
     const spots = [spot('a', 'A', 5), spot('b', 'A', 3), spot('c', 'B', 4)];
     expect(chipCandidates({ spots, zoom: 13 }).map((s) => s.name)).toEqual(['a', 'c', 'b']);
   });
@@ -449,6 +449,23 @@ describe('mapLabels — placeLabelPass (the whole greedy priority pass)', () => 
     expect(placed.has('first')).toBe(true);
     expect(placed.has('second')).toBe(false);
     expect(placed.size).toBe(1);
+  });
+
+  it('walks the Map tab\'s own ladder by default, and the ladder it is given when it is given one', () => {
+    // A 10x10 box on a 20x20 wall: the default ladder (0, -14, -26 ...) clears it 26px up at dx 0; a ladder of [0, 30]
+    // with no dx lands 30px down on the same meridian.
+    const wall = [{
+      x: 140, y: 140, w: 20, h: 20,
+    }];
+    const items = [{ key: 'a', x: 150, y: 150, w: 10, h: 10 }];
+    expect(placeLabelPass(items, 300, 300, wall).get('a')).toEqual({
+      x: 145, y: 119, w: 10, h: 10,
+    });
+    expect(placeLabelPass(items, 300, 300, wall, { dy: [0, 30], dx: () => [0] }).get('a')).toEqual({
+      x: 145, y: 175, w: 10, h: 10,
+    });
+    // A ladder with one rung and no dx drops an item that rung cannot place.
+    expect(placeLabelPass(items, 300, 300, wall, { dy: [0], dx: () => [0] }).size).toBe(0);
   });
 
   it('pre-seeded obstacles block a candidate exactly like an already-placed label would', () => {
@@ -803,8 +820,93 @@ describe('stood-down place labels (stood-down-place-labels-plan.md)', () => {
     expect(stoodPlaceCandidates({ ...base, budgetLeft: 1 }).map((p) => p.name)).toEqual(['A']);
   });
 
+  it('offers a place inside a picked-out warning once, outside the budget, and spends the budget on the others', () => {
+    const stoodPlaces = [place('#1', 'A'), place('#2', 'B'), place('#3', 'C')];
+    const result = stoodPlaceCandidates({
+      stoodPlaces, zoom: 12, bounds: ALL_IN_VIEW, budgetLeft: 1, warnNames: new Set(['A']),
+    });
+    expect(result.map((p) => p.name)).toEqual(['A', 'B']);
+  });
+
   it('tolerates no places and no bounds', () => {
     expect(stoodPlaceCandidates({ stoodPlaces: null, zoom: 12, budgetLeft: 3 })).toEqual([]);
     expect(stoodPlaceCandidates({ stoodPlaces: [place('#1', 'A')], zoom: 12, budgetLeft: 3 })).toHaveLength(1);
+  });
+});
+
+describe('mapLabels — the places inside a picked-out warning (weather-warnings-plan.md section 16.6)', () => {
+  const warnSpot = (name, rid, rating) => ({ ...spot(name, rid, rating), warnIn: true });
+
+  it('offers every in-view covered place outside the budget, as ringed places are', () => {
+    const crowd = Array.from({ length: 30 }, (_, i) => spot(`Crowd ${i}`, `R${i}`, 5));
+    const covered = Array.from({ length: 40 }, (_, i) => warnSpot(`Cover ${i}`, 'Wet region', 1));
+    const spots = [...crowd, ...covered];
+    const inViewNames = new Set(spots.map((s) => s.name));
+    const names = chipCandidates({ spots, inViewNames, zoom: 8 }).map((s) => s.name);
+    expect(covered.every((s) => names.includes(s.name))).toBe(true);
+    // The region bests still lead, and the covered block follows them.
+    const firstCover = names.findIndex((n) => n.startsWith('Cover '));
+    expect(names.slice(0, firstCover).every((n) => n.startsWith('Crowd '))).toBe(true);
+  });
+
+  it('does not spend the ordinary budget on a covered place: the ordinary slice is still full', () => {
+    const ordinary = Array.from({ length: 10 }, (_, i) => spot(`O${i}`, 'A', 5 - i * 0.1));
+    const covered = warnSpot('Covered', 'A', null);
+    const names = chipCandidates({ spots: [...ordinary, covered], zoom: 8 }).map((s) => s.name);
+    expect(['O0', 'O1', 'O2', 'O3', 'O4', 'O5'].every((n) => names.includes(n))).toBe(true);
+    expect(names.indexOf('Covered')).toBeLessThan(names.indexOf('O1'));
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('does not offer an out-of-view covered place', () => {
+    const names = chipCandidates({
+      spots: [spot('Inside', 'A', 4), warnSpot('Elsewhere', 'B', 1), spot('B best', 'B', 5)],
+      inViewNames: new Set(['Inside']),
+      zoom: 13,
+    }).map((s) => s.name);
+    expect(names).not.toContain('Elsewhere');
+  });
+
+  it('keeps Ask picks first and the selection before the covered places', () => {
+    const pick = { ...spot('Pick', 'A', 2), askPick: { rank: 1, selected: false } };
+    const names = chipCandidates({
+      spots: [warnSpot('Covered', 'C', 4), spot('Sel', 'B', 1), pick], zoom: 13, selectedName: 'Sel',
+    }).map((s) => s.name);
+    expect(names.slice(0, 3)).toEqual(['Pick', 'Sel', 'Covered']);
+  });
+
+  describe('stood places', () => {
+    const stood = (key, name, over = {}) => ({
+      key, name, lat: 55, lng: -1.5, reason: 'HIGH_CLOUD', driveMinutes: null, ...over,
+    });
+    const IN_VIEW = { contains: () => true };
+
+    it('offers the covered ones outside the budget, ahead of the budgeted rest', () => {
+      const result = stoodPlaceCandidates({
+        stoodPlaces: [stood('#1', 'A'), stood('#2', 'B'), stood('#3', 'Wet'), stood('#4', 'Wet too')],
+        zoom: 12,
+        bounds: IN_VIEW,
+        budgetLeft: 1,
+        warnNames: new Set(['Wet', 'Wet too']),
+      });
+      expect(result.map((p) => p.name)).toEqual(['Wet', 'Wet too', 'A']);
+    });
+
+    it('still holds the zoom gate and the in-view test for a covered one', () => {
+      const wet = stood('#3', 'Wet');
+      expect(stoodPlaceCandidates({
+        stoodPlaces: [wet], zoom: 11.19, bounds: IN_VIEW, budgetLeft: 0, warnNames: new Set(['Wet']),
+      })).toEqual([]);
+      expect(stoodPlaceCandidates({
+        stoodPlaces: [wet], zoom: 12, bounds: { contains: () => false }, budgetLeft: 0, warnNames: new Set(['Wet']),
+      })).toEqual([]);
+    });
+
+    it('is the same as ever with no lens', () => {
+      const result = stoodPlaceCandidates({
+        stoodPlaces: [stood('#1', 'A'), stood('#2', 'B')], zoom: 12, bounds: IN_VIEW, budgetLeft: 1,
+      });
+      expect(result.map((p) => p.name)).toEqual(['A']);
+    });
   });
 });

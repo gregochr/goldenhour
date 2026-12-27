@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Manages the active evaluation model for each forecast run type.
@@ -26,7 +27,7 @@ public class ModelSelectionService {
 
     /** The run types that support model configuration. */
     private static final RunType[] CONFIGURABLE_RUN_TYPES = {
-        RunType.BRIEFING_BEST_BET, RunType.BRIEFING_GLOSS,
+        RunType.BRIEFING_GLOSS,
         RunType.AURORA_EVALUATION, RunType.AURORA_GLOSS, RunType.BLUEBELL_GLOSS,
         RunType.BATCH_NEAR_TERM, RunType.BATCH_FAR_TERM,
         RunType.ASK, RunType.ASK_READY
@@ -34,7 +35,7 @@ public class ModelSelectionService {
 
     /**
      * The models Ask's engine runs on: it forces {@code tool_choice} on its last turn, which Sonnet 5.5
-     * (adaptive thinking it cannot switch off) rejects, and Opus is not priced for it.
+     * and Sonnet 5.6 (adaptive thinking they cannot switch off) reject, and Opus is not priced for it.
      */
     private static final List<EvaluationModel> ASK_MODELS =
             List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.SONNET);
@@ -61,8 +62,11 @@ public class ModelSelectionService {
     }
 
     /**
-     * The models an admin may choose for a run type: the engine's own set for Ask, every
-     * {@link EvaluationModel#selectable() selectable} model for the others.
+     * The models an admin may choose for a run type: the engine's own set for Ask; every
+     * {@link EvaluationModel#selectable() selectable} model for {@code BRIEFING_GLOSS},
+     * {@code BATCH_NEAR_TERM} and {@code BATCH_FAR_TERM}; the same without
+     * {@link EvaluationModel#HAIKU_55_T} for every other run type
+     * ({@code far-term-haiku-55-thinking-plan.md}, {@code claude-cost-ledger.md}).
      *
      * @param runType the run type
      * @return the allowed models in declaration order; never null
@@ -71,7 +75,13 @@ public class ModelSelectionService {
         if (runType == RunType.ASK || runType == RunType.ASK_READY) {
             return ASK_MODELS;
         }
-        return EvaluationModel.selectable();
+        if (runType == RunType.BRIEFING_GLOSS
+                || runType == RunType.BATCH_NEAR_TERM || runType == RunType.BATCH_FAR_TERM) {
+            return EvaluationModel.selectable();
+        }
+        return EvaluationModel.selectable().stream()
+                .filter(m -> m != EvaluationModel.HAIKU_55_T)
+                .toList();
     }
 
     /**
@@ -90,7 +100,21 @@ public class ModelSelectionService {
     }
 
     /**
-     * Set the active model for a specific run type.
+     * The model a run type was set to before its latest change.
+     *
+     * @param runType which run type to look up
+     * @return the replaced model, or empty when not known
+     */
+    @Transactional(readOnly = true)
+    public Optional<EvaluationModel> getPreviousModel(RunType runType) {
+        return modelSelectionRepository
+                .findByRunType(runType)
+                .map(ModelSelectionEntity::getPreviousModel);
+    }
+
+    /**
+     * Set the active model for a specific run type. A change on an existing row records the replaced model;
+     * saving the same model again leaves that record alone.
      *
      * @param runType which run type to update
      * @param model   the evaluation model to activate
@@ -102,6 +126,10 @@ public class ModelSelectionService {
                 .findByRunType(runType)
                 .orElse(ModelSelectionEntity.builder().runType(runType).build());
 
+        EvaluationModel replaced = selection.getActiveModel();
+        if (replaced != null && replaced != model) {
+            selection.setPreviousModel(replaced);
+        }
         selection.setActiveModel(model);
         selection.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
         modelSelectionRepository.save(selection);
@@ -120,58 +148,6 @@ public class ModelSelectionService {
         Map<RunType, EvaluationModel> configs = new EnumMap<>(RunType.class);
         for (RunType type : CONFIGURABLE_RUN_TYPES) {
             configs.put(type, getActiveModel(type));
-        }
-        return configs;
-    }
-
-    /**
-     * Return whether extended thinking is enabled for a specific run type.
-     * Defaults to {@code false} if no row exists.
-     *
-     * @param runType which run type to look up
-     * @return {@code true} when extended thinking is enabled for that run type
-     */
-    @Transactional(readOnly = true)
-    public boolean isExtendedThinking(RunType runType) {
-        return modelSelectionRepository
-                .findByRunType(runType)
-                .map(ModelSelectionEntity::isExtendedThinking)
-                .orElse(false);
-    }
-
-    /**
-     * Enable or disable extended thinking for a specific run type.
-     * Creates the row (defaulting to HAIKU) if it does not yet exist.
-     *
-     * @param runType which run type to update
-     * @param enabled whether to enable extended thinking
-     * @return the new extended-thinking state
-     */
-    @Transactional
-    public boolean setExtendedThinking(RunType runType, boolean enabled) {
-        ModelSelectionEntity selection = modelSelectionRepository
-                .findByRunType(runType)
-                .orElse(ModelSelectionEntity.builder()
-                        .runType(runType)
-                        .activeModel(EvaluationModel.HAIKU)
-                        .build());
-        selection.setExtendedThinking(enabled);
-        selection.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
-        modelSelectionRepository.save(selection);
-        log.info("Extended thinking for {} set to: {}", runType, enabled);
-        return enabled;
-    }
-
-    /**
-     * Get extended-thinking flags for all configurable run types.
-     *
-     * @return map of configurable run type to extended-thinking enabled flag
-     */
-    @Transactional(readOnly = true)
-    public Map<RunType, Boolean> getAllExtendedThinkingConfigs() {
-        Map<RunType, Boolean> configs = new EnumMap<>(RunType.class);
-        for (RunType type : CONFIGURABLE_RUN_TYPES) {
-            configs.put(type, isExtendedThinking(type));
         }
         return configs;
     }

@@ -240,10 +240,10 @@ describe('SubRegionPicker (S4 A1)', () => {
     render(<Harness initial={[12, 13, 10]} />);
 
     const header = screen.getByRole('button', { name: /Northumberland & Tyneside/ });
-    expect(within(header).getByText('3 chosen')).toHaveClass('text-verdict-marginal');
+    expect(within(header).getByText('3 chosen')).toHaveClass('text-ink');
     expect(within(header).getByText('3 chosen').parentElement).toHaveClass('whitespace-nowrap', 'shrink-0');
     await user.click(row('Bamburgh'));
-    expect(screen.getByRole('status')).toHaveClass('text-verdict-marginal');
+    expect(screen.getByRole('status')).toHaveClass('text-caution');
   });
 
   it('puts neither a link nor the word upgrade anywhere', () => {

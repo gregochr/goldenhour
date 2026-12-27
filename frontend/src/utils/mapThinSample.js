@@ -52,6 +52,11 @@ export function thinRatedCount({ verdict, states, scopePool }) {
   return rated;
 }
 
+/** Whether a row can wear the count at all: a solar window that is served (no flag counts as served) and not past. */
+function showsThinCount(row) {
+  return row?.kind === 'solar' && row.served !== false && !row.past;
+}
+
 /**
  * The count for every served solar row that has one, keyed by row id.
  *
@@ -70,7 +75,7 @@ export function buildThinCounts({
   const out = new Map();
   if (!(windowStates instanceof Map)) return out;
   for (const row of Array.isArray(events) ? events : []) {
-    if (row?.kind !== 'solar' || row.served === false || row.past) continue;
+    if (!showsThinCount(row)) continue;
     const verdict = verdicts?.get(row.id) ?? null;
     const count = thinRatedCount({
       verdict,

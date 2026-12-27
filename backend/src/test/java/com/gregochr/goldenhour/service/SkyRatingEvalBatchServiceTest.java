@@ -12,11 +12,13 @@ import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.service.evaluation.BatchRequestFactory;
 import com.gregochr.goldenhour.service.evaluation.ClaudeBatchOutcome;
 import com.gregochr.goldenhour.service.evaluation.SunsetEvaluationParser;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -26,12 +28,11 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -77,16 +78,27 @@ class SkyRatingEvalBatchServiceTest {
         parser = mock(SunsetEvaluationParser.class);
         objectMapper = mock(ObjectMapper.class);
         service = new SkyRatingEvalBatchService(evalService, batchClient, batchRequestFactory,
-                dynamicSchedulerService, parser, objectMapper, true, POLL_TIMEOUT_SECONDS);
+                dynamicSchedulerService, parser, objectMapper, mock(PaidWork.class), true, POLL_TIMEOUT_SECONDS,
+                Clock.systemUTC());
     }
 
     @Test
     @DisplayName("registerJob registers both the weekly job and the reconciler targets")
     void registerJobRegistersBothTargets() {
         service.registerJob();
-        verify(dynamicSchedulerService).registerJobTarget(eq(SkyRatingEvalService.JOB_KEY), any());
-        verify(dynamicSchedulerService).registerJobTarget(
-                eq(SkyRatingEvalBatchService.POLL_JOB_KEY), any());
+        ArgumentCaptor<Runnable> weekly = ArgumentCaptor.forClass(Runnable.class);
+        ArgumentCaptor<Runnable> poll = ArgumentCaptor.forClass(Runnable.class);
+        verify(dynamicSchedulerService).registerOneAtATimeJobTarget(eq(SkyRatingEvalService.JOB_KEY), weekly.capture());
+        verify(dynamicSchedulerService).registerOneAtATimeJobTarget(
+                eq(SkyRatingEvalBatchService.POLL_JOB_KEY), poll.capture());
+
+        // With batching on, the weekly job is the batched run and the poll is the reconciler.
+        weekly.getValue().run();
+        verify(evalService).scheduledModels();
+        verify(evalService, never()).runScheduled();
+        verify(evalService, never()).findRunning();
+        poll.getValue().run();
+        verify(evalService).findRunning();
     }
 
     @Test
@@ -144,8 +156,9 @@ class SkyRatingEvalBatchServiceTest {
         assertThat(report.summary()).isEqualTo("Batch submitted for 3 models");
         assertThat(runs).hasSize(SCHEDULED.size());
         verify(batchClient).submit(any());
-        verify(evalService, times(SCHEDULED.size()))
-                .attachBatchId(any(), eq("batchX"));
+        ArgumentCaptor<List<SkyRatingEvalRunEntity>> attached = ArgumentCaptor.captor();
+        verify(evalService).attachBatchId(attached.capture(), eq("batchX"));
+        assertThat(attached.getValue()).hasSize(SCHEDULED.size());
         // No synchronous await/collect — the reconciler owns completion.
         verify(batchClient, never()).isEnded(any());
         verify(batchClient, never()).collectResults(any());
@@ -198,9 +211,11 @@ class SkyRatingEvalBatchServiceTest {
         // per-call duration; the two failures and the unparseable id are skipped.
         verify(evalService).deleteResultsForRun(10L);
         verify(evalService).persistResult(eq(run), eq(SkyRatingEvalFixtures.ALL.get(0)), eq(1),
-                eq(eval), eq(usage), isNull(), eq(true), any());
+                eq(new SkyEvalReply(eval, usage, null, true)),
+                argThat(a -> a.totalRuns() == ATTEMPTED - 2 && a.failedCount() == ATTEMPTED - 2));
         verify(evalService).persistResult(eq(run), eq(SkyRatingEvalFixtures.ALL.get(0)), eq(2),
-                eq(eval), eq(usage), isNull(), eq(true), any());
+                eq(new SkyEvalReply(eval, usage, null, true)),
+                argThat(a -> a.totalRuns() == ATTEMPTED - 2 && a.failedCount() == ATTEMPTED - 2));
         assertThat(calls("persistResult")).hasSize(2);
         // Of ATTEMPTED evaluations, 2 were scored; the errored one is a recorded failure and every
         // fixture the batch never answered is a MISSING failure, so the denominator stays honest.
@@ -333,6 +348,25 @@ class SkyRatingEvalBatchServiceTest {
         assertThat(agg.costMicroDollars()).isZero();
     }
 
+    @Test
+    @DisplayName("an errored or unanswered evaluation was not billed: it is in neither token divisor")
+    void unbilledAttemptsStayOutOfTheDivisors() {
+        SkyRatingEvalRunEntity run = runningRun(14L, EvaluationModel.SONNET_55, "batch5", recentStart());
+        TokenUsage usage = new TokenUsage(3_800, 180, 500, 2_000);
+        when(evalService.batchCostMicroDollars(run, usage)).thenReturn(3_300L);
+        when(batchClient.collectResults("batch5")).thenReturn(List.of(
+                ClaudeBatchOutcome.failure("e_14_0_1", "REFUSAL", "refusal", "refused", usage),
+                ClaudeBatchOutcome.failure("e_14_0_2", "ERRORED", "batch_error", "nope")));
+
+        service.processResults("batch5", List.of(run));
+
+        SkyRatingEvalService.Aggregate agg = finalisedAggregate(run, SkyRatingEvalStatus.FAILED,
+                "Every evaluation failed: " + ATTEMPTED + " of " + ATTEMPTED + " (ERRORED=1, MISSING="
+                        + (ATTEMPTED - 2) + ", REFUSAL=1)");
+        assertThat(agg.billedAttempts()).isEqualTo(1);
+        assertThat(agg.promptTokens()).isEqualTo(3_800 + 500 + 2_000);
+    }
+
     private List<org.mockito.invocation.Invocation> calls(String method) {
         return org.mockito.Mockito.mockingDetails(evalService).getInvocations().stream()
                 .filter(i -> i.getMethod().getName().equals(method)).toList();
@@ -365,8 +399,10 @@ class SkyRatingEvalBatchServiceTest {
         service.reconcilePendingBatches();
 
         verify(batchClient).collectResults("b-ended");
-        verify(evalService).persistResult(eq(run), any(), eq(1), any(), any(), isNull(), eq(true),
-                any());
+        verify(evalService).persistResult(eq(run), eq(SkyRatingEvalFixtures.ALL.get(0)), eq(1),
+                eq(new SkyEvalReply(new SunsetEvaluation(4, 55, 60, "s"), new TokenUsage(3_800, 180, 0, 0),
+                        null, true)),
+                argThat(a -> a.totalRuns() == ATTEMPTED - 1 && a.failedCount() == ATTEMPTED - 1));
         verify(evalService).finalise(eq(run), any(), eq(SkyRatingEvalStatus.COMPLETED),
                 eq((ATTEMPTED - 1) + " of " + ATTEMPTED + " evaluations failed and count as "
                         + "non-passes (MISSING=" + (ATTEMPTED - 1) + ")"), anyLong());
@@ -464,8 +500,7 @@ class SkyRatingEvalBatchServiceTest {
 
         verify(batchClient, never()).isEnded(any());
         verify(evalService, never()).finalise(any(), any(), any(), any(), anyLong());
-        verify(evalService, never()).persistResult(any(), any(), anyInt(), any(), any(), any(),
-                anyBoolean(), any());
+        assertThat(calls("persistResult")).isEmpty();
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.SUCCEEDED);
         assertThat(report.summary()).isEqualTo("No evaluations in flight");
     }

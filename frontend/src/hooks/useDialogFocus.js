@@ -40,7 +40,7 @@ const focusLanded = (el) => {
  *
  * <p><b>Ruling (v1-retirement plan §4.3): this stays as-is.</b> "At most one modal" is held
  * route-by-route — the masthead's search refuses a third layer, the cog closes every Plan dialog
- * before opening settings, the map handoffs close the popup first — rather than by a single
+ * before opening settings, the map handoffs close the sheets first — rather than by a single
  * shell-wide containment. The three reasons above are none of them about v1: they are live
  * facts about this app (Leaflet's own tab-stop mutation, the body-portalled bottom sheet, the
  * spinner with nothing to Tab to) that survive v1's departure unchanged. What v1's departure DID
@@ -141,7 +141,7 @@ export default function useDialogFocus(active = true, { restoreFallback = null }
       // containment app-wide, so Tabbing out is a supported thing to do; a restore that fires
       // regardless is that refusal taking away with one hand what it grants with the other.
       //
-      // <p>The route that made it visible: with the four-day sheet open over the map, Tab out onto
+      // <p>The route that made it visible: with the sheet open over the map, Tab out onto
       // the pane, open the drilldown, press Escape. Since #794 the panel correctly stands down and
       // only the sheet closes — and this cleanup then moved focus OUT of the still-open panel onto
       // the callout button beneath it. New as of that fix, because the panel used to close on the
@@ -174,29 +174,27 @@ export default function useDialogFocus(active = true, { restoreFallback = null }
       // leaving them where they are is right. This cleanup governs a dialog being DESTROYED, and on
       // a stacked route that also changes which layer claims modality.
       //
-      // <p>The route: Plan popup open, press `/` to open search — the popup goes `stacked` and
-      // `inert` — Tab out onto the page behind the backdrop (a supported move, pinned by
-      // `WindowFirstShellSheet.test.jsx`), then `Escape`. Search closes, the popup re-claims
-      // `aria-modal="true"` and drops `inert`, and with the unconditional "focus is somewhere real"
-      // test BOTH guards stood down: nothing returned the reader into the layer now claiming
-      // modality, so their next Tab walked content AT is hiding. `Modal`'s own doc names that end
-      // state as the defect its uncover fallback exists to prevent.
+      // <p>The route that matters is a stacked one: when the layer above closes, the layer beneath
+      // re-claims `aria-modal="true"` and drops `inert`, and with the unconditional "focus is
+      // somewhere real" test BOTH guards stood down even if the reader had Tabbed out onto the page
+      // behind the backdrop, so their next Tab walked content AT is hiding. `Modal`'s own doc names
+      // that end state as the defect its uncover fallback exists to prevent.
       //
       // <p>So a position only counts as the reader's own CHOICE when nothing is left claiming
       // modality, or when they are inside the thing that is. Stranded outside one, they are not
       // choosing — they are orphaned, and the restore is what recovers them.
       //
       // <p>⚠️ **"Choice" is read from where focus IS, never from who put it there**, and one route
-      // relies on that: the masthead's ⌂ closes the window popup in the commit that removes ⌂,
-      // and `MastheadTickLine`'s LAYOUT-effect handoff puts the reader on the origin control
-      // before this passive cleanup runs, so the restore stands down (an owner decision,
-      // 2026-09-16). Asking here whether focus moved during the close sends that reader back to
-      // the card with this hook's own tests still green (measured 2026-09-17);
-      // `planOriginShell.test.jsx`'s popup test is what fails.
+      // relies on that: the masthead's postcode nudge is removed by its own press, and `MastheadToday`'s
+      // LAYOUT-effect handoff puts the reader on the phone light button (or the ☰ button) before this passive cleanup
+      // runs, so the restore stands down (an owner decision, 2026-09-16). Asking here whether focus
+      // moved during the close sends that reader back to the opener with this hook's own tests still
+      // green (measured 2026-09-17); `planOriginShell.test.jsx`'s "puts the reader on the control it
+      // leaves behind" test is what fails.
       //
       // <p>Arm C is unaffected, and that is why the narrowing is safe rather than a revert: the map
       // drilldown's two panels are `role="dialog"` WITHOUT `aria-modal` deliberately, so when the
-      // four-day sheet closes over them nothing claims modality, `stranded` is false, and focus
+      // sheet closes over them nothing claims modality, `stranded` is false, and focus
       // stays where the reader put it.
       const modals = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]'));
       if (!nowhere) {

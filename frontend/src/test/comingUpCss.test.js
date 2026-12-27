@@ -25,18 +25,18 @@ function ruleBodies(selector) {
   return bodies;
 }
 
-describe('the Coming up entry grid', () => {
-  it('uses minmax(0, 1fr) for the card track in the base rule and both phone overrides', () => {
-    const bodies = ruleBodies('.wf-cu-ent').filter((b) => b.includes('grid-template-columns'));
-    expect(bodies).toHaveLength(3);
+describe('the Coming up one-line row grid', () => {
+  it('uses minmax(0, 1fr) for the name track in the base rule and the phone override', () => {
+    const bodies = ruleBodies('.wf-cu-row').filter((b) => b.includes('grid-template-columns'));
+    expect(bodies).toHaveLength(2);
     for (const body of bodies) {
       expect(body).toMatch(/grid-template-columns:\s*\d+px minmax\(0, 1fr\)/);
       expect(body).not.toMatch(/\d+px 1fr/);
     }
   });
 
-  it('lets the card shrink below its content, so the track is the only thing that sizes it', () => {
-    const body = ruleBodies('.wf-cu-card').find((b) => b.includes('display: block'));
+  it('lets the name column shrink below its content, so the track is the only thing that sizes it', () => {
+    const body = ruleBodies('.wf-cu-main').find((b) => b.includes('display: flex'));
     expect(body).toMatch(/min-width:\s*0/);
   });
 });

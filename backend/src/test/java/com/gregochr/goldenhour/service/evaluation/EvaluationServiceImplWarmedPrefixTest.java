@@ -62,7 +62,8 @@ class EvaluationServiceImplWarmedPrefixTest {
                 mock(ForecastPromptStore.class));
         when(batchSubmissionService.submit(org.mockito.ArgumentMatchers.anyList(), eq(BatchType.FORECAST),
                 org.mockito.ArgumentMatchers.any(BatchTriggerSource.class), anyString(),
-                org.mockito.ArgumentMatchers.<Long>any(), org.mockito.ArgumentMatchers.anyBoolean()))
+                org.mockito.ArgumentMatchers.<Long>any(), org.mockito.ArgumentMatchers.anyBoolean(),
+                eq(List.of(EvaluationModel.HAIKU))))
                 .thenReturn(new BatchSubmitResult(1L, "msgbatch_x", 2));
     }
 
@@ -114,7 +115,7 @@ class EvaluationServiceImplWarmedPrefixTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<BatchCreateParams.Request>> captor = ArgumentCaptor.forClass(List.class);
         verify(batchSubmissionService).submit(captor.capture(), eq(BatchType.FORECAST), eq(trigger),
-                anyString(), eq(runId), eq(isRetry));
+                anyString(), eq(runId), eq(isRetry), eq(List.of(EvaluationModel.HAIKU)));
         return captor.getValue();
     }
 

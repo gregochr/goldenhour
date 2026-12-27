@@ -10,7 +10,10 @@ import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideExtremeEntity;
 import com.gregochr.goldenhour.entity.TideExtremeType;
 import com.gregochr.goldenhour.entity.TideType;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.OpenMeteoMarineResponse;
+import java.util.Objects;
 import com.gregochr.goldenhour.repository.MarineWaveRepository;
 import com.gregochr.goldenhour.repository.TideExtremeRepository;
 import com.gregochr.goldenhour.repository.TideHighWater;
@@ -35,10 +38,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import static com.gregochr.goldenhour.service.OpenMeteoUsageTestSupport.usage;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -92,7 +95,7 @@ class MarineWaveRefreshServiceBatchTest {
 
     @BeforeEach
     void setUp() {
-        service = new MarineWaveRefreshService(new MarineClient(marineApi), marineWaveRepository, solarService,
+        service = new MarineWaveRefreshService(new MarineClient(marineApi, usage()), marineWaveRepository, solarService,
                 tideExtremeRepository, highWaterWriter, jobRunService, Clock.fixed(NOW, ZoneOffset.UTC),
                 new BigSeasProperties());
     }
@@ -217,12 +220,10 @@ class MarineWaveRefreshServiceBatchTest {
         assertThat(updated).isSameAs(existing);
         assertThat(updated.getId()).isEqualTo(99L);
         assertThat(updated.getSignificantWaveHeightMetres()).isEqualTo(3 * 0.1);
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE), eq("GET"),
-                eq("briefing-marine(batch 1/2, 20 locations)"), isNull(), anyLong(), eq(200), isNull(),
-                eq(true), isNull());
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE), eq("GET"),
-                eq("briefing-marine(batch 2/2, 5 locations)"), isNull(), anyLong(), eq(200), isNull(),
-                eq(true), isNull());
+        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE),
+                anyGet("briefing-marine(batch 1/2, 20 locations)", 200), eq(CallOutcome.ok()));
+        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE),
+                anyGet("briefing-marine(batch 2/2, 5 locations)", 200), eq(CallOutcome.ok()));
     }
 
     @Test
@@ -276,12 +277,11 @@ class MarineWaveRefreshServiceBatchTest {
         List<MarineWaveEntity> rows = savedRows();
         assertThat(rows).hasSize(2 * 5);
         assertThat(rows).extracting(r -> r.getLocation().getId()).containsOnly(21L, 22L, 23L, 24L, 25L);
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE), eq("GET"),
-                eq("briefing-marine(batch 1/2, 20 locations)"), isNull(), anyLong(), isNull(), isNull(),
-                eq(false), eq("429 too many"));
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE), eq("GET"),
-                eq("briefing-marine(batch 2/2, 5 locations)"), isNull(), anyLong(), eq(200), isNull(),
-                eq(true), isNull());
+        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE),
+                anyGet("briefing-marine(batch 1/2, 20 locations)", null),
+                eq(CallOutcome.failed("429 too many")));
+        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE),
+                anyGet("briefing-marine(batch 2/2, 5 locations)", 200), eq(CallOutcome.ok()));
         // The failed chunk's structure location: no tide read, rows cleared.
         verify(highWaterWriter).replace(1L, FROM, TO, List.of());
         verify(tideExtremeRepository, never()).findHighWatersInWindow(List.of(1L), FROM, TO);
@@ -416,5 +416,12 @@ class MarineWaveRefreshServiceBatchTest {
         static List<Long> range(long fromInclusive, long toInclusive) {
             return java.util.stream.LongStream.rangeClosed(fromInclusive, toInclusive).boxed().toList();
         }
+    }
+
+    /** Matches a body-less {@code GET} exchange for the given URL and status, whatever its duration. */
+    private static HttpExchange anyGet(String url, Integer status) {
+        return argThat(e -> e != null && "GET".equals(e.requestMethod()) && url.equals(e.requestUrl())
+                && e.requestBody() == null && Objects.equals(status, e.statusCode())
+                && e.responseBody() == null);
     }
 }

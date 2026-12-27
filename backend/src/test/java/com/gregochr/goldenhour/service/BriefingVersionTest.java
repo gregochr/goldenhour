@@ -5,6 +5,8 @@ import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.model.BriefingEventSummary;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
+import com.gregochr.goldenhour.entity.DispositionCategory;
+import com.gregochr.goldenhour.model.CoverageReason;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.PlanRenderedEvent;
@@ -84,6 +86,81 @@ class BriefingVersionTest {
                 .isNotEqualTo(BriefingVersion.of(days(slot(4, false, false), "null", "Northumberland"), null, TODAY));
     }
 
+    private static String versionWithDisposition(EvaluationViewService.LatestDisposition disposition) {
+        return version(slot(null, false, false).withDisposition(disposition));
+    }
+
+    private static String versionOfBlanked(CoverageReason reason, Boolean fog) {
+        return versionOfBlanked(reason, fog, null);
+    }
+
+    private static String versionOfBlanked(CoverageReason reason, Boolean fog,
+            com.gregochr.goldenhour.model.SkyCondition sky) {
+        BriefingRegion blanked = new BriefingRegion("Northumberland", Verdict.GO, "summary", List.of(), List.of(),
+                12.0, 10.0, 1.0, 1, null, null, DisplayVerdict.AWAITING, 0, "label", null, null, null, null, null,
+                null, reason, null, fog, sky);
+        return BriefingVersion.of(List.of(new BriefingDay(TODAY, List.of(
+                new BriefingEventSummary(TargetType.SUNRISE, List.of(blanked), List.of())))), null, TODAY);
+    }
+
+    @Test
+    @DisplayName("a slot's disposition (category, cycle ended, low visibility) moves it: the drive tiers fold them")
+    void slotDispositionMovesIt() {
+        EvaluationViewService.LatestDisposition stability =
+                new EvaluationViewService.LatestDisposition(DispositionCategory.SKIPPED_STABILITY, false, false);
+        String base = versionWithDisposition(stability);
+
+        assertThat(versionWithDisposition(stability)).as("identical inputs").isEqualTo(base);
+        assertThat(versionWithDisposition(null)).as("none vs a record").isNotEqualTo(base);
+        assertThat(versionWithDisposition(new EvaluationViewService.LatestDisposition(
+                DispositionCategory.EVALUATED, false, false))).as("category").isNotEqualTo(base);
+        assertThat(versionWithDisposition(new EvaluationViewService.LatestDisposition(
+                DispositionCategory.SKIPPED_STABILITY, true, false))).as("cycle ended").isNotEqualTo(base);
+        assertThat(versionWithDisposition(new EvaluationViewService.LatestDisposition(
+                DispositionCategory.SKIPPED_STABILITY, false, true))).as("low visibility").isNotEqualTo(base);
+    }
+
+    @Test
+    @DisplayName("a blanked region's coverage reason and fog each move it")
+    void blankedReasonAndFogMoveIt() {
+        String base = versionOfBlanked(CoverageReason.STOOD_DOWN, null);
+
+        assertThat(versionOfBlanked(CoverageReason.STOOD_DOWN, null)).as("identical inputs").isEqualTo(base);
+        assertThat(versionOfBlanked(CoverageReason.NOT_ATTEMPTED, null)).as("reason").isNotEqualTo(base);
+        assertThat(versionOfBlanked(null, null)).as("no reason").isNotEqualTo(base);
+        assertThat(versionOfBlanked(CoverageReason.STOOD_DOWN, Boolean.TRUE)).as("fog").isNotEqualTo(base);
+    }
+
+    @Test
+    @DisplayName("rest-line: a blanked region's sky, and a slot's derived sky, each move it")
+    void skyMovesIt() {
+        String base = versionOfBlanked(CoverageReason.STOOD_DOWN, null, null);
+
+        assertThat(versionOfBlanked(CoverageReason.STOOD_DOWN, null, com.gregochr.goldenhour.model.SkyCondition.RAIN))
+                .as("region sky").isNotEqualTo(base);
+        BriefingSlot.WeatherConditions rainy = new BriefingSlot.WeatherConditions(
+                10, BigDecimal.ZERO, 20000, 60, 12.0, 10.0, 61, BigDecimal.ONE, 0, 0);
+        BriefingSlot rainySlot = new BriefingSlot(7L, "Bamburgh", LocalDateTime.of(2026, 10, 1, 6, 30), Verdict.GO,
+                rainy, BriefingSlot.TideInfo.NONE, List.of()).withReachStamps(false, false);
+        assertThat(version(rainySlot)).as("slot sky").isNotEqualTo(version(slot(null, false, false)));
+    }
+
+    @Test
+    @DisplayName("changeable: a blanked region's changeable flag moves it")
+    void changeableMovesIt() {
+        BriefingRegion plain = new BriefingRegion("Northumberland", Verdict.GO, "summary", List.of(), List.of(),
+                12.0, 10.0, 1.0, 1, null, null, DisplayVerdict.AWAITING, 0, "label", null, null, null, null, null,
+                null, CoverageReason.NOT_ATTEMPTED, null, null, null, null);
+        BriefingRegion undecided = new BriefingRegion("Northumberland", Verdict.GO, "summary", List.of(), List.of(),
+                12.0, 10.0, 1.0, 1, null, null, DisplayVerdict.AWAITING, 0, "label", null, null, null, null, null,
+                null, CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE);
+
+        assertThat(BriefingVersion.of(List.of(new BriefingDay(TODAY, List.of(
+                new BriefingEventSummary(TargetType.SUNRISE, List.of(undecided), List.of())))), null, TODAY))
+                .isNotEqualTo(BriefingVersion.of(List.of(new BriefingDay(TODAY, List.of(
+                        new BriefingEventSummary(TargetType.SUNRISE, List.of(plain), List.of())))), null, TODAY));
+    }
+
     @Test
     @DisplayName("prose and weather figures the reach computation never reads do not move it")
     void unreadFieldsDoNotMoveIt() {
@@ -120,7 +197,7 @@ class BriefingVersionTest {
     @DisplayName("the assembler stamps it on the response, and every wither carries it through")
     void withBriefingVersionSurvivesTheWithers() {
         DailyBriefingResponse base = new DailyBriefingResponse(LocalDateTime.of(2026, 10, 1, 0, 0), "h",
-                days(slot(4, false, false), "Fiery", "Northumberland"), List.of(), null, null, false, null,
+                days(slot(4, false, false), "Fiery", "Northumberland"), null, null, false,
                 List.of(), List.of(), null, null, null, null, null).withBriefingVersion("v-1");
 
         assertThat(base.briefingVersion()).isEqualTo("v-1");

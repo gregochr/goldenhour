@@ -8,18 +8,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -107,10 +107,63 @@ class ModelSelectionServiceTest {
         assertThat(saved.getRunType()).isEqualTo(RunType.BLUEBELL_GLOSS);
     }
 
+    @ParameterizedTest(name = "active {0}, previous {1}, set {2} records previous {3}")
+    @CsvSource(nullValues = "null", value = {
+        // a switch records the model it replaced
+        "SONNET_55,  null,      HAIKU_55_T, SONNET_55",
+        // saving the same model again leaves the record alone
+        "HAIKU_55_T, SONNET_55, HAIKU_55_T, SONNET_55",
+        "HAIKU,      null,      HAIKU,      null",
+        // A to B to C gives B
+        "SONNET,     HAIKU,     OPUS,       SONNET",
+    })
+    @DisplayName("setActiveModel records the replaced model only when the model changes")
+    void setActiveModel_recordsReplacedModel(EvaluationModel active, EvaluationModel previous,
+            EvaluationModel chosen, EvaluationModel expected) {
+        ModelSelectionEntity existing = ModelSelectionEntity.builder()
+                .runType(RunType.BATCH_NEAR_TERM).activeModel(active).previousModel(previous).build();
+        when(modelSelectionRepository.findByRunType(RunType.BATCH_NEAR_TERM)).thenReturn(Optional.of(existing));
+
+        modelSelectionService.setActiveModel(RunType.BATCH_NEAR_TERM, chosen);
+
+        ArgumentCaptor<ModelSelectionEntity> captor = ArgumentCaptor.forClass(ModelSelectionEntity.class);
+        verify(modelSelectionRepository).save(captor.capture());
+        assertThat(captor.getValue().getActiveModel()).isEqualTo(chosen);
+        assertThat(captor.getValue().getPreviousModel()).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("a new row has no previous model")
+    void setActiveModel_newRow_hasNoPreviousModel() {
+        when(modelSelectionRepository.findByRunType(RunType.ASK)).thenReturn(Optional.empty());
+
+        modelSelectionService.setActiveModel(RunType.ASK, EvaluationModel.SONNET);
+
+        ArgumentCaptor<ModelSelectionEntity> captor = ArgumentCaptor.forClass(ModelSelectionEntity.class);
+        verify(modelSelectionRepository).save(captor.capture());
+        assertThat(captor.getValue().getPreviousModel()).isNull();
+    }
+
+    @Test
+    @DisplayName("getPreviousModel is the recorded model, and empty with none recorded or no row")
+    void getPreviousModel_presentOrEmpty() {
+        when(modelSelectionRepository.findByRunType(RunType.BATCH_NEAR_TERM))
+                .thenReturn(Optional.of(ModelSelectionEntity.builder().runType(RunType.BATCH_NEAR_TERM)
+                        .activeModel(EvaluationModel.HAIKU_55_T).previousModel(EvaluationModel.SONNET_55).build()));
+        when(modelSelectionRepository.findByRunType(RunType.BATCH_FAR_TERM))
+                .thenReturn(Optional.of(ModelSelectionEntity.builder().runType(RunType.BATCH_FAR_TERM)
+                        .activeModel(EvaluationModel.HAIKU).build()));
+        when(modelSelectionRepository.findByRunType(RunType.ASK)).thenReturn(Optional.empty());
+
+        assertThat(modelSelectionService.getPreviousModel(RunType.BATCH_NEAR_TERM))
+                .contains(EvaluationModel.SONNET_55);
+        assertThat(modelSelectionService.getPreviousModel(RunType.BATCH_FAR_TERM)).isEmpty();
+        assertThat(modelSelectionService.getPreviousModel(RunType.ASK)).isEmpty();
+    }
+
     @Test
     @DisplayName("isConfigurable() is true for the live model-bearing run types, including BLUEBELL_GLOSS")
     void isConfigurable_liveRunTypes_true() {
-        assertThat(ModelSelectionService.isConfigurable(RunType.BRIEFING_BEST_BET)).isTrue();
         assertThat(ModelSelectionService.isConfigurable(RunType.BRIEFING_GLOSS)).isTrue();
         assertThat(ModelSelectionService.isConfigurable(RunType.AURORA_EVALUATION)).isTrue();
         assertThat(ModelSelectionService.isConfigurable(RunType.AURORA_GLOSS)).isTrue();
@@ -122,6 +175,7 @@ class ModelSelectionServiceTest {
     @Test
     @DisplayName("isConfigurable() is false for run types that carry no model_selection row")
     void isConfigurable_retiredAndOtherRunTypes_false() {
+        assertThat(ModelSelectionService.isConfigurable(RunType.BRIEFING_BEST_BET)).isFalse();
         assertThat(ModelSelectionService.isConfigurable(RunType.SCHEDULED_BATCH)).isFalse();
         assertThat(ModelSelectionService.isConfigurable(RunType.WEATHER)).isFalse();
         assertThat(ModelSelectionService.isConfigurable(RunType.TIDE)).isFalse();
@@ -134,8 +188,6 @@ class ModelSelectionServiceTest {
                 .thenReturn(Optional.of(ModelSelectionEntity.builder()
                         .runType(RunType.BLUEBELL_GLOSS)
                         .activeModel(EvaluationModel.OPUS).build()));
-        when(modelSelectionRepository.findByRunType(RunType.BRIEFING_BEST_BET))
-                .thenReturn(Optional.empty()); // defaults to HAIKU
         when(modelSelectionRepository.findByRunType(RunType.BRIEFING_GLOSS))
                 .thenReturn(Optional.empty()); // defaults to HAIKU
         when(modelSelectionRepository.findByRunType(RunType.AURORA_EVALUATION))
@@ -155,10 +207,10 @@ class ModelSelectionServiceTest {
 
         Map<RunType, EvaluationModel> configs = modelSelectionService.getAllConfigs();
 
-        assertThat(configs).hasSize(9);
-        assertThat(configs).doesNotContainKeys(RunType.SCHEDULED_BATCH, RunType.WEATHER, RunType.TIDE);
+        assertThat(configs).hasSize(8);
+        assertThat(configs).doesNotContainKeys(RunType.BRIEFING_BEST_BET, RunType.SCHEDULED_BATCH, RunType.WEATHER,
+                RunType.TIDE);
         assertThat(configs.get(RunType.BLUEBELL_GLOSS)).isEqualTo(EvaluationModel.OPUS);
-        assertThat(configs.get(RunType.BRIEFING_BEST_BET)).isEqualTo(EvaluationModel.HAIKU);
         assertThat(configs.get(RunType.BRIEFING_GLOSS)).isEqualTo(EvaluationModel.HAIKU);
         assertThat(configs.get(RunType.AURORA_EVALUATION)).isEqualTo(EvaluationModel.SONNET);
         assertThat(configs.get(RunType.AURORA_GLOSS)).isEqualTo(EvaluationModel.HAIKU);
@@ -332,182 +384,6 @@ class ModelSelectionServiceTest {
                 .isEqualTo(EvaluationModel.HAIKU);
     }
 
-    // ── Extended thinking flag ──
-
-    @Test
-    @DisplayName("isExtendedThinking returns false when no row exists")
-    void isExtendedThinking_noRow_returnsFalse() {
-        when(modelSelectionRepository.findByRunType(RunType.BRIEFING_BEST_BET))
-                .thenReturn(Optional.empty());
-
-        assertThat(modelSelectionService.isExtendedThinking(RunType.BRIEFING_BEST_BET)).isFalse();
-    }
-
-    @Test
-    @DisplayName("isExtendedThinking returns false when row has flag off")
-    void isExtendedThinking_flagOff_returnsFalse() {
-        when(modelSelectionRepository.findByRunType(RunType.BRIEFING_BEST_BET))
-                .thenReturn(Optional.of(ModelSelectionEntity.builder()
-                        .runType(RunType.BRIEFING_BEST_BET)
-                        .activeModel(EvaluationModel.SONNET)
-                        .extendedThinking(false)
-                        .build()));
-
-        assertThat(modelSelectionService.isExtendedThinking(RunType.BRIEFING_BEST_BET)).isFalse();
-    }
-
-    @Test
-    @DisplayName("isExtendedThinking returns true when row has flag on")
-    void isExtendedThinking_flagOn_returnsTrue() {
-        when(modelSelectionRepository.findByRunType(RunType.BRIEFING_BEST_BET))
-                .thenReturn(Optional.of(ModelSelectionEntity.builder()
-                        .runType(RunType.BRIEFING_BEST_BET)
-                        .activeModel(EvaluationModel.SONNET)
-                        .extendedThinking(true)
-                        .build()));
-
-        assertThat(modelSelectionService.isExtendedThinking(RunType.BRIEFING_BEST_BET)).isTrue();
-    }
-
-    @Test
-    @DisplayName("setExtendedThinking(BRIEFING_BEST_BET, true) saves flag on existing row")
-    void setExtendedThinking_existingRow_savesFlag() {
-        ModelSelectionEntity existing = ModelSelectionEntity.builder()
-                .id(1L)
-                .runType(RunType.BRIEFING_BEST_BET)
-                .activeModel(EvaluationModel.SONNET)
-                .extendedThinking(false)
-                .build();
-        when(modelSelectionRepository.findByRunType(RunType.BRIEFING_BEST_BET))
-                .thenReturn(Optional.of(existing));
-
-        boolean result = modelSelectionService.setExtendedThinking(RunType.BRIEFING_BEST_BET, true);
-
-        assertThat(result).isTrue();
-        ArgumentCaptor<ModelSelectionEntity> captor = ArgumentCaptor.forClass(ModelSelectionEntity.class);
-        verify(modelSelectionRepository).save(captor.capture());
-        ModelSelectionEntity saved = captor.getValue();
-        assertThat(saved.isExtendedThinking()).isTrue();
-        assertThat(saved.getRunType()).isEqualTo(RunType.BRIEFING_BEST_BET);
-        assertThat(saved.getActiveModel()).isEqualTo(EvaluationModel.SONNET);
-        assertThat(saved.getUpdatedAt())
-                .isCloseTo(LocalDateTime.now(ZoneOffset.UTC), within(5, ChronoUnit.SECONDS));
-    }
-
-    @Test
-    @DisplayName("setExtendedThinking creates new row with HAIKU default when none exists")
-    void setExtendedThinking_noRow_createsWithHaikuDefault() {
-        when(modelSelectionRepository.findByRunType(RunType.BRIEFING_BEST_BET))
-                .thenReturn(Optional.empty());
-
-        boolean result = modelSelectionService.setExtendedThinking(RunType.BRIEFING_BEST_BET, true);
-
-        assertThat(result).isTrue();
-        ArgumentCaptor<ModelSelectionEntity> captor = ArgumentCaptor.forClass(ModelSelectionEntity.class);
-        verify(modelSelectionRepository).save(captor.capture());
-        ModelSelectionEntity saved = captor.getValue();
-        assertThat(saved.isExtendedThinking()).isTrue();
-        assertThat(saved.getActiveModel()).isEqualTo(EvaluationModel.HAIKU);
-        assertThat(saved.getRunType()).isEqualTo(RunType.BRIEFING_BEST_BET);
-        assertThat(saved.getUpdatedAt())
-                .isCloseTo(LocalDateTime.now(ZoneOffset.UTC), within(5, ChronoUnit.SECONDS));
-    }
-
-    @Test
-    @DisplayName("setExtendedThinking(false) clears flag on existing row")
-    void setExtendedThinking_existingRow_clearsFlag() {
-        ModelSelectionEntity existing = ModelSelectionEntity.builder()
-                .id(1L)
-                .runType(RunType.BRIEFING_BEST_BET)
-                .activeModel(EvaluationModel.OPUS)
-                .extendedThinking(true)
-                .build();
-        when(modelSelectionRepository.findByRunType(RunType.BRIEFING_BEST_BET))
-                .thenReturn(Optional.of(existing));
-
-        boolean result = modelSelectionService.setExtendedThinking(RunType.BRIEFING_BEST_BET, false);
-
-        assertThat(result).isFalse();
-        ArgumentCaptor<ModelSelectionEntity> captor = ArgumentCaptor.forClass(ModelSelectionEntity.class);
-        verify(modelSelectionRepository).save(captor.capture());
-        assertThat(captor.getValue().isExtendedThinking()).isFalse();
-    }
-
-    @Test
-    @DisplayName("getAllExtendedThinkingConfigs returns false for all run types by default")
-    void getAllExtendedThinkingConfigs_allFalseByDefault() {
-        when(modelSelectionRepository.findByRunType(RunType.BLUEBELL_GLOSS)).thenReturn(Optional.empty());
-        when(modelSelectionRepository.findByRunType(RunType.BRIEFING_BEST_BET)).thenReturn(Optional.empty());
-        when(modelSelectionRepository.findByRunType(RunType.BRIEFING_GLOSS)).thenReturn(Optional.empty());
-        when(modelSelectionRepository.findByRunType(RunType.AURORA_EVALUATION)).thenReturn(Optional.empty());
-        when(modelSelectionRepository.findByRunType(RunType.AURORA_GLOSS)).thenReturn(Optional.empty());
-        when(modelSelectionRepository.findByRunType(RunType.BATCH_NEAR_TERM)).thenReturn(Optional.empty());
-        when(modelSelectionRepository.findByRunType(RunType.BATCH_FAR_TERM)).thenReturn(Optional.empty());
-
-        var result = modelSelectionService.getAllExtendedThinkingConfigs();
-
-        assertThat(result).hasSize(9);
-        assertThat(result).allSatisfy((runType, flag) -> assertThat(flag).isFalse());
-    }
-
-    @Test
-    @DisplayName("getAllExtendedThinkingConfigs returns true for BRIEFING_BEST_BET when set")
-    void getAllExtendedThinkingConfigs_briefingEnabled_returnsTrue() {
-        when(modelSelectionRepository.findByRunType(RunType.BLUEBELL_GLOSS)).thenReturn(Optional.empty());
-        when(modelSelectionRepository.findByRunType(RunType.BRIEFING_BEST_BET))
-                .thenReturn(Optional.of(ModelSelectionEntity.builder()
-                        .runType(RunType.BRIEFING_BEST_BET)
-                        .activeModel(EvaluationModel.SONNET)
-                        .extendedThinking(true)
-                        .build()));
-        when(modelSelectionRepository.findByRunType(RunType.BRIEFING_GLOSS)).thenReturn(Optional.empty());
-        when(modelSelectionRepository.findByRunType(RunType.AURORA_EVALUATION)).thenReturn(Optional.empty());
-        when(modelSelectionRepository.findByRunType(RunType.AURORA_GLOSS)).thenReturn(Optional.empty());
-        when(modelSelectionRepository.findByRunType(RunType.BATCH_NEAR_TERM)).thenReturn(Optional.empty());
-        when(modelSelectionRepository.findByRunType(RunType.BATCH_FAR_TERM)).thenReturn(Optional.empty());
-
-        var result = modelSelectionService.getAllExtendedThinkingConfigs();
-
-        assertThat(result.get(RunType.BRIEFING_BEST_BET)).isTrue();
-        assertThat(result.get(RunType.BLUEBELL_GLOSS)).isFalse();
-        assertThat(result.get(RunType.AURORA_EVALUATION)).isFalse();
-    }
-
-    @Test
-    @DisplayName("setExtendedThinking works for AURORA_EVALUATION (not hardcoded to BRIEFING_BEST_BET)")
-    void setExtendedThinking_auroraEvaluation_savesCorrectRunType() {
-        when(modelSelectionRepository.findByRunType(RunType.AURORA_EVALUATION))
-                .thenReturn(Optional.empty());
-
-        boolean result = modelSelectionService.setExtendedThinking(RunType.AURORA_EVALUATION, true);
-
-        assertThat(result).isTrue();
-        ArgumentCaptor<ModelSelectionEntity> captor = ArgumentCaptor.forClass(ModelSelectionEntity.class);
-        verify(modelSelectionRepository).save(captor.capture());
-        assertThat(captor.getValue().getRunType()).isEqualTo(RunType.AURORA_EVALUATION);
-        assertThat(captor.getValue().isExtendedThinking()).isTrue();
-    }
-
-    @Test
-    @DisplayName("isExtendedThinking for two run types independently respects each row")
-    void isExtendedThinking_twoRunTypesAreIndependent() {
-        when(modelSelectionRepository.findByRunType(RunType.BRIEFING_BEST_BET))
-                .thenReturn(Optional.of(ModelSelectionEntity.builder()
-                        .runType(RunType.BRIEFING_BEST_BET)
-                        .activeModel(EvaluationModel.SONNET)
-                        .extendedThinking(true)
-                        .build()));
-        when(modelSelectionRepository.findByRunType(RunType.AURORA_EVALUATION))
-                .thenReturn(Optional.of(ModelSelectionEntity.builder()
-                        .runType(RunType.AURORA_EVALUATION)
-                        .activeModel(EvaluationModel.HAIKU)
-                        .extendedThinking(false)
-                        .build()));
-
-        assertThat(modelSelectionService.isExtendedThinking(RunType.BRIEFING_BEST_BET)).isTrue();
-        assertThat(modelSelectionService.isExtendedThinking(RunType.AURORA_EVALUATION)).isFalse();
-    }
-
     @Test
     @DisplayName("ASK and ASK_READY are configurable run types, with a HAIKU default when no row exists")
     void askRunTypesAreConfigurable() {
@@ -520,17 +396,22 @@ class ModelSelectionServiceTest {
         assertThat(modelSelectionService.getAllConfigs()).containsKeys(RunType.ASK, RunType.ASK_READY);
     }
 
-    @Test
-    @DisplayName("Ask accepts exactly Haiku 4.5, Haiku 5.5 and Sonnet 4.6; every other run type keeps all "
-            + "selectable models")
-    void allowedModelsPerRunType() {
-        assertThat(ModelSelectionService.allowedModels(RunType.ASK))
-                .containsExactly(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.SONNET);
-        assertThat(ModelSelectionService.allowedModels(RunType.ASK_READY))
-                .isEqualTo(ModelSelectionService.allowedModels(RunType.ASK));
-        assertThat(ModelSelectionService.allowedModels(RunType.BATCH_NEAR_TERM))
-                .isEqualTo(EvaluationModel.selectable());
-        assertThat(ModelSelectionService.allowedModels(RunType.BRIEFING_BEST_BET))
-                .isEqualTo(EvaluationModel.selectable());
+    @ParameterizedTest
+    @EnumSource(RunType.class)
+    @DisplayName("every run type's allowed models: Ask's set, everything selectable for briefing gloss "
+            + "and the two batch types, and everything but Haiku 5.5 (thinking) elsewhere")
+    void allowedModelsPerRunType(RunType runType) {
+        List<EvaluationModel> expected = switch (runType) {
+            case ASK, ASK_READY -> List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55,
+                    EvaluationModel.SONNET);
+            case BRIEFING_GLOSS, BATCH_NEAR_TERM, BATCH_FAR_TERM -> List.of(EvaluationModel.HAIKU,
+                    EvaluationModel.HAIKU_55,
+                    EvaluationModel.HAIKU_55_T, EvaluationModel.SONNET, EvaluationModel.SONNET_55,
+                    EvaluationModel.SONNET_56, EvaluationModel.OPUS);
+            default -> List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.SONNET,
+                    EvaluationModel.SONNET_55, EvaluationModel.SONNET_56, EvaluationModel.OPUS);
+        };
+
+        assertThat(ModelSelectionService.allowedModels(runType)).containsExactlyElementsOf(expected);
     }
 }

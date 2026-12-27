@@ -9,7 +9,9 @@ import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.service.DirectionalSamplingGeometry;
 import com.gregochr.goldenhour.service.OpenMeteoResponseParser;
+import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.OpenMeteoService;
+import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +45,7 @@ public final class BatchWeatherPrefetcher {
     private final OpenMeteoService openMeteoService;
     private final SolarService solarService;
     private final Clock clock;
+    private final RecentForecastCache recentForecastCache;
 
     /**
      * Constructs a {@code BatchWeatherPrefetcher}.
@@ -50,12 +53,23 @@ public final class BatchWeatherPrefetcher {
      * @param openMeteoService bulk weather + cloud-point pre-fetch
      * @param solarService     solar azimuth and event time helpers
      * @param clock            UTC clock supplying "now" for upwind sampling
+     * @param recentForecastCache receives each fetched grid cell's forecast for the cycle's briefing to reuse
      */
     public BatchWeatherPrefetcher(OpenMeteoService openMeteoService, SolarService solarService,
-            Clock clock) {
+            Clock clock, RecentForecastCache recentForecastCache) {
         this.openMeteoService = openMeteoService;
         this.solarService = solarService;
         this.clock = clock;
+        this.recentForecastCache = recentForecastCache;
+    }
+
+    /**
+     * The Open-Meteo cool-off in force right now, read when a pre-fetch comes back short so the abort can say why.
+     *
+     * @return the in-force cool-off, or empty when none is
+     */
+    public java.util.Optional<OpenMeteoClient.CoolOffState> currentCoolOff() {
+        return openMeteoService.currentCoolOff();
     }
 
     /**
@@ -86,6 +100,9 @@ public final class BatchWeatherPrefetcher {
      * elevation, so two coordinates in one cell could previously differ slightly. This adopts the
      * same one-fetch-per-cell assumption {@code BriefingWeatherLoader} already makes.
      *
+     * <p>Each group's forecast is also written to the {@link RecentForecastCache} so the cycle's briefing
+     * can reuse it. Write only: the cycle never reads the cache.
+     *
      * @param candidates the candidate set
      * @param sink       receives each Open-Meteo call made, for the cycle's job run
      * @return coord-key → prefetched weather result, empty if the fetch returned nothing
@@ -99,7 +116,7 @@ public final class BatchWeatherPrefetcher {
         for (ForecastCandidate c : candidates) {
             LocationEntity loc = c.location();
             String coordKey = OpenMeteoService.coordKey(loc.getLat(), loc.getLon());
-            String groupKey = loc.hasGridCell() ? "cell:" + loc.gridCellKey() : "coord:" + coordKey;
+            String groupKey = RecentForecastCache.cellKey(loc);
             if (fetchCoords.putIfAbsent(groupKey, new double[]{loc.getLat(), loc.getLon()}) == null) {
                 representativeKey.put(groupKey, coordKey);
             }
@@ -118,6 +135,7 @@ public final class BatchWeatherPrefetcher {
             if (shared == null) {
                 continue;
             }
+            recentForecastCache.put(group.getKey(), shared.forecastResponse());
             for (String coordKey : group.getValue()) {
                 result.putIfAbsent(coordKey, shared);
             }

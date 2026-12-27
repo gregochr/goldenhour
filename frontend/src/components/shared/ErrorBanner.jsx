@@ -7,8 +7,8 @@ export default function ErrorBanner({ message, className = '', 'data-testid': te
   if (!message) return null;
 
   return (
-    <div className={`bg-red-900/20 border border-red-700 rounded-lg p-4 ${className}`.trim()} data-testid={testId}>
-      <p className="text-red-400 text-sm">{message}</p>
+    <div className={`bg-danger/10 border border-danger rounded-lg p-4 ${className}`.trim()} data-testid={testId}>
+      <p className="text-danger text-sm">{message}</p>
     </div>
   );
 }

@@ -47,10 +47,10 @@ export function failedRunsText(count) {
  * Active (go) · "{n} failed runs" (amber, while enabled) · Disabled (off) · Disabled after failures (coral).
  *
  * @param {object} loc the location
- * @returns {{key: string, tone: 'go'|'amber'|'coral'|'off', label: string}}
+ * @returns {{key: string, tone: 'go'|'amber'|'danger'|'off', label: string}}
  */
 export function locationStatus(loc) {
-  if (isAutoDisabled(loc)) return { key: 'auto-disabled', tone: 'coral', label: 'Disabled after failures' };
+  if (isAutoDisabled(loc)) return { key: 'auto-disabled', tone: 'danger', label: 'Disabled after failures' };
   if (!loc.enabled) return { key: 'disabled', tone: 'off', label: 'Disabled' };
   if ((loc.consecutiveFailures ?? 0) > 0) {
     return { key: 'failing', tone: 'amber', label: failedRunsText(loc.consecutiveFailures) };

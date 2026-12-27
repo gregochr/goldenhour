@@ -93,12 +93,23 @@ Default local credentials: `admin` / `golden2026`
 
 H2 console: `http://localhost:8082/h2-console` (JDBC: `jdbc:h2:file:./data/goldenhour`, user: `sa`, pass: empty). Reset: delete `backend/data/goldenhour.mv.db` and `.lock.db`.
 
-**Ask PhotoCast locally (no Docker, no spend).** `application-local.yml` commits `photocast.ask.enabled: true` and `stub: true`: `StubAskEngine` answers from the real tools with templated text, makes no Anthropic call and writes no cost row, so Ask appears and a local run costs nothing. ⚠️ **Turning `stub` off locally bills the real Anthropic key (about 1p a typed question) — never do it to "try the real thing"**; override it on the command line for one deliberate run. `seed-local-fixture` is `false` in the file and is a one-run override (`-Dspring-boot.run.arguments=--photocast.ask.seed-local-fixture=true`, best against a fresh file: `--spring.datasource.url=jdbc:h2:file:./data/ask-fixture;AUTO_SERVER=TRUE`, port 8083, add `--server.port=8093` if a parallel session holds it): under the `local` profile only (it refuses otherwise) it writes three `Fixture …` regions, 22 locations named `… (fixture)`, rated entries through `BriefingEvaluationService.mergeFromBatch`/`mergeWoodlandFromBatch` — the pipeline's own write path, never the table — and synthetic tide extremes into YOUR H2 file, then builds a briefing, which makes the gloss and best-bet Claude calls with whatever `ANTHROPIC_API_KEY` is set (hence not a default; set a dummy key and a dead HTTPS proxy to be certain nothing leaves the machine). Then `POST /api/admin/ask/ready/precompute` (works on the stub), `npm run dev`, and the OWNER signs in — a session cannot. There is no BEST BET locally (a window's pick needs the region's Claude gloss headline and the fixture makes none), so the Ready `BEST_*` anchor can only be rehearsed by unit fixtures, and "pick 1 wears BEST BET" needs a real gloss. `AskLocalFixtureSeeder` lives under `backend/src/local/java`, compiled only by `-Plocal-dev` (so the recipe's `./mvnw -Plocal-dev spring-boot:run` must keep the profile; a run without it has no seeder bean, and neither it nor `LocalH2EnumWidener` is in the production jar or priced by any CI gate; their tests are under `backend/src/local-test/java`, run only with `-Plocal-dev`). `docs/engineering/ask-photocast-plan.md` §9 is the recipe, §11 the owner's browser checklist and §12 the production enable checklist.
+**Ask PhotoCast locally (no Docker, no spend).** `application-local.yml` commits `photocast.ask.enabled: true` and `stub: true`: `StubAskEngine` answers from the real tools with templated text, makes no Anthropic call and writes no cost row, so Ask appears and a local run costs nothing. ⚠️ **Turning `stub` off locally bills the real Anthropic key (about 1p a typed question) — never do it to "try the real thing"**; override it on the command line for one deliberate run. `seed-local-fixture` is `false` in the file and is a one-run override (`-Dspring-boot.run.arguments=--photocast.ask.seed-local-fixture=true`, best against a fresh file: `--spring.datasource.url=jdbc:h2:file:./data/ask-fixture;AUTO_SERVER=TRUE`, port 8083, add `--server.port=8093` if a parallel session holds it): under the `local` profile only (it refuses otherwise) it writes three `Fixture …` regions, 22 locations named `… (fixture)`, rated entries through `BriefingEvaluationService.mergeFromBatch`/`mergeWoodlandFromBatch` — the pipeline's own write path, never the table — and synthetic tide extremes into YOUR H2 file, then builds a briefing, which makes the gloss Claude calls with whatever `ANTHROPIC_API_KEY` is set (hence not a default; set a dummy key and a dead HTTPS proxy to be certain nothing leaves the machine). Then `POST /api/admin/ask/ready/precompute` (works on the stub), `npm run dev`, and the OWNER signs in — a session cannot. There is no BEST BET locally (a window's pick needs the region's Claude gloss headline and the fixture makes none), so the Ready `BEST_*` anchor can only be rehearsed by unit fixtures, and "pick 1 wears BEST BET" needs a real gloss. `AskLocalFixtureSeeder` lives under `backend/src/local/java`, compiled only by `-Plocal-dev` (so the recipe's `./mvnw -Plocal-dev spring-boot:run` must keep the profile; a run without it has no seeder bean, and neither it nor `LocalH2EnumWidener` is in the production jar or priced by any CI gate; their tests are under `backend/src/local-test/java`, run only with `-Plocal-dev`). `docs/engineering/ask-photocast-plan.md` §9 is the recipe, §11 the owner's browser checklist and §12 the production enable checklist.
 
-**Local H2 clean-up beans (`backend/src/local/java`, `local` profile, H2 only, never fail startup).** Local runs never apply Flyway, so a migration that deletes rows never reaches `backend/data/`. `LocalH2EnumWidener` keeps old enum columns accepting new values; `LocalH2TermRunTypeCleanup` (sync-engine retirement Phase 3, the local twin of V196) deletes the retired `VERY_SHORT_TERM`/`SHORT_TERM`/`LONG_TERM` rows of `job_run` (and their `api_call_log` children) and `model_selection`, and every `prompt_test_result`/`prompt_test_run` row, in `afterSingletonsInstantiated` so it runs before anything reads `job_run`. Their tests live in `backend/src/local-test/java` and run with `-Plocal-dev`. Name a new bean here when you add one.
+**Local H2 clean-up beans (`backend/src/local/java`, `local` profile, H2 only, never fail startup).** Local runs never apply Flyway, so a migration that deletes rows never reaches `backend/data/`. `LocalH2EnumWidener` keeps old enum columns accepting new values; `LocalH2TermRunTypeCleanup` (sync-engine retirement Phase 3, the local twin of V196) deletes the retired `VERY_SHORT_TERM`/`SHORT_TERM`/`LONG_TERM` rows of `job_run` (and their `api_call_log` children) and `model_selection`, and every `prompt_test_result`/`prompt_test_run` row, and drops the orphaned `model_selection.extended_thinking` column (best-bet retirement R2b-1: an old file declares it `NOT NULL` with no default, so inserts would fail once the entity stopped mapping it), in `afterSingletonsInstantiated` so it runs before anything reads `job_run`. Their tests live in `backend/src/local-test/java` and run with `-Plocal-dev`. Name a new bean here when you add one.
 
 ---
 
+
+## The colour guard (Fell F2c)
+
+`frontend/src/test/controlsStandard.test.js` also fails on a raw colour. Exactly what it catches:
+
+- **`colour-literal`**: in non-test `src` JS, a hex of 6 or 8 digits, or of 3 or 4 digits that contains a letter (`#fff`, `#1a2b`), or a colour function (`rgb()`, `rgba()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`), in any string, template or JSX attribute; a digit-only 3 or 4 digit hex (`#000`, `#333`, `#1234`) only in a colour position: a colour attribute (`fill`, `stroke`, `color`, `stop-color`, `flood-color`, `lighting-color`), a style-object or options key naming a colour (`color`, `fillColor`, `background`, `border*`, `outline*`, `fill`, `stroke`, `*Shadow`), an assignment to a colour member (`ctx.fillStyle = ...`), `addColorStop`, or inside a Tailwind arbitrary value (`bg-[#000]`, `[color:#333]`); a CSS named colour (`white`, `red` ...) in those same positions, in `text-[red]`-style arbitrary values and in a `var(--x, red)` fallback. A `#123` in prose, an `href`, an id or a `title` is never a hit, and `none`, `transparent`, `currentColor`, `inherit` and `var(--color-*)` are allowed.
+- In stylesheets, every hex outside the `@theme` and `@theme static` blocks counts (`#000` included), as does a colour function, a named colour in a colour property, a `var(--x, #fff)` fallback literal, a colour in an `@apply` arbitrary value, and a `--color-*` declaration outside a theme block.
+- **`tw-palette-colour`**: a Tailwind default-palette utility (`text-gray-900`, `bg-red-500/10`, `bg-white`, with variants and opacity) in JS strings or after `@apply`.
+- **Not caught** (the guard reads literals, not computed values): a colour built at run time (`` `#${hex}` ``, a lookup that returns a hex from data), a digit-only 3 or 4 digit hex outside the positions above (for instance a bare `'#000'` passed to a function), and a colour in a non-string form such as an RGB array (those belong in `utils/palette.js`).
+
+Use a token (`text-ink`, `bg-danger/10`), `var(--color-*)` or `color-mix(in srgb, var(--color-x) N%, transparent)` (in a class, `color-mix(in_srgb,var(--color-x)_N%,transparent)`, never a space). In an SVG presentation attribute use a plain `var()` only; a `color-mix()` goes in `style={{ fill: ... }}`. JS that paints a canvas or Leaflet layer keeps its colours in `utils/palette.js`, named by role (the one whole-file exemption). Counted exceptions sit in `controlsStandard.allowlist.js` with a reason: the Met Office colours (`utils/warnings.js`), the heat-field alpha mask (`heatFieldKernel.js`) and the score-ramp stops (`scoreRamp.js`, `F3:`). Phase labels: `U<n>` or `F<n>` with an optional lowercase suffix (`F3a` ranks as F3, so an `F3:` entry fails at F3a); `compareToAllowlist` throws when `CURRENT_PHASE` is not a label. jsdom cannot resolve `var()` or `color-mix()`, so a computed-style test reads declaration text or substitutes resolved colours into the injected CSS. Role colours: errors and destructive actions use `danger` / `danger-2`; warnings use `caution`; `verdict-5` and `verdict-4` are the served-tier word colours only (one token per tier, never a status). Spec: `screen-spec.md` section 3, C8.
 
 ## Test Standards
 
@@ -119,6 +130,14 @@ only in CI), frontend **8,398** Vitest tests in **331** files (`npx vitest run`)
 
 ---
 
+## The entry size limit
+
+`npm run check:entry` (CI's frontend build job) fails when the gzip total of the files `index.html` references passes
+its ceiling, JS and CSS separately; lazy chunks, AuthPages included, do not count. The numbers, with the date and the
+sizes they were measured from, are in `frontend/scripts/entryBudget.mjs`, and every run prints the headroom. If it
+fails, make the code lazy or smaller, or raise that number in the same PR and say why there. Lower it after a saving:
+build from a clean `npm ci`, run the check, and set each ceiling to the printed bytes plus 3 KB (JS) or 1 KB (CSS).
+
 ## The E2E smoke gate (Playwright, a required check)
 
 `E2E — Playwright smoke` (the `e2e` job in `.github/workflows/ci.yml`) is a **required, merge-blocking check**,
@@ -133,6 +152,21 @@ runs it through the production `nginx.conf` in an `nginx:alpine` container; a lo
 `sheet-helpers.js` holds the location-sheet assertions; `global-setup.js` writes the one-time bits of per-user
 state (the admin's postcode prompt dismissal, and the Coming up "seen" mark for all three accounts). The older `src/test/e2e/forecast.spec.js` (run by
 `playwright.config.js`, which ignores `smoke/`) is manual.
+
+**The clock is pinned (one instant for the backend and every browser).** The fixture is dated from the backend's UK
+"today" at boot, so a run that crossed UK midnight left it and the browser on different days (PR #2164's red run: seeded
+at 23:58 UTC, the warning and Glance specs failed from 00:00). `frontend/src/test/e2e/smoke/pinned-clock.js` fixes one
+instant per run, **12:00 UTC on the UK date the run began** (12:00 or 13:00 UK: far from UK midnight and from the 01:00 UTC
+DST change), and every clock ticks on from it in real time. `playwright.smoke.config.js` sets `E2E_FIXED_INSTANT` and
+`E2E_PIN_REAL_START_MS` in the main process (workers inherit them; an explicit `E2E_FIXED_INSTANT` wins, but keep it on the real UK date: a week-shifted pin fails the
+calendar-dependent Coming up watch spec). The backend reads them through `E2ePinnedClock` (`backend/src/local`, `@Profile("local & !prod")`, a
+`@Primary` `RewindAwareClock` over an offset system clock, only when `scripts/e2e-smoke-backend.sh` passes
+`photocast.e2e.pinned-clock.*`; `AppConfig.clock()` and production are untouched). The browser reads it through
+`page.clock.install` in the `context` fixture of `fixture.js` (timers stay real), and Node-side specs through
+`pinnedNow()` / `pinnedUkToday()`. A spec must never read `new Date()` for "today"; use those. Raw `Instant.now()` calls
+in the backend (JWT issue and expiry) still read the real clock, which is harmless.
+
+**Rating steps use `stepIntoPastDay`, never `stepIntoPast`.** The window's "Past" pill flips 30 min after the earliest place's event but each place opens "How was it?" 30 min after its own, and the seeded places' real sunrise and sunset times spread over about 14 minutes; in that gap `stepIntoPast` lands on a window where the middle chip has no rating block. `stepIntoPastDay` steps to an earlier UK day, where every chip is ratable at any time of day.
 
 **The `deploy-smoke` project (Phase 4)** is the last of the four projects (`smoke`, `roles-write`, `logout`, `deploy-smoke`; it depends on all three). Its one spec, `deploy-smoke.spec.js`, runs `scripts/post-deploy-smoke.sh` (the production post-deploy probe) against the seeded stack as `pro`, and against a tiny Node stub site (`deploy-smoke-stub.js`, a free port) that breaks one thing at a time, asserting the exit codes (0 pass, 1 release broken, 3 inconclusive, 4 misconfigured). It spawns the script **asynchronously** (a blocking spawn would stop the stub answering). It logs in as `pro` and logs out, which is account-wide, hence last. The shell-script tests (`scripts/test/*.test.sh`, CI job `Shell — script tests`) are described in `platform.md`, "Automatic rollback".
 
@@ -182,6 +216,22 @@ window from T-3 to T+4 (T-4 is left empty on purpose, so the window control reac
   so the E2E job runs `./mvnw -Plocal-dev test -Dtest='E2eLocalFixtureSeeder*,E2eRoleUsers*'` and `./mvnw -Plocal-dev generate-test-sources
   checkstyle:check`. ⚠️ The `generate-test-sources` is not optional: `-Plocal-dev` adds the two roots in that phase, and a bare
   `checkstyle:check` audits neither (it passes with a deliberate violation in `src/local`).
+- **One Met Office warning (`E2eWarningFixture`).** The seeder's last collaborator inserts one real (non-simulated) Yellow
+  rain warning, `E2E-FIXTURE-1`, through `WeatherWarningVersionRepository.save` (the poller's path), bumps
+  `ServedBriefingEpoch`, and records one successful poll in `WarningPollStatus` (E2E only). It covers exactly the Lake
+  District's six places (a square, no other region) and is valid for **one window only, T+1 sunset** (two hours either side
+  of that day's six sunsets), so the Map shows its chip on that window and on no other, and the a11y scans of the first
+  window never see it. The script sets `--photocast.warnings.api-key=e2e-fake-never-sent` (the feature is dormant and
+  serves nothing without a key), a dead loopback `--photocast.warnings.base-url`, and `--photocast.warnings.poll-stale-minutes=1440`
+  (nothing ever polls, so the feed must not go stale mid-suite). There is no scheduler row locally, so `scheduler.spec.js`
+  still reads none. The seeder's self-check fails the seed unless `/api/warnings` serves exactly the two fixture warnings (the first over those six
+  places), enabled and not stale. The wording is paraphrased from the real feed's shape, not copied.
+  **A second warning, `E2E-FIXTURE-2` (WW2)**, gives the Where section something to show: an *updated* (version 2.00, with an
+  update description) Amber wind warning over a square holding eleven places in all three regions (Yorkshire Dales six,
+  Lake District three, Northumberland Coast two), with two Met Office areas (`NE`, `YH`), valid for **T+2 sunset only**, so the
+  T+1 window still shows exactly one row and `map-glance.spec.js` is unchanged. The self-check now requires exactly these two
+  warnings, the second updated, spanning at least two regions and naming two areas. The user guide's warning shots are taken
+  from this stack.
 - **Dates.** Everything is relative to the server's UK "today" at boot. A run that crosses a sunrise or sunset (about 0.2-0.4%
   of runs) makes the first window past, so **no spec uses the first window**, none asserts a fixed count, and every expected
   star comes from the served forecast, keyed by the window's `data-ev-id`.
@@ -190,16 +240,19 @@ window from T-3 to T+4 (T-4 is left empty on purpose, so the window control reac
 
 | Spec | What it asserts |
 |---|---|
-| `tabs.spec.js` | The tab bar is Plan, Coming up, Map, Operations (waits for the Map tab, which appears only once the forecast has loaded); each tab renders (heat cards, the almanac list, a Leaflet container, Operations). Never the desktop's opening tab: Map is preferred only if `/api/forecast` lands within 1.5 s, so every spec clicks its tab. |
-| `phone.spec.js` | At 390 px the four tabs are there and Plan is selected. |
+| `screen.spec.js` | The one screen (one-screen-plan.md O3): no tab list and no Map button, and every device opens on This week; This week renders its heat cards, Further ahead its almanac list, and a card opens a Leaflet map view. The ☰ menu: the admin's has Operations, a Pro and a Lite reader's have no such row at all; Escape closes it with focus on its button. Operations opens from the menu, hides the screen, closes with "‹ PhotoCast" (focus back on ☰), Back steps out of a sub-view and then out of the view, an admin's `#manage/runs` link opens it on load, and a non-admin's is cleared without ever fetching the `ManageView` chunk. Rewritten from `tabs.spec.js`, which went with the tabs. |
+| `phone.spec.js` | At 390 px there is no tab bar, This week is on screen, and the ☰ menu holds Settings and Sign out. |
+| `map-phone-overflow.spec.js` | At 360, 375 and 390 (Chromium mobile emulation, not a real phone) the Map states (default, Best bet reason, Regions, Filters, windows, List, callout) keep every shown element inside the viewport and add no inner horizontal scroller or clipped overflow. It measures boxes, not `documentElement.scrollWidth` (the Map root and sheets clip). 320 is report-only (`M1_REPORT=1`, known debt); `M1_SHOTS=<dir>` saves screenshots. |
+| `emailed-links.spec.js` | A reset link on `/reset` and an invitation on `/register`, each opened over the sign-in page: no reload, the fragment stripped, the right form shown. Nothing is submitted. |
 | `map.spec.js` | Leaflet draws and tiles are requested (a counter, polled); every visible chip's star equals the served star for the active window; a chip opens the callout whose score agrees; the close button and Escape both close it. Chips are the visible ones **by role** and polled, after `data-placed="true"` on `map-labels` (the placement-settled signal, a one-line frontend seam). |
 | `window-stepping.spec.js` | From the current window forward to the last (`›` disables, no wrap), back through today into the past (`wf-win-past` appears), the keyboard with the pill focused, then `‹` loading the two older days (T-3 with rows, T-4 empty) and stopping at the floor, where `‹` is disabled and the status line explains why. At each step the pill changes and every chip present in both windows changes star. A phone leg uses the peek sheet. |
-| `drilldown-map.spec.js` | Chip, callout, "Four days here", the location sheet (one row opens expanded; its detail response is awaited from a waiter registered before the click), a second row's lazily fetched detail, and the Escape order back out (sheet, focus to the reason line, selection). |
-| `drilldown-plan.spec.js` | Heat card, window sheet, a place, the location sheet: two dialogs deep, never three (a MutationObserver installed before load records the maximum concurrent `.app-safe-modal` and `aria-modal`). Bamburgh Beach shows the rising-tide fact; an inland place does not. Escape closes the top layer first; the close buttons work. |
-| `door1-obstacles.spec.js` | Moved here from `src/test/e2e/`: no overlay control covers a field chip in any matrix window, at 1280 and at 390 px. The pointer is parked off the sheet after each card click so a spot card's hover peek cannot cover the field; a failure names the covering element. |
-| `roles.spec.js` | Read-only role gating, signed in as `lite` and `pro` (not the admin, so the sign-out hazard does not apply). Every non-admin: no Operations tab, and `GET /api/admin/scheduler/jobs` is 403 through `page.request` (the page's hygiene never sees it), with the admin's 200 as the control. LITE: Pro doors (`wf-heat-bestbets-upsell-*` on the Plan, `wf-scores-upsell-*` in a location sheet) open a worded popover with a Pro pill and no link; Ask is locked (`ask-field[data-locked]`, the Pro lens, the upsell) and no `/api/ask*` request is made; "How was it?" is locked (`pro-pill`, "Rating is part of Pro.", no write); chips outside the picks carry `data-gated`, the callout says "Outside your sub-regions" and the sheet shows `location-sheet-outside`; and the served `/api/forecast`, `/api/briefing/evaluate/scores` and `/api/briefing` carry no Fiery/Golden scores, no written why and no picks, with the gated places unrated, against PRO's full bodies as the contrast. PRO: none of the locks. |
+| `drilldown-map.spec.js` | Chip, callout and region panel on the seeded scores, and the Escape order back out. Read the spec for the current list. |
+| `drilldown-plan.spec.js` | A heat card opens the Map on that window (by click, by Enter from the card's one tab stop, and by the legend's overhang), with no dialog left open; a place from Find opens the map on its card with no dialog left open. Escape closes the sheet; the close button works. |
+| `map-glance.spec.js` | The Glance-to-Map doors: a Plan card opens the Map on its window; Map to List to a row lands on the callout and Escape peels one layer; the Best bet reason opens and closes; and the warning row on the T+1 sunset window (opened by its `data-ev-id`, never the first window) is a `map-warning-row` button that expands and collapses the full warning in place (`aria-expanded`, `aria-controls`, the region under the row, the attribution, no stale line), closes by the row again and by one Escape. |
+| `roles.spec.js` | Read-only role gating, signed in as `lite` and `pro` (not the admin, so the sign-out hazard does not apply). Every non-admin: (no Operations menu row: `screen.spec.js`), and `GET /api/admin/scheduler/jobs` is 403 through `page.request` (the page's hygiene never sees it), with the admin's 200 as the control. LITE: Pro doors (`wf-heat-bestbets-upsell-*` on the Plan, `wf-scores-upsell-*` on a place card) open a worded popover with a Pro pill and no link; Ask is locked (`ask-field[data-locked]`, the Pro lens, the upsell) and no `/api/ask*` request is made; "How was it?" is locked (`pro-pill`, "Rating is part of Pro.", no write); chips outside the picks carry `data-gated`, the callout says "Outside your sub-regions" and the sheet shows `location-sheet-outside`; and the served `/api/forecast`, `/api/briefing/evaluate/scores` and `/api/briefing` carry no Red Sky/Golden Hour scores, no written why and no picks, with the gated places unrated, against PRO's full bodies as the contrast. PRO: none of the locks. |
 | `roles-write.spec.js` | The Pro reader rates one past window (`outcome-rating-block`): the `PUT /api/outcome/ratings` is 200, the block reads rated, and the row reads back from `GET /api/outcome/ratings`. The only spec that writes shared state, so it is its own serial project, `roles-write` (`dependencies: ['smoke']`, `workers: 1`), before `logout`. |
 | `nginx.spec.js` | The production nginx config, read FROM the mounted file (`E2E_NGINX_CONF`; each parse asserts it matched). **Skips unless `E2E_WEB=nginx`.** The document's CSP equals the config's `$csp` (the mode guard: a silent fall back to `vite preview` fails here); the seven `add_header ... always` names of `location /`, each once with the configured value, on the shell, a hashed asset and a deep link (`page.request` and `headersArray()`); caching (`no-cache` on the shell and a deep link, `public` and `immutable` plus a far `Expires` on assets); the SPA fallback (`try_files` only: the app has no client router); `/assets/missing.js` is a 404 that still carries the headers; the sha256 of the `<script nomodule>` body is in the CSP (Chromium skips that script before CSP, so a stale hash logs nothing); the first `/api/status/stream` event arrives within 8 s through the proxy (measured at about 20 ms; a buffering nginx would hold it to the 30 s heartbeat); no inline `<style>` on any tab or in the window sheet. Not covered: `worker-src` (service workers are blocked). |
+| `large-text-width.spec.js` | At 320 px with text at 200% (the `--fs-*` tokens doubled, then every computed font size doubled, both through the CSSOM) the main screen has no sideways scroll, before or after enlarging, and the sky word stays inside its card: admin with the postcode prompt (also at 125% and 150%, at 320 and 360), Pro at home with the light popover closed and open (the popover wholly on screen) and with a saved plan's strip on This week, admin planning from a long-named place with and without its light times and with the Drive popover open (also at 125% and 390), Lite with every Further ahead row opened (mocked almanac) and with Drive open when away. An open popover must still be open after enlarging, and wholly on screen. At normal text the masthead row is still 51 px, and the ☰ menu and Drive catchers cover the screen and close on a press far down (the masthead and lens are size containers). |
 | `ask.spec.js`, `scheduler.spec.js`, `auth.spec.js`, `logout.spec.js` | As in Phase 2. Ask asserts the box and its allowance only: nothing runs `AskReadyPrecompute`, so no Ready answers exist. |
 
 The browser Back button closes the top dialog (`back-closes-dialogs-plan.md`; PR 2a wires Settings, the guide, the Ask sheet,
@@ -240,12 +293,22 @@ confirms, the aurora modals and the sub-region sheet), and `back.spec.js` tests 
   `dockerd`, the owner's laptop has none and does not need it). CI pulls the image in its own step, so pull time is not
   charged to Playwright's 60 s server timeout.
 
+**Chromium's apt packages in CI** (`.github/actions/chromium-deps`, used by the smoke job and `a11y.yml`;
+`scripts/ci-chromium-deps.sh`): the `.deb` files are cached, keyed on the runner image version, the Playwright version
+and the script, and a hit installs them with `dpkg` and fetches nothing. A miss runs `playwright install-deps` with apt
+set to download only, 150 s per mirror (the runner's own, then `archive.ubuntu.com`, then `mirrors.edge.kernel.org`), and
+installs from the files with the two `dpkg` calls apt itself makes (`--auto-deconfigure --unpack`, then
+`--configure --pending`: the runner mostly upgrades, and `libasound2-data` breaks the older `libasound2t64` without it).
+A cache that half installs is repaired with a bare `apt-get -f install` before the fresh download. All mirrors failing
+fails the job. The package list is Playwright's own on both routes. Its
+tests are `scripts/test/ci-chromium-deps.test.sh`.
+
 **Run it locally** (JDK 25, as for any backend work; no `application.yml` needed; ports 8083 and 4173 free, or 8082 and 80 in nginx mode):
 
 ```bash
 cd backend && ./mvnw -Plocal-dev -Dmaven.test.skip=true package     # the jar, with H2 and src/local/java
 cd frontend && npm run build
-cd frontend && npx playwright install chromium                       # once
+cd frontend && ./node_modules/.bin/playwright install chromium       # once, after npm ci
 cd frontend && npm run test:e2e:smoke
 ```
 
@@ -298,7 +361,7 @@ prints the hygiene findings below instead of failing on them, which is how to di
   local profile does not run), so no scheduled job registers. A spec asserts `GET /api/admin/scheduler/jobs` is empty, so a
   future seeder that adds rows fails loudly (the seeder never writes `scheduler_job_config` or `model_selection`).
   `photocast.ask.seed-local-fixture` stays off: it triggers a briefing build.
-- **The Map tab appears late.** `App.jsx` offers it only once a forecast (or a real aurora alert) exists, so the tab bar
+- **The Map tab appears late.** `AppMain.jsx` offers it only once a forecast (or a real aurora alert) exists, so the tab bar
   has three tabs for a moment after login. Every spec waits for the Map tab before reading the bar.
 - **Ask** renders its box and the allowance line. A typed question returns 503 `TYPED_UNAVAILABLE` from the stub, which the
   dock renders gracefully but which is a console error, so the spec sends none.
@@ -323,8 +386,8 @@ nginx-served stack as the smoke gate. ⚠️ It is **its own workflow, not a job
 - **Run it:** build the jar and `npm run build` as above, then `cd frontend && E2E_WEB=nginx E2E_API_PORT=8082 npm run test:e2e:a11y`
   (needs Docker), or without `E2E_WEB` for `vite preview` on 8083. `npm run a11y:summary` prints the folded table
   (`scripts/a11y-summary.mjs`, also saved as `test-results/a11y/summary.md` and appended to `$GITHUB_STEP_SUMMARY` in CI).
-- **What is scanned**, each as its own test per project: the sign-in page, Plan, Coming up, Map, Operations, the Plan window sheet,
-  the location sheet (opened over the window sheet) and the Map callout (the peek sheet on a phone). Whole page, tags `wcag2a`,
+- **What is scanned**, each as its own test per project: the sign-in page, Plan, Coming up, Map, Operations, Find with its Areas group, the area sheet,
+  the place card (from Find, with its Bookmark toggle) and the Map callout (the peek sheet on a phone). Whole page, tags `wcag2a`,
   `wcag2aa`, `wcag21a`, `wcag21aa`, **no `disableRules` and no `exclude`**. A test fails only on `serious` or `critical`; each
   scan writes `test-results/a11y/<project>-<scan>.json` and attaches the full axe result. The records live beside
   `test-results/a11y-artifacts` (Playwright's outputDir, emptied at each start), never inside it.
@@ -336,36 +399,94 @@ nginx-served stack as the smoke gate. ⚠️ It is **its own workflow, not a job
   reported in the PR summary. That includes the PR that adds the job. The exception ends when the owner adds it to branch
   protection.
 
-### Prompt regression in CI (approval-gated, never required)
+### Maven in CI: wrapper, dependency cache and retry
+
+`backend/.mvn/wrapper/maven-wrapper.properties` is `only-script`, so `mvnw` downloads the Maven distribution with a single
+`wget`/`curl` and no retry. A transient `repo.maven.apache.org` failure used to fail a job in seconds with
+`wget: Failed to fetch ...apache-maven-<v>-bin.zip`. Every workflow job that runs `./mvnw` therefore runs the composite
+action `.github/actions/maven-wrapper` right after the JDK setup (and after checkout): it caches `~/.m2/wrapper` (key: hash
+of `maven-wrapper.properties`) and warms the distribution with `./mvnw -v`, up to 3 attempts with a 10 s / 20 s backoff,
+then fails with a clear `::error::`. A new workflow job that calls `./mvnw` must add the same step. `backend/Dockerfile`
+uses Alpine's `apk` Maven, not the wrapper, so it is unaffected.
+
+The dependency cache (`~/.m2/repository`) has one saver: `ci.yml`'s Backend job, which runs `actions/cache@v4` under
+setup-java's own key shape (`setup-java-<OS>-<arch>-maven-<pom hash>`) with a prefix `restore-keys`, and saves only when
+the job succeeded. E2E, a11y, codeql, pitest and real-api-smoke are restore-only (`actions/cache/restore@v4`, prefix-matching
+on `setup-java-<OS>-` alone, because `runner.arch` renders `X64` while setup-java writes `x64`), because none of them runs
+the full verify build and a cache they saved would be partial yet an exact hit for every later job on that pom. The reason: setup-java's `cache: maven` keys on the pom hash alone and never falls back, so every PR that
+changed `backend/pom.xml` (every Dependabot bump) logged `maven cache is not found` and downloaded the whole tree cold in
+several jobs at once; on PR #2059 Maven Central answered HTTP 429 through every retry and the E2E job died before any test.
+`security-scan` still uses setup-java's own `cache: maven` on `main` (its cache input is tied to the NVD handling) and is
+the one remaining saver of a non-Backend cache.
+
+The Backend job also warms the `local-dev` profile (`dependency:go-offline -Plocal-dev`, right after `clean verify`), because
+the restore-only jobs build with `-Plocal-dev` and its `build-helper-maven-plugin` is not part of the plain verify build. The
+2026-12-04 E2E failure proved it: the cache restored (a hit), then `build-helper-maven-plugin-3.8.0.pom` returned HTTP 429
+three times and the job died. Any new profile a restore-only job builds with must be warmed in the Backend job the same way. Adding artifacts to the saved cache needs a key bump (the Backend key carries a
+`-localdev-` segment for this), because an exact hit never re-saves; the restore-only jobs prefix-match and are unaffected.
+
+Every real Maven command in CI runs through `scripts/mvn-retry.sh`: up to 3 attempts, waiting 60 s then 120 s, and only when
+the failure is a transient repository transfer error (429/5xx/timeout/reset). A compile or test failure is never re-run.
+
+### Prompt regression in CI (a label-triggered smoke, never required)
 
 `Prompt regression (approval-gated)` (`.github/workflows/prompt-regression.yml`, Phase 5b) runs the real-Claude
-`prompt-regression` classes on pull requests that change prompt or evaluation code. It is **its own workflow**, never a job in
-`ci.yml`, and **never a required check**: a run that is waiting for approval, skipped or expired is normal and is not awaited
-before a merge (CLAUDE.md step 6 names its jobs, `Prompt regression — sky` and `Prompt regression — ask`).
+`prompt-regression` classes on pull requests that change prompt or evaluation code, as a **smoke test once per PR** (below). It is **its own workflow**, never a job in
+`ci.yml`, and **never a required check**: a skipped run is normal, and a red run is reported, never awaited, before a merge
+(CLAUDE.md step 6 names its jobs, `Prompt regression — sky` and `Prompt regression — ask`). The workflow's name still says
+"approval-gated" because it is the check name and `prompt-regression-workflow.test.sh` pins it; the gate itself is off (below).
 
-- **How it triggers.** `pull_request` (opened, synchronize, reopened, ready_for_review) and `workflow_dispatch`. A `changes` job
+⚠️ **CI does not cover production's sky model (owner rule, 2026-11-28, moved to Haiku 5.5 (thinking) on 2026-12-26; CLAUDE.md
+step 6).** The sky job runs on `SKY_MODEL` (Sonnet 5.5), but production's Batch Near-Term and Batch Far-Term have both run on
+Haiku 5.5 (thinking), `HAIKU_55_T`, since 2026-12-23. The rule was written when Far-Term ran on Haiku 4.5, which turns any cap in
+text sent with every request into a general rule (`haiku-local-caps-plan.md` §1). #1967 put a FOGBOUND cap on the shared
+schema; CI and the Sonnet ValleyMist run were green, and on Haiku 4.5 the `st-marys-7apr` clear sky fell from 3★ to 1★ on 8 of 8
+runs until #1970 took the cap off. So a PR that changes the sky system prompt, `PromptBuilder`'s user message or
+`buildOutputConfig()` asks, in a "Before merge (owner-run)" section of its body, for the owner's Haiku 5.5 (thinking) Sky-Rating Eval
+(Operations → Sky Eval, 8 runs per fixture), and does not merge until the owner reports it: at least 99% of all runs in band
+(one miss in 176), and no fixture worse than on `main`, where one stray run does not count as worse (owner, 2026-12-27; it was
+"every fixture in band", but this model was approved at 175 of 176). A single CI run on Haiku was considered and rejected: Haiku varies too much run to run for one draw to
+decide anything.
+
+- **The smoke (owner, 2026-11-27).** The paid jobs run only when the `run-prompt-regression` label is added to the PR (remove and
+  re-add it to rerun); never on a push. The session adds the label once, as the last step before merge, when Codex is clean on
+  the PR head (the same moment auto-merge is enabled), then reports the result and never awaits it. A PR smoke is the sky quick
+  check (`SKY_RUNS=1`) plus `AskPromptRegressionTest`, about $0.25 a run from measured usage (sky 13 Sonnet calls, one Ask
+  class). The full suites (every `Ask*RegressionTest`, the ValleyMist advisory step, and `sky_runs=8` if chosen) run from a
+  manual `workflow_dispatch` with `scope=full` (the default for a manual run; `scope=smoke` gives the PR shape). This replaced
+  full runs on every push, which exhausted the CI key's cap on 2026-11-27.
+- **How it triggers.** `pull_request` (opened, synchronize, reopened, ready_for_review, labeled) and `workflow_dispatch`. A `changes` job
   (no secrets, no environment) takes a three-dot `git diff` against the merge base (`fetch-depth: 0`) and feeds it to
   `scripts/prompt-regression-paths.sh`, which prints `sky=` and `ask=`. The globs are written out in that script and pinned by
   `scripts/test/prompt-regression-paths.test.sh`; shared files (the Anthropic client, `PromptUtils`, `AppConfig`, `DayLabels` and
   so on) set both, and `backend/pom.xml` sets both only when its diff mentions `anthropic`, `prompt-regression` or `surefire`.
-  Fork PRs and Dependabot never reach the paid jobs; for an SDK bump the owner runs the workflow manually.
-- **What runs.** `sky`: `SkyRatingRegressionTest`, `BestBetAuroraPromptRegressionTest` and `SystemPromptTokenCountTest` with
-  `SKY_MODEL=SONNET_55` and `SKY_RUNS` (1 on a PR; 1 or 8 by the dispatch input). `ValleyMistPromptRegressionTest` runs in its own
-  `continue-on-error` step and is reported, never failing, until the owner approves its assertions. `ask`: `Ask*RegressionTest`
+  Fork PRs and Dependabot never reach the paid jobs; for an SDK bump the owner runs the workflow manually. The job's `paid` output is
+  true only on a manual run or when the added label is exactly `run-prompt-regression`; both paid jobs also require it.
+- **What runs.** `sky`: `SkyRatingRegressionTest` and `SystemPromptTokenCountTest` with
+  `SKY_MODEL=SONNET_55` and `SKY_RUNS` (1 on a PR; 1 or 8 by the dispatch input). On `scope=full` only, `ValleyMistPromptRegressionTest` runs in its own
+  `continue-on-error` step and is reported, never failing, until the owner approves its assertions. That step passes
+  `-Dregression.model="$SKY_MODEL"`, so it runs on the same model as the sky step (before 2026-11-27 it silently ran on the
+  test's HAIKU default). `ask`: `AskPromptRegressionTest` in the smoke, `Ask*RegressionTest` on `scope=full`,
   with `-DforkCount=1`; any skipped Ask test is shown red in the summary, because a skipped paid test checked nothing.
   `PromptReplayHarnessTest` never runs. The step summary (`scripts/prompt-regression-summary.py`, read from the surefire
   `TEST-*.xml`) and the uploaded reports use `if: ${{ !cancelled() }}`, so a red test step still produces them.
-- **Approval.** Both jobs run in the `prompt-regression` GitHub environment, whose required reviewer is the owner; nothing spends
-  money without a click. The key is the environment secret `PROMPT_REGRESSION_ANTHROPIC_API_KEY`, a separate, spend-capped key
-  (never the production or smoke key), and a run fails fast when it is empty. ⚠️ **The approval is a cost gate, not a sandbox.**
-  Once approved, the PR head's workflow, tests, pom plugins and Maven wrapper all run with the key.
-- **Owner's pre-approval checklist (B3).** Before clicking Approve, read the PR's diff of `.github/**`, `backend/pom.xml`, `.mvn/**`,
-  `mvnw` and `backend/src/test/**`. Anything there that is not obviously about the prompt under test is a reason to reject the run.
+- **No approval gate (owner's choice, 2026-11-27).** Both jobs run in the `prompt-regression` GitHub environment, which holds the
+  key but has **no required reviewer**: a labelled PR runs the paid jobs at once (before the smoke change, on every open or push; observed on
+  PR #1967 and on the `main` run before it: each job started about 3 s after it was queued). The original design (2026-11-08)
+  had the owner as required reviewer, so nothing spent money without a click; to restore that, tick Required reviewers on the
+  environment and update this section and CLAUDE.md step 6. The key is the environment secret
+  `PROMPT_REGRESSION_ANTHROPIC_API_KEY`, a separate, spend-capped key (never the production or smoke key), and a run fails fast
+  when it is empty; the spend cap is now the only cost limit. ⚠️ **Same-repository PRs only, and that is the security boundary.**
+  A same-repository PR's head workflow, tests, pom plugins and Maven wrapper all run with the key, with no click in between;
+  fork PRs and Dependabot never reach the paid jobs.
+- **Owner's review checklist (B3, was the pre-approval checklist).** On a prompt-changing PR, read its diff of `.github/**`,
+  `backend/pom.xml`, `.mvn/**`, `mvnw` and `backend/src/test/**` as part of reviewing it. Anything there that is not obviously about
+  the prompt under test is a reason to look hard at what the paid run did with the key.
 - **Costs** (estimates): sky quick (k=1) about 25 calls on Sonnet 5.5, roughly $0.10-0.30 and 5 minutes; sky eval (k=8, dispatch
   only) 80+ calls, roughly $1-2 and 20-40 minutes; ask about 145 asks on Haiku, roughly $1.50-3.60 and 30-50 minutes. A newer push
-  to the same branch cancels a stale run (`concurrency` per job), so an unapproved run costs nothing.
-- **Manual runs.** Actions, Prompt regression, Run workflow: choose `suite` (`sky`, `ask`, `both`) and `sky_runs` (`1` or `8`). The
-  same environment approval applies.
+  to the same branch cancels a stale run (`concurrency` per job). The smoke costs one run per labelled PR.
+- **Manual runs.** Actions, Prompt regression, Run workflow: choose `suite` (`sky`, `ask`, `both`), `sky_runs` (`1` or `8`) and `scope` (`smoke` or `full`, default `full`). They
+  start at once, like PR runs.
 - **Tests.** `scripts/test/prompt-regression-{paths,summary,workflow}.test.sh` run in `Shell — script tests`; the scripts are
   ShellChecked by `Shell — ShellCheck`. `actionlint` is not part of CI.
 
@@ -466,6 +587,19 @@ runs mutations.
 ---
 
 
+## The production build: propTypes and shared date formatters
+
+`vite build` drops propTypes (React 19 ignores them) through `frontend/scripts/stripPropTypes.mjs` (`apply: 'build'`,
+so `npm run dev` and Vitest keep them and tests may assert them). It removes top-level `X.propTypes = ...`
+statements, the constants built from `PropTypes` that only those read (an exported one keeps its name with `undefined`)
+and then the `prop-types` import. Removed text is overwritten with spaces, so lines, columns and sourcemaps are
+unchanged. The build **fails** if surviving code reads `.propTypes`, or imports a blanked constant and still reads it:
+do not use a shape as runtime data (give the data its own constant).
+
+Dates on a reader's screen go through `utils/intlFormat.js` (`formatDate`, one memoised `Intl.DateTimeFormat` per
+locale and option content), not `toLocale*String` with options, which builds a formatter on every call. Always pass
+`timeZone`, and name the fields to print.
+
 ## Speeding Up the Dev Build Cycle
 
 `./mvnw clean verify` runs Checkstyle → compile → test → JaCoCo → SpotBugs → repackage — ~6–7 min, and
@@ -515,7 +649,82 @@ Exit `0` is the gate; the grep is only for reading the detail. Use the `!**/inte
 
 **Backend changed-lines check.** On `pull_request` runs the backend job also runs `diff-cover` (pinned `10.0.0`) over `backend/target/site/jacoco/jacoco.xml` against the PR's base branch and fails when under 90% of the lines the PR adds or changes under `backend/src/main` are covered; it needs `fetch-depth: 0` on the checkout and a `git fetch` of the base ref, like the frontend step. JaCoCo's `sourcefile` paths are package-relative (`com/gregochr/.../Foo.java`), so `--src-roots backend/src/main/java` is required to map them onto the diff's `backend/src/main/java/...` paths, and it must run from the repo root. ⚠️ Without `--src-roots` nothing matches, diff-cover prints "No lines with coverage information in this diff" and exits 0 (proved locally), so a green run on a PR that changes `src/main` must show real percentages in the job summary. Tests, resources and a PR with no `src/main` change are absent from the report and pass. Line coverage only. Locally, after the `verify` command above (the per-class gate may fail it; the XML is written at the `test` phase either way): `pip install diff-cover==10.0.0` then, from the repo root, `diff-cover backend/target/site/jacoco/jacoco.xml --src-roots backend/src/main/java --compare-branch=origin/main --fail-under=90`. The diff covers committed, staged and unstaged changes.
 
-**Frontend coverage floor.** CI's Vitest step is `npm run test:coverage` (`vitest run --coverage`, v8 provider via `@vitest/coverage-v8`, pinned to the exact vitest version). The floor is `test.coverage.thresholds` in `frontend/vite.config.js`: global lines / statements / functions / branches, the figure measured on 2026-11-04 rounded down to a whole percent (99 / 98 / 98 / 95; raised three times: 97 / 96 / 96 / 93 → 98 / 97 / 97 / 93 by tests for the API wrappers and the simulation UIs → 99 / 98 / 98 / 94 by tests for the auth context, hooks, utils and remaining API wrappers → 99 / 98 / 98 / 95 by the per-file branch tests below). `include` is `src/**/*.{js,jsx}` so untested files count as 0%. **Per-file floor:** every file in `src/**` must also reach **95% lines and 90% branches on its own**, enforced by a glob entry with `perFile` in the same `thresholds` block (the run fails naming the file), so a new file must arrive with its tests. Vitest applies a top-level `perFile` to every file and a glob entry cannot relax it, so the glob excludes by name the two files whose remaining branches truly cannot be reached, and each has its own entry with its measured figure (they still cannot fall further): `TurnstileWidget.jsx` (81% branches: the `typeof document` SSR guard, a null container ref, and a re-render over an existing widget id that the once-only effect can never hold, and the `!cancelled` re-checks after the cleanup has cleared the poll) and `runs/StartRunScope.jsx` (87%: the `if (allRef.current)` null arm in an effect, since React sets the ref first). A guard that protects real behaviour (a double submit, a race, a stale response) is never an exception: it gets a test (`FixedDelayEditor`'s double-click guard is tested with two native clicks in one `act`). Do not add a file to that list to dodge writing a test. **Changed-lines check.** On `pull_request` runs CI also runs `diff-cover` (pinned `10.0.0`, installed with pip) over `coverage/lcov.info` against the PR's base branch and fails when under 90% of the lines the PR adds or changes under `frontend/src` are covered, so a PR cannot hide untested code inside a high global total. Only files present in lcov count (the `include`/`exclude` above), so tests, `src/test/**` and `src/main.jsx` are ignored; a PR with no covered source changes reports "No lines with coverage information in this diff" and passes. It gates line coverage only: diff-cover reads `BRDA` but cannot gate branches separately. Locally, after `npm run test:coverage`: `pip install diff-cover==10.0.0` then, from the repo root, `sed 's#^SF:#SF:frontend/#' frontend/coverage/lcov.info > /tmp/lcov-root.info && diff-cover /tmp/lcov-root.info --compare-branch=origin/main --fail-under=90` (the `SF:` rewrite is needed: lcov paths are relative to `frontend/`, diff-cover resolves them against the repo root, and without it nothing matches and the check passes vacuously). **Ratchet rule: raise the numbers when coverage rises; never lower them without the owner's say-so.** `npm test` stays the plain, no-coverage run. Output goes to the ignored `frontend/coverage/`.
+### The build lock: one heavy build at a time per machine
+
+Several agents build in worktrees of this repository on one box, and parallel full builds can bring it down.
+`scripts/with-build-lock.py CMD [ARGS...]` (Python 3.9 or later, standard library only) runs `CMD` while holding an
+`flock` on `~/.cache/goldenhour/build.lock` (directory override: `GOLDENHOUR_BUILD_LOCK_DIR`), so every session and
+worktree of one user on one machine queues for the same lock. It is a convention, not an enforcement: a command run
+without the prefix ignores it.
+
+**Wrap the heavy commands only:** `clean verify`, `npm run test:coverage`, the E2E smoke and the `-Plocal-dev`
+package. Not `compile`, a single test class, Checkstyle, lint, `dup` or `npm run build`. CI workflows and
+`release.sh` do not use it.
+
+```bash
+# from backend/
+python3 -I ../scripts/with-build-lock.py ./mvnw clean verify --batch-mode --no-transfer-progress \
+  -Dtest='!**/integration/**' -DfailIfNoSpecifiedTests=false >/tmp/v.log 2>&1; echo "exit: $?"
+python3 -I ../scripts/with-build-lock.py ./mvnw -Plocal-dev -Dmaven.test.skip=true package >/tmp/p.log 2>&1; echo "exit: $?"
+
+# from frontend/
+python3 -I ../scripts/with-build-lock.py npm run test:coverage
+python3 -I ../scripts/with-build-lock.py npm run test:e2e:smoke
+```
+
+**Exit 75 means "not run, the machine is busy": retry in a new call.** It is neither a pass nor a fail, so never
+report it as either. The last line the wrapper writes to stderr says so; with output redirected, that line is at the
+end of the log. Any other exit status is the command's own (128+n if signal n killed it; 126 or 127 if it could not
+be started).
+
+**Waiting.** A busy wrapper says at once who holds the lock (pid, start time, directory, command), repeats that
+every 60 s, and prints the time waited when it gets the lock. It gives up after `--max-wait` seconds (default 90,
+`0` = try once), which leaves most of a 600 s foreground command limit for the build itself. To queue for longer,
+run the call in the background and say how long:
+
+```bash
+python3 -I ../scripts/with-build-lock.py --max-wait 3600 ./mvnw clean verify ...   # with run_in_background
+```
+
+This is the exception to "run Maven in the foreground": use it when the machine stays busy across retries.
+
+**Behaviour and limits.**
+
+- The kernel frees an `flock` when its holders die, so there is no stale lock to delete. Deleting the lock file
+  while a build holds it lets a second build start.
+- The command inherits the lock: if the wrapper is `SIGKILL`ed, the orphaned build keeps holding it until it ends.
+  Once the command itself exits, the wrapper unlocks, so a daemon it left behind does not keep the lock, and any
+  work such a process still does is not covered.
+- A wrapped command that calls the wrapper again runs straight through (`GOLDENHOUR_BUILD_LOCK_HELD=1`). A
+  long-lived process started from a wrapped command inherits that variable and so skips the lock.
+- It fails open: if the lock file cannot be created or locked (read-only home, sandbox, a filesystem without
+  locks) it warns and runs the command unlocked.
+- Users with different home directories, containers and other machines do not share a lock.
+- SIGTERM, SIGINT and SIGHUP are forwarded to the direct child, which shares the wrapper's process group, so a
+  signal sent to the whole group (Ctrl-C) reaches the child twice.
+- Tested on Linux only (`scripts/test/with-build-lock.test.sh`, in CI's "Shell — script tests" job); it has not
+  been run on macOS.
+
+### Code-metrics budget (Checkstyle)
+
+Plan: `docs/engineering/code-quality-plan.md` §2.2 to §2.3 and §6. `backend/checkstyle.xml` stays the hard gate. A second config, `backend/checkstyle-metrics.xml`, counts size and complexity debt in `src/main` as **warnings**: `MethodLength` 60 (blank lines not counted), `CyclomaticComplexity` 12 (a `switch` counts as one decision), `ClassFanOutComplexity` 25 (annotations and `java.*` types left out), `NPathComplexity` 200, and `ParameterNumber` 7 on **methods only** (counted on constructors it is about 200, nearly all DTOs and records). The sixth limit, file length 500, counts **code lines only** and is applied by `checkstyle_budget.py`, not Checkstyle. There are no suppression filters, so `@SuppressWarnings("checkstyle:...")` and `CHECKSTYLE:OFF` do nothing.
+
+- **Code lines.** A line counts when it holds anything but white space and comments. A line with code and a comment counts; blank lines do not, including inside a text block; a text block's other lines do.
+- ⚠️ **The fan-out exclusions** (the XML comment has the detail). `excludedPackages` matches one exact package through the import; `excludedClasses` matches the bare name, so it would hide a project type of that name too (a shell test fails on one). A new annotation from a package that also holds real types is counted until its name is added. The `@Lazy`, `@Query` and `@JsonValue` annotations stay counted because a type of that name exists. A nested JDK type written through its outer class (`HttpClient.Builder`, `Thread.State`) is still counted too; `Map.Entry` is excluded by name.
+- **Where it runs.** The `metrics` execution of `maven-checkstyle-plugin` in `backend/pom.xml`, bound to `validate` beside the hard gate's `validate` execution, writes `backend/target/checkstyle-metrics.xml` and never fails the build. Its own `<configuration>` overrides everything the plugin-level block would leak in (the hard gate's `failsOnError=true`, console output, config, suppressions and cache file); the XML comment in the pom says why for each key. ⚠️ `-Dcheckstyle.*` properties do **not** override explicit pom values (a scratch run with `-Dcheckstyle.config.location` silently ran the hard gate). To reproduce it alone: `cd backend && ./mvnw checkstyle:check@metrics` (about 12 s, JDK 21 is enough, no compile). `./mvnw checkstyle:check` with no id runs the hard gate only; `./mvnw validate` runs both.
+- **The three files.** `backend/checkstyle-metrics-budget.json` holds how **many** findings each file has per limit (`{"<path from src/main/java/>": {"<Check>": n}}`, sorted). `backend/checkstyle-metrics-sizes.json` holds how **big** each of those is (`{"<path>": {"<Check>": [value, ...]}}`), because a count stays the same when a 600-line file becomes 3,000. `backend/checkstyle-metrics-exemptions.json` names the findings that are kept for good: `file`, `limit`, `ceiling`, `reason`, `findings` (how many, default 1) and, where a later clean-up will lower it, `lowerIn` (that batch). Exempt findings are in neither of the other two. ⚠️ A new exemption, or a higher ceiling, needs the owner; the script never writes that file.
+- **Room to grow.** File length, method length and fan-out may reach **10% above their recorded size** (`value * 10 <= record * 11`), so one more line does not fail a build. Path count, branch count and parameters may not grow at all. A recorded size never rises, so the room is given once. An exemption's ceiling already includes its room.
+- **`check`** (`python3 -I scripts/quality/checkstyle_budget.py check`, from the repo root) exits 1 on: a count **over** its budget (a pair not in the budget has budget 0), a budget row the code **no longer reaches**, a value past what its record allows or with no record, an exempt value over its ceiling, an exemption that matches fewer findings than it says, or an exemption with no reason (exit 2, as for any malformed file). A value below its record only prints a note. CI runs it in the Backend job after `verify`, with `if: always()`, so a JaCoCo or SpotBugs failure does not hide it.
+- **`write`** (`... checkstyle_budget.py write`, after `./mvnw checkstyle:check@metrics`) rewrites the budget and the sizes. A record stays or falls: growth inside the allowance keeps the old record, and a finding that moved to another file inherits the record it came from. It **refuses** (exit 1) when the sum would exceed the current budget's, when a value is past what its record allows, or when the sizes file is missing while the budget is not empty. ⚠️ It also refuses a legitimate split that leaves two files over 500 (one finding becomes two): get both halves under the limit, or take the split to the owner.
+- **After merging `main` into an older branch**, do not merge the JSON by hand: take `main`'s copy of the three files (`git show origin/main:backend/<file> > backend/<file>`), run `./mvnw checkstyle:check@metrics`, then `write`. An exemption whose finding is gone is reported as stale and deleted by hand.
+- **Rises against the base branch.** On pull requests CI copies the base's exemptions and sizes to `backend/target/metrics-base/` and runs `checkstyle_budget.py compare`, which prints one `::warning::` for each new exemption and each raised `findings`, ceiling or size, and never fails: a person decides. ⚠️ A new exemption for new debt, and the room freed when an old finding is exempted (the budget then has space for a new one), are caught by that warning and by review only.
+- **The sum ratchet.** On pull requests the Backend job also runs `scripts/quality/ratchet_sum.py --base <base branch's copy> --head backend/checkstyle-metrics-budget.json` and fails when the head's sum is higher, so hand-editing the JSON upward does not pass. A base without the file (the PR that added it) passes. The same script reads the frontend's ESLint suppressions file.
+- **Tests.** `scripts/test/checkstyle-budget.test.sh` and `scripts/test/ratchet-sum.test.sh`, run by `Shell — script tests`.
+- **Hotspots.** `python3 -I scripts/quality/hotspots.py 2026-06-01` prints churn × lines for backend and frontend; run it from the repo root after `git fetch origin`.
+
+**Frontend CI jobs.** `frontend-tests` runs Vitest as two shards on two runners (`npm run test:shard -- --shard=N/2`, thresholds off, blob and JSON reports uploaded for one day). `frontend-checks` runs lint, jscpd, the suppressions ratchet, the audit, the build and the nginx checks beside them. `frontend` ("Frontend — Lint, Test & Build", the required check) runs `always()` and fails unless changes, both shards and the checks succeeded (docs-only: it passes and the other two are skipped); it then runs `scripts/check-shard-reports.mjs` (every shard's report present, each ran a test), `npm run test:merge` (the floors below, on the merged coverage) and diff-cover. A failing test is named in its shard's log. "Re-run failed jobs" keeps the passing shard's report for a day; after that, re-run all jobs. Locally, `npm run test:coverage` still runs everything in one go. CI installs with `npm ci --ignore-scripts`, so dependencies' install scripts never run there.
+
+**Frontend coverage floor.** CI applies the floor to the merged shards; locally it is `npm run test:coverage` (`vitest run --coverage`, v8 provider via `@vitest/coverage-v8`, pinned to the exact vitest version). The floor is `test.coverage.thresholds` in `frontend/vite.config.js`: global lines / statements / functions / branches, the figure measured on 2026-11-04 rounded down to a whole percent (99 / 98 / 98 / 95; raised three times: 97 / 96 / 96 / 93 → 98 / 97 / 97 / 93 by tests for the API wrappers and the simulation UIs → 99 / 98 / 98 / 94 by tests for the auth context, hooks, utils and remaining API wrappers → 99 / 98 / 98 / 95 by the per-file branch tests below). `include` is `src/**/*.{js,jsx}` so untested files count as 0%. **Per-file floor:** every file in `src/**` must also reach **95% lines and 90% branches on its own**, enforced by a glob entry with `perFile` in the same `thresholds` block (the run fails naming the file), so a new file must arrive with its tests. Vitest applies a top-level `perFile` to every file and a glob entry cannot relax it, so the glob excludes by name the two files whose remaining branches truly cannot be reached, and each has its own entry with its measured figure (they still cannot fall further): `TurnstileWidget.jsx` (81% branches: the `typeof document` SSR guard, a null container ref, and a re-render over an existing widget id that the once-only effect can never hold, and the `!cancelled` re-checks after the cleanup has cleared the poll) and `runs/StartRunScope.jsx` (87%: the `if (allRef.current)` null arm in an effect, since React sets the ref first). A guard that protects real behaviour (a double submit, a race, a stale response) is never an exception: it gets a test (`FixedDelayEditor`'s double-click guard is tested with two native clicks in one `act`). Do not add a file to that list to dodge writing a test. **Changed-lines check.** On `pull_request` runs CI also runs `diff-cover` (pinned `10.0.0`, installed with pip) over `coverage/lcov.info` against the PR's base branch and fails when under 90% of the lines the PR adds or changes under `frontend/src` are covered, so a PR cannot hide untested code inside a high global total. Only files present in lcov count (the `include`/`exclude` above), so tests, `src/test/**` and `src/main.jsx` are ignored; a PR with no covered source changes reports "No lines with coverage information in this diff" and passes. It gates line coverage only: diff-cover reads `BRDA` but cannot gate branches separately. Locally, after `npm run test:coverage`: `pip install diff-cover==10.0.0` then, from the repo root, `sed 's#^SF:#SF:frontend/#' frontend/coverage/lcov.info > /tmp/lcov-root.info && diff-cover /tmp/lcov-root.info --compare-branch=origin/main --fail-under=90` (the `SF:` rewrite is needed: lcov paths are relative to `frontend/`, diff-cover resolves them against the repo root, and without it nothing matches and the check passes vacuously). **Ratchet rule: raise the numbers when coverage rises; never lower them without the owner's say-so.** `npm test` stays the plain, no-coverage run. Output goes to the ignored `frontend/coverage/`.
 
 **Don't use background Bash tasks for long Maven builds** — the background task output files are unreliable (often 0 bytes until the process finishes writing). Always run `./mvnw` in the foreground with an explicit `timeout` parameter so results come back immediately.
 
@@ -525,13 +734,13 @@ Exit `0` is the gate; the grep is only for reading the detail. Use the `!**/inte
 cd frontend && npm run test -- --reporter=dot   # ~8-10 min for the full suite (15.6k tests); coverage overhead was within run-to-run noise in one local measurement
 ```
 
-⚠️ **`npm run test` is NOT the frontend CI job.** That job is lint → Vitest with the coverage floor → **`npm audit
---audit-level=high`** → build, and the audit step is the one nothing local runs. It blocks on a
+⚠️ **`npm run test` is NOT the frontend CI check.** That check is lint, jscpd duplication ceiling (`npm run dup`), Vitest with the coverage floor, **`npm audit
+--audit-level=high`** and build, and the audit step is the one nothing local runs. It blocks on a
 *transitive* advisory nobody in this repo introduced, so the PR goes red on a change that touches no
-dependency file — which is exactly how P11 lost a CI round. Run all four before pushing:
+dependency file — which is exactly how P11 lost a CI round. Run all five before pushing:
 
 ```bash
-cd frontend && npm run lint && npm run test:coverage && npm audit --audit-level=high && npm run build
+cd frontend && npm run lint && npm run dup && npm run test:coverage && npm audit --audit-level=high && npm run build
 ```
 
 And when `npm audit` does fire, prefer a **surgical lockfile edit** to `npm audit fix`. The fix
@@ -549,7 +758,35 @@ three-line lockfile edit leaves `npm ci` refusing the tree (`Missing: brace-expa
 per `minimatch`), and an audit run over an EMPTY `node_modules` then reports 0 vulnerabilities,
 which is not evidence of anything.
 
-**Gate values are published.** When a gate value changes (`vite.config.js` coverage thresholds, the JaCoCo minimum, the SpotBugs threshold, `failBuildOnCVSS`, PIT `mutationThreshold`, the ZAP gate's risk level, or the required checks on `main`), update `landing/engineering.html` and its "Last checked" date in the same PR.
+⚠️ **Temporary audit allowlist (`scripts/npm-audit-allowlist.txt`).** CI runs `scripts/npm-audit.sh frontend high`,
+not bare `npm audit`. When an advisory has no patched release (nothing to pin), the owner can approve a
+narrow exception: one line, `GHSA-id | expires YYYY-MM-DD | reason`. When the audit fails with a finding (never
+a transport error, which still retries and then fails), the script re-reads the report as JSON and passes only if
+every vulnerability at or above the level, direct or transitive, is explained solely by live allowlisted
+advisory ids (a dependent that merely lists the package by name is explained only if everything it points at
+is). Any other advisory still fails, and a pass prints a `::warning::` naming each tolerated advisory and its
+expiry. An entry past its expiry date is ignored and prints an `::error::`, so the gate goes red again: fix the
+dependency or have the owner renew the line. Never add an entry without the owner's explicit approval; the
+logic lives in `scripts/npm-audit-allowlist.js`, tested by `scripts/test/npm-audit.test.sh`. First entry:
+GHSA-fc5q-39xc-vjpf (picomatch ReDoS, build-time tooling only), expires 2026-12-17.
+
+### Size and complexity rules (ESLint) and the suppressions ratchet
+
+Six rules run at `error` in `frontend/eslint.config.js` over `src`: `complexity` 15, `max-lines` 500, `max-lines-per-function` 80
+(both skip blanks and comments), `max-statements` 40, `max-depth` 4, `max-params` 5. In `src/test/**` the three length rules are
+off (a `describe` is one long function by design). They are `error` because ESLint's bulk suppressions count only severity-2
+messages. The debt that existed on 2026-12-04 is the baseline `frontend/eslint-suppressions.json` (`{file: {rule: {count}}}`,
+generated once with `--suppress-all`); the rules are in `docs/engineering/code-quality-plan.md` and the short rulebook is
+`frontend/eslint-suppressions.README.md`.
+
+- A violation beyond a file's count fails `npm run lint`, and ESLint then reports **every** violation of that file and rule, not only the new one.
+- A suppression that is no longer needed fails lint with exit 2: run `npx eslint src --prune-suppressions` and commit the smaller file. Every cleanup PR does this.
+- A **moved** violation is re-homed: prune, then `npx eslint src --suppress-rule <rule>`; the sum stays equal. `--suppress-all` is never run again.
+- **The sum ratchet.** CI's PR-only step `Lint suppressions never rise` runs `scripts/quality/ratchet_sum.py` over the base branch's copy of the file and the PR's; the sum of the `count` fields may not rise. A missing base file passes.
+- **No inline disables** of the six rules: `src/test/qualityDirectives.test.js` scans all of `src` (tests included) for a directive naming one, or a bare disable, and fails naming file and line.
+- **jscpd** (`npm run dup`, pinned `5.4.3`, run after lint in CI): `src`, javascript and jsx, tests ignored, strict mode, 70 tokens and 8 lines minimum. The `--threshold` is a percentage of duplicated lines and a **ceiling** (0.1% is about a hundred lines here): set at the measured 0.43% rounded up to 0.5, lowered when a cleanup removes duplication, never raised. Console reporter only, so it writes nothing to disk.
+
+**Gate values are published.** When a gate value changes (`vite.config.js` coverage thresholds, the ESLint suppressions baseline, the jscpd threshold, the JaCoCo minimum, the SpotBugs threshold, `failBuildOnCVSS`, PIT `mutationThreshold`, the ZAP gate's risk level, or the required checks on `main`), update `landing/engineering.html` and its "Last checked" date in the same PR.
 
 The core rule: `compile → single-class test → checkstyle:check → full verify` as a ladder. Only climb to `clean verify` when you're confident everything is clean — and gate each rung on the exit code, not on what the output appears to say. ⚠️ Every rung that reaches the full `test` phase must carry `-Dtest='!**/integration/**'`, because there is no local Docker and never will be; without it you get a Testcontainers stack trace instead of a test failure. The integration classes run in CI.
 
@@ -572,6 +809,7 @@ Stryker (`@stryker-mutator/core` + `@stryker-mutator/vitest-runner`, pinned to t
 so Dependabot bumps them together as the `stryker` group) mutates `frontend/src/utils/*.js` and checks
 that some test notices each fault. Config: `frontend/stryker.config.mjs`; workflow:
 `.github/workflows/stryker.yml`; plan and review record: `docs/engineering/frontend-mutation-testing-plan.md`.
+The dry run is the whole suite run serially under `bail 1`, so a test that races a 0 ms timer against React's async `act` fails there first (and fails every shard); `npx stryker run --dryRunOnly --mutate <one file>` reproduces it locally.
 It **runs weekly (Wednesday 03:00 UTC) and never blocks a PR**; a failed run opens a report through
 `ci-failure-issue.yml`, as `pitest.yml` does. Each shard has a mutation-score floor (`thresholds.break`).
 
@@ -592,8 +830,8 @@ It **runs weekly (Wednesday 03:00 UTC) and never blocks a PR**; a failed run ope
 
   The floor lives in the `plan` job's matrix (`"break"` per shard, asserted numeric), reaches Stryker as `STRYKER_BREAK` on the run step, and `stryker.config.mjs` reads it (a whole number 0-100, otherwise it throws; unset, as in every local run, it is `null`, so there is no floor). Ratchet rule: raise a floor, never lower one without the owner's say-so.
 
-- **Locally:** `cd frontend && npm run test:mutation` (add `-- --mutate 'src/utils/heatField.js'` to
-  narrow it). The dry run alone is about 18 minutes (15.4k tests, one worker, because the runner forces
+- **Locally:** `cd frontend && npm run test:mutation` (add `-- --mutate 'src/utils/heatField*.js'` to
+  narrow it; `heatField.js` itself is now only the re-exporting barrel, the code is in `heatFieldKernel/Masks/Contours/Draw.js`). The dry run alone is about 18 minutes (15.4k tests, one worker, because the runner forces
   `maxWorkers: 1`); a full run is 18,902 mutants at roughly 18 per minute (measured 2026-11-06 on a loaded laptop, four
   runners), about 17 hours, so **always narrow it**. An interrupted run (Ctrl-C) saves a partial
   incremental file and restores the originals; it may leave `stryker-setup-*.js` files behind (git-ignored). ⚠️ Interrupt only the main `stryker`
@@ -605,12 +843,19 @@ It **runs weekly (Wednesday 03:00 UTC) and never blocks a PR**; a failed run ope
   which the default one-level-deeper sandbox copy breaks. Run it on a clean checkout, and if a run is
   killed, check `git status` for a half-mutated `src/utils` file. The pool is `forks`, not the runner's
   default `threads`, because the suite pins `process.env.TZ`.
-- **Shape:** ten shards, split by first letters of the file name and balanced by line count (about 5k
-  lines, 1.9k mutants each), because one job would run for most of a day. The `plan` job owns the
-  shard list and fails the run if the globs do not match `src/utils/*.js` exactly once, so a new file
-  whose name starts outside every shard (for example `e…`, `k…`, `n…`) fails that check loudly: add its
-  glob to the lightest shard. **Add shards, never widen one**, if the run time grows; the first full run
-  of a shard must fit in its 350-minute job cap on its own.
+- **Shape:** ten shards, split by first letters of the file name and balanced by line count, because one job
+  would run for most of a day. The `plan` job owns the shard list and fails the run if the patterns do not take
+  every `src/utils/*.js` file exactly once. Every first letter has a home, so a new file needs no edit: shard 4
+  takes the other `m` names, shard 7 the other `s` names, and shard 10 the other `w` names, `n`, `x`, `y`, `z`
+  and anything not starting with a lower-case letter. A pattern starting `!` removes files that the shard's
+  earlier patterns added, so the order within a shard matters. `frontend/src/test/strykerShards.test.js` runs
+  the workflow's own script on every PR, including the missing-file and doubled-file failures. **Add shards,
+  never widen one**, if the run time grows; the first full run of a shard must fit in its 350-minute job cap
+  on its own.
+- **`disableTypeChecks: false`.** Stryker's default inserts `// @ts-nocheck` into JS files and HTML
+  `<script>` tags, and with `inPlace` that rewrites `index.html`, so `bootScript.test.js` (the boot script's
+  CSP hash) fails the dry run of every shard whose related tests include it. A test that reads a file's text
+  from disk sees what Stryker wrote there.
 - **Incremental state** (`incremental: true`) is saved only when a shard's run finishes. It travels as an
   artifact `stryker-incremental-<shard>` (30-day retention, uploaded `if: always()`), fetched at the start
   from the newest of the last 10 completed `stryker.yml` runs on `main` that has one for the shard, whatever its conclusion; `actions/cache` is not
@@ -619,6 +864,9 @@ It **runs weekly (Wednesday 03:00 UTC) and never blocks a PR**; a failed run ope
 - **Forced runs.** Incremental mode cannot see changes to `setup.js`, `vite.config.js` or dependency
   bumps, so `stryker run --force` re-tests everything: via the `force` input of a manual dispatch, and
   automatically on any scheduled run whose UTC day of the month is 7 or less (the first Wednesday).
+- **Import inside the test for module-level code.** A test meant to cover a module's constants or top-level functions must
+  import the module inside the test or in `beforeEach`. With `beforeAll` the module runs outside any single test, so Stryker
+  cannot attribute those mutants: they stay alive even on a forced run, and incremental mode keeps the old result.
 - **Deliberate trade-offs, revisit once reports exist:** `ignoreStatic: true` (module-level tables are
   static mutants that re-run every covering test) and `mutator.excludedMutations: ['StringLiteral']`
   (strings in `utils` are mostly user-facing labels: low value, high cost). `coverageAnalysis` is not

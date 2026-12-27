@@ -28,11 +28,11 @@ describe('AskContextChips', () => {
     expect(screen.getByTestId('ask-chip-view')).toHaveTextContent('Plan · all regions');
   });
 
-  it('says "follow-up · N so far" over a follow-up: a plain label, last, with no ✕', () => {
+  it('says "follow-up, N so far" over a follow-up: a plain label, last, with no ✕', () => {
     render(<AskContextChips viewLabel="Map · My area" windowLabel="Sat sunrise" followUp={3} />);
 
     const chip = screen.getByTestId('ask-chip-followup');
-    expect(chip).toHaveTextContent('follow-up · 3 so far');
+    expect(chip).toHaveTextContent('follow-up, 3 so far');
     expect(screen.getByTestId('ask-chip-view').nextElementSibling).toBe(chip);
     expect(screen.queryByRole('button')).toBeNull();
   });

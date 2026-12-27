@@ -103,6 +103,26 @@ describe('Window menu — opens down, fitted to the frame bottom', () => {
   });
 });
 
+describe('Window menu — in the map view\'s header, outside the pane', () => {
+  it('is fitted against the pane the view holds, not left at the 420px fallback', () => {
+    render(
+      <div data-map-screen="">
+        <header><div className="wf-map-chrome-tl-stand-in"><WindowControl events={EVENTS} activeIndex={0} onSelect={vi.fn()} /></div></header>
+        <div className="wf-map-tab" />
+      </div>,
+    );
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    // The pane's bottom, 600, less the menu's top, 160, less the 8px inset.
+    expect(room('wf-win-menu')).toBe('432px');
+  });
+
+  it('writes nothing where the control has neither a pane nor a view around it', () => {
+    render(<WindowControl events={EVENTS} activeIndex={0} onSelect={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    expect(room('wf-win-menu')).toBe('');
+  });
+});
+
 describe('Legend panel — opens UP, fitted to the frame top', () => {
   const legend = (
     <MapLegendPanel
@@ -185,8 +205,57 @@ describe('stylesheet', () => {
     },
   );
 
+  it('the window menu is a head over a scrolling body: the body scrolls, the box scrolls only in the short fit', () => {
+    const rule = (sel) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, s]) => s.trim() === sel).map(([, , body]) => body).join(' ');
+    expect(rule('.wf-win-menu.wf-win-menu-split')).toMatch(/display:\s*flex;[\s\S]*flex-direction:\s*column;/);
+    expect(rule('.wf-win-menu-split:not([data-fit="short"])')).toMatch(/overflow-y:\s*hidden;/);
+    expect(rule('.wf-win-menu-head')).toMatch(/flex:\s*none;/);
+    const body = rule('.wf-win-menu-body');
+    expect(body).toMatch(/overflow-y:\s*auto;/);
+    expect(body).toMatch(/overscroll-behavior:\s*contain;/);
+    expect(body).toMatch(/position:\s*relative;/);
+    expect(body).toMatch(/min-height:\s*0;/);
+    expect(rule('.wf-win-menu-split[data-fit="short"] > .wf-win-menu-body')).toMatch(/overflow:\s*visible;/);
+  });
+
   it('an open Regions or window menu lifts its cluster to the menus rung', () => {
     expect(css).toMatch(/\.wf-map-chrome-tl:has\(\.wf-win-menu\)/);
     expect(css).toMatch(/\.wf-map-chrome-tl:has\(\.wf-win-menu\)\s*\{\s*z-index:\s*1500;\s*\}/);
+  });
+});
+
+describe('the frame a toolbar menu is measured against (Fell F5f)', () => {
+  it('climbs past the top-left chrome group, which is only the toolbar\'s own offset parent', () => {
+    // jsdom has no layout: stand in for the browser's `offsetParent` chain toolbar -> group -> frame.
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+      configurable: true,
+      get() {
+        if (this.classList.contains('toolbar-stand-in')) return this.closest('[data-testid="wf-map-chrome-tl"]');
+        if (this.getAttribute('data-testid') === 'wf-map-chrome-tl') return this.closest('.wf-frame-stand-in');
+        return null;
+      },
+    });
+    rects['wf-frame-stand-in'] = { top: 100, bottom: 600 };
+    rects['wf-jump-menu'] = { top: 300, bottom: 720 };
+    try {
+      render(
+        <div className="wf-map-tab">
+          <div className="wf-frame-stand-in">
+            <div data-testid="wf-map-chrome-tl">
+              <div className="toolbar-stand-in">
+                <RegionsJump open onOpenChange={vi.fn()} rows={REGIONS} onSelectRegion={vi.fn()} />
+              </div>
+            </div>
+          </div>
+        </div>,
+      );
+      // Measured to the frame's bottom (600 - 300 - 8), not to the group's own (zero-size) box.
+      expect(room('wf-jump-menu')).toBe('292px');
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, 'offsetParent', original);
+      else delete HTMLElement.prototype.offsetParent;
+    }
   });
 });

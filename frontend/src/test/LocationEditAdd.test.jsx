@@ -2,29 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import LocationManagementView from '../components/LocationManagementView.jsx';
 
-vi.mock('../api/forecastApi', () => ({
-  fetchLocations: vi.fn(),
-  addLocation: vi.fn(),
-  updateLocation: vi.fn(),
-  setLocationEnabled: vi.fn(),
-  geocodePlace: vi.fn(),
-  enrichLocation: vi.fn(),
-  resetLocationFailures: vi.fn(),
-  fetchValleyFloorCandidates: vi.fn(),
-  fetchValleyFloorCell: vi.fn(),
-}));
-vi.mock('../api/regionApi', () => ({ fetchRegions: vi.fn() }));
-vi.mock('../api/areaApi', () => ({
-  fetchAreas: vi.fn(),
-  fetchUncoveredLocations: vi.fn(),
-  createArea: vi.fn(),
-  updateArea: vi.fn(),
-  setAreaLocations: vi.fn(),
-  deleteArea: vi.fn(),
-  fetchLocationAliases: vi.fn(),
-  setLocationAliases: vi.fn(),
-}));
-vi.mock('../api/tideApi', () => ({ fetchTideStats: vi.fn(), fetchAllTideStats: vi.fn() }));
+vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
+vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
+vi.mock('../api/regionApi', async () => (await import('./locationManagementMocks.js')).regionApiMock());
+vi.mock('../api/areaApi', async () => (await import('./locationManagementMocks.js')).areaApiMock());
+vi.mock('../api/tideApi', async () => (await import('./locationManagementMocks.js')).tideApiMock());
 
 import {
   fetchLocations, addLocation, updateLocation, geocodePlace, enrichLocation,
@@ -32,6 +14,7 @@ import {
 import { fetchRegions } from '../api/regionApi';
 import { fetchAreas, fetchUncoveredLocations, fetchLocationAliases } from '../api/areaApi';
 import { fetchTideStats } from '../api/tideApi';
+import { openEdit as pressEdit } from './locationEditDoor.js';
 
 const DURHAM = {
   id: 1, name: 'Durham', lat: 54.77, lon: -1.58, enabled: true, solarEventType: ['SUNRISE', 'SUNSET'],
@@ -53,8 +36,7 @@ const REGIONS = [
 
 /** Opens a location's panel from its row, then its edit form. */
 async function openEdit(id) {
-  fireEvent.click(await screen.findByTestId(`locations-row-${id}`));
-  fireEvent.click(await screen.findByTestId(`edit-location-${id}`));
+  await pressEdit(id);
   return screen.findByTestId('location-edit-panel');
 }
 
@@ -95,11 +77,11 @@ describe('LocationManagementView — the edit form', () => {
   it('moves focus to the panel title when it opens, and again when it returns to the view', async () => {
     renderView();
     await openEdit(1);
-    expect(screen.getByTestId('location-panel-title')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('location-panel-title')).toHaveFocus());
 
     fireEvent.click(screen.getByTestId('location-edit-cancel'));
     await screen.findByTestId('location-view-panel');
-    expect(screen.getByTestId('location-panel-title')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('location-panel-title')).toHaveFocus());
   });
 
   it('has no Bortle field: the sky facts are read-only here and set only when a location is added', async () => {

@@ -328,6 +328,9 @@ Two routes back, both recorded so neither is re-derived from scratch:
 - **(b) Reconstruct it historically** from Open-Meteo's historical-forecast / previous-runs archive
   for the fired-promptable population, which would size cap-2 in days rather than months. Raised by
   Chris 2026-08-18. **Separate task, separate plan — not part of the demotion.**
+  **Closed 2026-12-27: withdrawn** (`trend-peak-reconstruction-plan.md`, its status). The prompt's trend series has been
+  stored for 30 days since V164 (`forecast_evaluation_prompt.user_message`), so recent peaks can be read from there, and
+  the 11 March fixture peaks at 35, so no high-peak rule could reach it.
 
 Until one of them lands, the pre-registered rule's no-data arm stands: **cap-3 as specified**, and
 the two March fixtures carry `{1,3}` bands whose upper edge is the guard.
@@ -765,7 +768,94 @@ per-top corridors, refracted edges, the seasonal azimuth sweep). Verdicts:
   transmission ~0.15 at AOD 0.05) is a reminder that every corridor here is geometry about
   *reachability*, not a claim of photographic sufficiency — consistent with soften-never-confirm.
 
-## 11. Program closed — the post-deploy tallies (2026-09-11, recorded 2026-11-16)
+## 11. The upwind-alone ceiling, measured (2026-12-25): no change
+
+**Rule.** With no `[BUILDING]` trend, upwind current ≥60% and at-event ≥50% sets a hard ceiling: `fiery_sky` ≤25,
+`golden_hour` ≤30 (`PromptBuilder`, "Upwind sample alone"). It is not the combined signal of D2, which is what held
+11 March down. No Sky Eval fixture triggers it.
+
+**Trigger.** Copt Hill, 25 Dec 2026 sunrise: a vivid sky, forecast 3★ with Red Sky 22 and Golden Hour 25
+(`far-cloud-p1-plan.md` §22). The wind was 220° and the sun 132°, so the upwind bank was not on the sun's side (D4).
+
+**Population.** The latest rated T+0/T+1 run per slot that had an ERA5 row, no building trend, a forecast cone ≤40, and
+mid or high cloud ≥60. The owner ran two read-only queries in production. ERA5 lags about six days, so nearly all of
+these were rated before the 22 December move to Haiku 5.5 (thinking). The ERA5 columns do not depend on the model.
+
+**Test 1: limit the ceiling by wind direction. REJECTED.** Share of slots with ERA5 cone low cloud ≥60:
+
+| Wind against the sun's bearing | No ceiling | Ceiling |
+|---|---|---|
+| From the sun (≤45°) | 7.1% (n 861) | 15.2% (n 315) |
+| Across (45–135°) | 4.5% (n 1772) | 11.3% (n 476) |
+| From behind (>135°) | 11.6% (n 749) | 13.1% (n 213) |
+
+If only wind from the sun's side made the ceiling useful, "across" would show no difference. It shows as large a one.
+
+**Test 2: does the ceiling add anything to the readings Claude already has?** "Good sky" is ERA5 cone low <60, overhead low
+<60, and overhead mid or high ≥60. Slots are banded by forecast overhead low cloud and forecast cone. The reading was
+fixed before the result was seen, with bands under 30 slots or 10 dates ignored: mostly within 5 points means soften
+the ceiling; mostly 15 or more lower means keep it; anything else means no change.
+
+| Overhead low | Cone | n, no ceiling / ceiling | Good sky, no ceiling / ceiling | Gap | Overhead ≥60, no ceiling / ceiling | Horizon ≥60, no ceiling / ceiling |
+|---|---|---|---|---|---|---|
+| <30 | 0–10 | 1204 / 72 | 78.6 / 84.7 | +6.1 | 4.3 / 6.9 | 2.2 / 0.0 |
+| <30 | 11–25 | 351 / 50 | 68.7 / 54.0 | −14.7 | 10.5 / 28.0 | 9.4 / 0.0 |
+| <30 | 26–40 | 261 / 43 | 65.9 / 69.8 | +3.9 | 10.3 / 20.9 | 10.0 / 7.0 |
+| 30–59 | 0–10 | 208 / 19 | ignored (19 slots, 9 dates) | | | |
+| 30–59 | 11–25 | 107 / 35 | 53.3 / 42.9 | −10.4 | 24.3 / 37.1 | 6.5 / 5.7 |
+| 30–59 | 26–40 | 127 / 55 | 50.4 / 34.5 | −15.9 | 33.9 / 50.9 | 15.7 / 27.3 |
+| 60+ | 0–10 | 498 / 155 | 37.8 / 21.9 | −15.9 | 52.8 / 65.2 | 2.8 / 9.7 |
+| 60+ | 11–25 | 286 / 195 | 33.6 / 20.5 | −13.1 | 43.4 / 62.6 | 8.4 / 17.4 |
+| 60+ | 26–40 | 339 / 380 | 25.7 / 17.9 | −7.8 | 56.9 / 68.4 | 21.5 / 16.1 |
+
+- **Verdict: mixed, so no change.** One band is within 5 points and two are 15 or more lower. Weighted by the ceiling
+  slots, a good sky is 9.5 points less likely.
+- **What the signal measures.** ERA5 has a low deck *overhead* more often under the ceiling in all eight bands. The sun's
+  horizon shows no consistent effect: it is blocked less often in five of the eight. This fits F3's reading that an
+  observer-anchored upwind sample measures **canvas arrival**, not gap closure. The prompt's stated reason (cloud
+  travelling to the solar horizon) is wrong; the warning still carries information.
+- **The trigger slot** is in the 60+ / 26–40 band, where 17.9% of ceiling skies were good and the mean rating was 2.49★.
+
+**Named, not planned.** With under 30% low cloud forecast overhead, the good-sky gap averages −0.8 points (165 ceiling slots)
+while Red Sky is still 12–16 points lower. This was seen after the result, so it may not justify a change on this data;
+it would need its own pre-registered test on new dates.
+
+**Limits.** ERA5 is a ~31 km reanalysis, not an observation, and "good sky" is a cloud shape, not a sky anyone rated.
+Slots on one date are not independent, and no interval was computed. Lower ratings under the ceiling are the rule's own
+effect, so they are not evidence for it.
+
+<details><summary>Test 2 query (test 1 uses the same population, grouped by wind angle)</summary>
+
+```sql
+WITH latest AS (
+  SELECT DISTINCT ON (location_id, target_date, target_type) *
+  FROM forecast_evaluation
+  WHERE days_ahead <= 1 AND target_type IN ('SUNRISE','SUNSET') AND rating IS NOT NULL
+    AND fiery_sky_potential IS NOT NULL AND upwind_current_low_cloud IS NOT NULL
+  ORDER BY location_id, target_date, target_type, forecast_run_at DESC
+), s AS (
+  SELECT l.*, cv.horizon_low_cloud AS e_hor, cv.observer_low_cloud AS e_over,
+    greatest(cv.observer_mid_cloud, cv.observer_high_cloud) AS e_canvas,
+    (upwind_current_low_cloud >= 60 AND upwind_event_low_cloud >= 50) AS ceiling
+  FROM latest l JOIN cloud_verification cv ON cv.forecast_evaluation_id = l.id
+  WHERE cv.horizon_low_cloud IS NOT NULL AND cv.observer_low_cloud IS NOT NULL
+    AND solar_trend_building IS NOT TRUE
+    AND solar_low_cloud <= 40 AND greatest(mid_cloud, high_cloud) >= 60
+)
+SELECT CASE WHEN low_cloud < 30 THEN '1 under 30' WHEN low_cloud < 60 THEN '2 30-59' ELSE '3 60+' END AS fc_overhead,
+       CASE WHEN solar_low_cloud <= 10 THEN '1 0-10' WHEN solar_low_cloud <= 25 THEN '2 11-25' ELSE '3 26-40' END AS fc_cone,
+       ceiling, count(*) AS n, count(DISTINCT target_date) AS dates,
+       round(100.0 * avg((e_hor >= 60)::int), 1) AS hor_blocked,
+       round(100.0 * avg((e_over >= 60)::int), 1) AS over_blocked,
+       round(100.0 * avg((e_hor < 60 AND e_over < 60 AND e_canvas >= 60)::int), 1) AS good_sky,
+       round(avg(fiery_sky_potential)) AS red, round(avg(rating), 2) AS stars
+FROM s GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
+-- Test 1 angle: abs(((wind_direction::int - azimuth_deg::int + 540) % 360) - 180)
+```
+
+</details>
+
+## 12. Program closed — the post-deploy tallies (2026-09-11, recorded 2026-11-16)
 
 The instrument that #684 (prompted-row persistence) existed to build came alive on schedule, and
 the demotion's post-deploy check is **passed**. Pull of 2026-09-11 over the first post-deploy
@@ -807,8 +897,8 @@ have been built" now demonstrably means "a prompt ran".
   observed base (November is cloudy everywhere), so the signal's discrimination is
   season-variable and weakest in the dark months.
 - **The cap holds under the new engine — spot check passed 2026-11-16.** Tallies were measured
-  under Haiku; since 2026-11-02 Batch Near-Term runs Sonnet 5.5 (Far-Term Haiku 4.5), gated by
-  the Sky Eval. The Nov 2–10 pull reads `vetoFired` at [216, 532, 333, 25, 0] over 1,106
+  under Haiku; from 2026-11-02 Batch Near-Term ran Sonnet 5.5 (Far-Term Haiku 4.5), gated by
+  the Sky Eval; both moved to Haiku 5.5 (thinking) on 2026-12-23, after this check. The Nov 2–10 pull reads `vetoFired` at [216, 532, 333, 25, 0] over 1,106
   ratings — four-rate 2.3%, below the Haiku-era combiner floor, zero 5★.
 - **The ~25pp "baseline offset" was a property of the stand-down-only population.** The healed
   window's overall `meanGapError` is +11.4pp: the old figure measured the slots nobody prompted.

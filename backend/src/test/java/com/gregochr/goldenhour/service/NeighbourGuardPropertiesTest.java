@@ -117,7 +117,7 @@ class NeighbourGuardPropertiesTest {
         assertThat(events).filteredOn(e -> e.getLevel() == Level.INFO).extracting(
                 ILoggingEvent::getFormattedMessage).containsExactly(
                 "[NEIGHBOUR GUARD] enabled=true radiusKm=7.5 minNeighbours=2 margin=2 minRating=3"
-                        + " maxElevationGapM=150");
+                        + " maxElevationGapM=150 carriedForwardEnabled=true");
         assertThat(events).filteredOn(e -> e.getLevel() == Level.WARN).isEmpty();
     }
 

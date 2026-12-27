@@ -3,7 +3,7 @@
  * section 3 C4 and section 4 #4, #7): the banner is mounted above `<main>` on every tab, and its
  * "View on map" now takes the structured `source:'plan'` door instead of opening the retired
  * overlay. Driven through the real `App` and the real banner; the shell and the Map pane are stubs
- * so the payload `App` builds (`mapTabHandoff`, `tabRequest`) can be read off them.
+ * so the payload `App` builds (`mapTabHandoff`, `operationsOpen`) can be read off them.
  *
  * <ul>
  *   <li>a REAL alert, pressed off the Map tab: a `plan` door naming the night, carrying the Plan's
@@ -14,65 +14,39 @@
  *   <li>a real alert with nothing to map (no forecast, a stale night): the banner has no door.</li>
  * </ul>
  */
+import './appApiMocks.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import App from '../App.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
+import { registerBackLayer, __resetForTests as resetDialogHistory } from '../utils/dialogHistory.js';
 
-vi.mock('../api/forecastApi.js', () => ({
-  fetchForecasts: vi.fn(),
-  fetchLocations: vi.fn(),
-  clearForecastDetailCache: vi.fn(),
-}));
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({
-  getSettings: vi.fn(),
-  getReach: vi.fn(),
-  getDriveTimes: vi.fn(),
-  lookupPostcode: vi.fn(),
-  saveHome: vi.fn(),
-  refreshDriveTimes: vi.fn(),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraStatus: vi.fn(),
-  getAuroraAlert: vi.fn().mockResolvedValue(null),
-  getAuroraLocations: vi.fn(() => Promise.resolve([])),
-  getAuroraForecastResults: vi.fn(() => Promise.resolve([])),
-}));
-vi.mock('../api/nlcApi.js', () => ({ getNlcSighting: vi.fn() }));
-vi.mock('../api/astroApi.js', () => ({ getAstroConditions: vi.fn() }));
-vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(), ALMANAC_DAYS: 90 }));
-vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
-vi.mock('../api/authApi.js', () => ({
-  login: vi.fn(),
-  logout: vi.fn(),
-  changePassword: vi.fn(),
-  refreshAccessToken: vi.fn(),
-  register: vi.fn(),
-  resendVerification: vi.fn(),
-  verifyEmail: vi.fn(),
-  setPasswordForNewUser: vi.fn(),
-  submitWaitlist: vi.fn(),
-}));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 vi.mock('../components/AuroraFieldThumb.jsx', () => ({
   default: () => <div data-testid="aurora-field-stub" />,
 }));
 
-/** The shell, stubbed to the props under test plus a button that reports "the Map tab is in force". */
-const ShellStub = { lastProps: null };
+/** The shell, stubbed to the props under test plus a button that reports "the map view is open". It registers
+ *  `openMap` / `closeMap` spies the way the real shell does (`registerOpenMap`). */
+const ShellStub = { lastProps: null, doors: null };
 vi.mock('../components/WindowFirstShell.jsx', () => ({
-  default: (props) => {
+  default: function ShellDouble(props) {
     ShellStub.lastProps = props;
+    const { registerOpenMap } = props;
+    const [boom, setBoom] = React.useState(false);
+    if (boom) throw new Error('shell crashed with the map view open');
+    // A layout effect: it runs in the commit itself, so once the DOM shows the shell its doors are held.
+    React.useLayoutEffect(() => {
+      ShellStub.doors = { open: vi.fn(), close: vi.fn() };
+      registerOpenMap?.(ShellStub.doors);
+      return () => registerOpenMap?.(null);
+    }, [registerOpenMap]);
     return (
       <div data-testid="stub-shell">
-        <button type="button" data-testid="on-map-tab" onClick={() => props.onTabChange?.('map')}>
+        <button type="button" data-testid="on-map-tab" onClick={() => props.onScreenChange?.('map')}>
           map tab in force
         </button>
+        <button type="button" data-testid="crash-shell" onClick={() => setBoom(true)}>crash</button>
         {props.mapPane}
       </div>
     );
@@ -84,15 +58,11 @@ vi.mock('../components/WindowFirstMapPane.jsx', () => ({
 }));
 
 import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getSettings, getReach, getDriveTimes } from '../api/settingsApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { getAuroraAlert, getAuroraStatus } from '../api/auroraApi.js';
 import { getNlcSighting } from '../api/nlcApi.js';
-import { getAstroConditions } from '../api/astroApi.js';
-import { getAlmanac } from '../api/almanacApi.js';
-import { getTodaysLight } from '../api/lightApi.js';
+import {
+  BAMBURGH, holdIdle, releaseIdle, seedAuth, solarRows, stubAppData,
+} from './appFixtures.js';
 
 // Pinned: the dates below are fixed strings and the clock is held on them (`beforeEach`), so nothing
 // here depends on the wall clock the suite happens to run on (the fixtures used to read it at module
@@ -101,18 +71,6 @@ const NOW = '2026-01-15T12:00:00Z';
 const TODAY = '2026-01-15';
 const YESTERDAY = '2026-01-14';
 const TOMORROW = '2026-01-16';
-
-const LOCATION_META = [
-  {
-    id: 7, name: 'Bamburgh', lat: 55.608, lon: -1.719, enabled: true,
-    locationType: ['SEASCAPE'], tideType: ['HIGH'], solarEventType: ['SUNRISE', 'SUNSET'],
-    bortleClass: 4, region: { name: 'Northumberland' },
-  },
-];
-const forecastRow = (targetType) => ({
-  locationName: 'Bamburgh', locationLat: '55.608', locationLon: '-1.719', targetDate: TOMORROW,
-  targetType, forecastRunAt: '2026-01-01T06:00:00', rating: 3,
-});
 
 /** A live MODERATE alert whose night is `night`. */
 const alert = (extra = {}) => ({
@@ -131,8 +89,7 @@ const LENS_CONTEXT = {
 };
 
 const renderApp = (role = 'PRO_USER') => {
-  localStorage.setItem('goldenhour_token', 'test-token');
-  localStorage.setItem('goldenhour_role', role);
+  seedAuth(role);
   render(<App />);
 };
 
@@ -143,28 +100,19 @@ const pressBanner = async () => {
 };
 
 beforeEach(() => {
+  // Operations is open exactly while the address says `#manage`: no test starts on another's address.
+  window.history.replaceState(null, '', '/');
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(NOW));
   localStorage.clear();
   window.location.hash = '';
   ShellStub.lastProps = null;
   MapPaneStub.lastProps = null;
-  fetchForecasts.mockReset().mockResolvedValue([forecastRow('SUNRISE'), forecastRow('SUNSET')]);
-  fetchLocations.mockReset().mockResolvedValue(LOCATION_META);
-  getDailyBriefing.mockReset().mockResolvedValue(null);
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  getSettings.mockReset().mockResolvedValue({});
-  getReach.mockReset().mockResolvedValue([]);
-  getDriveTimes.mockReset().mockResolvedValue({});
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
-  getAuroraStatus.mockReset().mockResolvedValue(alert());
+  stubAppData({
+    forecasts: solarRows([BAMBURGH], [TOMORROW]), locations: [BAMBURGH], auroraStatus: alert(),
+  });
   getAuroraAlert.mockReset().mockResolvedValue(null);
-  getNlcSighting.mockReset().mockResolvedValue(null);
-  getAstroConditions.mockReset().mockResolvedValue(null);
-  getAlmanac.mockReset().mockResolvedValue({ entries: [] });
-  getTodaysLight.mockReset().mockResolvedValue(null);
-  window.requestIdleCallback = () => 1;
-  window.cancelIdleCallback = () => {};
+  holdIdle();
   const real = briefingContext.useWindowFirstBriefing;
   vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockImplementation(() => ({
     ...real(), ...LENS_CONTEXT,
@@ -174,14 +122,12 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-  delete window.requestIdleCallback;
-  delete window.cancelIdleCallback;
+  releaseIdle();
 });
 
 describe('App — the aurora banner takes the structured Map door (overlay convergence C4)', () => {
-  it('a real alert pressed off the Map tab: a plan door naming the night, with the Plan lens, and a map tab request', async () => {
+  it('a real alert pressed with the map view closed: a plan door naming the night, with the Plan lens, and the shell asked to show the view', async () => {
     renderApp();
-    const requestBefore = ShellStub.lastProps?.tabRequest ?? null;
 
     await pressBanner();
 
@@ -191,12 +137,11 @@ describe('App — the aurora banner takes the structured Map door (overlay conve
       eventType: 'AURORA',
       date: TODAY,
       night: { kind: 'aurora', date: TODAY },
-      title: 'Aurora tonight',
       minRating: 4,
       limitMinutes: 90,
     });
-    expect(ShellStub.lastProps.tabRequest).toMatchObject({ id: 'map' });
-    expect(ShellStub.lastProps.tabRequest).not.toEqual(requestBefore);
+    expect(ShellStub.doors.open).toHaveBeenCalledTimes(1);
+    expect(ShellStub.lastProps.operationsOpen ?? false).toBe(false);
     // No overlay of any kind, and the Plan tab was handed no date.
     expect(screen.queryByRole('dialog', { name: 'Aurora tonight' })).toBeNull();
     expect(MapPaneStub.lastProps.handoff).not.toHaveProperty('focusNames');
@@ -217,11 +162,11 @@ describe('App — the aurora banner takes the structured Map door (overlay conve
     // is kept local by `MapView`'s night-follow, which `MapViewPlanHandoff.test.jsx` pins.)
   });
 
-  it('⚠️ pressed ON the Map tab it only selects the night: source map, no lens, no tab request', async () => {
+  it('⚠️ pressed with the map view OPEN it only selects the night: source map, no lens, no second view', async () => {
     renderApp();
     await screen.findByTestId('aurora-banner');
     await act(async () => { fireEvent.click(screen.getByTestId('on-map-tab')); });
-    const requestBefore = ShellStub.lastProps.tabRequest;
+    const openBefore = ShellStub.lastProps.operationsOpen ?? false;
 
     await pressBanner();
 
@@ -232,7 +177,8 @@ describe('App — the aurora banner takes the structured Map door (overlay conve
     expect(handoff).not.toHaveProperty('limitMinutes');
     expect(handoff).not.toHaveProperty('region');
     expect(handoff).not.toHaveProperty('title');
-    expect(ShellStub.lastProps.tabRequest).toEqual(requestBefore);
+    expect(ShellStub.lastProps.operationsOpen ?? false).toEqual(openBefore);
+    expect(ShellStub.doors.open).not.toHaveBeenCalled();
   });
 
   it('a SIMULATED alert pressed by an admin asks for Operations and never for the Map tab', async () => {
@@ -241,7 +187,7 @@ describe('App — the aurora banner takes the structured Map door (overlay conve
 
     await pressBanner();
 
-    await waitFor(() => expect(ShellStub.lastProps.tabRequest).toMatchObject({ id: 'operations' }));
+    await waitFor(() => expect(ShellStub.lastProps.operationsOpen).toBe(true));
     expect(MapPaneStub.lastProps?.handoff ?? null).toBeNull();
     expect(window.location.hash).toBe('#manage/runs/start');
   });
@@ -255,7 +201,7 @@ describe('App — the aurora banner takes the structured Map door (overlay conve
 
     await act(async () => { fireEvent.click(banner); });
 
-    expect(ShellStub.lastProps.tabRequest ?? null).toBeNull();
+    expect(ShellStub.lastProps.operationsOpen ?? false).toBe(false);
     expect(MapPaneStub.lastProps?.handoff ?? null).toBeNull();
   });
 
@@ -295,7 +241,7 @@ describe('App — the aurora banner takes the structured Map door (overlay conve
     expect(screen.queryByTestId('aurora-banner-cta')).toBeNull();
     expect(getAuroraStatus).not.toHaveBeenCalled();
     expect(MapPaneStub.lastProps?.handoff ?? null).toBeNull();
-    expect(ShellStub.lastProps.tabRequest ?? null).toBeNull();
+    expect(ShellStub.lastProps.operationsOpen ?? false).toBe(false);
   });
 
   it('a LITE reader with a quiet alert has no banner', async () => {
@@ -316,7 +262,7 @@ describe('App — the aurora banner takes the structured Map door (overlay conve
 
     expect(banner).toHaveAttribute('data-actionable', 'false');
     expect(MapPaneStub.lastProps?.handoff ?? null).toBeNull();
-    expect(ShellStub.lastProps.tabRequest ?? null).toBeNull();
+    expect(ShellStub.lastProps.operationsOpen ?? false).toBe(false);
   });
 
   it('⚠️ a stale night WITH a forecast on screen has no door: no call to action, and a press changes nothing', async () => {
@@ -342,27 +288,6 @@ describe('App — the aurora banner takes the structured Map door (overlay conve
     expect(banner).toHaveAttribute('data-actionable', 'false');
   });
 
-  it('a door pressed from the COMING UP tab names it as where the reader came from', async () => {
-    renderApp();
-    await screen.findByTestId('aurora-banner');
-    // The shell reports the tab in force; the stub's button reports "map"; stand in for Coming up.
-    await act(async () => { ShellStub.lastProps.onTabChange('coming-up'); });
-
-    await pressBanner();
-
-    await waitFor(() => expect(MapPaneStub.lastProps.handoff?.night).toBeTruthy());
-    expect(MapPaneStub.lastProps.handoff).toMatchObject({ source: 'plan', from: 'coming-up' });
-  });
-
-  it('a Plan press says it came from Plan', async () => {
-    renderApp();
-
-    await pressBanner();
-
-    await waitFor(() => expect(MapPaneStub.lastProps.handoff?.night).toBeTruthy());
-    expect(MapPaneStub.lastProps.handoff.from).toBe('plan');
-  });
-
   it('registers the shell\'s dialog closer and calls it before an in-place (Map tab) press, and not before an ordinary one', async () => {
     renderApp();
     await screen.findByTestId('aurora-banner');
@@ -378,72 +303,46 @@ describe('App — the aurora banner takes the structured Map door (overlay conve
   });
 });
 
-describe('App — the breadcrumb\'s return (doors D2, extended by C4)', () => {
-  const doorThenReturn = async (from, opener) => {
-    renderApp();
-    await screen.findByTestId('stub-shell');
-    if (from) await act(async () => { ShellStub.lastProps.onTabChange(from); });
-    if (opener) opener.focus();
-    await pressBanner();
-    await waitFor(() => expect(MapPaneStub.lastProps.handoff?.night).toBeTruthy());
-    await act(async () => { MapPaneStub.lastProps.onReturnToPlan(from ?? 'plan'); });
-  };
-
-  it.each([
-    ['plan', 'plan'],
-    ['coming-up', 'coming-up'],
-    ['operations', 'operations'],
-  ])('a door from %s returns to %s', async (from, id) => {
-    await doorThenReturn(from);
-    expect(ShellStub.lastProps.tabRequest).toMatchObject({ id });
-  });
-
-  it('anything that is not a tab a door can come from returns to Plan', async () => {
-    renderApp();
-    await screen.findByTestId('stub-shell');
-    await pressBanner();
-    await waitFor(() => expect(MapPaneStub.lastProps.handoff?.night).toBeTruthy());
-    await act(async () => { MapPaneStub.lastProps.onReturnToPlan('nowhere'); });
-    expect(ShellStub.lastProps.tabRequest).toMatchObject({ id: 'plan' });
-    await act(async () => { MapPaneStub.lastProps.onReturnToPlan(); });
-    expect(ShellStub.lastProps.tabRequest).toMatchObject({ id: 'plan' });
-  });
-
-  it('carries the control that was pressed, once, and none when nothing held focus', async () => {
-    const opener = document.createElement('button');
-    document.body.appendChild(opener);
-    await doorThenReturn('coming-up', opener);
-    expect(ShellStub.lastProps.tabRequest.opener).toBe(opener);
-
-    // Spent: a second return from the same door has no stale opener to focus.
-    await act(async () => { MapPaneStub.lastProps.onReturnToPlan('coming-up'); });
-    expect(ShellStub.lastProps.tabRequest).not.toHaveProperty('opener');
-    opener.remove();
-  });
-
-  it('the request is nonce\'d: two returns in a row both land', async () => {
-    await doorThenReturn('plan');
-    const first = ShellStub.lastProps.tabRequest.nonce;
-    await act(async () => { MapPaneStub.lastProps.onReturnToPlan('plan'); });
-    expect(ShellStub.lastProps.tabRequest.nonce).not.toBe(first);
-  });
-});
-
 describe('App — a simulated alert\'s banner opens Operations (C4, S3)', () => {
-  it('asks for Operations with a fresh nonce on every press, and aims the hash at Start a run', async () => {
+  it('opens Operations on every press, and aims the hash at Start a run', async () => {
     getAuroraStatus.mockResolvedValue(alert({ simulated: true }));
     renderApp('ADMIN');
 
     await pressBanner();
-    await waitFor(() => expect(ShellStub.lastProps.tabRequest).toMatchObject({ id: 'operations' }));
-    const first = ShellStub.lastProps.tabRequest.nonce;
+    await waitFor(() => expect(ShellStub.lastProps.operationsOpen).toBe(true));
     expect(window.location.hash).toBe('#manage/runs/start');
-    expect(screen.getByTestId('aurora-banner-cta').textContent).toBe('Operations →');
+    expect(screen.getByTestId('aurora-banner-cta').textContent).toBe('Operations ›');
 
-    // Navigate away (the shell stub reports Plan), then press again: a second request must land.
-    await act(async () => { ShellStub.lastProps.onTabChange('plan'); });
+    // The reader leaves Operations ("‹ PhotoCast", or Back), then presses again: it opens again.
+    await act(async () => { ShellStub.lastProps.onCloseOperations(); });
+    await waitFor(() => expect(ShellStub.lastProps.operationsOpen).toBe(false));
     await pressBanner();
-    expect(ShellStub.lastProps.tabRequest.nonce).toBeGreaterThan(first);
+    await waitFor(() => expect(ShellStub.lastProps.operationsOpen).toBe(true));
+    expect(window.location.hash).toBe('#manage/runs/start');
+  });
+
+  it('hands the shell no way into Operations to a non-admin, whatever the address says', async () => {
+    getAuroraStatus.mockResolvedValue(alert({ simulated: false }));
+    renderApp('PRO_USER');
+    await screen.findByTestId('aurora-banner');
+    expect(ShellStub.lastProps.operationsPane ?? null).toBeNull();
+    expect(ShellStub.lastProps.onOpenOperations).toBeUndefined();
+    await act(async () => { window.location.hash = 'manage/runs'; });
+    await waitFor(() => expect(window.location.hash).toBe(''));
+    expect(ShellStub.lastProps.operationsOpen ?? false).toBe(false);
+  });
+
+  it('with the map view open it closes the view first and sets the hash only once the history has settled (D4, D9)', async () => {
+    getAuroraStatus.mockResolvedValue(alert({ simulated: true }));
+    renderApp('ADMIN');
+    await screen.findByTestId('aurora-banner');
+    await act(async () => { fireEvent.click(screen.getByTestId('on-map-tab')); });
+
+    await pressBanner();
+
+    await waitFor(() => expect(ShellStub.lastProps.operationsOpen).toBe(true));
+    expect(ShellStub.doors.close).toHaveBeenCalledWith({ restoreFocus: false });
+    expect(window.location.hash).toBe('#manage/runs/start');
   });
 });
 
@@ -462,3 +361,236 @@ describe('App — the NLC sighting request follows the backend role gate (P2f)',
   });
 });
 
+describe('App — the REAL dialog-history engine under Operations\' door (D4, D9, review round 1)', () => {
+  const settleReal = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 60); }); });
+
+  beforeEach(() => {
+    Object.defineProperty(window.navigator, 'userActivation', { configurable: true, value: { isActive: true } });
+    resetDialogHistory();
+  });
+
+  afterEach(() => {
+    delete window.navigator.userActivation;
+    resetDialogHistory();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('the view\'s history entry is unwound BEFORE #manage is written, so Back from Operations is not a stale #map', async () => {
+    getAuroraStatus.mockResolvedValue(alert({ simulated: true }));
+    renderApp('ADMIN');
+    await screen.findByTestId('aurora-banner');
+    // The shell's own layer, the real engine's, with its address: what an open map view holds.
+    const layer = registerBackLayer({ onBack: () => {}, url: '#map/2026-01-15/sunset' });
+    await settleReal();
+    expect(window.location.hash).toBe('#map/2026-01-15/sunset');
+    ShellStub.doors.close = vi.fn(() => layer.release());
+    await act(async () => { fireEvent.click(screen.getByTestId('on-map-tab')); });
+
+    const order = [];
+    const goSpy = vi.spyOn(window.history, 'go').mockImplementation(function go(...args) {
+      order.push('go');
+      return Object.getPrototypeOf(window.history).go.apply(this, args);
+    });
+    window.addEventListener('hashchange', () => order.push('hash'));
+
+    await pressBanner();
+    await settleReal();
+
+    expect(ShellStub.doors.close).toHaveBeenCalledWith({ restoreFocus: false });
+    expect(window.location.hash).toBe('#manage/runs/start');
+    expect(order.indexOf('go')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('go')).toBeLessThan(order.indexOf('hash'));
+
+    // Back from Operations lands on the bare page, never on the closed view's old entry.
+    window.history.back();
+    await settleReal();
+    expect(window.location.hash).toBe('');
+    goSpy.mockRestore();
+  });
+});
+
+describe('App — what stays behind the map view (review round 1)', () => {
+  it('makes the banner block and the footer inert while the view is open, and not otherwise', async () => {
+    renderApp();
+    await screen.findByTestId('aurora-banner');
+    expect(screen.getByTestId('app-banner-block')).not.toHaveAttribute('inert');
+    expect(document.querySelector('footer')).not.toHaveAttribute('inert');
+
+    await act(async () => { fireEvent.click(screen.getByTestId('on-map-tab')); });
+
+    expect(screen.getByTestId('app-banner-block')).toHaveAttribute('inert');
+    expect(document.querySelector('footer')).toHaveAttribute('inert');
+  });
+
+  it('keeps the session notice outside the inert block, fixed above the view (z 49), so it stays usable', async () => {
+    renderApp();
+    await screen.findByTestId('aurora-banner');
+    await act(async () => { fireEvent.click(screen.getByTestId('on-map-tab')); });
+
+    const slot = screen.getByTestId('session-banner-slot');
+    expect(slot).not.toHaveAttribute('inert');
+    expect(slot.closest('[inert]')).toBeNull();
+    expect(slot.className).toMatch(/fixed/);
+    expect(slot.className).toMatch(/z-\[49\]/);
+    expect(screen.getByTestId('app-banner-block').contains(slot)).toBe(false);
+  });
+
+  it('leaves the session notice in the page\'s flow when the view is closed', async () => {
+    renderApp();
+    await screen.findByTestId('aurora-banner');
+    expect(screen.getByTestId('session-banner-slot').className).not.toMatch(/fixed/);
+  });
+
+  it('a crash under the error boundary with the view open does not leave the footer and banners inert', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderApp();
+    await screen.findByTestId('aurora-banner');
+    await act(async () => { fireEvent.click(screen.getByTestId('on-map-tab')); });
+    expect(document.querySelector('footer')).toHaveAttribute('inert');
+
+    await act(async () => { fireEvent.click(screen.getByTestId('crash-shell')); });
+
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(document.querySelector('footer')).not.toHaveAttribute('inert');
+    quiet.mockRestore();
+  });
+
+  it('starts the view below the pinned session notice: the root property follows the slot\'s height and clears on close', async () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function measure() {
+      return this.dataset?.testid === 'session-banner-slot' ? 44 : 0;
+    });
+    renderApp();
+    await screen.findByTestId('aurora-banner');
+    expect(document.documentElement.style.getPropertyValue('--wf-session-banner-h')).toBe('');
+
+    await act(async () => { fireEvent.click(screen.getByTestId('on-map-tab')); });
+    expect(document.documentElement.style.getPropertyValue('--wf-session-banner-h')).toBe('44px');
+
+    await act(async () => { ShellStub.lastProps.onScreenChange('plan'); });
+    expect(document.documentElement.style.getPropertyValue('--wf-session-banner-h')).toBe('');
+    height.mockRestore();
+  });
+});
+
+describe('App — the session-banner offset without a ResizeObserver (plan A4 characterisation)', () => {
+  it('still sets the root property once on open and clears it on close when the browser has no ResizeObserver', async () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function measure() {
+      return this.dataset?.testid === 'session-banner-slot' ? 52 : 0;
+    });
+    vi.stubGlobal('ResizeObserver', undefined);
+    try {
+      renderApp();
+      await screen.findByTestId('aurora-banner');
+      expect(document.documentElement.style.getPropertyValue('--wf-session-banner-h')).toBe('');
+
+      await act(async () => { fireEvent.click(screen.getByTestId('on-map-tab')); });
+      expect(document.documentElement.style.getPropertyValue('--wf-session-banner-h')).toBe('52px');
+
+      await act(async () => { ShellStub.lastProps.onScreenChange('plan'); });
+      expect(document.documentElement.style.getPropertyValue('--wf-session-banner-h')).toBe('');
+    } finally {
+      vi.unstubAllGlobals();
+      height.mockRestore();
+    }
+  });
+});
+
+describe('App — the banner block and the pane elements it hands the shell (shell-app-split-plan.md A9 characterisation)', () => {
+  const FALLBACK_HTML = '<div class="flex justify-center py-16"><p class="text-ink-2 animate-pulse">Loading…</p></div>';
+
+  /** Mounts the app and waits for the first shell render that carries the pane under test. */
+  const mounted = async (role) => {
+    renderApp(role);
+    await screen.findByTestId('aurora-banner');
+    await act(async () => { await Promise.resolve(); });
+  };
+
+  it('hands the shell the map pane as one Suspense whose fallback is the "Loading…" box', async () => {
+    await mounted();
+
+    const { mapPane } = ShellStub.lastProps;
+
+    expect(mapPane.type).toBe(React.Suspense);
+    const { container } = render(mapPane.props.fallback);
+    expect(container.innerHTML).toBe(FALLBACK_HTML);
+  });
+
+  it('gives the map pane exactly these nineteen props, no more and no fewer', async () => {
+    await mounted();
+
+    const paneProps = ShellStub.lastProps.mapPane.props.children.props;
+
+    expect(Object.keys(paneProps).sort()).toEqual([
+      'autoEventType', 'briefingScores', 'dateChoice', 'dates', 'emptyPastDays', 'findOpen', 'findPick', 'handoff', 'homeCoords',
+      'loadedPastDays', 'locations', 'mapTideMode', 'olderDayLoading', 'onLoadOlderDay',
+      'onOpenSettings', 'onSelectDate', 'saveTideMode', 'seasonalFeatures', 'selectedDate',
+    ]);
+  });
+
+  it('hands an admin the Operations pane as one Suspense with the same fallback, over one lazy view taking onComplete', async () => {
+    await mounted('ADMIN');
+
+    const { operationsPane } = ShellStub.lastProps;
+
+    expect(operationsPane.type).toBe(React.Suspense);
+    expect(render(operationsPane.props.fallback).container.innerHTML).toBe(FALLBACK_HTML);
+    expect(operationsPane.props.children.type.$$typeof).toBe(Symbol.for('react.lazy'));
+    expect(Object.keys(operationsPane.props.children.props)).toEqual(['onComplete']);
+  });
+
+  it('wires the Operations pane\'s onComplete to the forecast refresh, which fetches the forecast again', async () => {
+    await mounted('ADMIN');
+    const fetchesBefore = fetchForecasts.mock.calls.length;
+
+    await act(async () => { ShellStub.lastProps.operationsPane.props.children.props.onComplete(); });
+
+    expect(fetchForecasts).toHaveBeenCalledTimes(fetchesBefore + 1);
+  });
+
+  it('hands a Pro reader exactly null for the Operations pane, not undefined', async () => {
+    await mounted('PRO_USER');
+
+    expect(ShellStub.lastProps.operationsPane).toBeNull();
+  });
+
+  it('hands the shell exactly null for the map pane while there is nothing to map', async () => {
+    fetchForecasts.mockResolvedValue([]);
+    getAuroraStatus.mockResolvedValue(null);
+    renderApp();
+    await screen.findByTestId('stub-shell');
+    await act(async () => { await Promise.resolve(); });
+
+    expect(ShellStub.lastProps.mapPane).toBeNull();
+  });
+
+  it('withholds the map door from a stale night even while stored aurora scores exist, when there is no forecast', async () => {
+    const { getAuroraLocations } = await import('../api/auroraApi.js');
+    getAuroraLocations.mockImplementation(() => Promise.resolve([
+      { location: { id: 7, name: 'Bamburgh', lat: 55.608, lon: -1.719 }, stars: 4 },
+    ]));
+    try {
+      fetchForecasts.mockResolvedValue([]);
+      getAuroraStatus.mockResolvedValue(alert({ currentNightEndsAt: '2020-01-01T05:00:00Z' }));
+      renderApp();
+      const banner = await screen.findByTestId('aurora-banner');
+      await act(async () => { await Promise.resolve(); });
+
+      expect(banner).toHaveAttribute('data-actionable', 'false');
+      expect(screen.queryByTestId('aurora-banner-cta')).toBeNull();
+    } finally {
+      getAuroraLocations.mockImplementation(() => Promise.resolve([]));
+    }
+  });
+
+  it('keeps the banner block to one banners box holding the aurora banner then the sighting slot, for a Pro reader live', async () => {
+    await mounted();
+
+    const [banners, ...rest] = screen.getByTestId('app-banner-block').children;
+
+    expect(rest).toEqual([]);
+    expect(banners.className).toBe('wf-banners max-w-[calc(1080px+2rem)] mx-auto px-4 mt-4');
+    expect(banners.children[0]).toBe(screen.getByTestId('aurora-banner'));
+    expect(banners.children[1].className).toBe('mt-2');
+    expect(banners.children).toHaveLength(2);
+  });
+});

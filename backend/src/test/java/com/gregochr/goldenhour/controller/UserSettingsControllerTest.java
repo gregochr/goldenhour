@@ -10,6 +10,8 @@ import com.gregochr.goldenhour.model.TodaysLightResponse;
 import com.gregochr.goldenhour.model.UserSettingsResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
@@ -18,16 +20,21 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.TOO_MANY_REQUESTS;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -50,7 +57,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
         when(settingsService.getSettings(any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
                         "DH1 3LE", 54.7761, -1.5733, "Durham, County Durham",
-                        null, Instant.parse("2026-04-01T10:00:00Z"), null, null, null, false, false));
+                        null, Instant.parse("2026-04-01T10:00:00Z"), null, null, false, true, false));
 
         mockMvc.perform(get("/api/user/settings"))
                 .andExpect(status().isOk())
@@ -65,7 +72,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void getSettings_servesMarketingEmailOptInTrue() throws Exception {
         when(settingsService.getSettings(argThat(auth -> auth != null && "user".equals(auth.getName())))).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
-                        null, null, null, null, null, null, null, null, null, false, true));
+                        null, null, null, null, null, null, null, null, false, true, true));
 
         mockMvc.perform(get("/api/user/settings"))
                 .andExpect(status().isOk())
@@ -101,7 +108,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void saveHome_returnsUpdatedSettings() throws Exception {
         when(settingsService.saveHome(any(), any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
-                        "DH1 3LE", 54.7761, -1.5733, null, null, null, null, null, null, false, false));
+                        "DH1 3LE", 54.7761, -1.5733, null, null, null, null, null, false, true, false));
 
         mockMvc.perform(put("/api/user/settings/home")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -112,39 +119,13 @@ class UserSettingsControllerTest extends AbstractControllerTest {
 
     @Test
     @WithMockUser
-    @DisplayName("PUT /api/user/settings/map-colours saves the preference and returns settings")
-    void saveMapColourPreferences_returnsUpdatedSettings() throws Exception {
-        when(settingsService.saveMapColourPreferences(any(), any())).thenReturn(
-                new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
-                        null, null, null, null, null, null, "temp", null, null, false, false));
-
+    @DisplayName("PUT /api/user/settings/map-colours is gone (Fell F3a): the verdict colour scale was deleted")
+    void mapColoursEndpoint_isGone() throws Exception {
         mockMvc.perform(put("/api/user/settings/map-colours")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"mapColourScale\": \"temp\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.mapColourScale").value("temp"));
-    }
-
-    @Test
-    @WithMockUser
-    @DisplayName("PUT /api/user/settings/map-colours returns 400 for an invalid scale")
-    void saveMapColourPreferences_invalidScale_returns400() throws Exception {
-        when(settingsService.saveMapColourPreferences(any(), any())).thenThrow(
-                new ResponseStatusException(BAD_REQUEST, "mapColourScale must be 'temp' or 'verdict'"));
-
-        mockMvc.perform(put("/api/user/settings/map-colours")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"mapColourScale\": \"rainbow\"}"))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    @DisplayName("PUT /api/user/settings/map-colours returns 401 without authentication")
-    void saveMapColourPreferences_unauthenticated_returns401() throws Exception {
-        mockMvc.perform(put("/api/user/settings/map-colours")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"mapColourScale\": \"temp\"}"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isNotFound());
+        verifyNoInteractions(settingsService);
     }
 
     @Test
@@ -153,7 +134,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void saveMapTideMode_returnsUpdatedSettings() throws Exception {
         when(settingsService.saveMapTideMode(any(), any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
-                        null, null, null, null, null, null, null, null, "always", false, false));
+                        null, null, null, null, null, null, null, "always", false, true, false));
 
         mockMvc.perform(put("/api/user/settings/map-tide-mode")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -190,8 +171,8 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void markComingUpSeen_returnsUpdatedSettings() throws Exception {
         when(settingsService.markComingUpSeen(any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
-                        null, null, null, null, null, null, null,
-                        java.time.LocalDate.of(2026, 8, 29), null, false, false));
+                        null, null, null, null, null, null,
+                        java.time.LocalDate.of(2026, 8, 29), null, false, true, false));
 
         mockMvc.perform(put("/api/user/settings/coming-up-seen"))
                 .andExpect(status().isOk())
@@ -326,29 +307,62 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void getSettings_liteAllowed() throws Exception {
         when(settingsService.getSettings(any(Authentication.class))).thenReturn(
                 new UserSettingsResponse("lite", "lite@example.com", "LITE_USER", null, null, null, null,
-                        null, null, null, null, null, false, false));
+                        null, null, null, null, false, true, false));
 
         mockMvc.perform(get("/api/user/settings")).andExpect(status().isOk());
     }
 
     @Test
     @WithMockUser
-    @DisplayName("GET /api/user/settings/light returns the labelled row and the gradient stops")
+    @DisplayName("GET /api/user/settings/light returns the labelled times and no stops field")
     void getTodaysLight_returnsTheDaysLight() throws Exception {
-        when(todaysLightService.getTodaysLight(any())).thenReturn(new TodaysLightResponse(
+        when(todaysLightService.getTodaysLight(any(), isNull())).thenReturn(new TodaysLightResponse(
                 "Home · NE66 1NG", "NE66 1NG", "05:32", "06:04", "19:58", "20:31",
-                List.of(new TodaysLightResponse.Stop("NIGHT_START", 0),
-                        new TodaysLightResponse.Stop("SUNRISE", 25.28),
-                        new TodaysLightResponse.Stop("NIGHT_END", 100))));
+                List.of(new TodaysLightResponse.Day(LocalDate.of(2027, 3, 7), "06:04", "17:58"),
+                        new TodaysLightResponse.Day(LocalDate.of(2027, 3, 8), "06:02", "18:00"))));
 
         mockMvc.perform(get("/api/user/settings/light"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.label").value("Home · NE66 1NG"))
                 .andExpect(jsonPath("$.sunrise").value("06:04"))
                 .andExpect(jsonPath("$.civilDusk").value("20:31"))
-                .andExpect(jsonPath("$.stops.length()").value(3))
-                .andExpect(jsonPath("$.stops[1].key").value("SUNRISE"))
-                .andExpect(jsonPath("$.stops[1].position").value(25.28));
+                // Through the real (Jackson 3) converter: an ISO date string, never a numeric array.
+                .andExpect(jsonPath("$.days.length()").value(2))
+                .andExpect(jsonPath("$.days[0].date").value("2027-03-07"))
+                .andExpect(jsonPath("$.days[0].sunrise").value("06:04"))
+                .andExpect(jsonPath("$.days[0].sunset").value("17:58"))
+                .andExpect(jsonPath("$.days[0].length()").value(3))
+                .andExpect(jsonPath("$.days[1].date").value("2027-03-08"))
+                .andExpect(jsonPath("$.stops").doesNotExist());
+
+        verify(todaysLightService).getTodaysLight(any(), isNull());
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("GET /api/user/settings/light?origin= serves the region's light, and is 200 with no postcode")
+    void getTodaysLight_away_returns200() throws Exception {
+        when(todaysLightService.getTodaysLight(any(), eq(3L))).thenReturn(new TodaysLightResponse(
+                "Keswick", "Keswick", "04:10", "05:12", "21:30", "22:31", List.of()));
+
+        mockMvc.perform(get("/api/user/settings/light").param("origin", "3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.label").value("Keswick"));
+
+        verify(todaysLightService).getTodaysLight(any(), eq(3L));
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("GET /api/user/settings/light?origin= is 404 for an unknown or disabled region")
+    void getTodaysLight_unknownOrDisabledRegion_returns404() throws Exception {
+        when(todaysLightService.getTodaysLight(any(), eq(9L)))
+                .thenThrow(new java.util.NoSuchElementException("No region with id 9"));
+
+        mockMvc.perform(get("/api/user/settings/light").param("origin", "9"))
+                .andExpect(status().isNotFound());
+
+        verify(todaysLightService).getTodaysLight(any(), eq(9L));
     }
 
     @Test
@@ -357,10 +371,12 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void getTodaysLight_noHome_returns204() throws Exception {
         // The masthead's empty state — a dim rule and a nudge. A 4xx here would make the first-run
         // state read as a fault in the console of every new user.
-        when(todaysLightService.getTodaysLight(any())).thenReturn(null);
+        when(todaysLightService.getTodaysLight(any(), isNull())).thenReturn(null);
 
         mockMvc.perform(get("/api/user/settings/light"))
                 .andExpect(status().isNoContent());
+
+        verify(todaysLightService).getTodaysLight(any(), isNull());
     }
 
     @Test
@@ -579,8 +595,8 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void markPostcodePromptDismissed_returnsUpdatedSettings() throws Exception {
         when(settingsService.markPostcodePromptDismissed(any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
-                        null, null, null, null, null, null, null, null, null,
-                        false, false));
+                        null, null, null, null, null, null, null, null,
+                        false, true, false));
 
         mockMvc.perform(put("/api/user/settings/postcode-prompt-dismissed"))
                 .andExpect(status().isOk())
@@ -593,11 +609,36 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void markPostcodePromptDismissed_liteAllowed() throws Exception {
         when(settingsService.markPostcodePromptDismissed(any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "LITE_USER",
-                        null, null, null, null, null, null, null, null, null,
-                        false, false));
+                        null, null, null, null, null, null, null, null,
+                        false, true, false));
 
         mockMvc.perform(put("/api/user/settings/postcode-prompt-dismissed"))
                 .andExpect(status().isOk());
+    }
+
+    // ---- PUT /places-hint-dismissed (screen-spec D8) ----
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LITE_USER", "PRO_USER", "ADMIN"})
+    @DisplayName("PUT /places-hint-dismissed takes no body, answers 200 with placesHintDue false, "
+            + "and is open to every role")
+    void markPlacesHintDismissed_everyRoleAllowed(String role) throws Exception {
+        when(settingsService.markPlacesHintDismissed(argThat(auth -> "reader".equals(auth.getName()))))
+                .thenReturn(new UserSettingsResponse("reader", "test@example.com", role,
+                        null, null, null, null, null, null, null, null,
+                        false, false, false));
+
+        mockMvc.perform(put("/api/user/settings/places-hint-dismissed")
+                        .with(user("reader").roles(role)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.placesHintDue").value(false));
+    }
+
+    @Test
+    @DisplayName("PUT /places-hint-dismissed returns 401 without authentication")
+    void markPlacesHintDismissed_unauthenticated_returns401() throws Exception {
+        mockMvc.perform(put("/api/user/settings/places-hint-dismissed"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -614,7 +655,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void getSettings_carriesThePromptFlag() throws Exception {
         when(settingsService.getSettings(any())).thenReturn(
                 new UserSettingsResponse("testuser", "test@example.com", "PRO_USER",
-                        null, null, null, null, null, null, null, null, null, true, false));
+                        null, null, null, null, null, null, null, null, true, true, false));
 
         mockMvc.perform(get("/api/user/settings"))
                 .andExpect(status().isOk())

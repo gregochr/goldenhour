@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -297,7 +298,6 @@ public class TideAlmanacSource implements AlmanacSource {
         Map<LocalDate, TideRunDay> enriched = built.days();
 
         TideRunDay peak = pickPeak(run, enriched);
-        boolean isTruePeak = peak != null && peak.peak();
 
         // The sunrise and sunset high waters are questions about the RUN, each asked per event and
         // each answered by its own day: the peak day when its water lands in that event's light,
@@ -306,6 +306,26 @@ public class TideAlmanacSource implements AlmanacSource {
         EventPick sunrise = pickEvent(run, enriched, built.eventWaters(), TideRunBuilder.EventWaters::sunrise);
         EventPick sunset = pickEvent(run, enriched, built.eventWaters(), TideRunBuilder.EventWaters::sunset);
         boolean eventWaterPartial = run.dates().stream().anyMatch(d -> !enriched.containsKey(d));
+
+        Map<String, String> meta = peak == null
+                ? Map.of()
+                : metaFor(run, enriched, peak, sunrise, sunset, eventWaterPartial);
+
+        return new AlmanacEvent(
+                run.start(),
+                run.end(),
+                AlmanacKind.ALMANAC,
+                run.king() ? TYPE_KING : TYPE_SPRING,
+                run.king() ? KING_TITLE : SPRING_TITLE,
+                run.king() ? KING_DETAIL : SPRING_DETAIL,
+                meta,
+                List.of());
+    }
+
+    /** The entry's derived facts, for a run with a day to take its figures from. */
+    private static Map<String, String> metaFor(Run run, Map<LocalDate, TideRunDay> enriched, TideRunDay peak,
+            EventPick sunrise, EventPick sunset, boolean eventWaterPartial) {
+        boolean isTruePeak = peak.peak();
 
         // Absent keys rather than empty ones: metaOf drops anything null or blank, so a run beyond
         // the stored-extremes window arrives carrying dates and nothing else.
@@ -322,36 +342,32 @@ public class TideAlmanacSource implements AlmanacSource {
         // "…Aligned" flag when it is inside the alignment window. They are absent when no measured
         // day has a high water that day. "eventWaterPartial" says some run date was not derivable,
         // so a "no high water within an hour of the event" finding holds only for the days measured.
-        Map<String, String> meta = peak == null
-                ? Map.of()
-                : AlmanacEvent.metaOf(
-                        "range", peak.range(),
-                        "rangeAnomaly", peak.rangeAnomaly(),
-                        "highWater", peak.highWater(),
-                        "sunriseHw", sunrise == null ? null : TideWording.clock(sunrise.water().minutes()),
-                        "sunriseHwGap", sunrise == null ? null : Long.toString(sunrise.water().gapMinutes()),
-                        "sunriseHwDate", sunrise == null ? null : sunrise.date().toString(),
-                        "sunriseHwAligned", sunrise != null && sunrise.water().aligned() ? "true" : null,
-                        "sunsetHw", sunset == null ? null : TideWording.clock(sunset.water().minutes()),
-                        "sunsetHwGap", sunset == null ? null : Long.toString(sunset.water().gapMinutes()),
-                        "sunsetHwDate", sunset == null ? null : sunset.date().toString(),
-                        "sunsetHwAligned", sunset != null && sunset.water().aligned() ? "true" : null,
-                        "eventWaterPartial", eventWaterPartial ? "true" : null,
-                        "location", peak.locationName(),
-                        "peakDate", isTruePeak ? dateOf(run, enriched, peak) : null,
-                        "figuresFrom", isTruePeak ? null : dateOf(run, enriched, peak),
-                        "partialCoverage", isTruePeak ? null : "true",
-                        "shoulderDates", shoulderDatesMeta(run));
+        List<String> pairs = new ArrayList<>(Arrays.asList(
+                "range", peak.range(),
+                "rangeAnomaly", peak.rangeAnomaly(),
+                "highWater", peak.highWater()));
+        pairs.addAll(eventFacts("sunriseHw", sunrise));
+        pairs.addAll(eventFacts("sunsetHw", sunset));
+        pairs.addAll(Arrays.asList(
+                "eventWaterPartial", eventWaterPartial ? "true" : null,
+                "location", peak.locationName(),
+                "peakDate", isTruePeak ? dateOf(run, enriched, peak) : null,
+                "figuresFrom", isTruePeak ? null : dateOf(run, enriched, peak),
+                "partialCoverage", isTruePeak ? null : "true",
+                "shoulderDates", shoulderDatesMeta(run)));
+        return AlmanacEvent.metaOf(pairs.toArray(String[]::new));
+    }
 
-        return new AlmanacEvent(
-                run.start(),
-                run.end(),
-                AlmanacKind.ALMANAC,
-                run.king() ? TYPE_KING : TYPE_SPRING,
-                run.king() ? KING_TITLE : SPRING_TITLE,
-                run.king() ? KING_DETAIL : SPRING_DETAIL,
-                meta,
-                List.of());
+    /** One event's key and value pairs under {@code prefix}; none when no day had a water for it. */
+    private static List<String> eventFacts(String prefix, EventPick pick) {
+        if (pick == null) {
+            return List.of();
+        }
+        return Arrays.asList(
+                prefix, TideWording.clock(pick.water().minutes()),
+                prefix + "Gap", Long.toString(pick.water().gapMinutes()),
+                prefix + "Date", pick.date().toString(),
+                prefix + "Aligned", pick.water().aligned() ? "true" : null);
     }
 
     /** The run's shoulder dates as comma-separated ISO dates, ascending, or null when it has none. */

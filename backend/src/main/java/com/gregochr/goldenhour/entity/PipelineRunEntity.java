@@ -54,16 +54,6 @@ public class PipelineRunEntity {
     private String failureReason;
 
     /**
-     * The best-bet advisor's outcome for this cycle: {@code SUCCESS_WITH_PICKS},
-     * {@code SUCCESS_NO_PICKS} (honest decline), or {@code FAILED}. Distinguishes "flat week"
-     * from "advisor broke" in the run history and feeds the cross-run comparison; null on runs
-     * that predate the status contract or whose briefing was served stale.
-     */
-    @Enumerated(EnumType.STRING)
-    @Column(name = "best_bet_status", length = 20)
-    private com.gregochr.goldenhour.model.BestBetStatus bestBetStatus;
-
-    /**
      * The job run this cycle's {@code forecast_run_disposition} rows were persisted onto: the first
      * submitted batch's job run, or, for a cycle that submitted no batch, a disposition-only anchor
      * run nothing else links to the pipeline run. Read by the location auto-disable settle to find
@@ -204,14 +194,6 @@ public class PipelineRunEntity {
 
     public void setFailureReason(String failureReason) {
         this.failureReason = failureReason;
-    }
-
-    public com.gregochr.goldenhour.model.BestBetStatus getBestBetStatus() {
-        return bestBetStatus;
-    }
-
-    public void setBestBetStatus(com.gregochr.goldenhour.model.BestBetStatus bestBetStatus) {
-        this.bestBetStatus = bestBetStatus;
     }
 
     public Instant getCreatedAt() {

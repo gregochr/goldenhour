@@ -10,7 +10,7 @@ import java.time.format.DateTimeFormatter;
  * time and a window's event time are both UTC {@link LocalDateTime}s on the wire; the run label, the
  * tool results ({@link AskTools}) and a Ready answer's own label all print them through here.
  */
-final class AskClock {
+public final class AskClock {
 
     private static final ZoneId LONDON = ZoneId.of("Europe/London");
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
@@ -24,7 +24,7 @@ final class AskClock {
      * @param utc the time, read as UTC, or null
      * @return the label, or null for a null time
      */
-    static String londonHHmm(LocalDateTime utc) {
+    public static String londonHHmm(LocalDateTime utc) {
         if (utc == null) {
             return null;
         }

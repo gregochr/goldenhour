@@ -25,7 +25,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -51,6 +50,16 @@ class PipelineRunServiceTest {
     void setUp() {
         service = new PipelineRunService(runRepository, phaseRepository,
                 Clock.fixed(T0, ZoneOffset.UTC));
+    }
+
+    @Test
+    @DisplayName("anyRunStartedAfter is true when a run's trigger time is after the threshold, false when none is")
+    void anyRunStartedAfter_readsTheLaterTriggerTimes() {
+        when(runRepository.findTriggerTimesAfter(T0)).thenReturn(List.of(T0.plusSeconds(60)));
+        when(runRepository.findTriggerTimesAfter(T0.plusSeconds(120))).thenReturn(List.of());
+
+        assertThat(service.anyRunStartedAfter(T0)).isTrue();
+        assertThat(service.anyRunStartedAfter(T0.plusSeconds(120))).isFalse();
     }
 
     @Test
@@ -168,30 +177,6 @@ class PipelineRunServiceTest {
         assertThat(run.getFailureReason()).isEqualTo("Safety timeout: ...");
         assertThat(run.getWaitingOn()).isNull();
         assertThat(run.getCompletedAt()).isEqualTo(T0);
-    }
-
-    @Test
-    @DisplayName("recordBestBetStatus persists the best-bet outcome on the run")
-    void recordBestBetStatus_persists() {
-        PipelineRunEntity run = new PipelineRunEntity(CycleType.NIGHTLY, T0.minusSeconds(60));
-        run.setId(RUN_ID);
-        when(runRepository.findById(RUN_ID)).thenReturn(Optional.of(run));
-
-        service.recordBestBetStatus(RUN_ID,
-                com.gregochr.goldenhour.model.BestBetStatus.SUCCESS_NO_PICKS);
-
-        assertThat(run.getBestBetStatus())
-                .isEqualTo(com.gregochr.goldenhour.model.BestBetStatus.SUCCESS_NO_PICKS);
-        verify(runRepository).save(run);
-    }
-
-    @Test
-    @DisplayName("recordBestBetStatus is a no-op on a null status (nothing to record)")
-    void recordBestBetStatus_nullIsNoOp() {
-        service.recordBestBetStatus(RUN_ID, null);
-
-        verify(runRepository, never()).findById(RUN_ID);
-        verify(runRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -338,5 +323,24 @@ class PipelineRunServiceTest {
                 service.findLatestPhase(RUN_ID, PipelinePhase.RETRY_FAILED);
 
         assertThat(result).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a fire that will not run is saved once, already FAILED, so no failed write leaves it RUNNING")
+    void recordFailedRun_isOneSaveAlreadyFailed() {
+        List<PipelineRunStatus> saved = new java.util.ArrayList<>();
+        when(runRepository.save(any(PipelineRunEntity.class))).thenAnswer(call -> {
+            PipelineRunEntity run = call.getArgument(0);
+            saved.add(run.getStatus());
+            return run;
+        });
+
+        PipelineRunEntity run = service.recordFailedRun(CycleType.NIGHTLY, "dropped");
+
+        assertThat(saved).containsExactly(PipelineRunStatus.FAILED);
+        assertThat(run.getFailureReason()).isEqualTo("dropped");
+        assertThat(run.getCompletedAt()).isEqualTo(T0);
+        assertThat(run.getTriggerTime()).isEqualTo(T0);
+        assertThat(run.getCurrentPhase()).isNull();
     }
 }

@@ -166,6 +166,64 @@ export const overnightTiming = (over = {}) => timingResponse({
   ...over,
 });
 
+/** One served {@code testing.types} row (CostTestingType). */
+const TESTING_TYPE_FIXTURES = {
+  SKY: { label: 'CI tests · sky', lastGbp: 2.64, priorGbp: 1.1, deltaGbp: 1.54, deltaPercent: 140, lastRuns: 9, priorRuns: 4, perRunChangePercent: 7 },
+  ASK: { label: 'CI tests · ask', lastGbp: 0.76, priorGbp: 0.52, deltaGbp: 0.24, deltaPercent: 46, lastRuns: 5, priorRuns: 3, perRunChangePercent: -12 },
+  SMOKE: { label: 'CI tests · smoke', lastGbp: 0.02, priorGbp: 0.01, deltaGbp: 0.01, deltaPercent: 100, lastRuns: 7, priorRuns: 7, perRunChangePercent: 0 },
+};
+
+export const testingType = (suite, over = {}) => ({
+  suite,
+  ...TESTING_TYPE_FIXTURES[suite],
+  unknownRuns: 0,
+  costComplete: true,
+  ...over,
+});
+
+/**
+ * A served {@code testing} block (CostTesting) for a response: dense days (one per app day, same order) with the
+ * given per-date suite spend, the two suite rows and the totals of the handoff's worked example.
+ */
+export const testingBlock = (data, perDate = {}, over = {}) => ({
+  types: [testingType('SKY'), testingType('ASK')],
+  days: data.days.map((day) => {
+    const byType = { SKY: perDate[day.date]?.SKY ?? 0, ASK: perDate[day.date]?.ASK ?? 0 };
+    const totalGbp = byType.SKY + byType.ASK;
+    return { date: day.date, byType, totalGbp, appPlusTestingGbp: Number(day.totalGbp) + totalGbp };
+  }),
+  totals: {
+    lastGbp: 3.4, priorGbp: 1.62, deltaGbp: 1.78, deltaPercent: 110, runs: 14,
+    priorRuns: 7,
+    unknownRuns: 0,
+    lastUsd: 4.53,
+    combined: { lastGbp: 134.13, priorGbp: 116.45, deltaGbp: 17.68, lastUsd: 179.71 },
+  },
+  ...over,
+});
+
+/** A served {@code promptTestRuns} row (PromptTestRunRow). */
+export const promptTestRun = (over = {}) => ({
+  prNumber: 1912,
+  prTitle: 'fix: valley mist wording',
+  suite: 'SKY',
+  attempt: 1,
+  conclusion: 'success',
+  htmlUrl: 'https://github.com/gregochr/goldenhour/actions/runs/9/attempts/1',
+  startedAt: '2026-11-01T10:00:00Z',
+  cases: 42,
+  failed: 0,
+  input: 178000,
+  output: 38000,
+  cacheRead: 434000,
+  costGbp: 0.41,
+  costUsd: 0.52,
+  usageState: 'KNOWN',
+  inputTotal: 612000,
+  cachedPercent: 71,
+  ...over,
+});
+
 /** An all-time answer: {@code n} consecutive days up to 2026-11-01, one period, nothing before it. */
 export const costAllTime = (n = 400, over = {}) => ({
   rangeDays: n,

@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react';
-import { MAP_PANE_SELECTOR } from '../utils/mapForeignModal.js';
+import { MAP_PANE_SELECTOR, MAP_SCREEN_SELECTOR } from '../utils/mapForeignModal.js';
 
 /** The gap kept between a panel's far edge and the frame's — the chrome's own 8px inset. */
 export const FRAME_GAP_PX = 8;
@@ -14,6 +14,39 @@ export const FIT_ROOM_PROPERTY = '--wf-fit-room';
 const TL_FALLBACK_PX = 36;
 /** Air kept between a `clearTopChrome` panel and the top-left chrome group. */
 const TL_CLEARANCE_PX = 16;
+
+/**
+ * The positioned frame a panel's chrome hangs in. The toolbar (Fell F5f) is itself `position: relative` inside the
+ * absolutely positioned top-left group, so its `offsetParent` is that group, whose bottom edge is the toolbar's: the
+ * room would measure as nothing. Climb past the group to the frame it hangs in.
+ *
+ * @param {HTMLElement} chrome the anchor's parent
+ * @param {HTMLElement} pane the map pane, the fallback where there is no layout (jsdom)
+ * @returns {HTMLElement} the frame to measure against
+ */
+function frameOf(chrome, pane) {
+  let frame = chrome.offsetParent ?? pane;
+  while (frame && frame !== pane && frame.matches?.('[data-testid="wf-map-chrome-tl"]')) {
+    frame = frame.offsetParent ?? pane;
+  }
+  return frame;
+}
+
+/**
+ * The map pane an anchor is measured against, and whether the anchor sits inside it.
+ *
+ * <p>⚠️ The map VIEW's header sits OUTSIDE `.wf-map-tab` (the window control is portalled into it), so a control there
+ * finds its pane through the view's own root, as `foreignModalOverPaneOf` does. Without this the window menu was never
+ * fitted on the map view and ran 420px past a short frame.
+ *
+ * @param {?HTMLElement} anchor the control's root
+ * @returns {{pane: ?Element, inPane: boolean}} the pane (null when there is none) and whether the anchor is inside it
+ */
+function paneOf(anchor) {
+  const inside = anchor?.closest(MAP_PANE_SELECTOR) ?? null;
+  const pane = inside ?? anchor?.closest(MAP_SCREEN_SELECTOR)?.querySelector(MAP_PANE_SELECTOR) ?? null;
+  return { pane, inPane: inside != null };
+}
 
 /**
  * Caps a Map tab panel to the room its map frame has for it (owner report, 2026-10-08: the Filters
@@ -59,15 +92,16 @@ export function useFitToFrame(
     const panel = panelRef.current;
     const anchor = anchorRef.current;
     const chrome = anchor?.parentElement;
-    const pane = anchor?.closest(MAP_PANE_SELECTOR);
+    const { pane, inPane } = paneOf(anchor);
     if (!panel || !chrome || !pane) return undefined;
     // `offsetParent` is the positioned frame the chrome hangs in; the pane is the fallback where
-    // there is none to read (jsdom, which has no layout).
-    const frame = chrome.offsetParent ?? pane;
+    // there is none to read (jsdom, which has no layout). From the map view's header the frame IS the pane: the
+    // header's chrome is no positioned frame to measure.
+    const frame = inPane ? frameOf(chrome, pane) : pane;
     const fit = () => {
       const frameRect = frame.getBoundingClientRect();
       const panelRect = panel.getBoundingClientRect();
-      const tl = parseFloat(frame.style?.getPropertyValue?.('--wf-chrome-tl-h')) || TL_FALLBACK_PX;
+      const tl = Number.parseFloat(frame.style?.getPropertyValue?.('--wf-chrome-tl-h')) || TL_FALLBACK_PX;
       const ceiling = Math.max(frameRect.top, 0) + (clearTopChrome ? tl + TL_CLEARANCE_PX : 0);
       const room = direction === 'up'
         ? panelRect.bottom - ceiling - FRAME_GAP_PX

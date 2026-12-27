@@ -30,15 +30,15 @@ import java.util.List;
  * <p>Implements {@link UserDetails} so Spring Security can load and authenticate users
  * directly from the database. Passwords are stored as BCrypt hashes.
  *
- * <p><strong>The nine settings columns are {@code updatable = false}, deliberately.</strong> The
- * home postcode and coordinates, the local radius, the drive-time stamp, the map colour scale, the
+ * <p><strong>The eight settings columns are {@code updatable = false}, deliberately.</strong> The
+ * home postcode and coordinates, the local radius, the drive-time stamp, the
  * map tide mode, the Coming-up last-seen instant and the postcode-prompt dismissal are written only
  * by the column-scoped updates on {@link com.gregochr.goldenhour.repository.AppUserRepository},
  * never by {@code save()} on this entity. It carries neither {@code @Version} nor
  * {@code @DynamicUpdate}, so a whole-entity save writes every updatable column from whatever copy
  * it holds, and several callers hold a copy across
  * a gap: the JWT filter's hourly last-active write, login's (a BCrypt check wide), a password
- * change, the marketing opt-in and the admin paths. Any of them could write back a home, a colour or
+ * change, the marketing opt-in and the admin paths. Any of them could write back a home or
  * a stamp read before a concurrent settings save committed, and silently undo it. Taking the
  * settings columns out of every entity UPDATE means no such save can reach them.
  * {@code @DynamicUpdate} would not have been enough: a detached copy merged back counts its stale
@@ -170,26 +170,11 @@ public class AppUserEntity implements UserDetails {
     private Instant driveTimesCalculatedAt;
 
     /**
-     * Which ramp paints the heat field, markers and map legend for this caller — {@code "temp"}
-     * or {@code "verdict"}, or {@code null} when never chosen.
-     *
-     * <p>Null rather than a defaulted {@code "verdict"}, matching {@link #localRadiusMiles}'s
-     * reasoning: it is what lets a later stage change the DEFAULT for callers who never chose
-     * without overriding anyone who explicitly picked one.
-     *
-     * <p>Not updatable through the entity — see the class Javadoc. Written by
-     * {@code AppUserRepository.updateMapColourScaleByUsername}.
-     */
-    @Column(name = "map_colour_scale", length = 10, updatable = false)
-    private String mapColourScale;
-
-    /**
      * Whether the Map tab's phone tide cues show — {@code "auto"}, {@code "always"} or
      * {@code "off"}, or {@code null} when never chosen (the client reads null as {@code "auto"}).
      *
-     * <p>Null rather than a defaulted {@code "auto"}, matching {@link #mapColourScale}'s reasoning:
-     * it lets a later stage change what "never chosen" resolves to without overriding anyone who
-     * explicitly picked a mode.
+     * <p>Null rather than a defaulted {@code "auto"}, so a later stage can change what
+     * "never chosen" resolves to without overriding anyone who explicitly picked a mode.
      *
      * <p>Not updatable through the entity — see the class Javadoc. Written by
      * {@code AppUserRepository.updateMapTideModeByUsername}.
@@ -226,6 +211,21 @@ public class AppUserEntity implements UserDetails {
      */
     @Column(name = "postcode_prompt_dismissed_at", updatable = false)
     private Instant postcodePromptDismissedAt;
+
+    /**
+     * When this user dismissed the one-time "Bookmark places and watch dates" hint, or made their first
+     * favourite of any kind (a place, an area or a date), whichever came first; {@code null} when neither
+     * has happened (V230, screen-spec D8).
+     *
+     * <p>The hint is due while this is null, which {@code UserSettingsService} serves as
+     * {@code placesHintDue}. Once set it is never cleared, so removing every favourite does not bring
+     * the hint back.
+     *
+     * <p>Not updatable through the entity - see the class Javadoc. Written by
+     * {@code AppUserRepository.updatePlacesHintDismissedAtByUsernameIfNull}.
+     */
+    @Column(name = "places_hint_dismissed_at", updatable = false)
+    private Instant placesHintDismissedAt;
 
     /** When the user accepted the Terms &amp; Conditions. */
     @Column(name = "terms_accepted_at")

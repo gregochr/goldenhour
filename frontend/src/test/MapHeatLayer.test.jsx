@@ -1,8 +1,14 @@
 import React from 'react';
+import { makeMap } from './heatLayerHarness.js';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, render } from '@testing-library/react';
+
+// Fell F4a: a two-theme world (themeFakes.js), dark unless a test flips it, so every dark expectation here is unchanged.
+vi.mock('../hooks/useTheme.js', async () => (await import('./themeFakes.js')).fakeUseThemeModule());
+vi.mock('../utils/palette.js', async (importOriginal) => (await import('./themeFakes.js')).fakePaletteModule(await importOriginal()));
+vi.mock('../utils/scoreRamp.js', async (importOriginal) => (await import('./themeFakes.js')).fakeRampModule(await importOriginal()));
 
 const setPosition = vi.fn();
 const setTransform = vi.fn();
@@ -50,8 +56,11 @@ vi.mock('../utils/landMask.js', () => ({
   createLandMask: vi.fn(() => ({ get: landMaskGet, invalidate: landMaskInvalidate })),
 }));
 
+import { paletteFor } from '../utils/palette.js';
+import { rampFor } from '../utils/scoreRamp.js';
+import { MapSurfaceThemeContext } from '../hooks/useMapSurfaceTheme.js';
+import { LIGHT_INK_BLOOM, LIGHT_VALUES, setFakeTheme } from './themeFakes.js';
 import MapHeatLayer, { coastAlphaAt, fadeAt, outlineWidthAt } from '../components/MapHeatLayer.jsx';
-import { setMode } from '../utils/scoreRamp.js';
 
 /**
  * The Leaflet host for the heat field — the pane, the throttle and the handover.
@@ -70,73 +79,6 @@ const POINTS = [
   { lat: 55.6, lng: -1.7, rid: 'North East', r: [4] },
   { lat: 54.5, lng: -3.1, rid: 'The Lakes', r: [2] },
 ];
-
-/**
- * A Leaflet map stubbed down to what this layer touches, with a settable zoom.
- *
- * <p>⚠️ `offsetWidth` is defined explicitly because jsdom answers 0 for every element, and the
- * layer reads it to tell "the shell has hidden my panel" from "the map is small" — Leaflet's own
- * `getSize()` cannot, since it returns a cached box. Without the stub nothing here would ever paint.
- */
-function makeMap({ zoom = 9, size = { x: 800, y: 500 }, panes = null, onScreen = true } = {}) {
-  const built = panes || {};
-  const handlers = new Map();
-  const container = document.createElement('div');
-  Object.defineProperty(container, 'offsetWidth', { value: onScreen ? size.x : 0, configurable: true });
-  document.body.appendChild(container);
-  return {
-    zoom,
-    handlers,
-    getZoom() { return this.zoom; },
-    // The settle dedupes on the VIEW, so a map that cannot answer where it is settles once and then
-    // never again — which is what these tests would otherwise be asserting.
-    centre: { lat: 55, lng: -2 },
-    getCenter() { return this.centre; },
-    getSize: () => size,
-    getContainer: () => container,
-    // P4's land clip reads this for `clipDx`/`clipDy`. A fixed origin is a safe default for every
-    // test that does not care about it; the land-clip describe block below overrides it per test
-    // to assert the translation is actually threaded through.
-    getPixelBounds: () => ({ min: { x: 0, y: 0 } }),
-    // P8's reach rings read this for the home marker's screen position. Deterministic and
-    // distinguishable from a raw lat/lng pair (unlike an identity stub), so a test can assert
-    // exactly which point the rings were centred on.
-    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 10, y: (56 - lat) * 10 }),
-    getPane: (name) => built[name] || null,
-    createPane: (name) => {
-      const el = document.createElement('div');
-      built[name] = el;
-      return el;
-    },
-    // Echoes its argument, so an assertion on the result can actually SEE which container point was
-    // asked for. A stub returning a constant passes for `([0, 0])`, `([50, 50])` and `()` alike —
-    // and the container ORIGIN is the entire rule under test.
-    containerPointToLayerPoint(p) { return { x: p[0] - this.panePos.x, y: p[1] - this.panePos.y }; },
-    // P4b: a SELF-CONSISTENT projection, so the gesture rule's round trip is real:
-    //   layer = project(latlng) - origin;  container = layer + panePos.
-    // A drag moves `panePos` (the corner's layer point is unchanged); a pinch or fly frame moves
-    // `origin` (it is not). `project` scales with 2^(zoom - 9).
-    panePos: { x: 40, y: 25 },
-    origin: { x: 0, y: 0 },
-    containerPointToLatLng(p) {
-      const k = 10 * 2 ** (this.zoom - 9);
-      const px = { x: p[0] - this.panePos.x + this.origin.x, y: p[1] - this.panePos.y + this.origin.y };
-      return { lat: 56 - px.y / k, lng: px.x / k - 3 };
-    },
-    latLngToLayerPoint(ll) {
-      const k = 10 * 2 ** (this.zoom - 9);
-      return { x: (ll.lng + 3) * k - this.origin.x, y: (56 - ll.lat) * k - this.origin.y };
-    },
-    on(events, fn) { for (const e of events.split(' ')) handlers.set(e, [...(handlers.get(e) || []), fn]); },
-    off(events, fn) {
-      for (const e of events.split(' ')) {
-        handlers.set(e, (handlers.get(e) || []).filter((h) => h !== fn));
-      }
-    },
-    fire(event) { for (const fn of handlers.get(event) || []) fn(); },
-    panes: built,
-  };
-}
 
 /** No extra panes: the host only needs its own pane, which `makeMap` creates on demand. */
 function markerPanes() {
@@ -164,6 +106,7 @@ beforeEach(() => {
   // Re-asserted here, not left to `vi.clearAllMocks()`: that clears CALLS, not implementations, so
   // one test's `mockReturnValue` would otherwise be in force for every test after it.
   radiusFor.mockReturnValue(120);
+  landMaskGet.mockReset().mockReturnValue(null);
   // P4 RE-PIN: one test's resolved `load()` must not leave `land()` answering non-null for the
   // next test's "topology not here yet" fixture.
   mockLandLoaded = false;
@@ -189,6 +132,22 @@ async function mount(props = {}) {
     result = render(<MapHeatLayer points={POINTS} conf={1} {...props} />);
   });
   return result;
+}
+
+/** In one tick: fires `event` (which books a frame), moves the centre, then fires the settling `moveend`. */
+async function moveThenSettle(event) {
+  await act(async () => {
+    currentMap.fire(event);
+    currentMap.centre = { lat: 56, lng: -2 };
+    currentMap.fire('moveend');
+  });
+}
+
+/** Mounts over a map with marker panes and forgets the mount's own paint. */
+async function mountSettled() {
+  currentMap = makeMap({ panes: markerPanes() });
+  await mount();
+  drawTiles.mockClear();
 }
 
 describe('MapHeatLayer — the pane', () => {
@@ -329,10 +288,6 @@ describe('MapHeatLayer — the stood field (stood-down-field plan D2/D3)', () =>
     { lat: 55.1, lng: -2.0, rid: 'North East', reason: 'TIDE_MISALIGNED' },
   ];
 
-  afterEach(() => {
-    setMode('verdict');
-  });
-
   it('hands the kernel the weather-stood places as stoodField, leaving points identical', async () => {
     currentMap = makeMap({ panes: markerPanes() });
     await mount({ stood: STOOD });
@@ -348,8 +303,7 @@ describe('MapHeatLayer — the stood field (stood-down-field plan D2/D3)', () =>
     expect('stoodField' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
   });
 
-  it('withholds the temperature bloom when bloomAllowed is false, and keeps the aurora bloom', async () => {
-    setMode('temp');
+  it('withholds the ember bloom when bloomAllowed is false, and keeps the aurora bloom', async () => {
     currentMap = makeMap({ panes: markerPanes() });
     await mount({ bloomAllowed: false });
     expect('bloom' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
@@ -358,53 +312,49 @@ describe('MapHeatLayer — the stood field (stood-down-field plan D2/D3)', () =>
     await mount({ bloomAllowed: false, bloom: { rgb: [1, 2, 3], from: 3.4, a: 99 } });
     expect(drawTiles.mock.calls.at(-1)[4].bloom).toBe(1);
     expect(drawTiles.mock.calls.at(-1)[4].bloomFrom).toBe(3.4);
+    // No passes named: no key at all, so every non-aurora host keeps the single-pass bloom.
+    expect('bloomPasses' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
+  });
+
+  it('forwards an injected bloom\'s two passes to the kernel as opts.bloomPasses (Fell F4c)', async () => {
+    currentMap = makeMap({ panes: markerPanes() });
+    const passes = [{ blur: 30, alpha: 1 }, { blur: 6, alpha: 0.35 }];
+    await mount({ bloom: { rgb: [60, 240, 190], from: 4, a: 153, passes } });
+    expect(drawTiles.mock.calls.at(-1)[4].bloomPasses).toBe(passes);
+    expect(drawTiles.mock.calls.at(-1)[4].bloomFrom).toBe(4);
   });
 });
 
 describe('MapHeatLayer — the heat bloom (map-tab-v2-plan.md §3 P2)', () => {
-  // MODE is scoreRamp module state, not a per-test fixture — a test that switches it and forgets
-  // to undo it leaks into every case that runs after it, in this file or another.
-  afterEach(() => {
-    setMode('verdict');
-  });
-
-  it('adds the bare bloom flag in temperature mode — the kernel defaults already ARE the README\'s Map tab field row (190/2.4/3.0)', async () => {
-    setMode('temp');
+  it('adds the bare bloom flag — the kernel defaults already ARE the README\'s Map tab field row (190/2.4/3.0)', async () => {
     currentMap = makeMap({ panes: markerPanes() });
     await mount();
     expect(drawTiles.mock.calls.at(-1)[4].bloom).toBe(1);
     // No dial override at this call site — the kernel's own defaults carry the numbers. Key
-    // absence, not a falsy value, matching the verdict-mode test one block below.
+    // absence, not a falsy value.
     expect('bloomFrom' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
     expect('bloomA' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
     expect('bloomBlur' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
   });
 
-  it('carries NO bloom key at all in verdict mode — absence, not a falsy value', async () => {
-    // The verdict ramp has no luminance inversion, so a bloom over it would be a false signal
-    // (plan D-1). `bloom: 0` would still be a key `field()` would read; the options object here
-    // must be identical to today's pre-P2 shape.
-    setMode('verdict');
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    expect('bloom' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
-  });
-
-  // The injected ramp and bloom (aurora-heat-plan.md §3 A2). Aurora is NOT a colourMode value.
+  // The injected ramp and bloom (aurora-heat-plan.md §3 A2). 
   describe('an injected ramp and bloom', () => {
     const RAMP = () => [1, 2, 3];
     const BLOOM = { rgb: [120, 255, 170], from: 3.4, a: 150 };
 
-    it('hands the ramp to the kernel, and carries no ramp key at all without one', async () => {
+    it('hands the ramp to the kernel, and the THEME\'s ramp without one', async () => {
       currentMap = makeMap({ panes: markerPanes() });
       await mount({ ramp: RAMP, bloom: BLOOM });
       expect(drawTiles.mock.calls.at(-1)[4].ramp).toBe(RAMP);
       await mount();
-      expect('ramp' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
+      expect(drawTiles.mock.calls.at(-1)[4].ramp).toBe(rampFor('dark').rgb);
+      // The local peak is the score ramp's alone: the aurora's injected ramp never asks for it.
+      expect(drawTiles.mock.calls.at(-1)[4].localPeak).toBe(true);
+      await mount({ ramp: RAMP, bloom: BLOOM });
+      expect(drawTiles.mock.calls.at(-1)[4].localPeak).toBe(false);
     });
 
     it('asks for the bloom with its own colour, gate and strength', async () => {
-      setMode('verdict');
       currentMap = makeMap({ panes: markerPanes() });
       await mount({ ramp: RAMP, bloom: BLOOM });
       const opts = drawTiles.mock.calls.at(-1)[4];
@@ -414,10 +364,9 @@ describe('MapHeatLayer — the heat bloom (map-tab-v2-plan.md §3 P2)', () => {
       expect(opts.bloomRGB).toEqual([120, 255, 170]);
     });
 
-    it('lets the aurora bloom win over the temperature arm — no half-mixed dials', async () => {
-      // In temperature mode the bare flag would be set with NO dials; the injected bloom must carry
+    it('lets the aurora bloom win over the bare ember flag — no half-mixed dials', async () => {
+      // Without it the bare flag would be set with NO dials; the injected bloom must carry
       // all four keys, so a swapped order of the two arms is caught here.
-      setMode('temp');
       currentMap = makeMap({ panes: markerPanes() });
       await mount({ ramp: RAMP, bloom: BLOOM });
       const opts = drawTiles.mock.calls.at(-1)[4];
@@ -426,31 +375,15 @@ describe('MapHeatLayer — the heat bloom (map-tab-v2-plan.md §3 P2)', () => {
       expect(opts.bloomA).toBe(150);
     });
 
-    it('with no bloom prop in verdict mode there is still no bloom, whatever ramp is injected', async () => {
-      setMode('verdict');
-      currentMap = makeMap({ panes: markerPanes() });
-      await mount({ ramp: RAMP });
-      const opts = drawTiles.mock.calls.at(-1)[4];
-      expect('bloom' in opts).toBe(false);
-      expect('bloomRGB' in opts).toBe(false);
-    });
-
-    it('a ramp injected without a bloom adds the ramp and no bloom key of any kind (verdict mode)', async () => {
-      setMode('verdict');
-      currentMap = makeMap({ panes: markerPanes() });
-      await mount({ ramp: RAMP, bloom: null });
-      const opts = drawTiles.mock.calls.at(-1)[4];
-      expect(opts.ramp).toBe(RAMP);
-      for (const key of ['bloom', 'bloomFrom', 'bloomA', 'bloomRGB']) expect(key in opts).toBe(false);
-    });
-
-    it('in temperature mode with no injected bloom the bare flag carries none of the aurora dials', async () => {
-      setMode('temp');
+    it('with no injected bloom the bare flag carries none of the aurora dials, only the theme\'s ember', async () => {
       currentMap = makeMap({ panes: markerPanes() });
       await mount({ ramp: null, bloom: null });
       const opts = drawTiles.mock.calls.at(-1)[4];
       expect(opts.bloom).toBe(1);
-      for (const key of ['bloomFrom', 'bloomA', 'bloomRGB', 'ramp']) expect(key in opts).toBe(false);
+      for (const key of ['bloomFrom', 'bloomA']) expect(key in opts).toBe(false);
+      expect(opts.bloomRGB).toBe(paletteFor('dark').bloom);
+      expect(opts.ramp).toBe(rampFor('dark').rgb);
+      expect(opts.palette).toBe(paletteFor('dark'));
     });
 
     it('repaints when ONLY the ramp changes', async () => {
@@ -483,8 +416,8 @@ describe('MapHeatLayer — the heat bloom (map-tab-v2-plan.md §3 P2)', () => {
         rerender(<MapHeatLayer points={POINTS} conf={1} {...props} />);
       });
       await after({ ramp: null, bloom: null });
-      expect('ramp' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
-      expect('bloomRGB' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
+      expect(drawTiles.mock.calls.at(-1)[4].ramp).toBe(rampFor('dark').rgb);
+      expect(drawTiles.mock.calls.at(-1)[4].bloomRGB).toBe(paletteFor('dark').bloom);
       await after({ ramp: RAMP, bloom: BLOOM });
       expect(drawTiles.mock.calls.at(-1)[4].ramp).toBe(RAMP);
       expect(drawTiles.mock.calls.at(-1)[4].bloomFrom).toBe(3.4);
@@ -497,9 +430,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
   // is pinned on the events that still use it: `viewreset` and `resize`, and `move` before a first
   // paint exists.
   it('coalesces a burst of viewreset and resize events into ONE paint, on the next frame', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
 
     await act(async () => {
       currentMap.fire('viewreset');
@@ -521,9 +452,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
     //
     // It matters because a debounce pushes the frame back on every event of a drag, and a drag that
     // never stops then paints nothing at all — the stale-overlay bug `map-tab.js:96-100` records.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     frames = [];
 
     await act(async () => {
@@ -543,15 +472,9 @@ describe('MapHeatLayer — throttle, never debounce', () => {
     // The settle has to be un-throttled or the field lags a frame behind the tiles at the exact
     // moment the reader stops to look. Cancelling the owed frame is what stops the same picture
     // being painted twice at the end of every gesture.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
 
-    await act(async () => {
-      currentMap.fire('viewreset');
-      currentMap.centre = { lat: 56, lng: -2 };
-      currentMap.fire('moveend');
-    });
+    await moveThenSettle('viewreset');
     expect(drawTiles).toHaveBeenCalledTimes(1);
     await act(async () => { runFrames(); });
     expect(drawTiles).toHaveBeenCalledTimes(1);
@@ -583,9 +506,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
     // both — so without the same-tick latch the end of every zoom gesture paints the same picture
     // twice, which is exactly what the cancelled frame inside `repaintNow` exists to prevent one
     // frame later.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     currentMap.zoom = 10;
     await act(async () => {
       currentMap.fire('zoomend');
@@ -598,9 +519,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
     // ⚠️ The other half, and the reason the dedupe keys on the view rather than on the tick. A
     // same-tick latch was tried and measured in a browser: a map driven through several zooms
     // inside one task kept the marker fade it computed for the first of them.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     await act(async () => {
       currentMap.zoom = 11;
       currentMap.fire('zoomend');
@@ -641,9 +560,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
 
 describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decision D7)', () => {
   it('does not paint or book a frame on a move at the zoom already drawn', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     frames = [];
 
     await act(async () => {
@@ -656,24 +573,16 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   });
 
   it('paints once on moveend after a pan', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
 
-    await act(async () => {
-      currentMap.fire('move');
-      currentMap.centre = { lat: 56, lng: -2 };
-      currentMap.fire('moveend');
-    });
+    await moveThenSettle('move');
     expect(drawTiles).toHaveBeenCalledTimes(1);
     await act(async () => { runFrames(); });
     expect(drawTiles).toHaveBeenCalledTimes(1);
   });
 
   it('transforms the drawn bitmap, and does not draw, on a zoom at another zoom', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     frames = [];
 
     currentMap.zoom = 10;
@@ -721,9 +630,7 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   });
 
   it('does nothing at scale 1 with an unmoved origin, whatever the event', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     await act(async () => {
       currentMap.panePos = { x: 90, y: 60 }; // a drag moves the pane, not the corner's layer point
       currentMap.fire('move');
@@ -736,9 +643,7 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   it('re-registers the bitmap on a pinch frame at exactly the drawn zoom (the origin moved)', async () => {
     // M1: a pinch frame moves Leaflet's pixel origin, not the pane, and can land on the drawn zoom
     // with scale 1 — a zoom-only guard would leave the bitmap where the previous frame put it.
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     const canvas = currentMap.panes['wf-heat'].querySelector('canvas');
     await act(async () => {
       currentMap.origin = { x: 30, y: 10 };
@@ -773,9 +678,7 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   });
 
   it('settles at the drawn view when a gesture transform is outstanding', async () => {
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    drawTiles.mockClear();
+    await mountSettled();
     await act(async () => {
       currentMap.origin = { x: 30, y: 10 };
       currentMap.fire('zoom');
@@ -1110,7 +1013,7 @@ describe('MapHeatLayer — the coastline stroke (map-tab-v2-plan.md §3 P4)', ()
     await mount();
     expect(ctxStub.stroke).toHaveBeenCalledWith(stubPath);
     expect(ctxStub.lineWidth).toBe(0.8);
-    expect(ctxStub.strokeStyle).toMatch(/^rgba\(242,231,211,/);
+    expect(ctxStub.strokeStyle).toMatch(/^rgba\(237,242,247,/);
   });
 
   it('fades the stroke to nothing by zoom 11, even though the clip is still active', async () => {
@@ -1239,7 +1142,7 @@ describe('MapHeatLayer — reach rings (map-tab-v2-plan.md §3 P8)', () => {
     await mount({ homeCoords: HOME, rings: true });
     expect(ctxStub.setLineDash).toHaveBeenCalledWith([3, 4]);
     expect(ctxStub.lineWidth).toBe(1);
-    expect(ctxStub.strokeStyle).toBe('rgba(201,162,75,.42)');
+    expect(ctxStub.strokeStyle).toBe('rgba(168, 188, 216,.42)');
   });
 
   it('never touches `arc` when `homeCoords` is only half-present', async () => {
@@ -1379,7 +1282,7 @@ describe('MapHeatLayer — dim (Ask PhotoCast’s picks)', () => {
     currentMap = makeMap({ zoom: 9, panes: markerPanes() });
     await mount();
     const undimmed = ctxStub.strokeStyle;
-    expect(undimmed).toMatch(/^rgba\(242,231,211,/);
+    expect(undimmed).toMatch(/^rgba\(237,242,247,/);
 
     ctxStub.stroke.mockClear();
     document.body.innerHTML = '';
@@ -1530,5 +1433,83 @@ describe('MapHeatLayer — outside your sub-regions (sub-regions-plan S5a-1)', (
 
     expect(drawTiles).toHaveBeenCalled();
     expect(drawTiles.mock.calls.at(-1)[4].outside).toEqual([]);
+  });
+});
+
+/**
+ * Fell F4a: the host reads `useTheme()`, so a theme flip repaints with the theme's palette and ramp: the coast and the
+ * reach rings take the palette's strokes, the kernel gets the palette and the ramp's `rgb`, and a light theme asks for
+ * its subtractive ink bloom (D6, revised).
+ */
+describe('MapHeatLayer — it follows the theme (Fell F4a)', () => {
+  const HOME = { lat: 54.9, lon: -1.4 };
+  let strokes;
+
+  beforeEach(() => {
+    strokes = [];
+    const ctx = {
+      ...makeCanvasCtxStub(), beginPath: vi.fn(), arc: vi.fn(), setLineDash: vi.fn(),
+    };
+    Object.defineProperty(ctx, 'strokeStyle', { set: (v) => { strokes.push(v); }, get: () => strokes.at(-1) });
+    HTMLCanvasElement.prototype.getContext = () => ctx;
+    landMaskGet.mockReset();
+    landMaskGet.mockReturnValue({ __stub: 'land' });
+  });
+
+  afterEach(() => { act(() => { setFakeTheme('dark'); }); });
+
+  it('repaints with the light palette, ramp, coast, ring colours and ink bloom', async () => {
+    currentMap = makeMap({ zoom: 9, panes: markerPanes() });
+    currentMap.latLngToContainerPoint = ([lat, lng]) => ({ x: (lng + 3) * 10, y: (56 - lat) * 111.2 });
+    radiusFor.mockImplementation((_map, metres) => metres / 100);
+    await mount({ homeCoords: HOME, rings: true });
+
+    const darkOpts = drawTiles.mock.calls.at(-1)[4];
+    expect(darkOpts.palette).toBe(paletteFor('dark'));
+    expect(darkOpts.ramp).toBe(rampFor('dark').rgb);
+    expect(darkOpts.bloom).toBe(1);
+    expect(strokes).toContain(paletteFor('dark').mapRingStroke);
+    expect(strokes).not.toContain(LIGHT_VALUES.mapRingStroke);
+    expect(strokes.some((c) => c.startsWith('rgba(9,8,7,'))).toBe(false);
+
+    await act(async () => { setFakeTheme('light'); });
+
+    const lightOpts = drawTiles.mock.calls.at(-1)[4];
+    expect(lightOpts.palette).toBe(paletteFor('light'));
+    expect(lightOpts.palette).not.toBe(darkOpts.palette);
+    expect(lightOpts.ramp).toBe(rampFor('light').rgb);
+    expect(lightOpts.ramp).not.toBe(darkOpts.ramp);
+    // A light page asks for the subtractive ink bloom, in the palette's colour, strength and composite.
+    expect(lightOpts).toMatchObject({
+      bloom: 1, bloomRGB: LIGHT_INK_BLOOM, bloomComposite: 'multiply', bloomA: 77, alpha: 201,
+    });
+    expect(lightOpts.opacity).toBeCloseTo(0.5 * fadeAt(9).heat, 6);
+    expect('bloomComposite' in darkOpts).toBe(false);
+    expect('alpha' in darkOpts).toBe(false);
+    expect(strokes).toContain(LIGHT_VALUES.mapRingStroke);
+    expect(strokes.some((c) => c.startsWith('rgba(9,8,7,'))).toBe(true);
+  });
+
+  it('paints with the DARK palette, ramp and ember under the night island, even on a light page', async () => {
+    currentMap = makeMap({ zoom: 9, panes: markerPanes() });
+    currentMap.latLngToContainerPoint = ([lat, lng]) => ({ x: (lng + 3) * 10, y: (56 - lat) * 111.2 });
+    radiusFor.mockImplementation((_map, metres) => metres / 100);
+    await act(async () => { setFakeTheme('light'); });
+    let result;
+    await act(async () => {
+      result = render(
+        <MapSurfaceThemeContext.Provider value="dark">
+          <MapHeatLayer points={POINTS} conf={1} homeCoords={HOME} rings />
+        </MapSurfaceThemeContext.Provider>,
+      );
+    });
+    const opts = drawTiles.mock.calls.at(-1)[4];
+    expect(opts.palette).toBe(paletteFor('dark'));
+    expect(opts.ramp).toBe(rampFor('dark').rgb);
+    expect(opts).toMatchObject({ bloom: 1, bloomRGB: paletteFor('dark').bloom });
+    expect('bloomComposite' in opts).toBe(false);
+    expect('alpha' in opts).toBe(false);
+    expect(strokes).toContain(paletteFor('dark').mapRingStroke);
+    result.unmount();
   });
 });

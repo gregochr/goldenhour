@@ -5,7 +5,7 @@ import AskClearAnswer from './AskClearAnswer.jsx';
 import AskConversation from './AskConversation.jsx';
 import AskInputRow from './AskInputRow.jsx';
 import { useAsk } from '../../context/AskContext.jsx';
-import { useGuide } from '../../context/GuideContext.jsx';
+import GuideLink from '../guide/GuideLink.jsx';
 import { planActionsShape } from './askShapes.js';
 
 import { ASK_SHEET_LABEL } from './askIds.js';
@@ -40,13 +40,13 @@ import { ASK_SHEET_LABEL } from './askIds.js';
  * @param {object} props
  * @param {boolean} props.open
  * @param {function(): void} props.onClose the ✕, the scrim and Escape all call this
- * @param {'map'|'plan'|'coming-up'} props.view the tab the suggestions are offered for and the view the
+ * @param {'map'|'plan'} props.view the screen the suggestions are offered for and the view the
  *        question is sent with
  * @param {string} props.viewLabel the view chip's text, e.g. "Plan · all regions"
  * @param {function(object): React.ReactNode} [props.pickActions] controls for each pick card's row
- * @param {{openInPlan: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
- *        the doors out of "Plan this" (F5): this sheet is modal, so the shell's {@code openInPlan} closes it
- *        before it opens the location sheet
+ * @param {{showOnMap: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
+ *        the doors out of "Plan this" (F5): this sheet is modal, so the shell's {@code showOnMap} closes it
+ *        before it opens the map
  * @param {function(): ?Element} [props.restoreFallback] where focus goes when the opener cannot take it
  */
 export default function AskSheet({
@@ -56,7 +56,6 @@ export default function AskSheet({
   const ask = useAsk();
   const inputRef = useRef(null);
   const { typedDisabled } = ask;
-  const { openGuide } = useGuide();
   useEffect(() => {
     if (open && !typedDisabled) inputRef.current?.focus({ preventScroll: true });
   }, [open, typedDisabled]);
@@ -73,15 +72,7 @@ export default function AskSheet({
       header={(
         <div className="wf-ask-sheet-head">
           <span className="wf-ask-dock-t" aria-hidden="true">Ask</span>
-          <button
-            type="button"
-            className="wf-ask-sheet-help"
-            data-testid="ask-sheet-guide"
-            aria-label="Guide for Ask PhotoCast"
-            onClick={() => openGuide('ask-photocast')}
-          >
-            <span aria-hidden="true">?</span>
-          </button>
+          <GuideLink page="ask-photocast" label="Guide for Ask PhotoCast" testId="ask-sheet-guide" />
         </div>
       )}
       footer={<AskInputRow inputRef={inputRef} view={view} viewLabel={viewLabel} />}
@@ -100,7 +91,7 @@ export default function AskSheet({
 AskSheet.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
-  view: PropTypes.oneOf(['map', 'plan', 'coming-up']).isRequired,
+  view: PropTypes.oneOf(['map', 'plan']).isRequired,
   viewLabel: PropTypes.string.isRequired,
   pickActions: PropTypes.func,
   planActions: planActionsShape,

@@ -1,5 +1,5 @@
 import {
-  test, expect, loginAndWaitForForecast, openMapTab, visibleChips, chipStars, settledChipStars, fetchForecast, starsOf,
+  test, expect, loginAndWaitForForecast, openMapView, visibleChips, chipStars, settledChipStars, fetchForecast, starsOf,
   activeWindowId, CHIP_NAME,
 } from './fixture.js';
 
@@ -11,7 +11,7 @@ import {
 test.describe('Map tab', () => {
   test.beforeEach(async ({ page }) => {
     await loginAndWaitForForecast(page);
-    await openMapTab(page);
+    await openMapView(page);
   });
 
   test('Leaflet draws and the basemap tiles are requested', async ({ page, tiles }) => {
@@ -61,5 +61,19 @@ test.describe('Map tab', () => {
     await expect(page.getByTestId('map-callout-score')).toHaveText(new RegExp(`^${oracle.get(other.name)}★ `));
     await page.keyboard.press('Escape');
     await expect(callout).toHaveCount(0);
+  });
+
+  test('a chip pressed by keyboard still has focus once its callout is closed', async ({ page }) => {
+    // The second chip in the DOM: selecting it moves it to the front, and closing moves it back.
+    const chips = await settledChipStars(page);
+    const chip = page.getByRole('button', { name: new RegExp(`^${chips[1].name}, \\d star`) });
+    await chip.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('map-callout')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('map-callout')).toHaveCount(0);
+    // The labels re-place a frame or two after the close, and the move happens then: read focus only after it.
+    await settledChipStars(page);
+    await expect(chip).toBeFocused();
   });
 });

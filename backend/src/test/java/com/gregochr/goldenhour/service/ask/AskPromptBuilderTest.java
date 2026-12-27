@@ -5,6 +5,8 @@ import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.service.DriveTimeResolver;
+import com.gregochr.goldenhour.service.ask.AskPromptBuilder.StayHome;
+import com.gregochr.goldenhour.service.ask.AskPromptBuilder.SystemPromptRequest;
 import com.gregochr.goldenhour.service.ask.ThreadExchange.EventRef;
 import com.gregochr.goldenhour.service.ask.ThreadExchange.PickRef;
 import org.junit.jupiter.api.DisplayName;
@@ -136,16 +138,16 @@ class AskPromptBuilderTest {
                         + "distances or figures. When detail.skyRating is above the rating, the sky looks better "
                         + "than the star: say the tide pulled it down, using the tide fit. Mention "
                         + "detail.fierySky and detail.goldenHour only when the reader asks what kind of light to "
-                        + "expect: call them Fiery Sky and Golden Hour, out of 100, and never say one is "
+                        + "expect: call them Red Sky and Golden Hour, out of 100, and never say one is "
                         + "stronger than the other. Never add a reason the result does not give. Order: the "
                         + "rating and its reason, then why PhotoCast is or is not suggesting it, then the rest. "
                         + "The summary is cut at 60 words, so keep within that.");
-        assertThat(ready).doesNotContain("detail.summary").doesNotContain("Fiery Sky and Golden Hour");
+        assertThat(ready).doesNotContain("detail.summary").doesNotContain("Red Sky and Golden Hour");
     }
 
     @Test
     @DisplayName("a typed prompt, and a follow-up thread's, carries the light-character rule for questions that name "
-            + "no place; the Ready prompt carries no Fiery Sky or Golden Hour wording at all")
+            + "no place; the Ready prompt carries no Red Sky or Golden Hour wording at all")
     void typedPromptCarriesTheLightCharacterRule() {
         String typed = flat(builder.systemPrompt(MONDAY, TestScopes.of(), null, true));
         String thread = flat(builder.systemPrompt(MONDAY, TestScopes.of(), null, true, true));
@@ -153,17 +155,17 @@ class AskPromptBuilderTest {
         String bullet = "When the reader asks what the light or colour will be like and names no place (\"is "
                 + "tomorrow a fiery morning?\", \"fiery or soft tonight?\"), give the spread first as for any "
                 + "window, then rank_spots. Describe each place's light in its headline's words and add its "
-                + "fierySky and goldenHour as Fiery Sky N and Golden Hour N, out of 100, for at most two places. "
+                + "fierySky and goldenHour as Red Sky N and Golden Hour N, out of 100, for at most two places. "
                 + "Never answer yes or no from a figure alone, never call a figure strong, high, low, fiery or "
                 + "soft, and never say one is stronger than the other: if the headlines do not say which, say "
                 + "the forecast does not rank them. The figures are for the places returned only: never call one "
-                + "the fieriest, or the whole window fiery or soft. A pick's why may quote Fiery Sky N as its sky "
+                + "the fieriest, or the whole window fiery or soft. A pick's why may quote Red Sky N as its sky "
                 + "fact. Leave the figures out of a where-question (\"best place for golden hour?\"). To compare "
                 + "earlier picks' light in a follow-up, call rank_spots again.";
 
         assertThat(typed).contains(bullet);
         assertThat(thread).contains(bullet);
-        assertThat(ready).doesNotContain("fierySky").doesNotContain("Fiery Sky").doesNotContain("Golden Hour");
+        assertThat(ready).doesNotContain("fierySky").doesNotContain("Red Sky").doesNotContain("Golden Hour");
     }
 
     @Test
@@ -221,8 +223,8 @@ class AskPromptBuilderTest {
                 + "true. Then give the rating in one clause, for a rated window. In tideFitPhrase and nearestTide, "
                 + "HW and LW are high and low water, 40m and 1h43 are minutes and hours, and times are UK clock "
                 + "times: say \"high "
-                + "water 06:42, 40 minutes after sunrise\". In \"2.6 m of 4.3 m\", 4.3 m is that day's high "
-                + "water. nearestTide is the nearest high or low of either kind: never say the tide would suit "
+                + "water 06:42, 40 minutes after sunrise\". "
+                + "nearestTide is the nearest high or low of either kind: never say the tide would suit "
                 + "then. Quote times and heights as given, never work out another, and call a tide big only from "
                 + "a king or spring topic whose date is that day and whose regions include the place's region or "
                 + "are empty. A row with no tide fields: the forecast has no tide for that place then. Call "
@@ -327,12 +329,14 @@ class AskPromptBuilderTest {
         AskSnapshot.Night tonight = AskNightFixtures.astroNight(MONDAY);
         AskSnapshot.Night tomorrow = AskNightFixtures.auroraNight(MONDAY.plusDays(1));
 
-        String tonightPrompt = builder.systemPrompt(MONDAY, TestScopes.of(), null, tonight, MONDAY, true, false);
-        String tomorrowPrompt = builder.systemPrompt(MONDAY, TestScopes.of(), null, tomorrow, MONDAY, true, false);
+        String tonightPrompt = builder.systemPrompt(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), true).withContextNight(tonight, MONDAY));
+        String tomorrowPrompt = builder.systemPrompt(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), true).withContextNight(tomorrow, MONDAY));
 
         assertThat(tonightPrompt).contains("looking at tonight's astro night (windowId 2026-10-05_astro)");
         assertThat(tomorrowPrompt).contains("looking at tomorrow night's aurora night (windowId 2026-10-06_aurora)");
-        assertThat(builder.systemPrompt(MONDAY, TestScopes.of(), null, null, null, true, false))
+        assertThat(builder.systemPrompt(SystemPromptRequest.of(MONDAY, TestScopes.of(), true)))
                 .isEqualTo(builder.systemPrompt(MONDAY, TestScopes.of(), null, true));
     }
 
@@ -482,8 +486,10 @@ class AskPromptBuilderTest {
     void rulesBanGameOnAndStandDownWording() {
         String rules = flat(AskPromptBuilder.RULES);
 
-        assertThat(rules).contains("Never write \"game on\", \"game-on\", \"stand down\", \"standing down\" "
-                        + "or \"stood down\" in the summary or a pick's why")
+        assertThat(rules).contains("Never write \"game on\", \"game-on\", \"stand down\", \"standing down\", "
+                        + "\"stood down\" or \"marginal\" in the summary or a pick's why")
+                .contains("Say instead that places are worth going to, that a window is a stay-home one, or that "
+                        + "most places are not worth going out for")
                 .contains("field gameOn counts the places rated 4★ or better")
                 .contains("field stoodDown counts the regions or places the weather ruled out")
                 .doesNotContain("4★ is game on");
@@ -524,6 +530,28 @@ class AskPromptBuilderTest {
     }
 
     @Test
+    @DisplayName("the favourites wording lives in WITH_USER only, in the pair's fixed words, never 'wildcard'")
+    void favouritesWordingIsTypedOnly() {
+        String withUser = flat(AskPromptBuilder.WITH_USER);
+
+        assertThat(withUser).contains("pass favourites true only when the question limits itself to their own "
+                + "places (\"which of my places...\"); a question asking where is best and also how their "
+                + "favourite looks leaves it unset, because the result already names their favourite")
+                .contains("When rank_spots returns a companion, the summary names it by name with its stars:")
+                .contains("the lead is the answer")
+                .contains("TIED also scores the same as the lead")
+                .contains("YOUR_FAVOURITE is the reader's favourite and ranks lower: say your <name> is <n>★")
+                .contains("HIGHER_ELSEWHERE scores higher than the lead: say <name> scores higher elsewhere")
+                .contains("Never call a favourite the best unless it is the lead")
+                .doesNotContain("wildcard");
+        for (String shared : List.of(AskPromptBuilder.RULES, AskPromptBuilder.USER_LESS)) {
+            assertThat(flat(shared)).doesNotContain("favourite").doesNotContain("companion");
+        }
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false))
+                .staticPart()).doesNotContain("favourite");
+    }
+
+    @Test
     @DisplayName("a follow-up about the windows themselves is told to call list_windows again")
     void threadRulesSendWindowFollowUpsToListWindows() {
         assertThat(flat(AskPromptBuilder.THREAD_RULES)).contains("A follow-up about the windows themselves "
@@ -534,15 +562,15 @@ class AskPromptBuilderTest {
     @DisplayName("a Ready conversation's prompt names the windows its question covers; with none the prompt is "
             + "the one it was")
     void readyPromptNamesTheCoveredWindows() {
-        String plain = builder.systemPrompt(MONDAY, TestScopes.of(), null, null, null, false, false);
+        String plain = builder.systemPrompt(SystemPromptRequest.of(MONDAY, TestScopes.of(), false));
 
-        String ready = builder.systemPrompt(MONDAY, TestScopes.of(), null, null, null, false, false,
-                java.util.List.of("2026-10-10_sunrise", "2026-10-10_sunset", "2026-10-11_sunset"));
+        String ready = builder.systemPrompt(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(java.util.List.of("2026-10-10_sunrise", "2026-10-10_sunset", "2026-10-11_sunset")));
 
         assertThat(ready).contains("The question is about these windows: 2026-10-10_sunrise, 2026-10-10_sunset, "
                 + "2026-10-11_sunset. Every pick must be on one of these windows.");
-        assertThat(builder.systemPrompt(MONDAY, TestScopes.of(), null, null, null, false, false,
-                java.util.List.of())).isEqualTo(plain);
+        assertThat(builder.systemPrompt(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(java.util.List.of()))).isEqualTo(plain);
         assertThat(plain).doesNotContain("The question is about these windows")
                 .doesNotContain("Every pick must be on one of these windows");
     }
@@ -554,20 +582,21 @@ class AskPromptBuilderTest {
             + "dates, scopes, windows and threads, so it is cacheable across questions")
     void staticBlockIsIdenticalAcrossQuestions() {
         for (boolean hasUser : new boolean[] {true, false}) {
-            AskPromptBuilder.SystemPrompt first = builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null,
-                    null, hasUser, false, List.of());
-            AskPromptBuilder.SystemPrompt second = builder.systemPromptBlocks(MONDAY.plusDays(3),
-                    TestScopes.of("Northumberland"), null, AskNightFixtures.astroNight(MONDAY), MONDAY, hasUser,
-                    true, List.of("2026-10-08_sunset"));
+            AskPromptBuilder.SystemPrompt first = builder.systemPromptBlocks(
+                    SystemPromptRequest.of(MONDAY, TestScopes.of(), hasUser));
+            AskPromptBuilder.SystemPrompt second = builder.systemPromptBlocks(
+                    SystemPromptRequest.of(MONDAY.plusDays(3), TestScopes.of("Northumberland"), hasUser)
+                            .withContextNight(AskNightFixtures.astroNight(MONDAY), MONDAY).withThread(true)
+                            .covering(List.of("2026-10-08_sunset")));
 
             assertThat(second.staticPart()).isEqualTo(first.staticPart());
             assertThat(second.dynamicPart()).isNotEqualTo(first.dynamicPart());
             assertThat(first.staticPart()).doesNotContain("Today is ");
             assertThat(first.dynamicPart()).startsWith("Today is ");
         }
-        assertThat(builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null, true, false, List.of())
-                .staticPart()).isNotEqualTo(builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null,
-                        false, false, List.of()).staticPart());
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), true))
+                .staticPart()).isNotEqualTo(builder.systemPromptBlocks(
+                        SystemPromptRequest.of(MONDAY, TestScopes.of(), false)).staticPart());
     }
 
     @Test
@@ -575,15 +604,192 @@ class AskPromptBuilderTest {
     void blocksJoinToTheSinglePrompt() {
         for (boolean hasUser : new boolean[] {true, false}) {
             for (boolean hasThread : new boolean[] {true, false}) {
-                String single = builder.systemPrompt(MONDAY, TestScopes.of("Northumberland"), null, null, null,
-                        hasUser, hasThread, List.of("2026-10-05_sunset"));
-                AskPromptBuilder.SystemPrompt blocks = builder.systemPromptBlocks(MONDAY,
-                        TestScopes.of("Northumberland"), null, null, null, hasUser, hasThread,
-                        List.of("2026-10-05_sunset"));
+                String single = builder.systemPrompt(
+                        SystemPromptRequest.of(MONDAY, TestScopes.of("Northumberland"), hasUser)
+                                .withThread(hasThread).covering(List.of("2026-10-05_sunset")));
+                AskPromptBuilder.SystemPrompt blocks = builder.systemPromptBlocks(
+                        SystemPromptRequest.of(MONDAY, TestScopes.of("Northumberland"), hasUser)
+                                .withThread(hasThread).covering(List.of("2026-10-05_sunset")));
 
                 assertThat(blocks.staticPart() + blocks.dynamicPart()).isEqualTo(single);
                 assertThat(blocks.text()).isEqualTo(single);
             }
         }
+    }
+
+    // -- ask regression triage 2026-11-27 (B1 to B5) -----------------------------------------
+
+    @Test
+    @DisplayName("B1: a window is never called marginal, in the typed prompt and the Ready one alike")
+    void aWindowIsNeverCalledMarginal() {
+        String sentence = "say so plainly, never calling the window marginal (marginal is one place's 3★), "
+                + "quoting the figures as returned";
+
+        assertThat(flat(builder.systemPrompt(MONDAY, TestScopes.of(), null, true))).contains(sentence);
+        assertThat(flat(builder.systemPrompt(MONDAY, TestScopes.of(), null, false))).contains(sentence);
+    }
+
+    @Test
+    @DisplayName("B4: the no-detail rule follows 'Never give it as a pick' in the typed prompt only")
+    void aRowWithNoDetailIsStillAnswerable() {
+        String typed = flat(builder.systemPrompt(MONDAY, TestScopes.of(), null, true));
+        String ready = flat(builder.systemPrompt(MONDAY, TestScopes.of(), null, false));
+
+        assertThat(typed).contains("using the reason given for its status. Never give it as a pick. A rated row "
+                + "with no detail is still answerable true: give its rating, then the reason given for its "
+                + "status as the explanation. If the reader also wants somewhere to go, call rank_spots.");
+        assertThat(ready).doesNotContain("A rated row with no detail");
+    }
+
+    @Test
+    @DisplayName("B3 and B5: the companion lead sentence and the night areaName clause are WITH_USER only; "
+            + "RULES, which Ready gets byte for byte, never carries them")
+    void companionAndNightAreaWordingIsTypedOnly() {
+        String withUser = flat(AskPromptBuilder.WITH_USER);
+        String clause = "For a named area or a stretch of coast, pass it to rank_night_spots as areaName.";
+
+        assertThat(withUser).contains(clause)
+                .contains("rank_night_spots for a night question. A number of minutes")
+                .contains("and never say within reach. " + clause + " Quote a drive time");
+        for (String shared : List.of(AskPromptBuilder.RULES, AskPromptBuilder.USER_LESS)) {
+            assertThat(flat(shared)).doesNotContain("areaName");
+        }
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false))
+                .staticPart()).doesNotContain("areaName");
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), true))
+                .staticPart()).contains("pass it to rank_night_spots as areaName");
+    }
+
+    @Test
+    @DisplayName("B2: no covered day with nothing adds no line, and the older overloads are byte for byte the same")
+    void noEmptyDayAddsNothing() {
+        List<String> covered = List.of("2026-10-10_sunrise");
+        AskPromptBuilder.SystemPrompt plain = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered));
+
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(covered).withEmptyDates(List.of()))).isEqualTo(plain);
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(covered).withEmptyDates(null))).isEqualTo(plain);
+        assertThat(plain.dynamicPart()).doesNotContain("has no place worth going to");
+    }
+
+    @Test
+    @DisplayName("B2: one or two empty days get a line each, after the covered-windows line, naming the weekday")
+    void oneOrTwoEmptyDaysGetALineEach() {
+        List<String> covered = List.of("2026-10-10_sunrise", "2026-10-11_sunrise");
+
+        AskPromptBuilder.SystemPrompt one = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered)
+                        .withEmptyDates(List.of(LocalDate.of(2026, 10, 10))));
+        AskPromptBuilder.SystemPrompt two = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered)
+                        .withEmptyDates(List.of(LocalDate.of(2026, 10, 10), LocalDate.of(2026, 10, 11))));
+
+        String windows = "Every pick must be on one of these windows.\n";
+        String saturday = "Saturday 10 October has no place worth going to: say so in the summary, naming the day.\n";
+        String sunday = "Sunday 11 October has no place worth going to: say so in the summary, naming the day.\n";
+        assertThat(one.dynamicPart()).contains(windows + saturday).doesNotContain("Sunday 11 October");
+        assertThat(two.dynamicPart()).contains(windows + saturday + sunday);
+        assertThat(two.staticPart()).isEqualTo(one.staticPart());
+    }
+
+    @Test
+    @DisplayName("B2: more than two empty days share one line that names the first three")
+    void manyEmptyDaysShareOneLineCappedAtThree() {
+        List<LocalDate> days = List.of(LocalDate.of(2026, 10, 10), LocalDate.of(2026, 10, 11),
+                LocalDate.of(2026, 10, 12), LocalDate.of(2026, 10, 13));
+
+        String tail = builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(List.of("2026-10-10_sunrise")).withEmptyDates(days)).dynamicPart();
+
+        assertThat(tail).contains("Saturday 10 October, Sunday 11 October and Monday 12 October have no place "
+                + "worth going to: say so in the summary, naming each day.\n")
+                .doesNotContain("13 October");
+        assertThat(tail.split("has no place worth going to|have no place worth going to", -1)).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("B9: the stay-home line follows the empty-day lines at the end of the tail, and false is "
+            + "byte for byte the older overload")
+    void stayHomeLineFollowsTheEmptyDayLines() {
+        List<String> covered = List.of("2026-10-10_sunrise", "2026-10-11_sunrise");
+        List<LocalDate> empty = List.of(LocalDate.of(2026, 10, 10));
+        AskPromptBuilder.SystemPrompt older = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered).withEmptyDates(empty));
+
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(covered).withEmptyDates(empty).withStayHome(StayHome.NONE))).isEqualTo(older);
+        AskPromptBuilder.SystemPrompt told = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered).withEmptyDates(empty)
+                        .withStayHome(StayHome.WITH_PICK));
+        String line = "Every window this question covers is a stay-home one: open the summary by saying so, then "
+                + "name the forecast's pick, and any places worth going to as exceptions.\n";
+        assertThat(told.staticPart()).isEqualTo(older.staticPart());
+        assertThat(told.dynamicPart()).isEqualTo(older.dynamicPart() + line);
+        assertThat(older.dynamicPart()).doesNotContain("stay-home");
+        AskPromptBuilder.SystemPrompt noPick = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered).withEmptyDates(empty)
+                        .withStayHome(StayHome.WITHOUT_PICK));
+        assertThat(noPick.staticPart()).isEqualTo(older.staticPart());
+        assertThat(noPick.dynamicPart()).isEqualTo(older.dynamicPart() + "Every window this question covers is "
+                + "a stay-home one and the forecast has no pick among them: open the summary by saying so, then "
+                + "give the places worth going to as the picks, as exceptions. An answer with no pick is not "
+                + "shown.\n");
+    }
+
+    @Test
+    @DisplayName("the comparison-picks line sits in the tail after the stay-home line, and false is byte for byte "
+            + "the older prompt")
+    void comparisonPicksLineSitsInTheTail() {
+        List<String> covered = List.of("2026-10-10_sunrise", "2026-10-10_sunset");
+        AskPromptBuilder.SystemPrompt older = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered));
+
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(covered).withComparisonPicks(false))).isEqualTo(older);
+        AskPromptBuilder.SystemPrompt told = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered)
+                        .withComparisonPicks(true));
+        String line = "This question compares a sunrise with a sunset. Call rank_spots on both windows, say in the "
+                + "summary which is the better bet, then give as picks the places rated 4★ or better that "
+                + "rank_spots returned, on either window, highest rated first: an answer with no picks is not "
+                + "shown.\n";
+        assertThat(told.staticPart()).isEqualTo(older.staticPart());
+        assertThat(told.dynamicPart()).isEqualTo(older.dynamicPart() + line);
+        assertThat(older.dynamicPart()).doesNotContain("compares a sunrise");
+
+        AskPromptBuilder.SystemPrompt both = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered)
+                        .withStayHome(StayHome.WITH_PICK)
+                        .withComparisonPicks(true));
+        assertThat(both.dynamicPart()).endsWith(AskPromptBuilder.STAY_HOME_LINE + "\n" + line);
+    }
+
+    @Test
+    @DisplayName("B7: a typed prompt tells the model to call look_up_place for a named area even beside "
+            + "rank_spots, and to name the place by its listed name in the summary; Ready has no such tool")
+    void typedPromptCarriesTheNamedAreaRules() {
+        String typed = builder.systemPrompt(MONDAY, TestScopes.of(), null, true);
+        String ready = builder.systemPrompt(MONDAY, TestScopes.of(), null, false);
+
+        assertThat(typed)
+                .contains("For a question about how a named area looks, call look_up_place even when you also "
+                        + "call rank_spots.")
+                .contains("call it by its listed name, adding the name the reader used. Name it in the summary "
+                        + "by its listed name too.");
+        assertThat(ready).doesNotContain("call look_up_place even when you also call rank_spots")
+                .doesNotContain("Name it in the summary by its listed name too.");
+    }
+
+    @Test
+    @DisplayName("B8: both prompts say a stay-home window is framed first, with the forecast's pick as the "
+            + "first exception")
+    void bothPromptsFrameAStayHomeWindowFirst() {
+        String sentence = "When every window the question is about is a stay-home one, the summary's first "
+                + "sentence says so, and the forecast's pick, if it has one, follows as the first exception.";
+
+        assertThat(builder.systemPrompt(MONDAY, TestScopes.of(), null, true)).contains(sentence);
+        assertThat(builder.systemPrompt(MONDAY, TestScopes.of(), null, false)).contains(sentence);
     }
 }

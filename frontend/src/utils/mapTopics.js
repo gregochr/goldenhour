@@ -1,5 +1,5 @@
 /**
- * The Map tab's hot-topic chips and rings, as pure view-model helpers
+ * The Map tab's hot-topic chips and their map symbols, as pure view-model helpers
  * (docs/engineering/hot-topics-by-day-plan.md §3 M1).
  *
  * <p><b>A filter/map module, never a derivation.</b> Which topics exist, which window they belong to
@@ -28,12 +28,27 @@ export const BIG_SEAS_TYPE = 'BIG_SEAS';
 
 /**
  * Big seas' chip style. Tide-teal, the colour the big-seas line, its chips and the week menu's bolt
- * already use ({@code --color-tide-light} in {@code index.css}); the glyph is the {@code BoltIcon}
- * component, which the chip draws itself, so {@code glyph} is null.
+ * already use ({@code --color-tide-light} in {@code index.css}); the picture is the BIG_SEAS {@code TopicIcon}
+ * component, which the chip draws itself.
+ *
+ * <p>Memoised per palette (a frozen object per theme), so the style keeps one identity per theme and is safe in a
+ * memo or effect dependency list.
+ *
+ * @param {{topicBigSeas: string}} palette the theme's palette (`paletteFor(theme)`)
+ * @returns {{colour: string, name: string}} the style
  */
-export const BIG_SEAS_STYLE = Object.freeze({
-  colour: '#8FC0C7', glyph: null, name: 'Big seas',
-});
+export function bigSeasStyle(palette) {
+  let style = BIG_SEAS_STYLES.get(palette);
+  if (!style) {
+    style = Object.freeze({ colour: palette.topicBigSeas, name: BIG_SEAS_NAME });
+    BIG_SEAS_STYLES.set(palette, style);
+  }
+  return style;
+}
+const BIG_SEAS_STYLES = new WeakMap();
+
+/** Big seas' spoken name (its chip's own name may carry a High-water time). */
+const BIG_SEAS_NAME = 'Big seas';
 
 /** The word a whole-sky chip carries in place of a count. */
 export const SKY_WIDE = 'sky-wide';
@@ -115,14 +130,14 @@ export function mapScopeNames(regionNames, on) {
 }
 
 /**
- * The places a chip rings.
+ * The places a chip marks.
  *
  * <ul>
- *   <li>A whole-sky type ({@link isWholeSkyTopic}, fail-open) returns {@code null}: no rings, the coverage list it carries is not an
+ *   <li>A whole-sky type ({@link isWholeSkyTopic}, fail-open) returns {@code null}: no symbols, the coverage list it carries is not an
  *       eligibility roster (§1.2).</li>
  *   <li>Otherwise the union of the topics' {@code locationNames}, joined byte-identically to the
  *       SCOPED ROSTER through the shared {@link spotsNamed} joiner. The roster is the scoped
- *       catalogue, <b>not</b> the label spots: a stood-down or star-floored place is still ringed
+ *       catalogue, <b>not</b> the label spots: a stood-down or star-floored place is still marked
  *       (the big-seas F2 lesson), and a name with no roster entry (a disabled place) does not join.</li>
  * </ul>
  *
@@ -134,7 +149,7 @@ export function mapScopeNames(regionNames, on) {
  * @returns {?Array<object>} the roster spots to ring, or null for a whole-sky type
  */
 export function placesFor(type, topics, roster, scopeNames) {
-  // The same fail-open rule `topicInScope` uses: an unrecognised type is sky-wide, never ringed.
+  // The same fail-open rule `topicInScope` uses: an unrecognised type is sky-wide, never marked.
   if (isWholeSkyTopic(type)) return null;
   const names = [];
   for (const topic of Array.isArray(topics) ? topics : []) {
@@ -147,7 +162,7 @@ export function placesFor(type, topics, roster, scopeNames) {
 }
 
 /**
- * The Big seas day's ringed places, joined by id: {@code structures[].locationId} to the full
+ * The Big seas day's marked places, joined by id: {@code structures[].locationId} to the full
  * roster, never to names.
  *
  * @param {?{structures?: Array<{locationId: *}>}} day the served big-seas day
@@ -200,6 +215,57 @@ function rowTopics(row, topicIndex, hotTopics) {
   return topicIndex?.get?.(windowKey(row.date, row.eventType)) ?? [];
 }
 
+/** The Big seas chip, first on the row. */
+function bigSeasChip(bigSeasDay, locationsById, palette) {
+  const places = bigSeasPlaces(bigSeasDay, locationsById);
+  const word = places.length === 1 ? 'structure' : 'structures';
+  const where = places.length > 0 ? `${places.length} ${word}` : null;
+  // On a daylight High-water day the chip carries the time ("Big seas · HW 12:40", plan §1.14).
+  const hwTime = bigSeasDay.daylightHighWater === true ? formatEventTimeUk(bigSeasDay.hwTime) : null;
+  const seasStyle = bigSeasStyle(palette);
+  const name = hwTime ? `${seasStyle.name} · HW ${hwTime}` : seasStyle.name;
+  return {
+    type: BIG_SEAS_TYPE,
+    ...seasStyle,
+    name,
+    where,
+    label: where ? `${name}, ${where}` : name,
+    wholeSky: false,
+    bigSeas: true,
+    topics: [],
+    places,
+  };
+}
+
+/** One hot-topic type's chip over its served topics. */
+function topicChip(type, topics, {
+  row, roster, scopeNames, palette, tideLight,
+}) {
+  const style = topicStyle(type, topics[0].label, palette);
+  const places = placesFor(type, topics, roster, scopeNames);
+  const wholeSky = places === null;
+  const count = places?.length ?? 0;
+  const where = wholeSky ? SKY_WIDE : whereText(count, style.placeNoun);
+  const detail = wholeSky ? SKY_WIDE : whereLabel(count, style.placeNoun);
+  const light = tideLight && row?.kind === 'solar' && TIDE_LIGHT_TYPES.has(type)
+    ? chipLight(row.tide) : null;
+  const baseLabel = detail ? `${style.name}, ${detail}` : style.name;
+  const detailTail = detail ? `, ${detail}` : '';
+  return {
+    type,
+    name: style.name,
+    colour: style.colour,
+    where,
+    // The visible words lead the name (WCAG 2.5.3: the name contains the label).
+    label: light ? `${style.name}, ${light.text}${detailTail}` : baseLabel,
+    light,
+    wholeSky,
+    bigSeas: false,
+    topics,
+    places,
+  };
+}
+
 /**
  * The chips for the window on screen.
  *
@@ -214,38 +280,22 @@ function rowTopics(row, topicIndex, hotTopics) {
  * @param {?Array<object>} args.hotTopics the served {@code briefing.hotTopics}
  * @param {?Array<string>} args.scopeNames the region scope ({@link mapScopeNames})
  * @param {?object} [args.bigSeasDay] the served day when the line is in its full form, else null
- * @param {?Array<object>} [args.roster] the scoped roster rings join to
+ * @param {?Array<object>} [args.roster] the scoped roster marks join to
  * @param {?Map<*, object>} [args.locationsById] the full roster by id, for Big seas' structures
+ * @param {object} args.palette the theme's palette (`paletteFor(theme)`): the chips' colours
  * @param {boolean} [args.tideLight] draw the tide-at-the-light clause on the tide and surge chips of a
  *        solar row (Pro and Admin only: the caller passes {@code !tideLocked}); the clause is the
  *        window's served {@code lightAlignment}, never computed here
- * @returns {Array<{type: string, name: string, glyph: ?string, colour: string,
+ * @returns {Array<{type: string, name: string, colour: string,
  *          where: ?string, label: string, wholeSky: boolean, bigSeas: boolean, topics: object[],
  *          places: ?object[]}>} one entry per chip; empty when the window has none
  */
 export function topicsOnRow({
-  row, topicIndex, hotTopics, scopeNames, bigSeasDay = null, roster = null, locationsById = null,
+  row, topicIndex, hotTopics, scopeNames, palette, bigSeasDay = null, roster = null, locationsById = null,
   tideLight = false,
 }) {
   const chips = [];
-  if (bigSeasDay && row) {
-    const places = bigSeasPlaces(bigSeasDay, locationsById);
-    const where = places.length > 0 ? `${places.length} ${places.length === 1 ? 'structure' : 'structures'}` : null;
-    // On a daylight High-water day the chip carries the time ("Big seas · HW 12:40", plan §1.14).
-    const hwTime = bigSeasDay.daylightHighWater === true ? formatEventTimeUk(bigSeasDay.hwTime) : null;
-    const name = hwTime ? `${BIG_SEAS_STYLE.name} · HW ${hwTime}` : BIG_SEAS_STYLE.name;
-    chips.push({
-      type: BIG_SEAS_TYPE,
-      ...BIG_SEAS_STYLE,
-      name,
-      where,
-      label: where ? `${name}, ${where}` : name,
-      wholeSky: false,
-      bigSeas: true,
-      topics: [],
-      places,
-    });
-  }
+  if (bigSeasDay && row) chips.push(bigSeasChip(bigSeasDay, locationsById, palette));
   const byType = new Map();
   for (const topic of rowTopics(row, topicIndex, hotTopics)) {
     if (!topic || !topicInScope(topic, scopeNames)) continue;
@@ -255,70 +305,105 @@ export function topicsOnRow({
     else byType.set(type, [topic]);
   }
   for (const [type, topics] of byType) {
-    const style = topicStyle(type, topics[0].label);
-    const places = placesFor(type, topics, roster, scopeNames);
-    const wholeSky = places === null;
-    const count = places?.length ?? 0;
-    const where = wholeSky ? SKY_WIDE : whereText(count, style.placeNoun);
-    const detail = wholeSky ? SKY_WIDE : whereLabel(count, style.placeNoun);
-    const light = tideLight && row?.kind === 'solar' && TIDE_LIGHT_TYPES.has(type)
-      ? chipLight(row.tide) : null;
-    const baseLabel = detail ? `${style.name}, ${detail}` : style.name;
-    chips.push({
-      type,
-      name: style.name,
-      glyph: style.glyph,
-      colour: style.colour,
-      where,
-      // The visible words lead the name (WCAG 2.5.3: the name contains the label).
-      label: light ? `${style.name}, ${light.text}${detail ? `, ${detail}` : ''}` : baseLabel,
-      light,
-      wholeSky,
-      bigSeas: false,
-      topics,
-      places,
-    });
+    chips.push(topicChip(type, topics, {
+      row, roster, scopeNames, palette, tideLight,
+    }));
   }
   return chips;
 }
 
-/**
- * What the tab's status region says when a chip is toggled (the existing {@code map-status}; plan
- * §3 M1 forbids a new live region).
- *
- * <p>The "N ... ringed" clause is spoken ONLY when rings are actually drawn ({@code ringed}): a
- * selection that draws nothing (heat not offered, no place joined) must not claim places on the map.
- * It uses the chip's own noun: Big seas rings structures, every other located topic rings places.
- *
- * @param {?{name: string, wholeSky: boolean, bigSeas?: boolean, places: ?Array}} chip the chip toggled
- * @param {boolean} selected whether it is now selected
- * @param {boolean} [ringed] whether rings are drawn for it
- * @returns {string} the sentence
- */
-export function topicAnnouncement(chip, selected, ringed = false) {
-  if (!chip) return '';
-  if (!selected) return `${chip.name} cleared.`;
-  if (chip.wholeSky) {
-    return `${chip.name} selected. Sky-wide: every location in range sees it or none does.`;
-  }
-  const count = ringed ? (chip.places?.length ?? 0) : 0;
-  if (count === 0) return `${chip.name} selected.`;
-  const noun = chip.bigSeas ? 'structure' : 'place';
-  return `${chip.name} selected. ${count} ${count === 1 ? noun : `${noun}s`} ringed on the map.`;
+/** The name a chip is spoken by: Big seas' own name, never the one carrying a High-water time. */
+function chipSpokenName(chip) {
+  return chip.bigSeas ? BIG_SEAS_NAME : chip.name;
 }
 
 /**
- * The one-line notice a whole-sky selection prints in the chips row instead of rings (plan §3 M1,
- * Q4c): "Aurora possible \u00B7 sky-wide \u2014 every location in range sees it or none does".
- * Aurora is the one type whose name wants "possible" after it; the others read as their own name.
+ * Joins names the way the status region speaks them: "A", "A and B", "A, B and C".
  *
- * @param {?{type: string, name: string, wholeSky: boolean}} chip the selected chip
+ * @param {Array<string>} names the names, in the order to speak them
+ * @returns {string} the list
+ */
+export function joinNames(names) {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** "Mist is not on this window." / "Fresh snow and Mist are not on this window." */
+function droppedSentence(types, list) {
+  return `${list(types)} ${types.length === 1 ? 'is' : 'are'} not on this window.`;
+}
+
+/**
+ * The one-shot status sentences the topic chips speak (map-topics-back-plan.md, T3 "Announcements"). Every writer
+ * appends to the tab's live region, so a parked "Window moved to ..." sentence is never replaced.
+ *
+ * <p>The events and their sentences:
+ * <ul>
+ *   <li>{@code on}: "Mist on. Showing Fresh snow and Mist." ({@code after} is the selection once it is on);</li>
+ *   <li>{@code off}: "Fresh snow off. Showing Mist." or, with none left, "Mist off. No topics showing.";</li>
+ *   <li>{@code door}: "Mist on.";</li>
+ *   <li>{@code drop}: "Mist is not on this window." / "Fresh snow and Mist are not on this window.";</li>
+ *   <li>{@code hwArrive}: "Big seas on.", led by the drop sentence when types were held;</li>
+ *   <li>{@code hwLeave}: "Fresh snow and Mist back on." (nothing when none came back);</li>
+ *   <li>{@code clear}: "Topics cleared."</li>
+ * </ul>
+ *
+ * @param {{kind: string, type?: string, types?: Array<string>, after?: Array<string>}} event what happened;
+ *        {@code type} is the one topic, {@code types} the group, {@code after} the selection that now stands
+ * @param {Array<{type: string, name: string, bigSeas?: boolean}>} chips the chips whose names are spoken (a dropped
+ *        type is no longer on the window, so the caller passes the chips it last knew too)
+ * @returns {string} the sentence, or an empty string when there is nothing to say
+ */
+export function topicAnnouncement(event, chips) {
+  const nameOf = (type) => {
+    const chip = chips.find((c) => c.type === type);
+    return chip ? chipSpokenName(chip) : type;
+  };
+  const list = (types) => joinNames(types.map(nameOf));
+  const group = event.types ?? [];
+  const after = event.after ?? [];
+  switch (event.kind) {
+    case 'on':
+      return `${nameOf(event.type)} on. Showing ${list(after)}.`;
+    case 'off':
+      return after.length > 0
+        ? `${nameOf(event.type)} off. Showing ${list(after)}.`
+        : `${nameOf(event.type)} off. No topics showing.`;
+    case 'door':
+      return `${nameOf(event.type)} on.`;
+    case 'drop':
+      return group.length > 0 ? droppedSentence(group, list) : '';
+    case 'hwArrive':
+      return `${group.length > 0 ? `${droppedSentence(group, list)} ` : ''}${BIG_SEAS_NAME} on.`;
+    case 'hwLeave':
+      return group.length > 0 ? `${list(group)} back on.` : '';
+    case 'clear':
+      return 'Topics cleared.';
+    default:
+      return '';
+  }
+}
+
+/**
+ * The one-line notice a whole-sky topic prints on the map instead of symbols. When the chip carries a SERVED short line
+ * ({@code glance.value} of its topics, for example "Kp 5 · glow across the UK") the notice is that line led by the
+ * name, "Aurora · Kp 5 · glow across the UK" (the phone prints the same line and truncates it with an ellipsis); only
+ * when nothing is served does it fall back to the fixed text: "Aurora possible · sky-wide — every location in range sees
+ * it or none does", or on the phone "Aurora possible · sky-wide". Aurora is the one type whose name wants "possible"
+ * after it. Never a client verdict.
+ *
+ * @param {?{type: string, name: string, wholeSky: boolean, topics?: Array<object>}} chip the chip
+ * @param {{short?: boolean}} [options] {@code short} for the phone's narrower fallback line
  * @returns {?string} the sentence, or null when the chip is not whole-sky
  */
-export function skyWideNotice(chip) {
+export function skyWideNotice(chip, { short = false } = {}) {
   if (!chip?.wholeSky) return null;
+  const served = (chip.topics ?? []).find((t) => t?.glance?.value)?.glance.value;
+  if (served) return `${chip.name} · ${served}`;
   const subject = chip.type === 'AURORA' ? `${chip.name} possible` : chip.name;
-  return `${subject} \u00B7 sky-wide \u2014 every location in range sees it or none does`;
+  return short
+    ? `${subject} · ${SKY_WIDE}`
+    : `${subject} · ${SKY_WIDE} — every location in range sees it or none does`;
 }
 
 // \u2500\u2500 The four-day strip (hot-topics-by-day-plan \u00A73 M2) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
@@ -387,6 +472,52 @@ function runsOf(on) {
   return runs;
 }
 
+/** The first solar EV row in each of the strip's columns, or null. */
+function solarRowsByColumn(events, dates) {
+  const rowByColumn = new Array(GRID_COLUMNS).fill(null);
+  for (const ev of Array.isArray(events) ? events : []) {
+    if (ev?.kind !== 'solar') continue;
+    const c = solarColumn(dates, ev.date, ev.eventType);
+    if (c >= 0 && !rowByColumn[c]) rowByColumn[c] = ev;
+  }
+  return rowByColumn;
+}
+
+/**
+ * The span the "you are here" shade covers: one column for a window, and the whole day (both of its
+ * columns) for the daylight High-water row, which sits between the lights and belongs to neither.
+ */
+function currentSpanOf(currentColumn, activeRow, dates) {
+  if (activeRow?.kind === 'hw') {
+    const d = dates.indexOf(activeRow.date);
+    if (d >= 0) return { start: d * 2, end: d * 2 + 1 };
+  }
+  return currentColumn >= 0 ? { start: currentColumn, end: currentColumn } : null;
+}
+
+/** Served order: the first appearance in {@code hotTopics} of each type that is on the strip. */
+function servedTypeOrder(hotTopics, byType) {
+  const order = [];
+  for (const topic of Array.isArray(hotTopics) ? hotTopics : []) {
+    const type = String(topic?.type || '').toUpperCase();
+    if (byType.has(type) && !order.includes(type)) order.push(type);
+  }
+  return order;
+}
+
+/** The columns Big seas is on: both of each served day whose window is still ahead. */
+function seasColumns(bigSeas, dates, now) {
+  const seasOn = new Array(GRID_COLUMNS).fill(false);
+  for (const day of Array.isArray(bigSeas) ? bigSeas : []) {
+    const d = dates.indexOf(day?.date);
+    if (d >= 0 && bigSeasWindowAhead(day, now)) {
+      seasOn[d * 2] = true;
+      seasOn[d * 2 + 1] = true;
+    }
+  }
+  return seasOn;
+}
+
 /**
  * The model of the four-day strip: eight columns (today to +3, each a sunrise and a sunset, BY DATE),
  * and one row per hot topic type that is on any of them.
@@ -415,6 +546,7 @@ function runsOf(on) {
  * @param {?object} [args.activeRow] the EV row on screen
  * @param {?string} [args.nightDate] the night in progress, for the pre-dawn night's column
  * @param {Date} [args.now] the app clock
+ * @param {object} args.palette the theme's palette (`paletteFor(theme)`): the rows' colours
  * @param {boolean} [args.tideMarks] draw the tide-at-the-light treatment on the tide and surge rows
  *        (marks and the sub-line) and the grid's {@code tideDetail}: Pro and Admin only, so the
  *        caller passes {@code !tideLocked}. Every figure is served ({@code tide.lightAlignment},
@@ -422,31 +554,20 @@ function runsOf(on) {
  * @returns {{days: Array<{date: string, dow: string, dayNum: string, today: boolean}>,
  *   columns: Array<{index: number, date: string, eventType: string, row: ?object,
  *   interactive: boolean, current: boolean}>, currentColumn: number,
- *   rows: Array<{type: string, name: string, glyph: ?string, colour: string,
+ *   rows: Array<{type: string, name: string, colour: string,
  *   bigSeas: boolean, on: boolean[], bars: Array<{start: number, end: number}>}>}}
  */
 export function fourDayGrid({
-  events, topicIndex, hotTopics, scopeNames, bigSeas = null, todayStr, activeRow = null,
+  events, topicIndex, hotTopics, scopeNames, palette, bigSeas = null, todayStr, activeRow = null,
   nightDate = null, now = appNow(), tideMarks = false,
 }) {
   const dates = Array.from({ length: GRID_DAYS }, (_, i) => shiftDateStr(todayStr, i));
   const days = dates.map((date, i) => ({
     date, dow: weekdayOf(date), dayNum: date.slice(8).replace(/^0/, ''), today: i === 0,
   }));
-  const rowByColumn = new Array(GRID_COLUMNS).fill(null);
-  for (const ev of Array.isArray(events) ? events : []) {
-    if (ev?.kind !== 'solar') continue;
-    const c = solarColumn(dates, ev.date, ev.eventType);
-    if (c >= 0 && !rowByColumn[c]) rowByColumn[c] = ev;
-  }
+  const rowByColumn = solarRowsByColumn(events, dates);
   const currentColumn = currentColumnOf(activeRow, dates, todayStr, nightDate);
-  // The span the "you are here" shade covers: one column for a window, and the whole day (both of its
-  // columns) for the daylight High-water row, which sits between the lights and belongs to neither.
-  let currentSpan = currentColumn >= 0 ? { start: currentColumn, end: currentColumn } : null;
-  if (activeRow?.kind === 'hw') {
-    const d = dates.indexOf(activeRow.date);
-    if (d >= 0) currentSpan = { start: d * 2, end: d * 2 + 1 };
-  }
+  const currentSpan = currentSpanOf(currentColumn, activeRow, dates);
   const columns = rowByColumn.map((row, index) => ({
     index,
     date: dates[Math.floor(index / 2)],
@@ -472,33 +593,20 @@ export function fourDayGrid({
       if (!entry.topics.includes(topic)) entry.topics.push(topic);
     }
   });
-  // Served order: the first appearance of each type in `hotTopics`.
-  const order = [];
-  for (const topic of Array.isArray(hotTopics) ? hotTopics : []) {
-    const type = String(topic?.type || '').toUpperCase();
-    if (byType.has(type) && !order.includes(type)) order.push(type);
-  }
+  const order = servedTypeOrder(hotTopics, byType);
   const rows = [];
-  const seasOn = new Array(GRID_COLUMNS).fill(false);
-  for (const day of Array.isArray(bigSeas) ? bigSeas : []) {
-    const d = dates.indexOf(day?.date);
-    if (d >= 0 && bigSeasWindowAhead(day, now)) {
-      seasOn[d * 2] = true;
-      seasOn[d * 2 + 1] = true;
-    }
-  }
+  const seasOn = seasColumns(bigSeas, dates, now);
   if (seasOn.some(Boolean)) {
     rows.push({
-      type: BIG_SEAS_TYPE, ...BIG_SEAS_STYLE, bigSeas: true, on: seasOn, bars: runsOf(seasOn),
+      type: BIG_SEAS_TYPE, ...bigSeasStyle(palette), bigSeas: true, on: seasOn, bars: runsOf(seasOn),
     });
   }
   for (const type of order) {
     const { on, label, topics } = byType.get(type);
-    const style = topicStyle(type, label);
+    const style = topicStyle(type, label, palette);
     const row = {
       type,
       name: style.name,
-      glyph: style.glyph,
       colour: style.colour,
       bigSeas: false,
       on,

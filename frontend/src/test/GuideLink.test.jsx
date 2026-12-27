@@ -1,4 +1,6 @@
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import GuideLink, { GuideWhy } from '../components/guide/GuideLink.jsx';
@@ -71,6 +73,16 @@ describe('GuideWhy', () => {
   });
 });
 
+describe('the guide link in a centred row', () => {
+  it('is centred under each of the four rows, not held to the top by the popover rule', () => {
+    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
+
+    expect(css).toMatch(/\.wf-lens > \.wf-guide-why,\s*\.wf-hstrip-key > \.wf-guide-why,\s*\.wf-legend-ground-item > \.wf-guide-why,\s*\.wf-filters-chips > \.wf-guide-why \{ align-self: center; \}/);
+    // The popovers keep the base rule.
+    expect(css).toMatch(/\n\.wf-guide-why \{\s*align-self: flex-start;/);
+  });
+});
+
 describe('ProUpsellDoor guide prop', () => {
   const door = (guide) => (
     <ProUpsellDoor label="Best bets" heading="H" body="B" testIdPrefix="d" guide={guide} />
@@ -88,7 +100,7 @@ describe('ProUpsellDoor guide prop', () => {
     const trigger = screen.getByTestId('d-trigger');
     fireEvent.click(trigger);
     fireEvent.click(screen.getByTestId('d-guide'));
-    expect(mockOpenGuide).toHaveBeenCalledWith('at-a-glance', 'bestbet', expect.any(Object));
+    expect(mockOpenGuide).toHaveBeenCalledWith('this-week', 'bestbet', expect.any(Object));
     // The popover closes on focus-out, so the link is gone by the time the guide closes.
     expect(mockOpenGuide.mock.calls[0][2].returnFocus()).toBe(trigger);
   });

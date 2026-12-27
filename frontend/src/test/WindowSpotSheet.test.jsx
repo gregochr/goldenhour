@@ -92,7 +92,7 @@ describe('WindowSpotSheet', () => {
 
     it('states the window and its time in the header', () => {
       renderSheet();
-      expect(screen.getByTestId('window-spot-sheet-title')).toHaveTextContent('Sunset · 20:41');
+      expect(screen.getByTestId('window-spot-sheet-title')).toHaveTextContent('Sunset, 20:41');
     });
 
     it('states the window alone when the payload carried no event time', () => {
@@ -128,8 +128,15 @@ describe('WindowSpotSheet', () => {
     it('closes on the close control', () => {
       const onClose = vi.fn();
       renderSheet({ onClose });
-      fireEvent.click(screen.getByRole('button', { name: 'Close · Esc' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Close All spots/ }));
       expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws no ✕ of its own in a bottom sheet, where the sheet\'s ✕ closes it (never two)', () => {
+      renderSheet({ presentation: 'sheet' });
+      expect(screen.queryByTestId('window-spot-sheet-close')).toBeNull();
+      // Only the sheet's own ✕ names a close.
+      expect(screen.getAllByRole('button', { name: /^Close/ })).toHaveLength(1);
     });
 
     it('closes on Escape — nothing here is lost by dismissing', () => {
@@ -331,7 +338,7 @@ describe('WindowSpotSheet', () => {
       const bamburgh = screen.getAllByTestId('window-spot')
         .find((c) => c.textContent.includes('Bamburgh Beach'));
       expect(within(bamburgh).getByTestId('window-spot-region'))
-        .toHaveTextContent('Northumberland & Tyneside · Seascape');
+        .toHaveTextContent('Northumberland & Tyneside, Seascape');
     });
 
     it('names no type on a card when no type control was drawn', () => {
@@ -478,5 +485,58 @@ describe('WindowSpotSheet', () => {
       renderSheet({ card: { ...CARD, allSpots: [UNRATED] }, reachLocked: true, barTierId: 'any' });
       expect(screen.queryByTestId('window-spot-sheet-note')).toBeNull();
     });
+  });
+});
+
+
+describe('WindowSpotSheet under the warning lens (weather-warnings-plan.md section 16.6, WW3)', () => {
+  const A = spot({ key: 'a', locationId: 11, locationName: 'Bamburgh Beach', rating: 4, driveMinutes: 30 });
+  const B = spot({ key: 'b', locationId: 12, locationName: 'Simonside', rating: 3, driveMinutes: 40 });
+  const C = spot({ key: 'c', locationId: 13, locationName: 'High Force', rating: 5, driveMinutes: 120 });
+  const D = spot({ key: 'd', locationId: 14, locationName: 'Cresswell', rating: 2, driveMinutes: 20 });
+  const LENS_CARD = { ...CARD, allSpots: [A, B, C, D] };
+  const names = () => screen.getAllByTestId('window-spot').map((card) => card.textContent);
+  const rendered = (props = {}) => renderSheet({ card: LENS_CARD, barTierId: 'any', ...props });
+
+  it('lists "In this warning" first and "Others" after, each in the usual order, under headings', () => {
+    rendered({ warnIds: new Set([12, 14]) });
+    expect(screen.getByTestId('window-spot-sheet-in-warning')).toHaveTextContent('In this warning');
+    expect(screen.getByTestId('window-spot-sheet-others')).toHaveTextContent('Others');
+    const found = names();
+    // Covered first (Simonside 3 then Cresswell 2), then the others (High Force 5 then Bamburgh 4).
+    expect(found[0]).toContain('Simonside');
+    expect(found[1]).toContain('Cresswell');
+    expect(found[2]).toContain('High Force');
+    expect(found[3]).toContain('Bamburgh');
+  });
+
+  it('the footer says so, and the count stays the whole list\'s', () => {
+    rendered({ warnIds: new Set([12]) });
+    const count = screen.getByTestId('window-spot-sheet-count');
+    expect(count).toHaveTextContent('In this warning first, then the others, each ranked by rating, then drive time.');
+    expect(count).toHaveAttribute('role', 'status');
+    expect(count.textContent).toMatch(/^4 /);
+  });
+
+  it('drops a heading whose section is empty', () => {
+    rendered({ warnIds: new Set([99]) });
+    expect(screen.queryByTestId('window-spot-sheet-in-warning')).toBeNull();
+    expect(screen.getByTestId('window-spot-sheet-others')).toBeInTheDocument();
+    rendered({ warnIds: new Set([11, 12, 13, 14]) });
+    expect(screen.queryAllByTestId('window-spot-sheet-others')).toHaveLength(1);
+  });
+
+  it('is the plain list, with no headings and the usual sort claim, without a lens', () => {
+    rendered();
+    expect(screen.queryByTestId('window-spot-sheet-in-warning')).toBeNull();
+    expect(screen.queryByTestId('window-spot-sheet-others')).toBeNull();
+    expect(screen.getByTestId('window-spot-sheet-count')).not.toHaveTextContent('In this warning first');
+  });
+
+  it('says "listed alphabetically" in the split claim when nothing is rated', () => {
+    const unrated = [A, B].map((s) => ({ ...s, rating: null, driveMinutes: null }));
+    rendered({ card: { ...CARD, allSpots: unrated }, warnIds: new Set([11]) });
+    expect(screen.getByTestId('window-spot-sheet-count'))
+      .toHaveTextContent('In this warning first, then the others, each listed alphabetically.');
   });
 });

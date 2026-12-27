@@ -1,13 +1,13 @@
 /**
  * Pure helpers for the Sky Eval page (docs/engineering/sky-eval-redesign-plan.md, Phase 2): formatting, the model
- * colour tables, the Run a check estimate and the accuracy chart's scales and geometry.
+ * colour tables, the Run a check estimate and the Fixtures tab's geometry.
  *
  * <p>Every figure on the page is derived on the server (backend-heavy); what lives here is formatting, the
- * licensed estimate arithmetic (served per-rating cost x fixtures x runs) and the SVG coordinate maths, which is
- * kept out of the components so it can be unit tested without a layout engine.
+ * licensed estimate arithmetic (served per-rating cost x fixtures x runs) and the Fixtures tab's SVG coordinate
+ * maths, which is kept out of the components so it can be unit tested without a layout engine. The accuracy chart's
+ * scales and geometry are in {@code skyEvalChart.js}.
  */
-import { formatInstantUk, parseUtcInstant } from './conversions.js';
-import { modelLabel } from './modelLabels.js';
+import { formatInstantUk, parseUtcInstant, ukDayClockParts } from './conversions.js';
 
 const MS_PER_MINUTE = 60 * 1000;
 const MS_PER_HOUR = 60 * MS_PER_MINUTE;
@@ -36,41 +36,46 @@ export const DEFAULT_TAB = 'models';
 export const RUNS_OPTIONS = [1, 3, 8];
 
 /**
- * Model colours as raw oklch strings (the README's palette), for SVG attributes. Any other model takes the
- * neutral fallback. Tailwind classes for the same colours live in {@link SWATCH_CLASS}.
+ * Model colours as `var(--color-model-*)` reads (the README's palette lives in `index.css`'s `@theme static`), for SVG
+ * attributes. Any other model takes the neutral fallback. Tailwind classes for the same tokens live in
+ * {@link SWATCH_CLASS}.
  */
 export const MODEL_COLOURS = {
-  SONNET_55: 'oklch(.74 .14 340)',
-  HAIKU: 'oklch(.72 .11 250)',
-  HAIKU_55: 'oklch(.8 .1 200)',
-  SONNET: 'oklch(.72 .12 300)',
-  SONNET_ET: 'oklch(.78 .13 150)',
-  OPUS: 'oklch(.82 .12 85)',
-  OPUS_ET: 'oklch(.8 .12 55)',
+  SONNET_55: 'var(--color-model-sonnet-55)',
+  SONNET_56: 'var(--color-model-sonnet-56)',
+  HAIKU: 'var(--color-model-haiku)',
+  HAIKU_55: 'var(--color-model-haiku-55)',
+  HAIKU_55_T: 'var(--color-model-haiku-55-t)',
+  SONNET: 'var(--color-model-sonnet)',
+  SONNET_ET: 'var(--color-model-sonnet-et)',
+  OPUS: 'var(--color-model-opus)',
+  OPUS_ET: 'var(--color-model-opus-et)',
 };
 
 /** The colour of a model with no entry in {@link MODEL_COLOURS}. */
-export const FALLBACK_COLOUR = 'oklch(.7 .02 70)';
+export const FALLBACK_COLOUR = 'var(--color-model-other)';
 
-/** Swatch backgrounds, whole literal class strings so Tailwind can see them. */
+/** Swatch backgrounds, whole literal class strings (token utilities) so Tailwind can see them. */
 export const SWATCH_CLASS = {
-  SONNET_55: 'bg-[oklch(.74_.14_340)]',
-  HAIKU: 'bg-[oklch(.72_.11_250)]',
-  HAIKU_55: 'bg-[oklch(.8_.1_200)]',
-  SONNET: 'bg-[oklch(.72_.12_300)]',
-  SONNET_ET: 'bg-[oklch(.78_.13_150)]',
-  OPUS: 'bg-[oklch(.82_.12_85)]',
-  OPUS_ET: 'bg-[oklch(.8_.12_55)]',
+  SONNET_55: 'bg-model-sonnet-55',
+  SONNET_56: 'bg-model-sonnet-56',
+  HAIKU: 'bg-model-haiku',
+  HAIKU_55: 'bg-model-haiku-55',
+  HAIKU_55_T: 'bg-model-haiku-55-t',
+  SONNET: 'bg-model-sonnet',
+  SONNET_ET: 'bg-model-sonnet-et',
+  OPUS: 'bg-model-opus',
+  OPUS_ET: 'bg-model-opus-et',
 };
 
 /** See {@link SWATCH_CLASS}. */
-export const FALLBACK_SWATCH_CLASS = 'bg-[oklch(.7_.02_70)]';
+export const FALLBACK_SWATCH_CLASS = 'bg-model-other';
 
 /**
- * The raw oklch colour for a model.
+ * The token colour for a model.
  *
  * @param {string} model EvaluationModel enum name
- * @returns {string} an oklch() colour
+ * @returns {string} a `var(--color-model-*)` read
  */
 export function modelColour(model) {
   return Object.prototype.hasOwnProperty.call(MODEL_COLOURS, model) ? MODEL_COLOURS[model] : FALLBACK_COLOUR;
@@ -123,14 +128,36 @@ export function formatGbp(gbp) {
 }
 
 /**
- * A cost multiple: two decimals under 1, one from 1 up ("0.15× cost", "3.3× cost").
+ * A served monthly estimate for a lane row: "£4.20/mo".
  *
- * @param {number|null|undefined} multiple the other model's cost over this lane model's
- * @returns {string} the text, or '' for none
+ * @param {number|null|undefined} gbp pounds a month
+ * @returns {string} the text, or an em dash for none
  */
-export function formatCostMultiple(multiple) {
-  if (multiple == null || Number.isNaN(multiple)) return '';
-  return `${multiple.toFixed(multiple < 1 ? 2 : 1)}× cost`;
+export function formatMonthlyGbp(gbp) {
+  if (gbp == null || Number.isNaN(gbp)) return '—';
+  return `${formatGbp(gbp)}/mo`;
+}
+
+/**
+ * An average token count, whole: "1,240".
+ *
+ * @param {number|null|undefined} tokens tokens
+ * @returns {string} the text, or an em dash for none
+ */
+export function formatTokens(tokens) {
+  if (tokens == null || Number.isNaN(tokens)) return '—';
+  return Math.round(tokens).toLocaleString('en-GB');
+}
+
+/**
+ * The served monthly figure of a model row for one lane.
+ *
+ * @param {object|undefined} stats a served model row
+ * @param {string} runType BATCH_NEAR_TERM or BATCH_FAR_TERM
+ * @returns {number|null|undefined} pounds a month, or nothing
+ */
+export function laneMonthlyGbp(stats, runType) {
+  return runType === 'BATCH_NEAR_TERM' ? stats?.nearTermMonthlyGbp : stats?.farTermMonthlyGbp;
 }
 
 /**
@@ -171,8 +198,8 @@ export function formatAgo(iso, now) {
  * @returns {string} the text, or '' for an unusable instant
  */
 export function formatDayUk(iso) {
-  const s = formatInstantUk(iso, { weekday: 'short', day: 'numeric', month: 'short' });
-  return s == null ? '' : s.replace(/^(\w{3}),/, '$1');
+  const p = ukDayClockParts(iso);
+  return p == null ? '' : `${p.weekday} ${p.day} ${p.month}`;
 }
 
 /**
@@ -197,26 +224,28 @@ export function formatShortDateUk(value) {
 }
 
 /**
- * The label of a trigger. The stored trigger value SCHEDULED is shown as WEEKLY.
+ * The label of a trigger. The stored trigger value SCHEDULED is shown as Weekly.
  *
  * @param {string} trigger SCHEDULED | MANUAL
- * @returns {string} WEEKLY | MANUAL
+ * @returns {string} Weekly | Manual
  */
 export function triggerLabel(trigger) {
-  return trigger === 'SCHEDULED' ? 'WEEKLY' : trigger;
+  if (trigger === 'SCHEDULED') return 'Weekly';
+  const word = String(trigger ?? '').toLowerCase();
+  return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
 /**
  * The ink tone of a pass rate: ink at 97 or above, amber at 92 or above, coral below.
  *
  * @param {number|null|undefined} pct 0 to 100
- * @returns {'none'|'ink'|'amber'|'coral'} the tone key
+ * @returns {'none'|'ink'|'amber'|'danger'} the tone key
  */
 export function passTone(pct) {
   if (pct == null) return 'none';
   if (pct >= GREEN_PCT) return 'ink';
   if (pct >= AMBER_PCT) return 'amber';
-  return 'coral';
+  return 'danger';
 }
 
 /**
@@ -290,151 +319,6 @@ export function estimateCheck(selected, stats, fixtureCount, runsPerFixture) {
   };
 }
 
-/** The accuracy chart's fixed viewBox and plot margins (the SVG scales with {@code w-full}). */
-export const CHART = {
-  width: 700, height: 250, left: 40, right: 12, top: 30, bottom: 22, yMin: 70, yMax: 100, days: 125,
-};
-
-/**
- * The x coordinate of a moment on the accuracy chart's time axis.
- *
- * @param {number} ms epoch milliseconds
- * @param {number} startMs the left edge of the axis
- * @param {number} endMs the right edge of the axis
- * @returns {number} an x in viewBox units (not clamped)
- */
-export function chartX(ms, startMs, endMs) {
-  const inner = CHART.width - CHART.left - CHART.right;
-  return CHART.left + ((ms - startMs) / (endMs - startMs)) * inner;
-}
-
-/**
- * The y coordinate of a pass rate; anything under the axis floor clamps to it.
- *
- * @param {number} pct 0 to 100
- * @returns {number} a y in viewBox units
- */
-export function chartY(pct) {
-  const inner = CHART.height - CHART.top - CHART.bottom;
-  const clamped = Math.min(CHART.yMax, Math.max(CHART.yMin, pct));
-  return CHART.top + inner - ((clamped - CHART.yMin) / (CHART.yMax - CHART.yMin)) * inner;
-}
-
-/** The y-axis gridlines: 70, 80, 90, 100. */
-export const Y_TICKS = [70, 80, 90, 100];
-
-/**
- * The time axis window: {@code CHART.days} ending at {@code now}.
- *
- * @param {Date} now the end of the window
- * @returns {{startMs: number, endMs: number}} the window
- */
-export function chartWindow(now) {
-  const endMs = now.getTime();
-  return { startMs: endMs - CHART.days * MS_PER_DAY, endMs };
-}
-
-/**
- * Six evenly spaced date ticks across the window.
- *
- * @param {number} startMs the left edge
- * @param {number} endMs the right edge
- * @returns {Array<{x: number, label: string, anchor: 'start'|'middle'|'end'}>} the ticks
- */
-export function timeTicks(startMs, endMs) {
-  const steps = 5;
-  return Array.from({ length: steps + 1 }, (_, i) => {
-    const ms = startMs + ((endMs - startMs) * i) / steps;
-    let anchor = 'middle';
-    if (i === 0) anchor = 'start';
-    else if (i === steps) anchor = 'end';
-    return { x: chartX(ms, startMs, endMs), label: formatShortDateUk(ms), anchor };
-  });
-}
-
-/**
- * The gold version lines inside the window, oldest first, each with a 4-character label whose height alternates
- * so neighbouring labels do not collide.
- *
- * @param {Array<{sha: string, shortSha: string, message: string|null, committedAt: string|null}>} versions the served versions
- * @param {number} startMs the left edge
- * @param {number} endMs the right edge
- * @returns {Array<{sha: string, label: string, x: number, labelY: number, title: string}>} the markers
- */
-export function versionMarkers(versions, startMs, endMs) {
-  const dated = versions
-    .map((v) => ({ v, d: parseUtcInstant(v.committedAt) }))
-    .filter(({ d }) => d && d.getTime() >= startMs && d.getTime() <= endMs)
-    .sort((a, b) => a.d.getTime() - b.d.getTime());
-  return dated.map(({ v, d }, i) => ({
-    sha: v.sha,
-    label: (v.shortSha ?? v.sha ?? '').slice(0, 4),
-    x: chartX(d.getTime(), startMs, endMs),
-    labelY: CHART.top - 18 - (i % 2) * 11,
-    title: `${v.shortSha ?? v.sha}${v.message ? ` · ${v.message}` : ''} · ${formatDayUk(v.committedAt)}`,
-  }));
-}
-
-/**
- * One line per model for the accuracy chart: one point per session in which the model has a pass rate.
- * A line is emphasised when it is one of the highlighted models, or, with none highlighted, when it serves a
- * production lane.
- * Emphasised lines come last so they draw on top.
- *
- * @param {Array<object>} sessions the served sessions
- * @param {Array<{model: string, lanes: string[]}>} models the served model rows
- * @param {string[]|null} highlighted the highlighted models (null or empty means the production default)
- * @param {number} startMs the left edge
- * @param {number} endMs the right edge
- * @returns {Array<{model: string, emphasised: boolean, points: Array<object>, polyline: string}>} the series
- */
-export function buildAccuracySeries(sessions, models, highlighted, startMs, endMs) {
-  const chosen = highlighted ?? [];
-  const timed = sessions
-    .map((s) => ({ s, ms: parseUtcInstant(s.startedAt)?.getTime() }))
-    .filter(({ ms }) => ms != null && ms >= startMs && ms <= endMs)
-    .sort((a, b) => a.ms - b.ms);
-  const series = models.map((m) => {
-    const points = [];
-    timed.forEach(({ s, ms }) => {
-      const entry = (s.byModel ?? []).find((b) => b.model === m.model);
-      if (!entry || entry.inBandPct == null) return;
-      points.push({
-        x: chartX(ms, startMs, endMs),
-        y: chartY(entry.inBandPct),
-        pct: entry.inBandPct,
-        manual: s.trigger === 'MANUAL',
-        trigger: s.trigger,
-        runCount: entry.runCount,
-        startedAt: s.startedAt,
-        version: s.version,
-      });
-    });
-    const emphasised = chosen.length > 0 ? chosen.includes(m.model) : (m.lanes ?? []).length > 0;
-    return {
-      model: m.model,
-      emphasised,
-      points,
-      polyline: points.map((p) => `${p.x},${p.y}`).join(' '),
-    };
-  }).filter((s) => s.points.length > 0);
-  return series.sort((a, b) => Number(a.emphasised) - Number(b.emphasised));
-}
-
-/**
- * The tooltip text of an accuracy point: model and rate, the date, trigger and run count, and the version.
- *
- * @param {string} model the model enum name
- * @param {{pct: number, trigger: string, runCount: number, startedAt: string, version: string|null}} p the point
- * @returns {string} the text
- */
-export function pointTitle(model, p) {
-  const runs = p.runCount > 1 ? ` · ${p.runCount} runs` : '';
-  const version = p.version ? p.version.slice(0, 7) : 'unknown version';
-  const when = `${formatDayUk(p.startedAt)} · ${triggerLabel(p.trigger).toLowerCase()}${runs}`;
-  return `${modelLabel(model)} · ${formatPct(p.pct)}\n${when}\nversion ${version}`;
-}
-
 /**
  * Maps a lane model's served status to the lane card's status bar state.
  *
@@ -496,14 +380,15 @@ export const CELL = {
 
 /** Cell fills as raw colours for SVG attributes: in-band green, below-the-band tide, above-the-band coral. */
 export const CELL_FILL = {
-  inband: '#8AAE72', below: '#6FA8B0', above: '#E8593F', failed: '#9A9086',
+  inband: 'var(--color-ok)', below: 'var(--color-tide)', above: 'var(--color-danger)',
+  failed: 'var(--color-sky-cloud-dark)',
 };
 
 /** Fill opacity of an all-in-band cell. */
 export const INBAND_OPACITY = 0.2;
 
-/** The version-change border colour as a raw colour for SVG attributes (the same as --color-skyeval-version). */
-export const VERSION_GOLD = '#EBD9A8';
+/** The version-change border colour as a raw colour for SVG attributes (the token itself). */
+export const VERSION_GOLD = 'var(--color-skyeval-version)';
 
 /** The last-4 percentage under which a fixture row's figure turns coral. */
 export const LAST4_CORAL_PCT = 90;

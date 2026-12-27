@@ -20,7 +20,9 @@ public enum RunType {
     /** Daily briefing — zero-Claude-cost weather pre-flight check. */
     BRIEFING,
 
-    /** Briefing best-bet advisor — Claude-generated photography recommendations. */
+    /** History only: the best-bet advisor was retired 2026-11-21 and no code runs this type. Kept so the
+     * {@code job_run} and {@code api_call_log} rows it left (cost history) still load; its {@code model_selection}
+     * row was removed by V227. */
     BRIEFING_BEST_BET,
 
     /** Briefing region gloss — per-region Claude-generated one-line commentary. */
@@ -52,7 +54,10 @@ public enum RunType {
     ASK,
 
     /** Ask PhotoCast Ready-answer precompute — one run per precompute, user-less. */
-    ASK_READY;
+    ASK_READY,
+
+    /** The point snowpack refresh (snow_state): Open-Meteo only, no Claude call. */
+    SNOW_STATE;
 
     /** Furthest day ahead any run type forecasts (T+5). */
     public static final int FORECAST_HORIZON_DAYS = 5;

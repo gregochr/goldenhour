@@ -512,7 +512,7 @@ class BatchRetryServiceTest {
         assertThat(result.submittedCount()).isZero();
         verify(dispositionService).persist(555L, List.of(new CandidateDisposition(
                 42L, "Bamburgh", DATE, TargetType.SUNRISE, 0,
-                DispositionCategory.SKIPPED_TRIAGED, "triaged")));
+                DispositionCategory.SKIPPED_TRIAGED, "triaged", null, null, 10)));
         verify(forecastService, never()).persistPendingEvaluation(any());
         verifyNoInteractions(evaluationService);
     }
@@ -543,7 +543,7 @@ class BatchRetryServiceTest {
 
         verify(dispositionService).persist(555L, List.of(new CandidateDisposition(
                 42L, "Bamburgh", DATE, TargetType.SUNRISE, 0,
-                DispositionCategory.SKIPPED_TRIAGED, "triaged")));
+                DispositionCategory.SKIPPED_TRIAGED, "triaged", null, null, 10)));
     }
 
     @Test
@@ -565,7 +565,7 @@ class BatchRetryServiceTest {
         org.mockito.Mockito.doThrow(new IllegalStateException("db down"))
                 .when(dispositionService).persist(555L, List.of(new CandidateDisposition(
                         42L, "Bamburgh", DATE, TargetType.SUNRISE, 0,
-                        DispositionCategory.SKIPPED_TRIAGED, "triaged")));
+                        DispositionCategory.SKIPPED_TRIAGED, "triaged", null, null, 10)));
         String customId = CustomIdFactory.forForecast(42L, DATE, TargetType.SUNRISE, 222L);
         RetrySelection selection = RetrySelection.retry(List.of(
                 new RetrySelection.RetryFailure(customId, 42L, DATE, TargetType.SUNRISE, 222L)),

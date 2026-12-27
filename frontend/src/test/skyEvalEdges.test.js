@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
-  formatPct, formatPts, formatCostMultiple, formatSeconds, formatAgo, formatDayUk,
-  comparedTone, barWidthPct, versionMarkers, buildAccuracySeries, laneShortLabel,
+  formatPct, formatPts, formatSeconds, formatAgo, formatDayUk,
+  comparedTone, barWidthPct, laneShortLabel,
   paginateSessions, SESSIONS_SHOWN, modelRunColumns, fixtureRows, cellTitle, historyX,
-  dotKind, historyWindow, buildFixtureHistory, chartX, chartY, historyY,
+  dotKind, historyWindow, buildFixtureHistory, historyY, laneMonthlyGbp,
 } from '../utils/skyEval.js';
 
 /**
  * Boundary and ordering behaviour of the Sky Eval helpers that {@code skyEval.test.js} leaves open:
- * the exact edges of each formatter's thresholds, the inclusive ends of the chart windows, the tie
+ * the exact edges of each formatter's thresholds, the inclusive ends of the history window, the tie
  * rules of the two sorts, and the geometry the rating-history chart draws.
  */
 
@@ -30,12 +30,6 @@ describe('skyEval edges — formatters at their thresholds', () => {
     expect(formatPct(70.5)).toBe('70.5%');
     expect(formatPts(5)).toBe('+5 pts');
     expect(formatPts(-1.5)).toBe('−1.5 pts');
-  });
-
-  it('uses two decimals strictly below a multiple of one', () => {
-    expect(formatCostMultiple(0.15)).toBe('0.15× cost');
-    expect(formatCostMultiple(1)).toBe('1.0× cost');
-    expect(formatCostMultiple(3.33)).toBe('3.3× cost');
   });
 
   it('switches to minutes at exactly sixty seconds', () => {
@@ -84,72 +78,6 @@ describe('skyEval edges — formatters at their thresholds', () => {
   it('only keeps the first three words of a lane label, and strips "forecasts" only at the end', () => {
     expect(laneShortLabel('T and T+1 forecasts')).toBe('T and T+1');
     expect(laneShortLabel('A forecasts B C')).toBe('A forecasts B');
-  });
-});
-
-describe('skyEval edges — the accuracy chart window', () => {
-  const startMs = Date.parse('2026-10-01T00:00:00Z');
-  const endMs = startMs + 10 * DAY;
-  const at = (ms) => new Date(ms).toISOString();
-
-  it('labels a version marker from its short id, falling back to the full sha', () => {
-    const markers = versionMarkers([
-      { sha: 'abcd1234', shortSha: 'zzzz9999', message: 'm', committedAt: at(startMs + DAY) },
-      { sha: 'beef5678', shortSha: null, message: null, committedAt: at(startMs + 2 * DAY) },
-    ], startMs, endMs);
-    expect(markers.map((m) => m.label)).toEqual(['zzzz', 'beef']);
-  });
-
-  it('keeps a version exactly on either edge and drops one just outside', () => {
-    const markers = versionMarkers([
-      { sha: 'aaaa0001', shortSha: 'aaaa0001', committedAt: at(startMs - 1000) },
-      { sha: 'bbbb0002', shortSha: 'bbbb0002', committedAt: at(startMs) },
-      { sha: 'cccc0003', shortSha: 'cccc0003', committedAt: at(endMs) },
-      { sha: 'dddd0004', shortSha: 'dddd0004', committedAt: at(endMs + 1000) },
-    ], startMs, endMs);
-    expect(markers.map((m) => m.sha)).toEqual(['bbbb0002', 'cccc0003']);
-  });
-
-  describe('accuracy series', () => {
-    const models = [{ model: 'HAIKU', lanes: [] }];
-    const session = (ms, pct, extra = {}) => ({
-      startedAt: at(ms), trigger: 'SCHEDULED', version: 'abc', byModel: [{ model: 'HAIKU', inBandPct: pct, runCount: 1 }], ...extra,
-    });
-
-    it('draws a polyline through every point, as x,y pairs joined by spaces', () => {
-      const [line] = buildAccuracySeries(
-        [session(startMs + DAY, 80), session(startMs + 2 * DAY, 90)], models, null, startMs, endMs,
-      );
-      const p1 = `${chartX(startMs + DAY, startMs, endMs)},${chartY(80)}`;
-      const p2 = `${chartX(startMs + 2 * DAY, startMs, endMs)},${chartY(90)}`;
-      expect(line.polyline).toBe(`${p1} ${p2}`);
-    });
-
-    it('skips a session whose start cannot be read', () => {
-      const [line] = buildAccuracySeries(
-        [session(startMs + DAY, 80), { ...session(0, 70), startedAt: null }], models, null, startMs, endMs,
-      );
-      expect(line.points).toHaveLength(1);
-    });
-
-    it('keeps a session exactly on either edge and drops one just outside', () => {
-      const [line] = buildAccuracySeries([
-        session(startMs - 1000, 71), session(startMs, 72), session(endMs, 73), session(endMs + 1000, 74),
-      ], models, null, startMs, endMs);
-      expect(line.points.map((p) => p.pct)).toEqual([72, 73]);
-    });
-
-    it('draws no line for a model when a session carries no per-model figures', () => {
-      const bare = { startedAt: at(startMs + DAY), trigger: 'SCHEDULED', version: 'abc' };
-      expect(buildAccuracySeries([bare], models, null, startMs, endMs)).toEqual([]);
-    });
-
-    it('does not emphasise a model with no lanes field when nothing is highlighted', () => {
-      const [line] = buildAccuracySeries(
-        [session(startMs + DAY, 80)], [{ model: 'HAIKU' }], null, startMs, endMs,
-      );
-      expect(line.emphasised).toBe(false);
-    });
   });
 });
 
@@ -297,5 +225,26 @@ describe('skyEval edges — the rating-history chart', () => {
         { x: 688, label: '1 Aug', anchor: 'end' },
       ]);
     });
+  });
+});
+
+describe('skyEval edges — a short session list', () => {
+  const make = (n) => Array.from({ length: n }, (_, i) => ({ id: i }));
+
+  it('holds nothing back when there are fewer sessions than the page shows', () => {
+    const sessions = make(3);
+
+    expect(paginateSessions(sessions, false)).toEqual({ shown: sessions, hidden: 0 });
+  });
+
+  it('holds nothing back at exactly the number the page shows, and one back for one more', () => {
+    expect(paginateSessions(make(SESSIONS_SHOWN), false).hidden).toBe(0);
+    expect(paginateSessions(make(SESSIONS_SHOWN + 1), false)).toEqual({ shown: make(SESSIONS_SHOWN), hidden: 1 });
+  });
+});
+
+describe('a lane with no served stats', () => {
+  it.each(['BATCH_NEAR_TERM', 'BATCH_FAR_TERM'])('has no monthly figure for %s', (runType) => {
+    expect(laneMonthlyGbp(undefined, runType)).toBeUndefined();
   });
 });

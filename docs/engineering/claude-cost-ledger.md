@@ -10,6 +10,15 @@ docker exec -i goldenhour-db psql -U goldenhour -d goldenhour < docs/engineering
 
 Never judge the bill from local logs or the local database.
 
+## Correction (2026-12-21): the Sonnet 5.5 cache-read rate was double
+
+`CostProperties` and `application-example.yml` priced a Sonnet 5.5 cache read at $0.20 per million tokens. The
+published rate is **$0.10** (0.05x input, not the 0.1x the other models use). Checked on Anthropic's pricing page
+on 2026-12-21 and corrected then. **Sonnet 5.5 figures recorded before this date overstate the cache-read share by
+2x**, including the "~27% cache reads" split in the baseline below. Past `api_call_log`, `job_run` and Sky Eval
+costs are not rewritten. An `application.yml` copied from the older example still holds 0.20 and overrides the
+default: check `cost.sonnet55-cache-read-usd-per-mtok` on the production host.
+
 ## Baseline (2026-11-01, 30 days, production `api_call_log`)
 
 The total was **£89.29 ($119.64)**. The owner called this "a large monthly cost".
@@ -20,7 +29,7 @@ The total was **£89.29 ($119.64)**. The owner called this "a large monthly cost
 | Aurora | ~7.6 | One call per run, 27k–40k output tokens |
 | Batch sky ratings, Haiku 4.5 | ~5 | |
 | Briefing gloss | ~4.3 | |
-| Best-bet | ~2.8 | |
+| Best-bet | ~2.8 | Retired 2026-11-21 (see "Best bet advisor retired") |
 | Weekly Sky-Rating Eval | ~6.5 | Mostly the retired Opus 4.6 and Sonnet 4.6 |
 | Ask and the rest | small | |
 
@@ -48,12 +57,28 @@ To get today's figures, run `measured-costs.sql`, or open Operations → Run Con
 | Run Config shows measured costs | Visibility | #1602 |
 | Sky Eval: choose the weekly models, filter the chart | Eval drops from ~$6.50 to ~$1/month once Opus 4.6 and Sonnet 4.6 are unticked | #1607, `sky-eval-model-controls-plan.md` |
 | Prompt regression and Sky Eval share one fixture registry | Every new regression case is evaluated weekly on every model | #1605, #1606 |
-| **Batch Far-Term → Haiku 4.5** (a `model_selection` row, set by the owner) | ~$5.50/month, against ~$16 on Sonnet 5.5. The owner "banks the $10" | #1609, `reference/pipeline.md` |
-| Near-Term stays on Sonnet 5.5 | — | see "Rejected" |
+| **Batch Far-Term → Haiku 4.5** (a `model_selection` row, set by the owner) | ~$5.50/month, against ~$16 on Sonnet 5.5. The owner "banks the $10". Replaced by Haiku 5.5 (thinking) on 2026-12-23 | #1609, `reference/pipeline.md` |
+| Near-Term stays on Sonnet 5.5 (until 2026-12-23, when it moved to Haiku 5.5 (thinking)) | — | see "Rejected" and "Remaining levers" |
 
 ## Rejected or shelved, and why
 
 Read these before re-proposing any of them.
+
+- **Low-cloud model disagreement as a false-clear warning ("two of ICON-EU, ARPEGE and GFS see a low deck").
+  CLOSED 2026-12-04, INCONCLUSIVE** (`low-cloud-disagreement-plan.md` §3, "Phase 1 result"). The replay matched
+  production on 68.3% of units (the bar is 70%), and with every minimum count met, two criteria failed outright:
+  precision 45% (lower bound 30%, needs 50%) and "it matters" (decks under a ≥ 4★ forecast, lower bound 4.0%,
+  needs 5%). The signal separates (+41 pp) but is too noisy to demote a rating. No Claude spend; Open-Meteo calls
+  from the owner's Mac only. Not to be re-cut: any follow-up (non-frontal regime, horizon agreement, ARPEGE alone)
+  needs its own pre-registered plan on new data.
+
+- **Far-shut canvas rule (demote a clear horizon under a canvas when the 226 km corridor is shut). CLOSED
+  2026-11-28 before drafting** (`far-shut-canvas-plan.md`). Its one trigger, 19 Nov at Copt Hill (4★, owner
+  1★), failed the plan's own first check: ERA5 had 100% low cloud overhead and 73–82% at the 113 km horizon,
+  where the T+0 forecast had 5–9 and 8–28. The miss was in the low-cloud **inputs**, not in how the far
+  reading is used, so the ledger's rule against giving the far reading escalatory force stands untested and
+  unchanged. 20 Nov's under-forecast was also an input miss in the other direction (forecast 81% overhead
+  low, ERA5 2%). No spend was involved.
 
 - **Phase 2: the nightly run reuses the evening T+0 sunrise rating when inputs have not changed. SHELVED.**
   Measured on identical inputs (`noise-floor.sql`), the model moves 1★ in about 8.5% of repeats (Sonnet).
@@ -180,15 +205,20 @@ before. Query: `overnight-and-ask-daily.sql` (production, 40 days, UTC days).
     so the cache saves little, and cost per day hardly fell ($0.68–1.02).
   - Next: decide whether the evening needs a full Ask precompute (or only the answers about tomorrow),
     and find out why the cache prefix is written fresh on most calls. Not started.
+  - **Closed (noted 2026-12-27).** The cause was measured on 3 November (`ask-ready-cost-plan.md` §2): the shared
+    prompt was under Haiku 4.5's 4,096-token minimum, so it was never cached. Ready answers have run on Haiku 5.5
+    since December, where the comparison read almost all input from the cache and 23 answers cost $0.0109 against
+    $0.2576. Whether to keep buying them at all is `ask-follow-ups-plan.md` §4.
 
 ## Whole-day render horizon (2026-11-10, `whole-day-horizon-plan.md` P1)
 
 The Plan tab now renders whole days (today to T+3: up to 8 events) instead of the leading 6 events.
 No new model calls and no change to which slots are scored; two inputs carry up to two more events:
 
-- **The best-bet advisor's rollup** (one call per briefing build). Fixture measurement, not production:
+- **The best-bet advisor's rollup** (one call per briefing build; the advisor was retired 2026-11-21, so this
+  input no longer exists). Fixture measurement, not production:
   the same six-region fixture serialises to 12,706 characters at 6 events and 16,863 at 8
-  (`BriefingBestBetAdvisorTest.rollupJsonSizeAtSixVersusEightEvents`). The two extra events are mostly
+  (`BriefingBestBetAdvisorTest.rollupJsonSizeAtSixVersusEightEvents`, deleted with the advisor). The two extra events are mostly
   unscored T+3 nodes, so real growth is smaller than the fixture's +33%; estimated roughly +15-30% advisor
   input, tens of cents a month.
 - **Ask's `list_windows`** (enlarges the Ready precomputes). Fixture measurement: the busy four-region
@@ -197,7 +227,7 @@ No new model calls and no change to which slots are scored; two inputs carry up 
   grow with the window count. This adds to the open Ready-precompute item above (the evening refresh's
   Ask precompute); re-measure with `measured-costs.sql` after the release.
 
-## Built: triage headroom (2026-11-15, run on production; P1 built, re-measure pending)
+## Built: triage headroom (2026-11-15, run on production; P1 built, re-measured 2026-11-30)
 
 The owner's question (14 Nov: £2.30 for a day where one window of six was worth a look): why pay Claude to
 say "poor"? Stood-down and unscored windows already cost nothing. The free weather triage
@@ -236,6 +266,26 @@ requests, $7.89, 9 at 4★+, 1,430 at 3★. **Net saving ~$9/30 days**, hiding 8
 unless the horizon is a thin strip (`DirectionalCloudData.isThinStrip`, the one shared definition), keeps 80% at
 T+2 and beyond, and a retried slot that triages is no longer submitted. **Re-measure** with `triage-headroom.sql`
 after 14 days: T+0/1 requests in the 61–80% band should be about the thin-strip count only.
+
+**Re-measured (2026-11-30, production).** T+0/1 rows with sun-side low cloud 61–80%, by week of `forecast_run_at`:
+
+| Week | Rated | Triaged |
+|---|---|---|
+| 19 Oct – 9 Nov (before P1) | 958–2,478 | 41–340 |
+| 16 Nov | 316 | 861 |
+| 23 Nov | 276 | 693 |
+
+P1 works: rated requests in the band fell by about three quarters, and the ones still rated (27–28% of the band)
+match the thin-strip exemption (35% estimated before the build; the share moves with the weather).
+
+**Over 50%: passed the rule, declined by the owner (2026-11-30).** `triage-headroom.sql` (45 days to 30 Nov):
+the 51–60% band adds 4,875 skippable requests, about $8/30 days gross (~$5 net of thin strips), with 13 last-look
+4★+ ratings hidden (0.27%, under the 1% bar). But **1,594 (about a third) were 3★**, and the rule never counted
+3★ as harm. Example, 30 Nov sunrise: the 04:40 T+0 run read 59–66% sun-side low cloud, rated Copt Hill and
+Cullercoats 2★ and stood the Angel and Penshaw down (62 and 66%); the owner saw a brief 3★ from Durham, and the
+T+1 run had said 3★. At 50% all four would have been stood down. Sunsets in the band had no 4★+ at all (0 of
+1,802), so a sunset-only 50% line is the one variant worth re-proposing, with its own pre-registered check that
+counts 3★ as harm.
 
 ## Cost per call and shared cells (2026-11-15, production, 30 days)
 
@@ -295,17 +345,34 @@ same slot: 16,233 re-ratings, $44.36.
 ## Watch items
 
 - Re-run `measured-costs.sql` about a week after each release that touches cost.
-- Far-Term on Haiku 4.5: watch days 3–4 for rogue stars between neighbouring locations, the reason it was
-  moved off in October.
+- Far-Term on Haiku 5.5 (thinking) since 2026-12-23: watch days 3–4 for rogue stars between neighbouring locations, the
+  reason Far-Term was moved off Haiku 4.5 in October.
 - In Operations → Sky Eval → Weekly run, Opus 4.6 and Sonnet 4.6 should be unticked.
 - Optional: an index on `api_call_log.called_at` for the 30-day cost query.
+- CI prompt regression (2026-11-27): the CI key hit its spend cap after four pushes each ran both full suites (access returns
+  2026-12-01). The paid suites are now a label-triggered smoke, once per PR (about $0.25: sky 13 Sonnet calls, one Ask class);
+  the full suites run only from a manual `scope=full` dispatch. See "Prompt regression in CI" in `reference/dev-and-testing.md`.
+- Once a month, cross-check the Testing figure on Runs › Cost trends against the CI key's own spend in the Anthropic
+  console (see "Testing (CI prompt regression)"). The two should agree to within the errored-call under-count.
 
 ## Remaining levers, ranked
 
-1. **The Near-Term model.** This is the only large lever, ~$53/month. **On hold by owner decision
-   (2026-11-04): it stays on Sonnet 5.5 until a Haiku model is as good as Sonnet 5.5.** "As good" means
-   matching it on the weekly Sky Eval (100%, same rating on repeats) and the prompt regression suite, with
-   no rating spread between neighbouring cells. Re-check when a new Haiku model ships.
+1. **The Near-Term model.** The only large lever. **Unlocked for Haiku 5.5 (thinking) on 2026-12-22; production
+   was switched on 2026-12-23, Far-Term with it.** Plan: `docs/engineering/far-term-haiku-55-thinking-plan.md`.
+   - **The old rule (owner, 2026-11-04), now replaced for this model:** Near-Term stays on Sonnet 5.5 until a Haiku is
+     as good as it, meaning a match on the weekly Sky Eval (100%, same rating on repeats) and the prompt regression
+     suite, with no rating spread between neighbouring cells. Haiku 5.5 (thinking) does not meet it (175/176 in band,
+     92% to 95.5% same rating on repeats). On 2026-12-22 the owner replaced it with the plan's Phase 3 bars.
+   - **Phase 3 result, 2026-12-22: passed every bar** on 2,166 real T+0/T+1 prompts. Sky Eval 175/176 (99.4%, bar 99%);
+     2+ stars from fresh Sonnet 0.46% and 0.32% over two runs (bar 1%); near-twin pairs 2+ apart 0.85% and 0.42% (bar
+     1%); mean against fresh Sonnet -0.031 and -0.012 stars (bar 0.15); no unusable reply. About 67% of ratings were
+     the same as Sonnet's, and nearly all the rest differed by one star. Coastal places were weaker (no bar was set).
+   - **Cost:** estimated about **$4.50 per 30 days** against $34.44 on Sonnet 5.5 (production, 22 Nov to 21 Dec).
+   - **Phase 0 (the Far-Term evidence) failed its regression-suite bar** on two sub-scores (not on stars); the owner
+     accepted that on 2026-12-22. Assertions unchanged.
+   - **Switching (owner decision, 2026-12-22):** Far-Term and Near-Term move together, in Run Config, as soon as the
+     release is live, with no waiting week or night. Undo is per run type: Far-Term back to Haiku 4.5, Near-Term back
+     to Sonnet 5.5. Woodland and bluebell prompts (about 11% of Near-Term calls) are untested on this model.
 2. **Cadence.** This is a freshness choice, not an engineering one. Measured on 2026-11-04
    (`short-term-looks.sql`): the overnight's looks earn their cost, so "overnight does far-term only" was
    rejected, a stability gate on its T+0 sunrise shelved, and moving tomorrow to Far-Term rejected (see
@@ -315,3 +382,89 @@ same slot: 16,233 re-ratings, $44.36.
 
 `sky_rating_eval_result.miss_direction` stores `'IN_BAND'` for passes, so count misses as
 `miss_direction <> 'IN_BAND'`.
+
+## Ask favourites (find-and-favourites F4b, 2026-11-18)
+
+Two sentences were added to `AskPromptBuilder.WITH_USER` (typed Ask only; `RULES` and `USER_LESS` are unchanged, so
+Ready is unaffected): one typed-prompt cache rewrite when it ships. A Pro asker whose favourites touch a question's
+scope no longer reads the shared cache key (their order may differ), so the first such ask is an engine call; the
+answer is stored under their own key (also when it is non-personal), so a repeat of the same question hits the cache.
+The cost is at most one extra typed call per favourite-touched question per asker per build; not measured.
+
+## Best bet advisor retired (2026-11-21, `best-bet-advisor-retirement-plan.md`)
+
+The owner decided to stop the Claude Best bet advisor call (`BriefingBestBetAdvisor`, one call per briefing build,
+model per the `BRIEFING_BEST_BET` `model_selection` row) and delete its code and admin surfaces. The call only wrote
+`DailyBriefingResponse.bestBets`, which no reader screen renders: the Best bet and Also good a reader sees are chosen
+by `PlanWindowProjector` from the ratings and worded by the region gloss. **Saving: about $2.8 per 30 days. This is
+a measured 30-day production figure from the 2026-11-01 baseline, probably understated because the advisor's input
+later grew 15-30% when the Plan tab went to 8 events; it is not measured after the change.** The advisor logged under
+the BRIEFING job run (no job run was ever typed `BRIEFING_BEST_BET`) with `api_call_log.request_url =
+'briefing-best-bet'`. After the deploy there should be no new such rows; check with the per-day `request_url` query
+at the foot of `cost-queries/measured-costs.sql`.
+
+- **Rejected, same decision: trim the gloss to four days (drop the fifth date).** The fifth date's gloss is what
+  gives T+3 a pick overnight, so trimming it would remove a reader-facing pick to save a few cents.
+- **Not part of this saving, and unchanged: force-evaluating headline contenders.** `ForceEvalHeadlineSelector`,
+  `ForecastTaskCollector` and `ScheduledBatchEvaluationService` still force-evaluate far-out cells because their
+  ratings feed `PlanWindowProjector`. That spend is a separate line and stays.
+
+## Briefing text on Haiku 5.5 (2026-12-23)
+
+The region headline and detail (`BRIEFING_GLOSS`) tried on Haiku 5.5, against the Haiku 4.5 texts production had stored
+for the same inputs: 16 stored production briefings (28 November to 23 December), 640 region texts; `HAIKU_55` run twice,
+`HAIKU_55_T` once; $0.64 spent.
+
+| Measure | Haiku 4.5 | `HAIKU_55` run 1 / run 2 | `HAIKU_55_T` |
+|---|---|---|---|
+| Headline over 7 words | 4.84% | 16.72% / 17.50% | 2.50% |
+| Headline ending on a dangling word after the cut | 0.31% | 7.97% / 7.34% | 0.31% |
+| Missing or half texts | 0.31% | 0 / 0 | 0 |
+| Unsupported percentages | 0 | 0 / 0 | 0 |
+| Leaked field or engine names | 0.31% | 0 / 0 | 0 |
+| Median time | 1,724 ms | 1,434 / 1,469 ms | 3,128 ms |
+| Cost per 40 texts | $0.0699 | $0.0103 | $0.0196 |
+
+- **`HAIKU_55` rejected.** It failed the fixed headline bars (readers would see "Heavy low and high cloud blocks the"),
+  so its wording was not judged.
+- **`HAIKU_55_T`.** 160 pairs judged blind twice with the order swapped, by Claude Sonnet judges: preferred in 152 and
+  155 of 160; texts with a serious error 13 and 10, against 59 and 56 for Haiku 4.5. On the 28 regions averaging 3.5 or
+  more stars it had 6 flagged against 17 and 18; the remainder likely comes from the prompt's STANDDOWN rule.
+- **Limits:** one run; `HAIKU_55_T` was information only in the plan; the judges are Claude models.
+- **Money:** production spends about $5.75 a month on these texts (3,322 calls), so roughly $4 a month saved.
+- **Status:** production has run on `HAIKU_55_T` since 2026-12-24 (the owner's switch in Run Config).
+
+- **2026-12-24, input fix (`gloss-verdict-plan.md`):** the gloss is now told the verdict readers see, not the weather
+  screen's. Not a cost change: the first build after release rewrites every region text once, about 2 cents.
+
+## Testing (CI tests: prompt regression and the daily smoke) (2026-11-27, `ci-spend-plan.md`)
+
+The two paid CI jobs (`Prompt regression — sky`, `Prompt regression — ask`) call real Claude on a **separate,
+spend-capped key** (`PROMPT_REGRESSION_ANTHROPIC_API_KEY`), not the production key. That spend is not in `api_call_log`,
+so none of the figures above include it. From C2 the production host pulls the token counts each job uploads, prices
+them with `CostCalculator` (non-batch rates, the same table as the app) and stores them in `ci_spend_run`; Runs › Cost
+trends shows them as a **Testing** group beside the app's figures and never inside them (C3). From C4 the daily
+real-API smoke (`real-api-smoke.yml`, one Haiku request a day through the **Batch** API with the production client) is
+tracked too, as a third suite `smoke`: its token counts come from the test's own `api_call_log` batch rows (the
+recorder never sees the production client), and the poller prices it at the **Batch rate** (half price), a property
+of the suite fixed in code and never read from the artifact. A smoke that recorded nothing (an inconclusive batch
+still processing, or a failed submit) uploads no artifact and settles as "usage unknown", never £0; Anthropic bills a
+still-processing batch later, so that day's spend is under-counted until it is seen on the console. CI spend follows pull
+requests, not the schedule, so a busy week of development must never read as "the app got dearer".
+
+- **What it costs.** No measured figure yet: measured figures arrive once `ci_spend_poll` has run against real
+  workflow runs. This section should be filled in then, from `ci_spend_run`, not estimated.
+- **Its own cap.** The CI key's spend cap is the only cost limit on the paid jobs. The Testing figure is not counted in
+  any alert, budget, spend cap or app figure.
+- **When the suites run.** Once per pull request that changes prompt or evaluation code (as decided by
+  `scripts/prompt-regression-paths.sh`), as a **smoke**, when the `run-prompt-regression` label is added: the session
+  adds it as the last step, once Codex is clean on the head (owner, 2026-11-27). The smoke is the sky quick check plus
+  `AskPromptRegressionTest`, about $0.25. A push never runs them. The full suites run only by hand (`workflow_dispatch`
+  with `scope=full`). There is no approval click: the `prompt-regression` environment has no required reviewer.
+  Same-repository PRs only. A skipped run is normal.
+- **A slight under-count.** The recorder counts only calls that returned. A call that threw (a client timeout, say) is
+  counted as an errored call but its tokens are unknown, and Anthropic can still bill it. The Testing figure is
+  therefore a slight under-count of the key's real spend, and a run with errored calls says so.
+- **Unknown is not zero.** A suite that ran but left no readable artifact (never uploaded, expired, or rejected by
+  validation) is stored `UNKNOWN`, and a model id the price table does not know is stored `UNPRICED`. Neither is shown as £0.
+- **Watch item: monthly manual cross-check** of the Testing figure against the CI key's spend in the Anthropic console.

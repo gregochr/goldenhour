@@ -7,14 +7,12 @@
  * provider is spied (the shell suites' idiom) so a test chooses the role, and the two night endpoints are
  * mocks — which is what lets a test assert a request was NOT made.
  */
-import React, { useEffect } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
   act, cleanup, fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
-import { AskProvider, useAsk } from '../context/AskContext.jsx';
 import AskConversation from '../components/ask/AskConversation.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import {
@@ -33,6 +31,9 @@ import { ask, getAskSettings, getReady } from '../api/askApi.js';
 import { getAstroConditions } from '../api/astroApi.js';
 import { getAuroraForecastResults } from '../api/auroraApi.js';
 
+import { AskProvider } from '../context/AskContext.jsx';
+import { CaptureAsk as Capture, latestAsk as conv } from './askProbe.jsx';
+
 const TODAY = '2026-10-05';
 const TOMORROW = '2026-10-06';
 
@@ -49,13 +50,6 @@ const baseCtx = (over = {}) => ({
   tomorrowStr: TOMORROW,
   ...over,
 });
-
-let conv;
-function Capture() {
-  const value = useAsk();
-  useEffect(() => { conv = value; });
-  return null;
-}
 
 const tree = (props = {}) => (
   <AskProvider>
@@ -87,7 +81,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
   ctx = baseCtx();
-  conv = undefined;
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
   getAstroConditions.mockImplementation(async (date) => [astroRow({ forecastDate: date })]);
@@ -101,7 +94,7 @@ afterEach(() => {
 });
 
 describe('the night pick card', () => {
-  it('draws the night: the place, "4★ sky", the kind, "Tonight · 20:40–05:10", the Bortle class and the HOME drive', async () => {
+  it('draws the night: the place, "4★ sky", the kind, "Tonight, 20:40–05:10", the Bortle class and the HOME drive', async () => {
     ask.mockResolvedValue(nightAnswer());
     await renderAsk();
 
@@ -110,8 +103,8 @@ describe('the night pick card', () => {
     expect(await screen.findByTestId('ask-pick-1')).toBeInTheDocument();
     expect(screen.getByTestId('ask-pick-name-1')).toHaveTextContent('Kielder Observatory');
     expect(screen.getByTestId('ask-pick-score-1-sky')).toHaveTextContent('4★ sky');
-    expect(within(screen.getByTestId('ask-pick-1')).getByText('ASTRO')).toHaveAttribute('data-target', 'ASTRO');
-    expect(screen.getByTestId('ask-pick-when-1')).toHaveTextContent('Tonight · 20:40–05:10');
+    expect(within(screen.getByTestId('ask-pick-1')).getByText('Astro')).toHaveAttribute('data-target', 'ASTRO');
+    expect(screen.getByTestId('ask-pick-when-1')).toHaveTextContent('Tonight, 20:40–05:10');
     expect(screen.getByTestId('ask-pick-bortle-1')).toHaveTextContent('Bortle 3');
     expect(screen.getByTestId('ask-pick-drive-1')).toHaveTextContent('1h 35min');
     expect(screen.getByTestId('ask-pick-drive-1')).toHaveTextContent('Drive from home');
@@ -238,8 +231,8 @@ describe('the night payloads are fetched by the dates the picks name', () => {
     expect(await screen.findByTestId('ask-pick-1')).toBeInTheDocument();
     expect(getAstroConditions).toHaveBeenCalledWith(TODAY);
     expect(getAstroConditions).not.toHaveBeenCalledWith(TOMORROW);
-    // The Map pill's own word for a night that is not today's or tomorrow's: the weekday.
-    expect(screen.getByTestId('ask-pick-when-1')).toHaveTextContent('Monday night');
+    // The Map pill's own word for a night that is not today's or tomorrow's: the short weekday and date.
+    expect(screen.getByTestId('ask-pick-when-1')).toHaveTextContent('Mon 5 night');
   });
 
   it('fetches nothing for an answer of solar picks', async () => {
@@ -350,6 +343,51 @@ describe('the thread carries the night version', () => {
     expect(lastBody().thread[0]).toMatchObject({ ready: true, nightVersion: 'astro:2026-10-05T14:30' });
   });
 
+  it.each([
+    ['charged with figures', {}, 'Answered, 2 of 3 questions left today'],
+    ['a cache hit', { charged: false }, 'Answered, no question used'],
+    ['charged with no figures', { allowanceLeft: null, allowanceLimit: null }, 'Answered'],
+    ['of kind ready', { kind: 'ready', charged: false }, 'Ready answer, no question used'],
+  ])('names no forecast time under a typed night answer %s, though it has a runLabel', async (_, over, footer) => {
+    ask.mockResolvedValueOnce(nightAnswer({ runLabel: '14:00', ...over }));
+    await renderAsk();
+
+    await askTyped('Clear skies tonight?');
+
+    expect(conv.answer.runLabel).toBe('14:00');
+    expect((await screen.findByTestId('ask-footer')).textContent).toBe(footer);
+  });
+
+  it.each([
+    ['the question', { nightVersion: 'astro:2026-10-05T14:30' }, {}],
+    ['its answer', {}, { nightVersion: 'astro:2026-10-05T14:30' }],
+  ])('names no forecast time under a Ready night answer versioned on %s', async (_, onQuestion, onAnswer) => {
+    await renderAsk();
+    const readyQuestion = {
+      id: 'NIGHT_SKY',
+      text: 'Anything for the night sky tonight?',
+      tabs: ['plan'],
+      generatedAt: '2026-10-05T14:00:00',
+      runLabel: '14:00',
+      ...onQuestion,
+      answer: {
+        answerable: true,
+        kind: 'ready',
+        summary: 'Kielder is clear.',
+        picks: [nightPick()],
+        events: [],
+        try: [],
+        ...onAnswer,
+      },
+    };
+
+    await act(async () => { conv.openReady(readyQuestion, { view: 'plan' }); });
+    await waitFor(() => expect(conv.phase).toBe('answer'));
+
+    expect(conv.answer.runLabel).toBe('14:00');
+    expect(screen.getByTestId('ask-footer').textContent).toBe('Ready answer, no question used');
+  });
+
   it('tells the reader the NIGHT forecast moved when the server says so', async () => {
     ask.mockResolvedValueOnce(nightAnswer());
     await renderAsk();
@@ -368,7 +406,7 @@ describe('the thread carries the night version', () => {
 });
 
 describe('"Plan this" for a night pick', () => {
-  const planActions = () => ({ openInPlan: vi.fn(), setPostcode: vi.fn() });
+  const planActions = () => ({ showOnMap: vi.fn(), canShow: () => true, setPostcode: vi.fn() });
 
   async function planNight(props = {}) {
     ask.mockResolvedValue(nightAnswer());
@@ -382,13 +420,13 @@ describe('"Plan this" for a night pick', () => {
     await planNight();
 
     expect(screen.getByTestId('ask-plan-name')).toHaveTextContent('Kielder Observatory');
-    expect(screen.getByTestId('ask-plan-when')).toHaveTextContent('Tonight · 20:40–05:10');
+    expect(screen.getByTestId('ask-plan-when')).toHaveTextContent('Tonight, 20:40–05:10');
     expect(screen.getByTestId('ask-plan-score-sky')).toHaveTextContent('4★ sky');
     // 20:40 BST dusk, a 95-minute drive and the sheet's own setup allowance (leaveByParts).
     expect(screen.getByTestId('ask-plan-leave-value')).toHaveTextContent(/\d{2}:\d{2}/);
     expect(screen.getByTestId('ask-plan-drive-value')).toHaveTextContent('1h 35min');
     expect(screen.getByTestId('ask-plan-window-value')).toHaveTextContent('20:40–05:10');
-    expect(screen.getByTestId('ask-plan-sky-value')).toHaveTextContent('Bortle 3 · Waxing Crescent · 23%');
+    expect(screen.getByTestId('ask-plan-sky-value')).toHaveTextContent('Bortle 3, Waxing Crescent, 23%');
   });
 
   it('has no golden/blue light cell and no tide cell: those are solar', async () => {
@@ -406,15 +444,15 @@ describe('"Plan this" for a night pick', () => {
     expect(screen.getByTestId('ask-plan-clear-sky')).toHaveTextContent('Cloud cover 12% — clear for most of the night.');
   });
 
-  it('⚠️ offers no "Open in Plan ›": the location sheet\'s windows are solar and hold no night', async () => {
+  it('⚠️ offers no "Show on map" from the plan view: a night has no place card to open', async () => {
     const actions = planActions();
     await planNight({ planActions: actions });
 
     expect(screen.queryByTestId('ask-plan-open')).toBeNull();
-    expect(actions.openInPlan).not.toHaveBeenCalled();
+    expect(actions.showOnMap).not.toHaveBeenCalled();
   });
 
-  it('still offers "Open in Plan ›" for a SOLAR pick on the same surface — the omission is the night\'s alone', async () => {
+  it('still offers "Show on map" for a SOLAR pick on the same surface — the omission is the night\'s alone', async () => {
     ask.mockResolvedValue(ownResponse());
     await renderAsk({ planActions: planActions() });
     await askTyped('Where is good?');

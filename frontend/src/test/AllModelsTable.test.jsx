@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import AllModelsTable from '../components/skyeval/AllModelsTable.jsx';
 
@@ -19,6 +19,9 @@ const model = (name, over = {}) => ({
   last4Below: 1,
   last4Above: 2,
   costPerRunGbp: 0.28,
+  outputTokensPerRating: 240,
+  nearTermMonthlyGbp: 12,
+  farTermMonthlyGbp: 3,
   lastTestedAt: '2026-11-03T12:00:00Z',
   ...over,
 });
@@ -30,8 +33,10 @@ function setup(models, props = {}) {
       models={models}
       lanes={LANES}
       head={{ shortSha: 'abc1234' }}
-      highlighted={[]}
+      available={models.map((m) => m.model)}
+      shown={[]}
       onToggle={onToggle}
+      monthlyNotes={[]}
       now={NOW}
       {...props}
     />,
@@ -69,15 +74,15 @@ describe('AllModelsTable', () => {
     expect(r.className).not.toContain('opacity-70');
   });
 
-  it('colours the bar green from 97, amber from 92 and coral below', () => {
+  it('colours the bar green from 97, amber from 92 and danger below', () => {
     setup([
       model('GREEN', { last4WeeklyPct: 97 }),
       model('AMBER', { last4WeeklyPct: 92 }),
       model('CORAL', { last4WeeklyPct: 91.9 }),
     ]);
-    expect(barClass('GREEN')).toContain('fill-verdict-go');
-    expect(barClass('AMBER')).toContain('fill-verdict-marginal');
-    expect(barClass('CORAL')).toContain('fill-plex-coral');
+    expect(barClass('GREEN')).toContain('fill-ok');
+    expect(barClass('AMBER')).toContain('fill-caution');
+    expect(barClass('CORAL')).toContain('fill-danger');
   });
 
   it('shows a dash instead of a bar when there is no weekly accuracy', () => {
@@ -102,11 +107,52 @@ describe('AllModelsTable', () => {
   });
 
   it('dashes the misses column and age when nothing was rated or tested', () => {
-    setup([model('OPUS', { last4Ratings: 0, lastTestedAt: null, costPerRunGbp: null })]);
+    setup([model('OPUS', {
+      last4Ratings: 0, lastTestedAt: null, costPerRunGbp: null, outputTokensPerRating: null,
+      nearTermMonthlyGbp: null, farTermMonthlyGbp: null,
+    })]);
     const r = row('OPUS');
     expect(r).not.toHaveTextContent('/');
     expect(r).not.toHaveTextContent('ago');
-    expect(r).not.toHaveTextContent('£');
+    expect(r).not.toHaveTextContent(/£\d/);
+  });
+
+  it('formats the output tokens and the monthly figures', () => {
+    setup([model('HAIKU', { outputTokensPerRating: 1239.6 })]);
+    const r = row('HAIKU');
+    expect(within(r).getByTestId('sky-eval-model-output')).toHaveTextContent('1,240');
+    expect(within(r).getByTestId('sky-eval-model-near')).toHaveTextContent('£12.00');
+    expect(within(r).getByTestId('sky-eval-model-far')).toHaveTextContent('£3.00');
+  });
+
+  it('names each figure in the row button, since the column headings are not read with it', () => {
+    setup([model('HAIKU', { costPerRunGbp: 0.08, outputTokensPerRating: 1240 })]);
+    expect(row('HAIKU')).toHaveAccessibleName(
+      /£ per run\s*£0\.08\s*output tokens per rating\s*1,240\s*near-term a month\s*£12\.00\s*far-term a month\s*£3\.00/,
+    );
+  });
+
+  it('renders with no served reasons, showing only the estimate line', () => {
+    setup([model('HAIKU')], { monthlyNotes: undefined });
+    expect(screen.getByTestId('sky-eval-monthly-notes').querySelectorAll('p')).toHaveLength(1);
+  });
+
+  it('keeps the monthly figures at every width and drops Misses and Last tested first', () => {
+    setup([model('HAIKU')]);
+    const r = row('HAIKU');
+    expect(within(r).getByTestId('sky-eval-model-near').className).not.toContain('hidden');
+    expect(within(r).getByTestId('sky-eval-model-far').className).not.toContain('hidden');
+    expect(screen.getByText('Last tested').className).toContain('max-[899px]:hidden');
+    expect(screen.getByText('Misses ↓/↑').className).toContain('max-[899px]:hidden');
+    expect(screen.getByText('Output tokens per rating').className).toContain('max-[639px]:hidden');
+    expect(screen.getByText('Near-term a month').className).not.toContain('hidden');
+  });
+
+  it('lists the served reasons under the table, above the estimate line', () => {
+    setup([model('HAIKU')], { monthlyNotes: ['No Far-term figure for Opus: run it in the same check as Haiku 4.5.'] });
+    const notes = screen.getByTestId('sky-eval-monthly-notes');
+    expect(notes).toHaveTextContent('No Far-term figure for Opus');
+    expect(notes).toHaveTextContent('on sky ratings only');
   });
 
   it('dims a stale model and labels its age as an older version', () => {
@@ -122,22 +168,35 @@ describe('AllModelsTable', () => {
     expect(row('OLD')).not.toHaveTextContent('older version');
   });
 
-  it('marks every compared model as pressed and the others not', () => {
-    setup([model('HAIKU'), model('SONNET'), model('OPUS')], { highlighted: ['SONNET', 'OPUS'] });
+  it('marks every model shown in the chart as pressed and the others not', () => {
+    setup([model('HAIKU'), model('SONNET'), model('OPUS')], { shown: ['SONNET', 'OPUS'] });
     expect(row('SONNET')).toHaveAttribute('aria-pressed', 'true');
     expect(row('OPUS')).toHaveAttribute('aria-pressed', 'true');
     expect(row('HAIKU')).toHaveAttribute('aria-pressed', 'false');
-    expect(row('SONNET').className).toContain('bg-[rgba(242,231,211,0.05)]');
-    expect(row('HAIKU').className).not.toContain('bg-[rgba(242,231,211,0.05)]');
+    expect(row('SONNET').className).toContain('bg-[color-mix(in_srgb,var(--color-ink)_5%,transparent)]');
+    expect(row('HAIKU').className).not.toContain('bg-[color-mix(in_srgb,var(--color-ink)_5%,transparent)]');
   });
 
-  it('presses nothing when no model is selected', () => {
+  it('presses nothing when no model is shown', () => {
     setup([model('HAIKU')]);
     expect(row('HAIKU')).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('disables the row of a model with no rating, never pressed, and keeps its text readable', () => {
+    const { onToggle } = setup(
+      [model('HAIKU'), model('OPUS', { fresh: false, lastTestedAt: null })],
+      { available: ['HAIKU'], shown: ['HAIKU', 'OPUS'] },
+    );
+    expect(row('OPUS')).toBeDisabled();
+    expect(row('OPUS')).toHaveAttribute('aria-pressed', 'false');
+    expect(row('OPUS').className).not.toContain('opacity-70');
+    expect(row('OPUS').className).not.toContain('text-ink-3');
+    fireEvent.click(row('OPUS'));
+    expect(onToggle).not.toHaveBeenCalled();
+  });
+
   it('reports the clicked model to toggle, selected or not, leaving the choice to the parent', () => {
-    const { onToggle } = setup([model('HAIKU'), model('SONNET')], { highlighted: ['SONNET'] });
+    const { onToggle } = setup([model('HAIKU'), model('SONNET')], { shown: ['SONNET'] });
     fireEvent.click(row('HAIKU'));
     expect(onToggle).toHaveBeenLastCalledWith('HAIKU');
     fireEvent.click(row('SONNET'));

@@ -126,16 +126,7 @@ public class GridCellBackfillJob {
         int consecutiveFailures = 0;
 
         for (LocationEntity location : batch) {
-            double[] cell;
-            try {
-                cell = locationEnrichmentService.fetchGridCell(
-                        location.getLat(), location.getLon());
-            } catch (Exception e) {
-                cell = null;
-                LOG.warn("Grid cell backfill threw for '{}': {}",
-                        location.getName(), e.getMessage());
-            }
-
+            double[] cell = lookUpCell(location);
             if (cell == null) {
                 failed++;
                 consecutiveFailures++;
@@ -164,11 +155,28 @@ public class GridCellBackfillJob {
             LOG.info("Grid cell backfill: '{}' → {},{}", location.getName(), cell[0], cell[1]);
         }
 
+        reportCompletion(filled, failed, batch.size(), pending.size());
+    }
+
+    /** One place's grid cell, or null when the lookup found none or threw. */
+    private double[] lookUpCell(LocationEntity location) {
+        try {
+            return locationEnrichmentService.fetchGridCell(
+                    location.getLat(), location.getLon());
+        } catch (Exception e) {
+            LOG.warn("Grid cell backfill threw for '{}': {}",
+                    location.getName(), e.getMessage());
+            return null;
+        }
+    }
+
+    /** Logs and reports a run that got through its whole batch. */
+    private void reportCompletion(int filled, int failed, int considered, int pending) {
         LOG.info("Grid cell backfill complete — {} filled, {} failed, {} considered",
-                filled, failed, batch.size());
-        SchedulerFireOutcome.report(SchedulerFireOutcome.statusFor(failed, batch.size()),
-                filled + " of " + SchedulerFireOutcome.count(batch.size(), "location", "locations")
+                filled, failed, considered);
+        SchedulerFireOutcome.report(SchedulerFireOutcome.statusFor(failed, considered),
+                filled + " of " + SchedulerFireOutcome.count(considered, "location", "locations")
                         + " filled" + (failed > 0 ? " · " + failed + " failed" : "")
-                        + (pending.size() > batch.size() ? " · " + (pending.size() - batch.size()) + " left" : ""));
+                        + (pending > considered ? " · " + (pending - considered) + " left" : ""));
     }
 }

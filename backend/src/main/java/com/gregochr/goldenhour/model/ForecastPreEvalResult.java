@@ -19,7 +19,7 @@ import java.util.Set;
  * @param triaged          {@code true} if heuristic triage determined conditions are unsuitable
  * @param triageReason     human-readable explanation of the triage, or {@code null} if not triaged
  * @param triageCategory   categorised triage reason enum, or {@code null} if not triaged
- * @param atmosphericData  atmospheric data ready for evaluation, or {@code null} if triaged
+ * @param atmosphericData  atmospheric data the triage read (present when triaged too), or {@code null}
  * @param location         the location entity
  * @param date             the forecast date
  * @param targetType       SUNRISE or SUNSET
@@ -59,7 +59,7 @@ public record ForecastPreEvalResult(
      *
      * @param triaged          true if triaged
      * @param triageReason     triage reason string, or null
-     * @param atmosphericData  atmospheric data, or null if triaged
+     * @param atmosphericData  atmospheric data (present when triaged too), or null if unavailable
      * @param location         location entity
      * @param date             forecast date
      * @param targetType       SUNRISE or SUNSET

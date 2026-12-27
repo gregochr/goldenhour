@@ -228,7 +228,7 @@ export function fitBoundsCentre(spots, zoom, padDeg = FRAME_PAD_DEG) {
  * load-bearing, which is exactly why nothing here is guessed any more.
  */
 export const ALWAYS_ON = [
-  'wf-map-chrome-tr', 'wf-map-chrome-bl', 'wf-map-counts-footer', 'photocast-scored-legend',
+  'wf-map-chrome-bl', 'photocast-scored-legend',
   // ⚠️ Leaflet's own bottom-right corner (zoom + home + attribution). The host seeds it from a
   // SECOND root — `map.getContainer()` rather than its parent — which is exactly why the harness
   // missed it for ten review rounds while listing every sibling faithfully.

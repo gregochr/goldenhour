@@ -31,7 +31,7 @@ describe('CycleBatches branches', () => {
       />,
     );
     expect(screen.getByTestId('cycle-batch-line-2').textContent).toBe('64 requests · 60 / 4 ok/err');
-    expect(screen.getByTestId('pipeline-batch-retry-badge-2')).toHaveTextContent('RETRY');
+    expect(screen.getByTestId('pipeline-batch-retry-badge-2')).toHaveTextContent('Retry');
     fireEvent.click(screen.getByTestId('pipeline-batch-row-2'));
     expect(onOpen).toHaveBeenCalledWith(77);
   });

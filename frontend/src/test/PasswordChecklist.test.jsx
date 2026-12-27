@@ -8,12 +8,12 @@ const CHECKS = [
 ];
 
 describe('PasswordChecklist', () => {
-  it('shows a met rule as a check in plex-ok', () => {
+  it('shows a met rule as a check in ok', () => {
     render(<PasswordChecklist checks={CHECKS} />);
 
     const met = screen.getByText('At least 8 characters').closest('li');
     expect(met).toHaveTextContent('✓');
-    expect(met).toHaveClass('text-plex-ok');
+    expect(met).toHaveClass('text-ok');
     expect(met).toHaveAttribute('data-ok', 'true');
     expect(met.className).not.toMatch(/green|verdict/);
   });
@@ -24,8 +24,8 @@ describe('PasswordChecklist', () => {
     const unmet = screen.getByText('One number').closest('li');
     expect(unmet).toHaveTextContent('○');
     expect(unmet).not.toHaveTextContent('✗');
-    expect(unmet).toHaveClass('text-plex-text-secondary');
-    expect(unmet.className).not.toMatch(/text-plex-text-muted/);
+    expect(unmet).toHaveClass('text-ink-2');
+    expect(unmet.className).not.toMatch(/text-ink-3/);
     expect(unmet).toHaveAttribute('data-ok', 'false');
   });
 

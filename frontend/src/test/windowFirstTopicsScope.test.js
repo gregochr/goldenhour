@@ -19,6 +19,12 @@ describe('topicInScope', () => {
     expect(topicInScope(tide(['Dales']), ['Coast'])).toBe(false);
   });
 
+  it('filters nothing when the scope names are absent or not a list', () => {
+    expect(topicInScope(tide(['Dales']), null)).toBe(true);
+    expect(topicInScope(tide(['Dales']), undefined)).toBe(true);
+    expect(topicInScope(tide(['Dales']), 'Coast')).toBe(true);
+  });
+
   it('keeps a region-scoped topic with an empty or missing regions list — "not stated", not "nowhere"', () => {
     expect(topicInScope(tide([]), ['Coast'])).toBe(true);
     expect(topicInScope({ type: 'KING_TIDE' }, ['Coast'])).toBe(true);
@@ -63,5 +69,17 @@ describe('topicInScope', () => {
     expect(kept).toEqual(['KING_TIDE']);
     expect(topicInScope(topics[0], ['Coast'])).toBe(true);
     expect(topicInScope(outOfScope, ['Coast'])).toBe(false);
+  });
+});
+
+describe('windowTopics with scope names that are absent or not a list', () => {
+  it('keeps a region-scoped badge, because no scope is known yet', () => {
+    const topic = { ...tide(['Dales']), date: '2026-08-05', eventType: 'SUNRISE' };
+    const index = buildTopicIndex([topic]);
+    const badges = [{ type: 'KING_TIDE', label: 'King tide' }];
+
+    for (const names of [null, undefined, 'Coast']) {
+      expect(windowTopics('2026-08-05:SUNRISE', badges, index, names)).toHaveLength(1);
+    }
   });
 });

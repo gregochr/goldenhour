@@ -149,13 +149,13 @@ public class ForecastScoreWriter {
         Instant now = Instant.now(clock);
 
         for (ComponentScore component : components) {
-            upsert(component.type(), component.score(), component.summary(),
-                    location, date, eventType, pipelineRunId, now);
+            upsert(new ComponentKey(component.type(), location, date, eventType, pipelineRunId),
+                    component.score(), component.summary(), now);
         }
-        upsert(ForecastType.FIERY_SKY, eval.fierySkyPotential(), null,
-                location, date, eventType, pipelineRunId, now);
-        upsert(ForecastType.GOLDEN_HOUR, eval.goldenHourPotential(), null,
-                location, date, eventType, pipelineRunId, now);
+        upsert(new ComponentKey(ForecastType.FIERY_SKY, location, date, eventType, pipelineRunId),
+                eval.fierySkyPotential(), null, now);
+        upsert(new ComponentKey(ForecastType.GOLDEN_HOUR, location, date, eventType, pipelineRunId),
+                eval.goldenHourPotential(), null, now);
         // Cloud inversion (V114): a standalone 0–10 likelihood, written only when this scored
         // evaluation carried one — i.e. an inversion-eligible location for which Claude returned a
         // score. Ineligible locations have no inversion in the eval, so the null guard keeps the
@@ -163,8 +163,8 @@ public class ForecastScoreWriter {
         // summary so the inversion hot topic's band needs no re-derivation. Fires from BOTH the
         // batch survivor path (so the detector reads survivors) and the sync/admin path.
         if (eval.inversionScore() != null) {
-            upsert(ForecastType.INVERSION, eval.inversionScore(), eval.inversionPotential(),
-                    location, date, eventType, pipelineRunId, now);
+            upsert(new ComponentKey(ForecastType.INVERSION, location, date, eventType, pipelineRunId),
+                    eval.inversionScore(), eval.inversionPotential(), now);
         }
         // Valley mist (V186, valley-mist-plan M2): Claude's own band for a mist-prone site, the
         // inversion component's twin. The band rides the summary (what readers consume); the
@@ -173,8 +173,8 @@ public class ForecastScoreWriter {
         // can never grow a MIST row from a stray answer.
         MistPotential mist = recognisedMist(eval.mistPotential());
         if (mist != null && location.isMistProne()) {
-            upsert(ForecastType.MIST, mist.echoScore(), mist.name(),
-                    location, date, eventType, pipelineRunId, now);
+            upsert(new ComponentKey(ForecastType.MIST, location, date, eventType, pipelineRunId),
+                    mist.echoScore(), mist.name(), now);
         }
     }
 
@@ -216,9 +216,22 @@ public class ForecastScoreWriter {
         }
         Instant now = Instant.now(clock);
         for (ComponentScore component : components) {
-            upsert(component.type(), component.score(), component.summary(),
-                    location, date, eventType, pipelineRunId, now);
+            upsert(new ComponentKey(component.type(), location, date, eventType, pipelineRunId),
+                    component.score(), component.summary(), now);
         }
+    }
+
+    /**
+     * What identifies one component row, plus the pipeline run that produced the write.
+     *
+     * @param type          the component type
+     * @param location      the evaluated location (must have an id)
+     * @param date          the forecast date
+     * @param eventType     SUNRISE or SUNSET
+     * @param pipelineRunId the orchestrated cycle that produced this write, or {@code null}
+     */
+    private record ComponentKey(ForecastType type, LocationEntity location, LocalDate date,
+            TargetType eventType, Long pipelineRunId) {
     }
 
     /**
@@ -227,8 +240,12 @@ public class ForecastScoreWriter {
      * pipeline run than the one already stored (round 13, "gap 2" — see the class javadoc), in
      * which case the stored row is left untouched and the write is dropped.
      */
-    private void upsert(ForecastType type, Integer score, String summary, LocationEntity location,
-            LocalDate date, TargetType eventType, Long pipelineRunId, Instant now) {
+    private void upsert(ComponentKey key, Integer score, String summary, Instant now) {
+        ForecastType type = key.type();
+        LocationEntity location = key.location();
+        LocalDate date = key.date();
+        TargetType eventType = key.eventType();
+        Long pipelineRunId = key.pipelineRunId();
         Optional<ForecastScoreEntity> existing = forecastScoreRepository
                 .findComponent(type, location.getId(), date, eventType);
         if (isSupersededByLaterRun(existing, pipelineRunId)) {

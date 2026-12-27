@@ -1,8 +1,7 @@
 import { beforeEach, describe, it, expect } from 'vitest';
-import {
-  REACH_DESAT, REACH_FADE, bbox, drawGeo, field, load,
-} from '../utils/heatField.js';
+import { REACH_DESAT, REACH_FADE, bbox, load } from '../utils/heatField.js';
 import { installCanvasStub, PATH_METHODS } from './heatFieldCanvasStub.js';
+import { drawGeo, field } from './heatHost.js';
 
 /**
  * The reach split's drawing half (reach-field plan): {@code drawGeo}'s opt-in {@code beyond} layer and

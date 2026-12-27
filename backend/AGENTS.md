@@ -9,12 +9,13 @@ this file does *not* cover.
 
 - `cd backend && ./mvnw compile -q` — fast compile check (no Docker).
 - `./mvnw checkstyle:check` — fails fast on style (120-char lines, Javadoc on
-  public classes/methods, no unused imports, 4-space indent).
-- ⚠️ **There is NO Docker on this machine.** Never tell anyone to start it. The 13
+  public types, methods and constructors, no unused imports, 4-space indent).
+- ⚠️ **There is NO Docker on this machine.** Never tell anyone to start it. The
   `IntegrationTestBase` classes under `src/test/java/.../integration/` need
   Testcontainers, so every local run must pass `-Dtest='!**/integration/**'`:
   `./mvnw clean verify --batch-mode -Dtest='!**/integration/**' -DfailIfNoSpecifiedTests=false`
-  (it runs JaCoCo — **80% line coverage per class** — and SpotBugs).
+  (it runs JaCoCo — **95% line and 90% branch coverage per class**, with a few named
+  classes held to their own figures in `pom.xml` — and SpotBugs).
 - ⚠️ **CI is the only place a migration is proven BEFORE merge** — not the only
   place it ever runs. `application-dev.yml` and `application-prod.yml` both set
   `spring.flyway.enabled: true` against Postgres, so production migrates at
@@ -111,9 +112,8 @@ Checkstyle and SpotBugs gate those in CI.
    the settings read. The `/api/admin/ask/*` endpoints are ADMIN and answer 404 only after the
    role check.
 
-9. **`HotTopicAggregator` must not serve the almanac feed.** Ten of thirteen
-   strategies ignore the date range. `AlmanacSource` is the whole-range
-   contract.
+9. **`HotTopicAggregator` must not serve the almanac feed.** `AlmanacSource` is
+   the whole-range contract.
 
 10. **Only two optimisation strategies exist, and both reach only hand-started
     runs.** `SENTINEL_SAMPLING` and `TIDE_ALIGNMENT` act on the synchronous engine
@@ -171,6 +171,11 @@ Checkstyle and SpotBugs gate those in CI.
     are in `PromptBuilder.buildUserMessage`, never the system prompt (the batch cache prefix every
     site shares). Do not add text to a disposition `detail` for a mist candidate: the "Fog
     forecast" wording matches that column's free text.
+14. **The production JVM runs with `-XX:+UseCompactObjectHeaders`** (JEP 519, owner 2026-12-16).
+    It is in `backend/Dockerfile`'s `ENTRYPOINT` (the image `deploy.yml` builds),
+    not in compose's `JAVA_TOOL_OPTIONS`, and in the Surefire
+    `argLine` and PIT `jvmArgs` so the tests run as production does. Keep it in the image. There
+    is no AppCDS or AOT cache; one would have to be created with the same flag or the JVM ignores it.
 
 ### Bugs that were fixed and must not come back
 
@@ -200,8 +205,8 @@ Checkstyle and SpotBugs gate those in CI.
   was defeating those guards, not satisfying them.
 
 - **Accumulated batch results are flushed before any failure path returns.**
-  `BatchResultProcessor` collects results in memory and they become durable
-  only in `flushAccumulated`. The stream's catch block used to `return`
+  `ForecastBatchPass` (`BatchResultProcessor`'s forecast loop) collects results in
+  memory and they become durable only in its `flushAccumulated`. The stream's catch block used to `return`
   before it, discarding every already-parsed (and already-billed) response.
   Flushing partial contents is safe because those writes merge, not replace.
   Residual, on purpose: responses the stream never returned are still lost

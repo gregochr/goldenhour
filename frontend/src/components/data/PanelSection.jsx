@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { sectionLabelClass } from '../users/userFormClasses.js';
 
 /**
- * One section of a Data panel: a mono uppercase label, an optional action on its right (Edit, Rename), then the
+ * One section of a Data panel: a sentence-case label, an optional action on its right (Edit, Rename), then the
  * body. Padding is 14x18, 16 on a phone. Sections separate with a hairline.
  *
  * @param {object} props
@@ -17,7 +17,7 @@ export default function PanelSection({ label, action = null, children = null, te
   return (
     <section
       aria-labelledby={headingId}
-      className="border-b border-plex-border px-[18px] py-[14px] last:border-b-0 max-[639px]:px-4"
+      className="border-b border-line px-[18px] py-[14px] last:border-b-0 max-[639px]:px-4"
       data-testid={testId}
     >
       <div className="mb-2.5 flex min-h-5 items-center justify-between gap-3">

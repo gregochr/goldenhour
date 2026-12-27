@@ -6,11 +6,13 @@ import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.model.RunCostProfile;
 import com.gregochr.goldenhour.service.JwtService;
+import com.gregochr.goldenhour.service.ModelSelectionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -69,14 +71,6 @@ class ModelsControllerTest extends AbstractControllerTest {
         return configs;
     }
 
-    private Map<RunType, Boolean> buildDefaultEtConfigs() {
-        Map<RunType, Boolean> configs = new EnumMap<>(RunType.class);
-        for (RunType rt : RunType.values()) {
-            configs.put(rt, false);
-        }
-        return configs;
-    }
-
     @Test
     @DisplayName("GET /api/models is ADMIN only: a LITE_USER is refused")
     void getAvailableModels_liteUser_forbidden() throws Exception {
@@ -101,7 +95,6 @@ class ModelsControllerTest extends AbstractControllerTest {
     void getAvailableModels_admin_ok() throws Exception {
         String token = jwtService.generateAccessToken("admin", UserRole.ADMIN);
         when(modelSelectionService.getAllConfigs()).thenReturn(buildDefaultConfigs());
-        when(modelSelectionService.getAllExtendedThinkingConfigs()).thenReturn(buildDefaultEtConfigs());
 
         mockMvc.perform(get("/api/models").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
@@ -112,7 +105,6 @@ class ModelsControllerTest extends AbstractControllerTest {
     void getAvailableModels_returnsConfigsMap() throws Exception {
         String token = jwtService.generateAccessToken("admin", UserRole.ADMIN);
         when(modelSelectionService.getAllConfigs()).thenReturn(buildDefaultConfigs());
-        when(modelSelectionService.getAllExtendedThinkingConfigs()).thenReturn(buildDefaultEtConfigs());
 
         mockMvc.perform(get("/api/models")
                 .header("Authorization", "Bearer " + token))
@@ -125,11 +117,10 @@ class ModelsControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.configs.BATCH_FAR_TERM").value("HAIKU"))
                 .andExpect(jsonPath("$.configs.BRIEFING_BEST_BET").value("HAIKU"))
                 .andExpect(jsonPath("$.configs.AURORA_EVALUATION").value("HAIKU"))
-                .andExpect(jsonPath("$.extendedThinkingConfigs.BRIEFING_BEST_BET").value(false))
+                .andExpect(jsonPath("$.extendedThinkingConfigs").doesNotExist())
                 .andExpect(jsonPath("$.optimisationStrategies").doesNotExist());
 
         verify(modelSelectionService).getAllConfigs();
-        verify(modelSelectionService).getAllExtendedThinkingConfigs();
     }
 
     @Test
@@ -137,7 +128,6 @@ class ModelsControllerTest extends AbstractControllerTest {
     void getAvailableModels_servesCostProfiles() throws Exception {
         String token = jwtService.generateAccessToken("admin", UserRole.ADMIN);
         when(modelSelectionService.getAllConfigs()).thenReturn(buildDefaultConfigs());
-        when(modelSelectionService.getAllExtendedThinkingConfigs()).thenReturn(buildDefaultEtConfigs());
         when(runCostProfileService.costProfiles()).thenReturn(Map.of("BRIEFING_BEST_BET",
                 new RunCostProfile(30, 2.3, 1.0,
                         Map.of("SONNET", new RunCostProfile.ModelCost(69, 0.039, 0.09)),
@@ -163,7 +153,6 @@ class ModelsControllerTest extends AbstractControllerTest {
     void getAvailableModels_noCostFigures() throws Exception {
         String token = jwtService.generateAccessToken("admin", UserRole.ADMIN);
         when(modelSelectionService.getAllConfigs()).thenReturn(buildDefaultConfigs());
-        when(modelSelectionService.getAllExtendedThinkingConfigs()).thenReturn(buildDefaultEtConfigs());
         when(runCostProfileService.costProfiles()).thenReturn(Map.of());
         when(runCostProfileService.tokenRates()).thenReturn(Map.of());
         when(runCostProfileService.gbpPerUsd()).thenReturn(Optional.empty());
@@ -180,7 +169,6 @@ class ModelsControllerTest extends AbstractControllerTest {
     void getAvailableModels_includesVersions() throws Exception {
         String token = jwtService.generateAccessToken("admin", UserRole.ADMIN);
         when(modelSelectionService.getAllConfigs()).thenReturn(buildDefaultConfigs());
-        when(modelSelectionService.getAllExtendedThinkingConfigs()).thenReturn(buildDefaultEtConfigs());
 
         mockMvc.perform(get("/api/models")
                 .header("Authorization", "Bearer " + token))
@@ -189,31 +177,14 @@ class ModelsControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.available[0].version").value("4.5"))
                 .andExpect(jsonPath("$.available[1].name").value("HAIKU_55"))
                 .andExpect(jsonPath("$.available[1].version").value("5.5"))
-                .andExpect(jsonPath("$.available[3].name").value("SONNET_55"))
-                .andExpect(jsonPath("$.available[3].version").value("5.5"))
-                .andExpect(jsonPath("$.available[4].name").value("OPUS"))
-                .andExpect(jsonPath("$.available[4].version").value("4.6"));
-    }
-
-    @Test
-    @DisplayName("GET /api/models carries extendedThinkingConfigs.BRIEFING_BEST_BET=true when set")
-    void getAvailableModels_carriesExtendedThinkingTrueForBriefing() throws Exception {
-        String token = jwtService.generateAccessToken("admin", UserRole.ADMIN);
-        Map<RunType, Boolean> etConfigs = new EnumMap<>(RunType.class);
-        for (RunType rt : RunType.values()) {
-            etConfigs.put(rt, false);
-        }
-        etConfigs.put(RunType.BRIEFING_BEST_BET, true);
-        when(modelSelectionService.getAllConfigs()).thenReturn(buildDefaultConfigs());
-        when(modelSelectionService.getAllExtendedThinkingConfigs()).thenReturn(etConfigs);
-
-        mockMvc.perform(get("/api/models")
-                .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.extendedThinkingConfigs.BRIEFING_BEST_BET").value(true))
-                .andExpect(jsonPath("$.extendedThinkingConfigs.AURORA_EVALUATION").value(false));
-
-        verify(modelSelectionService).getAllExtendedThinkingConfigs();
+                .andExpect(jsonPath("$.available[2].name").value("HAIKU_55_T"))
+                .andExpect(jsonPath("$.available[2].version").value("5.5"))
+                .andExpect(jsonPath("$.available[4].name").value("SONNET_55"))
+                .andExpect(jsonPath("$.available[4].version").value("5.5"))
+                .andExpect(jsonPath("$.available[5].name").value("SONNET_56"))
+                .andExpect(jsonPath("$.available[5].version").value("5.6"))
+                .andExpect(jsonPath("$.available[6].name").value("OPUS"))
+                .andExpect(jsonPath("$.available[6].version").value("4.6"));
     }
 
     @Test
@@ -221,7 +192,6 @@ class ModelsControllerTest extends AbstractControllerTest {
     void getAvailableModels_excludesWildlife() throws Exception {
         String token = jwtService.generateAccessToken("admin", UserRole.ADMIN);
         when(modelSelectionService.getAllConfigs()).thenReturn(buildDefaultConfigs());
-        when(modelSelectionService.getAllExtendedThinkingConfigs()).thenReturn(buildDefaultEtConfigs());
 
         String body = mockMvc.perform(get("/api/models")
                 .header("Authorization", "Bearer " + token))
@@ -358,6 +328,47 @@ class ModelsControllerTest extends AbstractControllerTest {
     }
 
     @Test
+    @DisplayName("PUT /api/models/active refuses Haiku 5.5 (thinking) with 400 for every run type but briefing gloss "
+            + "and the batch two")
+    void setActiveModel_haiku55Thinking_badRequestOutsideBatch() throws Exception {
+        String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
+
+        List<RunType> refusing = ModelSelectionService.configurableRunTypes().stream()
+                .filter(type -> type != RunType.BRIEFING_GLOSS && type != RunType.BATCH_NEAR_TERM
+                        && type != RunType.BATCH_FAR_TERM)
+                .toList();
+        assertThat(refusing).containsExactly(RunType.AURORA_EVALUATION,
+                RunType.AURORA_GLOSS, RunType.BLUEBELL_GLOSS, RunType.ASK, RunType.ASK_READY);
+        for (RunType runType : refusing) {
+            mockMvc.perform(put("/api/models/active")
+                    .header("Authorization", "Bearer " + adminToken)
+                    .contentType("application/json")
+                    .content("{\"runType\":\"" + runType.name() + "\",\"model\":\"HAIKU_55_T\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value(
+                            "Model HAIKU_55_T is not allowed for " + runType.name()));
+        }
+
+        verify(modelSelectionService, never()).setActiveModel(any(RunType.class), any(EvaluationModel.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"BRIEFING_GLOSS", "BATCH_NEAR_TERM", "BATCH_FAR_TERM"})
+    @DisplayName("PUT /api/models/active accepts Haiku 5.5 (thinking) for briefing gloss and both batch types")
+    void setActiveModel_haiku55Thinking_accepted_ok(String runType) throws Exception {
+        String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
+        when(modelSelectionService.setActiveModel(RunType.valueOf(runType), EvaluationModel.HAIKU_55_T))
+                .thenReturn(EvaluationModel.HAIKU_55_T);
+
+        mockMvc.perform(put("/api/models/active")
+                .header("Authorization", "Bearer " + adminToken)
+                .contentType("application/json")
+                .content("{\"runType\":\"" + runType + "\",\"model\":\"HAIKU_55_T\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value("HAIKU_55_T"));
+    }
+
+    @Test
     @DisplayName("PUT /api/models/active accepts Haiku 5.5")
     void setActiveModel_haiku55_ok() throws Exception {
         String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
@@ -423,19 +434,29 @@ class ModelsControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/models exposes the models Ask allows, and only for the run types that narrow the set")
+    @DisplayName("GET /api/models lists what each narrowed run type allows; briefing gloss and the batch types "
+            + "allow everything")
     void getAvailableModels_exposesTheAskSet() throws Exception {
         String token = jwtService.generateAccessToken("admin", UserRole.ADMIN);
         when(modelSelectionService.getAllConfigs()).thenReturn(buildDefaultConfigs());
-        when(modelSelectionService.getAllExtendedThinkingConfigs()).thenReturn(buildDefaultEtConfigs());
 
-        mockMvc.perform(get("/api/models").header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.allowedByRunType.ASK").value(
-                        org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET")))
-                .andExpect(jsonPath("$.allowedByRunType.ASK_READY").value(
-                        org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET")))
-                .andExpect(jsonPath("$.allowedByRunType.BATCH_NEAR_TERM").doesNotExist());
+        ResultActions response = mockMvc.perform(get("/api/models").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        assertThat(ModelSelectionService.configurableRunTypes()).contains(
+                RunType.ASK, RunType.ASK_READY, RunType.BATCH_NEAR_TERM, RunType.BATCH_FAR_TERM);
+
+        for (RunType runType : ModelSelectionService.configurableRunTypes()) {
+            String path = "$.allowedByRunType." + runType.name();
+            switch (runType) {
+                case BRIEFING_GLOSS, BATCH_NEAR_TERM, BATCH_FAR_TERM ->
+                        response.andExpect(jsonPath(path).doesNotExist());
+                case ASK, ASK_READY -> response.andExpect(jsonPath(path).value(
+                        org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET")));
+                default -> response.andExpect(jsonPath(path).value(org.hamcrest.Matchers.contains(
+                        "HAIKU", "HAIKU_55", "SONNET", "SONNET_55", "SONNET_56", "OPUS")));
+            }
+        }
     }
 
     @Test
@@ -451,21 +472,17 @@ class ModelsControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    @DisplayName("PUT /api/models/active switches BRIEFING_BEST_BET to SONNET")
-    void setActiveModel_switchesBriefingBestBetToSonnet() throws Exception {
+    @DisplayName("PUT /api/models/active refuses the retired BRIEFING_BEST_BET run type")
+    void setActiveModel_refusesRetiredBriefingBestBet() throws Exception {
         String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
-        when(modelSelectionService.setActiveModel(RunType.BRIEFING_BEST_BET, EvaluationModel.SONNET))
-                .thenReturn(EvaluationModel.SONNET);
 
         mockMvc.perform(put("/api/models/active")
                 .header("Authorization", "Bearer " + adminToken)
                 .contentType("application/json")
                 .content("{\"runType\":\"BRIEFING_BEST_BET\",\"model\":\"SONNET\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.runType").value("BRIEFING_BEST_BET"))
-                .andExpect(jsonPath("$.active").value("SONNET"));
+                .andExpect(status().isBadRequest());
 
-        verify(modelSelectionService).setActiveModel(RunType.BRIEFING_BEST_BET, EvaluationModel.SONNET);
+        verify(modelSelectionService, never()).setActiveModel(RunType.BRIEFING_BEST_BET, EvaluationModel.SONNET);
     }
 
     @Test
@@ -502,75 +519,5 @@ class ModelsControllerTest extends AbstractControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(result -> assertThat(result.getResolvedException())
                         .isInstanceOf(NoResourceFoundException.class));
-    }
-
-    // ── Extended thinking endpoint ──
-
-    @Test
-    @DisplayName("PUT /api/models/extended-thinking enables ET for BRIEFING_BEST_BET")
-    void setExtendedThinking_admin_enablesBriefingBestBet() throws Exception {
-        String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
-        when(modelSelectionService.setExtendedThinking(RunType.BRIEFING_BEST_BET, true))
-                .thenReturn(true);
-
-        mockMvc.perform(put("/api/models/extended-thinking")
-                .header("Authorization", "Bearer " + adminToken)
-                .contentType("application/json")
-                .content("{\"runType\":\"BRIEFING_BEST_BET\",\"enabled\":true}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.runType").value("BRIEFING_BEST_BET"))
-                .andExpect(jsonPath("$.extendedThinking").value(true));
-
-        verify(modelSelectionService).setExtendedThinking(RunType.BRIEFING_BEST_BET, true);
-    }
-
-    @Test
-    @DisplayName("PUT /api/models/extended-thinking disables ET for BRIEFING_BEST_BET")
-    void setExtendedThinking_admin_disablesBriefingBestBet() throws Exception {
-        String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
-        when(modelSelectionService.setExtendedThinking(RunType.BRIEFING_BEST_BET, false))
-                .thenReturn(false);
-
-        mockMvc.perform(put("/api/models/extended-thinking")
-                .header("Authorization", "Bearer " + adminToken)
-                .contentType("application/json")
-                .content("{\"runType\":\"BRIEFING_BEST_BET\",\"enabled\":false}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.extendedThinking").value(false));
-
-        verify(modelSelectionService).setExtendedThinking(RunType.BRIEFING_BEST_BET, false);
-    }
-
-    @Test
-    @DisplayName("PUT /api/models/extended-thinking without ADMIN returns 403")
-    void setExtendedThinking_nonAdmin_forbidden() throws Exception {
-        String userToken = jwtService.generateAccessToken("user", UserRole.LITE_USER);
-
-        mockMvc.perform(put("/api/models/extended-thinking")
-                .header("Authorization", "Bearer " + userToken)
-                .contentType("application/json")
-                .content("{\"runType\":\"BRIEFING_BEST_BET\",\"enabled\":true}"))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    @DisplayName("PUT /api/models/extended-thinking without token returns 401")
-    void setExtendedThinking_noToken_unauthorized() throws Exception {
-        mockMvc.perform(put("/api/models/extended-thinking")
-                .contentType("application/json")
-                .content("{\"runType\":\"BRIEFING_BEST_BET\",\"enabled\":true}"))
-                .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    @DisplayName("PUT /api/models/extended-thinking with invalid runType returns 400")
-    void setExtendedThinking_invalidRunType_badRequest() throws Exception {
-        String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
-
-        mockMvc.perform(put("/api/models/extended-thinking")
-                .header("Authorization", "Bearer " + adminToken)
-                .contentType("application/json")
-                .content("{\"runType\":\"NOT_A_RUN_TYPE\",\"enabled\":true}"))
-                .andExpect(status().isBadRequest());
     }
 }

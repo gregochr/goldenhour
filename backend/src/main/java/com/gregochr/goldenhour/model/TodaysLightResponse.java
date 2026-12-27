@@ -1,32 +1,28 @@
 package com.gregochr.goldenhour.model;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Today's light at the caller's home, as the masthead's light rule draws it.
+ * Today's light at the caller's home or at an away origin, as the masthead draws it.
  *
- * <p>The masthead band under the wordmark renders the day dawn-to-dusk as a horizontal gradient,
- * with a labelled row of clock times beneath it. Two things are needed for that, and they are
- * deliberately different shapes: four <em>display</em> times, already formatted; and a list of
- * gradient <em>stops</em> whose positions are computed from the same day's real solar times.
+ * <p>Four <em>display</em> times, already formatted, and the label that says whose light it is.
+ * The gradient rule that once drew the day from stops is gone (Fell F5c): the header states the
+ * sunrise and sunset, and the blue-hour edges are the phone popover's. The always-empty {@code stops} list the wire
+ * carried for one release is gone too (Fell F5d).
  *
- * <p><b>Positions are data; colours are not.</b> Every stop carries a {@link Stop#key()} naming the
- * solar event it marks and a position along the rule, and the client maps key → colour from a fixed
- * table. The split is what makes the rule genuinely narrow in winter and widen in summer while the
- * palette stays a design decision that never travels over the wire.
+ * <p><b>All clock times are formatted on the backend</b>, in {@code Europe/London}: the UK civil
+ * day is one rule in one place, the same reason the tide run's chart formats its times here.
  *
- * <p><b>All clock times are formatted on the backend</b>, in {@code Europe/London}. The rule's axis
- * is a UK civil day; formatting on the client would put that timezone rule in a second place, which
- * is the same reason the tide run's chart formats its times here.
- *
- * @param label       the row's mandatory location label, e.g. {@code Home · NE66 1NG}. An unlabelled
- *                    gradient is a guess wearing data's clothes, so this is never null
+ * @param label       the mandatory location label, e.g. {@code Home · NE66 1NG}. Never null
  * @param shortLabel  the same label reduced to what fits a phone, e.g. {@code NE66 1NG}
  * @param civilDawn   start of the morning blue hour, {@code HH:mm}
- * @param sunrise     sunrise — the start of the morning golden hour, {@code HH:mm}
- * @param sunset      sunset — the end of the evening golden hour, {@code HH:mm}
+ * @param sunrise     sunrise, {@code HH:mm}
+ * @param sunset      sunset, {@code HH:mm}
  * @param civilDusk   end of the evening blue hour, {@code HH:mm}
- * @param stops       the gradient stops, in ascending position order
+ * @param days        sunrise and sunset at the same place for each UK civil date the map can show, oldest
+ *                    first, today included (its pair equals {@code sunrise} and {@code sunset}). A date
+ *                    with no sunrise or no sunset is left out
  */
 public record TodaysLightResponse(
         String label,
@@ -35,25 +31,20 @@ public record TodaysLightResponse(
         String sunrise,
         String sunset,
         String civilDusk,
-        List<Stop> stops) {
+        List<Day> days) {
 
-    /**
-     * Copy-on-construct, so a caller holding the list it passed in cannot mutate a served response.
-     */
+    /** Copies the list, so the record cannot be changed through a caller's reference. */
     public TodaysLightResponse {
-        stops = List.copyOf(stops);
+        days = List.copyOf(days);
     }
 
     /**
-     * One stop on the light rule.
+     * One date's sunrise and sunset at the response's place.
      *
-     * @param key      the solar event this stop marks — one of {@code NIGHT_START},
-     *                 {@code NAUTICAL_DAWN}, {@code CIVIL_DAWN}, {@code SUNRISE},
-     *                 {@code GOLDEN_MORNING_END}, {@code SOLAR_NOON},
-     *                 {@code GOLDEN_EVENING_START}, {@code SUNSET}, {@code CIVIL_DUSK},
-     *                 {@code NAUTICAL_DUSK}, {@code NIGHT_END}
-     * @param position where it sits along the rule, 0–100, as a percentage of the local day
+     * @param date    the UK civil date, serialised as ISO {@code yyyy-MM-dd}
+     * @param sunrise sunrise, {@code HH:mm} UK civil time
+     * @param sunset  sunset, {@code HH:mm} UK civil time
      */
-    public record Stop(String key, double position) {
+    public record Day(LocalDate date, String sunrise, String sunset) {
     }
 }

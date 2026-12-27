@@ -3,6 +3,9 @@ package com.gregochr.goldenhour.entity;
 import com.anthropic.models.messages.Model;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -185,14 +188,49 @@ class EvaluationModelTest {
         assertThat(EvaluationModel.WILDLIFE.getMaxTokens()).isEqualTo(512);
     }
 
+    // ── the per-model facts ──
+
+    @ParameterizedTest(name = "{0}: label {1}, tier {2}, style {3}, {4} max tokens")
+    @CsvSource({
+        "HAIKU,     Haiku 4.5,       HAIKU,     PLAIN,                  512",
+        "HAIKU_55,  Haiku 5.5,       HAIKU_55,  LOW_EFFORT_NO_THINKING, 512",
+        "HAIKU_55_T, Haiku 5.5 (thinking), HAIKU_55, MEDIUM_EFFORT_ADAPTIVE, 4096",
+        "SONNET,    Sonnet 4.6,      SONNET,    PLAIN,                  1024",
+        "SONNET_ET, Sonnet 4.6 (ET), SONNET,    PLAIN,                  1024",
+        "SONNET_55, Sonnet 5.5,      SONNET_55, LOW_EFFORT_ADAPTIVE,    4096",
+        "SONNET_56, Sonnet 5.6,      SONNET_55, LOW_EFFORT_ADAPTIVE,    4096",
+        "OPUS,      Opus,            OPUS,      PLAIN,                  512",
+        "OPUS_ET,   Opus (ET),       OPUS,      PLAIN,                  512",
+        "WILDLIFE,  Wildlife,        FREE,      PLAIN,                  512"
+    })
+    @DisplayName("each constant carries its label, price tier, request style and token ceiling")
+    void constantFacts(EvaluationModel model, String label, EvaluationModel.PricingTier tier,
+            EvaluationModel.RequestStyle style, int maxTokens) {
+        assertThat(model.getLabel()).isEqualTo(label);
+        assertThat(model.pricingTier()).isEqualTo(tier);
+        assertThat(model.requestStyle()).isEqualTo(style);
+        assertThat(model.getMaxTokens()).isEqualTo(maxTokens);
+    }
+
+    @ParameterizedTest
+    @EnumSource(EvaluationModel.class)
+    @DisplayName("the table above has a row for every constant")
+    void constantFacts_coverEveryConstant(EvaluationModel model) throws NoSuchMethodException {
+        CsvSource table = EvaluationModelTest.class.getDeclaredMethod("constantFacts", EvaluationModel.class,
+                String.class, EvaluationModel.PricingTier.class, EvaluationModel.RequestStyle.class, int.class)
+                .getAnnotation(CsvSource.class);
+        assertThat(table.value()).anyMatch(row -> row.startsWith(model.name() + ","));
+    }
+
     // ── selectable ──
 
     @Test
-    @DisplayName("selectable() is exactly the five platform models, in family-then-version order")
+    @DisplayName("selectable() is exactly the seven platform models, in family-then-version order")
     void selectable_isThePlatformModelsInOrder() {
         assertThat(EvaluationModel.selectable()).containsExactly(
-                EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.SONNET,
-                EvaluationModel.SONNET_55, EvaluationModel.OPUS);
+                EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T,
+                EvaluationModel.SONNET, EvaluationModel.SONNET_55, EvaluationModel.SONNET_56,
+                EvaluationModel.OPUS);
     }
 
     @Test
@@ -224,6 +262,39 @@ class EvaluationModelTest {
         assertThat(EvaluationModel.OPUS.ordinal()).isLessThan(EvaluationModel.OPUS_ET.ordinal());
     }
 
+    // ── Sonnet 5.6 ──
+
+    @Test
+    @DisplayName("SONNET_56 has its own id, is declared right after SONNET_55, is selectable and fits the column")
+    void sonnet56_identity() {
+        assertThat(EvaluationModel.SONNET_56.getModelId()).isEqualTo("claude-sonnet-5-6");
+        assertThat(EvaluationModel.SONNET_56.ordinal()).isEqualTo(EvaluationModel.SONNET_55.ordinal() + 1);
+        assertThat(EvaluationModel.SONNET_56.isSelectable()).isTrue();
+        assertThat(EvaluationModel.SONNET_56.isExtendedThinking()).isFalse();
+        assertThat(EvaluationModel.SONNET_56.name().length()).isLessThanOrEqualTo(10);
+        assertThat(EvaluationModel.fromModelId("claude-sonnet-5-6")).contains(EvaluationModel.SONNET_56);
+        assertThat(EvaluationModel.fromModelId("claude-sonnet-5-5")).contains(EvaluationModel.SONNET_55);
+    }
+
+    // ── Haiku 5.5 (thinking) ──
+
+    @Test
+    @DisplayName("HAIKU_55_T shares Haiku 5.5's id and tier, has a 10-character name and is declared right after it")
+    void haiku55Thinking_identity() {
+        assertThat(EvaluationModel.HAIKU_55_T.getModelId()).isEqualTo("claude-haiku-5-5");
+        assertThat(EvaluationModel.HAIKU_55_T.getVersion()).isEqualTo("5.5");
+        assertThat(EvaluationModel.HAIKU_55_T.pricingTier()).isEqualTo(EvaluationModel.PricingTier.HAIKU_55);
+        assertThat(EvaluationModel.HAIKU_55_T.isExtendedThinking()).isFalse();
+        assertThat(EvaluationModel.HAIKU_55_T.name()).hasSize(10);
+        assertThat(EvaluationModel.HAIKU_55_T.ordinal()).isEqualTo(EvaluationModel.HAIKU_55.ordinal() + 1);
+    }
+
+    @Test
+    @DisplayName("the shared Haiku 5.5 id resolves to HAIKU_55, never the thinking variant")
+    void fromModelId_sharedHaiku55Id_resolvesToThinkingOff() {
+        assertThat(EvaluationModel.fromModelId("claude-haiku-5-5")).contains(EvaluationModel.HAIKU_55);
+    }
+
     // ── SDK constants ──
 
     /** The ids as they were typed by hand, before they were derived from the SDK's constants. */
@@ -234,7 +305,9 @@ class EvaluationModelTest {
         WIRE_IDS.put(EvaluationModel.SONNET, "claude-sonnet-4-6");
         WIRE_IDS.put(EvaluationModel.SONNET_ET, "claude-sonnet-4-6");
         WIRE_IDS.put(EvaluationModel.SONNET_55, "claude-sonnet-5-5");
+        WIRE_IDS.put(EvaluationModel.SONNET_56, "claude-sonnet-5-6");
         WIRE_IDS.put(EvaluationModel.HAIKU_55, "claude-haiku-5-5");
+        WIRE_IDS.put(EvaluationModel.HAIKU_55_T, "claude-haiku-5-5");
         WIRE_IDS.put(EvaluationModel.OPUS, "claude-opus-4-6");
         WIRE_IDS.put(EvaluationModel.OPUS_ET, "claude-opus-4-6");
         WIRE_IDS.put(EvaluationModel.WILDLIFE, null);
@@ -274,9 +347,10 @@ class EvaluationModelTest {
     }
 
     @Test
-    @DisplayName("the SDK marks Claude Sonnet 4.5 deprecated, which is what the check exists to catch")
-    void sdkConstants_sonnet45_isDeprecated() {
-        List<Field> constants = sdkConstantsFor("claude-sonnet-4-5-20250929");
+    @DisplayName("the SDK marks Claude Opus 4.5 deprecated, which is what the check exists to catch")
+    void sdkConstants_opus45_isDeprecated() {
+        // When the SDK removes this constant too, the canary moves to whatever the SDK then marks deprecated.
+        List<Field> constants = sdkConstantsFor("claude-opus-4-5-20251101");
         assertThat(constants).isNotEmpty();
         assertThat(constants).allMatch(EvaluationModelTest::isDeprecated);
     }
@@ -320,6 +394,32 @@ class EvaluationModelTest {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    @Test
+    @DisplayName("fromModelId resolves every Claude model id to the first constant declared with it")
+    void fromModelId_resolvesBaseModelFirst() {
+        assertThat(EvaluationModel.fromModelId(EvaluationModel.SONNET.getModelId()))
+                .contains(EvaluationModel.SONNET);
+        assertThat(EvaluationModel.fromModelId(EvaluationModel.OPUS.getModelId())).contains(EvaluationModel.OPUS);
+        assertThat(EvaluationModel.fromModelId(EvaluationModel.SONNET_55.getModelId()))
+                .contains(EvaluationModel.SONNET_55);
+        assertThat(EvaluationModel.fromModelId(EvaluationModel.HAIKU.getModelId())).contains(EvaluationModel.HAIKU);
+        assertThat(EvaluationModel.fromModelId(EvaluationModel.HAIKU_55.getModelId()))
+                .contains(EvaluationModel.HAIKU_55);
+    }
+
+    @Test
+    @DisplayName("fromModelId is an exact match: no substring, prefix, case or whitespace tolerance, and null is empty")
+    void fromModelId_isExact() {
+        String id = EvaluationModel.SONNET_55.getModelId();
+
+        assertThat(EvaluationModel.fromModelId(id + "-20260101")).isEmpty();
+        assertThat(EvaluationModel.fromModelId(id.substring(0, id.length() - 1))).isEmpty();
+        assertThat(EvaluationModel.fromModelId(id.toUpperCase())).isEmpty();
+        assertThat(EvaluationModel.fromModelId(" " + id)).isEmpty();
+        assertThat(EvaluationModel.fromModelId("")).isEmpty();
+        assertThat(EvaluationModel.fromModelId(null)).isEmpty();
     }
 
     /** Stands in for the SDK's constants, so the deprecation check is proven without depending on them. */

@@ -322,4 +322,101 @@ class EvaluationDeltaLogTest {
             assertThat(delta.getAgeHours().doubleValue()).isLessThan(0.1);
         }
     }
+
+    @Nested
+    @DisplayName("the whole delta row, and what stops it")
+    class WholeRow {
+
+        private static final String KEY = "North East|2026-04-24|SUNSET";
+
+        private List<EvaluationDeltaLogEntity> written(int times) {
+            ArgumentCaptor<EvaluationDeltaLogEntity> captor =
+                    ArgumentCaptor.forClass(EvaluationDeltaLogEntity.class);
+            verify(deltaLogRepository, org.mockito.Mockito.times(times)).save(captor.capture());
+            return captor.getAllValues();
+        }
+
+        private void unsettled() {
+            when(freshnessResolver.maxAgeFor(ForecastStability.UNSETTLED)).thenReturn(Duration.ofHours(4));
+        }
+
+        @Test
+        @DisplayName("every column: key, date, type, stamps, age to two places half up, threshold, logged-at")
+        void everyColumn() throws Exception {
+            Instant old = Instant.now().minus(Duration.ofMinutes(100));
+            injectCacheEntry(KEY, old, result("Bamburgh", 3));
+            unsettled();
+
+            service.writeFromBatch(KEY, List.of(result("Bamburgh", 5)));
+
+            EvaluationDeltaLogEntity delta = written(1).get(0);
+            assertThat(delta.getCacheKey()).isEqualTo(KEY);
+            assertThat(delta.getLocationName()).isEqualTo("Bamburgh");
+            assertThat(delta.getEvaluationDate()).isEqualTo(java.time.LocalDate.of(2026, 4, 24));
+            assertThat(delta.getTargetType()).isEqualTo("SUNSET");
+            assertThat(delta.getStabilityLevel()).isEqualTo("UNSETTLED");
+            assertThat(delta.getOldEvaluatedAt()).isEqualTo(old);
+            assertThat(delta.getAgeBasis()).isEqualTo("CACHE_KEY");
+            assertThat(delta.getNewEvaluatedAt()).isAfter(old);
+            assertThat(delta.getLoggedAt()).isEqualTo(delta.getNewEvaluatedAt());
+            assertThat(delta.getAgeHours()).isEqualTo(new java.math.BigDecimal("1.67"));
+            assertThat(delta.getOldRating()).isEqualTo(3);
+            assertThat(delta.getNewRating()).isEqualTo(5);
+            assertThat(delta.getRatingDelta()).isEqualTo(java.math.BigDecimal.valueOf(2));
+            assertThat(delta.getThresholdUsedHours()).isEqualTo(java.math.BigDecimal.valueOf(4));
+        }
+
+        @org.junit.jupiter.params.ParameterizedTest(name = "no rating delta for {0} then {1}")
+        @org.junit.jupiter.params.provider.CsvSource(nullValues = "null", value = {"null,3", "3,null"})
+        void missingRatingHasNoDelta(Integer before, Integer after) throws Exception {
+            injectCacheEntry(KEY, Instant.now(), result("Bamburgh", before));
+            unsettled();
+
+            service.writeFromBatch(KEY, List.of(result("Bamburgh", after)));
+
+            EvaluationDeltaLogEntity delta = written(1).get(0);
+            assertThat(delta.getOldRating()).isEqualTo(before);
+            assertThat(delta.getNewRating()).isEqualTo(after);
+            assertThat(delta.getRatingDelta()).isNull();
+        }
+
+        @Test
+        @DisplayName("only places the prior entry held are logged")
+        void newPlacesAreNotLogged() throws Exception {
+            injectCacheEntry(KEY, Instant.now(), result("Bamburgh", 3), result("Craster", 2));
+            unsettled();
+
+            service.writeFromBatch(KEY,
+                    List.of(result("Alnmouth", 1), result("Bamburgh", 4), result("Craster", 4)));
+
+            assertThat(written(2)).extracting(EvaluationDeltaLogEntity::getLocationName)
+                    .containsExactlyInAnyOrder("Bamburgh", "Craster");
+        }
+
+        @Test
+        @DisplayName("a cache key that does not parse logs nothing and reads no stability")
+        void unparseableKey() throws Exception {
+            injectCacheEntry("not-a-key", Instant.now(), result("Bamburgh", 3));
+
+            service.writeFromBatch("not-a-key", List.of(result("Bamburgh", 4)));
+
+            org.mockito.Mockito.verifyNoInteractions(deltaLogRepository, stabilitySnapshotProvider,
+                    freshnessResolver);
+        }
+
+        @Test
+        @DisplayName("the first failed save ends the pass: no later place is tried")
+        void firstFailureStopsThePass() throws Exception {
+            injectCacheEntry(KEY, Instant.now(), result("Bamburgh", 3), result("Craster", 2));
+            unsettled();
+            when(deltaLogRepository.save(org.mockito.ArgumentMatchers.argThat((EvaluationDeltaLogEntity d) ->
+                    d != null && KEY.equals(d.getCacheKey())
+                            && List.of("Bamburgh", "Craster").contains(d.getLocationName()))))
+                    .thenThrow(new IllegalStateException("down"));
+
+            service.writeFromBatch(KEY, List.of(result("Bamburgh", 4), result("Craster", 4)));
+
+            written(1);
+        }
+    }
 }

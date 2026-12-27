@@ -89,14 +89,14 @@ describe('the Ask stylesheet — a night pick’s stars and kind (ask-night-plan
   });
 
   it('tints each star by KIND with the tokens the kind badge uses, never by a verdict tier a night does not have', () => {
-    expect(ruleBody('.wf-ask-sc-night[data-kind="astro"]')).toMatch(/var\(--color-plex-astro-bright\)/);
+    expect(ruleBody('.wf-ask-sc-night[data-kind="astro"]')).toMatch(/var\(--color-astro-bright\)/);
     expect(ruleBody('.wf-ask-sc-night[data-kind="aurora"]')).toMatch(/var\(--color-topic-aurora\)/);
-    expect(ruleBody('.wf-ask-evb[data-target="ASTRO"]')).toMatch(/var\(--color-plex-astro-bright\)/);
+    expect(ruleBody('.wf-ask-evb[data-target="ASTRO"]')).toMatch(/var\(--color-astro-bright\)/);
     expect(ruleBody('.wf-ask-evb[data-target="AURORA"]')).toMatch(/var\(--color-topic-aurora\)/);
   });
 
   it('defines both colour tokens it reads', () => {
-    expect(css).toMatch(/--color-plex-astro-bright:\s*#/);
+    expect(css).toMatch(/--color-astro-bright:\s*#/);
     expect(css).toMatch(/--color-topic-aurora:\s*#/);
   });
 });
@@ -138,22 +138,6 @@ describe('the Ask entry stylesheet (F1b) — what jsdom cannot see', () => {
     expect(size).toBeGreaterThanOrEqual(16);
   });
 
-  it('collapses the four-tab field by CLIPPING its label, never display:none, so the name survives', () => {
-    const block = conditionalBlocks().find((b) => b.includes('wf-askf-q'));
-    expect(block).toBeDefined();
-    // The label's own rule, not the block: the block also hides the key cap (aria-hidden, no room in
-    // a 34px button), which IS `display: none` and is not the name.
-    const label = /\.wf-askf-q\s*\{([^}]*)\}/.exec(block);
-    expect(label).not.toBeNull();
-    expect(label[1]).toMatch(/clip:\s*rect\(0, 0, 0, 0\)/);
-    expect(label[1]).not.toMatch(/display:\s*none/);
-  });
-
-  it('keeps the tab list a shrinking flex item beside the field, so it still scrolls', () => {
-    expect(ruleBody('.wf-tabrow')).toMatch(/display:\s*flex/);
-    expect(ruleBody('.wf-tabrow > .wf-tabs')).toMatch(/min-width:\s*0/);
-  });
-
   it('makes the tall sheet a flex column whose scroller shrinks, off the data-size BottomSheet sets', () => {
     const sheet = ruleBody('.app-safe-sheet[data-size="tall"]');
     expect(sheet).toMatch(/display:\s*flex/);
@@ -178,15 +162,10 @@ describe('the Ask entry stylesheet (F1b) — what jsdom cannot see', () => {
     expect(body).toMatch(/border-style:\s*dashed/);
   });
 
-  it('draws the question field\'s edge at 3:1 or better (the bone ink at .4 alpha), not border-light', () => {
-    expect(ruleBody('.wf-ask-in-field')).toMatch(/border:\s*1px solid rgba\(242, 231, 211, \.4\)/);
+  it('draws the question field\'s edge with `edge` (3.5:1), not `line`', () => {
+    expect(ruleBody('.wf-ask-in-field')).toMatch(/border:\s*1px solid var\(--color-edge\)/);
   });
 
-  it('holds the field\'s width where it is not drawn, as a box nobody can reach', () => {
-    const body = ruleBody('.wf-askf-ghost');
-    expect(body).toMatch(/visibility:\s*hidden/);
-    expect(body).toMatch(/pointer-events:\s*none/);
-  });
 });
 
 describe('the Ask stylesheet — the thread (T4)', () => {
@@ -200,10 +179,13 @@ describe('the Ask stylesheet — the thread (T4)', () => {
 
   it('sets an earlier summary in the muted secondary ink, a size under the live answer’s, so the live one reads as current', () => {
     const earlier = ruleBody('.wf-ask-thread-sum');
-    expect(earlier).toMatch(/color:\s*var\(--color-plex-text-secondary\)/);
-    expect(Number(/font-size:\s*(\d+)px/.exec(earlier)[1])).toBeLessThan(
-      Number(/font-size:\s*(\d+)px/.exec(ruleBody('.wf-ask-sum'))[1]),
-    );
+    expect(earlier).toMatch(/color:\s*var\(--color-ink-2\)/);
+    const px = (body) => {
+      const m = /font-size:\s*(?:var\(--fs-(\w+)\)|(\d+(?:\.\d+)?)px)/.exec(body);
+      const scale = { kicker: 10, meta: 11, row: 12.5, ctl: 13, read: 14, title: 16 };
+      return m[1] ? scale[m[1]] : Number(m[2]);
+    };
+    expect(px(earlier)).toBeLessThan(px(ruleBody('.wf-ask-sum')));
   });
 
   it('never hides the history or the reset line', () => {
@@ -242,7 +224,7 @@ describe('the Ask entries, locked (a reader who is not PRO or ADMIN) — a live 
   });
 
   it('keeps the bar the opaque fixed box, with no inner lock span left in the stylesheet', () => {
-    expect(ruleBody('.wf-ask-bar')).toMatch(/background:\s*rgba\(20, 15, 12, \.96\)/);
+    expect(ruleBody('.wf-ask-bar')).toMatch(/background:\s*color-mix\(in srgb, var\(--color-bg\) 96%, transparent\)/);
     expect(ruleBody('.wf-ask-bar-inner')).toBeNull();
   });
 

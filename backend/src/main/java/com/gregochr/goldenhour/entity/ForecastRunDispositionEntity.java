@@ -91,6 +91,28 @@ public class ForecastRunDispositionEntity {
     @Column(name = "detail", length = 500)
     private String detail;
 
+    /**
+     * Low cloud (percent) at the solar-horizon point (113 km) that triage read for this candidate, or
+     * {@code null} when triage did not run, the place had no directional-cloud sample, or the row
+     * predates V236. Insert-only, like every column here.
+     */
+    @Column(name = "solar_low_cloud")
+    private Integer solarLowCloud;
+
+    /**
+     * Low cloud (percent) at the far solar point (226 km) that triage read, or {@code null} when triage
+     * did not run, the point was not sampled, or the row predates V236.
+     */
+    @Column(name = "far_solar_low_cloud")
+    private Integer farSolarLowCloud;
+
+    /**
+     * Observer-point low cloud (percent) that triage read, or {@code null} when triage did not run or
+     * the row predates V236.
+     */
+    @Column(name = "low_cloud")
+    private Integer lowCloud;
+
     /** Set by the DB default at insert time. */
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;

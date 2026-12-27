@@ -84,6 +84,17 @@ public class SkyRatingEvalRunEntity {
     @Builder.Default
     private long outputTokens = 0;
 
+    /**
+     * Prompt tokens over the attempts that returned usage: input, cache writes and cache reads. Null on
+     * rows before V239 and on a run in which nothing was billed.
+     */
+    @Column(name = "prompt_tokens")
+    private Long promptTokens;
+
+    /** Attempts that returned usage; null where {@link #promptTokens} is. */
+    @Column(name = "billed_attempts")
+    private Integer billedAttempts;
+
     @Column(name = "cost_micro_dollars", nullable = false)
     @Builder.Default
     private long costMicroDollars = 0;

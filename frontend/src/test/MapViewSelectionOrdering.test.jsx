@@ -9,9 +9,6 @@
  *   deselects, and that is its whole job (`docs/design/map-landing/README.md` §5).
  * - The inbound location handoff: the tab selects the location (a map-sourced `planHandoff`); there
  *   is no Leaflet popup to open any more (the overlay's went in overlay convergence C5).
- * - The four-day-sheet handoff: BOTH of the callout's routes reach `onOpenLocationSheet` with the
- *   `{id, name, regionName}` shape `WindowFirstShell.jsx`'s `sheetSpotOf` already normalises onto,
- *   differing only in the `inPlan` flag that says whether the tab moves with them.
  * - PR #734 review: a DELIBERATE selection outranks the pool's own rating/subject/drive/dark-sky
  *   filters. `selectedLoc` used to be resolved from `visibleLocations` (the FILTERED pool), so the
  *   every-window strip switching to a window where the selection sits below the min-stars default
@@ -19,47 +16,14 @@
  *   inbound handoff to a location the reader's current filters exclude never produced a callout at
  *   all. Fixed by resolving `selectedLoc` from `locations` — the full enabled catalogue — instead.
  */
+import {
+  TODAY, SPOT, heatProp, makeLocation, screenFindProbe, renderSpotMap, spotState,
+} from './mapViewSpotMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { act, render, fireEvent, screen } from '@testing-library/react';
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-/** Captured from whichever `useMapEvents({ click: ... })` call registers it — only
- * `MapBackgroundClickController` uses the `click` key on this tab (`BoundsTracker`'s `moveend`/
- * `zoomend` pair and `ZoomTracker`'s bare `zoomend` never collide with it). */
-let capturedBackgroundClick = null;
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div>{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: (handlers) => {
-    if (handlers?.click) capturedBackgroundClick = handlers.click;
-    return null;
-  },
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-  }),
-}));
-
-
-vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
+import { act, render, fireEvent, screen, within } from '@testing-library/react';
 
 /** Every props object `MapView` has ever handed `MapLabels`, in render order (`MapViewReach
  * Measured.test.jsx`'s own pattern) — PR #734 review's own "verify the joined spot data exists"
@@ -81,10 +45,8 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
 
 /** The callout, mocked to a probe that exposes exactly what this file asserts on: whether it is
  * mounted at all (the selection state MapView feeds it), its own `rating` (PR #734 review — proves
- * a strip-switch shows that window's HONEST state rather than unmounting), a button that plays the
- * every-window strip's own `onSelectEv` action, and its TWO sheet routes (`onOpenSheet`, the prose's
- * `Four days here ›` peek, and `onOpenInPlan`, the actions row's tab move). Its own
- * content/anchoring is `MapCallout.test.jsx`'s job. */
+ * a strip-switch shows that window's HONEST state rather than unmounting), and a button that plays the
+ * every-window strip's own `onSelectEv` action. Its own content/anchoring is `MapCallout.test.jsx`'s job. */
 vi.mock('../components/map/MapCallout.jsx', () => ({
   default: (props) => (
     <div data-testid="probe-callout">
@@ -103,18 +65,12 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
           {`select ${row.kind}`}
         </button>
       ))}
-      <button type="button" data-testid="probe-callout-open-in-plan" onClick={() => props.onOpenInPlan?.()}>
-        open in plan
-      </button>
-      <button type="button" data-testid="probe-callout-open-sheet" onClick={() => props.onOpenSheet?.()}>
-        four days here
-      </button>
     </div>
   ),
 }));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 vi.mock('../api/auroraApi.js', () => ({
@@ -123,7 +79,7 @@ vi.mock('../api/auroraApi.js', () => ({
   getAuroraForecastResults: vi.fn().mockResolvedValue([]),
   getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
 }));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
+vi.mock('../api/settingsApi.js', () => ({}));
 /** Controllable per test (PR #734 review's strip-switch case needs a real ASTRO row to switch
  * to) — defaults to none, matching every OTHER describe block's fixture, which never mounts a
  * night row at all. */
@@ -139,68 +95,7 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null 
 
 import MapView from '../components/MapView.jsx';
 
-const TODAY = '2026-01-15';
-
-const SPOT = {
-  id: 1, name: 'Bamburgh-0', lat: 55.61, lng: -1.71, rid: 'North East', bortleClass: 4,
-};
-
-function heatProp() {
-  return {
-    enabled: true,
-    hasHome: false,
-    spots: [SPOT],
-    areaSpots: [SPOT],
-    pointsByKey: new Map([[`${TODAY}:SUNSET`, [{
-      id: SPOT.id, name: SPOT.name, lat: SPOT.lat, lng: SPOT.lng, rid: SPOT.rid, r: [5],
-    }]]]),
-    windows: [{
-      key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET', label: 'Tonight sunset', time: '16:12', bestRating: 5, conf: 1,
-    }],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [55.7, -1.3]],
-  };
-}
-
-function makeLocation() {
-  return {
-    id: SPOT.id,
-    name: SPOT.name,
-    lat: SPOT.lat,
-    lon: SPOT.lng,
-    regionName: SPOT.rid,
-    bortleClass: SPOT.bortleClass,
-    locationType: ['LANDSCAPE'],
-    forecastsByDate: new Map([[TODAY, {
-      sunset: { rating: 5, solarEventTime: `${TODAY}T16:12:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-    }]]),
-  };
-}
-
-async function renderMap(props = {}) {
-  let result;
-  await act(async () => {
-    result = render(
-      <MapView
-        locations={[makeLocation()]}
-        date={TODAY}
-        autoEventType={null}
-        heat={heatProp()}
-        {...props}
-      />,
-    );
-  });
-  return result;
-}
-
-async function screenFindProbe(testId = 'probe-chip') {
-  await act(async () => {
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
-  });
-  const node = document.querySelector(`[data-testid="${testId}"]`);
-  expect(node).toBeTruthy();
-  return node;
-}
+const renderMap = (props) => renderSpotMap(MapView, props);
 
 async function selectTheSpot() {
   fireEvent.click(await screenFindProbe());
@@ -220,13 +115,13 @@ function clickBackground() {
     // because the branch that needed a trustworthy pre-`document` snapshot of `openMapMenu` is
     // gone with the popover-closing it guarded. `MapBackgroundClickController`'s class doc keeps
     // the timeline, since a future decision here would need the snapshot back.
-    capturedBackgroundClick();
+    spotState.backgroundClick();
   });
 }
 
 beforeEach(() => {
   localStorage.clear();
-  capturedBackgroundClick = null;
+  spotState.backgroundClick = null;
   astroAvailableDatesResponse = [];
   mapLabelsCalls.length = 0;
 });
@@ -236,6 +131,19 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
 });
+
+/** Runs `body` with a modal appended to `parent` (the body unless given), and removes it whatever `body` does. */
+function underModal(body, parent = document.body) {
+  const modal = document.createElement('div');
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  parent.appendChild(modal);
+  try {
+    body();
+  } finally {
+    modal.remove();
+  }
+}
 
 describe('MapView — a forecast of wildlife hides alone (no map event at all)', () => {
   // `heat.windows` empty and no forecast dates: `buildMapEvents` draws nothing, there is no
@@ -259,6 +167,22 @@ describe('MapView — a forecast of wildlife hides alone (no map event at all)',
     expect(screen.getByTestId('probe-callout')).toBeInTheDocument();
     expect(screen.getByTestId('probe-callout-daymode')).toHaveTextContent('true');
     expect(screen.getByTestId('probe-callout-event')).toHaveTextContent('none');
+  });
+
+  it('docks the place panel on the map for a selected hide', async () => {
+    const { container } = await renderMap({ locations: [hide()], heat: noEvents(), forecastDates: [] });
+    await selectTheSpot();
+    expect(container.querySelector('[data-place-panel="open"]')).not.toBeNull();
+  });
+
+  it('keeps the comfort sentence while a type filter hides every hide', async () => {
+    const sky = { ...makeLocation(), id: 2, name: 'Sky', forecastsByDate: new Map() };
+    await renderMap({ locations: [hide(), sky], heat: noEvents(), forecastDates: [] });
+
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    fireEvent.click(within(screen.getByTestId('wf-filters-panel')).getByRole('button', { name: /landscape/i }));
+
+    expect(screen.getByTestId('wf-map-no-forecast')).toHaveTextContent('Wildlife hides still carry a comfort forecast.');
   });
 
   it('says what is true in place of "No forecast to show." when hides carry a forecast', async () => {
@@ -429,7 +353,7 @@ describe('MapView — a background click deselects, and closes no panel (L3)', (
     fireEvent.click(screen.getByTestId('wf-win-pill'));
     expect(screen.getByTestId('wf-win-menu')).toBeInTheDocument();
 
-    expect(capturedBackgroundClick).toBeTypeOf('function');
+    expect(spotState.backgroundClick).toBeTypeOf('function');
     clickBackground();
 
     expect(screen.getByTestId('wf-win-menu')).toBeInTheDocument();
@@ -441,7 +365,7 @@ describe('MapView — a background click deselects, and closes no panel (L3)', (
     await selectTheSpot();
     expect(screen.getByTestId('probe-callout')).toBeInTheDocument();
 
-    expect(capturedBackgroundClick).toBeTypeOf('function');
+    expect(spotState.backgroundClick).toBeTypeOf('function');
     clickBackground();
 
     expect(screen.queryByTestId('probe-callout')).toBeNull();
@@ -493,20 +417,14 @@ describe('MapView — Esc closes menus, THEN the callout', () => {
     fireEvent.click(screen.getByTestId('wf-win-pill'));
     expect(screen.getByTestId('wf-win-menu')).toBeInTheDocument();
 
-    const foreign = document.createElement('div');
-    foreign.setAttribute('role', 'dialog');
-    foreign.setAttribute('aria-modal', 'true');
-    document.body.appendChild(foreign);
     // ⚠️ The key goes to the map frame, NOT the pill: the pill is inside `WindowControl`'s own
     // root, so its subtree handler would close the menu on its own and the pane-level branch this
     // test is about would never be the thing under observation. Pressing on the frame is also the
     // realistic case — L3 is what makes "panel open, focus on the map" ordinary.
-    try {
+    underModal(() => {
       fireEvent.keyDown(screen.getByTestId('map-container'), { key: 'Escape' });
       expect(screen.getByTestId('wf-win-menu')).toBeInTheDocument();
-    } finally {
-      foreign.remove();
-    }
+    });
 
     // And it lands the moment the modal goes — a stand-down, not a latch.
     fireEvent.keyDown(screen.getByTestId('map-container'), { key: 'Escape' });
@@ -522,16 +440,10 @@ describe('MapView — Esc closes menus, THEN the callout', () => {
     // `document.body`.
     await renderMap();
     await selectTheSpot();
-    const foreign = document.createElement('div');
-    foreign.setAttribute('role', 'dialog');
-    foreign.setAttribute('aria-modal', 'true');
-    document.body.appendChild(foreign);
-    try {
+    underModal(() => {
       fireEvent.keyDown(screen.getByTestId('wf-win-pill'), { key: 'Escape' });
       expect(screen.getByTestId('probe-callout')).toBeInTheDocument();
-    } finally {
-      foreign.remove();
-    }
+    });
     // And the press lands again the moment that modal goes, so this is a stand-down, not a latch.
     fireEvent.keyDown(screen.getByTestId('wf-win-pill'), { key: 'Escape' });
     expect(screen.queryByTestId('probe-callout')).toBeNull();
@@ -544,50 +456,10 @@ describe('MapView — Esc closes menus, THEN the callout', () => {
     await renderMap();
     await selectTheSpot();
     const pill = screen.getByTestId('wf-win-pill');
-    const inPane = document.createElement('div');
-    inPane.setAttribute('role', 'dialog');
-    inPane.setAttribute('aria-modal', 'true');
-    pill.closest('.wf-map-tab').appendChild(inPane);
-    try {
+    underModal(() => {
       fireEvent.keyDown(pill, { key: 'Escape' });
       expect(screen.queryByTestId('probe-callout')).toBeNull();
-    } finally {
-      inPane.remove();
-    }
-  });
-});
-
-describe('MapView — both callout routes reach the shell handoff', () => {
-  it('calls onOpenLocationSheet with the sheet-spot shape AND the window on screen', async () => {
-    const onOpenLocationSheet = vi.fn();
-    await renderMap({ onOpenLocationSheet });
-    await selectTheSpot();
-    fireEvent.click(screen.getByTestId('probe-callout-open-in-plan'));
-    expect(onOpenLocationSheet).toHaveBeenCalledTimes(1);
-    const [handoff] = onOpenLocationSheet.mock.calls[0];
-    expect(handoff).toMatchObject({ id: SPOT.id, name: SPOT.name, regionName: SPOT.rid });
-    // ⚠️ The window is load-bearing, not decoration (increment §1). Without it the sheet seeds its
-    // expansion on its own BEST window and its footer hands back the best-RATED one — so a reader
-    // who clicked a narrative on Tonight Sunset arrived to find it behind a closed disclosure.
-    // Two review lenses found that independently against the first cut of this handoff.
-    expect(handoff.date).toBeTruthy();
-    expect(handoff.targetType).toBeTruthy();
-  });
-
-  it('marks the routes apart by `inPlan` ALONE — same spot, same window, different destination', async () => {
-    // ⚠️ The whole of what separates the peek from the tab move. Anything else that differed
-    // between the two payloads would be a way for one route to seed a sheet the other could not.
-    const onOpenLocationSheet = vi.fn();
-    await renderMap({ onOpenLocationSheet });
-    await selectTheSpot();
-    fireEvent.click(screen.getByTestId('probe-callout-open-sheet'));
-    fireEvent.click(screen.getByTestId('probe-callout-open-in-plan'));
-    expect(onOpenLocationSheet).toHaveBeenCalledTimes(2);
-    const [peek] = onOpenLocationSheet.mock.calls[0];
-    const [toPlan] = onOpenLocationSheet.mock.calls[1];
-    expect(peek.inPlan).toBe(false);
-    expect(toPlan.inPlan).toBe(true);
-    expect({ ...peek, inPlan: null }).toEqual({ ...toPlan, inPlan: null });
+    }, pill.closest('.wf-map-tab'));
   });
 });
 

@@ -1,0 +1,16 @@
+MARK ON ITS GROUND (#0E141B)                   ratio
+  sun   #F2A94B                               9.30  pass
+  ridge #EDF2F7                              16.43  pass
+  ridge over sun (internal edge, not relied on)  1.77  -
+
+FAVICON OUTER EDGE vs TAB BAR        ground  rim #93A1B2  best
+  white #FFFFFF                      18.51       2.63   18.51  pass
+  Chrome light strip #DEE1E6         14.12       2.01   14.12  pass
+  Chrome dark strip #202124           1.15       6.12    6.12  pass
+  Chrome dark active tab #35363A      1.53       4.59    4.59  pass
+
+HOME-SCREEN ICON vs WALLPAPER (no rim)   ground   sun   ridge  best
+  light wallpaper #EEF1F5              16.34   1.76   1.01  16.34  pass
+  light wallpaper #C9D3DE              12.21   1.31   1.35  12.21  pass
+  dark wallpaper #232A35                1.28   7.26  12.82  12.82  pass
+  black #000000                         1.13  10.55  18.64  18.64  pass

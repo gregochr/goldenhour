@@ -44,6 +44,8 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 // rejection at render, the same path the boundary under test catches).
 let mockThumbThrows = false;
 let mockThumbThrown = 0;
+// While set, the stub suspends on it: the pending state, whether or not an earlier test loaded the lazy chunk.
+let mockThumbHeld = null;
 // Every render of the stub, so a test can see whether the thumbnail was handed the SAME spots and
 // frame (the redraw keys) across a re-render that only changed the viewline.
 let mockThumbRenders = [];
@@ -57,6 +59,7 @@ vi.mock('../components/AuroraFieldThumb.jsx', () => ({
       onViewlineDrawn(mockLineDrawn && Boolean(viewline));
       return () => onViewlineDrawn(false);
     }, [onViewlineDrawn, viewline]);
+    if (mockThumbHeld) throw mockThumbHeld;
     if (mockThumbThrows) {
       mockThumbThrown += 1;
       throw new Error('chunk failed to load');
@@ -116,6 +119,28 @@ function bars() {
   return found;
 }
 
+/** A real alert offers the map door under `mapLabel`; a simulated one offers Operations, and not the map. */
+function expectMapThenOperationsDoor(mapLabel) {
+  const doors = { onViewOnMap: vi.fn(), onOpenSimulated: vi.fn() };
+  const real = renderBanner({ ...MODERATE }, doors);
+  expect(screen.getByText(mapLabel)).toBeInTheDocument();
+  real.unmount();
+  renderBanner({ ...MODERATE, simulated: true }, doors);
+  expect(screen.getByText('Operations ›')).toBeInTheDocument();
+  expect(screen.queryByText(mapLabel)).not.toBeInTheDocument();
+}
+
+/**
+ * With the door withheld a real alert offers no `mapLabel` call to action. Then leaves a simulated alert rendered,
+ * handed the map door only, for the caller to read.
+ */
+function expectNoDoorThenRenderSimulated(mapLabel) {
+  const real = renderBanner({ ...MODERATE });
+  expect(screen.queryByText(mapLabel)).not.toBeInTheDocument();
+  real.unmount();
+  renderBanner({ ...MODERATE, simulated: true }, { onViewOnMap: vi.fn() });
+}
+
 describe('AuroraBanner', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -172,7 +197,7 @@ describe('AuroraBanner', () => {
     it('MODERATE sets the Moderate accent, ink and 62% fill although the API said red', () => {
       renderBanner({ ...MODERATE });
       const banner = screen.getByTestId('aurora-banner');
-      expect(banner.style.getPropertyValue('--acc')).toBe('#3AC884');
+      expect(banner.style.getPropertyValue('--acc')).toBe('#23E3B2');
       expect(banner.style.getPropertyValue('--acc-ink')).toBe('#8CE6B6');
       expect(banner.style.getPropertyValue('--fill')).toBe('62%');
       expect(banner.style.getPropertyValue('--fill-ratio')).toBe('0.62');
@@ -181,7 +206,7 @@ describe('AuroraBanner', () => {
     it('STRONG sets the Strong accent, ink and 92% fill although the API said amber', () => {
       renderBanner({ ...STRONG });
       const banner = screen.getByTestId('aurora-banner');
-      expect(banner.style.getPropertyValue('--acc')).toBe('#76FFA0');
+      expect(banner.style.getPropertyValue('--acc')).toBe('#C2FFEC');
       expect(banner.style.getPropertyValue('--acc-ink')).toBe('#A8FFC4');
       expect(banner.style.getPropertyValue('--fill')).toBe('92%');
       expect(banner.style.getPropertyValue('--fill-ratio')).toBe('0.92');
@@ -191,14 +216,14 @@ describe('AuroraBanner', () => {
       const withoutHex = { ...MODERATE };
       delete withoutHex.hexColour;
       renderBanner(withoutHex);
-      expect(screen.getByTestId('aurora-banner').style.getPropertyValue('--acc')).toBe('#3AC884');
+      expect(screen.getByTestId('aurora-banner').style.getPropertyValue('--acc')).toBe('#23E3B2');
     });
 
     it('carries the colours on the strip too, and nothing else inline', () => {
       mockIsMobile = true;
       renderBanner({ ...STRONG });
       const strip = screen.getByTestId('aurora-banner');
-      expect(strip.style.getPropertyValue('--acc')).toBe('#76FFA0');
+      expect(strip.style.getPropertyValue('--acc')).toBe('#C2FFEC');
       expect(strip.style.getPropertyValue('--fill')).toBe('92%');
       expect(strip.style.getPropertyValue('--fill-ratio')).toBe('0.92');
       expect(strip.style.backgroundColor).toBe('');
@@ -208,8 +233,8 @@ describe('AuroraBanner', () => {
     it('maps SEVERE and EXTREME onto STRONG\'s row, so the API can grow a level without a new lookup', () => {
       expect(SEVERITY.SEVERE).toEqual(SEVERITY.STRONG);
       expect(SEVERITY.EXTREME).toEqual(SEVERITY.STRONG);
-      expect(SEVERITY.STRONG).toEqual({ acc: '#76FFA0', ink: '#A8FFC4', fill: 92, breathes: true });
-      expect(SEVERITY.MODERATE).toEqual({ acc: '#3AC884', ink: '#8CE6B6', fill: 62, breathes: false });
+      expect(SEVERITY.STRONG).toEqual({ acc: '#C2FFEC', ink: '#A8FFC4', fill: 92, curtain: 1, breathes: true });
+      expect(SEVERITY.MODERATE).toEqual({ acc: '#23E3B2', ink: '#8CE6B6', fill: 62, curtain: 0.5, breathes: false });
     });
   });
 
@@ -246,9 +271,9 @@ describe('AuroraBanner', () => {
         expect(screen.getByTestId('aurora-banner-when').textContent).toBe('Forecast · tonight');
       });
 
-      it('reads "Active now · detected HH:MM" for a live alert', () => {
+      it('reads "Active now, detected HH:MM" for a live alert', () => {
         renderBanner({ ...MODERATE, triggerType: 'realtime', detectedAt: '2026-01-15T11:30:00Z' });
-        expect(screen.getByTestId('aurora-banner-when').textContent).toBe('Active now · detected 11:30');
+        expect(screen.getByTestId('aurora-banner-when').textContent).toBe('Active now, detected 11:30');
         expect(screen.getByTestId('aurora-banner-detected').textContent).toBe('detected 11:30');
       });
 
@@ -339,16 +364,16 @@ describe('AuroraBanner', () => {
         expect(screen.getByText('Scoring / locations')).toHaveAttribute('aria-hidden', 'true');
       });
 
-      it('colours the bars from the aurora ramp module, including its #1F7F78 teal (not the spec\'s #22867E)', () => {
+      it('colours the bars from the aurora ramp module, including its #14968A teal', () => {
         renderBanner({ ...MODERATE, forecastKp: 6 });
         const banner = screen.getByTestId('aurora-banner');
         for (let k = 0; k < 9; k += 1) {
           expect(banner.style.getPropertyValue(`--bar-${k}`)).toBe(auroraRampHex(1 + (4 * k) / 8));
         }
         // Bar 4 is the ramp's third stop: pinned as a literal so a retyped spec hex cannot pass.
-        expect(banner.style.getPropertyValue('--bar-4')).toBe('#1F7F78');
-        expect(banner.style.getPropertyValue('--bar-0')).toBe('#384262');
-        expect(banner.style.getPropertyValue('--bar-8')).toBe('#76FFA0');
+        expect(banner.style.getPropertyValue('--bar-4')).toBe('#14968A');
+        expect(banner.style.getPropertyValue('--bar-0')).toBe('#3A4670');
+        expect(banner.style.getPropertyValue('--bar-8')).toBe('#C2FFEC');
       });
 
       it('puts a test tube, no Kp figure and no meter in the slot for a simulated alert', () => {
@@ -386,7 +411,7 @@ describe('AuroraBanner', () => {
           ...MODERATE, darkSkyLocationCount: 45, clearLocationCount: 12, bzNanoTesla: -9.2, triggerType: 'realtime',
         });
         const text = screen.getByTestId('aurora-banner-best').textContent;
-        expect(text).toBe('12 dark-sky sites clear · Bz −9.2 nT');
+        expect(text).toBe('12 dark-sky sites clear, Bz −9.2 nT');
         expect(text).toContain('−');
         expect(text).not.toContain('-9.2');
       });
@@ -434,23 +459,14 @@ describe('AuroraBanner', () => {
       });
     });
 
-    it('offers "View on map →" for a real alert and "Operations →" for a simulated one', () => {
-      const doors = { onViewOnMap: vi.fn(), onOpenSimulated: vi.fn() };
-      const real = renderBanner({ ...MODERATE }, doors);
-      expect(screen.getByText('View on map →')).toBeInTheDocument();
-      real.unmount();
-      renderBanner({ ...MODERATE, simulated: true }, doors);
-      expect(screen.getByText('Operations →')).toBeInTheDocument();
-      expect(screen.queryByText('View on map →')).not.toBeInTheDocument();
+    it('offers "View on map ›" for a real alert and "Operations ›" for a simulated one', () => {
+      expectMapThenOperationsDoor('View on map ›');
     });
 
     it('withholds the call to action when the door is withheld, and words a simulation plainly (C4)', () => {
-      const real = renderBanner({ ...MODERATE });
-      expect(screen.queryByText('View on map →')).not.toBeInTheDocument();
-      real.unmount();
-      renderBanner({ ...MODERATE, simulated: true }, { onViewOnMap: vi.fn() });
+      expectNoDoorThenRenderSimulated('View on map ›');
       expect(screen.getByTestId('aurora-banner-cta').textContent).toBe('Test alert');
-      expect(screen.queryByText('Operations →')).not.toBeInTheDocument();
+      expect(screen.queryByText('Operations ›')).not.toBeInTheDocument();
     });
   });
 
@@ -507,6 +523,15 @@ describe('AuroraBanner', () => {
   // ---------------------------------------------------------------------------
 
   describe('layout', () => {
+    it.each([['card', false], ['strip', true]])('puts the decorative curtain first in the %s, at the severity\'s strength', (_n, mobile) => {
+      mockIsMobile = mobile;
+      renderBanner({ ...STRONG });
+      const root = screen.getByTestId('aurora-banner');
+      expect(root.firstElementChild).toBe(screen.getByTestId('aurora-curtain'));
+      expect(root.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+      expect(root.style.getPropertyValue('--curtain')).toBe('1');
+    });
+
     it('renders the card, with the thumbnail slot, when the viewport is not mobile', () => {
       mockIsMobile = false;
       renderBanner({ ...MODERATE, forecastKp: 6 });
@@ -577,20 +602,20 @@ describe('AuroraBanner', () => {
 
     it('puts Kp and the clear-site count on line two while scores are pending', () => {
       renderBanner({ ...MODERATE, forecastKp: 6, darkSkyLocationCount: 150, clearLocationCount: 147 });
-      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 6 · 147 dark sites clear');
+      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 6, 147 dark sites clear');
     });
 
     it('uses the singular for one site, and drops "clear" when triage has not run', () => {
       const one = renderBanner({ ...MODERATE, forecastKp: 6, darkSkyLocationCount: 4, clearLocationCount: 1 });
-      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 6 · 1 dark site clear');
+      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 6, 1 dark site clear');
       one.unmount();
       renderBanner({ ...MODERATE, forecastKp: 6, darkSkyLocationCount: 4, clearLocationCount: null });
-      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 6 · 4 dark sites');
+      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 6, 4 dark sites');
     });
 
     it('says "all sites overcast" for a STRONG alert under full overcast, where the card gives the whole sentence', () => {
       renderBanner({ ...STRONG, forecastKp: 8, darkSkyLocationCount: 20, clearLocationCount: 0 });
-      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8 · all sites overcast');
+      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8, all sites overcast');
       expect(screen.queryByTestId('aurora-banner-overcast')).not.toBeInTheDocument();
     });
 
@@ -616,21 +641,12 @@ describe('AuroraBanner', () => {
       expect(screen.queryByTestId('aurora-banner-viewline')).not.toBeInTheDocument();
     });
 
-    it('offers "Map →", and "Operations →" for a simulated alert whose door is not the map', () => {
-      const doors = { onViewOnMap: vi.fn(), onOpenSimulated: vi.fn() };
-      const real = renderBanner({ ...MODERATE }, doors);
-      expect(screen.getByText('Map →')).toBeInTheDocument();
-      real.unmount();
-      renderBanner({ ...MODERATE, simulated: true }, doors);
-      expect(screen.getByText('Operations →')).toBeInTheDocument();
-      expect(screen.queryByText('Map →')).not.toBeInTheDocument();
+    it('offers "Map ›", and "Operations ›" for a simulated alert whose door is not the map', () => {
+      expectMapThenOperationsDoor('Map ›');
     });
 
     it('withholds the call to action when the door is withheld, and words a simulation plainly (C4)', () => {
-      const real = renderBanner({ ...MODERATE });
-      expect(screen.queryByText('Map →')).not.toBeInTheDocument();
-      real.unmount();
-      renderBanner({ ...MODERATE, simulated: true }, { onViewOnMap: vi.fn() });
+      expectNoDoorThenRenderSimulated('Map ›');
       expect(screen.getByTestId('aurora-banner-cta').textContent).toBe('Test');
     });
   });
@@ -755,7 +771,7 @@ describe('AuroraBanner', () => {
       // The button is inside the activating surface: its Enter bubbles to the root's key handler.
       const onViewOnMap = vi.fn();
       renderBanner({ ...MODERATE }, { onViewOnMap });
-      const dismiss = screen.getByRole('button', { name: /dismiss aurora banner/i });
+      const dismiss = screen.getByRole('button', { name: /dismiss aurora alert/i });
 
       fireEvent.keyDown(dismiss, { key: 'Enter' });
       fireEvent.keyDown(dismiss, { key: ' ' });
@@ -901,7 +917,7 @@ describe('AuroraBanner', () => {
     it('hides the banner at the current level', () => {
       renderBanner({ ...MODERATE });
 
-      fireEvent.click(screen.getByRole('button', { name: /dismiss aurora banner/i }));
+      fireEvent.click(screen.getByRole('button', { name: /dismiss aurora alert/i }));
 
       expect(screen.queryByTestId('aurora-banner')).not.toBeInTheDocument();
     });
@@ -926,7 +942,7 @@ describe('AuroraBanner', () => {
       rerender(<AuroraBanner />);
 
       expect(screen.getByTestId('aurora-banner')).toBeInTheDocument();
-      expect(screen.getByTestId('aurora-banner').style.getPropertyValue('--acc')).toBe('#76FFA0');
+      expect(screen.getByTestId('aurora-banner').style.getPropertyValue('--acc')).toBe('#C2FFEC');
     });
 
     it('stays hidden after dismiss when the level remains the same', () => {
@@ -970,7 +986,7 @@ describe('AuroraBanner', () => {
 
     it('has a dismiss button with an accessible name, that is a real button', () => {
       renderBanner({ ...MODERATE });
-      expect(screen.getByRole('button', { name: 'Dismiss aurora banner' })).toHaveAttribute('type', 'button');
+      expect(screen.getByRole('button', { name: 'Dismiss aurora alert' })).toHaveAttribute('type', 'button');
     });
   });
 
@@ -993,11 +1009,14 @@ describe('AuroraBanner', () => {
 
     it('draws the lazy field in the thumbnail slot, and shows the pending slot until it has loaded', async () => {
       scored(rated(1, 'Kielder', 5));
+      let release;
+      mockThumbHeld = new Promise((resolve) => { release = resolve; });
       renderBanner(FORECAST);
       // The Suspense fallback IS the pending slot — the swap is invisible in layout.
       const thumb = screen.getByTestId('aurora-banner-thumb');
       expect(within(thumb).getByTestId('aurora-banner-slot')).toBeInTheDocument();
 
+      await act(async () => { mockThumbHeld = null; release(); });
       const field = await within(thumb).findByTestId('aurora-field-stub');
       expect(field).toHaveAttribute('data-names', 'Kielder');
       expect(within(thumb).queryByTestId('aurora-banner-slot')).not.toBeInTheDocument();
@@ -1187,7 +1206,7 @@ describe('AuroraBanner', () => {
           scored(rated(1, 'Kielder', 5));
           renderBanner(FORECAST, { onViewOnMap: vi.fn() });
           const best = screen.getByTestId('aurora-banner-best');
-          const cta = screen.getByText('View on map →');
+          const cta = screen.getByText('View on map ›');
           expect(best.compareDocumentPosition(sentence()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
           expect(sentence().compareDocumentPosition(cta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         });
@@ -1315,7 +1334,7 @@ describe('AuroraBanner', () => {
       it('names the best site, its stars and how many sites are clear', () => {
         scored(rated(1, 'Kielder', 4), rated(2, 'Hackfall Wood', 5), rated(3, 'Bamburgh', 3));
         renderBanner(FORECAST);
-        expect(best().textContent).toBe('Best: Hackfall Wood 5★ stars · 147 sites clear');
+        expect(best().textContent).toBe('Best: Hackfall Wood 5★ stars, 147 sites clear');
         expect(best().querySelector('b').textContent).toBe('Hackfall Wood');
         expect(best().querySelector('.wf-aurora-stars').textContent).toBe('5★ stars');
       });
@@ -1323,13 +1342,13 @@ describe('AuroraBanner', () => {
       it('uses the singular for one clear site', () => {
         scored(rated(1, 'Kielder', 4));
         renderBanner({ ...FORECAST, darkSkyLocationCount: 4, clearLocationCount: 1 });
-        expect(best().textContent).toBe('Best: Kielder 4★ stars · 1 site clear');
+        expect(best().textContent).toBe('Best: Kielder 4★ stars, 1 site clear');
       });
 
       it('says "dark-sky sites", not "clear", when triage has not run', () => {
         scored(rated(1, 'Kielder', 4));
         renderBanner({ ...FORECAST, darkSkyLocationCount: 20, clearLocationCount: null });
-        expect(best().textContent).toBe('Best: Kielder 4★ stars · 20 dark-sky sites');
+        expect(best().textContent).toBe('Best: Kielder 4★ stars, 20 dark-sky sites');
       });
 
       it('names the site alone when the status counts no sites', () => {
@@ -1341,7 +1360,7 @@ describe('AuroraBanner', () => {
       it('appends the live Bz reading, with a true minus sign', () => {
         scored(rated(1, 'Kielder', 5));
         renderBanner({ ...FORECAST, triggerType: 'realtime', bzNanoTesla: -9.2 });
-        expect(best().textContent).toBe('Best: Kielder 5★ stars · 147 sites clear · Bz −9.2 nT');
+        expect(best().textContent).toBe('Best: Kielder 5★ stars, 147 sites clear, Bz −9.2 nT');
       });
 
       it('gives way to the overcast sentence when every site is overcast', () => {
@@ -1455,7 +1474,7 @@ describe('AuroraBanner', () => {
         scored(rated(1, 'Hackfall Wood', 5));
         renderBanner({ ...STRONG, forecastKp: 8, darkSkyLocationCount: 20, clearLocationCount: 12 });
         const detail = screen.getByTestId('aurora-banner-strip-detail');
-        expect(detail.textContent).toBe('Kp 8 · best Hackfall Wood 5★ stars');
+        expect(detail.textContent).toBe('Kp 8, best Hackfall Wood 5★ stars');
         // The name is its own shrinking, ellipsising span and the rating a separate one that never
         // is: on a 320px phone the tail of the line is the answer (index.css, .wf-aurora-strip-l2-best).
         expect(detail).toHaveClass('wf-aurora-strip-l2-best');
@@ -1465,13 +1484,13 @@ describe('AuroraBanner', () => {
 
       it('leaves line two as it was while no site is rated', () => {
         renderBanner({ ...STRONG, forecastKp: 8, darkSkyLocationCount: 20, clearLocationCount: 12 });
-        expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8 · 12 dark sites clear');
+        expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8, 12 dark sites clear');
       });
 
       it('keeps "all sites overcast" ahead of the best site', () => {
         scored(rated(1, 'Kielder', 5));
         renderBanner({ ...STRONG, forecastKp: 8, darkSkyLocationCount: 20, clearLocationCount: 0 });
-        expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8 · all sites overcast');
+        expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8, all sites overcast');
       });
 
       it('has no thumbnail to draw into, so it never mounts the field', () => {
@@ -1486,7 +1505,7 @@ describe('AuroraBanner', () => {
         mockBriefing.reachById = driveMap([[1, 60], [3, 400]]);
         scored(rated(3, 'Skye', 5), rated(1, 'Kielder', 4));
         renderBanner({ ...STRONG, forecastKp: 8 });
-        expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8 · best Kielder 4★ stars');
+        expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8, best Kielder 4★ stars');
       });
     });
   });

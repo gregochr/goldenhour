@@ -22,6 +22,7 @@ import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.repository.PipelineRunRepository;
 import com.gregochr.goldenhour.service.DynamicSchedulerService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
+import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.aurora.AuroraOrchestrator;
 import com.gregochr.goldenhour.service.aurora.WeatherTriageService;
 import com.gregochr.goldenhour.service.evaluation.EvaluationHandle;
@@ -32,8 +33,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.stubbing.OngoingStubbing;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
@@ -616,6 +620,51 @@ class ScheduledBatchEvaluationServiceTest {
     }
 
     @Test
+    @DisplayName("an aborted pre-fetch is handed back on the outcome so the orchestrator can tell")
+    void prefetchAborted_outcomeCarriesTheAbortedReport() {
+        when(forecastTaskCollector.collectScheduledBatches(
+                NightlyCandidateCollectionStrategy.INSTANCE,
+                NightlyEligibilityPolicy.INSTANCE, false))
+                .thenReturn(new ScheduledBatchTasks(
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), abortedReport()));
+
+        ForecastBatchSubmissionOutcome outcome = service.submitForecastBatchForPipelineRun(
+                PIPELINE_RUN_ID, NightlyCandidateCollectionStrategy.INSTANCE,
+                NightlyEligibilityPolicy.INSTANCE, false, summary -> { });
+
+        assertThat(outcome.submitted()).isTrue();
+        assertThat(outcome.prefetchAbort()).isEqualTo(abortedReport());
+    }
+
+    @Test
+    @DisplayName("a pre-fetch that did not abort leaves the outcome's abort null")
+    void prefetchNotAborted_outcomeCarriesNoAbort() {
+        when(forecastTaskCollector.collectScheduledBatches(
+                NightlyCandidateCollectionStrategy.INSTANCE,
+                NightlyEligibilityPolicy.INSTANCE, false))
+                .thenReturn(new ScheduledBatchTasks(
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), reportWithCalls()));
+
+        ForecastBatchSubmissionOutcome outcome = service.submitForecastBatchForPipelineRun(
+                PIPELINE_RUN_ID, NightlyCandidateCollectionStrategy.INSTANCE,
+                NightlyEligibilityPolicy.INSTANCE, false, summary -> { });
+
+        assertThat(outcome.prefetchAbort()).isNull();
+    }
+
+    @Test
+    @DisplayName("currentOpenMeteoCoolOff reads the cool-off through the task collector")
+    void currentOpenMeteoCoolOff_delegates() {
+        OpenMeteoClient.CoolOffState coolOff = new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.CONCURRENT, java.time.Instant.parse("2026-11-30T21:14:00Z"));
+        when(forecastTaskCollector.currentOpenMeteoCoolOff()).thenReturn(java.util.Optional.of(coolOff));
+
+        assertThat(service.currentOpenMeteoCoolOff()).contains(coolOff);
+    }
+
+    @Test
     @DisplayName("a cycle whose pre-fetch never ran writes no pre-fetch rows and creates no extra anchor")
     void noPrefetchReport_writesNothing() {
         when(forecastTaskCollector.collectScheduledBatches(
@@ -941,7 +990,7 @@ class ScheduledBatchEvaluationServiceTest {
                 EvaluationTask.Forecast.PromptKind.BLUEBELL);
         CandidateDisposition dispo = new CandidateDisposition(
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 5,
-                DispositionCategory.FORCE_EVALUATED, FORCE_EVAL_DETAIL);
+                DispositionCategory.FORCE_EVALUATED, FORCE_EVAL_DETAIL, 41, 33, 9);
         when(forecastTaskCollector.collectScheduledBatches(
                 NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE,
@@ -961,7 +1010,7 @@ class ScheduledBatchEvaluationServiceTest {
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 5,
                 DispositionCategory.FORCE_EVALUATED,
                 FORCE_EVAL_DETAIL + "; bluebell batch submission failed for part of this "
-                        + "candidate's pairing — the rest was evaluated normally");
+                        + "candidate's pairing — the rest was evaluated normally", 41, 33, 9);
         verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(7L), eq(List.of(expected)));
     }
 
@@ -995,6 +1044,39 @@ class ScheduledBatchEvaluationServiceTest {
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 5,
                 DispositionCategory.SUBMISSION_FAILED,
                 "far-term inland batch submission failed (forced)");
+        verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(999L), eq(List.of(expected)));
+    }
+
+    @Test
+    @DisplayName("submitForecastBatch: a rewritten disposition keeps the triage low-cloud readings, "
+            + "both when every bucket failed and when only part of a pairing did")
+    void submitForecastBatch_rewrittenDispositionsKeepTheTriageReadings() {
+        LocationEntity location = buildLocation("Durham UK");
+        EvaluationTask.Forecast nearInlandTask = new EvaluationTask.Forecast(
+                location, TEST_DATE, TargetType.SUNRISE,
+                EvaluationModel.HAIKU, buildAtmospheric());
+        CandidateDisposition dispo = new CandidateDisposition(
+                42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
+                DispositionCategory.EVALUATED, null, 41, 33, 9);
+        when(forecastTaskCollector.collectScheduledBatches(
+                NightlyCandidateCollectionStrategy.INSTANCE,
+                NightlyEligibilityPolicy.INSTANCE,
+                false))
+                .thenReturn(new ScheduledBatchTasks(
+                        List.of(nearInlandTask), List.of(), List.of(),
+                        List.of(), List.of(), List.of(),
+                        List.of(dispo)));
+        when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
+                eq(PIPELINE_RUN_ID)))
+                .thenReturn(EvaluationHandle.empty());
+        when(jobRunService.startDispositionAnchorRun(1)).thenReturn(999L);
+
+        service.submitForecastBatchForPipelineRun(PIPELINE_RUN_ID);
+
+        CandidateDisposition expected = new CandidateDisposition(
+                42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
+                DispositionCategory.SUBMISSION_FAILED,
+                "near-term inland batch submission failed", 41, 33, 9);
         verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(999L), eq(List.of(expected)));
     }
 
@@ -1515,6 +1597,7 @@ class ScheduledBatchEvaluationServiceTest {
         assertThat(result.jobRunId()).isEqualTo(200L);
         assertThat(result.batchId()).isEqualTo("msgbatch_inland");
         assertThat(result.requestCount()).isEqualTo(1);
+        assertThat(result.failedHalf()).isNull();
         verify(evaluationService).submit(eq(List.of(inlandTask)), eq(BatchTriggerSource.ADMIN));
         verify(evaluationService).submit(eq(List.of(coastalTask)), eq(BatchTriggerSource.ADMIN));
     }
@@ -1547,6 +1630,30 @@ class ScheduledBatchEvaluationServiceTest {
         assertThat(result.requestCount()).isEqualTo(1);
         verify(evaluationService).submit(eq(List.of(inlandTask)), eq(BatchTriggerSource.ADMIN));
         verify(evaluationService).submit(eq(List.of(coastalTask)), eq(BatchTriggerSource.ADMIN));
+    }
+
+    @ParameterizedTest(name = "{0} half refused")
+    @ValueSource(strings = {"inland", "coastal"})
+    @DisplayName("submitScheduledBatchForRegions: one half accepted, the other not → the answer names it")
+    void submitScheduledBatchForRegions_oneHalfRefused_namesIt(String refused) {
+        EvaluationTask.Forecast inlandTask = new EvaluationTask.Forecast(
+                buildLocation("Durham UK"), TEST_DATE, TargetType.SUNRISE,
+                EvaluationModel.HAIKU, buildAtmospheric());
+        EvaluationTask.Forecast coastalTask = new EvaluationTask.Forecast(
+                buildLocation("Bamburgh"), TEST_DATE, TargetType.SUNRISE,
+                EvaluationModel.HAIKU, buildAtmospheric());
+        when(forecastTaskCollector.collectRegionFilteredBatches(List.of(1L)))
+                .thenReturn(new RegionFilteredBatchTasks(
+                        List.of(inlandTask), List.of(coastalTask)));
+        EvaluationHandle accepted = new EvaluationHandle(301L, "msgbatch_other", 1);
+        when(evaluationService.submit(List.of(inlandTask), BatchTriggerSource.ADMIN))
+                .thenReturn("inland".equals(refused) ? EvaluationHandle.empty() : accepted);
+        when(evaluationService.submit(List.of(coastalTask), BatchTriggerSource.ADMIN))
+                .thenReturn("coastal".equals(refused) ? EvaluationHandle.empty() : accepted);
+
+        BatchSubmitResult result = service.submitScheduledBatchForRegions(List.of(1L));
+
+        assertThat(result).isEqualTo(new BatchSubmitResult(301L, "msgbatch_other", 1, refused));
     }
 
     @Test
@@ -1760,6 +1867,21 @@ class ScheduledBatchEvaluationServiceTest {
         service.submitForecastBatchForPipelineRun(PIPELINE_RUN_ID);
 
         verifyNoInteractions(forecastTaskCollector);
+    }
+
+    @Test
+    @DisplayName("isForecastSubmissionRunning answers the forecast guard, not the aurora one")
+    void isForecastSubmissionRunning_answersTheForecastGuard() throws Exception {
+        Field forecastField = ScheduledBatchEvaluationService.class.getDeclaredField("forecastBatchRunning");
+        forecastField.setAccessible(true);
+        Field auroraField = ScheduledBatchEvaluationService.class.getDeclaredField("auroraBatchRunning");
+        auroraField.setAccessible(true);
+        ((AtomicBoolean) auroraField.get(service)).set(true);
+        assertThat(service.isForecastSubmissionRunning()).isFalse();
+
+        ((AtomicBoolean) forecastField.get(service)).set(true);
+
+        assertThat(service.isForecastSubmissionRunning()).isTrue();
     }
 
     @Test
@@ -2197,6 +2319,87 @@ class ScheduledBatchEvaluationServiceTest {
 
         assertThat(service.submitScheduledBatchForRegions(List.of(1L))).isNull();
         verify(evaluationService, times(1)).submit(List.of(inlandTask), BatchTriggerSource.ADMIN);
+    }
+
+    // ── admin region batch: one bucket throwing ──────────────────────────────
+
+    private final EvaluationTask.Forecast adminInland = adminTask(TargetType.SUNRISE);
+    private final EvaluationTask.Forecast adminCoastal = adminTask(TargetType.SUNSET);
+
+    private EvaluationTask.Forecast adminTask(TargetType event) {
+        return new EvaluationTask.Forecast(
+                buildLocation("Durham UK"), TEST_DATE, event, EvaluationModel.HAIKU, buildAtmospheric());
+    }
+
+    private void stubAdminTwoBuckets() {
+        when(forecastTaskCollector.collectRegionFilteredBatches(List.of(1L)))
+                .thenReturn(new RegionFilteredBatchTasks(
+                        List.of(adminInland), List.of(adminCoastal), reportWithCalls()));
+    }
+
+    private OngoingStubbing<EvaluationHandle> whenAdminSubmits(EvaluationTask.Forecast task) {
+        return when(evaluationService.submit(List.of(task), BatchTriggerSource.ADMIN));
+    }
+
+    @Test
+    @DisplayName("admin region path: coastal throwing after inland was sent returns inland and records the pre-fetch")
+    void adminRegion_coastalThrows_returnsInland() {
+        stubAdminTwoBuckets();
+        whenAdminSubmits(adminInland).thenReturn(new EvaluationHandle(31L, "msgbatch_in", 1));
+        whenAdminSubmits(adminCoastal).thenThrow(new IllegalStateException("cannot build"));
+
+        BatchSubmitResult result = service.submitScheduledBatchForRegions(List.of(1L));
+
+        assertThat(result.batchId()).isEqualTo("msgbatch_in");
+        verify(jobRunService).logPrefetchCalls(31L, List.of(PREFETCH_OK, PREFETCH_429));
+    }
+
+    @Test
+    @DisplayName("admin region path: inland throwing still sends coastal and returns it")
+    void adminRegion_inlandThrows_returnsCoastal() {
+        stubAdminTwoBuckets();
+        whenAdminSubmits(adminInland).thenThrow(new IllegalStateException("cannot build"));
+        whenAdminSubmits(adminCoastal).thenReturn(new EvaluationHandle(32L, "msgbatch_co", 1));
+
+        BatchSubmitResult result = service.submitScheduledBatchForRegions(List.of(1L));
+
+        assertThat(result.batchId()).isEqualTo("msgbatch_co");
+        verify(jobRunService).logPrefetchCalls(32L, List.of(PREFETCH_OK, PREFETCH_429));
+    }
+
+    @Test
+    @DisplayName("admin region path: both buckets throwing is nothing sent")
+    void adminRegion_bothThrow_returnsNull() {
+        stubAdminTwoBuckets();
+        whenAdminSubmits(adminInland).thenThrow(new IllegalStateException("cannot build"));
+        whenAdminSubmits(adminCoastal).thenThrow(new IllegalStateException("cannot build"));
+
+        assertThat(service.submitScheduledBatchForRegions(List.of(1L))).isNull();
+        verifyNoInteractions(jobRunService);
+    }
+
+    @Test
+    @DisplayName("admin region path: a coastal orphan is thrown on after the pre-fetch is on inland's run")
+    void adminRegion_coastalOrphans_recordsThenThrows() {
+        OrphanedBatchException orphan = new OrphanedBatchException("msgbatch_lost", new IllegalStateException());
+        stubAdminTwoBuckets();
+        whenAdminSubmits(adminInland).thenReturn(new EvaluationHandle(31L, "msgbatch_in", 1));
+        whenAdminSubmits(adminCoastal).thenThrow(orphan);
+
+        assertThatThrownBy(() -> service.submitScheduledBatchForRegions(List.of(1L))).isSameAs(orphan);
+        verify(jobRunService).logPrefetchCalls(31L, List.of(PREFETCH_OK, PREFETCH_429));
+    }
+
+    @Test
+    @DisplayName("admin region path: an inland orphan is thrown on at once and coastal is not sent")
+    void adminRegion_inlandOrphans_throwsAtOnce() {
+        OrphanedBatchException orphan = new OrphanedBatchException("msgbatch_lost", new IllegalStateException());
+        stubAdminTwoBuckets();
+        whenAdminSubmits(adminInland).thenThrow(orphan);
+
+        assertThatThrownBy(() -> service.submitScheduledBatchForRegions(List.of(1L))).isSameAs(orphan);
+        verify(evaluationService, never()).submit(List.of(adminCoastal), BatchTriggerSource.ADMIN);
+        verifyNoInteractions(jobRunService);
     }
 
     private void stubViableAurora(AlertLevel level, int bortleThreshold, LocationEntity loc) {

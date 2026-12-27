@@ -124,12 +124,12 @@ describe('BigSeasLine: accessibility and absence', () => {
     expect(group).toBe(screen.getByTestId('wf-big-seas'));
     expect(group.getAttribute('tabindex')).toBe('-1');
     expect(screen.queryByRole('status')).toBeNull();
-    // An inline SVG, not the U+26A1 emoji (which ignores `color` and shows yellow).
-    const bolt = screen.getByTestId('wf-bolt');
+    // An inline SVG breaking wave (currentColor), not the emoji.
+    const bolt = group.querySelector('[data-icon="BIG_SEAS"]');
     expect(bolt.tagName.toLowerCase()).toBe('svg');
     expect(bolt.getAttribute('aria-hidden')).toBe('true');
-    expect(bolt.getAttribute('fill')).toBe('currentColor');
-    expect(group.textContent).not.toContain('\u26A1');
+    expect(bolt.getAttribute('stroke')).toBe('currentColor');
+    expect(group.textContent).not.toContain(String.fromCodePoint(0x26a1));
     // "Big seas" is spoken once: by the group's label, not again by the badge.
     const badgeWords = screen.getByText('Big seas');
     expect(badgeWords.getAttribute('aria-hidden')).toBe('true');

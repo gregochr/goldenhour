@@ -1,9 +1,14 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { useIsMobile } from '../hooks/useIsMobile.js';
-import { REACH_TIERS, formatLensCount, formatLensReadout } from '../utils/reachLens.js';
+import { REACH_TIERS } from '../utils/reachLens.js';
 import { LENS_RATING_FLOORS } from '../utils/ratingLens.js';
 import GuideLink, { GuideWhy } from './guide/GuideLink.jsx';
+import LensDisclosure from './WindowFirstLensDisclosure.jsx';
+import SegmentButtons from './shared/SegmentButtons.jsx';
+
+/** The default for a bar mounted without a shell: nothing to tell. */
+const NO_POPOVER_CHANGE = () => {};
 
 /**
  * One segmented control — a caption and its chips, wrapped together so a wrap can never orphan one
@@ -24,32 +29,20 @@ import GuideLink, { GuideWhy } from './guide/GuideLink.jsx';
  * alone (the 600 weight carries it). Recorded rather than silently skipped.
  */
 function LensSegment({
-  id, groupTestId, label, options, value, disabled, onSelect, className, segClassName = '',
+  id, groupTestId, label, options, value, disabled, onSelect, className, segClassName = '', after = null,
 }) {
   return (
     <div className={`wf-lens-group ${className}`} data-testid={groupTestId}>
       <span className="wf-lens-k" id={`${id}-label`}>{label}</span>
-      <div
-        className={`wf-seg${segClassName ? ` ${segClassName}` : ''}`}
-        role="group"
-        aria-labelledby={`${id}-label`}
-        data-testid={id}
-      >
-        {options.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            data-testid={`${id}-option`}
-            data-option={option.id}
-            aria-pressed={option.id === value}
-            disabled={disabled}
-            onClick={() => onSelect(option.id)}
-            className={`wf-seg-btn${option.id === value ? ' on' : ''}`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <SegmentButtons
+        id={id}
+        options={options}
+        value={value}
+        disabled={disabled}
+        onSelect={onSelect}
+        segClassName={segClassName}
+      />
+      {after}
     </div>
   );
 }
@@ -68,13 +61,14 @@ LensSegment.propTypes = {
   className: PropTypes.string,
   /** Marks the axis, so the selected chip can take that axis's own colour. */
   segClassName: PropTypes.string,
+  /** A node after the chips, inside the group (the phone's `?`). */
+  after: PropTypes.node,
 };
 
 /**
  * A verdict string with its two decorations marked up for assistive tech: each {@code N★} keeps the
  * glyph for the eye ({@code aria-hidden}) and speaks "stars" (NVDA does not read U+2605, so
- * "best is 3★" would announce as "best is 3" — the number stripped of its unit; the same pattern as
- * {@code WindowSheetDialog}'s best-in-reach header), and each {@code " · "} separator is hidden so
+ * "best is 3★" would announce as "best is 3" — the number stripped of its unit; the same pattern as other star readouts), and each {@code " · "} separator is hidden so
  * it is not read as "middle dot". Keys are the match offsets, which are stable for one string.
  */
 function MarkedText({ text }) {
@@ -119,7 +113,7 @@ function VerdictAction({ action, onAction }) {
       onClick={() => onAction?.(action)}
     >
       <MarkedText text={action.label} />
-      <span aria-hidden="true">&nbsp;→</span>
+      <span aria-hidden="true">&nbsp;›</span>
     </button>
   );
 }
@@ -133,24 +127,227 @@ VerdictAction.propTypes = {
   onAction: PropTypes.func,
 };
 
+/** The fields of {@code useReachLens} the bar and its parts read. */
+const LENS_SHAPE = PropTypes.shape({
+  tierId: PropTypes.string.isRequired,
+  defaultTier: PropTypes.shape({ label: PropTypes.string }).isRequired,
+  overridden: PropTypes.bool.isRequired,
+  locked: PropTypes.bool.isRequired,
+  selectTier: PropTypes.func.isRequired,
+  resetToDefault: PropTypes.func.isRequired,
+});
+
+const RATING_LENS_SHAPE = PropTypes.shape({
+  floor: PropTypes.shape({ id: PropTypes.string, label: PropTypes.string }),
+  floorId: PropTypes.string.isRequired,
+  selectFloor: PropTypes.func.isRequired,
+});
+
+const VERDICT_SHAPE = PropTypes.shape({
+  lead: PropTypes.string.isRequired,
+  text: PropTypes.string.isRequired,
+  action: PropTypes.shape({
+    kind: PropTypes.string.isRequired,
+    id: PropTypes.string.isRequired,
+    label: PropTypes.string.isRequired,
+  }),
+  announce: PropTypes.string.isRequired,
+});
+
+const POPOVER_NAME = PropTypes.oneOf(['drive', 'rating']);
+
+/** The bar's classes. A class for the stuck treatment, not a {@code data-} attribute: see the {@code .wf-lens} block. */
+const lensClass = (stuck, hidden) => `wf-lens${stuck ? ' wf-lens-stuck' : ''}${hidden ? ' wf-lens-away' : ''}`;
+
 /**
- * The global lens bar — three controls, applied to every window on the page.
+ * The override's marks and the Lite upsell. On a desktop they sit between the two controls, as they always have; on a
+ * phone they follow the two chip rows (and wrap to a row of their own only while one is showing), so the focus order
+ * stays the visual order.
+ */
+function LensMarks({ lens, isMobile }) {
+  const { defaultTier, overridden, locked, resetToDefault } = lens;
+  return (
+    <>
+      {overridden && (
+        <span data-testid="window-first-lens-temporary" className="wf-lens-stick">today only</span>
+      )}
+      {/* On a phone the Lite reader's Pro pill and "What does this do?" live in the Drive button and its popover. */}
+      {locked && !isMobile && (
+        <span data-testid="window-first-lens-upsell" className="wf-lens-pro">Pro</span>
+      )}
+      {locked && !isMobile && <GuideWhy section="lens" />}
+      {overridden && (
+        <button
+          type="button"
+          data-testid="window-first-lens-reset"
+          className="wf-lens-reset"
+          onClick={resetToDefault}
+        >
+          {`Back to ${defaultTier.label}`}
+        </button>
+      )}
+    </>
+  );
+}
+
+LensMarks.propTypes = { lens: LENS_SHAPE.isRequired, isMobile: PropTypes.bool.isRequired };
+
+/** The drive control: a disclosure button on a phone, the segmented group otherwise. */
+function DriveControl({ lens, originBase, isMobile, popover, hidden, onPopoverChange }) {
+  const { tierId, defaultTier, locked, selectTier } = lens;
+  const tier = REACH_TIERS.find((candidate) => candidate.id === tierId) ?? defaultTier;
+  return isMobile ? (
+    <LensDisclosure
+      id="window-first-lens-tiers"
+      groupTestId="window-first-lens-controls"
+      // Away, the caption stays beside the button ("From Keswick"); at home the button says "Drive 1h 30min".
+      caption={originBase ? `From ${originBase}` : null}
+      prefix={originBase ? null : 'Drive'}
+      name={originBase ? `Drive from ${originBase}` : 'Drive from home'}
+      valueLabel={tier.label}
+      options={REACH_TIERS}
+      value={tierId}
+      onSelect={selectTier}
+      open={popover === 'drive' && !hidden}
+      onOpenChange={(next) => onPopoverChange(next ? 'drive' : null)}
+      locked={locked}
+    />
+  ) : (
+    <LensSegment
+      id="window-first-lens-tiers"
+      groupTestId="window-first-lens-controls"
+      // The desktop and tablet caption names the base. (The phone's disclosure button names it too: "From Keswick"
+      // beside the button, or "Drive" inside it at home.)
+      label={originBase ? `Drive from ${originBase}` : 'Drive from home'}
+      options={REACH_TIERS}
+      value={tierId}
+      // A real `disabled` as well as the wrapper's `pointer-events: none`, because pointer-events
+      // does not stop a keyboard.
+      disabled={locked}
+      onSelect={selectTier}
+      // The lock dims the segment only: opacity composites its whole subtree, so on the group it would also dim the
+      // caption ("Drive from home"), which is text a Lite reader must still be able to read.
+      segClassName={locked ? 'wf-lens-locked' : ''}
+      className="wf-lens-controls"
+    />
+  );
+}
+
+DriveControl.propTypes = {
+  lens: LENS_SHAPE.isRequired,
+  originBase: PropTypes.string,
+  isMobile: PropTypes.bool.isRequired,
+  popover: POPOVER_NAME,
+  hidden: PropTypes.bool.isRequired,
+  onPopoverChange: PropTypes.func.isRequired,
+};
+
+/** The rating floor: a disclosure button on a phone (ending in the guide's {@code ?}), the segmented group otherwise. */
+function RatingControl({ ratingLens, isMobile, popover, hidden, onPopoverChange }) {
+  return isMobile ? (
+    <LensDisclosure
+      id="window-first-lens-floors"
+      groupTestId="window-first-lens-rating"
+      segClassName="wf-seg-rating"
+      caption="Rated"
+      name="Rated"
+      valueLabel={LENS_RATING_FLOORS.find((floor) => floor.id === ratingLens.floorId)?.label ?? 'Any rating'}
+      options={LENS_RATING_FLOORS}
+      value={ratingLens.floorId}
+      onSelect={ratingLens.selectFloor}
+      open={popover === 'rating' && !hidden}
+      onOpenChange={(next) => onPopoverChange(next ? 'rating' : null)}
+      after={<GuideLink section="lens" size="compact" label="How the drive and rating bar works" />}
+    />
+  ) : (
+    <LensSegment
+      id="window-first-lens-floors"
+      groupTestId="window-first-lens-rating"
+      segClassName="wf-seg-rating"
+      label="Rated"
+      options={LENS_RATING_FLOORS}
+      value={ratingLens.floorId}
+      onSelect={ratingLens.selectFloor}
+      className="wf-lens-rating"
+    />
+  );
+}
+
+RatingControl.propTypes = {
+  ratingLens: RATING_LENS_SHAPE.isRequired,
+  isMobile: PropTypes.bool.isRequired,
+  popover: POPOVER_NAME,
+  hidden: PropTypes.bool.isRequired,
+  onPopoverChange: PropTypes.func.isRequired,
+};
+
+/**
+ * The readout box around the plan-level verdict. One element at both widths, so focus on it survives a resize; only
+ * its classes and contents differ.
+ */
+function VerdictReadout({ verdict, isMobile, onAction }) {
+  return (
+    <span
+      data-testid="window-first-lens-readout"
+      data-variant="verdict"
+      className={isMobile ? 'wf-lens-count wf-lens-count--verdict' : 'wf-lens-res wf-lens-res--verdict'}
+      // Focusable (never a tab stop) so the shell has somewhere to put focus when a verdict action
+      // leaves no card or verdict button to land on.
+      tabIndex={-1}
+    >
+      {isMobile ? (
+        <>
+          <b>{verdict.lead}</b>
+          {' '}
+          <MarkedText text={verdict.text} />
+          {verdict.action && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <VerdictAction action={verdict.action} onAction={onAction} />
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          {/* Wrapped, because `.wf-lens-res` is the flex BOX that right-aligns and this span is what
+              ellipsises — see the stylesheet for why those cannot be one element. The verdict's
+              button is a SIBLING of the span for the same reason: inside it, it would be clipped. */}
+          <span title={`${verdict.lead} ${verdict.text}`}>
+            <b>{verdict.lead}</b>
+            {' '}
+            <MarkedText text={verdict.text} />
+          </span>
+          {verdict.action && <VerdictAction action={verdict.action} onAction={onAction} />}
+        </>
+      )}
+    </span>
+  );
+}
+
+VerdictReadout.propTypes = {
+  verdict: VERDICT_SHAPE.isRequired,
+  isMobile: PropTypes.bool.isRequired,
+  onAction: PropTypes.func,
+};
+
+/**
+ * The global lens bar — two controls (drive reach and rating floor) and the verdict readout, applied to every window on
+ * the page.
  *
  * <h2>It is sticky, and it is never suppressed</h2>
  *
  * <p>Plan §2.5: "Do not suppress the lens bar — that makes a {@code position: sticky} element appear
  * per-user." A user with no home postcode gets the bar, the tiers and the readout; the gate simply
  * finds no drive time to act on and passes everything, which is the visible no-op rule 1 asks for
- * rather than a silently emptied page. The prompt to fix that lives in the masthead's tick line,
- * as the origin button's empty state since M3 — it was the rail footer's until that row went, and
- * design reserves the slot.
+ * rather than a silently emptied page. The prompt to fix that is the masthead's button into settings
+ * ({@code MastheadToday}).
  *
  * <h2>The drive caption names its origin, never a time</h2>
  *
  * <p>It read {@code HOW FAR TONIGHT} until 2026-09-05, which is a claim this control does not
  * honour. The gate runs over <em>every</em> window the shell draws — up to eight of them
  * ({@code PlanRenderLimits.MAX_VISIBLE_EVENTS}), so sunrise and sunset across up to four whole days —
- * and the readout on this same row says so out loud, in the "N spots across M windows" clause.
+ * and the readout on this same row used to say so out loud, in an "N spots across M windows" clause.
  * Tomorrow's sunrise card is gated by these chips exactly as tonight's sunset is.
  * {@code reachLens.defaultTierIdFor} had already written the mismatch down while explaining why
  * Friday counts as a weekday: "the bar is one control over up to eight windows spanning four days".
@@ -158,8 +355,8 @@ VerdictAction.propTypes = {
  * <p><b>What "tonight" was reaching for is the setting's lifetime, not the gate's scope.</b> Two
  * things here really are day-bound — the default tier is a pure function of today's date, and a
  * manual choice is discarded at the day roll — and for an unlocked reader the bar states both
- * already: the readout's default clause ({@code weekday default} / {@code weekend default}, or
- * {@code default here} away) and the amber {@code today only} pill. A LITE reader sees neither,
+ * already: the amber {@code today only} pill (the readout's default clause, {@code weekday default}, went
+ * with the count-only readout, screen-spec.md D7). A LITE reader sees neither,
  * because {@code useReachLens} pins them to "Any" so nothing is in force to expire — which is why
  * the caption is the wrong place to carry the lifetime even for them. So it was spending its words
  * restating what the readout says, and getting the filter's reach wrong in exchange. Plan §6's
@@ -183,11 +380,11 @@ VerdictAction.propTypes = {
  * <p><b>⚠️ The home arm is a literal where the away arm is data-driven, and that asymmetry is
  * deliberate — do not "fix" it with a third arm keyed on {@code reachMeasured}.</b> The away branch
  * renders only when an origin exists, so a reader with no saved postcode gets {@code DRIVE FROM
- * HOME} one row under the masthead's own {@code Set a postcode for light and drive times} nudge —
+ * HOME} one row under the masthead's own {@code Set a postcode to see sunrise and sunset} nudge —
  * a from-point named by the caption while the page above asks them to create it. That looks like
  * the honesty rule CLAUDE.md states for reach, and is not it: that rule governs saying <em>"within
- * reach"</em>, a claim that a gate ran and produced a count, which is why {@code formatLensCount}
- * drops those two words when {@code reachMeasured} is false. A caption naming the origin a
+ * reach"</em>, a claim that a gate ran and produced a count, which the count line no longer makes at all
+ * (screen-spec.md D7). A caption naming the origin a
  * measurement would be taken from asserts no result and no filtering — {@code Rated} makes no claim
  * that anything is rated either. The two rows agree rather than argue: both point at the same
  * missing input, where {@code HOW FAR TONIGHT} named something the reader already had and gave no
@@ -198,13 +395,20 @@ VerdictAction.propTypes = {
  * survivable because the masthead's nudge renders at both widths; it is not a reason to give up the
  * hint on the width that has room for it.
  *
- * <p>The swap costs no width: {@code .wf-lens-k} is {@code --font-mono} at a fixed letter-spacing
- * and both captions are fifteen characters, so the phone reasoning in the next section holds
- * exactly rather than approximately — and the phone caption itself is unchanged. Measured in the
+ * <p>The swap costs no width: {@code .wf-lens-k} is set in Figtree and both captions are fifteen
+ * characters, so the phone reasoning in the next section holds closely — and the phone caption itself is unchanged. Measured in the
  * browser against the real stylesheet on 2026-09-05: both render at 105.313px, and the bar's height
  * (53.5px) and overflow are unchanged at 1440px and in the 640–781px band the CSS comment flags.
  *
- * <h2>Two rows on a phone, and the label is what buys the room</h2>
+ * <h2>Fell F5d: one row on a phone, two disclosure buttons</h2>
+ *
+ * <p>What the next section describes (two full-width chip rows) is the phone's history. Since F5d a phone draws Drive and
+ * Rated as two disclosure buttons on ONE row ({@code WindowFirstLensDisclosure}: the button prints the current value, a
+ * non-modal popover holds today's segmented group, stacked; screen-spec.md C5). The same state, the same guide {@code ?}; a
+ * Lite reader's Drive button carries the Pro pill and opens a worded upsell. Desktop and tablet keep the segmented controls.
+ * The popover's open state ({@code popover}) belongs to the shell, which clears it in {@code closeShellLayers}.
+ *
+ * <h2>History: two rows on a phone, and the label is what buys the room (replaced by F5d, above)</h2>
  *
  * <p>The bar used to be a hidden-scrollbar horizontal scroller at every width, so on a 390px screen
  * the tiers past "1h 30min" were off the right edge with nothing saying so. The handoff's fix is
@@ -221,12 +425,12 @@ VerdictAction.propTypes = {
  * boundary; the handoff says 620px, and a second breakpoint 19px away would be one more thing to
  * keep in step with {@code .wf-spots}, {@code .wf-lens} and the sheet for no gain.
  *
- * <h2>The readout says what both controls are set to, and the phone gets only the count</h2>
+ * <h2>The readout is the verdict only</h2>
  *
- * <p>One element, two strings. The full summary restates the two chips and would be the widest thing
- * on a phone bar; the count line is the half that is not already legible from the pressed chips —
- * and it is the half that matters, because a short list has to read as "I asked for this" rather
- * than "tonight is bad".
+ * <p>The pressed chips already say what both controls are set to, and the count line ({@code 6 spots · 4 windows}) that
+ * once sat beside them is deleted (screen-spec.md section 4, amended 2026-12-02, strip-back-plan.md SB2): per window the
+ * map's counts footer says {@code N of M shown}. With no verdict the readout renders nothing; on a phone the {@code ?}
+ * ends the Rated row and the override's marks follow the rows.
  *
  * <h2>The override is marked twice, and both marks are cheap</h2>
  *
@@ -238,28 +442,25 @@ VerdictAction.propTypes = {
  * the shape this project has already had to fix once ("the setting appeared to do nothing").
  *
  * <p>Both belong to <em>reach</em> and neither has a rating twin, because nothing about the floor
- * expires: the {@code Any rating} chip is its own reset and is on screen whenever the floor is. They
- * sit between the two groups rather than inside the first, so that on a phone they wrap onto their
- * own row directly beneath the control they describe instead of squeezing four chips into a third of
- * a row.
+ * expires: the {@code Any rating} chip is its own reset and is on screen whenever the floor is. On a desktop they
+ * sit between the two groups rather than inside the first; on a phone they follow both disclosure buttons (and wrap
+ * onto a row of their own only while one is showing).
  *
  * <h2>Role gating stops at reach</h2>
  *
  * <p>Plan §7 makes the reach bar a PRO control taking CLAUDE.md's LITE treatment. The rating floor
  * is <b>not</b> gated — it needs no per-user data and withholds nothing a role could not already
  * see, which is the same call {@code WindowSpotSheet} made for it at P11 and is what CLAUDE.md's
- * "breadcrumbs not paywalls" asks for. So a LITE reader gets a greyed drive row above a live rating
- * row, which is the honest picture of what they have.
+ * "breadcrumbs not paywalls" asks for. So a LITE reader gets greyed drive chips beside a live rating control (on a
+ * phone, a Drive button carrying the Pro pill beside a live Rated button), which is the honest picture of what they
+ * have.
  *
  * @param {object}   props
  * @param {object}   props.lens         the value from {@code useReachLens}
  * @param {object}   props.ratingLens   the value from {@code useRatingLens}
- * @param {number}   props.spotCount    spots drawn across every window, after both gates
- * @param {number}   props.reachedCount spots the rating floor chose from — the "of N" denominator
- * @param {number}   props.windowCount  windows drawn
  * @param {?object}  [props.verdict] the plan-level conflict line from {@code buildPlanConflict}
  *        ({@code {lead, text, action, announce}}). Set, the readout is the verdict (amber lead, the
- *        sentence, one action) in place of the count; null leaves the readout unchanged. It was a card
+ *        sentence, one action); null draws no readout at all. It was a card
  *        above the matrix until lens-verdict-line-plan.md moved it here.
  * @param {?string}  [props.originBase] the away origin's base town. Present, the drive caption
  *        names it — the design's {@code DRIVE FROM KESWICK} — because every figure the control
@@ -267,202 +468,95 @@ VerdictAction.propTypes = {
  *        bar must not say. Null is home, and the caption names it.
  */
 export default function WindowFirstLensBar({
-  lens, ratingLens, spotCount, reachedCount = spotCount, windowCount, reachMeasured = true,
-  originBase = null, stuck = false, verdict = null, onVerdictAction,
+  lens, ratingLens,
+  originBase = null, stuck = false, hidden = false, attachLens, focusProps, verdict = null,
+  onVerdictAction, popover = null, onPopoverChange = NO_POPOVER_CHANGE,
 }) {
-  const {
-    tier, tierId, defaultTier, defaultTierId, weekend, overridden, locked, selectTier,
-    resetToDefault, defaultFromOrigin,
-  } = lens;
   const isMobile = useIsMobile();
-  const count = formatLensCount({ spotCount, reachedCount, windowCount, reachMeasured });
+  const marks = <LensMarks lens={lens} isMobile={isMobile} />;
 
   return (
+    <>
     <div
+      ref={attachLens}
       data-testid="window-first-lens"
-      // The stuck treatment is a class rather than a `data-` attribute so it can be written as one
-      // more rule in the `.wf-lens` block beside the geometry it modifies, which is where every
-      // other state on this bar lives.
-      className={`wf-lens${stuck ? ' wf-lens-stuck' : ''}`}
+      className={lensClass(stuck, hidden)}
+      // Past This week the lens is not drawn but keeps its sticky slot (`visibility`, never `display`), and `inert` takes it
+      // out of the tab order and the accessibility tree (lens-this-week-only-plan.md).
+      inert={hidden || undefined}
+      {...focusProps}
     >
-      {/* The greying stops HERE, and the upsell below is deliberately outside it. WCAG 1.4.3
-          exempts an inactive control from the contrast floor, which is what lets the tiers sit
-          at 0.45 — but the "Pro" pill is not inactive, it is the call to action, and inside the
-          wrapper it rendered at 3.68:1 against a 4.5:1 floor (measured on the running app;
-          12.59:1 outside it). The now-deleted `HotTopicStrip` shipped its own upsell as a sibling
-          of the blurred content for the same reason. */}
-      <LensSegment
-        id="window-first-lens-tiers"
-        groupTestId="window-first-lens-controls"
-        // Phone and desktop both name the base, because the base is the load-bearing half — a
-        // phone caption reading "Drive" over figures measured from somewhere the reader has just
-        // chosen would be the one width where the change is invisible. The switch stays in JS for
-        // the reason the class comment gives: `aria-labelledby` resolves through `display: none`,
-        // so rendering both and hiding one would put both strings in the accessible name.
-        label={originBase
-          ? (isMobile ? `From ${originBase}` : `Drive from ${originBase}`)
-          : (isMobile ? 'Drive' : 'Drive from home')}
-        options={REACH_TIERS}
-        value={tierId}
-        // A real `disabled` as well as the wrapper's `pointer-events: none`, because pointer-events
-        // does not stop a keyboard.
-        disabled={locked}
-        onSelect={selectTier}
-        className={`wf-lens-controls${locked ? ' wf-lens-locked' : ''}`}
+      {/* The greying is on the tier chips alone (`.wf-lens-locked`), and the desktop upsell is deliberately outside it:
+          WCAG 1.4.3 exempts an inactive control from the contrast floor, which is what lets the tiers sit at 0.45, but
+          the "Pro" pill is the call to action and under that opacity it failed the floor. */}
+      <DriveControl
+        lens={lens}
+        originBase={originBase}
+        isMobile={isMobile}
+        popover={popover}
+        hidden={hidden}
+        onPopoverChange={onPopoverChange}
       />
 
-      {overridden && (
-        <span data-testid="window-first-lens-temporary" className="wf-lens-stick">today only</span>
-      )}
-      {locked && (
-        <span data-testid="window-first-lens-upsell" className="wf-lens-pro">Pro</span>
-      )}
-      {locked && <GuideWhy section="lens" />}
-      {overridden && (
-        <button
-          type="button"
-          data-testid="window-first-lens-reset"
-          className="wf-lens-reset"
-          onClick={resetToDefault}
-        >
-          {`Back to ${defaultTier.label}`}
-        </button>
-      )}
+      {!isMobile && marks}
 
-      {/* Decorative, and it is the one element the phone layout loses: with each control on its own
-          full-width row there is no seam left for a rule to mark. */}
+      {/* Decorative; the phone layout hides it. */}
       <span className="wf-lens-rule" aria-hidden="true" />
 
-      <LensSegment
-        id="window-first-lens-floors"
-        groupTestId="window-first-lens-rating"
-        segClassName="wf-seg-rating"
-        label="Rated"
-        options={LENS_RATING_FLOORS}
-        value={ratingLens.floorId}
-        onSelect={ratingLens.selectFloor}
-        className="wf-lens-rating"
+      <RatingControl
+        ratingLens={ratingLens}
+        isMobile={isMobile}
+        popover={popover}
+        hidden={hidden}
+        onPopoverChange={onPopoverChange}
       />
 
-      <span
-        data-testid="window-first-lens-readout"
-        data-variant={verdict ? 'verdict' : (isMobile ? 'count' : 'summary')}
-        className={`${isMobile ? 'wf-lens-count' : 'wf-lens-res'}${verdict ? ` ${isMobile ? 'wf-lens-count--verdict' : 'wf-lens-res--verdict'}` : ''}`}
-        // Focusable (never a tab stop) so the shell has somewhere to put focus when a verdict action
-        // leaves no card or verdict button to land on.
-        tabIndex={verdict ? -1 : undefined}
-      >
-        {isMobile ? (
-          <>
-            {verdict ? (
-              <>
-                <b>{verdict.lead}</b>
-                {' '}
-                <MarkedText text={verdict.text} />
-                {verdict.action && (
-                  <>
-                    <span aria-hidden="true"> · </span>
-                    <VerdictAction action={verdict.action} onAction={onVerdictAction} />
-                  </>
-                )}
-              </>
-            ) : (count && <><b>{count.lead}</b>{` ${count.rest}`}</>)}
-            {/* On a phone the readout owns its row, so the ? ends that line rather than starting another. */}
-            <GuideLink section="lens" label="How the drive and rating bar works" />
-          </>
-        ) : (
-          <>
-            {/* Wrapped, because `.wf-lens-res` is the flex BOX that right-aligns and this span is what
-                ellipsises — see the stylesheet for why those cannot be one element. The verdict's
-                button is a SIBLING of the span for the same reason: inside it, it would be clipped. */}
-            <span title={verdict ? `${verdict.lead} ${verdict.text}` : undefined}>
-              {verdict ? (
-                <>
-                  <b>{verdict.lead}</b>
-                  {' '}
-                  <MarkedText text={verdict.text} />
-                </>
-              ) : formatLensReadout({
-                tierLabel: tier.label,
-                // The predicate itself, not `!overridden` — those differ for a locked control, which
-                // is pinned to Any and has overridden false while sitting nowhere near the default.
-                isDefault: tierId === defaultTierId,
-                weekend,
-                // Away the default is the ORIGIN's, so the readout must not call it the day's.
-                originDefault: Boolean(defaultFromOrigin),
-                ratingLabel: ratingLens.floor?.label,
-                spotCount,
-                reachMeasured,
-                reachedCount,
-                windowCount,
-              })}
-            </span>
-            {verdict?.action && <VerdictAction action={verdict.action} onAction={onVerdictAction} />}
-          </>
-        )}
-      </span>
-      {!isMobile && <GuideLink section="lens" label="How the drive and rating bar works" />}
-      {/* ⚠️ Always mounted, and a direct child of the bar: a `role` added to a node that mounts with
-          its content is not announced, and the verdict appears in response to a chip press right
-          above it. Outside the `isMobile` branch so a resize does not remount it, and never inside
-          `.wf-lens-res`, whose `> span` rule would clip it. The visible line is not a live region —
-          the count changes on every chip press and would be noise. */}
-      <span
-        role="status"
-        aria-live="polite"
-        data-testid="window-first-lens-verdict-status"
-        className="sr-only"
-      >
-        {verdict?.announce ?? ''}
-      </span>
+      {isMobile && marks}
+
+      {/* The readout is the plan-level verdict and nothing else: with none, no element is drawn. */}
+      {verdict && <VerdictReadout verdict={verdict} isMobile={isMobile} onAction={onVerdictAction} />}
+      {!isMobile && <GuideLink className="wf-lens-q" section="lens" label="How the drive and rating bar works" />}
     </div>
+    {/* ⚠️ Always mounted, and a sibling of the bar, OUTSIDE its `inert` subtree: a `role` added to a node that mounts with
+        its content is not announced, and the verdict appears in response to a chip press right
+        above it. Outside the `isMobile` branch so a resize does not remount it, and never inside
+        the lens (the commit that clears `inert` would then also write the text, and the region would enter the tree already
+        holding it: the failure this comment warns about) and never inside `.wf-lens-res`, whose `> span` rule would clip it. The visible line is not a live region —
+        the count changes on every chip press and would be noise. */}
+    <span
+      role="status"
+      aria-live="polite"
+      data-testid="window-first-lens-verdict-status"
+      className="sr-only"
+    >
+      {verdict?.announce ?? ''}
+    </span>
+    </>
   );
 }
 
 WindowFirstLensBar.propTypes = {
-  lens: PropTypes.shape({
-    tier: PropTypes.shape({ id: PropTypes.string, label: PropTypes.string }).isRequired,
-    tierId: PropTypes.string.isRequired,
-    defaultTier: PropTypes.shape({ label: PropTypes.string }).isRequired,
-    defaultTierId: PropTypes.string.isRequired,
-    weekend: PropTypes.bool.isRequired,
-    /** True while the default on show is the origin's rather than the day's. */
-    defaultFromOrigin: PropTypes.bool,
-    overridden: PropTypes.bool.isRequired,
-    locked: PropTypes.bool.isRequired,
-    selectTier: PropTypes.func.isRequired,
-    resetToDefault: PropTypes.func.isRequired,
-  }).isRequired,
-  ratingLens: PropTypes.shape({
-    floor: PropTypes.shape({ id: PropTypes.string, label: PropTypes.string }),
-    floorId: PropTypes.string.isRequired,
-    selectFloor: PropTypes.func.isRequired,
-  }).isRequired,
+  lens: LENS_SHAPE.isRequired,
+  ratingLens: RATING_LENS_SHAPE.isRequired,
   /** The away origin's base town, or null at home. */
   originBase: PropTypes.string,
-  spotCount: PropTypes.number.isRequired,
-  /**
-   * Whether ANY drive time exists for the reach tier to gate on — false for a reader with no home
-   * postcode. Withholds the "within reach" wording from the readout, never the numbers. §6 clause 7:
-   * "no count describes a set that was never filtered". Defaults true, the pre-M5 wording.
-   */
-  reachMeasured: PropTypes.bool,
-  /** Defaults to {@code spotCount} — with no floor set the two are equal and no "of N" is drawn. */
-  reachedCount: PropTypes.number,
-  windowCount: PropTypes.number.isRequired,
   /** Whether the bar has left its resting place — the shell's sentinel answers it (M3). */
   stuck: PropTypes.bool,
+  /**
+   * Whether the lens is past its welcome: This week is behind the reader, so the controls (which gate nothing below it) are
+   * not drawn (`visibility: hidden` and `inert`; the sticky slot stays). The shell owns the state (`useLensPastWeek`).
+   */
+  hidden: PropTypes.bool,
+  /** The callback ref the shell's `useLensPastWeek` measures the lens through. */
+  attachLens: PropTypes.func,
+  /** The focus handlers that hold the lens drawn under KEYBOARD focus (`useLensPastWeek`). */
+  focusProps: PropTypes.shape({ onFocus: PropTypes.func, onBlur: PropTypes.func }),
   /** The plan-level verdict line, or null. See the component's own note. */
-  verdict: PropTypes.shape({
-    lead: PropTypes.string.isRequired,
-    text: PropTypes.string.isRequired,
-    action: PropTypes.shape({
-      kind: PropTypes.string.isRequired,
-      id: PropTypes.string.isRequired,
-      label: PropTypes.string.isRequired,
-    }),
-    announce: PropTypes.string.isRequired,
-  }),
+  verdict: VERDICT_SHAPE,
   /** Applies a verdict action; the shell moves the lens and focus. */
   onVerdictAction: PropTypes.func,
+  /** The phone's open popover, {@code 'drive'}, {@code 'rating'} or null (the shell's state, cleared by {@code closeShellLayers}). */
+  popover: POPOVER_NAME,
+  /** Sets it ({@code 'drive'}, {@code 'rating'} or null). */
+  onPopoverChange: PropTypes.func,
 };

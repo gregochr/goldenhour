@@ -99,7 +99,6 @@ class ComingUpAssemblerTest {
         assertThat(entry.bits()).isCloseTo(9.51, org.assertj.core.data.Offset.offset(0.05));
         assertThat(entry.family()).isEqualTo("night-sky");
         assertThat(entry.metric()).isEqualTo("~20/hr");
-        assertThat(entry.kindTag()).isEqualTo("Almanac");
         assertThat(entry.action().kind()).isEqualTo("dark-sky-spots");
         // Non-tide types default the median magnitude, which is "by definition typical" (D4),
         // never provisional — interim must default false, not true, or the badge can never fire.
@@ -157,8 +156,6 @@ class ComingUpAssemblerTest {
         assertThat(entry.interim()).isFalse();
         // "sets " appears in the shadow meta, so the representative sets while still eclipsed.
         assertThat(entry.superlative()).isEqualTo("sets in shadow");
-        assertThat(entry.aside())
-                .isEqualTo("No filter needed — bracket, the shadow is ~10 stops under the lit edge");
         // "since" wins over markScoreNotes' generic rarity-carried phrasing.
         assertThat(entry.scoreNote()).isEqualTo("The first visible from here since September 2025.");
         assertThat(entry.meta()).doesNotContainKeys(
@@ -191,8 +188,6 @@ class ComingUpAssemblerTest {
         // to three years" (the plan's own worked figure — lunar-eclipse-plan.md §1 row 12).
         assertThat(entry.scoreNote()).isEqualTo(
                 "It is rare enough to flag on its own.");
-        assertThat(entry.aside())
-                .isEqualTo("No filter needed — bracket, the shadow is ~10 stops under the lit edge");
     }
 
     @Test
@@ -385,7 +380,7 @@ class ComingUpAssemblerTest {
         assertThat(entry.scoreNote()).isEqualTo("An unusually big one carries it, not rarity.");
     }
 
-    // ── id, kindTag, region-scope fact ──────────────────────────────────────
+    // ── id, region-scope fact ──────────────────────────────────────
 
     @Test
     @DisplayName("id is deterministic: type:startDate:endDate")
@@ -664,6 +659,7 @@ class ComingUpAssemblerTest {
         ComingUpEntry entryC = response.entries().get(2);
         // A (5.0) is biggest-so-far, and C (6.0) is bigger and later -> A claims "biggest until C".
         assertThat(entryA.superlative()).isEqualTo("biggest until " + fmt(cStart));
+        assertThat(entryA.threshold()).contains("3.0").contains("6.0");
         // B (3.0) is NOT biggest-so-far — A already beat it — so no claim, even though C is both
         // later and bigger than B. The pre-fix code compared B only against C and got this wrong.
         assertThat(entryB.superlative()).isNull();
@@ -708,12 +704,11 @@ class ComingUpAssemblerTest {
 
         // A still knows B (6.0, now the merged card) is the next bigger run.
         assertThat(entryA.superlative()).isEqualTo("biggest until " + fmt(bStart));
-        assertThat(entryA.threshold()).contains("6.0").contains("7.0");
         // B hosts, so its own superlative and threshold now appear on the merged card.
         assertThat(merged.superlative()).isEqualTo("biggest until " + fmt(cStart));
         assertThat(merged.threshold()).contains("4.0").contains("7.0");
-        assertThat(entryC.threshold()).contains("4.0").contains("6.0");
         assertThat(entryC.superlative()).isNull();
+        assertThat(entryC.threshold()).contains("4.0").contains("6.0");
     }
 
     // ── coincidence merge (plan D10; shape: supermoon-tide-run-plan.md) ──────
@@ -1559,8 +1554,9 @@ class ComingUpAssemblerTest {
     @DisplayName("§4.7: a paired partner whose enrichment throws is dropped with a warning — the "
             + "eligible event is still served, unmerged, and the build succeeds")
     void aPartnerWhoseEnrichmentThrowsNeverFailsTheFeed() {
+        // A null answer, not a throwing read: reads degrade, so only a fault past them still drops a partner.
         when(tideRunBuilder.peakRange(eq(datesOf(oct(23), oct(26))), eq(COASTAL_ROSTER)))
-                .thenThrow(new IllegalStateException("db down"));
+                .thenReturn(null);
         AlmanacEvent planRun = event(oct(23), oct(26), "spring-tide", "Spring tide run", runMeta(oct(24), oct(24)));
 
         ComingUpResponse response = assembler.assemble(BUILT,

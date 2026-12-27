@@ -17,6 +17,11 @@ export function dayFire(overrides = {}) {
   };
 }
 
+/** A fire that started on its slot and took 55 seconds. */
+export const briefFire = (at, overrides = {}) => dayFire({
+  at, startedAt: at, completedAt: new Date(Date.parse(at) + 55_000).toISOString().replace('.000Z', 'Z'), ...overrides,
+});
+
 /** A scheduled job's entry in the served day ({@code kind: SCHEDULED}), one fire unless {@code fires} is given. */
 export function dayJob(overrides = {}) {
   return {

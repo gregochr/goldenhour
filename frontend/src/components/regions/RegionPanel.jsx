@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import PropTypes from 'prop-types';
+import StaleNote from '../shared/StaleNote.jsx';
 import PanelShell from '../data/PanelShell.jsx';
 import PanelSection from '../data/PanelSection.jsx';
 import KvList from '../data/KvList.jsx';
@@ -29,12 +30,12 @@ EditableValue.propTypes = {
 
 /** The base town as one line: the name and its coordinates, or "Not set" (a region without a base is ordinary). */
 function BaseValue({ region }) {
-  if (!region.baseName) return <span className="text-plex-text-muted">Not set</span>;
+  if (!region.baseName) return <span className="text-ink-3">Not set</span>;
   return (
     <>
       {region.baseName}
       {region.baseLat != null && region.baseLon != null && (
-        <span className="ml-2 font-mono text-[11.5px] text-plex-text-secondary">
+        <span className="ml-2 tabular-nums text-row text-ink-2">
           {region.baseLat}, {region.baseLon}
         </span>
       )}
@@ -49,8 +50,8 @@ function ActionRow({ title, hint, hintId = undefined, children }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2">
       <div className="min-w-0">
-        <p className="text-sm text-plex-text">{title}</p>
-        <p id={hintId} className="text-xs text-plex-text-secondary">{hint}</p>
+        <p className="text-sm text-ink">{title}</p>
+        <p id={hintId} className="text-xs text-ink-2">{hint}</p>
       </div>
       {children}
     </div>
@@ -60,24 +61,10 @@ function ActionRow({ title, hint, hintId = undefined, children }) {
 ActionRow.propTypes = { title: PropTypes.string.isRequired, hint: PropTypes.string.isRequired, hintId: PropTypes.string, children: PropTypes.node };
 
 /**
- * The region panel (plan §5.4): Details (Name, Base), Sub-regions and Region actions.
- *
- * <p>Region actions are honest about the server rule (D3): a region with switched-on locations cannot be turned
- * off, so the button is disabled and says why, with a link to those locations. A region with none turns off at
- * once, with no dialog (nothing is hidden from a reader that was not already). A failed toggle has already
- * reverted in the parent; its sentence (the server's, e.g. a 409 race) shows under the action.
- *
- * @param {object} props
- * @param {object} props.region the region row with its counts ({@code buildRegionRows})
- * @param {() => void} props.onClose closes the panel
- * @param {() => void} props.onRename opens the Rename form
- * @param {() => void} props.onEditBase opens the Edit base form
- * @param {(region: object) => void} props.onToggle turns the region on or off
- * @param {boolean} props.toggling a toggle is in flight
- * @param {string} props.toggleError the server's sentence for the last refused toggle of this region
+ * The one Region actions row. A function, not a component: as a component, a focused Turn off would be kept when the
+ * region becomes blocked (React would unwrap the blocked branch's Fragment and reuse the row).
  */
-export default function RegionPanel({ region, onClose, onRename, onEditBase, onToggle, toggling, toggleError }) {
-  const hintId = useId();
+function regionAction({ region, toggling, onToggle, hintId }) {
   const blocked = region.enabled && region.enabledLocationCount > 0;
   const n = region.enabledLocationCount;
 
@@ -100,7 +87,7 @@ export default function RegionPanel({ region, onClose, onRename, onEditBase, onT
         </ActionRow>
         <a
           href={`#manage/locations?region=${region.id}`}
-          className="inline-flex min-h-9 items-center text-xs text-plex-gold underline hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+          className="inline-flex min-h-9 items-center text-xs text-on underline hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
           data-testid="region-show-locations"
         >
           Show them
@@ -116,7 +103,28 @@ export default function RegionPanel({ region, onClose, onRename, onEditBase, onT
       </ActionRow>
     );
   }
+  return action;
+}
 
+/**
+ * The region panel (plan §5.4): Details (Name, Base), Sub-regions and Region actions.
+ *
+ * <p>Region actions are honest about the server rule (D3): a region with switched-on locations cannot be turned
+ * off, so the button is disabled and says why, with a link to those locations. A region with none turns off at
+ * once, with no dialog (nothing is hidden from a reader that was not already). A failed toggle has already
+ * reverted in the parent; its sentence (the server's, e.g. a 409 race) shows under the action.
+ *
+ * @param {object} props
+ * @param {object} props.region the region row with its counts ({@code buildRegionRows})
+ * @param {() => void} props.onClose closes the panel
+ * @param {() => void} props.onRename opens the Rename form
+ * @param {() => void} props.onEditBase opens the Edit base form
+ * @param {(region: object) => void} props.onToggle turns the region on or off
+ * @param {boolean} props.toggling a toggle is in flight
+ * @param {string} props.toggleError the server's sentence for the last refused toggle of this region
+ */
+export default function RegionPanel({ region, onClose, onRename, onEditBase, onToggle, toggling, toggleError }) {
+  const hintId = useId();
   return (
     <PanelShell
       title={region.name}
@@ -125,6 +133,7 @@ export default function RegionPanel({ region, onClose, onRename, onEditBase, onT
       testIdPrefix="region-panel"
       testId="region-reader-panel"
     >
+      <StaleNote placeKey={`region:${region.id}`} />
       <PanelSection label="Details" testId="region-details">
         <KvList
           items={[
@@ -153,19 +162,19 @@ export default function RegionPanel({ region, onClose, onRename, onEditBase, onT
         label="Sub-regions"
         testId="region-sub-regions"
         action={(
-          <span className="font-mono text-[11px] text-plex-text-secondary" data-testid="region-sub-regions-summary">
+          <span className="tabular-nums text-meta text-ink-2" data-testid="region-sub-regions-summary">
             {region.subRegionCount} · {locationsText(region.locationCount)}
           </span>
         )}
       >
         {region.subRegions.length === 0 ? (
-          <p className="text-sm text-plex-text-muted" data-testid="region-no-sub-regions">No sub-regions.</p>
+          <p className="text-sm text-ink-3" data-testid="region-no-sub-regions">No sub-regions.</p>
         ) : (
           <ul className="flex flex-col">
             {region.subRegions.map((sub) => (
-              <li key={sub.id} className="flex items-baseline justify-between gap-3 py-1 text-[13px] text-plex-text" data-testid={`region-sub-region-${sub.id}`}>
+              <li key={sub.id} className="flex items-baseline justify-between gap-3 py-1 text-ctl text-ink" data-testid={`region-sub-region-${sub.id}`}>
                 <span className="min-w-0 truncate">{sub.name}</span>
-                <span className="shrink-0 font-mono text-[11.5px] text-plex-text-secondary">{locationsText(sub.locationCount)}</span>
+                <span className="shrink-0 tabular-nums text-row text-ink-2">{locationsText(sub.locationCount)}</span>
               </li>
             ))}
           </ul>
@@ -173,9 +182,9 @@ export default function RegionPanel({ region, onClose, onRename, onEditBase, onT
       </PanelSection>
 
       <PanelSection label="Region actions" testId="region-actions">
-        {action}
+        {regionAction({ region, toggling, onToggle, hintId })}
         {toggleError && (
-          <p role="alert" className="mt-1 text-xs text-plex-error" data-testid="region-toggle-error">{toggleError}</p>
+          <p role="alert" className="mt-1 text-xs text-danger" data-testid="region-toggle-error">{toggleError}</p>
         )}
       </PanelSection>
     </PanelShell>

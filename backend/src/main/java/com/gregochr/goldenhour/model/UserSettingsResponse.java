@@ -16,10 +16,6 @@ import java.time.LocalDate;
  * @param localRadiusMiles      the caller's Close to home radius in miles, or null when never
  *                              chosen (the service applies the default)
  * @param driveTimesCalculatedAt   when drive times were last calculated, or null
- * @param mapColourScale           which ramp paints the map — {@code "temp"} or {@code "verdict"},
- *                                 or null when never chosen. Raw pass-through, deliberately not
- *                                 defaulted here: a later stage needs to tell "never chose" apart
- *                                 from "explicitly chose verdict" to change the default safely.
  * @param comingUpLastSeenDate     the Europe/London civil date the caller last opened the "Coming
  *                                 up" tab, or null when they never have. A DATE, not the stored
  *                                 instant, deliberately (plan D3): the client compares it against
@@ -28,15 +24,19 @@ import java.time.LocalDate;
  *                                 .civilDate}) and the timestamp column remains the durable truth.
  * @param mapTideMode              which tide cues the phone Map tab shows — {@code "auto"},
  *                                 {@code "always"} or {@code "off"}, or null when never chosen.
- *                                 Raw pass-through, deliberately not defaulted here, matching
- *                                 {@code mapColourScale}'s reasoning (map-mobile-sheet-plan.md M4).
+ *                                 Raw pass-through, deliberately not defaulted here: a later stage needs
+ *                                 to tell "never chose" from "explicitly chose" (map-mobile-sheet-plan.md M4).
  * @param postcodePromptDue        whether the app should ask this caller for a home postcode now:
  *                                 {@code true} exactly when they have no home postcode AND have
  *                                 never dismissed the prompt. Computed on the server for every
  *                                 response, never inferred by a client, so an existing account
  *                                 without a postcode is asked once and a postcode saved anywhere
  *                                 ends the question (login-registration plan §2 #3)
- * @param marketingEmailOptIn      whether the caller has consented to marketing email (feature updates and
+ * @param placesHintDue            whether the one-time "Your places appear here" hint is still
+ *                                 to be shown: {@code true} until the caller dismisses it or makes their
+ *                                 first favourite of any kind (screen-spec D8). Computed on the server,
+ *                                 never inferred by a client
+ * @param marketingEmailOptIn     whether the caller has consented to marketing email (feature updates and
  *                                 photography tips), read from the user row; false for an account that
  *                                 never ticked the registration box. Personal data, so it rides this
  *                                 never-cached path and no shared payload
@@ -51,9 +51,9 @@ public record UserSettingsResponse(
         String homePlaceName,
         Integer localRadiusMiles,
         Instant driveTimesCalculatedAt,
-        String mapColourScale,
         LocalDate comingUpLastSeenDate,
         String mapTideMode,
         boolean postcodePromptDue,
+        boolean placesHintDue,
         boolean marketingEmailOptIn) {
 }

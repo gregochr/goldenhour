@@ -6,6 +6,9 @@ import SubRegionPicker from '../subregions/SubRegionPicker.jsx';
 import useConfirmDialog from '../../hooks/useConfirmDialog.js';
 import { saveUserSubRegions } from '../../api/userApi.js';
 import { apiErrorMessage } from '../../utils/apiError.js';
+import useLateRefusal from '../../hooks/useLateRefusal.js';
+import { noAnswer } from '../../utils/noAnswer.js';
+import { unansweredAct } from '../../utils/userAdmin.js';
 
 /**
  * Change picks (handoff B4): the panel body becomes the shared {@code SubRegionPicker} in edit mode at the
@@ -21,7 +24,19 @@ import { apiErrorMessage } from '../../utils/apiError.js';
  * @param {(state: object, toast: string) => void} props.onSaved told the new state and the toast to show
  */
 export default function UserChangePicks({ user, state, onClose, onCancel, onSaved }) {
-  const [value, setValue] = useState(() => state.picks.map((pick) => pick.areaId));
+  // Only what was changed here is held, against picks that can be read again: a pick another save has just stored
+  // stays chosen, and past the limit the admin decides which to drop.
+  const [draft, setDraft] = useState({ added: [], removed: [] });
+  const held = state.picks.map((pick) => pick.areaId);
+  const value = [
+    ...held.filter((id) => !draft.removed.includes(id)),
+    ...draft.added.filter((id) => !held.includes(id)),
+  ];
+  const choose = (next) => setDraft({
+    added: next.filter((id) => !held.includes(id)),
+    removed: held.filter((id) => !next.includes(id)),
+  });
+  const begin = useLateRefusal();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const { openDialog, closeDialog, dialogElement } = useConfirmDialog();
@@ -29,11 +44,15 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
   async function persist(areaIds, toast) {
     setSaving(true);
     setError('');
+    const refused = begin(`picks:${user.id}`);
     try {
       const next = await saveUserSubRegions(user.id, areaIds);
       onSaved(next, toast);
     } catch (err) {
-      setError(apiErrorMessage(err, `Couldn't save ${user.username}'s picks. Try again.`));
+      const fallback = `Couldn't save ${user.username}'s picks. Try again.`;
+      const toast = noAnswer(err) ? unansweredAct(`save ${user.username}'s picks`)
+        : `Couldn't save ${user.username}: ${apiErrorMessage(err, 'try again.')}`;
+      refused(setError, apiErrorMessage(err, fallback), toast, user.username);
     } finally {
       setSaving(false);
     }
@@ -47,7 +66,7 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
       maxWidth: 'sm',
       onConfirm: () => {
         closeDialog();
-        persist([], `Cleared all of ${user.username}'s picks.`);
+        void persist([], `Cleared all of ${user.username}'s picks.`);
       },
     });
   }
@@ -55,13 +74,13 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
   const overLimit = value.length > state.limit;
   const footer = (
     <div className="flex flex-col gap-3 px-[18px] py-4 max-[639px]:px-4">
-      <p className="text-xs text-plex-text-secondary">
+      <p className="text-xs text-ink-2">
         Saving also clears their lock, so they can change their picks again straight away.
       </p>
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
-          className="rounded-sm px-1 py-0.5 text-sm text-plex-coral hover:text-plex-coral-bright focus-visible:outline-2 focus-visible:outline-plex-gold disabled:opacity-40 max-[639px]:min-h-11"
+          className="rounded-sm px-1 py-0.5 text-sm text-danger hover:text-danger-2 focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40 max-[639px]:min-h-11"
           onClick={handleClearAll}
           disabled={saving || state.picks.length === 0}
           data-testid="clear-all-picks"
@@ -71,7 +90,7 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="rounded-sm px-1 py-0.5 text-sm text-plex-text-secondary hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+            className="rounded-sm px-1 py-0.5 text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
             onClick={onCancel}
             disabled={saving}
             data-testid="change-picks-cancel"
@@ -103,12 +122,16 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
         footer={footer}
       >
         <div className="flex flex-col gap-3 px-[18px] py-4 max-[639px]:px-4">
-          <ErrorBanner message={error} data-testid="change-picks-error" />
+          {error && (
+            <div role="alert">
+              <ErrorBanner message={error} data-testid="change-picks-error" />
+            </div>
+          )}
           <SubRegionPicker
             options={state.options ?? []}
             value={value}
             limit={state.limit}
-            onChange={setValue}
+            onChange={choose}
             showCount={false}
             testIdPrefix="admin-picker"
           />

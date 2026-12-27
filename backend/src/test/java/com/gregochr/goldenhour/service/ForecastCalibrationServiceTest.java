@@ -184,10 +184,11 @@ class ForecastCalibrationServiceTest {
                 mistPair(1, 3, 3, "LIKELY", null),
                 mistPair(2, 3, 3, "LIKELY", SeenTag.FLAT),
                 mistPair(3, 3, 3, "LIKELY", SeenTag.COLOUR),
-                mistPair(4, 3, 3, "LIKELY", SeenTag.MIST)));
+                mistPair(4, 3, 3, "LIKELY", SeenTag.MIST),
+                mistPair(5, 3, 3, "LIKELY", SeenTag.CLEAR)));
 
         assertThat(service.report(FROM, TO).mistProneSeenCounts().keySet())
-                .containsExactly("COLOUR", "MIST", "FLAT", "UNTAGGED");
+                .containsExactly("COLOUR", "MIST", "FLAT", "CLEAR", "UNTAGGED");
     }
 
     @Test

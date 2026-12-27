@@ -1,8 +1,8 @@
 import { isFarSpot } from './reachLens.js';
-import { rampHex } from './scoreRamp.js';
+import { BADGE_INK_DARK, BADGE_INK_LIGHT } from './palette.js';
 
 /**
- * The spots in a shooting window — the film strip's descriptors, its ordering, and its badge.
+ * The spots in a shooting window — the spot sheet's descriptors, their ordering, and the badge.
  *
  * <h2>Two contracts, joined here</h2>
  *
@@ -13,11 +13,11 @@ import { rampHex } from './scoreRamp.js';
  * key both carry, since the reach contract has no location name at all. A slot cached before slots
  * carried an id joins to nothing and simply renders without its reach line.
  *
- * <h2>The strip reads the same slot population the header star does</h2>
+ * <h2>The spots read the same slot population the header star does</h2>
  *
  * <p>{@code PlanWindowProjector.bestRating} takes a max over <em>regioned, non-canopy</em> slots,
- * falling back to canopy slots only when the window has nothing else. If the strip read a wider set
- * it could show a spot rated above the header's {@code best N★} — a card contradicting its own
+ * falling back to canopy slots only when the window has nothing else. If the spots were read from a wider set
+ * one could show a spot rated above the header's {@code best N★} — a card contradicting its own
  * heading. So both rules are mirrored here:
  *
  * <ul>
@@ -27,8 +27,8 @@ import { rampHex } from './scoreRamp.js';
  *       and mist — the opposite of what a sky rating means — so a wood's 4★ beside a coast's 4★
  *       would be two opposite claims in one badge. CLAUDE.md is explicit that anything reducing a
  *       slot to one number must filter on this flag, and a badge is exactly that. The cost is real:
- *       a wood in bluebell season is a genuinely good destination that this strip will not list.
- *       P11's drill-down, which can carry a type control and a second vocabulary, is where that
+ *       a wood in bluebell season is a genuinely good destination that this list will not name.
+ *       The drill-down ({@code WindowSpotSheet}), which can carry a type control and a second vocabulary, is where that
  *       belongs — not a badge whose colour would mean the opposite of its neighbours'.</li>
  * </ul>
  */
@@ -37,34 +37,10 @@ import { rampHex } from './scoreRamp.js';
 const MIN_RATING = 1;
 const MAX_RATING = 5;
 
-/**
- * The two inks a rating badge may print in.
- *
- * <p>Literals rather than tokens because {@link readableInkOn} does contrast arithmetic on them,
- * and a {@code var()} would leave the maths describing a colour the badge no longer uses. The dark
- * one is the ink the (since deleted) v2 map marker printed its own rating in; it hard-coded it until
- * the v1-retirement §8.13 fix, which measured 2.96:1 at 1★ and 3.70:1 at 2★ on the ramp — D3's
- * review finding. Every ink choice now goes through {@link readableInkOn}.
- *
- * <p>⚠️ <b>The light ink is pure white and not {@code --color-plex-text}, and that changed with the
- * ramp (D2).</b> Against the old five-bucket marker palette the app's own cream cleared AA on every
- * step it was chosen for; against the score ramp it does not. Measured on the five ramp stops, cream
- * (#F2E7D3) gives 4.92 / <b>3.94</b> / 1.78 / 1.64 / 2.05 and the dark ink gives 2.96 / <b>3.70</b>
- * / 8.19 / 8.90 / 7.12 — so at 2★ (#C8452F) <em>neither</em> reaches the 4.5:1 this 10px badge
- * needs, and the swap would have shipped one step below AA. White gives 6.03 / <b>4.83</b> / 2.18 /
- * 2.01 / 2.51, so every step clears with the same two-ink derivation, and white flips to the dark
- * ink at exactly the step the cream would have (between 2★ and 3★ — <em>not</em> where the old
- * palette flipped, which was between 1★ and 2★ and again between 4★ and 5★, since that palette
- * peaked in the middle). The alternative — darkening the 2★ stop — would have broken D2's whole
- * point, which is that the badge and the field beneath it mean the same thing by the same colour.
- */
-const BADGE_INK_LIGHT = '#FFFFFF';
-const BADGE_INK_DARK = '#0F172A';
-
 /** sRGB relative luminance, per WCAG 2.2. Expects `#RRGGBB`. */
 function luminance(hex) {
   const channels = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
@@ -88,12 +64,10 @@ function contrast(a, b) {
  * Whichever of the two badge inks is more readable on the given fill.
  *
  * <p><b>Derived rather than tabulated, because the palette it reads is not this file's to change.</b>
- * The badge's palette is now {@code scoreRamp} (D2), whose luminance peaks at 4★ and falls away on
- * both sides — so no single ink clears AA on all five steps. Dark ink fails on 1★ and 2★ (2.96:1,
- * 3.70:1); the light ink fails on 3★, 4★ and 5★. Picking per step is therefore forced, and computing
- * it means a palette change cannot silently drop a step below AA the way five hard-coded pairs
- * would — which is exactly what the swap onto the ramp would have done at 2★ had the ink pair not
- * been re-measured with it (see {@link BADGE_INK_LIGHT}).
+ * The badge's palette is {@code scoreRamp} (D2), whose two themes run in opposite directions, so one ink cannot
+ * clear AA on all five steps: on the dark ramp white reads 1★ and 2★ and the dark ink 3★ to 5★; the light ramp takes
+ * the dark ink on 1★ to 4★ and white on 5★. Computing it means a palette change cannot silently drop a step below AA
+ * the way five hard-coded pairs would.
  *
  * @param {string} fillHex the badge fill, `#RRGGBB`
  * @returns {string} the ink to print the rating in
@@ -113,7 +87,7 @@ export function readableInkOn(fillHex) {
  * <p><b>The fill comes from {@code scoreRamp} (D2, P5), and the gate had to be written out to keep
  * that from changing what the badge shows.</b> The old five-key marker table answered
  * {@code undefined} for anything outside its keys, so the old {@code fill ?} test was the domain
- * check as well as the null check. {@code rampHex} is defined on the continuum and <em>clamps</em>,
+ * check as well as the null check. The ramp's `hex` is defined on the continuum and <em>clamps</em>,
  * so it answers a colour for 0, for 6 and for 2.5 — which would have put a badge on an unrated spot
  * and printed "2.5★" where the table drew nothing. The bounds are {@link MIN_RATING}/{@link
  * MAX_RATING}, the <em>rating's</em> own, and deliberately not the ramp's {@code RAMP_MIN}/
@@ -126,11 +100,12 @@ export function readableInkOn(fillHex) {
  * reaches it.
  *
  * @param {?number} rating 1–5, or null
+ * @param {{hex: Function}} ramp the theme's ramp (`rampFor(theme)`), so a theme change repaints the badge
  * @returns {?{background: string, color: string}} inline style, or null
  */
-export function spotBadgeStyle(rating) {
+export function spotBadgeStyle(rating, ramp) {
   if (!Number.isInteger(rating) || rating < MIN_RATING || rating > MAX_RATING) return null;
-  const fill = rampHex(rating);
+  const fill = ramp.hex(rating);
   return { background: fill, color: readableInkOn(fill) };
 }
 
@@ -139,7 +114,7 @@ export function spotBadgeStyle(rating) {
  *
  * <p><b>One comparator, exported, because the footer states the order it claims.</b> §6 requires a
  * footer's claimed sort to match what is rendered, and the only way to guarantee that is for the
- * sentence and the sort to read the same function. P11's drill-down ranks the same spots and takes
+ * sentence and the sort to read the same function. The spot sheet and the card pools rank the same spots and take
  * this one rather than authoring a second.
  *
  * <p>Both nulls sort <em>last</em>, and for the same reason: an unknown is not a good. An unrated
@@ -210,6 +185,73 @@ function tideFactOf(slot, factsById, factsByName) {
 }
 
 /**
+ * This window's served per-location tide facts, by id and by name (a legacy slot has no id).
+ * First entry wins, as the server's one-per-location rule and `buildTideAlignmentIndex` both say.
+ */
+function indexTideFacts(eventSummary) {
+  const factsById = new Map();
+  const factsByName = new Map();
+  const facts = eventSummary?.window?.tideFacts;
+  for (const fact of Array.isArray(facts) ? facts : []) {
+    if (fact?.locationId != null && !factsById.has(fact.locationId)) factsById.set(fact.locationId, fact);
+    if (fact?.locationName && !factsByName.has(fact.locationName)) factsByName.set(fact.locationName, fact);
+  }
+  return { factsById, factsByName };
+}
+
+/**
+ * Outside the picks: the server's own marker, or a shaped list that does not name the place. A slot with no
+ * id cannot be matched, so only the marker claims it (`isOutsidePicks` makes the same call).
+ */
+function isGatedSlot(slot, allowedIds) {
+  return slot.gated === true
+    || (allowedIds instanceof Set && slot.locationId != null && !allowedIds.has(slot.locationId));
+}
+
+/**
+ * Adds the reader's own drive to the place, and whether it is beyond the default reach.
+ *
+ * <p>This and {@link addTide} write onto the spot, in key order, rather than returning objects to be spread into
+ * it: they run for every place in every window on each poll, and a spread there costs a copy per slot.
+ */
+function addReach(spot, reach, farOverMinutes) {
+  spot.driveMinutes = reach?.driveMinutes ?? null;
+  spot.distanceMiles = reach?.distanceMiles ?? null;
+  // MEASURED / PENDING / UNROUTABLE, served for home and derived for an away base
+  // (reach-scoped-card-plan D1); null when the origin has no entry for this place. A spot with no drive
+  // time and no status is unknown and passes every tier, exactly as before; only the gate reads UNROUTABLE.
+  spot.driveStatus = reach?.driveStatus ?? null;
+  // The drive point the minutes are measured to ("Glenridding"), when the place has one (R1c). Only when
+  // present, so a spot with none is shaped exactly as it was.
+  if (reach?.driveTo) spot.driveTo = reach.driveTo;
+  spot.far = isFarSpot(spot.driveMinutes, farOverMinutes);
+}
+
+/**
+ * Adds the tide facts the best-reach glyph reads (the card's `N on tide` chip and its `tideFit` were deleted in
+ * strip-back-plan.md SB1) — copied flat from THIS WINDOW'S served tide facts
+ * (`window.tideFacts`, joined by location id then name), never off the slot
+ * (docs/engineering/window-tide-facts-plan.md): tide is computed from stored tide tables and
+ * has nothing to do with Claude coverage, so it is served beside the slots rather than on
+ * them. The spot POPULATION still comes from slots, so the pool itself remains the one
+ * population every reader of tide on this card counts (plan §2/§5 #2) — a coastal location
+ * with a fact and no slot is not a spot, and a slot with no fact is a spot with no tide.
+ *
+ * <p>Coastal is `tideState != null` — the server's own "coastal with a derivable answer"
+ * predicate (tide-plan-card-plan.md §1 #1, §4 #8, §5 #5), and the only locations that have a
+ * fact at all. `tideAligned` and `tideGood` are keyed off `tideState` so an inland spot reads `null`
+ * ("no fit answer"), never `false` ("a mismatch nobody has a want for"). `tideQuality` is null except
+ * on an aligned fact (`@JsonInclude(NON_NULL)`), so a matched spot's quality is optional.
+ */
+function addTide(spot, fact) {
+  spot.tideState = fact?.tideState ?? null;
+  spot.tideAligned = fact?.tideState == null ? null : fact.tideAligned ?? null;
+  // Good water, with the one fallback for a payload that serves no `tideGood`.
+  spot.tideGood = fact?.tideState == null ? null : fact.tideGood ?? fact.tideAligned ?? null;
+  spot.tideQuality = fact?.tideAlignmentQuality ?? null;
+}
+
+/**
  * Builds the ordered spot descriptors for one window.
  *
  * @param {?object} eventSummary the window's event summary, carrying `regions[].slots[]` (the spot
@@ -223,7 +265,7 @@ function tideFactOf(slot, factsById, factsByName) {
  *        that gating and marking are the same judgement made once.
  * @param {?Set<*>} [allowedIds] the briefing's served {@code allowedLocationIds} as a Set, on a SHAPED body only
  *        (S5b-1). A slot the server marked {@code gated}, or one whose id that list does not name, becomes a spot
- *        with {@code gated: true} and no star: it stays in the list (the Map and the popup name it) but is in
+ *        with {@code gated: true} and no star: it stays in the list (the Map names it) but is in
  *        neither half of any count. Null leaves every spot exactly as it was.
  * @returns {Array} spot descriptors, ordered by {@link compareSpots}
  */
@@ -238,27 +280,15 @@ export function buildWindowSpots(eventSummary, reachById, farOverMinutes = null,
   // same fog that scores the wood well, so a rated-keyed test would hand that window to the wood.
   const canopyCounts = regioned.every(({ slot }) => slot.canopy);
 
-  // This window's served per-location tide facts, by id and by name (a legacy slot has no id).
-  // First entry wins, as the server's one-per-location rule and `buildTideAlignmentIndex` both say.
-  const factsById = new Map();
-  const factsByName = new Map();
-  const facts = eventSummary?.window?.tideFacts;
-  for (const fact of Array.isArray(facts) ? facts : []) {
-    if (fact?.locationId != null && !factsById.has(fact.locationId)) factsById.set(fact.locationId, fact);
-    if (fact?.locationName && !factsByName.has(fact.locationName)) factsByName.set(fact.locationName, fact);
-  }
+  const { factsById, factsByName } = indexTideFacts(eventSummary);
 
   return regioned
     .filter(({ slot }) => canopyCounts || !slot.canopy)
     .map(({ slot, regionName }) => {
       const reach = slot.locationId == null ? null : reachById?.get(slot.locationId);
-      const driveMinutes = reach?.driveMinutes ?? null;
       const fact = tideFactOf(slot, factsById, factsByName);
-      // Outside the picks: the server's own marker, or a shaped list that does not name the place. A slot with no
-      // id cannot be matched, so only the marker claims it (`isOutsidePicks` makes the same call).
-      const gated = slot.gated === true
-        || (allowedIds instanceof Set && slot.locationId != null && !allowedIds.has(slot.locationId));
-      return {
+      const gated = isGatedSlot(slot, allowedIds);
+      const spot = {
         key: String(slot.locationId ?? slot.locationName),
         locationId: slot.locationId ?? null,
         locationName: slot.locationName,
@@ -270,7 +300,7 @@ export function buildWindowSpots(eventSummary, reachById, farOverMinutes = null,
         // and a leave time derived from 21:25.
         //
         // RAW, not the formatted string, and the formatting happens per RENDERED card instead.
-        // `formatInstantUk` builds an `Intl` formatter per call (~0.09 ms against 0.002 ms cached),
+        // Formatting every slot costs something even with a cached formatter,
         // and this join runs over the whole roster × the rendered windows on every poll and every window
         // focus — 204 × 6 = 1,224 formats to serve the handful of cards actually drawn. Both
         // consumers call one pure function on these same two fields, so they cannot disagree.
@@ -285,35 +315,13 @@ export function buildWindowSpots(eventSummary, reachById, farOverMinutes = null,
         ...(!gated && slot.neighbourOutlier === true ? { neighbourOutlier: true } : {}),
         // Only when true, so a Pro, Admin or flag-off spot is shaped exactly as it was (S5b-1).
         ...(gated ? { gated: true } : {}),
-        driveMinutes,
-        distanceMiles: reach?.distanceMiles ?? null,
-        // MEASURED / PENDING / UNROUTABLE, served for home and derived for an away base
-        // (reach-scoped-card-plan D1); null when the origin has no entry for this place. A spot with no drive
-        // time and no status is unknown and passes every tier, exactly as before; only the gate reads UNROUTABLE.
-        driveStatus: reach?.driveStatus ?? null,
-        // The drive point the minutes are measured to ("Glenridding"), when the place has one (R1c). Only when
-        // present, so a spot with none is shaped exactly as it was.
-        ...(reach?.driveTo ? { driveTo: reach.driveTo } : {}),
-        far: isFarSpot(driveMinutes, farOverMinutes),
-        // The three tide facts `windowFirstCards.js#buildWindowCards` derives `tideFit` from, and
-        // `windowFirstTideRun.js` ranks the run on — copied flat from THIS WINDOW'S served tide facts
-        // (`window.tideFacts`, joined by location id then name), never off the slot
-        // (docs/engineering/window-tide-facts-plan.md): tide is computed from stored tide tables and
-        // has nothing to do with Claude coverage, so it is served beside the slots rather than on
-        // them. The spot POPULATION still comes from slots, so the pool itself remains the one
-        // population every reader of tide on this card counts (plan §2/§5 #2) — a coastal location
-        // with a fact and no slot is not a spot, and a slot with no fact is a spot with no tide.
-        //
-        // Coastal is `tideState != null` — the server's own "coastal with a derivable answer"
-        // predicate (tide-plan-card-plan.md §1 #1, §4 #8, §5 #5), and the only locations that have a
-        // fact at all. `tideAligned` is keyed off `tideState` so an inland spot reads `null` ("no fit
-        // answer"), never `false` ("a mismatch nobody has a want for"). `tideQuality` is null except
-        // on an aligned fact (`@JsonInclude(NON_NULL)`), and `meanQuality` below already treats a
-        // matched spot's quality as optional.
-        tideState: fact?.tideState ?? null,
-        tideAligned: fact?.tideState != null ? (fact.tideAligned ?? null) : null,
-        tideQuality: fact?.tideAlignmentQuality ?? null,
+        // The slot's served sky (docs/engineering/sky-symbols-plan.md, SK2): weather, not a rating, so it is never
+        // stripped and never derived here. Null when the slot has no weather.
+        sky: slot.sky ?? null,
       };
+      addReach(spot, reach, farOverMinutes);
+      addTide(spot, fact);
+      return spot;
     })
     .sort(compareSpots);
 }

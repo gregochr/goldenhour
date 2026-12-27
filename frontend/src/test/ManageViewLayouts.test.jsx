@@ -51,7 +51,7 @@ const EXPECTED = [
     ['locations', 'Locations'], ['regions', 'Regions'], ['areas', 'Areas'], ['tides', 'Tides'],
   ] },
   { group: 'people', label: 'People', tabs: [['users', 'Users'], ['waitlist', 'Waitlist']] },
-  { group: 'testing', label: 'Testing', tabs: [['skyeval', 'Sky Eval'], ['hottopics', 'Hot Topics'], ['rewind', 'Rewind']] },
+  { group: 'testing', label: 'Testing', tabs: [['skyeval', 'Sky Eval'], ['hottopics', 'Hot Topics'], ['warnings', 'Warnings'], ['rewind', 'Rewind']] },
 ];
 const ALL_TABS = EXPECTED.flatMap((g) => g.tabs.map(([value, label]) => ({ group: g.group, value, label })));
 
@@ -262,8 +262,8 @@ describe('ManageView — layout precedence and tablet', () => {
     fireEvent.click(screen.getByTestId('manage-tab-rewind'));
     setLayout('tablet');
     rerender(<ManageView onComplete={vi.fn()} />);
-    expect(screen.getByTestId('manage-group-testing').className).toContain('text-plex-gold');
-    expect(screen.getByTestId('manage-group-runs').className).not.toContain('text-plex-gold');
-    expect(screen.getByTestId('manage-tab-rewind').className).toContain('text-plex-text ');
+    expect(screen.getByTestId('manage-group-testing').className).toContain('text-on');
+    expect(screen.getByTestId('manage-group-runs').className).not.toContain('text-on');
+    expect(screen.getByTestId('manage-tab-rewind').className).toContain('text-ink ');
   });
 });

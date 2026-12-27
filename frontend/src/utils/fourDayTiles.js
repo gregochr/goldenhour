@@ -1,9 +1,10 @@
 import { laneDates, lastPlanDateStr, PLAN_OWNED_DAYS } from './comingUpHandoff.js';
 import { shiftDateStr } from './mapDates.js';
 import { topicStyle } from './topicPalette.js';
+import { formatDate } from './intlFormat.js';
 
 /**
- * The "Next four days" topic tiles' model — now the source of At a Glance's "The days ahead" lanes, which
+ * The "Next four days" topic tiles' model — now the source of This week's day lanes, which
  * {@link buildGlanceLanes} re-buckets and {@code WindowGlanceLanes} draws through {@code WindowFirstHeatStrip}
  * (days-ahead-lanes-plan.md; it began as the stacked day-header pills of glance-topic-strip-plan.md). It began as
  * the Coming up tab's block of the same name (coming-up-glance-plan §3 T1), which that plan moved here, and
@@ -102,18 +103,16 @@ const RELATIVE_SHORT = ['today', 'tmrw', '+2', '+3'];
 
 /** `Fri` — short weekday, en-GB, noon UTC so no zone moves the date. */
 function dow(dateStr) {
-  return new Date(`${dateStr}T12:00:00Z`)
-    .toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+  return formatDate(new Date(`${dateStr}T12:00:00Z`), 'en-GB', { weekday: 'short', timeZone: 'UTC' });
 }
 
 /** `12` — day of the month. */
 function dayNum(dateStr) {
-  return new Date(`${dateStr}T12:00:00Z`)
-    .toLocaleDateString('en-GB', { day: 'numeric', timeZone: 'UTC' });
+  return formatDate(new Date(`${dateStr}T12:00:00Z`), 'en-GB', { day: 'numeric', timeZone: 'UTC' });
 }
 
 /** Whether an almanac entry is, or carries (in a coincidence line), one of these almanac types. */
-function holdsType(entry, wanted) {
+export function holdsType(entry, wanted) {
   return wanted.includes(entry?.type)
     || (entry?.coincidence ?? []).some((line) => wanted.includes(line?.type));
 }
@@ -132,7 +131,7 @@ function holdsType(entry, wanted) {
  * @param {object} entry a served almanac entry that holds a tide
  * @returns {?{first: string, last: string}} the tide's days, or null when the entry offers no evidence
  */
-function tideSpan(entry) {
+export function tideSpan(entry) {
   if ((entry.coincidence ?? []).length === 0) {
     return entry.startDate && entry.endDate ? { first: entry.startDate, last: entry.endDate } : null;
   }
@@ -168,6 +167,40 @@ function jumpFor(type, date, entries, rendered) {
 }
 
 /**
+ * The records that speak for a type's chip on a date.
+ *
+ * <p>Lane identity: only the records whose topic really covers this date speak for the chip, so a NIGHT topic's
+ * spill onto the next morning never lends its glance or routes to another night's topic merged beside it. An
+ * event that BEGAN before this date (a night topic read on its next morning) has no covering record: it is
+ * built from the records whose topic covers the PREVIOUS date, so the strip can still show it
+ * ({@code buildGlanceLanes}).
+ */
+function recordsFor(date, allRecords) {
+  const covering = allRecords.filter(({ topic }) => laneCoveredDates(topic).includes(date));
+  if (covering.length > 0) return { records: covering, coversDay: true };
+  const began = allRecords.filter(({ topic }) => laneCoveredDates(topic).includes(shiftDateStr(date, -1)));
+  return { records: began.length > 0 ? began : allRecords, coversDay: false };
+}
+
+/** The first window key on these records that Plan renders, or null. */
+function targetOf(records, openable) {
+  for (const { item } of records) {
+    if (item.key && openable.has(item.key)) return item.key;
+  }
+  return null;
+}
+
+/** The Map door of a weather chip, or null without a Map or a forecast for the date. */
+function mapDoorOf(date, records, glanceRecord, ctx) {
+  if (!ctx.hasMapDoor || !(ctx.forecastDates == null || ctx.forecastDates.includes(date))) return null;
+  // The window of the topic that SUPPLIED the glance (its text names that light), else the first
+  // record's, else the default for an unanchored topic.
+  const eventType = glanceRecord?.item.window ?? records[0].item.window
+    ?? (records[0].topic.eventType === NIGHT ? SUNSET : SUNRISE);
+  return { date, eventType };
+}
+
+/**
  * Builds the chip for one type on one date.
  *
  * @param {string} type the topic type
@@ -176,37 +209,15 @@ function jumpFor(type, date, entries, rendered) {
  *        each with the lane item (date, window, key) that put it there, in served order
  */
 function buildChip(type, date, allRecords, ctx) {
-  // Lane identity: only the records whose topic really covers this date speak for the chip, so a NIGHT topic's
-  // spill onto the next morning never lends its glance or routes to another night's topic merged beside it.
-  const covering = allRecords.filter(({ topic }) => laneCoveredDates(topic).includes(date));
-  const coversDay = covering.length > 0;
-  // An event that BEGAN before this date (a night topic read on its next morning) has no covering record: it is
-  // built from the records whose topic covers the PREVIOUS date, so the strip can still show it (`buildGlanceLanes`).
-  const began = coversDay ? [] : allRecords.filter(({ topic }) => laneCoveredDates(topic).includes(shiftDateStr(date, -1)));
-  const records = coversDay ? covering : (began.length > 0 ? began : allRecords);
+  const { records, coversDay } = recordsFor(date, allRecords);
   const first = records[0].topic;
-  const style = topicStyle(type, first.label);
+  const style = topicStyle(type, first.label, ctx.palette);
   const glanceRecord = records.find((r) => r.topic?.glance) ?? null;
   const glance = glanceRecord ? glanceRecord.topic.glance : null;
   const weather = glance?.weather === true;
 
   const windows = new Set(records.map((r) => r.item.window).filter(Boolean));
   const events = [SUNRISE, SUNSET].filter((w) => windows.has(w));
-
-  let target = null;
-  for (const { item } of records) {
-    if (item.key && ctx.openable.has(item.key)) { target = item.key; break; }
-  }
-
-  let mapDoor = null;
-  if (ctx.hasMapDoor && weather
-      && (ctx.forecastDates == null || ctx.forecastDates.includes(date))) {
-    // The window of the topic that SUPPLIED the glance (its text names that light), else the first
-    // record's, else the default for an unanchored topic.
-    const eventType = glanceRecord?.item.window ?? records[0].item.window
-      ?? (first.eventType === NIGHT ? SUNSET : SUNRISE);
-    mapDoor = { date, eventType };
-  }
 
   return {
     key: `${date}:${type}`,
@@ -222,9 +233,30 @@ function buildChip(type, date, allRecords, ctx) {
     coversDay,
     events,
     jump: jumpFor(type, date, ctx.entries, ctx.rendered),
-    mapDoor,
-    target,
+    mapDoor: weather ? mapDoorOf(date, records, glanceRecord, ctx) : null,
+    target: targetOf(records, ctx.openable),
   };
+}
+
+/** The set itself, or a set of the list (empty when there is none). */
+function asSet(value) {
+  return value instanceof Set ? value : new Set(value ?? []);
+}
+
+/** date → type → [{topic, item}] over the Plan days, both levels in first-seen (served) order. */
+function bucketByDate(hotTopics, dayDates, todayStr) {
+  const lastPlan = lastPlanDateStr(todayStr);
+  const byDate = new Map(dayDates.map((date) => [date, new Map()]));
+  for (const topic of hotTopics) {
+    if (!topic?.type || !topic.date) continue;
+    for (const item of laneDates(topic)) {
+      if (item.date < todayStr || item.date > lastPlan) continue;
+      const types = byDate.get(item.date);
+      if (!types.has(topic.type)) types.set(topic.type, []);
+      types.get(topic.type).push({ topic, item });
+    }
+  }
+  return byDate;
 }
 
 /**
@@ -239,25 +271,26 @@ function buildChip(type, date, allRecords, ctx) {
  * @param {Set<string>|Array<string>} [args.openableKeys] the `date:TYPE` keys of Plan's window cards
  * @param {?Array<string>} [args.forecastDates] the dates the reader holds a colour forecast for; null
  *        is "not known" and withholds no Map door, an array (even empty) is known
+ * @param {object} args.palette the theme's palette (`paletteFor(theme)`): the chips' colours
  * @param {boolean} [args.hasMapDoor] whether the caller can open the Map; false makes every
  *        {@code mapDoor} null so the spoken destination and the tap route cannot disagree
  * @returns {{days: Array<object>, topicCount: ?number}} the four tiles, each with its chips, and the
  *          number of distinct topic types across them — null while {@code hotTopics} has not arrived
  */
 export function buildFourDayTiles({
-  todayStr, hotTopics, entries = null, renderedEntryIds = null, openableKeys = null,
+  todayStr, hotTopics, palette, entries = null, renderedEntryIds = null, openableKeys = null,
   forecastDates = null, hasMapDoor = true,
 }) {
   if (!todayStr) return { days: [], topicCount: null };
 
   const dayDates = Array.from({ length: PLAN_OWNED_DAYS }, (_, i) => shiftDateStr(todayStr, i));
-  const lastPlan = lastPlanDateStr(todayStr);
   const ctx = {
+    palette,
     entries,
     hasMapDoor,
     forecastDates: Array.isArray(forecastDates) ? forecastDates : null,
-    openable: openableKeys instanceof Set ? openableKeys : new Set(openableKeys ?? []),
-    rendered: renderedEntryIds instanceof Set ? renderedEntryIds : new Set(renderedEntryIds ?? []),
+    openable: asSet(openableKeys),
+    rendered: asSet(renderedEntryIds),
   };
 
   const days = dayDates.map((date, i) => ({
@@ -271,17 +304,7 @@ export function buildFourDayTiles({
   }));
   if (!Array.isArray(hotTopics)) return { days, topicCount: null };
 
-  // date → type → [{topic, item}], both levels in first-seen (served) order.
-  const byDate = new Map(dayDates.map((date) => [date, new Map()]));
-  for (const topic of hotTopics) {
-    if (!topic?.type || !topic.date) continue;
-    for (const item of laneDates(topic)) {
-      if (item.date < todayStr || item.date > lastPlan) continue;
-      const types = byDate.get(item.date);
-      if (!types.has(topic.type)) types.set(topic.type, []);
-      types.get(topic.type).push({ topic, item });
-    }
-  }
+  const byDate = bucketByDate(hotTopics, dayDates, todayStr);
 
   const seenTypes = new Set();
   for (const day of days) {
@@ -295,7 +318,27 @@ export function buildFourDayTiles({
 }
 
 /**
- * The At a Glance "days ahead" lanes (days-ahead-lanes-plan.md §2): the four days' chips re-bucketed into one lane
+ * First-fit rows, the longest spans taking the top rows: sets each lane's {@code row} and sorts the list into DOM
+ * order, both in place.
+ */
+function assignRows(lanes) {
+  const rows = [];
+  const byPriority = [...lanes].sort((a, b) => (b.endCol - b.startCol) - (a.endCol - a.startCol)
+    || a.startCol - b.startCol || a.order - b.order);
+  for (const lane of byPriority) {
+    let row = rows.findIndex((taken) => {
+      for (let c = lane.startCol; c <= lane.endCol; c += 1) if (taken.has(c)) return false;
+      return true;
+    });
+    if (row < 0) { rows.push(new Set()); row = rows.length - 1; }
+    for (let c = lane.startCol; c <= lane.endCol; c += 1) rows[row].add(c);
+    lane.row = row + 1;
+  }
+  return lanes.sort((a, b) => a.row - b.row || a.startCol - b.startCol);
+}
+
+/**
+ * The This week "days ahead" lanes (days-ahead-lanes-plan.md §2): the four days' chips re-bucketed into one lane
  * per RUN of an event. It re-buckets served chips and derives no fact — every printed string is a served
  * {@code glance} field, and the edges read only served topic dates (never the almanac, D14).
  *
@@ -397,19 +440,5 @@ export function buildGlanceLanes(days, columns, hotTopics) {
     };
   });
 
-  // First-fit rows: the longest spans take the top rows.
-  const rows = [];
-  const byPriority = [...lanes].sort((a, b) => (b.endCol - b.startCol) - (a.endCol - a.startCol)
-    || a.startCol - b.startCol || a.order - b.order);
-  for (const lane of byPriority) {
-    let row = rows.findIndex((taken) => {
-      for (let c = lane.startCol; c <= lane.endCol; c += 1) if (taken.has(c)) return false;
-      return true;
-    });
-    if (row < 0) { rows.push(new Set()); row = rows.length - 1; }
-    for (let c = lane.startCol; c <= lane.endCol; c += 1) rows[row].add(c);
-    lane.row = row + 1;
-  }
-  return lanes.sort((a, b) => a.row - b.row || a.startCol - b.startCol);
+  return assignRows(lanes);
 }
-

@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
   CELL_FILL, GRID_RUNS, HISTORY, buildFixtureHistory, cellState, cellTitle, defaultFixtureModel, dotKind,
   fixtureModels, fixtureRows, historyWindow, historyX, historyY, modelRunColumns,
-  CHART, barWidthPct, buildAccuracySeries, changeTone, chartWindow, chartX, chartY, comparedTone, estimateCheck,
+  barWidthPct, changeTone, comparedTone, estimateCheck,
   FALLBACK_COLOUR, FALLBACK_SWATCH_CLASS,
-  formatAgo, formatClockUk, formatCostMultiple, formatDayUk, formatGbp, formatPct, formatPts, formatSeconds,
+  formatAgo, formatClockUk, formatDayUk, formatGbp, formatMonthlyGbp, formatTokens, laneMonthlyGbp, formatPct, formatPts, formatSeconds,
   formatShortDateUk, isKnownTab, laneBarState, laneShortLabel, modelColour, paginateSessions, passTone,
-  pointTitle, swatchClass, timeTicks, triggerLabel, versionMarkers,
+  swatchClass, triggerLabel,
 } from '../utils/skyEval.js';
 
 describe('formatting', () => {
@@ -26,12 +26,19 @@ describe('formatting', () => {
     expect(formatPts(null)).toBe('—');
   });
 
-  it('prints pounds, cost multiples and durations', () => {
+  it('prints pounds, monthly figures, token counts and durations', () => {
     expect(formatGbp(0.284)).toBe('£0.28');
     expect(formatGbp(null)).toBe('—');
-    expect(formatCostMultiple(0.15)).toBe('0.15× cost');
-    expect(formatCostMultiple(3.27)).toBe('3.3× cost');
-    expect(formatCostMultiple(null)).toBe('');
+    expect(formatMonthlyGbp(4.2)).toBe('£4.20/mo');
+    expect(formatMonthlyGbp(null)).toBe('—');
+    expect(formatMonthlyGbp(NaN)).toBe('—');
+    expect(formatTokens(1239.6)).toBe('1,240');
+    expect(formatTokens(null)).toBe('—');
+    expect(formatTokens(NaN)).toBe('—');
+    const stats = { nearTermMonthlyGbp: 12, farTermMonthlyGbp: 3 };
+    expect(laneMonthlyGbp(stats, 'BATCH_NEAR_TERM')).toBe(12);
+    expect(laneMonthlyGbp(stats, 'BATCH_FAR_TERM')).toBe(3);
+    expect(laneMonthlyGbp(undefined, 'BATCH_FAR_TERM')).toBeUndefined();
     expect(formatSeconds(135)).toBe('2m 15s');
     expect(formatSeconds(45.4)).toBe('45s');
     expect(formatSeconds(125)).toBe('2m 05s');
@@ -56,9 +63,9 @@ describe('formatting', () => {
     expect(formatShortDateUk(null)).toBe('');
   });
 
-  it('shows the stored SCHEDULED trigger as WEEKLY', () => {
-    expect(triggerLabel('SCHEDULED')).toBe('WEEKLY');
-    expect(triggerLabel('MANUAL')).toBe('MANUAL');
+  it('shows the stored SCHEDULED trigger as Weekly', () => {
+    expect(triggerLabel('SCHEDULED')).toBe('Weekly');
+    expect(triggerLabel('MANUAL')).toBe('Manual');
   });
 
   it('shortens a lane label for the All models table', () => {
@@ -68,11 +75,11 @@ describe('formatting', () => {
 });
 
 describe('tones', () => {
-  it('colours a pass rate ink at 97, amber at 92, coral below', () => {
+  it('colours a pass rate ink at 97, amber at 92, danger below', () => {
     expect(passTone(97)).toBe('ink');
     expect(passTone(96.9)).toBe('amber');
     expect(passTone(92)).toBe('amber');
-    expect(passTone(91.9)).toBe('coral');
+    expect(passTone(91.9)).toBe('danger');
     expect(passTone(null)).toBe('none');
   });
 
@@ -98,10 +105,10 @@ describe('tones', () => {
   });
 
   it('gives a model its palette colour and a neutral fallback for any other', () => {
-    expect(modelColour('SONNET_55')).toBe('oklch(.74 .14 340)');
-    expect(modelColour('SOMETHING_NEW')).toBe('oklch(.7 .02 70)');
-    expect(swatchClass('OPUS')).toBe('bg-[oklch(.82_.12_85)]');
-    expect(swatchClass('SOMETHING_NEW')).toBe('bg-[oklch(.7_.02_70)]');
+    expect(modelColour('SONNET_55')).toBe('var(--color-model-sonnet-55)');
+    expect(modelColour('SOMETHING_NEW')).toBe('var(--color-model-other)');
+    expect(swatchClass('OPUS')).toBe('bg-model-opus');
+    expect(swatchClass('SOMETHING_NEW')).toBe('bg-model-other');
   });
 
   it('maps a lane model status to its bar state', () => {
@@ -153,137 +160,6 @@ describe('estimateCheck', () => {
   });
 });
 
-describe('chart geometry', () => {
-  const now = new Date('2026-11-02T09:26:00Z');
-  const { startMs, endMs } = chartWindow(now);
-
-  it('covers 125 days ending now', () => {
-    expect(endMs).toBe(now.getTime());
-    expect(endMs - startMs).toBe(125 * 24 * 3600 * 1000);
-  });
-
-  it('maps the window edges to the plot edges', () => {
-    expect(chartX(startMs, startMs, endMs)).toBe(CHART.left);
-    expect(chartX(endMs, startMs, endMs)).toBe(CHART.width - CHART.right);
-  });
-
-  it('maps 100 to the top of the plot, 70 to the bottom and clamps anything lower', () => {
-    expect(chartY(100)).toBe(CHART.top);
-    expect(chartY(70)).toBe(CHART.height - CHART.bottom);
-    expect(chartY(40)).toBe(chartY(70));
-    expect(chartY(85)).toBeCloseTo((chartY(100) + chartY(70)) / 2, 10);
-  });
-
-  it('places six ticks, anchored start, middle and end', () => {
-    const ticks = timeTicks(startMs, endMs);
-    expect(ticks).toHaveLength(6);
-    expect(ticks.map((t) => t.anchor)).toEqual(['start', 'middle', 'middle', 'middle', 'middle', 'end']);
-    expect(ticks[5].label).toBe('2 Nov');
-  });
-
-  it('keeps only versions inside the window, oldest first, with alternating label heights', () => {
-    const versions = [
-      { sha: 'aaaa1111', shortSha: 'aaaa111', message: 'newest', committedAt: '2026-11-02T07:00:00Z' },
-      { sha: 'bbbb2222', shortSha: 'bbbb222', message: 'middle', committedAt: '2026-10-01T07:00:00Z' },
-      { sha: 'cccc3333', shortSha: 'cccc333', message: 'ancient', committedAt: '2026-01-01T07:00:00Z' },
-      { sha: 'dddd4444', shortSha: 'dddd444', message: 'undated', committedAt: null },
-    ];
-    const markers = versionMarkers(versions, startMs, endMs);
-    expect(markers.map((m) => m.label)).toEqual(['bbbb', 'aaaa']);
-    expect(markers[0].labelY).toBe(CHART.top - 18);
-    expect(markers[1].labelY).toBe(CHART.top - 18 - 11);
-    expect(markers[0].x).toBeLessThan(markers[1].x);
-    expect(markers[1].title).toBe('aaaa111 · newest · Mon 2 Nov');
-  });
-
-  describe('accuracy series', () => {
-    const models = [
-      { model: 'SONNET_55', lanes: ['BATCH_NEAR_TERM'] },
-      { model: 'OPUS', lanes: [] },
-      { model: 'HAIKU', lanes: [] },
-    ];
-    const sessions = [
-      {
-        trigger: 'MANUAL', startedAt: '2026-11-02T08:00:00Z', version: 'a91b0e2aaaa',
-        byModel: [{ model: 'SONNET_55', runCount: 2, inBandPct: 99.4 }],
-      },
-      {
-        trigger: 'SCHEDULED', startedAt: '2026-10-25T04:00:00Z', version: null,
-        byModel: [
-          { model: 'SONNET_55', runCount: 1, inBandPct: 97.5 },
-          { model: 'OPUS', runCount: 1, inBandPct: 98.8 },
-          { model: 'HAIKU', runCount: 1, inBandPct: null },
-        ],
-      },
-      {
-        trigger: 'SCHEDULED', startedAt: '2025-01-01T04:00:00Z', version: null,
-        byModel: [{ model: 'SONNET_55', runCount: 1, inBandPct: 50 }],
-      },
-    ];
-
-    it('draws one point per session, oldest first, and drops null rates and sessions outside the window', () => {
-      const series = buildAccuracySeries(sessions, models, [], startMs, endMs);
-      const sonnet = series.find((s) => s.model === 'SONNET_55');
-      expect(sonnet.points.map((p) => p.pct)).toEqual([97.5, 99.4]);
-      expect(series.find((s) => s.model === 'HAIKU')).toBeUndefined();
-    });
-
-    it('marks manual points and keeps the session trigger and version for the tooltip', () => {
-      const sonnet = buildAccuracySeries(sessions, models, [], startMs, endMs).find((s) => s.model === 'SONNET_55');
-      expect(sonnet.points.map((p) => p.manual)).toEqual([false, true]);
-      expect(sonnet.points[1].runCount).toBe(2);
-      expect(sonnet.points[1].version).toBe('a91b0e2aaaa');
-    });
-
-    it('emphasises production models by default, and draws them last', () => {
-      const series = buildAccuracySeries(sessions, models, [], startMs, endMs);
-      expect(series.map((s) => [s.model, s.emphasised])).toEqual([['OPUS', false], ['SONNET_55', true]]);
-    });
-
-    it('emphasises only the highlighted model when one is chosen', () => {
-      const series = buildAccuracySeries(sessions, models, ['OPUS'], startMs, endMs);
-      expect(series.map((s) => [s.model, s.emphasised])).toEqual([['SONNET_55', false], ['OPUS', true]]);
-    });
-
-    it('treats a null highlight list as the production default', () => {
-      const series = buildAccuracySeries(sessions, models, null, startMs, endMs);
-      expect(series.map((s) => [s.model, s.emphasised])).toEqual([['OPUS', false], ['SONNET_55', true]]);
-    });
-
-    it('emphasises every highlighted model, not the rest, and draws them last', () => {
-      const three = [{ ...models[0] }, { ...models[1] }, { model: 'HAIKU', lanes: [] }];
-      const all = [
-        {
-          trigger: 'SCHEDULED', startedAt: '2026-10-25T04:00:00Z', version: null,
-          byModel: [
-            { model: 'OPUS', runCount: 1, inBandPct: 90 },
-            { model: 'SONNET_55', runCount: 1, inBandPct: 95 },
-            { model: 'HAIKU', runCount: 1, inBandPct: 85 },
-          ],
-        },
-      ];
-      const series = buildAccuracySeries(all, three, ['OPUS', 'SONNET_55'], startMs, endMs);
-      expect(series.map((s) => [s.model, s.emphasised])).toEqual([['HAIKU', false], ['SONNET_55', true], ['OPUS', true]]);
-    });
-
-    it('clamps a rate below the axis floor to the floor', () => {
-      const low = [{
-        trigger: 'SCHEDULED', startedAt: '2026-10-25T04:00:00Z', version: null,
-        byModel: [{ model: 'OPUS', runCount: 1, inBandPct: 40 }],
-      }];
-      const series = buildAccuracySeries(low, models, [], startMs, endMs);
-      expect(series[0].points[0].y).toBe(chartY(70));
-    });
-
-    it('writes a point tooltip with model, rate, date, trigger, runs and version', () => {
-      const p = { pct: 99.4, trigger: 'MANUAL', runCount: 2, startedAt: '2026-11-02T08:00:00Z', version: 'a91b0e2aaaa' };
-      expect(pointTitle('SONNET_55', p)).toBe('Sonnet 5.5 · 99.4%\nMon 2 Nov · manual · 2 runs\nversion a91b0e2');
-      expect(pointTitle('HAIKU', { ...p, trigger: 'SCHEDULED', runCount: 1, version: null }))
-        .toBe('Haiku 4.5 · 99.4%\nMon 2 Nov · weekly\nversion unknown version');
-    });
-  });
-});
-
 describe('paginateSessions', () => {
   const make = (n) => Array.from({ length: n }, (_, i) => ({ id: i }));
 
@@ -320,13 +196,13 @@ describe('Fixtures grid helpers', () => {
 
     it('is tide when mostly below, with .18 + .6 x the miss ratio', () => {
       const c = cellState(rf(1, 'a', { inBand: 4, below: 4 }));
-      expect(c).toMatchObject({ kind: 'below', fill: '#6FA8B0', text: '↓4', misses: 4 });
+      expect(c).toMatchObject({ kind: 'below', fill: 'var(--color-tide)', text: '↓4', misses: 4 });
       expect(c.fillOpacity).toBeCloseTo(0.18 + 0.6 * 0.5, 10);
     });
 
-    it('is coral when mostly above, and names both directions when mixed', () => {
+    it('is danger when mostly above, and names both directions when mixed', () => {
       const c = cellState(rf(1, 'a', { inBand: 4, below: 1, above: 3 }));
-      expect(c).toMatchObject({ kind: 'above', fill: '#E8593F', text: '↓1↑3', misses: 4 });
+      expect(c).toMatchObject({ kind: 'above', fill: 'var(--color-danger)', text: '↓1↑3', misses: 4 });
       expect(c.fillOpacity).toBeCloseTo(0.18 + 0.6 * 0.5, 10);
     });
 
@@ -472,7 +348,7 @@ describe('Fixtures grid helpers', () => {
       expect(historyX(5, 5, 5)).toBe(HISTORY.left);
     });
 
-    it('picks the dot colour by side: model when all in band, tide below, coral above', () => {
+    it('picks the dot colour by side: model when all in band, tide below, danger above', () => {
       expect(dotKind({ n: 8, inBand: 8, below: 0, above: 0 })).toBe('model');
       expect(dotKind({ n: 8, inBand: 4, below: 3, above: 1 })).toBe('below');
       expect(dotKind({ n: 8, inBand: 4, below: 1, above: 3 })).toBe('above');
@@ -542,13 +418,13 @@ describe('Fixtures grid helpers', () => {
 });
 
 describe('model colours', () => {
-  const LABELLED_MODELS = ['HAIKU', 'HAIKU_55', 'SONNET', 'SONNET_ET', 'SONNET_55', 'OPUS', 'OPUS_ET'];
+  const LABELLED_MODELS = ['HAIKU', 'HAIKU_55', 'SONNET', 'SONNET_ET', 'SONNET_55', 'SONNET_56', 'OPUS', 'OPUS_ET'];
 
   it('gives every labelled model its own colour and a swatch class that matches it', () => {
     LABELLED_MODELS.forEach((m) => {
       expect(modelColour(m)).not.toBe(FALLBACK_COLOUR);
       expect(swatchClass(m)).not.toBe(FALLBACK_SWATCH_CLASS);
-      expect(swatchClass(m)).toBe(`bg-[${modelColour(m).replace(/ /g, '_')}]`);
+      expect(swatchClass(m)).toBe(`bg-${modelColour(m).replace('var(--color-', '').replace(')', '')}`);
     });
     expect(new Set(LABELLED_MODELS.map(modelColour)).size).toBe(LABELLED_MODELS.length);
   });

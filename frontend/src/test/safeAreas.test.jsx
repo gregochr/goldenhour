@@ -35,7 +35,7 @@ const rule = (selector) => {
  * ⚠️ These are TEXT assertions against the stylesheet, not computed-style ones, and that is not
  * laziness. jsdom resolves neither `var()` nor `env()`, so `getComputedStyle` on any rule here
  * returns the empty string whether the declaration is right, wrong or absent — the same trap that
- * shipped a badge against an undeclared token (see `MastheadTickLine.test.jsx`). The geometric
+ * shipped a badge against an undeclared token (see `MastheadToday.test.jsx`). The geometric
  * claims quoted in the comments below were measured separately, in headless Chromium against the
  * BUILT stylesheet with the insets substituted for real device values.
  */
@@ -162,8 +162,7 @@ describe('safe areas', () => {
       // Once `.app-safe-modal` made that padding `max(1rem, inset)`, each cap ate the whole
       // safe-area padding and left the panel's foot exactly where it was — the feature was a no-op
       // for precisely the dialogs that reach their cap. `--safe-v`/`--safe-b` give it back.
-      const sources = ['../index.css', '../components/WindowPickDialog.jsx',
-        '../components/PlanSearch.jsx', '../components/BottomSheet.jsx'];
+      const sources = ['../index.css', '../components/PlanSearch.jsx', '../components/BottomSheet.jsx'];
 
       sources.forEach((file) => {
         const text = file.endsWith('.css') ? decls(read(file)) : read(file);
@@ -179,7 +178,7 @@ describe('safe areas', () => {
       // reads as a card floating over a dead page. But being unlayered, 0,1,0 and thousands of
       // lines below `.app-safe-modal`, it won on source order and cancelled the safe padding
       // outright, on the one device class with an unsafe zone, for the Plan tab's flagship dialog
-      // whose `.wf-wsh` is full-height. Measured at 390×844 with a 34px bottom inset: the popup's
+      // whose card is full-height. Measured at 390×844 with a 34px bottom inset: the popup's
       // foot now sits 34px clear where it was flush, and at a zero inset it is still exactly `0px`.
       expect(rule('[data-testid="window-sheet"]'), 'a bare `padding: 0` re-opens the defect')
         .toMatch(/padding: var\(--safe-t\) var\(--safe-r\) var\(--safe-b\) var\(--safe-l\)/);
@@ -251,14 +250,12 @@ describe('safe areas', () => {
       expect(dialog.className).not.toMatch(/\bp-4\b/);
     });
 
-    it('the app root carries app-safe on both of its layout arms', () => {
-      // Asserted at source rather than by rendering `App`: the class sits on a conditional whose
-      // two arms are the point, and a render can only ever show one of them.
-      const root = read('../App.jsx').match(/className=\{`app-safe \$\{isMapTabActive[\s\S]{0,160}?`\}/);
+    it('the app root carries app-safe, with one layout on every screen (the map is a fixed view, not a layout arm)', () => {
+      // Asserted at source rather than by rendering `App`.
+      const root = read('../App.jsx').match(/className="app-safe min-h-screen[^"]*"/);
 
-      expect(root, 'the App root must carry app-safe ahead of its conditional arms').not.toBeNull();
-      expect(root[0]).toMatch(/h-\[100dvh\]/);
-      expect(root[0]).toMatch(/min-h-screen/);
+      expect(root, 'the App root must carry app-safe').not.toBeNull();
+      expect(root[0]).not.toMatch(/h-\[100dvh\]/);
     });
   });
 });

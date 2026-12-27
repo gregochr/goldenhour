@@ -1,6 +1,6 @@
 # P1: wasted trips, the canvas rule and far decks, measured on the history we already have
 
-**Status:** revised after adversarial review, 2026-10-14. Tools built (`scripts/far-cloud-p1/`, code-reviewed). Exports done; Part B has run and the Part D set is built (selection run) on the owner's export. The live probe FAIL (4) on 2026-10-14, on Parts A/C assumptions; fixed and passing in #1166. §11 records what the API actually serves and what changed in Parts A and C because of it. D-1/D-2 thresholds decided (§6). The review record is §10, and the owner's decisions are §9. Part D run 2026-10-15 (§13). Part A run for the Angel 2026-10-21 (§14): a forecastable far high lid behind the canvas, unread by the prompt. Meteosat agrees (2026-10-21). Part B re-run on the verified Sonnet 5.5 era 2026-10-21 (§15): keeping Sonnet 5.5 is evidence-backed. Far-lid rule sized on the first week of capture (§16): the single far-point reading is not a detector; the Angel shape is n = 1. The 15 Oct Meteosat frame (2026-10-22) refutes the far lid as the Angel's cause: the fault is a weak local canvas (§16, §9 item 7). Weak-canvas shape sized on stored data (§17, 2026-10-22).
+**Status:** revised after adversarial review, 2026-10-14. Observed outcomes for the §18 phantom deck added 2026-12-12 and 2026-12-16 (§22). Tools built (`scripts/far-cloud-p1/`, code-reviewed). Exports done; Part B has run and the Part D set is built (selection run) on the owner's export. The live probe FAIL (4) on 2026-10-14, on Parts A/C assumptions; fixed and passing in #1166. §11 records what the API actually serves and what changed in Parts A and C because of it. D-1/D-2 thresholds decided (§6). The review record is §10, and the owner's decisions are §9. Part D run 2026-10-15 (§13). Part A run for the Angel 2026-10-21 (§14): a forecastable far high lid behind the canvas, unread by the prompt. Meteosat agrees (2026-10-21). Part B re-run on the verified Sonnet 5.5 era 2026-10-21 (§15): keeping Sonnet 5.5 is evidence-backed. Far-lid rule sized on the first week of capture (§16): the single far-point reading is not a detector; the Angel shape is n = 1. The 15 Oct Meteosat frame (2026-10-22) refutes the far lid as the Angel's cause: the fault is a weak local canvas (§16, §9 item 7). Weak-canvas shape sized on stored data (§17, 2026-10-22).
 
 **Parent:** `far-cloud-lid-plan.md` §6 P1, which pre-registered hypotheses H1–H5. This plan builds P1
 and adds the analyses the reviews showed P1 cannot do without. Where it departs from a P1 rule, it
@@ -817,3 +817,115 @@ ERA5 has not reached them yet. The question the plan is waiting on is still Part
 
 **Decision.** Nothing changes. The next re-run is worth doing only once ratings exist on weak-canvas gos,
 or when ERA5 passes the end of November to see the 27 and 30 October evenings.
+
+
+## 22. Two observed outcomes for the §18 phantom deck (2026-12-12)
+
+**Why.** §18 measured the phantom deck (forecast low cloud >= 60, ERA5 < 20) on 13-14% of verified slots, and §18 and §20 both note that no rating is joined, so whether those skies lit was unknown. Two December sunrises now have an observed outcome, a forecast that dropped a star on the morning run because of horizon low cloud, and an ERA5 transect from `case.py`. Two cases, no decision.
+
+| | Copt Hill, 2026-11-30 sunrise | Bamburgh Castle, 2026-12-05 sunrise |
+|---|---|---|
+| Observed | owner, about 3★ (brief colour on a mid and high canvas) | a third party's photograph, about 4★ (lit mid cloud, clear slot on the horizon) |
+| Day-before run | 3★ (29 Nov 21:04: "a thin strip, 73% at 113 km, just 2% beyond") | 4★ (eval 203494, red sky 62, golden 58) |
+| Morning run | **2★** (eval 193216, 30 Nov 04:40: "low cloud at the solar horizon still sits at 60%", plus 100% upwind) | **3★** (eval 205116, 05 Dec 04:46: "a far corridor of 98% low cloud", building trend) |
+| ERA5 low cloud on the sun line, 08:00 UTC | 5-16% from 100 to 200 km; 63% overhead | 45-67% from 150 to 250 km (models 85-100%); 100% from 275 km |
+| ERA5 canopy overhead | mid 77%, high 100% | high 65% |
+
+**Reading.** In both cases the morning run read more low cloud on the sun line than ERA5 shows, dropped a star, and the sky did better; the day-before run was right. Copt Hill is a cone phantom in §18's sense (ERA5 under 20 where the forecast had 60); Bamburgh is a degree error in the far corridor beyond the 113 km cone (ERA5 found a deck there, broken where the models had it solid). Both had an ERA5 canopy overhead, §18's co-occurring shape. ERA5 is a ~31 km reanalysis, not an observation, and the Bamburgh outcome is from a third party's photograph. The Bamburgh stored prompt is saved on the owner's Mac mini (`~/bamburgh-2026-12-05-sunrise.txt`); Copt Hill's is past the 30-day retention.
+
+**Decision.** Nothing changes. These are the first observed outcomes in §18's class; more of them, rated through "How was it?", are what §19's triage relaxation and any horizon-low rule would need.
+
+**Addendum (2026-12-13).** `late-downgrade-plan.md` §11 measured the late downgrade these two cases suggested and
+found no late-run flaw: ERA5 sides with whichever run reads less low cloud, late rise or late fall. Two corrections
+to the table above:
+- Copt Hill's T+0 far reading was 92% against a T+1 reading of 2% and ERA5's 2%.
+- Bamburgh's latest T+1 run was a triage stand-down (cone 68%). So on the stored data its T+0 3★ was an upgrade,
+  not a dropped star. The 4★ in the table is an earlier T+1 run.
+
+**Third observed outcome: Copt Hill, 2026-12-16 sunset (added 2026-12-16).** This is §19's shape, phantom deck
+under a real canopy. The stored runs for the slot:
+
+| Run (UTC) | Lead | Cone low (113 km) | Far low (226 km) | Observer low / mid / high | Result |
+|---|---|---|---|---|---|
+| 13 Dec 04:56 | T+3 | 61 | 47 | 16 / 5 / 94 | rated 1 |
+| 15 Dec 04:58 | T+1 | 80 | 64 | 60 / 96 / 100 | HIGH_CLOUD, "Solar horizon low cloud 80% — sun blocked" |
+| 15 Dec 13:13 | T+1 | 64 | 39 | 7 / 100 / 100 | HIGH_CLOUD, 64% |
+| 15 Dec 21:04 | T+1 | 92 | 80 | 100 / 100 / 100 | HIGH_CLOUD, 92% |
+| **16 Dec 05:00** | **T+0** | **21** | **39** | **42 / 100 / 100** | **rated 4** |
+| 16 Dec 13:16 | T+0 | 81 | 74 | 71 / 100 / 80 | HIGH_CLOUD, 81%, the run served at the event |
+
+- **Observed.** The owner watched from home, about 8 miles from Copt Hill, under the same canvas. The mid and high
+  sheet was lit from below through a clear south-west horizon, with an orange glow on the horizon at 15:51 (sunset
+  15:34). The owner put it at about 4★ at the afterglow peak and rated it in "How was it?".
+- **The region was right.** That evening's regional call was "Worth it", best 4★ (Allen Banks), and the region's
+  sky text read "Low cloud is absent".
+- **The 05:00 T+0 run was right; the last run overwrote it.** At 13:16, about 2h20 before sunset, the cone read 81%.
+  Weather triage rule 1 stood the slot down before Claude saw the canopy, and that replaced the 4★.
+- **Not the 60% line.** 81% is over the pre-2026-11-16 80% line as well. The 60% line decided only the 15 Dec 13:13
+  run, which later runs replaced.
+- **The cone reading swung within a day:** 80, 64, 92, 21, 81. The model could not place the edge of the deck.
+- **ERA5 is pending.** The archive lags about six days; the ERA5 cone value is to be added here when it arrives.
+- **A gap in the late-downgrade study.** `late-downgrade-plan.md` §11 compares the latest T+0 run with the latest
+  T+1 run. Both are stand-downs here, so it counts this slot as "rating unchanged". A flip *within* T+0, from an
+  early rated run to a later stand-down, is a comparison that study never made.
+
+**Decision.** Nothing changes. This is the first owner-observed outcome for a slot of the class §19 sized ("triaged on
+low cloud under a forecast canopy"), and it lit. One case is not a rate. A same-day follow-up to the late-downgrade
+study, pre-registered before any data, is the cheap next measurement if the owner wants it.
+
+**Fourth observed outcome: Copt Hill, 2026-12-17 sunset (added 2026-12-17).** The other direction from the third
+case: a stand-down the sky bore out. The stored runs for the slot:
+
+| Run (UTC) | Lead | Cone low (113 km) | Far low (226 km) | Observer low / mid / high | Result |
+|---|---|---|---|---|---|
+| 15 Dec 04:58 | T+2 | 75 | 27 | 33 / 13 / 81 | rated 3 |
+| 16 Dec 05:00 | T+1 | 88 | 0 | 0 / 0 / 100 | HIGH_CLOUD, "Solar horizon low cloud 88% — sun blocked" |
+| 16 Dec 13:16 | T+1 | 76 | 91 | 0 / 100 / 100 | HIGH_CLOUD, 76% |
+| 16 Dec 21:04 | T+1 | 95 | 77 | 15 / 27 / 100 | HIGH_CLOUD, 95% |
+| 17 Dec 05:01 | T+0 | 100 | 34 | 0 / 0 / 100 | HIGH_CLOUD, 100% |
+| **17 Dec 13:14** | **T+0** | **95** | **81** | **41 / 2 / 100** | **HIGH_CLOUD, 95%, the run served at the event** |
+
+- **Observed.** The owner watched from home at 15:42 (sunset about 15:34): a flat grey lid, with no colour at
+  the horizon. The owner put it at 1★ at best.
+- **Every run from T+1 on was right.** All five runs stood the slot down, with the cone at 76–100%. Only the T+2
+  run rated it (3★), and later runs replaced that one.
+- **Unlike the third case, the cone reading held.** It read 76–100 across five runs. On 16 Dec it read 80, 64, 92, 21
+  and 81. The far reading still swung (0 to 91), but the cone alone decides rule 1.
+- **Not the 60% line.** Every stand-down here was over 80% as well.
+- **ERA5 is pending**, as for the third case.
+
+**Decision.** Nothing changes. Taken with the third case, the owner has now seen one stand-down that lit (16 Dec, where the
+cone swung within the day) and one the sky bore out (17 Dec, where the cone held). Two cases are not a rate. The
+same-day study (`same-day-downgrade-plan.md`) is still the measurement, run once 16 Dec is verified in ERA5.
+
+**ERA5 and three more evenings (added 2026-12-22).**
+
+- **16 Dec (third case).** ERA5 cone **43**, far **7**. That is closer to the 05:00 run (21) than to the 13:16 run
+  (81), and under the 60% line, so ERA5's sky would not have been stood down. It is consistent with the lit canvas
+  the owner saw. The same-day study (`same-day-downgrade-plan.md` §10) puts it in D and O, and reads row 7 overall:
+  no late-rise flaw. One case is not a rate.
+- **18 Dec.** Both T+0 runs stood Copt Hill down (cone 97, then 85). The owner saw 1★ from home: a correct
+  stand-down. ERA5 is pending.
+- **21 Dec.** Both T+0 runs stood it down (cone 100, then 100). The owner saw 1★: correct. ERA5 is pending.
+- **22 Dec.** The 05:04 run stood it down (cone 65). The 13:15 run rated it **2★** (cone 45, far 38), and that was
+  the served rating. From home: a clear horizon with a pale peach band, about 2★. A correct late change, in the
+  opposite direction from 16 Dec.
+
+**Tally of what the owner saw (Copt Hill sunsets, 16–22 Dec).** Four of five served calls matched the sky
+(17, 18, 21 and 22 Dec). The miss was 16 Dec, a stand-down that lit. Nothing changes.
+
+**Copt Hill, 2026-12-25 sunrise (added 2026-12-25): underplayed.** From home, about 8 miles away, the owner photographed a
+vivid sky: orange and pink across most of the mid and high canvas. The owner judged it underplayed and rated it in
+"How was it?".
+
+| Run (UTC) | Lead | Cone low | Far low | Observer low / mid / high | Upwind now / at event | Red / Gold | Rating |
+|---|---|---|---|---|---|---|---|
+| 22 Dec 05:04 | T+3 | 68 | 100 | 5 / 0 / 11 | 77 / 75 | 15 / 25 | 2★ |
+| 24 Dec 05:05 | T+1 | 14 | 0 | 77 / 0 / 100 | 0 / 70 | 60 / 55 | **4★** |
+| 24 Dec 21:04 | T+1 | 17 | 62 | 73 / 0 / 0 | 84 / 90 | 25 / 30 | 3★ |
+| 25 Dec 05:05 (served) | T+0 | 40 | 0 | 77 / 30 / 100 | 100 / 100 | 22 / 25 | 3★ |
+
+- The served run met the upwind-alone ceiling (Red Sky ≤25, Golden Hour ≤30), and its summary blames the upwind bank.
+  The cone also rose from 14 to 40, so the ceiling may not explain the whole drop.
+- The ceiling was then measured on stored forecasts: mixed, no change (`cloud-approach-veto-fix.md` §11).
+- ERA5 is pending.

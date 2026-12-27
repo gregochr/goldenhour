@@ -58,9 +58,8 @@ public class HttpCachingConfig {
      *   <li>{@code /api/travel-days} — carries an optional free-text note plus absence dates.</li>
      *   <li>{@code /api/user/settings} — home postcode /
      *       lat-lon and home-proximity data. Also fetched at most once, so there is nothing to save.</li>
-     *   <li>{@code /api/user/settings/map-colours} — write-only (PUT), so it is excluded from this
-     *       set by construction, but it lives under the same personal-data prefix and is pinned
-     *       alongside its siblings so a later GET added here cannot be missed.</li>
+     *   <li>{@code /api/user/settings/map-colours} — the endpoint was retired in Fell F3a (the verdict colour scale is
+     *       gone), but the path stays listed: a removed path must still never be cached if a handler returns.</li>
      *   <li>{@code /api/user/settings/ask} — the caller's own Ask allowance today; and the typed
      *       {@code POST /api/ask}, which is a write and is skipped by the GET-only rule.</li>
      * </ul>
@@ -80,6 +79,11 @@ public class HttpCachingConfig {
             // treatment of the payload it derives from.
             "/api/briefing/digest",
             "/api/briefing/evaluate/scores",
+            // The areas Find offers: roster data (names, aliases, enabled members), identical for every
+            // reader and role in v1, so no personal data. If it is ever narrowed per reader it must move to
+            // HttpCachingConfigTest.personalDataPathsAreNeverFiltered. "/api/areas/outlook" is the reader's
+            // own shaped view and is deliberately absent (the set is matched exactly, never by prefix).
+            "/api/areas/directory",
             "/api/astro/conditions",
             "/api/astro/conditions/available-dates",
             "/api/aurora/status",
@@ -91,6 +95,9 @@ public class HttpCachingConfig {
             // identical for every reader and role, so no personal data and the same revalidation.
             "/api/aurora/alert",
             "/api/nlc/sighting",
+            // Met Office weather warnings in force: identical for every signed-in reader and role, simulated rows
+            // never included, so no personal data; the ETag is hashed from the body, which moves with the data.
+            "/api/warnings",
             // The almanac feed is ephemeris and stable for a whole day, so it is a strong revalidation
             // candidate. It is role-shaped, not personal: a Lite reader's body lacks the tide-at-the-light
             // rows (tide-light-pro-plan.md B2), and the ETag is hashed from the shaped body, so the

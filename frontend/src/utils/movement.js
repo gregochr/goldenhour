@@ -21,10 +21,9 @@
  *
  * <h2>Direction is a claim about photography, not about arithmetic</h2>
  *
- * <p>A rising mean is better weather, so up is {@code --color-badge-go} and down is
- * {@code --color-badge-poor} — the lifted badge variants, never the full-strength verdict fills,
- * because this is ~9px type and the fills do not carry at that size (the strip's own verdict word
- * carries the measurement).
+ * <p>A rising mean is better weather, so up is {@code --color-verdict-4} (the ramp's
+ * pale gold, also the MAYBE word and "also good") and down is {@code --color-ink-2} — a quiet grey, because a fall is
+ * information rather than a verdict. Both are ~9px type, so neither is a fill.
  */
 
 /** The chip's mark for a measured zero — a real answer, not a placeholder for an unknown. */

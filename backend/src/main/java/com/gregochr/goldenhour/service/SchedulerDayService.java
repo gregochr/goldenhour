@@ -1,29 +1,23 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
-import com.gregochr.goldenhour.entity.PipelineRunStatus;
-import com.gregochr.goldenhour.entity.ScheduleType;
 import com.gregochr.goldenhour.entity.SchedulerFireLogEntity;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
-import com.gregochr.goldenhour.entity.SchedulerFireTrigger;
 import com.gregochr.goldenhour.entity.SchedulerJobConfigEntity;
 import com.gregochr.goldenhour.entity.SchedulerJobStatus;
 import com.gregochr.goldenhour.entity.SolarEvent;
 import com.gregochr.goldenhour.repository.PipelineRunRepository;
 import com.gregochr.goldenhour.repository.SchedulerFireLogRepository;
+import com.gregochr.goldenhour.service.ScheduledJobFires.DaySlot;
 import com.gregochr.goldenhour.util.ForecastHorizon;
-import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -79,8 +73,6 @@ public class SchedulerDayService {
     /** The most individual FAILED/PARTIAL fires listed for one repeating job. */
     static final int MAX_PROBLEMS = 50;
 
-    private static final Duration MISSED_GRACE = Duration.ofMinutes(MISSED_GRACE_MINUTES);
-    private static final Duration MATCH_TOLERANCE = Duration.ofMinutes(MATCH_TOLERANCE_MINUTES);
     private static final ZoneId LONDON = ZoneId.of(DynamicSchedulerService.UK_ZONE_ID);
     private static final List<SchedulerFireStatus> PROBLEM_STATUSES =
             List.of(SchedulerFireStatus.FAILED, SchedulerFireStatus.PARTIAL);
@@ -222,6 +214,7 @@ public class SchedulerDayService {
     private final ForecastCycleWatchdog watchdog;
     private final SolarTriggerFactory solar;
     private final Clock clock;
+    private final RepeatingJobView repeatingView;
 
     /**
      * Constructs the service.
@@ -242,6 +235,20 @@ public class SchedulerDayService {
         this.watchdog = watchdog;
         this.solar = solar;
         this.clock = clock;
+        this.repeatingView = new RepeatingJobView(scheduler);
+    }
+
+    /** The jobs of one day, split by shape: those that list their fires and those that are summarised. */
+    private record JobSplit(List<SchedulerJobConfigEntity> scheduled, List<SchedulerJobConfigEntity> repeating) {
+    }
+
+    /** The instants a day is read between: the real now, the day's start and its exclusive end. */
+    private record DayWindow(Instant now, Instant dayStart, Instant dayEnd) {
+
+        /** One second before the day starts, the lower bound the scheduler's fire arithmetic takes. */
+        Instant dayAfter() {
+            return dayStart.minusSeconds(1);
+        }
     }
 
     /**
@@ -254,36 +261,58 @@ public class SchedulerDayService {
     public Day day(LocalDate requested) {
         Instant now = clock.instant();
         LocalDate today = ForecastHorizon.today(clock);
+        LocalDate date = resolveDate(requested, today);
+        DayWindow window = new DayWindow(now, date.atStartOfDay(LONDON).toInstant(),
+                date.plusDays(1).atStartOfDay(LONDON).toInstant());
+
+        JobSplit split = splitJobs(window);
+        Map<String, List<SchedulerFireLogEntity>> rowsByJob = rowsByJob(split.scheduled(), window.dayStart(),
+                window.dayEnd());
+        Map<Long, PipelineRunEntity> runs = linkedRuns(rowsByJob);
+        Map<String, Map<SchedulerFireStatus, Long>> counts = counts(window.dayStart(), window.dayEnd());
+        Map<String, List<SchedulerFireLogEntity>> problemsByJob = problemsByJob(split.repeating(),
+                window.dayStart(), window.dayEnd());
+
+        List<DayJob> jobs = new ArrayList<>();
+        List<NotOnThisDay> notOnThisDay = new ArrayList<>();
+        addScheduledJobs(jobs, notOnThisDay, split.scheduled(), rowsByJob, runs, window);
+        RepeatingTally tally = addRepeatingJobs(jobs, split.repeating(), counts, problemsByJob, window);
+
+        List<ForecastCycleWatchdog.Deadlines> windows = watchdogWindows(date, rowsByJob, runs);
+        return new Day(date, date.equals(today), now, window.dayStart(), window.dayEnd(), zoneLabel(window.dayStart()),
+                zoneLabel(window.dayEnd().minusSeconds(1)), solar.eventInstant(SolarEvent.SUNRISE, date),
+                solar.eventInstant(SolarEvent.SUNSET, date), jobs, tally, windows, notOnThisDay);
+    }
+
+    /** The requested date, or today for null; throws when it is more than {@code RANGE_DAYS} from today. */
+    private static LocalDate resolveDate(LocalDate requested, LocalDate today) {
         LocalDate date = requested == null ? today : requested;
         if (Math.abs(ChronoUnit.DAYS.between(today, date)) > RANGE_DAYS) {
             throw new IllegalArgumentException("date must be within " + RANGE_DAYS + " days of today (" + today + ")");
         }
-        Instant dayStart = date.atStartOfDay(LONDON).toInstant();
-        Instant dayEnd = date.plusDays(1).atStartOfDay(LONDON).toInstant();
-        Instant dayAfter = dayStart.minusSeconds(1);
+        return date;
+    }
 
+    private JobSplit splitJobs(DayWindow window) {
         List<SchedulerJobConfigEntity> scheduled = new ArrayList<>();
         List<SchedulerJobConfigEntity> repeating = new ArrayList<>();
         for (SchedulerJobConfigEntity config : scheduler.getAll()) {
-            (scheduler.isRepeating(config, dayAfter, dayEnd) ? repeating : scheduled).add(config);
+            (scheduler.isRepeating(config, window.dayAfter(), window.dayEnd()) ? repeating : scheduled).add(config);
         }
+        return new JobSplit(scheduled, repeating);
+    }
 
-        Map<String, List<SchedulerFireLogEntity>> rowsByJob = rowsByJob(scheduled, dayStart, dayEnd);
-        Map<Long, PipelineRunEntity> runs = linkedRuns(rowsByJob);
-        Map<String, Map<SchedulerFireStatus, Long>> counts = counts(dayStart, dayEnd);
-        Map<String, List<SchedulerFireLogEntity>> problemsByJob = problemsByJob(repeating, dayStart, dayEnd);
-
-        List<DayJob> jobs = new ArrayList<>();
-        List<NotOnThisDay> notOnThisDay = new ArrayList<>();
+    /** Adds each scheduled job, and notes an active one with no fire on the day that does fire on other days. */
+    private void addScheduledJobs(List<DayJob> jobs, List<NotOnThisDay> notOnThisDay,
+            List<SchedulerJobConfigEntity> scheduled, Map<String, List<SchedulerFireLogEntity>> rowsByJob,
+            Map<Long, PipelineRunEntity> runs, DayWindow window) {
         for (SchedulerJobConfigEntity config : scheduled) {
-            List<DaySlot> slots = scheduler.firesWithFallback(config, dayAfter, dayEnd).stream()
-                    .map(f -> new DaySlot(f.at(), f.fallback())).toList();
+            List<DaySlot> slots = toSlots(scheduler.firesWithFallback(config, window.dayAfter(), window.dayEnd()));
             List<DaySlot> wouldBe = config.getStatus() == SchedulerJobStatus.PAUSED
-                    ? scheduler.firesIgnoringStatus(config, dayAfter, dayEnd).stream()
-                            .map(f -> new DaySlot(f.at(), f.fallback())).toList()
+                    ? toSlots(scheduler.firesIgnoringStatus(config, window.dayAfter(), window.dayEnd()))
                     : List.of();
-            jobs.add(scheduledJob(config, slots, wouldBe, rowsByJob.getOrDefault(config.getJobKey(), List.of()),
-                    runs, now));
+            jobs.add(ScheduledJobFires.scheduledJob(config, slots, wouldBe,
+                    rowsByJob.getOrDefault(config.getJobKey(), List.of()), runs, window.now()));
             if (slots.isEmpty() && config.getStatus() == SchedulerJobStatus.ACTIVE) {
                 Instant next = scheduler.calculateNextFireTime(config);
                 if (next != null) {
@@ -291,6 +320,16 @@ public class SchedulerDayService {
                 }
             }
         }
+    }
+
+    private static List<DaySlot> toSlots(List<DynamicSchedulerService.ScheduledFire> fires) {
+        return fires.stream().map(f -> new DaySlot(f.at(), f.fallback())).toList();
+    }
+
+    /** Adds each repeating job that is not off in config, and tallies the FAILED fires across them. */
+    private RepeatingTally addRepeatingJobs(List<DayJob> jobs, List<SchedulerJobConfigEntity> repeating,
+            Map<String, Map<SchedulerFireStatus, Long>> counts,
+            Map<String, List<SchedulerFireLogEntity>> problemsByJob, DayWindow window) {
         long failedRuns = 0;
         int jobsWithFailures = 0;
         for (SchedulerJobConfigEntity config : repeating) {
@@ -298,22 +337,24 @@ public class SchedulerDayService {
                 continue;
             }
             Map<SchedulerFireStatus, Long> byStatus = counts.getOrDefault(config.getJobKey(), Map.of());
-            jobs.add(repeatingJob(config, byStatus, problemsByJob.getOrDefault(config.getJobKey(), List.of()),
-                    now, dayStart, dayEnd));
+            jobs.add(repeatingView.repeatingJob(config, byStatus,
+                    problemsByJob.getOrDefault(config.getJobKey(), List.of()), window.now(), window.dayStart(),
+                    window.dayEnd()));
             long failed = byStatus.getOrDefault(SchedulerFireStatus.FAILED, 0L);
             failedRuns += failed;
             jobsWithFailures += failed > 0 ? 1 : 0;
         }
+        return new RepeatingTally(failedRuns, jobsWithFailures);
+    }
 
-        List<ForecastCycleWatchdog.Deadlines> windows = ForecastCycleJobs.allCycleJobs().stream()
+    /** The watchdog's windows for the day; a budgeted (evening) window carries its real deadline from the run. */
+    private List<ForecastCycleWatchdog.Deadlines> watchdogWindows(LocalDate date,
+            Map<String, List<SchedulerFireLogEntity>> rowsByJob, Map<Long, PipelineRunEntity> runs) {
+        return ForecastCycleJobs.allCycleJobs().stream()
                 .flatMap(job -> watchdog.deadlines(job.key(), date).stream())
                 .map(window -> window.budgetMinutes() == null ? window
                         : window.withDeadlineAt(eveningDeadline(window.jobKey(), rowsByJob, runs)))
                 .toList();
-        return new Day(date, date.equals(today), now, dayStart, dayEnd, zoneLabel(dayStart),
-                zoneLabel(dayEnd.minusSeconds(1)), solar.eventInstant(SolarEvent.SUNRISE, date),
-                solar.eventInstant(SolarEvent.SUNSET, date), jobs, new RepeatingTally(failedRuns, jobsWithFailures),
-                windows, notOnThisDay);
     }
 
     /**
@@ -331,10 +372,6 @@ public class SchedulerDayService {
             }
         }
         return null;
-    }
-
-    /** One expected fire of a scheduled job. */
-    private record DaySlot(Instant at, boolean fallback) {
     }
 
     private static String zoneLabel(Instant instant) {
@@ -378,146 +415,5 @@ public class SchedulerDayService {
         return fireLog.findByJobKeyInAndStatusInAndFiredAtGreaterThanEqualAndFiredAtLessThanOrderByFiredAtAsc(
                 repeating.stream().map(SchedulerJobConfigEntity::getJobKey).toList(), PROBLEM_STATUSES, dayStart,
                 dayEnd).stream().collect(Collectors.groupingBy(SchedulerFireLogEntity::getJobKey));
-    }
-
-    private DayJob scheduledJob(SchedulerJobConfigEntity config, List<DaySlot> slots, List<DaySlot> wouldBe,
-            List<SchedulerFireLogEntity> rows, Map<Long, PipelineRunEntity> runs, Instant now) {
-        List<Fire> fires = new ArrayList<>();
-        for (SchedulerFireLogEntity row : rows) {
-            PipelineRunEntity run = row.getPipelineRunId() == null ? null : runs.get(row.getPipelineRunId());
-            fires.add(loggedFire(row, run, fallbackOf(slots, row)));
-        }
-        Instant missedBefore = now.minus(MISSED_GRACE);
-        Instant changedAt = config.getScheduleChangedAt();
-        for (DaySlot slot : slots) {
-            if (slot.at().isAfter(now)) {
-                fires.add(new Fire(slot.at(), DayFireStatus.SCHEDULED, null, null, null, null, slot.fallback(),
-                        false));
-            } else if (slot.at().isBefore(missedBefore) && !satisfied(slot, rows)
-                    && (changedAt == null || slot.at().isAfter(changedAt))) {
-                fires.add(new Fire(slot.at(), DayFireStatus.MISSED, null, null, null, null, slot.fallback(),
-                        false));
-            }
-        }
-        // A paused job: the slots it would have had that no log row stands for, never MISSED, past or future, but
-        // only from when its schedule last changed (a pause is one): a slot before the pause was not paused.
-        for (DaySlot slot : wouldBe) {
-            if (!satisfied(slot, rows) && (changedAt == null || slot.at().isAfter(changedAt))) {
-                fires.add(new Fire(slot.at(), DayFireStatus.PAUSED, null, null, null, null, slot.fallback(),
-                        false));
-            }
-        }
-        fires.sort(Comparator.comparing(Fire::at));
-        return new DayJob(config.getJobKey(), config.getDisplayName(), Kind.SCHEDULED, fires, null, null, null, null,
-                null, null);
-    }
-
-    /** Whether a log row stands for an expected fire: not an admin "Run now", and close enough in time. */
-    private static boolean satisfies(SchedulerFireLogEntity row, DaySlot slot) {
-        return row.getTriggerKind() != SchedulerFireTrigger.MANUAL
-                && Duration.between(slot.at(), row.getFiredAt()).abs().compareTo(MATCH_TOLERANCE) <= 0;
-    }
-
-    private static boolean satisfied(DaySlot slot, List<SchedulerFireLogEntity> rows) {
-        return rows.stream().anyMatch(row -> satisfies(row, slot));
-    }
-
-    private static boolean fallbackOf(List<DaySlot> slots, SchedulerFireLogEntity row) {
-        return slots.stream().anyMatch(slot -> slot.fallback() && satisfies(row, slot));
-    }
-
-    private static Fire loggedFire(SchedulerFireLogEntity row, PipelineRunEntity run, boolean fallback) {
-        DayFireStatus status = DayFireStatus.valueOf(row.getStatus().name());
-        Instant completedAt = row.getCompletedAt();
-        String summary = row.getSummary();
-        if (run != null) {
-            status = fromPipeline(run.getStatus());
-            completedAt = run.getCompletedAt();
-            String reason = run.getFailureReason();
-            if ((status == DayFireStatus.FAILED || status == DayFireStatus.PARTIAL) && reason != null
-                    && !reason.isBlank()) {
-                summary = reason.length() <= DynamicSchedulerService.MAX_SUMMARY_LENGTH ? reason
-                        : reason.substring(0, DynamicSchedulerService.MAX_SUMMARY_LENGTH);
-            }
-        }
-        return new Fire(row.getFiredAt(), status, summary, row.getFiredAt(), completedAt,
-                row.getTriggerKind().name(), fallback, run != null);
-    }
-
-    private static DayFireStatus fromPipeline(PipelineRunStatus status) {
-        return switch (status) {
-            case RUNNING -> DayFireStatus.RUNNING;
-            case COMPLETED -> DayFireStatus.SUCCEEDED;
-            case DEGRADED -> DayFireStatus.PARTIAL;
-            case FAILED -> DayFireStatus.FAILED;
-        };
-    }
-
-    private DayJob repeatingJob(SchedulerJobConfigEntity config, Map<SchedulerFireStatus, Long> byStatus,
-            List<SchedulerFireLogEntity> problemRows, Instant now, Instant dayStart, Instant dayEnd) {
-        Map<String, Long> counts = new LinkedHashMap<>();
-        for (SchedulerFireStatus status : SchedulerFireStatus.values()) {
-            counts.put(status.name(), byStatus.getOrDefault(status, 0L));
-        }
-        int omitted = Math.max(0, problemRows.size() - MAX_PROBLEMS);
-        List<Problem> problems = problemRows.subList(omitted, problemRows.size()).stream()
-                .map(row -> new Problem(DayFireStatus.valueOf(row.getStatus().name()), row.getFiredAt(),
-                        row.getSummary()))
-                .toList();
-        RepeatingSchedule schedule = new RepeatingSchedule(config.getScheduleTypeRaw(), config.getCronExpression(),
-                config.getFixedDelayMs(),
-                config.getTimeZone() == null || config.getTimeZone().isBlank() ? "UTC" : config.getTimeZone());
-        return new DayJob(config.getJobKey(), config.getDisplayName(), Kind.REPEATING, null, schedule,
-                expectedCount(config, now, dayStart, dayEnd), counts, problems, omitted,
-                ticks(config, dayStart, dayEnd));
-    }
-
-    /**
-     * A repeating cron job's slot instants on the day, from the scheduler's own arithmetic ignoring status (a paused
-     * poller still has its ticks; a job that is off in config is not served at all). Null for a fixed-delay job, and
-     * for a cron whose list reached the scheduler's cap (it may have been cut short, so the client draws a band).
-     */
-    private List<Instant> ticks(SchedulerJobConfigEntity config, Instant dayStart, Instant dayEnd) {
-        if (config.getScheduleType() == ScheduleType.FIXED_DELAY) {
-            return null;
-        }
-        List<DynamicSchedulerService.ScheduledFire> fires =
-                scheduler.firesIgnoringStatus(config, dayStart.minusSeconds(1), dayEnd);
-        if (fires.size() >= DynamicSchedulerService.MAX_FIRES_LISTED) {
-            return null;
-        }
-        return fires.stream().map(DynamicSchedulerService.ScheduledFire::at).toList();
-    }
-
-    /**
-     * How many fires a repeating job should have made in the part of the day that has passed, from its schedule: a
-     * fixed delay by elapsed time over the delay, a cron by stepping it (uncapped, in the job's zone) so the 23 and
-     * 25 hour clock-change days count what the scheduler would fire. Zero for a job that is not ACTIVE, and the
-     * count starts from the job's {@code schedule_changed_at} when that is later than the day's start.
-     */
-    private long expectedCount(SchedulerJobConfigEntity config, Instant now, Instant dayStart, Instant dayEnd) {
-        if (config.getStatus() != SchedulerJobStatus.ACTIVE) {
-            return 0;
-        }
-        Instant from = config.getScheduleChangedAt() != null && config.getScheduleChangedAt().isAfter(dayStart)
-                ? config.getScheduleChangedAt() : dayStart;
-        Instant to = now.isBefore(dayEnd) ? now : dayEnd;
-        if (!to.isAfter(from)) {
-            return 0;
-        }
-        if (config.getScheduleType() == ScheduleType.FIXED_DELAY) {
-            Long delay = config.getFixedDelayMs();
-            return delay == null || delay <= 0 ? 0 : Duration.between(from, to).toMillis() / delay;
-        }
-        // Anything else repeating is a cron that parsed when it was classified (isRepeating), so it parses here.
-        CronExpression cron = CronExpression.parse(config.getCronExpression());
-        ZonedDateTime next = cron.next(from.minusSeconds(1).atZone(DynamicSchedulerService.cronZone(config)));
-        long count = 0;
-        // Up to now inclusive, but never the next day's first fire: the day's end is exclusive.
-        while (next != null && !next.toInstant().isAfter(to) && next.toInstant().isBefore(dayEnd)) {
-            count++;
-            next = cron.next(next);
-        }
-        return count;
     }
 }

@@ -1,4 +1,7 @@
 import { configure } from '@testing-library/react';
+import { beforeEach } from 'vitest';
+import { forgetTravelWrites } from '../utils/travelWrites.js';
+import { forgetPlaceWrites } from '../utils/placeWrites.js';
 // The suite's timezone, pinned so it is a property of the repository rather than of whoever ran it.
 //
 // Nothing pinned it before, so the machine's zone decided: dev machines here are Europe/London and
@@ -33,6 +36,18 @@ import { configure } from '@testing-library/react';
 process.env.TZ = 'UTC';
 
 import '@testing-library/jest-dom';
+import { vi } from 'vitest';
+import { resetPaidRunsForTests } from '../utils/paidRuns.js';
+
+// The place card reads a forecast's history as soon as a Pro or Admin card is drawn on a sunrise or sunset, so every
+// suite that draws such a card would otherwise send a real request. Nothing to draw is the answer here; a test about the
+// history declares its own `vi.mock` of this module, which takes its place.
+vi.mock('../api/forecastHistoryApi.js', () => ({
+  fetchForecastHistory: () => Promise.resolve({ points: [], move: null, reason: null }),
+}));
+
+// A test that leaves a paid run unanswered must not leave the next one with the button disabled.
+afterEach(resetPaidRunsForTests);
 
 // Recharts uses ResizeObserver — stub it for JSDOM
 global.ResizeObserver = class ResizeObserver {
@@ -41,22 +56,22 @@ global.ResizeObserver = class ResizeObserver {
   disconnect() {}
 };
 
-// jsdom has no matchMedia, so any component reaching for a media query (useIsMobile) throws on
-// first render. Defaults to "no match" — i.e. the desktop branch — which is what tests that render
-// a component without saying otherwise mean. A test needing the mobile branch mocks the hook
-// itself, as the MapView suites already do.
-if (typeof globalThis.matchMedia !== 'function') {
-  globalThis.matchMedia = (query) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addEventListener() {},
-    removeEventListener() {},
-    addListener() {},
-    removeListener() {},
-    dispatchEvent() { return false; },
-  });
-}
+// Always "no match" — i.e. the desktop branch, a coarse/hover-less pointer — which is what tests that
+// render a component without saying otherwise mean. jsdom older than 31.2 had no matchMedia at all
+// (components reaching for a media query, e.g. useIsMobile, threw on first render); 31.2 ships a real
+// one that reports `(pointer: fine)` as matching, which would silently switch every pointer-gated
+// behaviour (autofocus) on. A test needing the mobile branch mocks the hook itself, as the MapView
+// suites already do.
+globalThis.matchMedia = (query) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addEventListener() {},
+  removeEventListener() {},
+  addListener() {},
+  removeListener() {},
+  dispatchEvent() { return false; },
+});
 
 // jsdom localStorage polyfill — ensures getItem/setItem/removeItem/clear are available
 if (typeof globalThis.localStorage === 'undefined' || typeof globalThis.localStorage.getItem !== 'function') {
@@ -74,7 +89,7 @@ if (typeof globalThis.localStorage === 'undefined' || typeof globalThis.localSto
 /**
  * ⚠️ Testing Library's async timeout, raised from its 1000 ms default.
  *
- * <p>The Plan shell mounts its matrix, its window popup, its search panel and its location sheet
+ * <p>The Plan shell mounts its matrix, its search panel and its location sheet
  * behind {@code React.lazy} boundaries, and tests across the shell files open with
  * {@code await screen.findByTestId('wf-heat-strip')} — a wait on a real dynamic {@code import()},
  * not on a fetch a test could gate. Isolated they resolve in single-digit milliseconds; under a full
@@ -120,3 +135,8 @@ globalThis.fetch = function unmockedFetch(input) {
   });
   throw error;
 };
+
+// The travel-day writes that are out are held by their module, so one test's unanswered write would reach the next.
+beforeEach(() => forgetTravelWrites());
+// The same for the location saves that are out and the late refusals of Locations and Regions.
+beforeEach(() => forgetPlaceWrites());
