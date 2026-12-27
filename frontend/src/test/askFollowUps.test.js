@@ -39,8 +39,11 @@ const facts = (over = {}) => ({
   now: NOW,
   ...over,
 });
-const offers = (over) => followUps(facts(over));
+const found = (over) => followUps(facts(over));
+const offers = (over) => found(over)?.offers ?? null;
 const kinds = (over) => offers(over)?.map((o) => o.kind) ?? null;
+/** A pick as a follow-up button carries it. */
+const carried = (locationId, date = SAT) => ({ locationId, windowId: `${date}_sunrise` });
 
 const WHY = "Why is Bamburgh rated 4★ for Saturday's sunrise?";
 const COMPARE = "Which is better for Saturday's sunrise, Bamburgh or Low Hauxley?";
@@ -58,9 +61,9 @@ describe('the table', () => {
     expect(MAX_FOLLOW_UPS).toBe(3);
   });
 
-  it('gives "Closer to home?" when one above it does not apply', () => {
+  it('gives "Best near home?" when one above it does not apply', () => {
     expect(offers({ answerPicks: [pick(1, BAMBURGH)] }).at(-1)).toEqual({
-      kind: 'closer', label: 'Closer to home?', question: CLOSER, ...SATURDAY,
+      kind: 'near', label: 'Best near home?', question: CLOSER, ...SATURDAY,
     });
   });
 
@@ -80,7 +83,7 @@ describe('the table', () => {
 
   it('has no "Why" for a subject with no rating', () => {
     const days = [day(SAT, places(SAT, { claudeRating: null })), DAYS[1]];
-    expect(kinds({ days })).toEqual(['compare', 'day', 'closer']);
+    expect(kinds({ days })).toEqual(['compare', 'day', 'near']);
   });
 
   it.each([
@@ -88,19 +91,23 @@ describe('the table', () => {
     ['the other pick is for another window', [pick(1, BAMBURGH), pick(2, HAUXLEY, { date: SUN })]],
     ['the other pick is the same place', [pick(1, BAMBURGH), pick(2, BAMBURGH)]],
   ])('has no comparison when %s', (_name, answerPicks) => {
-    expect(kinds({ answerPicks })).toEqual(['why', 'day', 'closer']);
+    expect(kinds({ answerPicks })).toEqual(['why', 'day', 'near']);
   });
 
   it.each([
     ['the next day is not drawn', { upcomingEvents: [UPCOMING[0]] }],
     ['the next day is a travel day', { travelDayDates: new Set([SUN]) }],
     ['the place has no slot in it', { days: [DAYS[0], day(SUN, [slot(HAUXLEY, 'Low Hauxley', SUN)])] }],
+    ['the place has no rating in it', { days: [DAYS[0], day(SUN, places(SUN, { claudeRating: null }))] }],
+    ['the next day\'s window has passed', {
+      days: [DAYS[0], day(SUN, places(SUN, { solarEventTime: '2026-10-01T06:00:00' }))],
+    }],
     ['the next day lacks the event', { days: [DAYS[0], { date: SUN, eventSummaries: [] }] }],
   ])('has no "instead" when %s', (_name, over) => {
-    expect(kinds(over)).toEqual(['why', 'compare', 'closer']);
+    expect(kinds(over)).toEqual(['why', 'compare', 'near']);
   });
 
-  it.each([['none set', null], ['blank', '  ']])('has no "Closer to home?" with home %s', (_name, homePlace) => {
+  it.each([['none set', null], ['blank', '  ']])('has no "Best near home?" with home %s', (_name, homePlace) => {
     expect(kinds({ homePlace, answerPicks: [pick(1, BAMBURGH)] })).toEqual(['why', 'day']);
   });
 });
@@ -131,47 +138,56 @@ describe('the subject', () => {
     expect(kinds({ now: new Date('2026-10-10T06:31:00Z') })).toBeNull();
   });
 
-  it('is never read from earlier exchanges while the answer has picks of its own', () => {
-    const history = [{ picks: [{ locationId: HAUXLEY, windowId: `${SAT}_sunrise` }] }];
-    expect(offers({ answerPicks: [pick(1, 99)], history })).toBeNull();
+  it('is never taken from the carried picks while the answer has picks of its own', () => {
+    expect(offers({ answerPicks: [pick(1, 99)], offeredFrom: [carried(HAUXLEY)] })).toBeNull();
+    const night = pick(1, BAMBURGH, { targetType: 'ASTRO', windowId: `${SAT}_astro` });
+    expect(offers({ answerPicks: [night], offeredFrom: [carried(HAUXLEY)] })).toBeNull();
   });
 
-  it('comes from the newest earlier exchange with an eligible solar pick when the answer has none', () => {
-    const history = [
-      { picks: [{ locationId: ALNMOUTH, windowId: `${SAT}_sunrise` }] },
-      {
-        picks: [
-          { locationId: HAUXLEY, windowId: `${SAT}_sunrise` },
-          { locationId: BAMBURGH, windowId: `${SAT}_sunrise` },
-        ],
-      },
-      { picks: [{ locationId: BAMBURGH, windowId: `${SAT}_astro` }] },
-      { picks: [] },
-      { picks: [{ locationId: 99, windowId: `${SAT}_sunrise` }] },
-    ];
-    const out = offers({ answerPicks: [], history });
+  it('comes from the picks a follow-up carried when its answer has no pick, the first of them first', () => {
+    const out = offers({ answerPicks: [], offeredFrom: [carried(HAUXLEY), carried(BAMBURGH)] });
     expect(out[0].question).toBe("Why is Low Hauxley rated 4★ for Saturday's sunrise?");
     expect(out[1].question).toBe("Which is better for Saturday's sunrise, Low Hauxley or Bamburgh?");
   });
 
-  it('is none when nothing in the session has one', () => {
-    expect(offers({ answerPicks: [], history: [{ picks: [] }] })).toBeNull();
-    expect(offers({ answerPicks: undefined, history: undefined })).toBeNull();
+  it('is none for a typed question whose answer has no pick', () => {
+    expect(offers({ answerPicks: [] })).toBeNull();
+    expect(offers({ answerPicks: undefined })).toBeNull();
+    expect(offers({ answerPicks: [], offeredFrom: [carried(99)] })).toBeNull();
+  });
+
+  it('carries the cards it offers from, the subject first', () => {
+    expect(found({ selectedPick: 2 }).offeredFrom).toEqual([carried(HAUXLEY), carried(BAMBURGH)]);
+    expect(found().offeredFrom).toEqual([carried(BAMBURGH), carried(HAUXLEY)]);
+  });
+
+  it('is named for the heading with its window, and says when that passes', () => {
+    expect(found()).toMatchObject({
+      subject: { name: 'Bamburgh', about: "Saturday's sunrise" },
+      // 06:00 UTC and the 30-minute afterglow.
+      expiresAt: Date.parse('2026-10-10T06:30:00Z'),
+    });
+    const untimed = [day(SAT, places(SAT, { solarEventTime: undefined }).map((s) => ({ ...s, solarEventTime: undefined })))];
+    expect(found({ days: untimed }).expiresAt).toBeNull();
+  });
+
+  it('is never offered while an admin is viewing a past instant', () => {
+    expect(found({ rewound: true })).toBeNull();
   });
 });
 
 describe('what is left out', () => {
   it('a question already asked, and the next one moves up', () => {
-    expect(kinds({ asked: new Set([WHY]) })).toEqual(['compare', 'day', 'closer']);
+    expect(kinds({ asked: new Set([WHY]) })).toEqual(['compare', 'day', 'near']);
   });
 
-  it('every follow-up when all were asked: an empty list, not the opening buttons', () => {
+  it('every follow-up when all were asked: an empty list, not the opening row', () => {
     expect(offers({ asked: new Set([WHY, COMPARE, DAY, CLOSER]) })).toEqual([]);
   });
 
   it('a sentence naming a place the server refuses', () => {
     const days = [day(SAT, [...places(SAT).slice(0, 1), slot(HAUXLEY, 'Low Hauxley #2', SAT)]), DAYS[1]];
-    expect(kinds({ days })).toEqual(['why', 'day', 'closer']);
+    expect(kinds({ days })).toEqual(['why', 'day', 'near']);
   });
 
   it('a sentence over 200 code points', () => {

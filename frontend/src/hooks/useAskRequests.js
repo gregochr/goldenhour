@@ -21,7 +21,7 @@ export default function useAskRequests({
   const [removedWindow, setRemovedWindow] = useState(null);
 
   const askTyped = useCallback(async (question, {
-    windowId, regionIds = [], view, viewLabel, windowLabel,
+    windowId, regionIds = [], view, viewLabel, windowLabel, offeredFrom,
   } = {}) => {
     const text = typeof question === 'string' ? question.trim() : '';
     if (text === '' || !isPro) return 'ignored';
@@ -33,6 +33,9 @@ export default function useAskRequests({
       regionIds,
       windowId: sentWindow,
       windowLabel: sentWindow ? (windowLabel ?? null) : null,
+      // A follow-up button's own picks (ask-follow-ups-plan.md). Kept with the question for the next follow-ups
+      // and for "Try again"; never part of a request body or of the thread.
+      ...(offeredFrom ? { offeredFrom } : null),
     });
   }, [isPro, removedWindow, send]);
 

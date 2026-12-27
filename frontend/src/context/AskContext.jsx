@@ -103,7 +103,7 @@ const EMPTY_THREAD = [];
  *           earlier answer back — what a camera fit should key on
  * @property {Array<object>} pickCards {@code answer.picks} joined to the briefing; see askModel
  * @property {?{view: ?string, viewLabel: ?string, windowLabel: ?string, windowId: ?string,
- *           regionIds: Array<number>}} asked the context the question on screen was ASKED in — what
+ *           regionIds: Array<number>, offeredFrom: (Array<object>|undefined)}} asked the context the question on screen was ASKED in — what
  *           was sent, not what the surface says now. A tab switch must not relabel an answer, and
  *           "Try again" re-sends it
  * @property {Array<object>} thread every answered exchange of the session, oldest first, the live answer

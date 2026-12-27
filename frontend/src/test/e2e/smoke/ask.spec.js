@@ -243,7 +243,7 @@ for (const W of [320, 390]) {
 
       const group = page.getByTestId('ask-question-buttons');
       await expect(group.getByRole('button')).toHaveText(
-        [/Worth going out\?/, /Best near home\?/, /Best of my places\?/, /How is Bamburgh Beach\?/],
+        [/Worth going out in the next few days\?/, /Best near home\?/, /Best of my places\?/, /How is Bamburgh Beach\?/],
       );
       await expectButtonsFit(page, group, W);
     });

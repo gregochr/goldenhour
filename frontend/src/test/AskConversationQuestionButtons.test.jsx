@@ -169,3 +169,61 @@ describe('a press, on the real conversation', () => {
     await act(async () => { out.resolve(ownResponse()); });
   });
 });
+
+/**
+ * The picks a follow-up button carries (ask-follow-ups-plan.md A2): kept with the question on the client, for
+ * "Try again" and for the follow-ups under its answer, and never sent.
+ */
+describe('the picks a follow-up carries, on the real conversation', () => {
+  const why = () => screen.queryByRole('button', { name: 'Why Saltburn?' });
+  const CARRIED = [
+    { locationId: 124, windowId: '2026-10-05_sunset' },
+    { locationId: 123, windowId: '2026-10-05_sunset' },
+  ];
+  const press = () => act(async () => { fireEvent.click(why()); });
+
+  it('are never sent, survive "Try again", and keep the subject under an answer with no pick', async () => {
+    await renderConversation();
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('Where is good?');
+
+    ask.mockRejectedValueOnce(new AskApiError({ status: 500, code: null, error: null }));
+    await press();
+
+    expect(conv.phase).toBe('error');
+    expect(conv.asked.offeredFrom).toEqual(CARRIED);
+
+    ask.mockResolvedValueOnce(ownResponse({ picks: [], events: [] }));
+    await act(async () => { await conv.retry(); });
+
+    expect(conv.asked.offeredFrom).toEqual(CARRIED);
+    // Its own question is not offered again; the subject is still Saltburn.
+    expect(why()).toBeNull();
+    expect(screen.getByRole('group', { name: /^Ask next about Saltburn, this evening's sunset/ })).toBe(buttons());
+    expect(screen.getByRole('button', { name: 'Saltburn or Whitby?' })).toBeInTheDocument();
+
+    ask.mockResolvedValueOnce(ownResponse({ picks: [], events: [] }));
+    await askTyped('How is Roseberry?');
+
+    for (const [body] of ask.mock.calls) {
+      expect(body).not.toHaveProperty('offeredFrom');
+      expect(JSON.stringify(body)).not.toContain('offeredFrom');
+    }
+    const { thread } = ask.mock.calls.at(-1)[0];
+    expect(thread.map((x) => x.picks.length)).toEqual([2, 0]);
+    // A typed question's answer with no pick has no follow-ups: the opening row stands.
+    expect(screen.getByRole('group', { name: /^Ask next about the next few days/ })).toBe(buttons());
+  });
+
+  it('are kept when the follow-up is answered "not in the forecast"', async () => {
+    await renderConversation();
+    ask.mockResolvedValueOnce(ownResponse({ events: [] }));
+    await askTyped('Where is good?');
+    ask.mockResolvedValueOnce(cantResponse());
+
+    await press();
+
+    expect(conv.phase).toBe('cant');
+    expect(screen.getByRole('button', { name: 'Saltburn or Whitby?' })).toBeInTheDocument();
+  });
+});

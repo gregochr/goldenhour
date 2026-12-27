@@ -2,9 +2,10 @@ import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
-  fireEvent, render, screen,
+  act, fireEvent, render, screen,
 } from '@testing-library/react';
 import AskQuestionButtons from '../components/ask/AskQuestionButtons.jsx';
+import { setRewind } from '../utils/rewind.js';
 
 /**
  * The follow-ups in the drawn group (ask-follow-ups-plan.md part A and B): which buttons stand in which phase, the
@@ -41,6 +42,7 @@ const day = (date) => ({
 const pick = (rank, locationId) => ({
   rank, locationId, date: SAT, targetType: 'SUNRISE', windowId: `${SAT}_sunrise`,
 });
+const CARRIED = [{ locationId: 1, windowId: `${SAT}_sunrise` }, { locationId: 2, windowId: `${SAT}_sunrise` }];
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -51,7 +53,7 @@ beforeEach(() => {
     typedDisabled: false,
     removedWindow: null,
     selectedPick: null,
-    history: [],
+    asked: null,
     thread: [{ question: 'Where on Saturday?' }],
     answer: { picks: [pick(1, 1), pick(2, 2)] },
     askTyped: vi.fn(),
@@ -79,10 +81,11 @@ const names = () => screen.queryAllByRole('button').map((b) => b.textContent.rep
 const press = (kind) => fireEvent.click(screen.getByTestId(`ask-question-button-${kind}`));
 
 describe('under an answer with a subject', () => {
-  it('draws the follow-ups under "Ask next", in the table\'s order, with the cost', () => {
+  it('draws the follow-ups under the subject and its window, in the table\'s order, with the cost', () => {
     render(tree());
 
-    expect(screen.getByRole('group', { name: /^Ask next.*uses 1 question$/ })).toBe(group());
+    expect(screen.getByRole('group', { name: /^Ask next about Bamburgh, Saturday's sunrise.*uses 1 question$/ }))
+      .toBe(group());
     expect(names()).toEqual(['Why Bamburgh?', 'Bamburgh or Low Hauxley?', 'Sunday instead?']);
     for (const name of names()) {
       expect(screen.getByRole('button', { name })).toHaveClass('wf-btn', 'wf-btn--secondary');
@@ -104,22 +107,22 @@ describe('under an answer with a subject', () => {
     expect(names()[0]).toBe('Why Low Hauxley?');
   });
 
-  it('are built from the earlier exchange when a follow-up answer has no pick', () => {
+  it('are kept on the picks a follow-up carried when its answer has none', () => {
     mockAsk.answer = { picks: [] };
-    mockAsk.history = [{ picks: [{ locationId: 2, windowId: `${SAT}_sunrise` }] }];
+    mockAsk.asked = { offeredFrom: [{ locationId: 2, windowId: `${SAT}_sunrise` }] };
     render(tree());
     expect(names()[0]).toBe('Why Low Hauxley?');
   });
 
-  it('are built from the session\'s earlier exchange after a "not in the forecast" reply', () => {
+  it('are kept after a follow-up is answered "not in the forecast"', () => {
     mockAsk.phase = 'cant';
     mockAsk.answer = { picks: [] };
-    mockAsk.history = [{ picks: [{ locationId: 1, windowId: `${SAT}_sunrise` }] }];
+    mockAsk.asked = { offeredFrom: [{ locationId: 1, windowId: `${SAT}_sunrise` }] };
     render(tree());
     expect(names()[0]).toBe('Why Bamburgh?');
   });
 
-  it('give way to the opening buttons when nothing in the session has a subject', () => {
+  it('give way to the opening row when a typed question\'s answer has no pick', () => {
     mockAsk.answer = { picks: [] };
     render(tree());
     expect(screen.getByRole('group', { name: /^Ask next about tomorrow's sunrise, all regions/ })).toBe(group());
@@ -141,7 +144,7 @@ describe('under an answer with a subject', () => {
     mockAsk.question = "Why is Bamburgh rated 4★ for Saturday's sunrise?";
     mockAsk.thread = [];
     render(tree());
-    expect(names()).toEqual(['Bamburgh or Low Hauxley?', 'Sunday instead?', 'Closer to home?']);
+    expect(names()).toEqual(['Bamburgh or Low Hauxley?', 'Sunday instead?', 'Best near home?']);
   });
 
   it.each(['busy', 'plan', 'error'])('are absent in the %s phase', (phase) => {
@@ -161,7 +164,29 @@ describe('under an answer with a subject', () => {
     mockAsk.question = '';
     mockAsk.thread = [];
     render(tree());
-    expect(names()).toEqual(['Worth going out?', 'Best near home?']);
+    expect(names()).toEqual(['Worth going out in the next few days?', 'Best near home?']);
+  });
+
+  it('are not drawn while rewound: the opening row stands', () => {
+    setRewind('2026-10-05T09:00:00Z');
+    try {
+      render(tree());
+      expect(names()).toEqual(['Best near home?']);
+    } finally {
+      setRewind(null);
+    }
+  });
+
+  it('go when the subject\'s window passes, without anything else happening', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date('2026-10-10T06:29:00Z'));
+    mockContext.windowId = null;
+    render(tree());
+    expect(names()[0]).toBe('Why Bamburgh?');
+
+    act(() => { vi.advanceTimersByTime(61_000); });
+
+    expect(names()).toEqual(['Best near home?']);
   });
 });
 
@@ -181,6 +206,7 @@ describe('a follow-up press', () => {
       windowLabel: 'Sat 10 sunrise',
       view: 'map',
       viewLabel: 'Map · all regions',
+      offeredFrom: CARRIED,
     });
   });
 
@@ -193,6 +219,7 @@ describe('a follow-up press', () => {
       "Is Bamburgh better for Sunday's sunrise than Saturday's sunrise?",
       {
         regionIds: [], windowId: null, windowLabel: null, view: 'plan', viewLabel: 'This week · all regions',
+        offeredFrom: CARRIED,
       },
     );
   });
@@ -230,9 +257,9 @@ describe('"Worth going out?"', () => {
     mockAsk.answer = null;
   });
 
-  it('is first in the opening row and sends no window and no region', () => {
+  it('is first in the opening row, says it is not about the window, and sends no window and no region', () => {
     render(tree());
-    expect(names()).toEqual(['Worth going out?', 'Best near home?']);
+    expect(names()).toEqual(['Worth going out in the next few days?', 'Best near home?']);
 
     press('worth');
 
@@ -241,9 +268,10 @@ describe('"Worth going out?"', () => {
     });
   });
 
-  it('is offered to a reader with no home and no bookmarks, under a heading that names no window', () => {
+  it('is offered to a reader with no home and no bookmarks, short under a heading that names no window', () => {
     mockBriefing.homePlace = null;
     mockContext.regionIds = [];
+    mockContext.windowId = null;
     render(tree());
     expect(screen.getByRole('group', { name: /^Ask about the next few days/ })).toBe(group());
     expect(names()).toEqual(['Worth going out?']);

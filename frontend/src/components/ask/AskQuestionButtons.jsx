@@ -8,9 +8,11 @@ import { useClockBoundary } from '../../hooks/useClockBoundary.js';
 import BookmarkMark from '../shared/BookmarkMark.jsx';
 import Facts from '../shared/Facts.jsx';
 import { followUps } from '../../utils/askFollowUps.js';
-import { questionButtons, windowWords, WORTH_GOING_OUT } from '../../utils/askQuestionButtons.js';
+import {
+  questionButtons, windowWords, WORTH_GOING_OUT, WORTH_GOING_OUT_LONG_LABEL,
+} from '../../utils/askQuestionButtons.js';
 import { nextUkMidnightMs } from '../../utils/mapDates.js';
-import { appNow } from '../../utils/rewind.js';
+import { appNow, getRewindTo } from '../../utils/rewind.js';
 
 /** The phases a next question can be asked from: not while busy, in the plan view or over an error. */
 const PHASES = new Set(['empty', 'answer', 'cant']);
@@ -18,7 +20,7 @@ const PHASES = new Set(['empty', 'answer', 'cant']);
 /** The mark a button leads with: the app's home glyph, the bookmark ribbon, a map pin, or none. Decorative. */
 function Mark({ kind }) {
   if (kind === 'places') return <BookmarkMark />;
-  if (kind === 'home' || kind === 'closer') return <span aria-hidden="true" className="wf-ask-q-mark">⌂</span>;
+  if (kind === 'home' || kind === 'near') return <span aria-hidden="true" className="wf-ask-q-mark">⌂</span>;
   if (kind === 'worth' || kind === 'day') return null;
   return (
     <svg className="wf-ask-q-mark" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false">
@@ -30,7 +32,7 @@ function Mark({ kind }) {
   );
 }
 
-const KINDS = ['home', 'places', 'place', 'worth', 'why', 'compare', 'day', 'closer'];
+const KINDS = ['home', 'places', 'place', 'worth', 'why', 'compare', 'day', 'near'];
 
 Mark.propTypes = { kind: PropTypes.oneOf(KINDS).isRequired };
 
@@ -80,21 +82,22 @@ function askedThisSession(ask) {
 }
 
 /**
- * The follow-ups for the answer on screen, or null when it has no subject (the opening buttons stay). Nothing is
+ * The follow-ups for the answer on screen, or null when it has no subject (the opening row stays). Nothing is
  * followed up while nothing is asked.
  */
 function followUpsFor(ask, facts, now) {
   if (ask.phase === 'empty') return null;
   return followUps({
     answerPicks: ask.answer?.picks,
+    offeredFrom: ask.asked?.offeredFrom,
     selectedPick: ask.selectedPick,
-    history: ask.history,
     days: facts.briefing?.days,
     upcomingEvents: facts.upcomingEvents,
     travelDayDates: facts.travelDayDates,
     reachById: facts.reachById,
     homePlace: facts.homePlace,
     asked: askedThisSession(ask),
+    rewound: getRewindTo() != null,
     now,
   });
 }
@@ -119,16 +122,16 @@ function openingRow({
   const own = questionButtons({
     words, homePlace: facts.homePlace, favourites, placeName, asked,
   });
-  const worth = ask.phase === 'empty' && !asked.has(WORTH_GOING_OUT.question) ? [WORTH_GOING_OUT] : [];
+  const worthLabel = windowId ? WORTH_GOING_OUT_LONG_LABEL : WORTH_GOING_OUT.label;
+  const worth = ask.phase === 'empty' && !asked.has(WORTH_GOING_OUT.question)
+    ? [{ ...WORTH_GOING_OUT, label: worthLabel }] : [];
   const offers = [...worth, ...own];
   if (offers.length === 0) return null;
-  // "Worth going out?" alone is about no one window, so the heading names none.
-  const about = own.length > 0 ? words.about : windowWords(null).about;
   // A map scope narrower than everywhere is named by the chip beside this, so the heading says these are not.
   const scope = requestContext.regionIds.length > 0 ? ', all regions' : '';
   return {
     offers,
-    heading: `${ask.phase === 'empty' ? 'Ask about' : 'Ask next about'} ${about}${scope}`,
+    heading: `${ask.phase === 'empty' ? 'Ask about' : 'Ask next about'} ${words.about}${scope}`,
     windowId,
     windowLabel: windowId ? windowLabel : null,
     words,
@@ -152,24 +155,25 @@ export default function AskQuestionButtons({ view, viewLabel, keepFocus }) {
   const facts = useWindowFirstBriefing();
   const favourites = useFavourites();
   const headingId = useId();
-  // "Tomorrow" is read from the clock, so the group draws again at UK midnight.
   const now = appNow();
-  useClockBoundary(nextUkMidnightMs(now.getTime()));
+  // Decided before the map's window is looked at: a follow-up carries its own.
+  const follow = PHASES.has(ask.phase) ? followUpsFor(ask, facts, now) : null;
+  // "Tomorrow" is read from the clock, and a window passes: the group draws again at UK midnight or then.
+  useClockBoundary(Math.min(nextUkMidnightMs(now.getTime()), follow?.expiresAt ?? Infinity));
   const [, setStaleDraws] = useState(0);
 
   if (ask.typedDisabled || !PHASES.has(ask.phase)) return null;
-  const follow = followUpsFor(ask, facts, now);
   const row = follow ? null : openingRow({
     ask, requestContext, facts, favourites, now,
   });
-  const offers = follow ?? row?.offers ?? [];
+  const offers = follow?.offers ?? row?.offers ?? [];
   if (offers.length === 0) return null;
 
   /** The window a press sends, or null when the words drawn have gone stale: the group redraws instead. */
   const requestFor = (offer) => {
     const pressedAt = appNow();
     if (follow) {
-      const current = followUpsFor(ask, facts, pressedAt)?.find((o) => o.kind === offer.kind);
+      const current = followUpsFor(ask, facts, pressedAt)?.offers.find((o) => o.kind === offer.kind);
       return current?.question === offer.question ? current : null;
     }
     if (offer.kind === WORTH_GOING_OUT.kind) return { windowId: null, windowLabel: null };
@@ -191,13 +195,16 @@ export default function AskQuestionButtons({ view, viewLabel, keepFocus }) {
       windowLabel: request.windowLabel,
       view,
       viewLabel: view === 'map' ? 'Map · all regions' : viewLabel,
+      ...(follow ? { offeredFrom: follow.offeredFrom } : null),
     });
   };
 
   return (
     <div className="wf-ask-q" role="group" aria-labelledby={headingId} data-testid="ask-question-buttons">
       <p className="wf-ask-k wf-ask-ready-h" id={headingId}>
-        <Facts items={[follow ? 'Ask next' : row.heading, 'uses 1 question']} />
+        <Facts
+          items={[follow ? `Ask next about ${follow.subject.name}, ${follow.subject.about}` : row.heading, 'uses 1 question']}
+        />
       </p>
       <div className="wf-ask-q-row">
         {offers.map((offer) => (

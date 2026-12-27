@@ -1,6 +1,6 @@
 import { acceptable, nearHomeQuestion, windowWords } from './askQuestionButtons.js';
 import { buildPickCards } from './askModel.js';
-import { isEventPast } from './briefingDisplay.js';
+import { AFTERGLOW_MS, getEventTime, isEventPast } from './briefingDisplay.js';
 import { ukDateStr, ukDateStrOffset } from './mapDates.js';
 import { eventName } from './dayNames.js';
 import { eventWord } from './windowFirstCards.js';
@@ -20,9 +20,9 @@ export const MAX_FOLLOW_UPS = 3;
 
 const SOLAR_TYPES = new Set(['SUNRISE', 'SUNSET']);
 
-/** An exchange's picks ({@code {locationId, windowId}}) as {@code buildPickCards} takes them. */
-function exchangePicks(exchange) {
-  return (exchange.picks ?? []).map((pick, index) => {
+/** The picks a follow-up button carried ({@code {locationId, windowId}}), as {@code buildPickCards} takes them. */
+function exchangePicks(offeredFrom) {
+  return offeredFrom.map((pick, index) => {
     const [date, event] = String(pick.windowId).split('_');
     return {
       rank: index + 1, locationId: pick.locationId, date, targetType: String(event).toUpperCase(), windowId: pick.windowId,
@@ -48,27 +48,34 @@ function eligibleCards(picks, { days, reachById, travelDayDates, now }) {
 }
 
 /**
- * The cards the follow-ups are built from: the answer on screen's, or — when it has no pick at all — those of the
- * newest earlier exchange of the session that had an eligible one. Empty when neither has one.
+ * The cards the follow-ups are built from, the subject first. The answer on screen's own picks, when it has any;
+ * with none at all, and only for an answer to a follow-up button, the picks that button was offered from, joined to
+ * the live briefing. Anything else (a typed question's answer with no pick, or only night picks) has none.
  */
-function sourceCards(answerPicks, earlier, facts) {
-  if (answerPicks.length > 0) return eligibleCards(answerPicks, facts);
-  for (let i = earlier.length - 1; i >= 0; i -= 1) {
-    const cards = eligibleCards(exchangePicks(earlier[i]), facts);
-    if (cards.length > 0) return cards;
-  }
-  return [];
+function sourceCards(answerPicks, offeredFrom, selectedPick, facts) {
+  if (answerPicks.length === 0) return eligibleCards(exchangePicks(offeredFrom), facts);
+  const cards = eligibleCards(answerPicks, facts);
+  const chosen = cards.find((card) => card.rank === selectedPick);
+  return chosen ? [chosen, ...cards.filter((card) => card !== chosen)] : cards;
 }
 
-/** The next day's window of the same event, or null: briefed, drawn, not a travel day, and holding the place. */
-function nextDayOf(subject, { days, upcomingEvents, travelDayDates, reachById }) {
+/**
+ * The next day's window of the same event, or null: drawn, not a travel day, not passed, and with a rated slot for
+ * the place.
+ */
+function nextDayOf(subject, {
+  days, upcomingEvents, travelDayDates, reachById, now,
+}) {
   const date = ukDateStrOffset(1, new Date(`${subject.date}T12:00:00Z`));
   const offered = upcomingEvents.some((e) => e.date === date && e.targetType === subject.targetType);
-  if (!offered || travelDayDates.has(date)) return null;
+  if (!offered) return null;
   const probe = {
     rank: 1, locationId: subject.locationId, date, targetType: subject.targetType,
   };
-  return buildPickCards([probe], days, reachById).length > 0 ? date : null;
+  const [card] = eligibleCards([probe], {
+    days, reachById, travelDayDates, now,
+  });
+  return card && card.rating != null ? date : null;
 }
 
 /** Every follow-up that could apply to the subject, in the table's order, before any is left out. */
@@ -115,10 +122,16 @@ function candidates(subject, cards, facts) {
   }
   if (homePlace?.trim()) {
     list.push({
-      kind: 'closer', label: 'Closer to home?', names: [], question: nearHomeQuestion(words.when), ...about,
+      kind: 'near', label: 'Best near home?', names: [], question: nearHomeQuestion(words.when), ...about,
     });
   }
   return list;
+}
+
+/** When the subject's window passes (epoch ms), or null when the briefing gives its event no time. */
+function expiryOf(days, subject) {
+  const time = getEventTime(summaryOf(days, subject.date, subject.targetType));
+  return time ? new Date(`${time}Z`).getTime() + AFTERGLOW_MS : null;
 }
 
 /**
@@ -126,30 +139,35 @@ function candidates(subject, cards, facts) {
  *
  * @param {object} facts
  * @param {Array<object>} [facts.answerPicks] the answer's own picks
+ * @param {Array<{locationId: number, windowId: string}>} [facts.offeredFrom] the picks the follow-up button that
+ *   asked this answer was offered from, subject first; absent for any other question
  * @param {?number} [facts.selectedPick] the highlighted pick's rank; the subject when it is eligible
- * @param {Array<object>} [facts.history] the earlier exchanges, oldest first
  * @param {Array<object>} [facts.days] {@code briefing.days}
  * @param {Array<{date: string, targetType: string}>} [facts.upcomingEvents] the windows the screen draws
  * @param {Set<string>} [facts.travelDayDates] the drawn dates the operator is away
  * @param {?Map} [facts.reachById] the reader's home drives, as the pick cards take them
- * @param {?string} [facts.homePlace] absent or blank offers no "Closer to home?"
+ * @param {?string} [facts.homePlace] absent or blank offers no home follow-up
  * @param {Set<string>} [facts.asked] the questions asked this session, none of which is offered again
+ * @param {boolean} [facts.rewound] an admin is viewing a past instant: the answer would come from the live forecast
  * @param {Date} [facts.now] the instant "today" and "passed" are read from
- * @returns {?Array<{kind: 'why'|'compare'|'day'|'closer', label: string, question: string, windowId: ?string,
- *   windowLabel: ?string}>} null when there is no subject (the opening buttons stay); else at most
- *   {@link MAX_FOLLOW_UPS}, possibly none
+ * @returns {?{subject: {name: string, about: string}, offers: Array<{kind: 'why'|'compare'|'day'|'near',
+ *   label: string, question: string, windowId: ?string, windowLabel: ?string}>,
+ *   offeredFrom: Array<{locationId: number, windowId: string}>, expiresAt: ?number}} null when there is no subject
+ *   (the opening row stands); else the subject, at most {@link MAX_FOLLOW_UPS} offers (possibly none), what a press
+ *   carries and when the subject's window passes
  */
 export function followUps({
-  answerPicks = [], selectedPick = null, history = [], days = [], upcomingEvents = [],
-  travelDayDates = new Set(), reachById = null, homePlace = null, asked = new Set(), now = appNow(),
+  answerPicks = [], offeredFrom = [], selectedPick = null, days = [], upcomingEvents = [],
+  travelDayDates = new Set(), reachById = null, homePlace = null, asked = new Set(), rewound = false, now = appNow(),
 }) {
+  if (rewound) return null;
   const facts = {
     days, upcomingEvents, travelDayDates, reachById, homePlace, now,
   };
-  const cards = sourceCards(answerPicks, history, facts);
+  const cards = sourceCards(answerPicks, offeredFrom, selectedPick, facts);
   if (cards.length === 0) return null;
-  const subject = cards.find((card) => card.rank === selectedPick) ?? cards[0];
-  return candidates(subject, cards, facts)
+  const subject = cards[0];
+  const offers = candidates(subject, cards, facts)
     .filter((offer) => offer.names.every((name) => acceptable(name, offer.question)) && !asked.has(offer.question))
     .slice(0, MAX_FOLLOW_UPS)
     .map(({
@@ -157,4 +175,13 @@ export function followUps({
     }) => ({
       kind, label, question, windowId, windowLabel,
     }));
+  const windowId = `${subject.date}_${subject.targetType.toLowerCase()}`;
+  return {
+    subject: { name: subject.name, about: windowWords(windowId, now).about },
+    offers,
+    offeredFrom: cards.map((card) => ({
+      locationId: card.locationId, windowId: `${card.date}_${card.targetType.toLowerCase()}`,
+    })),
+    expiresAt: expiryOf(days, subject),
+  };
 }

@@ -78,6 +78,9 @@ export const WORTH_GOING_OUT = Object.freeze({
   kind: 'worth', label: 'Worth going out?', question: 'Is it worth going out in the next few days?',
 });
 
+/** {@link WORTH_GOING_OUT}'s label under a heading that names one window, which it is not about. */
+export const WORTH_GOING_OUT_LONG_LABEL = 'Worth going out in the next few days?';
+
 /**
  * The buttons on offer, in the order they are drawn.
  *
