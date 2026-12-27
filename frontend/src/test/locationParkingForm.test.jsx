@@ -74,7 +74,15 @@ const button = (name) => screen.getByRole('button', { name });
 
 const refusal = (status, data) => Object.assign(new Error('refused'), { response: { status, data } });
 
+const PUBLIC_NOTE = 'Every reader is shown these names, notes and walks. The access note is admin only.';
+
 describe('the Edit form parking fields', () => {
+  it('says under Other places to park that every reader is shown them', async () => {
+    await edit();
+
+    expect(byId('location-edit-parking-public-note')).toHaveTextContent(PUBLIC_NOTE);
+  });
+
   it('show the stored walk and spots, and send neither when untouched', async () => {
     await edit();
 
@@ -214,6 +222,12 @@ describe('the Edit form parking fields', () => {
 });
 
 describe('the Add form parking fields', () => {
+  it('says the same there', async () => {
+    await addManual();
+
+    expect(byId('location-add-parking-public-note')).toHaveTextContent(PUBLIC_NOTE);
+  });
+
   it('send the walk and spots with a new location', async () => {
     await addManual();
     type('location-add-drive-point-paste-name', 'Example village');

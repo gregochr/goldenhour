@@ -158,7 +158,11 @@ const DRIVE = (prefix) => [
   'p:The nearest village or car park, if no road reaches the pin. Drive times are measured to it.',
 ];
 /** The other places to park, with no rows yet. */
-const PARKING = (prefix) => ['label:Other places to park', button(`${prefix}-spot-add`)];
+const PARKING = (prefix) => [
+  'label:Other places to park',
+  'p:Every reader is shown these names, notes and walks. The access note is admin only.',
+  button(`${prefix}-spot-add`),
+];
 const NO_DRIVE_POINT_WALK = 'p:To record a walk, set a drive point at the car park.';
 const ADD_REST = (submitExtra = {}) => [
   ...shooting(['LANDSCAPE'], ['SUNRISE', 'SUNSET'], [], { disabled: true }),

@@ -156,6 +156,9 @@ export default function ParkingSpotsField({
         <FieldError message={errorFor('walk')} testId={errorTestId} />
       </div>
       <Field label="Other places to park">
+        <p className="mb-2 text-xs text-ink-3" data-testid={`${testIdPrefix}-public-note`}>
+          Every reader is shown these names, notes and walks. The access note is admin only.
+        </p>
         {spots.length > 0 && (
           <ul className="flex flex-col gap-2" data-testid={`${testIdPrefix}-spots`}>
             {spots.map((row, i) => (
