@@ -9,6 +9,7 @@
  */
 
 import { RING_MIN_PX, RING_TIERS } from './reachRings.js';
+import { compareText } from './compareText.js';
 import {
   chipBudget, chipCandidates, fallbackChipSpots, hasRatedBadge, homeLabelItems, regionLabelItems,
   ringLabelItems, selectedBigSeasFirst, standDownRegionItems, stoodPlaceCandidates, verdictWord,
@@ -98,7 +99,7 @@ export function favouritesStarKey(favourites) {
 
 /** The planned names as a repaint key: the Set is new on every render, its content is not. */
 export function plannedNamesKey(plannedNames) {
-  return plannedNames ? [...plannedNames].sort().join('|') : '';
+  return plannedNames ? [...plannedNames].sort(compareText).join('|') : '';
 }
 
 /**
