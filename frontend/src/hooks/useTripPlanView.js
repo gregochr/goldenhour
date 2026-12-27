@@ -5,7 +5,9 @@ import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.js
 import { useTripPlans } from '../context/TripPlanContext.jsx';
 import { buildScoreIndex, buildSlotIndex } from '../utils/locationSheet.js';
 import { planKey } from '../utils/tripPlanList.js';
-import { isOpen, openFromMs, planInstants } from '../utils/tripPlanTime.js';
+import {
+  askWindow, isOpen, openFromMs, planInstants,
+} from '../utils/tripPlanTime.js';
 import { planPlaces } from '../utils/tripPlanPlaces.js';
 import { ukDateStr } from '../utils/mapDates.js';
 import { formatInstantUk } from '../utils/conversions.js';
@@ -22,6 +24,16 @@ function stillAhead({ plan, instants }, { nowMs, today, settled }) {
   return Number(formatInstantUk(new Date(nowMs), { hour: '2-digit', hour12: false })) < 12;
 }
 
+/** The plan "How was it?" is asked about now: the latest event's, with a place still to open, or null. */
+function askingNow(all, { nowMs, isOutcomeDone }) {
+  const open = all.filter((each) => {
+    const window = askWindow(each.plan, each.places);
+    return window && nowMs >= window.fromMs && nowMs < window.untilMs
+      && each.places.some((p) => p.location) && !isOutcomeDone(each.plan.date, each.plan.type);
+  });
+  return open.sort(byEvent).at(-1) ?? null;
+}
+
 /** The nearest event first. */
 function byEvent(a, b) {
   return (a.instants?.eventMs ?? Infinity) - (b.instants?.eventMs ?? Infinity) || a.plan.date.localeCompare(b.plan.date);
@@ -32,13 +44,17 @@ function byEvent(a, b) {
  * instants. Empty for a reader with none, a Lite reader and a rewound admin.
  *
  * @param {?Array} locations the enabled roster
- * @returns {{upcoming: object[], nowMs: number, scoreIndex: object, slotIndex: object}}
+ * @returns {{upcoming: object[], asking: ?object, nowMs: number, scoreIndex: object, slotIndex: object,
+ *           ready: boolean}} {@code asking} is the plan whose event has passed and whose "How was it?" is open;
+ *           {@code ready} is true once the roster, the scores and the drive times have all arrived, so that no
+ *           opening time is judged on half of them
  */
 export function useUpcomingPlans(locations) {
   useMapsApp(); // redraws the places' links when the maps app changes
-  const { plans } = useTripPlans();
+  const { plans, isOutcomeDone } = useTripPlans();
   const {
-    scoreRows, scoresLoaded, loading, briefing, effectiveReachById, origin,
+    scoreRows, scoresLoaded, loading, briefing, effectiveReachById, origin, reachSettled,
+    scoresSettled,
   } = useWindowFirstBriefing();
   const wanted = plans.length > 0;
   const scoreIndex = useMemo(() => (wanted ? buildScoreIndex(scoreRows) : null), [wanted, scoreRows]);
@@ -53,12 +69,19 @@ export function useUpcomingPlans(locations) {
   });
   const clock = { nowMs, today, settled: Boolean(scoresLoaded) || !loading };
   const upcoming = all.filter((each) => stillAhead(each, clock)).sort(byEvent);
-  // Re-render when the next of the plan's moments passes: it opens, falls back, or its event comes.
-  const next = upcoming
-    .flatMap((each) => (each.instants ? Object.values(each.instants) : []))
+  const asking = askingNow(all, { nowMs, isOutcomeDone });
+  // Re-render when the next of the plan's moments passes: it opens, falls back, its event comes, or "How was it?"
+  // starts or ends.
+  const next = all
+    .flatMap((each) => [
+      ...(each.instants ? Object.values(each.instants) : []),
+      ...Object.values(askWindow(each.plan, each.places) ?? {}),
+    ])
     .filter((ms) => ms > nowMs);
   useClockBoundary(next.length > 0 ? Math.min(...next) : null);
-  return { upcoming, nowMs, scoreIndex, slotIndex };
+  // The roster is an empty list until it arrives.
+  const ready = Boolean(locations?.length) && scoresSettled !== false && reachSettled !== false;
+  return { upcoming, asking, nowMs, scoreIndex, slotIndex, ready };
 }
 
 /** Whether the answer is about the places the plan holds now. */
@@ -81,8 +104,8 @@ function useUpdateRead(entry, always, nowMs, attempt) {
   const date = plan?.date;
   const type = plan?.type;
   useEffect(() => {
-    if (wanted) readUpdate(date, type, signature);
-  }, [wanted, date, type, signature, readUpdate]);
+    if (wanted) readUpdate(date, type, signature, visit);
+  }, [wanted, date, type, signature, visit, readUpdate]);
 }
 
 /**
@@ -92,7 +115,8 @@ function useUpdateRead(entry, always, nowMs, attempt) {
  * @param {?object} entry one of {@code useUpcomingPlans}'s entries
  * @param {boolean} always read now (the page is open)
  * @param {number} nowMs
- * @returns {{answer: ?object, failed: boolean, opened: boolean, openFrom: ?number, retry: () => void}}
+ * @returns {{answer: ?object, failed: boolean, opened: boolean, openFrom: ?number, readVisit: ?number,
+ *           readFailed: boolean, retry: () => void}} {@code readVisit} is the return to the front the held answer (or failure) was read on
  */
 export function usePlanUpdate(entry, always, nowMs) {
   const { updateFor } = useTripPlans();
@@ -101,7 +125,7 @@ export function usePlanUpdate(entry, always, nowMs) {
   const retry = () => setAttempt((n) => n + 1);
   if (!entry) {
     return {
-      answer: null, failed: false, opened: false, openFrom: null, retry,
+      answer: null, failed: false, opened: false, openFrom: null, readVisit: null, readFailed: false, retry,
     };
   }
   const { plan, instants } = entry;
@@ -112,6 +136,9 @@ export function usePlanUpdate(entry, always, nowMs) {
     failed: !answer && Boolean(held?.failed),
     opened: isOpen(instants, answer, nowMs),
     openFrom: instants ? openFromMs(instants, nowMs) : null,
+    readVisit: held?.visit ?? null,
+    // The last read failed, whatever older answer is still held.
+    readFailed: Boolean(held?.failed),
     retry,
   };
 }

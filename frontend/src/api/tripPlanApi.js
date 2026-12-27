@@ -51,3 +51,23 @@ export async function fetchTripPlanUpdate(date, type) {
   const response = await apiClient.get(`${BASE_URL}/${date}/${type}/update`);
   return response.data;
 }
+
+/**
+ * Tells the server the page has opened by itself (the first call wins), so no device opens it again.
+ *
+ * @param {string} date
+ * @param {'SUNRISE'|'SUNSET'} type
+ */
+export async function postTripPlanOpened(date, type) {
+  await apiClient.post(`${BASE_URL}/${date}/${type}/opened`);
+}
+
+/**
+ * Tells the server "How was it?" is finished with for this plan.
+ *
+ * @param {string} date
+ * @param {'SUNRISE'|'SUNSET'} type
+ */
+export async function postTripPlanOutcomeDone(date, type) {
+  await apiClient.post(`${BASE_URL}/${date}/${type}/outcome-done`);
+}

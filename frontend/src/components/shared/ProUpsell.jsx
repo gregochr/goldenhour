@@ -12,7 +12,7 @@ import { GuideWhy } from '../guide/GuideLink.jsx';
 export const SCORES_UPSELL_LABEL = 'Scores and the why';
 export const SCORES_UPSELL_HEADING = 'Red Sky and Golden Hour scores';
 export const SCORES_UPSELL_BODY = 'See how promising the colour and light look at each location, with an explanation of why. '
-  + 'You can also see how the forecast has changed.';
+  + 'You can also see how the forecast has changed and compare a few places before heading out.';
 
 export const BEST_BETS_UPSELL_LABEL = 'Best bets';
 export const BEST_BETS_UPSELL_HEADING = 'Best bets';

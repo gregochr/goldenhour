@@ -166,7 +166,7 @@ test('Pro, at home, with the light popover open and with a saved plan: fits at 2
   await expectFits(page, async () => {
     await prepare();
     await expect(page.getByTestId('trip-plan-strip')).toBeVisible();
-    await expect(page.getByTestId('trip-plan-strip')).toContainText('Update from about');
+    await expect(page.getByTestId('trip-plan-strip')).toContainText('Opens by itself from about');
   });
 });
 

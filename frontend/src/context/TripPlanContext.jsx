@@ -3,6 +3,7 @@ import {
 } from 'react';
 import PropTypes from 'prop-types';
 import { fetchTripPlans, fetchTripPlanUpdate, setTripPlanPlace } from '../api/tripPlanApi.js';
+import { usePlanMarks } from '../hooks/usePlanMarks.js';
 import { useFavourites } from './FavouritesContext.jsx';
 import { apiErrorMessage } from '../utils/apiError.js';
 import { lazyReturnTo } from '../utils/focusReturn.js';
@@ -13,6 +14,9 @@ export const PLAN_SAVE_FAILED = "Couldn't update your plan. Try again.";
 
 const NOTHING = Object.freeze([]);
 
+/** One more try at the list, for a phone that came to the front before its network did. */
+export const LIST_RETRY_MS = 3000;
+
 /**
  * What a consumer reads outside a provider, and what a Lite reader or a rewound admin has: no plans, no button, no
  * request. {@code status} is 'off', 'loading', 'error' or 'ready'.
@@ -21,11 +25,17 @@ export const OFF_TRIP_PLANS = Object.freeze({
   status: 'off',
   plans: NOTHING,
   visit: 0,
+  listVisit: -1,
   saving: false,
   updateFor: () => null,
   readUpdate: () => {},
   isPlanned: () => false,
   setPlanned: () => Promise.resolve(false),
+  hasOpened: () => false,
+  markOpened: () => {},
+  isOutcomeDone: () => false,
+  finishOutcome: () => {},
+  noteRated: () => {},
 });
 
 export const TripPlanContext = createContext(OFF_TRIP_PLANS);
@@ -49,6 +59,8 @@ function usePlanList(on) {
   const [plans, setPlansState] = useState(null);
   const [failed, setFailed] = useState(false);
   const [visit, setVisit] = useState(0);
+  // The visit whose list read has landed: the plan's opening is judged only on a list read since the reader came back.
+  const [listVisit, setListVisit] = useState(-1);
   const plansRef = useRef(null);
   const setPlans = useCallback((next) => {
     plansRef.current = next;
@@ -56,6 +68,10 @@ function usePlanList(on) {
   }, []);
   // Counts the writes on their way, so that a read that started before one cannot put the old list back.
   const writesRef = useRef(0);
+  const visitRef = useRef(0);
+  useEffect(() => { visitRef.current = visit; }, [visit]);
+  /** A write's answer is the server's list too, so it counts as this visit's read. */
+  const confirmList = useCallback(() => setListVisit(visitRef.current), []);
 
   useEffect(() => {
     if (!on) return undefined;
@@ -67,15 +83,32 @@ function usePlanList(on) {
   useEffect(() => {
     if (!on) return undefined;
     let live = true;
-    const at = writesRef.current;
-    fetchTripPlans()
-      .then((body) => { if (live && at === writesRef.current) setPlans(plansOf(body)); })
-      .catch(() => { if (live) setFailed(true); });
-    return () => { live = false; };
+    let timer = null;
+    const read = (again) => {
+      const at = writesRef.current;
+      fetchTripPlans()
+        .then((body) => {
+          if (!live) return;
+          if (at === writesRef.current) {
+            setPlans(plansOf(body));
+            setListVisit(visit);
+          }
+        })
+        .catch(() => {
+          if (!live) return;
+          setFailed(true);
+          if (again) timer = setTimeout(() => read(false), LIST_RETRY_MS);
+        });
+    };
+    read(true);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [on, visit, setPlans]);
 
   return {
-    plans, failed, visit, plansRef, setPlans, writesRef,
+    plans, failed, visit, listVisit, plansRef, setPlans, writesRef, confirmList,
   };
 }
 
@@ -83,14 +116,14 @@ function usePlanList(on) {
 function usePlanUpdates() {
   const [updates, setUpdates] = useState(() => new Map());
   const inFlight = useRef(new Map());
-  const readUpdate = useCallback((date, type, signature) => {
+  const readUpdate = useCallback((date, type, signature, visit) => {
     const key = planKey(date, type);
     if (inFlight.current.get(key)?.signature === signature) return;
     const request = { signature };
     inFlight.current.set(key, request);
     // A read on its way is loading again, not failed: a retry shows the loading line, and a second failure is said anew.
     setUpdates((held) => (held.get(key)?.failed
-      ? new Map(held).set(key, { data: held.get(key).data, failed: false }) : held));
+      ? new Map(held).set(key, { data: held.get(key).data, failed: false, visit: held.get(key).visit }) : held));
     const hold = (next) => {
       // A newer read for this plan has been sent since: this answer is out of date.
       if (inFlight.current.get(key) !== request) return;
@@ -99,17 +132,22 @@ function usePlanUpdates() {
     };
     fetchTripPlanUpdate(date, type).then(
       (data) => hold(() => (Array.isArray(data?.places)
-        ? { data, failed: false } : { data: null, failed: true })),
+        ? { data, failed: false, visit } : { data: null, failed: true, visit })),
       // A failed re-read keeps what was read: it names its own forecast time.
-      () => hold((was) => ({ data: was?.data ?? null, failed: true })),
+      () => hold((was) => ({ data: was?.data ?? null, failed: true, visit })),
     );
   }, []);
   return { updates, readUpdate };
 }
 
+/** An Undo that recreates a plan whose page had opened says so again, unless the server still knows. */
+function reopened(plans, date, type, marks) {
+  if (!planFor(plans, date, type)?.openedAt) marks.postOpened(date, type);
+}
+
 /** One optimistic change at a time, sent in the order pressed, with its toast and Undo (as the bookmark's). */
 function usePlanWrites({
-  sessionRef, plansRef, setPlans, writesRef, notify,
+  sessionRef, plansRef, setPlans, writesRef, notify, marks, confirmList,
 }) {
   const chainRef = useRef(Promise.resolve());
   const pendingRef = useRef(0);
@@ -124,11 +162,15 @@ function usePlanWrites({
     if (pendingRef.current === 0) setSaving(false);
   }, []);
 
-  const setPlanned = useCallback((date, type, locationId, on, { undo = false, focusBack = null } = {}) => {
+  const setPlanned = useCallback((date, type, locationId, on, { undo = false, focusBack = null, reopen = false } = {}) => {
     if (plansRef.current == null) return Promise.resolve(false);
     const returnTo = focusBack ?? lazyReturnTo(document.activeElement);
     const mine = sessionRef.current;
     const over = () => mine !== sessionRef.current;
+    // Read before the change: removing a plan's last place deletes it, and with it the server's note that it opened.
+    const hadOpened = marks.hasOpened(date, type);
+    const restoring = reopen && on;
+    if (restoring) marks.noteOpened(date, type);
     setPlans(applyPlanPlace(plansRef.current, date, type, locationId, on));
     pendingRef.current += 1;
     writesRef.current += 1;
@@ -150,13 +192,16 @@ function usePlanWrites({
       // Counted again as it lands: a list read sent while it was on its way may not know of it.
       writesRef.current += 1;
       if (error == null) {
+        if (restoring) reopened(plansOf(body), date, type, marks);
         if (pendingRef.current === 0) {
           setPlans(plansOf(body));
+          confirmList();
           notify(undo ? { message: 'Undone.', returnTo } : {
             message: addedWords(on, date, type),
             returnTo,
             onUndo: () => {
-              if (!over()) void setRef.current(date, type, locationId, !on, { undo: true, focusBack: returnTo });
+              if (over()) return;
+              void setRef.current(date, type, locationId, !on, { undo: true, focusBack: returnTo, reopen: hadOpened });
             },
           });
         }
@@ -180,7 +225,7 @@ function usePlanWrites({
     });
     chainRef.current = run;
     return run;
-  }, [sessionRef, plansRef, setPlans, writesRef, notify, settle]);
+  }, [sessionRef, plansRef, setPlans, writesRef, notify, settle, marks, confirmList]);
   useEffect(() => { setRef.current = setPlanned; }, [setPlanned]);
   return { saving, setPlanned };
 }
@@ -199,11 +244,12 @@ export function TripPlanProvider({ on, children }) {
   const { notify } = useFavourites();
   const sessionRef = useReaderSession(on);
   const {
-    plans, failed, visit, plansRef, setPlans, writesRef,
+    plans, failed, visit, listVisit, plansRef, setPlans, writesRef, confirmList,
   } = usePlanList(on);
   const { updates, readUpdate } = usePlanUpdates();
+  const marks = usePlanMarks(on, plans);
   const { saving, setPlanned } = usePlanWrites({
-    sessionRef, plansRef, setPlans, writesRef, notify,
+    sessionRef, plansRef, setPlans, writesRef, notify, marks, confirmList,
   });
 
   const value = useMemo(() => {
@@ -215,13 +261,19 @@ export function TripPlanProvider({ on, children }) {
       status,
       plans: list,
       visit,
+      listVisit,
       saving,
       updateFor: (date, type) => updates.get(planKey(date, type)) ?? null,
       readUpdate,
       isPlanned: (date, type, locationId) => Boolean(planFor(list, date, type)?.locationIds.includes(locationId)),
       setPlanned,
+      hasOpened: marks.hasOpened,
+      markOpened: marks.markOpened,
+      isOutcomeDone: marks.isOutcomeDone,
+      finishOutcome: marks.finishOutcome,
+      noteRated: marks.noteRated,
     };
-  }, [on, plans, failed, visit, saving, updates, readUpdate, setPlanned]);
+  }, [on, plans, failed, visit, listVisit, saving, updates, readUpdate, setPlanned, marks]);
 
   return <TripPlanContext.Provider value={value}>{children}</TripPlanContext.Provider>;
 }

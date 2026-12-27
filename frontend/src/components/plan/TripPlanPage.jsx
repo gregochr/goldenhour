@@ -1,14 +1,16 @@
+import { useEffect } from 'react';
 import PropTypes from 'prop-types';
 import Modal from '../shared/Modal.jsx';
 import CloseButton from '../shared/CloseButton.jsx';
 import { GoLink } from '../map/MapPlaceActions.jsx';
+import TripPlanAfter from './TripPlanAfter.jsx';
 import TripPlanCard from './TripPlanCard.jsx';
 import TripPlanWarnings from './TripPlanWarnings.jsx';
 import { dayName } from '../../utils/dayNames.js';
 import { stampWords } from '../../utils/movedWords.js';
-import {
-  changeLines, headlineFor, planEventName, planTitle,
-} from '../../utils/tripPlanWords.js';
+import { headlineFor, planEventName, planTitle } from '../../utils/tripPlanWords.js';
+import { changeLines, opensByItselfWords } from '../../utils/tripPlanPageWords.js';
+import { useTripPlans } from '../../context/TripPlanContext.jsx';
 import { entryKey } from '../../hooks/useTripPlanView.js';
 
 /** The page's ✕: where focus goes when the control the reader pressed is about to leave the page. */
@@ -45,14 +47,15 @@ PlanSwitch.propTypes = {
   onSelect: PropTypes.func.isRequired,
 };
 
-/** The loading line, or the headline, the line under it and what changed. */
-function Words({ answer, opened, now }) {
+/** The loading line, or the headline, the line under it, when it opens by itself, and what changed. */
+function Words({ answer, opened, now, opensLine }) {
   if (!answer) return <p className="wf-plan-loading" data-testid="trip-plan-loading">Loading your plan…</p>;
   const { headline, sub } = headlineFor({ update: answer, opened, now });
   return (
     <>
       <h3 className="wf-plan-headline" data-testid="trip-plan-headline">{headline}</h3>
       {sub && <p className="wf-plan-sub" data-testid="trip-plan-sub">{sub}</p>}
+      {opensLine && <p className="wf-plan-sub" data-testid="trip-plan-opens">{opensLine}</p>}
       {changeLines(answer, now).map((line) => {
         const fact = answer.places.find((p) => p.locationId === line.id);
         const name = fact?.name ?? 'A place';
@@ -71,11 +74,12 @@ Words.propTypes = {
   answer: PropTypes.object,
   opened: PropTypes.bool.isRequired,
   now: PropTypes.instanceOf(Date).isRequired,
+  opensLine: PropTypes.string,
 };
 
 /** The words, in a region that says them as they arrive; or the failure with its Try again. */
 function Answer({
-  answer, failed, opened, now, onRetry,
+  answer, failed, opened, now, opensLine, onRetry,
 }) {
   if (failed) {
     const retry = () => {
@@ -93,7 +97,7 @@ function Answer({
   }
   return (
     <div className="wf-plan-answer" role="status">
-      <Words answer={answer} opened={opened} now={now} />
+      <Words answer={answer} opened={opened} now={now} opensLine={opensLine} />
     </div>
   );
 }
@@ -103,6 +107,7 @@ Answer.propTypes = {
   failed: PropTypes.bool.isRequired,
   opened: PropTypes.bool.isRequired,
   now: PropTypes.instanceOf(Date).isRequired,
+  opensLine: PropTypes.string,
   onRetry: PropTypes.func.isRequired,
 };
 
@@ -140,9 +145,58 @@ Directions.propTypes = {
   bestId: PropTypes.number,
 };
 
+/** The page's heading, the forecast it shows and the ✕. */
+function PageHead({
+  plan, latest = null, now, onClose,
+}) {
+  const day = dayName(plan.date);
+  return (
+    <div className="wf-plan-head">
+      <div className="wf-plan-titles">
+        <h2 className="wf-plan-title">
+          {planEventName(plan)}
+          {day.word && (
+            <>
+              <span className="sr-only">,</span>
+              {' '}
+              <span className="wf-dn-date">{day.date}</span>
+            </>
+          )}
+        </h2>
+        {latest && (
+          <p className="wf-plan-latest" data-testid="trip-plan-latest">
+            {`Latest forecast ${stampWords(latest, now)}`}
+          </p>
+        )}
+      </div>
+      <CloseButton label="Close the plan" testId="trip-plan-close" onClick={onClose} />
+    </div>
+  );
+}
+
+PageHead.propTypes = {
+  plan: PropTypes.shape({ date: PropTypes.string, type: PropTypes.string }).isRequired,
+  latest: PropTypes.string,
+  now: PropTypes.instanceOf(Date).isRequired,
+  onClose: PropTypes.func.isRequired,
+};
+
+/**
+ * The page seen after its opening time, however it got there, is the one opening: said once, and only from the page
+ * itself, so a chunk still on its way or failed spends nothing. A hidden tab's page is not seen (its clock still ticks),
+ * so it is checked again on each return to the front.
+ */
+function useSeenOpening(plan, seen) {
+  const { markOpened, visit } = useTripPlans();
+  const { date, type } = plan;
+  useEffect(() => {
+    if (seen && document.visibilityState === 'visible') markOpened(date, type);
+  }, [seen, date, type, visit, markOpened]);
+}
+
 /**
  * The plan page (plan-a-shoot-plan.md §4): a full-screen layer on a phone and a centred 560px column on wider screens, on
- * the shared dialog shell with Back closing it. Pills, headline, best and changes all come from the one update answer.
+ * the shared dialog shell; its Back layer is the hook's. Pills, headline, best and changes all come from the one update answer.
  *
  * @param {object} props
  * @param {object[]} props.entries the plans still ahead, nearest first
@@ -157,15 +211,17 @@ Directions.propTypes = {
  * @param {function(number): void} props.onRemove takes a place off this plan
  * @param {function(): ?Element} props.restoreFocusFallback
  * @param {boolean} [props.stacked] the guide is over it: inert, no {@code aria-modal}, Escape withheld
+ * @param {?number} [props.opensFrom] when it opens by itself; null once it has, or that time has gone
+ * @param {?function(object): void} [props.onWent] the event has passed: asks which place instead of the forecast
  */
 export default function TripPlanPage({
   entries, entry, view, now, scoreIndex, slotIndex, onSelect, onClose, onShowOnMap, onRemove, restoreFocusFallback,
-  stacked = false,
+  stacked = false, opensFrom = null, onWent = null,
 }) {
   const { plan, places } = entry;
   const { answer, opened } = view;
+  useSeenOpening(plan, Boolean(!onWent && answer && opened));
   const kind = plan.type === 'SUNRISE' ? 'sunrise' : 'sunset';
-  const day = dayName(plan.date);
   const bestId = answer ? headlineFor({ update: answer, opened, now }).bestId : null;
   const factOf = (id) => answer?.places.find((p) => p.locationId === id) ?? null;
   const remove = (id) => {
@@ -173,6 +229,7 @@ export default function TripPlanPage({
     closeButton()?.focus();
     onRemove(id);
   };
+  const opensLine = !opened && opensFrom != null ? opensByItselfWords(opensFrom, plan.date) : null;
   return (
     <Modal
       label={planTitle(plan)}
@@ -180,35 +237,23 @@ export default function TripPlanPage({
       bare
       closeOnEscape={!stacked}
       stacked={stacked}
-      back="close"
       restoreFocusFallback={restoreFocusFallback}
       data-testid="trip-plan-page"
     >
       <div className="wf-trip-page">
-        <div className="wf-plan-head">
-          <div className="wf-plan-titles">
-            <h2 className="wf-plan-title">
-              {planEventName(plan)}
-              {day.word && (
-                <>
-                  <span className="sr-only">,</span>
-                  {' '}
-                  <span className="wf-dn-date">{day.date}</span>
-                </>
-              )}
-            </h2>
-            {answer?.latestForecastAt && (
-              <p className="wf-plan-latest" data-testid="trip-plan-latest">
-                {`Latest forecast ${stampWords(answer.latestForecastAt, now)}`}
-              </p>
-            )}
+        <PageHead plan={plan} latest={onWent ? null : answer?.latestForecastAt} now={now} onClose={onClose} />
+        {onWent ? (
+          <div className="wf-plan-body">
+            <PlanSwitch entries={entries} current={entryKey(entry)} onSelect={onSelect} />
+            <TripPlanAfter entry={entry} onPick={onWent} />
           </div>
-          <CloseButton label="Close the plan" testId="trip-plan-close" onClick={onClose} />
-        </div>
+        ) : (
         <div className="wf-plan-body">
           <PlanSwitch entries={entries} current={entryKey(entry)} onSelect={onSelect} />
           <TripPlanWarnings plan={plan} places={places} slotIndex={slotIndex} scoreIndex={scoreIndex} />
-          <Answer answer={answer} failed={view.failed} opened={opened} now={now} onRetry={view.retry} />
+          <Answer
+            answer={answer} failed={view.failed} opened={opened} now={now} opensLine={opensLine} onRetry={view.retry}
+          />
           <ul className="wf-plan-cards">
             {places.map((place) => (
               <TripPlanCard
@@ -230,6 +275,7 @@ export default function TripPlanPage({
             </button>
           )}
         </div>
+        )}
       </div>
     </Modal>
   );
@@ -253,4 +299,6 @@ TripPlanPage.propTypes = {
   onRemove: PropTypes.func.isRequired,
   restoreFocusFallback: PropTypes.func.isRequired,
   stacked: PropTypes.bool,
+  opensFrom: PropTypes.number,
+  onWent: PropTypes.func,
 };

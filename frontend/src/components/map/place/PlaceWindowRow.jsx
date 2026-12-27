@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
+import { useTripPlans } from '../../../context/TripPlanContext.jsx';
 import { useRowFocusRescue } from '../../../hooks/useRowFocusRescue.js';
 import { shortDow } from '../../../utils/locationSheet.js';
 import { kindWord, spokenWindow } from '../../../utils/placeCard.js';
@@ -15,12 +16,16 @@ function isAwaiting(cell) {
   return cell.state === 'loading' || cell.state === 'retry';
 }
 
-/** One window of the row: the day, its mark, this place's stars (or what stands in for them), and the best dot. */
-function Cell({ cell, onPick }) {
+/**
+ * One window of the row: the day, its mark, this place's stars (or what stands in for them), the best dot, and ✓ where
+ * the reader has planned this place for the window.
+ */
+function Cell({ cell, planned, onPick }) {
   const {
     row, text, spoken, current, best, state,
   } = cell;
-  const name = [spokenWindow(row), spoken, best ? 'best here' : null].filter(Boolean).join(', ');
+  const name = [spokenWindow(row), spoken, best ? 'best here' : null, planned ? 'in your plan' : null]
+    .filter(Boolean).join(', ');
   return (
     <button
       type="button"
@@ -33,7 +38,11 @@ function Cell({ cell, onPick }) {
     >
       {/* The name is the hidden words, not an `aria-label`: the marks and stars on show are not words to read out. */}
       <span className="sr-only">{name}</span>
-      <span className="wf-pw-day" aria-hidden="true">{`${shortDow(row.date) ?? ''} ${cellMark(row)}`.trim()}</span>
+      {/* The ✓ shares the day's line, so a planned cell is no taller than the others. */}
+      <span className="wf-pw-day" aria-hidden="true">
+        {`${shortDow(row.date) ?? ''} ${cellMark(row)}`.trim()}
+        {planned && <span className="wf-plan-tick wf-pw-tick" data-testid="map-callout-planned">{' ✓'}</span>}
+      </span>
       <span className={`wf-pw-value${state === 'rating' ? '' : ' quiet'}`} aria-hidden="true">{text}</span>
       {best && <i className="wf-pw-dot" data-testid="map-callout-best-dot" aria-hidden="true" />}
     </button>
@@ -51,6 +60,7 @@ Cell.propTypes = {
     current: PropTypes.bool,
     best: PropTypes.bool,
   }).isRequired,
+  planned: PropTypes.bool.isRequired,
   onPick: PropTypes.func.isRequired,
 };
 
@@ -86,8 +96,10 @@ Arrow.propTypes = {
  * @param {object[]} props.cells {@code buildPlaceCells}' list
  * @param {function(object): void} props.onPick chooses a window's row
  * @param {{current: ?HTMLElement}} props.fallbackRef where focus goes when the focused cell leaves the row
+ * @param {?number} [props.locationId] the place, for the ✓ on its planned windows
  */
-export default function PlaceWindowRow({ cells, onPick, fallbackRef }) {
+export default function PlaceWindowRow({ cells, onPick, fallbackRef, locationId = null }) {
+  const { isPlanned } = useTripPlans();
   const scrollerRef = useRef(null);
   const [said, setSaid] = useState('');
   // The window stepped to while it was still loading: its answer is announced once, when it arrives on screen.
@@ -126,7 +138,14 @@ export default function PlaceWindowRow({ cells, onPick, fallbackRef }) {
         onBlur={rescue.onBlur}
         onPointerDown={rescue.onPointerDown}
       >
-        {cells.map((cell) => <Cell key={cell.row.id} cell={cell} onPick={pick} />)}
+        {cells.map((cell) => (
+          <Cell
+            key={cell.row.id}
+            cell={cell}
+            planned={cell.row.kind === 'solar' && isPlanned(cell.row.date, cell.row.eventType, locationId)}
+            onPick={pick}
+          />
+        ))}
       </div>
       <Arrow direction={1} target={at >= 0 ? (cells[at + 1] ?? null) : null} onPick={pick} />
       <span className="sr-only" aria-live="polite" data-testid="map-callout-window-said">{said}</span>
@@ -138,4 +157,5 @@ PlaceWindowRow.propTypes = {
   cells: PropTypes.arrayOf(PropTypes.object).isRequired,
   onPick: PropTypes.func.isRequired,
   fallbackRef: PropTypes.shape({ current: PropTypes.any }),
+  locationId: PropTypes.number,
 };

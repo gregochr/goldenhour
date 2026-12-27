@@ -9,6 +9,7 @@
  */
 
 import { RING_MIN_PX, RING_TIERS } from './reachRings.js';
+import { compareText } from './compareText.js';
 import {
   chipBudget, chipCandidates, fallbackChipSpots, hasRatedBadge, homeLabelItems, regionLabelItems,
   ringLabelItems, selectedBigSeasFirst, standDownRegionItems, stoodPlaceCandidates, verdictWord,
@@ -76,6 +77,7 @@ export function labelProps(props) {
     markOnlySpots: NO_MARK_ONLY_SPOTS,
     warnCovered: null,
     warnRegions: null,
+    plannedNames: null,
   };
   const filled = { ...props };
   for (const [key, value] of Object.entries(defaults)) {
@@ -93,6 +95,11 @@ export function labelProps(props) {
  */
 export function favouritesStarKey(favourites) {
   return favourites.status === 'ready' ? [...favourites.placeIds].sort((a, b) => a - b).join(',') : '';
+}
+
+/** The planned names as a repaint key: the Set is new on every render, its content is not. */
+export function plannedNamesKey(plannedNames) {
+  return plannedNames ? [...plannedNames].sort(compareText).join('|') : '';
 }
 
 /**
@@ -466,7 +473,7 @@ export function warnName(label, name, warnCovered) {
  */
 export function placeChipModel(args) {
   const {
-    spot, selectedName, askActive, warnCovered, bookmarked,
+    spot, selectedName, askActive, warnCovered, bookmarked, planned,
   } = args;
   const hasRating = Number.isFinite(spot.rating);
   // Outside the reader's sub-regions (the server's `gated`, S5a): a grey dot and the name, no star.
@@ -480,6 +487,7 @@ export function placeChipModel(args) {
       hasRating ? `${spot.name}, ${spot.rating} star` : spot.name,
       tideAccessibleClause(tideTier, spot.tideShortfall, spot.tideState, spot.tideTimed),
       bookmarked ? 'bookmarked' : null,
+      planned ? 'in your plan' : null,
     ].filter(Boolean).join(', ') + (hasRatedBadge(spot) ? badgeAccessibleClause(spot.myRating) : '');
   return {
     hasRating,

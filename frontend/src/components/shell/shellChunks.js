@@ -5,7 +5,7 @@ import asChunkLoad from '../../utils/chunkLoad.js';
  * The shell's lazy chunks and the warmers that prefetch them. Imported by `shell/` children and by
  * `hooks/useMapDoors.js`, never by `WindowFirstShell` itself or by a lazy chunk such as `WindowFirstMapPane` (the entry
  * chunk must not gain, or lose, a static edge by this file). Each `lazy()` is declared once, here, at module scope. The
- * `Suspense` boundaries are the children's: `ShellThisWeek` (the heat strip), `ShellFind`, `ShellAreaSheet`,
+ * `Suspense` boundaries are the children's: `ShellThisWeek` (the heat strip), `ShellFind`, `ShellAreaSheet`, `ShellTripPlan`,
  * `ShellAskDocks` and `ShellAskSheet`.
  */
 
@@ -35,6 +35,15 @@ export const PlanSearch = lazy(() => asChunkLoad(import('../PlanSearch.jsx')));
  * for the same reason search is.
  */
 export const AreaSheet = lazy(() => asChunkLoad(import('../AreaSheet.jsx')));
+
+/**
+ * The plan page, lazily (plan-a-shoot-plan.md §4): the strip is on the first load, the page is not. Warmed as soon as
+ * the reader has a plan, so it is there by the time the strip is pressed or the page opens by itself.
+ */
+const loadTripPlanPage = () => asChunkLoad(import('../plan/TripPlanPage.jsx'));
+export const TripPlanPage = lazy(loadTripPlanPage);
+/** Fire-and-forget: a failure is swallowed here and met by the page's own boundary. */
+export const warmTripPlanPage = () => { loadTripPlanPage().catch(() => {}); };
 
 /**
  * Ask PhotoCast's dock and sheet, lazily (performance plan P2d). Both draw only once a reader opens

@@ -9544,3 +9544,40 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   overflow-wrap: anywhere;
 }
 .wf-plan-map { align-self: center; }
+
+/* The plan's ✓ on a map label and on the card's window row (plan-a-shoot-plan.md §4): the ink of its own text, so it
+   carries no colour meaning. */
+.wf-plan-tick { flex: none; font-weight: 700; line-height: 1; }
+.wf-pw-tick { line-height: inherit; }
+
+/* "How was it?" (§4): the strip holds two buttons, the question and "Not now". */
+.wf-plan-strip.wf-plan-strip--ask { padding: 0; gap: 0; cursor: default; align-items: stretch; flex-wrap: wrap; }
+.wf-plan-strip-main {
+  display: flex;
+  /* A basis that grows with the text: at large sizes "Not now" drops underneath rather than squeezing the question. */
+  flex: 1 1 calc(var(--fs-ctl) * 14);
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wf-plan-strip-main:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.wf-map-screen-box > .wf-plan-strip .wf-plan-strip-main .wf-plan-strip-text { flex: 1; }
+.wf-plan-notnow { flex: none; align-self: center; margin-left: auto; margin-right: 8px; }
+/* The map view's stays on one row, its lines cut with an ellipsis. */
+.wf-map-screen-box > .wf-plan-strip.wf-plan-strip--ask { flex-wrap: nowrap; }
+.wf-map-screen-box > .wf-plan-strip .wf-plan-strip-main { flex: 1 1 0; }
+
+/* The page after the event: one button per place. */
+.wf-plan-after { display: flex; flex-direction: column; gap: 12px; }
+.wf-plan-which { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wf-plan-which .wf-btn { width: 100%; justify-content: flex-start; overflow-wrap: anywhere; }

@@ -46,6 +46,7 @@ const PRO_MAP = {
   'See how a forecast has changed': ['How a forecast has changed'],
   'Preferred tides matched': ['Tide at the light'],
   'Favourite places, watched dates and departure planning': ['Your places:', 'Personalised drive times'],
+  'Compare a few places': ['Plan: compare up to four places'],
   'Ask PhotoCast': ['Ask PhotoCast'],
   'Aurora forecasts': ['Aurora forecasts'],
 };
