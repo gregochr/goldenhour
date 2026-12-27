@@ -9479,6 +9479,115 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 /* The Lite viewline offer keeps its natural width: it is a pill, not a bar. */
 .wf-place-actions .wf-viewline-upsell { align-self: flex-start; }
+/* "How it's moved" (forecast-moved-plan §4): a rule above it, the sentence, the graph and the reason. No colour carries
+   meaning on the graph. */
+.wf-place-moved {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+}
+.wf-place-moved p,
+.wf-place-moved-head {
+  margin: 0;
+}
+.wf-place-moved-head {
+  font-size: var(--fs-ctl);
+  font-weight: 700;
+  color: var(--color-ink-2);
+}
+.wf-place-moved-sentence {
+  font-size: var(--fs-read);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.wf-place-moved-why {
+  font-size: var(--fs-ctl);
+  line-height: 1.45;
+  color: var(--color-ink-2);
+}
+.wf-place-moved-status {
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-ink-3);
+}
+.wf-place-moved-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.wf-place-moved-failed .wf-btn {
+  min-height: 44px;
+}
+.wf-place-panel .wf-place-moved-failed .wf-btn {
+  min-height: var(--side-ctl-h);
+}
+.wf-place-moved-slot:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--r-ctl);
+}
+.wf-moved-graph {
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+.wf-moved-graph svg {
+  display: block;
+  overflow: visible;
+}
+.wf-moved-row,
+.wf-moved-day {
+  stroke: var(--color-line);
+  stroke-width: 1;
+}
+.wf-moved-step {
+  fill: none;
+  stroke: var(--color-ink-2);
+  stroke-width: 2;
+}
+.wf-moved-label {
+  fill: var(--color-ink-3);
+}
+.wf-moved-nowword,
+.wf-moved-mark {
+  fill: var(--color-ink);
+  font-weight: 700;
+}
+.wf-moved-dot {
+  fill: var(--color-ink-2);
+}
+.wf-moved-now,
+.wf-moved-mine {
+  fill: var(--color-ink);
+}
+.wf-moved-ring {
+  fill: none;
+  stroke: var(--color-ink-2);
+  stroke-width: 2;
+}
+.wf-moved-dash {
+  stroke: var(--color-ink-2);
+  stroke-width: 3;
+}
+.wf-moved-event {
+  stroke: var(--color-ink);
+  stroke-width: 2;
+  stroke-dasharray: 2 3;
+}
+.wf-moved-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  color: var(--color-ink-3);
+}
+
 /* "Why it's the best bet" (Fell F5g): one text, the pick place's own write-up, else the region gloss. */
 .wf-callout-bestbet {
   display: flex;
@@ -9591,6 +9700,25 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-variant-numeric: tabular-nums;
   font-size: var(--side-val, var(--fs-meta));
   color: var(--color-ink-2);
+}
+/* "4★ until last night" (forecast-moved-plan §4): the unseen ghost keeps the box the window's name had, so the verdict
+   never gets taller; the box takes the rest of its row and the words are drawn over the ghost. A confidence that would
+   need another line drops onto it whole and is clipped. */
+.wf-place-when--moved {
+  position: relative;
+  flex: 1 1 auto;
+}
+.wf-place-when-ghost {
+  visibility: hidden;
+}
+.wf-place-when-moved {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.wf-place-when-conf {
+  display: inline-block;
+  white-space: nowrap;
 }
 .wf-place-kind[data-kind="aurora"] {
   color: var(--color-aurora-bright);
