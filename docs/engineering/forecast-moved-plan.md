@@ -1,6 +1,6 @@
 # How a forecast has moved, on the place card (plan)
 
-Status: **P1 (the endpoint) built 2026-12-27; P2 (the card) not built**. Pro and Admin only (owner, 2026-12-27). Design: Claude Design hand-off, pictures
+Status: **both phases built 2026-12-27** (P1 the endpoint, P2 the card and the public text). Pro and Admin only (owner, 2026-12-27). Design: Claude Design hand-off, pictures
 in `docs/design/forecast-moved/`. Where a picture and this plan differ, **this plan wins**. Shortlists and the timed check
 (part B) are a later, separate series: ignore the "+ Shortlist" square in the pictures. Example places are invented.
 
@@ -85,23 +85,25 @@ they differ, read once more, and draw nothing if they still do. A failure in the
 
 **First view** (`PlaceVerdict`, `verdictWhen`). When there is a `move`, no gap lies across it, the last point is RATED, the
 change is under 24 hours old and the window is not past, "sunrise Tue 08:21" gives way to
-"4★ until last night". Same element, size and colour; no arrow. Up reads like down. The window's name stays for a screen
+"4★ until last night". Same element, size and colour; no arrow. Up reads like down. Where the new words would
+be cut, the window's name stays. The window's name stays for a screen
 reader (`sr-only`). ⚠️ The verdict block never gets taller, at 390 and 320, before or after the answer arrives.
 
-**Full view: "How it's moved"** (`place/PlaceMoved.jsx`), after `PlaceReason`, before `PlaceScores`: a rule above, title
-13/700 `ink-2`, a sentence 15/600 `ink`, the graph, then "Why: …" 13 `ink-2` when there is a reason.
+**Full view: "How it's changed"** (`place/PlaceMoved.jsx`), after `PlaceReason`, before `PlaceScores`: a rule above, title
+13/700 `ink-2`, a sentence 15/600 `ink`, the graph, then "What changed: …" 13 `ink-2` when there is a reason.
 
 | Case | Sentence |
 |---|---|
 | Steady | Steady at 4★ since Thu. |
 | One star | 3★ now, 4★ before. A one-star change is common. |
-| Two or more | Dropped from 4★ to 1★ last night. / Up from 2★ to 4★ on Sat. |
-| Changed over 24 hours ago | 4★ since yesterday, after 3★ before. |
+| Two or more | Down from 4★ to 1★ last night. / Up from 2★ to 4★ on Sat. |
+| Changed over 24 hours ago | 3★ since Fri, previously 4★. |
 | One forecast | First forecast for this sunrise, made at 21:10. Nothing to compare yet. (no graph) |
-| Last not rated | Not rated at 02:00: the weather is too changeable. 4★ before that. (the reason only when `tooChangeable`) |
+| Last not rated | Not rated at 02:00: the weather was too changeable. 4★ before that. (the reason only when `tooChangeable`) |
 | Last stood down | Stood down at 02:00: the weather looked poor. 4★ before that. (the last sentence only when there was a star) |
-| First star after a gap | Rated 3★ last night, after standing down before. / Rated 3★ last night. Not rated before that. |
-| Past | It ended at 3★, after 4★ before. (plus "You gave it 4★." when they did) |
+| First star after a gap | Rated 3★ last night, after being stood down. / Rated 3★ last night, after a period without a rating. |
+| Same star since a gap (live window) | Rated 3★ last night, after being stood down. Previously 4★. / Rated 3★ last night, after a period without a rating. Previously 4★. (also when it was the same star; replaces the steady and move sentences, and no "What changed:") |
+| Past | The final forecast was 3★, previously 4★. (plus "You gave it 4★." when they did) / The final forecast was 3★. (no move) |
 | No points | the block is not drawn |
 
 Loading, failure and Try again follow `PlaceAccessNote`, focus included.
