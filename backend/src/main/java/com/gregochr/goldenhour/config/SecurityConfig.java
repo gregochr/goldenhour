@@ -95,6 +95,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/ask", "/api/ask/**").hasAnyRole("PRO_USER", "ADMIN")
                         // How a forecast has moved is Pro and Admin only.
                         .requestMatchers("/api/forecast/history").hasAnyRole("PRO_USER", "ADMIN")
+                        // A reader's plans for a sunrise or sunset are Pro and Admin only.
+                        .requestMatchers("/api/user/plans", "/api/user/plans/**").hasAnyRole("PRO_USER", "ADMIN")
                         // Defence in depth: non-admins are refused at the filter, before argument binding, and
                         // the method-level @PreAuthorize stays as the second layer.
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

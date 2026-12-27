@@ -98,6 +98,29 @@
 
 > **Role-shaped (scores and written why Pro gate S2, `docs/engineering/pro-features-gate-plan.md` §6).** `GET /api/forecast`, `?date=` and `GET /api/forecast/{id}` serve PRO_USER and ADMIN the enhanced `fierySkyPotential`, `goldenHourPotential`, `summary` and (detail) `headline`, plus the detail tide heights `nextHighTideHeightMetres`, `nextLowTideHeightMetres` and the match `tideAligned` (Pro since 2026-10-26, shaped in `ForecastDtoMapper.toDto`; the list DTOs `ForecastListDto` carry no tide heights). Anyone else (LITE, and anything not positively PRO or ADMIN, fail-closed) gets all of them `null`, on rich rows, sparse cached-only rows (`toSparseListDto`, which carries `summary` inline for PRO) and passed sparse slots alike. `rating`, `tideState`, the high/low-water times, `lunarTideType` and every `surge*` field are free for every role; `bluebellSummary` is untouched (a separate follow-up). **Tide at the light (tide-light-pro-plan.md A9, B1):** `triageReason` and `triageMessage` are free except that a `TIDE_MISALIGNED` stand-down (it states the water against the light) is served to a non-Pro reader as `GENERIC` with a null `triageMessage`, on `GET /api/forecast/{id}` (`ForecastDtoMapper.toDto`), the list rows and the sparse rows alike; the stand-down itself, the rating and every other triage reason are unchanged for every role. The `basic_*` columns are never served. The ETag is hashed from the role-shaped body, so the variants never share a validator.
 
+### Plans (PRO and ADMIN)
+`GET /api/user/plans` | `PUT`/`DELETE /api/user/plans/{date}/{type}/places/{locationId}` | `GET /api/user/plans/{date}/{type}/update` | `POST /api/user/plans/{date}/{type}/opened` | `POST /api/user/plans/{date}/{type}/outcome-done`
+
+> A reader's own places for one sunrise or sunset (`docs/engineering/plan-a-shoot-plan.md` section 3). **PRO_USER and ADMIN;
+> LITE is 403** and a signed-out caller 401, from a `SecurityConfig` matcher. `type` is SUNRISE or SUNSET, `date` is
+> `yyyy-MM-dd` in this century (else 400). Every read and write is scoped to the caller: another reader's plan is a 404.
+> Not on `HttpCachingConfig`'s list, so no ETag and `no-store`.
+>
+> `GET`, `PUT` and `DELETE` answer `{plans: [{date, type, locationIds, openedAt|null, outcomeDoneAt|null}]}`, from yesterday
+> (UK) on, sunrise before sunset, places in the order added. `PUT` adds a place (idempotent): **409** "A plan holds four
+> places. Remove one first." at four; **404** for an unknown place; **400** for a passed event, a date past T+3
+> (`PlanHorizon`), a disabled place, or a woodland, bluebell or pure wildlife place. `DELETE` is idempotent and checks
+> nothing about the place or date; the last place deletes the plan. An add also deletes the caller's plans more than 7 days
+> past; there is no scheduled job. `POST .../opened` and `.../outcome-done` answer 204, the first call wins, 404 with no plan.
+>
+> `GET .../update` (404 with no plan) is computed on each read and stores nothing: `{date, type, baselineAt, baselinePassed,
+> latestForecastAt|null, places: [{locationId, name|null, state: "RATED"|"NOT_RATED"|"STOOD_DOWN"|"UNAVAILABLE",
+> stars|null, tooChangeable, before: {state, stars}|null, reason|null, latestAt|null, fresh, history}], best: [ids],
+> bestBefore: [ids]}`. `state` and `stars` are what `ForecastHistoryService` resolves for the card; `history` is the body of
+> `GET /api/forecast/history`. The baseline is 22:00 UK the evening before a sunrise and 09:00 UK the same day for a sunset;
+> before it, `before` is null, `fresh` false and `bestBefore` empty. A null `before` means nothing to compare. A disabled,
+> missing or unreadable place is `UNAVAILABLE` and never fails the rest.
+
 ### Forecast history (PRO and ADMIN)
 `GET /api/forecast/history?locationId=&date=&type=SUNRISE|SUNSET`
 

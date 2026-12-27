@@ -1,6 +1,6 @@
 # Plan: choose a few places, and see what changed before you leave
 
-Status: **planned 2026-12-27, not built**. Pro and Admin only (owner, 2026-12-27). Design: Claude Design hand-off, pictures
+Status: **planned 2026-12-27; P1 (the server) built, P2 and P3 not yet**. Pro and Admin only (owner, 2026-12-27). Design: Claude Design hand-off, pictures
 in `docs/design/plan-a-shoot/`, which still say "Shortlist". Where a picture and this plan differ, **this plan wins**.
 Builds on `forecast-moved-plan.md`; whose card merged in #2725. Example places are invented.
 

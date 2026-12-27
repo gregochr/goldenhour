@@ -122,6 +122,7 @@
 | V243 | `location_access_note` (`access-notes-plan.md` A1): at most one admin-only access note per location (`location_id` is the primary key, `ON DELETE CASCADE`): four `VARCHAR(600)` sections, `source VARCHAR(200)`, `checked_on DATE`, `updated_at TIMESTAMPTZ NOT NULL`. Additive, nothing seeded. Proven by `LocationAccessNoteMigrationTest` (CI only). |
 | V244 | `snow_state.snow_water_now_mm DOUBLE PRECISION` (`snow-possible-plan.md`): the pack at the hour of the run; null is unknown |
 | V245 | `ask_ready_open` (`ask-follow-ups-plan.md` §4): `opened_on DATE`, `question VARCHAR(40)`, `reader_role VARCHAR(20)`, `opens INTEGER NOT NULL DEFAULT 0`, unique `(opened_on, question, reader_role)`, `opens >= 0`. How often each Ask Ready answer was opened per UK civil day by `ADMIN` and by `PRO_USER`; no user recorded, no pruning. Additive. Proven by `AskReadyOpenMigrationTest` (CI only). |
+| V246 | plans (`plan-a-shoot-plan.md` section 3): `trip_plan` (`user_id` cascade, `event_date`, `event_type` CHECK SUNRISE or SUNSET, `created_at`, `opened_at`, `outcome_done_at`, unique per reader, date and type) and `trip_plan_place` (plan and location cascade, `added_at`, unique pair). Proven by CI only (`TripPlanMigrationTest`). |
 | **latest** | **Deliberately not written down — every number recorded here has rotted.** Read it from the tree before adding a migration: `ls backend/src/main/resources/db/migration/ \| sort -V \| tail -1` |
 
 ---

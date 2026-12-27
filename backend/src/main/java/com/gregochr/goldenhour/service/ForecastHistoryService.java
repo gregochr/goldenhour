@@ -76,16 +76,43 @@ public class ForecastHistoryService {
      * @throws NoSuchElementException if no enabled place has the id
      */
     public ForecastHistory history(long locationId, LocalDate date, TargetType type) {
+        return read(locationId, date, type).history();
+    }
+
+    /**
+     * What the card shows for a slot, and how it moved. The state and stars are the ones the history's
+     * last point is made to agree with, so they stand even where there is no honest history to give.
+     *
+     * @param state   what kind of answer the card shows
+     * @param stars   the star, null unless rated
+     * @param history how it moved, empty where there is nothing honest to show
+     */
+    public record Reading(State state, Integer stars, ForecastHistory history) {
+
+        /** Nothing is shown and nothing has moved. */
+        static final Reading NOTHING = new Reading(State.NOT_RATED, null, ForecastHistory.EMPTY);
+    }
+
+    /**
+     * One slot's current state together with its history.
+     *
+     * @param locationId the place
+     * @param date       the event date
+     * @param type       SUNRISE or SUNSET
+     * @return the reading
+     * @throws NoSuchElementException if no enabled place has the id
+     */
+    public Reading read(long locationId, LocalDate date, TargetType type) {
         LocationEntity location = locationService.findAllEnabled().stream()
                 .filter(l -> l.getId() == locationId)
                 .findFirst()
                 .orElseThrow(() -> new NoSuchElementException("Location not found"));
         if (AsOfEventResolver.isCanopyBearing(location) || location.isWildlifeOnly()) {
-            return ForecastHistory.EMPTY;
+            return Reading.NOTHING;
         }
         LocalDateTime eventTime = solarEventFreshness.eventTime(location, date, type);
         if (eventTime == null) {
-            return ForecastHistory.EMPTY;
+            return Reading.NOTHING;
         }
         Instant event = eventTime.toInstant(ZoneOffset.UTC);
         List<ForecastEvaluationEntity> rows = forecastEvaluationRepository
@@ -94,9 +121,10 @@ public class ForecastHistoryService {
         Served served = PlanWindowProjector.hasPassed(eventTime, now)
                 ? servedAtEvent(asOfEventResolver.resolve(location, date, type, event))
                 : servedNow(evaluationViewService.forLocation(location.getId(), date, type), rows);
-        return ForecastHistoryBuilder.build(rows,
+        ForecastHistory history = ForecastHistoryBuilder.build(rows,
                 dispositionRepository.findStabilitySkipsOfSlot(location.getName(), date, type.name(), event),
                 event, served);
+        return new Reading(served.state(), served.stars(), history);
     }
 
     /** A passed slot: the served result, else the as-of-event row. */

@@ -242,4 +242,40 @@ class ForecastHistoryServiceTest {
 
         assertThat(past()).isEqualTo(ForecastHistory.EMPTY);
     }
+
+    @Test
+    @DisplayName("read gives the served state and star with the history, whose last point they match")
+    void readGivesTheCardsStar() {
+        given(List.of(row(4, null)), List.of());
+        serves(view(Source.CACHED_EVALUATION, 3, null, CACHED));
+
+        ForecastHistoryService.Reading reading = service(BEFORE).read(7L, DATE, TargetType.SUNRISE);
+
+        assertThat(reading.state()).isEqualTo(State.RATED);
+        assertThat(reading.stars()).isEqualTo(3);
+        assertThat(reading.history().points().getLast().stars()).isEqualTo(reading.stars());
+    }
+
+    @Test
+    @DisplayName("read keeps the state where there is no honest history to give")
+    void readKeepsStateWithAnEmptyHistory() {
+        given(List.of(), List.of());
+        serves(view(Source.CACHED_EVALUATION, 4, null, null));
+
+        ForecastHistoryService.Reading reading = service(BEFORE).read(7L, DATE, TargetType.SUNRISE);
+
+        assertThat(reading.history()).isEqualTo(ForecastHistory.EMPTY);
+        assertThat(reading.state()).isEqualTo(State.RATED);
+        assertThat(reading.stars()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("read of a slot with no history is not rated")
+    void readWithNothingToShow() {
+        when(locationService.findAllEnabled()).thenReturn(List.of(FARM));
+
+        assertThat(service(BEFORE).read(7L, DATE, TargetType.SUNRISE)).isEqualTo(
+                new ForecastHistoryService.Reading(State.NOT_RATED, null, ForecastHistory.EMPTY));
+    }
+
 }
