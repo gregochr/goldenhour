@@ -424,6 +424,15 @@ several jobs at once; on PR #2059 Maven Central answered HTTP 429 through every 
 `security-scan` still uses setup-java's own `cache: maven` on `main` (its cache input is tied to the NVD handling) and is
 the one remaining saver of a non-Backend cache.
 
+**The OWASP scan's NVD database** (`security-scan.yml`) is built from NVD's public data feeds (`-DnvdDatafeedUrl`, no API
+key) and cached under `nvd-feeds-db-*`. Only `main` saves and prunes, and only when the download step (`update-only`)
+succeeded, so everything under that prefix came from a completed download; a failed download leaves the last good copy.
+The old `owasp-db-*` entries are never restored (one held a part-finished database that passed the size test) and are
+pruned after the first new save. The 50 MB floor (`NVD_DB_MIN_BYTES`) only catches an empty copy, not a partial one.
+A PR scans the cached copy without updating it, and downloads the feeds itself when there is none.
+A local `./mvnw dependency-check:check` still uses the NVD API
+(with `NVD_API_KEY` if set); pass the workflow's `-DnvdDatafeedUrl` to use the feeds.
+
 The Backend job also warms the `local-dev` profile (`dependency:go-offline -Plocal-dev`, right after `clean verify`), because
 the restore-only jobs build with `-Plocal-dev` and its `build-helper-maven-plugin` is not part of the plain verify build. The
 2026-12-04 E2E failure proved it: the cache restored (a hit), then `build-helper-maven-plugin-3.8.0.pom` returned HTTP 429
@@ -448,10 +457,12 @@ text sent with every request into a general rule (`haiku-local-caps-plan.md` §1
 schema; CI and the Sonnet ValleyMist run were green, and on Haiku 4.5 the `st-marys-7apr` clear sky fell from 3★ to 1★ on 8 of 8
 runs until #1970 took the cap off. So a PR that changes the sky system prompt, `PromptBuilder`'s user message or
 `buildOutputConfig()` asks, in a "Before merge (owner-run)" section of its body, for the owner's Haiku 5.5 (thinking) Sky-Rating Eval
-(Operations → Sky Eval, 8 runs per fixture), and does not merge until the owner reports it: at least 99% of all runs in band
-(one miss in 176), and no fixture worse than on `main`, where one stray run does not count as worse (owner, 2026-12-27; it was
-"every fixture in band", but this model was approved at 175 of 176). A single CI run on Haiku was considered and rejected: Haiku varies too much run to run for one draw to
-decide anything.
+(Operations → Sky Eval, 8 runs per fixture), and does not merge until the owner reports it: **at least 99% of ratings in band, and
+no fixture worse than on `main`** (owner, 2026-12-27; it was every fixture in band). One eval is 88 ratings (11 fixtures × 8), so
+all 88 in band passes outright. One miss is 87/88 (98.9%), which is under the bar: run the eval once more and pool the two, as
+the model's own approval did, where 175/176 (99.4%) passes. Two or more misses fail. One stray rating does not on its own make
+its fixture worse than on `main`. A single CI run on Haiku was considered and rejected: Haiku varies too much run to run for
+one draw to decide anything.
 
 - **The smoke (owner, 2026-11-27).** The paid jobs run only when the `run-prompt-regression` label is added to the PR (remove and
   re-add it to rerun); never on a push. The session adds the label once, as the last step before merge, when Codex is clean on

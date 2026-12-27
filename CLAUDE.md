@@ -59,8 +59,9 @@ plans and this file may be written by the planning session.)
    `AskPromptRegressionTest`); the full suites run from a manual `workflow_dispatch` with `scope=full`. They spend real
    Anthropic money; skipped is normal. Never block a merge on them; report a red run in the PR summary.
    **One extra gate (owner, 2026-11-28):** a PR that changes the sky prompt, its user message or the output schema
-   waits for the owner's Haiku 5.5 (thinking) Sky-Rating Eval (Operations → Sky Eval, 8 runs) before it merges. Ask for it in the
-   PR body: CI runs Sonnet only, both batches run on Haiku 5.5 (thinking), and #1967 broke Haiku with CI green (`dev-and-testing.md`).
+   waits for the owner's Haiku 5.5 (thinking) Sky-Rating Eval (Operations → Sky Eval, 8 runs) before it merges: at least 99% in band
+   and no fixture worse than on `main` (one miss in 88: run it again and pool both). Ask for it in the PR body: CI runs Sonnet
+   only, both batches run on Haiku 5.5 (thinking), and #1967 broke Haiku with CI green (`dev-and-testing.md`).
 7. **Multi-phase plans repeat steps 2–6 for each phase**: one PR per phase, each branched from the
    updated `main` after the previous phase merged.
 
