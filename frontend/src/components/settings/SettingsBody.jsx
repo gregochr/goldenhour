@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import AppearanceSetting from '../AppearanceSetting.jsx';
 import SubRegionSettingsSection from '../subregions/SubRegionSettingsSection.jsx';
 import DangerZoneSection from './DangerZoneSection.jsx';
+import DirectionsSection from './DirectionsSection.jsx';
 import DriveTimesSection from './DriveTimesSection.jsx';
 import EmailsSection from './EmailsSection.jsx';
 import HomeLocationSection from './HomeLocationSection.jsx';
@@ -38,7 +39,14 @@ export default function SettingsBody({
       {/* Appearance is the device's own choice: no request, so it sits OUTSIDE the settings fetch's loading and
           failed branches and works when the fetch fails (Fell F4b). */}
       <AppearanceSetting />
-      {loading || !settings ? status : (
+      {/* Directions is the device's choice too: drawn here while there are no sections, else between Drive times
+          and Emails, as the guide lists it. */}
+      {loading || !settings ? (
+        <>
+          {status}
+          <DirectionsSection />
+        </>
+      ) : (
         <div className="flex flex-col gap-5">
           {/* Profile */}
           <ProfileSection settings={settings} />
@@ -86,6 +94,9 @@ export default function SettingsBody({
             calculatedAt={settings.driveTimesCalculatedAt}
             now={now}
           />
+
+          {/* Directions — every role. */}
+          <DirectionsSection />
 
           {/* Emails — every role. */}
           <EmailsSection
