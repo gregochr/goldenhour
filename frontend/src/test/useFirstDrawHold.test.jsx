@@ -59,6 +59,16 @@ describe('useFirstDrawHold', () => {
     expect(result.current).toBe(false);
   });
 
+  it('leaves no timer behind when the screen goes during the hold', () => {
+    warnings.pending = true;
+    const { unmount } = hold();
+    expect(vi.getTimerCount()).toBe(1);
+
+    unmount();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('never holds again once released, however late a later request is', () => {
     const { result, rerender } = hold();
 

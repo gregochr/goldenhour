@@ -166,6 +166,10 @@ map or Operations never brings the loading line back. Pending means `useWarnings
 `'loading'`, and `useReaderSettings().settingsPending`. A returning reader's briefing is ready from the local cache at
 once, so the 400ms then counts from boot.
 
+Further ahead is mounted but `hidden` while holding (only then: not while a first visit's briefing is still loading), so
+it cannot be pressed under the loading line, its heading cannot count as seen, and it reappears in the cards' own render.
+The "Further ahead ↓" jump pressed during the hold is answered then. The hold is run by `useShellFurtherAhead`.
+
 ## Back (back-closes-dialogs-plan.md, PR 2a, 2b and 3)
 
 The browser or phone Back button closes the top dialog, where Escape closes it today. Entries go only through
