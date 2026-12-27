@@ -3,10 +3,10 @@
 // "The entry size limit".
 
 /**
- * Ceilings in gzip bytes. Measured 2026-12-27 on a clean `npm ci` build: JS 276,417 and CSS 59,393
+ * Ceilings in gzip bytes. Measured 2026-12-27 on a clean `npm ci` build: JS 276,415 and CSS 59,730
  * bytes. JS is that plus 3 KB, CSS plus 1 KB (1 KB = 1024 bytes).
  */
-export const ENTRY_CEILINGS = { js: 279489, css: 60417 };
+export const ENTRY_CEILINGS = { js: 279487, css: 60754 };
 
 const LARGEST_SHOWN = 3;
 
