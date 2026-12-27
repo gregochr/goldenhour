@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.ask.tools;
 
+import com.gregochr.goldenhour.service.ask.AskClock;
 import com.gregochr.goldenhour.service.ask.AskSnapshot;
 import com.gregochr.goldenhour.service.ask.AskToolResult;
 import com.gregochr.goldenhour.service.ask.AskToolSchemas;
@@ -485,6 +486,6 @@ public final class LookUpPlaceTool {
                 ctx.dayWord(row.window().date()), row.window().targetType().name().toLowerCase(Locale.ROOT),
                 rating, s.verdict() == null ? null : s.verdict().name(), cap(s.headline(), HEADLINE_CAP),
                 s.tideState(), s.coastal() ? s.tideGood() : null, s.tideFitPhrase(), status.name(),
-                matchedAlias, detail, nearestTide);
+                matchedAlias, detail, nearestTide, AskClock.londonHHmm(s.solarEventTime()));
     }
 }

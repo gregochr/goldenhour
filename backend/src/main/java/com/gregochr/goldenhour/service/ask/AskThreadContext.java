@@ -277,8 +277,12 @@ final class AskThreadContext {
         StringBuilder line = new StringBuilder(spot.name()).append(" (").append(spot.region()).append(") · ")
                 .append("locationId ").append(spot.locationId()).append(" · windowId ").append(spot.windowId())
                 .append(" · ").append(AskTools.dayWord(c.window().date(), snapshot.today())).append(' ')
-                .append(c.window().targetType().name().toLowerCase(Locale.ROOT))
-                .append(" · ").append(spot.rating()).append('★');
+                .append(c.window().targetType().name().toLowerCase(Locale.ROOT));
+        if (spot.time() != null) {
+            // The place's own time, so a follow-up about an earlier pick never borrows the window's earliest one.
+            line.append(" at ").append(spot.time());
+        }
+        line.append(" · ").append(spot.rating()).append('★');
         appendSolarFigures(line, spot);
         return line.toString();
     }

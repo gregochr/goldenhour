@@ -464,7 +464,7 @@ public class AskSnapshotBuilder {
                 Boolean.TRUE.equals(slot.neighbourOutlier()), slot.claudeSummary(), slot.skyRating(),
                 slot.fierySkyPotential(), slot.goldenHourPotential(),
                 fact == null ? null : fact.nearestSolarOffsetPhrase(),
-                fact != null && Boolean.TRUE.equals(fact.goodOrAligned()));
+                fact != null && Boolean.TRUE.equals(fact.goodOrAligned()), slot.solarEventTime());
     }
 
     /** A rendered event's identity: its date and target type. */
