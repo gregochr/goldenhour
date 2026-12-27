@@ -7,12 +7,14 @@ import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.AddLocationRequest;
 import com.gregochr.goldenhour.model.DrivePoint;
+import com.gregochr.goldenhour.model.ParkingSpot;
 import com.gregochr.goldenhour.model.UpdateLocationRequest;
 import com.gregochr.goldenhour.util.GeoUtils;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -177,6 +179,7 @@ final class LocationFields {
                 .drivePointName(drivePoint == null ? null : drivePoint.name())
                 .drivePointLat(drivePoint == null ? null : drivePoint.lat())
                 .drivePointLon(drivePoint == null ? null : drivePoint.lon())
+                .drivePointWalkMinutes(drivePoint == null ? null : request.drivePointWalkMinutes())
                 .build();
     }
 
@@ -249,22 +252,24 @@ final class LocationFields {
     }
 
     /**
-     * What an update does to a location's drive point.
+     * What an update does to a location's drive point and the walk from it.
      *
-     * @param changed whether the stored drive point differs from {@code next}
+     * @param changed whether the stored drive point or walk differs from {@code next} and {@code walkMinutes}
      * @param next    the drive point after the update, or null for none
+     * @param walkMinutes the walk after the update, or null when none; always null with no drive point
      */
-    record DrivePointChange(boolean changed, DrivePoint next) {
+    record DrivePointChange(boolean changed, DrivePoint next, Integer walkMinutes) {
     }
 
     /**
      * Reads the drive-point fields of an update (reach-scoped-card-plan R1c), mirroring the tide point: all three
      * values or none, {@code clearDrivePoint} alone nulls them and is rejected alongside any value, all null means
-     * "don't change". Every failure is an {@link IllegalArgumentException} (HTTP 400). Mutates nothing.
+     * "don't change". The walk (parking-spots-plan) is its own optional field with its own clear flag. Every failure
+     * is an {@link IllegalArgumentException} (HTTP 400). Mutates nothing.
      *
      * @param location the location being updated, with this request's other fields applied
      * @param request  the update request
-     * @return whether the stored drive point changes, and what it becomes
+     * @return whether the stored drive point or walk changes, and what they become
      */
     static DrivePointChange resolveDrivePointChange(LocationEntity location, UpdateLocationRequest request) {
         DrivePoint requested = DrivePoint.parse(
@@ -273,17 +278,67 @@ final class LocationFields {
         if (clear && requested != null) {
             throw new IllegalArgumentException("Clear the drive point or set it, not both");
         }
-        DrivePoint current = location.hasDrivePoint()
+        DrivePoint current = currentDrivePoint(location);
+        DrivePoint next = clear ? null : (requested != null ? requested : current);
+        Integer walk = resolveWalk(location, request, current, next);
+        boolean changed = !Objects.equals(current, next)
+                || !Objects.equals(location.getDrivePointWalkMinutes(), walk);
+        return new DrivePointChange(changed, next, walk);
+    }
+
+    /**
+     * The stored drive point of a location.
+     *
+     * @param location the location
+     * @return its drive point, or null when it has none
+     */
+    static DrivePoint currentDrivePoint(LocationEntity location) {
+        return location.hasDrivePoint()
                 ? new DrivePoint(location.getDrivePointName(), location.getDrivePointLat(),
                         location.getDrivePointLon())
                 : null;
-        if (clear) {
-            return new DrivePointChange(current != null, null);
+    }
+
+    /**
+     * The walk the location will have: the request's if given, else none when the request clears it, there is no
+     * drive point or the drive point's coordinates change (a walk belongs to the place it was measured from, a rename
+     * keeps it), else the stored one.
+     */
+    private static Integer resolveWalk(LocationEntity location, UpdateLocationRequest request,
+            DrivePoint current, DrivePoint next) {
+        Integer requested = request.drivePointWalkMinutes();
+        boolean clearWalk = Boolean.TRUE.equals(request.clearDrivePointWalk());
+        if (clearWalk && requested != null) {
+            throw new IllegalArgumentException("Clear the walk or set it, not both");
         }
-        if (requested == null) {
-            return new DrivePointChange(false, current);
+        requireValidWalk(requested, next);
+        if (requested != null) {
+            return requested;
         }
-        return new DrivePointChange(!requested.equals(current), requested);
+        boolean sameSpot = current != null && next != null
+                && Double.compare(current.lat(), next.lat()) == 0
+                && Double.compare(current.lon(), next.lon()) == 0;
+        return clearWalk || !sameSpot ? null : location.getDrivePointWalkMinutes();
+    }
+
+    /**
+     * Rejects a walk that has no drive point to be walked from, or is out of range; null is left alone.
+     *
+     * @param walk       the walk, or null
+     * @param drivePoint the drive point it would belong to, or null
+     * @throws IllegalArgumentException on either (HTTP 400)
+     */
+    static void requireValidWalk(Integer walk, DrivePoint drivePoint) {
+        if (walk == null) {
+            return;
+        }
+        if (drivePoint == null) {
+            throw new IllegalArgumentException("A walk needs a drive point. Set a drive point at the car park");
+        }
+        if (walk < 0 || walk > ParkingSpot.MAX_WALK_MINUTES) {
+            throw new IllegalArgumentException(
+                    "The walk must be between 0 and " + ParkingSpot.MAX_WALK_MINUTES + " minutes");
+        }
     }
 
     /**

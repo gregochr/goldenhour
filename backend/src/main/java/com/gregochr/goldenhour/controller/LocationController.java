@@ -11,6 +11,7 @@ import com.gregochr.goldenhour.model.ValleyFloorCell;
 import com.gregochr.goldenhour.service.DriveRoutabilityGuard;
 import com.gregochr.goldenhour.service.LocationEnrichmentService;
 import com.gregochr.goldenhour.service.LocationService;
+import com.gregochr.goldenhour.service.ParkingSpotService;
 import com.gregochr.goldenhour.service.SubRegionMembershipService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,6 +39,7 @@ public class LocationController {
     private final LocationEnrichmentService locationEnrichmentService;
     private final LocationDtoMapper locationDtoMapper;
     private final SubRegionMembershipService subRegionMembership;
+    private final ParkingSpotService parkingSpotService;
     private final DriveRoutabilityGuard routabilityGuard;
 
     /**
@@ -47,6 +49,7 @@ public class LocationController {
      * @param locationEnrichmentService the service for enriching location metadata
      * @param locationDtoMapper         maps persisted locations to their API projection
      * @param subRegionMembership       reads each location's sub-region for the roster, in one query
+     * @param parkingSpotService        reads every location's other parking spots for the roster, in one query
      * @param routabilityGuard          refuses (422) a create, move or clear that leaves no road route, before the
      *                                  service's transaction opens
      */
@@ -54,11 +57,13 @@ public class LocationController {
             LocationEnrichmentService locationEnrichmentService,
             LocationDtoMapper locationDtoMapper,
             SubRegionMembershipService subRegionMembership,
+            ParkingSpotService parkingSpotService,
             DriveRoutabilityGuard routabilityGuard) {
         this.locationService = locationService;
         this.locationEnrichmentService = locationEnrichmentService;
         this.locationDtoMapper = locationDtoMapper;
         this.subRegionMembership = subRegionMembership;
+        this.parkingSpotService = parkingSpotService;
         this.routabilityGuard = routabilityGuard;
     }
 
@@ -72,7 +77,7 @@ public class LocationController {
     @GetMapping
     public List<LocationDto> getLocations() {
         return locationDtoMapper.toDtoList(locationService.findAll(),
-                subRegionMembership.subRegionsByLocation());
+                subRegionMembership.subRegionsByLocation(), parkingSpotService.byLocation());
     }
 
     /**
