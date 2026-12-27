@@ -54,13 +54,25 @@ As a ready question it would cost on every forecast run.
   on Haiku 5.5 since December (`ask-ready-am-or-pm-picks-plan.md`). At three or four runs a day that is an estimated $1 to $3
   a month. The real figure is `readySpendUsd` on `GET /api/admin/ask/metrics`, and has not been read for this plan.
 - **Whether they are used is unknown.** Opening one makes no request, so nothing records it.
+- **Do they save money by answering common questions once?** That was the premise. Two things count against it today:
+  - *The bill comes whether or not anyone asks.* At about 0.1p a typed question, $1 to $3 a month is the price of very
+    roughly 750 to 2,300 typed questions. They save money only above that many presses a month that would otherwise have
+    been typed. The log shows about 14 typed questions a month, from one reader.
+  - *People may not ask the same things.* About half of the logged questions depended on the reader or a named place, which
+    a shared answer cannot cover. One reader is not proof, so this is a guess about other readers.
+  - Typed questions with no personal part are already shared for a short time (the typed cache), so some of the saving
+    exists without the ready answers.
+- **What they do give** is an instant, free first answer, and a hint of what Ask can do. That is the case for keeping them.
 - **The choice:**
-  1. Keep them for now (recommended). They are cheap, instant and free to open, and part A gives them a purpose.
-  2. Buy each one only when it is first pressed. No waste, but the first press waits several seconds, and it needs new
-     server work that would take a long time to earn back at this price.
-  3. Stop buying them. The opening view would then be buttons only.
-- **Decide after about a month with part A live.** The owner is the only reader, so the test is whether they press them. If
-  not, take option 3 and delete the precompute, which also removes a good deal of code.
+  1. Keep buying them ahead of every forecast. Instant, but the cost is fixed and most answers may go unread.
+  2. Buy one when it is first pressed, then share it until the forecast changes. This is the version that fits the premise:
+     cost follows use, and more readers make each answer cheaper. The first press waits several seconds. The typed cache
+     already shares an answer for 30 minutes, so this extends something that exists; its limits (readers with favourites
+     in scope skip the shared answer) need checking first.
+  3. Stop buying them. The opening view is then buttons only.
+- **Recommendation:** keep them for now, because the sum is small, and count presses (a daily total per question, no reader
+  recorded) as part of the build. After a month: any that are not pressed go; if other readers have arrived and press them,
+  move to option 2; if nobody does, option 3.
 
 ## 5. What it costs to run
 
@@ -71,7 +83,8 @@ There is no new daily cost.
 
 1. The owner releases #2702 and tries its buttons. They are merged and have not been used yet.
 2. Read the 43 typed questions on production, and change §2's table if they show a better follow-up.
-3. Build A and B as one frontend PR, with an adversarial review. No prompt, schema or server change is expected.
+3. Build A and B as one frontend PR, with an adversarial review. No prompt or answer-schema change is expected. The press
+   count in part C is a second, small PR with a server side.
 4. After release, try each question once for real: local tests use a stand-in for Claude, so they prove the screen, not the
    answers.
 5. Decide part C about a month later.
