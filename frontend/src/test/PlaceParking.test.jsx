@@ -135,6 +135,15 @@ describe('the phone sheet', () => {
   });
 });
 
+describe('a recorded walk of 0', () => {
+  it('shows no walk text', () => {
+    render(<PlaceParking spots={[{ ...SPOTS[0], walkMinutes: 0 }]} />);
+    expect(screen.getByTestId('map-callout-parking-row'))
+      .toHaveTextContent('Example Castle lay-byWhen the main one is fullDirections');
+    expect(screen.queryByText(/min walk/)).toBeNull();
+  });
+});
+
 describe('the maps app setting', () => {
   afterEach(() => {
     localStorage.clear();

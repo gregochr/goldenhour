@@ -21,6 +21,11 @@ vi.mock('../api/forecastApi.js', () => ({
 }));
 vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn() }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
+vi.mock('../api/locationNotesApi.js', () => ({
+  fetchLocationNote: vi.fn(() => Promise.resolve({ note: null })), saveLocationNote: vi.fn(), removeLocationNote: vi.fn(),
+}));
+let currentMap = null;
+vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
 import { getReach } from '../api/settingsApi.js';
@@ -33,7 +38,9 @@ import { bestReachLine } from '../utils/bestReachLine.js';
 import { buildRegionLocationRows } from '../utils/mapDrilldown.js';
 import { buildPickCards } from '../utils/askModel.js';
 import { planFigures } from '../utils/askPlan.js';
-import { placeGo } from '../utils/mapPlaceGo.js';
+import { buildWindowCards } from '../utils/windowFirstCards.js';
+import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
+import MapCallout from '../components/map/MapCallout.jsx';
 import { planPlaces } from '../utils/tripPlanPlaces.js';
 import { buildScoreIndex, buildSlotIndex } from '../utils/locationSheet.js';
 import WindowSpotCard from '../components/WindowSpotCard.jsx';
@@ -111,7 +118,11 @@ function surfaces({ locations, reachMap, homeReach }, origin) {
   const weekCard = screen.getByTestId('window-spot-leave').textContent.match(/\d\d:\d\d/)[0];
   cleanup();
 
-  const bestReach = bestReachLine({ bestReach: spot }, []).title.match(/leave (\d\d:\d\d)/)[1];
+  // Through the real card builder, so the walk has to survive every step from the reach map to the line.
+  const [card] = buildWindowCards(
+    [{ date: DAY, targetType: 'SUNSET' }], BRIEFING_DAYS, DAY, '2026-06-16', new Set(), reachMap,
+  );
+  const bestReach = bestReachLine(card, []).title.match(/leave (\d\d:\d\d)/)[1];
   const [row] = buildRegionLocationRows({
     regionName: REGION.name,
     points: [{ id: 7, name: location.name, rid: REGION.name, r: [4] }],
@@ -125,14 +136,29 @@ function surfaces({ locations, reachMap, homeReach }, origin) {
   const map = renderHook(() => useMapReach({
     heat: origin === 'away' ? { driveOverrideById: reachMap } : null, reachById: homeReach, reachMeasured: true,
   }));
-  const mapGo = placeGo({
+  // Both place cards, rendered from the map's own answers, so each step to the button has to carry the walk.
+  const cardProps = {
     location,
-    event: { kind: 'solar', date: DAY, eventType: 'SUNSET' },
+    event: {
+      id: `solar:${DAY}:SUNSET`, kind: 'solar', eventType: 'SUNSET', date: DAY, label: 'Tonight sunset', time: '21:10',
+      badges: [],
+    },
     scoreIndex,
     driveMinutes: map.result.current.driveMinutesFor(7),
     driveTo: map.result.current.driveToFor(7),
     walkMinutes: map.result.current.walkMinutesFor(7),
+    rating: 4,
+    ratingKnown: true,
+    scoresKnown: true,
+  };
+  const [panel, phone] = [MapPlacePanel, MapCallout].map((Card) => {
+    cleanup();
+    render(<Card {...cardProps} />);
+    const go = screen.getByTestId('map-callout-go');
+    const [labelLine, subLine] = [...go.querySelectorAll('[data-testid^="map-callout-go-"]')];
+    return { label: labelLine.textContent, sub: subLine.textContent, name: go.getAttribute('aria-label') };
   });
+  cleanup();
 
   const [planned] = planPlaces({ date: DAY, type: 'SUNSET', locationIds: [7] }, {
     locations, scoreIndex, slotIndex: buildSlotIndex(BRIEFING_DAYS), reachById: reachMap, away: origin === 'away',
@@ -142,11 +168,14 @@ function surfaces({ locations, reachMap, homeReach }, origin) {
     weekCard,
     bestReach,
     drilldown: row.leaveTime,
-    mapCard: mapGo.label.replace('Leave by ', ''),
+    mapCard: panel.label.replace('Leave by ', ''),
+    phoneCard: phone.label.replace('Leave by ', ''),
     planPage: planned.atLabel.replace('Leave by ', ''),
     planInstant: new Date(planned.leaveMs).toISOString().slice(11, 16),
-    mapSub: mapGo.sub,
-    mapName: mapGo.name,
+    mapSub: panel.sub,
+    phoneSub: phone.sub,
+    mapName: panel.name,
+    phoneName: phone.name,
   };
 }
 
@@ -167,24 +196,52 @@ function askLeaves({ homeReach }) {
   return cards.map((card) => planFigures(card, buildScoreIndex(SCORE_ROWS)).leave.time);
 }
 
+function makeMap() {
+  const wrap = document.createElement('div');
+  const container = document.createElement('div');
+  wrap.appendChild(container);
+  document.body.appendChild(wrap);
+  Object.defineProperty(container, 'offsetWidth', { value: 1000, configurable: true });
+  return {
+    getContainer: () => container,
+    getSize: () => ({ x: 1000, y: 600 }),
+    latLngToContainerPoint: () => ({ x: 300, y: 300 }),
+    getZoom: () => 9,
+    panBy() {},
+    flyTo() {},
+    on() {},
+    off() {},
+  };
+}
+
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
+  currentMap = makeMap();
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+
+    disconnect() {}
+  });
 });
 
 describe.each(['home', 'away'])('a 45-minute walk, planning from %s', (origin) => {
   it('gives the same leave-by on every surface, 55 minutes before the drive ends at the light', async () => {
     const data = await load(45, origin);
+    const said = 'Leave by 19:05, Arrive 20:15 for a 45 min walk, 1h 10min drive to Example Farm, '
+      + 'arriving 55 minutes before sunset. Opens maps in a new tab.';
     expect(surfaces(data, origin)).toMatchObject({
       weekCard: '19:05',
       bestReach: '19:05',
       drilldown: '19:05',
       mapCard: '19:05',
+      phoneCard: '19:05',
       planPage: '19:05',
       planInstant: '18:05',
       mapSub: 'Arrive 20:15 for a 45 min walk, 1h 10min drive to Example Farm',
-      mapName: 'Leave by 19:05, Arrive 20:15 for a 45 min walk, 1h 10min drive to Example Farm, '
-        + 'arriving 55 minutes before sunset. Opens maps in a new tab.',
+      phoneSub: 'Arrive 20:15 for a 45 min walk, 1h 10min drive to Example Farm',
+      mapName: said,
+      phoneName: said,
     });
   });
 
@@ -195,7 +252,8 @@ describe.each(['home', 'away'])('a 45-minute walk, planning from %s', (origin) =
   ])('%s', async (label, walk, leave, sub) => {
     const data = await load(walk, origin);
     expect(surfaces(data, origin)).toMatchObject({
-      weekCard: leave, bestReach: leave, drilldown: leave, mapCard: leave, planPage: leave, mapSub: sub,
+      weekCard: leave, bestReach: leave, drilldown: leave, mapCard: leave, phoneCard: leave, planPage: leave,
+      mapSub: sub, phoneSub: sub,
     });
   });
 });
@@ -207,5 +265,36 @@ describe('Ask\'s cards', () => {
 
   it('and as before with no walk', async () => {
     expect(askLeaves(await load(null, 'home'))).toEqual(['19:40', '21:30']);
+  });
+});
+
+describe('a departure on the evening before', () => {
+  // Sunrise 04:30 BST on Monday 15 June, 90 minutes' drive, a 180-minute walk: an allowance of 190, so leave at 23:50.
+  const spot = {
+    locationId: 7,
+    locationName: 'Example Farm shore',
+    regionName: REGION.name,
+    rating: 4,
+    driveMinutes: 90,
+    walkMinutes: 180,
+    solarEventTime: `${DAY}T03:30:00`,
+  };
+
+  it('names the day on This week\'s card', () => {
+    render(<WindowSpotCard spot={spot} onOpen={() => {}} />);
+    expect(screen.getByTestId('window-spot-leave')).toHaveTextContent('leave 23:50 (Sun)');
+  });
+
+  it('names the day on the best-reach line, drawn and spoken', () => {
+    const line = bestReachLine({ bestReach: spot }, []);
+    expect(line.title).toContain('leave 23:50 (Sun)');
+    expect(line.spoken).toContain('leave 23:50 (Sun)');
+  });
+
+  it('and names none when the departure is on the day of the light', () => {
+    const near = { ...spot, walkMinutes: null };
+    render(<WindowSpotCard spot={near} onOpen={() => {}} />);
+    expect(screen.getByTestId('window-spot-leave')).toHaveTextContent(/leave 02:40$/);
+    expect(bestReachLine({ bestReach: near }, []).title).toMatch(/leave 02:40$/);
   });
 });

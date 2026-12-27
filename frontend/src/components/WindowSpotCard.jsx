@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
-import { leaveBy, setupMinutesFor } from '../utils/leaveBy.js';
+import { departureWithDay } from '../utils/locationSheet.js';
 import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { useTheme } from '../hooks/useTheme.js';
@@ -83,7 +83,7 @@ SpotHead.propTypes = {
  *       "unknown", never "out of reach", and it is the normal state for a user with no home
  *       postcode.</li>
  *   <li><b>No leave-by line without both a drive time and this slot's own event time.</b> The two
- *       absences mean different things and both mean silence — {@link leaveBy} carries which and
+ *       absences mean different things and both mean silence — {@code departureWithDay} carries which and
  *       why. Note it needs the <em>drive</em>, not the reach line: {@link reachLine} prints on
  *       either half, so a user who has saved a postcode but never run the drive-time calculation
  *       gets {@code 🚗 47 mi} with no leave-by under it. That state is ordinary, not
@@ -117,7 +117,7 @@ export default function WindowSpotCard({
   const outside = spot.gated === true;
   const badge = outside ? null : spotBadgeStyle(spot.rating, ramp);
   const reach = reachLine(spot.driveMinutes, spot.distanceMiles);
-  const leave = leaveBy(spot.solarEventTime, spot.driveMinutes, setupMinutesFor(spot.walkMinutes));
+  const leave = departureWithDay(spot.solarEventTime, spot.driveMinutes, spot.walkMinutes);
   // The region and the types share one line and one separator, so a spot with no region still
   // reads `Seascape` rather than a leading gap. Both halves are independently absent.
   const meta = [spot.regionName, ...(typeLabels || [])].filter(Boolean);
@@ -168,7 +168,7 @@ export default function WindowSpotCard({
         </span>
       )}
 
-      {/* The plan, under the cost. Absent whenever either term is unknown — `leaveBy` carries the
+      {/* The plan, under the cost. Absent whenever either term is unknown — `departureWithDay` carries the
           two ways that happens and why both are silence rather than a guess.
 
           The time takes the card's brightest ink at 600 while the words stay secondary: the
@@ -194,7 +194,8 @@ export default function WindowSpotCard({
               The visible words are all still in the name, so 2.5.3 holds. */}
           <span aria-hidden="true">↰</span>
           {' leave '}
-          <b className="font-semibold text-ink">{leave}</b>
+          <b className="font-semibold text-ink">{leave.time}</b>
+          {leave.dayWord && ` (${leave.dayWord})`}
         </span>
       )}
 
@@ -227,7 +228,7 @@ export const SPOT_SHAPE = {
   locationId: PropTypes.number,
   locationName: PropTypes.string.isRequired,
   regionName: PropTypes.string,
-  /** This location's own solar event time, a bare UTC instant. Feeds {@link leaveBy}. */
+  /** This location's own solar event time, a bare UTC instant. Feeds {@code departureWithDay}. */
   solarEventTime: PropTypes.string,
   rating: PropTypes.number,
   driveMinutes: PropTypes.number,

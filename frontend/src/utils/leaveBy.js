@@ -49,39 +49,12 @@ import { ukDateStr } from './mapDates.js';
  * the subtraction and then printing the UTC digits would put a leave time an hour out and on the
  * wrong side of midnight, which is the whole reason this delegates rather than formatting itself.
  *
- * <h2>Two things it does not say, both deliberate and both worth knowing</h2>
+ * <h2>The day, and what a card line does not say</h2>
  *
- * <p><b>No day marker.</b> The rendered value is {@code HH:mm}, and a long drive to an early
- * sunrise genuinely lands the evening before ("leave 23:20" for an 04:40 sunrise). The card's
- * header names the <em>event's</em> day ("Tomorrow sunrise"), so in that case it names the day the
- * departure is <em>not</em> on — the reader recovers it by subtracting the drive printed one line
- * above. Left bare because the wrap needs a drive longer than the event's hour (over four hours,
- * for a UK sunrise), which is beyond every bounded reach tier and reachable only on {@code Any};
- * a second date vocabulary on every card to disambiguate that tail is the worse trade. Measured
- * rather than assumed: the roster spans 53.76–55.77°N, where the earliest sunrise is 04:23, so a
- * wrap needs over <b>4h03</b> of driving against a longest realistic catalogue drive of about 2h20
- * — and every wrapping card is a {@code far} card long before it wraps.
- *
- * <p><b>P7 re-checked this, as P5 required, and it holds — with a different guard.</b> P5 upheld
- * the charge only as a stale comment on the grounds that no HOME drive can reach four hours; the
- * origin move measures drives from a region base instead, which is exactly the change that could
- * have broken that basis. It does not, and the reason is structural rather than arithmetic:
- * {@code gateSpotsByOrigin} scopes an away window to the origin's <em>own</em> region, so every
- * drive this function is ever handed under an away origin is base-to-somewhere-in-that-region.
- * Those are county-scale and shorter than the home drives the ceiling was measured against — and
- * the away default tier is <b>90</b> rather than the weekend's 150, so the {@code far} mark fires
- * sooner too. Both clauses moved in the safe direction.
- *
- * <p>⚠️ <b>P8 built that surface, and the day marker shipped with it — on a SECOND function.</b>
- * The condition P7 named was the four-day location sheet (since deleted): reached from search, which
- * matches the whole roster rather than the scope, over a shared matrix that covers the whole roster
- * too, so Keswick to the far north-east is hours rather than minutes and a wrap is ordinary there.
- * The home arm has the same hole from the other end — {@code GET /api/user/settings/reach} also
- * covers the whole roster. {@link leaveByParts} is where that surface reads its departure, and it
- * returns the day as data. This function's shape is <b>unchanged</b>, deliberately: it is called
- * once per rendered spot card and per peek (the cost {@code buildWindowSpots} records for the same reason), and the two
- * bare-{@code HH:mm} surfaces still sit inside the ceiling this section measures. The arithmetic
- * itself is shared rather than copied, so the two cannot answer differently.
+ * <p><b>This function answers the time alone.</b> A departure can fall on the evening before the light: a long drive
+ * to an early sunrise, more so with a long walk allowed for (a 04:30 sunrise, 90 minutes' driving and a 180-minute
+ * walk leave at 23:50). So a surface that prints a departure reads {@link leaveByParts}, through
+ * {@code departureWithDay}, and shows the day word when it differs from the event's.
  *
  * <p><b>No mention of the allowance on these lines.</b> A reader checking the arithmetic against the
  * card's own figures (event time minus drive) lands the allowance after this answer, and the card
@@ -195,20 +168,9 @@ export function arrivalTime(eventTimeUtc, setupMinutes) {
  *
  * <h2>Why this exists, and the exact condition that called it into being</h2>
  *
- * <p>{@link leaveBy} prints no day marker, and its Javadoc argues the case twice: P5 measured a
- * wrap as needing over <b>4h03</b> of driving against a longest realistic catalogue drive of about
- * 2h20, and P7 re-checked it under the origin move and found the away arm <em>safer</em> — because
- * {@code gateSpotsByOrigin} scopes an away window to the origin's own region, so every drive a spot
- * card is handed under an away origin is base-to-somewhere-in-that-region.
- *
- * <p>The same Javadoc then names the condition that reopens it: <em>"any future surface that renders
- * a base-measured drive to a spot outside the origin's region … a P8 sheet that reaches past the
- * card descriptor … If that is built, the day marker ships with it."</em> That surface was
- * the four-day location sheet (since deleted). It was reached from search, search matches the whole roster rather
- * than the scope, and the shared matrix covers the whole roster too — so Keswick to the far
- * north-east is hours, and a 04:2x sunrise minus that drive minus setup lands on the previous
- * evening. The home arm has the same hole from the other end: {@code GET /api/user/settings/reach}
- * also covers the whole roster, and no postcode in it is guaranteed to be within 4h of every spot.
+ * <p>{@link leaveBy} answers a bare clock time, and a departure can be on another day than the light: a matrix or
+ * reach drive covers the whole roster, so hours of driving (and now a long walk) before a 04:2x sunrise land on the
+ * previous evening. Every surface that prints a departure therefore reads this.
  *
  * <p>So the day is <b>derived, never assumed</b>: this returns the departure's own UK date beside
  * the clock time and lets the caller compare it with the event's. Nothing is conditioned on a

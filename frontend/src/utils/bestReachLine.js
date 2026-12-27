@@ -1,6 +1,6 @@
 import { buildSpread } from './windowFirstSpread.js';
 import { formatDriveDuration } from './briefingDisplay.js';
-import { leaveBy, setupMinutesFor } from './leaveBy.js';
+import { departureWithDay } from './locationSheet.js';
 import { STATE_WORD } from './windowFirstRows.js';
 import { VERDICT_LABEL } from './windowFirstCards.js';
 import { restLineFor, topicsAllowRestLine } from './restLine.js';
@@ -261,6 +261,13 @@ export function bestReachLine(card, topics) {
 /** What the card says of water that is good but not timed to the light. */
 const GOOD_WATER = 'good water here';
 
+/** When to leave for the best place, with the day word where that is not the UK day of the light; else null. */
+function leaveWords(best) {
+  const departure = departureWithDay(best.solarEventTime, best.driveMinutes, best.walkMinutes);
+  if (!departure) return null;
+  return departure.dayWord ? `${departure.time} (${departure.dayWord})` : departure.time;
+}
+
 /**
  * The line for a served best place.
  *
@@ -269,7 +276,7 @@ const GOOD_WATER = 'good water here';
  */
 function servedBestLine(best) {
   const drive = formatDriveDuration(best.driveMinutes);
-  const leave = leaveBy(best.solarEventTime, best.driveMinutes, setupMinutesFor(best.walkMinutes));
+  const leave = leaveWords(best);
   // Only the parts that exist: a user with no postcode has no drive and no leave time, and a
   // title reading "Region, , leave " is worse than a title naming the region alone.
   const parts = [best.regionName, drive, leave ? `leave ${leave}` : null].filter(Boolean);

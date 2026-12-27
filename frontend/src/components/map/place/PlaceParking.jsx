@@ -10,7 +10,7 @@ function Spot({ spot }) {
       <div className="wf-place-park-words">
         <p className="wf-place-park-name">{spot.name}</p>
         {spot.whenToUse && <p className="wf-place-park-note">{spot.whenToUse}</p>}
-        {spot.walkMinutes != null && <p className="wf-place-park-note">{`${spot.walkMinutes} min walk`}</p>}
+        {spot.walkMinutes > 0 && <p className="wf-place-park-note">{`${spot.walkMinutes} min walk`}</p>}
       </div>
       <a
         className="wf-btn wf-btn--quiet wf-place-park-link"
