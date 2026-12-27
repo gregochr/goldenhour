@@ -1,6 +1,6 @@
 # Frontend performance, December 2026: plan
 
-Status: **in progress.** Written 2026-12-27 against `c420775`. Follows `performance-review-2026-10-plan.md`, whose
+Status: **shipped 2026-12-27, except P3b (on hold).** Written against `c420775`. Follows `performance-review-2026-10-plan.md`, whose
 polling, 304 and pan work was re-checked and has held (idle for 8 s: no long tasks, no requests).
 
 Measured on the production build behind `nginx.conf`, with the E2E seed scaled to 252 places in 14 regions, 4× CPU
@@ -82,3 +82,30 @@ Trial build: entry CSS 60,964 → 46,438 bytes gzip. First visits only; returnin
 
 | phase | PR | before → after |
 |---|---|---|
+| P1a | #2735 | phone step's kernel work roughly halved; a door never paints a wrong window |
+| P1b | #2737 | first-load JS 287.3 to 275.8 KB; all JS 756.2 to 711.7 KB; a formatted date 51 to 0.85 µs |
+| P3a | #2736 | a reply through a proxy 20,010 to 101 bytes; one almanac request; a "Further ahead" jump no longer lands 40 px off on a phone when the feed is slow |
+| P4a | #2741 | `check:entry` fails over a JS or CSS ceiling (`scripts/entryBudget.mjs`); test files no longer feed Tailwind (CSS -1.5 KB) |
+| P2 | #2739 | see the table below |
+| P4b | #2747 | render-blocking CSS 59.8 to 45.7 KB; the map's own sheet (15 KB) loads with the map |
+
+Everything together, `c420775` against `main` plus #2747, same session, 252 places, Pro, medians. Phone is 390 px at DPR 3
+with 4x CPU; loads add Fast 4G. Desktop is 1440 px at DPR 2, with 4x CPU for the map step only. KB here is 1,000 bytes, gzip.
+
+| | before | after |
+|---|---|---|
+| Changing the map's window, main-thread long tasks, phone | 624 ms | 257 ms |
+| The same, desktop | 1,814 ms | 462 ms |
+| Layout shift (CLS), first load, phone / desktop (one load each) | 0.90 / 0.59 | 0.01 / 0.04 |
+| Layout shift, repeat load, phone / desktop | 0.23 (up to 0.85) / 0.19 | 0.10 / 0.04 (up to 0.11) |
+| First card painted, repeat load, phone / desktop | 1,929 / 1,147 ms | 1,910 / 1,090 ms |
+| First-load JS / CSS | 287.2 / 60.2 KB | 278.4 / 45.1 KB |
+
+- **Repeat loads are steadier, not faster.** The first card is within noise; the gains are the map, the jump and the
+  bytes. First-load JS includes about 2.6 KB that later features (#2739, #2742, #2743) added after P1b.
+- ⚠️ **Time the paint, not the DOM.** On P2 a "card is in the DOM" clock read 100 to 150 ms slower; the frame that showed
+  the card was no later.
+- The remaining repeat-load shift on a phone is a warning lane arriving after the 400 ms cap, accepted in P2.
+- **Not verified:** Safari on a real iPhone (heat field glow and coastline), a real GPU, the aurora bloom's two passes.
+- **P3b** waits for one check on a real iPhone: whether Safari's console prints `[swrCache] dropped "…"`. If both the
+  `briefing:` and `forecasts:` entries are kept, drop P3b.
