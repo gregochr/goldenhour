@@ -10,7 +10,8 @@ import { OFF_TRIP_PLANS, TripPlanContext } from '../context/TripPlanContext.jsx'
 import usePlannedNames from '../hooks/usePlannedNames.js';
 import { SCORES_UPSELL_BODY } from '../components/shared/ProUpsell.jsx';
 import { askWindow } from '../utils/tripPlanTime.js';
-import { howWasWords, opensByItselfWords } from '../utils/tripPlanWords.js';
+import { howWasWords } from '../utils/tripPlanWords.js';
+import { opensByItselfWords } from '../utils/tripPlanPageWords.js';
 
 const cell = (date, eventType, current = false) => ({
   row: { id: `solar:${date}:${eventType}`, kind: 'solar', date, eventType },

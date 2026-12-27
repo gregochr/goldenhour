@@ -49,7 +49,7 @@ function andList(names) {
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
-const nameOf = (place) => place.name ?? 'A place';
+export const nameOf = (place) => place.name ?? 'A place';
 
 /** The toast after a press on the card. */
 export function addedWords(on, date, type, today = null) {
@@ -66,7 +66,7 @@ export function planButtonWords(on, name, date, type, today = null) {
 }
 
 /** Where a place's move says something other than "no change": whether its state or star differs from the baseline's. */
-function changed(place) {
+export function changed(place) {
   return place.before != null && (place.before.state !== place.state || place.before.stars !== place.stars);
 }
 
@@ -77,13 +77,13 @@ function reasonSentence(reason) {
 }
 
 /** How a place stands now: "4★", "stood down" or "not rated". */
-function standing(place) {
+export function standing(place) {
   if (place.state === 'RATED') return `${place.stars}★`;
   return place.state === 'STOOD_DOWN' ? 'stood down' : 'not rated';
 }
 
 /** The sentence for a fresh place that changed: its name, how it stands now, then what it was. */
-function changedLine(place) {
+export function changedLine(place) {
   const head = `${nameOf(place)}: ${standing(place)}`;
   const before = place.before.stars;
   const previously = before == null ? '' : ` Previously ${before}★.`;
@@ -94,37 +94,6 @@ function changedLine(place) {
   if (before == null) return `${nameOf(place)}: now rated ${place.stars}★.`;
   const was = before === place.stars ? '.' : `, previously ${before}★.`;
   return `${head}${was}${reasonSentence(place.reason)}`;
-}
-
-/** One place's line, or null where there is nothing true to say about it. */
-function placeLine(place, { anyFresh, now }) {
-  if (place.state === 'UNAVAILABLE') return { id: place.locationId, changed: true, text: `${nameOf(place)} is no longer available.` };
-  if (!place.fresh) {
-    if (!anyFresh || !place.latestAt) return null;
-    const since = stampWords(place.latestAt, now);
-    return { id: place.locationId, changed: false, text: `${nameOf(place)}: ${standing(place)}. No new forecast since ${since}.` };
-  }
-  if (!place.before) return null;
-  if (!changed(place)) {
-    const still = place.state === 'RATED' ? `still ${place.stars}★` : `still ${standing(place)}`;
-    return { id: place.locationId, changed: false, text: `${nameOf(place)}: ${still}.` };
-  }
-  return { id: place.locationId, changed: true, text: changedLine(place) };
-}
-
-/**
- * The lines under the headline: the places that changed, then those that did not. A one-place plan's headline is its line.
- *
- * @param {object} update the served update
- * @param {Date} now
- * @returns {Array<{id: number, changed: boolean, text: string}>}
- */
-export function changeLines(update, now) {
-  const places = update.places;
-  if (places.length === 1) return [];
-  const anyFresh = places.some((p) => p.fresh);
-  const lines = places.map((p) => placeLine(p, { anyFresh, now })).filter(Boolean);
-  return [...lines.filter((l) => l.changed), ...lines.filter((l) => !l.changed)];
 }
 
 /** "Example Castle: still 4★. No change in rating overnight." and its kin, for a plan of one place. */
@@ -238,10 +207,7 @@ export function headlineFor({ update, opened, now }) {
 }
 
 /** "from about 05:10", with the day where that is not the event's: the one way an opening time is said. */
-const aboutWords = (ms, eventDate) => `from about ${timeOn(ms, eventDate)}`;
-
-/** The line under the page's headline before it opens by itself. */
-export const opensByItselfWords = (ms, eventDate) => `Your plan opens by itself ${aboutWords(ms, eventDate)}.`;
+export const aboutWords = (ms, eventDate) => `from about ${timeOn(ms, eventDate)}`;
 
 /** The question the strip and the page ask after the event, and what the strip says under it. */
 export function howWasWords(type) {
@@ -275,7 +241,8 @@ export function stripLines({
     const forecast = latest ? ` · latest forecast ${latest}` : '';
     return { line1: headline, line2: `${planTitle(plan, today)}${forecast}${also}` };
   }
-  const from = openFrom != null ? `Opens by itself ${aboutWords(openFrom, plan.date)}` : 'See how your places compare';
+  const look = plan.locationIds.length === 1 ? 'See the latest forecast' : 'See how your places compare';
+  const from = openFrom != null ? `Opens by itself ${aboutWords(openFrom, plan.date)}` : look;
   return {
     line1: `${planTitle(plan, today)} · ${placesWords(plan.locationIds.length)}`,
     line2: `${from}${also}`,

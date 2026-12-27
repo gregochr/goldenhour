@@ -6,6 +6,12 @@ import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import useShellTripPlan from '../hooks/useShellTripPlan.jsx';
 import { shellContext, tonightCard } from './shellContextFixtures.js';
+// The page is lazy in the app (TripPlanLazy.test.jsx tests that); here it is there at once.
+vi.mock('../components/shell/shellChunks.js', async (original) => ({
+  ...await original(),
+  TripPlanPage: (await import('../components/plan/TripPlanPage.jsx')).default,
+  warmTripPlanPage: () => {},
+}));
 
 vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(() => Promise.resolve(null)), ALMANAC_DAYS: 90 }));
 vi.mock('../hooks/useShellTripPlan.jsx', () => ({

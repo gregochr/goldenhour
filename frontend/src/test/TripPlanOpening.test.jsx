@@ -7,7 +7,7 @@ import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
-  act, fireEvent, render, screen, within,
+  act, fireEvent, render, renderHook, screen, within,
 } from '@testing-library/react';
 
 vi.mock('../api/tripPlanApi.js', () => ({
@@ -21,6 +21,12 @@ const notify = vi.fn();
 vi.mock('../context/FavouritesContext.jsx', () => ({ useFavourites: () => ({ notify }) }));
 vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({ useWindowFirstBriefing: vi.fn() }));
 vi.mock('../context/WarningsContext.jsx', () => ({ useWarnings: vi.fn(() => ({ warnings: [] })) }));
+// The page is lazy in the app (TripPlanLazy.test.jsx tests that); here it is there at once.
+vi.mock('../components/shell/shellChunks.js', async (original) => ({
+  ...await original(),
+  TripPlanPage: (await import('../components/plan/TripPlanPage.jsx')).default,
+  warmTripPlanPage: () => {},
+}));
 
 import {
   fetchTripPlans, fetchTripPlanUpdate, postTripPlanOpened, postTripPlanOutcomeDone, setTripPlanPlace,
@@ -28,6 +34,7 @@ import {
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { LIST_RETRY_MS, TripPlanProvider, useTripPlans } from '../context/TripPlanContext.jsx';
 import useShellTripPlan from '../hooks/useShellTripPlan.jsx';
+import { usePostcodePrompt } from '../hooks/usePostcodePrompt.js';
 
 const LOCATIONS = [
   { id: 1, name: 'Sample Tor', lat: 1, lon: 2, locationType: ['LANDSCAPE'], enabled: true },
@@ -151,6 +158,18 @@ describe('opening by itself', () => {
     await comeBack();
     expect(page()).not.toBeInTheDocument();
     expect(postTripPlanOpened).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the postcode prompt waiting while it is up, so the two never stack', async () => {
+    await mount();
+    expect(page()).toBeInTheDocument();
+    const prompt = renderHook(() => usePostcodePrompt({
+      postcodePromptDue: true, postcodePromptSuppressed: false,
+    }));
+    expect(prompt.result.current.showPostcodePrompt).toBe(false);
+    await closePage();
+    await flush();
+    expect(prompt.result.current.showPostcodePrompt).toBe(true);
   });
 
   it('waits for the reader to come back once the time has passed', async () => {

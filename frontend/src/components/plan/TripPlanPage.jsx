@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import PropTypes from 'prop-types';
 import Modal from '../shared/Modal.jsx';
 import CloseButton from '../shared/CloseButton.jsx';
@@ -7,9 +8,9 @@ import TripPlanCard from './TripPlanCard.jsx';
 import TripPlanWarnings from './TripPlanWarnings.jsx';
 import { dayName } from '../../utils/dayNames.js';
 import { stampWords } from '../../utils/movedWords.js';
-import {
-  changeLines, headlineFor, opensByItselfWords, planEventName, planTitle,
-} from '../../utils/tripPlanWords.js';
+import { headlineFor, planEventName, planTitle } from '../../utils/tripPlanWords.js';
+import { changeLines, opensByItselfWords } from '../../utils/tripPlanPageWords.js';
+import { useTripPlans } from '../../context/TripPlanContext.jsx';
 import { entryKey } from '../../hooks/useTripPlanView.js';
 
 /** The page's ✕: where focus goes when the control the reader pressed is about to leave the page. */
@@ -181,8 +182,21 @@ PageHead.propTypes = {
 };
 
 /**
+ * The page seen after its opening time, however it got there, is the one opening: said once, and only from the page
+ * itself, so a chunk still on its way or failed spends nothing. A hidden tab's page is not seen (its clock still ticks),
+ * so it is checked again on each return to the front.
+ */
+function useSeenOpening(plan, seen) {
+  const { markOpened, visit } = useTripPlans();
+  const { date, type } = plan;
+  useEffect(() => {
+    if (seen && document.visibilityState === 'visible') markOpened(date, type);
+  }, [seen, date, type, visit, markOpened]);
+}
+
+/**
  * The plan page (plan-a-shoot-plan.md §4): a full-screen layer on a phone and a centred 560px column on wider screens, on
- * the shared dialog shell with Back closing it. Pills, headline, best and changes all come from the one update answer.
+ * the shared dialog shell; its Back layer is the hook's. Pills, headline, best and changes all come from the one update answer.
  *
  * @param {object} props
  * @param {object[]} props.entries the plans still ahead, nearest first
@@ -206,6 +220,7 @@ export default function TripPlanPage({
 }) {
   const { plan, places } = entry;
   const { answer, opened } = view;
+  useSeenOpening(plan, Boolean(!onWent && answer && opened));
   const kind = plan.type === 'SUNRISE' ? 'sunrise' : 'sunset';
   const bestId = answer ? headlineFor({ update: answer, opened, now }).bestId : null;
   const factOf = (id) => answer?.places.find((p) => p.locationId === id) ?? null;
@@ -222,7 +237,6 @@ export default function TripPlanPage({
       bare
       closeOnEscape={!stacked}
       stacked={stacked}
-      back="close"
       restoreFocusFallback={restoreFocusFallback}
       data-testid="trip-plan-page"
     >
