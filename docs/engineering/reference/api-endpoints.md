@@ -98,10 +98,29 @@
 
 > **Role-shaped (scores and written why Pro gate S2, `docs/engineering/pro-features-gate-plan.md` §6).** `GET /api/forecast`, `?date=` and `GET /api/forecast/{id}` serve PRO_USER and ADMIN the enhanced `fierySkyPotential`, `goldenHourPotential`, `summary` and (detail) `headline`, plus the detail tide heights `nextHighTideHeightMetres`, `nextLowTideHeightMetres` and the match `tideAligned` (Pro since 2026-10-26, shaped in `ForecastDtoMapper.toDto`; the list DTOs `ForecastListDto` carry no tide heights). Anyone else (LITE, and anything not positively PRO or ADMIN, fail-closed) gets all of them `null`, on rich rows, sparse cached-only rows (`toSparseListDto`, which carries `summary` inline for PRO) and passed sparse slots alike. `rating`, `tideState`, the high/low-water times, `lunarTideType` and every `surge*` field are free for every role; `bluebellSummary` is untouched (a separate follow-up). **Tide at the light (tide-light-pro-plan.md A9, B1):** `triageReason` and `triageMessage` are free except that a `TIDE_MISALIGNED` stand-down (it states the water against the light) is served to a non-Pro reader as `GENERIC` with a null `triageMessage`, on `GET /api/forecast/{id}` (`ForecastDtoMapper.toDto`), the list rows and the sparse rows alike; the stand-down itself, the rating and every other triage reason are unchanged for every role. The `basic_*` columns are never served. The ETag is hashed from the role-shaped body, so the variants never share a validator.
 
-### Forecast backtesting (removed)
-**Removed 2026-10-30 (dead-code sweep Phase C):** `GET /api/forecast/history` and `GET /api/forecast/compare`.
-They were ADMIN-only backtesting tools with no frontend caller. They are no longer mapped, so a request answers
-404 through the `NoResourceFoundException` handler. The per-run history stays in `forecast_evaluation`.
+### Forecast history (PRO and ADMIN)
+`GET /api/forecast/history?locationId=&date=&type=SUNRISE|SUNSET`
+
+> How one slot's forecast has moved (`docs/engineering/forecast-moved-plan.md` section 3, `ForecastHistoryService` and the pure
+> `ForecastHistoryBuilder`). **PRO_USER and ADMIN; LITE is 403** from a `SecurityConfig` matcher. 400 for any other `type`, a
+> malformed or missing parameter; 404 for a place that does not exist or is disabled. Read only: it never causes a forecast.
+> Not on `HttpCachingConfig`'s list, so no ETag, and Spring Security's `no-store` applies. Body (null fields are present):
+>
+> `{ "points": [{ "at", "state": "RATED"|"NOT_RATED"|"STOOD_DOWN", "stars": 1-5|null, "tooChangeable" }], "move": { "from", "to", "at", "acrossGap" }|null, "reason": string|null }`
+>
+> Points are oldest first, from at most four days before the event, at most 12 (the oldest middles of runs of equal points are
+> thinned first; only if there are still more than 12 changes are the oldest points dropped). RATED and STOOD_DOWN are
+> `forecast_evaluation` rows at `scored_at`; NOT_RATED is a `SKIPPED_STABILITY` disposition at `created_at`, with
+> `tooChangeable` true only for a skip two or three days ahead. Leading NOT_RATED points and late results are dropped.
+> `move` runs from the last RATED point before the final run of equal stars to that run's first point; `acrossGap` says an
+> unrated point lies between. `reason` is "more low cloud expected on the horizon" or "less low cloud expected on the horizon"
+> (a change of 20 points or more in the agreeing direction, no gap), else null. The last point is what the card shows: where the
+> stored rows disagree with the serve path, the served state is appended at its own instant (stored points not older than it
+> are dropped), and with no honest instant the list is empty. No points (empty list, null `move` and `reason`) also for woodland
+> and bluebell places and pure wildlife hides.
+
+**Removed 2026-10-30 (dead-code sweep Phase C):** the ADMIN-only backtesting `GET /api/forecast/history` (the path above is
+a different endpoint) and `GET /api/forecast/compare`, which still answers 404.
 
 ### Forecast runs (ADMIN)
 `POST /api/forecast/run/tide` | `POST /api/forecast/run/tide/backfill`
