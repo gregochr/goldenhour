@@ -1599,11 +1599,13 @@
     .wf-today-nudge { max-width: 84px; padding: 0 4px; white-space: normal; }
   }
   /* 200% text at 320px: the one-line row cannot hold Find, the status dot and the menu, so it takes further lines.
-     The 23em gate is 253px at the normal 11px text, narrower than any phone's row, so normal text never wraps. After
-     the 339px rule above, whose 84px cap it lifts. */
+     The 23em gate is 253px at the normal 11px text, so normal text does not wrap at a 320px layout width or wider (the
+     row is 260px); a narrower layout, such as 305px, does. After the 339px rule above, whose 84px cap it lifts. */
   @container wf-mastphone (max-width: 23em) {
     .wf-mast-row { height: auto; min-height: 51px; flex-wrap: wrap; }
     .wf-today-nudge { max-width: none; white-space: normal; }
+    /* The light has a line to itself here, so the away place's name takes all of it. */
+    .wf-today-btn small { max-width: 100%; }
   }
   .wf-today-nudge .wf-today-glyph { display: none; }
   /* The popover is non-modal and sits under the row; the catcher swallows the press that dismisses it. */
@@ -3116,8 +3118,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   align-items: center;
   gap: 8px;
 }
-/* 200% text at 320px: the key and its "What does this do?" are wider than the page. The gate is in em, far narrower
-   than any phone's foot at normal text, so normal text never wraps. */
+/* 200% text at 320px: the key and its "What does this do?" are wider than the page. The gate is in em: 230px at the
+   foot's 10px text, so normal text does not wrap at a 320px layout width or wider (the foot is 260px); a narrower
+   layout does. */
 @media (max-width: 639px) {
   .wf-hstrip-foot { container: wf-hstrip-foot / inline-size; }
   @container wf-hstrip-foot (max-width: 23em) {
@@ -10166,6 +10169,16 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
     font-size: 1rem;
   }
   .wf-lens-rule + .wf-lens-disc-group .wf-lens-disc-pop { left: auto; right: 0; }
+  /* Away, "From <place>" pushes the Drive button along the row and its popover off the screen. So only then (a caption,
+     on the group before the rule: Drive) the disc is not its containing block: the popover takes the lens's left gutter,
+     at the height it had (`top: auto` is where it falls after the button). At home nothing moves. */
+  .wf-lens-disc-group:has(> .wf-lens-k):has(+ .wf-lens-rule) > .wf-lens-disc { position: static; }
+  .wf-lens-disc-group:has(> .wf-lens-k):has(+ .wf-lens-rule) .wf-lens-disc-pop {
+    top: auto;
+    left: var(--wf-gutter);
+    max-width: calc(100% - 2 * var(--wf-gutter));
+    margin-top: 4px;
+  }
   .wf-lens-disc-seg { flex-direction: column; border: 0; border-radius: var(--r-ctl); }
   .wf-lens .wf-lens-disc-seg .wf-seg-btn {
     flex: none;
@@ -10187,8 +10200,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   .wf-lens-pro,
   .wf-lens-reset { flex: 0 0 auto; }
   /* 200% text at 320px, planning away from home: the caption ("From <place>") and the Drive button are wider than the
-     page, so they stack. A size container whose em follows the text size; the 23em gate (253px at the normal 11px text)
-     is narrower than any phone's lens, so normal text never wraps. */
+     page, so they stack. A size container whose em follows the text size; the 23em gate is 253px at the normal 11px
+     text, so normal text does not wrap at a 320px layout width or wider (the lens is 260px); a narrower layout, such as
+     305px, does. */
   .wf-lens { container: wf-lensphone / inline-size; font-size: var(--fs-meta); }
   @container wf-lensphone (max-width: 23em) {
     .wf-lens-group.wf-lens-disc-group { flex-wrap: wrap; max-width: 100%; }

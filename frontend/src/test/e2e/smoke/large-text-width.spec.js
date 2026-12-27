@@ -1,6 +1,9 @@
-import { test, expect, loginAndWaitForForecast, openMenu } from './fixture.js';
+import {
+  test, expect, loginAndWaitForForecast, openMenu, apiGet,
+} from './fixture.js';
 import { withHome, goAway, chooseRegion } from './origin-helpers.js';
-import { pinnedUkToday } from './pinned-clock.js';
+import { pinnedNow, pinnedUkToday } from './pinned-clock.js';
+import { PLACE, servePlans } from './plan-helpers.js';
 
 /**
  * The main screen (This week and Further ahead) on a 320px phone with text at 200% (WCAG 1.4.4 and 1.4.10): it must not
@@ -79,7 +82,7 @@ const soft = expect.configure({ soft: true });
 
 /** A disclosure's popover, when one is open, lies wholly inside the screen: nothing when it does, else its edges. */
 function popoverOutside(width) {
-  return [...document.querySelectorAll('[data-testid="masthead-light-popover"]')]
+  return [...document.querySelectorAll('[data-testid="masthead-light-popover"], .wf-lens-disc-pop')]
     .map((el) => el.getBoundingClientRect())
     .filter((box) => box.left < 0 || box.right > width + 0.5)
     .map((box) => `the popover runs from ${Math.round(box.left)} to ${Math.round(box.right)}`);
@@ -92,9 +95,10 @@ async function expectInside(page, label, width) {
 
 /**
  * Each enlargement on a freshly loaded page, measured before and after: `prepare` brings the reader to the state to be
- * measured.
+ * measured. `popover` is the test id of one `prepare` opened: it must still be open after enlarging, or its edges would
+ * pass for nothing.
  */
-async function expectFits(page, prepare, { factor = 2, width = WIDTH } = {}) {
+async function expectFits(page, prepare, { factor = 2, width = WIDTH, popover = null } = {}) {
   await page.setViewportSize({ width, height: HEIGHT });
   for (const [mode, enlarge] of MODES) {
     const label = `${mode} at ${factor * 100}% and ${width}px`;
@@ -106,6 +110,7 @@ async function expectFits(page, prepare, { factor = 2, width = WIDTH } = {}) {
       const normal = await fontSizeOf(heading);
       await page.evaluate(enlarge, factor);
       await expect.poll(() => fontSizeOf(heading), { message: `${label}: the text grew` }).toBe(normal * factor);
+      if (popover) await soft(page.getByTestId(popover), `${label}: the popover is still open`).toBeVisible();
       await expectInside(page, label, width);
       await soft.poll(() => page.evaluate(skyWords), { message: `${label}: the sky word stays in its card` })
         .toEqual({ measured: true, outside: [] });
@@ -134,7 +139,7 @@ test('admin, with the postcode prompt in the masthead: fits at 125%, 150% and 20
   }
 });
 
-test('Pro, at home, with the light popover closed and open: fits at 200% text', async ({ page }) => {
+test('Pro, at home, with the light popover open and with a saved plan: fits at 200% text', async ({ page }) => {
   test.setTimeout(90_000);
   await withHome(page);
   await loginAndWaitForForecast(page, 'pro');
@@ -147,6 +152,21 @@ test('Pro, at home, with the light popover closed and open: fits at 200% text', 
     await prepare();
     await page.getByTestId('masthead-light-button').click();
     await expect(page.getByTestId('masthead-light-popover')).toBeVisible();
+  }, { popover: 'masthead-light-popover' });
+  // A plan for tomorrow's sunrise puts its strip above Your places.
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' })
+    .format(new Date(pinnedNow().getTime() + 24 * 3_600_000));
+  const locations = await (await apiGet(page, '/api/locations')).json();
+  const { id } = locations.find((location) => location.name === PLACE);
+  await servePlans(page, {
+    plans: [{
+      date, type: 'SUNRISE', locationIds: [id], openedAt: null, outcomeDoneAt: null,
+    }],
+  });
+  await expectFits(page, async () => {
+    await prepare();
+    await expect(page.getByTestId('trip-plan-strip')).toBeVisible();
+    await expect(page.getByTestId('trip-plan-strip')).toContainText('Update from about');
   });
 });
 
@@ -165,6 +185,13 @@ test('admin, planning from a place with a long name, with and without its light 
     await prepare();
     await expect(page.getByTestId('masthead-light-button')).toContainText(LONG);
   });
+  const driveOpen = async () => {
+    await prepare();
+    await openDrive(page);
+  };
+  await expectFits(page, driveOpen, { popover: DRIVE_POP });
+  await expectFits(page, driveOpen, { popover: DRIVE_POP, factor: 1.25, width: 390 });
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   // The away light never answers (a later route wins), so the masthead names the place alone.
   await page.route(/\/api\/user\/settings\/light\?origin=/, () => {});
   await expectFits(page, async () => {
@@ -172,6 +199,13 @@ test('admin, planning from a place with a long name, with and without its light 
     await expect(page.getByTestId('masthead-today-phone-name')).toContainText(LONG);
   });
 });
+
+const DRIVE_POP = 'window-first-lens-tiers-pop';
+
+async function openDrive(page) {
+  await page.getByTestId('window-first-lens-tiers-trigger').click();
+  await expect(page.getByTestId(DRIVE_POP)).toBeVisible();
+}
 
 /** Two Further ahead rows that carry the sub-region door (one tides, one dark sky), whatever today's calendar holds. */
 async function mockAlmanac(page) {
@@ -201,7 +235,7 @@ async function mockAlmanac(page) {
   }));
 }
 
-test('Lite, with every Further ahead row opened: fits at 200% text', async ({ page }) => {
+test('Lite, with every Further ahead row opened, and Drive open when away: fits at 200% text', async ({ page }) => {
   test.setTimeout(90_000);
   await mockAlmanac(page);
   await loginAndWaitForForecast(page, 'lite');
@@ -219,6 +253,14 @@ test('Lite, with every Further ahead row opened: fits at 200% text', async ({ pa
     await expect(page.getByTestId('coming-up-watch-toggle-locked').first()).toBeVisible();
     await expect(page.getByTestId('wf-heat-key-outside')).toBeVisible();
   });
+  // Planning away, even from a short name, puts the Lite reader's wider Drive popover furthest along the row.
+  await goAway(page, 'Keswick');
+  await expectFits(page, async () => {
+    await settled(page);
+    await chooseRegion(page, 'Lake District');
+    await expect(page.getByTestId('window-first-lens')).toContainText('Keswick');
+    await openDrive(page);
+  }, { popover: DRIVE_POP });
 });
 
 test('at normal text the masthead is one line, and the menu and Drive catchers still cover the screen', async ({ page }) => {
