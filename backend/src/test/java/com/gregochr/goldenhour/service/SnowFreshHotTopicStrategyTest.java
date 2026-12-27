@@ -34,8 +34,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * Unit tests for {@link SnowFreshHotTopicStrategy}: SNOW_FRESH and SNOW_MIST from each place's own
- * {@code snow_state} SUNRISE row (snow-topics-truth-plan §3.3 rule 1), the valley-mist-band rule that decides
- * SNOW_MIST, the per-day exact-place topics and the 3.0 mm lying boundary.
+ * {@code snow_state} rows (snow-topics-truth-plan §3.3 rule 1; SNOW_FRESH at sunset too), the valley-mist-band
+ * rule that decides SNOW_MIST, the per-day and per-event exact-place topics and the 3.0 mm lying boundary.
  */
 @ExtendWith(MockitoExtension.class)
 class SnowFreshHotTopicStrategyTest {
@@ -62,7 +62,17 @@ class SnowFreshHotTopicStrategyTest {
     @BeforeEach
     void setUp() {
         strategy = new SnowFreshHotTopicStrategy(slotSignalReader, locationRepository,
-                new SnowStateReader(snowStateRepository, CLOCK));
+                new SnowStateReader(snowStateRepository, CLOCK), freshnessAt(CLOCK));
+    }
+
+    private static SolarEventFreshness freshnessAt(Clock clock) {
+        return new SolarEventFreshness(new SolarService(), clock);
+    }
+
+    private SnowFreshHotTopicStrategy strategyAt(String instant) {
+        Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
+        return new SnowFreshHotTopicStrategy(slotSignalReader, locationRepository,
+                new SnowStateReader(snowStateRepository, clock), freshnessAt(clock));
     }
 
     private static LocationEntity place(long id, String name, String regionName) {
@@ -72,6 +82,9 @@ class SnowFreshHotTopicStrategyTest {
         location.setId(id);
         location.setName(name);
         location.setRegion(region);
+        // Lake District: on 15 January sunrise is about 08:25Z and sunset about 16:15Z.
+        location.setLat(54.45);
+        location.setLon(-3.0);
         return location;
     }
 
@@ -220,12 +233,104 @@ class SnowFreshHotTopicStrategyTest {
                 .eventType(TargetType.SUNRISE).snowWaterMm(40.0).snowfall24hCm(0.0).computedAt(FRESH_AT).build();
 
         List<HotTopic> topics = detect(List.of(enabled, noId),
-                List.of(row(enabled, FROM, TargetType.SUNSET, 8.0, 0.0), summit,
+                List.of(summit,
                         lying(disabled, FROM, 8.0, 0.0), lying(enabled, TO.plusDays(1), 8.0, 0.0),
                         lying(enabled, FROM.minusDays(1), 8.0, 0.0)),
                 List.of());
 
         assertThat(topics).isEmpty();
+    }
+
+    // ── SNOW_FRESH at sunset ──
+
+    private static SnowStateEntity lyingAtSunset(LocationEntity place, LocalDate date, double waterMm,
+            Double freshCm) {
+        return row(place, date, TargetType.SUNSET, waterMm, freshCm);
+    }
+
+    @Test
+    @DisplayName("a sunset-only lying row fires SNOW_FRESH stamped SUNSET, with the sunset wording")
+    void detect_sunsetOnly_firesSunsetTopic() {
+        LocationEntity place = place(1, "Rydal Water", LAKES);
+
+        List<HotTopic> topics = detect(List.of(place), List.of(lyingAtSunset(place, FROM, 8.0, 0.0)), List.of());
+
+        assertThat(topics).hasSize(1);
+        HotTopic topic = topics.get(0);
+        assertThat(topic.type()).isEqualTo("SNOW_FRESH");
+        assertThat(topic.label()).isEqualTo("Fresh snow");
+        assertThat(topic.date()).isEqualTo(FROM);
+        assertThat(topic.eventType()).isEqualTo("SUNSET");
+        assertThat(topic.eventTime()).isNull();
+        assertThat(topic.detail()).isEqualTo("Snow lying");
+        assertThat(topic.note()).isEqualTo("low sun rakes across the snow, then blue hour cools it");
+        assertThat(topic.regions()).containsExactly(LAKES);
+        assertThat(topic.locationNames()).containsExactly("Rydal Water");
+        assertThat(topic.facts()).extracting(HotTopicFact::value).containsExactly("lying");
+        verifyNoInteractions(slotSignalReader);
+    }
+
+    @Test
+    @DisplayName("sunrise and sunset each carry their own places, regions, cm and wording, sunrise first")
+    void detect_bothEvents_ownPlacesAndFigures() {
+        LocationEntity dawn = place(1, "Rydal Water", LAKES);
+        LocationEntity dusk = place(2, "Rosedale", MOORS);
+
+        List<HotTopic> topics = detect(List.of(dawn, dusk),
+                List.of(lyingAtSunset(dusk, FROM, 8.0, 3.0), lying(dawn, FROM, 8.0, 6.0)), List.of());
+
+        assertThat(topics).extracting(HotTopic::eventType, HotTopic::detail, HotTopic::note, HotTopic::locationNames,
+                        HotTopic::regions)
+                .containsExactly(
+                        tuple("SUNRISE", "Fresh snow overnight", "clean at first light, before wind and footprints",
+                                List.of("Rydal Water"), List.of(LAKES)),
+                        tuple("SUNSET", "Fresh snow in the last 24 hours",
+                                "low sun rakes across the snow, then blue hour cools it",
+                                List.of("Rosedale"), List.of(MOORS)));
+        assertThat(topics).extracting(t -> t.facts().get(0).value())
+                .containsExactly("fresh ~6 cm", "fresh ~3 cm");
+    }
+
+    @Test
+    @DisplayName("misty at sunrise and lying at sunset: SNOW_MIST and a sunset SNOW_FRESH for the same place")
+    void detect_mistyAtSunrise_stillFreshAtSunset() {
+        LocationEntity place = place(1, "Rydal Water", LAKES);
+
+        List<HotTopic> topics = detect(List.of(place),
+                List.of(lying(place, FROM, 8.0, 0.0), lyingAtSunset(place, FROM, 8.0, 0.0)),
+                List.of(likely(place, FROM, 2.0)));
+
+        assertThat(topics).extracting(HotTopic::type, HotTopic::eventType)
+                .containsExactly(tuple("SNOW_MIST", null), tuple("SNOW_FRESH", "SUNSET"));
+    }
+
+    @Test
+    @DisplayName("snow lying at sunrise and melted by sunset gives no sunset topic")
+    void detect_meltedBySunset_sunriseOnly() {
+        LocationEntity place = place(1, "Rydal Water", LAKES);
+
+        assertThat(detect(List.of(place),
+                List.of(lying(place, FROM, 8.0, 0.0), lyingAtSunset(place, FROM, 2.99, 0.0)), List.of()))
+                .extracting(HotTopic::eventType).containsExactly("SUNRISE");
+    }
+
+    @Test
+    @DisplayName("order: SNOW_MIST, then every sunrise SNOW_FRESH, then every sunset SNOW_FRESH")
+    void detect_order() {
+        LocationEntity misty = place(1, "Misty Tarn", LAKES);
+        LocationEntity plain = place(2, "Plain Fell", LAKES);
+        LocalDate next = FROM.plusDays(1);
+
+        List<HotTopic> topics = detect(List.of(misty, plain),
+                List.of(lyingAtSunset(plain, FROM, 8.0, 0.0), lyingAtSunset(plain, next, 8.0, 0.0),
+                        lying(plain, next, 8.0, 0.0), lying(plain, FROM, 8.0, 0.0),
+                        lying(misty, next, 8.0, 0.0)),
+                List.of(likely(misty, next, 2.0)));
+
+        assertThat(topics).extracting(HotTopic::type, HotTopic::eventType, HotTopic::date)
+                .containsExactly(tuple("SNOW_MIST", null, next),
+                        tuple("SNOW_FRESH", "SUNRISE", FROM), tuple("SNOW_FRESH", "SUNRISE", next),
+                        tuple("SNOW_FRESH", "SUNSET", FROM), tuple("SNOW_FRESH", "SUNSET", next));
     }
 
     // ── SNOW_MIST ──
@@ -409,13 +514,44 @@ class SnowFreshHotTopicStrategyTest {
     }
 
     @Test
-    @DisplayName("today's topic survives dawn: no solar-event cut-off is consulted at all")
-    void detect_todayAfterDawn_stillEmitted() {
+    @DisplayName("at 14:00 today's sunrise topic has gone and only places lying at sunset are listed")
+    void detect_afternoon_sunsetOnly() {
+        LocationEntity dawnOnly = place(1, "Dawn Only", LAKES);
+        LocationEntity dusk = place(2, "Dusk Tarn", LAKES);
+
+        List<HotTopic> topics = strategyAt("2024-01-15T14:00:00Z").detect(FROM, TO, HotTopicInputs.ofSnow(List::of,
+                () -> List.of(dawnOnly, dusk),
+                () -> List.of(lying(dawnOnly, FROM, 8.0, 0.0), lying(dusk, FROM, 8.0, 0.0),
+                        lyingAtSunset(dusk, FROM, 8.0, 0.0))));
+
+        assertThat(topics).extracting(HotTopic::date, HotTopic::eventType, HotTopic::locationNames)
+                .containsExactly(tuple(FROM, "SUNSET", List.of("Dusk Tarn")));
+    }
+
+    @Test
+    @DisplayName("after sunset today's SNOW_FRESH has gone and tomorrow's remains")
+    void detect_afterSunset_todayGone() {
         LocationEntity place = place(1, "Rydal Water", LAKES);
 
-        List<HotTopic> topics = detect(List.of(place), List.of(lying(place, FROM, 8.0, 0.0)), List.of());
+        List<HotTopic> topics = strategyAt("2024-01-15T18:00:00Z").detect(FROM, TO, HotTopicInputs.ofSnow(List::of,
+                () -> List.of(place),
+                () -> List.of(lying(place, FROM, 8.0, 0.0), lyingAtSunset(place, FROM, 8.0, 0.0),
+                        lying(place, FROM.plusDays(1), 8.0, 0.0))));
 
-        assertThat(topics).extracting(HotTopic::type, HotTopic::date).containsExactly(tuple("SNOW_FRESH", FROM));
+        assertThat(topics).extracting(HotTopic::date, HotTopic::eventType)
+                .containsExactly(tuple(FROM.plusDays(1), "SUNRISE"));
+    }
+
+    @Test
+    @DisplayName("after dawn today's SNOW_MIST stays, and its place does not leak into a sunrise SNOW_FRESH")
+    void detect_mistAfterDawn_stillEmitted() {
+        LocationEntity place = place(1, "Rydal Water", LAKES);
+
+        List<HotTopic> topics = strategyAt("2024-01-15T18:00:00Z").detect(FROM, TO, HotTopicInputs.ofSnow(
+                () -> List.of(likely(place, FROM, 2.0)), () -> List.of(place),
+                () -> List.of(lying(place, FROM, 8.0, 0.0))));
+
+        assertThat(topics).extracting(HotTopic::type, HotTopic::date).containsExactly(tuple("SNOW_MIST", FROM));
     }
 
     @Test

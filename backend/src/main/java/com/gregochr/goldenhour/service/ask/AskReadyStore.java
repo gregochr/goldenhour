@@ -158,25 +158,6 @@ public class AskReadyStore {
     }
 
     /**
-     * Writes an answer that is not night-bound, replacing the scope's row for that question if there
-     * is one.
-     *
-     * @param scopeKey            {@code ALL} or a region id as text
-     * @param question            the Ready question
-     * @param offer               what it was asked under (its text and windows are stored)
-     * @param answer              the validated answer
-     * @param briefingGeneratedAt when the briefing was generated (UTC)
-     * @param pipelineRunId       the triggering pipeline run, or null for an on-demand precompute
-     * @param model               the Claude model that wrote the answer (the run's pinned model)
-     * @throws IllegalStateException if the answer cannot be serialised
-     */
-    @Transactional
-    public void upsert(String scopeKey, ReadyQuestion question, ReadyQuestion.Offer offer,
-            AskAnswer answer, LocalDateTime briefingGeneratedAt, Long pipelineRunId, EvaluationModel model) {
-        upsert(new Write(scopeKey, question, offer, answer, briefingGeneratedAt, pipelineRunId, null, model));
-    }
-
-    /**
      * Writes an answer, replacing the scope's row for that question if there is one.
      *
      * @param write what to store

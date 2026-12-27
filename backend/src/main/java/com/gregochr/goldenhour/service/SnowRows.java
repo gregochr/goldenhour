@@ -12,7 +12,8 @@ import java.util.Map;
 
 /**
  * The shared reading of {@code snow_state} rows by the three snow hot-topic strategies
- * (snow-topics-truth-plan §3.3): SUNRISE rows only, indexed by point and date, with the one "lying" rule.
+ * (snow-topics-truth-plan §3.3): rows of one solar event indexed by point and date, with the one "lying" rule.
+ * SNOW_MIST and SNOW_TOPS read SUNRISE rows only; SNOW_FRESH reads SUNRISE and SUNSET.
  *
  * <p>A place with no row here is <em>unknown</em>, never "no snow": callers must not read an absent entry as bare
  * ground.
@@ -38,9 +39,20 @@ final class SnowRows {
      * @return the SUNRISE row for each (point, date)
      */
     static Map<PointDay, SnowStateEntity> sunriseByPointDay(List<SnowStateEntity> rows) {
+        return byPointDay(rows, TargetType.SUNRISE);
+    }
+
+    /**
+     * Indexes one solar event's rows by point and date.
+     *
+     * @param rows  the fresh rows
+     * @param event the event whose rows are wanted
+     * @return that event's row for each (point, date)
+     */
+    static Map<PointDay, SnowStateEntity> byPointDay(List<SnowStateEntity> rows, TargetType event) {
         Map<PointDay, SnowStateEntity> byPointDay = new HashMap<>();
         for (SnowStateEntity row : rows) {
-            if (row.getEventType() == TargetType.SUNRISE) {
+            if (row.getEventType() == event) {
                 byPointDay.putIfAbsent(new PointDay(row.getPointKey(), row.getEvaluationDate()), row);
             }
         }

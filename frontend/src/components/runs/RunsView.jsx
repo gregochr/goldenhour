@@ -110,7 +110,9 @@ export default function RunsView({
   usePanelEscape({ active: panelOpen, panelRef, onEscape: isBatch ? backToCycle : closePanel });
 
   useBatchRowFocus({ selection, isCycle, cycleDetail: cycle.detail, panelRef });
-  const { handleRunStarted, handleStartFinished, toast, clearToast } = useRunsStartOutcome({
+  const {
+    handleRunStarted, handleStartFinished, toast, clearToast, hushToast,
+  } = useRunsStartOutcome({
     starting, onActiveRunChange, refreshAll, select, closePanel, rootRef,
   });
   const startButtonRef = useStartButtonFocus(starting);
@@ -142,7 +144,9 @@ export default function RunsView({
     cycle,
     cycleRow,
     run: { activeRunId, progress: progress.slot, progressInPanel },
-    start: { onRunStarted: handleRunStarted, onFinished: handleStartFinished, runState: startState },
+    start: {
+      onRunStarted: handleRunStarted, onFinished: handleStartFinished, onHeldSaid: hushToast, runState: startState,
+    },
     actions: {
       onClose: closePanel,
       onBackToCycle: backToCycle,

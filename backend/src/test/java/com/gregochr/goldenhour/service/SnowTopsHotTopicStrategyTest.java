@@ -133,7 +133,8 @@ class SnowTopsHotTopicStrategyTest {
 
         List<HotTopic> tops = strategy.detect(FROM, TO, inputs);
         List<HotTopic> fresh = new SnowFreshHotTopicStrategy(null, locationRepository,
-                new SnowStateReader(snowStateRepository, CLOCK)).detect(FROM, TO, inputs);
+                new SnowStateReader(snowStateRepository, CLOCK),
+                new SolarEventFreshness(new SolarService(), CLOCK)).detect(FROM, TO, inputs);
 
         assertThat(tops).extracting(HotTopic::type, HotTopic::detail)
                 .containsExactly(tuple("SNOW_TOPS", "White from valley floor to summit"));
