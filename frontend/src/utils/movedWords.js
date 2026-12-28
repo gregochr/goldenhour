@@ -7,6 +7,8 @@
  */
 import { parseUtcInstant } from './conversions.js';
 import { DAY_MS, dayWord, onDay, stampWords } from './dayWords.js';
+import { shortDow } from './locationSheet.js';
+import { ukDateStr } from './mapDates.js';
 import { verdictWord } from './verdictWord.js';
 import { isFar, movedFarSentence, movedSlightlyLine, movedSlightlySentence } from './moveSentences.js';
 import {
@@ -36,10 +38,20 @@ export function wordMove(points) {
   return { from: before.stars, to: first.stars, at: first.at };
 }
 
+/** The day word of a slide's date, which can be older than the change it led to: a weekday once it is a day old. */
+function slideSince(at, now) {
+  const instant = parseUtcInstant(at);
+  return now.getTime() - instant.getTime() < DAY_MS ? dayWord(at, now).word : shortDow(ukDateStr(instant));
+}
+
 /**
- * The star rating a slide into the last change of word began at (R9), or null where there is none to name: the stars
- * kept moving the word's way, over rated points with no turn or gap, two stars or more in all. A single step that far
- * is already a plain move.
+ * The slide into the last change of word (R9), or null where there is none to name: the stars kept moving the word's
+ * way, over rated points with no turn or gap, two stars or more in all. A single step that far is already a plain move.
+ *
+ * <p>It is dated from when the rating first left the starting word, not from the last change of word: "down from Worth
+ * it since this afternoon" would say it was still Worth it until then.
+ *
+ * @returns {?{stars: number, at: string}} the star it began at, and when its word was first left
  */
 function slideFrom(points, move) {
   if (isFar(move)) return null;
@@ -48,8 +60,10 @@ function slideFrom(points, move) {
   while (start > 0 && points[start - 1].state === 'RATED' && way * (points[start].stars - points[start - 1].stars) >= 0) {
     start -= 1;
   }
-  const from = points[start].stars;
-  return isFar({ from, to: points.at(-1).stars }) ? from : null;
+  const { stars } = points[start];
+  if (!isFar({ from: stars, to: points.at(-1).stars })) return null;
+  const word = verdictWord(stars);
+  return { stars, at: points.slice(start).find((p) => verdictWord(p.stars) !== word).at };
 }
 
 /**
@@ -69,7 +83,8 @@ export function firstViewLine(history, { past, now }) {
   if (isFar(move)) return wordUntilLine(verdictWord(move.from), word);
   const up = move.to > move.from;
   const slid = slideFrom(history.points, move);
-  return slid == null ? movedSlightlyLine(up, word) : slideLine(up, verdictWord(slid), word);
+  if (slid == null) return movedSlightlyLine(up, word);
+  return slideLine(up, verdictWord(slid.stars), slideSince(slid.at, now));
 }
 
 /** A past window's rating, as stars. */
@@ -117,9 +132,9 @@ function moveSentence(points, move, now) {
   const { from, to, at } = move;
   const [before, after] = [verdictWord(from), verdictWord(to)];
   if (isFar(move)) return movedFarSentence(to > from, before, after, onDay(at, now));
-  const since = dayWord(at, now).word;
   const slid = slideFrom(points, move);
-  if (slid != null) return slideSentence(after, to > from, verdictWord(slid), since);
+  if (slid != null) return slideSentence(after, to > from, verdictWord(slid.stars), slideSince(slid.at, now));
+  const since = dayWord(at, now).word;
   if (now.getTime() - parseUtcInstant(at).getTime() >= DAY_MS) return movedSinceSentence(after, since, before);
   return movedSlightlySentence(after, to > from, since);
 }

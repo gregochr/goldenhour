@@ -43,12 +43,15 @@ class AskWarningPromptTest {
      * The two typed entries were re-pinned when the tide line lost its heights (the "2.6 m of 4.3 m" sentence went).
      * All four were re-pinned when {@code RULES} gained the whose-clock-time rule (a named place gets its own row's
      * time; a window's time is only "from HH:mm").
+     * All four were re-pinned when sunrise and sunset ratings came to be written in words: {@code RULES} gained the
+     * rating-words rule, and the star figures in it and in the with-user, user-less, thread and typed-only texts
+     * were reworded.
      */
     private static final Map<String, String> PRE_W6 = Map.of(
-            "true,true", "14554:09e9f19579affccc57ff5edc27758cd5921bce9525d1fc2cc6922c7282012763",
-            "true,false", "13283:bbc9aaae0e22bf66dd67cadf0f03a0a67944faa4265523de2ad69c141d77069b",
-            "false,true", "7927:ca9a7364c31be5cfe258314ca0db758c03f6d9b6ba5b4bc2ba0d81f3947120fe",
-            "false,false", "6656:2895e030b063b4cfc1a7e54dcdbabadfa815f8ab7d45206ffec75b6e293a0a00");
+            "true,true", "15122:579958ba764f7b0e97f470cd0d863fe888b76a87b98d8c1b4fa3df83484e5e6e",
+            "true,false", "13826:a4735a2bdca7728cfed2bf704a831d42a370a194f112ac3e1432d1e6f27cc02d",
+            "false,true", "8420:b4d5d8fc68bb78b032436e417e32d6253eb41f9520ed87391f3a14366bcb6829",
+            "false,false", "7124:bcef58b64c36a29f838428f0c961945a7326c16e06fc537deb0346835cc288b9");
 
     private static String fingerprint(String text) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));

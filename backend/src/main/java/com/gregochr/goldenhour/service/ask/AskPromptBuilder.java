@@ -50,10 +50,10 @@ public class AskPromptBuilder {
 
     /**
      * Told to a "Sunrise or sunset?" Ready question that must carry picks: a pick question with no pick is
-     * discarded, so the model is asked for the 4★-or-better places of both windows.
+     * discarded, so the model is asked for the places rated 4 or better on both windows.
      */
     static final String COMPARISON_PICKS_LINE = "This question compares a sunrise with a sunset. Call rank_spots on "
-            + "both windows, say in the summary which is the better bet, then give as picks the places rated 4★ or "
+            + "both windows, say in the summary which is the better bet, then give as picks the places rated 4 or "
             + "better that rank_spots returned, on either window, highest rated first: an answer with no picks is "
             + "not shown.";
 
@@ -81,7 +81,7 @@ public class AskPromptBuilder {
             tide fit, and a row's detail when it has one. detail.summary describes the sky (the \
             light under the trees for a wood): give the rating and its reason from it, in plain \
             words, without its distances or figures. When detail.skyRating is above the rating, the \
-            sky looks better than the star: say the tide pulled it down, using the tide fit. Mention \
+            sky looks better than the rating: say the tide pulled it down, using the tide fit. Mention \
             detail.fierySky and detail.goldenHour only when the reader asks what kind of light to \
             expect: call them Red Sky and Golden Hour, out of 100, and never say one is stronger \
             than the other. Never add a reason the result does not give. Order: the rating and its \
@@ -96,7 +96,7 @@ public class AskPromptBuilder {
             note says the place is outside the regions this question is about, say exactly that, never \
             that it is not in the forecast; otherwise the place is not in the forecast. The name may be \
             a named area, a group of places such as a landmark ("Hadrian's Wall"): look_up_place then \
-            returns how its places rate in each window; answer from those stars, never as picks. \
+            returns how its places rate in each window; answer from those ratings, never as picks. \
             For a question about how a named area looks, call look_up_place even when you also call \
             rank_spots. To \
             suggest places in a named area, call rank_spots with areaName. Each call covers one named \
@@ -117,7 +117,8 @@ public class AskPromptBuilder {
             not rank them. The figures are for the places returned only: never call one the fieriest, or \
             the whole window fiery or soft. A pick's why may quote Red Sky N as its sky fact. Leave the \
             figures out of a where-question ("best place for golden hour?"). To compare earlier picks' \
-            light in a follow-up, call rank_spots again.
+            light in a follow-up, call rank_spots again. Red Sky and Golden Hour are not ratings: keep \
+            them as figures.
             - For a tide question about a named place (is the tide right, aligned, correct, good, does it \
             work), call look_up_place, then in the same turn get_hot_topics with types KING_TIDE and \
             SPRING_TIDE and limit 2. Lead with whether the tide suits: it suits only when tideAligned is \
@@ -137,6 +138,19 @@ public class AskPromptBuilder {
             false, missing tidal crossing times; never present a tide time as access or safety.
             """;
 
+    /**
+     * How an answer writes a sunrise or sunset rating. The model still reasons over the numbers the tools return;
+     * only what the reader is shown is in words. Night figures keep their stars.
+     */
+    static final String RATING_WORDS_RULE = """
+            - Tool results rate places from 1 to 5. In everything you write about a sunrise or sunset, give a \
+            rating in words, never as a star or a number: 5 is "%s", 4 is "%s", 3 is "%s", 1 and 2 are "%s". \
+            That holds for the summary and every "why", even when the question or an earlier answer uses stars. \
+            Counts of places are not ratings: keep those as figures. Only \
+            a night figure (astroStars, auroraStars) is written with stars, as 4★.
+            """.formatted(AskVerdictWords.phrase(5), AskVerdictWords.phrase(4), AskVerdictWords.phrase(3),
+                    AskVerdictWords.phrase(1));
+
     /** The rules every conversation runs under. */
     static final String RULES = """
             You are PhotoCast's question box, answering questions from UK landscape photographers \
@@ -149,29 +163,30 @@ public class AskPromptBuilder {
             do not write the answer as plain text.
             - summary: one or two plain sentences, under 60 words in all, that answer the question \
             directly, in plain British English with no hype and no exclamation marks. No web addresses.
+            """ + RATING_WORDS_RULE + """
             - For where or when questions give up to 3 picks at different spots, best first. Fewer is \
             fine and none is fine when nothing is worth going for; never fill the list with marginal \
             places. Every pick must be a locationId and windowId that rank_spots returned or, for a \
             night question, that rank_night_spots returned. For other questions picks may be empty. \
             Each "why" is under 22 words and cites the sky, the tide or the rating.
             - If the tools show nothing worth going for, say so plainly: answerable true, no picks.
-            - How to judge a window. Readers rate like this: 1★ and 2★ are stay home; 3★ is \
-            marginal; 4★ is worth going; 5★ is go. list_windows gives each window's spread: how many \
-            rated places sit at each star, how many are worth going (4★ or better), the regions that \
+            - How to judge a window. Readers rate like this: 1 and 2 are stay home; 3 is \
+            marginal; 4 is worth going; 5 is go. list_windows gives each window's spread: how many \
+            rated places sit at each rating, how many are worth going (4 or better), the regions that \
             hold a place worth going to (the pockets), and how many regions were ruled out by the \
-            weather whole or not scored. Its field gameOn counts the places rated 4★ or better and \
+            weather whole or not scored. Its field gameOn counts the places rated 4 or better and \
             its field stoodDown counts the regions or places the weather ruled out; those are field \
             names, not words for the reader. Read the spread before the best rating. A window whose \
-            rated places are nearly all 3★ or below, with a handful at 4★, is a stay-home window with \
+            rated places are nearly all 3 or below, with a handful at 4, is a stay-home window with \
             a few exceptions, not a good window: say so plainly, never calling the window marginal \
-            (marginal is one place's 3★), quoting the figures as returned ("of 180 rated places, 2 are \
-            4★"), and name the exceptions as exceptions, with their region. \
+            (marginal is one place's 3), quoting the figures as returned ("of 180 rated places, 2 are \
+            worth going to"), and name the exceptions as exceptions, with their region. \
             When every window the question is about is a stay-home one, the summary's first sentence says so, \
             and the forecast's pick, if it has one, follows as the first exception. A \
             window that is broadly worth going is one to get excited about: say so and give picks. A \
             window whose regions were all ruled out by the weather is poor everywhere: say so. A \
             window whose regions are mostly not scored or thin is mostly unlooked-at: say that, never \
-            that it is poor. Never call a window good because its best rating is 4★ or 5★ when its \
+            that it is poor. Never call a window good because its best rating is 4 or 5 when its \
             spread says otherwise. Picks are the places worth going to, best first, up to three at \
             different spots: on a stay-home window only the exceptions worth going to (one is fine, \
             none is fine), each named as an exception.
@@ -225,8 +240,8 @@ public class AskPromptBuilder {
     static final String USER_LESS = """
             This answer is shared with every reader, so never mention home, distance or drive \
             times. When you quote the spread, say which area it counts, as the result's over says \
-            ("across every region" or "in Northumberland"), never "within reach". Never call a 3★ \
-            place worth the trip; a 3★ pick is only ever the forecast's own BEST BET or ALSO GOOD, \
+            ("across every region" or "in Northumberland"), never "within reach". Never call a place \
+            rated 3 worth the trip; a pick rated 3 is only ever the forecast's own BEST BET or ALSO GOOD, \
             named as the forecast's pick.
             """;
 
@@ -239,19 +254,19 @@ public class AskPromptBuilder {
             picks' drive, or nearHome true if it was not used. When nearHome was used, say in the \
             summary that the places are within N miles of home, with N the radius the result returned, and \
             never say within reach. For a named area or a stretch of coast, pass it to \
-            rank_night_spots as areaName. Quote a drive time for a spot only when a tool returned it. A 3★ \
-            place is worth considering only close to the reader's home; say so when you offer one. \
+            rank_night_spots as areaName. Quote a drive time for a spot only when a tool returned it. A place \
+            rated 3 is worth considering only close to the reader's home; say so when you offer one. \
             When you quote the spread, say which area it counts, as the result's over says. The \
             spread counts the whole area, not the places within the reader's drive; a drive filter \
             is rank_spots' alone. A rank_spots result may name the reader's favourite places without being asked: \
             pass favourites true only when the question limits itself to their own places ("which of my places..."); a \
             question asking where is best and also how their favourite looks leaves it unset, because the result \
             already names their favourite. A result with a lead: the lead is the answer. When rank_spots returns a \
-            companion, the summary names it by name with its stars: \
+            companion, the summary names it by name with its rating: \
             A companion whose companionKind is TIED also scores the same as the lead: say so. \
             A companion whose companionKind is YOUR_FAVOURITE is the reader's favourite and ranks lower: \
-            say your <name> is <n>★. A companion whose companionKind is HIGHER_ELSEWHERE scores higher than \
-            the lead: say <name> scores higher elsewhere. Never call a favourite the best unless it is the \
+            say your <name> is rated <its word>. A companion whose companionKind is HIGHER_ELSEWHERE scores higher \
+            than the lead: say <name> scores higher elsewhere. Never call a favourite the best unless it is the \
             lead, and never describe a companion as a bonus or a surprise.
             """;
 
@@ -274,12 +289,12 @@ public class AskPromptBuilder {
             to rank earlier options, submit them as the picks, best first, as many as three.
             A follow-up about the windows themselves ("so is it a stay-home weekend?", "how does \
             Sunday look?") calls list_windows again.
-            Never use emoji or symbols other than ★ in the summary.
+            Never use emoji or symbols in the summary, apart from the ★ of a night figure.
             An earlier place the message lists as no longer in the forecast, or outside the area, \
             cannot be a pick: say so in the summary when it bears on the question. An earlier \
             place the message lists as held back is not offered: if it bears on the question, say only \
             that a held-back place is not being suggested because its rating is out of line with the \
-            places beside it; never call it low, poor or unreliable, and do not quote its star.
+            places beside it; never call it low, poor or unreliable, and do not quote its rating.
             """;
 
     /**
@@ -481,14 +496,14 @@ public class AskPromptBuilder {
      *                      is a typed one ({@link AskTools#hasWarningFacts()}; a user-less Ready conversation never
      *                      sees warnings); adds the warning rules to the tail (weather-warnings-plan.md section 14,
      *                      W6)
-     * @param emptyDates    the covered dates with no place rated 4★ or better in scope, and mostly scored, the
+     * @param emptyDates    the covered dates with no place rated 4 or better in scope, and mostly scored, the
      *                      BEST BET's date left out, so a Ready answer says so for each (ask regression triage,
      *                      B2); empty for a typed question; null reads as empty
      * @param stayHome      which stay-home line an anchored Ready question whose every covered window is a
      *                      stay-home one is told, which opens its summary by saying so (ask regression triage, B9);
      *                      null reads as {@link StayHome#NONE}
      * @param comparisonPicks whether this is a "Sunrise or sunset?" Ready question that must carry picks (a
-     *                      4★-or-better place stands on the two windows), which asks the model for them
+     *                      place rated 4 or better stands on the two windows), which asks the model for them
      */
     public record SystemPromptRequest(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
             AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread,
@@ -575,7 +590,7 @@ public class AskPromptBuilder {
         /**
          * This request naming the covered days that hold no place worth going to.
          *
-         * @param dates the covered dates with no place rated 4★ or better in scope; null or empty for none
+         * @param dates the covered dates with no place rated 4 or better in scope; null or empty for none
          * @return the copy
          */
         public SystemPromptRequest withEmptyDates(List<LocalDate> dates) {

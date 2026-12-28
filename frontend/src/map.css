@@ -4706,8 +4706,8 @@
   min-height: 44px;
 }
 /* Tight (compact, or the Pro words above a warning or a clashing why), and a warning is its chip's line: the card draws
-   its credit after the rest of the first view. */
-.wf-psheet:is([data-compact], :has(.wf-place-words):has(:where(.wf-psheet-first)
+   its credit after the rest of the first view. `:where` so that the short-of-height gap below still wins. */
+.wf-psheet:where([data-compact], :has(.wf-place-words):has(:where(.wf-psheet-first)
   :is([data-testid="map-callout-warnings"], [data-testid="map-callout-reason"],
     [data-testid="map-callout-bestbet"])))[data-view='first'] .wf-psheet-first {
   gap: 4px;
@@ -4725,18 +4725,19 @@
 }
 /* Short of height (`data-tight`: compact, or the split's fixed lower half), the card gives the Pro words their two lines
    from its own spacing: the map keeps its room above a compact card (foldable.spec.js: 180px, 150px under a warning), and
-   the words keep theirs under the verdict at the split's floor. */
-.wf-psheet[data-tight]:has(.wf-place-words)[data-view='first'] {
+   the words keep theirs under the verdict at the split's floor. ⚠️ Never key these on what a window holds: the window
+   row would move as the windows are stepped (map-place-panel.spec.js). */
+.wf-psheet[data-tight][data-view='first'] {
   padding-bottom: 4px;
 }
-.wf-psheet[data-tight]:has(.wf-place-words)[data-view='first'] .wf-psheet-body {
+.wf-psheet[data-tight][data-view='first'] .wf-psheet-body {
   margin-top: -4px;
   gap: 4px;
 }
-.wf-psheet[data-tight]:has(.wf-place-words)[data-view='first'] .wf-psheet-first {
+.wf-psheet[data-tight][data-view='first'] .wf-psheet-first {
   gap: 2px;
 }
-.wf-psheet[data-tight]:has(.wf-place-words)[data-view='first'] .wf-place-words {
+.wf-psheet[data-tight][data-view='first'] .wf-place-words {
   line-height: 1.2;
 }
 .wf-psheet[data-view] .wf-psheet-more--icon {

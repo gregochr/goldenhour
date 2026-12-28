@@ -53,7 +53,7 @@ class StubAskEngineSpreadTest {
         assertThat(run.outcome().status()).isEqualTo(AskOutcome.Status.OK);
         // Summed over the four windows asked about: 4 x 180 rated places, 4 x 2 at 4★.
         assertThat(run.outcome().answer().summary()).startsWith("Not a window to go out for across every region: "
-                + "of 720 rated places, 8 are 4★ or better. The exceptions are").doesNotContain("Broadly");
+                + "of 720 rated places, 8 are Worth it. The exceptions are").doesNotContain("Broadly");
         assertThat(run.outcome().answer().picks()).isNotEmpty()
                 .allSatisfy(p -> assertThat(p.ratingAtAnswer()).as("never a 3★ filler").isEqualTo(4));
         assertThat(run.trace()).extracting(AskTools.ToolCall::tool).doesNotContain("list_windows");
@@ -70,7 +70,7 @@ class StubAskEngineSpreadTest {
         assertThat(run.outcome().status()).isEqualTo(AskOutcome.Status.OK);
         assertThat(run.outcome().answer().picks()).isEmpty();
         assertThat(run.outcome().answer().summary()).startsWith("Nothing worth going out for across every region")
-                .contains("none is 4★ or better");
+                .contains("none is Worth it");
         assertThat(run.trace()).extracting(AskTools.ToolCall::tool).doesNotContain("list_windows");
     }
 
