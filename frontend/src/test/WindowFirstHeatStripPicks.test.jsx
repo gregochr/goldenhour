@@ -241,7 +241,7 @@ describe('B2: a place outside the picks is in neither half of any count', () => 
 
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('Bamburgh');
     expect(screen.getByTestId('wf-heat-best')).not.toHaveTextContent('Malham');
-    expect(nameOf()).toContain('best Bamburgh, 4 stars');
+    expect(nameOf()).toContain('best Bamburgh, Worth it');
   });
 
   it('says none of the sub-regions is rated, in the row and in the sentence, when places exist but none is', async () => {

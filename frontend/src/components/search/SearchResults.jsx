@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import BookmarkMark from '../shared/BookmarkMark.jsx';
+import MarkedRating from '../map/MarkedRating.jsx';
 
 /**
  * A label with the matched span in a {@code <mark>}, or the plain label when there is no range.
@@ -96,7 +97,9 @@ function SearchRow({ row, active, onHover, onChoose }) {
           from, so the star is never a bare number with no occasion attached. */}
       {row.figure && (
         <span className="wf-search-fig">
-          <b className="wf-search-fig-v">{row.figure.value}</b>
+          <b className="wf-search-fig-v">
+            {row.figure.rating == null ? row.figure.value : <MarkedRating rating={row.figure.rating} />}
+          </b>
           {row.figure.reason && <span className="sr-only">{row.figure.reason}</span>}
           <span className="wf-search-fig-c">{row.figure.caption}</span>
         </span>
@@ -122,7 +125,9 @@ SearchRow.propTypes = {
     disabled: PropTypes.bool,
     reason: PropTypes.string,
     subParts: PropTypes.arrayOf(PropTypes.shape({ text: PropTypes.string, tone: PropTypes.string })),
-    figure: PropTypes.shape({ value: PropTypes.string, caption: PropTypes.string, reason: PropTypes.string }),
+    figure: PropTypes.shape({
+      rating: PropTypes.number, value: PropTypes.string, caption: PropTypes.string, reason: PropTypes.string,
+    }),
     action: PropTypes.string,
   }).isRequired,
   active: PropTypes.bool.isRequired,

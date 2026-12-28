@@ -146,7 +146,7 @@ describe('the strip', () => {
     fetchTripPlanUpdate.mockResolvedValue(OPENED);
     mount();
     // Both strips carry both sentences: the first alone would not say which place.
-    expect(await screen.findAllByText('No change in ratings overnight. Sample Tor still looks best, 4★.')).toHaveLength(2);
+    expect(await screen.findAllByText('No change overnight. Sample Tor still looks best, Worth it.')).toHaveLength(2);
   });
 
   it('offers no time that has already gone by while the update is unread', async () => {
@@ -197,17 +197,29 @@ describe('the page', () => {
   it('shows the served answer and a card per place, with no amber button before it opens', async () => {
     mount();
     const page = await openPage();
-    expect(within(page).getByTestId('trip-plan-headline')).toHaveTextContent('Sample Tor looks best so far, 4★.');
+    expect(within(page).getByTestId('trip-plan-headline')).toHaveTextContent('Sample Tor looks best so far, Worth it.');
     expect(within(page).getByTestId('trip-plan-latest')).toHaveTextContent('Latest forecast 12:00');
     const cards = within(page).getAllByTestId('trip-plan-card');
     expect(cards).toHaveLength(2);
-    expect(cards[0]).toHaveTextContent('Sample Tor4★');
+    expect(cards[0]).toHaveTextContent('Sample TorWorth it');
+    expect(within(cards[0]).queryByTestId('trip-plan-standout')).not.toBeInTheDocument();
     expect(within(page).queryByTestId('trip-plan-go')).not.toBeInTheDocument();
     expect(cards[0]).not.toHaveAttribute('data-best');
     ['Sample Tor', 'Invented Pool'].forEach((name) => {
       expect(within(page).getByRole('link', { name: `Directions to ${name}. Opens maps in a new tab.` }))
         .toHaveAttribute('target', '_blank');
     });
+  });
+
+  it('names a Standout place beside its Worth it pill, behind its mark', async () => {
+    fetchTripPlanUpdate.mockResolvedValue({ ...UPDATE, places: [fact(1, 'Sample Tor', 5), fact(2, 'Invented Pool', 3)] });
+    mount();
+    const page = await openPage();
+    const [standout, maybe] = within(page).getAllByTestId('trip-plan-card');
+    expect(standout).toHaveTextContent('Sample TorWorth it Standout');
+    expect(within(standout).getByTestId('trip-plan-standout').querySelector('svg')).toHaveAttribute('data-mark', 'standout');
+    expect(maybe).toHaveTextContent('Invented PoolMaybe');
+    expect(within(maybe).queryByTestId('trip-plan-standout')).not.toBeInTheDocument();
   });
 
   it('draws one amber button for the best once it has opened', async () => {

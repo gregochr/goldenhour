@@ -46,12 +46,12 @@ describe('windowFigure', () => {
 
   it('prefers the best reach over a withheld flag', () => {
     expect(figureOf({ bestReach: { rating: 5 }, bestReachWithheld: true }, measured))
-      .toStrictEqual({ value: '5★', caption: 'in reach' });
+      .toStrictEqual({ rating: 5, caption: 'in reach' });
   });
 
   it('treats a reach map whose entries all lack a drive time as unmeasured', () => {
     expect(figureOf({ bestReach: { rating: 2 } }, new Map([[1, { driveMinutes: null }], [2, undefined]])))
-      .toStrictEqual({ value: '2★', caption: null });
+      .toStrictEqual({ rating: 2, caption: null });
   });
 });
 
@@ -197,7 +197,7 @@ describe('area rows', () => {
     expect(row.sub).toBe('Sub-region · 2 spots · 3 rated · 2 outside your picks');
     expect(row.subParts[3]).toStrictEqual({ text: '2 outside your picks', tone: 'outside' });
     expect(row.figure).toStrictEqual({
-      value: '4★',
+      rating: 4,
       caption: 'Thursday Sunrise',
       reason: ': the top of 3 rated spots, not a verdict on the area',
     });
@@ -269,7 +269,7 @@ describe('location rows', () => {
   it('carries the top window as the figure', () => {
     const windows = [win({ date: '2026-08-06', targetType: 'SUNRISE' })];
     const scoreIndex = idx([{ id: 5, date: '2026-08-06', type: 'SUNRISE', rating: 4 }]);
-    expect(rowOf(spot(), { windows, scoreIndex }).figure).toStrictEqual({ value: '4★', caption: 'Thursday Sunrise' });
+    expect(rowOf(spot(), { windows, scoreIndex }).figure).toStrictEqual({ rating: 4, caption: 'Thursday Sunrise' });
   });
 
   it('marks a bookmarked place, and never one with no id', () => {
@@ -411,7 +411,7 @@ describe('full row shapes', () => {
       label: 'Thursday Sunrise',
       glyph: '◷',
       marks: [0, 8],
-      figure: { value: '4★', caption: 'in reach' },
+      figure: { rating: 4, caption: 'in reach' },
       action: 'Open',
       subParts: [{ text: '05:22', tone: null }, { text: 'Maybe', tone: null }, { text: 'within 45m', tone: null }],
       sub: '05:22 · Maybe · within 45m',

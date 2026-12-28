@@ -12,7 +12,7 @@ const DAY = {
 const TODAY = { ...DAY, name: dayName('2026-08-05', '2026-08-05'), today: true };
 
 describe('HeatQuietFold', () => {
-  it('is one button naming the day, the date, and that nothing is above two stars', () => {
+  it('is one button naming the day, the date, and that nothing is better than Poor', () => {
     render(<HeatQuietFold day={DAY} controls="body-1" open={false} topics={0} />);
     const fold = screen.getByTestId('wf-quiet-fold');
     expect(fold.tagName).toBe('BUTTON');
@@ -21,7 +21,7 @@ describe('HeatQuietFold', () => {
     expect(fold).toHaveClass('wf-quiet-fold');
     expect(fold).not.toHaveClass('today');
     expect(fold.querySelector('.wf-quiet-day').textContent).toBe('Wed 5,');
-    expect(fold.querySelector('.wf-quiet-note').textContent).toBe('nothing above 2★ stars');
+    expect(fold.querySelector('.wf-quiet-note').textContent).toBe('nothing better than Poor');
   });
 
   it('says Today for today\'s column and marks the button', () => {

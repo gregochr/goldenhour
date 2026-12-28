@@ -87,8 +87,11 @@ export function wordMove(points) {
   };
 }
 
-/** A move of two stars or more may be worded plainly; one star is usually the rating wobbling (R8). */
-function isFar({ from, to }) {
+/**
+ * A move of two stars or more may be worded plainly; one star is usually the rating wobbling (R8). Plan a shoot words
+ * its own moves by the same rule.
+ */
+export function isFar({ from, to }) {
   return Math.abs(to - from) >= 2;
 }
 

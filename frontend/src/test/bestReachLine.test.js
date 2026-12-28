@@ -38,6 +38,7 @@ describe('bestReachLine — a served best place', () => {
     const line = bestReachLine({ bestReach: best });
     expect(line).toEqual({
       rating: 4,
+      standout: false,
       label: null,
       locationId: 42,
       value: 'Buttermere',
@@ -46,13 +47,26 @@ describe('bestReachLine — a served best place', () => {
       title: 'Lake District, 40 min, leave 04:30',
       tideGood: false,
       tideState: null,
-      spoken: 'best Buttermere, 4 stars, Lake District, 40 min, leave 04:30',
+      spoken: 'best Buttermere, Worth it, Lake District, 40 min, leave 04:30',
     });
   });
 
-  it('says "1 star" in the singular', () => {
+  it('says the word of a low rating, and marks no Standout', () => {
     const line = bestReachLine({ bestReach: { ...best, rating: 1 } });
-    expect(line.spoken).toBe('best Buttermere, 1 star, Lake District, 40 min, leave 04:30');
+    expect(line.spoken).toBe('best Buttermere, Poor, Lake District, 40 min, leave 04:30');
+    expect(line.standout).toBe(false);
+  });
+
+  it('marks a 5 as Standout and says both', () => {
+    const line = bestReachLine({ bestReach: { ...best, rating: 5 } });
+    expect(line.standout).toBe(true);
+    expect(line.spoken).toBe('best Buttermere, Worth it, Standout, Lake District, 40 min, leave 04:30');
+  });
+
+  it.each([[5, '5 stars'], [1, '1 star']])('says %s as %s where the window speaks stars, with no Standout', (rating, stars) => {
+    const line = bestReachLine({ bestReach: { ...best, rating } }, undefined, { words: false });
+    expect(line.standout).toBe(false);
+    expect(line.spoken).toBe(`best Buttermere, ${stars}, Lake District, 40 min, leave 04:30`);
   });
 
   it('drops the drive and leave parts when the reader has no drive time', () => {
@@ -60,7 +74,7 @@ describe('bestReachLine — a served best place', () => {
       bestReach: { ...best, driveMinutes: null, locationId: undefined, sky: undefined },
     });
     expect(line.title).toBe('Lake District');
-    expect(line.spoken).toBe('best Buttermere, 4 stars, Lake District');
+    expect(line.spoken).toBe('best Buttermere, Worth it, Lake District');
     expect(line.locationId).toBeNull();
     expect(line.sky).toBeNull();
   });
@@ -78,7 +92,7 @@ describe('bestReachLine — a served best place', () => {
     expect(line.tideState).toBe('LOW');
     expect(line.title).toBe('Lake District, 40 min, leave 04:30, low water — the water it wants');
     expect(line.spoken).toBe(
-      'best Buttermere, 4 stars, Lake District, 40 min, leave 04:30, low water, right here',
+      'best Buttermere, Worth it, Lake District, 40 min, leave 04:30, low water, right here',
     );
   });
 
@@ -87,7 +101,7 @@ describe('bestReachLine — a served best place', () => {
     expect(line.tideState).toBeNull();
     expect(line.title).toBe('Lake District, 40 min, leave 04:30');
     expect(line.spoken).toBe(
-      'best Buttermere, 4 stars, Lake District, 40 min, leave 04:30, the tide is right here',
+      'best Buttermere, Worth it, Lake District, 40 min, leave 04:30, the tide is right here',
     );
   });
 

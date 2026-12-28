@@ -206,15 +206,28 @@ describe('heatCardView — the card cell', () => {
   });
 
   describe('region mean and the reason note', () => {
-    it('formats the served mean to one decimal and says it after the verdict', () => {
-      const view = heatCardView(card({ verdictMean: 3.54 }), ctxOf(), false);
-      expect(view.regionMean).toBe('3.5');
-      expect(view.accessibleName).toBe('Open Tonight Sunrise on the map, 06:41, Poor, 3.5 star average');
+    const counted = (over) => heatCardView(card({
+      verdictMean: 3.5, worthItCount: 23, placeCount: 38, ...over,
+    }), ctxOf(), false);
+
+    it('counts the places in full beside Worth it, with a short form, and says it after the verdict', () => {
+      const view = counted({ verdict: 'WORTH_IT', verdictLabel: 'Worth it' });
+      expect(view.strength).toStrictEqual({ full: '23 of 38 places', short: '23/38' });
+      expect(view.accessibleName).toBe('Open Tonight Sunrise on the map, 06:41, Worth it, 23 of 38 places');
     });
 
-    it('is silent for a null mean and for an away card', () => {
-      expect(heatCardView(card({ verdictMean: null }), ctxOf(), false).regionMean).toBeNull();
-      expect(heatCardView(card({ away: true, verdictMean: 4 }), ctxOf(), false).regionMean).toBeNull();
+    it('says what is counted under any other word', () => {
+      expect(counted({ worthItCount: 8, verdict: 'MAYBE', verdictLabel: 'Maybe' }).strength)
+        .toStrictEqual({ full: '8 of 38 worth it', short: '8/38' });
+    });
+
+    it('counts nothing where no average may be shown: no mean, or an away card', () => {
+      expect(counted({ verdictMean: null }).strength).toBeNull();
+      expect(counted({ away: true }).strength).toBeNull();
+    });
+
+    it.each([['worthItCount'], ['placeCount']])('counts nothing when %s is not served', (field) => {
+      expect(counted({ [field]: null }).strength).toBeNull();
     });
 
     it('prints no note when the card carries no reason', () => {
@@ -231,7 +244,7 @@ describe('heatCardView — the card cell', () => {
       expect(heatCardView(card({ away: true, blankedReason: 'FOG' }), ctxOf(), false).blankedWords).toBeNull();
     });
 
-    it('prints no note beside a region mean (the mean takes the slot)', () => {
+    it('prints no note on a rated window (the count takes the slot)', () => {
       const view = heatCardView(card({ verdictMean: 3.5, blankedReason: 'FOG' }), ctxOf(), false);
       expect(view.blankedWords).toBeNull();
     });

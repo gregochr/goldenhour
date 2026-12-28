@@ -3296,37 +3296,6 @@
   height: 5px;
   flex: none;
 }
-/* The verdict's shape (`RatingMark`), wherever a sunrise or sunset rating is marked. `color` is the ramp's, set
-   inline; the rim keeps a light 1★ or a slate 3★ findable against either surface, as on the swatches below. */
-.wf-rmark {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  flex: none;
-  vertical-align: -0.5px;
-  fill: currentColor;
-  overflow: visible;
-}
-.wf-rmark-solid,
-.wf-rmark-under {
-  stroke: var(--color-mark-rim);
-  stroke-width: 1;
-  paint-order: stroke;
-}
-.wf-rmark-under {
-  fill: none;
-  stroke-width: 2.8;
-}
-.wf-rmark-ring {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-}
-/* "Poor" is the bottom of the ramp, within 1.5:1 of a chip: its bar is outlined in the muted ink so the shape reads. */
-.wf-rmark[data-mark='poor'] .wf-rmark-solid {
-  stroke: var(--color-ink-2);
-  stroke-width: 1.6;
-}
 /* A place with no rating yet (Fell F3a): a hollow ring in the muted ink, never a filled dot, so it cannot be
    mistaken for the solid grey dot of a place outside the reader's sub-regions below, and stays visible against
    a 3-star slate field that a filled `edge` dot sat at about 1.1:1 on. */

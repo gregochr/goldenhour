@@ -12,6 +12,9 @@ import { installViewport, resetViewport } from './askViewport.js';
  * Enter that opens a row belonging to the previous query, both send someone somewhere they did not
  * ask to go.
  */
+/** The word in a row's figure column, or null where the row has no figure. */
+const figureWord = (row) => row.querySelector('.wf-search-fig-v')?.textContent.trim() ?? null;
+
 describe('PlanSearch', () => {
   const WINDOWS = [
     {
@@ -283,27 +286,27 @@ describe('PlanSearch', () => {
       byName: new Map(),
     };
 
-    it('gives a window row the card\'s own best-in-reach star, and none where there is no pool', () => {
+    it('gives a window row the card\'s own best-in-reach word, and none where there is no pool', () => {
       // `reachById` carries a measured drive, which is what licenses the caption — see the sibling
       // below for what happens without one.
       setup({ windows: RATED, reachById: new Map([[1, { driveMinutes: 40 }]]) });
       const [tonight, thursday] = screen.getAllByTestId('plan-search-row');
 
-      expect(within(tonight).getByText('4★')).toBeInTheDocument();
+      expect(figureWord(tonight)).toBe('Worth it');
       expect(within(tonight).getByText('in reach')).toBeInTheDocument();
       // ⚠️ Silence, never a placeholder: a window whose pool has nothing rated has no best to name,
       // and `bestReach` is null exactly there.
-      expect(within(thursday).queryByText(/★/)).toBeNull();
+      expect(figureWord(thursday)).toBeNull();
     });
 
-    it('⚠️ keeps the star and drops "in reach" where no drive time exists to have gated it', () => {
+    it('⚠️ keeps the word and drops "in reach" where no drive time exists to have gated it', () => {
       // §6 clause 7, and the fourth surface in this arm to have carried the same claim. The caption
       // is the only word explaining the figure, so a false one is worse here than elsewhere: with no
       // home postcode the pool was never gated and the star is simply the best rated place in scope.
       setup({ windows: RATED, reachById: new Map([[1, { driveMinutes: null }]]) });
       const [tonight] = screen.getAllByTestId('plan-search-row');
 
-      expect(within(tonight).getByText('4★')).toBeInTheDocument();
+      expect(figureWord(tonight)).toBe('Worth it');
       expect(within(tonight).queryByText('in reach')).toBeNull();
     });
 
@@ -316,7 +319,8 @@ describe('PlanSearch', () => {
       const row = screen.getAllByTestId('plan-search-row')
         .find((r) => r.dataset.kind === 'location');
 
-      expect(within(row).getByText('5★')).toBeInTheDocument();
+      expect(figureWord(row)).toBe('Standout, Worth it');
+      expect(row.querySelector('[data-rating="5"] svg')).toHaveAttribute('data-mark', 'standout');
       expect(within(row).getByText('Thursday Sunrise')).toBeInTheDocument();
     });
 
@@ -329,7 +333,7 @@ describe('PlanSearch', () => {
       const row = screen.getAllByTestId('plan-search-row')
         .find((r) => r.dataset.kind === 'region');
 
-      expect(within(row).queryByText(/★/)).toBeNull();
+      expect(figureWord(row)).toBeNull();
       expect(within(row).getByText('Plan from here')).toBeInTheDocument();
     });
 
@@ -379,7 +383,7 @@ describe('PlanSearch', () => {
       // A travel day's slots are collected and never evaluated, so even a stale row for one must
       // not become a forecast for a night nobody forecast — `buildLocationSheet`'s rule, restated
       // because this walk does not go through it. Thursday is the location's best window; making
-      // it away must leave the row with the 3★ from tonight, not with the 5★ behind the travel day.
+      // it away must leave the row with tonight's Maybe, not with the Standout behind the travel day.
       setup({
         windows: [WINDOWS[0], { ...WINDOWS[1], away: true }],
         scoreIndex: SCORE_INDEX,
@@ -388,14 +392,13 @@ describe('PlanSearch', () => {
       const row = screen.getAllByTestId('plan-search-row')
         .find((r) => r.dataset.kind === 'location');
 
-      expect(within(row).getByText('3★')).toBeInTheDocument();
-      expect(within(row).queryByText('5★')).toBeNull();
+      expect(figureWord(row)).toBe('Maybe');
     });
 
     it('⚠️ withholds a figure entirely from a spot that is not a sky subject (rule 12)', () => {
       // `buildHeatSpots` keeps a waterfall or a wood in the catalogue and nulls only its `scores`,
       // carrying `skySubject: false` to say why — but this walk reads the RAW score rows, so
-      // without the gate a waterfall would print a star in the box beside a field that refuses to
+      // without the gate a waterfall would print a word in the box beside a field that refuses to
       // paint one. Same fixture, same rows; only the flag differs.
       setup({
         locations: [{ ...LOCATIONS[0], skySubject: false }],
@@ -406,7 +409,7 @@ describe('PlanSearch', () => {
         .find((r) => r.dataset.kind === 'location');
 
       expect(row).toHaveTextContent('Derwentwater');
-      expect(within(row).queryByText(/★/)).toBeNull();
+      expect(figureWord(row)).toBeNull();
     });
 
     it('⚠️ marks nothing outside-scope when the scope is EMPTY, which is unknown rather than none', () => {

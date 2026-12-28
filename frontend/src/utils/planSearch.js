@@ -234,8 +234,6 @@ export function topWindowFor(spot, windows, scoreIndex) {
   return best;
 }
 
-/** A rating as the figure column draws it. Integers only — the pipeline produces no half stars. */
-export const starFigure = (rating) => (rating == null ? null : `${rating}★`);
 
 /**
  * A sub-line's clauses, dropping the unknown ones and normalising a bare string to a toneless part.
@@ -422,11 +420,12 @@ function reachCaption(reachMeasured) {
  *
  * @param {object}  card          a strip descriptor
  * @param {boolean} reachMeasured whether any drive time exists
- * @returns {?{value: string, caption: ?string, reason: (string|undefined)}} the figure, or null
+ * @returns {?{rating: (number|undefined), value: (string|undefined), caption: ?string, reason: (string|undefined)}}
+ *   the figure, or null: a rating, or words where none is named
  */
 function windowFigure(card, reachMeasured) {
   if (card.bestReach) {
-    return { value: starFigure(card.bestReach.rating), caption: reachCaption(reachMeasured) };
+    return { rating: card.bestReach.rating ?? null, caption: reachCaption(reachMeasured) };
   }
   if (card.bestReachWithheld !== true) return null;
   return {
@@ -610,11 +609,11 @@ function areaSubParts(area, figure, alias) {
   ]);
 }
 
-/** An area row's figure column: the served top rating with its window, never a verdict. */
+/** An area row's figure column: the word of its served top rating with its window, never the area's verdict. */
 function areaFigureColumn(figure) {
   if (figure?.topRating == null) return null;
   return {
-    value: starFigure(figure.topRating),
+    rating: figure.topRating,
     caption: figure.label,
     reason: `: the top of ${figure.ratedMembers} rated spots, not a verdict on the area`,
   };
@@ -712,7 +711,7 @@ function locationRow({ item: spot, fuzzy }, ctx) {
     label: spot.name,
     glyph: GLYPH.location,
     marks: fuzzy ? null : matchRange(spot.name, ctx.query),
-    figure: top ? { value: starFigure(top.rating), caption: top.label } : null,
+    figure: top ? { rating: top.rating, caption: top.label } : null,
     // ⚠️ NOT the bundle's `4 DAYS`. The sheet this opens derives its own span, so a fixed 4 in the chip above it
     // would be a number we never measured sitting beside the same number measured. The chip names the surface
     // instead, which is true at every span.

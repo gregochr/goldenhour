@@ -62,7 +62,7 @@ describe('PlanSearch — areas', () => {
 
     const option = screen.getByRole('option', { name: /Hadrian's Wall/ });
 
-    expect(option).toHaveTextContent('4★');
+    expect(option.querySelector('[data-rating="4"]')).toHaveTextContent('Worth it');
     expect(option).toHaveTextContent('Tonight Sunset');
     expect(option).toHaveTextContent('not a verdict on the area');
     expect(option.textContent).not.toMatch(/best of the area/i);

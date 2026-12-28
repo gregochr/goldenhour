@@ -1,6 +1,6 @@
 /** What the map view's header says about the window on screen (mapview-split-plan.md M4). Served figures only. */
 import { ratingFace, saysBest, speaksWords } from './ratingFace.js';
-import { STANDOUT_WORD } from './verdictWords.js';
+import { standoutLead } from './verdictWords.js';
 import { EVENT_KIND } from './mapEvents.js';
 import { titleDateOf } from './dayNames.js';
 import { lightWindows, lookupForWindow } from './locationSheet.js';
@@ -60,19 +60,16 @@ function lightFacts({ activeMapEvent, headerCard, selectedLoc, scoreIndex }) {
  * The words of the header's Best fact, printed and spoken. A night or past window leads with the stars. Where the
  * window speaks words, a Standout is named as one and any other word is said only where it is not the verdict's own,
  * after the name: the line is cut from its end on a narrow screen, and the name is the part to keep.
- *
- * <p>Rewritten here, at the map's edge: {@code bestReachLine} also serves This week, which still speaks stars.
  */
 function bestHead({ rating, value, spoken }, words, rowWord) {
   // No rating is the withheld pick, whose value says as much.
   if (rating == null) return { bestText: `best: ${value}`, bestSpoken: spoken };
-  const stars = ratingFace(rating, false);
-  if (!words) return { bestText: `best ${stars.text} ${value}`, bestSpoken: spoken };
-  const { word, standout } = ratingFace(rating, true);
+  const face = ratingFace(rating, words);
+  if (!words) return { bestText: `best ${face.text} ${value}`, bestSpoken: spoken };
   let bestText = `best: ${value}`;
-  if (standout) bestText = `${STANDOUT_WORD}: ${value}`;
-  else if (saysBest(rating, rowWord)) bestText = `${bestText}, ${word}`;
-  return { bestText, bestSpoken: spoken.replace(`best ${value}, ${stars.spoken}`, bestText) };
+  if (face.standout) bestText = standoutLead(value);
+  else if (saysBest(rating, rowWord)) bestText = `${bestText}, ${face.word}`;
+  return { bestText, bestSpoken: spoken.replace(`best ${value}, ${face.spoken}`, bestText) };
 }
 
 /**
@@ -82,7 +79,7 @@ function bestHead({ rating, value, spoken }, words, rowWord) {
  */
 function bestFacts(headerCard, words) {
   const bestLine = headerCard && (headerCard.bestReach || headerCard.bestReachWithheld === true)
-    ? bestReachLine(headerCard)
+    ? bestReachLine(headerCard, undefined, { words })
     : null;
   const bestWithin = headerCard?.reachMeasured && headerCard.reachLimitMinutes != null
     ? formatDriveDuration(headerCard.reachLimitMinutes)

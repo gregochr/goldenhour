@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { describe, it, expect } from 'vitest';
 import {
-  bestReachOf, buildWindowCards, eligibleRegions, formatRegionMean, pickTopEligibleRegion, verdictEligible,
+  bestReachOf, buildWindowCards, eligibleRegions, pickTopEligibleRegion, verdictEligible,
 } from '../utils/windowFirstCards.js';
 
 /**
@@ -85,23 +85,11 @@ describe('pickTopEligibleRegion edges', () => {
   });
 });
 
-describe('verdictEligible and formatRegionMean edges', () => {
+describe('verdictEligible edges', () => {
   it('reads a missing region as not eligible', () => {
     expect(verdictEligible(null)).toBe(false);
     expect(verdictEligible(undefined)).toBe(false);
     expect(verdictEligible({ forcedSample: true })).toBe(true);
-  });
-
-  it.each([[null], [undefined], [Number.NaN], [Number.POSITIVE_INFINITY], ['3.5']])(
-    'prints nothing for the mean %s',
-    (mean) => {
-      expect(formatRegionMean(mean)).toBeNull();
-    },
-  );
-
-  it('always keeps one decimal', () => {
-    expect(formatRegionMean(4)).toBe('4.0');
-    expect(formatRegionMean(3.46)).toBe('3.5');
   });
 });
 
