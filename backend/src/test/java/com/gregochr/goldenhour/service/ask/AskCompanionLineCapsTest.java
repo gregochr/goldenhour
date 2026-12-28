@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AskCompanionLineCapsTest {
 
     private static final String WINDOW = "2026-10-05_sunset";
-    private static final String SENTENCE = "Amble scores higher, at 5★.";
+    private static final String SENTENCE = "Amble scores higher and is rated Worth it (Standout).";
 
     private static SpotInfo spot(long id, String name, int rating) {
         return new SpotInfo(id, name, "Northumberland", WINDOW, rating, "PICK", null, null, null, null,

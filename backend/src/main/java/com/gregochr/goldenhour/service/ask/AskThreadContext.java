@@ -282,7 +282,8 @@ final class AskThreadContext {
             // The place's own time, so a follow-up about an earlier pick never borrows the window's earliest one.
             line.append(" at ").append(spot.time());
         }
-        line.append(" · ").append(spot.rating()).append('★');
+        // A bare number, not a star figure: the answer is written in words and a ★ here would be echoed.
+        line.append(" · rated ").append(spot.rating());
         appendSolarFigures(line, spot);
         return line.toString();
     }

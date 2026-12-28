@@ -234,7 +234,7 @@ class AskNeighbourOutlierTest {
         AskSnapshot snapshot = snapshotOf(onlyMarked, hills);
 
         assertThat(rank(tools(snapshotOf(onlyMarked))).payload().note()).isEqualTo(
-                "Nothing rated 3★ or better in scope. 1 place in these windows is out of line with the "
+                "Nothing rated 3 or better in scope. 1 place in these windows is out of line with the "
                         + "places beside it and is not offered.");
         assertThat(rank(new AskTools(snapshot, AskUserContext.userLess(), TestScopes.of("Hills"), driveTimes,
                 mapper)).payload().note()).as("the marked place is outside the scope").isNull();

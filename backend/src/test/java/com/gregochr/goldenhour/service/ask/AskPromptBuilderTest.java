@@ -136,7 +136,7 @@ class AskPromptBuilderTest {
                         + "detail when it has one. detail.summary describes the sky (the light under the trees "
                         + "for a wood): give the rating and its reason from it, in plain words, without its "
                         + "distances or figures. When detail.skyRating is above the rating, the sky looks better "
-                        + "than the star: say the tide pulled it down, using the tide fit. Mention "
+                        + "than the rating: say the tide pulled it down, using the tide fit. Mention "
                         + "detail.fierySky and detail.goldenHour only when the reader asks what kind of light to "
                         + "expect: call them Red Sky and Golden Hour, out of 100, and never say one is "
                         + "stronger than the other. Never add a reason the result does not give. Order: the "
@@ -198,7 +198,7 @@ class AskPromptBuilderTest {
                 .doesNotContain("returns no places, read its note")
                 .contains("The name may be a named area, a group of places such as a landmark (\"Hadrian's "
                         + "Wall\"): look_up_place then returns how its places rate in each window; answer from "
-                        + "those stars, never as picks.")
+                        + "those ratings, never as picks.")
                 .contains("To suggest places in a named area, call rank_spots with areaName.")
                 .contains("Each call covers one named area: when the question names several (\"Swaledale or "
                         + "Wensleydale\"), call once per area; a result's \"Also matched areas\" note lists the "
@@ -369,7 +369,7 @@ class AskPromptBuilderTest {
                 + "rank, compare, or exclude them. Resolve 'closer', 'earlier', 'the other one', 'those' "
                 + "against them. Call `rank_spots` (or `rank_night_spots` for a night question) again when "
                 + "the reader asks for new places; you do not need to for a question only about the earlier picks.")
-                .contains("Never use emoji or symbols other than ★ in the summary.")
+                .contains("Never use emoji or symbols in the summary, apart from the ★ of a night figure.")
                 .contains("no longer in the forecast, or outside the area, cannot be a pick");
     }
 
@@ -468,17 +468,29 @@ class AskPromptBuilderTest {
     void rulesStateTheCriteria() {
         String rules = flat(AskPromptBuilder.RULES);
 
-        assertThat(rules).contains("1★ and 2★ are stay home; 3★ is marginal; 4★ is worth going; 5★ is go")
+        assertThat(rules).contains("1 and 2 are stay home; 3 is marginal; 4 is worth going; 5 is go")
                 .contains("Read the spread before the best rating")
                 .contains("a stay-home window with a few exceptions, not a good window")
                 .contains("quoting the figures as returned")
                 .contains("A window whose regions were all ruled out by the weather is poor everywhere")
                 .contains("mostly not scored or thin is mostly unlooked-at: say that, never that it is poor")
-                .contains("Never call a window good because its best rating is 4★ or 5★ when its spread says "
+                .contains("Never call a window good because its best rating is 4 or 5 when its spread says "
                         + "otherwise")
                 .contains("give up to 3 picks at different spots, best first. Fewer is fine and none is fine")
                 .contains("never fill the list with marginal places")
                 .doesNotContain("give 2 or 3 picks");
+    }
+
+    @Test
+    @DisplayName("typed and Ready prompts alike are told to write a sunrise or sunset rating in words, night figures "
+            + "keeping their stars")
+    void rulesSayRatingsAreWrittenInWords() {
+        for (boolean hasUser : new boolean[] {true, false}) {
+            assertThat(flat(builder.systemPrompt(MONDAY, TestScopes.of(), null, hasUser)))
+                    .contains("give a rating in words, never as a star or a number: 5 is \"Worth it (Standout)\", "
+                            + "4 is \"Worth it\", 3 is \"Maybe\", 1 and 2 are \"Poor\".")
+                    .contains("Only a night figure (astroStars, auroraStars) is written with stars");
+        }
     }
 
     @Test
@@ -490,9 +502,9 @@ class AskPromptBuilderTest {
                         + "\"stood down\" or \"marginal\" in the summary or a pick's why")
                 .contains("Say instead that places are worth going to, that a window is a stay-home one, or that "
                         + "most places are not worth going out for")
-                .contains("field gameOn counts the places rated 4★ or better")
+                .contains("field gameOn counts the places rated 4 or better")
                 .contains("field stoodDown counts the regions or places the weather ruled out")
-                .doesNotContain("4★ is game on");
+                .doesNotContain("4 is game on");
     }
 
     @Test
@@ -512,7 +524,7 @@ class AskPromptBuilderTest {
     }
 
     @Test
-    @DisplayName("the 3★ clause is split by conversation and the spread's population is named, with no home "
+    @DisplayName("the rated-3 clause is split by conversation and the spread's population is named, with no home "
             + "in a user-less prompt")
     void threeStarAndPopulationSentences() {
         String userLess = flat(AskPromptBuilder.USER_LESS);
@@ -521,9 +533,9 @@ class AskPromptBuilderTest {
         assertThat(userLess).contains("never mention home, distance or drive times")
                 .contains("say which area it counts, as the result's over says")
                 .contains("never \"within reach\"")
-                .contains("a 3★ pick is only ever the forecast's own BEST BET or ALSO GOOD, named as the "
+                .contains("a pick rated 3 is only ever the forecast's own BEST BET or ALSO GOOD, named as the "
                         + "forecast's pick");
-        assertThat(withUser).contains("A 3★ place is worth considering only close to the reader's home; say so "
+        assertThat(withUser).contains("A place rated 3 is worth considering only close to the reader's home; say so "
                 + "when you offer one")
                 .contains("The spread counts the whole area, not the places within the reader's drive");
         assertThat(userLess).doesNotContain("close to the reader's home");
@@ -537,10 +549,11 @@ class AskPromptBuilderTest {
         assertThat(withUser).contains("pass favourites true only when the question limits itself to their own "
                 + "places (\"which of my places...\"); a question asking where is best and also how their "
                 + "favourite looks leaves it unset, because the result already names their favourite")
-                .contains("When rank_spots returns a companion, the summary names it by name with its stars:")
+                .contains("When rank_spots returns a companion, the summary names it by name with its rating:")
                 .contains("the lead is the answer")
                 .contains("TIED also scores the same as the lead")
-                .contains("YOUR_FAVOURITE is the reader's favourite and ranks lower: say your <name> is <n>★")
+                .contains("YOUR_FAVOURITE is the reader's favourite and ranks lower: say your <name> is rated "
+                        + "<its word>")
                 .contains("HIGHER_ELSEWHERE scores higher than the lead: say <name> scores higher elsewhere")
                 .contains("Never call a favourite the best unless it is the lead")
                 .doesNotContain("wildcard");
@@ -622,7 +635,7 @@ class AskPromptBuilderTest {
     @Test
     @DisplayName("B1: a window is never called marginal, in the typed prompt and the Ready one alike")
     void aWindowIsNeverCalledMarginal() {
-        String sentence = "say so plainly, never calling the window marginal (marginal is one place's 3★), "
+        String sentence = "say so plainly, never calling the window marginal (marginal is one place's 3), "
                 + "quoting the figures as returned";
 
         assertThat(flat(builder.systemPrompt(MONDAY, TestScopes.of(), null, true))).contains(sentence);
@@ -752,7 +765,7 @@ class AskPromptBuilderTest {
                 SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered)
                         .withComparisonPicks(true));
         String line = "This question compares a sunrise with a sunset. Call rank_spots on both windows, say in the "
-                + "summary which is the better bet, then give as picks the places rated 4★ or better that "
+                + "summary which is the better bet, then give as picks the places rated 4 or better that "
                 + "rank_spots returned, on either window, highest rated first: an answer with no picks is not "
                 + "shown.\n";
         assertThat(told.staticPart()).isEqualTo(older.staticPart());

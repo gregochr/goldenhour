@@ -12,11 +12,12 @@ import java.util.regex.Pattern;
  * The one sentence the engine adds when {@code rank_spots} paired the lead with a companion (a favourite of the
  * reader's that ranks lower, a place the lead only edged on a star, or a place rated higher elsewhere) and the
  * model's summary left the companion out. The sentence is built only from served fields (the companion's name and
- * rating, the lead's name), so it adds no pick and no figure the tools did not return.
+ * rating, the lead's name), so it adds no pick and no figure the tools did not return. The rating is said in
+ * {@link AskVerdictWords}: a 4 and a 5 differ only by the Standout mark, which the phrase carries.
  *
  * <p>It is appended only when the answer's first pick is the stored lead (so an answer about another window, a
  * named area or another call is left alone), when the summary does not already name the companion with its own
- * star in one sentence, and when the result stays within both the word cap and the code-point cap. The model's
+ * rating in one sentence, and when the result stays within both the word cap and the code-point cap. The model's
  * text is never truncated to make room.
  */
 final class AskCompanionLine {
@@ -87,23 +88,23 @@ final class AskCompanionLine {
     static String sentence(CompanionPairing pairing) {
         SpotInfo companion = pairing.companion();
         String name = companion.name();
-        int stars = companion.rating();
+        String rated = "rated " + AskVerdictWords.phrase(companion.rating());
         return switch (pairing.companionKind()) {
-            case YOUR_FAVOURITE -> name + ", your favourite, is " + stars + "★.";
-            case TIED -> name + " also scores " + stars + "★, the same as " + pairing.lead().name() + ".";
-            case HIGHER_ELSEWHERE -> name + " scores higher, at " + stars + "★.";
+            case YOUR_FAVOURITE -> name + ", your favourite, is " + rated + ".";
+            case TIED -> name + " is also " + rated + ", the same as " + pairing.lead().name() + ".";
+            case HIGHER_ELSEWHERE -> name + " scores higher and is " + rated + ".";
         };
     }
 
     /**
-     * Whether one sentence of the summary names the companion and gives its own star (and, for a tie, says it is
+     * Whether one sentence of the summary names the companion and gives its own rating (and, for a tie, says it is
      * level). The name is found first, then the sentence runs from there to the next sentence end; a full stop
      * inside the name ("St. Mary's Lighthouse") is part of the name, so it never ends the sentence early.
      */
     private static boolean alreadyNamed(String summary, CompanionPairing pairing) {
         String needle = pairing.companion().name().toLowerCase(Locale.ROOT);
         String lower = summary.toLowerCase(Locale.ROOT);
-        Pattern star = Pattern.compile("(?<!\\d)" + pairing.companion().rating() + "\\s?★");
+        Pattern rated = ratingGiven(pairing.companion().rating());
         int from = 0;
         while (true) {
             int at = lower.indexOf(needle, from);
@@ -114,12 +115,21 @@ final class AskCompanionLine {
             Matcher end = SENTENCE_END.matcher(summary);
             int stop = end.find(nameEnd) ? end.end() : summary.length();
             String sentence = summary.substring(at, stop);
-            if (star.matcher(sentence).find() && (pairing.companionKind() != AskTools.CompanionKind.TIED
+            if (rated.matcher(sentence).find() && (pairing.companionKind() != AskTools.CompanionKind.TIED
                     || SAME_WORDS.matcher(sentence).find())) {
                 return true;
             }
             from = nameEnd;
         }
+    }
+
+    /**
+     * What counts as a summary having given this rating: its word (for a 5 the Standout mark, since "Worth it"
+     * alone says no more than a 4), or the star figure, which the model is told not to write but may.
+     */
+    private static Pattern ratingGiven(int rating) {
+        String word = rating == 5 ? AskVerdictWords.STANDOUT : AskVerdictWords.phrase(rating);
+        return Pattern.compile("\\b" + word + "\\b|(?<!\\d)" + rating + "\\s?★", Pattern.CASE_INSENSITIVE);
     }
 
     private static boolean endsSentence(String text) {
