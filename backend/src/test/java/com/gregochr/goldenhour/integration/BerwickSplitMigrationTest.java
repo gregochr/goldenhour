@@ -130,6 +130,12 @@ class BerwickSplitMigrationTest {
         return out.toString();
     }
 
+    private static String structure(Statement st, long location) throws SQLException {
+        return one(st, "SELECT concat_ws('|', coalesce(coastal_structure, '-'), "
+                + "coalesce(structure_faces_deg::text, '-'), coalesce(structure_label, '-')) "
+                + "FROM locations WHERE id = " + location);
+    }
+
     private static String aliases(Statement st, long location) throws SQLException {
         return String.join(",", strings(st, "SELECT alias FROM location_alias WHERE location_id = " + location
                 + " ORDER BY alias"));
@@ -167,6 +173,7 @@ class BerwickSplitMigrationTest {
             assertThat(count(st, "SELECT count(*) FROM user_drive_time WHERE location_id = " + id)).isZero();
             assertThat(count(st, "SELECT count(*) FROM region_drive_time WHERE location_id = " + id)).isZero();
             assertThat(aliases(st, id)).isEqualTo(spelling);
+            assertThat(structure(st, id)).isEqualTo("PIER|45|Berwick Pier");
         }
     }
 
@@ -190,12 +197,13 @@ class BerwickSplitMigrationTest {
                     + "l.drive_point_name, l.tide_lat), l.bortle_class, l.sky_brightness_sqm) "
                     + "FROM locations l JOIN regions r ON r.id = l.region_id "
                     + "WHERE l.id = " + id))
-                    .isEqualTo("55.7688|-2.0049|" + NT + "|t|f|f|f|0|8|4|20.5");
+                    .isEqualTo("55.7685|-2.0061|" + NT + "|t|f|f|f|0|8|4|20.5");
             assertThat(strings(st, "SELECT location_type FROM location_location_type WHERE location_id = " + id))
                     .containsExactly("LANDSCAPE");
             assertThat(strings(st, "SELECT solar_event_type FROM location_solar_event_type WHERE location_id = "
                     + id + " ORDER BY 1")).containsExactly("SUNRISE", "SUNSET");
             assertThat(count(st, "SELECT count(*) FROM location_tide_type WHERE location_id = " + id)).isZero();
+            assertThat(structure(st, id)).as("the bridges are not a big-seas structure").isEqualTo("-|-|-");
             assertThat(one(st, "SELECT a.name FROM location_sub_region m JOIN area a ON a.id = m.area_id "
                     + "WHERE m.location_id = " + id)).isEqualTo("Berwick & Holy Island");
         }
@@ -293,7 +301,45 @@ class BerwickSplitMigrationTest {
         try (Connection c = connect(); Statement st = c.createStatement()) {
             assertThat(one(st, "SELECT concat_ws('|', name, lat, lon, grid_lat) FROM locations WHERE id = " + id))
                     .isEqualTo(PIER + "|55.77|-2|55.76");
+            assertThat(structure(st, id)).isEqualTo("PIER|45|Berwick Pier");
             assertThat(count(st, "SELECT count(*) FROM locations WHERE name = " + quoted(BRIDGES))).isOne();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {OLD, PIER})
+    @DisplayName("big-seas values already on the row are never overwritten")
+    void keepsBigSeasValuesAlreadySet(String name) throws SQLException {
+        migrateTo("247");
+        long id;
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            id = plantBerwick(st, name);
+            st.executeUpdate("UPDATE locations SET coastal_structure = 'BREAKWATER', structure_faces_deg = 20, "
+                    + "structure_label = 'North Pier' WHERE id = " + id);
+        }
+
+        migrateTo("248");
+
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            assertThat(structure(st, id)).isEqualTo("BREAKWATER|20|North Pier");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {OLD, PIER})
+    @DisplayName("a partly filled row gains only the empty big-seas values")
+    void fillsOnlyTheEmptyBigSeasValues(String name) throws SQLException {
+        migrateTo("247");
+        long id;
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            id = plantBerwick(st, name);
+            st.executeUpdate("UPDATE locations SET structure_faces_deg = 0 WHERE id = " + id);
+        }
+
+        migrateTo("248");
+
+        try (Connection c = connect(); Statement st = c.createStatement()) {
+            assertThat(structure(st, id)).isEqualTo("PIER|0|Berwick Pier");
         }
     }
 

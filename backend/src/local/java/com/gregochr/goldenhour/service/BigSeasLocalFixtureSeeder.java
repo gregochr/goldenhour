@@ -28,13 +28,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Gives a <b>local</b> app big-seas data to look at: local profiles never run Flyway, so V188's
+ * Gives a <b>local</b> app big-seas data to look at: local profiles never run Flyway, so the V188 and V248
  * structure columns and {@code marine_high_water} rows would otherwise never exist on a laptop.
  *
  * <p>Only under the {@code local} profile and never {@code prod} ({@code @Profile("local & !prod")}),
  * only when {@code photocast.big-seas.seed-local-fixture} is exactly {@code true}, and it re-checks
  * the active profile at runtime. It makes no Open-Meteo or Claude call. It sets the structure
- * columns on whichever of the seven seeded names exist locally, then replaces tomorrow's
+ * columns on whichever of the eight seeded names exist locally, then replaces tomorrow's
  * {@code marine_high_water} rows for up to three of them with invented figures: one high water
  * aligned with sunset (Hs 4 m from 30 degrees, 11 s), one aligned with sunrise, one at midday. Run
  * it again and nothing doubles. The numbers are for a local rehearsal and never mistaken for data.
@@ -62,7 +62,8 @@ public class BigSeasLocalFixtureSeeder {
             new Structure("Saltburn-by-the-Sea", CoastalStructure.PIER, 0, "Saltburn Pier"),
             new Structure("Whitby Piers", CoastalStructure.PIER, 0, "Whitby piers"),
             new Structure("Seaham North Pier & Lighthouse", CoastalStructure.PIER, 90, "Seaham Pier"),
-            new Structure("Hartlepool Headland", CoastalStructure.BREAKWATER, 90, "Hartlepool"));
+            new Structure("Hartlepool Headland", CoastalStructure.BREAKWATER, 90, "Hartlepool"),
+            new Structure("Berwick Pier & Lighthouse", CoastalStructure.PIER, 45, "Berwick Pier"));
 
     private final LocationRepository locationRepository;
     private final MarineHighWaterWriter writer;
