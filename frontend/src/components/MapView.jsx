@@ -3,6 +3,8 @@ import { MapContainer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
+import { useLayoutShift } from '../hooks/useLayoutShift.js';
+import { CardMemoryContext } from '../context/CardMemoryContext.js';
 import {
   useMapNight, useMapNightPreview, useMapLiveNight, useMapNightOnScreen,
 } from '../hooks/useMapNight.js';
@@ -38,6 +40,7 @@ import { otherWindow } from '../utils/mapPeek.js';
 import MapLensLine from './map/MapLensLine.jsx';
 import MapLegendCounts from './map/MapLegendCounts.jsx';
 import MapScoredToast from './map/MapScoredToast.jsx';
+import KeepPlaceClear from './map/KeepPlaceClear.jsx';
 import MapBottomLeftChrome from './map/MapBottomLeftChrome.jsx';
 import MapLayerNote from './map/MapLayerNote.jsx';
 import { useLayerFailures } from '../hooks/useLayerFailures.js';
@@ -353,6 +356,10 @@ function MapView(props) {
   // What the phone's sheets and Ask's section let go of (`hooks/useMapDialogs.js`).
   useMapSheetReleases({
     isMobile, selectedLocationName, panelShown, askOffered, setOpenMapMenu, setOpenWarningId, setBestBetKey,
+  });
+  // A folding phone opened or closed, or a rotation: what is released and what the card remembers (`useLayoutShift`).
+  const { cardMemory, book } = useLayoutShift({
+    isMobile, selectedLocationName, setOpenMapMenu, mapPaneRef,
   });
 
   // The preview nights and the rows drawn for the night on screen (the horizon above bounds them).
@@ -1093,7 +1100,7 @@ function MapView(props) {
       data-map-surface={isAuroraMode ? 'night' : undefined}
       data-place-panel={placePanelOpen ? 'open' : undefined}
       // Too little clear map beside the panel for the legend bar and the scored toast together: the toast stands down (map.css).
-      data-place-narrow={placePanelOpen && paneWidth > 0 && placePanelNarrow(paneWidth) ? 'true' : undefined}
+      data-place-narrow={placePanelOpen && paneWidth > 0 && placePanelNarrow(paneWidth, book) ? 'true' : undefined}
       // It exists so a test can pin that `MAP_PANE_SELECTOR`'s class sits on THIS element, the one
       // carrying `mapPaneRef` and the pane's key handler, rather than merely existing somewhere in
       // the tree.
@@ -1105,7 +1112,7 @@ function MapView(props) {
       // see exactly the stylesheet's own value (none), as before.
       // Desktop and tablet publish the map room the docked place panel leaves (`--wf-room-w`), which bounds the toolbar's
       // dropdowns so none runs under the panel (map.css).
-      style={isMobile ? { '--psh': `${peekResting}px` } : toolbarRoomStyle(paneWidth, placePanelOpen)}
+      style={isMobile ? { '--psh': `${peekResting}px` } : toolbarRoomStyle(paneWidth, placePanelOpen, book)}
       onKeyDown={handleMapPaneKeyDown}
       // A programmatic-only focus target (never a tab stop): where focus goes when the callout's ✕ unmounts.
       tabIndex={-1}
@@ -1164,7 +1171,10 @@ function MapView(props) {
           zoomSnap={0}
         >
           <MapLayerFailureContext.Provider value={layerFailures.report}>
-            <MapCanvasLayers {...canvasProps} />
+            <CardMemoryContext.Provider value={cardMemory}>
+              <MapCanvasLayers {...canvasProps} />
+              <KeepPlaceClear place={selectedLoc} onMove={camera.stampOwnCameraMove} />
+            </CardMemoryContext.Provider>
           </MapLayerFailureContext.Provider>
         </MapContainer>
         </MapSurfaceThemeContext.Provider>

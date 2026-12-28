@@ -561,3 +561,25 @@ describe('typed questions and the served figures', () => {
     expect(ctx.current.typedDisabled).toBe(true);
   });
 });
+
+describe('words typed and not sent', () => {
+  it('do not outlive the role that typed them', async () => {
+    auth.role = 'PRO_USER';
+    const view = await mountApp();
+    type('half a question');
+    expect(ctx.current.draft.read()).toBe('half a question');
+    toggle();
+
+    await becomes(view, 'LITE_USER');
+
+    expect(ctx.current.draft.read()).toBe('');
+  });
+
+  it('keeps the words typed and not sent through "New conversation"', async () => {
+    auth.role = 'PRO_USER';
+    await mountApp();
+    type('half a question');
+    act(() => { ctx.current.clear(); });
+    expect(ctx.current.draft.read()).toBe('half a question');
+  });
+});

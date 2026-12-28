@@ -6,6 +6,7 @@ import { FavouriteUpsell, useFavouriteUpsell } from '../shared/FavouriteToggle.j
 import { usePlaceBodyState } from '../../hooks/usePlaceBodyState.js';
 import { useMapPoint } from '../../hooks/useMapPoint.js';
 import { useSheetExpansion } from '../../hooks/useSheetExpansion.js';
+import { useKeepCardFocus, useRestoreCardFocus } from '../../hooks/useCardFocus.js';
 import { useSheetPan } from '../../hooks/useSheetPan.js';
 import { useFocusKeptInside } from '../../hooks/useFocusKeptInside.js';
 import MapPlaceBody from './MapPlaceBody.jsx';
@@ -164,6 +165,8 @@ export default function MapCallout(props) {
    */
   const closeRef = useRef(null);
   const { ref: cardRef, rootRef: sheetRef } = useFocusKeptInside(closeRef);
+  useKeepCardFocus(() => sheetRef.current, locKey);
+  useRestoreCardFocus(() => sheetRef.current, locKey, closeRef);
   const restId = useId();
   const sheet = useSheetExpansion(locKey);
   const {

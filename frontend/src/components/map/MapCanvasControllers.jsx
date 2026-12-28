@@ -164,6 +164,7 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         selection={camera.askSelection}
         inset={camera.askInset}
         placeCover={camera.placeCover}
+        placeSelected={camera.placeSelected}
         onOwnMove={camera.stampAskMove}
         onTakeView={camera.stampViewTaken}
         doorNonce={camera.doorNonce}

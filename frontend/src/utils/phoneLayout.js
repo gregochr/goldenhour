@@ -18,5 +18,17 @@ export const NOT_PHONE_QUERY = '(min-width: 760px), (min-width: 640px) and (orie
 /** The part of {@link PHONE_QUERY} from 640px up: upright windows 640 to 759px wide (a folding phone held open). */
 export const UPRIGHT_WIDE_PHONE_QUERY = '(orientation: portrait) and (min-width: 640px) and (max-width: 759px)';
 
+/**
+ * The phone layout's split: upright and at least 600px wide, where the place sheet's first view is the lower half of the
+ * window (`--fold-y`). `utils/sheetShape.js` states the same figures for scripts.
+ */
+export const SPLIT_SHEET_QUERY = '(orientation: portrait) and (min-width: 600px) and (max-width: 759px)';
+
+/**
+ * The book: a short landscape window 900 to 1100px wide (a folding phone held open sideways), where the place panel is
+ * the right half of the window (`--fold-x`).
+ */
+export const BOOK_QUERY = '(orientation: landscape) and (min-width: 900px) and (max-width: 1100px) and (min-height: 500px) and (max-height: 699px)';
+
 /** The tablet band: not a phone, and narrower than 1024px. */
 export const TABLET_QUERY = '(min-width: 760px) and (max-width: 1023px), (min-width: 640px) and (max-width: 1023px) and (orientation: landscape)';

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useContext, useLayoutEffect, useState } from 'react';
+import { CardMemoryContext } from '../context/CardMemoryContext.js';
 import { useWarnings } from '../context/WarningsContext.jsx';
 import { warningsForWindow } from '../utils/warnings.js';
 import { warningInputsFor } from '../utils/locationSheet.js';
@@ -112,7 +113,11 @@ function useNoteState(isAdmin, location, event, drawn, locKey) {
   const past = Boolean(event?.past);
   const accessNote = useAccessNote(isAdmin, location, drawn && !past);
   const [noteTitle, setNoteTitle] = useState(null);
-  const [noteOpen, setNoteOpen] = useState(false);
+  const memory = useContext(CardMemoryContext);
+  const [noteOpen, setNoteOpen] = useState(() => memory.read(locKey).noteOpen ?? false);
+  useLayoutEffect(() => {
+    memory.write(locKey, { noteOpen });
+  }, [memory, locKey, noteOpen]);
   // The note's other sections start closed on a new place; a window step keeps them as they are.
   const [prevPlace, setPrevPlace] = useState(locKey);
   if (locKey !== prevPlace) {
@@ -186,10 +191,19 @@ export function usePlaceBodyState({
   const served = useWarnings();
   // The rating block's two layout states are OWNED here, not by the block (outcome-rating-plan.md section 1 #3, 2 #5):
   // `changing` swaps a 40px "You rated" row for the 44px grid; `adminOpen` is the Admin's "All ratings" box (O5a).
-  const [changing, setChanging] = useState(false);
-  const [adminOpen, setAdminOpen] = useState(false);
-
   const locKey = selectionKey(location);
+  const blockKey = `${locKey}|${event?.id ?? ''}`;
+  // What the card swapped out for this one had open for the same window (`utils/cardMemory.js`).
+  const memory = useContext(CardMemoryContext);
+  const keptBlock = () => {
+    const kept = memory.read(locKey).block;
+    return kept?.key === blockKey ? kept : null;
+  };
+  const [changing, setChanging] = useState(() => keptBlock()?.changing ?? false);
+  const [adminOpen, setAdminOpen] = useState(() => keptBlock()?.adminOpen ?? false);
+  useLayoutEffect(() => {
+    memory.write(locKey, { block: { key: blockKey, changing, adminOpen } });
+  }, [memory, locKey, blockKey, changing, adminOpen]);
 
   const isHide = isWildlifeOnly(location?.locationType);
   const placeEventTime = solarEventTime(location, event);
@@ -233,7 +247,6 @@ export function usePlaceBodyState({
   const warningLayout = warningLayoutOf(served, windowWarnings);
 
   // The rating block's two states reset on a new selection OR a new window (the admin list is per spot and window).
-  const blockKey = `${locKey}|${event?.id ?? ''}`;
   const [prevBlockKey, setPrevBlockKey] = useState(blockKey);
   if (blockKey !== prevBlockKey) {
     setPrevBlockKey(blockKey);

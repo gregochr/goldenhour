@@ -2,7 +2,7 @@
 // "Phone layout" is one definition, by shape (utils/phoneLayout.js). CSS cannot import a JS string, so this guard holds
 // the written copies to it. In `src` it fails:
 // - a media query (CSS, or a JS string) naming 639, 640, 759 or 760px (fractions and the rem/em spellings of the phone
-//   boundary included) that is not one of the four queries;
+//   boundary included) that is not one of the five in utils/phoneLayout.js;
 // - a window-width Tailwind variant at 639/640 (`sm`, `max-sm`, `not-sm`, `min-[…]`, `max-[…]`), in a class string,
 //   `@apply`, `@variant` or `@custom-variant`. It does not ban `759px` variants: an unrelated screen has one;
 // - a comparison of `innerWidth` with a literal 639 or 640;
@@ -16,11 +16,11 @@ import postcss from 'postcss';
 import * as espree from 'espree';
 import { compile } from '@tailwindcss/node';
 import {
-  PHONE_QUERY, NOT_PHONE_QUERY, TABLET_QUERY, UPRIGHT_WIDE_PHONE_QUERY,
+  PHONE_QUERY, NOT_PHONE_QUERY, TABLET_QUERY, UPRIGHT_WIDE_PHONE_QUERY, SPLIT_SHEET_QUERY,
 } from '../utils/phoneLayout.js';
 
 const SRC = resolve(process.cwd(), 'src');
-const ALLOWED = [PHONE_QUERY, NOT_PHONE_QUERY, TABLET_QUERY, UPRIGHT_WIDE_PHONE_QUERY];
+const ALLOWED = [PHONE_QUERY, NOT_PHONE_QUERY, TABLET_QUERY, UPRIGHT_WIDE_PHONE_QUERY, SPLIT_SHEET_QUERY];
 /** A window width at the phone boundary, in px (whole or fractional) or in rem/em (40 is 640px). */
 const BOUNDARY = /\b(?:639|640|759|760)(?:\.\d+)?px\b|\b(?:40|39\.\d+)r?em\b/;
 /** A class token whose variant is about the window's width alone, stacked or not (`hover:sm:x` counts). */
@@ -141,6 +141,7 @@ describe('the one definition of phone layout', () => {
     [`@media ${NOT_PHONE_QUERY} { a { color: red; } }`, true],
     [`@media ${TABLET_QUERY} { a { color: red; } }`, true],
     [`@media ${UPRIGHT_WIDE_PHONE_QUERY} { a { color: red; } }`, true],
+    [`@media ${SPLIT_SHEET_QUERY} { a { color: red; } }`, true],
     ['@container (min-width: 640px) { a { color: red; } }', true],
     ['/* @media (max-width: 639px) */ a { color: red; }', true],
     ["const c = '@min-[640px]:table-cell @max-[640px]:hidden not-phone:hidden phone:p-0 w-[640px] text-sm';", false],

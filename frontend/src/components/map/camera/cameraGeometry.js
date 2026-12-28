@@ -1,4 +1,6 @@
 import { placePanelWidth } from '../../../utils/mapCallout.js';
+import { BOOK_QUERY } from '../../../utils/phoneLayout.js';
+import { matchesNow } from '../../../hooks/useMediaQuery.js';
 
 /**
  * How much of the map's right edge the docked place panel covers while it is open, for the camera fits to pad by
@@ -11,7 +13,7 @@ import { placePanelWidth } from '../../../utils/mapCallout.js';
 export function panelPx(map, open) {
   if (!open) return 0;
   const size = map?.getSize?.();
-  return size?.x > 0 ? placePanelWidth(size.x) : 0;
+  return size?.x > 0 ? placePanelWidth(size.x, matchesNow(BOOK_QUERY)) : 0;
 }
 
 /**

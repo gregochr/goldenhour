@@ -8,14 +8,14 @@ import { PEEK_HEIGHT } from '../utils/askPeek.js';
 const TOP_CHROME_SELECTOR = '[data-testid="wf-map-chrome-tl"] *';
 
 /** `--psh`, the peek bar's resting height the sheet stands on. */
-function restingPeek(container) {
+export function restingPeek(container) {
   const pane = container.closest('.wf-map-tab');
   const psh = pane ? Number.parseFloat(getComputedStyle(pane).getPropertyValue('--psh')) : Number.NaN;
   return psh > 0 ? psh : PEEK_HEIGHT.resting;
 }
 
 /** The lowest edge of the top chrome, in container pixels; 0 when none is measured. */
-function chromeBottom(container) {
+export function chromeBottom(container) {
   const origin = container.getBoundingClientRect().top;
   return [...(container.parentElement?.querySelectorAll(TOP_CHROME_SELECTOR) ?? [])]
     .map((el) => el.getBoundingClientRect())

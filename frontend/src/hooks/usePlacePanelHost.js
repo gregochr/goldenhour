@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { CardMemoryContext } from '../context/CardMemoryContext.js';
+import { useKeepCardFocus, useRestoreCardFocus } from './useCardFocus.js';
 import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
 import { useFocusKeptInside } from './useFocusKeptInside.js';
 
@@ -62,19 +64,33 @@ export function usePlacePanelHost({
 
   // Where the write-up was last scrolled to, for a move that happens after the scroller can no longer say.
   const scrolledRef = useRef(0);
+  const memory = useContext(CardMemoryContext);
+  const keyRef = useRef(locKey);
+  useLayoutEffect(() => {
+    keyRef.current = locKey;
+  }, [locKey]);
   useLayoutEffect(() => {
     const note = ({ target }) => {
-      if (target === scrollRef.current) scrolledRef.current = target.scrollTop;
+      if (target !== scrollRef.current) return;
+      scrolledRef.current = target.scrollTop;
+      memory.write(keyRef.current, { scroll: target.scrollTop });
     };
     host.addEventListener('scroll', note, true);
     return () => host.removeEventListener('scroll', note, true);
-  }, [host]);
+  }, [host, memory]);
 
-  // The body shows the new place from its top, not wherever the last one was scrolled to.
+  // The body shows the new place from its top, not wherever the last one was scrolled to. A panel drawn in place of the
+  // sheet for the same place opens where that one was.
+  const shownRef = useRef(null);
   useLayoutEffect(() => {
-    scrolledRef.current = 0;
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [locKey]);
+    if (shownRef.current?.key === locKey) return;
+    const top = shownRef.current === null ? memory.read(locKey).scroll ?? 0 : 0;
+    shownRef.current = { key: locKey };
+    scrolledRef.current = top;
+    if (scrollRef.current) scrollRef.current.scrollTop = top;
+  }, [memory, locKey]);
+  // Declared before the effect that removes the host, so the focused control is still in the document.
+  useKeepCardFocus(() => host, locKey);
 
   const chromeRoot = map?.getContainer?.()?.parentElement ?? null;
   const target = stackNode ?? chromeRoot;
@@ -90,6 +106,7 @@ export function usePlacePanelHost({
       if (stacked) cover?.set(false);
     };
   }, [target, stacked, stackNode, host, cover]);
+  useRestoreCardFocus(() => host, locKey, closeRef);
   useLayoutEffect(() => () => host.remove(), [host]);
 
   return {

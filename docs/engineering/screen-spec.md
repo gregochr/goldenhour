@@ -27,6 +27,19 @@ One screen, read top to bottom in that order. The map is a view opened *from* a 
 or 640px and up lying sideways; 640 to 1023 of those is the tablet band. Where this document says "from 640px", "desktop
 and tablet" or "narrower than 640px" about the screen's layout, read it as this definition.
 
+**A folding phone held open** (*2026-12-28, `foldable-layout-plan.md` F2*).
+- **Upright** (phone layout, 600px and wider): the place sheet's first view is the lower half of the window, its top on
+  the fold, but never under 300px, or 340px where it holds a weather warning (on a short split the floor wins and the top sits above
+  the middle); "More about this
+  place" opens a view that is never shorter. Where a "Change your sub-regions" button is in the first view, the sheet
+  grows to hold it, from that height up to max(55%, 340px).
+- **Sideways** (not a phone, landscape, 900 to 1100 wide, 500 to 699 tall): the place panel is the right half of the
+  window, its left edge on the fold. With the panel open the Undo toast is centred in the left half.
+- **Closing, opening and rotating keeps the reader's place:** the place, the window, the first or full view, the scroll
+  where the content allows, an open plan page, focus (on the same control, or the card's close button, never the page),
+  and words typed to Ask but not sent (emptied when the Pro role is lost). A place that was in sight above or beside the
+  card is brought back into sight; a map the reader had panned away stays where it is. Menus belonging to the layout left are closed. No history entry is added.
+
 | Pattern | Rule |
 |---|---|
 | **Rating** | `★` means stars and nothing else (`4★`, `3★+`). |

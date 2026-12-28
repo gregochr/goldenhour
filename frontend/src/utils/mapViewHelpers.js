@@ -21,11 +21,12 @@ export function returnTideButtonFocus(pane) {
  *
  * @param {number} paneWidth the pane's width, px
  * @param {boolean} placePanelOpen whether the place panel is docked
+ * @param {boolean} [book] the window is the book shape
  * @returns {?object} the style, or undefined
  */
-export function toolbarRoomStyle(paneWidth, placePanelOpen) {
+export function toolbarRoomStyle(paneWidth, placePanelOpen, book = false) {
   if (!(paneWidth > 0)) return undefined;
-  return { '--wf-room-w': `${paneWidth - (placePanelOpen ? placePanelWidth(paneWidth) : 0)}px` };
+  return { '--wf-room-w': `${paneWidth - (placePanelOpen ? placePanelWidth(paneWidth, book) : 0)}px` };
 }
 
 /**

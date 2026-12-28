@@ -129,6 +129,12 @@ edge is at `--fold-y`.
 Limit: `50dvh` is the middle of the **page**, and Safari's bars mean that is not exactly the crease. Added to the home screen
 it is closer. Check on the device.
 
+*Amended 2026-12-28 (browser review of F2).* The first view is **max(the lower half, 300px)**, or **max(the lower half,
+340px)** where it holds a weather warning (`:has` on the warning chips), because a shorter split lost the verdict. Without
+a warning the half holds at 669x867 even with a 34px bottom inset (the home-screen case). `sheetCover` uses 340 before the
+card is drawn, which only pans a little further. Where the first view holds a sub-region button, the sheet grows to its
+content: that height at least, max(55%, 340px) at most.
+
 ## 4. F2: open sideways, a book
 
 Not phone layout, landscape, 900 to 1100 wide, **500** to 699 tall: the place panel is exactly half the width.
@@ -171,6 +177,9 @@ from shows neither the ＋ Plan button nor the bookmark. So F3 measures first: a
 and at least 180px with it. With a walk line and "Before you set off", nothing is clipped. Not applied at 390 × 664 or 390 × 844.
 
 ## 6. F2: unfolding keeps your place
+
+*Built 2026-12-28.* The card memory is a plain object (`utils/cardMemory.js`) rather than React state, and the book panel is
+half the map box (`placePanelWidth(w, true)`), which is the same figure as the CSS width.
 
 Closed → open → closed, and rotation, is a resize that may swap `MapCallout` for `MapPlacePanel`.
 
