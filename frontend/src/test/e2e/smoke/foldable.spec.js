@@ -1,5 +1,5 @@
 import {
-  test, expect, loginAndWaitForForecast, openMapView, visibleChips,
+  test, expect, loginAndWaitForForecast, openMapView, visibleChips, historySettled,
 } from './fixture.js';
 
 /**
@@ -12,11 +12,6 @@ import {
 const CLOSED = { width: 382, height: 580 };
 const SIDEWAYS = { width: 951, height: 585 };
 const UPRIGHT = { width: 669, height: 867 };
-
-/** Waits for the history store to have nothing outstanding. */
-async function settled(page) {
-  await page.waitForFunction(() => document.documentElement.getAttribute('data-back-depth') !== 'busy');
-}
 
 const card = (page) => page.getByTestId('map-callout');
 const state = async (page) => ({
@@ -38,14 +33,14 @@ test('unfolding, rotating and folding keeps the place, the window and the full v
   await more.click();
   await expect(card(page)).toHaveAttribute('data-view', 'full');
   await page.evaluate(() => { window.__unreloaded = true; });
-  await settled(page);
+  await historySettled(page, 1);
   const before = await state(page);
   expect(before.focusOnPage).toBe(false);
 
   for (const size of [SIDEWAYS, UPRIGHT, CLOSED]) {
     await page.setViewportSize(size);
     await expect(card(page)).toHaveAttribute('data-variant', size === SIDEWAYS ? 'panel' : 'card');
-    await settled(page);
+    await historySettled(page, 1);
     const now = await state(page);
     expect({ ...now, focusOnPage: false }, `at ${size.width}x${size.height}`).toEqual(before);
     expect(now.focusOnPage, `focus is never dropped to the page at ${size.width}x${size.height}`).toBe(false);
