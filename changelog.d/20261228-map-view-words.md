@@ -6,4 +6,7 @@ header and the List. The rating filter offers Any, Maybe and up, and Worth it. T
 place its word, and "How it's changed" reports a change of word, gently for a single step. Aurora and dark-sky nights,
 past days and the change graph keep stars.
 
+The header names the best place first ("best: Bamburgh (Standout)"), a slide of one star at a time names where it began
+("down from Worth it since last night"), and a list opened from the map holds only the places the map can show.
+
 A place that is only photographed at sunset is no longer counted among a region's places at sunrise.
