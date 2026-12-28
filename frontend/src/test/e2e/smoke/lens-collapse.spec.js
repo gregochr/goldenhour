@@ -2,6 +2,7 @@ import {
   test, expect, loginAndWaitForForecast, openMapView, closeMapView, watchPageSettling,
 } from './fixture.js';
 import { withHome, goAway, chooseRegion } from './origin-helpers.js';
+import { LONG, almanac, mockAlmanac } from './almanac-helpers.js';
 
 /**
  * Screen spec D6 and P4 in a real browser: the lens belongs to This week (past it, at every width, it is hidden in place and
@@ -35,13 +36,16 @@ function lensProbe(page) {
   });
 }
 
-/** Fails the test (skips, with the reason) if the seeded page is too short to scroll past This week. */
+/**
+ * Fails the test if the page is too short to scroll past This week. Further ahead is only as tall as its content, so the
+ * tests that call this serve a long mocked almanac (`mockAlmanac(page, LONG)`) and the room never depends on the date.
+ */
 async function requireRoomToScroll(page) {
-  const room = await page.evaluate(() => {
+  // Polled: the rows are drawn a moment after the screen is.
+  await expect.poll(() => page.evaluate(() => {
     const section = document.getElementById('wf-this-week');
     return document.documentElement.scrollHeight - window.innerHeight - (section.getBoundingClientRect().bottom + window.scrollY);
-  });
-  test.skip(room < 120, `the seeded forecast leaves only ${Math.round(room)}px below This week: not enough page to scroll past it`);
+  }), { message: 'room to scroll past This week' }).toBeGreaterThanOrEqual(120);
 }
 
 /** Scrolls (in one jump, the way a fling or the Further ahead jump does) so the end of This week is just above the viewport. */
@@ -113,6 +117,7 @@ for (const W of [360, 375, 390]) {
     test('scrolling past This week hides the lens in place, and nothing in the page moves', async ({ page }) => {
       test.setTimeout(60_000);
       const { settled } = watchPageSettling(page);
+      await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
       const lens = page.getByTestId('window-first-lens');
@@ -139,6 +144,7 @@ for (const W of [360, 375, 390]) {
     });
 
     test('the lens stays drawn under a keyboard-focused chip, and goes on the blur', async ({ page }) => {
+      await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
       // The phone's lens is two disclosure buttons (Fell F5d), not segmented chips.
       const chip = page.getByTestId('window-first-lens-tiers-trigger');
@@ -152,6 +158,7 @@ for (const W of [360, 375, 390]) {
     });
 
     test('a TAPPED chip (Android focuses it and a touch scroll never blurs it) does not hold the lens: focus moves to Further ahead', async ({ page }) => {
+      await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
       // A real pointer press: focus lands on the chip without :focus-visible.
@@ -164,6 +171,7 @@ for (const W of [360, 375, 390]) {
     });
 
     test('the real Further ahead jump lands with no lens and no gap: the section at the top, its bar and heading right there', async ({ page }) => {
+      await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
       await page.getByTestId('further-ahead-jump').click();
@@ -183,9 +191,10 @@ for (const W of [360, 375, 390]) {
       // feed landed made scroll anchoring move the page, and the section's top went off the screen.
       let release;
       const held = new Promise((resolve) => { release = resolve; });
+      const body = JSON.stringify(almanac(LONG));
       await page.route(/\/api\/almanac/, async (route) => {
         await held;
-        await route.continue();
+        await route.fulfill({ status: 200, contentType: 'application/json', body });
       });
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
@@ -203,6 +212,7 @@ for (const W of [360, 375, 390]) {
     });
 
     test('the This week jump from Further ahead lands with its heading BELOW the lens, which has come back', async ({ page }) => {
+      await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
       await page.getByTestId('further-ahead-jump').click();
@@ -233,6 +243,7 @@ for (const [name, viewport] of [['tablet', { width: 768, height: 1024 }], ['desk
 
     test('is hidden in place past This week, and drawn again on the way back', async ({ page }) => {
       const { settled } = watchPageSettling(page);
+      await mockAlmanac(page, LONG);
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
       const lens = page.getByTestId('window-first-lens');
