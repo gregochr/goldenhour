@@ -214,6 +214,39 @@ describe('the guide\'s verdict words (verdict-words-plan.md R14)', () => {
   });
 });
 
+describe('the public pages\' night words (night-words-plan.md N9, N10)', () => {
+  const ui = (word) => `<span class="ui">${word}</span>`;
+  const { WORTH_IT, MAYBE, STAND_DOWN } = VERDICT_WORDS;
+  const promise = 'An aurora rating is about the place and the conditions there, not a promise that you\'ll see it.';
+  const because = 'because a clear, moonless night suits many places at once';
+
+  it.each([
+    ['guide/night-sky.html', `rated in the same words as a sunrise or sunset, ${ui(WORTH_IT)}, ${ui(MAYBE)} or ${ui(STAND_DOWN)}`],
+    ['guide/night-sky.html', `On an aurora night the very best are marked ${ui(STANDOUT_WORD)}.`],
+    ['guide/night-sky.html', `A dark-sky night stops at ${ui(WORTH_IT)}, with no ${ui(STANDOUT_WORD)}, ${because}.`],
+    ['guide/night-sky.html', `<span>${STAND_DOWN}, dark sky</span><span>${MAYBE}</span><span>${WORTH_IT}, aurora green</span>`],
+    ['guide/night-sky.html', promise],
+    ['guide/reading-the-forecast.html', `A dark-sky night stops at ${ui(WORTH_IT)}, with no ${ui(STANDOUT_WORD)}, ${because}.`],
+    ['guide/reading-the-forecast.html', promise],
+    ['faq.html', `A dark-sky night stops at ${WORTH_IT}, ${because}.`],
+    ['faq.html', promise],
+    ['guide/map.html', 'Aurora and astro nights use the same three words.'],
+  ])('%s says "%s"', (page, phrase) => {
+    expect(readLanding(page).replace(/\s+/g, ' ')).toContain(phrase);
+  });
+
+  it.each(['faq.html', 'guide/night-sky.html', 'guide/map.html', 'guide/reading-the-forecast.html'])(
+    '%s no longer says a night is told in stars', (page) => {
+      // Alt text describes the pictures as they are, so it keeps their stars until they are retaken.
+      const prose = readLanding(page).replace(/\salt="[^"]*"/g, '').replace(/\s+/g, ' ');
+      expect(prose).not.toMatch(/stars[^.]{0,60}\b(aurora|dark-sky|astro)\b|go by the stars|rated in stars|on a night, or/i);
+    });
+
+  it('the night-sky page prints no star figure at all', () => {
+    expect(readLanding('guide/night-sky.html').replace(/\salt="[^"]*"/g, '')).not.toContain('★');
+  });
+});
+
 describe('the guide\'s sky and tide words (verdict-words-plan.md R4, R5, R14)', () => {
   const { STRONG, MODERATE, WEAK } = SCORE_WORDS;
   const { GOOD, OFF } = TIDE_WORDS;

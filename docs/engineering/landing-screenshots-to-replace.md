@@ -5,17 +5,19 @@ capture when a suitable photographic forecast arrives, keep the file name, width
 attributes and alt text accurate, then tick it off here. When a home-page capture is real, drop
 "Example forecast." from its caption.
 
-## Screenshots that show stars where the app now says words (`verdict-words-plan.md`, 2026-12-28)
+## Screenshots that show stars where the app now says words (`verdict-words-plan.md`, `night-words-plan.md`, 2026-12-28)
 
-The captions and the guide's text say words; these pictures still show stars for a sunrise or sunset. Retake each from the
+The captions and the guide's text say words; these pictures still show stars. Retake each from the
 finished app, keep the file name, size and annotation pins, and rewrite its alt text with the picture (the alt texts still
-describe the old capture on purpose). Stars are correct, and should stay, on an aurora or astro night, on a sunrise or
-sunset that has passed, in How was it? and in the graph of How it's changed: `aurora-banner` and `aurora-strip` need no
-retake.
+describe the old capture on purpose). Stars are correct, and should stay, on a sunrise or sunset that has passed, in How was it? and in the graph of How it's
+changed. Aurora and astro nights speak words too (`night-words-plan.md`), so `aurora-banner`, `aurora-strip` and the night
+in `map-phone` need retaking.
 
 Map marks are a bar (Poor), a half-filled circle (Maybe), a filled circle (Worth it) and a diamond (Standout).
 
-- [ ] `map-phone.webp` (home page) — header "best" with the mark and word; a mark in place of each chip's stars; the night in "Other windows" keeps its stars
+- [ ] `map-phone.webp` (home page) — header "best" with the mark and word; a mark in place of each chip's stars; the night in "Other windows" in a mark and word
+- [ ] `guide/shots/aurora-strip.webp` (`night-sky.html#shot-strip`) — the best place with its mark and word, not "4 stars"
+- [ ] `guide/shots/aurora-banner.webp` (`night-sky.html#shot-banner`) — the best site with its mark and word, not "1 star"
 - [ ] `guide/shots/map-phone.webp` — header best in words; marks on the chips
 - [ ] `guide/shots/map-book.webp` (also on the home page) — header best in words, the day row and rating line in words, marks on the chips; How it's changed says words over its starred graph
 - [ ] `guide/shots/map-split.webp` — header best, day row and rating line in words; marks on the chips
