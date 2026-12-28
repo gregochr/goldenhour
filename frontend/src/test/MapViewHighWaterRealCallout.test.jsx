@@ -166,11 +166,11 @@ afterEach(() => {
 });
 
 describe('MapView with the real place panel on the High-water row', () => {
-  it('the panel says high water and Big seas, prints the lead, and carries neither the sunset\'s 5 stars nor a rating block', async () => {
+  it('the panel says high water and Big seas, prints the lead, and carries neither the sunset\'s verdict nor a rating block', async () => {
     await act(async () => { render(<Pane />); });
-    // Control: the sunset's own card carries the 5 star score.
+    // Control: the sunset's own card carries its verdict.
     await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('5★');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Worth it Standout');
     await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
     const hwRow = screen.getAllByTestId('wf-win-row').find((r) => r.getAttribute('data-ev-id') === `hw:${FRI}:HIGH_WATER`);
     await act(async () => { fireEvent.click(hwRow); });
@@ -229,8 +229,8 @@ describe('MapView with the real place panel: stepping the card\'s own window row
     expect(cell()).toHaveAttribute('data-ev-id', `solar:${FRI}:SUNRISE`);
     // The same place, on the sunrise it was rated 2 for: under the floor, and still open.
     expect(screen.getByTestId('map-callout-head')).toHaveTextContent(SPOT.name);
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('2★');
-    expect(cell()).toHaveTextContent('2★');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Poor');
+    expect(cell()).toHaveTextContent('Fri sunrise, Poor');
     expect(localStorage.getItem('mapFilterMinStars')).toBe('4');
   });
 
@@ -270,6 +270,6 @@ describe('MapView with the real place panel: a past cell', () => {
     await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
     expect(pastCell()).toHaveTextContent('2★');
     await act(async () => { fireEvent.click(pastCell()); });
-    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('2★');
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Poor');
   });
 });

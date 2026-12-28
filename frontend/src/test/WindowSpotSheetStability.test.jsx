@@ -100,11 +100,11 @@ describe('WindowSpotSheet across presses and polls', () => {
     expect(screen.getAllByTestId('window-spot')[1]).toBe(craster);
   });
 
-  it('names a bookmarked, rated card in one order: place, bookmarked, stars, region, drive, door', () => {
+  it('names a bookmarked, rated card in one order: place, bookmarked, word, region, drive, door', () => {
     render(withFavourites(sheet(), { places: [1] }));
 
     expect(screen.getAllByTestId('window-spot')[0])
-      .toHaveAccessibleName('Bamburgh, bookmarked4★Northumberland🚗 30 min, 21 miOpen on map ›');
+      .toHaveAccessibleName('Bamburgh, bookmarkedWorth itNorthumberland🚗 30 min, 21 miOpen on map ›');
   });
 
   it('names an outside card with where it lies and no stars', () => {

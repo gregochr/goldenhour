@@ -80,7 +80,8 @@ describe('buildHeatSpots shape', () => {
   it('writes a spot with its keys in order and one entry per window in each list', () => {
     const [spot] = buildHeatSpots([{ id: 1, ...PLACE }], rows, EVENTS);
     expect(Object.keys(spot)).toStrictEqual([
-      'id', 'name', 'lat', 'lng', 'regionName', 'rid', 'skySubject', 'bortleClass', 'subRegionId',
+      'id', 'name', 'lat', 'lng', 'regionName', 'rid', 'skySubject', 'solarEventType', 'bortleClass',
+      'subRegionId',
       'subRegionName', 'scores', 'states', 'reasons',
     ]);
     expect([spot.scores, spot.states, spot.reasons]).toStrictEqual([

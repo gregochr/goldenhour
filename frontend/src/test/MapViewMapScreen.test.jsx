@@ -277,8 +277,8 @@ describe('MapView inside the map view: what it publishes', () => {
       await renderTab({ windowCardsByKey: cardWith({ bestReach: pick }) });
       const { best } = header.mock.lastCall[0];
       // A 4 under a Worth it window adds no word of its own.
-      expect(best).toMatchObject({ figure: null, text: 'Other', withheld: false, within: null });
-      expect(best.spoken).toMatch(/^best Other, /);
+      expect(best).toMatchObject({ text: 'best: Other', withheld: false, within: null });
+      expect(best.spoken).toMatch(/^best: Other, /);
       expect(best.spoken).not.toMatch(/star/);
     });
 
@@ -296,7 +296,7 @@ describe('MapView inside the map view: what it publishes', () => {
 
     it('says no clear pick where the guard withheld a name', async () => {
       await renderTab({ windowCardsByKey: cardWith({ bestReach: null, bestReachWithheld: true }) });
-      expect(header.mock.lastCall[0].best).toMatchObject({ figure: null, text: 'no clear pick', withheld: true });
+      expect(header.mock.lastCall[0].best).toMatchObject({ text: 'best: no clear pick', withheld: true });
     });
 
     it('publishes no best for beyond reach, nothing in reach, a Lite reader with no place, or a card with no pick', async () => {
