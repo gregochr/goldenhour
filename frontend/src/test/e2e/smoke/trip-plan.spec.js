@@ -1,5 +1,5 @@
 import {
-  test, expect, loginAndWaitForForecast, openMapView, fetchForecast,
+  test, expect, loginAndWaitForForecast, openMapView, fetchForecast, historySettled,
 } from './fixture.js';
 import { pinnedNow } from './pinned-clock.js';
 import { PLACE, SECOND, servePlans } from './plan-helpers.js';
@@ -85,6 +85,7 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
         expect(await link.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
       }
 
+      await historySettled(page, 1);
       await page.goBack();
       await expect(dialog).toHaveCount(0);
       await expect(strip).toBeFocused();
@@ -160,6 +161,7 @@ for (const [W, H] of [[390, 844], [320, 568], [1280, 800]]) {
       expect(await sideways(page)).toBe(0);
       await page.getByRole('button', { name: 'Close the plan' }).click();
       await expect(dialog).toHaveCount(0);
+      await historySettled(page, 0);
 
       await page.reload();
       await expect(page.getByTestId('trip-plan-strip')).toBeVisible();

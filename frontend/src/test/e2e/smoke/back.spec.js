@@ -1,6 +1,6 @@
 import {
   test, expect, loginAndWaitForForecast, openOperations, tokenOf, stubGuideFrame, openMapView, visibleChips, CHIP_NAME,
-  installDialogDepthObserver, dialogDepth,
+  installDialogDepthObserver, dialogDepth, historySettled as settled,
 } from './fixture.js';
 import { openPlaceFromFind, pickPlaceFromRegionPanel } from './sheet-helpers.js';
 
@@ -21,20 +21,6 @@ import { openPlaceFromFind, pickPlaceFromRegionPanel } from './sheet-helpers.js'
  * <p>Chromium's `goBack` ignores skippable-entry rules and always grants user activation, so the activation
  * gate and the history-manipulation intervention are the manual device pass in the plan (a release blocker).
  */
-
-/** Waits for the store to settle at `depth` (a closed page is 0), the signal that a traversal is safe. */
-async function settled(page, depth) {
-  await expect
-    .poll(
-      async () => {
-        const value = await page.evaluate(() => document.documentElement.getAttribute('data-back-depth'));
-        // A page that never registered a layer has no attribute at all: that is idle, depth 0.
-        return value === null && depth === 0 ? '0' : value;
-      },
-      { message: `data-back-depth settles at ${depth}` },
-    )
-    .toBe(String(depth));
-}
 
 /** `history.scrollRestoration`: 'manual' only while a layer entry is up, 'auto' again once the store is idle. */
 function scrollRestoration(page) {

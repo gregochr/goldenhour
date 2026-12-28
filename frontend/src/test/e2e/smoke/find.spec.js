@@ -1,5 +1,6 @@
 import {
   test, expect, loginAndWaitForForecast, openMapView, closeMapView, openFurtherAhead, visibleChips, CHIP_NAME,
+  historySettled,
 } from './fixture.js';
 
 /**
@@ -119,6 +120,8 @@ test.describe('Find everywhere', () => {
 
     await expect(page.getByTestId('map-screen')).toBeVisible();
     await expect(page.getByTestId('map-callout')).toContainText(name);
+    // The view took over Find's entry: one is left.
+    await historySettled(page, 1);
     await page.goBack();
     await expect(page.getByTestId('map-screen')).toBeHidden();
     await expect(page.getByTestId('window-first-search')).toBeFocused();
@@ -128,6 +131,7 @@ test.describe('Find everywhere', () => {
     await openMapView(page);
     await press(page);
     await expect(FIND(page)).toBeVisible();
+    await historySettled(page, 2);
 
     await page.goBack();
 
