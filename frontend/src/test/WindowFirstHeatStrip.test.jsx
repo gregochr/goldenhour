@@ -3083,7 +3083,14 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
   it('swaps the full count for the short one on a narrow card', () => {
     const css = readCss().replace(/\s+/g, ' ');
     expect(css).toContain('.wf-hc-count-short { display: none; }');
-    expect(css).toMatch(/@container wf-card \(max-width: 179px\) \{ \.wf-hc-count-full, \.wf-hc-count > \[aria-hidden\] \{ display: none; \} \.wf-hc-count-short \{ display: inline; \} \}/);
+    const narrow = css.slice(css.indexOf('@container wf-card (max-width: 179px) { .wf-hc-count-full'));
+    expect(narrow).toContain('.wf-hc-count-full, .wf-hc-count > [aria-hidden] { display: none; } .wf-hc-count-short { display: inline; }');
+  });
+
+  it('drops a count that does not fit a narrow row, rather than clipping the word or growing the row', () => {
+    const css = readCss().replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+    // One row's height, with each wrapped line that tall too: the second line is never drawn.
+    expect(css).toContain('.wf-hc-pv:has(.wf-hc-count-short) { flex-wrap: wrap; align-content: flex-start; height: 20px; line-height: 20px; }');
   });
 
   it('has NO rule that lets the verdict row wrap — for any verdict — so Spread and Best never move (U2, review F2)', () => {

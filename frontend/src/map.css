@@ -3686,7 +3686,8 @@
 /* Sizing/colour are set inline per dot (matching the retired drawer's own markup exactly, and
    keeping the admin "? unknown" dot's dashed-transparent pair test-visible as inline style rather
    than a class jsdom cannot resolve) — this class carries only the shape. */
-.wf-seg-btn .wf-filters-dot { margin-right: 5px; }
+.wf-seg-btn .wf-filters-dot,
+.wf-filters-row .wf-seg-btn .wf-rmark { margin-right: 5px; }
 .wf-filters-dot {
   display: inline-block;
   border-radius: 999px;

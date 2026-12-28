@@ -3961,7 +3961,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   stroke: var(--color-ink-2);
   stroke-width: 1.6;
 }
-.wf-seg-btn .wf-rmark { margin-right: 5px; }
 .wf-callout-verdict-score {
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-row);
