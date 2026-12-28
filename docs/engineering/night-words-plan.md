@@ -12,7 +12,9 @@ Reviewed once before any code (2026-12-28); this is the corrected version.
   a trip (`AuroraForecastRunService.MIN_OFFERED_NIGHT_STARS`), which is Maybe. A stored night whose best is 1 or 2 gets no row,
   but a live alert's night can. Nights beyond tonight are rated on an assumed 50% cloud, not a cloud forecast.
 - **Astro:** starts at 3 and adds for clear sky, good visibility and a dark moon, so any clear, moonless night reaches 5 across
-  whole regions. There is no row threshold. **Standout on an astro night: see "Owner questions".**
+  whole regions. There is no row threshold. **An astro night is never a Standout** (owner, 2026-12-28): any clear, moonless night scores 5, so
+  whole regions would turn Standout at once. A 5 there reads "Worth it" with the Worth it mark. Aurora, sunrise and
+  sunset keep Standout for a 5. Order is unchanged: a 5 still sorts above a 4.
 
 ## Requirements
 - **N1.** A night speaks the words wherever it shows a rating. `speaksWords` becomes "a sunrise or sunset that has not passed, or
@@ -38,6 +40,8 @@ Reviewed once before any code (2026-12-28); this is the corrected version.
   (the pill, window rows, the place card's cells, Ask's cards), not on every map label.
 - **N9.** The guide, FAQ, screenshot list and `aurora.md`, `map-tab.md`, `ask-photocast.md`, `screen-spec.md` and
   `architecture-decisions.md` are corrected in the same PR.
+- **N10.** A dark-sky (astro) night has no Standout: a 5 reads "Worth it" with the Worth it mark, printed and spoken, on
+  every surface, and its key and legend list no Standout. The rule is `usesStandout` in `ratingFace.js`.
 
 ## Where the prompt changes (Ask)
 `AskPromptBuilder.RATING_WORDS_RULE` and `THREAD_RULES` (the exception for night figures goes), the night bullet (N7's sentence),
