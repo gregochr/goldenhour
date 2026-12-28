@@ -44,6 +44,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -230,6 +231,8 @@ class ReachVerdictServiceTest {
                     assertThat(actual.confidence()).isEqualTo(expected.confidence());
                     assertThat(actual.pick()).isEqualTo(expected.pick());
                     assertThat(actual.meanRating()).isEqualTo(4.0);
+                    assertThat(actual.worthItCount()).isEqualTo(expected.worthItCount()).isEqualTo(6);
+                    assertThat(actual.placeCount()).isEqualTo(expected.placeCount()).isEqualTo(6);
                     assertThat(actual.regions()).extracting(ReachVerdictResponse.RegionVerdict::regionName)
                             .containsExactly(NORTH, LAKES);
                 }
@@ -316,6 +319,29 @@ class ReachVerdictServiceTest {
         ReachVerdictResponse.Window at150 = window(response, 150, TODAY, TargetType.SUNRISE);
         assertThat(at150.displayVerdict()).isEqualTo(servedWindow(served, TODAY, TargetType.SUNRISE).verdict());
         assertThat(at150.regions().get(1).meanRating()).isEqualTo(3.5);
+    }
+
+    @Test
+    @DisplayName("counts: each tier counts only the places inside it, on the window and on every region row")
+    void tierCountsOnlyThePlacesInReach() {
+        home(served(ratings()), reach(20, 120, 60, DriveStatus.MEASURED));
+
+        ReachVerdictResponse response = service.compute(auth, null);
+
+        ReachVerdictResponse.Window at45 = window(response, 45, TODAY, TargetType.SUNRISE);
+        assertThat(at45.worthItCount()).isZero();
+        assertThat(at45.placeCount()).isEqualTo(6);
+        ReachVerdictResponse.Window at90 = window(response, 90, TODAY, TargetType.SUNRISE);
+        assertThat(at90.worthItCount()).isEqualTo(6);
+        assertThat(at90.placeCount()).isEqualTo(6);
+        assertThat(at90.regions())
+                .extracting(ReachVerdictResponse.RegionVerdict::worthItCount,
+                        ReachVerdictResponse.RegionVerdict::placeCount)
+                .containsExactly(tuple(6, 6), tuple(0, 6));
+        assertThat(window(response, 150, TODAY, TargetType.SUNRISE).regions())
+                .extracting(ReachVerdictResponse.RegionVerdict::worthItCount,
+                        ReachVerdictResponse.RegionVerdict::placeCount)
+                .containsExactly(tuple(6, 6), tuple(6, 12));
     }
 
     @Test
@@ -531,10 +557,18 @@ class ReachVerdictServiceTest {
         assertThat(at45.meanRating()).isEqualTo(2.0);
         assertThat(at45.regions()).extracting(ReachVerdictResponse.RegionVerdict::regionName)
                 .containsExactly(LAKES);
+        assertThat(at45.worthItCount()).isZero();
+        assertThat(at45.placeCount()).isEqualTo(6);
+        assertThat(at45.regions().getFirst().worthItCount()).isZero();
+        assertThat(at45.regions().getFirst().placeCount()).isEqualTo(6);
         // 150: all twelve Lakes places (Northumberland at 400 min is not part of an away card at all).
         ReachVerdictResponse.Window at150 = window(response, 150, TODAY, TargetType.SUNRISE);
         assertThat(at150.meanRating()).isEqualTo(3.5);
         assertThat(at150.displayVerdict()).isEqualTo(DisplayVerdict.WORTH_IT);
+        assertThat(at150.worthItCount()).isEqualTo(6);
+        assertThat(at150.placeCount()).isEqualTo(12);
+        assertThat(at150.regions().getFirst().worthItCount()).isEqualTo(6);
+        assertThat(at150.regions().getFirst().placeCount()).isEqualTo(12);
         // The served pick names Northumberland, so no pick rides a Lakes card.
         for (int tier : List.of(45, 90, 150)) {
             for (BriefingDay day : served.days()) {
@@ -753,6 +787,36 @@ class ReachVerdictServiceTest {
     }
 
     @Test
+    @DisplayName("counts: a below-sample STAND_DOWN region has none on the served window, the tier or its row")
+    void ineligibleStandDownCarriesNoCounts() {
+        BriefingRegion stoodDown = new BriefingRegion("Thin", Verdict.STANDDOWN, "s", List.of(), slots(401, 10),
+                12.0, 11.0, 3.0, 0, null, null, DisplayVerdict.STAND_DOWN, 0);
+        Map<String, BriefingEvaluationResult> results = new HashMap<>();
+        results.put("Place 401", rating(401, 5));
+        results.put("Place 402", rating(402, 5));
+        results.put("Place 403", rating(403, 4));
+        DailyBriefingResponse served = servedOf(List.of(stoodDown), results, Set.of());
+        List<ReachEntry> entries = new ArrayList<>();
+        for (long id = 401; id <= 410; id++) {
+            entries.add(new ReachEntry(id, 20, 5, DriveStatus.MEASURED));
+        }
+        home(served, entries);
+
+        ReachVerdictResponse.Window card = window(service.compute(auth, null), 45, TODAY, TargetType.SUNRISE);
+
+        BriefingWindow servedCard = servedWindow(served, TODAY, TargetType.SUNRISE);
+        assertThat(servedCard.worthItCount()).isNull();
+        assertThat(servedCard.placeCount()).isNull();
+        assertThat(card.displayVerdict()).isEqualTo(DisplayVerdict.STAND_DOWN);
+        assertThat(card.topMeanRating()).isEqualTo(4.7);
+        assertThat(card.worthItCount()).isNull();
+        assertThat(card.placeCount()).isNull();
+        assertThat(card.regions().getFirst().meanRating()).isEqualTo(4.7);
+        assertThat(card.regions().getFirst().worthItCount()).isNull();
+        assertThat(card.regions().getFirst().placeCount()).isNull();
+    }
+
+    @Test
     @DisplayName("a distant blanked region is dropped at every tier, never left to speak for the window")
     void blankedFarRegionIsDropped() {
         BriefingRegion blanked = new BriefingRegion("Far", Verdict.STANDDOWN, "s", List.of(), List.of(),
@@ -803,6 +867,8 @@ class ReachVerdictServiceTest {
         assertThat(window.displayVerdict()).isEqualTo(DisplayVerdict.STAND_DOWN);
         assertThat(window.blanked()).isTrue();
         assertThat(window.meanRating()).isNull();
+        assertThat(window.worthItCount()).isNull();
+        assertThat(window.placeCount()).isNull();
         assertThat(window.topRegionName()).isEqualTo("Mixed");
     }
 
@@ -838,7 +904,7 @@ class ReachVerdictServiceTest {
                 : DisplayVerdict.AWAITING;
         return new BriefingRegion(name, Verdict.STANDDOWN, "s", List.of(), List.of(), null, null, null, null, null,
                 "detail", verdict, 0, "label", null, null, null, null, null, null, reason, null, null, null,
-                changeable);
+                changeable, null, null);
     }
 
     /** A served briefing of one window on {@code date}, its slots stamped with {@code dispositions} by place name. */

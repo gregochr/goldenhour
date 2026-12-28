@@ -41,6 +41,7 @@ import MapLensLine from './map/MapLensLine.jsx';
 import MapLegendCounts from './map/MapLegendCounts.jsx';
 import MapScoredToast from './map/MapScoredToast.jsx';
 import KeepPlaceClear from './map/KeepPlaceClear.jsx';
+import { focusPill } from '../utils/focusPill.js';
 import MapBottomLeftChrome from './map/MapBottomLeftChrome.jsx';
 import MapLayerNote from './map/MapLayerNote.jsx';
 import { useLayerFailures } from '../hooks/useLayerFailures.js';
@@ -727,7 +728,7 @@ function MapView(props) {
   } = marks;
   /** The big-seas line's jump from inside the pull-down: the same move, the pull-down closes, focus to the pill. */
   function selectEvFromPulldown(row) {
-    winPillRef.current?.focus({ preventScroll: true });
+    focusPill(winPillRef.current);
     setOpenMapMenu(null);
     selectEvRow(row);
   }
@@ -742,7 +743,7 @@ function MapView(props) {
   function selectHwFromPulldown(row, movedMessage = null) {
     // Focus goes to the window pill first (the pull-down is about to unmount with the press inside it), the order
     // the menu's own rows use.
-    winPillRef.current?.focus({ preventScroll: true });
+    focusPill(winPillRef.current);
     setOpenMapMenu(null);
     if (!row || row.id === activeMapEvent?.id) return;
     pendingTopicAnnounceRef.current = movedMessage;

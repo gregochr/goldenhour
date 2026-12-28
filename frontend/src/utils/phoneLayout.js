@@ -25,6 +25,13 @@ export const UPRIGHT_WIDE_PHONE_QUERY = '(orientation: portrait) and (min-width:
 export const SPLIT_SHEET_QUERY = '(orientation: portrait) and (min-width: 600px) and (max-width: 759px)';
 
 /**
+ * The compact shape: the phone layout under 620px tall and not split (a closed folding phone, a small phone, two apps
+ * up), where the place card's first view is cut to what a reader decides by and the map's header is one line while a
+ * place is open. `utils/sheetShape.js` states the same figures for scripts.
+ */
+export const COMPACT_QUERY = '(max-width: 599px) and (max-height: 619px), (min-width: 600px) and (max-width: 639px) and (max-height: 619px) and (orientation: landscape)';
+
+/**
  * The book: a short landscape window 900 to 1100px wide (a folding phone held open sideways), where the place panel is
  * the right half of the window (`--fold-x`).
  */

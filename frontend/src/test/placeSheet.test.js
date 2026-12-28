@@ -141,3 +141,20 @@ describe('dragIntent', () => {
     expect(dragIntent(1 - SHEET_DRAG_PX)).toBeNull();
   });
 });
+
+describe('placeSheetPan in a gap too small for the margins', () => {
+  const size = { x: 382, y: 500 };
+
+  it('centres the place between the top chrome and the sheet, and leaves it there', () => {
+    // The chrome ends at 143 and the sheet starts at 166: 23px, less than the two margins.
+    const args = { size, cover: 500 - 166, top: 143 };
+    expect(placeSheetPan({ ...args, point: { x: 100, y: 140 } })).toEqual([0, 140 - 154.5]);
+    expect(placeSheetPan({ ...args, point: { x: 100, y: 154.2 } })).toBeNull();
+  });
+
+  it('brings a place that is off to the side back to the middle', () => {
+    expect(placeSheetPan({
+      point: { x: 900, y: 154.5 }, size, cover: 334, top: 143,
+    })).toEqual([900 - 191, 0]);
+  });
+});

@@ -36,7 +36,7 @@ function subLine(location, driveMinutes, driveTo, past) {
  * @param {?string} [props.driveTo] the drive point's name when the minutes are measured to one
  */
 export default function MapPlaceHead({
-  location, variant, upsell, closeRef, onClose = null, dragHandlers = undefined, driveMinutes = null, driveTo, past = false,
+  location, variant, upsell, closeRef, onClose = null, dragHandlers = undefined, driveMinutes = null, driveTo, past = false, more,
 }) {
   const panel = variant === 'panel';
   const sub = subLine(location, driveMinutes, driveTo, past);
@@ -74,6 +74,7 @@ export default function MapPlaceHead({
       {/* Grouped at the right on both, so the bookmark never sits mid-row (on the sheet, under the grabber). */}
       <div className={panel ? 'wf-place-controls' : 'wf-psheet-controls'}>
         {bookmark}
+        {more}
         {close}
       </div>
     </div>
@@ -96,4 +97,6 @@ MapPlaceHead.propTypes = {
   closeRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
   onClose: PropTypes.func,
   dragHandlers: PropTypes.object,
+  /** The compact sheet's ⌄, beside ✕. */
+  more: PropTypes.node,
 };

@@ -172,6 +172,10 @@ every phase checks the diff against this list.
    disclosure that the picture itself is missing, not a count standing in for one — but the
    accessible sentence says it in words, `N of M rated`, never the row's own "/" (a screen reader
    voices a fraction-shaped string as a number, not as two counts). See A27. ⚠️ The same slot also prints the per-band counts under the bars (2026-10-15, A28) — places by rating, the tooltip's own statement, not a count of scored data.
+   ⚠️ **Dated exception, 2026-12-28** (`verdict-words-plan.md` §6, items 13 and 14): beside the word, where the region
+   mean prints today and nowhere else, the card may say how many places are worth it ("23 of 38 places"). Both
+   integers are served (`worthItCount`, `placeCount`: places rated 4 or 5 out of the sky places there are to rate,
+   not out of those scored) and the browser adds nothing up.
 6. **Degrade is silence, never synthesis** (P6): no movement basis → no change line and no
    delta chips, never a fabricated `—`; a null tide rollup → no tide row; a missing gloss →
    the explicit null path `WindowRegionBand` already has.
