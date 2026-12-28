@@ -3,7 +3,7 @@ import { declarations, parseRules, readLanding, siteTokens } from './landingCss.
 import { AURORA_RAMP_STOPS, STOPS_DARK, STOPS_LIGHT } from '../utils/palette.js';
 import { hexToken } from './themeCss.js';
 import {
-  FLOOR_WORDS, ratedPhrase, SCORE_WORDS, STANDOUT_WORD, TIDE_WORDS, tideCostSentence, VERDICT_WORDS, wordUntilLine, worthItCount,
+  FLOOR_WORDS, SCORE_WORDS, STANDOUT_WORD, TIDE_WORDS, tideCostSentence, VERDICT_WORDS, wordUntilLine, worthItCount,
 } from '../utils/verdictWords.js';
 
 /**
