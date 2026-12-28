@@ -3,8 +3,9 @@ import { declarations, parseRules, readLanding, siteTokens } from './landingCss.
 import { AURORA_RAMP_STOPS, STOPS_DARK, STOPS_LIGHT } from '../utils/palette.js';
 import { hexToken } from './themeCss.js';
 import {
-  FLOOR_WORDS, SCORE_WORDS, STANDOUT_WORD, TIDE_WORDS, tideCostSentence, VERDICT_WORDS, wordUntilLine, worthItCount,
+  FLOOR_WORDS, SCORE_WORDS, STANDOUT_WORD, TIDE_WORDS, VERDICT_WORDS, worthItCount,
 } from '../utils/verdictWords.js';
+import { tideCostSentence, wordUntilLine } from '../utils/verdictSentences.js';
 
 /**
  * The guide's colour keys follow the app, in both themes (Fell F6, docs/engineering/fell-restyle-plan.md amendment 2): `.ramp` draws
