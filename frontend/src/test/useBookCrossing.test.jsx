@@ -106,4 +106,47 @@ describe('useBookCrossing', () => {
     expect(screen.getByTestId('right')).not.toHaveAttribute('data-touch');
     window.matchMedia = matchMedia;
   });
+
+  it('copes with nothing to scroll to, no scrollIntoView and no close button', () => {
+    viewport = installViewport(951, 585);
+    function Bare() {
+      const book = useMediaQuery(BOOK_QUERY);
+      const { onScrollCapture, leftProps } = useBookCrossing(book, () => null);
+      return (
+        <div onScrollCapture={onScrollCapture}>
+          <div data-testid="left" {...leftProps} />
+          <div data-testid="right"><p data-testid="trip-plan-card">One</p></div>
+        </div>
+      );
+    }
+    render(<Bare />);
+    const right = screen.getByTestId('right');
+    Object.defineProperty(right, 'scrollTop', { value: 40, configurable: true });
+    right.getBoundingClientRect = () => ({ top: 500 });
+    fireEvent.scroll(right);
+    fireEvent.scroll(screen.getByTestId('left'));
+    act(() => { screen.getByTestId('left').focus(); });
+    expect(() => resize(669, 867)).not.toThrow();
+    right.getBoundingClientRect = () => ({ top: -500 });
+    fireEvent.scroll(right);
+    expect(() => resize(951, 585)).not.toThrow();
+  });
+
+  it('ignores a scroll or a blur that the crossing itself causes', () => {
+    open(951, 585);
+    const { two } = scrolled();
+    const left = screen.getByTestId('left');
+    act(() => { left.focus(); });
+    // The window has changed and React has not heard of it: what the browser does now is its own doing.
+    const { matchMedia } = window;
+    window.matchMedia = (query) => ({ ...matchMedia(query), matches: false });
+    const right = screen.getByTestId('right');
+    Object.defineProperty(right, 'scrollTop', { value: 0, configurable: true });
+    fireEvent.scroll(right);
+    act(() => { left.blur(); });
+    window.matchMedia = matchMedia;
+    resize(669, 867);
+    expect(two.scrollIntoView).toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole('button'));
+  });
 });
